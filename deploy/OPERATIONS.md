@@ -380,24 +380,33 @@ release. `make dev-up` runs the same start (`deploy.sh start`).
 
 **Without the release workflow** (it failed, or Actions cannot run),
 nothing is signed and `deploy.sh release` refuses the version. A
-maintainer then builds the images from the tag for the host's
-architecture and loads them; `deploy.sh start` runs them unverified, so
-only for a release whose workflow is to follow:
+maintainer can then run the release from images built for the host's
+architecture, unverified, until the workflow runs and the signed
+release is deployed over it. The steps are `release`'s, in its order,
+by hand; `<root>` is the host's directory that holds `deploy/`:
 
-```sh
-git checkout vX.Y.Z && make image ARCH=amd64 VERSION=vX.Y.Z   # tags :vX.Y.Z (and :dev-amd64, never :dev)
-docker save aiyori:vX.Y.Z aiyori-web:vX.Y.Z aiyori-postgres:vX.Y.Z | gzip | ssh <host> 'gunzip | docker load'
-deploy/compose/backup.sh <dir>                                 # on the host
-git archive vX.Y.Z deploy | ssh <host> 'cd <checkout> && tar -x'
-```
-
-On the host, point `AIYORI_IMAGE`, `AIYORI_WEB_IMAGE` and
-`AIYORI_POSTGRES_IMAGE` in `deploy/compose/.env` at the `:vX.Y.Z` tags,
-stop the api and the work role first when the release's `STOP` asks for
-it (`deploy/compose/compose stop api work`), run
-`deploy/compose/deploy.sh start`, and write the version into
-`.state/release`. Rerun the workflow once Actions runs, and deploy the
-signed release over it.
+1. Build the images and load them on the host, which changes nothing
+   that runs:
+   ```sh
+   git checkout vX.Y.Z && make image ARCH=amd64 VERSION=vX.Y.Z   # :vX.Y.Z; :dev only on an amd64 machine
+   docker save aiyori:vX.Y.Z aiyori-web:vX.Y.Z aiyori-postgres:vX.Y.Z | gzip | ssh <host> 'gunzip | docker load'
+   ```
+2. Check the release's `deploy/upgrade.env` (`git show vX.Y.Z:deploy/upgrade.env`):
+   the host's `.state/release` is at least its `FROM`. When it is older
+   than its `STOP`, stop the api and the work role
+   (`deploy/compose/compose stop api work`) before the backup.
+   On the host, in `<root>`: `deploy/compose/backup.sh <dir>`, then
+   keep what "Roll back" reads: the image lines of
+   `deploy/compose/.env` in `<dir>/images.env.previous`,
+   `tar -czf <dir>/deploy.previous.tar.gz --exclude .state --exclude .env deploy`,
+   the running release in `<dir>/release.previous`, and after a stop an
+   empty `<dir>/stopped`.
+3. Unpack the bundle (`git archive vX.Y.Z deploy | ssh <host> 'tar -x -C <root>'`),
+   point `AIYORI_IMAGE`, `AIYORI_WEB_IMAGE` and `AIYORI_POSTGRES_IMAGE`
+   in `deploy/compose/.env` at the `:vX.Y.Z` tags, and run
+   `deploy/compose/deploy.sh start`, then `deploy.sh smoke` and
+   `deploy.sh audit`; only when all pass, write `vX.Y.Z` into
+   `.state/release`.
 
 When a step after the backup fails, the script rolls back by itself
 ("Roll back") and exits non-zero; the host then runs the release before.
