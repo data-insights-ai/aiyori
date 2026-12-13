@@ -146,11 +146,16 @@ valid_tag() {
 # github <path> prints GitHub's API answer for repos/$repository/<path>.
 # The repository is public, so a host signs in nowhere; a read-only,
 # fine-grained token in GH_TOKEN only lifts the rate limit, and goes to
-# curl on stdin, never on its command line.
+# curl on stdin, never on its command line. Without a token nothing is
+# piped: a curl that does not read the header can exit before printf
+# writes it, and pipefail then fails the call on SIGPIPE.
 github() {
-	printf 'Authorization: Bearer %s\n' "${GH_TOKEN:-}" |
-		curl -fsS --proto =https --tlsv1.2 -H 'Accept: application/vnd.github+json' \
-			${GH_TOKEN:+-H @-} "https://api.github.com/repos/$repository/$1"
+	local get=(curl -fsS --proto =https --tlsv1.2 -H 'Accept: application/vnd.github+json')
+	if [ -n "${GH_TOKEN:-}" ]; then
+		printf 'Authorization: Bearer %s\n' "$GH_TOKEN" | "${get[@]}" -H @- "https://api.github.com/repos/$repository/$1"
+	else
+		"${get[@]}" "https://api.github.com/repos/$repository/$1"
+	fi
 }
 
 # tag_commit <tag> prints the commit GitHub's API names for the tag,

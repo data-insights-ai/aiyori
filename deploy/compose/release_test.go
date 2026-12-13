@@ -60,7 +60,9 @@ func TestDeployVerifyTrustsOnlyAReleaseOfMain(t *testing.T) {
 			_, host := newHost(t, "OLD")
 			bin := releaseShims(t, origin, map[string]map[string]string{c.tag: c.files})
 			cmd := exec.CommandContext(t.Context(), filepath.Join(host, "deploy.sh"), "verify", c.tag, t.TempDir())
-			cmd.Env = hostEnv(bin)
+			// With a token, which the curl shim takes only on stdin; release
+			// and upgrade run without one.
+			cmd.Env = append(hostEnv(bin), "GH_TOKEN=read-only")
 			out, err := cmd.CombinedOutput()
 			if (err == nil) != strings.HasPrefix(c.want, "verified") || !strings.Contains(string(out), c.want) {
 				t.Fatalf("err %v, want %q:\n%s", err, c.want, out)
@@ -355,6 +357,12 @@ func curlShim(origin, assets string) string {
 for url; do :; done
 case $url in
 https://api.github.com/repos/*)
+	# The real curl reads stdin only for -H @-; a pipe it leaves unread
+	# can fail its writer on SIGPIPE, so the shim refuses one.
+	case " $* " in
+	*" -H @- "*) grep -q '^Authorization: Bearer .' || exit 2 ;;
+	*) [ ! -p /dev/stdin ] || { echo "curl: stdin is a pipe that -H @- does not read" >&2; exit 2; } ;;
+	esac
 	g() { git -C "$origin" "$@"; }
 	case $url in
 	*/git/ref/tags/*) o=$(g rev-parse -q --verify "refs/tags/${url##*/}") || exit 22; echo "{\"object\":{\"type\":\"$(g cat-file -t "$o")\",\"sha\":\"$o\"}}" ;;
