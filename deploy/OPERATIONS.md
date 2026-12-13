@@ -390,11 +390,14 @@ documentation's Content-Security-Policy and `/docs/THIRD_PARTY_LICENSES`
 at `https://PUBLIC_HOST:PUBLIC_PORT`, trusting Caddy's local CA while
 `PUBLIC_TLS` is unset or `internal` and the system's CAs otherwise
 (`SMOKE_URL` and `SMOKE_CA_FILE` override both). It first waits, up to
-`SMOKE_TLS_WAIT` seconds (default 60), while the address presents a
-certificate those CAs do not trust: behind Traefik, Traefik serves its
-own default certificate until its Docker provider has seen the new web
-container healthy, a few seconds after `up --wait` returns. Any other
-failure fails at once. Once Prometheus has
+`SMOKE_TLS_WAIT` seconds (default 60; 300 for `deploy.sh install`),
+while the handshake fails or the address presents a certificate those
+CAs do not trust: behind Traefik, Traefik serves its own default
+certificate until its Docker provider has seen the new web container
+healthy, a few seconds after `up --wait` returns, and a new host has no
+certificate until Let's Encrypt issued its first, which with a retry
+can take minutes. Any other failure fails at once; no call skips the
+certificate check. Once Prometheus has
 scraped every target after that, it fails if one is down (`up == 0`,
 asked with `promtool` in the Prometheus container, waiting up to
 `SMOKE_SCRAPE_WAIT` seconds, default 120): an exporter that restarts in

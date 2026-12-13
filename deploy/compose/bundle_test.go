@@ -30,11 +30,16 @@ func TestDeployInstallsFromTheReleasedBundle(t *testing.T) {
 	host := filepath.Join(root, "deploy", "compose")
 	writeFile(t, filepath.Join(host, ".env"), "PUBLIC_HOST=chat.example.org\n")
 	log := filepath.Join(t.TempDir(), "docker.log")
+	// A first certificate may take longer than a release's 60 seconds:
+	// install waits for one, up to 300 seconds.
+	sleeps := filepath.Join(t.TempDir(), "sleep.log")
+	fails := filepath.Join(t.TempDir(), "tls-fails")
+	writeFile(t, fails, "31")
 
 	install := func() (string, error) {
 		cmd := exec.CommandContext(t.Context(), filepath.Join(host, "deploy.sh"), "install", "v1.0.0")
 		cmd.Dir = root
-		cmd.Env = append(hostEnv(bin), "DOCKER_LOG="+log)
+		cmd.Env = append(hostEnv(bin), "DOCKER_LOG="+log, "SLEEP_LOG="+sleeps, "TLS_FAILS="+fails)
 		out, err := cmd.CombinedOutput()
 		return string(out), err
 	}
@@ -43,6 +48,10 @@ func TestDeployInstallsFromTheReleasedBundle(t *testing.T) {
 		t.Fatalf("install: %v\n%s", err, out)
 	}
 	assertFile(t, filepath.Join(host, ".env"), "PUBLIC_HOST=chat.example.org\n"+imagesEnv("new"))
+	waits, err := os.ReadFile(sleeps)
+	if err != nil || strings.Count(string(waits), "\n") != 31 {
+		t.Errorf("install waited %q for its certificate, %v; want 31 waits", waits, err)
+	}
 	if _, err := os.Stat(filepath.Join(host, ".state", "secrets", "storage_encryption_key")); err != nil {
 		t.Errorf("no secrets: %v", err)
 	}

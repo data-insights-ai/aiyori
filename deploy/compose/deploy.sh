@@ -294,6 +294,8 @@ install() {
 	download=$(mktemp -d)
 	trap 'rm -rf "$download"' EXIT
 	verify "$tag" "$download"
+	# The first certificate is issued only now (trusted).
+	export SMOKE_TLS_WAIT=${SMOKE_TLS_WAIT:-300}
 	put "$download" "$tag"
 	"$here/deploy.sh" audit
 	printf '%s\n' "$tag" >"$state/release"
@@ -518,20 +520,24 @@ smoke() {
 # Docker provider has seen web healthy, which is after `up --wait`
 # returns. web's healthcheck cannot cover that, and must not wait for
 # the ACME certificate either: Traefik passes the TLS-ALPN-01 challenge
-# that gets it only to a healthy web. So the failed certificate check
-# (curl's exit code 60) is retried every 2 seconds for up to
-# SMOKE_TLS_WAIT seconds (default 60); any other failure, and a
-# certificate still untrusted then, fails at once.
+# that gets it only to a healthy web. On a new host Caddy has no
+# certificate at all until Let's Encrypt issued the first one, and the
+# handshake fails. So a failed handshake or certificate check (curl's
+# exit codes 35 and 60) is retried every 2 seconds for up to
+# SMOKE_TLS_WAIT seconds (default 60; install's 300, which covers a
+# first issuance and a retry of it); any other failure fails at once,
+# and a certificate still missing or untrusted then fails too.
 trusted() {
-	local url=$1 waited=0 rc err
+	local url=$1 waited=0 rc err tls
 	shift
 	while :; do
 		rc=0
 		err=$("$@" --output /dev/null "$url/api/v1/health" 2>&1) || rc=$?
 		[ "$rc" -ne 0 ] || return 0
-		if [ "$rc" -ne 60 ] || ! [ "$waited" -lt "${SMOKE_TLS_WAIT:-60}" ]; then
+		case $rc in 35 | 60) tls=1 ;; *) tls= ;; esac
+		if [ -z "$tls" ] || ! [ "$waited" -lt "${SMOKE_TLS_WAIT:-60}" ]; then
 			printf '%s\n' "$err" >&2
-			[ "$rc" -ne 60 ] || echo "deploy.sh: $url presents no trusted certificate after ${SMOKE_TLS_WAIT:-60}s" >&2
+			[ -z "$tls" ] || echo "deploy.sh: $url presents no trusted certificate after ${SMOKE_TLS_WAIT:-60}s" >&2
 			exit 1
 		fi
 		[ "$waited" -gt 0 ] || echo "deploy.sh: waiting up to ${SMOKE_TLS_WAIT:-60}s for a trusted certificate at $url" >&2

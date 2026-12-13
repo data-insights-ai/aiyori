@@ -162,8 +162,9 @@ func withFile(files map[string]string, name, content string) map[string]string {
 // holds the certificate asked for and every image; openssl for
 // secrets.sh; curl, answering GitHub's API about the tags and main of
 // the git repository origin, serving each tag's assets and, for the smoke
-// test, failing the certificate check as often as the file TLS_FAILS
-// counts (or always), failing once while the file SMOKE_FAILS exists,
+// test, failing the handshake (TLS_CODE 35) or the certificate
+// check (60, the default) as often as the file TLS_FAILS counts (or
+// always), failing once while the file SMOKE_FAILS exists,
 // leaving out the Content-Security-Policy with NO_CSP and writing its
 // arguments and the CAs it trusts to CURL_LOG; sleep, which returns at
 // once and writes its seconds to SLEEP_LOG; docker, which writes
@@ -375,8 +376,11 @@ https://github.com/*/releases/download/*)
 esac
 if [ -n "$TLS_FAILS" ] && n=$(cat "$TLS_FAILS") && [ "$n" != 0 ]; then
 	[ "$n" = always ] || echo $((n - 1)) >"$TLS_FAILS"
-	echo "curl: (60) SSL certificate problem: self-signed certificate" >&2
-	exit 60
+	case ${TLS_CODE:-60} in
+	35) echo "curl: (35) TLS connect error: tlsv1 alert internal error" >&2 ;;
+	*) echo "curl: (60) SSL certificate problem: self-signed certificate" >&2 ;;
+	esac
+	exit "${TLS_CODE:-60}"
 fi
 if [ -n "$SMOKE_FAILS" ] && [ -e "$SMOKE_FAILS" ]; then rm "$SMOKE_FAILS"; exit 22; fi
 if [ -n "$CURL_LOG" ]; then

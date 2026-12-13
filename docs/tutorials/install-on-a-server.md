@@ -115,7 +115,8 @@ place, writes the images by digest into `deploy/compose/.env`, creates
 the secrets under `deploy/compose/.state/secrets/`, pulls the images and
 starts every service. The first start creates the internal CA and the
 certificates, runs the migrations and gets the public certificate. It
-ends with a smoke test through your address:
+ends with a smoke test through your address, which waits up to five
+minutes for that certificate:
 
 ```text
 {"status":"ok","version":"vX.Y.Z"}
@@ -123,7 +124,8 @@ docs: served with their own Content-Security-Policy and THIRD_PARTY_LICENSES
 installed: vX.Y.Z. Invite the first admin (deploy/OPERATIONS.md, The first admin).
 ```
 
-If it fails, it names the step. A certificate that does not arrive shows
+If it fails, it names the step. A certificate that does not arrive (the
+smoke test says "presents no trusted certificate after 300s") shows
 in `deploy/compose/compose logs web`; the usual causes are a DNS record
 that points elsewhere and a closed port 443.
 

@@ -100,19 +100,22 @@ func TestDeploySmokeFailsWhenATargetIsDown(t *testing.T) {
 }
 
 // Right after web starts, a host behind Traefik presents Traefik's
-// default certificate until Traefik routes to web: the smoke test waits
-// up to SMOKE_TLS_WAIT seconds for a trusted certificate, and fails at
-// once on anything else.
+// default certificate until Traefik routes to web, and a new host none
+// until its first certificate is issued: the smoke test waits up to
+// SMOKE_TLS_WAIT seconds for a trusted certificate, and fails at once on
+// anything else.
 func TestDeploySmokeWaitsForATrustedCertificate(t *testing.T) {
 	for name, c := range map[string]struct {
-		tlsFails, wait string
-		noCSP          bool
-		ok             bool
-		sleeps, output string
+		tlsFails, code, wait string
+		noCSP                bool
+		ok                   bool
+		sleeps, output       string
 	}{
-		"untrusted once":         {tlsFails: "1", ok: true, sleeps: "2\n", output: "monitoring: every Prometheus target is up"},
-		"untrusted for the wait": {tlsFails: "always", wait: "6", sleeps: "2\n2\n2\n", output: "presents no trusted certificate after 6s"},
-		"no CSP":                 {noCSP: true, output: "not served with its Content-Security-Policy"},
+		"untrusted once":            {tlsFails: "1", ok: true, sleeps: "2\n", output: "monitoring: every Prometheus target is up"},
+		"untrusted for the wait":    {tlsFails: "always", wait: "6", sleeps: "2\n2\n2\n", output: "presents no trusted certificate after 6s"},
+		"no handshake once":         {tlsFails: "1", code: "35", ok: true, sleeps: "2\n", output: "monitoring: every Prometheus target is up"},
+		"no handshake for the wait": {tlsFails: "always", code: "35", wait: "4", sleeps: "2\n2\n", output: "presents no trusted certificate after 4s"},
+		"no CSP":                    {noCSP: true, output: "not served with its Content-Security-Policy"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			host := smokeHost(t)
@@ -124,6 +127,9 @@ func TestDeploySmokeWaitsForATrustedCertificate(t *testing.T) {
 				fails := filepath.Join(dir, "tls-fails")
 				writeFile(t, fails, c.tlsFails)
 				env = append(env, "TLS_FAILS="+fails)
+			}
+			if c.code != "" {
+				env = append(env, "TLS_CODE="+c.code)
 			}
 			if c.wait != "" {
 				env = append(env, "SMOKE_TLS_WAIT="+c.wait)
