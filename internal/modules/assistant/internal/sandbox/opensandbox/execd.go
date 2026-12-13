@@ -81,7 +81,7 @@ func (e *execd) upload(ctx context.Context, dir string, files []runs.SandboxFile
 		if err != nil {
 			return err
 		}
-		// execd 1.2.1 reads the metadata as a file part, like the file.
+		// execd 1.3.0 reads the metadata as a file part, like the file.
 		if err := writePart(w, "metadata", "metadata.json", "application/json", meta); err != nil {
 			return err
 		}

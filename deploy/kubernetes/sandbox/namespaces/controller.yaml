@@ -31,7 +31,7 @@ spec:
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: controller
-          image: opensandbox/controller:release-1.2.1@sha256:cf44111b69920f711a245f8a7dea6be1709e2a135d0aa8be151978571e1b915f
+          image: opensandbox/controller:release-1.3.0@sha256:753d4a56ea4efe632dcbcc0efc27658ec351014b852a797b16e1e653dd9f9048
           args:
             - --namespaces=$(SANDBOX_OFFLINE),$(SANDBOX_INTERNET),$(POD_NAMESPACE)
             - --leader-elect=false
