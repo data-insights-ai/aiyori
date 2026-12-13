@@ -7,7 +7,21 @@
 # vulnerability are upgraded to at least the fixed release, so the build
 # fails rather than ship one the release scan would stop; drop a floor
 # once the base image carries it.
+#
+# Caddy itself is rebuilt with xcaddy at the base image's version, cross-
+# compiled on the build's platform, so a dependency with a fixed
+# vulnerability is raised to at least the fixed release (COMPRESS: Caddy
+# 2.11.9 ships github.com/klauspost/compress v1.20.1,
+# GHSA-fpmh-frq8-7rj8); drop the stage once a Caddy release carries it.
+FROM --platform=$BUILDPLATFORM caddy:2.11.9-builder-alpine@sha256:9b3b78b3c3217d80a9c3b1ed0bef225f88a08b13b6ab49d2acb9c25236ce2d8b AS caddy
+ARG TARGETARCH
+ARG CADDY=v2.11.9
+ARG COMPRESS=v1.20.2
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=$TARGETARCH XCADDY_GO_BUILD_FLAGS="-trimpath -ldflags=-s -tags=nobadger,nomysql,nopgx" \
+    xcaddy build ${CADDY} --with github.com/klauspost/compress@${COMPRESS} --output /caddy
+
 FROM caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+COPY --from=caddy --chmod=0555 /caddy /usr/bin/caddy
 RUN apk add --no-cache --upgrade "libcrypto3>=3.5.9-r1" "libssl3>=3.5.9-r1" "zlib>=1.4-r0" \
     "busybox>=1.37.0-r32" "busybox-binsh>=1.37.0-r32" "ssl_client>=1.37.0-r32" \
     && mkdir -p /data /config /srv && chown 65532:65532 /data /config

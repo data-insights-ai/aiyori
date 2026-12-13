@@ -13,12 +13,19 @@
 
 # age, cross-compiled on the build's own platform (no emulation) with the
 # Go of the release, so the scan sees a current Go; the module and its
-# dependencies are checked against Go's checksum database.
+# dependencies are checked against Go's checksum database. It is built in
+# a module of its own so a dependency with a fixed vulnerability is
+# raised to at least the fixed release (XCRYPTO: age v1.4.0 requires
+# golang.org/x/crypto v0.55.0, GO-2026-6354 and GO-2026-6355); drop the
+# floor once an age release requires it.
 FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:373193bcdbf03ded14f4fce730caddd5fd877bebf719d7829c50a75589e45c8d AS age
 ARG TARGETARCH
 ARG AGE=v1.4.0
-RUN CGO_ENABLED=0 GOOS=linux GOARCH=$TARGETARCH GOBIN= go install -trimpath -ldflags="-s -w" filippo.io/age/cmd/age@${AGE} \
-    && find /go/bin -name age -type f -exec cp {} /age \;
+ARG XCRYPTO=v0.60.0
+WORKDIR /build
+RUN go mod init build/age \
+    && go get filippo.io/age/cmd/age@${AGE} golang.org/x/crypto@${XCRYPTO} \
+    && CGO_ENABLED=0 GOOS=linux GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /age filippo.io/age/cmd/age
 
 FROM postgres:18.7-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
 ARG PGVECTOR=0.8.7
