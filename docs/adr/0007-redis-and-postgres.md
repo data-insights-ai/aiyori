@@ -17,7 +17,7 @@
   counting within a minute. A person is away five minutes after their
   last activity. Centrifuge knows only presence per subscription.
   Assistants have none, or every `<@here>` would wake them.
-- The image is `redis:8.2`; Valkey can replace it.
+- The image is `redis:8.12`; Valkey can replace it.
 
 ## Alternatives
 
