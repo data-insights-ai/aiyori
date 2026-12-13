@@ -11,6 +11,55 @@ first release they are the whole section.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-13
+
+The first public release. Aiyori is a team chat in which people and AI
+assistants work in the same channels, threads and direct messages, run
+on your own server with Docker Compose or on Kubernetes.
+
+Aiyori is source-available under the PolyForm Internal Use License 1.0.0
+with an additional permission
+([LICENSE](https://github.com/data-insights-ai/aiyori/blob/v0.4.0/LICENSE)):
+an organization may use, modify and self-host it for itself, including
+accounts for its customers, partners or guests. Operating, hosting,
+installing or reselling it for another organization needs a commercial
+license from datAInsights GmbH (sales@data-insights.ai).
+
+Where to start: the homepage and handbook at
+<https://data-insights-ai.github.io/aiyori/> (every instance also serves
+its handbook at `/docs/`),
+[Install Aiyori on a server](https://github.com/data-insights-ai/aiyori/blob/v0.4.0/docs/tutorials/install-on-a-server.md)
+and
+[deploy/OPERATIONS.md](https://github.com/data-insights-ai/aiyori/blob/v0.4.0/deploy/OPERATIONS.md).
+
+The releases before this one were private; their sections below stay
+for the hosts that ran them. A new installation starts here.
+
+### Upgrade
+
+- A host upgrades to 0.4.0 from 0.3.1 only (`FROM` in
+  `deploy/upgrade.env`), the last private release; update one on 0.3.0
+  or older to 0.3.1 first. From 0.3.1 nothing stops.
+- `deploy.sh release v0.4.0` now takes the images from
+  `ghcr.io/data-insights-ai/` and the signed `images.env` and `deploy/`
+  bundle from this repository's GitHub release, all signed by its
+  release workflow. Leave `AIYORI_REPOSITORY` unset (a host that set it
+  for the private releases removes it).
+
+### Added
+
+- **Homepage:** <https://data-insights-ai.github.io/aiyori/> says what
+  Aiyori is and does and carries the handbook of `main`, published from
+  this repository on every change.
+
+### Fixed
+
+- **Backups (Compose):** a release that stops the api and the work role
+  first, and `deploy.sh rollback`, refused every good backup whose dump
+  was larger than a pipe's buffer as one that "does not decrypt or
+  read". They accept it again; a wrong identity or a damaged backup is
+  still refused.
+
 ## [0.3.1] - 2026-12-13
 
 ### Upgrade
