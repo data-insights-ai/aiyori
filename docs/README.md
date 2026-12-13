@@ -62,7 +62,9 @@ to it.
 These pages are the documentation website too: every instance serves the
 version it runs at `/docs/` (the web image, `deploy/web/Caddyfile`).
 `make docs` builds and checks it, `make docs-preview` shows it at
-http://localhost:4173/docs/. The API reference and the MCP tools on it
+http://localhost:4173/docs/. The version on `main` is also on GitHub
+Pages at https://data-insights-ai.github.io/aiyori/docs/, under the
+project's homepage (`homepage/`, `make pages`, `.github/workflows/pages.yml`). The API reference and the MCP tools on it
 are generated from `api/openapi.yaml` and the MCP endpoint.
 
 A page writes a word in angle brackets in backticks or as `\<`: VitePress

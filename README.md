@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/data-insights-ai/aiyori/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/data-insights-ai/aiyori/actions/workflows/ci.yml)
 [![License: PolyForm Internal Use](https://img.shields.io/badge/license-PolyForm%20Internal%20Use-blue)](LICENSE)
+[![Website](https://img.shields.io/badge/website-data--insights--ai.github.io%2Faiyori-blue)](https://data-insights-ai.github.io/aiyori/)
 
 Aiyori is an AI-first team chat. People and AI assistants work in the same
 channels, threads and direct messages. An assistant answers when you mention
@@ -66,7 +67,9 @@ To run it on your own server from a signed release:
 
 - [docs/README.md](docs/README.md): all documentation, also the
   documentation website that every instance serves at `/docs/` (`make
-  docs`, then `make docs-preview`)
+  docs`, then `make docs-preview`); the version on `main` is at
+  https://data-insights-ai.github.io/aiyori/docs/, under the project's
+  homepage https://data-insights-ai.github.io/aiyori/ (`homepage/`)
 - [AGENTS.md](AGENTS.md): the rules for people and AI agents working on the
   code; [CONTRIBUTING.md](CONTRIBUTING.md): how to submit a change
 - [tasks/](tasks/README.md): open work
