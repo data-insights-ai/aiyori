@@ -12,7 +12,8 @@ TOOL := go tool -modfile=tools/go.mod
 # golangci-lint has a module of its own: its dependencies clash with gitleaks'.
 LINT := go tool -modfile=tools/lint/go.mod golangci-lint
 VERSION ?= dev
-ARCH ?= $(shell go env GOARCH)
+NATIVE_ARCH := $(shell go env GOARCH)
+ARCH ?= $(NATIVE_ARCH)
 COMPOSE := deploy/compose/compose
 STATE := deploy/compose/.state
 # corepack reads the pnpm version from web/package.json, so it runs from there.
@@ -297,6 +298,12 @@ web-sweep: web-install ## Screenshots of every screen at four widths, light and 
 
 .PHONY: test-services-up test-services-down
 test-services-up: ## Start two PostgreSQL clusters, Redis and S3 (SeaweedFS) on loopback for the integration tests
+	@# PostgreSQL runs aiyori-postgres:dev: one built for another architecture
+	@# only exits with "exec format error" in its log, which the wait hides.
+	@arch=$$(docker image inspect -f '{{.Architecture}}' aiyori-postgres:dev 2>/dev/null || true); \
+	if [ -n "$$arch" ] && [ "$$arch" != "$(NATIVE_ARCH)" ]; then \
+		echo "test-services-up: aiyori-postgres:dev is built for $$arch, this machine runs $(NATIVE_ARCH): run make image" >&2; exit 1; \
+	fi
 	docker compose -f dev/test-services.yaml up -d --wait
 
 test-services-down: ## Stop the integration test services (their data is in memory) and what the outage test left
@@ -333,11 +340,17 @@ build: ## Build the binary for linux/$(ARCH)
 		-ldflags "-s -w -X main.version=$(VERSION)" -o build/linux-$(ARCH)/aiyori ./cmd/aiyori
 
 .PHONY: image
-image: build web-build docs-build third-party-licenses ## Build the aiyori, web and postgres images for the local Docker
+image: build web-build docs-build third-party-licenses ## Build the aiyori, web and postgres images (ARCH=amd64 VERSION=vX.Y.Z for a host)
 	docker buildx build --load --platform linux/$(ARCH) --build-arg VERSION=$(VERSION) \
-		-t aiyori:dev -f deploy/Dockerfile .
-	docker buildx build --load --platform linux/$(ARCH) -t aiyori-web:dev -f deploy/web/Dockerfile .
-	docker buildx build --load --platform linux/$(ARCH) -t aiyori-postgres:dev deploy/postgres
+		$(call image_tags,aiyori) -f deploy/Dockerfile .
+	docker buildx build --load --platform linux/$(ARCH) $(call image_tags,aiyori-web) -f deploy/web/Dockerfile .
+	docker buildx build --load --platform linux/$(ARCH) $(call image_tags,aiyori-postgres) deploy/postgres
+
+# image_tags: :dev, which the local stack and the test services run, only
+# for this machine's architecture; an image for another one (a host's)
+# would replace it with one this machine cannot start. A release VERSION
+# also tags :VERSION, the name a host's .env gives the image.
+image_tags = $(if $(filter $(ARCH),$(NATIVE_ARCH)),-t $(1):dev,-t $(1):dev-$(ARCH)) $(if $(filter-out dev,$(VERSION)),-t $(1):$(VERSION))
 
 .PHONY: dev-secrets
 dev-secrets: ## Create the local stack's secrets once
