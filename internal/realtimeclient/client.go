@@ -201,15 +201,27 @@ func (c *Conn) call(ctx context.Context, command string, body any, topic string)
 	}
 	select {
 	case f := <-wait:
-		if f.Error != nil {
-			return f, f.Error
-		}
-		return f, nil
+		return reply(f)
 	case <-c.done:
-		return Frame{}, c.Err()
+		// The reader hands a reply over before it reads on, so a reply
+		// that came before the end is in wait; select would pick either.
+		select {
+		case f := <-wait:
+			return reply(f)
+		default:
+			return Frame{}, c.Err()
+		}
 	case <-ctx.Done():
 		return Frame{}, ctx.Err()
 	}
+}
+
+// reply is a call's answer, its error when the server refused.
+func reply(f Frame) (Frame, error) {
+	if f.Error != nil {
+		return f, f.Error
+	}
+	return f, nil
 }
 
 func (c *Conn) read(ctx context.Context) {
