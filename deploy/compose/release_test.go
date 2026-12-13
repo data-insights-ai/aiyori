@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -14,6 +15,11 @@ const (
 	testRepository = "o/aiyori"
 	testIssuer     = "https://token.actions.githubusercontent.com"
 )
+
+// testDump is a backup's database dump in the tests, larger than any
+// pipe's buffer: a step that stops reading a dump before its end then
+// fails every time, not only on a busy machine.
+var testDump = strings.Repeat("\x00", 1<<20)
 
 // certificate is what the cosign shim accepts a blob for: the release
 // workflow's certificate for a push of tag at commit sha.
@@ -158,7 +164,9 @@ func withFile(files map[string]string, name, content string) map[string]string {
 // test, failing once while the file SMOKE_FAILS exists and writing
 // its arguments and the CAs it trusts to CURL_LOG; docker, which writes
 // its arguments to DOCKER_LOG, prints CADDY-CA as Caddy's local CA and a
-// head for audit-verify, and answers Prometheus that every target was
+// head for audit-verify, reads a dump to its end for a restoring
+// pg_restore and only its start for pg_restore --list, as the real one
+// does from a pipe, and answers Prometheus that every target was
 // scraped and the one TARGET_DOWN names is down; and sha256sum, which
 // fails with SUMS_FAIL.
 func releaseShims(t *testing.T, origin string, releases map[string]map[string]string) string {
@@ -233,6 +241,8 @@ func hostShims(t *testing.T, bin string) {
 	writeScript(t, filepath.Join(bin, "docker"), `[ -z "$DOCKER_LOG" ] || echo "$*" >>"$DOCKER_LOG"
 case "$*" in
 *"exec -T web cat /data/caddy/pki/authorities/local/root.crt") echo CADDY-CA ;;
+*"exec -T postgres pg_restore --list") head -c 5 >/dev/null ;;
+*"exec -T postgres pg_restore -U "*) cat >/dev/null ;;
 *audit-verify*) echo head-docker ;;
 *"image inspect"*) echo "${IMAGE_VERSION:-}" ;;
 *"network inspect"*) printf "%b" "${NETWORK_MEMBERS:-}" ;;
@@ -312,7 +322,7 @@ func hostTree(t *testing.T, compose, name string) {
 	}
 	writeFile(t, filepath.Join(compose, "..", "upgrade.sh"), string(upgrade))
 	writeScript(t, filepath.Join(compose, "backup.sh"),
-		"[ -z \"${BACKUP_FAILS:-}\" ] && mkdir -p \"$1\" && echo dump >\"$1/database.dump${BACKUP_SEALED:+.age}\"\n")
+		"[ -z \"${BACKUP_FAILS:-}\" ] && mkdir -p \"$1\" && head -c "+strconv.Itoa(len(testDump))+" /dev/zero >\"$1/database.dump${BACKUP_SEALED:+.age}\"\n")
 	writeScript(t, filepath.Join(compose, "secrets.sh"), "mkdir -p \"$1/secrets\" && touch \"$1/secrets/redis_users_acl\"\n")
 	writeFile(t, filepath.Join(compose, "..", name), name)
 }

@@ -414,15 +414,18 @@ rollback() {
 }
 
 # restorable <backup dir>: the backup matches its checksums, its dump
-# decrypts (BACKUP_IDENTITY) and reads to its end as an archive
-# pg_restore takes, and its secrets, where it holds them, decrypt and
-# hold only regular files (backup_secrets_check, compose.sh). Checked
-# before anything is stopped or dropped, so a missing or wrong identity,
-# or a crafted part, leaves the database as it is.
+# decrypts (BACKUP_IDENTITY) and starts as an archive pg_restore takes,
+# and its secrets, where it holds them, decrypt and hold only regular
+# files (backup_secrets_check, compose.sh). Checked before anything is
+# stopped or dropped, so a missing or wrong identity, or a crafted part,
+# leaves the database as it is. From a pipe, pg_restore --list reads
+# only the dump's table of contents; cat reads the rest, so age
+# authenticates the whole file and is not killed by the closed pipe,
+# which pipefail would take for a dump that does not decrypt.
 restorable() {
 	(cd "$1" && sha256sum -c --quiet SHA256SUMS) || { echo "deploy.sh: $1 does not match its SHA256SUMS" >&2; return 1; }
 	compose up -d --wait postgres
-	backup_read "$1" database.dump | compose exec -T postgres pg_restore --list >/dev/null ||
+	backup_read "$1" database.dump | { compose exec -T postgres pg_restore --list >/dev/null && cat >/dev/null; } ||
 		{ echo "deploy.sh: the database of $1 does not decrypt or read (BACKUP_IDENTITY)" >&2; return 1; }
 	[ ! -f "$1/secrets.tar.gz.age" ] || backup_secrets_check "$1" >/dev/null
 }

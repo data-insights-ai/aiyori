@@ -266,7 +266,7 @@ func TestDeployRollbackRestoresTheBackupsSecrets(t *testing.T) {
 			run(t, src, "tar", "-czf", filepath.Join(backup, "deploy.previous.tar.gz"), "deploy")
 			writeFile(t, filepath.Join(backup, "images.env.previous"), imagesEnv("old"))
 			writeFile(t, filepath.Join(backup, "stopped"), "")
-			writeFile(t, filepath.Join(backup, "database.dump"), "dump")
+			writeFile(t, filepath.Join(backup, "database.dump"), testDump)
 			writeFile(t, filepath.Join(backup, "secrets.tar.gz.age"), sealed(secretsArchive(t, map[string]string{"secrets_kek": "old"})))
 			writeFile(t, filepath.Join(backup, "SHA256SUMS"), "")
 			bin := releaseShims(t, t.TempDir(), nil)
