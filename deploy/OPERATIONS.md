@@ -378,6 +378,27 @@ audit`: `audit-verify` against the head the last run kept in
 `.state/audit-head`, keeping the new one ("Audit log"), and records the
 release. `make dev-up` runs the same start (`deploy.sh start`).
 
+**Without the release workflow** (it failed, or Actions cannot run),
+nothing is signed and `deploy.sh release` refuses the version. A
+maintainer then builds the images from the tag for the host's
+architecture and loads them; `deploy.sh start` runs them unverified, so
+only for a release whose workflow is to follow:
+
+```sh
+git checkout vX.Y.Z && make image ARCH=amd64 VERSION=vX.Y.Z   # tags :vX.Y.Z (and :dev-amd64, never :dev)
+docker save aiyori:vX.Y.Z aiyori-web:vX.Y.Z aiyori-postgres:vX.Y.Z | gzip | ssh <host> 'gunzip | docker load'
+deploy/compose/backup.sh <dir>                                 # on the host
+git archive vX.Y.Z deploy | ssh <host> 'cd <checkout> && tar -x'
+```
+
+On the host, point `AIYORI_IMAGE`, `AIYORI_WEB_IMAGE` and
+`AIYORI_POSTGRES_IMAGE` in `deploy/compose/.env` at the `:vX.Y.Z` tags,
+stop the api and the work role first when the release's `STOP` asks for
+it (`deploy/compose/compose stop api work`), run
+`deploy/compose/deploy.sh start`, and write the version into
+`.state/release`. Rerun the workflow once Actions runs, and deploy the
+signed release over it.
+
 When a step after the backup fails, the script rolls back by itself
 ("Roll back") and exits non-zero; the host then runs the release before.
 The script prints no secret: it compares the ACL file by `cksum`.
