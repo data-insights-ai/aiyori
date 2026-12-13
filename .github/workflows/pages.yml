@@ -12,6 +12,8 @@ on:
       - homepage/**
       - docs/**
       - api/**
+      - cmd/aiyori/**
+      - internal/modules/mcp/**
       - deploy/OPERATIONS.md
       - CHANGELOG.md
       - .github/screenshots/**
@@ -20,11 +22,14 @@ on:
       - web/pnpm-lock.yaml
       - web/public/icons/**
       - Makefile
+      - go.sum
   pull_request:
     paths:
       - homepage/**
       - docs/**
       - api/**
+      - cmd/aiyori/**
+      - internal/modules/mcp/**
       - deploy/OPERATIONS.md
       - CHANGELOG.md
       - .github/screenshots/**
@@ -33,6 +38,7 @@ on:
       - web/pnpm-lock.yaml
       - web/public/icons/**
       - Makefile
+      - go.sum
   workflow_dispatch:
 
 permissions:
