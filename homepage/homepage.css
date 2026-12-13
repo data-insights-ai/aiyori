@@ -111,6 +111,12 @@
     font-size: var(--di-font-size-400);
   }
 
+  .links a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--di-control-h-lg);
+  }
+
   .links {
     display: flex;
     flex-wrap: wrap;
@@ -134,7 +140,8 @@
       padding-block: var(--di-space-32) var(--di-space-64);
     }
 
-    .bar-links a {
+    .bar-links a,
+    .links a {
       min-block-size: var(--di-space-48);
     }
 

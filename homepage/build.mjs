@@ -46,7 +46,11 @@ mkdirSync(join(out, 'ui'), { recursive: true });
 writeFileSync(join(out, 'index.html'), html);
 writeFileSync(join(out, 'ui/styles.css'), styles);
 writeFileSync(join(out, 'ui/components.css'), componentStyles);
+// The fonts folder holds their SIL Open Font License texts.
 cpSync(join(ui, 'fonts'), join(out, 'ui/fonts'), { recursive: true });
+// The design system's license asks for a copy to everyone who receives it; .txt, so Pages
+// serves it as text instead of a download.
+copyFileSync(join(ui, '..', '..', 'LICENSE'), join(out, 'ui/LICENSE.txt'));
 for (const file of ['homepage.css', 'theme.js']) copyFileSync(join(here, file), join(out, file));
 cpSync(join(repo, '.github/screenshots'), join(out, 'screenshots'), { recursive: true });
 mkdirSync(join(out, 'icons'), { recursive: true });

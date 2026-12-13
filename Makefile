@@ -485,10 +485,12 @@ docs-preview: ## Serve the built documentation site at http://localhost:4173/doc
 PAGES_BASE ?= /aiyori/
 
 .PHONY: pages pages-check
-pages: web-install docs-check ## Build the public website into build/pages: the homepage, and the handbook under $(PAGES_BASE)docs/; the instances' /docs/ build stays as it is
+pages: web-install docs-check third-party-licenses ## Build the public website into build/pages: the homepage, and the handbook under $(PAGES_BASE)docs/; the instances' /docs/ build stays as it is
 	$(PNPM) exec di-lint-tokens ../homepage
 	rm -rf build/pages
 	$(DOCS_PNPM) build --base $(PAGES_BASE)docs/ --outDir ../build/pages/docs
+	@# As the web image serves it at /docs/ (deploy/web/Dockerfile); .txt, so Pages shows it as text.
+	cp build/THIRD_PARTY_LICENSES build/pages/docs/THIRD_PARTY_LICENSES.txt
 	node homepage/build.mjs build/pages
 
 pages-check: ## The built public website in Chromium: axe, light and dark, desk and phone, nothing loaded from elsewhere; SHOTS=<dir> also saves screenshots

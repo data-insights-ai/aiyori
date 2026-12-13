@@ -3,8 +3,9 @@
 // meets WCAG 2.2 AA as far as axe can tell, at desk and phone width, light
 // and dark, without scrolling sideways; it and the handbook's start page
 // load everything from the site itself (no font, CDN or tracker elsewhere)
-// and nothing they load fails. Playwright and axe are the documentation
-// site's (docs/package.json), so the homepage needs no packages of its own.
+// and nothing they load fails; the license texts it owes are there.
+// Playwright and axe are the documentation site's (docs/package.json), so
+// the homepage needs no packages of its own.
 //
 // Usage: node homepage/check.mjs <out> <base> [<screenshot dir>]
 import { readFile, stat } from 'node:fs/promises';
@@ -30,6 +31,7 @@ const types = {
   '.png': 'image/png',
   '.woff2': 'font/woff2',
   '.json': 'application/json',
+  '.txt': 'text/plain; charset=utf-8',
 };
 
 /** Serves the site as GitHub Pages does: under base, a folder by its index.html, a page without .html. */
@@ -55,6 +57,13 @@ const address = server.address();
 const origin = `http://127.0.0.1:${typeof address === 'object' && address ? address.port : 0}`;
 
 const problems = [];
+
+// The license texts the site owes those who receive what it ships.
+for (const path of ['ui/LICENSE.txt', 'ui/fonts/OFL-IBM-Plex.txt', 'ui/fonts/OFL-Space-Grotesk.txt', 'docs/THIRD_PARTY_LICENSES.txt']) {
+  const response = await fetch(`${origin}${base}${path}`);
+  const text = response.ok ? await response.text() : '';
+  if (text.trim() === '') problems.push(`${path}: missing or empty (${response.status})`);
+}
 const browser = await chromium.launch();
 try {
   for (const colorScheme of ['light', 'dark']) {
