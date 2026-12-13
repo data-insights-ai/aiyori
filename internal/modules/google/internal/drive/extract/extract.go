@@ -142,9 +142,14 @@ func Child(ctx context.Context, args []string, in io.Reader, out io.Writer, maxB
 
 // limitMemory caps the process's data, so a file that grows without end
 // ends the process instead of the host's memory, and offers it first to
-// the out-of-memory killer (Linux; elsewhere the file is missing).
+// the out-of-memory killer (Linux; elsewhere the file is missing). A
+// race build keeps its data unlimited: the detector maps shadow memory
+// beside every heap page, which Linux counts as data, so the limit would
+// end it on its first allocations (ThreadSanitizer's exit status 66).
 func limitMemory() {
 	debug.SetMemoryLimit(MaxMemory / 2)
-	_ = syscall.Setrlimit(syscall.RLIMIT_DATA, &syscall.Rlimit{Cur: MaxMemory, Max: MaxMemory})
+	if !raceBuild {
+		_ = syscall.Setrlimit(syscall.RLIMIT_DATA, &syscall.Rlimit{Cur: MaxMemory, Max: MaxMemory})
+	}
 	_ = os.WriteFile("/proc/self/oom_score_adj", []byte("1000"), 0o600)
 }
