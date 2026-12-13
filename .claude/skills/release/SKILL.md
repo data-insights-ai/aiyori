@@ -53,7 +53,11 @@ agent never starts one on its own.
    newer base digest); only a third-party finding without an upstream
    fix goes into the image's `grype.yaml`, with a reason and a date at
    most a month ahead. Then release the fixed commit as the next version
-   (step 1).
+   (step 1). The cosign a host verifies with is pinned with its sha256
+   sums in `deploy/OPERATIONS.md` ("Deploy a release") and
+   `docs/tutorials/install-on-a-server.md`; when a cosign release fixes
+   verification or a security issue, move both pins together (the sums
+   from that release's `cosign_checksums.txt`, once it is 7 days old).
 5. **Deploy.** On a Compose host: `deploy/compose/deploy.sh release
    vX.Y.Z` (verifies the workflow's signatures, stops the release before
    when `upgrade.env` says so, backs up, unpacks `deploy/`, starts,

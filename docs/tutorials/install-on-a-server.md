@@ -34,21 +34,29 @@ it for others needs a commercial license (`LICENSE`).
   an address bites, set `GH_TOKEN` to a fine-grained token with
   read-only access to public repositories. age encrypts the backups.
   cosign must be v3 or later: cosign 2, such as Debian's package, finds
-  no signature on the release's images. Install the binary of a sigstore
-  release, checked against its checksums (below).
+  no signature on the release's images. Install the binary of the
+  pinned sigstore release (below).
 - `curl`, `tar` and `openssl`, which most distributions have.
 
-Install cosign v3 from its latest release:
+Install cosign v3, checked against the checksums pinned here; they
+come with this repository's signed `deploy/` bundle and its handbook:
 
 ```sh
-version=$(curl -fsS https://api.github.com/repos/sigstore/cosign/releases/latest | jq -r .tag_name)
-case $(uname -m) in x86_64) arch=amd64 ;; aarch64) arch=arm64 ;; esac
-release=https://github.com/sigstore/cosign/releases/download/$version
-curl -fsSLO "$release/cosign-linux-$arch" -O "$release/cosign_checksums.txt"
-grep " cosign-linux-$arch\$" cosign_checksums.txt | sha256sum -c -
-sudo install -m 0755 "cosign-linux-$arch" /usr/local/bin/cosign
-rm "cosign-linux-$arch" cosign_checksums.txt
-cosign version   # GitVersion: v3.x.y
+(
+  set -eu
+  version=v3.1.6
+  case $(uname -m) in
+  x86_64) arch=amd64 sum=318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6 ;;
+  aarch64) arch=arm64 sum=bbb2ebc765f483cf9fac42da8763dddc2b55b350ee12ea0c44a520a6d6d52334 ;;
+  *) echo "unsupported $(uname -m)" >&2; exit 1 ;;
+  esac
+  curl -fsSLO --proto =https --proto-redir =https \
+    "https://github.com/sigstore/cosign/releases/download/$version/cosign-linux-$arch"
+  echo "$sum  cosign-linux-$arch" | sha256sum -c -
+  sudo install -m 0755 "cosign-linux-$arch" /usr/local/bin/cosign
+  rm "cosign-linux-$arch"
+)
+cosign version   # GitVersion: v3.1.6
 ```
 
 ## 1. Choose the release

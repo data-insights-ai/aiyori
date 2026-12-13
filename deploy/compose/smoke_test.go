@@ -169,3 +169,24 @@ func TestDeploySmokeFailsAtOnceWhenTheAPIFails(t *testing.T) {
 		t.Errorf("smoke waited %q after a failure that is not the certificate's", got)
 	}
 }
+
+// A wait that is not a whole number of seconds is refused before any
+// check: it could otherwise pass for an endless wait or none.
+func TestDeploySmokeRefusesAWaitThatIsNoNumber(t *testing.T) {
+	for _, setting := range []string{"SMOKE_TLS_WAIT=1m", "SMOKE_SCRAPE_WAIT=-5"} {
+		t.Run(setting, func(t *testing.T) {
+			host := smokeHost(t)
+			log := filepath.Join(t.TempDir(), "curl.log")
+			cmd := exec.CommandContext(t.Context(), filepath.Join(host, "deploy.sh"), "smoke")
+			cmd.Env = append(hostEnv(releaseShims(t, "", nil)), setting, "CURL_LOG="+log)
+			out, err := cmd.CombinedOutput()
+			if err == nil || !strings.Contains(string(out), "must be a whole number of seconds") {
+				t.Errorf("smoke with %s: %v\n%s; want a refusal", setting, err, out)
+			}
+			calls, err := os.ReadFile(log)
+			if err == nil {
+				t.Errorf("smoke with %s called curl first:\n%s", setting, calls)
+			}
+		})
+	}
+}

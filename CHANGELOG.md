@@ -11,6 +11,19 @@ first release they are the whole section.
 
 ## [Unreleased]
 
+### Upgrade
+
+- `deploy.sh verify` (and with it `release` and `install`) now needs
+  cosign v3 or later; install the pinned release binary
+  (deploy/OPERATIONS.md, Deploy a release) in place of a distribution's
+  cosign 2.
+- If the first release with this fix fails on a host, its automatic
+  rollback runs the previous release's smoke test, which does not yet
+  wait for a trusted certificate. Behind Traefik it may then report
+  "the rollback failed too" while the stack runs. Run
+  `deploy/compose/deploy.sh smoke` by hand a few seconds later. If it
+  passes, the previous release runs.
+
 ## [0.4.1] - 2026-12-13
 
 The first public release. Aiyori is a team chat in which people and AI

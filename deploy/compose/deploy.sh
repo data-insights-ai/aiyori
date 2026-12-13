@@ -526,21 +526,25 @@ smoke() {
 # exit codes 35 and 60) is retried every 2 seconds for up to
 # SMOKE_TLS_WAIT seconds (default 60; install's 300, which covers a
 # first issuance and a retry of it); any other failure fails at once,
-# and a certificate still missing or untrusted then fails too.
+# and a certificate still missing or untrusted then fails too. The wait
+# ends by the clock as well as by its count of pauses, and each call
+# gives up after 10 seconds (a timeout fails at once), so a stalled
+# connection cannot stretch it.
 trusted() {
-	local url=$1 waited=0 rc err tls
+	local url=$1 wait=${SMOKE_TLS_WAIT:-60} waited=0 deadline rc err tls
 	shift
+	deadline=$((SECONDS + wait))
 	while :; do
 		rc=0
-		err=$("$@" --output /dev/null "$url/api/v1/health" 2>&1) || rc=$?
+		err=$("$@" --connect-timeout 5 --max-time 10 --output /dev/null "$url/api/v1/health" 2>&1) || rc=$?
 		[ "$rc" -ne 0 ] || return 0
 		case $rc in 35 | 60) tls=1 ;; *) tls= ;; esac
-		if [ -z "$tls" ] || ! [ "$waited" -lt "${SMOKE_TLS_WAIT:-60}" ]; then
+		if [ -z "$tls" ] || [ "$waited" -ge "$wait" ] || [ "$SECONDS" -ge "$deadline" ]; then
 			printf '%s\n' "$err" >&2
-			[ -z "$tls" ] || echo "deploy.sh: $url presents no trusted certificate after ${SMOKE_TLS_WAIT:-60}s" >&2
+			[ -z "$tls" ] || echo "deploy.sh: $url presents no trusted certificate after ${wait}s" >&2
 			exit 1
 		fi
-		[ "$waited" -gt 0 ] || echo "deploy.sh: waiting up to ${SMOKE_TLS_WAIT:-60}s for a trusted certificate at $url" >&2
+		[ "$waited" -gt 0 ] || echo "deploy.sh: waiting up to ${wait}s for a trusted certificate at $url" >&2
 		sleep 2
 		waited=$((waited + 2))
 	done
@@ -578,9 +582,21 @@ prom() {
 	"${promtool[@]}" query instant http://127.0.0.1:9090 "$1"
 }
 
+# waits: the smoke test's waits are whole seconds, checked before any
+# command changes anything, so a typo cannot pass for an endless wait or
+# none.
+waits() {
+	local name
+	for name in SMOKE_TLS_WAIT SMOKE_SCRAPE_WAIT; do
+		[[ ${!name:-0} =~ ^[0-9]+$ ]] ||
+			{ echo "deploy.sh: $name must be a whole number of seconds, not '${!name}'" >&2; exit 2; }
+	done
+}
+
 # main is read whole before it runs: release and rollback replace this
 # file while it runs, and bash reads a script as it goes.
 main() {
+	waits
 	case "${1:-}" in
 	install) install "${2:-}" ;;
 	start) start ;;

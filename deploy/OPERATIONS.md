@@ -324,29 +324,37 @@ signatures as OCI referrers in Sigstore's bundle format; cosign 2, such
 as Debian's package (2.5.0, which calls itself `devel`), finds none
 there and answers "no signatures found", so `deploy.sh verify` refuses
 any cosign that does not name a version v3 or later. Install the binary
-of a sigstore release, checked against the release's checksums, instead
-of the distribution's package:
+of the sigstore release pinned here instead of the distribution's
+package; its checksums come with this repository's signed `deploy/`
+bundle, so a download changed on GitHub does not pass:
 
 ```sh
-version=$(curl -fsS https://api.github.com/repos/sigstore/cosign/releases/latest | jq -r .tag_name)
-case $(uname -m) in x86_64) arch=amd64 ;; aarch64) arch=arm64 ;; esac
-release=https://github.com/sigstore/cosign/releases/download/$version
-curl -fsSLO "$release/cosign-linux-$arch" -O "$release/cosign_checksums.txt"
-grep " cosign-linux-$arch\$" cosign_checksums.txt | sha256sum -c -
-sudo install -m 0755 "cosign-linux-$arch" /usr/local/bin/cosign
-rm "cosign-linux-$arch" cosign_checksums.txt
-cosign version   # GitVersion: v3.x.y
+(
+  set -eu
+  version=v3.1.6
+  case $(uname -m) in
+  x86_64) arch=amd64 sum=318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6 ;;
+  aarch64) arch=arm64 sum=bbb2ebc765f483cf9fac42da8763dddc2b55b350ee12ea0c44a520a6d6d52334 ;;
+  *) echo "unsupported $(uname -m)" >&2; exit 1 ;;
+  esac
+  curl -fsSLO --proto =https --proto-redir =https \
+    "https://github.com/sigstore/cosign/releases/download/$version/cosign-linux-$arch"
+  echo "$sum  cosign-linux-$arch" | sha256sum -c -
+  sudo install -m 0755 "cosign-linux-$arch" /usr/local/bin/cosign
+  rm "cosign-linux-$arch"
+)
+cosign version   # GitVersion: v3.1.6
 ```
 
-The host needs no git checkout, its `deploy/` comes from the release bundles, and
-no GitHub account: it reads the public repository and releases without
-one. Never sign in on a host with `gh auth login` or an admin's token;
-whoever takes the host would hold it. Only if GitHub's limit of 60
-requests an hour for an address bites, export `GH_TOKEN` as a
-fine-grained token with read-only access to public repositories. A new
-host takes its first release with `deploy/compose/deploy.sh install
-vX.Y.Z` instead, which does the same without a backup and refuses a host
-that has secrets
+The host needs no git checkout, its `deploy/` comes from the release
+bundles, and no GitHub account: it reads the public repository and
+releases without one. Never sign in on a host with `gh auth login` or
+an admin's token; whoever takes the host would hold it. Only if
+GitHub's limit of 60 requests an hour for an address bites, export
+`GH_TOKEN` as a fine-grained token with read-only access to public
+repositories. A new host takes its first release with
+`deploy/compose/deploy.sh install vX.Y.Z` instead, which does the same
+without a backup and refuses a host that has secrets
 ([Install Aiyori on a server](../docs/tutorials/install-on-a-server.md)).
 
 ```sh
@@ -397,12 +405,13 @@ certificate until its Docker provider has seen the new web container
 healthy, a few seconds after `up --wait` returns, and a new host has no
 certificate until Let's Encrypt issued its first, which with a retry
 can take minutes. Any other failure fails at once; no call skips the
-certificate check. Once Prometheus has
-scraped every target after that, it fails if one is down (`up == 0`,
-asked with `promtool` in the Prometheus container, waiting up to
-`SMOKE_SCRAPE_WAIT` seconds, default 120): an exporter that restarts in
-a loop counts as started for `up --wait`. It ends with `deploy.sh
-audit`: `audit-verify` against the head the last run kept in
+certificate check. Once Prometheus has scraped every target after that,
+it fails if one is down (`up == 0`, asked with `promtool` in the
+Prometheus container, waiting up to `SMOKE_SCRAPE_WAIT` seconds, default
+120): an exporter that restarts in a loop counts as started for
+`up --wait`. Both waits are whole seconds; `deploy.sh` refuses any
+other value before it does anything. It ends with `deploy.sh audit`:
+`audit-verify` against the head the last run kept in
 `.state/audit-head`, keeping the new one ("Audit log"), and records the
 release. `make dev-up` runs the same start (`deploy.sh start`).
 
