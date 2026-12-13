@@ -393,8 +393,12 @@ by hand; `<root>` is the host's directory that holds `deploy/`:
    ```
 2. Check the release's `deploy/upgrade.env` (`git show vX.Y.Z:deploy/upgrade.env`):
    the host's `.state/release` is at least its `FROM`. When it is older
-   than its `STOP`, stop the api and the work role
-   (`deploy/compose/compose stop api work`) before the backup.
+   than its `STOP`, or the host has no `.state/release`, stop the api
+   and the work role (`deploy/compose/compose stop api work`) before
+   the backup; a failure then restores the backup's database, so have
+   the age identity at hand and, after the backup, check that it
+   restores (`BACKUP_IDENTITY=<file>`, "Backup and restore"). If it
+   does not, start the two roles again and stop there.
    On the host, in `<root>`: `deploy/compose/backup.sh <dir>`, then
    keep what "Roll back" reads: the image lines of
    `deploy/compose/.env` in `<dir>/images.env.previous`,
@@ -406,7 +410,8 @@ by hand; `<root>` is the host's directory that holds `deploy/`:
    in `deploy/compose/.env` at the `:vX.Y.Z` tags, and run
    `deploy/compose/deploy.sh start`, then `deploy.sh smoke` and
    `deploy.sh audit`; only when all pass, write `vX.Y.Z` into
-   `.state/release`.
+   `.state/release`. Nothing here rolls back by itself: when one fails,
+   run `deploy/compose/deploy.sh rollback <dir>` ("Roll back").
 
 When a step after the backup fails, the script rolls back by itself
 ("Roll back") and exits non-zero; the host then runs the release before.
