@@ -1,3 +1,7 @@
+# The prefixes make its commits valid Conventional Commits (build(deps),
+# build(deps-dev), ci); make lint-commits exempts Dependabot's commits with
+# these subjects from the sign-off (CONTRIBUTING.md, Sign-off and
+# Contributor License Agreement).
 # Version updates wait 7 days after a release (AGENTS.md, Dependencies);
 # our own libraries come at once. Security updates ignore the cooldown and
 # come at once; check their diff and publisher before merging.
@@ -12,17 +16,30 @@ updates:
     groups:
       go:
         update-types: [minor, patch]
-    commit-message: { prefix: "deps" }
+    commit-message: { prefix: "build", include: scope }
 
   - package-ecosystem: npm # the pnpm-lock.yaml of the web app, the documentation site and Squawk; corepack's package-lock.json
     directories: ["/web", "/docs", "/tools/squawk", "/tools/corepack"]
+    # @types/node goes up to the Node.js 26 LTS of .node-version, not
+    # beyond: types of a newer Node.js describe APIs the
+    # runtime lacks. Raise the bound with the next LTS.
+    # lucide-react and @tanstack/react-virtual are pinned by the design
+    # system (@data-insights-ai/ui) and move with it, or both copies are
+    # bundled. An ignore also stops Dependabot's security pull requests
+    # for them (GitHub, Troubleshooting Dependabot errors); their alerts
+    # still appear and are fixed through the design system.
+    ignore:
+      - dependency-name: "@types/node"
+        versions: [">= 27"]
+      - dependency-name: "lucide-react"
+      - dependency-name: "@tanstack/react-virtual"
     schedule: { interval: weekly, day: monday }
     cooldown:
       default-days: 7
     groups:
       web:
         update-types: [minor, patch]
-    commit-message: { prefix: "deps" }
+    commit-message: { prefix: "build", include: scope }
 
   - package-ecosystem: github-actions
     directory: "/"
@@ -39,11 +56,11 @@ updates:
     schedule: { interval: weekly, day: monday }
     cooldown:
       default-days: 7
-    commit-message: { prefix: "deps" }
+    commit-message: { prefix: "build", include: scope }
 
   - package-ecosystem: docker-compose
     directory: "/deploy/compose"
     schedule: { interval: weekly, day: monday }
     cooldown:
       default-days: 7
-    commit-message: { prefix: "deps" }
+    commit-message: { prefix: "build", include: scope }
