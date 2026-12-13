@@ -250,9 +250,18 @@ GO_COVER = $(if $(COVER),-coverprofile=$(COVER))
 # a busy machine makes it slower, never red (AGENTS.md, tests).
 GO_HANG := 10m
 
+# Packages whose whole-program analyses build only without -race
+# (//go:build !race): the detector checks none of their code and makes
+# them five times slower and three times larger, past a CI runner's memory.
+# They run after the race suite, alone.
+GO_NORACE := ./internal/app/auditing
+# GO_NORACE_IN are those of them that PKG (default ./...) covers.
+GO_NORACE_IN = $(filter $(patsubst %/...,%/%,$(or $(PKG),./...)),$(GO_NORACE))
+
 .PHONY: test
 test: web-install ## Unit tests and repository checks (no Docker) [COVER=profile]
 	go test -race -timeout $(GO_HANG) $(GO_COVER) ./...
+	go test -timeout $(GO_HANG) $(GO_NORACE)
 	$(PNPM) test
 
 .PHONY: check test-go test-web e2e
@@ -261,6 +270,7 @@ check: web-install ## The quick loop: lint and unit tests of what changed agains
 
 test-go: ## Go unit tests, all or one package: make test-go [PKG=./internal/chat/...] [RUN=TestName]
 	go test -race -timeout $(GO_HANG) $(or $(PKG),./...) $(if $(RUN),-run '$(RUN)')
+	$(if $(GO_NORACE_IN),go test -timeout $(GO_HANG) $(GO_NORACE_IN) $(if $(RUN),-run '$(RUN)'))
 
 test-web: web-install ## Vitest of some files or folders: make test-web FILES=src/features/chat
 	$(PNPM) exec vitest run $(FILES)

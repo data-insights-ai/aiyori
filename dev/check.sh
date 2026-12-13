@@ -72,6 +72,10 @@ if [ -n "${go_pkgs// /}" ]; then
 	extra=$(sed -n 's/^GOLANGCI_EXTRA := //p' Makefile)
 	go tool -modfile=tools/lint/go.mod golangci-lint run --allow-parallel-runners --enable "$extra" --build-tags integration $go_pkgs
 	go test -race -timeout "$(sed -n 's/^GO_HANG := //p' Makefile)" $go_pkgs
+	# GO_NORACE (Makefile) build their whole-program analyses only without -race.
+	for p in $(sed -n 's/^GO_NORACE := //p' Makefile); do
+		case " $go_pkgs " in *" ./... "* | *" $p "*) go test -timeout "$(sed -n 's/^GO_HANG := //p' Makefile)" "$p" ;; esac
+	done
 fi
 if [ -n "$web_files" ]; then
 	echo "== web:$web_files"

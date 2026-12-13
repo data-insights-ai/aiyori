@@ -16,12 +16,16 @@ on every change; the slow ones run before every release.
 Unit tests need no Docker and no network. A Go service is tested through
 a harness with fakes for its ports: a store, a clock, another module's
 service. Tests are named after the behaviour they show
-(`TestAReminderFallsDueOnceAndIsSnoozedOrDone`) and run with `-race`.
-They wait for events, never for time: no sleeps, and the code's own
-timeouts come from configuration or a clock the test moves. A deadline
-in a test only catches a hang, far beyond any load: the Go packages'
-ten minutes (`GO_HANG` in the Makefile), Vitest's two minutes per test,
-a minute for a wait inside one. A test passes or fails the same on an
+(`TestAReminderFallsDueOnceAndIsSnoozedOrDone`) and run with `-race`,
+except a whole-program analysis, which runs none of the code it checks:
+its file builds only without `-race` (`//go:build !race`), its package
+is in `GO_NORACE` (Makefile), and `make test` runs it once more without
+the detector, which would make it five times slower and three times
+larger, past a CI runner's memory. They wait for events, never for
+time: no sleeps, and the code's own timeouts come from configuration or
+a clock the test moves. A deadline in a test only catches a hang, far
+beyond any load: the Go packages' ten minutes (`GO_HANG` in the
+Makefile), Vitest's two minutes per test, a minute for a wait inside one. A test passes or fails the same on an
 idle machine and on a busy one; only its time differs. The
 web app's tests run in Vitest against the feature's mocks, the same ones
 `make dev` serves.

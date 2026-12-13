@@ -1,5 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
+// The analysis below loads, builds and walks the whole program. The race
+// detector checks none of it and makes it five times slower and three
+// times larger (11 GB), past a CI runner's memory; make test runs this
+// package once more without -race (GO_NORACE in the Makefile).
+
+//go:build !race
+
 package auditing
 
 import (
