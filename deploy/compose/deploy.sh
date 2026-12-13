@@ -582,14 +582,14 @@ prom() {
 	"${promtool[@]}" query instant http://127.0.0.1:9090 "$1"
 }
 
-# waits: the smoke test's waits are whole seconds, checked before any
-# command changes anything, so a typo cannot pass for an endless wait or
-# none.
+# waits: the smoke test's waits are whole seconds up to a day, without a
+# leading zero (bash reads 08 as octal), checked before any command
+# changes anything, so a typo cannot pass for an endless wait or none.
 waits() {
 	local name
 	for name in SMOKE_TLS_WAIT SMOKE_SCRAPE_WAIT; do
-		[[ ${!name:-0} =~ ^[0-9]+$ ]] ||
-			{ echo "deploy.sh: $name must be a whole number of seconds, not '${!name}'" >&2; exit 2; }
+		[[ ${!name:-0} =~ ^(0|[1-9][0-9]{0,4})$ ]] && [ "${!name:-0}" -le 86400 ] ||
+			{ echo "deploy.sh: $name must be whole seconds from 0 to 86400, not '${!name}'" >&2; exit 2; }
 	done
 }
 

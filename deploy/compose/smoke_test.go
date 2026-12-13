@@ -170,17 +170,19 @@ func TestDeploySmokeFailsAtOnceWhenTheAPIFails(t *testing.T) {
 	}
 }
 
-// A wait that is not a whole number of seconds is refused before any
-// check: it could otherwise pass for an endless wait or none.
+// A wait that is not whole seconds up to a day is refused before any
+// check: it could otherwise pass for an endless wait or none, and bash
+// would read a leading zero as octal.
 func TestDeploySmokeRefusesAWaitThatIsNoNumber(t *testing.T) {
-	for _, setting := range []string{"SMOKE_TLS_WAIT=1m", "SMOKE_SCRAPE_WAIT=-5"} {
+	for _, setting := range []string{"SMOKE_TLS_WAIT=1m", "SMOKE_SCRAPE_WAIT=-5",
+		"SMOKE_TLS_WAIT=08", "SMOKE_TLS_WAIT=99999", "SMOKE_TLS_WAIT=123456789012345678901"} {
 		t.Run(setting, func(t *testing.T) {
 			host := smokeHost(t)
 			log := filepath.Join(t.TempDir(), "curl.log")
 			cmd := exec.CommandContext(t.Context(), filepath.Join(host, "deploy.sh"), "smoke")
 			cmd.Env = append(hostEnv(releaseShims(t, "", nil)), setting, "CURL_LOG="+log)
 			out, err := cmd.CombinedOutput()
-			if err == nil || !strings.Contains(string(out), "must be a whole number of seconds") {
+			if err == nil || !strings.Contains(string(out), "must be whole seconds from 0 to 86400") {
 				t.Errorf("smoke with %s: %v\n%s; want a refusal", setting, err, out)
 			}
 			calls, err := os.ReadFile(log)
