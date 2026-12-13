@@ -7,18 +7,18 @@
 # for 90 days: check upstream, update the pin in every file or keep it,
 # and set reviewed to today.
 pins:
-  - pin: opensandbox/execd:release-1.2.1@sha256:6b12d17844ac7167271488302c71934e47f76abb9ddab19ec8529bd1c1c56b23
+  - pin: opensandbox/execd:release-1.3.0@sha256:98b148fd299dd1b806692a9fcedc489e6ce1eaf69bf6e55d41b79cf4f6a52167
     files: [deploy/compose/compose.yaml, deploy/compose/opensandbox/server.toml, deploy/kubernetes/base/opensandbox/server.toml, deploy/kubernetes/sandbox/namespaces/policy.yaml]
-    reviewed: 2026-12-10
+    reviewed: 2026-12-13
   - pin: python:3.13.17-slim-trixie@sha256:d98cc29d3266e535dd9da1099688d9cb3ca4753813571e071763d17725460962
     files: [deploy/compose/compose.yaml, deploy/kubernetes/sandbox-smoke.sh, deploy/kubernetes/sandbox/namespaces/policy.yaml, internal/modules/assistant/wire/sandbox.go]
     reviewed: 2026-12-10
   - pin: mcr.microsoft.com/playwright/mcp:v0.0.86@sha256:2dfc17e08e8db54678ec965ce9ffb4100be0aa68135774d761bac9035ceb6668
     files: [deploy/compose/compose.yaml, deploy/kubernetes/sandbox/namespaces/policy.yaml, internal/modules/assistant/wire/sandbox.go]
     reviewed: 2026-12-10
-  - pin: opensandbox/controller:release-1.2.1@sha256:cf44111b69920f711a245f8a7dea6be1709e2a135d0aa8be151978571e1b915f
+  - pin: opensandbox/controller:release-1.3.0@sha256:753d4a56ea4efe632dcbcc0efc27658ec351014b852a797b16e1e653dd9f9048
     files: [deploy/kubernetes/sandbox/namespaces/controller.yaml]
-    reviewed: 2026-12-10
+    reviewed: 2026-12-13
   - pin: PGVECTOR=0.8.7
     files: [deploy/postgres/Dockerfile]
     reviewed: 2026-12-10

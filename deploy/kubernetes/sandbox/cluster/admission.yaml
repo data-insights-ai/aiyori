@@ -4,7 +4,7 @@
 # 0034): they act on each namespace labeled aiyori.io/sandboxes and take
 # their values from the ConfigMap sandbox-policy in that namespace
 # (../policy.yaml), so each instance allows its own release's images.
-# OpenSandbox 1.2.1 gives its execd installer and its sandbox container
+# OpenSandbox 1.3.0 gives its execd installer and its sandbox container
 # no securityContext, its pod none, and its binaries' emptyDir no size,
 # and takes none of them from its template. This fills in what a pod
 # leaves out, as a Compose sandbox runs: as nobody (execd then runs a
