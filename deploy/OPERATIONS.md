@@ -318,8 +318,27 @@ is Write, which get no bypass). The check names are the jobs of
 public repository or a paid plan; on a private repository without one
 both calls answer 403.
 
-Run it on the host with `curl`, `jq` and `cosign` installed. The host
-needs no git checkout, its `deploy/` comes from the release bundles, and
+Run it on the host with `curl`, `jq` and cosign v3 or later installed.
+The release workflow signs with cosign v3, which stores the images'
+signatures as OCI referrers in Sigstore's bundle format; cosign 2, such
+as Debian's package (2.5.0, which calls itself `devel`), finds none
+there and answers "no signatures found", so `deploy.sh verify` refuses
+any cosign that does not name a version v3 or later. Install the binary
+of a sigstore release, checked against the release's checksums, instead
+of the distribution's package:
+
+```sh
+version=$(curl -fsS https://api.github.com/repos/sigstore/cosign/releases/latest | jq -r .tag_name)
+case $(uname -m) in x86_64) arch=amd64 ;; aarch64) arch=arm64 ;; esac
+release=https://github.com/sigstore/cosign/releases/download/$version
+curl -fsSLO "$release/cosign-linux-$arch" -O "$release/cosign_checksums.txt"
+grep " cosign-linux-$arch\$" cosign_checksums.txt | sha256sum -c -
+sudo install -m 0755 "cosign-linux-$arch" /usr/local/bin/cosign
+rm "cosign-linux-$arch" cosign_checksums.txt
+cosign version   # GitVersion: v3.x.y
+```
+
+The host needs no git checkout, its `deploy/` comes from the release bundles, and
 no GitHub account: it reads the public repository and releases without
 one. Never sign in on a host with `gh auth login` or an admin's token;
 whoever takes the host would hold it. Only if GitHub's limit of 60

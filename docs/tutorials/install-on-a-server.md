@@ -33,7 +33,23 @@ it for others needs a commercial license (`LICENSE`).
   or anyone's token. Only if GitHub's limit of 60 requests an hour for
   an address bites, set `GH_TOKEN` to a fine-grained token with
   read-only access to public repositories. age encrypts the backups.
+  cosign must be v3 or later: cosign 2, such as Debian's package, finds
+  no signature on the release's images. Install the binary of a sigstore
+  release, checked against its checksums (below).
 - `curl`, `tar` and `openssl`, which most distributions have.
+
+Install cosign v3 from its latest release:
+
+```sh
+version=$(curl -fsS https://api.github.com/repos/sigstore/cosign/releases/latest | jq -r .tag_name)
+case $(uname -m) in x86_64) arch=amd64 ;; aarch64) arch=arm64 ;; esac
+release=https://github.com/sigstore/cosign/releases/download/$version
+curl -fsSLO "$release/cosign-linux-$arch" -O "$release/cosign_checksums.txt"
+grep " cosign-linux-$arch\$" cosign_checksums.txt | sha256sum -c -
+sudo install -m 0755 "cosign-linux-$arch" /usr/local/bin/cosign
+rm "cosign-linux-$arch" cosign_checksums.txt
+cosign version   # GitVersion: v3.x.y
+```
 
 ## 1. Choose the release
 

@@ -185,12 +185,13 @@ on_main() {
 # a push of exactly this tag and exactly that commit: a workflow changed
 # on another commit, or a tag moved after signing, does not pass. Then
 # images.env into dir/images.checked, and the images' and SBOMs'
-# signatures under the same pins. It needs curl, jq and cosign, no
-# checkout and no GitHub account.
+# signatures under the same pins. It needs curl, jq and cosign v3 or
+# later (cosign_v3), no checkout and no GitHub account.
 verify() {
 	local tag=$1 dir=$2 identity bundle sha file image line
 	valid_tag "$tag" || { echo "usage: deploy.sh verify vX.Y.Z <empty directory>" >&2; exit 2; }
 	[ -n "$dir" ] && [ -d "$dir" ] && [ -z "$(ls -A "$dir")" ] || { echo "deploy.sh: verify needs an empty directory, not '$dir'" >&2; exit 2; }
+	cosign_v3
 	sha=$(tag_commit "$tag") || { echo "deploy.sh: no tag $tag in $repository" >&2; exit 1; }
 	on_main "$sha" || { echo "deploy.sh: $tag ($sha) is not on main" >&2; exit 1; }
 	identity="https://github.com/$repository/.github/workflows/release.yml@refs/tags/$tag"
@@ -218,6 +219,20 @@ verify() {
 		cosign verify-attestation --type spdxjson "${pinned[@]}" "$image" >/dev/null
 	done <"$dir/images.checked"
 	echo "verified: $tag ($sha); images in $dir/images.checked, deploy/ in $dir/$bundle"
+}
+
+# cosign_v3: the release workflow signs with cosign v3, which keeps an
+# image's signatures and attestations as OCI referrers in Sigstore's
+# bundle format. cosign 2 looks only where it put them itself and
+# answers "no signatures found", and a distribution's build (Debian's
+# 2.5.0) names itself "devel", so only a release version v3 or later
+# passes: the binary of the sigstore release (deploy/OPERATIONS.md,
+# Deploy a release).
+cosign_v3() {
+	local version
+	version=$(cosign version 2>&1 | sed -n 's/^[[:space:]]*GitVersion:[[:space:]]*//p') || true
+	[[ $version =~ ^v([0-9]+)\.[0-9]+\.[0-9]+ ]] && [ "${BASH_REMATCH[1]}" -ge 3 ] ||
+		{ echo "deploy.sh: verify needs cosign v3 or later, not '${version:-no cosign}': install cosign-linux-<arch> of a sigstore/cosign release, checked against its cosign_checksums.txt (deploy/OPERATIONS.md, Deploy a release)" >&2; exit 1; }
 }
 
 # unpack <archive>: a deploy/ tree over the host's. It takes only regular

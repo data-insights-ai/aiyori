@@ -93,3 +93,23 @@ func TestDeployVerifyRefusesBeforeTheNetwork(t *testing.T) {
 		})
 	}
 }
+
+// deploy.sh verify needs cosign v3 or later: cosign 2 finds no signature
+// the release workflow's cosign v3 stored, and a distribution's build
+// names no version. It refuses those before it asks the network.
+func TestDeployVerifyNeedsCosignV3(t *testing.T) {
+	for version, ok := range map[string]bool{
+		"v3.0.2": true, "v3.1.0-rc.1": true, "v10.0.0": true,
+		"v2.5.0": false, "2.5.0": false, "devel": false, "": false, "vx.0.0": false,
+	} {
+		t.Run(version, func(t *testing.T) {
+			cmd := exec.CommandContext(t.Context(), "./deploy.sh", "verify", "v1.0.0", t.TempDir())
+			cmd.Env = append(hostEnv(releaseShims(t, "", nil)), "COSIGN_VERSION="+version)
+			out, _ := cmd.CombinedOutput()
+			refused := strings.Contains(string(out), "verify needs cosign v3 or later")
+			if refused == ok {
+				t.Errorf("cosign %q: refused %v, want %v:\n%s", version, refused, !ok, out)
+			}
+		})
+	}
+}

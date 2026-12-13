@@ -157,8 +157,9 @@ func withFile(files map[string]string, name, content string) map[string]string {
 	return files
 }
 
-// releaseShims are the tools a host has: cosign, accepting a blob whose
-// bundle holds the certificate asked for and every image; openssl for
+// releaseShims are the tools a host has: cosign, naming itself
+// COSIGN_VERSION (v3.0.2 when unset) and accepting a blob whose bundle
+// holds the certificate asked for and every image; openssl for
 // secrets.sh; curl, answering GitHub's API about the tags and main of
 // the git repository origin, serving each tag's assets and, for the smoke
 // test, failing the certificate check as often as the file TLS_FAILS
@@ -183,7 +184,8 @@ func releaseShims(t *testing.T, origin string, releases map[string]map[string]st
 		}
 	}
 	bin := t.TempDir()
-	writeScript(t, filepath.Join(bin, "cosign"), `[ "$1" = verify-blob ] || exit 0
+	writeScript(t, filepath.Join(bin, "cosign"), `[ "$1" != version ] || { echo "GitVersion:    ${COSIGN_VERSION-v3.0.2}"; exit; }
+[ "$1" = verify-blob ] || exit 0
 while [ $# -gt 1 ]; do
 	case $1 in
 	--bundle) b=$2 ;; --certificate-identity) i=$2 ;; --certificate-oidc-issuer) o=$2 ;;
