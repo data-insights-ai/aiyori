@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist';
+import type { PDFDocumentProxy } from 'pdfjs-dist';
 
 /** Where the build serves pdf.js's data from the app's origin
  * (web/vite/pdfAssets.ts). */
@@ -17,6 +17,16 @@ const maxPixels = 2 ** 23;
  * many images on one page together can still be more. */
 const maxImagePixels = 2 ** 26;
 
+/** What the viewer uses of an open PDF. */
+export type PdfDocument = Pick<PDFDocumentProxy, 'numPages' | 'getPage'>;
+
+/** What the viewer uses of a PDF while it opens: the document, or how
+ * to stop opening it. */
+export interface PdfOpening {
+  promise: Promise<PdfDocument>;
+  destroy: () => Promise<void>;
+}
+
 /** Why a PDF did not open. */
 export type PdfFailure = 'password' | 'broken';
 
@@ -28,7 +38,7 @@ export type PdfFailure = 'password' | 'broken';
  * a link in the PDF goes nowhere. The page's policy allows no
  * WebAssembly; the image decoders run as JavaScript. The bytes are
  * handed to pdf.js's worker and gone from here after. */
-export async function loadPdf(bytes: Uint8Array): Promise<PDFDocumentLoadingTask> {
+export async function loadPdf(bytes: Uint8Array): Promise<PdfOpening> {
   const [pdfjs, worker] = await Promise.all([
     import('pdfjs-dist'),
     import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
@@ -56,7 +66,7 @@ export function pdfFailure(error: unknown): PdfFailure {
 /** Draws one page (from 1) on the canvas, as large as the window at twice
  * its density for zooming, within maxPixels. It returns how to stop. */
 export function renderPage(
-  doc: PDFDocumentProxy,
+  doc: PdfDocument,
   number: number,
   canvas: HTMLCanvasElement,
   onFailed: () => void,

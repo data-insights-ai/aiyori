@@ -1,12 +1,18 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { Button } from '@data-insights-ai/ui';
 import { Download } from 'lucide-react';
-import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ZoomDialog } from '../Lightbox';
-import { loadPdf, type PdfFailure, pdfFailure, renderPage } from './document';
+import {
+  loadPdf,
+  type PdfDocument,
+  type PdfFailure,
+  pdfFailure,
+  type PdfOpening,
+  renderPage,
+} from './document';
 import './pdf.css';
 import '../files.css';
 
@@ -14,9 +20,7 @@ import '../files.css';
 export type PdfLoader = (signal: AbortSignal) => Promise<Uint8Array>;
 
 type View =
-  | { state: 'opening' }
-  | { state: 'open'; doc: PDFDocumentProxy }
-  | { state: 'failed'; why: PdfFailure };
+  { state: 'opening' } | { state: 'open'; doc: PdfDocument } | { state: 'failed'; why: PdfFailure };
 
 /** A PDF read in the app, page by page, in the viewer of images
  * (ZoomDialog), so it is not downloaded to be read. `load` must keep its
@@ -45,7 +49,7 @@ export function PdfViewer({
     const abort = new AbortController();
     // A function: the check reads it as it is after each await.
     const gone = () => abort.signal.aborted;
-    let task: PDFDocumentLoadingTask | undefined;
+    let task: PdfOpening | undefined;
     void (async () => {
       try {
         const loaded = await load(abort.signal);
@@ -130,7 +134,7 @@ function PdfPage({
   label,
   onFailed,
 }: {
-  doc: PDFDocumentProxy;
+  doc: PdfDocument;
   number: number;
   label: string;
   onFailed: () => void;

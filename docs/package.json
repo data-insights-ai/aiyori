@@ -14,8 +14,8 @@
     "a11y": "playwright test -c .vitepress/playwright.config.ts"
   },
   "devDependencies": {
-    "@axe-core/playwright": "4.14.0",
-    "@playwright/test": "1.65.0",
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.65.2",
     "@types/node": "24.19.2",
     "typescript": "6.0.3",
     "vitepress": "1.6.4"

@@ -154,6 +154,7 @@ test('the keys format the text: Mod+B, I, Shift+X, E, and Mod+K asks for a link'
         e.view,
         new KeyboardEvent('keydown', {
           key,
+          // eslint-disable-next-line @typescript-eslint/no-deprecated -- browsers still send it, and ProseMirror's keymap reads it for a shifted letter (Mod-Shift-x)
           keyCode: key.toUpperCase().charCodeAt(0),
           ctrlKey: true,
           shiftKey: shift,
