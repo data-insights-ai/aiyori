@@ -1,0 +1,156 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+/*
+ * The homepage's layout only: the bar, the column, the screenshots and the
+ * rhythm between parts. Every look (type, buttons, links, points, page
+ * heads) is the design system's own stylesheet; every value here is one of
+ * its tokens (di-lint-tokens, make pages).
+ */
+@layer overrides {
+  body {
+    display: flex;
+    flex-direction: column;
+    min-block-size: 100dvh;
+  }
+
+  .bar,
+  main,
+  .foot {
+    inline-size: 100%;
+    max-inline-size: var(--di-content-max);
+    margin-inline: auto;
+    padding-inline: var(--di-content-pad);
+  }
+
+  .bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--di-gap-16);
+    padding-block: var(--di-space-16);
+  }
+
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--di-gap-8);
+    color: var(--di-text);
+    font-family: var(--di-font-display);
+    font-size: var(--di-font-size-600);
+    font-weight: var(--di-weight-bold);
+    text-decoration: none;
+  }
+
+  .bar-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--di-gap-8) var(--di-gap-24);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* A link in the bar or the foot is a 44px target on a touch screen. */
+  .bar-links a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--di-control-h-lg);
+  }
+
+  main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: var(--di-space-96);
+    padding-block: var(--di-space-48) var(--di-space-96);
+  }
+
+  main:focus {
+    outline: none;
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--di-gap-12);
+    margin-block-start: var(--di-space-32);
+  }
+
+  /* The desktop beside the phone, as README.md shows them. */
+  .shots {
+    display: grid;
+    grid-template-columns: minmax(0, 4fr) minmax(0, 1fr);
+    align-items: end;
+    gap: var(--di-gap-24);
+    margin: 0;
+  }
+
+  .shots img {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+    border-radius: var(--di-radius-surface);
+    box-shadow: var(--di-shadow-plane);
+  }
+
+  .shots figcaption {
+    grid-column: 1 / -1;
+    color: var(--di-text-muted);
+  }
+
+  /* Three points a row on a desk, so six fill two rows evenly. */
+  .part {
+    --di-points-min: calc(var(--di-space-96) * 3.5);
+    display: flex;
+    flex-direction: column;
+    gap: var(--di-space-32);
+  }
+
+  .part code {
+    font-family: var(--di-font-code);
+    font-size: var(--di-font-size-400);
+  }
+
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--di-gap-8) var(--di-gap-24);
+    font-size: var(--di-font-size-500);
+  }
+
+  .foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--di-gap-16);
+    padding-block: var(--di-space-32);
+    color: var(--di-text-muted);
+  }
+
+  @media (max-width: 720px) {
+    main {
+      gap: var(--di-space-64);
+      padding-block: var(--di-space-32) var(--di-space-64);
+    }
+
+    .bar-links a {
+      min-block-size: var(--di-space-48);
+    }
+
+    .actions .di-btn {
+      flex: 1 1 100%;
+      min-block-size: var(--di-space-48);
+    }
+
+    /* The desktop full width, the phone under it at half. */
+    .shots {
+      grid-template-columns: minmax(0, 1fr);
+      justify-items: center;
+    }
+
+    .shots .shot-phone {
+      inline-size: 50%;
+    }
+  }
+}

@@ -478,6 +478,22 @@ docs: docs-build ## Build the documentation site and run axe over it (needs Chro
 docs-preview: ## Serve the built documentation site at http://localhost:4173/docs/
 	$(DOCS_PNPM) preview
 
+## Public website (homepage/, .github/workflows/pages.yml)
+
+# The path GitHub Pages serves the repository's site at; the workflow
+# passes the one configure-pages reports.
+PAGES_BASE ?= /aiyori/
+
+.PHONY: pages pages-check
+pages: web-install docs-check ## Build the public website into build/pages: the homepage, and the handbook under $(PAGES_BASE)docs/; the instances' /docs/ build stays as it is
+	$(PNPM) exec di-lint-tokens ../homepage
+	rm -rf build/pages
+	$(DOCS_PNPM) build --base $(PAGES_BASE)docs/ --outDir ../build/pages/docs
+	node homepage/build.mjs build/pages
+
+pages-check: ## The built public website in Chromium: axe, light and dark, desk and phone, nothing loaded from elsewhere; SHOTS=<dir> also saves screenshots
+	node homepage/check.mjs build/pages $(PAGES_BASE) $(SHOTS)
+
 ## Releases (.claude/skills/release)
 
 .PHONY: release-notes release-tag

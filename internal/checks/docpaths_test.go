@@ -27,7 +27,7 @@ var goIdentifier = regexp.MustCompile(`\.[A-Z][A-Za-z0-9]*$`)
 // pathRoots are the repository's top folders: a path starting with one
 // of them names a file of the repository. web's own folders (src, e2e)
 // are written relative to web in its pages.
-var pathRoots = []string{"api", "cmd", "deploy", "dev", "docs", "internal", "tasks", "tools", "web", ".claude", ".github", "src", "e2e"}
+var pathRoots = []string{"api", "cmd", "deploy", "dev", "docs", "homepage", "internal", "tasks", "tools", "web", ".claude", ".github", "src", "e2e"}
 
 // mcpMethods are MCP's method names, which read like paths.
 var mcpMethods = []string{"tools/list", "tools/call", "tasks/get", "tasks/result", "tasks/cancel", "tasks/list", "resources/read", "skills/list"}

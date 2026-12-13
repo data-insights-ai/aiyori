@@ -72,9 +72,10 @@ Every core and module has a `README.md` with its parts. Cores: `audit`,
 | `deploy/kubernetes/` | the Kustomize deployment (ADR 0021) |
 | `deploy/OPERATIONS.md` | running a Compose host or a Kubernetes cluster |
 | `dev/` | integration test services and the scripts behind `make check`, `make release-*`, `make secrets` |
-| `.github/workflows/` | CI, the release on a version tag, OpenSSF Scorecard |
+| `.github/workflows/` | CI, the release on a version tag, OpenSSF Scorecard, the public website on GitHub Pages |
 | `docs/` | the documentation website ([docs/README.md](../README.md)); `handbook.go` embeds it for the assistants |
 | `docs/.vitepress/` | site configuration, navigation, link and CSP checks, axe |
+| `homepage/` | the project's homepage on GitHub Pages, static HTML on the design system's stylesheets; `make pages` builds it with the handbook under it, `make pages-check` checks it in a browser |
 | `tasks/` | open work, one file per ticket |
 | `.claude/skills/` | workflows for AI agents |
 

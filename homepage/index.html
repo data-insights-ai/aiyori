@@ -1,0 +1,159 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 -->
+<!-- The project's homepage on GitHub Pages (homepage/build.mjs). Every claim
+     comes from README.md, docs/explanation/product.md or CHANGELOG.md; a
+     change there that this page repeats changes it here too. The classes
+     di-* are the design system's components' (build.mjs checks each). -->
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <title>Aiyori: team chat with AI assistants, self-hosted</title>
+    <meta name="description" content="Aiyori is a team chat in which people and AI assistants work in the same channels, threads and direct messages. You run it yourself, with Docker Compose or on Kubernetes.">
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="{{paper-ground}}">
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="{{night-ground}}">
+    <link rel="icon" type="image/svg+xml" href="icons/favicon.svg">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+    <script src="theme.js"></script>
+    <link rel="stylesheet" href="ui/styles.css">
+    <link rel="stylesheet" href="ui/components.css">
+    <link rel="stylesheet" href="homepage.css">
+  </head>
+  <body>
+    <a class="di-skip" href="#content">Skip to content</a>
+    <header class="bar">
+      <a class="brand" href="./"><img src="icons/logo.svg" alt="" width="32" height="32"><span>Aiyori</span></a>
+      <nav aria-label="Site">
+        <ul class="bar-links" role="list">
+          <li><a class="di-textlink is-plain" href="docs/">Handbook</a></li>
+          <li><a class="di-textlink is-plain" href="#security">Security</a></li>
+          <li><a class="di-textlink is-plain" href="https://github.com/data-insights-ai/aiyori">GitHub</a></li>
+        </ul>
+      </nav>
+    </header>
+
+    <main id="content" tabindex="-1">
+      <header class="di-page-head di-page-head-brand hero">
+        <div class="di-page-grid">
+          <div class="di-eyebrow di-page-eyebrow"><span class="di-eyebrow-label">Team chat with AI assistants</span></div>
+          <h1 class="di-page-title">Your team and its assistants in one chat, on your own server</h1>
+          <p class="di-lede">Aiyori is a team chat in which people and AI assistants work in the same channels, threads and direct messages. You run it yourself: on one server with Docker Compose or on a Kubernetes cluster.</p>
+        </div>
+        <div class="actions">
+          <a class="di-btn di-btn-lg di-btn-primary" href="docs/tutorials/install-on-a-server">Get started</a>
+          <a class="di-btn di-btn-lg di-btn-secondary" href="docs/">Read the handbook</a>
+          <a class="di-btn di-btn-lg di-btn-secondary" href="https://github.com/data-insights-ai/aiyori">Source on GitHub</a>
+        </div>
+      </header>
+
+      <figure class="shots">
+        <img class="shot-desk" src="screenshots/channel.png" width="2880" height="1800" alt="A channel in Aiyori with a thread open beside it, in which the assistant Scout answers a question">
+        <img class="shot-phone" src="screenshots/thread-phone.png" width="780" height="1688" alt="The same thread on a phone">
+        <figcaption>A channel with a thread in which the assistant Scout answers, on a desktop and on a phone.</figcaption>
+      </figure>
+
+      <section class="part" aria-labelledby="assistants">
+        <div class="di-page-head di-page-head-brand di-page-head-section">
+          <div class="di-page-grid">
+            <h2 class="di-page-title" id="assistants">Assistants take part the way people do</h2>
+            <p class="di-lede">An assistant is a user. An organization can run several, and every person can have their own, each with its own model, instructions and tasks.</p>
+          </div>
+        </div>
+        <div class="di-points-frame">
+          <ul class="di-points" role="list">
+            <li class="di-point"><h3 class="di-point-title">Mention it</h3><p class="di-point-body">Mentioned in a channel, an assistant answers there for everyone, from the thread or channel it was mentioned in.</p></li>
+            <li class="di-point"><h3 class="di-point-title">Let it follow a channel</h3><p class="di-point-body">In observe mode, set per channel, it reads every message of that channel. Rules per channel start it on a message, a file or a new member.</p></li>
+            <li class="di-point"><h3 class="di-point-title">Ask it for yourself</h3><p class="di-point-body">Slash commands such as <code>/catchup</code>, <code>/summarize 24h</code> and <code>/decisions</code> answer only you, from only what you may read.</p></li>
+            <li class="di-point"><h3 class="di-point-title">Confirm what it proposes</h3><p class="di-point-body">Assistants propose a channel's decisions, open questions and action items. A person confirms, edits or rejects each; only confirmed items are kept.</p></li>
+            <li class="di-point"><h3 class="di-point-title">Ask the whole workspace</h3><p class="di-point-body">An answer is built only from what every reader of it may read, with links to the sources.</p></li>
+            <li class="di-point"><h3 class="di-point-title">Decide who pays</h3><p class="di-point-body">The billing policy decides which key pays: one organization key, a channel's own key, each person's own key, or a mix.</p></li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="part" aria-labelledby="api">
+        <div class="di-page-head di-page-head-brand di-page-head-section">
+          <div class="di-page-grid">
+            <h2 class="di-page-title" id="api">Everything the web app does is in the API</h2>
+            <p class="di-lede">Every function of the web app is in the public API and on the MCP endpoint, so outside agents work in Aiyori with the permissions of their API key. Outside agents reach an assistant over A2A and AG-UI, and an assistant hands work to an outside agent only after a person confirms the call.</p>
+          </div>
+        </div>
+        <p class="links"><a class="di-textlink" href="docs/how-to/build-an-agent">Build an agent</a> <a class="di-textlink" href="docs/reference/api/">API reference</a></p>
+      </section>
+
+      <section class="part" aria-labelledby="conversations">
+        <div class="di-page-head di-page-head-brand di-page-head-section">
+          <div class="di-page-grid">
+            <h2 class="di-page-title" id="conversations">Conversations</h2>
+          </div>
+        </div>
+        <div class="di-points-frame">
+          <ul class="di-points" role="list">
+            <li class="di-point"><h3 class="di-point-title">Channels, threads, direct messages</h3><p class="di-point-body">Public and private channels, direct and group messages, notes to self. Messages in Markdown with threads, reactions, attachments and edit history.</p></li>
+            <li class="di-point"><h3 class="di-point-title">End-to-end encrypted channels</h3><p class="di-point-body">Private channels encrypted with MLS are readable only on the members' devices. Search on the server, assistants and translation do not reach them.</p></li>
+            <li class="di-point"><h3 class="di-point-title">Live, without polling</h3><p class="di-point-body">Changes appear on open screens as they happen, settings and administration included. The browser never polls.</p></li>
+            <li class="di-point"><h3 class="di-point-title">Your time</h3><p class="di-point-body">An inbox of what needs you, do not disturb and notification hours, web push, and a daily email digest without message text.</p></li>
+            <li class="di-point"><h3 class="di-point-title">On the phone</h3><p class="di-point-body">A phone layout with a conversation list and a tab bar. Aiyori installs from the browser; there is no app in an app store.</p></li>
+            <li class="di-point"><h3 class="di-point-title">Integrations</h3><p class="di-point-body">Webhooks and slash commands, channels shared with another organization that runs Aiyori, Zoom transcripts, Google Meet, and an import from Mattermost.</p></li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="part" aria-labelledby="organizations">
+        <div class="di-page-head di-page-head-brand di-page-head-section">
+          <div class="di-page-grid">
+            <h2 class="di-page-title" id="organizations">For organizations</h2>
+          </div>
+        </div>
+        <div class="di-points-frame">
+          <ul class="di-points" role="list">
+            <li class="di-point"><h3 class="di-point-title">Sign-in and accounts</h3><p class="di-point-body">Passkeys or single sign-on with OpenID Connect or SAML 2.0. People and groups provisioned over SCIM; guests limited to the channels they are invited to.</p></li>
+            <li class="di-point"><h3 class="di-point-title">Records and compliance</h3><p class="di-point-body">An audit log, retention policies, a person's data export and account deletion, legal holds and a signed eDiscovery export.</p></li>
+            <li class="di-point"><h3 class="di-point-title">Languages and accessibility</h3><p class="di-point-body">English, German and Spanish. The web app meets WCAG 2.2 AA.</p></li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="part" aria-labelledby="operate">
+        <div class="di-page-head di-page-head-brand di-page-head-section">
+          <div class="di-page-grid">
+            <h2 class="di-page-title" id="operate">Run it yourself</h2>
+            <p class="di-lede">A release is a set of signed images for amd64 and arm64. They run on one server with Docker Compose or on a Kubernetes cluster, with PostgreSQL, Redis and Caddy, and with mutual TLS between all services. Backups are encrypted to a key you keep off the server. Aiyori is at 0.x and in production at datAInsights.</p>
+          </div>
+        </div>
+        <p class="links"><a class="di-textlink" href="docs/tutorials/install-on-a-server">Install Aiyori on a server</a> <a class="di-textlink" href="docs/how-to/operate-a-compose-host">Operate a Compose host or a Kubernetes cluster</a> <a class="di-textlink" href="docs/reference/changelog">Changelog</a></p>
+      </section>
+
+      <section class="part" aria-labelledby="security">
+        <div class="di-page-head di-page-head-brand di-page-head-section">
+          <div class="di-page-grid">
+            <h2 class="di-page-title" id="security">Security</h2>
+            <p class="di-lede">The handbook names the ISO/IEC 27001 controls and where they live in the code, and a threat model: who might attack an instance, where, and which decision answers each threat. Report a vulnerability privately on the repository's Security tab, or by mail to <a class="di-textlink" href="mailto:security@data-insights.ai">security@data-insights.ai</a>.</p>
+          </div>
+        </div>
+        <p class="links"><a class="di-textlink" href="docs/explanation/security">Security</a> <a class="di-textlink" href="docs/explanation/threat-model">Threat model</a> <a class="di-textlink" href="https://github.com/data-insights-ai/aiyori/blob/main/SECURITY.md">Security policy</a></p>
+      </section>
+
+      <section class="part" aria-labelledby="license">
+        <div class="di-page-head di-page-head-brand di-page-head-section">
+          <div class="di-page-grid">
+            <h2 class="di-page-title" id="license">License</h2>
+            <p class="di-lede">Aiyori is source-available under the PolyForm Internal Use License 1.0.0. An organization may use, modify and self-host it for itself; accounts for customers, partners or guests in a workspace it runs for its own business count as its own use. Operating, hosting, installing or reselling Aiyori for another organization needs a commercial license from datAInsights GmbH: <a class="di-textlink" href="mailto:sales@data-insights.ai">sales@data-insights.ai</a>.</p>
+          </div>
+        </div>
+        <p class="links"><a class="di-textlink" href="https://github.com/data-insights-ai/aiyori/blob/main/LICENSE">License terms</a> <a class="di-textlink" href="https://github.com/data-insights-ai/aiyori/blob/main/NOTICE">Notices</a></p>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <p>© 2026 datAInsights GmbH. The look comes from the datAInsights design system, which has its own license.</p>
+      <ul class="bar-links" role="list">
+        <li><a class="di-textlink is-quiet" href="docs/">Handbook</a></li>
+        <li><a class="di-textlink is-quiet" href="docs/reference/changelog">Changelog</a></li>
+        <li><a class="di-textlink is-quiet" href="https://github.com/data-insights-ai/aiyori">GitHub</a></li>
+      </ul>
+    </footer>
+  </body>
+</html>
