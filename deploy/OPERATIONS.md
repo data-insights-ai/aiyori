@@ -1521,10 +1521,16 @@ Behind Traefik the calls to `PUBLIC_URL` reach Traefik instead: in place
 of the two `DOCKER-USER` lines for web, allow
 `-d <address> -p tcp --dport <port> -j RETURN` with Traefik's address on
 the network through which it publishes 443 and the container port 443
-maps to (`docker inspect -f '{{json .NetworkSettings.Networks}}' <traefik>`,
-`docker port <traefik>`), and keep the `INPUT` line. Docker DNATs a
-published port to the container's address on that network, not to
-`TRAEFIK_ADDRESS` on `TRAEFIK_NETWORK`, before `DOCKER-USER` sees the
+maps to, and keep the `INPUT` line:
+
+```sh
+docker inspect -f '{{json .NetworkSettings.Networks}}' <traefik>   # its address on each network
+docker port <traefik>                                              # its published ports
+```
+
+Docker DNATs a published port to the container's address on that
+network, not to `TRAEFIK_ADDRESS` on `TRAEFIK_NETWORK`, before
+`DOCKER-USER` sees the
 call, and that private address (172.16.0.0/12 or 192.168.0.0/16) is one
 the rules above drop. A `PUBLIC_HOST` that resolves
 elsewhere (a load balancer in front) needs none of the `PUBLIC_URL`
