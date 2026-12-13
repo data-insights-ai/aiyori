@@ -463,7 +463,8 @@ audit() {
 # https://localhost:8443) unless SMOKE_URL names another. The
 # certificate is checked against SMOKE_CA_FILE when given, else against
 # Caddy's local CA while .env's PUBLIC_TLS is empty or internal, else
-# against the system's CAs (ACME, Traefik).
+# against the system's CAs (ACME, Traefik). It begins once the address
+# presents a trusted certificate (trusted).
 smoke() {
 	local url tls ca
 	url=${SMOKE_URL:-https://$(compose_setting PUBLIC_HOST | grep . || echo localhost):$(compose_setting PUBLIC_PORT | grep . || echo 8443)}
@@ -480,6 +481,7 @@ smoke() {
 	# An empty file leaves curl with the system's CAs.
 	local get=(curl --fail --silent --show-error)
 	[ ! -s "$ca" ] || get+=(--cacert "$ca")
+	trusted "$url" "${get[@]}"
 	"${get[@]}" "$url/api/v1/health"
 	echo
 	"${get[@]}" --output /dev/null --dump-header - "$url/" |
@@ -492,6 +494,35 @@ smoke() {
 		{ echo "deploy.sh: /docs/THIRD_PARTY_LICENSES is missing" >&2; exit 1; }
 	echo "app and docs: served with their own Content-Security-Policy; docs with THIRD_PARTY_LICENSES"
 	targets_up
+}
+
+# trusted <url> <curl command...>: waits until url presents a
+# certificate the command trusts. Right after web starts, a host behind
+# Traefik answers for a few seconds with Traefik's own default
+# certificate: Traefik routes HostSNI(PUBLIC_HOST) to web only once its
+# Docker provider has seen web healthy, which is after `up --wait`
+# returns. web's healthcheck cannot cover that, and must not wait for
+# the ACME certificate either: Traefik passes the TLS-ALPN-01 challenge
+# that gets it only to a healthy web. So the failed certificate check
+# (curl's exit code 60) is retried every 2 seconds for up to
+# SMOKE_TLS_WAIT seconds (default 60); any other failure, and a
+# certificate still untrusted then, fails at once.
+trusted() {
+	local url=$1 waited=0 rc err
+	shift
+	while :; do
+		rc=0
+		err=$("$@" --output /dev/null "$url/api/v1/health" 2>&1) || rc=$?
+		[ "$rc" -ne 0 ] || return 0
+		if [ "$rc" -ne 60 ] || ! [ "$waited" -lt "${SMOKE_TLS_WAIT:-60}" ]; then
+			printf '%s\n' "$err" >&2
+			[ "$rc" -ne 60 ] || echo "deploy.sh: $url presents no trusted certificate after ${SMOKE_TLS_WAIT:-60}s" >&2
+			exit 1
+		fi
+		[ "$waited" -gt 0 ] || echo "deploy.sh: waiting up to ${SMOKE_TLS_WAIT:-60}s for a trusted certificate at $url" >&2
+		sleep 2
+		waited=$((waited + 2))
+	done
 }
 
 # targets_up: every target Prometheus scrapes is up, once each has been

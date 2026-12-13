@@ -161,8 +161,11 @@ func withFile(files map[string]string, name, content string) map[string]string {
 // bundle holds the certificate asked for and every image; openssl for
 // secrets.sh; curl, answering GitHub's API about the tags and main of
 // the git repository origin, serving each tag's assets and, for the smoke
-// test, failing once while the file SMOKE_FAILS exists and writing
-// its arguments and the CAs it trusts to CURL_LOG; docker, which writes
+// test, failing the certificate check as often as the file TLS_FAILS
+// counts (or always), failing once while the file SMOKE_FAILS exists,
+// leaving out the Content-Security-Policy with NO_CSP and writing its
+// arguments and the CAs it trusts to CURL_LOG; sleep, which returns at
+// once and writes its seconds to SLEEP_LOG; docker, which writes
 // its arguments to DOCKER_LOG, prints CADDY-CA as Caddy's local CA and a
 // head for audit-verify, reads a dump to its end for a restoring
 // pg_restore and only its start for pg_restore --list, as the real one
@@ -199,35 +202,9 @@ dgst) cat >/dev/null; echo "00 *stdin" ;;
 *) while [ $# -gt 1 ]; do [ "$1" = -out ] && echo key >"$2"; shift; done ;;
 esac
 `)
-	writeScript(t, filepath.Join(bin, "curl"), `origin='`+origin+`'
-for url; do :; done
-case $url in
-https://api.github.com/repos/*)
-	g() { git -C "$origin" "$@"; }
-	case $url in
-	*/git/ref/tags/*) o=$(g rev-parse -q --verify "refs/tags/${url##*/}") || exit 22; echo "{\"object\":{\"type\":\"$(g cat-file -t "$o")\",\"sha\":\"$o\"}}" ;;
-	*/git/tags/*) echo "{\"object\":{\"type\":\"commit\",\"sha\":\"$(g rev-parse "${url##*/}^{commit}")\"}}" ;;
-	*/git/ref/heads/main) echo "{\"object\":{\"sha\":\"$(g rev-parse refs/heads/main)\"}}" ;;
-	*/compare/*)
-		r=${url##*/}; b=${r%...*}; h=${r#*...}
-		if [ "$b" = "$h" ]; then s=identical; elif g merge-base --is-ancestor "$b" "$h"; then s=ahead; else s=diverged; fi
-		echo "{\"status\":\"$s\"}" ;;
-	*) exit 22 ;;
-	esac
-	exit ;;
-https://github.com/*/releases/download/*)
-	while [ $# -gt 1 ]; do [ "$1" = -o ] && out=$2; shift; done
-	f="`+assets+`/$(basename "$(dirname "$url")")/${url##*/}"
-	[ -f "$f" ] || exit 22
-	cp "$f" "$out"
-	exit ;;
-esac
-if [ -n "$SMOKE_FAILS" ] && [ -e "$SMOKE_FAILS" ]; then rm "$SMOKE_FAILS"; exit 22; fi
-if [ -n "$CURL_LOG" ]; then
-	echo "$*" >>"$CURL_LOG"
-	while [ $# -gt 1 ]; do [ "$1" = --cacert ] && echo "ca: $(cat "$2")" >>"$CURL_LOG"; shift; done
-fi
-echo "content-security-policy: default-src 'self'; script-src 'self' 'sha256-x'; require-trusted-types-for 'script'"
+	writeScript(t, filepath.Join(bin, "curl"), curlShim(origin, assets))
+	// sleep only counts: a wait in deploy.sh takes no time in a test.
+	writeScript(t, filepath.Join(bin, "sleep"), `[ -z "$SLEEP_LOG" ] || echo "$1" >>"$SLEEP_LOG"
 `)
 	hostShims(t, bin)
 	return bin
@@ -366,4 +343,44 @@ func run(t *testing.T, dir, name string, args ...string) string {
 		t.Fatalf("%s %s: %v\n%s", name, strings.Join(args, " "), err, out)
 	}
 	return string(out)
+}
+
+// curlShim is releaseShims' curl: GitHub's API from the git repository
+// origin, release assets from assets, and the smoke test's calls.
+func curlShim(origin, assets string) string {
+	return `origin='` + origin + `'
+for url; do :; done
+case $url in
+https://api.github.com/repos/*)
+	g() { git -C "$origin" "$@"; }
+	case $url in
+	*/git/ref/tags/*) o=$(g rev-parse -q --verify "refs/tags/${url##*/}") || exit 22; echo "{\"object\":{\"type\":\"$(g cat-file -t "$o")\",\"sha\":\"$o\"}}" ;;
+	*/git/tags/*) echo "{\"object\":{\"type\":\"commit\",\"sha\":\"$(g rev-parse "${url##*/}^{commit}")\"}}" ;;
+	*/git/ref/heads/main) echo "{\"object\":{\"sha\":\"$(g rev-parse refs/heads/main)\"}}" ;;
+	*/compare/*)
+		r=${url##*/}; b=${r%...*}; h=${r#*...}
+		if [ "$b" = "$h" ]; then s=identical; elif g merge-base --is-ancestor "$b" "$h"; then s=ahead; else s=diverged; fi
+		echo "{\"status\":\"$s\"}" ;;
+	*) exit 22 ;;
+	esac
+	exit ;;
+https://github.com/*/releases/download/*)
+	while [ $# -gt 1 ]; do [ "$1" = -o ] && out=$2; shift; done
+	f="` + assets + `/$(basename "$(dirname "$url")")/${url##*/}"
+	[ -f "$f" ] || exit 22
+	cp "$f" "$out"
+	exit ;;
+esac
+if [ -n "$TLS_FAILS" ] && n=$(cat "$TLS_FAILS") && [ "$n" != 0 ]; then
+	[ "$n" = always ] || echo $((n - 1)) >"$TLS_FAILS"
+	echo "curl: (60) SSL certificate problem: self-signed certificate" >&2
+	exit 60
+fi
+if [ -n "$SMOKE_FAILS" ] && [ -e "$SMOKE_FAILS" ]; then rm "$SMOKE_FAILS"; exit 22; fi
+if [ -n "$CURL_LOG" ]; then
+	echo "$*" >>"$CURL_LOG"
+	while [ $# -gt 1 ]; do [ "$1" = --cacert ] && echo "ca: $(cat "$2")" >>"$CURL_LOG"; shift; done
+fi
+[ -n "$NO_CSP" ] || echo "content-security-policy: default-src 'self'; script-src 'self' 'sha256-x'; require-trusted-types-for 'script'"
+`
 }

@@ -30,7 +30,7 @@ func TestDeploySmokeChecksTheCertificate(t *testing.T) {
 			}
 			want := 0
 			if c.ca != "" {
-				want = 4
+				want = 5
 			}
 			if strings.Count(got, "--cacert") != want || !strings.Contains(got, c.ca) {
 				t.Errorf("want %d calls trusting %q:\n%s", want, c.ca, got)
@@ -96,5 +96,70 @@ func TestDeploySmokeFailsWhenATargetIsDown(t *testing.T) {
 	scraped := strings.Index(string(calls), "count(up) == count(timestamp(up) > ")
 	if scraped < 0 || scraped > strings.Index(string(calls), "up == 0") {
 		t.Errorf("smoke asked for the down targets before every target was scraped:\n%s", calls)
+	}
+}
+
+// Right after web starts, a host behind Traefik presents Traefik's
+// default certificate until Traefik routes to web: the smoke test waits
+// up to SMOKE_TLS_WAIT seconds for a trusted certificate, and fails at
+// once on anything else.
+func TestDeploySmokeWaitsForATrustedCertificate(t *testing.T) {
+	for name, c := range map[string]struct {
+		tlsFails, wait string
+		noCSP          bool
+		ok             bool
+		sleeps, output string
+	}{
+		"untrusted once":         {tlsFails: "1", ok: true, sleeps: "2\n", output: "monitoring: every Prometheus target is up"},
+		"untrusted for the wait": {tlsFails: "always", wait: "6", sleeps: "2\n2\n2\n", output: "presents no trusted certificate after 6s"},
+		"no CSP":                 {noCSP: true, output: "not served with its Content-Security-Policy"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			host := smokeHost(t)
+			writeFile(t, filepath.Join(host, ".env"), "PUBLIC_HOST=chat.example.org\nPUBLIC_TLS=ops@example.org\nPUBLIC_PORT=443\n")
+			dir := t.TempDir()
+			sleeps := filepath.Join(dir, "sleep.log")
+			env := append(hostEnv(releaseShims(t, "", nil)), "SLEEP_LOG="+sleeps)
+			if c.tlsFails != "" {
+				fails := filepath.Join(dir, "tls-fails")
+				writeFile(t, fails, c.tlsFails)
+				env = append(env, "TLS_FAILS="+fails)
+			}
+			if c.wait != "" {
+				env = append(env, "SMOKE_TLS_WAIT="+c.wait)
+			}
+			if c.noCSP {
+				env = append(env, "NO_CSP=1")
+			}
+			cmd := exec.CommandContext(t.Context(), filepath.Join(host, "deploy.sh"), "smoke")
+			cmd.Env = env
+			out, err := cmd.CombinedOutput()
+			if (err == nil) != c.ok || !strings.Contains(string(out), c.output) {
+				t.Errorf("smoke: %v\n%s; want success %v with %q", err, out, c.ok, c.output)
+			}
+			got, _ := os.ReadFile(sleeps)
+			if string(got) != c.sleeps {
+				t.Errorf("waited %q, want %q", got, c.sleeps)
+			}
+		})
+	}
+}
+
+// Only the certificate check is waited for: another failure of the
+// first call, such as an api that answers with an error, fails at once.
+func TestDeploySmokeFailsAtOnceWhenTheAPIFails(t *testing.T) {
+	host := smokeHost(t)
+	dir := t.TempDir()
+	fails := filepath.Join(dir, "fails")
+	writeFile(t, fails, "")
+	sleeps := filepath.Join(dir, "sleep.log")
+	cmd := exec.CommandContext(t.Context(), filepath.Join(host, "deploy.sh"), "smoke")
+	cmd.Env = append(hostEnv(releaseShims(t, "", nil)), "SMOKE_FAILS="+fails, "SLEEP_LOG="+sleeps)
+	out, err := cmd.CombinedOutput()
+	if err == nil {
+		t.Errorf("smoke passed after a failed call:\n%s", out)
+	}
+	if got, err := os.ReadFile(sleeps); err == nil {
+		t.Errorf("smoke waited %q after a failure that is not the certificate's", got)
 	}
 }

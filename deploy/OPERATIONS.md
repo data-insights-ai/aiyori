@@ -240,7 +240,8 @@ untouched, so it holds no key.
 - **HTTP/3** is not offered: UDP does not pass a TCP router.
 
 After a deploy, `deploy/compose/deploy.sh smoke` calls the host by its
-name, through Traefik, with the system's CAs.
+name, through Traefik, with the system's CAs, and waits for Traefik to
+route to the new web container ("Deploy a release").
 
 ## Deploy a release
 
@@ -369,7 +370,12 @@ app page's Content-Security-Policy (it requires Trusted Types), the
 documentation's Content-Security-Policy and `/docs/THIRD_PARTY_LICENSES`
 at `https://PUBLIC_HOST:PUBLIC_PORT`, trusting Caddy's local CA while
 `PUBLIC_TLS` is unset or `internal` and the system's CAs otherwise
-(`SMOKE_URL` and `SMOKE_CA_FILE` override both). Once Prometheus has
+(`SMOKE_URL` and `SMOKE_CA_FILE` override both). It first waits, up to
+`SMOKE_TLS_WAIT` seconds (default 60), while the address presents a
+certificate those CAs do not trust: behind Traefik, Traefik serves its
+own default certificate until its Docker provider has seen the new web
+container healthy, a few seconds after `up --wait` returns. Any other
+failure fails at once. Once Prometheus has
 scraped every target after that, it fails if one is down (`up == 0`,
 asked with `promtool` in the Prometheus container, waiting up to
 `SMOKE_SCRAPE_WAIT` seconds, default 120): an exporter that restarts in
