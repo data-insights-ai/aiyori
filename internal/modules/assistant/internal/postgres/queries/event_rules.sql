@@ -1,0 +1,79 @@
+-- name: EventRulesOfChannel :many
+SELECT * FROM assistant.event_rules WHERE channel_id = $1 ORDER BY created_at, id;
+
+-- name: EventRule :one
+SELECT * FROM assistant.event_rules WHERE id = $1;
+
+-- name: LockEventRules :exec
+-- Serializes, per channel, adding a rule or an answer a rule opens until
+-- the transaction ends, so counting and adding is one step on every
+-- replica.
+SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0));
+
+-- name: CountEventRules :one
+SELECT count(*) FROM assistant.event_rules WHERE channel_id = $1;
+
+-- name: EventRuleRunsSince :one
+SELECT count(*) FROM assistant.event_rule_runs WHERE channel_id = @channel_id AND opened_at > @since;
+
+-- name: InsertEventRuleRun :exec
+INSERT INTO assistant.event_rule_runs (id, channel_id, opened_at) VALUES ($1, $2, $3);
+
+-- name: PruneEventRuleRuns :exec
+DELETE FROM assistant.event_rule_runs WHERE opened_at <= $1;
+
+-- name: InsertEventRule :exec
+INSERT INTO assistant.event_rules (id, channel_id, assistant_id, name, kind, words, pattern, sender_id, instruction, after_minutes,
+    paused, created_by, created_at, updated_at)
+VALUES (@id, @channel_id, @assistant_id, @name, @kind, @words, @pattern, sqlc.narg(sender_id)::uuid, @instruction, @after_minutes,
+    @paused, @created_by, @created_at, @updated_at);
+
+-- name: UpdateEventRule :execrows
+-- Only a rule as it was read is changed (updated_at), so two editors do
+-- not overwrite each other.
+UPDATE assistant.event_rules
+SET name = @name, words = @words, pattern = @pattern, instruction = @instruction, after_minutes = @after_minutes,
+    paused = @paused, updated_at = @updated_at
+WHERE id = @id AND updated_at = @read_at;
+
+-- name: DeleteEventRule :execrows
+DELETE FROM assistant.event_rules WHERE id = $1;
+
+-- name: ActiveEventRules :many
+-- The rules of a channel that fire on an event of kind, not paused.
+SELECT * FROM assistant.event_rules WHERE channel_id = $1 AND kind = ANY(sqlc.arg(kinds)::text[]) AND NOT paused ORDER BY created_at, id;
+
+-- name: FollowUpRules :many
+-- The follow-up rules not paused, a page after the cursor id.
+SELECT * FROM assistant.event_rules
+WHERE kind IN ('question', 'actionItem') AND NOT paused AND id > @after
+ORDER BY id LIMIT @lim;
+
+-- name: InsertEventRuleFiring :execrows
+INSERT INTO assistant.event_rule_firings (rule_id, subject_id, fired_at) VALUES ($1, $2, $3)
+ON CONFLICT DO NOTHING;
+
+-- name: DeleteEventRuleFiring :exec
+DELETE FROM assistant.event_rule_firings WHERE rule_id = $1 AND subject_id = $2;
+
+-- name: EventRulesOfPerson :many
+-- The rules a person created or that name them as sender, for their export.
+SELECT * FROM assistant.event_rules WHERE created_by = $1 OR sender_id = $1 ORDER BY created_at, id;
+
+-- name: EraseEventRulesSender :many
+-- A rule that names a deleted person as sender could never fire again.
+DELETE FROM assistant.event_rules WHERE sender_id = $1 RETURNING *;
+
+-- name: EraseEventRulesCreator :exec
+UPDATE assistant.event_rules SET created_by = NULL WHERE created_by = $1;
+
+-- name: VisitorEventRules :many
+-- The rules a demo visitor created and those of the channels it created.
+SELECT * FROM assistant.event_rules WHERE created_by = @user_id::uuid OR channel_id = ANY(@channels::uuid[]) ORDER BY created_at, id;
+
+-- name: DeleteEventRules :exec
+DELETE FROM assistant.event_rules WHERE id = ANY(@ids::uuid[]);
+
+-- name: EraseEventRuleFirings :exec
+-- A firing for a person who joined names them.
+DELETE FROM assistant.event_rule_firings WHERE subject_id = $1;

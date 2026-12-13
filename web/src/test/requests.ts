@@ -1,0 +1,19 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+import { server } from '../mocks/server';
+
+/** Records the GET requests the mocks answer, as path and query without
+ * the API's base, until stop: what a test measures a refetch by. */
+export function recordGets(): { asked: string[]; stop: () => void } {
+  const asked: string[] = [];
+  const heard = ({ request }: { request: Request }) => {
+    const url = new URL(request.url);
+    if (request.method === 'GET') asked.push(url.pathname.replace('/api/v1', '') + url.search);
+  };
+  server.events.on('response:mocked', heard);
+  return {
+    asked,
+    stop: () => {
+      server.events.removeListener('response:mocked', heard);
+    },
+  };
+}

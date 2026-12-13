@@ -1,0 +1,93 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package integrations
+
+import (
+	"encoding/json/v2"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/module"
+)
+
+// EventType names what changed, in the past tense.
+type EventType string
+
+// The events, on chat's realtime channels; the web app maps them to the
+// queries it refetches (web/src/realtime/events.ts).
+const (
+	// WebhooksChanged: a channel's webhooks were created, changed or deleted.
+	WebhooksChanged EventType = "webhooks.changed"
+	// DeliveryUpdated: a delivery of an outgoing webhook changed its status.
+	DeliveryUpdated EventType = "delivery.updated"
+	// AccountWebhookChanged: a service account's webhook was created,
+	// changed or deleted; to its owner, or to the admins for the
+	// workspace's account (AccountTopic).
+	AccountWebhookChanged EventType = "account_webhook.changed"
+	// CommandsChanged: the registered slash commands changed
+	// (module.SlashCommandsChanged).
+	CommandsChanged EventType = module.SlashCommandsChanged
+)
+
+// Event is a change for other browsers, with identifiers only
+// (docs/explanation/architecture.md, Realtime).
+type Event struct {
+	Type      EventType
+	Topic     string
+	ChannelID uuid.UUID
+	WebhookID uuid.UUID
+	AccountID uuid.UUID
+}
+
+// WebhooksEvent tells the channel's browsers that its webhooks changed.
+func WebhooksEvent(channelID uuid.UUID) Event {
+	return Event{Type: WebhooksChanged, Topic: chat.ChannelTopic(channelID), ChannelID: channelID}
+}
+
+// DeliveryEvent tells the channel's browsers that a delivery changed its status.
+func DeliveryEvent(d Delivery) Event {
+	return Event{Type: DeliveryUpdated, Topic: chat.ChannelTopic(d.ChannelID), ChannelID: d.ChannelID, WebhookID: d.IntegrationID}
+}
+
+// AccountTopic is where the news of a service account's webhook goes:
+// its owner's own topic, or the admins' for the workspace's account,
+// who manage it. Never a conversation's, whose members are not to learn
+// of a tool that reads along.
+func AccountTopic(account identity.User) string {
+	if account.OwnerID != nil {
+		return chat.UserTopic(*account.OwnerID)
+	}
+	return identity.AdminsTopic
+}
+
+// AccountWebhookEvent tells who manages the account that its webhook
+// changed.
+func AccountWebhookEvent(account identity.User) Event {
+	return Event{Type: AccountWebhookChanged, Topic: AccountTopic(account), AccountID: account.ID}
+}
+
+// AccountDeliveryEvent tells who manages the account that a delivery of
+// its webhook changed its status.
+func AccountDeliveryEvent(account identity.User, d Delivery) Event {
+	return Event{Type: DeliveryUpdated, Topic: AccountTopic(account), WebhookID: d.IntegrationID, AccountID: account.ID}
+}
+
+// CommandsEvent goes to everyone signed in: every composer's menu lists
+// the commands.
+func CommandsEvent() Event { return Event{Type: CommandsChanged, Topic: publicTopic} }
+
+// Payload is the event as the browser receives it:
+// {"type":"delivery.updated","channelId":"…","webhookId":"…"}.
+func (e Event) Payload() ([]byte, error) {
+	out := map[string]string{"type": string(e.Type)}
+	for key, id := range map[string]uuid.UUID{"channelId": e.ChannelID, "webhookId": e.WebhookID, "accountId": e.AccountID} {
+		if id != (uuid.UUID{}) {
+			out[key] = id.String()
+		}
+	}
+	return json.Marshal(out, json.Deterministic(true))
+}
+
+// publicTopic is the realtime channel everyone signed in follows.
+const publicTopic = chat.PublicChannels

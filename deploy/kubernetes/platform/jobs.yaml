@@ -1,0 +1,119 @@
+# The Jobs that act on an instance's database as the cluster's
+# administrator (ADR 0034), in the platform's namespace aiyori-platform,
+# never an instance's: they read the Secret admin-database-url (a libpq
+# connection string of the cluster's maintenance database, CREATEDB and
+# CREATEROLE), which no instance's namespace holds, and trust the cluster's
+# CA (the ConfigMap db-ca). One pair per instance, named and labeled after
+# it (aiyori.io/instance), which deploy.sh runs: provision before every
+# deploy, reset (drop and provision anew) before the instance's restore.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: provision-INSTANCE
+  labels:
+    app.kubernetes.io/name: provision
+    aiyori.io/job: provision
+    aiyori.io/instance: INSTANCE
+spec:
+  backoffLimit: 2
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: provision
+        network.aiyori.io/db: "true"
+    spec:
+      restartPolicy: OnFailure
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: provision
+          image: aiyori
+          args: [provision, -instance, INSTANCE]
+          env:
+            - { name: GOMEMLIMIT, value: 108MiB }
+            - { name: ADMIN_DATABASE_URL_FILE, value: /run/secrets/admin_database_url }
+          volumeMounts:
+            - { name: db-ca, mountPath: /run/db-ca, readOnly: true }
+            - { name: secrets, mountPath: /run/secrets, readOnly: true }
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { cpu: 500m, memory: 128Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            privileged: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities: { drop: [ALL] }
+            seccompProfile: { type: RuntimeDefault }
+      volumes:
+        - name: db-ca
+          configMap: { name: db-ca }
+        - name: secrets
+          projected:
+            defaultMode: 0440
+            sources:
+              - secret: { name: admin-database-url, items: [{ key: admin_database_url, path: admin_database_url }] }
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: reset-INSTANCE
+  labels:
+    app.kubernetes.io/name: reset
+    aiyori.io/job: reset
+    aiyori.io/instance: INSTANCE
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: reset
+        network.aiyori.io/db: "true"
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 70
+        runAsGroup: 70
+        fsGroup: 70
+        seccompProfile: { type: RuntimeDefault }
+      # The instance's database dropped, then provisioned empty, for the
+      # restore of its last backup (the instance's Job restore).
+      containers:
+        - name: provision
+          image: aiyori
+          args: [provision, -instance, INSTANCE, -reset]
+          env:
+            - { name: GOMEMLIMIT, value: 108MiB }
+            - { name: ADMIN_DATABASE_URL_FILE, value: /run/secrets/admin_database_url }
+          volumeMounts:
+            - { name: db-ca, mountPath: /run/db-ca, readOnly: true }
+            - { name: secrets, mountPath: /run/secrets, readOnly: true }
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { cpu: 500m, memory: 128Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            privileged: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities: { drop: [ALL] }
+            seccompProfile: { type: RuntimeDefault }
+      volumes:
+        - name: db-ca
+          configMap: { name: db-ca }
+        - name: secrets
+          projected:
+            defaultMode: 0440
+            sources:
+              - secret: { name: admin-database-url, items: [{ key: admin_database_url, path: admin_database_url }] }

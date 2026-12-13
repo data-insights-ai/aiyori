@@ -1,0 +1,4 @@
+go test fuzz v1
+[]byte("{\"event\":\"recording.transcript_completed\",\"payload\":{\"object\":{\"id\":85746065432,\"uuid\":\"inst==\",\"host_id\":\"host-1\"}}}")
+string("1767225600")
+string("v0=")

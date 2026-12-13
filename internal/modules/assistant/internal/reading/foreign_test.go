@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package reading
+
+import (
+	"slices"
+	"testing"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/summaries"
+)
+
+// Only what someone else wrote is foreign: the person's direct
+// conversation with its summary and their own record entries are not, a
+// channel's summary, another's entry or message, and a woken task's
+// channel are.
+func TestForeignIsWhatSomeoneElseWrote(t *testing.T) {
+	ada, bob, channel := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	people := runs.RosterOf([]identity.Person{{ID: ada, DisplayName: "Ada"}, {ID: bob, DisplayName: "Bob"}}, channel)
+	own := []runs.Line{{Author: people.Ref(ada), Text: "plan"}, {Own: true, Text: "done"}}
+	direct := summaries.Summary{Text: "earlier", PersonID: ada}
+	for name, tc := range map[string]struct {
+		m    Material
+		want []string
+	}{
+		"a direct conversation": {Material{People: people, Turns: own, Summary: direct}, nil},
+		"a channel's summary":   {Material{People: people, Turns: own, Summary: summaries.Summary{Text: "earlier"}}, []string{"summary"}},
+		"another's message":     {Material{People: people, Turns: append(own, runs.Line{Author: people.Ref(bob)})}, []string{"conversation"}},
+		"another's entry":       {Material{People: people, Turns: own, Remembered: Remembrance{othersRecord: true}}, []string{"record"}},
+		"a woken task's channel": {Material{People: people, Turns: own, frame: frame{Task: "post the news",
+			Channel: []runs.Line{{Author: people.Ref(bob)}}}}, []string{"taskChannel"}},
+	} {
+		if got := tc.m.Foreign(ada); !slices.Equal(got, tc.want) {
+			t.Errorf("%s: %v", name, got)
+		}
+	}
+}
+
+// A follow-up's or a task's text is the person's words only when they
+// set or confirmed it; one a model set unasked is not.
+func TestOnlyAConfirmedInstructionIsThePersonsWords(t *testing.T) {
+	ada := uuid.NewV7()
+	for name, tc := range map[string]struct {
+		by   uuid.UUID
+		want string
+	}{
+		"confirmed by them":         {ada, "post the news"},
+		"set by the model unasked":  {uuid.UUID{}, ""},
+		"confirmed by someone else": {uuid.NewV7(), ""},
+	} {
+		j := chat.AnswerJob{RequestedBy: ada, Wake: &chat.Wake{Kind: chat.WakeFollowUp, Instruction: "post the news", ConfirmedBy: tc.by}}
+		if got := confirmed(j); got != tc.want {
+			t.Errorf("%s: %q", name, got)
+		}
+	}
+}

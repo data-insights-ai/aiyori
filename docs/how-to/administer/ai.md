@@ -1,0 +1,140 @@
+# AI
+
+**Administration → AI** is one section with a page each: **Assistants**,
+**Instructions**, **Skills**, **Rules**, **Connectors** and **Keys and
+usage**. A channel's own AI settings (what assistants do there, its
+skills, rules, connectors and keys) are on the channel's **Details → AI**.
+
+## Choose who pays
+
+1. Go to **Administration → AI → Keys and usage**.
+2. Under **Who pays**, choose **Edit** and pick a **Billing policy**:
+   - **The organization pays everything**.
+   - **Channels and people pay their own**: a channel's key pays for
+     mentions there; each person's key pays for their own questions.
+   - **Channels pay, else the organization; people pay their own**.
+3. Choose **Save the policy**.
+
+## Add AI keys and limits
+
+1. On the same page, under **Organization keys**, choose **Add key**.
+2. Choose the **Provider** and paste its **API key**.
+3. Optionally set a **Monthly limit in US dollars** and a **Limit per
+   person in US dollars**.
+4. Choose **Add key**.
+
+To give one person another limit, use **Set a limit** under **Personal
+limits**.
+
+**Usage** shows what every answer used and cost, by person, conversation
+or model.
+
+## Create assistants for everyone
+
+1. Go to **Administration → AI → Assistants** and choose **New assistant**.
+2. Enter a **Name**, choose a **Model** and write the **Instructions**:
+   what it should do and how it should answer.
+3. Choose **Create assistant**.
+4. Add it to channels like a person.
+
+An assistant reads the calendar, Drive and mail of the person who asks,
+from the Google accounts that person connected under **Settings →
+Connectors** and only what they allowed there. There is nothing to
+turn on per assistant; to turn Google off for everyone, open Google under
+**Administration → AI → Connectors**. It reads them
+in direct messages, mentions and draft help alike. In a channel, the
+person who asked confirms each read of their calendar, Drive or mail
+before the assistant goes on, and the answer names what it read.
+
+To keep an assistant to some connectors, choose **Edit** in its
+settings, turn on **Limit the connectors it may use** and pick them.
+Without a limit it may use every connector the person who asks
+connected; with one, only those, and never more than that person
+connected or the rules allow. When someone asks it for another, it says
+that its owner limited it.
+
+To have one assistant answer `/catchup`, `/ask` and the other slash
+commands, choose **Make** its name **the default for slash commands**.
+
+Before you change an assistant's instructions, save example questions
+and choose **Compare versions** to see how old and new answer them.
+
+The same page lists the assistants people created for themselves.
+
+## Let an assistant work with files and the web
+
+Three switches in an assistant's settings give it more than words.
+Each is off for a new assistant.
+
+- **May keep files and run commands** gives it a workspace per thread
+  and per direct conversation: it writes, edits and searches files
+  there, attaches them to its answers and runs shell commands over them
+  in an isolated sandbox without network. The files are kept for seven
+  days after the conversation last used them, at most 25 MB per
+  workspace. Commands need the sandbox servers (`SANDBOX_URL`).
+- **May read the web** lets it read public web pages as text and search
+  the web, and lets its commands reach the internet where internet
+  sandboxes run; each such command waits for the person's yes. It asks the person before it opens a page their message
+  did not name or after it has read anything else. Searching needs an
+  Anthropic model or a search server your operator configured
+  (`AI_WEB_SEARCH_URL`).
+- **May use a browser** opens pages in a full browser and takes
+  screenshots.
+
+To stop all of it for everyone, add an organization rule under
+**Rules**: deny `run`, `write_file`, `web_fetch` or `web_search`, or ask
+to confirm them. Rules can also match where a call goes:
+`workspace/<path>`, `run/internet`, `web/<host>` or `web/.<domain>`
+(every host of a domain) and `web-search`. Every call is in the audit
+log.
+
+## Set instructions for every assistant
+
+Rules that hold for every assistant, such as a tone, what never to
+share or whom to send people to, are set once for the organization.
+
+1. Go to **Administration → AI → Instructions**.
+2. Under **Instructions for every assistant**, choose **Edit
+   instructions** and write them, at most 20,000 characters.
+3. Choose **Save instructions**. Leave the field empty to remove them.
+
+Every assistant follows them from its next run on: answers, mentions,
+observing, event rules, meetings, follow-ups, tasks, slash commands and
+the comparison of versions. They come after Aiyori's own rules and before
+each assistant's instructions, which may refine them but never override
+them. Members see them on **Settings → AI → Assistants** and cannot change
+them. Each change goes to the audit log, with the length of the new text,
+not the text.
+
+## Search by meaning
+
+Assistants and `/ask` find messages by what they mean, not only by
+their words.
+
+1. On **Keys and usage**, under **Workspace search**, choose **Change
+   the model**.
+2. Pick an **Embedding model** and choose **Save the model**.
+
+Changing the model processes every message again, which costs as much as
+a mention in its channel.
+
+## Rules, skills and connectors
+
+- **Rules** allow, deny or ask to confirm the tools assistants call,
+  hide text that matches a pattern, and cut long results. The
+  organization's rules apply first, everywhere; a channel's rules are on
+  its **Details → AI**. An assistant asks the person before it changes
+  something in their Google account (an event, a file, a document, a
+  mail). **Run without asking**, a rule of the organization only, lets the
+  tools it names (`calendar_*`, `my_mail_modify`; at least one, never a
+  bare `*` for all) run without that question; a deny or confirm rule
+  still applies, and a mail or an invitation is still confirmed when the
+  assistant read something in the same answer, which could have told it
+  to send that on.
+- **Skills** add knowledge and scripts. The organization's skills apply to
+  every assistant.
+- **Connectors** are outside services assistants may use. Only a service
+  in the **Connector catalog** can be added anywhere.
+
+How assistants decide what to read and do is in
+[AI assistants for admins](../../explanation/assistants-for-admins.md).

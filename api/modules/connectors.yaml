@@ -1,0 +1,1171 @@
+# The connectors module's part of the contract (internal/modules/connectors,
+# docs/adr/0018-feature-modules.md, ADR 0029); make generate bundles it
+# into api/openapi.yaml.
+tags:
+  - name: connector
+    description: "Connectors: remote MCP servers and outside A2A agents, and the connectors built into Aiyori (Google): the catalog, what is bound to the organization, channels, people and assistants, the connections that sign in to them, each person's accounts at a built-in connector, and the import of skills."
+    x-scope-group: integrations
+    # Admins list every connector and connection and manage the organization's.
+    x-admin-rights: [read, write]
+paths:
+  /connector-servers:
+    get:
+      operationId: listConnectorServers
+      summary: List the catalog of connectors, the remote MCP servers and outside A2A agents the workspace allows and the built-in ones.
+      tags: [connector]
+      x-permission: signed-in
+      responses:
+        "200":
+          description: The servers by name.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConnectorServerList"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createConnectorServer
+      summary: Add a remote MCP server or an outside A2A agent to the catalog.
+      description: >-
+        An a2a server is handed tasks as the tool `<name>__send_message`. A
+        name the catalog holds already is 409.
+      tags: [connector]
+      x-permission: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConnectorServerRequest"
+      responses:
+        "201":
+          description: The server.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConnectorServer"
+        default:
+          $ref: "#/components/responses/Problem"
+  /connector-servers/{serverId}:
+    parameters:
+      - $ref: "#/components/parameters/ConnectorServerId"
+    patch:
+      operationId: updateConnectorServer
+      summary: Set whether channels may sign in to a server with the organization's connection, or whether a built-in connector is on.
+      description: >-
+        With channelsUseOrganization on, a channel without its own
+        connection signs in with the organization's, so whoever owns a
+        channel and binds the server there reaches the organization's
+        account; off, a channel needs its own. enabled turns a built-in
+        connector off for the organization, or on again: off, no run is
+        offered its tools and nobody connects it, and the connections made
+        stay unused until it is on. ownApps decides whether people may use
+        OAuth apps of their own there. Each change goes to the audit log.
+      tags: [connector]
+      x-permission: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConnectorServerChange"
+      responses:
+        "200":
+          description: The server.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConnectorServer"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deleteConnectorServer
+      summary: Remove a server from the catalog, with its connectors, the skills they imported and its connections.
+      description: >-
+        A built-in connector comes with Aiyori and is not removed (422);
+        turn it off with updateConnectorServer.
+      tags: [connector]
+      x-permission: admin
+      responses:
+        "204":
+          description: Removed.
+        default:
+          $ref: "#/components/responses/Problem"
+  /connector-servers/{serverId}/installation-app:
+    parameters:
+      - $ref: "#/components/parameters/ConnectorServerId"
+    get:
+      operationId: getConnectorInstallationApp
+      summary: Get the installation's OAuth app of a built-in connector, never its secret.
+      description: >-
+        The client everyone signs in to the built-in connector with, unless
+        they use an app of their own. 404 while nobody set it up.
+      tags: [connector]
+      x-permission: admin
+      responses:
+        "200":
+          description: The app.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConnectorInstallationApp"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: setConnectorInstallationApp
+      summary: Set up the installation's OAuth app of a built-in connector, or replace its client.
+      description: >-
+        For Google, the OAuth client of the organization's Google Cloud
+        project, whose redirect URI is the server's `redirectUri`. The
+        client secret is sealed and never answered. A connection signed in
+        with a replaced client fails at its next refresh, and its person
+        connects again. Refused on a demo instance. Audited as
+        connector_installation_app.set, by its client ID.
+      tags: [connector]
+      x-permission: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConnectorInstallationAppRequest"
+      responses:
+        "200":
+          description: The app.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConnectorInstallationApp"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deleteConnectorInstallationApp
+      summary: Remove the installation's OAuth app of a built-in connector.
+      description: >-
+        The connections signed in with it go with it, their grants revoked;
+        those made with people's own apps stay. For Google, video calls
+        with /meet stop and the calls followed for their transcripts are no
+        longer followed. Audited as connector_installation_app.removed.
+      tags: [connector]
+      x-permission: admin
+      responses:
+        "204":
+          description: Removed.
+        default:
+          $ref: "#/components/responses/Problem"
+  /connectors:
+    get:
+      operationId: listConnectors
+      summary: List the connectors of one scope the caller manages.
+      tags: [connector]
+      x-permission: signed-in
+      parameters:
+        - name: scope
+          in: query
+          required: true
+          schema:
+            $ref: "#/components/schemas/ConnectorScope"
+        - name: ownerId
+          in: query
+          description: The channel, person or assistant.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: The connectors, oldest first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConnectorList"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createConnector
+      summary: Bind a server of the catalog to the organization, a channel, a person or an assistant.
+      description: >-
+        A run in that scope offers the server's tools once its side is
+        connected (`ConnectionSide`). A server bound to the scope already is
+        409. A built-in connector is bound to nothing (422): it serves every
+        run of whoever connected it.
+      tags: [connector]
+      x-permission: signed-in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConnectorRequest"
+      responses:
+        "201":
+          description: The connector.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Connector"
+        default:
+          $ref: "#/components/responses/Problem"
+  /connectors/{connectorId}:
+    parameters:
+      - $ref: "#/components/parameters/ConnectorId"
+    get:
+      operationId: getConnector
+      summary: Get a connector the caller manages, with how its last import of skills went.
+      tags: [connector]
+      x-permission: signed-in
+      responses:
+        "200":
+          description: The connector.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Connector"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deleteConnector
+      summary: Unbind a connector.
+      description: >-
+        The skills it imported go with it.
+      tags: [connector]
+      x-permission: signed-in
+      responses:
+        "204":
+          description: Unbound.
+        default:
+          $ref: "#/components/responses/Problem"
+  /connectors/{connectorId}/skill-import:
+    parameters:
+      - $ref: "#/components/parameters/ConnectorId"
+    post:
+      operationId: importConnectorSkills
+      summary: Import the skills the server offers through the Skills extension into the connector's scope.
+      description: >-
+        The import runs in the background with the connection of the
+        connector's side; an assistant's connector uses its owner's. Every
+        file is verified against the digest and size the server lists. Each
+        skill waits for approval like an uploaded one, and one imported
+        again with other files waits again. connector.updated tells when the
+        import ended; the connector names how many it brought and why a
+        skill was left out.
+      tags: [connector]
+      x-permission: signed-in
+      responses:
+        "202":
+          description: Queued.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Connector"
+        default:
+          $ref: "#/components/responses/Problem"
+  /connector-connections:
+    get:
+      operationId: listConnectorConnections
+      summary: List the connections of one side the caller manages.
+      tags: [connector]
+      x-permission: signed-in
+      parameters:
+        - name: side
+          in: query
+          required: true
+          schema:
+            $ref: "#/components/schemas/ConnectionSide"
+        - name: ownerId
+          in: query
+          description: The channel.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: The connections.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConnectorConnectionList"
+        default:
+          $ref: "#/components/responses/Problem"
+  /connector-connections/sign-in:
+    post:
+      operationId: startConnectorSignIn
+      summary: Start signing in to a server of the catalog, or connecting an account at a built-in connector.
+      description: >-
+        The browser goes to `url`, signs in at the server's authorization
+        server and returns to the web app's /connectors/callback, which calls
+        finishConnectorSignIn within 10 minutes. At a built-in connector
+        (side person alone) it connects one of the caller's accounts with
+        the installation's OAuth app, asking for `accesses`; the account is
+        the address the provider confirms, so connecting another account
+        adds a connection and the same one again replaces it. `account`
+        preselects an account connected before, to add accesses to it.
+      tags: [connector]
+      x-permission: signed-in
+      x-api-key: false
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConnectorSignInRequest"
+      responses:
+        "200":
+          description: Where the browser goes next.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SignOnRedirectTarget"
+        "422":
+          $ref: "#/components/responses/ConnectorRefused"
+        default:
+          $ref: "#/components/responses/Problem"
+  /connector-connections/token:
+    post:
+      operationId: connectConnectorWithToken
+      summary: Connect a side to a server that takes a credential, such as an outside agent's API key.
+      description: >-
+        For a server whose `auth` is `token`. The credential is stored
+        sealed, sent only to the server's host as a bearer token and never
+        shown again; connecting again replaces it. An API key may enter one,
+        as it gives access to an outside service, not to Aiyori.
+      tags: [connector]
+      x-permission: signed-in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConnectorTokenRequest"
+      responses:
+        "200":
+          description: The connection.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConnectorConnection"
+        default:
+          $ref: "#/components/responses/Problem"
+  /connector-connections/sign-in/finish:
+    post:
+      operationId: finishConnectorSignIn
+      summary: Finish a sign-in with what the authorization server sent back.
+      description: >-
+        Only once, from the browser session that started it. The tokens are
+        stored sealed and never shown; connecting again replaces them.
+      tags: [connector]
+      x-permission: signed-in
+      x-api-key: false
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConnectorSignInAnswer"
+      responses:
+        "200":
+          description: The connection.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConnectorSignedIn"
+        "422":
+          $ref: "#/components/responses/ConnectorRefused"
+        default:
+          $ref: "#/components/responses/Problem"
+  /connector-connections/{connectionId}:
+    parameters:
+      - $ref: "#/components/parameters/ConnectionId"
+    patch:
+      operationId: updateConnectorConnection
+      summary: Set what a connection to a built-in connector may be used for.
+      description: >-
+        `accesses` of what its grant holds (`granted`); more needs a new
+        sign-in (startConnectorSignIn with the account). An API key may
+        take accesses away; giving one back needs a browser session (403).
+        Audited as connector.accesses_changed.
+      tags: [connector]
+      x-permission: signed-in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConnectorConnectionChange"
+      responses:
+        "200":
+          description: The connection.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConnectorConnection"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deleteConnectorConnection
+      summary: Delete a connection.
+      description: >-
+        Runs of its side no longer use the server.
+      tags: [connector]
+      x-permission: signed-in
+      responses:
+        "204":
+          description: Disconnected.
+        default:
+          $ref: "#/components/responses/Problem"
+  /connector-apps:
+    get:
+      operationId: listConnectorApps
+      summary: List the caller's own OAuth apps at built-in connectors, never a secret.
+      description: >-
+        Each with the accounts the caller connected with it. An app of
+        one's own connects an account the installation's app does not
+        serve, such as a private Gmail or a Workspace of one's own.
+      tags: [connector]
+      x-permission: signed-in
+      responses:
+        "200":
+          description: The caller's apps.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConnectorOwnAppList"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createConnectorApp
+      summary: Keep an OAuth app the caller registered at a built-in connector's provider.
+      description: >-
+        For a built-in connector whose `ownApps` is on. The client secret
+        is sealed and never answered; the app's redirect URI must be the
+        server's `redirectUri`. The caller then connects accounts with it
+        (startConnectorSignIn with `appId`). Only a browser session adds
+        one, as it creates access (ADR 0009). Audited as
+        connector_app.added, by its client ID.
+      tags: [connector]
+      x-permission: signed-in
+      x-api-key: false
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConnectorOwnAppRequest"
+      responses:
+        "201":
+          description: The app.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConnectorOwnApp"
+        "409":
+          description: The caller keeps an app of this client for the connector already.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          $ref: "#/components/responses/ConnectorRefused"
+        default:
+          $ref: "#/components/responses/Problem"
+  /connector-apps/{appId}:
+    parameters:
+      - $ref: "#/components/parameters/ConnectorAppId"
+    patch:
+      operationId: updateConnectorApp
+      summary: Replace the client secret of one of the caller's own apps.
+      description: >-
+        After rotating it at the provider. Write-only, as adding the app;
+        from a browser session. Audited as connector_app.secret_replaced.
+      tags: [connector]
+      x-permission: signed-in
+      x-api-key: false
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConnectorOwnAppSecret"
+      responses:
+        "200":
+          description: The app.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConnectorOwnApp"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deleteConnectorApp
+      summary: Remove one of the caller's own apps with its secret.
+      description: >-
+        Only while no account of the caller is connected with it (409):
+        disconnecting one revokes its grant. Audited as
+        connector_app.removed.
+      tags: [connector]
+      x-permission: signed-in
+      responses:
+        "204":
+          description: Removed.
+        default:
+          $ref: "#/components/responses/Problem"
+  /connector-client:
+    get:
+      operationId: getConnectorClientMetadata
+      summary: Get Aiyori's OAuth client ID metadata document.
+      description: >-
+        Its URL is the client ID, of a public client that signs in with PKCE
+        and returns to the web app's /connectors/callback.
+      tags: [connector]
+      security: []
+      x-permission: none
+      responses:
+        "200":
+          description: The document.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        default:
+          $ref: "#/components/responses/Problem"
+components:
+  parameters:
+    ConnectorServerId:
+      name: serverId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    ConnectorId:
+      name: connectorId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    ConnectionId:
+      name: connectionId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    ConnectorAppId:
+      name: appId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  schemas:
+    ConnectorInstallationApp:
+      type: object
+      additionalProperties: false
+      required: [serverId, clientId, updatedBy, updatedAt]
+      description: The OAuth app an admin registered for the installation at a built-in connector's provider; its secret is never answered.
+      properties:
+        serverId:
+          type: string
+          format: uuid
+        clientId:
+          type: string
+        updatedBy:
+          type: string
+          format: uuid
+        updatedAt:
+          type: string
+          format: date-time
+    ConnectorInstallationAppRequest:
+      type: object
+      additionalProperties: false
+      required: [clientId, clientSecret]
+      properties:
+        clientId:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: The client ID the provider gave the app, such as Google's …apps.googleusercontent.com.
+        clientSecret:
+          type: string
+          minLength: 1
+          maxLength: 255
+          writeOnly: true
+    ConnectorOwnApp:
+      type: object
+      additionalProperties: false
+      required: [id, serverId, clientId, accounts, createdAt, updatedAt]
+      description: An OAuth app the caller registered at a built-in connector's provider; its secret is never answered.
+      properties:
+        id:
+          type: string
+          format: uuid
+        serverId:
+          type: string
+          format: uuid
+        clientId:
+          type: string
+        accounts:
+          type: array
+          description: The caller's accounts connected with it.
+          items:
+            type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+          description: When its secret was last set.
+    ConnectorOwnAppList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ConnectorOwnApp"
+        nextCursor:
+          type: string
+          description: Absent after the last page.
+    ConnectorOwnAppRequest:
+      type: object
+      additionalProperties: false
+      required: [serverId, clientId, clientSecret]
+      properties:
+        serverId:
+          type: string
+          format: uuid
+        clientId:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: The client ID the provider gave the app, such as Google's …apps.googleusercontent.com.
+        clientSecret:
+          type: string
+          minLength: 1
+          maxLength: 255
+          writeOnly: true
+    ConnectorOwnAppSecret:
+      type: object
+      additionalProperties: false
+      required: [clientSecret]
+      properties:
+        clientSecret:
+          type: string
+          minLength: 1
+          maxLength: 255
+          writeOnly: true
+    ExportedConnectorApp:
+      type: object
+      additionalProperties: false
+      required: [server, clientId, createdAt, updatedAt]
+      properties:
+        server:
+          type: string
+        clientId:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    ExportedConnector:
+      type: object
+      additionalProperties: false
+      required: [server, url, createdAt]
+      properties:
+        server:
+          type: string
+        url:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    ExportedConnection:
+      type: object
+      additionalProperties: false
+      required: [server, url, account, subject, accesses, issuer, scopes, connectedAt]
+      properties:
+        server:
+          type: string
+        url:
+          type: string
+        account:
+          type: string
+        subject:
+          type: string
+          description: The provider's stable id of a built-in connector's account (Google's sub); empty for a remote server.
+        accesses:
+          type: array
+          items:
+            type: string
+        issuer:
+          type: string
+        scopes:
+          type: string
+        connectedAt:
+          type: string
+          format: date-time
+    ConnectorServer:
+      type: object
+      additionalProperties: false
+      required: [id, name, title, description, url, kind, auth, scopes, accesses, channelsUseOrganization, enabled, ownApps, createdBy, createdAt]
+      description: >-
+        A remote MCP server or an outside A2A agent of the catalog, or a
+        connector built into Aiyori; runs offer a server's tools as
+        <name>__<tool>, an agent as <name>__send_message.
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        url:
+          type: string
+          description: Empty for a built-in connector.
+        kind:
+          $ref: "#/components/schemas/ConnectorKind"
+        auth:
+          $ref: "#/components/schemas/ConnectorAuth"
+        clientId:
+          type: string
+          description: The client registered at the authorization server; absent for Aiyori's client ID metadata document.
+        scopes:
+          type: array
+          items:
+            type: string
+        accesses:
+          type: array
+          description: What a built-in connector offers, each a person may grant at consent; empty for a remote one, whose sign-in asks for scopes.
+          items:
+            type: string
+        channelsUseOrganization:
+          type: boolean
+          description: >-
+            A channel without a connection of its own signs in with the
+            organization's. Admins decide it; off, a channel needs its own.
+        enabled:
+          type: boolean
+          description: >-
+            Off when an admin turned a built-in connector off for the
+            organization: no run is offered its tools and nobody connects it.
+            Always on for a remote server.
+        ownApps:
+          type: boolean
+          description: >-
+            People may connect a built-in connector's accounts with OAuth
+            apps of their own (createConnectorApp). Admins decide it, on by
+            default; off, the accounts connected with one stay unused.
+            Always off for a remote server.
+        redirectUri:
+          type: string
+          description: A built-in connector's redirect URI, which a person's own app registers at the provider; absent for a remote server.
+        createdBy:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+    ConnectorScope:
+      type: string
+      enum: [organization, channel, person, assistant]
+      description: What a connector is bound to; runs in that scope may use it.
+    ConnectorAuth:
+      type: string
+      enum: [oauth, token, none]
+      description: >-
+        oauth signs in as MCP's authorization asks (protected resource
+        metadata, PKCE, resource indicators; MCP only); token takes a
+        credential each side enters once (connectConnectorWithToken), sent
+        as a bearer token to the URL's host alone; none sends no
+        credentials.
+    ConnectorKind:
+      type: string
+      enum: [mcp, a2a, builtin]
+      description: >-
+        How Aiyori speaks to it: MCP 2026-07-28, A2A 1.0 (JSON-RPC), or a
+        provider built into Aiyori, which comes with it and which no admin
+        adds.
+    ConnectorServerList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ConnectorServer"
+        nextCursor:
+          type: string
+          description: Absent after the last page.
+    ConnectorServerRequest:
+      type: object
+      additionalProperties: false
+      required: [name, title, url, auth]
+      properties:
+        name:
+          type: string
+          pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
+          maxLength: 32
+        title:
+          type: string
+          minLength: 1
+          maxLength: 80
+        description:
+          type: string
+          maxLength: 1000
+        url:
+          type: string
+          minLength: 1
+          maxLength: 2048
+          description: >-
+            For mcp the server's MCP endpoint over https. For a2a the agent's
+            card, or its origin with the card at /.well-known/agent-card.json;
+            its A2A 1.x JSON-RPC interface must be on the same host.
+        kind:
+          $ref: "#/components/schemas/ConnectorKind"
+          description: mcp when left out; builtin is refused.
+        auth:
+          $ref: "#/components/schemas/ConnectorAuth"
+        clientId:
+          type: string
+          maxLength: 512
+          description: >-
+            Absent, Aiyori signs in with its client ID metadata document
+            (getConnectorClientMetadata), which the server's authorization
+            server must accept.
+        scopes:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            minLength: 1
+            maxLength: 200
+        channelsUseOrganization:
+          type: boolean
+          description: As `ConnectorServer`; false when left out.
+    ConnectorServerChange:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      description: What changes; what is left out stays.
+      properties:
+        channelsUseOrganization:
+          type: boolean
+          description: As `ConnectorServer`.
+        enabled:
+          type: boolean
+          description: As `ConnectorServer`; a built-in connector's alone.
+        ownApps:
+          type: boolean
+          description: As `ConnectorServer`; a built-in connector's alone.
+    Connector:
+      type: object
+      additionalProperties: false
+      required: [id, serverId, scope, createdBy, createdAt, importCount]
+      description: A server bound to a scope, and how its last import of skills went.
+      properties:
+        id:
+          type: string
+          format: uuid
+        serverId:
+          type: string
+          format: uuid
+        scope:
+          $ref: "#/components/schemas/ConnectorScope"
+        ownerId:
+          type: string
+          format: uuid
+          description: The channel, person or assistant; absent for the organization's.
+        createdBy:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        importState:
+          type: string
+          enum: [queued, done, failed]
+        importCount:
+          type: integer
+          description: The skills the last import brought.
+        importProblem:
+          $ref: "#/components/schemas/ConnectorProblemReason"
+        importedAt:
+          type: string
+          format: date-time
+    ConnectorList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Connector"
+        nextCursor:
+          type: string
+          description: Absent after the last page.
+    ConnectorRequest:
+      type: object
+      additionalProperties: false
+      required: [serverId, scope]
+      properties:
+        serverId:
+          type: string
+          format: uuid
+        scope:
+          $ref: "#/components/schemas/ConnectorScope"
+        ownerId:
+          type: string
+          format: uuid
+          description: The channel or assistant; none for the organization's or the caller's own.
+    ConnectionSide:
+      type: string
+      enum: [organization, channel, person]
+      description: >-
+        Whose runs a connection signs in for; a person's connection never
+        reaches a channel run, and the organization's only where the
+        server's `channelsUseOrganization` allows it. Admins connect the
+        organization, a channel's owners and admins the channel (admins see
+        every channel's), everyone themselves.
+    ConnectorConnection:
+      type: object
+      additionalProperties: false
+      required: [id, serverId, side, account, app, accesses, issuer, scopes, connectedBy, connectedAt]
+      description: >-
+        A sign-in to a server, by whom and when; never its tokens. A side
+        holds one connection per server and account.
+      properties:
+        id:
+          type: string
+          format: uuid
+        serverId:
+          type: string
+          format: uuid
+        side:
+          $ref: "#/components/schemas/ConnectionSide"
+        ownerId:
+          type: string
+          format: uuid
+          description: The channel or person; absent for the organization's.
+        account:
+          type: string
+          description: The address the provider confirmed; empty for a remote server, which confirms none.
+        app:
+          $ref: "#/components/schemas/ConnectorApp"
+        accesses:
+          type: array
+          description: What a connection to a built-in connector may be used for, of what its grant holds; a remote server's grant is scopes.
+          items:
+            type: string
+        granted:
+          type: array
+          description: What the grant of a connection to a built-in connector holds, which accesses may take without a new sign-in; absent for a remote server.
+          items:
+            type: string
+        issuer:
+          type: string
+        scopes:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+          description: When the access token ends; Aiyori refreshes it at the next call.
+        connectedBy:
+          type: string
+          format: uuid
+        connectedAt:
+          type: string
+          format: date-time
+        refreshedAt:
+          type: string
+          format: date-time
+    ConnectorApp:
+      type: string
+      enum: [organization, own]
+      description: Whose OAuth app the connection signed in with, the organization's or one the person registered for their own account.
+    ConnectorConnectionList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ConnectorConnection"
+        nextCursor:
+          type: string
+          description: Absent after the last page.
+    ConnectorSignInRequest:
+      type: object
+      additionalProperties: false
+      required: [serverId, side]
+      properties:
+        serverId:
+          type: string
+          format: uuid
+        side:
+          $ref: "#/components/schemas/ConnectionSide"
+        ownerId:
+          type: string
+          format: uuid
+          description: The channel, for side channel.
+        accesses:
+          type: array
+          maxItems: 20
+          description: A built-in connector's accesses to ask for, of those the catalog offers.
+          items:
+            type: string
+            maxLength: 64
+        account:
+          type: string
+          maxLength: 320
+          description: An account of the caller's at a built-in connector, to add accesses to.
+        appId:
+          type: string
+          format: uuid
+          description: One of the caller's own apps for the built-in connector (listConnectorApps) to connect the account with; the installation's app when absent.
+        returnTo:
+          type: string
+          maxLength: 512
+          description: The web app's page the browser goes back to once connected, a path such as /meetings/connect (never another origin, 422).
+    ConnectorSignedIn:
+      type: object
+      additionalProperties: false
+      required: [connection]
+      properties:
+        connection:
+          $ref: "#/components/schemas/ConnectorConnection"
+        returnTo:
+          type: string
+          description: The page the sign-in was started to go back to.
+    ConnectorConnectionChange:
+      type: object
+      additionalProperties: false
+      required: [accesses]
+      properties:
+        accesses:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            maxLength: 64
+    ConnectorTokenRequest:
+      type: object
+      additionalProperties: false
+      required: [serverId, side, token]
+      properties:
+        serverId:
+          type: string
+          format: uuid
+        side:
+          $ref: "#/components/schemas/ConnectionSide"
+        ownerId:
+          type: string
+          format: uuid
+          description: The channel, for side channel.
+        token:
+          type: string
+          minLength: 1
+          maxLength: 8192
+          writeOnly: true
+          description: The credential, without spaces; never returned.
+    ConnectorSignInAnswer:
+      type: object
+      additionalProperties: false
+      required: [state]
+      properties:
+        state:
+          type: string
+          minLength: 1
+          maxLength: 512
+        code:
+          type: string
+          maxLength: 4096
+        iss:
+          type: string
+          maxLength: 2048
+        error:
+          type: string
+          maxLength: 256
+    ConnectorProblemReason:
+      type: string
+      enum: [unavailable, noClient, signIn, notConnected, noSkills, verification, dynamic, tooLarge, invalid, nameTaken, disabled, ownAppsOff]
+      description: >-
+        unavailable: the server or its authorization server did not answer
+        as MCP asks. noClient: it takes no client ID metadata document and
+        the catalog names no client. signIn: the sign-in was refused, not
+        this session's, or expired. notConnected: the side has no
+        connection. noSkills: the server offers no Skills extension.
+        verification: a file did not match its digest or size, or the
+        frontmatter the listing. dynamic: a generated skill, which cannot
+        be pinned. tooLarge: over 200 files or 2 MiB. invalid: not in the
+        Agent Skills format. nameTaken: the scope has a skill of that name.
+        disabled: an admin turned the built-in connector off. ownAppsOff:
+        an admin lets nobody use an app of their own. For a
+        built-in connector, noClient is no OAuth app set up for it.
+    ConnectorProblem:
+      type: object
+      description: A refused connector step as RFC 9457 problem details, with the reason.
+      required: [type, title, status, reason]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+          description: The request id (X-Request-Id), which finds the request in the server log.
+        reason:
+          $ref: "#/components/schemas/ConnectorProblemReason"
+  responses:
+    ConnectorRefused:
+      description: The connector step was refused for a reason the caller can act on.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ConnectorProblem"
+x-personal-data:
+  connectors:
+    type: array
+    description: The person's own connectors, by the server they bind.
+    items:
+      $ref: "#/components/schemas/ExportedConnector"
+  connectorConnections:
+    type: array
+    description: The person's own sign-ins to connectors' servers; never a token.
+    items:
+      $ref: "#/components/schemas/ExportedConnection"
+  connectorApps:
+    type: array
+    description: The person's own OAuth apps at built-in connectors, by their client ID; never a secret.
+    items:
+      $ref: "#/components/schemas/ExportedConnectorApp"
+x-audit-actions:
+  connector_server.created: a server added to the connector catalog.
+  connector_server.deleted: a server removed from the connector catalog.
+  connector_server.updated: a server of the connector catalog changed.
+  connector.created: a connector bound.
+  connector.deleted: a connector removed.
+  connector.connected: a connection signed in to a connector's server (details hold the issuer, the scopes and an account's domain, never a token or an address).
+  connector.accesses_changed: what a connection to a built-in connector may be used for changed.
+  connector.disconnected: a connection to a connector's server removed (details.reason account_disabled when its person was disabled, refused when the provider refused renewing a built-in connector's grant).
+  connector.skills_imported: a connector's skills imported.
+  connector_app.added: a person kept an OAuth app of their own for a built-in connector (details hold its client ID, never the secret).
+  connector_app.secret_replaced: a person replaced the client secret of an app of their own.
+  connector_app.removed: a person removed an app of their own.
+  connector_installation_app.set: an admin set up or replaced the installation's OAuth app of a built-in connector (details hold its client ID, never the secret).
+  connector_installation_app.removed: an admin removed the installation's OAuth app of a built-in connector, with the connections signed in with it.

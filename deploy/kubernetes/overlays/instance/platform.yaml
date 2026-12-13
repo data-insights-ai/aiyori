@@ -1,0 +1,44 @@
+# What the platform shares with this instance (examples): the PostgreSQL
+# cluster under the name its certificate carries, reached at its address
+# alone, and the CA that signed that certificate (db-ca), which the
+# instance trusts for the database only (ADR 0034).
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+spec:
+  type: ExternalName
+  externalName: postgres.db.example.internal
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: db-external-egress
+spec:
+  podSelector: { matchLabels: { network.aiyori.io/db: "true" } }
+  policyTypes: [Egress]
+  egress:
+    - to: [{ ipBlock: { cidr: 10.20.0.10/32 } }]
+      ports: [{ port: 5432, protocol: TCP }]
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: db-ca
+data:
+  ca.crt: |
+    -----BEGIN CERTIFICATE-----
+    the platform's database CA (example)
+    -----END CERTIFICATE-----
+---
+# The CA of the platform's monitoring, whose Prometheus alone holds a
+# certificate of it (example).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: monitoring-ca
+data:
+  ca.crt: |
+    -----BEGIN CERTIFICATE-----
+    the platform's monitoring CA (example)
+    -----END CERTIFICATE-----

@@ -1,0 +1,106 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package memory
+
+import (
+	"time"
+	"uuid"
+)
+
+// Kind is what an entry records.
+type Kind string
+
+// The kinds of an entry.
+const (
+	KindDecision Kind = "decision"
+	// KindQuestion is an open question; closing it says it was answered.
+	KindQuestion Kind = "question"
+	// KindActionItem is who does what by when; closing it says it is done.
+	KindActionItem Kind = "actionItem"
+)
+
+// State is whether an entry counts yet.
+type State string
+
+// The states of an entry: proposed until a person confirms it.
+const (
+	StateProposed  State = "proposed"
+	StateConfirmed State = "confirmed"
+)
+
+// Entry is one thing a channel remembers, linked to the message it comes
+// from.
+type Entry struct {
+	ID        uuid.UUID
+	ChannelID uuid.UUID
+	Kind      Kind
+	State     State
+	Text      string
+	// MessageID is the message it comes from, zero once that message was
+	// deleted after a person confirmed the entry; MessageAt is when that
+	// message was written, which the entry follows into retention.
+	MessageID uuid.UUID
+	MessageAt time.Time
+	// OwnerID and DueAt are an action item's: who does it, by when; zero
+	// on the other kinds, and on a proposal that left them open.
+	OwnerID uuid.UUID
+	DueAt   time.Time
+	// ReminderID is the owner's reminder of an open, confirmed action item
+	// (reminders module); zero otherwise.
+	ReminderID uuid.UUID
+	// ProposedBy is the assistant or person that proposed it; RequestedBy
+	// the person an assistant proposed it for; ConfirmedBy the person who
+	// confirmed it. Each is zero once its person's account was deleted.
+	ProposedBy  uuid.UUID
+	RequestedBy uuid.UUID
+	ConfirmedBy uuid.UUID
+	ConfirmedAt time.Time
+	// ClosedAt is when a question was answered or an action item done;
+	// zero while open. A decision is never closed.
+	ClosedAt  time.Time
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+// Closed reports whether the entry is settled.
+func (e Entry) Closed() bool { return !e.ClosedAt.IsZero() }
+
+// NewEntry is one entry of a proposal.
+type NewEntry struct {
+	Kind      Kind
+	Text      string
+	MessageID uuid.UUID
+	OwnerID   uuid.UUID
+	DueAt     time.Time
+}
+
+// Proposal is entries proposed from a conversation of one channel.
+type Proposal struct {
+	ChannelID uuid.UUID
+	// Assistant is the assistant that proposes while it reads as the
+	// caller (a slash command); zero when the caller proposes.
+	Assistant uuid.UUID
+	// For is the person an assistant proposes for, who asked it; zero
+	// when nobody did (an observer) or the caller proposes for themselves.
+	For uuid.UUID
+	// RunID is the answer whose run proposes, zero for none (a person, a
+	// command): an answer held for the person who asked proposes nothing,
+	// as the channel reads its proposals.
+	RunID   uuid.UUID
+	Entries []NewEntry
+}
+
+// Change is what an edit changes; nil keeps a field. Closed applies to a
+// confirmed question or action item only.
+type Change struct {
+	Text    *string
+	OwnerID *uuid.UUID
+	DueAt   *time.Time
+	Closed  *bool
+}
+
+// Filter narrows a listing; zero values keep everything.
+type Filter struct {
+	State State
+	Kind  Kind
+}

@@ -1,0 +1,1199 @@
+# The encryption module's part of the contract (internal/modules/encryption,
+# docs/adr/0006-end-to-end-encryption.md): the MLS delivery and
+# authentication service of end-to-end encrypted channels. The client does
+# all cryptography; every key and MLS message here is opaque bytes in
+# base64. The messages themselves are chat's (postMessage with ciphertext).
+tags:
+  - name: encryption
+    description: >-
+      End-to-end encrypted channels (MLS, RFC 9420): a person's identity key
+      and key backup, their devices and KeyPackages, and each encrypted
+      channel's group, commits and welcomes. The server orders and keeps;
+      it never sees a private key or a message's text.
+    x-scope-group: conversations
+paths:
+  /encryption/keys:
+    get:
+      operationId: getEncryptionKeys
+      summary: The caller's identity key and their backup key, wrapped by their recovery code and passkeys.
+      description: >-
+        Without keys before the caller set up encryption. Only the caller's
+        own passkey or recovery code unwraps the backup key; the server
+        cannot.
+      tags: [encryption]
+      x-guests: true
+      x-permission: signed-in
+      responses:
+        "200":
+          description: The keys, if set up.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  keys:
+                    $ref: "#/components/schemas/EncryptionKeys"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: setUpEncryptionKeys
+      summary: Set up, or reset, the caller's identity key and key backup.
+      description: >-
+        The browser makes an Ed25519 identity key and a backup key, wraps
+        the backup key with a key derived from a passkey's WebAuthn PRF
+        output and with one derived from a recovery code it shows once, and
+        sends the public identity key and both wraps. Doing it again resets
+        them: the old backup's entries and every device of the caller go,
+        as nothing the old identity key certified holds. Only in a browser
+        session: it restores access (ADR 0009).
+      tags: [encryption]
+      x-guests: true
+      x-permission: signed-in
+      x-api-key: false
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EncryptionSetUp"
+      responses:
+        "200":
+          description: The keys.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EncryptionKeys"
+        default:
+          $ref: "#/components/responses/Problem"
+  /encryption/keys/renewal:
+    post:
+      operationId: startBackupRenewal
+      summary: Start renewing the caller's backup key.
+      description: >-
+        Answers the renewal and the generation the new backup key will be
+        of, and drops what that generation held: a renewal that broke off
+        or lost. Only this renewal then stores entries under it
+        (addBackupEntry with renewal) and switches to it
+        (renewRecoveryCode); starting another ends this one. Only in a
+        browser session (ADR 0009). 404 before setting up.
+      tags: [encryption]
+      x-guests: true
+      x-permission: signed-in
+      x-api-key: false
+      responses:
+        "201":
+          description: The renewal started.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [renewal, generation]
+                properties:
+                  renewal:
+                    type: string
+                    format: uuid
+                  generation:
+                    type: integer
+                    format: int64
+        default:
+          $ref: "#/components/responses/Problem"
+  /encryption/keys/recovery:
+    put:
+      operationId: renewRecoveryCode
+      summary: Make a new backup key, wrapped by a new recovery code and the passkey the person confirmed with.
+      description: >-
+        The browser starts a renewal (startBackupRenewal), stores the
+        backup's entries again under its generation (addBackupEntry), the
+        identity key first, then names the renewal and the generation here:
+        the wraps switch to the new backup key at once, and another
+        generation or renewal is 409 (another device renewed it, or
+        started a renewal since). The old code and every other passkey open
+        nothing any more; the browser then drops the old entries
+        (pruneBackupEntries). Only in a browser session (ADR 0009). 404
+        before setting up.
+      tags: [encryption]
+      x-guests: true
+      x-permission: signed-in
+      x-api-key: false
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BackupRotation"
+      responses:
+        "200":
+          description: The new backup key's generation.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BackupGeneration"
+        default:
+          $ref: "#/components/responses/Problem"
+  /encryption/keys/passkeys:
+    post:
+      operationId: addBackupPasskey
+      summary: Let one more passkey open the caller's key backup.
+      description: >-
+        The browser unwrapped the backup key and wraps it again with a key
+        from this passkey's PRF output; a passkey known already is replaced.
+        At most 10. Only in a browser session (ADR 0009).
+      tags: [encryption]
+      x-guests: true
+      x-permission: signed-in
+      x-api-key: false
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasskeyWrap"
+      responses:
+        "204":
+          description: Added.
+        default:
+          $ref: "#/components/responses/Problem"
+  /encryption/keys/passkeys/{credentialId}:
+    parameters:
+      - name: credentialId
+        in: path
+        required: true
+        description: The passkey's credential id in base64url without padding.
+        schema:
+          type: string
+          maxLength: 1364
+          pattern: "^[A-Za-z0-9_-]+$"
+    delete:
+      operationId: removeBackupPasskey
+      summary: Stop a passkey from opening the caller's key backup.
+      description: >-
+        Never the last one (409). The browser then makes a new backup key
+        (renewRecoveryCode), so the passkey opens nothing it opened before.
+        Only in a browser session (ADR 0009).
+      tags: [encryption]
+      x-guests: true
+      x-permission: signed-in
+      x-api-key: false
+      responses:
+        "204":
+          description: Removed.
+        default:
+          $ref: "#/components/responses/Problem"
+  /encryption/keys/recovered:
+    post:
+      operationId: reportBackupRecovered
+      summary: Record in the audit log that a device of the caller opened their key backup.
+      tags: [encryption]
+      x-guests: true
+      x-permission: signed-in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [method]
+              properties:
+                method:
+                  type: string
+                  enum: [passkey, recoveryCode]
+      responses:
+        "204":
+          description: Recorded.
+        default:
+          $ref: "#/components/responses/Problem"
+  /encryption/backup/entries:
+    get:
+      operationId: listBackupEntries
+      summary: The caller's key backup entries, oldest first.
+      description: Each is encrypted with the backup key; at most 100 a page.
+      tags: [encryption]
+      x-guests: true
+      x-permission: signed-in
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page; nextCursor leads to the next.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BackupEntryList"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: addBackupEntry
+      summary: Add an entry, encrypted with the backup key, to the caller's key backup.
+      description: >-
+        What the caller's devices decrypted, so a new device reads the
+        history: under the backup key of the current generation, or of the
+        next with the renewal that runs, only in a browser session
+        (startBackupRenewal; 409 for another generation or renewal, 403
+        with an API key), with the browser's keyed hash of what it holds (dedupe),
+        so the same entry is kept once; an entry kept already is the
+        answer. 256 KiB at most; a generation keeps at most 20000 entries
+        (507: the backup is full). 404 before setting up.
+      tags: [encryption]
+      x-guests: true
+      x-permission: signed-in
+      x-body-limit: 360000
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [data, dedupe, generation]
+              properties:
+                data:
+                  type: string
+                  format: byte
+                  maxLength: 349528
+                dedupe:
+                  type: string
+                  format: byte
+                  minLength: 44
+                  maxLength: 44
+                  example: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+                generation:
+                  type: integer
+                  format: int64
+                  minimum: 1
+                renewal:
+                  description: The renewal of the backup key, for an entry of the next generation.
+                  type: string
+                  format: uuid
+      responses:
+        "201":
+          description: The entry.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BackupEntry"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: pruneBackupEntries
+      summary: Delete the caller's backup entries of generations before one.
+      description: >-
+        After renewRecoveryCode, once the browser stored them again under
+        the new generation. Only in a browser session (ADR 0009).
+      tags: [encryption]
+      x-guests: true
+      x-permission: signed-in
+      x-api-key: false
+      parameters:
+        - name: before
+          in: query
+          required: true
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+      responses:
+        "200":
+          description: How many went.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [deleted]
+                properties:
+                  deleted:
+                    type: integer
+        default:
+          $ref: "#/components/responses/Problem"
+  /encryption/devices:
+    get:
+      operationId: listMyDevices
+      summary: The caller's devices that are not removed, with their KeyPackages left.
+      tags: [encryption]
+      x-guests: true
+      x-permission: signed-in
+      responses:
+        "200":
+          description: The devices.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EncryptionDeviceList"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: registerDevice
+      summary: Add a device of the caller, certified by their identity key.
+      description: >-
+        certificate is the Ed25519 signature by the caller's identity key of
+        the bytes "aiyori device certificate v1", a zero byte, the caller's
+        id (16 bytes) and signatureKey; the server checks it, and members'
+        browsers check it again. At most 20 devices; 409 before setting up.
+        At most 200 in all, revoked ones too, and 10 a day (429).
+      tags: [encryption]
+      x-guests: true
+      x-permission: signed-in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewEncryptionDevice"
+      responses:
+        "201":
+          description: The device.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EncryptionDevice"
+        default:
+          $ref: "#/components/responses/Problem"
+  /encryption/devices/{deviceId}/revocation:
+    parameters:
+      - $ref: "#/components/parameters/DeviceId"
+    put:
+      operationId: removeDevice
+      summary: Remove one of the caller's devices for good, signed by their identity key.
+      description: >-
+        revocation is the identity key's Ed25519 signature of "aiyori device
+        revocation v1", a zero byte, the person's id (16 bytes) and the
+        device's signature key; members' browsers stop trusting the device
+        on it alone. Its KeyPackages and waiting welcomes go. Members of its
+        groups must commit it out before they write again (postMessage
+        answers 409).
+      tags: [encryption]
+      x-guests: true
+      x-permission: owner
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [revocation]
+              properties:
+                revocation:
+                  type: string
+                  format: byte
+                  minLength: 88
+                  maxLength: 88
+                  example: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==
+      responses:
+        "204":
+          description: Removed.
+        default:
+          $ref: "#/components/responses/Problem"
+  /encryption/devices/{deviceId}/key-packages:
+    parameters:
+      - $ref: "#/components/parameters/DeviceId"
+    post:
+      operationId: addKeyPackages
+      summary: Keep KeyPackages of one of the caller's devices, for others to add it to groups.
+      description: >-
+        Each is an MLSMessage of wire format mls_key_package, at most 16
+        KiB; up to 100 at once and 200 kept (409), each handed out once.
+        lastResort replaces the device's last-resort KeyPackage (with the
+        last_resort extension), handed out only when no other is left, and
+        kept.
+      tags: [encryption]
+      x-guests: true
+      x-permission: owner
+      x-body-limit: 2300000
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [keyPackages]
+              properties:
+                keyPackages:
+                  type: array
+                  maxItems: 100
+                  items:
+                    type: string
+                    format: byte
+                    maxLength: 21848
+                lastResort:
+                  type: string
+                  format: byte
+                  maxLength: 21848
+      responses:
+        "200":
+          description: How many the device keeps now.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [count]
+                properties:
+                  count:
+                    type: integer
+        default:
+          $ref: "#/components/responses/Problem"
+  /encryption/devices/{deviceId}/welcomes:
+    parameters:
+      - $ref: "#/components/parameters/DeviceId"
+    get:
+      operationId: listWelcomes
+      summary: The welcomes waiting for one of the caller's devices.
+      tags: [encryption]
+      x-guests: true
+      x-permission: owner
+      responses:
+        "200":
+          description: The welcomes, oldest first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WelcomeList"
+        default:
+          $ref: "#/components/responses/Problem"
+  /encryption/devices/{deviceId}/welcomes/{welcomeId}:
+    parameters:
+      - $ref: "#/components/parameters/DeviceId"
+      - name: welcomeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    delete:
+      operationId: deleteWelcome
+      summary: Drop a welcome the device processed.
+      tags: [encryption]
+      x-guests: true
+      x-permission: owner
+      responses:
+        "204":
+          description: Dropped.
+        default:
+          $ref: "#/components/responses/Problem"
+  /encryption/channels/{channelId}/group:
+    parameters:
+      - $ref: "#/components/parameters/ChannelId"
+    get:
+      operationId: getEncryptionGroup
+      summary: An encrypted channel's group, its members' keys and devices, and the devices to remove.
+      description: >-
+        Members only; without a group before the first message makes it. A
+        member's browser adds
+        the devices of members not in the group, removes the strays, and
+        checks every device's certificate against its owner's identity key.
+      tags: [encryption]
+      x-guests: true
+      x-channels: true
+      x-permission: channel member
+      responses:
+        "200":
+          description: The group, once made.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  group:
+                    $ref: "#/components/schemas/EncryptionGroup"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: createEncryptionGroup
+      summary: Make an encrypted channel's group at epoch 0, with one device of the caller.
+      description: Members only; 409 when it exists.
+      tags: [encryption]
+      x-guests: true
+      x-channels: true
+      x-permission: channel member
+      x-body-limit: 1500000
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [deviceId, groupInfo]
+              properties:
+                deviceId:
+                  type: string
+                  format: uuid
+                groupInfo:
+                  $ref: "#/components/schemas/MlsBytes"
+      responses:
+        "201":
+          description: The group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EncryptionEpoch"
+        default:
+          $ref: "#/components/responses/Problem"
+  /encryption/channels/{channelId}/commits:
+    parameters:
+      - $ref: "#/components/parameters/ChannelId"
+    get:
+      operationId: listCommits
+      summary: An encrypted channel's commits made from epoch since on, in order; at most 100.
+      description: >-
+        Of the group's current generation, or of the one a reset left, which
+        the server keeps for 30 days after the reset, until the next one, for
+        the members' browsers that were behind to open its messages. 404 for
+        any other generation.
+      tags: [encryption]
+      x-guests: true
+      x-channels: true
+      x-permission: channel member
+      parameters:
+        - name: since
+          in: query
+          required: true
+          schema:
+            type: integer
+            format: int64
+            minimum: 0
+        - name: generation
+          in: query
+          required: false
+          description: The generation whose commits to list; the current one when left out.
+          schema:
+            type: integer
+            format: int32
+            minimum: 0
+      responses:
+        "200":
+          description: The commits.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommitList"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: postCommit
+      summary: Commit to an encrypted channel's group from its current epoch.
+      description: >-
+        Only one commit per epoch wins: one made from an epoch the group
+        has left is 409, and the client fetches the winner, processes it and
+        commits again; a winner no browser can apply is skipped (skipCommit)
+        and the epoch is open again. 429 for a member whose commits were
+        skipped 5 times in the last hour. Members only, from a device of theirs in the group,
+        or joining it by external commit (the committing device as the one
+        added). A commit adds only devices of the channel's members that are
+        not in the group, with their welcome, and removes only devices of
+        removed members, removed devices and the caller's own. The server
+        reads no MLS; it holds these names to the channel.
+      tags: [encryption]
+      x-guests: true
+      x-channels: true
+      x-permission: channel member
+      x-body-limit: 4500000
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewCommit"
+      responses:
+        "201":
+          description: The epoch the group moved to.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EncryptionEpoch"
+        default:
+          $ref: "#/components/responses/Problem"
+  /encryption/channels/{channelId}/commits/{epoch}/skip:
+    parameters:
+      - $ref: "#/components/parameters/ChannelId"
+      - name: epoch
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+          minimum: 0
+    post:
+      operationId: skipCommit
+      summary: Report the commit made from an epoch, which this member's browser could not apply; skipped once enough members report it.
+      description: >-
+        Every browser checks a commit the same way, so a commit one cannot
+        apply none applies. A report alone changes nothing: once members
+        other than the poster report it, at least 2 and more than half of
+        those with a device in the group, the server takes the commit and
+        every commit after it out, the group goes back to that epoch, and
+        the next commit made from it is taken. A commit that removes
+        devices, or is followed by one that does, is never skipped (403);
+        the members start the channel's next group instead. The poster of a
+        skipped commit is listed in the group's skipped commits and, after
+        5 in an hour, may not commit to the channel for an hour. A member
+        reports one poster at most 5 times an hour (429). Members only,
+        from a device of theirs in the group; 409 when no commit was made
+        from that epoch. The answer is the group's epoch: the reported one
+        once skipped, else the current one.
+      tags: [encryption]
+      x-guests: true
+      x-channels: true
+      x-permission: channel member
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [deviceId]
+              properties:
+                deviceId:
+                  type: string
+                  format: uuid
+      responses:
+        "200":
+          description: The epoch the group is at now.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EncryptionEpoch"
+        default:
+          $ref: "#/components/responses/Problem"
+  /encryption/channels/{channelId}/group/reset:
+    parameters:
+      - $ref: "#/components/parameters/ChannelId"
+    post:
+      operationId: resetEncryptionGroup
+      summary: Start an encrypted channel's next group, with one device of the caller, when the members' group cannot go on.
+      description: >-
+        Members only, from a device of theirs in the group, and only while a
+        commit of the group that a member reported (skipCommit) still stands
+        (409 otherwise); not for a member whose commits are kept from the
+        channel (429); at most 1 a day per member and 3 a day per channel.
+        The new group's id is the channel's id, then "#" and the next
+        generation, at epoch 0. Its welcomes and devices replace the old
+        group's; the old group's commits stay for 30 days, until the next
+        reset (listCommits with its generation), so the members' browsers
+        that were behind catch up to open its messages. They join the new
+        group by a member's welcome. The reset is audited and listed with
+        the group.
+      tags: [encryption]
+      x-guests: true
+      x-channels: true
+      x-permission: channel member
+      x-body-limit: 1500000
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [deviceId, groupInfo]
+              properties:
+                deviceId:
+                  type: string
+                  format: uuid
+                groupInfo:
+                  $ref: "#/components/schemas/MlsBytes"
+      responses:
+        "201":
+          description: The new group's epoch.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EncryptionEpoch"
+        default:
+          $ref: "#/components/responses/Problem"
+  /encryption/channels/{channelId}/key-packages:
+    parameters:
+      - $ref: "#/components/parameters/ChannelId"
+    post:
+      operationId: claimKeyPackages
+      summary: Take one KeyPackage of each named device, to add it to an encrypted channel's group.
+      description: >-
+        Members only; each device must belong to a member and not be in the
+        group. A device without KeyPackages is left out; it joins by itself.
+        A member claims a device's KeyPackage at most 10 times an hour
+        (429).
+      tags: [encryption]
+      x-guests: true
+      x-channels: true
+      x-permission: channel member
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [deviceIds]
+              properties:
+                deviceIds:
+                  type: array
+                  minItems: 1
+                  maxItems: 100
+                  uniqueItems: true
+                  items:
+                    type: string
+                    format: uuid
+      responses:
+        "200":
+          description: The KeyPackages.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClaimedKeyPackageList"
+        default:
+          $ref: "#/components/responses/Problem"
+components:
+  parameters:
+    DeviceId:
+      name: deviceId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  schemas:
+    MlsBytes:
+      type: string
+      format: byte
+      maxLength: 1398104
+      description: An MLS structure in standard base64, at most 1 MiB; the server does not read it.
+    Wrapped:
+      type: string
+      format: byte
+      maxLength: 684
+      description: A key wrapped in the browser (salt, nonce, ciphertext), at most 512 bytes.
+    PasskeyWrap:
+      type: object
+      additionalProperties: false
+      required: [credentialId, wrapped]
+      properties:
+        credentialId:
+          type: string
+          format: byte
+          maxLength: 1364
+          description: The WebAuthn credential id of the passkey whose PRF output wraps the key.
+        wrapped:
+          $ref: "#/components/schemas/Wrapped"
+        name:
+          type: string
+          maxLength: 100
+          description: What the person calls the passkey; the browser or device it is on, unless they named it. Renewing the code keeps the confirmed passkey's name.
+    BackupRotation:
+      type: object
+      additionalProperties: false
+      required: [recovery, passkey, generation, renewal]
+      properties:
+        renewal:
+          description: The renewal startBackupRenewal answered.
+          type: string
+          format: uuid
+        recovery:
+          $ref: "#/components/schemas/Wrapped"
+        passkey:
+          $ref: "#/components/schemas/PasskeyWrap"
+        generation:
+          description: The generation the new backup key is of, the one after the current.
+          type: integer
+          format: int64
+          minimum: 2
+    BackupGeneration:
+      type: object
+      additionalProperties: false
+      required: [generation]
+      properties:
+        generation:
+          type: integer
+          format: int64
+    EncryptionSetUp:
+      type: object
+      additionalProperties: false
+      required: [identityKey, recovery, passkey]
+      properties:
+        identityKey:
+          type: string
+          format: byte
+          maxLength: 44
+          description: The public Ed25519 identity key, 32 bytes.
+        recovery:
+          $ref: "#/components/schemas/Wrapped"
+        passkey:
+          $ref: "#/components/schemas/PasskeyWrap"
+    EncryptionKeys:
+      type: object
+      additionalProperties: false
+      required: [identityKey, recovery, passkeys, generation, updatedAt, recoveryUpdatedAt]
+      properties:
+        generation:
+          type: integer
+          format: int64
+          description: The backup key's generation; each renewal of the recovery code makes a new one.
+        identityKey:
+          type: string
+          format: byte
+        recovery:
+          $ref: "#/components/schemas/Wrapped"
+        passkeys:
+          type: array
+          items:
+            $ref: "#/components/schemas/PasskeyWrap"
+        updatedAt:
+          type: string
+          format: date-time
+        recoveryUpdatedAt:
+          type: string
+          format: date-time
+    BackupEntry:
+      type: object
+      additionalProperties: false
+      required: [id, generation, data, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        generation:
+          type: integer
+          format: int64
+          description: The backup key's generation it is encrypted with.
+        data:
+          type: string
+          format: byte
+        createdAt:
+          type: string
+          format: date-time
+    BackupEntryList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BackupEntry"
+        nextCursor:
+          type: string
+          description: Leads to the next page; absent after the last.
+    NewEncryptionDevice:
+      type: object
+      additionalProperties: false
+      required: [name, signatureKey, certificate]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+          description: What the caller calls it, such as the browser and computer; only the caller sees it.
+        signatureKey:
+          type: string
+          format: byte
+          maxLength: 44
+          description: The device's MLS signature key (Ed25519, 32 bytes).
+        certificate:
+          type: string
+          format: byte
+          maxLength: 88
+          description: The identity key's Ed25519 signature (64 bytes); see registerDevice.
+    EncryptionDevice:
+      type: object
+      additionalProperties: false
+      required: [id, userId, signatureKey, certificate, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          description: Only in the caller's own list.
+        signatureKey:
+          type: string
+          format: byte
+        certificate:
+          type: string
+          format: byte
+        createdAt:
+          type: string
+          format: date-time
+        keyPackages:
+          type: integer
+          description: How many KeyPackages it keeps; only in the caller's own list.
+        inGroup:
+          type: boolean
+          description: In a group's roster, whether it is in the group.
+        revocation:
+          type: string
+          format: byte
+          description: The identity key's signature that revoked it (removeDevice); in a group's revoked list.
+    EncryptionDeviceList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/EncryptionDevice"
+        nextCursor:
+          type: string
+          description: Absent after the last page.
+    Welcome:
+      type: object
+      additionalProperties: false
+      required: [id, channelId, epoch, welcome]
+      properties:
+        id:
+          type: string
+          format: uuid
+        channelId:
+          type: string
+          format: uuid
+        epoch:
+          type: integer
+          format: int64
+          description: The epoch it joins the device into.
+        welcome:
+          $ref: "#/components/schemas/MlsBytes"
+    WelcomeList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Welcome"
+        nextCursor:
+          type: string
+          description: Absent after the last page.
+    EncryptionEpoch:
+      type: object
+      additionalProperties: false
+      required: [epoch]
+      properties:
+        epoch:
+          type: integer
+          format: int64
+    EncryptionGroup:
+      type: object
+      additionalProperties: false
+      required: [generation, epoch, groupInfo, members, strays, revoked, skipped, reported]
+      properties:
+        generation:
+          type: integer
+          format: int32
+          minimum: 0
+          description: Counts the groups the channel had; a member's reset starts the next, whose MLS group id is the channel's id, then "#" and the generation (none for 0).
+        startedBy:
+          type: string
+          format: uuid
+          description: The member who started this generation by a reset; absent for the first group.
+        startedAt:
+          type: string
+          format: date-time
+        epoch:
+          type: integer
+          format: int64
+          description: The current epoch; the next commit is made from it.
+        groupInfo:
+          $ref: "#/components/schemas/MlsBytes"
+        members:
+          type: array
+          items:
+            $ref: "#/components/schemas/EncryptionMember"
+        strays:
+          type: array
+          description: Devices in the group whose owner left the channel or that were removed; members commit them out before they write.
+          items:
+            type: string
+            format: uuid
+        revoked:
+          type: array
+          description: The members' devices that their owner revoked under their current identity key, in the group or not, with that key's signature (revocation), which members' browsers check and keep before they stop trusting the device.
+          items:
+            $ref: "#/components/schemas/EncryptionDevice"
+        skipped:
+          type: array
+          description: The commits of this generation that members' browsers could not apply and skipped, the latest 50, newest first.
+          items:
+            $ref: "#/components/schemas/SkippedCommit"
+        reported:
+          type: boolean
+          description: Whether a commit of this generation that a member reported (skipCommit) still stands, so a member may start the channel's next group (resetEncryptionGroup).
+    SkippedCommit:
+      type: object
+      additionalProperties: false
+      required: [epoch, userId, deviceId, createdAt]
+      properties:
+        epoch:
+          type: integer
+          format: int64
+          description: The epoch it was made from.
+        userId:
+          type: string
+          format: uuid
+          description: Who posted it.
+        deviceId:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+          description: When it was skipped.
+    EncryptionMember:
+      type: object
+      additionalProperties: false
+      required: [userId, devices]
+      properties:
+        userId:
+          type: string
+          format: uuid
+        identityKey:
+          type: string
+          format: byte
+          description: Absent before the member set up encryption.
+        devices:
+          type: array
+          items:
+            $ref: "#/components/schemas/EncryptionDevice"
+    NewCommit:
+      type: object
+      additionalProperties: false
+      required: [deviceId, epoch, commit, groupInfo]
+      properties:
+        deviceId:
+          type: string
+          format: uuid
+          description: The caller's device that made the commit.
+        epoch:
+          type: integer
+          format: int64
+          minimum: 0
+          description: The epoch the commit was made from.
+        commit:
+          $ref: "#/components/schemas/MlsBytes"
+        groupInfo:
+          $ref: "#/components/schemas/MlsBytes"
+        welcome:
+          $ref: "#/components/schemas/MlsBytes"
+        added:
+          type: array
+          maxItems: 1000
+          items:
+            type: string
+            format: uuid
+        removed:
+          type: array
+          maxItems: 1000
+          items:
+            type: string
+            format: uuid
+        external:
+          type: boolean
+          default: false
+    Commit:
+      type: object
+      additionalProperties: false
+      required: [epoch, deviceId, commit, groupInfo, createdAt]
+      properties:
+        epoch:
+          type: integer
+          format: int64
+          description: The epoch it was made from.
+        deviceId:
+          type: string
+          format: uuid
+        commit:
+          $ref: "#/components/schemas/MlsBytes"
+        groupInfo:
+          $ref: "#/components/schemas/MlsBytes"
+          description: The GroupInfo of the epoch it leads to, as its committer posted it; members compare it with the state they reach.
+        createdAt:
+          type: string
+          format: date-time
+    CommitList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Commit"
+        nextCursor:
+          type: string
+          description: Absent after the last page.
+    ClaimedKeyPackageList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [deviceId, keyPackage]
+            properties:
+              deviceId:
+                type: string
+                format: uuid
+              keyPackage:
+                type: string
+                format: byte
+    ExportedEncryption:
+      type: object
+      additionalProperties: false
+      required: [setUp, passkeys, backupEntries, devices]
+      properties:
+        setUp:
+          type: boolean
+        updatedAt:
+          type: string
+          format: date-time
+        recoveryUpdatedAt:
+          type: string
+          format: date-time
+        passkeys:
+          type: integer
+          description: How many passkeys open the key backup.
+        backupEntries:
+          type: integer
+          description: How many encrypted entries the key backup keeps; only the person can read them.
+        devices:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, name, createdAt]
+            properties:
+              id:
+                type: string
+                format: uuid
+              name:
+                type: string
+              createdAt:
+                type: string
+                format: date-time
+x-audit-actions:
+  encryption.keys_set: a person set up their encryption keys and key backup, or reset them (details.reset).
+  encryption.recovery_code_regenerated: a person replaced their recovery code and with it the backup key (details.generation); the old code and other passkeys open nothing.
+  encryption.passkey_added: a person let one more passkey open their key backup.
+  encryption.passkey_removed: a person stopped a passkey from opening their key backup.
+  encryption.backup_recovered: a device of the person opened their key backup (details.method passkey or recoveryCode).
+  encryption.device_added: a person added a device for encrypted channels (target the device).
+  encryption.device_removed: a person removed a device (target the device).
+  encryption.commit_skipped: a commit of an encrypted channel was skipped once most members reported that their browsers could not apply it (target the channel; details.generation, details.epoch, details.user and details.device of its poster, and details.reporters).
+  encryption.group_reset: a member started an encrypted channel's next group because it could not go on (target the channel; details.generation, details.device).
+x-personal-data:
+  encryption:
+    type: array
+    description: Whether and when the person set up end-to-end encryption, and their devices; one item, none before setting up and without devices. No key or backup entry.
+    items:
+      $ref: "#/components/schemas/ExportedEncryption"

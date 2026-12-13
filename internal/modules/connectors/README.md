@@ -1,0 +1,53 @@
+# connectors
+
+Connectors (ADR 0010, ADR 0029, `docs/adr/0018-feature-modules.md`):
+remote MCP servers and outside A2A agents admins list in a catalog,
+bound to the organization, a channel, a person or an assistant, and the
+connections that sign in to them with OAuth or a credential entered
+once. It owns the schema `connectors`.
+
+| Path | Holds |
+|---|---|
+| `*.go` | the root: `Service` (catalog, bindings, connections, sign-in, built-in connectors and their apps, tokens, personal data); `Runtime`, which serves a run; ports (`ports.go`), errors and events |
+| `internal/mcp/` | `connectors.Remote` on the MCP Go SDK |
+| `internal/a2a/` | `connectors.Caller` for A2A agents |
+| `internal/importing/` | `Importer`, which imports a server's skills in the work role |
+| `internal/jobs/` | the skill import's jobs |
+| `internal/postgres/` | `Connectors`, the `Store` on the schema `connectors`; migrations, `rights.txt`, `rights-work.txt`, queries, `gen/` |
+| `internal/httpapi/` | the operations of `api/modules/connectors.yaml` and `Personal` |
+| `connectorstest/` | in-memory fakes |
+| `wire/` | the service in the api and the runtime in the work role, both offered to the assistant module |
+
+## Ports
+
+- The assistant module binds its scopes and skills (`Service.Bind`,
+  `Runtime.Bind`) and calls the runtime for its runs.
+- The google module provides the built-in Google connector
+  (`Service.Provide`); its catalog entry is that module's code.
+- Every request goes through the egress `Connectors` client.
+- `connector.removed` and `connector.installation_app_changed` go to the
+  modules only (`identity.ServerTopic`), written in the change's
+  transaction; the assistant module removes a connector's skills on the
+  first, since a skill's source is no foreign key.
+
+## Rules
+
+- A run gets only the tools of servers bound to its scopes that its side
+  is connected to; an assistant whose owner limited it gets no other
+  server's.
+- Sign-in is OAuth with PKCE, from a browser session only. A refusal is
+  logged with the check that refused it, never a code, token or state.
+- A remote server's tokens are sealed to the work role with the AI keys'
+  public key, bound to the endpoints it sends them to, and only it
+  opens and revokes them, never those a connection still keeps; a
+  built-in connector's tokens, which the api uses, and app secrets are
+  sealed under `SECRETS_KEK`. Tokens are refreshed under the
+  connection's row lock, so a rotating refresh token is used once, and
+  revoked when the connection goes unless another connection holds the grant
+  (`Store.GrantHeld`).
+- Removing or replacing the installation's app revokes and deletes the
+  connections signed in with it; a sign-in that finishes meanwhile saves
+  under the app's row lock, so it is deleted too or finds the app gone
+  (`ErrAppGone`).
+- `Personal` exports a person's connectors and connections, never a
+  token, and erases them, revoking their tokens.

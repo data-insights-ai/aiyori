@@ -1,0 +1,128 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+/* The app banner (delivery's AppBanner) for the Home Screen hint and the
+ * push prompt: the icon, the words, the actions; one line where it fits,
+ * the actions under the words on a phone. It takes its own place above
+ * the page and covers nothing. */
+.app-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--di-gap-8) var(--di-gap-12);
+  margin-block-end: var(--di-space-12);
+  padding: var(--di-space-8) var(--di-space-12);
+  border: 1px solid var(--di-border);
+  border-radius: var(--di-radius-surface);
+  background: var(--di-bg-surface);
+}
+
+.app-banner-icon {
+  flex: none;
+  inline-size: 36px;
+  block-size: 36px;
+  border-radius: var(--di-radius-control);
+}
+
+.app-banner-text {
+  flex: 1 1 14rem;
+  min-inline-size: 0;
+}
+
+.app-banner-text p {
+  margin: 0;
+}
+
+.app-banner-title {
+  font-weight: var(--di-weight-semibold);
+}
+
+.app-banner-body {
+  color: var(--di-text-muted);
+  font-size: var(--di-font-size-300);
+}
+
+.app-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--di-gap-4);
+}
+
+/* The steps to the Home Screen, each beside what the person will see. */
+.home-screen-steps {
+  display: grid;
+  gap: var(--di-space-12);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.home-screen-steps li {
+  display: grid;
+  grid-template-columns: 5.5rem 1fr;
+  align-items: center;
+  gap: var(--di-gap-12);
+  counter-increment: step;
+}
+
+.home-screen-steps li > span:last-child::before {
+  content: counter(step) '. ';
+  font-weight: var(--di-weight-semibold);
+}
+
+.home-screen-picture {
+  display: grid;
+  place-items: center;
+  block-size: 3.5rem;
+  border-radius: var(--di-radius-control);
+  background: var(--di-bg-subtle);
+  color: var(--di-text);
+  font-size: var(--di-font-size-200);
+}
+
+.home-screen-picture img {
+  inline-size: 40px;
+  block-size: 40px;
+  border-radius: var(--di-radius-control);
+}
+
+.home-screen-toolbar {
+  display: flex;
+  gap: var(--di-gap-8);
+  align-items: center;
+}
+
+.home-screen-toolbar > span:not(.is-marked) {
+  inline-size: 14px;
+  block-size: 4px;
+  border-radius: var(--di-radius-micro);
+  background: var(--di-border-strong);
+}
+
+.home-screen-toolbar .is-marked {
+  display: inline-flex;
+  padding: var(--di-space-4);
+  border-radius: var(--di-radius-micro);
+  background: var(--di-bg-surface);
+  outline: var(--di-focus-ring-width) solid var(--di-focus-ring-color);
+}
+
+.home-screen-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--di-gap-4);
+  inline-size: 90%;
+  padding: var(--di-space-4) var(--di-space-6);
+  border-radius: var(--di-radius-micro);
+  background: var(--di-bg-surface);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.home-screen-label {
+  display: inline-flex;
+  gap: 0.25em;
+  align-items: center;
+  vertical-align: bottom;
+}

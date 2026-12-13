@@ -1,0 +1,41 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+/* The text as written while the renderer loads (Markdown.tsx). */
+.md-plain {
+  white-space: pre-wrap;
+}
+
+/* highlight.js's token classes in the design system's text colours, so
+   each kind keeps its contrast in light and dark. Colour is never the only
+   cue: comments are also italic, keywords also bold. */
+.md-highlight .hljs-comment,
+.md-highlight .hljs-quote {
+  color: var(--di-text-muted);
+  font-style: italic;
+}
+
+.md-highlight .hljs-keyword,
+.md-highlight .hljs-selector-tag,
+.md-highlight .hljs-meta {
+  color: var(--di-status-recorded-fg);
+  font-weight: var(--di-weight-semibold);
+}
+
+.md-highlight .hljs-string,
+.md-highlight .hljs-regexp,
+.md-highlight .hljs-addition {
+  color: var(--di-status-ok-fg);
+}
+
+.md-highlight .hljs-number,
+.md-highlight .hljs-literal,
+.md-highlight .hljs-symbol {
+  color: var(--di-status-warn-fg);
+}
+
+.md-highlight .hljs-title,
+.md-highlight .hljs-built_in,
+.md-highlight .hljs-type,
+.md-highlight .hljs-attr,
+.md-highlight .hljs-deletion {
+  color: var(--di-status-danger-fg);
+}

@@ -1,0 +1,314 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package export
+
+import (
+	"encoding/json/v2"
+	"fmt"
+	"io"
+	"maps"
+	"path"
+	"slices"
+	"strings"
+	"time"
+	"unicode"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/records"
+	"github.com/data-insights-ai/aiyori/internal/chat/rich"
+)
+
+// Conversation is a conversation's record in channel.json.
+type Conversation struct {
+	ID          uuid.UUID      `json:"id"`
+	Kind        string         `json:"kind"`
+	Name        string         `json:"name,omitempty"`
+	Topic       string         `json:"topic,omitempty"`
+	Description string         `json:"description,omitempty"`
+	Encrypted   bool           `json:"encrypted,omitzero"`
+	Members     []Member       `json:"members"`
+	History     []MemberChange `json:"memberHistory"`
+}
+
+// Member is one member as the conversation has them now.
+type Member struct {
+	UserID   uuid.UUID `json:"userId"`
+	Role     string    `json:"role"`
+	JoinedAt time.Time `json:"joinedAt"`
+}
+
+// Message is one held message in messages-NNNNN.jsonl: every version, its
+// deletion, priority, acknowledgements, reactions and files, the name and
+// emoji a webhook posted it under and its cards; a system message its
+// record (docs/adr/0024-system-messages.md) and no version. An encrypted
+// conversation's versions are its ciphertext
+// (docs/adr/0006-end-to-end-encryption.md).
+type Message struct {
+	ID           uuid.UUID         `json:"id"`
+	ChannelID    uuid.UUID         `json:"channelId"`
+	ThreadRootID uuid.UUID         `json:"threadRootId,omitzero"`
+	AuthorID     uuid.UUID         `json:"authorId"`
+	CreatedAt    time.Time         `json:"createdAt"`
+	Imported     bool              `json:"imported,omitzero"`
+	Encrypted    bool              `json:"encrypted,omitzero"`
+	Versions     []Version         `json:"versions"`
+	System       *chat.System      `json:"system,omitempty"`
+	Persona      *chat.Persona     `json:"persona,omitempty"`
+	Cards        []rich.Card       `json:"cards,omitempty"`
+	Deleted      *Deletion         `json:"deleted,omitempty"`
+	Priority     *Priority         `json:"priority,omitempty"`
+	Acknowledged []Acknowledgement `json:"acknowledgements,omitempty"`
+	Reactions    []Reaction        `json:"reactions,omitempty"`
+	Answers      []Answer          `json:"answers,omitempty"`
+	Attachments  []Attachment      `json:"attachments,omitempty"`
+}
+
+// Version is one version of a message's text, the first as written.
+type Version struct {
+	Number    int       `json:"number"`
+	Markdown  string    `json:"markdown"`
+	CreatedAt time.Time `json:"createdAt"`
+}
+
+// Deletion is who deleted a message for everyone, and when.
+type Deletion struct {
+	By uuid.UUID `json:"by"`
+	At time.Time `json:"at"`
+}
+
+// Priority is a thread's first message's level (important or urgent;
+// empty for standard) and whether it asked its readers to acknowledge it.
+type Priority struct {
+	Level      string `json:"level,omitempty"`
+	RequestAck bool   `json:"requestAck,omitzero"`
+}
+
+// Acknowledgement is who acknowledged a message, and when.
+type Acknowledgement struct {
+	UserID uuid.UUID `json:"userId"`
+	At     time.Time `json:"at"`
+	// WithdrawnAt is when it was taken back while a hold kept the message.
+	WithdrawnAt time.Time `json:"withdrawnAt,omitzero"`
+}
+
+// Reaction is one person's reaction.
+type Reaction struct {
+	Emoji     string    `json:"emoji"`
+	UserID    uuid.UUID `json:"userId"`
+	CreatedAt time.Time `json:"createdAt"`
+	// WithdrawnAt is when it was taken back while a hold kept the message.
+	WithdrawnAt time.Time `json:"withdrawnAt,omitzero"`
+}
+
+// Answer is one person's answer to a message's buttons or form.
+type Answer struct {
+	UserID     uuid.UUID                  `json:"userId"`
+	Action     string                     `json:"action"`
+	Values     map[string]rich.FieldValue `json:"values,omitempty"`
+	AnsweredAt time.Time                  `json:"answeredAt"`
+	// Kept marks an answer that left the chat, with its deleted message or
+	// its erased author, and only the hold keeps.
+	Kept bool `json:"kept,omitzero"`
+}
+
+// Attachment is one file of a message; Path is where the export holds it.
+type Attachment struct {
+	ID          uuid.UUID `json:"id"`
+	Name        string    `json:"name"`
+	ContentType string    `json:"contentType"`
+	Size        int64     `json:"size"`
+	UploaderID  uuid.UUID `json:"uploaderId"`
+	Path        string    `json:"path"`
+}
+
+// part is up to EventsPerFile events of one conversation.
+type part struct {
+	conv     chat.Channel
+	members  []chat.Member
+	history  []MemberChange
+	n        int
+	messages []records.HeldMessage
+}
+
+// conversation writes one conversation: its record, then its messages
+// and files in parts, each with its RSMF file.
+func (x *writer) conversation(id uuid.UUID) error {
+	c, members, err := x.src.Conversation(x.ctx, id)
+	if err != nil {
+		return err
+	}
+	history, err := x.src.MemberHistory(x.ctx, id)
+	if err != nil {
+		return err
+	}
+	x.sum.Conversations++
+	if err := x.jsonEntry(fmt.Sprintf("conversations/%s/channel.json", id), conversationOf(c, members, history)); err != nil {
+		return err
+	}
+	p := part{conv: c, members: members, history: history}
+	for m, err := range x.src.Messages(x.ctx, x.req.Hold.Rule(), id) {
+		if err != nil {
+			return err
+		}
+		p.messages = append(p.messages, m)
+		if len(p.messages)+len(p.history) >= EventsPerFile {
+			if err := x.part(p); err != nil {
+				return err
+			}
+			p = part{conv: c, members: members, n: p.n + 1}
+		}
+	}
+	if len(p.messages) > 0 || p.n == 0 {
+		return x.part(p)
+	}
+	return nil
+}
+
+// part writes one part's messages, their files and its RSMF file.
+func (x *writer) part(p part) error {
+	if err := x.known(p.people()); err != nil {
+		return err
+	}
+	if err := x.entry(fmt.Sprintf("conversations/%s/messages-%05d.jsonl", p.conv.ID, p.n), p.writeMessages); err != nil {
+		return err
+	}
+	for _, m := range p.messages {
+		x.sum.Messages++
+		for _, a := range m.Attachments {
+			if err := x.file(a); err != nil {
+				return err
+			}
+		}
+	}
+	return x.entry(fmt.Sprintf("rsmf/%s-%05d.eml", p.conv.ID, p.n), func(w io.Writer) error { return x.rsmf(w, p) })
+}
+
+// people are the accounts the part names: members, authors, reactors,
+// acknowledgers, who answered, deleters and who joined or left.
+func (p part) people() []uuid.UUID {
+	ids := memberIDs(p.members)
+	for _, m := range p.messages {
+		ids = append(ids, m.AuthorID)
+		for _, r := range m.Reactions {
+			ids = append(ids, r.UserID)
+		}
+		for _, a := range m.Acknowledgements {
+			ids = append(ids, a.UserID)
+		}
+		for _, a := range m.Answers {
+			ids = append(ids, a.UserID)
+		}
+		if m.Deletion != nil {
+			ids = append(ids, m.Deletion.By)
+		}
+	}
+	for _, h := range p.history {
+		ids = append(ids, h.UserID)
+	}
+	return ids
+}
+
+// writeMessages writes the part's messages as JSON Lines.
+func (p part) writeMessages(w io.Writer) error {
+	for _, m := range p.messages {
+		if err := json.MarshalWrite(w, messageOf(m)); err != nil {
+			return err
+		}
+		if _, err := io.WriteString(w, "\n"); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// file copies one attachment's bytes as stored: ciphertext for an
+// encrypted conversation.
+func (x *writer) file(a chat.Attachment) error {
+	x.sum.Files++
+	return x.entry(filePath(a), func(w io.Writer) error {
+		r, err := x.src.OpenFile(x.ctx, a)
+		if err != nil {
+			return err
+		}
+		defer func() { _ = r.Close() }()
+		_, err = io.Copy(w, r)
+		return err
+	})
+}
+
+func conversationOf(c chat.Channel, members []chat.Member, history []MemberChange) Conversation {
+	out := Conversation{ID: c.ID, Kind: string(c.Kind), Name: c.Name, Topic: c.Topic, Description: c.Description, Encrypted: c.Encrypted,
+		Members: make([]Member, len(members)), History: history}
+	if out.History == nil {
+		out.History = []MemberChange{}
+	}
+	for i, m := range members {
+		out.Members[i] = Member{UserID: m.UserID, Role: string(m.Role), JoinedAt: m.JoinedAt}
+	}
+	return out
+}
+
+func messageOf(m records.HeldMessage) Message {
+	out := Message{ID: m.ID, ChannelID: m.ChannelID, ThreadRootID: m.ThreadRootID, AuthorID: m.AuthorID, CreatedAt: m.CreatedAt,
+		Imported: m.Imported, Encrypted: m.Encrypted, Versions: make([]Version, len(m.Versions)), System: m.System, Persona: m.Persona,
+		Cards: m.Cards}
+	for i, v := range m.Versions {
+		out.Versions[i] = Version{Number: v.Number, Markdown: v.Markdown, CreatedAt: v.CreatedAt}
+	}
+	if m.Deletion != nil {
+		out.Deleted = &Deletion{By: m.Deletion.By, At: m.Deletion.At}
+	}
+	if m.Priority != (chat.Priority{}) {
+		out.Priority = &Priority{Level: string(m.Priority.Level), RequestAck: m.Priority.RequestAck}
+	}
+	for _, a := range m.Acknowledgements {
+		out.Acknowledged = append(out.Acknowledged, Acknowledgement{UserID: a.UserID, At: a.At, WithdrawnAt: a.WithdrawnAt})
+	}
+	for _, r := range m.Reactions {
+		out.Reactions = append(out.Reactions, Reaction{Emoji: r.Emoji, UserID: r.UserID, CreatedAt: r.CreatedAt, WithdrawnAt: r.WithdrawnAt})
+	}
+	for _, a := range m.Answers {
+		out.Answers = append(out.Answers, Answer{UserID: a.UserID, Action: a.Action, Values: a.Values, AnsweredAt: a.AnsweredAt, Kept: a.Kept})
+	}
+	for _, a := range m.Attachments {
+		out.Attachments = append(out.Attachments, Attachment{
+			ID: a.ID, Name: a.Name, ContentType: a.ContentType, Size: a.Size, UploaderID: a.UploaderID, Path: filePath(a),
+		})
+	}
+	return out
+}
+
+// filePath is where the export holds a file: under its id, with its name
+// made safe for every file system.
+func filePath(a chat.Attachment) string { return path.Join("files", a.ID.String(), SafeName(a.Name)) }
+
+// SafeName is a file's name without separators or control characters, at
+// most 120 runes; "file" when nothing is left.
+func SafeName(name string) string {
+	clean := strings.Map(func(r rune) rune {
+		if r == '/' || r == '\\' || r == ':' || unicode.IsControl(r) {
+			return '_'
+		}
+		return r
+	}, path.Base(strings.ReplaceAll(name, "\\", "/")))
+	if clean == "." || clean == ".." || strings.Trim(clean, "_. ") == "" {
+		return "file"
+	}
+	if r := []rune(clean); len(r) > 120 {
+		clean = string(r[:120])
+	}
+	return clean
+}
+
+func memberIDs(ms []chat.Member) []uuid.UUID {
+	ids := make([]uuid.UUID, len(ms))
+	for i, m := range ms {
+		ids[i] = m.UserID
+	}
+	return ids
+}
+
+func sortedIDs[V any](m map[uuid.UUID]V) []uuid.UUID {
+	return slices.SortedFunc(maps.Keys(m), uuid.UUID.Compare)
+}

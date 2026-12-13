@@ -1,0 +1,4 @@
+go test fuzz v1
+[]byte("{\"event\":\"endpoint.url_validation\",\"payload\":{\"plainToken\":\"abc\"}}")
+string("-1767225600")
+string("v0=cd50aba2588a2d19271fb5942c5de287cfe0e121bc76940c2860c9f7866e67b8")

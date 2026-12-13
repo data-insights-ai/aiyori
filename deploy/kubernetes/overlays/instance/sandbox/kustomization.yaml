@@ -1,0 +1,53 @@
+# The instance's sandbox namespaces, controller and Roles (ADR 0034): the
+# namespaced part of ../../../sandbox, every aiyori* namespace renamed
+# after the instance's (aiyori-sandbox becomes aiyori-example-sandbox).
+# The cluster's part (sandbox/cluster: CRDs, admission policies) is the
+# platform's, applied once per cluster. Values marked "example" as in
+# ../kustomization.yaml.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../instance.yaml
+  - ../../../sandbox/namespaces
+patches:
+  - patch: |-
+      - { op: replace, path: /data/runtimeClassName, value: gvisor }
+    target: { kind: ConfigMap, name: sandbox-policy }
+  - patch: |-
+      - { op: replace, path: /spec/egress/0/to/0/ipBlock/cidr, value: 10.0.0.10/32 }
+    target: { kind: NetworkPolicy, name: kubernetes-api-egress }
+replacements:
+  - source: { kind: ConfigMap, name: instance, fieldPath: data.namespace }
+    targets:
+      - select: { kind: Namespace }
+        fieldPaths:
+          - metadata.name
+        options: { delimiter: "-", index: 0 }
+      - select: { namespace: aiyori-sandbox }
+        fieldPaths:
+          - metadata.namespace
+        options: { delimiter: "-", index: 0 }
+      - select: { namespace: aiyori-sandbox-internet }
+        fieldPaths:
+          - metadata.namespace
+        options: { delimiter: "-", index: 0 }
+      - select: { namespace: aiyori-sandbox-system }
+        fieldPaths:
+          - metadata.namespace
+        options: { delimiter: "-", index: 0 }
+      - select: { kind: RoleBinding }
+        fieldPaths:
+          - subjects.*.namespace
+        options: { delimiter: "-", index: 0 }
+      - select: { kind: NetworkPolicy, name: execd-ingress }
+        fieldPaths:
+          - spec.ingress.0.from.0.namespaceSelector.matchLabels.[kubernetes.io/metadata.name]
+      - select: { kind: NetworkPolicy, name: proxy-egress }
+        fieldPaths:
+          - spec.egress.0.to.0.namespaceSelector.matchLabels.[kubernetes.io/metadata.name]
+        options: { delimiter: "-", index: 0 }
+      - select: { kind: Deployment, name: opensandbox-controller }
+        fieldPaths:
+          - spec.template.spec.containers.0.env.[name=SANDBOX_OFFLINE].value
+          - spec.template.spec.containers.0.env.[name=SANDBOX_INTERNET].value
+        options: { delimiter: "-", index: 0 }

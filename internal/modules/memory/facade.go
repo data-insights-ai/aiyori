@@ -1,0 +1,71 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package memory
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/identity"
+)
+
+// Record is the channels' record, which internal/record keeps; the wire
+// hands it to the facade (Use), which the assistant module calls.
+type Record interface {
+	Propose(ctx context.Context, in Proposal) ([]Entry, error)
+	Remembered(ctx context.Context, channelID uuid.UUID) ([]Entry, error)
+}
+
+// Use makes the facade answer the record's calls with r.
+func (s *Service) Use(r Record) { s.record = r }
+
+// Propose stores entries proposed from a conversation (Record).
+func (s *Service) Propose(ctx context.Context, in Proposal) ([]Entry, error) {
+	return s.record.Propose(ctx, in)
+}
+
+// Remembered is what a channel keeps confirmed and open for a run
+// (Record).
+func (s *Service) Remembered(ctx context.Context, channelID uuid.UUID) ([]Entry, error) {
+	return s.record.Remembered(ctx, channelID)
+}
+
+// FollowUpsDue lists up to limit of a channel's confirmed, open entries
+// of kind that name a person, whose time came in [from, to): a question's
+// confirmation, an action item's due date. It checks no caller: the
+// event rules remind each such person of their own entries alone
+// (internal/modules/assistant/internal/rules), as the record keeps them.
+func (s *Service) FollowUpsDue(ctx context.Context, channelID uuid.UUID, kind Kind, from, to time.Time, limit int) ([]Entry, error) {
+	if kind != KindQuestion && kind != KindActionItem {
+		return nil, fmt.Errorf("%w: kind: question or actionItem", ErrInvalidInput)
+	}
+	return s.p.Store.FollowUpsDue(ctx, channelID, kind, from, to, limit)
+}
+
+// NotesFor are the notes an assistant's run reads for its owner: none
+// unless ownerID owns the assistant now. It checks no caller; the work
+// role's runs ask it for a run of the owner's own (a direct conversation,
+// a task, a command).
+func (s *Service) NotesFor(ctx context.Context, assistantID, ownerID uuid.UUID) ([]Note, error) {
+	a, err := s.p.Accounts.AssistantAccount(ctx, assistantID)
+	switch {
+	case errors.Is(err, identity.ErrNotFound):
+		return nil, nil
+	case err != nil:
+		return nil, err
+	case a.OwnerID == nil || *a.OwnerID != ownerID:
+		return nil, nil // not the person's assistant: none of their notes
+	}
+	return s.p.Store.NotesOf(ctx, ownerID, assistantID)
+}
+
+// DropReminder removes e's reminder, best effort: one left over is the
+// owner's to mark done, and the item itself is right.
+func (s *Service) DropReminder(ctx context.Context, e Entry) {
+	if e.ReminderID != (uuid.UUID{}) {
+		_ = s.p.Reminders.DropReminder(context.WithoutCancel(ctx), e.OwnerID, e.ReminderID)
+	}
+}

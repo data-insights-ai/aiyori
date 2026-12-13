@@ -1,0 +1,32 @@
+# A release is installed once it is 7 days old (AGENTS.md). A security fix
+# that must come sooner is listed by exact name@version in
+# minimumReleaseAgeExclude, with the check in the commit message. Our own
+# design system is exempt, as rho-kit and rho-llm are.
+minimumReleaseAge: 10080
+minimumReleaseAgeExclude:
+  - '@data-insights-ai/ui'
+  # Command injection through cmd.exe on Windows (GHSA-ghv9-86vm-4v8m in
+  # 7.1.0, the command name itself in 7.1.1); ESLint pulls it in.
+  - cross-spawn@7.1.1
+  # GHSA-27f2-8h9p-hrpr (high: skipped ratchet secrets kept), GHSA-386x-2xph-xr38
+  # and GHSA-x6x3-8486-59pm have no fix in 1.x; 2.0.0 fixes them (ADR 0006).
+  - ts-mls@2.0.0
+  # GHSA-3924-r96c-gp9w (low: a __proto__ key in the options bypasses the
+  # matcher cache's key); 11.0.10 copies the options without a prototype.
+  - minimatch@11.0.10
+savePrefix: ''
+allowBuilds:
+  esbuild: true
+  # centrifuge-js pulls it in; the app speaks Centrifuge's JSON protocol, so
+  # protobufjs never runs and its postinstall is not needed.
+  protobufjs: false
+# pdfjs-dist renders PDFs in the browser; its native canvas for Node is
+# not needed.
+ignoredOptionalDependencies:
+  - '@napi-rs/canvas'
+# typescript-eslint 8.72 still asks for minimatch 10, which has
+# GHSA-g3hv-75wg-m249; 11.0.10 has neither that nor GHSA-3924-r96c-gp9w and
+# keeps the API it uses.
+overrides:
+  'minimatch@>=7.0.0 <11.0.10': 11.0.10
+  'cross-spawn@>=7.0.0 <7.1.1': 7.1.1

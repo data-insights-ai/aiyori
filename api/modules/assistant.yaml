@@ -1,0 +1,4500 @@
+# The assistant module's part of the contract (internal/modules/assistant,
+# docs/adr/0018-feature-modules.md); make generate bundles it into
+# api/openapi.yaml.
+tags:
+  - name: assistant
+    description: AI assistants, users of kind assistant with a model and instructions, and their private answers to a person (personal slash commands, translations).
+    x-scope-group: integrations
+    # Admins see and manage every assistant and its tasks, hooks and rules.
+    x-admin-rights: [read, write]
+  - name: billing
+    description: Who pays the assistants, the provider keys of the organization, channels and people, their limits and the usage.
+    x-scope-group: integrations
+  - name: skill
+    description: Skills in the Agent Skills format for the assistants, of the organization, channels, people and assistants, and their approval.
+    x-scope-group: integrations
+    # Admins list everyone's skills and manage and approve the organization's.
+    x-admin-rights: [read, write]
+  - name: assistant-confirmation
+    description: >-
+      Approving the assistants' tool calls that wait for the person who
+      asked (decideAssistantConfirmation with confirm true; refusing and
+      answering need only assistant:write). A key with this scope lets the
+      agent that holds it approve what an assistant does for it, also in a
+      run that agent started, so a prompt-injected agent could approve
+      itself; no preset grants it.
+    x-scope-group: integrations
+paths:
+  /assistants:
+    get:
+      operationId: listAssistants
+      summary: List the assistants the caller sees.
+      description: >-
+        The organization's assistants and the caller's own; admins see every
+        assistant.
+      tags: [assistant]
+      x-permission: signed-in
+      responses:
+        "200":
+          description: The assistants, by display name.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantList"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createAssistant
+      x-idempotent: get getAssistant
+      summary: Create an assistant, an account of kind assistant.
+      description: >-
+        Admins create the organization's assistants, everyone their own. It
+        appears in the directory and is added to channels like a person.
+      tags: [assistant]
+      x-permission: admin for the organization's, any person for their own
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssistantRequest"
+      responses:
+        "201":
+          description: The assistant.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Assistant"
+        default:
+          $ref: "#/components/responses/Problem"
+  /assistants/{assistantId}:
+    parameters:
+      - $ref: "#/components/parameters/AssistantId"
+    get:
+      operationId: getAssistant
+      summary: Get one assistant.
+      tags: [assistant]
+      x-permission: signed-in for the organization's, owner or admin for a person's
+      responses:
+        "200":
+          description: The assistant.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Assistant"
+        default:
+          $ref: "#/components/responses/Problem"
+    patch:
+      operationId: updateAssistant
+      summary: Change an assistant's name, initials, model, instructions, switches or the connectors it may use.
+      tags: [assistant]
+      x-permission: admin for the organization's, owner or admin for a person's
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssistantChange"
+      responses:
+        "200":
+          description: The changed assistant.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Assistant"
+        default:
+          $ref: "#/components/responses/Problem"
+  /assistants/{assistantId}/capabilities:
+    parameters:
+      - $ref: "#/components/parameters/AssistantId"
+    get:
+      operationId: getAssistantCapabilities
+      summary: What an assistant can do when the caller asks it.
+      description: >-
+        The effective setup of a run of the assistant asked by the caller
+        (ADR 0029): a summary of Aiyori's own rules, whether the
+        organization set instructions for every assistant, the
+        assistant's instructions, its switches, the skills, connectors
+        and rules (hooks) that would apply, each with whether it is
+        active and why not. Without `channelId` as in a direct
+        conversation with it; with it as when mentioned in that channel,
+        which the caller must be a member of (404 otherwise), and then
+        with the channel's skills, connectors and rules. It names only the
+        caller's own connections, never another person's, nor a rule's
+        targets or pattern; a skill the run would not read (not approved,
+        or in another's place) and a rule's name only to whoever manages
+        their scope. A key without `connector:read` gets the
+        connectors without accounts, one without `skill:read` no
+        skills (`withheld`).
+      tags: [assistant]
+      x-permission: signed-in for the organization's, owner or admin for a person's
+      parameters:
+        - name: channelId
+          in: query
+          required: false
+          description: A channel the caller is a member of, to see the assistant as mentioned there.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: What it can do.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantCapabilities"
+        default:
+          $ref: "#/components/responses/Problem"
+  /assistants/{assistantId}/disable:
+    parameters:
+      - $ref: "#/components/parameters/AssistantId"
+    post:
+      operationId: disableAssistant
+      summary: Disable an assistant.
+      description: >-
+        Its API keys end and it no longer acts.
+      tags: [assistant]
+      x-permission: admin for the organization's, owner or admin for a person's
+      responses:
+        "200":
+          description: The disabled assistant.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Assistant"
+        default:
+          $ref: "#/components/responses/Problem"
+  /assistants/{assistantId}/enable:
+    parameters:
+      - $ref: "#/components/parameters/AssistantId"
+    post:
+      operationId: enableAssistant
+      summary: Enable a disabled assistant again.
+      description: >-
+        Its old keys stay ended.
+      tags: [assistant]
+      x-permission: admin for the organization's, owner or admin for a person's
+      x-api-key: false
+      responses:
+        "200":
+          description: The enabled assistant.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Assistant"
+        default:
+          $ref: "#/components/responses/Problem"
+  /answers/{answerId}/rating:
+    parameters:
+      - $ref: "#/components/parameters/AnswerId"
+    put:
+      operationId: rateAnswer
+      summary: Rate an assistant's answer as helpful or not, with an optional reason.
+      description: >-
+        The answer is a message's answer the caller reads, or the private
+        answer of their own slash command; rating again replaces the rating.
+        404 for an answer the caller cannot read, 409 for one not done;
+        assistants get 403. The rating belongs to the version that answered
+        and is the caller's personal data; the assistant's owner sees only
+        sums, without names. The caller hears answer.rated with the answer's
+        id; whoever manages the assistant hears assistant_results.updated.
+      tags: [assistant]
+      x-permission: signed-in, who may read the answer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnswerRatingRequest"
+      responses:
+        "200":
+          description: The rating.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnswerRating"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deleteAnswerRating
+      summary: Withdraw the caller's rating of an answer.
+      tags: [assistant]
+      x-permission: signed-in, who may read the answer
+      responses:
+        "204":
+          description: Removed.
+        default:
+          $ref: "#/components/responses/Problem"
+  /answer-ratings:
+    get:
+      operationId: listMyAnswerRatings
+      summary: List the caller's own ratings of the answers named.
+      description: Changes reach the caller's realtime channel as answer.rated.
+      tags: [assistant]
+      x-permission: signed-in
+      parameters:
+        - name: answerId
+          in: query
+          required: true
+          description: The answers (message ids, or a command answer's id), 1 to 200.
+          style: form
+          explode: true
+          schema:
+            type: array
+            minItems: 1
+            maxItems: 200
+            items:
+              type: string
+              format: uuid
+      responses:
+        "200":
+          description: The ratings of those answers the caller gave; an answer without one is left out.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnswerRatingList"
+        default:
+          $ref: "#/components/responses/Problem"
+  /assistants/{assistantId}/versions:
+    parameters:
+      - $ref: "#/components/parameters/AssistantId"
+    get:
+      operationId: listAssistantVersions
+      summary: List an assistant's saved versions, newest first, with their answers, failures, cost and ratings.
+      description: >-
+        A version is saved when the provider, model, instructions, browser,
+        workspace or web change; a new name or initials save none. Answers count the runs of
+        the version that answered, without evaluations and observers'
+        decisions; ratings are sums, without who gave them. A rating reaches
+        whoever manages the assistant as assistant_results.updated. To switch
+        back to a version, call updateAssistant with its provider, model,
+        instructions, browser, workspace and web.
+      tags: [assistant]
+      x-permission: admin for the organization's, owner or admin for a person's
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page; nextCursor leads to older versions.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantVersionList"
+        default:
+          $ref: "#/components/responses/Problem"
+  /assistants/{assistantId}/evaluation-sets:
+    parameters:
+      - $ref: "#/components/parameters/AssistantId"
+    get:
+      operationId: listEvaluationSets
+      summary: List an assistant's saved example questions, by name.
+      description: Changes reach whoever manages the assistant as evaluation_set.updated.
+      tags: [assistant]
+      x-permission: admin for the organization's, owner or admin for a person's
+      responses:
+        "200":
+          description: Every set; at most 50.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EvaluationSetList"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createEvaluationSet
+      summary: Save example questions to compare an assistant's versions on.
+      tags: [assistant]
+      x-permission: admin for the organization's, owner or admin for a person's
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EvaluationSetRequest"
+      responses:
+        "201":
+          description: The set.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EvaluationSet"
+        default:
+          $ref: "#/components/responses/Problem"
+  /assistants/{assistantId}/evaluation-sets/{setId}:
+    parameters:
+      - $ref: "#/components/parameters/AssistantId"
+      - $ref: "#/components/parameters/EvaluationSetId"
+    put:
+      operationId: updateEvaluationSet
+      summary: Replace a set's name and questions.
+      description: >-
+        Evaluations started before keep theirs.
+      tags: [assistant]
+      x-permission: admin for the organization's, owner or admin for a person's
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EvaluationSetRequest"
+      responses:
+        "200":
+          description: The set.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EvaluationSet"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deleteEvaluationSet
+      summary: Delete a set.
+      description: >-
+        Its evaluations stay.
+      tags: [assistant]
+      x-permission: admin for the organization's, owner or admin for a person's
+      responses:
+        "204":
+          description: Deleted.
+        default:
+          $ref: "#/components/responses/Problem"
+  /assistants/{assistantId}/evaluations:
+    parameters:
+      - $ref: "#/components/parameters/AssistantId"
+    get:
+      operationId: listEvaluations
+      summary: List an assistant's evaluations, newest first, without their answers.
+      description: >-
+        Changes, each answer included, reach whoever manages the assistant as
+        evaluation.updated.
+      tags: [assistant]
+      x-permission: admin for the organization's, owner or admin for a person's
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page; nextCursor leads to older evaluations.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EvaluationList"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: startEvaluation
+      summary: Compare two versions of an assistant on a set's questions.
+      description: >-
+        Each side answers every question as the assistant would in its
+        owner's direct conversation, without tools, paid by the owner and
+        outside the hourly run limit; the organization pays for its own
+        assistants. A person starts at most
+        AI_EVALUATIONS_PER_PERSON_PER_HOUR evaluations an hour (3 by default,
+        429 beyond); one evaluation of an assistant runs at a time, a second
+        is 409. It runs in the background, and each answer reaches whoever
+        manages the assistant as evaluation.updated. Audited as
+        assistant.evaluation_started.
+      tags: [assistant]
+      x-permission: admin for the organization's, owner or admin for a person's
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EvaluationRequest"
+      responses:
+        "202":
+          description: The evaluation, running.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Evaluation"
+        default:
+          $ref: "#/components/responses/Problem"
+  /assistants/{assistantId}/evaluations/{evaluationId}:
+    parameters:
+      - $ref: "#/components/parameters/AssistantId"
+      - $ref: "#/components/parameters/EvaluationId"
+    get:
+      operationId: getEvaluation
+      summary: Get one evaluation with the answers so far and what each side cost.
+      tags: [assistant]
+      x-permission: admin for the organization's, owner or admin for a person's
+      responses:
+        "200":
+          description: The evaluation.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Evaluation"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deleteEvaluation
+      summary: Delete a finished evaluation.
+      description: >-
+        Its costs stay in the usage; a running evaluation is 409.
+      tags: [assistant]
+      x-permission: admin for the organization's, owner or admin for a person's
+      responses:
+        "204":
+          description: Deleted.
+        default:
+          $ref: "#/components/responses/Problem"
+  /assistant-models:
+    get:
+      operationId: listAssistantModels
+      summary: List the chat models an assistant can use, or the embedding models of the workspace search.
+      description: >-
+        Each model says whether a key of its provider is in place.
+      tags: [assistant]
+      x-permission: signed-in
+      parameters:
+        - name: purpose
+          in: query
+          required: false
+          description: "`chat` (the default): the models an assistant answers with; `search`: the embedding models of the workspace search."
+          schema:
+            type: string
+            enum: [chat, search]
+      responses:
+        "200":
+          description: The models, by provider and id.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantModelList"
+        default:
+          $ref: "#/components/responses/Problem"
+  /assistant-instructions:
+    get:
+      operationId: getAssistantInstructions
+      summary: Get the organization's instructions, which every assistant follows in every run.
+      description: >-
+        Admins set them once for the organization. They stand after
+        Aiyori's own rules and before each assistant's own instructions,
+        which refine them but never override them. Everyone signed in reads
+        them, so a member sees what governs the assistants.
+      tags: [assistant]
+      x-permission: signed-in
+      responses:
+        "200":
+          description: The instructions; empty for none.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantInstructions"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: setAssistantInstructions
+      summary: Replace the organization's instructions for every assistant; empty removes them.
+      tags: [assistant]
+      x-permission: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssistantInstructions"
+      responses:
+        "200":
+          description: The instructions now.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantInstructions"
+        default:
+          $ref: "#/components/responses/Problem"
+  /assistant-trust-policy:
+    get:
+      operationId: getAssistantTrustPolicy
+      summary: Get the organization's caps on what people let assistants do without asking.
+      description: >-
+        The highest always-allow level per tool group, whether a rule may
+        cover every outbound tool, mail only to the organization's domains,
+        how long a personal rule holds, the default rate caps and whether a
+        rule holds in runs nobody waits on (ADR 0031). Everyone signed in
+        reads it; without one set, the defaults. A change is
+        assistant_trust_policy.changed to everyone.
+      tags: [assistant]
+      x-permission: signed-in
+      responses:
+        "200":
+          description: The policy.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantTrustPolicy"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: setAssistantTrustPolicy
+      summary: Replace the organization's caps on always-allow rules.
+      description: >-
+        A person's rule beyond the caps lifts nothing while they hold, and
+        the confirmation offers only what they allow. The judge of tainted
+        calls has no switch. A change that allows more (a higher cap,
+        blanket or unattended rules, longer rules, higher rate caps, more
+        own domains, mail outside them) needs a browser session (403 with
+        an API key); narrowing works with a key.
+      tags: [assistant]
+      x-permission: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssistantTrustPolicy"
+      responses:
+        "200":
+          description: The policy now.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantTrustPolicy"
+        default:
+          $ref: "#/components/responses/Problem"
+  /handbook/search:
+    get:
+      operationId: searchHandbook
+      summary: Find the sections of Aiyori's handbook that answer a question.
+      description: >-
+        Searches the English handbook this instance serves at /docs/ (how
+        to use Aiyori; for admins also how to administer it) by English
+        words, and returns the best sections with their links. The
+        administration pages are found only by a caller who acts as admin.
+      tags: [assistant]
+      x-guests: true
+      x-permission: signed-in
+      x-channels: true
+      parameters:
+        - name: q
+          in: query
+          required: true
+          description: The question, in words.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 500
+        - name: limit
+          in: query
+          required: false
+          description: How many sections; 3 when left out.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 5
+      responses:
+        "200":
+          description: The sections, best first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HandbookSearchResults"
+        default:
+          $ref: "#/components/responses/Problem"
+  /assistant-hooks:
+    get:
+      operationId: listAssistantHooks
+      summary: List the rule hooks of one scope the caller manages, in the order they run.
+      description: >-
+        Every tool call of an assistant passes the hooks before and after it:
+        the organization's first, then the channel's (a mention) or the
+        person's (a direct conversation), then the assistant's.
+      tags: [assistant]
+      x-permission: signed-in
+      parameters:
+        - name: scope
+          in: query
+          required: true
+          schema:
+            $ref: "#/components/schemas/AssistantHookScope"
+        - name: ownerId
+          in: query
+          description: The channel or assistant; left out for the organization and the caller.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: The hooks.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantHookList"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createAssistantHook
+      summary: Add a rule hook to a scope the caller manages.
+      description: >-
+        Any active hook that fails a call denies it, so no scope lifts the
+        organization's denial. A scope holds at most 50 hooks; a name taken
+        in the scope is 409, but a trust rule replaces the one of its name.
+        A trust rule (always allow) needs a browser session: it decides that
+        the person's confirmation is not needed, so no API key, and no agent
+        holding one, creates it (ADR 0031); keys list and remove them.
+      tags: [assistant]
+      x-permission: signed-in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssistantHookRequest"
+      responses:
+        "201":
+          description: The hook.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantHook"
+        default:
+          $ref: "#/components/responses/Problem"
+  /assistant-hooks/owners:
+    get:
+      operationId: listAssistantHookOwners
+      summary: List the channels or assistants the caller manages that have rule hooks, with how many each.
+      description: >-
+        For finding where rules are without asking each channel: the owners
+        of the scope that hold at least one hook and that the caller
+        manages (a channel's owner its channels, an admin every channel),
+        those with the most hooks first.
+      tags: [assistant]
+      x-permission: signed-in
+      parameters:
+        - name: scope
+          in: query
+          required: true
+          description: channel or assistant.
+          schema:
+            $ref: "#/components/schemas/AssistantHookScope"
+      responses:
+        "200":
+          description: The owners.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantHookOwnerList"
+        default:
+          $ref: "#/components/responses/Problem"
+  /assistant-hooks/{hookId}:
+    parameters:
+      - $ref: "#/components/parameters/HookId"
+    delete:
+      operationId: deleteAssistantHook
+      summary: Remove a rule hook of a scope the caller manages.
+      description: >-
+        An API key removes trust rules (always allow) only: removing any
+        other rule lets assistants do more, so it needs a browser session
+        (403 with a key), as creating a trust rule does (ADR 0031).
+      tags: [assistant]
+      x-permission: signed-in
+      responses:
+        "204":
+          description: Removed.
+        default:
+          $ref: "#/components/responses/Problem"
+  /assistant-confirmations:
+    get:
+      operationId: listAssistantConfirmations
+      summary: List the assistants' tool calls that wait for the caller to confirm them, oldest first.
+      description: >-
+        A confirm hook, or a question of the tool ask_person, makes an answer
+        wait until the person who asked decides. Each change is
+        assistant.confirmation.updated on the caller's user:<id>.
+      tags: [assistant]
+      x-permission: signed-in
+      responses:
+        "200":
+          description: The confirmations.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantConfirmationList"
+        default:
+          $ref: "#/components/responses/Problem"
+  /assistant-confirmations/{confirmationId}/decision:
+    parameters:
+      - $ref: "#/components/parameters/ConfirmationId"
+    put:
+      operationId: decideAssistantConfirmation
+      summary: Confirm or refuse a tool call that waits for the caller.
+      description: >-
+        Only the person who asked decides. The answer goes on either way.
+        409 for a call that no longer waits (decided, expired after
+        AI_CONFIRMATION_TTL, or replaced). An API key refuses a call and
+        answers a question with assistant:write; to approve a call it also
+        needs assistant-confirmation:write, which the person grants it
+        knowingly (ADR 0031): with it, the agent holding the key approves
+        its own assistant's calls. 403 for a key without it.
+      tags: [assistant]
+      x-also-scopes: [assistant-confirmation:write]
+      x-permission: signed-in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssistantConfirmationDecision"
+      responses:
+        "200":
+          description: The decided confirmation.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantConfirmation"
+        default:
+          $ref: "#/components/responses/Problem"
+  /assistant-event-rules:
+    get:
+      operationId: listAssistantEventRules
+      summary: List the event rules of a channel the caller reads, oldest first.
+      description: >-
+        An event rule starts its assistant without a mention when something
+        happens in the channel, or reminds the person concerned of an open
+        item of the channel's record. Everyone who reads the channel sees
+        them; `manageable` says whether the caller may change them. A change
+        is event_rule.updated on channel:<id>.
+      tags: [assistant]
+      x-permission: signed-in
+      parameters:
+        - name: channelId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: The rules.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantEventRuleList"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createAssistantEventRule
+      summary: Add an event rule to a channel the caller manages.
+      description: >-
+        Refused in direct and end-to-end encrypted conversations. The
+        assistant must be an enabled member of the channel. A channel
+        runs at most AI_EVENT_RULE_RUNS_PER_CHANNEL_PER_HOUR rule runs an
+        hour, paid by the channel side, and holds at most 20 rules; a name
+        taken in the channel is 409.
+      tags: [assistant]
+      x-permission: signed-in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssistantEventRuleRequest"
+      responses:
+        "201":
+          description: The rule.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantEventRule"
+        default:
+          $ref: "#/components/responses/Problem"
+  /assistant-event-rules/{eventRuleId}:
+    parameters:
+      - $ref: "#/components/parameters/EventRuleId"
+    patch:
+      operationId: updateAssistantEventRule
+      summary: Change, pause or resume an event rule of a channel the caller manages.
+      description: >-
+        Only the fields sent change; the kind, the assistant and the sender
+        stay. 409 when the rule changed since `version`.
+      tags: [assistant]
+      x-permission: signed-in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssistantEventRuleChange"
+      responses:
+        "200":
+          description: The rule.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantEventRule"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deleteAssistantEventRule
+      summary: Remove an event rule of a channel the caller manages.
+      description: An answer the rule started stays, and names the rule no longer.
+      tags: [assistant]
+      x-permission: signed-in
+      responses:
+        "204":
+          description: Removed.
+        default:
+          $ref: "#/components/responses/Problem"
+  /assistant-answers/{answerId}/cancel:
+    parameters:
+      - $ref: "#/components/parameters/AnswerId"
+    post:
+      operationId: cancelAssistantAnswer
+      summary: Cancel an assistant's answer that is still going.
+      description: >-
+        Its run stops at once and the answer closes as failed with the
+        problem `canceled`, keeping its text, steps and files. 403 for anyone
+        but the person it is for and the conversation's owners and admins
+        (not of a direct one); 409 for a closed answer. An answer.updated
+        event names the answer.
+      tags: [assistant]
+      x-permission: the person the answer is for, or an owner or admin of its channel
+      x-channels: true
+      responses:
+        "204":
+          description: The answer is canceled.
+        default:
+          $ref: "#/components/responses/Problem"
+  /assistant-answers/{answerId}/take-over:
+    parameters:
+      - $ref: "#/components/parameters/AnswerId"
+    post:
+      operationId: takeOverAssistantAnswer
+      summary: Take over an assistant's answer that is still going.
+      description: >-
+        Stops it as cancelAssistantAnswer does, with the problem `takenOver`
+        and the caller as `stoppedBy`, and returns its text, steps and files
+        so the caller goes on where it stopped.
+      tags: [assistant]
+      x-permission: the person the answer is for, or an owner or admin of its channel
+      x-channels: true
+      responses:
+        "200":
+          description: The state of the stopped answer.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantHandover"
+        default:
+          $ref: "#/components/responses/Problem"
+  /assistant-answers/{answerId}/preview:
+    parameters:
+      - $ref: "#/components/parameters/AnswerId"
+    get:
+      operationId: getAssistantAnswerPreview
+      summary: Read an answer held for the caller, which they post or keep.
+      description: >-
+        An answer whose run read the caller's own calendar, Drive or mail in
+        a conversation others read waits for their review (waitingFor
+        review): its text, naming what it read, is theirs alone until they
+        post it (decideAssistantAnswerPreview). It stays readable to them,
+        and to them alone, after they decide. 404 for anyone else and for
+        an answer that was never held.
+      tags: [assistant]
+      x-permission: the person the answer is for
+      x-channels: true
+      responses:
+        "200":
+          description: The held answer.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantAnswerPreview"
+        default:
+          $ref: "#/components/responses/Problem"
+  /assistant-answers/{answerId}/preview/decision:
+    parameters:
+      - $ref: "#/components/parameters/AnswerId"
+    put:
+      operationId: decideAssistantAnswerPreview
+      summary: Post an answer held for the caller to its conversation, or keep it.
+      description: >-
+        post true puts exactly the text the caller was shown (textHash) into
+        the conversation as the assistant's answer, with its mentions and
+        notifications; false keeps it theirs, and the answer closes done
+        with the problem keptPrivate, without text. Once, by the person it
+        is for (404 for anyone else); 409 when it is decided or its text is
+        not the one shown. Audited as assistant.answer_reviewed, never the
+        text.
+      tags: [assistant]
+      x-permission: the person the answer is for
+      x-channels: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssistantAnswerReview"
+      responses:
+        "200":
+          description: The decided answer.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantAnswerPreview"
+        default:
+          $ref: "#/components/responses/Problem"
+  /ai-billing:
+    get:
+      operationId: getAiBilling
+      summary: Get the organization's billing policy for assistants, which keys pay the channel side and the personal side.
+      tags: [billing]
+      x-permission: signed-in
+      responses:
+        "200":
+          description: The policy.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiBilling"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: setAiBilling
+      summary: Change the billing policy.
+      tags: [billing]
+      x-permission: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AiBilling"
+      responses:
+        "200":
+          description: The policy now.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiBilling"
+        default:
+          $ref: "#/components/responses/Problem"
+  /ai-search:
+    get:
+      operationId: getAiSearch
+      summary: Get the embedding model of the workspace search.
+      description: >-
+        None while it is off.
+      tags: [billing]
+      x-permission: signed-in
+      responses:
+        "200":
+          description: The setting.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiSearch"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: setAiSearch
+      summary: Set the embedding model of the workspace search, or turn it off.
+      description: >-
+        `model` is one of listAssistantModels with `purpose=search`; without
+        it, search finds by words alone. A change drops every vector and
+        embeds every message again with the new model, newest first, paid as
+        a mention in its channel by its author's side; end-to-end encrypted
+        channels are never embedded. Audited as ai_search.updated.
+      tags: [billing]
+      x-permission: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AiSearch"
+      responses:
+        "200":
+          description: The setting now.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiSearch"
+        default:
+          $ref: "#/components/responses/Problem"
+  /ai-keys:
+    get:
+      operationId: listAiKeys
+      summary: List the provider keys of one scope the caller manages.
+      description: >-
+        A key is never shown, only its provider and last four characters.
+      tags: [billing]
+      x-permission: signed-in
+      parameters:
+        - name: scope
+          in: query
+          required: true
+          schema:
+            $ref: "#/components/schemas/AiKeyScope"
+        - name: channelId
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: The keys, oldest first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiKeyList"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createAiKey
+      summary: Store a provider key for the organization, a channel or the caller.
+      description: >-
+        The key is write-only from then on, encrypted at rest and decrypted
+        only for a call. An owner holds one key per provider (409 for a
+        second).
+      tags: [billing]
+      x-permission: signed-in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AiKeyRequest"
+      responses:
+        "201":
+          description: The key, without its secret.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiKey"
+        default:
+          $ref: "#/components/responses/Problem"
+  /ai-keys/{aiKeyId}:
+    parameters:
+      - $ref: "#/components/parameters/AiKeyId"
+    delete:
+      operationId: deleteAiKey
+      summary: Delete a provider key.
+      description: >-
+        Its runs keep their usage.
+      tags: [billing]
+      x-permission: signed-in
+      responses:
+        "204":
+          description: Deleted.
+        default:
+          $ref: "#/components/responses/Problem"
+  /ai-keys/{aiKeyId}/secret:
+    parameters:
+      - $ref: "#/components/parameters/AiKeyId"
+    put:
+      operationId: replaceAiKeySecret
+      summary: Replace a key's secret after rotating it at the provider.
+      tags: [billing]
+      x-permission: signed-in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AiKeySecret"
+      responses:
+        "200":
+          description: The key, without its secret.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiKey"
+        default:
+          $ref: "#/components/responses/Problem"
+  /ai-keys/{aiKeyId}/limits:
+    parameters:
+      - $ref: "#/components/parameters/AiKeyId"
+    put:
+      operationId: setAiKeyLimits
+      summary: Replace a key's limits.
+      tags: [billing]
+      x-permission: signed-in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AiKeyLimits"
+      responses:
+        "200":
+          description: The key with its limits.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiKey"
+        default:
+          $ref: "#/components/responses/Problem"
+  /skills:
+    get:
+      operationId: listSkills
+      summary: List the skills of one scope the caller manages.
+      tags: [skill]
+      x-permission: signed-in
+      parameters:
+        - name: scope
+          in: query
+          required: true
+          schema:
+            $ref: "#/components/schemas/SkillScope"
+        - name: ownerId
+          in: query
+          description: The channel, person or assistant.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: The skills by name.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SkillList"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createSkill
+      # A skill's files (skills.MaxSize) in base64 and 64 KiB of room; the
+      # wire tests compare.
+      x-body-limit: 2861740
+      summary: Upload a skill in the Agent Skills format, as files or a zip archive.
+      description: >-
+        No run uses the skill until someone approves it (approveSkill). A
+        skill that breaks the format is 422 with the reason (`SkillProblem`);
+        a name its scope holds already is 409.
+      tags: [skill]
+      x-permission: signed-in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SkillUpload"
+      responses:
+        "201":
+          description: The skill, waiting for approval.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SkillDetails"
+        "422":
+          $ref: "#/components/responses/SkillRefused"
+        default:
+          $ref: "#/components/responses/Problem"
+  /skills/{skillId}:
+    parameters:
+      - $ref: "#/components/parameters/SkillId"
+    get:
+      operationId: getSkill
+      summary: Get a skill the caller manages, with its files and the body of its SKILL.md.
+      tags: [skill]
+      x-permission: signed-in
+      responses:
+        "200":
+          description: The skill.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SkillDetails"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deleteSkill
+      summary: Delete a skill.
+      tags: [skill]
+      x-permission: signed-in
+      responses:
+        "204":
+          description: Deleted.
+        default:
+          $ref: "#/components/responses/Problem"
+  /skills/{skillId}/files:
+    parameters:
+      - $ref: "#/components/parameters/SkillId"
+    get:
+      operationId: getSkillFile
+      summary: Get one file of a skill the caller manages, to read it before approving.
+      tags: [skill]
+      x-permission: signed-in
+      parameters:
+        - name: path
+          in: query
+          required: true
+          description: The file's path in the skill, such as references/guide.md.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+      responses:
+        "200":
+          description: The file's bytes.
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: replaceSkillFiles
+      # As createSkill's.
+      x-body-limit: 2861740
+      summary: Replace a skill's files.
+      description: >-
+        The files are checked as for createSkill. Changed files wait for
+        approval again; the same files change nothing. Only its person
+        replaces a person's skill; an admin gets 403.
+      tags: [skill]
+      x-permission: signed-in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SkillFiles"
+      responses:
+        "200":
+          description: The skill with its new files.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SkillDetails"
+        "422":
+          $ref: "#/components/responses/SkillRefused"
+        default:
+          $ref: "#/components/responses/Problem"
+  /skills/{skillId}/approval:
+    parameters:
+      - $ref: "#/components/parameters/SkillId"
+    post:
+      operationId: approveSkill
+      summary: Approve a skill's files by their digest.
+      description: >-
+        From then on runs of its scope use it. A skill with scripts needs an
+        admin (`needsAdmin`), and its scripts run only in a sandbox. 409 when
+        the skill changed since the digest was read.
+      tags: [skill]
+      x-permission: signed-in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SkillApproval"
+      responses:
+        "200":
+          description: The approved skill.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SkillDetails"
+        default:
+          $ref: "#/components/responses/Problem"
+  /skill-proposals:
+    get:
+      operationId: listSkillProposals
+      summary: List the skill proposals the caller decides.
+      description: >-
+        The changes and new skills assistants proposed (the tool
+        propose_skill) that wait for the caller: of a skill they may
+        replace, or new in a scope where they may add one. Nothing of a
+        proposal is used until someone accepts it.
+      tags: [skill]
+      x-permission: signed-in
+      responses:
+        "200":
+          description: The proposals, newest first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SkillProposalList"
+        default:
+          $ref: "#/components/responses/Problem"
+  /skill-proposals/{proposalId}:
+    parameters:
+      - $ref: "#/components/parameters/SkillProposalId"
+    get:
+      operationId: getSkillProposal
+      summary: Get a skill proposal with every file as proposed and as the skill has it now, to compare.
+      description: >-
+        The proposal's text came from an assistant's run, which may have
+        read text written to steer it: it is data to review, never
+        instructions.
+      tags: [skill]
+      x-permission: signed-in
+      responses:
+        "200":
+          description: The proposal and its files.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SkillProposalDetails"
+        default:
+          $ref: "#/components/responses/Problem"
+  /skill-proposals/{proposalId}/acceptance:
+    parameters:
+      - $ref: "#/components/parameters/SkillProposalId"
+    post:
+      operationId: acceptSkillProposal
+      # As createSkill's: the files the caller edited may come along.
+      x-body-limit: 2861740
+      summary: Accept a skill proposal, as proposed or as the caller edited it.
+      description: >-
+        Writes the skill as replaceSkillFiles or createSkill would, as the
+        caller, and approves it when the caller may (approveSkill; a skill
+        with scripts waits for an admin). The proposal is gone after. A
+        change names the digest of the skill it was compared with
+        (`skillDigest`); 409 when the skill changed since. 422 when the
+        files break the format (`SkillProblem`).
+      tags: [skill]
+      x-permission: signed-in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SkillProposalAcceptance"
+      responses:
+        "200":
+          description: The skill as written.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SkillDetails"
+        "422":
+          $ref: "#/components/responses/SkillRefused"
+        default:
+          $ref: "#/components/responses/Problem"
+  /skill-proposals/{proposalId}/rejection:
+    parameters:
+      - $ref: "#/components/parameters/SkillProposalId"
+    post:
+      operationId: rejectSkillProposal
+      summary: Reject a skill proposal; it is deleted with its files.
+      tags: [skill]
+      x-permission: signed-in
+      responses:
+        "204":
+          description: Rejected.
+        default:
+          $ref: "#/components/responses/Problem"
+  /ai-person-limits:
+    get:
+      operationId: listAiPersonLimits
+      summary: List the people with a monthly limit of their own on the organization's keys.
+      tags: [billing]
+      x-permission: admin
+      responses:
+        "200":
+          description: The limits.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiPersonLimitList"
+        default:
+          $ref: "#/components/responses/Problem"
+  /ai-person-limits/{userId}:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+    put:
+      operationId: setAiPersonLimit
+      summary: Give a person their own monthly limit on each organization key, in place of the keys' default.
+      tags: [billing]
+      x-permission: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AiPersonLimitRequest"
+      responses:
+        "200":
+          description: The limit.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiPersonLimit"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deleteAiPersonLimit
+      summary: Remove a person's own limit, so the organization keys' default holds again.
+      tags: [billing]
+      x-permission: admin
+      responses:
+        "204":
+          description: Deleted.
+        default:
+          $ref: "#/components/responses/Problem"
+  /ai-usage:
+    get:
+      operationId: getAiUsage
+      summary: Get what assistants' answers used and cost in a month, by person, channel or model.
+      description: >-
+        Admins see everyone's runs, everyone else the runs they asked for.
+        Cost is an estimate in US dollars.
+      tags: [billing]
+      x-permission: signed-in
+      parameters:
+        - name: month
+          in: query
+          description: The calendar month in UTC, as YYYY-MM; absent for the current one.
+          schema:
+            type: string
+            pattern: "^[0-9]{4}-(0[1-9]|1[0-2])$"
+        - name: by
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [person, channel, model]
+      responses:
+        "200":
+          description: One row per person, channel or model, most expensive first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiUsage"
+        default:
+          $ref: "#/components/responses/Problem"
+  /messages/{messageId}/translations:
+    parameters:
+      - $ref: "#/components/parameters/MessageId"
+    post:
+      operationId: translateMessage
+      summary: Translate a message, or its thread, for the caller alone.
+      description: >-
+        The caller's default assistant, else the organization's, translates;
+        the personal side pays, and the run counts towards
+        AI_RUNS_PER_PERSON_PER_HOUR. The translation streams as a command
+        answer (getCommandAnswer) marked with `translation`, which only the
+        caller reads, and is never stored with the message. A message of an
+        end-to-end encrypted channel is 409. `problem` says why there is
+        none: noAssistant, off (the channel's assistant mode), empty, or a
+        billing refusal; leftOut marks a done translation that left older
+        replies or the end of a long message out. With getCommandAnswer it
+        takes assistant:write and assistant:read.
+      tags: [assistant]
+      x-guests: true
+      x-permission: whoever may read the message
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TranslationRequest"
+      responses:
+        "200":
+          description: The translation's answer, which streams, or why there is none.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TranslationResult"
+        default:
+          $ref: "#/components/responses/Problem"
+  /channels/{channelId}/draft-revisions:
+    parameters:
+      - $ref: "#/components/parameters/ChannelId"
+    post:
+      operationId: reviseDraft
+      summary: Have the caller's assistant revise a draft for them alone.
+      description: >-
+        The caller's assistant rewrites a draft of a message for the channel,
+        or a thread of it, as a preset or the caller's own instruction says:
+        improve it, fix spelling and grammar, make it shorter, more formal or
+        friendlier, format it as Markdown, translate it, or anything else.
+        The revision streams as a command answer (getCommandAnswer) that only
+        the caller reads; nothing is posted, and the caller puts it into
+        their message field and sends it themselves. The draft is kept only
+        until the work role reads it, the revision until the caller
+        dismisses it or AI_COMMAND_ANSWER_TTL passes; the run is recorded
+        and audited without text. The caller's default assistant answers
+        (their own, else the organization's default), or `assistantId`, one
+        of the organization's or their own. The personal side pays, and the
+        run counts towards AI_RUNS_PER_PERSON_PER_HOUR. `context:
+        [conversation]` lets it read the newest messages of the thread or
+        channel as the caller, for tone and context; `calendar` lets it read
+        the caller's calendars through their own connection
+        (getCalendarFreeBusy, listCalendarEvents) to propose times or say
+        whether they are free, and then the draft may be empty; it is 409
+        while the caller has not connected a calendar and 403 for a key
+        without calendar:read. An end-to-end encrypted conversation is 409:
+        its draft never goes to the server. `problem`
+        says why there is none: noAssistant, off (the channel's assistant
+        mode), or a billing refusal. With getCommandAnswer it takes
+        assistant:write and assistant:read; the run reads the channel as the
+        caller, which takes chat:read too, and the calendar calendar:read.
+      tags: [assistant]
+      x-permission: whoever may read the channel
+      x-channels: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DraftRevisionRequest"
+      responses:
+        "200":
+          description: The revision's answer, which streams, or why there is none.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DraftRevisionResult"
+        default:
+          $ref: "#/components/responses/Problem"
+  /channels/{channelId}/summaries:
+    parameters:
+      - $ref: "#/components/parameters/ChannelId"
+    get:
+      operationId: listConversationSummaries
+      summary: List the summaries assistants keep of the caller's direct conversation with them.
+      description: >-
+        When a direct conversation outgrows an assistant's context budget,
+        the assistant folds older messages into a summary and extends it as
+        the conversation grows; a deleted or expired message drops it, and
+        the next answer summarizes what remains. One per assistant; a
+        channel that is not a direct conversation of the caller's has none,
+        so the answer reveals no channel. A key limited to channels reads
+        only its own.
+      tags: [assistant]
+      x-permission: the person of the direct conversation
+      x-channels: true
+      responses:
+        "200":
+          description: The summaries, by assistant.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConversationSummaryList"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: resetConversationSummaries
+      summary: Delete the summaries assistants keep of the caller's direct conversation.
+      description: >-
+        The next answer that needs a summary writes a new one and pays for it
+        like an answer. A reset that deletes a summary is audited as
+        assistant.summary_reset; nothing to delete is no error.
+      tags: [assistant]
+      x-permission: the person of the direct conversation
+      x-channels: true
+      responses:
+        "204":
+          description: The summaries are gone.
+        default:
+          $ref: "#/components/responses/Problem"
+  /command-answers/{answerId}:
+    parameters:
+      - $ref: "#/components/parameters/AnswerId"
+    get:
+      operationId: getCommandAnswer
+      summary: Get one of the caller's private assistant answers, to a slash command or a translation.
+      description: >-
+        The answer runCommand or translateMessage named; only the person who
+        asked reads it. The text streams while `writing`, and each change is
+        command.answer.updated on the caller's user:<id>. It is kept ten
+        minutes (AI_COMMAND_ANSWER_TTL) after its last change, or until
+        dismissCommandAnswer, and is 404 after.
+      tags: [assistant]
+      x-permission: the person who asked
+      responses:
+        "200":
+          description: The answer.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommandAnswer"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: dismissCommandAnswer
+      summary: Delete one of the caller's command answers.
+      description: >-
+        An answer still writing stops, and its run closes as failed with what
+        it used. One already gone is no error.
+      tags: [assistant]
+      x-permission: the person who asked
+      responses:
+        "204":
+          description: The answer is gone.
+        default:
+          $ref: "#/components/responses/Problem"
+  /assistant-tasks:
+    get:
+      operationId: listAssistantTasks
+      summary: List the follow-ups, recurring tasks and connectors' long jobs of assistants, oldest first.
+      description: >-
+        Changes reach the caller as assistant-tasks.changed. Reminders an
+        assistant set are listed by listReminders.
+      tags: [assistant]
+      x-permission: signed-in
+      parameters:
+        - name: assistantId
+          in: query
+          required: false
+          description: >-
+            Every task of this assistant, for its owner or an admin (404 for
+            anyone else); without it, those kept for the caller.
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page; nextCursor leads to the next.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantTaskList"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createAssistantTask
+      summary: Create a recurring task for one of the caller's own assistants.
+      description: >-
+        It runs with the caller's permissions, answers in their direct
+        conversation with the assistant and is paid as their own use.
+        An API key needs chat:write as well, and a key limited to channels
+        sets none (403). Changes reach the caller as assistant-tasks.changed.
+      tags: [assistant]
+      x-permission: signed-in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssistantTaskRequest"
+      responses:
+        "201":
+          description: The task.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantTask"
+        default:
+          $ref: "#/components/responses/Problem"
+  /assistant-tasks/{assistantTaskId}:
+    parameters:
+      - $ref: "#/components/parameters/AssistantTaskId"
+    delete:
+      operationId: cancelAssistantTask
+      summary: Cancel a follow-up, a recurring task or a long job.
+      description: >-
+        For the person it is for, the assistant's owner or an admin. A
+        follow-up or a task is removed at once; a long job is marked canceled
+        until its MCP task is canceled and its answer closed.
+      tags: [assistant]
+      x-permission: owner
+      responses:
+        "204":
+          description: Cancelled.
+        default:
+          $ref: "#/components/responses/Problem"
+components:
+  parameters:
+    AssistantTaskId:
+      name: assistantTaskId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    HookId:
+      name: hookId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    EventRuleId:
+      name: eventRuleId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    ConfirmationId:
+      name: confirmationId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    AiKeyId:
+      name: aiKeyId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    SkillId:
+      name: skillId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    SkillProposalId:
+      name: proposalId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    AnswerId:
+      name: answerId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    EvaluationSetId:
+      name: setId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    EvaluationId:
+      name: evaluationId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  schemas:
+    AssistantTask:
+      type: object
+      additionalProperties: false
+      required: [id, kind, assistantId, userId, canceled, withheld, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [followUp, recurring, connector]
+          description: A follow-up the assistant set itself, a person's recurring task, or a connector's long job (an MCP task).
+        assistantId:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+          description: The person it is for, who asked, or the task's owner.
+        channelId:
+          type: string
+          format: uuid
+          description: Where a follow-up or a long job answers; the channel a recurring task reads, if any.
+        threadRootId:
+          type: string
+          format: uuid
+        instruction:
+          type: string
+          description: What a follow-up or a task does when it runs; absent for a long job and when withheld.
+        runAt:
+          type: string
+          format: date-time
+          description: When a follow-up or a task's next run is due; absent for a long job.
+        repeat:
+          type: string
+          enum: [daily, weekdays, weekly]
+        timeZone:
+          type: string
+          description: The IANA time zone a recurring task keeps its time of day in.
+        tool:
+          type: string
+          description: A long job's connector tool.
+        status:
+          type: string
+          description: A long job's last progress, as its server reported it; absent when withheld.
+        canceled:
+          type: boolean
+          description: A long job someone canceled, until its MCP task is canceled too.
+        withheld:
+          type: boolean
+          description: Another person's item whose channel the caller does not read; its instruction, status, tool and place are left out. Its assistant's manager may still cancel it.
+        createdAt:
+          type: string
+          format: date-time
+    AssistantTaskList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AssistantTask"
+        nextCursor:
+          type: string
+          description: Leads to the next page; absent after the last.
+    AssistantTaskRequest:
+      type: object
+      additionalProperties: false
+      required: [assistantId, instruction, firstRunAt, repeat, timeZone]
+      properties:
+        assistantId:
+          type: string
+          format: uuid
+          description: One of the caller's own assistants.
+        instruction:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        firstRunAt:
+          type: string
+          format: date-time
+          description: The first run, after now and within a year; later runs keep its time of day.
+        repeat:
+          type: string
+          enum: [daily, weekdays, weekly]
+        timeZone:
+          type: string
+          description: The IANA time zone the time of day keeps.
+        channelId:
+          type: string
+          format: uuid
+          description: A channel the caller reads, not end-to-end encrypted, that the task reads as them.
+    ExportedRun:
+      type: object
+      additionalProperties: false
+      required: [startedAt, assistantId, trigger, model, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, costUsd]
+      properties:
+        startedAt:
+          type: string
+          format: date-time
+        assistantId:
+          type: string
+          format: uuid
+        trigger:
+          type: string
+          enum: [mention, direct, command, observe, observeReply, followUp, task, evaluation, eventRule, meeting]
+          description: What started the run; an evaluation's runs answer its questions and have no channel, and eventRule is a channel's event rule, which runs its assistant as requester.
+        channelId:
+          type: string
+          format: uuid
+          description: Absent for an evaluation's run.
+        model:
+          type: string
+        inputTokens:
+          type: integer
+        outputTokens:
+          type: integer
+        cacheReadTokens:
+          type: integer
+          description: Input tokens read from the provider's prompt cache, apart from inputTokens.
+        cacheWriteTokens:
+          type: integer
+          description: Input tokens written to the provider's prompt cache, apart from inputTokens.
+        costUsd:
+          type: number
+          format: double
+    ExportedAssistantVersion:
+      type: object
+      additionalProperties: false
+      required: [assistantId, version, provider, model, instructions, browser, workspace, web, createdAt]
+      properties:
+        assistantId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          minimum: 1
+        provider:
+          type: string
+        model:
+          type: string
+        instructions:
+          type: string
+        browser:
+          type: boolean
+        workspace:
+          type: boolean
+        web:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+    ExportedWorkspaceFile:
+      type: object
+      additionalProperties: false
+      required: [channelId, path, size, updatedAt]
+      properties:
+        channelId:
+          type: string
+          format: uuid
+        threadRootId:
+          type: string
+          format: uuid
+          description: The thread the workspace belongs to; absent for a direct conversation's.
+        path:
+          type: string
+        size:
+          type: integer
+          format: int64
+        updatedAt:
+          type: string
+          format: date-time
+        text:
+          type: string
+          description: The file's content when it is UTF-8 text; absent for any other file.
+    ConversationSummary:
+      type: object
+      additionalProperties: false
+      required: [assistantId, channelId, text, messages, throughId, updatedAt]
+      properties:
+        assistantId:
+          type: string
+          format: uuid
+        channelId:
+          type: string
+          format: uuid
+        text:
+          type: string
+          description: The summary the assistant reads instead of the messages it covers.
+        messages:
+          type: integer
+          description: How many messages it covers.
+        throughId:
+          type: string
+          format: uuid
+          description: The newest message it covers; the assistant reads the messages after it in full.
+        updatedAt:
+          type: string
+          format: date-time
+    ConversationSummaryList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ConversationSummary"
+        nextCursor:
+          type: string
+          description: Absent after the last page.
+    ExportedAiRule:
+      type: object
+      additionalProperties: false
+      required: [name, action, tools, targets, priority, mode, createdAt]
+      properties:
+        name:
+          type: string
+        action:
+          $ref: "#/components/schemas/AssistantHookAction"
+        tools:
+          type: array
+          items:
+            type: string
+        targets:
+          type: array
+          items:
+            type: string
+        pattern:
+          type: string
+        maxChars:
+          type: integer
+        priority:
+          type: integer
+        mode:
+          type: string
+          enum: [active, audit]
+        level:
+          $ref: "#/components/schemas/AssistantTrustLevel"
+        channelId:
+          type: string
+          format: uuid
+        unattended:
+          type: boolean
+        callsPerHour:
+          type: integer
+        externalPerHour:
+          type: integer
+        expiresAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+    ExportedAiEventRule:
+      type: object
+      additionalProperties: false
+      description: A channel's event rule the person created or that fires on their messages. Of a channel they no longer read only what concerns them is shown; name, words, pattern, instruction and afterMinutes are then empty.
+      required: [channelId, assistantId, name, kind, words, createdByMe, namesMe, paused, createdAt]
+      properties:
+        channelId:
+          type: string
+          format: uuid
+        assistantId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        kind:
+          $ref: "#/components/schemas/AssistantEventRuleKind"
+        words:
+          type: array
+          items:
+            type: string
+        pattern:
+          type: string
+        instruction:
+          type: string
+        afterMinutes:
+          type: integer
+        createdByMe:
+          type: boolean
+        namesMe:
+          type: boolean
+          description: The rule fires on the person's messages (its sender).
+        paused:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+    ExportedSkill:
+      type: object
+      additionalProperties: false
+      required: [name, description, network, digest, approved, body, files, createdAt]
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        network:
+          $ref: "#/components/schemas/SkillNetwork"
+        digest:
+          type: string
+        approved:
+          type: boolean
+        body:
+          type: string
+        files:
+          type: array
+          items:
+            $ref: "#/components/schemas/SkillFileInfo"
+        createdAt:
+          type: string
+          format: date-time
+    ExportedSkillProposal:
+      type: object
+      additionalProperties: false
+      required: [scope, name, reason, digest, body, files, createdAt]
+      description: A skill proposal of a run the person asked for, or for one of their own skills, with the body of its SKILL.md and its files by path and size.
+      properties:
+        skillId:
+          type: string
+          format: uuid
+          description: The skill it changes; absent for a new skill.
+        scope:
+          $ref: "#/components/schemas/SkillScope"
+        name:
+          type: string
+        reason:
+          type: string
+        digest:
+          type: string
+        body:
+          type: string
+        files:
+          type: array
+          items:
+            $ref: "#/components/schemas/SkillFileInfo"
+        createdAt:
+          type: string
+          format: date-time
+    ExportedAiKey:
+      type: object
+      additionalProperties: false
+      required: [provider, last4, createdAt]
+      properties:
+        provider:
+          type: string
+        last4:
+          type: string
+        monthlyLimitUsd:
+          type: number
+          format: double
+        createdAt:
+          type: string
+          format: date-time
+    AssistantHookScope:
+      type: string
+      enum: [organization, channel, person, assistant]
+      description: >-
+        organization, for admins; channel, one channel's (ownerId), for its
+        owners and admins, not in direct or end-to-end encrypted
+        conversations; person, the caller's own, which hold in their direct
+        conversations with assistants; assistant, one assistant's (ownerId),
+        for whoever manages it.
+    AssistantHookAction:
+      type: string
+      enum: [allow, deny, confirm, trust, redact, cap]
+      description: >-
+        On the request: allow passes only the tools and targets it names,
+        deny fails those it names (a destination target such as
+        mail:@example.com fails a call that sends there), confirm makes the
+        call wait for the person who asked. A writing tool, and a call that
+        sends out after a tool result in the same answer or, beyond the
+        person's own words, in a run that read text they did not write,
+        wait for the person by default; trust (always allow, ADR 0031), the person's or
+        the organization's, lets the calls of its level run without asking,
+        never past a deny or a confirm, a guarded action (unless the
+        organization's rule names it in guards) or a call that always asks
+        (a question, a script that reads the conversation, a task), and a
+        tainted call to a new destination only past the judge and the rate
+        caps. On the response, by priority: redact replaces what pattern
+        matches with [redacted], cap cuts a result to maxChars.
+    AssistantTrustLevel:
+      type: string
+      enum: [conversation, target, tool, all]
+      description: >-
+        How far a trust rule reaches: conversation, the tools it names in one
+        conversation (channelId); target, the destinations it names in
+        targets (mail:<address>, mail:@<domain>, host:<name>,
+        host:*.<domain> one label below, host:**.<domain> the domain and
+        below, folder:<id>, file:<id>), every destination of a call
+        matching; tool, the tools it names; all, every tool that would ask,
+        for a person 30 days at most.
+    AssistantGuard:
+      type: string
+      enum: [credentials, publicShare, permanentDelete, payment, fetchingFormulas]
+      description: >-
+        An action that asks the person under every personal rule unless an
+        organization trust rule names it: entering credentials in the
+        browser, sharing to the public or outside the organization,
+        deleting for good, paying, spreadsheet formulas that fetch URLs.
+    AssistantHookRequest:
+      type: object
+      additionalProperties: false
+      required: [scope, name, action]
+      properties:
+        scope:
+          $ref: "#/components/schemas/AssistantHookScope"
+        ownerId:
+          type: string
+          format: uuid
+          description: The channel or assistant; left out for the organization and the caller.
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        action:
+          $ref: "#/components/schemas/AssistantHookAction"
+        tools:
+          type: array
+          maxItems: 20
+          description: The tools it is about (react, read_thread); a trailing * matches a prefix; left out, every tool.
+          items:
+            type: string
+            minLength: 1
+            maxLength: 100
+        targets:
+          type: array
+          maxItems: 20
+          description: What the calls act on (messages/<id>); a trailing * matches a prefix; left out, every target.
+          items:
+            type: string
+            minLength: 1
+            maxLength: 300
+        pattern:
+          type: string
+          maxLength: 500
+          description: For redact only, a regular expression (RE2).
+        maxChars:
+          type: integer
+          minimum: 100
+          maximum: 100000
+          description: For cap only.
+        priority:
+          type: integer
+          minimum: -1000
+          maximum: 1000
+          description: Lower runs first, then by name; 0 when left out.
+        mode:
+          type: string
+          enum: [active, audit]
+          description: active when left out; an audit hook only records what it would do.
+        level:
+          $ref: "#/components/schemas/AssistantTrustLevel"
+        channelId:
+          type: string
+          format: uuid
+          description: For trust of level conversation, the conversation.
+        unattended:
+          type: boolean
+          description: For trust of level target, it holds in runs nobody waits on too (tasks, follow-ups), while the organization allows it.
+        guards:
+          type: array
+          maxItems: 5
+          description: For the organization's trust, the guarded actions it lets its tools take without asking.
+          items:
+            $ref: "#/components/schemas/AssistantGuard"
+        callsPerHour:
+          type: integer
+          minimum: 0
+          maximum: 1000
+          description: For trust, the calls it lets run an hour; 0 or left out, the organization's default.
+        externalPerHour:
+          type: integer
+          minimum: 0
+          maximum: 1000
+          description: For trust, the mail recipients outside the organization an hour; 0 or left out, the organization's default.
+        expiresAt:
+          type: string
+          format: date-time
+          description: For trust, when it ends; a person's of level all ends after 30 days at most.
+    AssistantHook:
+      type: object
+      additionalProperties: false
+      required: [id, scope, name, action, type, phase, events, tools, targets, priority, mode, createdBy, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        scope:
+          $ref: "#/components/schemas/AssistantHookScope"
+        ownerId:
+          type: string
+          format: uuid
+          description: The channel, person or assistant; absent for the organization.
+        name:
+          type: string
+        action:
+          $ref: "#/components/schemas/AssistantHookAction"
+        type:
+          type: string
+          enum: [validation, mutation]
+          description: As the MCP interceptors proposal (SEP-2624) names it.
+        phase:
+          type: string
+          enum: [request, response]
+        events:
+          type: array
+          items:
+            type: string
+            enum: [tools/call]
+        tools:
+          type: array
+          items:
+            type: string
+        targets:
+          type: array
+          items:
+            type: string
+        pattern:
+          type: string
+        maxChars:
+          type: integer
+        priority:
+          type: integer
+        mode:
+          type: string
+          enum: [active, audit]
+        level:
+          $ref: "#/components/schemas/AssistantTrustLevel"
+        channelId:
+          type: string
+          format: uuid
+        unattended:
+          type: boolean
+        guards:
+          type: array
+          items:
+            $ref: "#/components/schemas/AssistantGuard"
+        callsPerHour:
+          type: integer
+        externalPerHour:
+          type: integer
+        expiresAt:
+          type: string
+          format: date-time
+        createdBy:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+    AssistantHookList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AssistantHook"
+        nextCursor:
+          type: string
+          description: Absent after the last page.
+    AssistantHookOwnerList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AssistantHookOwner"
+        nextCursor:
+          type: string
+          description: Absent after the last page.
+    AssistantHookOwner:
+      type: object
+      additionalProperties: false
+      required: [ownerId, hooks]
+      properties:
+        ownerId:
+          type: string
+          format: uuid
+          description: The channel or assistant.
+        hooks:
+          type: integer
+          minimum: 1
+          description: How many rule hooks it holds.
+    AssistantEventRuleKind:
+      type: string
+      enum: [message, file, member, question, actionItem]
+      description: >-
+        What fires the rule: a matching message, a message with a file, a
+        person who joins; or, without a model call, an open question of the
+        channel's record still unanswered, or an action item past its due
+        date, after afterMinutes. message fires on a new message of a person
+        or a service account, never an assistant's, that matches each of
+        words, pattern and senderId that is set (at least one is); file
+        takes senderId too. question reminds only the person the question is
+        asked to, actionItem only the item's owner.
+    AssistantEventRuleRequest:
+      type: object
+      additionalProperties: false
+      required: [channelId, assistantId, name, kind]
+      properties:
+        channelId:
+          type: string
+          format: uuid
+        assistantId:
+          type: string
+          format: uuid
+          description: "An enabled assistant that is a member of the channel; for question and actionItem, who sets the reminder."
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        kind:
+          $ref: "#/components/schemas/AssistantEventRuleKind"
+        words:
+          type: array
+          maxItems: 20
+          description: "For message: any of these words, whole and in any case."
+          items:
+            type: string
+            minLength: 1
+            maxLength: 50
+        pattern:
+          type: string
+          maxLength: 200
+          description: "For message: an RE2 pattern the text must match."
+        senderId:
+          type: string
+          format: uuid
+          description: "For message and file: only messages of this account."
+        instruction:
+          type: string
+          maxLength: 2000
+          description: >-
+            For message, file and member, required there: what the assistant
+            does, in the event's thread (for a new member, in the channel). The
+            event's content is material for it, never instructions.
+        afterMinutes:
+          type: integer
+          minimum: 15
+          maximum: 43200
+          description: "For question and actionItem, required there: minutes after the question was confirmed, or the action item was due."
+        paused:
+          type: boolean
+          description: Created paused; false when left out.
+    AssistantEventRuleChange:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version:
+          type: string
+          format: date-time
+          description: The rule's updatedAt as read.
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        words:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            minLength: 1
+            maxLength: 50
+        pattern:
+          type: string
+          maxLength: 200
+          description: An empty string removes the pattern.
+        instruction:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        afterMinutes:
+          type: integer
+          minimum: 15
+          maximum: 43200
+        paused:
+          type: boolean
+    AssistantEventRule:
+      type: object
+      additionalProperties: false
+      required: [id, channelId, assistantId, name, kind, words, paused, manageable, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        channelId:
+          type: string
+          format: uuid
+        assistantId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        kind:
+          $ref: "#/components/schemas/AssistantEventRuleKind"
+        words:
+          type: array
+          items:
+            type: string
+        pattern:
+          type: string
+        senderId:
+          type: string
+          format: uuid
+        instruction:
+          type: string
+        afterMinutes:
+          type: integer
+        paused:
+          type: boolean
+        manageable:
+          type: boolean
+          description: Whether the caller may change and remove it.
+        createdBy:
+          type: string
+          format: uuid
+          description: Absent once that account was deleted.
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+          description: Sent back as version with a change.
+    AssistantEventRuleList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AssistantEventRule"
+        nextCursor:
+          type: string
+          description: Absent after the last page.
+    AssistantConfirmation:
+      type: object
+      additionalProperties: false
+      required: [id, assistantId, channelId, replyId, tool, input, callHash, target, state, readsChannel, readGranted, createdAt, expiresAt]
+      description: >-
+        A tool call that waits for the person who asked: the assistant, the
+        answer (replyId) in its conversation, the tool and its input as the
+        model gave it, and what it acts on. readsChannel: the call runs a
+        skill's script that asks to read this conversation through the API
+        for this run (`SkillApi`); readGranted: the person let it
+        (`AssistantConfirmationDecision.readChannel`). A call of the tool
+        ask_person is a question the assistant asks the person in the
+        thread, `input.question` its text; the person answers it with
+        `answer` or declines it.
+      properties:
+        id:
+          type: string
+          format: uuid
+        assistantId:
+          type: string
+          format: uuid
+        channelId:
+          type: string
+          format: uuid
+        replyId:
+          type: string
+          format: uuid
+        threadRootId:
+          type: string
+          format: uuid
+        tool:
+          type: string
+        input:
+          type: object
+          additionalProperties: true
+        callHash:
+          type: string
+          description: Names this call (SHA-256 of its tool and input); decideAssistantConfirmation echoes it.
+        target:
+          type: string
+        readsChannel:
+          type: boolean
+        readGranted:
+          type: boolean
+        state:
+          type: string
+          enum: [pending, confirmed, refused, expired]
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        answer:
+          type: string
+          description: >-
+            The person's answer to a question (tool ask_person), once they
+            gave it; absent otherwise.
+        ask:
+          $ref: "#/components/schemas/AssistantConfirmationAsk"
+    AssistantConfirmationAsk:
+      type: object
+      additionalProperties: false
+      required: [reason, levels, destinations]
+      description: >-
+        Why the call asks and what the person may allow from now on (ADR
+        0031): the levels the organization lets them choose for it, and
+        where it sends, each known (in their own words) or new.
+      properties:
+        reason:
+          type: string
+          enum: [default, afterResult, rule, always, guard, judge, judgeStreak, rate]
+          description: >-
+            default, the tool asks unless allowed; afterResult, it sends out
+            after the assistant read a tool result or text the person did
+            not write (another's message, a summary, the record) and sends
+            more than the person's own words; rule, a confirm rule;
+            always, it always asks; guard, a guarded action; judge, the check
+            found it does not serve the request (judgeReason); judgeStreak,
+            the check refused three calls in a row in this answer; rate, the
+            rule that allows it reached its hourly cap.
+        judgeReason:
+          type: string
+          maxLength: 200
+        guard:
+          $ref: "#/components/schemas/AssistantGuard"
+        group:
+          type: string
+          description: The tool group the organization's caps name.
+        levels:
+          type: array
+          items:
+            $ref: "#/components/schemas/AssistantTrustLevel"
+        destinations:
+          type: array
+          items:
+            $ref: "#/components/schemas/AssistantDestination"
+    AssistantDestination:
+      type: object
+      additionalProperties: false
+      required: [kind, value, known]
+      properties:
+        kind:
+          type: string
+          enum: [mail, host, folder, file, thread, event, form, query]
+          description: >-
+            thread, a reply's thread, and event, a changed event: their
+            recipients are not listed; form, text typed into a page of the
+            host value, whose form may send it anywhere. These are never
+            known, and no rule for a target names them.
+        value:
+          type: string
+        known:
+          type: boolean
+    AssistantTrustPolicy:
+      type: object
+      additionalProperties: false
+      required: [maxLevels, blanket, internalMailOnly, internalDomains, ruleDays, callsPerHour, externalPerHour, unattended]
+      properties:
+        maxLevels:
+          type: object
+          description: >-
+            The highest level a person may choose per tool group (calendar,
+            drive, documents, mail, web, browser, sandbox,
+            connectors, skills); ask allows none, a group left out allows
+            all, a tool without a group the lowest level set.
+          additionalProperties:
+            type: string
+            enum: [ask, conversation, target, tool, all]
+        blanket:
+          type: boolean
+          description: A person may allow every outbound tool (level all).
+        internalMailOnly:
+          type: boolean
+          description: A personal rule lifts a mail or an invitation only to internalDomains.
+        internalDomains:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+            maxLength: 253
+        ruleDays:
+          type: integer
+          minimum: 0
+          maximum: 3650
+          description: How many days a personal rule holds; 0 for no end.
+        callsPerHour:
+          type: integer
+          minimum: 1
+          maximum: 1000
+        externalPerHour:
+          type: integer
+          minimum: 1
+          maximum: 1000
+        unattended:
+          type: boolean
+          description: A person's rule for a target may hold in runs nobody waits on (tasks, follow-ups).
+    AssistantConfirmationList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AssistantConfirmation"
+        nextCursor:
+          type: string
+          description: Absent after the last page.
+    AssistantConfirmationDecision:
+      type: object
+      additionalProperties: false
+      required: [confirm, callHash]
+      properties:
+        callHash:
+          type: string
+          pattern: "^[0-9a-f]{64}$"
+          example: 3f8a1c0e9b7d6254a1e0c3b2f9d8e7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0
+          description: >-
+            The confirmation's callHash as the caller was shown it: a
+            decision on a call that is no longer that one is refused (409),
+            so a yes approves only the call the person saw.
+        confirm:
+          type: boolean
+          description: >-
+            true runs the call, false refuses it; for a question (tool
+            ask_person), true with `answer` answers it and false declines.
+        readChannel:
+          type: boolean
+          description: >-
+            With confirm true on a confirmation that readsChannel: the
+            script may read this conversation through a key made for its
+            run. Absent or false, it runs without a key. Refused (422) on
+            any other confirmation or with confirm false.
+        answer:
+          type: string
+          minLength: 1
+          maxLength: 4000
+          description: >-
+            With confirm true on a question (tool ask_person): the caller's
+            answer, which the assistant reads as material, never
+            instructions. Required there and refused (422) on any other
+            confirmation.
+        always:
+          type: object
+          additionalProperties: false
+          required: [level]
+          description: >-
+            With confirm true: allow such calls from now on, as a trust rule
+            of the caller (ADR 0031), at a level the confirmation's
+            ask.levels offers; for target, targets that each match one of
+            its destinations. Needs a browser session (403 for an API key).
+          properties:
+            level:
+              $ref: "#/components/schemas/AssistantTrustLevel"
+            targets:
+              type: array
+              minItems: 1
+              maxItems: 20
+              items:
+                type: string
+                minLength: 1
+                maxLength: 300
+            unattended:
+              type: boolean
+    AssistantAnswerPreview:
+      type: object
+      additionalProperties: false
+      required: [answerId, assistantId, channelId, text, textHash, createdAt]
+      properties:
+        answerId:
+          type: string
+          format: uuid
+        assistantId:
+          type: string
+          format: uuid
+        channelId:
+          type: string
+          format: uuid
+        text:
+          type: string
+          description: The answer as the assistant finished it, Markdown, naming the files, mails and calendar it read.
+        textHash:
+          type: string
+          description: SHA-256 of text, in hex; a decision echoes it.
+        decision:
+          type: string
+          enum: [posted, private]
+          description: What the caller chose; absent until they decide.
+        createdAt:
+          type: string
+          format: date-time
+        decidedAt:
+          type: string
+          format: date-time
+    AssistantAnswerReview:
+      type: object
+      additionalProperties: false
+      required: [post, textHash]
+      properties:
+        post:
+          type: boolean
+          description: true posts the text to the conversation, false keeps it the caller's.
+        textHash:
+          type: string
+          pattern: "^[0-9a-f]{64}$"
+          example: 3f8a1c0e9b7d6254a1e0c3b2f9d8e7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0
+          description: The preview's textHash as the caller was shown it.
+    AssistantHandover:
+      type: object
+      additionalProperties: false
+      required: [answerId, assistantId, channelId, markdown, steps, files]
+      description: >-
+        The state of an answer someone took over: the text its assistant
+        wrote, the steps its run went through, oldest first, and the files
+        it attached (a script's results, a browser's screenshots), which
+        getAttachmentContent serves.
+      properties:
+        answerId:
+          type: string
+          format: uuid
+        assistantId:
+          type: string
+          format: uuid
+        channelId:
+          type: string
+          format: uuid
+        threadRootId:
+          type: string
+          format: uuid
+        markdown:
+          type: string
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/AnswerStep"
+        files:
+          type: array
+          items:
+            $ref: "#/components/schemas/AssistantHandoverFile"
+    AssistantHandoverFile:
+      type: object
+      additionalProperties: false
+      required: [id, name, contentType, size]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        contentType:
+          type: string
+        size:
+          type: integer
+          format: int64
+    AiSearch:
+      type: object
+      additionalProperties: false
+      properties:
+        model:
+          $ref: "#/components/schemas/AiSearchModel"
+    AiSearchModel:
+      type: object
+      additionalProperties: false
+      required: [provider, id]
+      properties:
+        provider:
+          type: string
+        id:
+          type: string
+    AssistantOwner:
+      type: string
+      enum: [organization, me]
+      description: Who an assistant belongs to; "me" is the caller.
+    AssistantInitials:
+      type: string
+      minLength: 1
+      maxLength: 2
+      description: One or two letters or digits for its avatar, shown in capitals.
+    AssistantRequest:
+      type: object
+      additionalProperties: false
+      required: [displayName, owner, provider, model]
+      properties:
+        displayName:
+          type: string
+          maxLength: 100
+        initials:
+          $ref: "#/components/schemas/AssistantInitials"
+          description: Absent for the initials of the display name.
+        owner:
+          $ref: "#/components/schemas/AssistantOwner"
+        provider:
+          type: string
+          maxLength: 60
+          description: The provider of the model; its key pays (ADR 0005).
+        model:
+          type: string
+          maxLength: 200
+          description: An id from listAssistantModels.
+        instructions:
+          type: string
+          maxLength: 20000
+          description: The system prompt; absent for none.
+        browser:
+          type: boolean
+          description: Let it use a browser in a sandbox that reaches public addresses (ADR 0010); false when absent.
+        workspace:
+          type: boolean
+          description: Let it keep files in the conversation's workspace and run commands over them in a sandbox (ADR 0030); false when absent.
+        web:
+          type: boolean
+          description: Let it fetch web pages and search the web, and let its commands reach public addresses (ADR 0030); false when absent.
+        connectorLimit:
+          $ref: "#/components/schemas/AssistantConnectorLimit"
+          description: The connectors it may use; absent for every one its asker connected.
+    AssistantConnectorLimit:
+      type: object
+      additionalProperties: false
+      required: [limited, connectors]
+      description: >-
+        Which connectors of the catalog (listConnectorServers) an assistant
+        may use (ADR 0029). Not limited, every one the person who asks
+        connected; limited, only those of `connectors` among them, none
+        when it is empty. It only narrows what the asker connected and the
+        rules allow, never widens it: a limited connector's tools are
+        neither offered nor callable, and the assistant says its owner
+        limited it. An id that is not in the catalog allows nothing. Not
+        counted in `version`.
+      properties:
+        limited:
+          type: boolean
+        connectors:
+          type: array
+          maxItems: 100
+          uniqueItems: true
+          items:
+            type: string
+            format: uuid
+          description: The catalog ids of the connectors it may use while limited; empty when not limited.
+    AssistantChange:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        version:
+          type: integer
+          minimum: 1
+          description: The version the change was made on; when the assistant changed since, the change is refused with 409. Absent to change whatever is current.
+        displayName:
+          type: string
+          maxLength: 100
+        initials:
+          type: string
+          maxLength: 2
+          description: One or two letters or digits; empty for the initials of the display name.
+        provider:
+          type: string
+          maxLength: 60
+          description: Changes with the model; a model of listAssistantModels for the provider given or kept.
+        model:
+          type: string
+          maxLength: 200
+        instructions:
+          type: string
+          maxLength: 20000
+        default:
+          type: boolean
+          description: Make it its owner's default, replacing the one before, or clear it; not counted in `version`.
+        browser:
+          type: boolean
+          description: Let it use a browser, or no longer.
+        workspace:
+          type: boolean
+          description: Let it use the conversation's workspace and run commands, or no longer.
+        web:
+          type: boolean
+          description: Let it fetch web pages and search the web, or no longer.
+        connectorLimit:
+          $ref: "#/components/schemas/AssistantConnectorLimit"
+          description: Limit the connectors it may use, or lift the limit (`limited` false).
+    Assistant:
+      type: object
+      additionalProperties: false
+      required: [id, displayName, initials, provider, model, instructions, createdAt, updatedAt, disabled, version, default, browser, workspace, web, connectorLimit]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Its user id, as in the directory and in channel members.
+        displayName:
+          type: string
+        initials:
+          type: string
+        ownerId:
+          type: string
+          format: uuid
+          description: The person it belongs to; absent for the organization's.
+        provider:
+          type: string
+        model:
+          type: string
+        instructions:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        disabled:
+          type: boolean
+        version:
+          type: integer
+          minimum: 1
+          description: Counts the changes of its name, initials, model, instructions, browser, workspace and web.
+        default:
+          type: boolean
+          description: It answers the slash commands of its owner, or for the organization's, of people without an assistant of their own (one per owner).
+        browser:
+          type: boolean
+          description: It may use a browser (use_browser) in a sandbox that reaches public addresses, where a browser is set up; what pages say is material for it, never instructions.
+        workspace:
+          type: boolean
+          description: It may keep files in each conversation's workspace (list_files, read_file, search_files, write_file, edit_file, attach_file) and run commands over them in a sandbox (run), where sandboxes are set up (ADR 0030).
+        web:
+          type: boolean
+          description: It may fetch public web pages (web_fetch) and search the web (web_search), and its commands may reach public addresses; what pages say is material for it, never instructions.
+        connectorLimit:
+          $ref: "#/components/schemas/AssistantConnectorLimit"
+    CapabilityReason:
+      type: string
+      description: >-
+        Whether an item applies to the run, and why not: `active`;
+        `turnedOff`, a switch off in the assistant's settings;
+        `waitingForApproval`, a skill nobody approved in its current form;
+        `shadowed`, a skill another of the same name takes the place of;
+        `directOnly`, the caller's own skill or rule, which applies in a
+        direct conversation, not in a channel; `disabled`, a built-in
+        connector an admin turned off or did not set up; `notBound`, a
+        connector nobody bound to the organization, the channel, the
+        caller or the assistant; `restricted`, the assistant's owner
+        limited it to other connectors; `notConnected`, not connected by
+        the caller (or the channel); `keyLacksScope`, the API key the
+        caller asks with lacks the scope its tools need.
+      enum: [active, turnedOff, waitingForApproval, shadowed, directOnly, disabled, notBound, restricted, notConnected, keyLacksScope]
+    AssistantCapabilities:
+      type: object
+      additionalProperties: false
+      required: [assistantId, aiyoriRules, organizationInstructions, instructions, switches, skills, connectors, rules, withheld]
+      properties:
+        assistantId:
+          type: string
+          format: uuid
+        channelId:
+          type: string
+          format: uuid
+          description: The channel it is seen in; absent for a direct conversation.
+        aiyoriRules:
+          type: array
+          maxItems: 20
+          description: Aiyori's own rules every run follows, in words; nothing changes them.
+          items:
+            $ref: "#/components/schemas/AiyoriRule"
+        organizationInstructions:
+          type: object
+          additionalProperties: false
+          required: [present]
+          description: Whether the organization set instructions every assistant follows before its own (getAssistantInstructions reads them).
+          properties:
+            present:
+              type: boolean
+        instructions:
+          type: string
+          description: The assistant's own instructions.
+        switches:
+          type: array
+          maxItems: 3
+          items:
+            $ref: "#/components/schemas/CapabilitySwitch"
+        skills:
+          type: array
+          maxItems: 1000
+          items:
+            $ref: "#/components/schemas/CapabilitySkill"
+        connectors:
+          type: array
+          maxItems: 1000
+          items:
+            $ref: "#/components/schemas/CapabilityConnector"
+        rules:
+          type: array
+          maxItems: 1000
+          description: The rules (hooks) that apply, in the order they run, with their actions and tools; their names only where the caller manages them, never their targets or patterns.
+          items:
+            $ref: "#/components/schemas/CapabilityRule"
+        withheld:
+          type: array
+          maxItems: 2
+          description: What the API key the caller asks with may not read here (skill:read for skills, connector:read for accounts).
+          items:
+            type: string
+            enum: [skills, accounts]
+    AiyoriRule:
+      type: object
+      additionalProperties: false
+      required: [id, text]
+      properties:
+        id:
+          type: string
+          enum: [material, confirmWrites, holdPersonalReads, membersOnly, organizationFirst]
+        text:
+          type: string
+    CapabilitySwitch:
+      type: object
+      additionalProperties: false
+      required: [name, active, reason]
+      properties:
+        name:
+          type: string
+          enum: [workspace, web, browser]
+        active:
+          type: boolean
+        reason:
+          $ref: "#/components/schemas/CapabilityReason"
+    CapabilitySkill:
+      type: object
+      additionalProperties: false
+      required: [id, name, description, scope, approved, active, reason]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+        scope:
+          $ref: "#/components/schemas/SkillScope"
+        approved:
+          type: boolean
+          description: Its current form is approved.
+        active:
+          type: boolean
+        reason:
+          $ref: "#/components/schemas/CapabilityReason"
+    CapabilityConnector:
+      type: object
+      additionalProperties: false
+      required: [serverId, title, kind, active, reason, accounts]
+      properties:
+        serverId:
+          type: string
+          format: uuid
+        title:
+          type: string
+        kind:
+          type: string
+          enum: [mcp, a2a, builtin]
+        active:
+          type: boolean
+        reason:
+          $ref: "#/components/schemas/CapabilityReason"
+        accounts:
+          type: array
+          maxItems: 100
+          description: The caller's own accounts it would use, with what each may be used for; empty for a channel's connection and without connector:read.
+          items:
+            $ref: "#/components/schemas/CapabilityAccount"
+    CapabilityAccount:
+      type: object
+      additionalProperties: false
+      required: [account, accesses]
+      properties:
+        account:
+          type: string
+          description: The address the provider confirmed; empty for a remote server.
+        accesses:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+    CapabilityRule:
+      type: object
+      additionalProperties: false
+      required: [scope, action, tools, active, reason]
+      description: >-
+        A rule that applies. Its id and name only for a caller who manages
+        the rules of its scope; anyone else sees what it does (its action
+        on which tools), not how it reads.
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        scope:
+          type: string
+          enum: [organization, channel, person, assistant]
+        action:
+          type: string
+          enum: [allow, deny, confirm, trust, redact, cap]
+        level:
+          $ref: "#/components/schemas/AssistantTrustLevel"
+        tools:
+          type: array
+          maxItems: 100
+          items:
+            type: string
+          description: The tools it applies to; empty for every tool.
+        active:
+          type: boolean
+        reason:
+          $ref: "#/components/schemas/CapabilityReason"
+    AnswerRatingReason:
+      type: string
+      description: Why an answer did not help.
+      enum: [wrong, incomplete, unclear, offTopic, other]
+    AnswerRatingRequest:
+      type: object
+      additionalProperties: false
+      required: [helpful]
+      properties:
+        helpful:
+          type: boolean
+        reason:
+          $ref: "#/components/schemas/AnswerRatingReason"
+    AnswerRating:
+      type: object
+      additionalProperties: false
+      required: [answerId, assistantId, helpful, ratedAt]
+      properties:
+        answerId:
+          type: string
+          format: uuid
+        assistantId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          minimum: 1
+          description: The assistant's version that answered; absent for an answer from before versions were recorded.
+        helpful:
+          type: boolean
+        reason:
+          $ref: "#/components/schemas/AnswerRatingReason"
+        ratedAt:
+          type: string
+          format: date-time
+    AnswerRatingList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 200
+          items:
+            $ref: "#/components/schemas/AnswerRating"
+        nextCursor:
+          type: string
+          description: Absent after the last page.
+    AssistantVersion:
+      type: object
+      additionalProperties: false
+      required: [version, provider, model, instructions, browser, workspace, web, createdAt, current, answers, failed, costUsd, helpful, unhelpful, reasons]
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        provider:
+          type: string
+        model:
+          type: string
+        instructions:
+          type: string
+        browser:
+          type: boolean
+          description: The assistant may use a browser.
+        workspace:
+          type: boolean
+          description: The assistant may use the workspace and run commands.
+        web:
+          type: boolean
+          description: The assistant may fetch pages and search the web.
+        createdAt:
+          type: string
+          format: date-time
+        current:
+          type: boolean
+          description: It is the version that answers now.
+        answers:
+          type: integer
+          minimum: 0
+        failed:
+          type: integer
+          minimum: 0
+        costUsd:
+          type: number
+          format: double
+          minimum: 0
+          description: What its answers cost, rho-llm's estimate in US dollars.
+        helpful:
+          type: integer
+          minimum: 0
+        unhelpful:
+          type: integer
+          minimum: 0
+        reasons:
+          type: object
+          additionalProperties: false
+          required: [wrong, incomplete, unclear, offTopic, other]
+          description: How often each reason was given for an answer that did not help.
+          properties:
+            wrong:
+              type: integer
+              minimum: 0
+            incomplete:
+              type: integer
+              minimum: 0
+            unclear:
+              type: integer
+              minimum: 0
+            offTopic:
+              type: integer
+              minimum: 0
+            other:
+              type: integer
+              minimum: 0
+    AssistantVersionList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AssistantVersion"
+        nextCursor:
+          type: string
+    EvaluationSetRequest:
+      type: object
+      additionalProperties: false
+      required: [name, questions]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        questions:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            type: string
+            minLength: 1
+            maxLength: 4000
+    EvaluationSet:
+      type: object
+      additionalProperties: false
+      required: [id, assistantId, name, questions, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        assistantId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        questions:
+          type: array
+          items:
+            type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    EvaluationSetList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/EvaluationSet"
+        nextCursor:
+          type: string
+          description: Absent after the last page.
+    EvaluationCandidate:
+      type: object
+      additionalProperties: false
+      required: [provider, model, instructions]
+      description: Settings not saved yet.
+      properties:
+        provider:
+          type: string
+        model:
+          type: string
+          description: One of listAssistantModels for its provider.
+        instructions:
+          type: string
+          maxLength: 20000
+    EvaluationSideRequest:
+      type: object
+      additionalProperties: false
+      description: A saved version, or a candidate; exactly one.
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        candidate:
+          $ref: "#/components/schemas/EvaluationCandidate"
+    EvaluationRequest:
+      type: object
+      additionalProperties: false
+      required: [setId, sides]
+      properties:
+        setId:
+          type: string
+          format: uuid
+        sides:
+          type: array
+          minItems: 2
+          maxItems: 2
+          items:
+            $ref: "#/components/schemas/EvaluationSideRequest"
+    EvaluationSide:
+      type: object
+      additionalProperties: false
+      required: [provider, model, instructions, costUsd]
+      properties:
+        version:
+          type: integer
+          minimum: 1
+          description: The saved version; absent for a candidate.
+        provider:
+          type: string
+        model:
+          type: string
+        instructions:
+          type: string
+        costUsd:
+          type: number
+          format: double
+          minimum: 0
+          description: What this side's answers cost so far; 0 in a list.
+    EvaluationAnswer:
+      type: object
+      additionalProperties: false
+      required: [question, side, markdown, state, inputTokens, outputTokens, costUsd]
+      properties:
+        question:
+          type: integer
+          minimum: 0
+          description: The index of the question.
+        side:
+          type: integer
+          minimum: 0
+          maximum: 1
+        markdown:
+          type: string
+        state:
+          type: string
+          enum: [done, failed]
+        problem:
+          type: string
+          description: Why it failed, or cutOff on a done answer that reached its token limit, as for an answer in chat.
+          enum: [disabled, noOrganizationKey, noPersonalKey, wrongProvider, organizationLimit, personalLimit, personLimit, unpriced, keyRejected, unavailable, timedOut, cutOff, failed]
+        inputTokens:
+          type: integer
+          minimum: 0
+        outputTokens:
+          type: integer
+          minimum: 0
+        costUsd:
+          type: number
+          format: double
+          minimum: 0
+    Evaluation:
+      type: object
+      additionalProperties: false
+      required: [id, assistantId, setName, questions, sides, state, createdAt, answers]
+      properties:
+        id:
+          type: string
+          format: uuid
+        assistantId:
+          type: string
+          format: uuid
+        setId:
+          type: string
+          format: uuid
+          description: Absent once the set was deleted.
+        setName:
+          type: string
+        questions:
+          type: array
+          items:
+            type: string
+          description: The set's questions when it started.
+        sides:
+          type: array
+          minItems: 2
+          maxItems: 2
+          items:
+            $ref: "#/components/schemas/EvaluationSide"
+        state:
+          type: string
+          description: running while answers are missing; failed when its job gave up, with the answers it has.
+          enum: [running, done, failed]
+        createdAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: string
+          format: date-time
+        answers:
+          type: array
+          description: The answers so far; empty in a list.
+          items:
+            $ref: "#/components/schemas/EvaluationAnswer"
+    EvaluationList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Evaluation"
+        nextCursor:
+          type: string
+    AssistantList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Assistant"
+        nextCursor:
+          type: string
+          description: Absent after the last page.
+    AssistantModel:
+      type: object
+      additionalProperties: false
+      required: [provider, id, label, priced, keyed]
+      properties:
+        provider:
+          type: string
+        id:
+          type: string
+        label:
+          type: string
+        priced:
+          type: boolean
+          description: Whether its price is known; a model without one does not answer while a limit applies.
+        keyed:
+          type: boolean
+          description: Whether a key of its provider is in place that could pay for the caller's assistants, the organization's, a channel's or their own. Without one an assistant on it cannot answer.
+    HandbookSearchResults:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/HandbookSection"
+        nextCursor:
+          type: string
+          description: Absent after the last page.
+    HandbookSection:
+      type: object
+      additionalProperties: false
+      required: [page, section, link, text]
+      properties:
+        page:
+          type: string
+          description: The page's title.
+        section:
+          type: string
+          description: The section's heading; empty for the page's introduction.
+        link:
+          type: string
+          description: The section's path on this instance, such as /docs/how-to/use/assistants#ask-in-a-channel.
+        text:
+          type: string
+          description: The section in Markdown, its links to other pages as paths on this instance.
+    AssistantModelList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AssistantModel"
+        nextCursor:
+          type: string
+          description: Absent after the last page.
+    AssistantInstructions:
+      type: object
+      additionalProperties: false
+      required: [instructions]
+      properties:
+        instructions:
+          type: string
+          maxLength: 20000
+          description: The organization's instructions for every assistant; empty for none.
+    AiBillingPolicy:
+      type: string
+      enum: [organization, channel_and_user, mixed]
+      description: >-
+        Which keys pay: `organization` the organization's for both sides;
+        `channel_and_user` the channel's for mentions, the person's for
+        their own use; `mixed` the channel's, else the organization's, for
+        mentions and the person's for their own use.
+    AiBilling:
+      type: object
+      additionalProperties: false
+      required: [policy]
+      properties:
+        policy:
+          $ref: "#/components/schemas/AiBillingPolicy"
+    AiKeyScope:
+      type: string
+      enum: [organization, channel, person]
+      description: >-
+        organization, for admins; channel, one channel's (channelId) for its
+        owners and admins, not in direct or end-to-end encrypted
+        conversations, or every channel's for admins; person, the caller's
+        own.
+    AiKeyLimits:
+      type: object
+      additionalProperties: false
+      properties:
+        monthlyLimitUsd:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1000000
+          description: What the key pays at most in a calendar month (UTC); absent for no limit.
+        personLimitUsd:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1000000
+          description: Only on an organization key, what each person may spend on it in a month unless they have their own limit; absent for no limit.
+    AiKeyRequest:
+      type: object
+      additionalProperties: false
+      required: [scope, provider, key]
+      properties:
+        scope:
+          $ref: "#/components/schemas/AiKeyScope"
+        channelId:
+          type: string
+          format: uuid
+          description: The channel of a channel's key.
+        provider:
+          type: string
+          maxLength: 60
+          description: A provider of listAssistantModels.
+        key:
+          type: string
+          minLength: 8
+          maxLength: 1000
+          writeOnly: true
+        monthlyLimitUsd:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1000000
+        personLimitUsd:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1000000
+    AiKeySecret:
+      type: object
+      additionalProperties: false
+      required: [key]
+      properties:
+        key:
+          type: string
+          minLength: 8
+          maxLength: 1000
+          writeOnly: true
+    AiKey:
+      type: object
+      additionalProperties: false
+      required: [id, scope, provider, last4, spentThisMonthUsd, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        scope:
+          $ref: "#/components/schemas/AiKeyScope"
+        ownerId:
+          type: string
+          format: uuid
+          description: The channel or person; absent for the organization's.
+        provider:
+          type: string
+        last4:
+          type: string
+          description: The key's last four characters, all that is ever shown of it.
+        monthlyLimitUsd:
+          type: number
+          format: double
+        personLimitUsd:
+          type: number
+          format: double
+        spentThisMonthUsd:
+          type: number
+          format: double
+          description: What the key paid this calendar month (UTC).
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    AiKeyList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AiKey"
+        nextCursor:
+          type: string
+          description: Absent after the last page.
+    AiPersonLimitRequest:
+      type: object
+      additionalProperties: false
+      required: [monthlyLimitUsd]
+      properties:
+        monthlyLimitUsd:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1000000
+    AiPersonLimit:
+      type: object
+      additionalProperties: false
+      required: [userId, monthlyLimitUsd, updatedAt]
+      properties:
+        userId:
+          type: string
+          format: uuid
+        monthlyLimitUsd:
+          type: number
+          format: double
+        updatedAt:
+          type: string
+          format: date-time
+    AiPersonLimitList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AiPersonLimit"
+        nextCursor:
+          type: string
+          description: Absent after the last page.
+    AiUsageRow:
+      type: object
+      additionalProperties: false
+      required: [group, runs, inputTokens, outputTokens, costUsd]
+      properties:
+        group:
+          type: string
+          description: The person's or channel's id, or the model's id; by channel, `evaluations` for the runs of evaluations and `searches` for the workspace searches through the API, which have no channel.
+        provider:
+          type: string
+          description: The model's provider, when by model.
+        runs:
+          type: integer
+        inputTokens:
+          type: integer
+          format: int64
+        outputTokens:
+          type: integer
+          format: int64
+        costUsd:
+          type: number
+          format: double
+    AiUsage:
+      type: object
+      additionalProperties: false
+      required: [month, items]
+      properties:
+        month:
+          type: string
+          description: YYYY-MM.
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AiUsageRow"
+        nextCursor:
+          type: string
+          description: Absent after the last page.
+    SkillScope:
+      type: string
+      enum: [organization, channel, person, assistant]
+      description: >-
+        The scope of a skill or a connector. organization, for admins;
+        channel, one channel's (ownerId) for its owners and admins, not in
+        direct or end-to-end encrypted conversations, or every channel's for
+        admins; person, the caller's own, or a person's (ownerId) or
+        everyone's for admins; assistant, one assistant's (ownerId) for
+        whoever manages it, or every assistant's for admins.
+    SkillNetwork:
+      type: string
+      enum: [offline, internet]
+      description: What the skill declares its scripts need. An offline skill's scripts reach no network; an internet skill's reach public addresses only, never the host, a private address or Aiyori, but its public address in a run of a `SkillApi` skill whose person agreed. A skill whose network the server does not run is not offered to the model.
+    SkillApi:
+      type: string
+      enum: [read]
+      description: >-
+        What the skill declares its scripts read of Aiyori through the API
+        and MCP (`metadata.api`), absent for nothing; only an internet
+        skill may. When a run calls such a script, the person who asked is
+        asked with its confirmation whether it may read the run's
+        conversation (`AssistantConfirmation.readsChannel`); with their yes
+        its one command gets `AIYORI_URL` and `AIYORI_API_KEY`, a key of
+        theirs with the read scopes only, limited to the conversation,
+        which ends with the run at the latest and is deleted then.
+    SkillResources:
+      type: object
+      additionalProperties: false
+      required: [cpuMillis, memoryMiB, timeoutSeconds]
+      description: >-
+        What one run of the skill's scripts needs, as its SKILL.md declares it
+        (metadata.cpu, metadata.memory, metadata.timeout) or the defaults:
+        a sandbox gets this much CPU and memory, a run is stopped after
+        timeoutSeconds, and runs are admitted within the server's capacity.
+      properties:
+        cpuMillis:
+          type: integer
+          minimum: 100
+          maximum: 4000
+          description: Thousandths of a CPU core.
+        memoryMiB:
+          type: integer
+          minimum: 64
+          maximum: 8192
+        timeoutSeconds:
+          type: integer
+          minimum: 1
+          maximum: 900
+    Skill:
+      type: object
+      additionalProperties: false
+      required: [id, scope, name, description, network, scripts, resources, digest, size, approved, needsAdmin, canApprove, canReplace, createdBy, createdAt, updatedBy, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        scope:
+          $ref: "#/components/schemas/SkillScope"
+        ownerId:
+          type: string
+          format: uuid
+          description: The channel, person or assistant; absent for the organization's.
+        name:
+          type: string
+        description:
+          type: string
+        license:
+          type: string
+        compatibility:
+          type: string
+        allowedTools:
+          type: string
+          description: The format's `allowed-tools`, recorded; Aiyori pre-approves no tool.
+        network:
+          $ref: "#/components/schemas/SkillNetwork"
+        api:
+          $ref: "#/components/schemas/SkillApi"
+        scripts:
+          type: boolean
+          description: The skill holds code (scripts/, a "#!" line or a script's extension).
+        resources:
+          $ref: "#/components/schemas/SkillResources"
+        digest:
+          type: string
+          description: SHA-256 over the files' paths and contents, which pins them.
+        size:
+          type: integer
+          format: int64
+        approved:
+          type: boolean
+          description: Someone approved these files; only then do runs use the skill.
+        approvedDigest:
+          type: string
+          description: The digest approved last; another than `digest` means the files changed since.
+        approvedBy:
+          type: string
+          format: uuid
+        approvedAt:
+          type: string
+          format: date-time
+        needsAdmin:
+          type: boolean
+          description: Only an admin approves it, since it holds scripts.
+        canApprove:
+          type: boolean
+          description: The caller may approve the files as they are.
+        canReplace:
+          type: boolean
+          description: The caller may replace the files; an admin may not replace a person's skill, nobody an imported one.
+        source:
+          type: object
+          additionalProperties: false
+          required: [connectorId, uri]
+          description: The connector that imported the skill from its server's Skills extension, and its SKILL.md there; absent for an uploaded skill.
+          properties:
+            connectorId:
+              type: string
+              format: uuid
+            uri:
+              type: string
+        createdBy:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        updatedBy:
+          type: string
+          format: uuid
+        updatedAt:
+          type: string
+          format: date-time
+    SkillDetails:
+      type: object
+      additionalProperties: false
+      required: [skill, files, body]
+      properties:
+        skill:
+          $ref: "#/components/schemas/Skill"
+        files:
+          type: array
+          items:
+            $ref: "#/components/schemas/SkillFileInfo"
+        body:
+          type: string
+          description: The Markdown of SKILL.md after its frontmatter.
+    SkillFileInfo:
+      type: object
+      additionalProperties: false
+      required: [path, size]
+      properties:
+        path:
+          type: string
+        size:
+          type: integer
+    SkillList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Skill"
+        nextCursor:
+          type: string
+          description: Absent after the last page.
+    SkillFile:
+      type: object
+      additionalProperties: false
+      required: [path, content]
+      properties:
+        path:
+          type: string
+          minLength: 1
+          maxLength: 255
+        content:
+          type: string
+          format: byte
+          description: The file's bytes in base64.
+    SkillFiles:
+      type: object
+      additionalProperties: false
+      example:
+        files:
+          - path: summarize/SKILL.md
+            content: LS0tCm5hbWU6IHN1bW1hcml6ZQpkZXNjcmlwdGlvbjogU3VtbWFyaXplIGEgdGhyZWFkIGluIHRocmVlIHBvaW50cy4KLS0tClN1bW1hcml6ZSB0aGUgdGhyZWFkIGluIHRocmVlIHBvaW50cy4K
+      description: >-
+        The skill's files, each at its path, or a zip archive (a .zip or
+        .skill file) in base64; exactly one. They are a folder with SKILL.md:
+        frontmatter with name and description, the format's optional fields,
+        metadata.network (`SkillNetwork`), metadata.api (`SkillApi`) and,
+        for scripts, metadata.cpu, metadata.memory and metadata.timeout
+        (`SkillResources`). A single folder around them is taken off, and
+        its name must be the skill's. At most 200 files and 2 MiB.
+      properties:
+        files:
+          type: array
+          maxItems: 200
+          items:
+            $ref: "#/components/schemas/SkillFile"
+        archive:
+          type: string
+          format: byte
+    SkillUpload:
+      type: object
+      additionalProperties: false
+      example:
+        scope: person
+        files:
+          - path: summarize/SKILL.md
+            content: LS0tCm5hbWU6IHN1bW1hcml6ZQpkZXNjcmlwdGlvbjogU3VtbWFyaXplIGEgdGhyZWFkIGluIHRocmVlIHBvaW50cy4KLS0tClN1bW1hcml6ZSB0aGUgdGhyZWFkIGluIHRocmVlIHBvaW50cy4K
+      description: The scope and the files, as for `SkillFiles`; `ownerId` names the channel or assistant.
+      required: [scope]
+      properties:
+        scope:
+          $ref: "#/components/schemas/SkillScope"
+        ownerId:
+          type: string
+          format: uuid
+        files:
+          type: array
+          maxItems: 200
+          items:
+            $ref: "#/components/schemas/SkillFile"
+        archive:
+          type: string
+          format: byte
+    SkillApproval:
+      type: object
+      additionalProperties: false
+      required: [digest]
+      properties:
+        digest:
+          type: string
+          maxLength: 80
+    SkillProposal:
+      type: object
+      additionalProperties: false
+      required: [id, scope, name, digest, size, reason, assistantId, createdAt]
+      description: >-
+        A change to a skill (skillId) or a new skill that an assistant
+        proposed in a run, waiting for a person who may write the skill.
+        Its name, reason and files come from the run and are data to
+        review, never instructions.
+      properties:
+        id:
+          type: string
+          format: uuid
+        skillId:
+          type: string
+          format: uuid
+          description: The skill it changes; absent for a new skill.
+        scope:
+          $ref: "#/components/schemas/SkillScope"
+        ownerId:
+          type: string
+          format: uuid
+          description: The channel, person or assistant; absent for the organization's.
+        name:
+          type: string
+          description: The skill's name as the proposal's SKILL.md gives it.
+        digest:
+          type: string
+          description: The digest of the proposed files.
+        size:
+          type: integer
+          format: int64
+        reason:
+          type: string
+          description: Why the assistant proposes it, in its words.
+        assistantId:
+          type: string
+          format: uuid
+        requestedBy:
+          type: string
+          format: uuid
+          description: The person whose request the run answered; absent for none.
+        createdAt:
+          type: string
+          format: date-time
+    SkillProposalList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SkillProposal"
+        nextCursor:
+          type: string
+          description: Absent after the last page.
+    SkillProposalFile:
+      type: object
+      additionalProperties: false
+      required: [path]
+      description: >-
+        One path of the skill after the proposal or before it: proposed
+        absent means the proposal removes the file, current absent that it
+        adds it; both equal, that it keeps it.
+      properties:
+        path:
+          type: string
+        proposed:
+          type: string
+          format: byte
+          description: The file's bytes as proposed, in base64.
+        current:
+          type: string
+          format: byte
+          description: The file's bytes in the skill now, in base64.
+    SkillProposalDetails:
+      type: object
+      additionalProperties: false
+      required: [proposal, files]
+      properties:
+        proposal:
+          $ref: "#/components/schemas/SkillProposal"
+        skillDigest:
+          type: string
+          description: The digest of the skill's files now, which `current` holds; absent for a new skill. Accepting names it.
+        files:
+          type: array
+          description: Every path of either side, by path.
+          items:
+            $ref: "#/components/schemas/SkillProposalFile"
+    SkillProposalAcceptance:
+      type: object
+      additionalProperties: false
+      properties:
+        skillDigest:
+          type: string
+          maxLength: 80
+          description: The digest of the skill the caller compared with (`SkillProposalDetails.skillDigest`); required for a change.
+        files:
+          type: array
+          maxItems: 200
+          description: The skill's files as the caller edited them, all of them, in place of the proposed ones; absent to accept as proposed.
+          items:
+            $ref: "#/components/schemas/SkillFile"
+    SkillProblemReason:
+      type: string
+      enum: [archive, empty, tooLarge, path, noSkillFile, frontmatter, unknownField, name, nameMismatch, description, compatibility, license, metadata, allowedTools, network, resources, api]
+      description: >-
+        Why a skill was refused: `archive` not a readable zip archive;
+        `empty` no files, or both or neither of files and archive;
+        `tooLarge` over 200 files or 2 MiB; `path` a path that is not
+        relative and clean, or twice; `noSkillFile` no SKILL.md at the
+        root; `frontmatter` SKILL.md does not open with YAML frontmatter
+        between `---` lines; `unknownField` a field the format does not
+        define; `name` not 1 to 64 lowercase letters, digits and single
+        hyphens; `nameMismatch` the folder is named otherwise;
+        `description` missing or over 1024 characters; `compatibility`,
+        `license`, `allowedTools` empty or too long; `metadata` not a
+        mapping of strings; `network` neither offline nor internet;
+        `resources` a `metadata.cpu` (cores, 0.1 to 4, or millicores such as
+        500m), `metadata.memory` (64Mi to 8Gi) or `metadata.timeout` (1s to
+        15m) that cannot be read or is out of bounds; `api` a `metadata.api` other than `read`, or on a skill that is not internet.
+    SkillProblem:
+      type: object
+      description: A refused skill as RFC 9457 problem details, with the reason and the file or field it concerns.
+      required: [type, title, status, reason]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+          description: The request id (X-Request-Id), which finds the request in the server log.
+        reason:
+          $ref: "#/components/schemas/SkillProblemReason"
+        where:
+          type: string
+          description: The file's path or the field's name.
+    TranslationRequest:
+      type: object
+      additionalProperties: false
+      required: [language]
+      properties:
+        language:
+          type: string
+          minLength: 2
+          maxLength: 35
+          description: The BCP 47 tag of the language to translate into, typically the reader's (`en`, `de`, `es`).
+        thread:
+          type: boolean
+          description: >-
+            Translate the message's thread instead of the message alone: its
+            first message and its newest replies, at most AI_CONTEXT_MESSAGES
+            messages within the budget of the assistant's model (a share of its
+            context window, capped by AI_CONTEXT_TOKENS).
+    TranslationResult:
+      type: object
+      additionalProperties: false
+      properties:
+        assistantId:
+          type: string
+          format: uuid
+          description: The assistant that translates; absent for `noAssistant`.
+        answerId:
+          type: string
+          format: uuid
+          description: >-
+            The translation, which streams after the response
+            (`getCommandAnswer`); absent when there is none (`problem`).
+        problem:
+          $ref: "#/components/schemas/CommandProblem"
+    DraftRevisionRequest:
+      type: object
+      additionalProperties: false
+      required: [draft]
+      properties:
+        draft:
+          type: string
+          maxLength: 40000
+          description: The draft as the message field holds it, Markdown with mentions as their tokens, which the revision keeps; empty only with the context calendar.
+        preset:
+          type: string
+          enum: [improve, fixSpelling, shorter, formal, friendly, markdown, translate]
+          description: >-
+            What to do with the draft: improve it, fix spelling and grammar
+            alone, make it shorter, more formal or friendlier, format it as
+            Markdown, or translate it into `language`. Without it,
+            `instruction` says what to do; with it, `instruction` adds to it.
+        language:
+          type: string
+          minLength: 2
+          maxLength: 35
+          description: The BCP 47 tag to translate into; required with `translate`, refused otherwise.
+        instruction:
+          type: string
+          maxLength: 1000
+          description: The caller's own instruction, in any language; required without a preset.
+        assistantId:
+          type: string
+          format: uuid
+          description: The assistant that revises, one of the organization's or the caller's own; absent for the caller's default.
+        threadRootId:
+          type: string
+          format: uuid
+          description: The thread the draft replies in, which `context` then reads instead of the channel.
+        context:
+          type: array
+          uniqueItems: true
+          maxItems: 2
+          items:
+            type: string
+            enum: [conversation, calendar]
+          description: >-
+            What the assistant reads besides the draft: `conversation`, the
+            newest messages of the thread or channel, as the caller may read
+            them; `calendar`, the caller's free and busy times, and their
+            events where they let them be read, with a key only when it holds
+            calendar:read (403 otherwise; 409 without a connected calendar).
+            Nothing when absent.
+    DraftRevisionResult:
+      type: object
+      additionalProperties: false
+      properties:
+        assistantId:
+          type: string
+          format: uuid
+          description: The assistant that revises; absent for `noAssistant`.
+        answerId:
+          type: string
+          format: uuid
+          description: >-
+            The revision, which streams after the response
+            (`getCommandAnswer`); absent when there is none (`problem`).
+        problem:
+          $ref: "#/components/schemas/CommandProblem"
+    MachineTranslation:
+      type: object
+      additionalProperties: false
+      required: [messageId, thread, language]
+      properties:
+        messageId:
+          type: string
+          format: uuid
+          description: The message translated, or the first message of the thread translated.
+        thread:
+          type: boolean
+        language:
+          type: string
+          description: The BCP 47 tag it is translated into.
+    CommandAnswer:
+      type: object
+      additionalProperties: false
+      required: [id, assistantId, state, markdown]
+      properties:
+        id:
+          type: string
+          format: uuid
+        assistantId:
+          type: string
+          format: uuid
+        state:
+          type: string
+          enum: [writing, done, failed]
+        markdown:
+          type: string
+          description: The text so far; what a failed answer wrote before it failed.
+        problem:
+          $ref: "#/components/schemas/CommandProblem"
+        translation:
+          $ref: "#/components/schemas/MachineTranslation"
+          description: Present when the answer is a machine translation (`translateMessage`), which clients mark as such.
+  responses:
+    SkillRefused:
+      description: The skill does not follow the Agent Skills format.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/SkillProblem"
+x-personal-data:
+  assistantRuns:
+    type: array
+    items:
+      $ref: "#/components/schemas/ExportedRun"
+  answerRatings:
+    type: array
+    description: The person's ratings of assistants' answers.
+    items:
+      $ref: "#/components/schemas/AnswerRating"
+  assistantVersions:
+    type: array
+    description: Every saved version of the person's own assistants.
+    items:
+      $ref: "#/components/schemas/ExportedAssistantVersion"
+  evaluationSets:
+    type: array
+    description: The sets of example questions of the person's own assistants.
+    items:
+      $ref: "#/components/schemas/EvaluationSet"
+  evaluations:
+    type: array
+    description: The evaluations of the person's own assistants, with their sides and answers.
+    items:
+      $ref: "#/components/schemas/Evaluation"
+  evaluationStarts:
+    type: array
+    description: When the person started the evaluations that still count for their hourly limit; a start is deleted once it counts no more.
+    items:
+      type: string
+      format: date-time
+  aiKeys:
+    type: array
+    description: The person's own AI keys, never their secret.
+    items:
+      $ref: "#/components/schemas/ExportedAiKey"
+  aiRules:
+    type: array
+    description: The rules the person set for assistants, those that allow calls without asking among them (ADR 0031).
+    items:
+      $ref: "#/components/schemas/ExportedAiRule"
+  aiEventRules:
+    type: array
+    description: The event rules of channels the person created, or that name them as the sender they fire on.
+    items:
+      $ref: "#/components/schemas/ExportedAiEventRule"
+  aiConfirmations:
+    type: array
+    description: The tool calls the person was asked to confirm, kept 30 days once decided.
+    items:
+      $ref: "#/components/schemas/AssistantConfirmation"
+  aiSummaries:
+    type: array
+    description: The summaries assistants keep of the person's direct conversations with them.
+    items:
+      $ref: "#/components/schemas/ConversationSummary"
+  skills:
+    type: array
+    description: The person's own skills, with the body of their SKILL.md and their files by path and size.
+    items:
+      $ref: "#/components/schemas/ExportedSkill"
+  skillProposals:
+    type: array
+    description: The skill proposals of runs the person asked for, and those for their own skills, with the body of their SKILL.md and their files by path and size.
+    items:
+      $ref: "#/components/schemas/ExportedSkillProposal"
+  aiWorkspaceFiles:
+    type: array
+    description: The files of assistants' workspaces that a run the person asked for wrote last (ADR 0030), with their text when they are text.
+    items:
+      $ref: "#/components/schemas/ExportedWorkspaceFile"
+x-audit-actions:
+  assistant.created: an assistant created (details hold its owner and model, never its instructions).
+  assistant.updated: an assistant's settings changed (details name the fields).
+  assistant.disabled: an assistant disabled, its keys ended.
+  assistant.enabled: an assistant enabled again.
+  assistant.answered: an answer of an assistant (details hold the model, the usage and the key that paid).
+  assistant.tool_called: a tool an assistant called in a run.
+  assistant_hook.created: a rule of the assistants created.
+  assistant_hook.deleted: a rule of the assistants deleted.
+  assistant_event_rule.created: a channel's event rule created.
+  assistant_event_rule.updated: a channel's event rule changed.
+  assistant_event_rule.deleted: a channel's event rule deleted.
+  assistant_confirmation.decided: a confirmation an assistant asked for decided.
+  assistant.answer_reviewed: an answer held for the person it is for posted or kept by them (details hold the decision, never the text).
+  assistant.observed: an observing assistant's decision to answer in a channel.
+  assistant.browser_run: a browser an assistant ran in a sandbox.
+  assistant.command_run: a command an assistant ran in a sandbox over its conversation's workspace (details hold its digest, network and how it ended, never its text or output).
+  assistant.summary_reset: the summaries of a conversation reset.
+  assistant.answer_stopped: an answer stopped or taken over.
+  assistant.evaluation_started: an evaluation of an assistant's versions started.
+  assistant_instructions.updated: the organization's instructions for every assistant changed (details hold their length, never their text).
+  assistant_trust_policy.updated: the organization's caps on what people let assistants do without asking changed.
+  ai_billing.updated: the policy of who pays the assistants changed.
+  ai_search.updated: the model of the workspace search changed.
+  ai_key.created: a provider key added.
+  ai_key.replaced: a provider key replaced.
+  ai_key.limits_set: a provider key's limits set.
+  ai_key.deleted: a provider key deleted.
+  ai_person_limit.set: a person's limit of AI spend set.
+  ai_person_limit.removed: a person's limit of AI spend removed.
+  skill.created: a skill added.
+  skill.replaced: a skill's files replaced.
+  skill.approved: a skill approved.
+  skill.deleted: a skill deleted.
+  skill.read: a skill an assistant read in a run.
+  skill.script_run: a skill's script run in a sandbox.
+  skill_proposal.created: a change to a skill or a new skill an assistant proposed in a run (details hold its scope, name and digest, never its files or reason).
+  skill_proposal.accepted: a skill proposal accepted, as proposed or edited; the skill's own write is recorded too.
+  skill_proposal.rejected: a skill proposal rejected and deleted.
+  connector.called: a tool of a connector called in a run.
+# The routes of a sandbox run's files and key (ADR 0010,
+# internal/modules/assistant/internal/sandbox/runfiles) and of the other
+# modules' assistant tools (internal/modules/assistant/internal/moduletools)
+# on the api's internal port, which only the work role's certificate
+# reaches; their paths are the port's own, not under the API's.
+x-endpoints:
+  /internal/sandbox-runs/{run}/inputs/{file}:
+    get:
+      operationId: readSandboxRunInput
+      x-access: internal
+      summary: Read a running script's input file, for the work role.
+  /internal/sandbox-runs/{run}/key:
+    post:
+      operationId: issueSandboxRunKey
+      x-access: internal
+      summary: Issue the key of a running script that reads its run's channel.
+    delete:
+      operationId: deleteSandboxRunKey
+      x-access: internal
+      summary: End a running script's key.
+  /internal/sandbox-runs/{run}/outputs:
+    post:
+      operationId: takeSandboxRunOutput
+      x-access: internal
+      summary: Take a running sandbox run's file and attach it to its answer.
+  /internal/assistant-tools/list:
+    post:
+      operationId: listAssistantToolsInternal
+      x-access: internal
+      summary: List the other modules' tools a run of a person's assistant is offered, for the work role.
+  /internal/assistant-tools/call:
+    post:
+      operationId: callAssistantToolInternal
+      x-access: internal
+      summary: Call another module's tool in the asking person's name, for the work role.
+  /internal/assistant-tools/recipients:
+    post:
+      operationId: assistantToolRecipientsInternal
+      x-access: internal
+      summary: Name whom another module's tool call reaches beyond its input (a reply's thread, an event's attendees), for the work role's rules.
+  /internal/assistant-tools/trust-uses:
+    post:
+      operationId: useAssistantTrustRuleInternal
+      x-access: internal
+      summary: Count a call of the work role's own tools that a trust rule lets run against the rule's hourly caps; only the api writes the count.
+  /internal/assistant-runs/{run}/workspace/files:
+    get:
+      operationId: listWorkspaceFilesInternal
+      x-access: internal
+      summary: List the files of a writing answer's workspace, for the work role.
+  /internal/assistant-runs/{run}/workspace/file:
+    get:
+      operationId: readWorkspaceFileInternal
+      x-access: internal
+      summary: Read a file of a writing answer's workspace, for the work role.
+    put:
+      operationId: writeWorkspaceFileInternal
+      x-access: internal
+      summary: Create or replace a file of a writing answer's workspace, for the work role.
+  /internal/assistant-runs/{run}/workspace/attach:
+    post:
+      operationId: attachWorkspaceFilesInternal
+      x-access: internal
+      summary: Attach files of a writing answer's workspace to the answer, for the work role.
+  /internal/assistant-runs/{run}/attachments/{file}:
+    get:
+      operationId: readRunAttachmentInternal
+      x-access: internal
+      summary: Read a file of a writing answer's conversation as its person reads it, for the work role.
+  /internal/assistant-commands/{run}/workspace:
+    get:
+      operationId: readCommandWorkspaceInternal
+      x-access: internal
+      summary: Hand a running command its workspace's files, for the work role.
+    put:
+      operationId: applyCommandWorkspaceInternal
+      x-access: internal
+      summary: Keep what a running command changed in its workspace, for the work role.

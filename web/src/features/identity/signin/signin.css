@@ -1,0 +1,7 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+.workspace-logo-large {
+  inline-size: var(--di-space-48);
+  block-size: var(--di-space-48);
+  object-fit: contain;
+  border-radius: var(--di-radius-control);
+}

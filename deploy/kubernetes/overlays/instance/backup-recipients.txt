@@ -1,0 +1,6 @@
+# The age public keys (age1..., not SSH or plugin keys) the Job backup
+# encrypts the database's dump to, one per line, as
+# deploy/compose/.state/backup-recipients.txt on a Compose host
+# (deploy/OPERATIONS.md, Backup and restore): the operator's `age-keygen`
+# prints it, the identity stays with the operator. A key pair of this
+# instance's own. Until a key is here, deploy.sh refuses.

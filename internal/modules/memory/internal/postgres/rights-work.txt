@@ -1,0 +1,3 @@
+schema memory: USAGE
+table memory.entries: INSERT, SELECT
+table memory.notes: SELECT

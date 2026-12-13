@@ -1,0 +1,13 @@
+package: api
+output: api.gen.go
+generate:
+  models: true
+  std-http-server: true
+  strict-server: true
+  embedded-spec: false
+output-options:
+  nullable-type: true
+  # Keep components only the webhooks section (receivers' side) uses.
+  skip-prune: true
+compatibility:
+  always-prefix-enum-values: true

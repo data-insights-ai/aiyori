@@ -1,0 +1,482 @@
+# Compose's networks as NetworkPolicies (ADR 0021). Nothing may connect
+# but what a policy allows. A pod carries the label
+# network.aiyori.io/<network> of each Compose network its service joins;
+# two pods may talk when they share one, and then only to the port the
+# listener serves on that network: a policy pair per network and listener,
+# the egress of the members and the ingress of the listener. kubernetes_test.go
+# derives the same edges from compose.yaml and fails on any difference.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+# Names resolve through the cluster's DNS, as through Docker's on a
+# Compose host.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: dns
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
+          podSelector: { matchLabels: { k8s-app: kube-dns } }
+      ports:
+        - { port: 53, protocol: UDP }
+        - { port: 53, protocol: TCP }
+---
+# public: web, from anywhere.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: public-web-ingress
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: web } }
+  policyTypes: [Ingress]
+  ingress:
+    - ports:
+        - { port: 8443, protocol: TCP }
+        - { port: 8443, protocol: UDP }
+---
+# egress: the outside calls of the api, the work role and the collector
+# (ADR 0013), to public addresses only; their dialers check every address
+# again. The cluster's own ranges, private networks and the metadata
+# services stay closed. An external PostgreSQL, Redis or a listed internal
+# host gets a policy of its own (overlays/production).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: egress-internet-egress
+spec:
+  podSelector: { matchLabels: { network.aiyori.io/egress: "true" } }
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.0.0.0/24, 192.168.0.0/16, 198.18.0.0/15, 224.0.0.0/3]
+        - ipBlock:
+            cidr: ::/0
+            except: ["::/128", "::1/128","64:ff9b::/96", "fc00::/7", "fe80::/10", "ff00::/8", "fd00:ec2::/32"]
+---
+# edge: web to the api's public port.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: edge-api-egress
+spec:
+  podSelector: { matchLabels: { network.aiyori.io/edge: "true" } }
+  policyTypes: [Egress]
+  egress:
+    - to: [{ podSelector: { matchLabels: { app.kubernetes.io/name: api } } }]
+      ports: [{ port: 8443, protocol: TCP }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: edge-api-ingress
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: api } }
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{ podSelector: { matchLabels: { network.aiyori.io/edge: "true" } } }]
+      ports: [{ port: 8443, protocol: TCP }]
+---
+# work-api: the work role to the api's internal route (ADR 0010).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: work-api-api-egress
+spec:
+  podSelector: { matchLabels: { network.aiyori.io/work-api: "true" } }
+  policyTypes: [Egress]
+  egress:
+    - to: [{ podSelector: { matchLabels: { app.kubernetes.io/name: api } } }]
+      ports: [{ port: 8443, protocol: TCP }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: work-api-api-ingress
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: api } }
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{ podSelector: { matchLabels: { network.aiyori.io/work-api: "true" } } }]
+      ports: [{ port: 8443, protocol: TCP }]
+---
+# db: PostgreSQL. With an external server the egress goes to its address
+# instead (overlays/production, db-external-egress).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: db-postgres-egress
+spec:
+  podSelector: { matchLabels: { network.aiyori.io/db: "true" } }
+  policyTypes: [Egress]
+  egress:
+    - to: [{ podSelector: { matchLabels: { app.kubernetes.io/name: postgres } } }]
+      ports: [{ port: 5432, protocol: TCP }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: db-postgres-ingress
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: postgres } }
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{ podSelector: { matchLabels: { network.aiyori.io/db: "true" } } }]
+      ports: [{ port: 5432, protocol: TCP }]
+---
+# cache: Redis, likewise.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: cache-redis-egress
+spec:
+  podSelector: { matchLabels: { network.aiyori.io/cache: "true" } }
+  policyTypes: [Egress]
+  egress:
+    - to: [{ podSelector: { matchLabels: { app.kubernetes.io/name: redis } } }]
+      ports: [{ port: 6379, protocol: TCP }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: cache-redis-ingress
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: redis } }
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{ podSelector: { matchLabels: { network.aiyori.io/cache: "true" } } }]
+      ports: [{ port: 6379, protocol: TCP }]
+---
+# monitor: Prometheus to the internal ports of the api and the work role,
+# and those two to the collector (components/tracing).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: monitor-api-egress
+spec:
+  podSelector: { matchLabels: { network.aiyori.io/monitor: "true" } }
+  policyTypes: [Egress]
+  egress:
+    - to: [{ podSelector: { matchLabels: { app.kubernetes.io/name: api } } }]
+      ports: [{ port: 9090, protocol: TCP }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: monitor-api-ingress
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: api } }
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{ podSelector: { matchLabels: { network.aiyori.io/monitor: "true" } } }]
+      ports: [{ port: 9090, protocol: TCP }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: monitor-work-egress
+spec:
+  podSelector: { matchLabels: { network.aiyori.io/monitor: "true" } }
+  policyTypes: [Egress]
+  egress:
+    - to: [{ podSelector: { matchLabels: { app.kubernetes.io/name: work } } }]
+      ports: [{ port: 9090, protocol: TCP }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: monitor-work-ingress
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: work } }
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{ podSelector: { matchLabels: { network.aiyori.io/monitor: "true" } } }]
+      ports: [{ port: 9090, protocol: TCP }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: monitor-collector-egress
+spec:
+  podSelector: { matchLabels: { network.aiyori.io/monitor: "true" } }
+  policyTypes: [Egress]
+  egress:
+    - to: [{ podSelector: { matchLabels: { app.kubernetes.io/name: collector } } }]
+      ports: [{ port: 4317, protocol: TCP }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: monitor-collector-ingress
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: collector } }
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{ podSelector: { matchLabels: { network.aiyori.io/monitor: "true" } } }]
+      ports: [{ port: 4317, protocol: TCP }]
+---
+# monitor: Prometheus to Alertmanager and the exporters; redis-metrics:
+# Prometheus alone to Redis's, which admits any certificate of the CA.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: monitor-alertmanager-egress
+spec:
+  podSelector: { matchLabels: { network.aiyori.io/monitor: "true" } }
+  policyTypes: [Egress]
+  egress:
+    - to: [{ podSelector: { matchLabels: { app.kubernetes.io/name: alertmanager } } }]
+      ports: [{ port: 9093, protocol: TCP }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: monitor-alertmanager-ingress
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: alertmanager } }
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{ podSelector: { matchLabels: { network.aiyori.io/monitor: "true" } } }]
+      ports: [{ port: 9093, protocol: TCP }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: monitor-postgres-exporter-egress
+spec:
+  podSelector: { matchLabels: { network.aiyori.io/monitor: "true" } }
+  policyTypes: [Egress]
+  egress:
+    - to: [{ podSelector: { matchLabels: { app.kubernetes.io/name: postgres-exporter } } }]
+      ports: [{ port: 9187, protocol: TCP }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: monitor-postgres-exporter-ingress
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: postgres-exporter } }
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{ podSelector: { matchLabels: { network.aiyori.io/monitor: "true" } } }]
+      ports: [{ port: 9187, protocol: TCP }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: redis-metrics-redis-exporter-egress
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: prometheus } }
+  policyTypes: [Egress]
+  egress:
+    - to: [{ podSelector: { matchLabels: { app.kubernetes.io/name: redis-exporter } } }]
+      ports: [{ port: 9121, protocol: TCP }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: redis-metrics-redis-exporter-ingress
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: redis-exporter } }
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{ podSelector: { matchLabels: { app.kubernetes.io/name: prometheus } } }]
+      ports: [{ port: 9121, protocol: TCP }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: monitor-node-exporter-egress
+spec:
+  podSelector: { matchLabels: { network.aiyori.io/monitor: "true" } }
+  policyTypes: [Egress]
+  egress:
+    - to: [{ podSelector: { matchLabels: { app.kubernetes.io/name: node-exporter } } }]
+      ports: [{ port: 9100, protocol: TCP }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: monitor-node-exporter-ingress
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: node-exporter } }
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{ podSelector: { matchLabels: { network.aiyori.io/monitor: "true" } } }]
+      ports: [{ port: 9100, protocol: TCP }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: monitor-blackbox-exporter-egress
+spec:
+  podSelector: { matchLabels: { network.aiyori.io/monitor: "true" } }
+  policyTypes: [Egress]
+  egress:
+    - to: [{ podSelector: { matchLabels: { app.kubernetes.io/name: blackbox-exporter } } }]
+      ports: [{ port: 9115, protocol: TCP }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: monitor-blackbox-exporter-ingress
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: blackbox-exporter } }
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{ podSelector: { matchLabels: { network.aiyori.io/monitor: "true" } } }]
+      ports: [{ port: 9115, protocol: TCP }]
+---
+# edge: blackbox-exporter alone to web's port, which serves everyone
+# (public-web-ingress), where it reads the public certificate.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: edge-web-egress
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: blackbox-exporter } }
+  policyTypes: [Egress]
+  egress:
+    - to: [{ podSelector: { matchLabels: { app.kubernetes.io/name: web } } }]
+      ports: [{ port: 8443, protocol: TCP }]
+---
+# sandbox-control: the work role's calls to the OpenSandbox servers.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: sandbox-control-opensandbox-1-egress
+spec:
+  podSelector: { matchLabels: { network.aiyori.io/sandbox-control: "true" } }
+  policyTypes: [Egress]
+  egress:
+    - to: [{ podSelector: { matchLabels: { app.kubernetes.io/name: opensandbox-1 } } }]
+      ports: [{ port: 8080, protocol: TCP }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: sandbox-control-opensandbox-1-ingress
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: opensandbox-1 } }
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{ podSelector: { matchLabels: { network.aiyori.io/sandbox-control: "true" } } }]
+      ports: [{ port: 8080, protocol: TCP }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: sandbox-control-opensandbox-2-egress
+spec:
+  podSelector: { matchLabels: { network.aiyori.io/sandbox-control: "true" } }
+  policyTypes: [Egress]
+  egress:
+    - to: [{ podSelector: { matchLabels: { app.kubernetes.io/name: opensandbox-2 } } }]
+      ports: [{ port: 8080, protocol: TCP }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: sandbox-control-opensandbox-2-ingress
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: opensandbox-2 } }
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{ podSelector: { matchLabels: { network.aiyori.io/sandbox-control: "true" } } }]
+      ports: [{ port: 8080, protocol: TCP }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: sandbox-control-opensandbox-internet-1-egress
+spec:
+  podSelector: { matchLabels: { network.aiyori.io/sandbox-control: "true" } }
+  policyTypes: [Egress]
+  egress:
+    - to: [{ podSelector: { matchLabels: { app.kubernetes.io/name: opensandbox-internet-1 } } }]
+      ports: [{ port: 8080, protocol: TCP }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: sandbox-control-opensandbox-internet-1-ingress
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: opensandbox-internet-1 } }
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{ podSelector: { matchLabels: { network.aiyori.io/sandbox-control: "true" } } }]
+      ports: [{ port: 8080, protocol: TCP }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: sandbox-control-opensandbox-internet-2-egress
+spec:
+  podSelector: { matchLabels: { network.aiyori.io/sandbox-control: "true" } }
+  policyTypes: [Egress]
+  egress:
+    - to: [{ podSelector: { matchLabels: { app.kubernetes.io/name: opensandbox-internet-2 } } }]
+      ports: [{ port: 8080, protocol: TCP }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: sandbox-control-opensandbox-internet-2-ingress
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: opensandbox-internet-2 } }
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{ podSelector: { matchLabels: { network.aiyori.io/sandbox-control: "true" } } }]
+      ports: [{ port: 8080, protocol: TCP }]
+---
+# The offline servers' sandboxes (compose's sandboxes networks): execd in
+# aiyori-sandbox, and the Kubernetes API, whose address an overlay sets.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: sandboxes-offline-execd-egress
+spec:
+  podSelector: { matchLabels: { aiyori.io/sandbox-server: offline } }
+  policyTypes: [Egress]
+  egress:
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: aiyori-sandbox } } }]
+      ports: [{ port: 44772, protocol: TCP }]
+    - to: [{ ipBlock: { cidr: 10.0.0.1/32 } }]
+      ports: [{ port: 6443, protocol: TCP }]
+---
+# The internet servers' sandboxes (compose's sandboxes networks): execd in
+# aiyori-sandbox-internet, and the Kubernetes API, whose address an overlay sets.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: sandboxes-internet-execd-egress
+spec:
+  podSelector: { matchLabels: { aiyori.io/sandbox-server: internet } }
+  policyTypes: [Egress]
+  egress:
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: aiyori-sandbox-internet } } }]
+      ports: [{ port: 44772, protocol: TCP }]
+    - to: [{ ipBlock: { cidr: 10.0.0.1/32 } }]
+      ports: [{ port: 6443, protocol: TCP }]
+---
+# The internet sandboxes' only way out.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: sandboxes-internet-sandbox-proxy-ingress
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: sandbox-proxy } }
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: aiyori-sandbox-internet } } }]
+      ports: [{ port: 3128, protocol: TCP }]

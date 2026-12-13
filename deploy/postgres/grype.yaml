@@ -1,0 +1,4 @@
+# Scan exceptions of the aiyori-postgres image (docs/explanation/security.md,
+# Supply chain), the configuration its release scan reads
+# (.github/workflows/release-image.yml). None is accepted.
+ignore: []

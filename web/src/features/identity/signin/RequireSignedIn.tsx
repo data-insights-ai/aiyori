@@ -1,0 +1,126 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+import {
+  Button,
+  Loading,
+  Notice,
+  NoticeAction,
+  NoticeText,
+  NoticeTitle,
+} from '@data-insights-ai/ui';
+import { useQueryClient } from '@tanstack/react-query';
+import { Navigate } from '@tanstack/react-router';
+import { type ReactNode, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import type { components } from '../../../api/schema.gen';
+import { loadTexts, textsLoaded } from '../../../i18n/i18n';
+import { clearShellCaches } from '../../../worker/register';
+import { forgetAccount, useMe } from '..';
+import { rememberAfterSignIn } from './afterSignIn';
+import { forgetPersonalStorage } from './personalStorage';
+
+type User = components['schemas']['User'];
+
+/** Renders its page for the signed-in person; sends anyone else to sign
+ * in, and forgets the account then, as signing out does (the app worker's
+ * caches, the person's entries in localStorage, every query, realtime): a session that ended or was ended
+ * elsewhere leaves nothing behind either.
+ * Started without a connection, the query waits for one, and the page
+ * shows `offline` meanwhile, which needs only the texts sign-in loaded.
+ * The rest of the texts load meanwhile; the pages show once they are
+ * there. A failed load offers to try again, as the page that could not
+ * start does (bootFailure.ts): by loading the page again, as a browser
+ * may keep a failed import's failure. */
+export function RequireSignedIn({
+  children,
+  offline,
+}: {
+  children: (me: User) => ReactNode;
+  offline: ReactNode;
+}) {
+  const { t } = useTranslation();
+  const me = useMe();
+  const queryClient = useQueryClient();
+  const signedOut = me.data === null;
+  const texts = useSignedInTexts();
+  useEffect(() => {
+    if (!signedOut) return;
+    void clearShellCaches().catch(() => undefined);
+    forgetPersonalStorage();
+    void forgetAccount(queryClient, true);
+  }, [signedOut, queryClient]);
+  // A session that died quietly in this tab while another tab signed in as
+  // someone else: the next refetch of me is that person, with this tab's
+  // cache still the first one's. Nothing renders for them until it is gone.
+  const account = me.data?.id;
+  const [shown, setShown] = useState(account);
+  const switched = shown !== undefined && account !== undefined && shown !== account;
+  if (!switched && shown !== account) setShown(account);
+  useEffect(() => {
+    if (!switched) return;
+    let current = true;
+    void forgetAccount(queryClient, true).then(() => {
+      if (current) setShown(account);
+    });
+    return () => {
+      current = false;
+    };
+  }, [switched, account, queryClient]);
+  if (switched) return <Loading label={t('ui.loading')} shape="app" />;
+  if (me.isPending && me.fetchStatus === 'paused') return offline;
+  if (me.isPending) return <Loading label={t('ui.loading')} shape="app" />;
+  if (me.isError)
+    return (
+      <Notice tone="danger">
+        <NoticeTitle>{t('ui.error.unknown')}</NoticeTitle>
+      </Notice>
+    );
+  if (!me.data) {
+    rememberAfterSignIn(window.location.pathname + window.location.search);
+    return <Navigate to="/sign-in" />;
+  }
+  if (texts === 'failed')
+    return (
+      <Notice tone="danger">
+        <NoticeText>
+          <NoticeTitle>{t('ui.error.unknown')}</NoticeTitle>
+        </NoticeText>
+        <NoticeAction>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              location.reload();
+            }}
+          >
+            {t('ui.retry')}
+          </Button>
+        </NoticeAction>
+      </Notice>
+    );
+  if (texts === 'loading') return <Loading label={t('ui.loading')} shape="app" />;
+  return children(me.data);
+}
+
+/** Loads the signed-in texts; the sign-in page needs none of them, so a
+ * redirect there does not wait for them. */
+function useSignedInTexts(): 'loading' | 'ready' | 'failed' {
+  const [state, setState] = useState<'loading' | 'ready' | 'failed'>(() =>
+    textsLoaded('signedIn') ? 'ready' : 'loading',
+  );
+  useEffect(() => {
+    if (state !== 'loading') return;
+    let current = true;
+    loadTexts('signedIn').then(
+      () => {
+        if (current) setState('ready');
+      },
+      () => {
+        if (current) setState('failed');
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [state]);
+  return state;
+}

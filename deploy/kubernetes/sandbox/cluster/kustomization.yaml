@@ -1,0 +1,14 @@
+# The sandboxes' side every instance on a cluster shares (ADR 0034):
+# OpenSandbox's CRDs and the admission policies of docker-proxy's rules,
+# which act on every namespace labeled aiyori.io/sandboxes. A cluster of
+# one instance applies them with ../; a platform applies them once.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+labels:
+  - pairs: { app.kubernetes.io/part-of: aiyori }
+resources:
+  - crds/batchsandboxes.yaml
+  - crds/pools.yaml
+  - crds/sandboxsnapshots.yaml
+  - admission.yaml
+  - floor.yaml

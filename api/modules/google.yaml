@@ -1,0 +1,1325 @@
+# The google module's part of the contract (internal/modules/google,
+# docs/adr/0018-feature-modules.md): a person's own calendars, Drive,
+# documents and mail at the Google accounts they connected; make generate
+# bundles it into api/openapi.yaml.
+tags:
+  - name: calendar
+    description: A person's own calendars at the Google accounts they connected (Settings → Connectors, the connector Google), read and changed in their name; free and busy times, events' details once they let them be read, and their events created, changed and deleted once they let Aiyori change them.
+    x-scope-group: conversations
+  - name: drive
+    description: The files a person can open in Google Drive (their own, shared with them, shared drives), read in their name through a Google account they connected (Settings → Connectors), and created, renamed, moved and rewritten through their own account alone; nothing of a file is stored.
+    x-scope-group: conversations
+  - name: documents
+    description: A person's own Google Docs, Sheets and Slides, read by their structure and edited in their name through a Google account they connected with editing documents (Settings → Connectors); nothing of a file is stored.
+    x-scope-group: conversations
+  - name: my-mail
+    description: A person's own mail in Gmail, read in their name through a Google account they connected (Settings → Connectors), for them alone (their assistant, and a mail they quote into a conversation); never sent, nothing of a mail stored.
+    x-scope-group: conversations
+paths:
+  /calendar/free-busy:
+    get:
+      operationId: getCalendarFreeBusy
+      summary: Read when the caller is busy in their calendars.
+      description: >-
+        The busy times between `from` and `to` (at most 31 days) of the
+        caller's primary calendar and the others they own and show in Google Calendar (not a colleague's or a room's),
+        through their own connection: which times are taken, never what
+        takes them. `account` picks one of their connected Google accounts,
+        their first with a calendar without it; the answer names it. 409
+        when they have not connected a calendar, or Google refused the
+        grant (connect the account again).
+      tags: [calendar]
+      x-permission: signed-in, with their own calendar connected
+      parameters:
+        - $ref: "#/components/parameters/CalendarFrom"
+        - $ref: "#/components/parameters/CalendarTo"
+        - $ref: "#/components/parameters/GoogleAccount"
+      responses:
+        "200":
+          description: The calendars and their busy times.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalendarFreeBusy"
+        default:
+          $ref: "#/components/responses/Problem"
+  /calendar/events:
+    get:
+      operationId: listCalendarEvents
+      summary: Read the caller's calendar events with their details.
+      description: >-
+        The events between `from` and `to` (at most 31 days), with title,
+        place, attendees and the caller's own answer, of `account` as for
+        getCalendarFreeBusy. 409 unless the caller let their events'
+        details be read (the access calendarDetails of their connection,
+        updateConnectorConnection).
+      tags: [calendar]
+      x-permission: signed-in, with their calendar's details shared
+      parameters:
+        - $ref: "#/components/parameters/CalendarFrom"
+        - $ref: "#/components/parameters/CalendarTo"
+        - $ref: "#/components/parameters/GoogleAccount"
+      responses:
+        "200":
+          description: The events, by start.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalendarEventList"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createCalendarEvent
+      summary: Create an event in one of the caller's own calendars.
+      description: >-
+        In `calendarId`, one of the calendars the caller owns and shows (their
+        primary without it), of `account`, their first Google account that
+        lets Aiyori change events (the access calendarWrite) without it.
+        Attendees get Google's
+        invitation only with `notifyAttendees`. Only a person changes their
+        own calendar, never an assistant's account (403); 409 until the caller
+        grants calendarWrite. Audited as calendar_event.created with the
+        event's id and the attendees' count, never its content.
+      tags: [calendar]
+      x-permission: signed-in person, with changing events on
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CalendarEventRequest"
+      responses:
+        "201":
+          description: The event as Google keeps it.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalendarEventWritten"
+        default:
+          $ref: "#/components/responses/Problem"
+  /calendar/events/{eventId}:
+    parameters:
+      - name: eventId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: "^[A-Za-z0-9_-]{1,1000}$"
+    patch:
+      operationId: updateCalendarEvent
+      summary: Change an event of the caller's own calendars.
+      description: >-
+        Only the fields given change; `attendees` replaces the list. As
+        createCalendarEvent; 404 for an event the calendar does not hold.
+        Audited as calendar_event.updated.
+      tags: [calendar]
+      x-permission: signed-in person, with changing events on
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CalendarEventRequest"
+      responses:
+        "200":
+          description: The event as Google keeps it.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalendarEventWritten"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deleteCalendarEvent
+      summary: Delete an event of the caller's own calendars.
+      description: >-
+        Its attendees are told only with `notifyAttendees`. As
+        createCalendarEvent; audited as calendar_event.deleted.
+      tags: [calendar]
+      x-permission: signed-in person, with changing events on
+      parameters:
+        - $ref: "#/components/parameters/GoogleAccount"
+        - name: calendarId
+          in: query
+          description: The event's calendar; the caller's primary when absent.
+          schema:
+            type: string
+            maxLength: 1024
+        - name: notifyAttendees
+          in: query
+          schema:
+            type: boolean
+      responses:
+        "204":
+          description: Deleted.
+        default:
+          $ref: "#/components/responses/Problem"
+  /drive:
+    get:
+      operationId: getDriveConnection
+      summary: Tell whether the caller reads Google Drive.
+      description: >-
+        True once the caller connected a Google account with the access
+        drive (startConnectorSignIn); then the other Drive operations and
+        the caller's assistant read the caller's files.
+      tags: [drive]
+      x-permission: signed-in
+      responses:
+        "200":
+          description: How the caller reads Drive.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DriveConnection"
+        default:
+          $ref: "#/components/responses/Problem"
+  /drive/files:
+    get:
+      operationId: searchDriveFiles
+      summary: Search the files the caller can open in Google Drive.
+      description: >-
+        Files whose name or text holds every word of `q` (Drive's full-text
+        search) across My Drive, files shared with the caller and shared
+        drives, at most 25; without `q`, the most recently changed. 409
+        while the caller connected no Drive.
+        `account` picks one of the caller's Google accounts, their first
+        with Drive without it; the answer names it.
+      tags: [drive]
+      x-permission: signed-in, with Drive connected
+      parameters:
+        - $ref: "#/components/parameters/GoogleAccount"
+        - name: q
+          in: query
+          schema:
+            type: string
+            maxLength: 200
+      responses:
+        "200":
+          description: The files found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DriveFileList"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createDriveFile
+      summary: Create a file in the caller's Google Drive.
+      description: >-
+        A Google document from plain `text`, a spreadsheet from CSV, an empty
+        presentation, a folder or a text file, in the folder `parentId` (My
+        Drive without it), in `account`, the caller's first Google account
+        that lets Aiyori change Drive files (the access driveWrite) without
+        it. Only a person writes
+        their own Drive, never an assistant's account (403); 409 until the
+        caller grants driveWrite. Audited as drive_file.created with the
+        file's id and kind, never its name or text.
+      tags: [drive]
+      x-permission: signed-in person, with changing Drive files on
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DriveFileRequest"
+      responses:
+        "201":
+          description: The file.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DriveFileWritten"
+        default:
+          $ref: "#/components/responses/Problem"
+  /drive/files/{fileId}:
+    parameters:
+      - $ref: "#/components/parameters/DriveFileId"
+    get:
+      operationId: getDriveFile
+      summary: Read a Drive file's card.
+      description: >-
+        Its name, type, owner, last change and link, as the caller sees it:
+        404 when the caller cannot open it, so a link the reader may not
+        open shows as a plain link.
+      tags: [drive]
+      x-permission: signed-in, with Drive connected
+      responses:
+        "200":
+          description: The file.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DriveFile"
+        default:
+          $ref: "#/components/responses/Problem"
+    patch:
+      operationId: updateDriveFile
+      summary: Rename, move or replace the content of a file in the caller's Google Drive.
+      description: >-
+        `name` renames it, `parentId` moves it into that folder out of those
+        it was in, `text` replaces the whole content of a Google document
+        (plain text), a spreadsheet (CSV) or a text file (422 for any other).
+        At least one. As createDriveFile; 404 for a file the caller cannot
+        open. Audited as drive_file.updated with what changed.
+      tags: [drive]
+      x-permission: signed-in person, with changing Drive files on
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DriveFileChange"
+      responses:
+        "200":
+          description: The file.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DriveFileWritten"
+        default:
+          $ref: "#/components/responses/Problem"
+  /drive/files/{fileId}/text:
+    parameters:
+      - $ref: "#/components/parameters/DriveFileId"
+    get:
+      operationId: readDriveFile
+      summary: Read a Drive file's text.
+      description: >-
+        Docs and Slides as text, Sheets as CSV, PDFs, Word, PowerPoint,
+        Excel and text files, at most 10 MiB read and 200,000 characters
+        given (`cut` says the text was cut). 422 for a file without text,
+        such as an image. `account` as for searchDriveFiles.
+      tags: [drive]
+      x-permission: signed-in, with Drive connected
+      parameters:
+        - $ref: "#/components/parameters/GoogleAccount"
+      responses:
+        "200":
+          description: The file and its text.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DriveFileText"
+        default:
+          $ref: "#/components/responses/Problem"
+  /documents/{fileId}:
+    parameters:
+      - $ref: "#/components/parameters/DriveFileId"
+    get:
+      operationId: readDocument
+      summary: Read a Google document, spreadsheet or presentation of the caller by its structure.
+      description: >-
+        A document's paragraphs and tables with their style and start and end
+        index, a spreadsheet's sheets and the values of `range` (A1 notation,
+        up to 10; the first sheet's without one), a presentation's slides
+        with their shapes' ids, kinds and text; at most 200,000 characters or
+        10,000 cells (`cut`). Through `account`, the caller's first Google
+        account that lets Aiyori edit documents (the access documents)
+        without it; 409 until the caller grants it, 404 for a file they
+        cannot open.
+      tags: [documents]
+      x-permission: signed-in, with editing documents on
+      parameters:
+        - $ref: "#/components/parameters/GoogleAccount"
+        - name: kind
+          in: query
+          required: true
+          schema:
+            $ref: "#/components/schemas/DocumentKind"
+        - name: range
+          in: query
+          description: A spreadsheet's ranges in A1 notation.
+          schema:
+            type: array
+            maxItems: 10
+            items:
+              type: string
+              maxLength: 200
+      responses:
+        "200":
+          description: The file's structure.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentStructure"
+        default:
+          $ref: "#/components/responses/Problem"
+  /documents/{fileId}/edits:
+    parameters:
+      - $ref: "#/components/parameters/DriveFileId"
+    post:
+      operationId: editDocument
+      summary: Edit a Google document, spreadsheet or presentation of the caller.
+      description: >-
+        The edits of the file's `kind`, in order (at most 50): a document's
+        insert, replace, delete and style, all or none; a spreadsheet's set,
+        append, clear and addSheet, each in turn, a failed one leaving those
+        before it done; a presentation's replace, setText, delete and
+        addSlide, all or none. Values are entered as typed. Only a person
+        edits their own files, never an assistant's account (403). As
+        readDocument; Google refusing an edit is 422 with its reason. Audited
+        as document.edited with the file, its kind and the edits' count,
+        never their text.
+      tags: [documents]
+      x-permission: signed-in person, with editing documents on
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentEditRequest"
+      responses:
+        "200":
+          description: The edits are made.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentEdited"
+        default:
+          $ref: "#/components/responses/Problem"
+  /my-mail:
+    get:
+      operationId: getMyMailConnection
+      summary: Tell whether the caller's own mail is read.
+      description: >-
+        True once the caller granted their mail (a Google account with the
+        access personalMail, startConnectorSignIn); then the other my-mail
+        operations and the caller's assistant read it.
+      tags: [my-mail]
+      x-permission: signed-in
+      responses:
+        "200":
+          description: Whether the caller's mail is read.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyMailConnection"
+        default:
+          $ref: "#/components/responses/Problem"
+  /my-mail/messages:
+    get:
+      operationId: searchMyMail
+      summary: Search the caller's own mail.
+      description: >-
+        Mails Gmail's search query `q` finds in the caller's mailbox
+        (`from:ada offer`, `newer_than:7d`; `list:team@example.org` the
+        mails of a Google Group the caller receives), newest first, at most 25,
+        without their text; without `q`, the newest. 409 until the caller
+        grants their mail (getMyMailConnection). `account`
+        picks one of the caller's Google accounts, their first with mail
+        without it; each mail names its mailbox.
+      tags: [my-mail]
+      x-permission: signed-in, with personal mail on
+      parameters:
+        - $ref: "#/components/parameters/GoogleAccount"
+        - name: q
+          in: query
+          schema:
+            type: string
+            maxLength: 500
+      responses:
+        "200":
+          description: The mails found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyMailList"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: sendMyMail
+      summary: Send a mail from the caller's own Gmail.
+      description: >-
+        A reply (`mailId`, its recipients from that mail as for
+        createMyMailDraft, in its thread; reading it needs personalMail in
+        the same account) or a new mail to `to` and `cc` with `subject`,
+        through `account`, the caller's first Google account that lets Aiyori
+        send (the access personalMailSend) without it. Only a person sends their own mail, never an
+        assistant's account (403). At most 60 mails an hour per person (429). Audited as
+        my_mail.sent with the recipients' count and domains, never the text.
+      tags: [my-mail]
+      x-permission: signed-in person, with sending mail on
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MyMailOutgoing"
+      responses:
+        "201":
+          description: The sent mail.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyMailComposed"
+        default:
+          $ref: "#/components/responses/Problem"
+  /my-mail/messages/{mailId}:
+    parameters:
+      - name: mailId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: "^[A-Za-z0-9]{1,64}$"
+    get:
+      operationId: readMyMail
+      summary: Read one of the caller's own mails.
+      description: >-
+        Its parties, subject, date and text (from its HTML when it has no
+        plain text), at most 100,000 characters (`cut` says the text was
+        cut). 404 for a mail the mailbox (`account`, as for searchMyMail)
+        does not hold.
+      tags: [my-mail]
+      x-permission: signed-in, with personal mail on
+      parameters:
+        - $ref: "#/components/parameters/GoogleAccount"
+      responses:
+        "200":
+          description: The mail and its text.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyMailText"
+        default:
+          $ref: "#/components/responses/Problem"
+  /my-mail/drafts:
+    post:
+      operationId: createMyMailDraft
+      summary: Put a mail into the caller's own Gmail as a draft.
+      description: >-
+        The caller sends it from Gmail (`link` opens it there). A reply
+        (`mailId`) goes to the recipients of the mail it answers: who sent
+        it, and with `replyAll` everyone else it went to, never the caller,
+        never taken from the text, so a draft an assistant wrote, or a mail it
+        read, cannot add one; it is written with the grant the mail is read
+        with, in the same mailbox. A new mail goes to `to` and `cc` with
+        `subject`. Only a person asks for it, never an assistant's account
+        (403). 409 until the caller grants drafts (the access
+        personalMailDrafts); at most 60 an hour per
+        person (429). Audited as my_mail.draft_created with the recipients'
+        count and domains, never the text.
+      tags: [my-mail]
+      x-permission: signed-in person, with drafts on
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MyMailOutgoing"
+      responses:
+        "201":
+          description: The draft, in the caller's Gmail.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyMailComposed"
+        default:
+          $ref: "#/components/responses/Problem"
+  /my-mail/labels:
+    post:
+      operationId: changeMyMailLabels
+      summary: Change the labels of one of the caller's mails, or of a whole thread.
+      description: >-
+        `add` and `remove` name labels: INBOX (removing it archives), UNREAD,
+        STARRED, IMPORTANT, or one of the mailbox's own labels, by name
+        without case; never trash, spam, sent or drafts, so nothing is
+        deleted. Through `account`, the caller's first Google account that
+        lets Aiyori organize mail (the access personalMailModify) without it.
+        Only a person
+        changes their own mail (403 for an assistant's account); 409 until
+        the caller grants it. Audited as my_mail.labels_changed with the
+        mail and the labels' count.
+      tags: [my-mail]
+      x-permission: signed-in person, with organizing mail on
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MyMailLabelChange"
+      responses:
+        "200":
+          description: The labels are changed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyMailLabeled"
+        default:
+          $ref: "#/components/responses/Problem"
+  /my-mail/messages/{mailId}/attachments/{attachmentId}:
+    parameters:
+      - name: mailId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: "^[A-Za-z0-9]{1,64}$"
+      - name: attachmentId
+        in: path
+        required: true
+        schema:
+          type: string
+          maxLength: 1024
+          pattern: "^[A-Za-z0-9_-]+$"
+    get:
+      operationId: readMyMailAttachment
+      summary: Read the text of a file of one of the caller's own mails.
+      description: >-
+        A text, PDF or Office file of at most 20 MiB (the mail's
+        attachments name them), read as Drive's files are, its text at most
+        200,000 characters (`cut`). 422 for another type or a larger file,
+        404 for an attachment the mail does not have. `account` as for
+        searchMyMail.
+      tags: [my-mail]
+      x-permission: signed-in, with personal mail on
+      parameters:
+        - $ref: "#/components/parameters/GoogleAccount"
+      responses:
+        "200":
+          description: The file's text.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyMailAttachmentText"
+        default:
+          $ref: "#/components/responses/Problem"
+  /my-mail/threads/{threadId}:
+    parameters:
+      - name: threadId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: "^[A-Za-z0-9]{1,64}$"
+    get:
+      operationId: readMyMailThread
+      summary: Read one of the caller's own mail threads.
+      description: >-
+        Its mails, oldest first, at most the newest 50, each with its text;
+        the texts together at most 100,000 characters (a mail's `cut` says
+        its text was cut). 404 for a thread the mailbox (`account`, as for
+        searchMyMail) does not hold.
+      tags: [my-mail]
+      x-permission: signed-in, with personal mail on
+      parameters:
+        - $ref: "#/components/parameters/GoogleAccount"
+      responses:
+        "200":
+          description: The thread's mails.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyMailThread"
+        default:
+          $ref: "#/components/responses/Problem"
+components:
+  parameters:
+    CalendarFrom:
+      name: from
+      in: query
+      required: true
+      schema:
+        type: string
+        format: date-time
+    CalendarTo:
+      name: to
+      in: query
+      required: true
+      description: After from, at most 31 days later.
+      schema:
+        type: string
+        format: date-time
+    GoogleAccount:
+      name: account
+      in: query
+      description: The address of one of the caller's connected Google accounts; their first that grants the operation when absent.
+      schema:
+        type: string
+        maxLength: 320
+    DriveFileId:
+      name: fileId
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: "^[A-Za-z0-9_-]{1,200}$"
+  schemas:
+    MyMailOutgoing:
+      type: object
+      additionalProperties: false
+      required: [text]
+      description: A reply (mailId, without to, cc and subject) or a new mail (to and subject).
+      properties:
+        mailId:
+          type: string
+          pattern: "^[A-Za-z0-9]{1,64}$"
+          description: The mail it answers; its recipients and subject come from that mail, in its thread.
+        replyAll:
+          type: boolean
+          description: With mailId, answer everyone the mail went to as well; false when absent.
+        to:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+            format: email
+        cc:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+            format: email
+        subject:
+          type: string
+          maxLength: 998
+        text:
+          type: string
+          minLength: 1
+          maxLength: 20000
+          description: The text, plain.
+        account:
+          type: string
+          maxLength: 320
+          description: The mailbox, one of the caller's connected Google accounts; their first that grants it when absent.
+    MyMailComposed:
+      type: object
+      additionalProperties: false
+      required: [id, to, subject, link, account]
+      properties:
+        id:
+          type: string
+          description: The draft's id in Gmail, or the sent mail's.
+        threadId:
+          type: string
+        to:
+          type: array
+          items:
+            $ref: "#/components/schemas/MyMailParty"
+        cc:
+          type: array
+          items:
+            $ref: "#/components/schemas/MyMailParty"
+        subject:
+          type: string
+        link:
+          type: string
+          description: Opens the draft in Gmail's composer, or the sent mail, in the caller's account.
+        account:
+          type: string
+          description: The mailbox it is in.
+    MyMailLabelChange:
+      type: object
+      additionalProperties: false
+      description: One of mailId and threadId, and at least one label to add or remove.
+      properties:
+        mailId:
+          type: string
+          pattern: "^[A-Za-z0-9]{1,64}$"
+        threadId:
+          type: string
+          pattern: "^[A-Za-z0-9]{1,64}$"
+        add:
+          type: array
+          maxItems: 10
+          items:
+            type: string
+            maxLength: 225
+        remove:
+          type: array
+          maxItems: 10
+          items:
+            type: string
+            maxLength: 225
+        account:
+          type: string
+          maxLength: 320
+    MyMailLabeled:
+      type: object
+      additionalProperties: false
+      required: [account, link]
+      properties:
+        account:
+          type: string
+        link:
+          type: string
+          description: Opens the mail or thread in Gmail.
+    CalendarEventRequest:
+      type: object
+      additionalProperties: false
+      description: What an event sets; a new one needs title, start and end.
+      properties:
+        account:
+          type: string
+          maxLength: 320
+          description: One of the caller's connected Google accounts; their first that lets Aiyori change events when absent.
+        calendarId:
+          type: string
+          maxLength: 1024
+          description: One of the caller's own calendars; their primary when absent.
+        title:
+          type: string
+          maxLength: 1024
+        description:
+          type: string
+          maxLength: 8192
+        location:
+          type: string
+          maxLength: 1024
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+          description: After start; for a whole day's event a time on the day after its last.
+        allDay:
+          type: boolean
+          description: A whole day's event, on the dates of start and end.
+        attendees:
+          type: array
+          maxItems: 50
+          description: Every attendee's address besides the caller, replacing those it had.
+          items:
+            type: string
+            format: email
+        notifyAttendees:
+          type: boolean
+          description: Send Google's invitation or update to the attendees; false when absent.
+    CalendarEventWritten:
+      type: object
+      additionalProperties: false
+      required: [account, event]
+      properties:
+        account:
+          type: string
+          description: The caller's Google account it is in.
+        event:
+          $ref: "#/components/schemas/CalendarEvent"
+    DriveFileRequest:
+      type: object
+      additionalProperties: false
+      required: [name, kind]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        kind:
+          type: string
+          enum: [document, spreadsheet, presentation, folder, text]
+        text:
+          type: string
+          maxLength: 1000000
+          description: A document's or a text file's text, a spreadsheet's CSV; none for a presentation or a folder.
+        formulas:
+          type: boolean
+          description: A spreadsheet's cells entered as a person types them, so a formula (starting with =) runs; false when absent, which enters every cell as text as it is.
+        parentId:
+          type: string
+          pattern: "^[A-Za-z0-9_-]{1,200}$"
+          description: The folder it goes into; My Drive when absent.
+        account:
+          type: string
+          maxLength: 320
+          description: One of the caller's connected Google accounts; their first that lets Aiyori change Drive files when absent.
+    DriveFileChange:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        parentId:
+          type: string
+          pattern: "^[A-Za-z0-9_-]{1,200}$"
+          description: The folder to move it into.
+        text:
+          type: string
+          maxLength: 1000000
+          description: Its new content, replacing all of it; a Google document's or a text file's, never a spreadsheet's (edit that with documents/{fileId}/edits).
+        account:
+          type: string
+          maxLength: 320
+    DriveFileWritten:
+      type: object
+      additionalProperties: false
+      required: [account, file]
+      properties:
+        account:
+          type: string
+        file:
+          $ref: "#/components/schemas/DriveFile"
+    DocumentKind:
+      type: string
+      enum: [document, spreadsheet, presentation]
+    DocumentStructure:
+      type: object
+      additionalProperties: false
+      required: [account, kind, title, link, cut]
+      properties:
+        account:
+          type: string
+        kind:
+          $ref: "#/components/schemas/DocumentKind"
+        title:
+          type: string
+        link:
+          type: string
+        cut:
+          type: boolean
+          description: Not all of it is given (200,000 characters, 10,000 cells).
+        blocks:
+          type: array
+          description: A document's paragraphs and tables, in order.
+          items:
+            type: object
+            additionalProperties: false
+            required: [start, end, text, table]
+            properties:
+              start:
+                type: integer
+              end:
+                type: integer
+              style:
+                type: string
+                description: The paragraph style (NORMAL_TEXT, TITLE, HEADING_1 …).
+              table:
+                type: boolean
+              text:
+                type: string
+        end:
+          type: integer
+          description: A document's index after its last character.
+        sheets:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, title, rows, columns]
+            properties:
+              id:
+                type: integer
+              title:
+                type: string
+              rows:
+                type: integer
+              columns:
+                type: integer
+        ranges:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [range, values]
+            properties:
+              range:
+                type: string
+              values:
+                type: array
+                items:
+                  type: array
+                  items:
+                    type: string
+        slides:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, elements]
+            properties:
+              id:
+                type: string
+              elements:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [id, kind, text]
+                  properties:
+                    id:
+                      type: string
+                    kind:
+                      type: string
+                    text:
+                      type: string
+    DocumentEditRequest:
+      type: object
+      additionalProperties: false
+      required: [kind, edits]
+      properties:
+        kind:
+          $ref: "#/components/schemas/DocumentKind"
+        account:
+          type: string
+          maxLength: 320
+        formulas:
+          type: boolean
+          description: A spreadsheet's values entered as a person types them, so a formula (starting with =) runs; false when absent, which enters every value as it is.
+        edits:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/DocumentEditStep"
+    DocumentEditStep:
+      type: object
+      additionalProperties: false
+      required: [op]
+      description: >-
+        One edit. A document: insert (text at index, the end without it),
+        replace (find with text), delete (start to end), style (the
+        paragraphs from start to end to style). A spreadsheet: set (values
+        into range), append (values as rows after the table in range), clear
+        (range), addSheet (title). A presentation: replace (find with text),
+        setText (objectId's text), delete (objectId), addSlide (title and
+        text).
+      properties:
+        op:
+          type: string
+          enum: [insert, replace, delete, style, set, append, clear, addSheet, setText, addSlide]
+        index:
+          type: integer
+          minimum: 1
+        start:
+          type: integer
+          minimum: 1
+        end:
+          type: integer
+          minimum: 1
+        text:
+          type: string
+          maxLength: 100000
+        find:
+          type: string
+          maxLength: 1000
+        matchCase:
+          type: boolean
+        style:
+          type: string
+          enum: [NORMAL_TEXT, TITLE, SUBTITLE, HEADING_1, HEADING_2, HEADING_3, HEADING_4]
+        range:
+          type: string
+          maxLength: 200
+        values:
+          type: array
+          maxItems: 1000
+          items:
+            type: array
+            maxItems: 200
+            items:
+              type: string
+        title:
+          type: string
+          maxLength: 1000
+        objectId:
+          type: string
+          maxLength: 100
+    DocumentEdited:
+      type: object
+      additionalProperties: false
+      required: [account, link, edits]
+      properties:
+        account:
+          type: string
+        link:
+          type: string
+        edits:
+          type: integer
+    MyMailConnection:
+      type: object
+      additionalProperties: false
+      required: [connected, drafts]
+      properties:
+        connected:
+          type: boolean
+          description: The caller's own mail is read.
+        drafts:
+          type: boolean
+          description: >-
+            With connected, the caller may also put a reply to one of their
+            mails into their Gmail as a draft (createMyMailDraft).
+    MyMailParty:
+      type: object
+      additionalProperties: false
+      required: [email]
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+    MyMail:
+      type: object
+      additionalProperties: false
+      required: [id, threadId, from, to, subject, link]
+      description: A mail of the caller's mailbox, read from Gmail for this answer; Aiyori keeps no copy.
+      properties:
+        id:
+          type: string
+        threadId:
+          type: string
+        from:
+          $ref: "#/components/schemas/MyMailParty"
+        to:
+          type: array
+          items:
+            $ref: "#/components/schemas/MyMailParty"
+        cc:
+          type: array
+          items:
+            $ref: "#/components/schemas/MyMailParty"
+        subject:
+          type: string
+        date:
+          type: string
+          format: date-time
+        snippet:
+          type: string
+        link:
+          type: string
+          description: Opens the mail in Gmail, in the caller's account.
+        attachments:
+          type: array
+          items:
+            $ref: "#/components/schemas/MyMailAttachment"
+    MyMailAttachment:
+      type: object
+      additionalProperties: false
+      required: [id, name, type, size]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        type:
+          type: string
+          description: Its media type.
+        size:
+          type: integer
+          format: int64
+    MyMailAttachmentText:
+      type: object
+      additionalProperties: false
+      required: [attachment, text, cut]
+      properties:
+        account:
+          type: string
+          description: The mailbox read.
+        attachment:
+          $ref: "#/components/schemas/MyMailAttachment"
+        text:
+          type: string
+        cut:
+          type: boolean
+    MyMailThread:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MyMailText"
+        nextCursor:
+          type: string
+          description: Absent after the last page.
+    MyMailList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        account:
+          type: string
+          description: The mailbox searched.
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MyMail"
+        nextCursor:
+          type: string
+          description: Absent after the last page.
+    MyMailText:
+      type: object
+      additionalProperties: false
+      required: [mail, text, cut]
+      properties:
+        account:
+          type: string
+          description: The mailbox read.
+        mail:
+          $ref: "#/components/schemas/MyMail"
+        text:
+          type: string
+        cut:
+          type: boolean
+    DriveConnection:
+      type: object
+      additionalProperties: false
+      required: [connected]
+      properties:
+        connected:
+          type: boolean
+          description: One of the caller's Google accounts holds Drive.
+    DriveFile:
+      type: object
+      additionalProperties: false
+      required: [id, name, mimeType, link, modifiedAt, sharedDrive]
+      description: A file in Google Drive as its card shows it.
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        mimeType:
+          type: string
+        link:
+          type: string
+          description: Where the file opens in Google Drive.
+        iconLink:
+          type: string
+          description: Google's icon of the file's type.
+        owner:
+          type: string
+        modifiedAt:
+          type: string
+          format: date-time
+        sharedDrive:
+          type: boolean
+          description: The file is in a shared drive.
+    DriveFileList:
+      type: object
+      additionalProperties: false
+      required: [account, items]
+      properties:
+        account:
+          type: string
+          description: The caller's Google account searched.
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DriveFile"
+        nextCursor:
+          type: string
+          description: Absent after the last page.
+    DriveFileText:
+      type: object
+      additionalProperties: false
+      required: [account, file, text, cut]
+      properties:
+        account:
+          type: string
+          description: The caller's Google account read.
+        file:
+          $ref: "#/components/schemas/DriveFile"
+        text:
+          type: string
+        cut:
+          type: boolean
+          description: The text was cut at 200,000 characters.
+    CalendarFreeBusy:
+      type: object
+      additionalProperties: false
+      required: [calendars]
+      properties:
+        account:
+          type: string
+          description: The caller's Google account read.
+        timeZone:
+          type: string
+          description: The IANA time zone of the person's primary calendar.
+        calendars:
+          type: array
+          items:
+            $ref: "#/components/schemas/CalendarBusy"
+    CalendarBusy:
+      type: object
+      additionalProperties: false
+      required: [id, name, primary, busy]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        primary:
+          type: boolean
+        busy:
+          type: array
+          items:
+            $ref: "#/components/schemas/CalendarTimeRange"
+    CalendarTimeRange:
+      type: object
+      additionalProperties: false
+      required: [start, end]
+      properties:
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+    CalendarEventList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        account:
+          type: string
+          description: The caller's Google account read.
+        timeZone:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CalendarEvent"
+        nextCursor:
+          type: string
+          description: Absent after the last page.
+    CalendarEvent:
+      type: object
+      additionalProperties: false
+      required: [id, calendarId, title, start, end, allDay, free, attendees]
+      properties:
+        id:
+          type: string
+          description: Its id, which a change names.
+        link:
+          type: string
+          description: Where it opens in Google Calendar.
+        calendarId:
+          type: string
+        title:
+          type: string
+        location:
+          type: string
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+        allDay:
+          type: boolean
+        free:
+          type: boolean
+          description: The event does not block the time.
+        response:
+          type: string
+          description: The person's own answer to the invitation (accepted, declined, tentative, needsAction).
+        attendees:
+          type: array
+          description: The other attendees' names, or addresses where they have none.
+          items:
+            type: string
+x-audit-actions:
+  my_mail.searched: an API key searched its owner's own mail (details.found, how many mails; never the query or the mails).
+  my_mail.read: an API key read one of its owner's own mails, a thread or a mail's file (details.mailId, details.threadId or details.attachment, the file's name; never content).
+  my_mail.draft_created: a person, or their assistant with their yes, put a mail into their own Gmail as a draft, which they send there (details.reply, whether it answers a mail; details.recipients, their count; details.domains, the recipients' domains; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never the text).
+  my_mail.sent: a person, or their assistant with their yes, sent a mail from their own Gmail (details.mailId; details.reply; details.recipients; details.domains; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never the text).
+  my_mail.labels_changed: a person, or their assistant with their yes, changed the labels of one of their mails or threads (details.mailId or details.threadId; details.added and details.removed, the labels' counts; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes).
+  calendar_event.created: a person, or their assistant with their yes, created an event in their own calendar (details.event; details.attendees, their count; details.notified; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never its content).
+  calendar_event.updated: the same, changed an event.
+  calendar_event.deleted: the same, deleted an event.
+  drive_file.created: a person, or their assistant with their yes, created a file in their Google Drive (details.file; details.kind; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never its name or text).
+  drive_file.updated: the same, renamed, moved or rewrote a file (details.renamed, details.moved, details.content).
+  document.edited: a person, or their assistant with their yes, edited a Google document, spreadsheet or presentation (details.file; details.kind; details.edits, their count; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never their text).

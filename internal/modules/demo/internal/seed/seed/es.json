@@ -1,0 +1,42 @@
+{
+  "workspace": "Aiyori Demo",
+  "titles": ["Dirección de producto", "Diseño", "Desarrollo", "Dirección de soporte"],
+  "group": { "handle": "diseno", "name": "Equipo de diseño" },
+  "channels": [
+    {
+      "name": "general",
+      "topic": "Todo para todos. Mencione a @Scout para probar el asistente.",
+      "assistant": true,
+      "thread": [
+        { "author": 0, "text": "¡Bienvenido a la demo! Todo se restablece periódicamente, así que pruebe lo que quiera: escribir, responder, reaccionar, subir archivos, crear canales y asistentes." },
+        { "author": 1, "text": "¡Gracias! ¿Dónde recopilamos las notas de la versión?" },
+        { "author": 2, "text": "En #producto. La hoja de ruta está adjunta al primer hilo de allí." }
+      ]
+    },
+    {
+      "name": "producto",
+      "topic": "Hoja de ruta y versiones.",
+      "assistant": true,
+      "attach": true,
+      "thread": [
+        { "author": 0, "text": "Aquí está la hoja de ruta del próximo trimestre. Por favor, comente en este hilo." },
+        { "author": 3, "text": "Soporte pide primero la exportación: los clientes la mencionan cada semana." },
+        { "author": 2, "text": "La exportación está lista para revisión; puedo mostrarla el jueves." }
+      ]
+    },
+    {
+      "name": "revision-diseno",
+      "topic": "Privado: borradores antes de publicarlos.",
+      "private": true,
+      "thread": [
+        { "author": 1, "text": "La nueva página de inicio de sesión está en revisión. El contraste y el orden del foco cumplen WCAG 2.2 AA." },
+        { "author": 2, "text": "Se ve bien. ¿Podemos mantener primero el botón de la llave de acceso?" }
+      ]
+    }
+  ],
+  "file": { "name": "hoja-de-ruta.md", "text": "# Hoja de ruta\n\n1. Exportación de conversaciones\n2. Recordatorios en el calendario\n3. Un segundo asistente para soporte\n" },
+  "assistant": { "name": "Scout", "instructions": "Usted ayuda a este equipo. Responda brevemente y nombre los mensajes que ha leído." },
+  "skill": "---\nname: meeting-notes\ndescription: Convierte un hilo en un acta breve con decisiones y tareas.\n---\n\n# Acta\n\nIndique primero las decisiones, luego las preguntas abiertas y después cada tarea con su responsable.\n",
+  "hook": "Preguntar antes de reaccionar",
+  "question": "¿puede resumir este canal?"
+}

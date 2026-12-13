@@ -1,0 +1,43 @@
+# PostgreSQL and Redis outside the cluster (examples). The workloads call
+# them by the names their certificates carry, postgres and redis, so each
+# is an ExternalName Service, and each server presents the certificate
+# cert-manager issues for it (certs-postgres, certs-redis) and accepts only
+# client certificates of the internal CA (deploy/OPERATIONS.md, Kubernetes).
+# The db and cache networks reach them at their addresses alone.
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+spec:
+  type: ExternalName
+  externalName: postgres.db.example.internal
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+spec:
+  type: ExternalName
+  externalName: redis.cache.example.internal
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: db-external-egress
+spec:
+  podSelector: { matchLabels: { network.aiyori.io/db: "true" } }
+  policyTypes: [Egress]
+  egress:
+    - to: [{ ipBlock: { cidr: 10.20.0.10/32 } }]
+      ports: [{ port: 5432, protocol: TCP }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: cache-external-egress
+spec:
+  podSelector: { matchLabels: { network.aiyori.io/cache: "true" } }
+  policyTypes: [Egress]
+  egress:
+    - to: [{ ipBlock: { cidr: 10.20.0.11/32 } }]
+      ports: [{ port: 6379, protocol: TCP }]

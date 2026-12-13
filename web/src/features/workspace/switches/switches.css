@@ -1,0 +1,11 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+
+/* A module's parts under its line: indented, at the page's text size and
+ * ink, running to the same trailing edge, so their switches line up with
+ * the modules'. */
+.kill-switch-parts {
+  flex: 1 1 100%;
+  padding-inline-start: var(--di-gap-24);
+  color: var(--di-text);
+  font-size: var(--di-font-size-400);
+}

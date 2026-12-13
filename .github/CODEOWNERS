@@ -1,0 +1,3 @@
+# Every change needs a maintainer's review: the branch protection on
+# main requires code owners.
+* @data-insights-ai/maintainers

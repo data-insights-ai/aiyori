@@ -1,0 +1,281 @@
+# Write and organize
+
+## Write a message
+
+1. Open a channel or a direct message and type in the message field.
+2. Press **Enter** to send. **Shift+Enter** starts a new line. In a list
+   **Enter** starts the next item, and on an empty item it ends the list;
+   in a code block it starts the next line. **Ctrl+Enter** (**Cmd+Enter** on
+   a Mac) sends from anywhere.
+
+The message field is one rounded bar, on a phone and at a desk alike:
+**+** (**Add**), the text, the smiley (**Emoji and GIF**) and, at its
+end, one round button. While there is nothing to send it is a microphone
+(**Dictate**, see [Dictate a message](#dictate-a-message)) or, where
+there is no dictation, a greyed **Send**; as soon as there is text, a
+file or a GIF it is **Send**. The text grows as you write, to
+six lines on a phone and twelve at a desk, then scrolls. On a phone
+**Enter** starts a new line, and **Send** sends; at a desk **Enter**
+does so too if you send with **Ctrl+Enter**. Two new lines leave an
+empty line, and the message shows its lines as the field does. A line
+that starts with `- `, `1. `, `# `, `> ` or `---` turns into a list,
+a heading, a quote or a rule as you type it.
+
+**+** only adds to the message: **Attach files**, **Send later…**,
+**Priority…** and **Revise with assistant…**. What you choose shows as a
+chip above the text, with **×** to remove it.
+
+To format, select text: a bar appears over it with **Bold**, **Italic**,
+**Strikethrough**, **Link**, **Code**, **Quote**, the lists and **Code
+block**. On a phone it stands at the top edge of the field, clear of the
+phone's own menu. With a keyboard, **Alt+F10** moves into the bar, the
+arrow keys move along it and **Escape** goes back to the text.
+**Ctrl+B**, **Ctrl+I**, **Ctrl+Shift+X** and **Ctrl+E** (on a Mac **⌘**)
+format too. **Ctrl+Shift+U** adds a link; **Ctrl+K** does so for selected
+text and otherwise opens **Jump to**.
+
+The text shows its formatting as you write. You can also type it in
+**Markdown**, and it turns into that format at once: `**bold**`,
+`*italic*` or `_italic_`, `~~strikethrough~~`, `` `code` `` and
+`[text](https://…)` for a link; at the start of a line `# ` to `### `
+for a heading, `- ` or `1. ` for a list, `[ ] ` for a task, `> ` for
+a quote, three backticks for a code block and `---` for a rule. Pasted
+Markdown, tables too, keeps its structure, and an address pasted over
+selected text links it. A table copied from a terminal, drawn with box
+lines (as Claude Code prints one) or with `+---+` borders, becomes a
+table; **Ctrl+Z** gives back the text as you pasted it. To send with
+**Ctrl+Enter** instead, change **Send with** under **Settings →
+Preferences**.
+
+To mention someone, type `@` and their name. They get a notification. A
+group handle such as `@backend` reaches all its members. `@here` reaches
+everyone present, `@channel` everyone in the channel, if the workspace
+allows it.
+
+## Dictate a message
+
+Press the microphone (**Dictate**) in an empty message field and speak;
+press it again, press **Escape** or leave the field to stop. The words
+go in where the cursor is. How they are written down, your admin
+chooses:
+
+- **In your browser.** The words appear as you speak, first as a guess,
+  then corrected. Your browser's speech recognition does this, in the
+  language Aiyori shows: Chrome sends the audio to Google, Edge to
+  Microsoft and Safari to Apple. Firefox has no speech recognition, so it
+  shows no microphone. Sending while it listens stops it and sends the
+  corrected words only, without a guess still on screen.
+- **By a service.** The field shows **Recording** and the time; after
+  you stop, Aiyori sends the recording to the speech-to-text service your
+  admin set up and puts its text in. The microphone's tooltip names the
+  service. A recording can be up to two minutes long and then stops by
+  itself. Sending while it records stops it and puts the text in instead;
+  you then send the message. Guests have no microphone here, as the
+  organization pays for the service.
+
+The first time, the browser asks whether Aiyori may use the microphone.
+An end-to-end encrypted channel never offers dictation: the words would
+leave your device. Where there is no microphone, the button is a greyed
+**Send** until there is something to send.
+
+## Mark a message important or urgent
+
+1. Under **+**, choose **Priority…**.
+2. Choose **Important** or **Urgent**. Under **Acknowledgement**, choose
+   **Request acknowledgement** if readers should confirm it.
+
+The priority shows as a chip above the text and as a dot on **+**;
+its **×** (**Remove the priority**) drops it. Replies in a thread take
+no priority.
+
+The message shows its label, and its notifications name it first. If it
+asks for acknowledgement, the others in the channel see **Acknowledge**
+and who acknowledged. Pressed again, it takes yours back.
+
+## Attach files
+
+1. Drop or paste the files on the message field, or choose **Attach
+   files** under **+**.
+2. Wait until each file shows **ready**, then send.
+
+An image in a message opens large when you select it. A PDF opens in
+Aiyori's viewer, page by page and with zoom, also in an encrypted
+channel. **Download**, in the viewer or beside the file, saves it.
+
+**Files** in the conversation menu, or the paperclip in the channel's
+header, lists the channel's files. There you search, filter, sort,
+open and download them, or show the message each came with.
+
+## Reply in a thread
+
+1. Point at the message, or touch and hold it on a phone, and choose
+   **Reply in thread**. On a phone you can also swipe the message to the
+   right.
+2. Write your reply. Tick **Also send to …** to show it in the channel
+   too.
+
+**Threads** in the sidebar lists the threads you started, replied in,
+were mentioned in or follow; the filter button at the top shows only
+those with new replies.
+
+- To follow a thread, choose **Follow** at its top, or **Follow thread**
+  in its first message's **More actions**.
+- To stop, press **Following**, or choose **Unfollow thread** in a
+  row's **Options** in the list or in **More actions**. A new reply of yours or a new mention
+  follows it again.
+
+To make the thread wider, drag the line between channel and thread, or
+focus it and use the arrow keys. This device remembers the width.
+
+## React, save and pin
+
+Point at a message. Its bar shows the three emoji you used last, **Add a
+reaction**, **Reply in thread** and **More actions**. On a phone, touch
+and hold the message: a sheet opens with the emoji and every action.
+With VoiceOver or a keyboard, choose the message's **Message actions**
+button. **More actions** holds the rest:
+
+- **Reply with quote** and **Forward…**
+- **Mark unread from here** and **Remind** (see
+  [Reminders](later.md#set-a-reminder))
+- **Save for later**: adds it to **Saved**, which only you see.
+- **Pin to the channel**: everyone sees it under **Pinned messages** in
+  the conversation menu, which opens from the name at the top.
+- **Copy text** and **Copy link**
+- **Edit** and **Delete** for your own messages
+
+## Edit or delete a message
+
+1. Open the message's **More actions** and choose **Edit** or **Delete**.
+2. For an edit, change the text and choose **Save**. The message shows
+   **(edited)**.
+
+The workspace decides how long after posting you may edit or delete. A
+deleted message shows as **This message was deleted.**
+
+## Emoji and GIFs
+
+- Type `:` and two letters of an emoji's name, such as `:tad`, and pick
+  it from the list. Or write the whole name, such as `:tada:` or `:+1:`.
+  The names are those Mattermost and Slack use. `:)`, `;)`, `:D` and
+  `<3` show as emoji too.
+- Write a custom emoji as `:name:`. **Settings → Custom emoji** lists
+  them and, if the workspace allows, adds new ones.
+- The smiley (**Emoji and GIF**) opens a picker with the tabs **Emoji**
+  and **GIF**. It opens on the tab you used last. An emoji goes into the
+  text. A GIF shows above the text until you choose **Send**, with or
+  without text; its **×** takes it out again. A second GIF replaces the
+  first. An email reply takes no GIF.
+- Type `/gif` and a word to find a GIF for your message.
+- Type `/` to see every command you can use.
+
+GIFs work only if an admin turned GIF search on.
+
+## Start a video call
+
+Type `/meet` and a title if you like, such as `/meet Weekly`, and
+send it. Aiyori creates a Google Meet call in your name and posts a card
+with its title and link, in the thread if you write in one. Everyone who
+reads the conversation can join.
+
+The first time, Aiyori asks you to connect a Google account: choose
+**Connect Google Meet** and sign in at Google. Back in Aiyori, choose
+**Start the call**. Calls are created in your first Google account under
+**Settings → Connectors**. Aiyori may only create calls in your account
+and see those it created.
+
+To disconnect, go to **Settings → Connectors** and choose
+**Disconnect** beside the account. Aiyori's access is revoked at Google;
+the calls already posted stay. Your accounts also go when your Aiyori
+account is disabled or deleted.
+
+The command is there once an admin has set up Google Meet.
+
+## Link a group to a channel
+
+1. Open the channel, choose **Details**, then **Members**.
+2. Under **Linked groups**, pick the **Group** and choose **Link group**.
+
+The group's members join the channel now. Who joins the group later
+joins the channel. Who leaves the group leaves the channel, unless they
+were added by hand or are in another linked group. Removing someone by
+hand, or leaving, keeps them out until they join a linked group again, a
+group is linked anew, or someone adds them.
+
+The members list shows **through @group** beside those who came through
+a group. Each join and leave shows in the person's notifications.
+
+Channel owners and admins link and unlink groups:
+
+- Admins link any group.
+- Owners of a public channel link any group.
+- Owners of a private channel link only a group they created that no
+  identity provider manages.
+
+A guest never joins through a group. A channel cannot be made private
+while it has a link its owner could not make in a private channel;
+remove that link first. More in
+[ADR 0014](../../adr/0014-user-groups.md).
+
+## Make an announcement channel
+
+In an announcement channel only a few post, and everyone else reads:
+company news, releases, HR notices.
+
+1. Open the channel, choose **Details**, then **About**.
+2. Under **Posting**, choose **Edit**, set **Who can post** to **Owners,
+   admins and posters (announcement channel)** and choose **Save**.
+3. Under **Posters**, choose **Add posters** and pick people, groups,
+   assistants or service accounts.
+
+The channel's owners and the workspace's admins always post. Everyone
+else is a reader: instead of the message field they see **Only posters
+can write in this channel.** Under **Posting** you choose what readers
+may still do:
+
+- **Readers can react**: on by default.
+- **Readers can reply in threads**: on by default. A reply stays in its
+  thread; a reader never sends it to the channel too.
+
+Readers always acknowledge a message that asks for it, and answer the
+buttons and forms a poster sends them.
+
+Who counts as a poster:
+
+- A group's members post while they are in the group, also a group
+  synced from Google Workspace or your identity provider.
+- A guest posts only when named as a poster, never through a group.
+- An assistant answers, runs tasks and event rules in the channel only
+  when named as a poster.
+- An API key, an integration, an incoming webhook, a slash command's
+  answer, a shared channel's other side and a meeting's transcript post
+  as their account, so only when that account is a poster.
+
+The rule holds for everything that adds to the channel: messages,
+replies sent to the channel too, edits, quotes and forwards into it,
+pins, files, drafts, scheduled messages (checked again when they are
+sent) and calls' cards, also in an
+end-to-end encrypted channel. Messages brought in by an import
+keep their authors, whoever posts now. Changing the mode, the readers'
+rights or the posters is recorded in the audit log.
+
+## Turn off link previews in a channel
+
+Aiyori shows the title and description of the pages a message links to.
+A channel's owners and the workspace's admins can stop this for the
+channel:
+
+1. Open the channel, choose **Details**, then **About**.
+2. Under **Link previews**, choose **Edit**, clear **Previews of new
+   links** and choose **Save**.
+
+From then on, links posted in the channel get no preview, and no
+outside site is asked about them. Previews already shown stay. Turning
+it on again fetches nothing for links posted while it was off, and a
+message posted or edited while it was off gets none later, not even for
+a link an edit adds. When the
+workspace has turned previews off, a channel cannot turn them on. An
+end-to-end encrypted channel never gets previews. When the channel is
+shared with another organization, their server honours the switch for
+messages from here if it runs Aiyori 0.2.0 or later; an older or
+modified server may still fetch previews of them.

@@ -1,0 +1,8 @@
+# Exceptions of the source scans (make vulns, run by make lint and so by
+# the release): a known vulnerability that has a fix and would stop the
+# scan, but whose fix cannot be taken yet (docs/explanation/security.md,
+# Supply chain). Every entry names one vulnerability (a GO- id for scan
+# go, a GHSA- id for scan web) in one package version, the reason and a
+# date at most a month ahead; after it the scan stops again, and
+# internal/checks fails. Remove an entry when the fix is taken.
+ignore: []

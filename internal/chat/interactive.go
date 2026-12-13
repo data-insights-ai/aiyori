@@ -1,0 +1,192 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package chat
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"maps"
+	"slices"
+	"time"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/chat/rich"
+	"github.com/data-insights-ai/aiyori/internal/identity"
+)
+
+// maxAnswerers bounds the people a message names as those who may answer.
+const maxAnswerers = 50
+
+// Interaction is the interactive part of a message: its UI, who may
+// answer and whether it is closed. A message has at most one.
+type Interaction struct {
+	MessageID uuid.UUID
+	UI        rich.UI
+	// People may answer; empty: every member who may post in the channel.
+	People []uuid.UUID
+	// PerPerson: each of them answers once and the sender closes it; else
+	// the first answer closes it.
+	PerPerson bool
+	ClosedAt  *time.Time
+	UpdatedAt time.Time
+	// Wake is set on an assistant's answer: an answer to it opens a new
+	// answer of the assistant in the thread, as the run that showed it was
+	// asked (Service.ShowInteraction).
+	Wake *InteractionWake
+}
+
+// Closed reports whether the interaction takes no more answers.
+func (i Interaction) Closed() bool { return i.ClosedAt != nil }
+
+// InteractionWake is how the run that showed an interaction was asked,
+// for whom and with which of their API keys (AnswerJob.KeyID), which a
+// run it wakes keeps (scopes and payer).
+type InteractionWake struct {
+	Asked Asking
+	For   uuid.UUID
+	KeyID uuid.UUID
+}
+
+// NewInteraction is what a message is posted with to be answered.
+type NewInteraction struct {
+	UI        rich.UI
+	People    []uuid.UUID
+	PerPerson bool
+}
+
+// InteractionChange is what the sender changes: a new UI (nil keeps it)
+// and closing it (one way).
+type InteractionChange struct {
+	UI    *rich.UI
+	Close bool
+}
+
+// InteractionAnswer is one person's answer: the Button's action and the
+// fields' values. Values are personal data: only the sender and the
+// person who answered read them.
+type InteractionAnswer struct {
+	MessageID  uuid.UUID
+	UserID     uuid.UUID
+	Action     string
+	Values     map[string]rich.FieldValue
+	AnsweredAt time.Time
+	// Kept marks an answer that left the chat, with its message or its
+	// erased author, and only a legal hold keeps (records.HeldMessage).
+	Kept bool
+}
+
+// AnswerSummary is what readers see of a message's answers: how many,
+// the newest without its values, and the caller's own.
+type AnswerSummary struct {
+	Count int
+	Last  *InteractionAnswer
+	Mine  *InteractionAnswer
+}
+
+// InteractionView is a message's interaction as the caller sees it.
+type InteractionView struct {
+	Interaction
+	Answers AnswerSummary
+	// CanAnswer: the caller may answer now.
+	CanAnswer bool
+}
+
+// InteractionStore keeps interactions and their answers.
+type InteractionStore interface {
+	InsertInteraction(ctx context.Context, i Interaction) error
+	// InteractionsOf returns the interactions of those of ids that have one.
+	InteractionsOf(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]Interaction, error)
+	// AnswerSummaries sums up the answers of those of ids that have any,
+	// with the caller's own.
+	AnswerSummaries(ctx context.Context, ids []uuid.UUID, caller uuid.UUID) (map[uuid.UUID]AnswerSummary, error)
+	// DeleteInteraction removes a message's interaction and its answers.
+	DeleteInteraction(ctx context.Context, messageID uuid.UUID) error
+}
+
+// Checked returns n with its people deduplicated, after checking it.
+func (n NewInteraction) Checked() (NewInteraction, error) {
+	if err := n.UI.Check(); err != nil {
+		return NewInteraction{}, err
+	}
+	people := slices.Clone(n.People)
+	slices.SortFunc(people, uuid.UUID.Compare)
+	people = slices.Compact(people)
+	if len(people) > maxAnswerers || slices.Contains(people, uuid.UUID{}) {
+		return NewInteraction{}, fmt.Errorf("%w: people: at most %d accounts", ErrInvalidInput, maxAnswerers)
+	}
+	n.People = people
+	return n, nil
+}
+
+// May reports whether userID is one of those who may answer. An
+// assistant's form wakes it with the scopes and payer of the person who
+// asked it, so only that person answers it: anyone else would act with
+// their rights.
+func (i Interaction) May(userID uuid.UUID) bool {
+	if i.Wake != nil {
+		return userID == i.Wake.For
+	}
+	return len(i.People) == 0 || slices.Contains(i.People, userID)
+}
+
+// InteractionEvent tells readers that a message's interaction changed.
+func InteractionEvent(t EventType, m Message, userID uuid.UUID) Event {
+	ev := MessageEvent(t, m)
+	ev.UserID = userID
+	return ev
+}
+
+// withInteractions adds their interactions to listed messages that are
+// not deleted, as the caller sees them.
+func (s *Service) withInteractions(ctx context.Context, c Channel, views []MessageView) error {
+	var ids []uuid.UUID
+	for _, v := range views {
+		if !v.Deleted() {
+			ids = append(ids, v.ID)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	found, err := s.store.InteractionsOf(ctx, ids)
+	if err != nil || len(found) == 0 {
+		return err
+	}
+	var caller uuid.UUID
+	if p, err := identity.PrincipalFrom(ctx); err == nil {
+		caller = p.UserID
+	}
+	summaries, err := s.store.AnswerSummaries(ctx, slices.Collect(maps.Keys(found)), caller)
+	if err != nil {
+		return err
+	}
+	member, err := s.postsIn(ctx, c, caller)
+	if err != nil {
+		return err
+	}
+	for n := range views {
+		i, ok := found[views[n].ID]
+		if !ok {
+			continue
+		}
+		sum := summaries[i.MessageID]
+		views[n].Interaction = &InteractionView{
+			Interaction: i, Answers: sum,
+			CanAnswer: member && !i.Closed() && i.May(caller) && sum.Mine == nil,
+		}
+	}
+	return nil
+}
+
+// postsIn reports whether userID is a member of the writable channel c.
+func (s *Service) postsIn(ctx context.Context, c Channel, userID uuid.UUID) (bool, error) {
+	if Writable(c) != nil || userID == (uuid.UUID{}) {
+		return false, nil
+	}
+	_, err := s.store.Member(ctx, c.ID, userID)
+	if errors.Is(err, ErrNotFound) {
+		return false, nil
+	}
+	return err == nil, err
+}

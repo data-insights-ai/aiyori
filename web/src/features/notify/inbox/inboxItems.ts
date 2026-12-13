@@ -1,0 +1,184 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+
+import { api } from '../../../api/client';
+import { fail } from '../../../api/problem';
+import { type Channel, chatKeys, useMyChannels } from '../../chat';
+import { type FollowedThread, useMyThreads } from '../../chat/threads';
+import {
+  type Inbox,
+  type Notification,
+  notifyKeys,
+  placeOf,
+  useConversationName,
+  useDescribe,
+  useInbox,
+  useNotificationSettings,
+} from '..';
+
+/** What an item of the inbox is about. */
+export type Kind =
+  | 'mention'
+  | 'direct'
+  | 'thread'
+  | 'reminder'
+  | 'assistant'
+  | 'actionItem'
+  | 'channel'
+  | 'membership';
+
+/** The kind of a notification besides a mention, by its source: a reminder,
+ * an action item, a change of a membership through a linked group, and news
+ * of an assistant for any other. */
+function kindOf(n: Notification): Kind {
+  if (n.source === 'reminder' || n.source === 'actionItem') return n.source;
+  return n.source.startsWith('group') ? 'membership' : 'assistant';
+}
+
+/** How an item is done: its notification read, or its conversation or
+ * thread read up to the newest message. */
+type Done =
+  { notification: string } | { channelId: string } | { channelId: string; threadRootId: string };
+
+/** One thing that needs the person, the newest first in the inbox. */
+export interface Item {
+  key: string;
+  kind: Kind;
+  at: string;
+  title: string;
+  where?: string;
+  count?: number;
+  place: ReturnType<typeof placeOf>;
+  done: Done;
+}
+
+/** The inbox as one list of items, newest first. Its unread conversations
+ * and threads come from chat's lists, which follow their positions (ADR
+ * 0032), and not from the inbox's answer, which every new message would
+ * make stale. */
+export function useInboxItems(me: string): (inbox: Inbox) => Item[] {
+  const { t } = useTranslation();
+  const describe = useDescribe(me);
+  const name = useConversationName(me);
+  const fromNotification = (kind: Kind) => (n: Notification) => {
+    const { title, detail } = describe(n);
+    const item: Item = {
+      key: n.id,
+      kind,
+      at: n.createdAt,
+      title,
+      place: placeOf(n),
+      done: { notification: n.id },
+    };
+    if (detail) item.where = detail;
+    return item;
+  };
+  const unread = useUnreadConversations();
+  const threads = useMyThreads(true).data?.pages[0]?.items ?? [];
+  const fromConversation = (c: Channel): Item => ({
+    key: c.id,
+    kind: c.kind === 'direct' ? 'direct' : 'channel',
+    at: c.lastActivityAt ?? c.createdAt,
+    title: name(c.id),
+    ...countOf(c),
+    place: placeOf({ channelId: c.id }),
+    done: { channelId: c.id },
+  });
+  return (inbox) =>
+    [
+      ...inbox.mentions.map(fromNotification('mention')),
+      ...inbox.notifications.map((n) => fromNotification(kindOf(n))(n)),
+      ...unread.map(fromConversation),
+      ...threads.map((th: FollowedThread): Item => {
+        const { channelId, id: threadRootId } = th.root;
+        return {
+          key: threadRootId,
+          kind: 'thread',
+          at: th.root.lastReplyAt ?? th.root.createdAt,
+          title: t('inbox.threadIn', { where: name(channelId) }),
+          count: th.unreadCount,
+          place: placeOf({ channelId, threadRootId }),
+          done: { channelId, threadRootId },
+        };
+      }),
+    ].sort((a, b) => b.at.localeCompare(a.at));
+}
+
+/** The id of the newest message of a conversation or a thread. */
+async function newest(done: { channelId: string; threadRootId?: string }) {
+  const { data, error, response } = done.threadRootId
+    ? await api.GET('/messages/{messageId}/replies', {
+        params: { path: { messageId: done.threadRootId }, query: { limit: 1 } },
+      })
+    : await api.GET('/channels/{channelId}/messages', {
+        params: { path: { channelId: done.channelId }, query: { limit: 1 } },
+      });
+  if (error) fail(error, response);
+  return data.items[0]?.id;
+}
+
+/** Marks items done: a notification read; a conversation or a thread read
+ * up to its newest message, and its notifications with it. */
+export function useMarkDone() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (items: Item[]) => {
+      for (const { done } of items) {
+        if ('notification' in done) {
+          const { error, response } = await api.POST('/notifications/{notificationId}/read', {
+            params: { path: { notificationId: done.notification } },
+          });
+          if (error) fail(error, response);
+          continue;
+        }
+        const id = await newest(done);
+        if (!id) continue;
+        const { error, response } =
+          'threadRootId' in done
+            ? await api.POST('/messages/{messageId}/read', {
+                params: { path: { messageId: done.threadRootId } },
+                body: { messageId: id },
+              })
+            : await api.POST('/channels/{channelId}/read', {
+                params: { path: { channelId: done.channelId } },
+                body: { messageId: id },
+              });
+        if (error) fail(error, response);
+        const read = await api.POST('/notifications/read', { body: done });
+        if (read.error) fail(read.error, read.response);
+      }
+    },
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: notifyKeys.all }),
+        queryClient.invalidateQueries({ queryKey: chatKeys.mine }),
+        queryClient.invalidateQueries({ queryKey: chatKeys.threads }),
+      ]),
+  });
+}
+
+/** How many items Activity lists under All: the count its tab shows, from
+ * the same list as the page, so the two never differ. */
+export function useActivityCount(me: string): number {
+  const inbox = useInbox();
+  const itemsOf = useInboxItems(me);
+  return inbox.data ? itemsOf(inbox.data).length : 0;
+}
+
+/** An unread conversation's count: a direct conversation's alone, as a
+ * channel's unread messages are not counted (ADR 0032). */
+function countOf(c: { unreadCount?: number }): { count?: number } {
+  return c.unreadCount === undefined ? {} : { count: c.unreadCount };
+}
+
+/** The person's unread conversations as the inbox lists them, from chat's
+ * list of conversations, which follows their positions (ADR 0032), and not
+ * from the inbox's answer, which every new message would make stale:
+ * neither archived nor muted, as the server's inbox has them. */
+function useUnreadConversations(): Channel[] {
+  const mine = useMyChannels().data;
+  const overrides = useNotificationSettings().data?.channels;
+  const muted = new Set(overrides?.filter((o) => o.muted).map((o) => o.channelId));
+  return (mine ?? []).filter((c) => c.unread === true && !c.archived && !muted.has(c.id));
+}

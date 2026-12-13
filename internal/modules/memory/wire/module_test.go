@@ -1,0 +1,72 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package wire_test
+
+import (
+	"testing"
+	"time"
+	"uuid"
+
+	"github.com/bds421/rho-kit/infra/v2/storage/membackend"
+
+	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/chattest"
+	"github.com/data-insights-ai/aiyori/internal/chat/records"
+	"github.com/data-insights-ai/aiyori/internal/module"
+	"github.com/data-insights-ai/aiyori/internal/module/moduletest"
+	"github.com/data-insights-ai/aiyori/internal/modules/memory"
+	"github.com/data-insights-ai/aiyori/internal/modules/memory/memorytest"
+	"github.com/data-insights-ai/aiyori/internal/modules/memory/wire"
+	"github.com/data-insights-ai/aiyori/internal/modules/reminders"
+	"github.com/data-insights-ai/aiyori/internal/modules/reminders/reminderstest"
+)
+
+// core is a core of fakes with the reminders module's service, which the
+// module needs.
+func core(t *testing.T) module.Core {
+	c := moduletest.Core(t)
+	c.Needed = map[string]any{reminders.ModuleName: reminders.NewService(reminderstest.NewStore(time.Now), nil, nil)}
+	chats := chattest.NewStore()
+	c.ChatParts.Records = records.New(chat.NewService(chats, chattest.Accounts{}, membackend.New()), chats)
+	return c
+}
+
+// The module answers its operations, declares its personal data and
+// offers its service, in the api and in the work role.
+func TestTheModuleOffersItsServiceInBothRoles(t *testing.T) {
+	m := wire.Module()
+	p, err := m.Configure(&module.Env{})(core(t))
+	if _, ok := p.Offers.(*memory.Service); err != nil || !ok || p.API == nil || !p.Personal.Keeps() {
+		t.Errorf("provides %+v, %v", p, err)
+	}
+	w, err := m.Work(&module.Env{})(core(t))
+	if _, ok := w.Offers.(*memory.Service); err != nil || !ok {
+		t.Errorf("works %+v, %v", w, err)
+	}
+}
+
+// A deleted message takes its proposals, heard as message.deleted; hearing
+// it again changes nothing.
+func TestTheModuleForgetsADeletedMessage(t *testing.T) {
+	store := memorytest.NewStore()
+	message := uuid.NewV7()
+	proposal := memory.Entry{ID: uuid.NewV7(), ChannelID: uuid.NewV7(), Kind: memory.KindDecision, State: memory.StateProposed,
+		Text: "Ship on Friday", MessageID: message, MessageAt: time.Now(), CreatedAt: time.Now(), UpdatedAt: time.Now()}
+	if err := store.InsertEntry(t.Context(), proposal); err != nil {
+		t.Fatal(err)
+	}
+	p, err := wire.On(func(module.Core) memory.Store { return store }).Configure(&module.Env{})(core(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	hear := p.Hears[module.CoreEvent(chat.MessageDeleted)]
+	payload := []byte(`{"channelId":"` + proposal.ChannelID.String() + `","messageId":"` + message.String() + `"}`)
+	for range 2 {
+		if err := hear(t.Context(), payload); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := store.Entry(t.Context(), proposal.ID); err == nil {
+		t.Error("the proposal of a deleted message stays")
+	}
+}

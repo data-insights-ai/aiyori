@@ -1,0 +1,566 @@
+# Aiyori
+
+> Team chat in which everything the web app does is in the API, so people,
+> scripts and AI agents have the same capabilities. Agents call it through
+> MCP or over HTTP with an API key.
+
+- MCP: `POST /api/v1/mcp` (Streamable HTTP, stateless, JSON answers)
+  with `Authorization: Bearer aiyori_…`. Its tools are tasks that take names
+  (`#general`, `@ada`) or ids and answer compactly; `describe_api` and
+  `call_api` reach every operation below. `tools/list` shows only what the
+  key may call. A failed task names what is missing in `error`.
+- HTTP: the operations under `/api/v1`, with the same key. Through
+  `call_api` an answer is the HTTP status and `body` (problem details when
+  refused), `text`, or a file in base64 as `content`.
+- A key carries scopes: `<tag>:read` for reading, `<tag>:write` for
+  changing, and an admin's `<tag>:admin-read` and `<tag>:admin-write` for
+  admin rights in that area only (listApiKeyScopes). A key limited
+  to channels calls only the operations open to it, in its channels.
+  What creates or restores access (keys, invitations, sessions,
+  enabling an account) needs a browser session.
+
+## MCP tools
+
+- `catch_up`: What is unread: per conversation the newest unread messages, and followed threads with unread replies. Marks nothing read.
+- `list_my_channels`: The conversations the caller is in, channels and direct ones, with unread and mention counts; paged with next_cursor.
+- `read_conversation`: Messages of a channel or direct conversation, oldest first: the newest ones, only the unread ones, or those around a message. Older pages with cursor. A long text is cut (truncated); call_api getMessage gives it whole.
+- `read_thread`: A thread: its first message and its replies, oldest first; older replies with cursor.
+- `search_messages`: Find messages by words and filters (in:#channel, from:@name, after:, before:, on:, has:file, is:thread) in the conversations the caller reads, best match first.
+- `search_workspace`: Find the messages that answer a question, by meaning and by words, in the conversations everyone who reads the answer may read; filters as in search_messages (in:#channel, from:@name, after:, before:, on:). Each result has the message's link: cite every message you use with it.
+- `search_handbook`: Find the sections of Aiyori's handbook that answer a question about Aiyori itself: what it can do and how to do something in it. The handbook is in English: search with English words, and answer in the language of the person's question. Each result has the section's link: link every section you use with it.
+- `find_person`: People and assistants whose name, or a word in it, starts with the query, and groups (@backend) by handle or name; with how a message mentions each (<@id>, <@group:id>).
+- `find_channel`: Channels the caller is in, and public ones, whose name contains the query; member says whether the caller is in it.
+- `get_file`: A file of a message of a few MiB: its name and type, then the file (an image as an image, any other embedded); a larger one over HTTP.
+- `read_record`: A channel's decisions, open questions and action items that people confirmed, or with proposed the proposals that wait for them.
+- `describe_api`: The rest of the API for call_api: without arguments its tags, with tag that tag's operations, with operation its description and input schema. Lists only what this key may call.
+- `send_message`: Post to a channel (#name or id) or a person (@name: the direct conversation, opened the first time), or reply in a thread (thread, with or without to); file_ids attach uploads. Names that match more than one are refused with the candidates.
+- `upload_file`: Upload a file of a few MiB (base64; a larger one goes over HTTP) for a conversation; send it with send_message file_ids.
+- `react`: Add an emoji reaction to a message, or take it back with remove.
+- `answer_form`: Answer the buttons and form of a message (its form in read_conversation or read_thread): the action of one of its buttons and the fields' values by name. Each person answers once; the answer goes to whoever sent the form.
+- `pin_message`: Pin a message to its channel, or unpin it with undo.
+- `save_message`: Save a message for later, or unsave it with undo.
+- `edit_message`: Replace the text of one of the caller's messages; the earlier text stays in its history.
+- `delete_message`: Delete a message's text and its history for good; the message stays as deleted.
+- `set_status`: Set the caller's status (emoji, text, an end), shown beside their name, or clear it.
+- `schedule_message`: Send a message later, as send_message does, at a time within a year.
+- `propose_message`: Propose a message, as send_message would send it, for the person who owns this service account: they see a private preview and send it as this account, edit it first, or discard it; nothing is posted before. Only a person's own service account proposes; at most 20 wait at once.
+- `start_call`: Start a video call (Google Meet) in the caller's name and post its card with the join link in a conversation or thread. 409 when the caller has not connected their account at the meeting tool: they connect in the web app's settings, which no key can do.
+- `remind_me`: Remind the caller of a message or a text at a time within a year.
+- `propose_entries`: Propose decisions, open questions and action items of a conversation for the channel's record, each linked to the message it comes from. People in the channel confirm, edit or reject each; only confirmed ones are kept. An action item's owner, or whom a question is asked, by whole name or id; an action item's due date when known.
+- `call_api`: Call any operation by name with its arguments (path and query parameters and body, as describe_api gives them). The answer is its HTTP status and body, a file as an image or an embedded file; a refusal is an error with the status and problem details.
+- `calendar_free_busy`: Read the asking person's busy times in their calendars between from and to, which times are taken and never what takes them, with their time zone. Free is every time not busy. 409 says what the person must connect or allow first in the web app's settings, which no key can do.
+- `calendar_events`: Read the asking person's calendar events between from and to: id, calendar, title, time, place, attendees and their own answer. Only while the person lets their events be read; name only what they asked for. 409 says what the person must connect or allow first in the web app's settings, which no key can do.
+- `drive_search`: Search the asking person's Google Drive (their files, files shared with them and shared drives) by words in a file's name or text. Returns each file's id, name, type, owner, last change and link. Read a file with drive_read. 409 says what the person must connect or allow first in the web app's settings, which no key can do.
+- `drive_read`: Read the text of a file in the asking person's Google Drive by its id: Docs, Sheets (as CSV), Slides, PDFs, Office and text files. Name and link every file you read in your answer. 409 says what the person must connect or allow first in the web app's settings, which no key can do.
+- `my_mail_search`: Search the asking person's own mail (Gmail) with Gmail's search query language, such as `from:ada offer`, `subject:invoice newer_than:7d` or `is:unread in:inbox older_than:2d`; `list:team@example.org` finds the mails of a Google Group they receive. Returns each mail's id, thread, sender, recipients, subject, date, a snippet and a link that opens it in Gmail. Read a mail's text with my_mail_read. 409 says what the person must connect or allow first in the web app's settings, which no key can do.
+- `my_mail_read`: Read one mail of the asking person's own mail (Gmail) by its id: its parties, subject, date, text and attachments. Name and link every mail you read in your answer. To answer one, use my_mail_draft or my_mail_send where you have them. 409 says what the person must connect or allow first in the web app's settings, which no key can do.
+- `my_mail_thread`: Read a whole mail thread of the asking person's own mail (Gmail) by its threadId from my_mail_search or my_mail_read: each mail's parties, date and text, oldest first, at most the newest 50. Name and link the mails you use. 409 says what the person must connect or allow first in the web app's settings, which no key can do.
+- `my_mail_attachment`: Read the text of a file attached to one of the asking person's mails: a text, PDF or Office file of at most 20 MiB, by the mail's id and the attachment's id from my_mail_read's attachments. Name the file and link its mail in your answer. 409 says what the person must connect or allow first in the web app's settings, which no key can do.
+- `calendar_create_event`: Create an event in one of the asking person's own calendars. Invite attendees and notify them only when the person asked. The person confirms the call. Returns the event with its id and link. 409 says what the person must connect or allow first in the web app's settings, which no key can do.
+- `calendar_update_event`: Change an event of the asking person's own calendars by its id from calendar_events: only the fields given change. The person confirms the call. 409 says what the person must connect or allow first in the web app's settings, which no key can do.
+- `calendar_delete_event`: Delete an event of the asking person's own calendars by its id from calendar_events. The person confirms the call. 409 says what the person must connect or allow first in the web app's settings, which no key can do.
+- `drive_create_file`: Create a file in the asking person's Google Drive: a Google document from plain text, a spreadsheet from CSV, an empty presentation, a folder or a text file. Format a document with docs_edit, fill a presentation with slides_edit. The person confirms the call. Returns the file with its id and link. 409 says what the person must connect or allow first in the web app's settings, which no key can do.
+- `drive_update_file`: Rename a file in the asking person's Google Drive, move it into another folder, or replace the whole content of a Google document (plain text) or a text file. To change parts of a document use docs_edit; a spreadsheet's values, sheets_edit. The person confirms the call. 409 says what the person must connect or allow first in the web app's settings, which no key can do.
+- `docs_read`: Read a Google document of the asking person with its structure: each paragraph and table with its style (TITLE, HEADING_1 …) and its start and end index, which docs_edit takes. Name and link the document in your answer. 409 says what the person must connect or allow first in the web app's settings, which no key can do.
+- `docs_edit`: Edit a Google document of the asking person, all edits or none, in order: insert text at an index from docs_read (the end without one), replace every occurrence of a text, delete from start to end, or set the paragraphs from start to end to a style. An edit shifts the indexes after it: give edits from the end of the document backwards. The person confirms the call. 409 says what the person must connect or allow first in the web app's settings, which no key can do.
+- `sheets_read`: Read a Google spreadsheet of the asking person: its sheets with their size, and the values of ranges in A1 notation ('Sheet 1'!A1:D20), the first sheet's when none is given. Name and link the spreadsheet in your answer. 409 says what the person must connect or allow first in the web app's settings, which no key can do.
+- `sheets_edit`: Edit a Google spreadsheet of the asking person, in order: set the values of a range, append rows after the table in a range, clear a range, or add a sheet. An edit that fails leaves those before it done. The person confirms the call. 409 says what the person must connect or allow first in the web app's settings, which no key can do.
+- `slides_read`: Read a Google Slides presentation of the asking person: each slide with its shapes, tables and images, their ids (which slides_edit takes), kinds (TITLE, BODY, TEXT_BOX …) and text. Name and link it in your answer. 409 says what the person must connect or allow first in the web app's settings, which no key can do.
+- `slides_edit`: Edit a Google Slides presentation of the asking person, all edits or none, in order: replace every occurrence of a text, set the text of a shape by its id from slides_read, delete a slide or shape, or add a slide with a title and body text at the end. The person confirms the call. 409 says what the person must connect or allow first in the web app's settings, which no key can do.
+- `my_mail_draft`: Put a mail into the asking person's Gmail as a draft, which they check and send there: a reply to one of their mails (mailId, its recipients from that mail) or a new mail to the recipients they named. The person confirms the call. Returns a link that opens the draft. 409 says what the person must connect or allow first in the web app's settings, which no key can do.
+- `my_mail_send`: Send a mail from the asking person's Gmail: a reply to one of their mails (mailId, its recipients from that mail, in its thread) or a new mail to the recipients they named. Only when the person asked to send it; the person confirms the call. Returns the sent mail's link. 409 says what the person must connect or allow first in the web app's settings, which no key can do.
+- `my_mail_modify`: Change the labels of one of the asking person's mails, or of its whole thread: archive (remove INBOX), mark read (remove UNREAD) or unread (add UNREAD), star (STARRED), mark important (IMPORTANT), or add or remove one of their own labels by name. Never deletes. The person confirms the call. 409 says what the person must connect or allow first in the web app's settings, which no key can do.
+
+## API: identity
+
+Accounts, passkeys, single sign-on, invitations and sessions.
+
+- `addGroupMember` (PUT /api/v1/groups/{groupId}/members/{userId}, identity:write): Add an enabled person to a group.
+- `clearGroupClaim` (DELETE /api/v1/groups/{groupId}/claim, identity:admin-write): Stop a group claim setting a group's members.
+- `createGroup` (POST /api/v1/groups, identity:write): Create a group such as @backend, with its members.
+- `deleteGroup` (DELETE /api/v1/groups/{groupId}, identity:write): Delete a group.
+- `deleteOAuthClient` (DELETE /api/v1/oauth-clients/{clientId}, identity:admin-write): Delete a client registered in advance; every grant to it ends.
+- `deleteSignOnProvider` (DELETE /api/v1/sign-on/providers/{providerId}, identity:admin-write): Remove a provider and end the sessions it started.
+- `disableMyServiceAccount` (POST /api/v1/me/service-accounts/{userId}/disable, identity:write): Disable one of the caller's own service accounts.
+- `disableUser` (POST /api/v1/users/{userId}/disable, identity:admin-write): Take every access away from an account.
+- `getAvatar` (GET /api/v1/users/{userId}/avatar, identity:read): Get an account's avatar as a square PNG.
+- `getDirectoryEntries` (GET /api/v1/directory/entries, identity:read): Get the directory entries of the accounts named, disabled ones included.
+- `getGroup` (GET /api/v1/groups/{groupId}, identity:read): Get one group with its members.
+- `getMe` (GET /api/v1/me, identity:read): Get the caller's account.
+- `getMyPreferences` (GET /api/v1/me/preferences, identity:read): Get the caller's preferences, such as theme, language and how the composer sends.
+- `getOwnerAccessRequest` (GET /api/v1/owner-access-requests/{requestId}, identity:read): Get a request for the owner's reading and how it was decided.
+- `getProfile` (GET /api/v1/users/{userId}/profile, identity:read): Get an enabled account's profile.
+- `getSignOnProviderRemoval` (GET /api/v1/sign-on/providers/{providerId}/removal, identity:admin-read): Get what removing a provider takes away.
+- `getSignOnRules` (GET /api/v1/sign-on/rules, identity:admin-read): Get who gets an account at a first sign-in, and whether passkeys are for admins only.
+- `getSsoOnlyEffect` (GET /api/v1/sign-on/rules/effect, identity:admin-read): Get what turning ssoOnly on would end now.
+- `listApiKeyScopes` (GET /api/v1/api-key-scopes, identity:read): List the scopes a person may give an API key.
+- `listDirectory` (GET /api/v1/directory, identity:read): List the enabled accounts by name, or those a search finds.
+- `listEmergencyAccounts` (GET /api/v1/sign-on/emergency-accounts, identity:admin-read): List the admins who keep their passkeys while ssoOnly is on.
+- `listGroups` (GET /api/v1/groups, identity:read): List every group with its members, by handle.
+- `listMyPasskeys` (GET /api/v1/me/passkeys, identity:read): List the caller's passkeys, oldest first.
+- `listMyServiceAccounts` (GET /api/v1/me/service-accounts, identity:read): List the caller's own service accounts.
+- `listMySignOnLinks` (GET /api/v1/me/sign-on-links, identity:read): List the provider accounts the caller signs in with.
+- `listOAuthClients` (GET /api/v1/oauth-clients, identity:admin-read): List the MCP clients an admin registered in advance.
+- `listSignOnProviders` (GET /api/v1/sign-on/providers, identity:admin-read): List the OpenID Connect and SAML providers.
+- `listUserPasskeys` (GET /api/v1/users/{userId}/passkeys, identity:admin-read): List a person's passkeys, oldest first.
+- `listUsers` (GET /api/v1/users, identity:admin-read): List the accounts by name, a page at a time, searched by name or address and of one kind.
+- `removeGroupMember` (DELETE /api/v1/groups/{groupId}/members/{userId}, identity:write): Remove someone from a group, or leave it.
+- `removeMyAvatar` (DELETE /api/v1/me/avatar, identity:write): Remove the caller's avatar shown.
+- `removeMyPasskey` (DELETE /api/v1/me/passkeys/{passkeyId}, identity:write): Remove one of the caller's passkeys and end the sessions it started.
+- `removeUserPasskey` (DELETE /api/v1/users/{userId}/passkeys/{passkeyId}, identity:admin-write): Remove a person's passkey and end the sessions it started.
+- `requestOwnerAccess` (POST /api/v1/owner-access-requests, identity:write): Ask the owner to let this connected tool read with their memberships.
+- `setGroupClaim` (PUT /api/v1/groups/{groupId}/claim, identity:admin-write): Let a sign-on provider's group claim set a group's members.
+- `setMyAvatar` (PUT /api/v1/me/avatar, identity:write): Set an image as the caller's avatar.
+- `unlinkSignOn` (DELETE /api/v1/me/sign-on-links/{linkId}, identity:write): Remove one of the caller's links and end the sessions it started.
+- `updateGroup` (PATCH /api/v1/groups/{groupId}, identity:write): Change a group's handle or name.
+- `updateMyPreferences` (PATCH /api/v1/me/preferences, identity:write): Change some of the caller's preferences.
+- `updateMyProfile` (PATCH /api/v1/me/profile, identity:write): Change the caller's name and profile.
+- `updateUserProfile` (PATCH /api/v1/users/{userId}/profile, identity:admin-write): Change a person's name or position (job title), as an admin.
+
+## API: workspace
+
+The workspace's name, logo, rules and statistics, and imports from Mattermost.
+
+- `allowInternalHost` (PUT /api/v1/workspace/internal-hosts/{host}, workspace:admin-write): Let sign-on and admins' integrations reach a host and port on a private network.
+- `createImport` (POST /api/v1/imports, workspace:admin-write): Upload a Mattermost bulk export (the zip of mmctl export create) and read it.
+- `deleteImport` (DELETE /api/v1/imports/{importId}, workspace:admin-write): Remove an import's archive and record; what it imported stays.
+- `deleteWorkspaceLogo` (DELETE /api/v1/workspace/logo, workspace:admin-write): Remove the workspace's logo.
+- `getImport` (GET /api/v1/imports/{importId}, workspace:admin-read): Get one import from Mattermost, with its progress, counts and the first 100 lines it skipped.
+- `getWorkspaceSettings` (GET /api/v1/workspace/settings, workspace:read): Get every workspace setting and the server's bounds for them.
+- `getWorkspaceStatistics` (GET /api/v1/workspace/statistics, workspace:admin-read): Get members, active people, messages and storage per week.
+- `listImportPeople` (GET /api/v1/imports/{importId}/people, workspace:admin-read): List the people of a read archive by username, each with where the import takes them.
+- `listImports` (GET /api/v1/imports, workspace:admin-read): List the imports from Mattermost, newest first.
+- `listInternalHosts` (GET /api/v1/workspace/internal-hosts, workspace:admin-read): List the hosts and ports on private networks that sign-on and admins' integrations may reach.
+- `listSwitches` (GET /api/v1/workspace/switches, workspace:admin-read): List the kill switches of the feature modules and of the assistants' outside work.
+- `mapImportPeople` (PUT /api/v1/imports/{importId}/people, workspace:admin-write): Choose where people of a read archive go, before the import starts.
+- `removeInternalHost` (DELETE /api/v1/workspace/internal-hosts/{host}, workspace:admin-write): Remove a host and port from the list; the next connection no longer reaches it.
+- `setSwitch` (PUT /api/v1/workspace/switches/{name}, workspace:admin-write): Switch a module or a part of the assistants' outside work on or off, at once and on every server.
+- `setWorkspaceLogo` (PUT /api/v1/workspace/logo, workspace:admin-write): Replace the workspace's logo.
+- `startImport` (POST /api/v1/imports/{importId}/start, workspace:admin-write): Import one team of a read archive, or go on with an import that stopped.
+- `updateWorkspaceSettings` (PATCH /api/v1/workspace/settings, workspace:admin-write): Change some workspace settings; fields left out stay.
+
+## API: chat
+
+Channels, direct conversations, their members and messages; pins, saved messages, statuses, presence and typing.
+
+- `acknowledgeMessage` (PUT /api/v1/messages/{messageId}/acknowledgement, chat:write): Acknowledge a message that asks for it.
+- `addChannelGroup` (POST /api/v1/channels/{channelId}/groups, chat:write): Add a group's current members to a channel, once.
+- `addChannelMember` (POST /api/v1/channels/{channelId}/members, chat:write): Add an account to a channel.
+- `addCustomEmoji` (PUT /api/v1/emoji/{name}, chat:write): Add a custom emoji under a name.
+- `addReaction` (PUT /api/v1/messages/{messageId}/reactions/{emoji}, chat:write): React to a message with an emoji.
+- `answerInteraction` (POST /api/v1/messages/{messageId}/interaction/answers, chat:write): Answer a message's buttons and form.
+- `askAssistant` (POST /api/v1/messages/{messageId}/answers, chat:write): Ask an assistant that a message names but did not ask.
+- `clearMyStatus` (DELETE /api/v1/me/status, chat:write): Clear the caller's custom status.
+- `createChannel` (POST /api/v1/channels, chat:write): Create a public or private channel owned by the caller.
+- `deleteAttachment` (DELETE /api/v1/attachments/{attachmentId}, chat:write): Delete one of the caller's uploads that is not attached yet.
+- `deleteCustomEmoji` (DELETE /api/v1/emoji/{name}, chat:write): Delete a custom emoji.
+- `deleteMessage` (DELETE /api/v1/messages/{messageId}, chat:write): Delete a message's text and its history for good.
+- `editMessage` (PATCH /api/v1/messages/{messageId}, chat:write): Change a message's text or attach more files.
+- `followThread` (PUT /api/v1/messages/{messageId}/follow, chat:write): Follow a thread by choice.
+- `getAttachmentContent` (GET /api/v1/attachments/{attachmentId}/content, chat:read): Download a file.
+- `getAttachmentThumbnail` (GET /api/v1/attachments/{attachmentId}/thumbnail, chat:read): Download an image's thumbnail.
+- `getChannel` (GET /api/v1/channels/{channelId}, chat:read): Get one channel.
+- `getChannels` (GET /api/v1/channels/by-id, chat:read): Get several channels by id.
+- `getCustomEmojiImage` (GET /api/v1/emoji/{name}/image, chat:read): Get a custom emoji's image.
+- `getMessage` (GET /api/v1/messages/{messageId}, chat:read): Get one message with its text and thread.
+- `getMessages` (GET /api/v1/messages, chat:read): Get several messages by id.
+- `getMySidebar` (GET /api/v1/me/sidebar, chat:read): Get how the caller arranged the conversations in their sidebar.
+- `getRealtimeToken` (GET /api/v1/realtime/token, chat:read): Get a token for the realtime WebSocket.
+- `hideConversation` (PUT /api/v1/channels/{channelId}/hidden, chat:write): Close a direct or group conversation in the caller's sidebar, as Mattermost's "Close conversation" and Slack's "Hide".
+- `joinChannel` (POST /api/v1/channels/{channelId}/join, chat:write): Join a public channel.
+- `linkChannelGroup` (PUT /api/v1/channels/{channelId}/groups/{groupId}, chat:write): Make a channel follow a group.
+- `listChannelChanges` (GET /api/v1/channels/{channelId}/changes, chat:read): List what changed in a channel after a position, oldest first.
+- `listChannelDirectory` (GET /api/v1/channel-directory, chat:read): Browse the channels, with their member counts and the caller's role; the open public ones and the caller's private ones unless `type` or `show` asks otherwise.
+- `listChannelFiles` (GET /api/v1/channels/{channelId}/files, chat:read): List the files of a channel's messages, newest first or by name or size.
+- `listChannelGroups` (GET /api/v1/channels/{channelId}/groups, chat:read): List the groups a channel follows.
+- `listChannelMembers` (GET /api/v1/channels/{channelId}/members, chat:read): List a channel's members.
+- `listChannelPosters` (GET /api/v1/channels/{channelId}/posters, chat:read): List who may post in a channel as an announcement channel.
+- `listCustomEmoji` (GET /api/v1/emoji, chat:read): List the workspace's custom emoji, by name.
+- `listInteractionAnswers` (GET /api/v1/messages/{messageId}/interaction/answers, chat:read): List the answers to the caller's message with buttons and a form, with their values.
+- `listMessageVersions` (GET /api/v1/messages/{messageId}/versions, chat:read): List every text a message had, oldest first.
+- `listMessages` (GET /api/v1/channels/{channelId}/messages, chat:read): List a channel's messages, newest first.
+- `listMyChannels` (GET /api/v1/channels, chat:read): List the caller's channels and direct conversations.
+- `listMyThreads` (GET /api/v1/threads, chat:read): List the threads the caller follows, newest reply first, with their unread replies.
+- `listPins` (GET /api/v1/channels/{channelId}/pins, chat:read): List a channel's pinned messages, last pinned first, at most 100.
+- `listPresence` (GET /api/v1/presence, chat:read): Get the presence, status and do not disturb of the people named.
+- `listReplies` (GET /api/v1/messages/{messageId}/replies, chat:read): List the replies in a message's thread, newest first.
+- `listSavedMessages` (GET /api/v1/saved-messages, chat:read): List the caller's saved messages, last saved first.
+- `listSharedChannels` (GET /api/v1/users/{userId}/shared-channels, chat:read): List the channels the caller and this account are both members of.
+- `markAllThreadsRead` (POST /api/v1/threads/read, chat:write): Mark every thread the caller follows read.
+- `markChannelRead` (POST /api/v1/channels/{channelId}/read, chat:write): Mark a channel read up to a message.
+- `markMessageUnread` (POST /api/v1/messages/{messageId}/unread, chat:write): Mark a conversation unread from this message on.
+- `markThreadRead` (POST /api/v1/messages/{messageId}/read, chat:write): Mark a thread read up to one of its replies.
+- `openDirectChannel` (POST /api/v1/direct-channels, chat:write): Open the caller's direct conversation with 1 to 7 others, or with nobody (notes to self).
+- `pinMessage` (PUT /api/v1/messages/{messageId}/pin, chat:write): Pin a message to its channel.
+- `postMessage` (POST /api/v1/channels/{channelId}/messages, chat:write): Post a message to a channel, or a reply in one of its threads.
+- `quoteMessage` (POST /api/v1/messages/{messageId}/quotes, chat:write): Quote a message in a new one, to reply to it or forward it.
+- `removeChannelMember` (DELETE /api/v1/channels/{channelId}/members/{userId}, chat:write): Leave a channel, or remove a member from it.
+- `removeLinkPreview` (DELETE /api/v1/messages/{messageId}/previews/{position}, chat:write): Remove a link's preview from a message.
+- `removeReaction` (DELETE /api/v1/messages/{messageId}/reactions/{emoji}, chat:write): Remove the caller's reaction with this emoji.
+- `reportActivity` (POST /api/v1/presence/activity, chat:write): Report whether the caller is using Aiyori in this tab.
+- `saveMessage` (PUT /api/v1/saved-messages/{messageId}, chat:write): Save a message for later.
+- `searchMessages` (GET /api/v1/search/messages, chat:read): Search messages by their words and filters, newest first or best match first.
+- `sendTyping` (POST /api/v1/channels/{channelId}/typing, chat:write): Tell the channel's readers that the caller is typing.
+- `setChannelPosters` (PUT /api/v1/channels/{channelId}/posters, chat:write): Set who may post in a channel as an announcement channel.
+- `setMySidebar` (PUT /api/v1/me/sidebar, chat:write): Replace how the caller arranges the conversations in their sidebar.
+- `setMyStatus` (PUT /api/v1/me/status, chat:write): Set the caller's custom status.
+- `showConversation` (DELETE /api/v1/channels/{channelId}/hidden, chat:write): Show a conversation the caller closed in their sidebar again.
+- `syncChanges` (GET /api/v1/sync, chat:read): List what changed for the caller since a cursor.
+- `unacknowledgeMessage` (DELETE /api/v1/messages/{messageId}/acknowledgement, chat:write): Take back the caller's acknowledgement.
+- `unfollowThread` (DELETE /api/v1/messages/{messageId}/follow, chat:write): Stop following a thread.
+- `unlinkChannelGroup` (DELETE /api/v1/channels/{channelId}/groups/{groupId}, chat:write): Stop a channel following a group.
+- `unpinMessage` (DELETE /api/v1/messages/{messageId}/pin, chat:write): Unpin a message.
+- `unsaveMessage` (DELETE /api/v1/saved-messages/{messageId}, chat:write): Remove a message from the caller's saved messages.
+- `updateChannel` (PATCH /api/v1/channels/{channelId}, chat:write): Change a channel's name, topic or description, archive it, make it private or a default channel, or set its assistant mode, posting mode or link previews of new links.
+- `updateInteraction` (PATCH /api/v1/messages/{messageId}/interaction, chat:write): Change or close the buttons and form of the caller's own message.
+- `uploadAttachment` (POST /api/v1/channels/{channelId}/attachments, chat:write): Upload a file to attach to a message.
+- `watchPresence` (PUT /api/v1/presence/watched, chat:write): Name the people a realtime connection shows, and get how they stand.
+
+## API: notifications
+
+Notifications, their preferences, do not disturb and the inbox.
+
+- `confirmDigest` (POST /api/v1/me/digest/confirm, notifications:write): Confirm the caller's address with the token from the confirmation mail.
+- `createPushSubscription` (POST /api/v1/me/push-subscriptions, notifications:write): Add a browser's push subscription, or renew it when its endpoint is known.
+- `deletePushSubscription` (DELETE /api/v1/me/push-subscriptions/{subscriptionId}, notifications:write): Remove one of the caller's push subscriptions.
+- `endDigest` (DELETE /api/v1/me/digest, notifications:write): Turn the email digest off.
+- `endDoNotDisturb` (DELETE /api/v1/me/do-not-disturb, notifications:write): End do not disturb turned on by hand; a schedule stays.
+- `getDeliveryOptions` (GET /api/v1/notifications/delivery, notifications:read): Get whether this server sends web push and mail, and the key a browser subscribes to push with.
+- `getInbox` (GET /api/v1/inbox, notifications:read): Get what needs the caller now.
+- `getNotificationSettings` (GET /api/v1/me/notification-settings, notifications:read): Get the caller's notification level, keywords, schedule, do not disturb and channel overrides.
+- `hidePresence` (PUT /api/v1/me/appear-offline, notifications:write): Appear offline to everyone else.
+- `listAvailability` (GET /api/v1/availability, notifications:read): List whether people do not want to be disturbed now.
+- `listNotifications` (GET /api/v1/notifications, notifications:read): List the caller's notifications, newest first, with how many are unread.
+- `listPushSubscriptions` (GET /api/v1/me/push-subscriptions, notifications:read): List the browsers that receive the caller's web push.
+- `markNotificationRead` (POST /api/v1/notifications/{notificationId}/read, notifications:write): Mark one of the caller's notifications read.
+- `markNotificationsRead` (POST /api/v1/notifications/read, notifications:write): Mark the caller's notifications read: all, or those of one conversation or thread.
+- `sendTestPush` (POST /api/v1/me/push/test, notifications:write): Send one test push to each of the caller's subscribed browsers now and report how each went.
+- `setChannelNotificationSettings` (PUT /api/v1/channels/{channelId}/notification-settings, notifications:write): Set the caller's level for one conversation, or mute it.
+- `setDigest` (PUT /api/v1/me/digest, notifications:write): Turn on the daily email digest at an hour of the caller's time zone, or change the hour.
+- `setDoNotDisturb` (PUT /api/v1/me/do-not-disturb, notifications:write): Turn do not disturb on for a number of minutes or until a time, at most 366 days ahead.
+- `setPushDelay` (PUT /api/v1/me/push/delay, notifications:write): Choose how long a notification may stay unread while the caller uses Aiyori before it is pushed to all their browsers.
+- `showPresence` (DELETE /api/v1/me/appear-offline, notifications:write): Show the caller's presence again.
+- `turnOffPush` (DELETE /api/v1/me/push, notifications:write): Turn off web push to the caller.
+- `turnOnPush` (PUT /api/v1/me/push, notifications:write): Turn on web push to the caller's subscribed browsers.
+- `updateNotificationSettings` (PUT /api/v1/me/notification-settings, notifications:write): Replace the caller's level, keywords, time zone and schedule.
+
+## API: audit
+
+The audit log of security-relevant actions.
+
+- `exportAuditEvents` (GET /api/v1/audit-events/export, audit:admin-read): Export every audit entry the filters match, newest first, as one file.
+- `listAuditEvents` (GET /api/v1/audit-events, audit:admin-read): List the audit log, newest first.
+
+## API: integrations
+
+Incoming and outgoing webhooks, slash commands and the hosts integrations may reach.
+
+- `acceptChannelShare` (POST /api/v1/channels/{channelId}/share/accept, integrations:write): Connect the channel to another Aiyori workspace's invitation.
+- `createChannelShare` (POST /api/v1/channels/{channelId}/share, integrations:write): Invite another Aiyori workspace into the channel.
+- `createSlashCommand` (POST /api/v1/slash-commands, integrations:admin-write): Register a slash command that calls an outside URL.
+- `createWebhook` (POST /api/v1/channels/{channelId}/webhooks, integrations:write): Create an incoming or outgoing webhook for a channel.
+- `deleteChannelShare` (DELETE /api/v1/channels/{channelId}/share, integrations:write): Stop sharing the channel, or withdraw its invitation.
+- `deleteMeetingApp` (DELETE /api/v1/meeting-apps/{tool}, integrations:admin-write): Remove a meeting tool.
+- `deleteMeetingFeed` (DELETE /api/v1/meeting-feeds/{feedId}, integrations:write): Disconnect a channel from a meeting tool.
+- `deleteServiceAccountWebhook` (DELETE /api/v1/service-accounts/{userId}/webhook, integrations:write): Delete a service account's webhook.
+- `deleteSlashCommand` (DELETE /api/v1/slash-commands/{commandId}, integrations:admin-write): Remove a slash command.
+- `deleteWebhook` (DELETE /api/v1/webhooks/{webhookId}, integrations:write): Delete a webhook.
+- `getChannelShare` (GET /api/v1/channels/{channelId}/share, integrations:read): Get the channel's share with another Aiyori workspace.
+- `getGifImage` (GET /api/v1/gifs/{gifId}/image, integrations:read): Get a GIF from the provider through the server.
+- `getGifSettings` (GET /api/v1/gif-settings, integrations:read): Get whether GIF search is on and with which provider.
+- `getMeetingCallSettings` (GET /api/v1/meeting-call-settings/{tool}, integrations:admin-read): Get where the events of a call provider's calls come in, for their transcripts.
+- `getServiceAccountWebhook` (GET /api/v1/service-accounts/{userId}/webhook, integrations:read): Get a service account's webhook.
+- `importMeetingTranscript` (POST /api/v1/meeting-feeds/{feedId}/imports, integrations:write): Bring the transcript of a past meeting into the channel.
+- `listChannelShares` (GET /api/v1/channel-shares, integrations:admin-read): List every channel this workspace shares with another, invitations included.
+- `listCommands` (GET /api/v1/channels/{channelId}/commands, integrations:read): List the slash commands the caller may run in a channel.
+- `listMeetingApps` (GET /api/v1/meeting-apps, integrations:read): List the meeting tools whose transcripts come into channels that the workspace set up, with the URLs their apps need.
+- `listMeetingFeeds` (GET /api/v1/channels/{channelId}/meeting-feeds, integrations:read): List the meeting tools a channel is connected to.
+- `listMeetingImports` (GET /api/v1/meeting-feeds/{feedId}/imports, integrations:read): List the transcripts a feed brought or tries to bring, newest first.
+- `listServiceAccountWebhookDeliveries` (GET /api/v1/service-accounts/{userId}/webhook/deliveries, integrations:read): List a service account's webhook's deliveries, newest first.
+- `listSlashCommandDeliveries` (GET /api/v1/slash-commands/{commandId}/deliveries, integrations:admin-read): List a slash command's calls, newest first.
+- `listSlashCommands` (GET /api/v1/slash-commands, integrations:admin-read): List the slash commands integrations registered.
+- `listWebhookDeliveries` (GET /api/v1/webhooks/{webhookId}/deliveries, integrations:read): List a webhook's deliveries, newest first.
+- `listWebhooks` (GET /api/v1/channels/{channelId}/webhooks, integrations:read): List a channel's incoming and outgoing webhooks.
+- `resumeWebhook` (POST /api/v1/webhooks/{webhookId}/resume, integrations:write): Resume a paused webhook.
+- `rotateSlashCommandSecret` (POST /api/v1/slash-commands/{commandId}/secret, integrations:admin-write): Replace a slash command's signing secret.
+- `rotateWebhookSecret` (POST /api/v1/webhooks/{webhookId}/secret, integrations:write): Replace a webhook's token or signing secret.
+- `runCommand` (POST /api/v1/channels/{channelId}/commands, integrations:write): Run a slash command in a channel.
+- `searchGifs` (GET /api/v1/gifs, integrations:read): Search GIFs at the enabled provider.
+- `setMeetingApp` (PUT /api/v1/meeting-apps/{tool}, integrations:admin-write): Set up a meeting tool with the workspace's app, or replace its credentials.
+- `setMeetingCallSettings` (PUT /api/v1/meeting-call-settings/{tool}, integrations:admin-write): Set where the events of a call provider's calls come in, for their transcripts.
+- `updateGifSettings` (PATCH /api/v1/gif-settings, integrations:admin-write): Turn GIF search on or off, choose its provider or set its key.
+- `updateMeetingFeed` (PUT /api/v1/meeting-feeds/{feedId}, integrations:write): Replace a feed's settings, the assistant that summarizes and the meeting it is limited to.
+- `updateSlashCommand` (PATCH /api/v1/slash-commands/{commandId}, integrations:admin-write): Change a registered slash command.
+- `updateWebhook` (PATCH /api/v1/webhooks/{webhookId}, integrations:write): Change an outgoing webhook's URL or trigger words.
+
+## API: compliance
+
+Retention policies, a person's data export and the deletion of accounts.
+
+- `deleteUser` (DELETE /api/v1/users/{userId}, compliance:admin-write): Delete a person's account for good, as deleteMyAccount does.
+- `exportMyData` (GET /api/v1/me/export, compliance:read): Export everything the workspace keeps about the caller as one JSON file.
+- `getChannelRetention` (GET /api/v1/channels/{channelId}/retention, compliance:read): Get how long one channel keeps its messages.
+- `getRetentionPolicy` (GET /api/v1/retention, compliance:read): Get how long the workspace keeps messages, notifications, assistant runs' requesters and audit entries.
+- `setChannelRetention` (PUT /api/v1/channels/{channelId}/retention, compliance:write): Give a channel a shorter retention than the workspace's, or let it follow the workspace again.
+- `setRetentionPolicy` (PUT /api/v1/retention, compliance:admin-write): Set how long messages and notifications are kept.
+
+## API: assistant
+
+AI assistants, users of kind assistant with a model and instructions, and their private answers to a person (personal slash commands, translations).
+
+- `cancelAssistantAnswer` (POST /api/v1/assistant-answers/{answerId}/cancel, assistant:write): Cancel an assistant's answer that is still going.
+- `cancelAssistantTask` (DELETE /api/v1/assistant-tasks/{assistantTaskId}, assistant:write): Cancel a follow-up, a recurring task or a long job.
+- `createAssistant` (POST /api/v1/assistants, assistant:write): Create an assistant, an account of kind assistant.
+- `createAssistantEventRule` (POST /api/v1/assistant-event-rules, assistant:write): Add an event rule to a channel the caller manages.
+- `createAssistantHook` (POST /api/v1/assistant-hooks, assistant:write): Add a rule hook to a scope the caller manages.
+- `createAssistantTask` (POST /api/v1/assistant-tasks, assistant:write): Create a recurring task for one of the caller's own assistants.
+- `createEvaluationSet` (POST /api/v1/assistants/{assistantId}/evaluation-sets, assistant:write): Save example questions to compare an assistant's versions on.
+- `decideAssistantAnswerPreview` (PUT /api/v1/assistant-answers/{answerId}/preview/decision, assistant:write): Post an answer held for the caller to its conversation, or keep it.
+- `decideAssistantConfirmation` (PUT /api/v1/assistant-confirmations/{confirmationId}/decision, assistant:write): Confirm or refuse a tool call that waits for the caller.
+- `deleteAnswerRating` (DELETE /api/v1/answers/{answerId}/rating, assistant:write): Withdraw the caller's rating of an answer.
+- `deleteAssistantEventRule` (DELETE /api/v1/assistant-event-rules/{eventRuleId}, assistant:write): Remove an event rule of a channel the caller manages.
+- `deleteAssistantHook` (DELETE /api/v1/assistant-hooks/{hookId}, assistant:write): Remove a rule hook of a scope the caller manages.
+- `deleteEvaluation` (DELETE /api/v1/assistants/{assistantId}/evaluations/{evaluationId}, assistant:write): Delete a finished evaluation.
+- `deleteEvaluationSet` (DELETE /api/v1/assistants/{assistantId}/evaluation-sets/{setId}, assistant:write): Delete a set.
+- `disableAssistant` (POST /api/v1/assistants/{assistantId}/disable, assistant:write): Disable an assistant.
+- `dismissCommandAnswer` (DELETE /api/v1/command-answers/{answerId}, assistant:write): Delete one of the caller's command answers.
+- `getAssistant` (GET /api/v1/assistants/{assistantId}, assistant:read): Get one assistant.
+- `getAssistantAnswerPreview` (GET /api/v1/assistant-answers/{answerId}/preview, assistant:read): Read an answer held for the caller, which they post or keep.
+- `getAssistantCapabilities` (GET /api/v1/assistants/{assistantId}/capabilities, assistant:read): What an assistant can do when the caller asks it.
+- `getAssistantInstructions` (GET /api/v1/assistant-instructions, assistant:read): Get the organization's instructions, which every assistant follows in every run.
+- `getAssistantTrustPolicy` (GET /api/v1/assistant-trust-policy, assistant:read): Get the organization's caps on what people let assistants do without asking.
+- `getCommandAnswer` (GET /api/v1/command-answers/{answerId}, assistant:read): Get one of the caller's private assistant answers, to a slash command or a translation.
+- `getEvaluation` (GET /api/v1/assistants/{assistantId}/evaluations/{evaluationId}, assistant:read): Get one evaluation with the answers so far and what each side cost.
+- `listAssistantConfirmations` (GET /api/v1/assistant-confirmations, assistant:read): List the assistants' tool calls that wait for the caller to confirm them, oldest first.
+- `listAssistantEventRules` (GET /api/v1/assistant-event-rules, assistant:read): List the event rules of a channel the caller reads, oldest first.
+- `listAssistantHookOwners` (GET /api/v1/assistant-hooks/owners, assistant:read): List the channels or assistants the caller manages that have rule hooks, with how many each.
+- `listAssistantHooks` (GET /api/v1/assistant-hooks, assistant:read): List the rule hooks of one scope the caller manages, in the order they run.
+- `listAssistantModels` (GET /api/v1/assistant-models, assistant:read): List the chat models an assistant can use, or the embedding models of the workspace search.
+- `listAssistantTasks` (GET /api/v1/assistant-tasks, assistant:read): List the follow-ups, recurring tasks and connectors' long jobs of assistants, oldest first.
+- `listAssistantVersions` (GET /api/v1/assistants/{assistantId}/versions, assistant:read): List an assistant's saved versions, newest first, with their answers, failures, cost and ratings.
+- `listAssistants` (GET /api/v1/assistants, assistant:read): List the assistants the caller sees.
+- `listConversationSummaries` (GET /api/v1/channels/{channelId}/summaries, assistant:read): List the summaries assistants keep of the caller's direct conversation with them.
+- `listEvaluationSets` (GET /api/v1/assistants/{assistantId}/evaluation-sets, assistant:read): List an assistant's saved example questions, by name.
+- `listEvaluations` (GET /api/v1/assistants/{assistantId}/evaluations, assistant:read): List an assistant's evaluations, newest first, without their answers.
+- `listMyAnswerRatings` (GET /api/v1/answer-ratings, assistant:read): List the caller's own ratings of the answers named.
+- `rateAnswer` (PUT /api/v1/answers/{answerId}/rating, assistant:write): Rate an assistant's answer as helpful or not, with an optional reason.
+- `resetConversationSummaries` (DELETE /api/v1/channels/{channelId}/summaries, assistant:write): Delete the summaries assistants keep of the caller's direct conversation.
+- `reviseDraft` (POST /api/v1/channels/{channelId}/draft-revisions, assistant:write): Have the caller's assistant revise a draft for them alone.
+- `searchHandbook` (GET /api/v1/handbook/search, assistant:read): Find the sections of Aiyori's handbook that answer a question.
+- `searchWorkspace` (GET /api/v1/search/workspace, assistant:read): Find the messages that answer a question, by meaning and by words.
+- `setAssistantInstructions` (PUT /api/v1/assistant-instructions, assistant:admin-write): Replace the organization's instructions for every assistant; empty removes them.
+- `setAssistantTrustPolicy` (PUT /api/v1/assistant-trust-policy, assistant:admin-write): Replace the organization's caps on always-allow rules.
+- `startEvaluation` (POST /api/v1/assistants/{assistantId}/evaluations, assistant:write): Compare two versions of an assistant on a set's questions.
+- `takeOverAssistantAnswer` (POST /api/v1/assistant-answers/{answerId}/take-over, assistant:write): Take over an assistant's answer that is still going.
+- `translateMessage` (POST /api/v1/messages/{messageId}/translations, assistant:write): Translate a message, or its thread, for the caller alone.
+- `updateAssistant` (PATCH /api/v1/assistants/{assistantId}, assistant:write): Change an assistant's name, initials, model, instructions, switches or the connectors it may use.
+- `updateAssistantEventRule` (PATCH /api/v1/assistant-event-rules/{eventRuleId}, assistant:write): Change, pause or resume an event rule of a channel the caller manages.
+- `updateEvaluationSet` (PUT /api/v1/assistants/{assistantId}/evaluation-sets/{setId}, assistant:write): Replace a set's name and questions.
+
+## API: billing
+
+Who pays the assistants, the provider keys of the organization, channels and people, their limits and the usage.
+
+- `createAiKey` (POST /api/v1/ai-keys, billing:write): Store a provider key for the organization, a channel or the caller.
+- `deleteAiKey` (DELETE /api/v1/ai-keys/{aiKeyId}, billing:write): Delete a provider key.
+- `deleteAiPersonLimit` (DELETE /api/v1/ai-person-limits/{userId}, billing:admin-write): Remove a person's own limit, so the organization keys' default holds again.
+- `getAiBilling` (GET /api/v1/ai-billing, billing:read): Get the organization's billing policy for assistants, which keys pay the channel side and the personal side.
+- `getAiSearch` (GET /api/v1/ai-search, billing:read): Get the embedding model of the workspace search.
+- `getAiUsage` (GET /api/v1/ai-usage, billing:read): Get what assistants' answers used and cost in a month, by person, channel or model.
+- `listAiKeys` (GET /api/v1/ai-keys, billing:read): List the provider keys of one scope the caller manages.
+- `listAiPersonLimits` (GET /api/v1/ai-person-limits, billing:admin-read): List the people with a monthly limit of their own on the organization's keys.
+- `replaceAiKeySecret` (PUT /api/v1/ai-keys/{aiKeyId}/secret, billing:write): Replace a key's secret after rotating it at the provider.
+- `setAiBilling` (PUT /api/v1/ai-billing, billing:admin-write): Change the billing policy.
+- `setAiKeyLimits` (PUT /api/v1/ai-keys/{aiKeyId}/limits, billing:write): Replace a key's limits.
+- `setAiPersonLimit` (PUT /api/v1/ai-person-limits/{userId}, billing:admin-write): Give a person their own monthly limit on each organization key, in place of the keys' default.
+- `setAiSearch` (PUT /api/v1/ai-search, billing:admin-write): Set the embedding model of the workspace search, or turn it off.
+
+## API: skill
+
+Skills in the Agent Skills format for the assistants, of the organization, channels, people and assistants, and their approval.
+
+- `acceptSkillProposal` (POST /api/v1/skill-proposals/{proposalId}/acceptance, skill:write): Accept a skill proposal, as proposed or as the caller edited it.
+- `approveSkill` (POST /api/v1/skills/{skillId}/approval, skill:write): Approve a skill's files by their digest.
+- `createSkill` (POST /api/v1/skills, skill:write): Upload a skill in the Agent Skills format, as files or a zip archive.
+- `deleteSkill` (DELETE /api/v1/skills/{skillId}, skill:write): Delete a skill.
+- `getSkill` (GET /api/v1/skills/{skillId}, skill:read): Get a skill the caller manages, with its files and the body of its SKILL.md.
+- `getSkillFile` (GET /api/v1/skills/{skillId}/files, skill:read): Get one file of a skill the caller manages, to read it before approving.
+- `getSkillProposal` (GET /api/v1/skill-proposals/{proposalId}, skill:read): Get a skill proposal with every file as proposed and as the skill has it now, to compare.
+- `listSkillProposals` (GET /api/v1/skill-proposals, skill:read): List the skill proposals the caller decides.
+- `listSkills` (GET /api/v1/skills, skill:read): List the skills of one scope the caller manages.
+- `rejectSkillProposal` (POST /api/v1/skill-proposals/{proposalId}/rejection, skill:write): Reject a skill proposal; it is deleted with its files.
+- `replaceSkillFiles` (PUT /api/v1/skills/{skillId}/files, skill:write): Replace a skill's files.
+
+## API: connector
+
+Connectors: remote MCP servers and outside A2A agents, and the connectors built into Aiyori (Google): the catalog, what is bound to the organization, channels, people and assistants, the connections that sign in to them, each person's accounts at a built-in connector, and the import of skills.
+
+- `connectConnectorWithToken` (POST /api/v1/connector-connections/token, connector:write): Connect a side to a server that takes a credential, such as an outside agent's API key.
+- `createConnector` (POST /api/v1/connectors, connector:write): Bind a server of the catalog to the organization, a channel, a person or an assistant.
+- `createConnectorServer` (POST /api/v1/connector-servers, connector:admin-write): Add a remote MCP server or an outside A2A agent to the catalog.
+- `deleteConnector` (DELETE /api/v1/connectors/{connectorId}, connector:write): Unbind a connector.
+- `deleteConnectorApp` (DELETE /api/v1/connector-apps/{appId}, connector:write): Remove one of the caller's own apps with its secret.
+- `deleteConnectorConnection` (DELETE /api/v1/connector-connections/{connectionId}, connector:write): Delete a connection.
+- `deleteConnectorInstallationApp` (DELETE /api/v1/connector-servers/{serverId}/installation-app, connector:admin-write): Remove the installation's OAuth app of a built-in connector.
+- `deleteConnectorServer` (DELETE /api/v1/connector-servers/{serverId}, connector:admin-write): Remove a server from the catalog, with its connectors, the skills they imported and its connections.
+- `getConnector` (GET /api/v1/connectors/{connectorId}, connector:read): Get a connector the caller manages, with how its last import of skills went.
+- `getConnectorInstallationApp` (GET /api/v1/connector-servers/{serverId}/installation-app, connector:admin-read): Get the installation's OAuth app of a built-in connector, never its secret.
+- `importConnectorSkills` (POST /api/v1/connectors/{connectorId}/skill-import, connector:write): Import the skills the server offers through the Skills extension into the connector's scope.
+- `listConnectorApps` (GET /api/v1/connector-apps, connector:read): List the caller's own OAuth apps at built-in connectors, never a secret.
+- `listConnectorConnections` (GET /api/v1/connector-connections, connector:read): List the connections of one side the caller manages.
+- `listConnectorServers` (GET /api/v1/connector-servers, connector:read): List the catalog of connectors, the remote MCP servers and outside A2A agents the workspace allows and the built-in ones.
+- `listConnectors` (GET /api/v1/connectors, connector:read): List the connectors of one scope the caller manages.
+- `setConnectorInstallationApp` (PUT /api/v1/connector-servers/{serverId}/installation-app, connector:admin-write): Set up the installation's OAuth app of a built-in connector, or replace its client.
+- `updateConnectorConnection` (PATCH /api/v1/connector-connections/{connectionId}, connector:write): Set what a connection to a built-in connector may be used for.
+- `updateConnectorServer` (PATCH /api/v1/connector-servers/{serverId}, connector:admin-write): Set whether channels may sign in to a server with the organization's connection, or whether a built-in connector is on.
+
+## API: dictation
+
+Dictation in the message field: how the workspace turns speech into text (off, the browser's own recognition, or a speech-to-text service the server calls), and transcribing a recording through that service.
+
+- `getDictationSettings` (GET /api/v1/dictation-settings, dictation:read): Get how dictation works in this workspace.
+- `transcribeAudio` (POST /api/v1/transcriptions, dictation:write): Turn a recording into text through the workspace's speech-to-text service.
+- `updateDictationSettings` (PATCH /api/v1/dictation-settings, dictation:admin-write): Choose how dictation works, and the speech-to-text service.
+
+## API: encryption
+
+End-to-end encrypted channels (MLS, RFC 9420): a person's identity key and key backup, their devices and KeyPackages, and each encrypted channel's group, commits and welcomes. The server orders and keeps; it never sees a private key or a message's text.
+
+- `addBackupEntry` (POST /api/v1/encryption/backup/entries, encryption:write): Add an entry, encrypted with the backup key, to the caller's key backup.
+- `addKeyPackages` (POST /api/v1/encryption/devices/{deviceId}/key-packages, encryption:write): Keep KeyPackages of one of the caller's devices, for others to add it to groups.
+- `claimKeyPackages` (POST /api/v1/encryption/channels/{channelId}/key-packages, encryption:write): Take one KeyPackage of each named device, to add it to an encrypted channel's group.
+- `createEncryptionGroup` (PUT /api/v1/encryption/channels/{channelId}/group, encryption:write): Make an encrypted channel's group at epoch 0, with one device of the caller.
+- `deleteWelcome` (DELETE /api/v1/encryption/devices/{deviceId}/welcomes/{welcomeId}, encryption:write): Drop a welcome the device processed.
+- `getEncryptionGroup` (GET /api/v1/encryption/channels/{channelId}/group, encryption:read): An encrypted channel's group, its members' keys and devices, and the devices to remove.
+- `getEncryptionKeys` (GET /api/v1/encryption/keys, encryption:read): The caller's identity key and their backup key, wrapped by their recovery code and passkeys.
+- `listBackupEntries` (GET /api/v1/encryption/backup/entries, encryption:read): The caller's key backup entries, oldest first.
+- `listCommits` (GET /api/v1/encryption/channels/{channelId}/commits, encryption:read): An encrypted channel's commits made from epoch since on, in order; at most 100.
+- `listMyDevices` (GET /api/v1/encryption/devices, encryption:read): The caller's devices that are not removed, with their KeyPackages left.
+- `listWelcomes` (GET /api/v1/encryption/devices/{deviceId}/welcomes, encryption:read): The welcomes waiting for one of the caller's devices.
+- `postCommit` (POST /api/v1/encryption/channels/{channelId}/commits, encryption:write): Commit to an encrypted channel's group from its current epoch.
+- `registerDevice` (POST /api/v1/encryption/devices, encryption:write): Add a device of the caller, certified by their identity key.
+- `removeDevice` (PUT /api/v1/encryption/devices/{deviceId}/revocation, encryption:write): Remove one of the caller's devices for good, signed by their identity key.
+- `reportBackupRecovered` (POST /api/v1/encryption/keys/recovered, encryption:write): Record in the audit log that a device of the caller opened their key backup.
+- `resetEncryptionGroup` (POST /api/v1/encryption/channels/{channelId}/group/reset, encryption:write): Start an encrypted channel's next group, with one device of the caller, when the members' group cannot go on.
+- `skipCommit` (POST /api/v1/encryption/channels/{channelId}/commits/{epoch}/skip, encryption:write): Report the commit made from an epoch, which this member's browser could not apply; skipped once enough members report it.
+
+## API: calendar
+
+A person's own calendars at the Google accounts they connected (Settings → Connectors, the connector Google), read and changed in their name; free and busy times, events' details once they let them be read, and their events created, changed and deleted once they let Aiyori change them.
+
+- `createCalendarEvent` (POST /api/v1/calendar/events, calendar:write): Create an event in one of the caller's own calendars.
+- `deleteCalendarEvent` (DELETE /api/v1/calendar/events/{eventId}, calendar:write): Delete an event of the caller's own calendars.
+- `getCalendarFreeBusy` (GET /api/v1/calendar/free-busy, calendar:read): Read when the caller is busy in their calendars.
+- `listCalendarEvents` (GET /api/v1/calendar/events, calendar:read): Read the caller's calendar events with their details.
+- `updateCalendarEvent` (PATCH /api/v1/calendar/events/{eventId}, calendar:write): Change an event of the caller's own calendars.
+
+## API: drive
+
+The files a person can open in Google Drive (their own, shared with them, shared drives), read in their name through a Google account they connected (Settings → Connectors), and created, renamed, moved and rewritten through their own account alone; nothing of a file is stored.
+
+- `createDriveFile` (POST /api/v1/drive/files, drive:write): Create a file in the caller's Google Drive.
+- `getDriveConnection` (GET /api/v1/drive, drive:read): Tell whether the caller reads Google Drive.
+- `getDriveFile` (GET /api/v1/drive/files/{fileId}, drive:read): Read a Drive file's card.
+- `readDriveFile` (GET /api/v1/drive/files/{fileId}/text, drive:read): Read a Drive file's text.
+- `searchDriveFiles` (GET /api/v1/drive/files, drive:read): Search the files the caller can open in Google Drive.
+- `updateDriveFile` (PATCH /api/v1/drive/files/{fileId}, drive:write): Rename, move or replace the content of a file in the caller's Google Drive.
+
+## API: documents
+
+A person's own Google Docs, Sheets and Slides, read by their structure and edited in their name through a Google account they connected with editing documents (Settings → Connectors); nothing of a file is stored.
+
+- `editDocument` (POST /api/v1/documents/{fileId}/edits, documents:write): Edit a Google document, spreadsheet or presentation of the caller.
+- `readDocument` (GET /api/v1/documents/{fileId}, documents:read): Read a Google document, spreadsheet or presentation of the caller by its structure.
+
+## API: my-mail
+
+A person's own mail in Gmail, read in their name through a Google account they connected (Settings → Connectors), for them alone (their assistant, and a mail they quote into a conversation); never sent, nothing of a mail stored.
+
+- `changeMyMailLabels` (POST /api/v1/my-mail/labels, my-mail:write): Change the labels of one of the caller's mails, or of a whole thread.
+- `createMyMailDraft` (POST /api/v1/my-mail/drafts, my-mail:write): Put a mail into the caller's own Gmail as a draft.
+- `getMyMailConnection` (GET /api/v1/my-mail, my-mail:read): Tell whether the caller's own mail is read.
+- `readMyMail` (GET /api/v1/my-mail/messages/{mailId}, my-mail:read): Read one of the caller's own mails.
+- `readMyMailAttachment` (GET /api/v1/my-mail/messages/{mailId}/attachments/{attachmentId}, my-mail:read): Read the text of a file of one of the caller's own mails.
+- `readMyMailThread` (GET /api/v1/my-mail/threads/{threadId}, my-mail:read): Read one of the caller's own mail threads.
+- `searchMyMail` (GET /api/v1/my-mail/messages, my-mail:read): Search the caller's own mail.
+- `sendMyMail` (POST /api/v1/my-mail/messages, my-mail:write): Send a mail from the caller's own Gmail.
+
+## API: holds
+
+Legal holds, which keep what a matter covers from retention, erasure and deletion, and their signed exports; only a compliance account uses them.
+
+- `createHold` (POST /api/v1/holds, holds:write): Put custodians and channels on legal hold.
+- `createHoldExport` (POST /api/v1/holds/{holdId}/exports, holds:write): Export everything a hold keeps, as a background job.
+- `downloadHoldExport` (POST /api/v1/holds/{holdId}/exports/{exportId}/download, holds:write): Download a ready export, once.
+- `getHold` (GET /api/v1/holds/{holdId}, holds:read): Get one legal hold.
+- `getHoldExport` (GET /api/v1/holds/{holdId}/exports/{exportId}, holds:read): Get one export of a hold.
+- `getHoldExportKey` (GET /api/v1/hold-export-key, holds:read): Get the public key that verifies export manifests.
+- `getHoldSettings` (GET /api/v1/hold-settings, holds:read): Get the organization's settings for legal holds.
+- `listHoldExports` (GET /api/v1/holds/{holdId}/exports, holds:read): List a hold's exports, newest first.
+- `listHoldSettingsSteps` (GET /api/v1/hold-settings/steps, holds:read): List the changes of the settings for legal holds with their reasons, newest first.
+- `listHoldSteps` (GET /api/v1/holds/{holdId}/steps, holds:read): List a hold's steps with their reasons, newest first.
+- `listHolds` (GET /api/v1/holds, holds:read): List the legal holds, active and released, newest first.
+- `releaseHold` (POST /api/v1/holds/{holdId}/release, holds:write): Release a legal hold.
+- `searchHoldChannels` (GET /api/v1/hold-channels, holds:read): Find channels to hold by the start of their name.
+- `setHoldSettings` (PUT /api/v1/hold-settings, holds:write): Change the settings for legal holds.
+- `updateHold` (PUT /api/v1/holds/{holdId}, holds:write): Change what an active hold covers.
+
+## API: meetings
+
+Video calls a person starts from a conversation (/meet), with the Google account they connected (Settings → Connectors).
+
+- `createMeetingCall` (POST /api/v1/channels/{channelId}/meeting-calls, meetings:write): Start a video call in the caller's name and post its card in the conversation.
+
+## API: memory
+
+A channel's decisions, open questions and action items, which assistants propose and people confirm, and a person's notes for their own assistants.
+
+- `confirmChannelEntry` (POST /api/v1/channel-entries/{entryId}/confirmation, memory:write): Confirm a proposal, with edits.
+- `createAssistantNote` (POST /api/v1/assistants/{assistantId}/notes, memory:write): Add a note for one of the caller's own assistants.
+- `deleteAssistantNote` (DELETE /api/v1/assistant-notes/{noteId}, memory:write): Remove one of the caller's notes.
+- `deleteChannelEntry` (DELETE /api/v1/channel-entries/{entryId}, memory:write): Reject a proposal, or remove a confirmed entry.
+- `listAssistantNotes` (GET /api/v1/assistants/{assistantId}/notes, memory:read): List the caller's notes for one of their own assistants, oldest first.
+- `listChannelEntries` (GET /api/v1/channels/{channelId}/entries, memory:read): List a channel's decisions, open questions and action items, proposed and confirmed, oldest first.
+- `proposeChannelEntries` (POST /api/v1/channels/{channelId}/entries, memory:write): Propose entries for a channel's record, each linked to a message of the channel.
+- `updateAssistantNote` (PATCH /api/v1/assistant-notes/{noteId}, memory:write): Change the text of one of the caller's notes.
+- `updateChannelEntry` (PATCH /api/v1/channel-entries/{entryId}, memory:write): Change an entry's text, owner or due date, or close or reopen a confirmed question or action item.
+
+## API: schedule
+
+Drafts, messages to send later, reminders and the messages the caller's service accounts propose, each the caller's own.
+
+- `cancelScheduledMessage` (DELETE /api/v1/scheduled-messages/{scheduledMessageId}, schedule:write): Cancel a scheduled message so it is not sent.
+- `completeReminder` (DELETE /api/v1/reminders/{reminderId}, schedule:write): Complete a reminder, or drop one not yet due.
+- `createReminder` (POST /api/v1/reminders, schedule:write): Create a reminder for the caller of a message or a text.
+- `deleteDraft` (DELETE /api/v1/drafts/{draftId}, schedule:write): Delete one of the caller's drafts.
+- `discardMessageProposal` (DELETE /api/v1/message-proposals/{messageProposalId}, schedule:write): Discard a message proposal; nothing is posted.
+- `getMessageProposal` (GET /api/v1/message-proposals/{messageProposalId}, schedule:read): Get a message proposal that waits for the caller, or one the caller made.
+- `getReminder` (GET /api/v1/reminders/{reminderId}, schedule:read): Get one of the caller's reminders.
+- `getScheduleSummary` (GET /api/v1/schedule-summary, schedule:read): Count the caller's drafts, scheduled and failed messages and due reminders, and list the channels with a draft.
+- `getScheduledMessage` (GET /api/v1/scheduled-messages/{scheduledMessageId}, schedule:read): Get one of the caller's scheduled messages.
+- `listDrafts` (GET /api/v1/drafts, schedule:read): List the caller's drafts, one per channel or thread, the last edited first.
+- `listMessageProposals` (GET /api/v1/message-proposals, schedule:read): List the message proposals waiting for the caller's decision.
+- `listReminders` (GET /api/v1/reminders, schedule:read): List the caller's reminders, waiting and due, the earliest first.
+- `listScheduledMessages` (GET /api/v1/scheduled-messages, schedule:read): List the caller's scheduled and failed messages by send time.
+- `proposeMessage` (POST /api/v1/message-proposals, schedule:write): Propose a message for the service account's owner to send, edit or discard.
+- `saveDraft` (PUT /api/v1/drafts, schedule:write): Save the caller's draft for a channel or thread.
+- `scheduleMessage` (POST /api/v1/scheduled-messages, schedule:write): Schedule a message to post as the caller later.
+- `sendMessageProposal` (POST /api/v1/message-proposals/{messageProposalId}/send, schedule:write): Send a message proposal as the service account that made it, with the owner's edit if any.
+- `updateReminder` (PATCH /api/v1/reminders/{reminderId}, schedule:write): Change a reminder's text or time.
+- `updateScheduledMessage` (PATCH /api/v1/scheduled-messages/{scheduledMessageId}, schedule:write): Change the text or the send time of a scheduled message.
+
+## API: scim
+
+Provisioning of accounts and groups by an identity provider over SCIM 2.0, and its connections.
+
+- `deleteScimConnection` (DELETE /api/v1/scim/connections/{providerId}, scim:admin-write): Remove a provider's provisioning connection.
+- `listScimConnections` (GET /api/v1/scim/connections, scim:admin-read): List every sign-on provider's provisioning connection with its state.
+
+## Signed routes
+
+For other tools, without a key: the module verifies the request by its token or signature. MCP and `call_api` do not reach them.
+
+- `postWebhookMessage` (POST /api/v1/hooks/{webhookId}): Post a message through an incoming webhook.
+- `receiveMeetingEvent` (POST /api/v1/meeting-events/{tool}): Receive an event a meeting tool sends, at the URL its setup shows (eventUrl).
+- `connectChannelShare` (POST /api/v1/channel-shares/connect): Connect another Aiyori workspace to an invitation of this one.
+- `receiveChannelShareEvent` (POST /api/v1/channel-shares/events): Receive a message, an edit, a deletion or a change of the share from the other side of a shared channel.

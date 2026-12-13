@@ -1,0 +1,67 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+.emoji-option-glyph {
+  inline-size: var(--di-space-24);
+  font-size: var(--di-font-size-400);
+  text-align: center;
+}
+
+/* The emoji picker (EmojiPicker), for reactions and the composer. */
+
+.emoji-picker-anchor {
+  display: inline-flex;
+}
+
+.quick-reaction {
+  font-size: var(--di-font-size-400);
+  line-height: 1;
+}
+
+.emoji-picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--di-gap-8);
+}
+
+.emoji-grid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--di-gap-8);
+  max-height: calc(var(--di-space-96) * 2.5);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+
+.emoji-group-label {
+  margin: 0 0 var(--di-space-4);
+  color: var(--di-text);
+  font-size: var(--di-font-size-200);
+  font-weight: var(--di-weight-semibold);
+}
+
+.emoji-cells {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: var(--di-gap-2);
+}
+
+.emoji-cell {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  min-width: var(--di-space-32);
+  padding: 0;
+  border: 0;
+  border-radius: var(--di-radius-control);
+  background: transparent;
+  font-size: var(--di-font-size-600);
+  cursor: pointer;
+}
+
+.emoji-cell:hover {
+  background: var(--di-bg-row-hover);
+}
+
+.emoji-none {
+  margin: 0;
+  color: var(--di-text-muted);
+}

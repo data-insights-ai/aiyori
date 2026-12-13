@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(make check)",
+      "Bash(make lint)",
+      "Bash(make test)",
+      "Bash(make lint test)",
+      "Bash(make generate)",
+      "Bash(make check-generated)",
+      "Bash(make check-generated lint test)",
+      "Bash(make docs)",
+      "Bash(make licenses)",
+      "Bash(make help)",
+      "Bash(go test ./...)",
+      "Bash(go vet ./...)",
+      "Bash(go build ./...)",
+      "Bash(git status)",
+      "Bash(git diff)",
+      "Bash(git diff --staged)",
+      "Bash(git diff --stat)",
+      "Bash(git log --oneline)"
+    ],
+    "deny": [
+      "Bash(*--output*)",
+      "Bash(*--no-index*)",
+      "Bash(*--ext-diff*)",
+      "Bash(*--exec*)",
+      "Bash(git -c *)",
+      "Bash(go test -exec*)",
+      "Bash(go build -toolexec*)",
+      "Bash(cat *deploy/compose/.state/*)",
+      "Bash(cat *deploy/kubernetes/.state/*)",
+      "Read(//**/.env)",
+      "Read(//**/deploy/compose/.state/**)",
+      "Read(//**/deploy/kubernetes/.state/**)",
+      "Read(//**/*.key)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-generated.mjs\""
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/format.mjs\"",
+            "timeout": 60
+          }
+        ]
+      }
+    ]
+  }
+}

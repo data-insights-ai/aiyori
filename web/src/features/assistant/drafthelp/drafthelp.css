@@ -1,0 +1,18 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+/* Draft help's line under the composer: what the assistant does with the
+   draft, and stopping or undoing it. */
+.draft-help-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--di-space-8);
+  margin: var(--di-space-4) 0 0;
+  color: var(--di-text-muted);
+  font-size: var(--di-font-size-200);
+}
+
+/* Draft help where it does nothing (an empty draft, an encrypted
+   conversation): muted, still pressable, to say why. */
+.draft-help-off {
+  color: var(--di-text-muted);
+}

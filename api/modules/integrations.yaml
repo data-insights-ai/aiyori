@@ -1,0 +1,1313 @@
+# The integrations module's part of the contract (internal/modules/integrations,
+# docs/adr/0018-feature-modules.md, docs/adr/0013-egress.md): webhooks in
+# and out and slash commands; make generate
+# bundles it into api/openapi.yaml. The realtime events webhooks.changed and
+# commands.changed are described with the others in api/core.yaml.
+paths:
+  /channels/{channelId}/commands:
+    parameters:
+      - $ref: "#/components/parameters/ChannelId"
+    get:
+      operationId: listCommands
+      summary: List the slash commands the caller may run in a channel.
+      description: >-
+        Built-in commands come first, then those of integrations, then the
+        personal ones of the caller's assistant (`catchup`, `summarize`,
+        `ask`), answered privately and paid by the personal side. Only what
+        the caller may run here is listed; a name comes from the first
+        source that has it.
+      tags: [integrations]
+      x-permission: channel member
+      responses:
+        "200":
+          description: The commands by name.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommandList"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: runCommand
+      summary: Run a slash command in a channel.
+      description: >-
+        A built-in or an integration's command answers in the response (a
+        message, or `markdown` only the caller sees); an
+        assistant's command names its answer, read with getCommandAnswer, for
+        which an API key also needs `assistant:read`.
+      tags: [integrations]
+      x-permission: channel member
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CommandRun"
+      responses:
+        "200":
+          description: What the command did.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommandResult"
+        default:
+          $ref: "#/components/responses/Problem"
+  /channels/{channelId}/webhooks:
+    parameters:
+      - $ref: "#/components/parameters/ChannelId"
+    get:
+      operationId: listWebhooks
+      summary: List a channel's incoming and outgoing webhooks.
+      tags: [integrations]
+      x-permission: channel owner or admin
+      responses:
+        "200":
+          description: The webhooks, oldest first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookList"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createWebhook
+      summary: Create an incoming or outgoing webhook for a channel.
+      description: >-
+        Its secret is shown only in this response; it posts as its own
+        integration account, which joins the channel. An incoming webhook
+        posts with postWebhookMessage and its token. An outgoing webhook
+        gets a signed POST (messagePosted) for every new message of the
+        channel, or for those starting with a trigger word. Only a webhook
+        an admin creates may mention a whole channel or call a host listed
+        with allowInternalHost. Refused in end-to-end encrypted and
+        direct conversations. 409 when the channel has 20 webhooks.
+        Deliveries take turns per webhook; one that has 500 waiting fails
+        the next at once.
+      tags: [integrations]
+      x-permission: channel owner or admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebhookRequest"
+      responses:
+        "201":
+          description: The webhook and its secret.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuedWebhook"
+        default:
+          $ref: "#/components/responses/Problem"
+  /service-accounts/{userId}/webhook:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+    get:
+      operationId: getServiceAccountWebhook
+      summary: Get a service account's webhook.
+      description: >-
+        404 when the account has none. An admin reads any account's; a
+        person their own accounts'.
+      tags: [integrations]
+      x-permission: admin, or the account's owner
+      responses:
+        "200":
+          description: The webhook.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountWebhook"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: setServiceAccountWebhook
+      summary: Create a service account's webhook, or change its URL.
+      description: >-
+        The account's tool then gets a signed POST (accountReached) for each
+        direct message to the account, each message that mentions it and
+        each reply in a thread it follows, in conversations it is a member
+        of; messages of service accounts and assistants send nothing, so
+        two tools cannot answer each other forever. The payload names the
+        message by id and carries its text only while one of the account's
+        live API keys has chat:read for the conversation; the tool answers
+        with that key, not in the response. Created (201) with its signing
+        secret, which is shown only then; a change of the URL keeps the
+        secret (200). Only the owner sets a person's account's webhook
+        (403 for an admin, so it serves nobody else's tool), only an admin
+        the workspace's; one an admin sets may call a host listed with
+        allowInternalHost, every other URL is https to a public address.
+        409 while the account is disabled, and for an integration's
+        account, whose webhook is its own. Like issuing the account a key
+        it needs a browser session signed in within the last 10 minutes
+        (403 otherwise; sign in again), so no tool redirects the account's
+        messages with a key, and a person's own account's while the
+        workspace's serviceAccountCreation lets them create one (403).
+      tags: [integrations]
+      x-permission: admin for the workspace's; the owner for a person's own
+      x-api-key: false
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccountWebhookRequest"
+      responses:
+        "200":
+          description: The changed webhook; its secret is unchanged.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountWebhook"
+        "201":
+          description: The new webhook and its secret, shown only now.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuedAccountWebhook"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deleteServiceAccountWebhook
+      summary: Delete a service account's webhook.
+      description: >-
+        Its secret stops working and its delivery log goes; the account
+        stays as it is.
+      tags: [integrations]
+      x-permission: admin, or the account's owner
+      responses:
+        "204":
+          description: Deleted.
+        default:
+          $ref: "#/components/responses/Problem"
+  /service-accounts/{userId}/webhook/secret:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+    post:
+      operationId: rotateServiceAccountWebhookSecret
+      summary: Replace a service account's webhook's signing secret.
+      description: >-
+        The old one stops at once. Who may set the webhook may rotate it,
+        from a browser session as setServiceAccountWebhook.
+      tags: [integrations]
+      x-permission: admin for the workspace's; the owner for a person's own
+      x-api-key: false
+      responses:
+        "200":
+          description: The webhook and its new secret, shown only now.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuedAccountWebhook"
+        default:
+          $ref: "#/components/responses/Problem"
+  /service-accounts/{userId}/webhook/deliveries:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+    get:
+      operationId: listServiceAccountWebhookDeliveries
+      summary: List a service account's webhook's deliveries, newest first.
+      tags: [integrations]
+      x-permission: admin, or the account's owner
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page; nextCursor leads to older deliveries.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryList"
+        default:
+          $ref: "#/components/responses/Problem"
+  /slash-commands:
+    get:
+      operationId: listSlashCommands
+      summary: List the slash commands integrations registered.
+      tags: [integrations]
+      x-permission: admin
+      responses:
+        "200":
+          description: The commands by name.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SlashCommandList"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createSlashCommand
+      summary: Register a slash command that calls an outside URL.
+      description: >-
+        Its signing secret is shown only in this response. Running the
+        command sends a signed POST (slashCommand) to the URL and posts its
+        answer in the channel as the command's integration account, or shows
+        it only to the caller.
+      tags: [integrations]
+      x-permission: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SlashCommandRequest"
+      responses:
+        "201":
+          description: The command and its signing secret.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuedSlashCommand"
+        default:
+          $ref: "#/components/responses/Problem"
+  /slash-commands/{commandId}:
+    parameters:
+      - $ref: "#/components/parameters/CommandId"
+    patch:
+      operationId: updateSlashCommand
+      summary: Change a registered slash command.
+      tags: [integrations]
+      x-permission: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SlashCommandChange"
+      responses:
+        "200":
+          description: The command.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SlashCommand"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deleteSlashCommand
+      summary: Remove a slash command.
+      tags: [integrations]
+      x-permission: admin
+      responses:
+        "204":
+          description: Removed.
+        default:
+          $ref: "#/components/responses/Problem"
+  /slash-commands/{commandId}/deliveries:
+    parameters:
+      - $ref: "#/components/parameters/CommandId"
+    get:
+      operationId: listSlashCommandDeliveries
+      summary: List a slash command's calls, newest first.
+      tags: [integrations]
+      x-permission: admin
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page; nextCursor leads to older calls.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryList"
+        default:
+          $ref: "#/components/responses/Problem"
+  /slash-commands/{commandId}/secret:
+    parameters:
+      - $ref: "#/components/parameters/CommandId"
+    post:
+      operationId: rotateSlashCommandSecret
+      summary: Replace a slash command's signing secret.
+      description: >-
+        The old one stops at once.
+      tags: [integrations]
+      x-permission: admin
+      responses:
+        "200":
+          description: The command and its new secret, shown only now.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuedSlashCommand"
+        default:
+          $ref: "#/components/responses/Problem"
+  /webhooks/{webhookId}:
+    parameters:
+      - $ref: "#/components/parameters/WebhookId"
+    patch:
+      operationId: updateWebhook
+      summary: Change an outgoing webhook's URL or trigger words.
+      tags: [integrations]
+      x-permission: channel owner or admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebhookChange"
+      responses:
+        "200":
+          description: The webhook.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Webhook"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deleteWebhook
+      summary: Delete a webhook.
+      description: >-
+        Its token or secret stops working and its account leaves the
+        channel.
+      tags: [integrations]
+      x-permission: channel owner or admin
+      responses:
+        "204":
+          description: Deleted.
+        default:
+          $ref: "#/components/responses/Problem"
+  /webhooks/{webhookId}/deliveries:
+    parameters:
+      - $ref: "#/components/parameters/WebhookId"
+    get:
+      operationId: listWebhookDeliveries
+      summary: List a webhook's deliveries, newest first.
+      description: >-
+        An outgoing webhook's deliveries are its messages, an incoming one's
+        the answers to its messages.
+      tags: [integrations]
+      x-permission: channel owner or admin
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page; nextCursor leads to older deliveries.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryList"
+        default:
+          $ref: "#/components/responses/Problem"
+  /webhooks/{webhookId}/secret:
+    parameters:
+      - $ref: "#/components/parameters/WebhookId"
+    post:
+      operationId: rotateWebhookSecret
+      summary: Replace a webhook's token or signing secret.
+      description: >-
+        The old one stops working at once. Only an admin rotates a
+        privileged webhook's (one an admin created or set the URL of).
+      tags: [integrations]
+      x-permission: channel owner or admin; admin for a privileged webhook
+      responses:
+        "200":
+          description: The webhook and its new secret, shown only now.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuedWebhook"
+        default:
+          $ref: "#/components/responses/Problem"
+  /webhooks/{webhookId}/resume:
+    parameters:
+      - $ref: "#/components/parameters/WebhookId"
+    post:
+      operationId: resumeWebhook
+      summary: Resume a paused webhook.
+      description: >-
+        A channel owner's webhook pauses when its creator's account is
+        disabled or leaves the channel. Whoever resumes it becomes its
+        creator, so it acts on their access from then on. 409 when it is
+        not paused.
+      tags: [integrations]
+      x-permission: channel owner or admin
+      responses:
+        "200":
+          description: The webhook, working again.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Webhook"
+        default:
+          $ref: "#/components/responses/Problem"
+x-endpoints:
+  /hooks/{webhookId}:
+    post:
+      operationId: postWebhookMessage
+      summary: Post a message through an incoming webhook.
+      description: >-
+        The webhook's token is the credential: best in the header
+        `X-Aiyori-Token`, which keeps it out of the URL and so out of access
+        logs, or in the query (`?token=`, the URL createWebhook shows) for a
+        tool that can only call a URL. Files named by URL are fetched and
+        attached, at most 4. 429 beyond 60 messages a minute per webhook; 409
+        while the webhook is paused (resumeWebhook); 403
+        for a message that mentions the whole channel unless an admin
+        created the webhook.
+      tags: [integrations]
+      x-access: signed
+      x-permission: webhook token
+      x-idempotent: id
+      x-body-limit: 262144
+      parameters:
+        - $ref: "#/components/parameters/WebhookId"
+        - name: token
+          in: query
+          description: The webhook's token, when the header is not used.
+          schema:
+            type: string
+            maxLength: 128
+        - name: X-Aiyori-Token
+          in: header
+          description: The webhook's token, when the query is not used.
+          schema:
+            type: string
+            maxLength: 128
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebhookMessage"
+      responses:
+        "201":
+          description: The message, posted by the webhook's account.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+        default:
+          $ref: "#/components/responses/Problem"
+webhooks:
+  accountReached:
+    post:
+      operationId: receiveAccountReached
+      summary: Receive, at a service account's webhook URL, each message that reaches the account.
+      description: >-
+        A direct message to the account, a message that mentions it, or a
+        reply in a thread it follows. Aiyori retries until a 2xx answer, 6
+        attempts within about half an hour, so receivers deduplicate by
+        `X-Aiyori-Delivery`. The answer's body is not read: the tool
+        replies through the API with the account's key.
+      tags: [integrations]
+      parameters:
+        - $ref: "#/components/parameters/SignatureHeader"
+        - $ref: "#/components/parameters/TimestampHeader"
+        - $ref: "#/components/parameters/DeliveryHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccountReachedPayload"
+      responses:
+        "204":
+          description: Received.
+  messagePosted:
+    post:
+      operationId: receiveMessagePosted
+      summary: Receive, at an outgoing webhook's URL, each message it fires on.
+      description: >-
+        Aiyori sends the message's text and retries until a 2xx answer, 6
+        attempts within about half an hour, so receivers deduplicate by
+        `X-Aiyori-Delivery`. An answer's `markdown` (or `text`) is posted in
+        the message's thread as the webhook's account.
+      tags: [integrations]
+      parameters:
+        - $ref: "#/components/parameters/SignatureHeader"
+        - $ref: "#/components/parameters/TimestampHeader"
+        - $ref: "#/components/parameters/DeliveryHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MessagePostedPayload"
+      responses:
+        "200":
+          description: Received; the answer may carry a reply to post.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntegrationReply"
+        "204":
+          description: Received, nothing to post.
+  slashCommand:
+    post:
+      operationId: receiveSlashCommand
+      summary: Receive, at a slash command's URL, each run of the command.
+      description: >-
+        Aiyori calls once and waits 10 seconds for the answer. Its `markdown`
+        (or `text`) is posted in the channel as the command's account, or
+        shown only to the caller for a private command.
+      tags: [integrations]
+      parameters:
+        - $ref: "#/components/parameters/SignatureHeader"
+        - $ref: "#/components/parameters/TimestampHeader"
+        - $ref: "#/components/parameters/DeliveryHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SlashCommandPayload"
+      responses:
+        "200":
+          description: The answer.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntegrationReply"
+components:
+  parameters:
+    CommandId:
+      name: commandId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    DeliveryHeader:
+      name: X-Aiyori-Delivery
+      in: header
+      required: true
+      description: The delivery's id, the same on every retry.
+      schema:
+        type: string
+        format: uuid
+    SignatureHeader:
+      name: X-Aiyori-Signature
+      in: header
+      required: true
+      description: |
+        `sha256=` and the hex HMAC-SHA256 of `<timestamp>.<body>` with the
+        integration's signing secret. Receivers compare it in constant time
+        and refuse a timestamp older than 5 minutes.
+      schema:
+        type: string
+    TimestampHeader:
+      name: X-Aiyori-Timestamp
+      in: header
+      required: true
+      description: Unix seconds when the request was signed.
+      schema:
+        type: string
+    WebhookId:
+      name: webhookId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  schemas:
+    AccountWebhook:
+      type: object
+      additionalProperties: false
+      description: >-
+        A service account's webhook: where Aiyori sends the messages that
+        reach the account (accountReached).
+      required: [id, accountId, url, privileged, createdBy, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        accountId:
+          type: string
+          format: uuid
+          description: The service account it sends for.
+        url:
+          type: string
+        privileged:
+          type: boolean
+          description: An admin set its URL; only then may it call a listed internal host.
+        createdBy:
+          type: string
+          format: uuid
+          description: Who created it.
+        createdAt:
+          type: string
+          format: date-time
+    IssuedAccountWebhook:
+      allOf:
+        - $ref: "#/components/schemas/AccountWebhook"
+        - type: object
+          required: [secret]
+          properties:
+            secret:
+              type: string
+              description: Signs each delivery; shown only now.
+    ExportedAccountWebhook:
+      type: object
+      additionalProperties: false
+      required: [accountId, url, createdAt]
+      properties:
+        accountId:
+          type: string
+          format: uuid
+        url:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    AccountWebhookRequest:
+      type: object
+      additionalProperties: false
+      required: [url]
+      properties:
+        url:
+          type: string
+          maxLength: 2048
+          description: An https URL of a public address; for an admin also a listed internal host.
+    AccountReachedReason:
+      type: string
+      enum: [direct_message, mention, thread_reply]
+      description: >-
+        How the message reached the account; a message that is more than
+        one is the first that applies.
+    AccountReachedPayload:
+      type: object
+      additionalProperties: false
+      required: [type, deliveryId, webhookId, accountId, channelId, messageId, authorId, createdAt]
+      properties:
+        type:
+          $ref: "#/components/schemas/AccountReachedReason"
+        deliveryId:
+          type: string
+          format: uuid
+        webhookId:
+          type: string
+          format: uuid
+        accountId:
+          type: string
+          format: uuid
+          description: The service account the message reached.
+        channelId:
+          type: string
+          format: uuid
+        messageId:
+          type: string
+          format: uuid
+        authorId:
+          type: string
+          format: uuid
+        threadRootId:
+          type: string
+          format: uuid
+          description: The thread's first message, for a reply.
+        markdown:
+          type: string
+          description: >-
+            The message's text, present only while one of the account's
+            live API keys has chat:read for the conversation and the
+            conversation is not end-to-end encrypted; otherwise read it with
+            getMessage and the account's key.
+        createdAt:
+          type: string
+          format: date-time
+    Command:
+      type: object
+      additionalProperties: false
+      required: [name, description, argumentHint, source]
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+          description: In English; the web app shows a built-in command's description in the person's language.
+        argumentHint:
+          type: string
+          description: What to type after the name; empty when it takes none.
+        source:
+          $ref: "#/components/schemas/CommandSource"
+    CommandList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Command"
+        nextCursor:
+          type: string
+          description: Absent after the last page.
+    CommandName:
+      type: string
+      pattern: "^[a-z][a-z0-9-]{0,31}$"
+      description: 1 to 32 of a-z, 0-9 and -, starting with a letter; without the slash.
+    CommandResult:
+      type: object
+      additionalProperties: false
+      required: [visibility]
+      properties:
+        visibility:
+          $ref: "#/components/schemas/CommandVisibility"
+        messageId:
+          type: string
+          format: uuid
+          description: The message the command posted, when public.
+        markdown:
+          type: string
+          description: The answer only the caller sees, when private and given by a built-in command or an integration.
+        assistantId:
+          type: string
+          format: uuid
+          description: The assistant that answers, for a command of the source `assistant`.
+        answerId:
+          type: string
+          format: uuid
+          description: >-
+            The assistant's answer, which streams after the response
+            (`getCommandAnswer`); absent when it gave none (`problem`).
+        problem:
+          $ref: "#/components/schemas/CommandProblem"
+    CommandRun:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name:
+          type: string
+          maxLength: 32
+          description: The command without the slash.
+        arguments:
+          type: string
+          maxLength: 4000
+        threadRootId:
+          type: string
+          format: uuid
+          description: Run it in this thread; a public answer goes there.
+    CommandSource:
+      type: string
+      enum: [builtin, integration, assistant]
+    CommandVisibility:
+      type: string
+      enum: [public, private]
+      description: public posts the answer in the channel; private shows it only to the caller.
+    Delivery:
+      type: object
+      additionalProperties: false
+      required: [id, status, attempts, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        messageId:
+          type: string
+          format: uuid
+          description: The message an outgoing webhook delivered, or the message whose answer went to an incoming webhook's action URL; absent for a slash command's call.
+        answeredBy:
+          type: string
+          format: uuid
+          description: Who answered, for the delivery of an answer.
+        status:
+          $ref: "#/components/schemas/DeliveryStatus"
+        attempts:
+          type: integer
+          minimum: 0
+        statusCode:
+          type: integer
+          description: The HTTP status of the last attempt; absent when none answered.
+        error:
+          type: string
+          description: >-
+            Why the last attempt failed, without content (timeout, refused
+            address, status). Who is no admin reads a refused address, a
+            timeout and no answer alike as "could not deliver", and all three
+            are retried on the same schedule.
+        nextAttemptAt:
+          type: string
+          format: date-time
+          description: When a pending delivery is tried next.
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    DeliveryList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Delivery"
+        nextCursor:
+          type: string
+    DeliveryStatus:
+      type: string
+      enum: [pending, delivered, failed, skipped]
+    IntegrationReply:
+      type: object
+      properties:
+        markdown:
+          type: string
+        text:
+          type: string
+          description: Read when markdown is absent, as tools written for Slack send it.
+    IssuedSlashCommand:
+      type: object
+      additionalProperties: false
+      required: [command, secret]
+      properties:
+        command:
+          $ref: "#/components/schemas/SlashCommand"
+        secret:
+          type: string
+          description: Shown only now; the requests are signed as an outgoing webhook's (IssuedWebhook).
+    IssuedWebhook:
+      type: object
+      additionalProperties: false
+      required: [webhook, secret]
+      properties:
+        webhook:
+          $ref: "#/components/schemas/Webhook"
+        secret:
+          type: string
+          description: |
+            Shown only now. For an incoming webhook the token for
+            postWebhookMessage (only its hash is stored); for an outgoing
+            one the key of the signature: each request carries
+            X-Aiyori-Timestamp (Unix seconds) and X-Aiyori-Signature,
+            "sha256=" and the hex HMAC-SHA256 of "<timestamp>.<body>".
+            Refuse a timestamp older than 5 minutes and compare in constant
+            time.
+        url:
+          type: string
+          description: For an incoming webhook, the URL to post to, token included.
+        signingSecret:
+          type: string
+          description: |
+            Shown only now, for an incoming webhook: the key of the signature of
+            what goes to its action URL, signed as an outgoing webhook's
+            requests. Each answer to a message's buttons and form is POSTed
+            there as {"type":"interaction.answered", deliveryId, webhookId,
+            channelId, messageId, threadRootId, answer: {userId, action, values,
+            answeredAt}}; a 2xx answer may carry markdown (posted in the
+            message's thread), ui (the message's new buttons and form, checked
+            against the catalog) and closed (true closes it).
+    MessagePostedPayload:
+      type: object
+      additionalProperties: false
+      required: [type, deliveryId, webhookId, channelId, channelName, messageId, authorId, markdown, createdAt]
+      properties:
+        type:
+          type: string
+          const: message.posted
+        deliveryId:
+          type: string
+          format: uuid
+        webhookId:
+          type: string
+          format: uuid
+        channelId:
+          type: string
+          format: uuid
+        channelName:
+          type: string
+        messageId:
+          type: string
+          format: uuid
+        authorId:
+          type: string
+          format: uuid
+        threadRootId:
+          type: string
+          format: uuid
+          description: Present for a reply in a thread.
+        markdown:
+          type: string
+          description: The message's text.
+        createdAt:
+          type: string
+          format: date-time
+    SlashCommand:
+      type: object
+      additionalProperties: false
+      required: [id, name, description, argumentHint, url, visibility, accountId, createdBy, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          description: Typed as /name.
+        description:
+          type: string
+        argumentHint:
+          type: string
+        url:
+          type: string
+        visibility:
+          $ref: "#/components/schemas/CommandVisibility"
+        accountId:
+          type: string
+          format: uuid
+          description: The integration account that posts public answers.
+        createdBy:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+    SlashCommandChange:
+      type: object
+      additionalProperties: false
+      description: What changes.
+      properties:
+        description:
+          type: string
+          minLength: 1
+          maxLength: 200
+        argumentHint:
+          type: string
+          maxLength: 100
+        url:
+          type: string
+          maxLength: 2048
+        visibility:
+          $ref: "#/components/schemas/CommandVisibility"
+    SlashCommandList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SlashCommand"
+        nextCursor:
+          type: string
+          description: Absent after the last page.
+    SlashCommandPayload:
+      type: object
+      additionalProperties: false
+      required: [type, deliveryId, command, arguments, channelId, userId, visibility]
+      properties:
+        type:
+          type: string
+          const: command
+        deliveryId:
+          type: string
+          format: uuid
+        command:
+          type: string
+          description: The name, without the slash.
+        arguments:
+          type: string
+          description: What followed the command, mention tokens included.
+        channelId:
+          type: string
+          format: uuid
+        channelName:
+          type: string
+          description: Absent in a direct conversation.
+        userId:
+          type: string
+          format: uuid
+          description: Who ran the command.
+        threadRootId:
+          type: string
+          format: uuid
+        visibility:
+          $ref: "#/components/schemas/CommandVisibility"
+    SlashCommandRequest:
+      type: object
+      additionalProperties: false
+      required: [name, description, url, visibility]
+      properties:
+        name:
+          $ref: "#/components/schemas/CommandName"
+        description:
+          type: string
+          minLength: 1
+          maxLength: 200
+        argumentHint:
+          type: string
+          maxLength: 100
+        url:
+          type: string
+          maxLength: 2048
+        visibility:
+          $ref: "#/components/schemas/CommandVisibility"
+    TriggerWords:
+      type: array
+      maxItems: 10
+      items:
+        type: string
+        minLength: 1
+        maxLength: 40
+    Webhook:
+      type: object
+      additionalProperties: false
+      required: [id, kind, channelId, name, accountId, triggerWords, privileged, allowOverrides, createdBy, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          $ref: "#/components/schemas/WebhookKind"
+        channelId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          description: Also the display name of its integration account.
+        accountId:
+          type: string
+          format: uuid
+          description: The integration account that posts for the webhook.
+        url:
+          type: string
+          description: Where an outgoing webhook sends, or where an incoming one sends the answers to its messages' buttons and forms; absent for an incoming one without.
+        triggerWords:
+          type: array
+          description: An outgoing webhook fires only for messages starting with one of them; empty for every message.
+          items:
+            type: string
+        privileged:
+          type: boolean
+          description: An admin created it or set its URL; only then may it call a listed internal host and mention a whole channel.
+        allowOverrides:
+          $ref: "#/components/schemas/AllowOverrides"
+        createdBy:
+          type: string
+          format: uuid
+          description: Who created it or last resumed it; a webhook acts on this person's access.
+        pausedAt:
+          type: string
+          format: date-time
+          description: >-
+            Present while the webhook is paused: its creator's account was
+            disabled or left the channel, and it was not privileged. A paused
+            webhook sends nothing and refuses posts (409) until resumeWebhook.
+        createdAt:
+          type: string
+          format: date-time
+    AllowOverrides:
+      type: boolean
+      description: >-
+        An incoming webhook's messages may name the display name (username)
+        and emoji icon (icon_emoji) they show under, as in Mattermost and
+        Slack. Set by whoever manages the webhook (the channel's owners and
+        admins); off by default.
+    WebhookFile:
+      type: object
+      additionalProperties: false
+      required: [url]
+      properties:
+        url:
+          type: string
+          maxLength: 2048
+          description: >-
+            A URL the server fetches from a public https address and
+            attaches; at most 25 MiB.
+        name:
+          type: string
+          maxLength: 255
+          description: The file name; the URL's last path element when absent.
+    WebhookCard:
+      type: object
+      additionalProperties: false
+      description: >-
+        A message attachment as Mattermost and Slack take it, kept as a
+        MessageCard. A color other than #rgb, #rrggbb, good, warning or
+        danger and a link other than http or https are dropped, and so is
+        a card with nothing to show. The images (author_icon, image_url,
+        thumb_url, footer_icon), fallback, ts, mrkdwn_in and actions are
+        accepted and ignored: images would load from the sender's host in
+        every reader's browser; buttons come from interaction.
+      properties:
+        color:
+          type: string
+          maxLength: 20
+        pretext:
+          type: string
+          maxLength: 4000
+        author_name:
+          type: string
+          maxLength: 250
+        author_link:
+          type: string
+          maxLength: 2048
+        title:
+          type: string
+          maxLength: 250
+        title_link:
+          type: string
+          maxLength: 2048
+        text:
+          type: string
+          maxLength: 8000
+        fields:
+          type: array
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/WebhookCardField"
+        footer:
+          type: string
+          maxLength: 250
+        fallback:
+          type: string
+          maxLength: 8000
+        author_icon:
+          type: string
+          maxLength: 2048
+        image_url:
+          type: string
+          maxLength: 2048
+        thumb_url:
+          type: string
+          maxLength: 2048
+        footer_icon:
+          type: string
+          maxLength: 2048
+        ts:
+          description: Slack's time of the card, a number or a string; ignored.
+        mrkdwn_in:
+          type: array
+          maxItems: 10
+          items:
+            type: string
+            maxLength: 20
+        actions:
+          type: array
+          maxItems: 25
+          description: Mattermost's and Slack's buttons; ignored.
+          items: {}
+    WebhookCardField:
+      type: object
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+          maxLength: 250
+        value:
+          type: string
+          maxLength: 2000
+        short:
+          type: boolean
+    WebhookChange:
+      type: object
+      additionalProperties: false
+      description: What changes. Its name stays, as its account's name does; create a new webhook for another name.
+      properties:
+        url:
+          type: string
+          maxLength: 2048
+          description: An outgoing webhook's URL, or an incoming one's action URL; empty removes an incoming one's.
+        triggerWords:
+          $ref: "#/components/schemas/TriggerWords"
+        allowOverrides:
+          $ref: "#/components/schemas/AllowOverrides"
+    WebhookKind:
+      type: string
+      enum: [incoming, outgoing]
+    WebhookList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Webhook"
+        nextCursor:
+          type: string
+          description: Absent after the last page.
+    WebhookMessage:
+      type: object
+      additionalProperties: false
+      properties:
+        markdown:
+          type: string
+          maxLength: 40000
+          description: The text as Markdown; may be empty when files or attachments are given.
+        text:
+          type: string
+          maxLength: 40000
+          description: The text, for tools that send Slack's format; used when markdown is absent.
+        threadRootId:
+          type: string
+          format: uuid
+          description: Reply in the thread of this message of the channel.
+        files:
+          type: array
+          maxItems: 4
+          description: Files to fetch and attach.
+          items:
+            $ref: "#/components/schemas/WebhookFile"
+        attachments:
+          type: array
+          maxItems: 10
+          description: Message attachments as Mattermost and Slack send them, shown as cards under the text (Message.cards).
+          items:
+            $ref: "#/components/schemas/WebhookCard"
+        interaction:
+          $ref: "#/components/schemas/NewInteraction"
+          description: Buttons and a form for the message; their answers go to the webhook's action URL.
+        username:
+          type: string
+          maxLength: 80
+          description: The display name to post under, when the webhook allows overrides (allowOverrides); ignored otherwise.
+        icon_emoji:
+          type: string
+          maxLength: 100
+          description: >-
+            The emoji to show as the icon, as its characters or a custom
+            emoji's ":name:", when the webhook allows overrides; ignored
+            otherwise, and when it is no such emoji.
+        icon_url:
+          type: string
+          maxLength: 2048
+          description: >-
+            Accepted for tools written for Mattermost and Slack, and ignored:
+            an icon fetched from a URL would tell that host who reads the
+            channel and when. Use icon_emoji.
+    WebhookRequest:
+      type: object
+      additionalProperties: false
+      required: [kind, name]
+      properties:
+        kind:
+          $ref: "#/components/schemas/WebhookKind"
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        url:
+          type: string
+          maxLength: 2048
+          description: >-
+            An http or https URL. For an outgoing webhook where it sends the
+            channel's messages; for an incoming one, optionally, its action URL,
+            where the answers to its messages' buttons and forms go, signed.
+            Only a webhook an admin creates may use http, to a host listed
+            with allowInternalHost; other URLs are public https.
+        triggerWords:
+          $ref: "#/components/schemas/TriggerWords"
+        allowOverrides:
+          $ref: "#/components/schemas/AllowOverrides"
+x-personal-data:
+  serviceAccountWebhooks:
+    type: array
+    description: The webhooks the person set for service accounts, by the account; never a secret.
+    items:
+      $ref: "#/components/schemas/ExportedAccountWebhook"
+x-audit-actions:
+  webhook.created: someone created a webhook in a channel.
+  webhook.updated: a webhook's URL, trigger words or allowed overrides changed.
+  webhook.secret_rotated: a webhook got a new token or signing secret.
+  webhook.deleted: a webhook was deleted.
+  webhook.paused: a channel owner's webhook paused because its creator's account was disabled or left its channel.
+  webhook.resumed: an owner of the channel or an admin resumed a paused webhook and became its creator.
+  slash_command.created: an admin registered a slash command.
+  slash_command.updated: a slash command changed.
+  slash_command.secret_rotated: a slash command got a new signing secret.
+  slash_command.deleted: a slash command was deleted.

@@ -1,0 +1,359 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package compose_test
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+const (
+	testRepository = "o/aiyori"
+	testIssuer     = "https://token.actions.githubusercontent.com"
+)
+
+// certificate is what the cosign shim accepts a blob for: the release
+// workflow's certificate for a push of tag at commit sha.
+func certificate(tag, sha string) string {
+	return testIssuer + " https://github.com/" + testRepository + "/.github/workflows/release.yml@refs/tags/" + tag +
+		" push refs/tags/" + tag + " " + testRepository + " " + sha
+}
+
+// A host trusts a release as a commit on main, built by the release
+// workflow from its tag (docs/adr/0028-release-trust.md): the tag's
+// commit on origin/main, and images.env and the deploy/ bundle with the
+// workflow's certificate for a push of that tag at that commit, checked
+// before either is read.
+func TestDeployVerifyTrustsOnlyAReleaseOfMain(t *testing.T) {
+	origin, sha := originRepo(t)
+	good := imagesEnv("new")
+	signed := func(tag, cert string) map[string]string { return releaseFiles(tag, good, cert) }
+	for name, c := range map[string]struct {
+		tag   string
+		files map[string]string
+		want  string
+	}{
+		"a release of main": {"v1.0.0", signed("v1.0.0", certificate("v1.0.0", sha["a"])), "verified: v1.0.0"},
+		"a bundle of another workflow ref": {"v1.0.0",
+			withFile(signed("v1.0.0", certificate("v1.0.0", sha["a"])), "deploy-v1.0.0.tar.gz.sigstore.json", certificate("v9.9.9", sha["a"])),
+			"deploy-v1.0.0.tar.gz of v1.0.0 is not signed by the release workflow"},
+		"a commit not on main":      {"v1.0.1", signed("v1.0.1", certificate("v1.0.1", sha["b"])), "is not on main"},
+		"a tag moved since signing": {"v1.0.2", signed("v1.0.2", certificate("v1.0.2", sha["c"])), "images.env of v1.0.2 is not signed by the release workflow"},
+		"an unsigned bundle": {"v1.0.0",
+			withFile(signed("v1.0.0", certificate("v1.0.0", sha["a"])), "deploy-v1.0.0.tar.gz.sigstore.json", ""),
+			"has no signed deploy-v1.0.0.tar.gz"},
+		"a crafted, unsigned images.env": {"v1.0.0",
+			withFile(withFile(signed("v1.0.0", certificate("v1.0.0", sha["a"])), "images.env", "AIYORI_IMAGE=$(touch /tmp/x)\n"), "images.env.sigstore.json", ""),
+			"has no signed images.env"},
+		"a release without a signed bundle": {"v1.0.0", map[string]string{"images.env": good}, "has no signed images.env"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, host := newHost(t, "OLD")
+			bin := releaseShims(t, origin, map[string]map[string]string{c.tag: c.files})
+			cmd := exec.CommandContext(t.Context(), filepath.Join(host, "deploy.sh"), "verify", c.tag, t.TempDir())
+			cmd.Env = hostEnv(bin)
+			out, err := cmd.CombinedOutput()
+			if (err == nil) != strings.HasPrefix(c.want, "verified") || !strings.Contains(string(out), c.want) {
+				t.Fatalf("err %v, want %q:\n%s", err, c.want, out)
+			}
+			if err != nil && strings.Contains(string(out), "refused, a line") {
+				t.Errorf("read images.env before its signature:\n%s", out)
+			}
+		})
+	}
+}
+
+// release puts the bundle's deploy/ and the new images on the host and
+// keeps what ran before; rollback puts that back.
+func TestDeployReleaseAndRollBack(t *testing.T) {
+	origin, sha := originRepo(t)
+	root, host := newHost(t, "OLD")
+	writeFile(t, filepath.Join(host, ".env"), "PUBLIC_HOST=chat.example.org\n"+imagesEnv("old"))
+	writeFile(t, filepath.Join(host, ".state", "keep"), "secret")
+
+	src := t.TempDir()
+	hostTree(t, filepath.Join(src, "deploy", "compose"), "NEW")
+	bundle := filepath.Join(t.TempDir(), "bundle.tar.gz")
+	run(t, src, "tar", "-czf", bundle, "deploy")
+	data, err := os.ReadFile(bundle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := releaseFiles("v1.0.0", imagesEnv("new"), certificate("v1.0.0", sha["a"]))
+	files["deploy-v1.0.0.tar.gz"] = string(data)
+	bin := releaseShims(t, origin, map[string]map[string]string{"v1.0.0": files})
+	backup := filepath.Join(root, "backup")
+
+	cmd := exec.CommandContext(t.Context(), filepath.Join(host, "deploy.sh"), "release", "v1.0.0")
+	cmd.Env = append(hostEnv(bin), "BACKUP_DIR="+backup)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("release: %v\n%s", err, out)
+	}
+	assertFile(t, filepath.Join(root, "deploy", "NEW"), "NEW")
+	assertFile(t, filepath.Join(host, ".env"), "PUBLIC_HOST=chat.example.org\n"+imagesEnv("new"))
+	assertFile(t, filepath.Join(host, ".state", "keep"), "secret")
+	assertFile(t, filepath.Join(backup, "images.env.previous"), imagesEnv("old"))
+	startedBy(t, root, "NEW")
+
+	if err := os.Remove(filepath.Join(root, "deploy", "OLD")); err != nil {
+		t.Fatal(err)
+	}
+	cmd = exec.CommandContext(t.Context(), filepath.Join(host, "deploy.sh"), "rollback", backup)
+	cmd.Env = hostEnv(bin)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("rollback: %v\n%s", err, out)
+	}
+	assertFile(t, filepath.Join(root, "deploy", "OLD"), "OLD")
+	startedBy(t, root, "OLD")
+	assertFile(t, filepath.Join(host, ".env"), "PUBLIC_HOST=chat.example.org\n"+imagesEnv("old"))
+	assertFile(t, filepath.Join(host, ".state", "keep"), "secret")
+}
+
+// startedBy checks that only the deploy/ of release name ran Compose since
+// the last check, and starts the record over.
+func startedBy(t *testing.T, root, name string) {
+	t.Helper()
+	path := filepath.Join(root, "composed-by")
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for line := range strings.Lines(string(b)) {
+		if line != name+"\n" {
+			t.Errorf("Compose ran from %q, want only %s", strings.TrimSpace(line), name)
+		}
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func imagesEnv(tag string) string {
+	digest := "@sha256:" + strings.Repeat(map[string]string{"old": "0", "new": "1"}[tag], 64)
+	return "AIYORI_IMAGE=ghcr.io/o/aiyori" + digest + "\nAIYORI_WEB_IMAGE=ghcr.io/o/aiyori-web" + digest +
+		"\nAIYORI_POSTGRES_IMAGE=ghcr.io/o/aiyori-postgres" + digest + "\n"
+}
+
+// releaseFiles are a release's assets; a .sigstore.json holds the
+// identity the cosign shim accepts it for, and is left out when empty.
+func releaseFiles(tag, images, identity string) map[string]string {
+	return map[string]string{
+		"images.env": images, "images.env.sigstore.json": identity,
+		"deploy-" + tag + ".tar.gz": "bundle", "deploy-" + tag + ".tar.gz.sigstore.json": identity,
+	}
+}
+
+func withFile(files map[string]string, name, content string) map[string]string {
+	files[name] = content
+	return files
+}
+
+// releaseShims are the tools a host has: cosign, accepting a blob whose
+// bundle holds the certificate asked for and every image; openssl for
+// secrets.sh; curl, answering GitHub's API about the tags and main of
+// the git repository origin, serving each tag's assets and, for the smoke
+// test, failing once while the file SMOKE_FAILS exists and writing
+// its arguments and the CAs it trusts to CURL_LOG; docker, which writes
+// its arguments to DOCKER_LOG, prints CADDY-CA as Caddy's local CA and a
+// head for audit-verify, and answers Prometheus that every target was
+// scraped and the one TARGET_DOWN names is down; and sha256sum, which
+// fails with SUMS_FAIL.
+func releaseShims(t *testing.T, origin string, releases map[string]map[string]string) string {
+	t.Helper()
+	assets := t.TempDir()
+	for tag, files := range releases {
+		for name, content := range files {
+			if content != "" {
+				writeFile(t, filepath.Join(assets, tag, name), content)
+			}
+		}
+	}
+	bin := t.TempDir()
+	writeScript(t, filepath.Join(bin, "cosign"), `[ "$1" = verify-blob ] || exit 0
+while [ $# -gt 1 ]; do
+	case $1 in
+	--bundle) b=$2 ;; --certificate-identity) i=$2 ;; --certificate-oidc-issuer) o=$2 ;;
+	--certificate-github-workflow-trigger) tr=$2 ;; --certificate-github-workflow-ref) rf=$2 ;;
+	--certificate-github-workflow-repository) rp=$2 ;; --certificate-github-workflow-sha) s=$2 ;;
+	esac
+	shift
+done
+[ -f "$b" ] && [ -n "$s" ] && [ "$(cat "$b")" = "$o $i $tr $rf $rp $s" ]
+`)
+	// age decrypts nothing: the identity given is never the right one.
+	writeScript(t, filepath.Join(bin, "age"), "exit 1\n")
+	writeScript(t, filepath.Join(bin, "openssl"), `case $1 in
+rand) echo 0000000000000000000000000000000000000000000000000000000000000000 ;;
+dgst) cat >/dev/null; echo "00 *stdin" ;;
+*) while [ $# -gt 1 ]; do [ "$1" = -out ] && echo key >"$2"; shift; done ;;
+esac
+`)
+	writeScript(t, filepath.Join(bin, "curl"), `origin='`+origin+`'
+for url; do :; done
+case $url in
+https://api.github.com/repos/*)
+	g() { git -C "$origin" "$@"; }
+	case $url in
+	*/git/ref/tags/*) o=$(g rev-parse -q --verify "refs/tags/${url##*/}") || exit 22; echo "{\"object\":{\"type\":\"$(g cat-file -t "$o")\",\"sha\":\"$o\"}}" ;;
+	*/git/tags/*) echo "{\"object\":{\"type\":\"commit\",\"sha\":\"$(g rev-parse "${url##*/}^{commit}")\"}}" ;;
+	*/git/ref/heads/main) echo "{\"object\":{\"sha\":\"$(g rev-parse refs/heads/main)\"}}" ;;
+	*/compare/*)
+		r=${url##*/}; b=${r%...*}; h=${r#*...}
+		if [ "$b" = "$h" ]; then s=identical; elif g merge-base --is-ancestor "$b" "$h"; then s=ahead; else s=diverged; fi
+		echo "{\"status\":\"$s\"}" ;;
+	*) exit 22 ;;
+	esac
+	exit ;;
+https://github.com/*/releases/download/*)
+	while [ $# -gt 1 ]; do [ "$1" = -o ] && out=$2; shift; done
+	f="`+assets+`/$(basename "$(dirname "$url")")/${url##*/}"
+	[ -f "$f" ] || exit 22
+	cp "$f" "$out"
+	exit ;;
+esac
+if [ -n "$SMOKE_FAILS" ] && [ -e "$SMOKE_FAILS" ]; then rm "$SMOKE_FAILS"; exit 22; fi
+if [ -n "$CURL_LOG" ]; then
+	echo "$*" >>"$CURL_LOG"
+	while [ $# -gt 1 ]; do [ "$1" = --cacert ] && echo "ca: $(cat "$2")" >>"$CURL_LOG"; shift; done
+fi
+echo "content-security-policy: default-src 'self'; script-src 'self' 'sha256-x'; require-trusted-types-for 'script'"
+`)
+	hostShims(t, bin)
+	return bin
+}
+
+// hostShims writes releaseShims' docker and sha256sum into bin.
+func hostShims(t *testing.T, bin string) {
+	t.Helper()
+	writeScript(t, filepath.Join(bin, "sha256sum"), `[ -z "$SUMS_FAIL" ]
+`)
+	writeScript(t, filepath.Join(bin, "docker"), `[ -z "$DOCKER_LOG" ] || echo "$*" >>"$DOCKER_LOG"
+case "$*" in
+*"exec -T web cat /data/caddy/pki/authorities/local/root.crt") echo CADDY-CA ;;
+*audit-verify*) echo head-docker ;;
+*"image inspect"*) echo "${IMAGE_VERSION:-}" ;;
+*"network inspect"*) printf "%b" "${NETWORK_MEMBERS:-}" ;;
+*"info --format"*) echo "${DOCKER_CPUS:-}" ;;
+*"promtool query instant http://127.0.0.1:9090 count(up) == "*) echo "{} => 6 @[1]" ;;
+*"promtool query instant http://127.0.0.1:9090 up == 0") [ -z "$TARGET_DOWN" ] || echo "up{job=\"$TARGET_DOWN\"} => 0 @[1]" ;;
+esac
+`)
+}
+
+func hostEnv(bin string) []string {
+	return append(os.Environ(), "PATH="+bin+":/usr/bin:/bin", "AIYORI_REPOSITORY="+testRepository, "COPYFILE_DISABLE=1")
+}
+
+// originRepo is a repository whose main holds the commits a and c; v1.0.0
+// and v1.0.2 point at a, v1.0.1 at b on a branch beside main.
+func originRepo(t *testing.T) (string, map[string]string) {
+	t.Helper()
+	dir := t.TempDir()
+	git := func(args ...string) string {
+		return strings.TrimSpace(run(t, dir, "git", append([]string{"-c", "user.name=Ada", "-c", "user.email=ada@example.org"}, args...)...))
+	}
+	sha := map[string]string{}
+	commit := func(name string) {
+		git("commit", "-q", "--allow-empty", "-m", name)
+		sha[name] = git("rev-parse", "HEAD")
+	}
+	git("init", "-q", "-b", "main")
+	commit("a")
+	git("tag", "-a", "v1.0.0", "-m", "v1.0.0")
+	git("tag", "-a", "v1.0.2", "-m", "v1.0.2")
+	git("checkout", "-q", "-b", "side")
+	commit("b")
+	git("tag", "-a", "v1.0.1", "-m", "v1.0.1")
+	git("checkout", "-q", "main")
+	commit("c")
+	return dir, sha
+}
+
+// newHost is a host as a release bundle leaves it, a directory with a
+// deploy/ tree named name and no git checkout; it returns the directory
+// and its deploy/compose.
+func newHost(t *testing.T, name string) (string, string) {
+	t.Helper()
+	root := filepath.Join(t.TempDir(), "aiyori")
+	host := filepath.Join(root, "deploy", "compose")
+	hostTree(t, host, name)
+	return root, host
+}
+
+// hostTree is a deploy/ of one release: this deploy.sh, this compose.sh
+// whose compose() writes the release's name to composed-by, a backup.sh
+// and a secrets.sh that only make their directories, and a file naming it.
+func hostTree(t *testing.T, compose, name string) {
+	t.Helper()
+	script, err := os.ReadFile("deploy.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeScript(t, filepath.Join(compose, "deploy.sh"), strings.TrimPrefix(string(script), "#!/bin/sh\n"))
+	shared, err := os.ReadFile("compose.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Its compose() names the tree it came from, so a test sees which
+	// release started the stack, logs each call, and answers as the docker
+	// shim does.
+	writeFile(t, filepath.Join(compose, "compose.sh"), string(shared)+`compose() {
+	echo `+name+` >>"$here/../../composed-by"
+	echo "$*" >>"$here/../../compose-calls"
+	case "$*" in *audit-verify*) echo "head-`+name+`" ;; *) docker compose "$@" ;; esac
+}
+`)
+	upgrade, err := os.ReadFile("../upgrade.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(compose, "..", "upgrade.sh"), string(upgrade))
+	writeScript(t, filepath.Join(compose, "backup.sh"),
+		"[ -z \"${BACKUP_FAILS:-}\" ] && mkdir -p \"$1\" && echo dump >\"$1/database.dump${BACKUP_SEALED:+.age}\"\n")
+	writeScript(t, filepath.Join(compose, "secrets.sh"), "mkdir -p \"$1/secrets\" && touch \"$1/secrets/redis_users_acl\"\n")
+	writeFile(t, filepath.Join(compose, "..", name), name)
+}
+
+func writeFile(t *testing.T, path, content string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func assertFile(t *testing.T, path, want string) {
+	t.Helper()
+	got, err := os.ReadFile(path)
+	if err != nil || string(got) != want {
+		t.Errorf("%s: %q, %v; want %q", path, got, err, want)
+	}
+}
+
+func writeScript(t *testing.T, path, body string) {
+	t.Helper()
+	if !strings.HasPrefix(body, "#!") {
+		body = "#!/bin/sh\n" + body
+	}
+	writeFile(t, path, body)
+	if err := os.Chmod(path, 0o700); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func run(t *testing.T, dir, name string, args ...string) string {
+	t.Helper()
+	cmd := exec.CommandContext(t.Context(), name, args...)
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "COPYFILE_DISABLE=1")
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("%s %s: %v\n%s", name, strings.Join(args, " "), err, out)
+	}
+	return string(out)
+}

@@ -1,0 +1,31 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+/* The "new messages" line where the reader left off, and the bar that
+   jumps to it. */
+
+.msg-new-line {
+  display: flex;
+  gap: var(--di-gap-8);
+  align-items: center;
+  padding: var(--di-space-4) var(--di-space-16);
+  color: var(--di-status-danger-fg);
+}
+
+.msg-new-line::before {
+  flex: 1;
+  border-top: 1px solid var(--di-status-danger-border);
+  content: '';
+}
+
+.msg-new-label {
+  font-size: var(--di-font-size-200);
+  font-weight: var(--di-weight-semibold);
+}
+
+.msg-unread-bar {
+  display: flex;
+  gap: var(--di-gap-4);
+  align-items: center;
+  justify-content: center;
+  padding: var(--di-space-4) var(--di-space-16);
+  border-bottom: 1px solid var(--di-rule);
+}

@@ -1,0 +1,952 @@
+# Aiyori on one server. Every connection between services is mutual TLS
+# with one certificate per workload from the internal CA (certs); each
+# service sits only on the networks it needs, and only web is reachable
+# from outside. docs/adr/0004-internal-mtls.md explains the design,
+# deploy/OPERATIONS.md how to run it; hardening_test.go enforces it.
+# Every service has a memory limit (mem_limit) with room above its use
+# under load, so none starves the host or the others; POSTGRES_MEMORY,
+# API_MEMORY and WORK_MEMORY set the three that grow with the workspace,
+# WEB_MEMORY web's, which grows with the people online. Each Go service
+# (ours and Caddy) sets GOMEMLIMIT to about 85% of its limit, so its
+# garbage collector works harder before the kernel would kill it;
+# API_GOMEMLIMIT, WORK_GOMEMLIMIT and WEB_GOMEMLIMIT change with their
+# memory limit (hardening_test.go checks the defaults). Every service has
+# a CPU limit (cpus) as well, so a busy one leaves the others their share;
+# POSTGRES_CPUS, API_CPUS, WORK_CPUS and WEB_CPUS (default 4, 4, 2, 2)
+# raise the four that do the work. No default exceeds 4: Docker refuses
+# a limit above the host's CPUs.
+name: aiyori
+
+x-hardened: &hardened
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+  pids_limit: 512
+  # Docker keeps a container's output without limit otherwise; five files of
+  # 10 MB each hold days of logs and no more (deploy/OPERATIONS.md, Monitoring).
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "5" }
+
+x-aiyori: &aiyori
+  <<: *hardened
+  image: ${AIYORI_IMAGE:-aiyori:dev}
+  user: "65532:65532"
+
+# The internal port (health, readiness, metrics) of the api and the work
+# role listens beyond loopback, so Prometheus reaches it on the monitor
+# network; like every port it requires a certificate of the internal CA.
+# Traces go to TRACING_ENDPOINT when the host sets one: the collector
+# service (profile tracing), over mutual TLS with the workload certificate
+# (deploy/OPERATIONS.md, Monitoring).
+x-telemetry: &telemetry
+  INTERNAL_HOST: 0.0.0.0
+  TRACING_ENDPOINT: ${TRACING_ENDPOINT:-}
+  TRACING_SAMPLE_RATE: ${TRACING_SAMPLE_RATE:-0.05}
+
+x-certs: &certs
+  <<: *hardened
+  image: ${AIYORI_IMAGE:-aiyori:dev}
+  # Root only to hand each key to its workload's group (CHOWN); the issuer
+  # has no network at all.
+  user: "0:0"
+  cap_add: [CHOWN]
+  network_mode: none
+  labels: { aiyori.mounted-files: "${AIYORI_MOUNTS_CERTS:-}" }
+  volumes:
+    - ./certs.json:/etc/aiyori/certs.json:ro
+    - ca:/ca
+    - certs-web:/certs/web
+    - certs-api:/certs/api
+    - certs-migrate:/certs/migrate
+    - certs-audit-retention:/certs/audit-retention
+    - certs-postgres:/certs/postgres
+    - certs-redis:/certs/redis
+    - certs-work:/certs/work
+    - certs-monitor:/certs/monitor
+    - certs-collector:/certs/collector
+    - certs-alertmanager:/certs/alertmanager
+    - certs-postgres-exporter:/certs/postgres-exporter
+    - certs-redis-exporter:/certs/redis-exporter
+    - certs-node-exporter:/certs/node-exporter
+    - certs-blackbox-exporter:/certs/blackbox-exporter
+
+services:
+  # Issues every missing certificate once, before anything else starts.
+  certs:
+    <<: *certs
+    mem_limit: 64m
+    cpus: 0.5
+    environment: { GOMEMLIMIT: 54MiB }
+    command: [certs]
+    restart: "no"
+
+  # Renews the certificates; each workload reloads its own from disk.
+  certs-renew:
+    <<: *certs
+    mem_limit: 64m
+    cpus: 0.5
+    environment: { GOMEMLIMIT: 54MiB }
+    command: [certs, -every, 12h]
+    depends_on:
+      certs: { condition: service_completed_successfully }
+
+  postgres:
+    <<: *hardened
+    labels: { aiyori.mounted-files: "${AIYORI_MOUNTS_POSTGRES:-}" }
+    mem_limit: ${POSTGRES_MEMORY:-768m}
+    cpus: "${POSTGRES_CPUS:-4}"
+    image: ${AIYORI_POSTGRES_IMAGE:-aiyori-postgres:dev}
+    user: "70:70"
+    entrypoint: [/usr/local/bin/reload-on-renewal.sh]
+    command: [postgres, -c, config_file=/etc/postgresql/postgresql.conf]
+    environment:
+      POSTGRES_DB: aiyori
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets: [postgres_password]
+    volumes:
+      - postgres:/var/lib/postgresql
+      - certs-postgres:/run/certs:ro
+      - ./postgres/postgresql.conf:/etc/postgresql/postgresql.conf:ro
+      - ./postgres/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+      - ./postgres/pg_ident.conf:/etc/postgresql/pg_ident.conf:ro
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - ./postgres/reload-on-renewal.sh:/usr/local/bin/reload-on-renewal.sh:ro
+    tmpfs: [/var/run/postgresql, /tmp]
+    networks: [db]
+    healthcheck:
+      test: [CMD, pg_isready, -h, /var/run/postgresql, -U, postgres]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    depends_on:
+      certs: { condition: service_completed_successfully }
+
+  redis:
+    <<: *hardened
+    labels: { aiyori.mounted-files: "${AIYORI_MOUNTS_REDIS:-}" }
+    mem_limit: 256m
+    cpus: 1
+    image: redis:8.2.11-alpine@sha256:da23c2478319ceb4903857d77a2fd7aa5137d9e9d4c8165dafbacedac6403e95
+    user: "65532:65532"
+    entrypoint: [/usr/local/bin/reload-on-renewal.sh]
+    secrets: [redis_users_acl, redis_ops_password]
+    volumes:
+      - certs-redis:/run/certs:ro
+      - ./redis/redis.conf:/etc/redis/redis.conf:ro
+      - ./redis/reload-on-renewal.sh:/usr/local/bin/reload-on-renewal.sh:ro
+      - ./redis/healthcheck.sh:/usr/local/bin/healthcheck.sh:ro
+    tmpfs: [/tmp]
+    networks: [cache]
+    healthcheck:
+      test: [CMD, /usr/local/bin/healthcheck.sh]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    depends_on:
+      certs: { condition: service_completed_successfully }
+
+  migrate:
+    <<: *aiyori
+    mem_limit: 512m
+    cpus: 1
+    command: [migrate]
+    restart: "no"
+    environment:
+      GOMEMLIMIT: 435MiB
+      DATABASE_URL: host=postgres dbname=aiyori user=aiyori_migrate sslmode=verify-full sslrootcert=/run/certs/ca.crt sslcert=/run/certs/tls.crt sslkey=/run/certs/tls.key
+    volumes:
+      - certs-migrate:/run/certs:ro
+    networks: [db]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  # Re-wraps every sealed secret and token under the current key-encryption
+  # keys (`aiyori rekey`, deploy/OPERATIONS.md) on every start, after the
+  # migrations and before the api and the work role, which start only once
+  # it succeeded. It acts for the api: its login and certificate, and the
+  # key-encryption keys alone.
+  rekey:
+    <<: *aiyori
+    mem_limit: 256m
+    cpus: 0.5
+    command: [rekey]
+    restart: "no"
+    environment:
+      GOMEMLIMIT: 217MiB
+      TLS_CA_CERT: /run/certs/ca.crt
+      TLS_CERT: /run/certs/tls.crt
+      TLS_KEY: /run/certs/tls.key
+      DATABASE_URL: host=postgres dbname=aiyori user=aiyori_app sslmode=verify-full sslrootcert=/run/certs/ca.crt
+      SECRETS_KEK_FILE: /run/secrets/secrets_kek
+      SECRETS_KEKS_OLDER_FILE: /run/secrets/secrets_keks_older
+      # The public key too: rekey refuses a pair the api and the work role
+      # would not share.
+      AI_KEYS_PUBLIC_KEY_FILE: /run/secrets/ai_keys_public_key
+      AI_KEYS_PRIVATE_KEY_FILE: /run/secrets/ai_keys_private_key
+      AI_KEYS_PRIVATE_KEYS_OLDER_FILE: /run/secrets/ai_keys_private_keys_older
+      AI_KEYS_KEK_FILE: /run/secrets/ai_keys_kek
+      AI_KEYS_KEKS_OLDER_FILE: /run/secrets/ai_keys_keks_older
+    secrets: [secrets_kek, secrets_keks_older, ai_keys_public_key, ai_keys_private_key, ai_keys_private_keys_older, ai_keys_kek, ai_keys_keks_older]
+    volumes:
+      - certs-api:/run/certs:ro
+    networks: [db]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  # Removes the oldest audit entries by a cut the api signed (audit-cut),
+  # as the only login that may delete them; it holds no chain key and
+  # signs nothing. It runs only when the operator calls it:
+  # $COMPOSE run --rm audit-prune <cut> (deploy/OPERATIONS.md, ADR 0016).
+  audit-prune:
+    <<: *aiyori
+    mem_limit: 128m
+    cpus: 0.5
+    entrypoint: [/aiyori, audit-prune]
+    command: []
+    restart: "no"
+    profiles: [audit-retention]
+    environment:
+      GOMEMLIMIT: 108MiB
+      DATABASE_URL: host=postgres dbname=aiyori user=aiyori_audit_retention sslmode=verify-full sslrootcert=/run/certs/ca.crt sslcert=/run/certs/tls.crt sslkey=/run/certs/tls.key
+      AUDIT_CUT_VERIFYING_KEY_FILE: /run/secrets/audit_cut_verifying_key
+      AUDIT_RETENTION_KEY_FILE: /run/secrets/audit_retention_key
+    secrets: [audit_cut_verifying_key, audit_retention_key]
+    volumes:
+      - certs-audit-retention:/run/certs:ro
+    networks: [db]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    <<: *aiyori
+    mem_limit: ${API_MEMORY:-1g}
+    cpus: "${API_CPUS:-4}"
+    # The realtime connections end spread over five seconds on a stop
+    # (realtime.DrainPeriod, ADR 0032); the rest is for the relay and the
+    # node. Stated, as a Docker runtime's own default may be shorter.
+    stop_grace_period: 10s
+    command: [serve]
+    environment:
+      GOMEMLIMIT: ${API_GOMEMLIMIT:-870MiB}
+      SERVER_PORT: "8443"
+      TLS_CA_CERT: /run/certs/ca.crt
+      TLS_CERT: /run/certs/tls.crt
+      TLS_KEY: /run/certs/tls.key
+      DATABASE_URL: host=postgres dbname=aiyori user=aiyori_app sslmode=verify-full sslrootcert=/run/certs/ca.crt
+      DATABASE_MAX_CONNS: ${DATABASE_MAX_CONNS:-30}
+      API_MAX_IN_FLIGHT: ${API_MAX_IN_FLIGHT:-512}
+      REDIS_ADDR: redis:6379
+      REDIS_USERNAME: api
+      REDIS_PASSWORD_FILE: /run/secrets/redis_api_password
+      ALLOWED_PEERS: spiffe://aiyori/web
+      PUBLIC_URL: https://${PUBLIC_HOST:-localhost}:${PUBLIC_PORT:-8443}
+      TRUSTED_PROXIES: 10.213.1.10/32
+      REALTIME_SIGNING_KEY_FILE: /run/secrets/realtime_signing_key
+      STORAGE: disk
+      STORAGE_DIR: /var/lib/aiyori/attachments
+      STORAGE_ENCRYPTION_KEY_FILE: /run/secrets/storage_encryption_key
+      AUDIT_CHAIN_KEY_FILE: /run/secrets/audit_chain_key
+      AUDIT_CHAIN_KEYS_OLDER_FILE: /run/secrets/audit_chain_keys_older
+      AUDIT_CURSOR_KEY_FILE: /run/secrets/audit_cursor_key
+      # Names the paths a model chose in audit entries, as the work role does.
+      AUDIT_TARGET_KEY_FILE: /run/secrets/audit_target_key
+      # Retention (ADR 0016): the api reads the sealed record of what was
+      # removed, to verify from its watermark, and audit-cut signs the cuts
+      # audit-prune applies; the api itself removes nothing.
+      AUDIT_RETENTION_KEY_FILE: /run/secrets/audit_retention_key
+      AUDIT_CUT_SIGNING_KEY_FILE: /run/secrets/audit_cut_signing_key
+      # The provider of the fallback key (with `fake` the api lists the fake
+      # model). The key is the work role's alone, which announces that it
+      # has one (ADR 0005).
+      AI_PROVIDER: ${AI_PROVIDER:-anthropic}
+      INTEGRATION_KEY_FILE: /run/secrets/integration_key
+      # SECRETS_KEK seals and opens; its older keys, empty until a rotation,
+      # only open until `aiyori rekey` ran (deploy/OPERATIONS.md). The AI
+      # keys' public key only seals: the api opens no AI key (ADR 0005).
+      SECRETS_KEK_FILE: /run/secrets/secrets_kek
+      SECRETS_KEKS_OLDER_FILE: /run/secrets/secrets_keks_older
+      AI_KEYS_PUBLIC_KEY_FILE: /run/secrets/ai_keys_public_key
+      # Web push (V2-3): the VAPID key secrets.sh creates. Mail for the
+      # digest goes only when the operator names an SMTP server, over TLS
+      # (implicit or starttls), its password in smtp_password
+      # (deploy/OPERATIONS.md). Both are outside calls through egress.
+      VAPID_PRIVATE_KEY_FILE: /run/secrets/vapid_private_key
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_TLS: ${SMTP_TLS:-implicit}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SMTP_PASSWORD_FILE: /run/secrets/smtp_password
+      # A test host lists the only addresses it may mail (deploy/OPERATIONS.md).
+      MAIL_RECIPIENT_ALLOWLIST: ${MAIL_RECIPIENT_ALLOWLIST:-}
+      <<: *telemetry
+    secrets: [redis_api_password, realtime_signing_key, storage_encryption_key, audit_chain_key, audit_chain_keys_older, audit_cursor_key, audit_target_key, integration_key, secrets_kek, secrets_keks_older, ai_keys_public_key, audit_retention_key, audit_cut_signing_key, vapid_private_key, smtp_password]
+    volumes:
+      - certs-api:/run/certs:ro
+      # Attachments, encrypted; the image creates the directory for 65532.
+      - attachments:/var/lib/aiyori/attachments
+    # egress: the outside calls of integrations, single sign-on, web push
+    # and mail, through guarded dialers (docs/adr/0013-egress.md).
+    # work-api: the work role fetches scripts' input files (ADR 0010).
+    networks: [edge, db, cache, egress, monitor, work-api]
+    healthcheck:
+      test: [CMD, /aiyori, health]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    depends_on:
+      rekey: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  # The background jobs: the answers of assistants, which call the model
+  # provider over egress, the sweep of answers left open, and the purge of
+  # attachments. It serves no request; only its health check listens, on
+  # loopback. Its changes reach browsers through the outbox, which the api
+  # relays.
+  work:
+    <<: *aiyori
+    mem_limit: ${WORK_MEMORY:-1g}
+    cpus: "${WORK_CPUS:-2}"
+    # A stop lets running jobs finish for 30 s, then cancels the rest,
+    # which another replica takes up (internal/app/work.go).
+    stop_grace_period: 45s
+    command: [work]
+    environment:
+      GOMEMLIMIT: ${WORK_GOMEMLIMIT:-870MiB}
+      TLS_CA_CERT: /run/certs/ca.crt
+      TLS_CERT: /run/certs/tls.crt
+      TLS_KEY: /run/certs/tls.key
+      DATABASE_URL: host=postgres dbname=aiyori user=aiyori_work sslmode=verify-full sslrootcert=/run/certs/ca.crt
+      REDIS_ADDR: redis:6379
+      REDIS_USERNAME: work
+      REDIS_PASSWORD_FILE: /run/secrets/redis_work_password
+      PUBLIC_URL: https://${PUBLIC_HOST:-localhost}:${PUBLIC_PORT:-8443}
+      STORAGE: disk
+      STORAGE_DIR: /var/lib/aiyori/attachments
+      # It only deletes files (the purge), so it holds no storage key, and
+      # holds no audit chain key: it hands its audit entries to the api
+      # through the outbox, which checks and seals them (ADR 0011). The
+      # target key only names the paths a model chose in them, as the api
+      # does.
+      AUDIT_TARGET_KEY_FILE: /run/secrets/audit_target_key
+      # The provider and key of the configured fallback, which pays as the
+      # organization's while admins stored none of it (secrets.sh leaves the
+      # file empty until the operator fills it), and the AI keys' private
+      # key, which opens the stored keys and the remote connectors' tokens
+      # for the calls they pay, with its older keys and the former
+      # symmetric AI_KEYS_KEK, which only open until `aiyori rekey` ran; no
+      # other key-encryption key: sign-on secrets stay closed to it (ADR 0005).
+      AI_PROVIDER: ${AI_PROVIDER:-anthropic}
+      AI_ORGANIZATION_KEY_FILE: /run/secrets/ai_organization_key
+      AI_KEYS_PRIVATE_KEY_FILE: /run/secrets/ai_keys_private_key
+      AI_KEYS_PRIVATE_KEYS_OLDER_FILE: /run/secrets/ai_keys_private_keys_older
+      AI_KEYS_KEK_FILE: /run/secrets/ai_keys_kek
+      AI_KEYS_KEKS_OLDER_FILE: /run/secrets/ai_keys_keks_older
+      # Skills' scripts run in OpenSandbox (ADR 0010), offline ones on
+      # opensandbox-1 and -2, internet ones on opensandbox-internet-1 and
+      # -2, one sandbox per server at a time: with the profile sandbox set
+      # SANDBOX_URL=http://opensandbox-1:8080,http://opensandbox-2:8080 and
+      # SANDBOX_INTERNET_URL=http://opensandbox-internet-1:8080,http://opensandbox-internet-2:8080.
+      # A skill whose network has no server is not run. Internet sandboxes
+      # reach out only through sandbox-proxy, at its address on each
+      # server's network, in the servers' order.
+      SANDBOX_URL: ${SANDBOX_URL:-}
+      # Each server's own API key, in the order of its list.
+      SANDBOX_API_KEY_1_FILE: /run/secrets/opensandbox_1_api_key
+      SANDBOX_API_KEY_2_FILE: /run/secrets/opensandbox_2_api_key
+      SANDBOX_INTERNET_URL: ${SANDBOX_INTERNET_URL:-}
+      SANDBOX_INTERNET_API_KEY_1_FILE: /run/secrets/opensandbox_internet_1_api_key
+      SANDBOX_INTERNET_API_KEY_2_FILE: /run/secrets/opensandbox_internet_2_api_key
+      # Signs the proxy credential of a run that may reach PUBLIC_URL.
+      SANDBOX_PROXY_SECRET_FILE: /run/secrets/sandbox_proxy_secret
+      SANDBOX_INTERNET_PROXY: http://10.213.8.2:3128,http://10.213.10.2:3128
+      # Scripts' input files, which the api reads as the person who asked.
+      SANDBOX_INPUTS_URL: https://api:8443
+      <<: *telemetry
+    secrets: [redis_work_password, audit_target_key, ai_organization_key, ai_keys_private_key, ai_keys_private_keys_older, ai_keys_kek, ai_keys_keks_older, opensandbox_1_api_key, opensandbox_2_api_key, opensandbox_internet_1_api_key, opensandbox_internet_2_api_key, sandbox_proxy_secret]
+    volumes:
+      - certs-work:/run/certs:ro
+      # The purge removes attachments' files.
+      - attachments:/var/lib/aiyori/attachments
+    # egress: the model providers, through rho-llm's guarded dialer
+    # (docs/adr/0013-egress.md); sandbox-control: the OpenSandbox servers,
+    # which proxy to execd (ADR 0010).
+    networks: [db, cache, egress, monitor, sandbox-control, work-api]
+    healthcheck:
+      test: [CMD, /aiyori, health]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    depends_on:
+      rekey: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  # OpenSandbox's servers (ADR 0010): each creates the sandbox of a
+  # skill's script with gVisor on its own internal network, one at a time,
+  # and proxies the work role's calls to the sandbox's execd there; no
+  # port is published. So no sandbox ever shares its network with another
+  # sandbox. opensandbox-1 and -2 run offline skills on sandboxes-1 and -2,
+  # which lead nowhere; opensandbox-internet-1 and -2 internet ones on
+  # sandboxes-internet-1 and -2, whose only way out is sandbox-proxy. They
+  # listen only at their address on sandbox-control, where only the work
+  # role calls them; opensandbox/start.sh writes that address and the
+  # network into the shared server.toml. They reach Docker only through
+  # docker-proxy, on docker-api, which knows each by its address there
+  # and lets it run sandboxes on its own network alone. They start with
+  # the profile sandbox once gVisor is installed (deploy/OPERATIONS.md).
+  # Another server is another such service with a network, addresses
+  # and an API key of its own (secrets.sh), listed in the work role's
+  # SANDBOX_URL with its SANDBOX_API_KEY_<n>_FILE and in docker-proxy's
+  # DOCKER_PROXY_CLIENTS.
+  opensandbox-1: &opensandbox
+    <<: *hardened
+    labels: { aiyori.mounted-files: "${AIYORI_MOUNTS_SANDBOX:-}" }
+    mem_limit: 512m
+    cpus: 1
+    image: opensandbox/server:release-1.2.1@sha256:07f9b39adb8cadf68357dd1b86367068210e960fc4cb50e11b75176387557ea7
+    user: "65532:65532"
+    profiles: [sandbox]
+    entrypoint: [/bin/sh, /usr/local/bin/start.sh]
+    command: []
+    environment: &offline
+      HOME: /tmp
+      DOCKER_HOST: tcp://10.213.11.2:2375
+      SANDBOX_HOST: 10.213.6.10
+      SANDBOX_NETWORK: aiyori-sandboxes-1
+      OPENSANDBOX_SERVER_API_KEY_FILE: /run/secrets/opensandbox_1_api_key
+    secrets: [opensandbox_1_api_key]
+    volumes:
+      - ./opensandbox/server.toml:/etc/opensandbox/server.toml:ro
+      - ./opensandbox/start.sh:/usr/local/bin/start.sh:ro
+    tmpfs: [/tmp]
+    networks:
+      sandbox-control: { ipv4_address: 10.213.6.10 }
+      sandboxes-1: {}
+      docker-api: { ipv4_address: 10.213.11.10 }
+
+  opensandbox-2:
+    <<: *opensandbox
+    environment:
+      <<: *offline
+      SANDBOX_HOST: 10.213.6.11
+      SANDBOX_NETWORK: aiyori-sandboxes-2
+      OPENSANDBOX_SERVER_API_KEY_FILE: /run/secrets/opensandbox_2_api_key
+    secrets: [opensandbox_2_api_key]
+    networks:
+      sandbox-control: { ipv4_address: 10.213.6.11 }
+      sandboxes-2: {}
+      docker-api: { ipv4_address: 10.213.11.11 }
+
+  opensandbox-internet-1:
+    <<: *opensandbox
+    environment: &internet
+      HOME: /tmp
+      DOCKER_HOST: tcp://10.213.11.2:2375
+      SANDBOX_HOST: 10.213.6.20
+      SANDBOX_NETWORK: aiyori-sandboxes-internet-1
+      OPENSANDBOX_SERVER_API_KEY_FILE: /run/secrets/opensandbox_internet_1_api_key
+    secrets: [opensandbox_internet_1_api_key]
+    networks:
+      sandbox-control: { ipv4_address: 10.213.6.20 }
+      sandboxes-internet-1: {}
+      docker-api: { ipv4_address: 10.213.11.20 }
+
+  opensandbox-internet-2:
+    <<: *opensandbox
+    environment:
+      <<: *internet
+      SANDBOX_HOST: 10.213.6.21
+      SANDBOX_NETWORK: aiyori-sandboxes-internet-2
+      OPENSANDBOX_SERVER_API_KEY_FILE: /run/secrets/opensandbox_internet_2_api_key
+    secrets: [opensandbox_internet_2_api_key]
+    networks:
+      sandbox-control: { ipv4_address: 10.213.6.21 }
+      sandboxes-internet-2: {}
+      docker-api: { ipv4_address: 10.213.11.21 }
+
+  # The Docker API as OpenSandbox's servers may use it (ADR 0010): only
+  # it holds the Docker socket, which is root on the host. It knows each
+  # server by its address on docker-api and lets it create gVisor
+  # containers of the images below on that server's network alone, within
+  # the capacity, stamped as that server's, and start, inspect, stop,
+  # remove and copy files into only those; a privileged container, a host
+  # mount, exec, volumes or any other container is refused. DOCKER_GID is the group of the socket.
+  docker-proxy:
+    <<: *aiyori
+    mem_limit: 64m
+    cpus: 0.5
+    profiles: [sandbox]
+    command: [docker-proxy]
+    group_add: ["${DOCKER_GID:-docker}"]
+    environment:
+      GOMEMLIMIT: 54MiB
+      DOCKER_PROXY_CLIENTS: 10.213.11.10=aiyori-sandboxes-1,10.213.11.11=aiyori-sandboxes-2,10.213.11.20=aiyori-sandboxes-internet-1,10.213.11.21=aiyori-sandboxes-internet-2
+      # execd, which every sandbox starts with, the work role's
+      # SANDBOX_IMAGE and its BROWSER_IMAGE (Playwright MCP, ADR 0010).
+      DOCKER_PROXY_IMAGES: opensandbox/execd:release-1.2.1@sha256:6b12d17844ac7167271488302c71934e47f76abb9ddab19ec8529bd1c1c56b23,python:3.13.17-slim-trixie@sha256:d98cc29d3266e535dd9da1099688d9cb3ca4753813571e071763d17725460962,mcr.microsoft.com/playwright/mcp:v0.0.86@sha256:2dfc17e08e8db54678ec965ce9ffb4100be0aa68135774d761bac9035ceb6668
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      docker-api: { ipv4_address: 10.213.11.2 }
+
+  # The only way out of internet sandboxes (ADR 0010): an HTTP proxy that
+  # connects to public addresses only, checked after DNS, never to an
+  # address of PUBLIC_URL. Only a tunnel carrying the credential the work
+  # role signs with sandbox_proxy_secret for a run whose person let its
+  # script read the channel reaches PUBLIC_URL, by its name and port, also
+  # where that resolves to a private address. Sandboxes reach it at a
+  # fixed address on their network, since Docker's DNS does not answer in
+  # gVisor.
+  sandbox-proxy:
+    <<: *aiyori
+    mem_limit: 256m
+    cpus: 1
+    profiles: [sandbox]
+    command: [sandbox-proxy]
+    environment:
+      GOMEMLIMIT: 217MiB
+      PUBLIC_URL: https://${PUBLIC_HOST:-localhost}:${PUBLIC_PORT:-8443}
+      SANDBOX_PROXY_SECRET_FILE: /run/secrets/sandbox_proxy_secret
+    secrets: [sandbox_proxy_secret]
+    networks:
+      sandboxes-internet-1: { ipv4_address: 10.213.8.2 }
+      sandboxes-internet-2: { ipv4_address: 10.213.10.2 }
+      egress: {}
+
+  # Caddy keeps per realtime WebSocket two TLS connections and a 32 KiB
+  # copy buffer each way, and per response it compresses an encoder
+  # (Caddyfile): 1,000 people online used up to 1.2 GiB
+  # (deploy/OPERATIONS.md, Layout).
+  web:
+    <<: *hardened
+    mem_limit: ${WEB_MEMORY:-1536m}
+    cpus: "${WEB_CPUS:-2}"
+    image: ${AIYORI_WEB_IMAGE:-aiyori-web:dev}
+    user: "65532:65532"
+    environment:
+      # Set, so Caddy does not take its own default of 90% of the limit.
+      GOMEMLIMIT: ${WEB_GOMEMLIMIT:-1305MiB}
+      PUBLIC_HOST: ${PUBLIC_HOST:-localhost}
+      # An e-mail address for ACME on a public host, else Caddy's internal
+      # CA (deploy/OPERATIONS.md).
+      PUBLIC_TLS: ${PUBLIC_TLS:-internal}
+      # Whom to tell about a vulnerability, in /.well-known/security.txt
+      # (deploy/OPERATIONS.md); unset, there is no such file.
+      SECURITY_CONTACT: ${SECURITY_CONTACT:-}
+    ports:
+      - "${PUBLIC_PORT:-8443}:8443/tcp"
+      - "${PUBLIC_PORT:-8443}:8443/udp"
+    volumes:
+      - certs-web:/run/certs:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    healthcheck:
+      # The admin endpoint listens only inside the container.
+      test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:2019/config/]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    tmpfs: [/tmp]
+    networks:
+      public: {}
+      edge:
+        ipv4_address: 10.213.1.10
+    depends_on:
+      api: { condition: service_healthy }
+
+  # Scrapes the api, the work role and the exporters, evaluates the alerts
+  # (prometheus/rules.yml) and hands them to Alertmanager. It reaches
+  # nothing but the monitor network and, for redis-exporter alone,
+  # redis-metrics, and listens only on its own loopback:
+  # operators query it with promtool and read its console
+  # golden-signals.html inside the container (deploy/OPERATIONS.md).
+  prometheus:
+    <<: *hardened
+    labels: { aiyori.mounted-files: "${AIYORI_MOUNTS_PROMETHEUS:-}" }
+    mem_limit: 512m
+    cpus: 1
+    image: prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
+    user: "65534:65534"
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      # A month and a little: the service levels are monthly.
+      - --storage.tsdb.retention.time=35d
+      - --web.listen-address=127.0.0.1:9090
+      - --web.console.templates=/etc/prometheus/consoles
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/rules.yml:/etc/prometheus/rules.yml:ro
+      - ./prometheus/golden-signals.html:/etc/prometheus/consoles/golden-signals.html:ro
+      - certs-monitor:/run/certs:ro
+      - prometheus:/prometheus
+    networks: [monitor, redis-metrics]
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:9090/-/ready]
+      interval: 10s
+      timeout: 3s
+      retries: 20
+    depends_on:
+      certs: { condition: service_completed_successfully }
+
+  # Mails the alerts Prometheus raises to ALERT_MAIL_TO through the SMTP
+  # server the api mails through, over egress; without both it sends
+  # nothing (prometheus/alertmanager.sh). It listens on the monitor network
+  # for Prometheus alone (prometheus/web.yml) and keeps silences and what it
+  # sent in its volume.
+  alertmanager:
+    <<: *hardened
+    labels: { aiyori.mounted-files: "${AIYORI_MOUNTS_PROMETHEUS:-}" }
+    mem_limit: 128m
+    cpus: 0.5
+    image: prom/alertmanager:v0.35.1@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36
+    user: "65534:65534"
+    entrypoint: [/bin/sh, /usr/local/bin/alertmanager.sh]
+    command: []
+    environment:
+      ALERT_MAIL_TO: ${ALERT_MAIL_TO:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_TLS: ${SMTP_TLS:-implicit}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SMTP_PASSWORD_FILE: /run/secrets/smtp_password
+      MAIL_RECIPIENT_ALLOWLIST: ${MAIL_RECIPIENT_ALLOWLIST:-}
+    secrets: [smtp_password]
+    volumes:
+      - ./prometheus/alertmanager.sh:/usr/local/bin/alertmanager.sh:ro
+      - ./prometheus/web.yml:/etc/alertmanager/web.yml:ro
+      - certs-alertmanager:/run/certs:ro
+      - alertmanager:/alertmanager
+    tmpfs: [/tmp]
+    networks: [egress, monitor]
+    depends_on:
+      certs: { condition: service_completed_successfully }
+
+  # PostgreSQL's connections, sizes and activity, as the login
+  # aiyori_monitor, which holds pg_monitor and reads no table
+  # (postgres/init.sql).
+  postgres-exporter:
+    <<: *hardened
+    labels: { aiyori.mounted-files: "${AIYORI_MOUNTS_PROMETHEUS:-}" }
+    mem_limit: 64m
+    cpus: 0.2
+    image: quay.io/prometheuscommunity/postgres-exporter:v0.21.1@sha256:a88794758ad461c75f3825b51cde4bde730bdff04b3b24d00efe14217e41f615
+    user: "65534:65534"
+    command: [--web.listen-address=:9187, --web.config.file=/etc/postgres_exporter/web.yml]
+    environment:
+      DATA_SOURCE_NAME: host=postgres dbname=aiyori user=aiyori_monitor sslmode=verify-full sslrootcert=/run/certs/ca.crt sslcert=/run/certs/tls.crt sslkey=/run/certs/tls.key
+    volumes:
+      - ./prometheus/web.yml:/etc/postgres_exporter/web.yml:ro
+      - certs-postgres-exporter:/run/certs:ro
+    networks: [db, monitor]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  # Redis's INFO as the ACL user redis-exporter, which may only ping and
+  # read INFO and the latency (secrets.sh). It admits any certificate of
+  # the internal CA, as it cannot name peers, so it shares the network
+  # redis-metrics with Prometheus alone and listens only there: its alias
+  # redis-exporter-listen exists on that network only, so it resolves to
+  # that address, and the cache network's api and work role cannot reach
+  # the port.
+  redis-exporter:
+    <<: *hardened
+    labels: { aiyori.mounted-files: "${AIYORI_MOUNTS_PROMETHEUS:-}" }
+    mem_limit: 64m
+    cpus: 0.2
+    image: oliver006/redis_exporter:v1.99.0@sha256:2c0cdc2452096b5af460d870e72fa6ee2ebb971780f443a616885685d2c0ebad
+    user: "65534:65534"
+    command:
+      - --web.listen-address=redis-exporter-listen:9121
+      - --tls-server-cert-file=/run/certs/tls.crt
+      - --tls-server-key-file=/run/certs/tls.key
+      - --tls-server-ca-cert-file=/run/certs/ca.crt
+      - --tls-server-min-version=TLS1.3
+      - --tls-client-cert-file=/run/certs/tls.crt
+      - --tls-client-key-file=/run/certs/tls.key
+      - --tls-ca-cert-file=/run/certs/ca.crt
+      - --tls-server-name=redis
+      - --disable-scrape-endpoint
+      - --config-command=-
+      - --set-client-name=false
+      - --exclude-latency-histogram-metrics
+      - --exclude-slowlog-metrics
+      - --exclude-commandlog-metrics
+    environment:
+      REDIS_ADDR: rediss://redis:6379
+      REDIS_USER: redis-exporter
+      REDIS_PASSWORD_FILE: /run/secrets/redis_exporter_passwords
+    secrets: [redis_exporter_passwords]
+    volumes:
+      - certs-redis-exporter:/run/certs:ro
+    networks:
+      cache: {}
+      redis-metrics: { aliases: [redis-exporter-listen] }
+    depends_on:
+      redis: { condition: service_healthy }
+
+  # The host as its container sees it, without a mount of the host: CPU,
+  # memory and load are the host's in /proc, and its root file system lies
+  # on the disk of Docker's data root, where every volume is; that one file
+  # system is all it reports.
+  node-exporter:
+    <<: *hardened
+    labels: { aiyori.mounted-files: "${AIYORI_MOUNTS_PROMETHEUS:-}" }
+    mem_limit: 64m
+    cpus: 0.2
+    image: prom/node-exporter:v1.13.1@sha256:7296504d4ada44b7d7ab4431e27e9f9900d8488f8d55842f4b12ae2704e16dfe
+    user: "65534:65534"
+    command:
+      - --web.listen-address=:9100
+      - --web.config.file=/etc/node_exporter/web.yml
+      - --collector.filesystem.mount-points-exclude=^/.+
+      - --collector.filesystem.fs-types-exclude=^$$
+    volumes:
+      - ./prometheus/web.yml:/etc/node_exporter/web.yml:ro
+      - certs-node-exporter:/run/certs:ro
+    networks: [monitor]
+    depends_on:
+      certs: { condition: service_completed_successfully }
+
+  # Reads the end date of the public certificate from web on edge, as a
+  # browser asking for PUBLIC_HOST gets it (prometheus/blackbox.yml); it
+  # probes nothing else.
+  blackbox-exporter:
+    <<: *hardened
+    labels: { aiyori.mounted-files: "${AIYORI_MOUNTS_PROMETHEUS:-}" }
+    mem_limit: 64m
+    cpus: 0.2
+    image: prom/blackbox-exporter:v0.29.1@sha256:ea1c7aa3ef3f307cd03e85f34abb604478ccb90b567fc690da0cd9776da76b13
+    user: "65534:65534"
+    entrypoint: [/bin/sh, /usr/local/bin/blackbox.sh]
+    command: []
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST:-localhost}
+    volumes:
+      - ./prometheus/blackbox.sh:/usr/local/bin/blackbox.sh:ro
+      - ./prometheus/blackbox.yml:/etc/blackbox_exporter/blackbox.yml:ro
+      - ./prometheus/web.yml:/etc/blackbox_exporter/web.yml:ro
+      - certs-blackbox-exporter:/run/certs:ro
+    tmpfs: [/tmp]
+    networks: [edge, monitor]
+    depends_on:
+      certs: { condition: service_completed_successfully }
+
+  # Receives the traces of the api and the work role on the monitor network
+  # over mutual TLS and forwards them to TRACING_UPSTREAM, the operator's
+  # trace backend, over egress (collector/collector.yaml). It runs only
+  # with the profile tracing and has no port of its own beyond the monitor
+  # network.
+  collector:
+    <<: *hardened
+    labels: { aiyori.mounted-files: "${AIYORI_MOUNTS_COLLECTOR:-}" }
+    mem_limit: 256m
+    cpus: 0.5
+    image: otel/opentelemetry-collector:0.165.0@sha256:34b24b740c3c88d3467740e8642a397c13898ef76d7295c5425164c482ed1b73
+    user: "10001:10001"
+    profiles: [tracing]
+    command: [--config=/etc/otelcol/config.yaml]
+    environment:
+      TRACING_UPSTREAM: ${TRACING_UPSTREAM:-}
+    volumes:
+      - ./collector/collector.yaml:/etc/otelcol/config.yaml:ro
+      - certs-collector:/run/certs:ro
+    networks: [egress, monitor]
+    depends_on:
+      certs: { condition: service_completed_successfully }
+
+# Every network has its subnet in 10.213.0.0/16, one /24 each, outside
+# Docker's default address pools (172.17.0.0/16 to 172.31.0.0/16 and
+# 192.168.0.0/16), so another project's network never takes it and none of
+# ours waits on the pool. TRUSTED_PROXIES, SANDBOX_HOST, DOCKER_HOST,
+# DOCKER_PROXY_CLIENTS and SANDBOX_INTERNET_PROXY name addresses in them.
+networks:
+  public:
+    enable_ipv6: true
+    ipam:
+      config:
+        - subnet: 10.213.13.0/24
+  edge:
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.213.1.0/24
+  db:
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.213.2.0/24
+  cache:
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.213.3.0/24
+  # Prometheus to the internal ports of the api and the work role, to the
+  # exporters but Redis's (redis-metrics) and to Alertmanager, and the api
+  # and the work role to the collector.
+  monitor:
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.213.4.0/24
+  # Prometheus to redis-exporter, which admits any certificate of the
+  # internal CA, so no other service joins it.
+  redis-metrics:
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.213.15.0/24
+  # The only route out of Aiyori, of the api, the work role, the
+  # collector, Alertmanager (mail) and the sandboxes' proxy; nothing else
+  # joins it (ADR 0013, ADR 0010).
+  egress:
+    ipam:
+      config:
+        - subnet: 10.213.5.0/24
+  # The work role calls the api here, on its internal route alone, with
+  # its own certificate (ADR 0010).
+  work-api:
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.213.12.0/24
+  # The work role calls the OpenSandbox servers here, at addresses they
+  # alone listen on, so no sandbox reaches their API.
+  sandbox-control:
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.213.6.0/24
+  # OpenSandbox's servers call docker-proxy here, each at its address, and
+  # nothing else joins it (ADR 0010).
+  docker-api:
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.213.11.0/24
+  # The sandboxes' networks (ADR 0010), one per OpenSandbox server, which
+  # runs one sandbox at a time: internal and without an address of the
+  # host, so they lead nowhere but to the server and, on the internet
+  # ones, the proxy, their only way out. No sandbox reaches another.
+  sandboxes-1:
+    name: aiyori-sandboxes-1
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.inhibit_ipv4: "true"
+    ipam:
+      config:
+        - subnet: 10.213.7.0/24
+  sandboxes-2:
+    name: aiyori-sandboxes-2
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.inhibit_ipv4: "true"
+    ipam:
+      config:
+        - subnet: 10.213.9.0/24
+  sandboxes-internet-1:
+    name: aiyori-sandboxes-internet-1
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.inhibit_ipv4: "true"
+    ipam:
+      config:
+        - subnet: 10.213.8.0/24
+  sandboxes-internet-2:
+    name: aiyori-sandboxes-internet-2
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.inhibit_ipv4: "true"
+    ipam:
+      config:
+        - subnet: 10.213.10.0/24
+
+volumes:
+  ca: {}
+  certs-web: {}
+  certs-api: {}
+  certs-migrate: {}
+  certs-audit-retention: {}
+  certs-postgres: {}
+  certs-redis: {}
+  certs-work: {}
+  certs-monitor: {}
+  certs-collector: {}
+  certs-alertmanager: {}
+  certs-postgres-exporter: {}
+  certs-redis-exporter: {}
+  certs-node-exporter: {}
+  certs-blackbox-exporter: {}
+  postgres: {}
+  caddy-data: {}
+  caddy-config: {}
+  attachments: {}
+  prometheus: {}
+  alertmanager: {}
+
+secrets:
+  postgres_password:
+    file: ${AIYORI_STATE:-./.state}/secrets/postgres_password
+  redis_api_password:
+    file: ${AIYORI_STATE:-./.state}/secrets/redis_api_password
+  redis_work_password:
+    file: ${AIYORI_STATE:-./.state}/secrets/redis_work_password
+  redis_ops_password:
+    file: ${AIYORI_STATE:-./.state}/secrets/redis_ops_password
+  redis_exporter_passwords:
+    file: ${AIYORI_STATE:-./.state}/secrets/redis_exporter_passwords
+  realtime_signing_key:
+    file: ${AIYORI_STATE:-./.state}/secrets/realtime_signing_key
+  storage_encryption_key:
+    file: ${AIYORI_STATE:-./.state}/secrets/storage_encryption_key
+  audit_chain_key:
+    file: ${AIYORI_STATE:-./.state}/secrets/audit_chain_key
+  audit_chain_keys_older:
+    file: ${AIYORI_STATE:-./.state}/secrets/audit_chain_keys_older
+  audit_target_key:
+    file: ${AIYORI_STATE:-./.state}/secrets/audit_target_key
+  audit_cursor_key:
+    file: ${AIYORI_STATE:-./.state}/secrets/audit_cursor_key
+  audit_retention_key:
+    file: ${AIYORI_STATE:-./.state}/secrets/audit_retention_key
+  audit_cut_signing_key:
+    file: ${AIYORI_STATE:-./.state}/secrets/audit_cut_signing_key
+  audit_cut_verifying_key:
+    file: ${AIYORI_STATE:-./.state}/secrets/audit_cut_verifying_key
+  ai_organization_key:
+    file: ${AIYORI_STATE:-./.state}/secrets/ai_organization_key
+  integration_key:
+    file: ${AIYORI_STATE:-./.state}/secrets/integration_key
+  secrets_kek:
+    file: ${AIYORI_STATE:-./.state}/secrets/secrets_kek
+  ai_keys_public_key:
+    file: ${AIYORI_STATE:-./.state}/secrets/ai_keys_public_key
+  ai_keys_private_key:
+    file: ${AIYORI_STATE:-./.state}/secrets/ai_keys_private_key
+  ai_keys_private_keys_older:
+    file: ${AIYORI_STATE:-./.state}/secrets/ai_keys_private_keys_older
+  ai_keys_kek:
+    file: ${AIYORI_STATE:-./.state}/secrets/ai_keys_kek
+  secrets_keks_older:
+    file: ${AIYORI_STATE:-./.state}/secrets/secrets_keks_older
+  ai_keys_keks_older:
+    file: ${AIYORI_STATE:-./.state}/secrets/ai_keys_keks_older
+  opensandbox_1_api_key:
+    file: ${AIYORI_STATE:-./.state}/secrets/opensandbox_1_api_key
+  opensandbox_2_api_key:
+    file: ${AIYORI_STATE:-./.state}/secrets/opensandbox_2_api_key
+  opensandbox_internet_1_api_key:
+    file: ${AIYORI_STATE:-./.state}/secrets/opensandbox_internet_1_api_key
+  opensandbox_internet_2_api_key:
+    file: ${AIYORI_STATE:-./.state}/secrets/opensandbox_internet_2_api_key
+  sandbox_proxy_secret:
+    file: ${AIYORI_STATE:-./.state}/secrets/sandbox_proxy_secret
+  vapid_private_key:
+    file: ${AIYORI_STATE:-./.state}/secrets/vapid_private_key
+  smtp_password:
+    file: ${AIYORI_STATE:-./.state}/secrets/smtp_password
+  redis_users_acl:
+    file: ${AIYORI_STATE:-./.state}/secrets/redis_users_acl

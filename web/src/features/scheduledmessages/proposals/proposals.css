@@ -1,0 +1,25 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+/* A proposal's text above every page stays short: a long one scrolls. */
+.proposal-text {
+  max-block-size: 12rem;
+  overflow-y: auto;
+}
+
+/* Clear of the text field's focus ring while it is edited. */
+.proposal-note {
+  margin-block-start: var(--di-space-8);
+}
+
+/* Where the proposal's links lead, as plain addresses that wrap, under
+ * a caption that names the list. */
+.proposal-targets .md-targets-caption {
+  margin-block-start: var(--di-space-8);
+  font-weight: var(--di-weight-semibold);
+}
+
+.proposal-targets .md-targets {
+  margin: var(--di-space-4) 0 0;
+  padding-inline-start: var(--di-space-16);
+  color: var(--di-text-muted);
+  overflow-wrap: anywhere;
+}

@@ -1,0 +1,95 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+/* A GIF's box (GifFrame): the shape the provider gave, tinted while the
+   image loads, its title centred in it when the image fails. The tint
+   holds still: nothing moves on its own. */
+.gif-frame {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  aspect-ratio: var(--gif-ratio, 1);
+  background: var(--di-bg-subtle);
+  border-radius: var(--di-radius-control);
+}
+
+.gif-frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.gif-frame[data-state='loading'] img {
+  opacity: 0;
+}
+
+.gif-fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--di-space-4);
+  overflow: hidden;
+  font-size: var(--di-font-size-200);
+  color: var(--di-text-muted);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* A posted GIF, at most 200 pixels high as the provider's rendition,
+   with its play toggle below it. */
+.gif {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--di-gap-8);
+  max-width: 100%;
+  margin-block: var(--di-space-4);
+}
+
+.gif .gif-frame {
+  width: var(--gif-width, 200px);
+  max-width: 100%;
+}
+
+/* The GIF chosen for the next message, above the text. */
+.gif-chosen {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: var(--di-gap-4);
+  margin: 0;
+}
+
+.gif-chosen .gif-frame {
+  height: 4rem;
+  border: 1px solid var(--di-rule);
+}
+
+.gif-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  align-items: start;
+  gap: var(--di-gap-8);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.gif-grid button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: var(--di-radius-control);
+  background: none;
+  cursor: pointer;
+}
+
+/* Touch: the × that takes the GIF out of the draft is a 44 px target, as
+ * the composer's other buttons. */
+@media (pointer: coarse), (max-width: 720px) {
+  .gif-chosen > button {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+}

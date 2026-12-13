@@ -1,0 +1,284 @@
+# The scim module's part of the contract (internal/modules/scim, ADR 0020,
+# docs/adr/0018-feature-modules.md): the connections admins create for a
+# sign-on provider's provisioning, and the SCIM 2.0 endpoint (RFC 7643,
+# RFC 7644) outside the contract, which only a connection's key reaches.
+# make generate bundles it into api/openapi.yaml.
+tags:
+  - name: scim
+    description: Provisioning of accounts and groups by an identity provider over SCIM 2.0, and its connections.
+    x-scope-group: provisioning
+paths:
+  /scim/connections:
+    get:
+      operationId: listScimConnections
+      summary: List every sign-on provider's provisioning connection with its state.
+      tags: [scim]
+      x-permission: admin
+      responses:
+        "200":
+          description: The connections by provider name.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScimConnectionList"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createScimConnection
+      summary: Connect a sign-on provider's provisioning.
+      description: >-
+        Creates the service account "SCIM: <provider>" and a token with the
+        scopes scim:read and scim:write for one year, shown once. Needs an
+        admin's browser session signed in within the last 10 minutes (403 otherwise; sign in again). 409 when the provider has a connection. Audited.
+      tags: [scim]
+      x-permission: admin
+      x-api-key: false
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScimConnectionRequest"
+      responses:
+        "201":
+          description: The connection and its token.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScimConnectionToken"
+        default:
+          $ref: "#/components/responses/Problem"
+  /scim/connections/{providerId}:
+    parameters:
+      - $ref: "#/components/parameters/ProviderId"
+    delete:
+      operationId: deleteScimConnection
+      summary: Remove a provider's provisioning connection.
+      description: >-
+        Disables its service account and revokes its token. The accounts and
+        groups it created stay, marked as the provider's, until the provider
+        is removed. Audited.
+      tags: [scim]
+      x-permission: admin
+      responses:
+        "204":
+          description: Removed.
+        default:
+          $ref: "#/components/responses/Problem"
+  /scim/connections/{providerId}/token:
+    parameters:
+      - $ref: "#/components/parameters/ProviderId"
+    post:
+      operationId: rotateScimToken
+      summary: Replace a connection's token.
+      description: >-
+        The old token stops at once; the new one is shown once. Needs an
+        admin's browser session signed in within the last 10 minutes (403 otherwise; sign in again). Audited.
+      tags: [scim]
+      x-permission: admin
+      x-api-key: false
+      responses:
+        "200":
+          description: The connection and its new token.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScimConnectionToken"
+        default:
+          $ref: "#/components/responses/Problem"
+  /scim/connections/{providerId}/adoptions:
+    parameters:
+      - $ref: "#/components/parameters/ProviderId"
+    post:
+      operationId: adoptScimAccount
+      summary: Hand an existing account to a provider's provisioning.
+      description: >-
+        No account is linked by its address alone: the provider's create of
+        an address that has an account is 409 until an admin adopts it.
+        Adopting links the account to the provider's subject. Adopting an
+        account the same provider manages moves its link to the new subject,
+        the only way an admin's or a compliance account's link moves. It is
+        409 for an account another provider manages or an emergency account
+        under SSO only. Needs an admin's browser session signed in within the last 10 minutes (403 otherwise; sign in again). Audited.
+      tags: [scim]
+      x-permission: admin
+      x-api-key: false
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScimAdoption"
+      responses:
+        "200":
+          description: The adopted account.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        default:
+          $ref: "#/components/responses/Problem"
+x-endpoints:
+  /scim/v2/Users:
+    get:
+      operationId: listScimUsers
+      x-access: key
+      summary: List the provider's Users (filter userName or externalId eq; startIndex, count).
+    post:
+      operationId: createScimUser
+      x-access: key
+      summary: Create a member linked to the provider; 409 for an address with an account.
+      x-body-limit: 262144
+  /scim/v2/Users/{id}:
+    get:
+      operationId: getScimUser
+      x-access: key
+      summary: Get one of the provider's Users.
+    put:
+      operationId: replaceScimUser
+      x-access: key
+      summary: Replace a User; active false disables it and ends its sessions.
+      x-body-limit: 262144
+    patch:
+      operationId: patchScimUser
+      x-access: key
+      summary: Change a User with add, replace and remove operations, as Okta and Entra send them.
+      x-body-limit: 262144
+    delete:
+      operationId: deleteScimUser
+      x-access: key
+      summary: Disable a User and end its sessions; its data stays until an admin erases it.
+  /scim/v2/Groups:
+    get:
+      operationId: listScimGroups
+      x-access: key
+      summary: List the provider's Groups (filter displayName or externalId eq; startIndex, count, excludedAttributes=members).
+    post:
+      operationId: createScimGroup
+      x-access: key
+      summary: Create a user group the provider manages.
+      x-body-limit: 262144
+  /scim/v2/Groups/{id}:
+    get:
+      operationId: getScimGroup
+      x-access: key
+      summary: Get one of the provider's Groups.
+    put:
+      operationId: replaceScimGroup
+      x-access: key
+      summary: Replace a Group's name and members.
+      x-body-limit: 262144
+    patch:
+      operationId: patchScimGroup
+      x-access: key
+      summary: Change a Group's name or members.
+      x-body-limit: 262144
+    delete:
+      operationId: deleteScimGroup
+      x-access: key
+      summary: Delete a Group; channels keep the members it brought in.
+  /scim/v2/ServiceProviderConfig:
+    get:
+      operationId: getScimServiceProviderConfig
+      x-access: key
+      summary: Get what the endpoint supports (PATCH, filters; no bulk, sorting or ETags).
+  /scim/v2/ResourceTypes:
+    get:
+      operationId: listScimResourceTypes
+      x-access: key
+      summary: List the User and Group resource types.
+  /scim/v2/Schemas:
+    get:
+      operationId: listScimSchemas
+      x-access: key
+      summary: List the User and Group schemas with the attributes the endpoint keeps.
+components:
+  schemas:
+    ScimConnectionRequest:
+      type: object
+      additionalProperties: false
+      required: [providerId]
+      properties:
+        providerId:
+          type: string
+          format: uuid
+    ScimAdoption:
+      type: object
+      additionalProperties: false
+      required: [userId, externalId]
+      properties:
+        userId:
+          type: string
+          format: uuid
+        externalId:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: The provider's id of the person (Okta's user id, Entra's object id).
+    ScimConnection:
+      type: object
+      additionalProperties: false
+      required: [providerId, providerName, accountId, endpoint, createdAt]
+      properties:
+        providerId:
+          type: string
+          format: uuid
+        providerName:
+          type: string
+        accountId:
+          type: string
+          format: uuid
+          description: The service account the provider calls as, the actor of what it changes in the audit log.
+        endpoint:
+          type: string
+          format: uri
+          description: The SCIM base URL to enter at the provider (Entra's Tenant URL, Okta's SCIM connector base URL).
+        createdAt:
+          type: string
+          format: date-time
+        tokenExpiresAt:
+          type: string
+          format: date-time
+          description: When the token ends; absent once it was revoked.
+        lastSyncAt:
+          type: string
+          format: date-time
+          description: The provider's last request.
+        lastErrorAt:
+          type: string
+          format: date-time
+        lastError:
+          type: string
+          description: The last refused request's status and detail, naming fields only.
+    ScimConnectionList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScimConnection"
+        nextCursor:
+          type: string
+          description: Absent after the last page.
+    ScimConnectionToken:
+      type: object
+      additionalProperties: false
+      required: [connection, token]
+      properties:
+        connection:
+          $ref: "#/components/schemas/ScimConnection"
+        token:
+          type: string
+          description: The bearer token for the provider; shown once.
+x-audit-actions:
+  scim.connection_created: an admin connected a provider's provisioning (target the provider, details.account its service account).
+  scim.token_rotated: an admin replaced a connection's token.
+  scim.connection_deleted: an admin removed a provider's provisioning; its service account is disabled.
+  scim.account_adopted: an admin handed an existing account to a provider's provisioning (details.provider).
+  scim.user_created: a provider created an account, or brought back one it removed (actor its service account).
+  scim.user_updated: a provider changed an account (details.fields names them).
+  scim.user_deactivated: a provider disabled an account (active false); its sessions ended.
+  scim.user_removed: a provider deleted an account; it is disabled, its data kept.
+  scim.user_relinked: a provider, or an admin adopting the account again, moved its link to a new externalId (details.previous and details.externalId); its sessions and keys ended.

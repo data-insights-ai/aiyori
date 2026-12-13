@@ -1,0 +1,171 @@
+# The drafts module's part of the contract (internal/modules/drafts,
+# docs/adr/0018-feature-modules.md); make generate bundles it into
+# api/openapi.yaml. Its operations keep the tag schedule (declared in
+# api/modules/scheduledmessages.yaml), so a key's scopes stay as they were.
+paths:
+  /drafts:
+    get:
+      operationId: listDrafts
+      summary: List the caller's drafts, one per channel or thread, the last edited first.
+      description: >-
+        Each draft comes with its snippet, not its full text. A key limited
+        to channels lists only the drafts in them.
+      tags: [schedule]
+      x-guests: true
+      x-permission: signed-in
+      x-channels: true
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+        - name: channelId
+          in: query
+          description: >-
+            Only the draft in this channel, if there is one, with its full
+            text (markdown).
+          schema:
+            type: string
+            format: uuid
+        - name: threadRootId
+          in: query
+          description: With channelId, only the draft in this thread of it.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: One page; nextCursor leads to the next.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DraftList"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: saveDraft
+      # A message's text (40000 characters, up to 4 bytes each, more when
+      # JSON escapes them), as a post has.
+      x-body-limit: 262144
+      summary: Save the caller's draft for a channel or thread.
+      description: >-
+        An empty text removes the draft (204). A person keeps at most 500
+        drafts; an API key also needs the scope chat:write.
+      tags: [schedule]
+      x-guests: true
+      x-permission: channel member
+      x-channels: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DraftRequest"
+      responses:
+        "200":
+          description: The draft.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Draft"
+        "204":
+          description: The text was empty; there is no draft there now.
+        default:
+          $ref: "#/components/responses/Problem"
+  /drafts/{draftId}:
+    parameters:
+      - $ref: "#/components/parameters/DraftId"
+    delete:
+      operationId: deleteDraft
+      summary: Delete one of the caller's drafts.
+      description: An API key also needs the scope chat:write.
+      tags: [schedule]
+      x-guests: true
+      x-permission: owner
+      x-channels: true
+      responses:
+        "204":
+          description: Deleted.
+        default:
+          $ref: "#/components/responses/Problem"
+components:
+  parameters:
+    DraftId:
+      name: draftId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  schemas:
+    Draft:
+      type: object
+      additionalProperties: false
+      required: [id, channelId, snippet, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        channelId:
+          type: string
+          format: uuid
+        threadRootId:
+          type: string
+          format: uuid
+          description: The thread the draft replies in; absent for the channel.
+        markdown:
+          type: string
+          description: The full text; absent in a list of every draft.
+        snippet:
+          type: string
+          description: The start of the text, at most 200 characters.
+        updatedAt:
+          type: string
+          format: date-time
+    DraftList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Draft"
+        nextCursor:
+          type: string
+          description: Leads to the next page; absent after the last.
+    DraftRequest:
+      type: object
+      additionalProperties: false
+      required: [channelId, markdown]
+      properties:
+        channelId:
+          type: string
+          format: uuid
+        threadRootId:
+          type: string
+          format: uuid
+          description: A draft of a reply in this message's thread.
+        markdown:
+          type: string
+          maxLength: 40000
+          description: The text so far; empty or white space removes the draft.
+    ExportedDraft:
+      type: object
+      additionalProperties: false
+      required: [channelId, text, updatedAt]
+      properties:
+        channelId:
+          type: string
+          format: uuid
+        threadRootId:
+          type: string
+          format: uuid
+        text:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+x-personal-data:
+  drafts:
+    type: array
+    items:
+      $ref: "#/components/schemas/ExportedDraft"

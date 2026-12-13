@@ -1,0 +1,23 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+/* On a touch screen the bar stands on the field's top edge. */
+/* Above the chips over the pill (--chips, FormatBubble's Docked). */
+.format-bubble.is-docked {
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block-end: calc(100% + var(--chips, 0px) + var(--di-space-8));
+  max-inline-size: 100%;
+  overflow-x: auto;
+}
+
+.format-bar {
+  display: flex;
+  gap: var(--di-gap-2);
+  padding: var(--di-space-2);
+}
+
+.format-link {
+  display: grid;
+  gap: var(--di-gap-8);
+  inline-size: min(calc(var(--di-space-32) * 10), calc(100vw - 2 * var(--di-space-16)));
+  padding: var(--di-space-8);
+}

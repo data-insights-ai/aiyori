@@ -1,0 +1,221 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+import { Centrifuge, State, type Subscription, UnauthorizedError } from 'centrifuge';
+
+import { api } from '../api/client';
+import {
+  type RealtimeEvent,
+  type RealtimeSource,
+  connectionTopic,
+  isRealtimeEvent,
+} from './contract';
+import { connectFailed, connectionUp, outageMark, outageSince } from './status';
+
+const path = '/api/v1/realtime/connection';
+/** The server's refusal for good of a connection whose session ended
+ * (centrifuge's DisconnectPermissionDenied, the api's connect and refresh
+ * policies): the one code after which connecting anew can help, with the
+ * session the browser holds now. */
+const sessionEnded = 3507;
+
+/** The topics the server subscribes the connection to itself: the
+ * account's own, and the head topics of its large conversations
+ * (head:<id>), on which it hears how each stands. The client makes no
+ * subscription for them and hears them on the connection. */
+const serverSide = (topic: string) => topic.startsWith('user:') || topic === connectionTopic;
+
+/** Hears the connection's own news while it is the current one: that it
+ * opened or failed to (status.ts), with its client id (connection.opened, which the page names the
+ * people it shows for), and the messages the server sends it on no topic
+ * (presence.states). */
+function hearConnection(
+  c: Centrifuge,
+  current: () => boolean,
+  opened: (id: string | undefined) => void,
+  tell: (event: RealtimeEvent) => void,
+) {
+  c.on('connected', (ctx) => {
+    if (!current()) return;
+    connectionUp();
+    opened(ctx.client);
+    tell({ type: 'connection.opened', connectionId: ctx.client });
+  });
+  c.on('message', (ctx) => {
+    if (current() && isRealtimeEvent(ctx.data)) tell(ctx.data);
+  });
+  c.on('disconnected', () => {
+    if (current()) opened(undefined);
+  });
+  // Each failed attempt before it is connected; enough in a row count
+  // realtime as down (status.ts).
+  c.on('error', () => {
+    if (current() && c.state !== State.Connected) connectFailed();
+  });
+}
+
+/** Hears the topics the server subscribed the connection to: their events
+ * come on the connection, and after a reconnect each says whether the
+ * events in between were recovered; if not, its listeners refetch. So do
+ * they for a topic first heard as the connection comes back from an
+ * outage, which the page read before; not for one first heard later on
+ * a connection that is up, such as a conversation that just grew large. */
+function hearServerSide(c: Centrifuge, tell: (topic: string, event: RealtimeEvent) => void) {
+  const seen = new Set<string>();
+  // The outages up to the last time the connection came up (at first: up
+  // to when it was opened, after the page's read).
+  let outages = outageMark();
+  // Whether the connect being heard followed an outage: the server sends
+  // its topics right after the connected event, in the same task.
+  let cameBack = false;
+  c.on('connected', () => {
+    cameBack = outageSince(outages);
+    outages = outageMark();
+    queueMicrotask(() => {
+      cameBack = false;
+    });
+  });
+  c.on('publication', (ctx) => {
+    if (isRealtimeEvent(ctx.data)) tell(ctx.channel, ctx.data);
+  });
+  c.on('subscribed', (ctx) => {
+    const again = seen.has(ctx.channel);
+    seen.add(ctx.channel);
+    if (again ? !(ctx.wasRecovering && ctx.recovered) : cameBack)
+      tell(ctx.channel, { type: 'resync' });
+  });
+}
+
+/** Subscribes the client to a topic the browser asks for, once; its
+ * events and the resync after an unrecovered reconnect go to tell. */
+function subscribeTo(
+  client: Centrifuge,
+  topic: string,
+  tell: (event: RealtimeEvent) => void,
+): Subscription {
+  const existing = client.getSubscription(topic);
+  if (existing) return existing;
+  const sub = client.newSubscription(topic);
+  let subscribedBefore = false;
+  const outages = outageMark();
+  sub.on('publication', (ctx) => {
+    if (isRealtimeEvent(ctx.data)) tell(ctx.data);
+  });
+  // After a reconnect the events in between are recovered, or lost: then
+  // refetch instead. The first time, a message or a change of the
+  // conversation may have come between the page's read and the
+  // subscription, unheard: its newest messages and itself are read again
+  // (channel.opened), and no more, as opening must not cost every request
+  // twice. Asked for while realtime went down, it missed more: refetch.
+  sub.on('subscribed', (ctx) => {
+    if (subscribedBefore ? !(ctx.wasRecovering && ctx.recovered) : outageSince(outages))
+      tell({ type: 'resync' });
+    else if (!subscribedBefore && topic.startsWith('channel:'))
+      tell({ type: 'channel.opened', channelId: topic.slice('channel:'.length) });
+    subscribedBefore = true;
+  });
+  sub.subscribe();
+  return sub;
+}
+
+/** One WebSocket for the page, opened on the first subscription. Topics are
+ * counted, so two components may follow the same one.
+ *
+ * Every topic keeps its last events for a few minutes on the server. A
+ * connection that comes back within that is sent what it missed
+ * (recovered) and nothing refetches; one that could not be recovered tells
+ * its listeners to refetch (resync). Client is the WebSocket client; a
+ * test hands in a fake of it. */
+export function centrifugeSource(Client: typeof Centrifuge = Centrifuge): RealtimeSource {
+  let client: Centrifuge | undefined;
+  // The client id of the connection that is up, for who follows the
+  // connection's own topic after it opened.
+  let opened: string | undefined;
+  const listeners = new Map<string, Set<(event: RealtimeEvent) => void>>();
+
+  const connect = () => {
+    const scheme = window.location.protocol === 'https:' ? 'wss' : 'ws';
+    const c = new Client(`${scheme}://${window.location.host}${path}`, {
+      getToken: async () => {
+        const { data, response } = await api.GET('/realtime/token');
+        if (response.status === 401 || response.status === 403) throw new UnauthorizedError('');
+        if (!data) throw new Error(`realtime token: ${String(response.status)}`);
+        return data.token;
+      },
+    });
+    // A connection that was up and is refused because its session ended
+    // would leave the tab without events until a reload. The browser may
+    // hold a new session by now, signed in from another tab: everything
+    // refetches, so who is signed in is asked again (nobody: sign-in), and a
+    // new connection takes the current session's token. At most once per
+    // connection that came up: one that never connects (no token: signed
+    // out) or is refused for another reason is not retried, so nothing loops.
+    let up = false;
+    c.on('connected', () => {
+      up = true;
+    });
+    hearConnection(
+      c,
+      () => client === c,
+      (id) => {
+        opened = id;
+      },
+      (event) => {
+        for (const listener of listeners.get(connectionTopic) ?? []) listener(event);
+      },
+    );
+    hearServerSide(c, (topic, event) => {
+      // A large conversation's head says what the account's own topic
+      // says of a small one: whoever follows that hears it.
+      const heard = topic.startsWith('head:') ? [...listeners.keys()].filter(serverSide) : [topic];
+      for (const to of heard) for (const listener of listeners.get(to) ?? []) listener(event);
+    });
+    c.on('disconnected', (ctx) => {
+      if (!up || ctx.code !== sessionEnded || client !== c) return;
+      up = false;
+      restart();
+      for (const set of listeners.values())
+        for (const listener of set) listener({ type: 'resync' });
+    });
+    c.connect();
+    return c;
+  };
+
+  const restart = () => {
+    client?.disconnect();
+    client = undefined;
+    for (const topic of listeners.keys()) follow(topic);
+  };
+
+  /** Opens the connection; a server-side topic needs no more. */
+  const follow = (topic: string) => {
+    client ??= connect();
+    if (!serverSide(topic))
+      subscribeTo(client, topic, (event) => {
+        for (const listener of listeners.get(topic) ?? []) listener(event);
+      });
+  };
+
+  return {
+    subscribe(topic, onEvent) {
+      const set = listeners.get(topic) ?? new Set();
+      set.add(onEvent);
+      listeners.set(topic, set);
+      follow(topic);
+      const id = opened;
+      if (topic === connectionTopic && id !== undefined)
+        queueMicrotask(() => {
+          onEvent({ type: 'connection.opened', connectionId: id });
+        });
+      return () => {
+        set.delete(onEvent);
+        if (set.size > 0) return;
+        listeners.delete(topic);
+        // The current connection's subscription: a restart replaced the first one.
+        const sub = client?.getSubscription(topic);
+        if (!sub) return;
+        sub.unsubscribe();
+        client?.removeSubscription(sub);
+      };
+    },
+    restart,
+  };
+}

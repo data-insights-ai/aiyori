@@ -1,0 +1,83 @@
+# Demo mode (deploy/OPERATIONS.md, Demo mode), added to compose.yaml and
+# never run alone: docker compose -f compose.yaml -f demo.yaml. It changes
+# nothing of compose.yaml but the api's and the work role's settings below
+# and web joining the internal network demo; it adds the demo service in
+# the profile demo. demo_test.go checks that this is all it does, and
+# hardening_test.go still checks compose.yaml. A host without this file
+# runs no demo: compose.yaml names no DEMO_ setting, and demo mode is off.
+services:
+  api:
+    environment:
+      DEMO_MODE: "true"
+      DEMO_LANGUAGE: ${DEMO_LANGUAGE:-en}
+      # What bounds the one-time visitor accounts: how many exist at once,
+      # how many visits one address starts per hour, and how long a visit
+      # lasts at most and idle (docs/reference/configuration.md).
+      DEMO_MAX_VISITORS: ${DEMO_MAX_VISITORS:-50}
+      DEMO_VISITS_PER_ADDRESS: ${DEMO_VISITS_PER_ADDRESS:-5}
+      DEMO_VISIT_LENGTH: ${DEMO_VISIT_LENGTH:-1h}
+      # The scripted model, which needs no key; a host with an AI key sets
+      # AI_PROVIDER to the key's provider and fills ai_organization_key.
+      AI_PROVIDER: ${AI_PROVIDER:-scripted}
+  work:
+    environment:
+      DEMO_MODE: "true"
+      DEMO_LANGUAGE: ${DEMO_LANGUAGE:-en}
+      AI_PROVIDER: ${AI_PROVIDER:-scripted}
+      # What the configured AI key may spend between two resets, in US
+      # dollars; the scripted model costs nothing real.
+      DEMO_AI_LIMIT: ${DEMO_AI_LIMIT:-1}
+      # The scripted answer streams, as a model's does.
+      AI_FAKE_DELAY: 40ms
+  web:
+    networks:
+      demo: {}
+
+  # Resets the demo every DEMO_RESET_INTERVAL: as the schema owner it
+  # empties the database and the attachments, mints the personas' keys in
+  # the database, seeds the workspace with them through the public API at
+  # web, as any outside agent would, trusting Caddy's local CA (make
+  # demo-ca copies it; empty with a public certificate), and deletes the
+  # keys. `make demo-reset` runs it once. It reaches postgres on the
+  # network db and web on the network demo; it takes no request and has
+  # no route out.
+  demo:
+    image: ${AIYORI_IMAGE:-aiyori:dev}
+    user: "65532:65532"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: "5" }
+    pids_limit: 512
+    mem_limit: 256m
+    cpus: 0.5
+    profiles: [demo]
+    command: [demo, -every, "${DEMO_RESET_INTERVAL:-24h}"]
+    environment:
+      GOMEMLIMIT: 217MiB
+      DEMO_MODE: "true"
+      DEMO_LANGUAGE: ${DEMO_LANGUAGE:-en}
+      DATABASE_URL: host=postgres dbname=aiyori user=aiyori_migrate sslmode=verify-full sslrootcert=/run/certs/ca.crt sslcert=/run/certs/tls.crt sslkey=/run/certs/tls.key
+      STORAGE_DIR: /var/lib/aiyori/attachments
+      PUBLIC_URL: https://${PUBLIC_HOST:-localhost}:${PUBLIC_PORT:-8443}
+      DEMO_API_ADDR: web:8443
+      DEMO_API_CA_FILE: /run/demo/caddy-root.crt
+    volumes:
+      - certs-migrate:/run/certs:ro
+      # The reset deletes the visitors' files.
+      - attachments:/var/lib/aiyori/attachments
+      - ${AIYORI_STATE:-./.state}/caddy-root.crt:/run/demo/caddy-root.crt:ro
+    networks: [db, demo]
+    depends_on:
+      web: { condition: service_healthy }
+
+networks:
+  # The demo service to web, and nothing else.
+  demo:
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.213.14.0/24

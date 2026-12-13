@@ -1,0 +1,277 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+// Package chat owns conversations: public and private channels, direct
+// conversations, their members and messages. A message's metadata and its
+// text are kept apart, and every reader of the text goes through
+// [Service.Bodies], so channels can later be end-to-end encrypted
+// (docs/adr/0006-end-to-end-encryption.md).
+package chat
+
+import (
+	"context"
+	"fmt"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+	"unicode"
+	"unicode/utf8"
+	"uuid"
+)
+
+// Kind is what a conversation is.
+type Kind string
+
+// The kinds. A public channel is open to everyone signed in; a private one
+// to its members; a direct conversation has 2 to 8 fixed members and no name.
+const (
+	KindPublic  Kind = "public"
+	KindPrivate Kind = "private"
+	KindDirect  Kind = "direct"
+)
+
+// Role is what a member may do in a channel.
+type Role string
+
+// The roles. Owners rename, archive and remove members; the creator is one.
+const (
+	RoleOwner  Role = "owner"
+	RoleMember Role = "member"
+)
+
+// Channel is a conversation.
+type Channel struct {
+	ID    uuid.UUID
+	Kind  Kind
+	Name  string // empty for direct conversations
+	Topic string
+	// Description says what the channel is for, longer than its topic.
+	Description string
+	// Default: every new member of the workspace joins it (public only).
+	Default bool
+	// AssistantMode is what assistants do here; ObserverID is the assistant
+	// that reads every new message in observe mode, zero otherwise.
+	AssistantMode AssistantMode
+	ObserverID    uuid.UUID
+	// ObservePause is when the observer reads again and why it paused
+	// (PauseObserving); zero when it never paused.
+	ObservePause ObservePause
+	// ObservePauseLiftedAt is when a pause for billing was last lifted
+	// (LiftBillingPauses, or an admin setting the assistant); a refusal
+	// from before it pauses no more.
+	ObservePauseLiftedAt time.Time
+	// Posting is who writes messages here (posting.go).
+	Posting Posting
+	// LinkPreviews: the links posted here get previews, as far as the
+	// workspace and their author allow; off, new links get none.
+	LinkPreviews bool
+	DirectKey    string
+	Encrypted    bool
+	CreatedBy    uuid.UUID
+	CreatedAt    time.Time
+	ArchivedAt   *time.Time
+}
+
+// Archived reports whether the channel takes no new messages.
+func (c Channel) Archived() bool { return c.ArchivedAt != nil }
+
+// Member is a person or service account in a channel.
+type Member struct {
+	ChannelID uuid.UUID
+	UserID    uuid.UUID
+	Role      Role
+	JoinedAt  time.Time
+	// LastReadID is the newest message the member has read in the
+	// channel; zero when none.
+	LastReadID uuid.UUID
+	// HiddenAt is when the member closed the conversation in their
+	// sidebar (hideConversation); nil when shown.
+	HiddenAt *time.Time
+}
+
+// ChannelView is a channel as one person sees it: with their role, empty
+// when they are not a member.
+type ChannelView struct {
+	Channel
+	Role Role
+	// LastReadID is the member's read position; zero when none.
+	LastReadID uuid.UUID
+	// Head is the conversation's positions and the member's read position
+	// (ADR 0032); only in the member's own list.
+	Head Head
+	// Unread says messages from others came after the member's read
+	// position; only in the member's own list.
+	Unread bool
+	// UnreadCount counts them, up to [MaxUnread], in a direct conversation
+	// alone: a channel tells whether, which costs one message at most.
+	UnreadCount int
+	// LastActivityAt is when the newest message shown in it was posted,
+	// its creation before the first; only in the member's own list.
+	LastActivityAt time.Time
+	// Mentions counts the messages and replies after the read position
+	// that mention the member, up to [MaxUnread]; only in their own list.
+	Mentions int
+	// Broadcasts counts the others among them that mention the whole
+	// channel (<@channel>, <@here>), up to [MaxUnread]; only in their own
+	// list. A message that mentions the member too counts in Mentions.
+	Broadcasts int
+	// HiddenAt is when the member closed the conversation in their
+	// sidebar; only in their own list (Hidden).
+	HiddenAt *time.Time
+	// Deactivated: a direct conversation whose every other member is
+	// disabled or erased, which takes nothing new (ErrDeactivated); in
+	// the member's own list and from Service.Channel.
+	Deactivated bool
+	// NotifyAll: the caller may mention the whole channel (<@channel>,
+	// <@here>); only from Service.Channel.
+	NotifyAll bool
+	// MayPost: the caller may post messages here under its posting mode;
+	// only from Service.Channel.
+	MayPost bool
+}
+
+// MaxUnread is where unread counts stop: "100 or more" says enough.
+const MaxUnread = 100
+
+var channelName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,79}$`)
+
+// ChannelNamed reports whether name is a channel's name as stored.
+func ChannelNamed(name string) bool { return channelName.MatchString(name) }
+
+// NormalizeChannelName is raw as a channel's name: lower case, without a
+// leading #; ErrInvalidInput when it is none.
+func NormalizeChannelName(raw string) (string, error) {
+	name := strings.ToLower(strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(raw), "#")))
+	if !channelName.MatchString(name) {
+		return "", fmt.Errorf("%w: name: 1 to 80 of a-z, 0-9, - and _, starting with a letter or digit", ErrInvalidInput)
+	}
+	return name, nil
+}
+
+// MaxDescription bounds a channel's description, in characters.
+const MaxDescription = 1000
+
+// NormalizeDescription is raw trimmed, within MaxDescription.
+func NormalizeDescription(raw string) (string, error) {
+	d := strings.TrimSpace(raw)
+	if utf8.RuneCountInString(d) > MaxDescription {
+		return "", fmt.Errorf("%w: description: at most %d characters", ErrInvalidInput, MaxDescription)
+	}
+	return d, nil
+}
+
+// NormalizeTopic is raw trimmed, within 250 characters.
+func NormalizeTopic(raw string) (string, error) {
+	topic := strings.TrimSpace(raw)
+	if utf8.RuneCountInString(topic) > 250 {
+		return "", fmt.Errorf("%w: topic: at most 250 characters", ErrInvalidInput)
+	}
+	return topic, nil
+}
+
+// DirectMembers returns the members of a direct conversation, which its
+// key lists; nil for channels.
+func (c Channel) DirectMembers() []uuid.UUID {
+	if c.DirectKey == "" {
+		return nil
+	}
+	parts := strings.Split(c.DirectKey, ",")
+	ids := make([]uuid.UUID, 0, len(parts))
+	for _, p := range parts {
+		if id, err := uuid.Parse(p); err == nil {
+			ids = append(ids, id)
+		}
+	}
+	return ids
+}
+
+// Invisible is a control or format character (category Cf): bidi
+// overrides and isolates, zero-width spaces. Beside a name they can turn
+// what follows around or hide it, as in a file name (attachment.go).
+func Invisible(r rune) bool { return unicode.IsControl(r) || unicode.Is(unicode.Cf, r) }
+
+// DirectKey is the key of the direct conversation of people: their ids,
+// sorted and once each.
+func DirectKey(people []uuid.UUID) ([]uuid.UUID, string) {
+	people = slices.Clone(people)
+	slices.SortFunc(people, uuid.UUID.Compare)
+	people = slices.Compact(people)
+	ids := make([]string, len(people))
+	for i, id := range people {
+		ids[i] = id.String()
+	}
+	return people, strings.Join(ids, ",")
+}
+
+// NewDirect is a new direct conversation of the people of key, opened by
+// by at at: its assistants answer when mentioned and everyone posts.
+func NewDirect(key string, by uuid.UUID, at time.Time) Channel {
+	return Channel{
+		ID: uuid.NewV7(), Kind: KindDirect, DirectKey: key, CreatedBy: by, CreatedAt: at,
+		AssistantMode: AssistantMention, Posting: DefaultPosting(), LinkPreviews: true,
+	}
+}
+
+// Channel returns one channel the caller may read.
+func (s *Service) Channel(ctx context.Context, id uuid.UUID) (ChannelView, error) {
+	a, err := s.accessTo(ctx, id)
+	if err != nil {
+		return ChannelView{}, err
+	}
+	v := []ChannelView{a.View()}
+	if v[0].NotifyAll, err = s.mayNotifyAll(ctx, a); err != nil {
+		return ChannelView{}, err
+	}
+	if v[0].MayPost, err = s.mayPost(ctx, a); err != nil {
+		return ChannelView{}, err
+	}
+	return v[0], s.markDeactivated(ctx, a.Caller.UserID, v)
+}
+
+// View is the channel as the caller sees it, with their role and read
+// position.
+func (a Access) View() ChannelView {
+	v := ChannelView{Channel: a.Channel}
+	if a.Member != nil {
+		v.Role = a.Member.Role
+		v.LastReadID = a.Member.LastReadID
+	}
+	return v
+}
+
+// Members lists the members of a channel the caller may read.
+func (s *Service) Members(ctx context.Context, channelID uuid.UUID) ([]Member, error) {
+	if _, err := s.accessTo(ctx, channelID); err != nil {
+		return nil, err
+	}
+	return s.store.MembersOfChannel(ctx, channelID)
+}
+
+// Hidden reports whether the member closed the conversation and nothing
+// was posted in it since, so their sidebar leaves it out.
+func (v ChannelView) Hidden() bool {
+	return v.HiddenAt != nil && !v.LastActivityAt.After(*v.HiddenAt)
+}
+
+// Head is the positions of one of a person's conversations (ADR 0032):
+// its own, of what can be unread, of the newest mention of the whole
+// channel and of the newest change of its name, settings or members, and
+// the position the person has read to. Something may be unread when
+// LastMsgSeq is past ReadSeq.
+type Head struct {
+	ChannelID        uuid.UUID
+	Seq              int64
+	LastMsgSeq       int64
+	LastBroadcastSeq int64
+	LastMetaSeq      int64
+	ReadSeq          int64
+}
+
+// ThreadHead is the position of a thread a person follows (ADR 0032): the
+// conversation's position that its newest news took, a reply or an
+// answer in it that closed.
+type ThreadHead struct {
+	ChannelID uuid.UUID
+	RootID    uuid.UUID
+	Seq       int64
+}

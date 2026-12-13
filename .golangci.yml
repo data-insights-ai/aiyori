@@ -1,0 +1,362 @@
+# The block between the rho-kit lines is rho-kit's tools/golangci.yml, unchanged
+# (.golangci.sha256 pins it, `make lint` checks it). It ends inside
+# linters.settings, so the settings below continue it. Further linters are
+# enabled on the command line (GOLANGCI_EXTRA in the Makefile), because YAML
+# allows linters.enable only once.
+# rho-kit golangci.yml begin
+version: "2"
+linters:
+  enable:
+    - depguard
+    - funlen
+    - gocognit
+    - gosec
+    - errorlint
+  settings:
+    funlen:
+      lines: 60
+      statements: 40
+    gocognit:
+      min-complexity: 20
+# rho-kit golangci.yml end
+    depguard:
+      rules:
+        current-standard-library:
+          list-mode: lax
+          files: ["$all"]
+          deny:
+            - {pkg: "encoding/json$", desc: "use encoding/json/v2 (Go 1.27)"}
+            - {pkg: io/ioutil, desc: "use io and os"}
+            - {pkg: github.com/pkg/errors, desc: "use errors and fmt.Errorf with %w"}
+            - {pkg: github.com/google/uuid, desc: "use the standard library's uuid package"}
+            - {pkg: golang.org/x/exp/slices, desc: "use slices"}
+            - {pkg: golang.org/x/exp/maps, desc: "use maps"}
+        # A module's seed calls the API as an outside agent does: it knows
+        # the contract's types, never a module.
+        seeds-know-only-the-api:
+          list-mode: lax
+          files: ["**/internal/modules/*/internal/seed/**"]
+          deny:
+            - {pkg: github.com/data-insights-ai/aiyori/internal/app, desc: "the seed is an outside client of the API"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/identity, desc: "the seed is an outside client of the API"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/chat, desc: "the seed is an outside client of the API"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/modules/, desc: "the seed is an outside client of the API"}
+        # A part's proxies (the assistant's sandbox/proxy and sandbox/docker,
+        # the roles sandbox-proxy and docker-proxy) are security boundaries of
+        # their own: the standard library and rho-kit only, nothing of Aiyori,
+        # so they stay small enough to audit whole.
+        sandbox-proxies-stand-alone:
+          list-mode: strict
+          files: ["**/internal/modules/*/internal/*/proxy/**", "**/internal/modules/*/internal/*/docker/**", "!$test"]
+          allow:
+            - $gostd
+            - github.com/bds421/rho-kit
+        # paging is the one copy of the paging rules for the cores and the
+        # modules alike; it stays a leaf of the standard library, or a core
+        # that imports it would reach what it must not (docs/reference/folder-structure.md).
+        gittest-is-a-leaf:
+          list-mode: strict
+          files: ["**/internal/gittest/**", "!$test"]
+          allow:
+            - $gostd
+        paging-is-a-leaf:
+          list-mode: strict
+          files: ["**/internal/paging/**", "!$test"]
+          allow:
+            - $gostd
+        # maybe is the one helper that reads an optional value; a leaf like
+        # paging, for the same reason.
+        maybe-is-a-leaf:
+          list-mode: strict
+          files: ["**/internal/maybe/**", "!$test"]
+          allow:
+            - $gostd
+        foundations-know-no-application:
+          list-mode: lax
+          files: ["**/internal/pki/**", "**/internal/checks/**", "**/internal/changelog/**", "**/internal/api/**", "**/internal/apidocs/**"]
+          deny:
+            - {pkg: github.com/data-insights-ai/aiyori/internal/app, desc: "only the composition root knows everything (AGENTS.md)"}
+        # The load test and what it is built of are tools of tests: a software
+        # passkey, a realtime client and virtual people reach no binary.
+        load-test-stays-out-of-production:
+          list-mode: lax
+          files: ["$all", "!$test", "!**/internal/loadtest/**"]
+          deny:
+            - {pkg: github.com/data-insights-ai/aiyori/internal/identity/webauthn/webauthntest, desc: "a software authenticator belongs to tests and the load test"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/realtimeclient, desc: "the realtime client belongs to tests and the load test"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/loadtest, desc: "the load test runs on its own (make load)"}
+        # A module's domain (the files directly in internal/<module>) knows
+        # its ports, never their adapters, HTTP or a driver
+        # (docs/adr/0001-structure.md); a module's root package
+        # (internal/modules/<name>) is covered by its glob, the domain under its
+        # internal/ by internal/checks (layers_test.go), which knows its adapters.
+        module-domain-knows-no-adapter:
+          list-mode: lax
+          files: ["**/internal/identity/*.go", "**/internal/notify/*.go", "**/internal/chat/*.go", "**/internal/audit/*.go", "**/internal/compliance/*.go", "**/internal/modules/*/*.go", "!$test"]
+          deny: &domain-deny
+            - {pkg: github.com/data-insights-ai/aiyori/internal/app, desc: "the composition root wires the domain, not the reverse"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/api, desc: "HTTP types belong to the module's httpapi adapter"}
+            # identity's parts (internal/identity/<part>) are domain too; its adapters are not.
+            - {pkg: github.com/data-insights-ai/aiyori/internal/identity/httpapi, desc: "the domain defines ports; adapters implement them"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/identity/postgres, desc: "the domain defines ports; adapters implement them"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/identity/redis, desc: "the domain defines ports; adapters implement them"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/identity/webauthn, desc: "the domain defines ports; adapters implement them"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/identity/signon/oidc, desc: "the domain defines ports; adapters implement them"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/identity/identitytest, desc: "the domain defines ports; adapters implement them"}
+            # chat's parts (internal/chat/<part>) are domain too; its adapters are not.
+            - {pkg: github.com/data-insights-ai/aiyori/internal/chat/postgres, desc: "the domain defines ports; adapters implement them"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/chat/httpapi, desc: "the domain defines ports; adapters implement them"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/chat/redis, desc: "the domain defines ports; adapters implement them"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/chat/chattest, desc: "fakes belong to tests"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/chat/presence/presencetest, desc: "fakes belong to tests"}
+            # notify's parts (internal/notify/<part>) are domain too; its adapters are not.
+            - {pkg: github.com/data-insights-ai/aiyori/internal/notify/postgres, desc: "the domain defines ports; adapters implement them"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/notify/httpapi, desc: "the domain defines ports; adapters implement them"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/notify/notifytest, desc: "fakes belong to tests"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/audit/, desc: "the domain defines ports; adapters implement them"}
+            - {pkg: github.com/bds421/rho-llm, desc: "rho-llm belongs to a module's llm client"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/compliance/, desc: "the domain defines ports; adapters implement them"}
+            - {pkg: github.com/riverqueue, desc: "River belongs to an adapter"}
+            - {pkg: net/http, desc: "HTTP belongs to the module's httpapi adapter"}
+            - {pkg: github.com/jackc/pgx, desc: "PostgreSQL belongs to the module's postgres adapter"}
+            - {pkg: github.com/redis/go-redis, desc: "Redis belongs to an adapter"}
+            - {pkg: github.com/go-webauthn, desc: "WebAuthn belongs to the webauthn adapter (internal/identity/webauthn)"}
+        # chat's root knows none of its parts (internal/chat/<part>), which
+        # build on it; the domains around may call the parts. rich is no
+        # part but a leaf its message types carry (chat-rich-is-a-leaf).
+        chat-root-knows-no-part:
+          list-mode: lax
+          files: ["**/internal/chat/*.go", "!$test"]
+          allow:
+            - github.com/data-insights-ai/aiyori/internal/chat/rich
+          deny:
+            - {pkg: github.com/data-insights-ai/aiyori/internal/chat/, desc: "the parts build on the root, not the reverse"}
+        chat-rich-is-a-leaf:
+          list-mode: strict
+          files: ["**/internal/chat/rich/**", "!$test"]
+          allow:
+            - $gostd
+        adapters-know-no-composition-root:
+          list-mode: lax
+          files: ["**/internal/identity/**", "**/internal/notify/**", "**/internal/chat/**", "**/internal/audit/**", "**/internal/compliance/**", "**/internal/realtime/**"]
+          deny:
+            - {pkg: github.com/data-insights-ai/aiyori/internal/app$, desc: "only the composition root knows everything (AGENTS.md)"}
+        # A module is registered by the module list and asks the core; it
+        # knows no part of internal/app (docs/adr/0018-feature-modules.md);
+        # its integration tests migrate a database with internal/app/testdb.
+        modules-know-no-composition-root:
+          list-mode: lax
+          files: ["**/internal/modules/**", "!$test"]
+          deny:
+            - {pkg: github.com/data-insights-ai/aiyori/internal/app, desc: "the module list registers a module; the module never knows internal/app"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/realtime, desc: "only the composition root builds the realtime node; a module tells browsers through the outbox"}
+        # A module reaches the core through its root packages and module.Core,
+        # never through a core adapter: what it needs of one (a session cookie)
+        # the core hands it (module.SignIns). An integration test that runs the
+        # core's real store gets it from internal/app/testdb (ChatStore, IdentityStore).
+        modules-know-no-core-adapter:
+          list-mode: lax
+          files: ["**/internal/modules/**"]
+          deny:
+            - {pkg: github.com/data-insights-ai/aiyori/internal/audit/httpapi, desc: "a module asks the core through module.Core, not its adapters"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/chat/httpapi, desc: "a module asks the core through module.Core, not its adapters"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/chat/postgres, desc: "a module asks the core through module.Core, not its adapters"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/chat/redis, desc: "a module asks the core through module.Core, not its adapters"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/compliance/httpapi, desc: "a module asks the core through module.Core, not its adapters"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/compliance/postgres, desc: "a module asks the core through module.Core, not its adapters"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/identity/httpapi, desc: "a module asks the core through module.Core, not its adapters"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/identity/signon/oidc, desc: "a module asks the core through module.Core, not its adapters"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/identity/webauthn, desc: "a module asks the core through module.Core, not its adapters"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/identity/postgres, desc: "a module asks the core through module.Core, not its adapters"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/identity/redis, desc: "a module asks the core through module.Core, not its adapters"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/notify/httpapi, desc: "a module asks the core through module.Core, not its adapters"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/notify/postgres, desc: "a module asks the core through module.Core, not its adapters"}
+        # audit <- identity <- notify <- chat (docs/adr/0001-structure.md); modules
+        # plug in through the slots of internal/module.
+        audit-knows-no-later-module:
+          list-mode: lax
+          files: ["**/internal/audit/**"]
+          deny:
+            - {pkg: github.com/data-insights-ai/aiyori/internal/identity, desc: "modules depend one way: audit <- identity <- notify <- chat"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/notify, desc: "modules depend one way: audit <- identity <- notify <- chat"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/chat, desc: "modules depend one way: audit <- identity <- notify <- chat"}
+        identity-knows-no-later-module:
+          list-mode: lax
+          files: ["**/internal/identity/**"]
+          deny:
+            - {pkg: github.com/data-insights-ai/aiyori/internal/notify, desc: "modules depend one way: audit <- identity <- notify <- chat"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/chat, desc: "modules depend one way: audit <- identity <- notify <- chat"}
+        # A core's part (internal/<core>/<part>) builds on its root's Kernel and
+        # may ask its own core's other parts; it reaches the world only
+        # through ports, as the root does.
+        core-parts-know-their-root:
+          list-mode: lax
+          files:
+            - "**/internal/identity/signon/*.go"
+            - "**/internal/identity/pictures/*.go"
+            - "**/internal/identity/serviceaccounts/*.go"
+            - "**/internal/identity/people/*.go"
+            - "**/internal/identity/records/*.go"
+            - "**/internal/identity/visitors/*.go"
+            - "**/internal/identity/invitations/*.go"
+            - "**/internal/identity/sessions/*.go"
+            - "**/internal/identity/keys/*.go"
+            - "**/internal/identity/settings/*.go"
+            - "**/internal/identity/accounts/*.go"
+            - "**/internal/identity/passkeys/*.go"
+            - "**/internal/identity/emergency/*.go"
+            - "**/internal/identity/provisioning/*.go"
+            - "**/internal/identity/oauth/*.go"
+            - "**/internal/identity/parts/*.go"
+            - "**/internal/notify/inbox/*.go"
+            - "**/internal/notify/preferences/*.go"
+            - "**/internal/notify/availability/*.go"
+            - "**/internal/notify/fanout/*.go"
+            - "**/internal/chat/presence/*.go"
+            - "**/internal/chat/search/*.go"
+            - "**/internal/chat/reactions/*.go"
+            - "**/internal/chat/files/*.go"
+            - "**/internal/chat/importing/*.go"
+            - "**/internal/chat/records/*.go"
+            - "**/internal/chat/statistics/*.go"
+            - "**/internal/chat/organizing/*.go"
+            - "**/internal/chat/sidebar/*.go"
+            - "**/internal/chat/reading/*.go"
+            - "**/internal/chat/relayed/*.go"
+            - "**/internal/chat/answers/*.go"
+            - "**/internal/chat/observing/*.go"
+            - "**/internal/chat/forms/*.go"
+            - "**/internal/chat/wake/*.go"
+            - "**/internal/chat/channels/*.go"
+            - "**/internal/chat/history/*.go"
+            - "**/internal/chat/messages/*.go"
+            - "**/internal/chat/mentions/*.go"
+            - "**/internal/chat/notices/*.go"
+            - "**/internal/chat/parts/*.go"
+            - "!$test"
+          deny:
+            - {pkg: github.com/data-insights-ai/aiyori/internal/identity/httpapi, desc: "a part defines ports; the core's adapters implement them"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/identity/postgres, desc: "a part defines ports; the core's adapters implement them"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/identity/redis, desc: "a part defines ports; the core's adapters implement them"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/identity/webauthn, desc: "a part defines ports; the core's adapters implement them"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/identity/signon/oidc, desc: "a part defines ports; the core's adapters implement them"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/identity/identitytest, desc: "fakes are for tests"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/app, desc: "the composition root wires the parts, not the reverse"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/api, desc: "HTTP types belong to the core's httpapi adapter"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/chat/postgres, desc: "a part defines ports; the core's adapters implement them"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/chat/httpapi, desc: "a part defines ports; the core's adapters implement them"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/chat/redis, desc: "a part defines ports; the core's adapters implement them"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/chat/chattest, desc: "fakes are for tests"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/notify/postgres, desc: "a part defines ports; the core's adapters implement them"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/notify/httpapi, desc: "a part defines ports; the core's adapters implement them"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/notify/notifytest, desc: "fakes are for tests"}
+            - {pkg: net/http, desc: "HTTP belongs to the core's httpapi adapter"}
+            - {pkg: github.com/jackc/pgx, desc: "PostgreSQL belongs to the core's postgres adapter"}
+            - {pkg: github.com/redis/go-redis, desc: "Redis belongs to an adapter"}
+            - {pkg: github.com/riverqueue, desc: "River belongs to an adapter"}
+            - {pkg: github.com/bds421/rho-llm, desc: "rho-llm belongs to a module's llm client"}
+        # A part knows its own core only: identity's parts know no chat
+        # (identity-knows-no-later-module), chat's parts none of identity's.
+        chat-parts-know-no-identity-part:
+          list-mode: lax
+          files: ["**/internal/chat/*/*.go", "!$test"]
+          deny:
+            - {pkg: github.com/data-insights-ai/aiyori/internal/identity/signon, desc: "a part knows its own core only"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/identity/pictures, desc: "a part knows its own core only"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/identity/serviceaccounts, desc: "a part knows its own core only"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/identity/people, desc: "a part knows its own core only"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/identity/records, desc: "a part knows its own core only"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/identity/visitors, desc: "a part knows its own core only"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/identity/invitations, desc: "a part knows its own core only"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/identity/keys, desc: "a part knows its own core only"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/identity/sessions, desc: "a part knows its own core only"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/identity/settings, desc: "a part knows its own core only"}
+            - {pkg: github.com/data-insights-ai/aiyori/internal/identity/oauth, desc: "a part knows its own core only"}
+        notify-knows-no-later-module:
+          list-mode: lax
+          files: ["**/internal/notify/**"]
+          deny:
+            - {pkg: github.com/data-insights-ai/aiyori/internal/chat, desc: "modules depend one way: audit <- identity <- notify <- chat; notify asks chat through its Conversations port"}
+        # compliance sits above every module and asks each through its ports
+        # (docs/adr/0016-retention-and-personal-data.md); none knows it.
+        modules-know-no-compliance:
+          list-mode: lax
+          files: ["**/internal/identity/**", "**/internal/notify/**", "**/internal/chat/**", "**/internal/audit/**", "**/internal/modules/**"]
+          deny:
+            - {pkg: github.com/data-insights-ai/aiyori/internal/compliance, desc: "compliance is above every module: it asks them, they never ask it"}
+        # The core never knows a module: modules register into its slots
+        # (internal/module) through the module list (docs/adr/0018-feature-modules.md).
+        # apidocs, not yet converted, is listed too: dependents convert
+        # first, so none imports a module; a package leaves on converting.
+        core-knows-no-module:
+          list-mode: lax
+          files: ["**/internal/identity/**", "**/internal/notify/**", "**/internal/chat/**", "**/internal/audit/**", "**/internal/compliance/**", "**/internal/egress/**", "**/internal/realtime/**", "**/internal/module/**", "**/internal/api/**", "**/internal/apidocs/**"]
+          deny:
+            - {pkg: github.com/data-insights-ai/aiyori/internal/modules/, desc: "the core asks modules through the slots; only internal/app/features lists them"}
+    sloglint:
+      kv-only: false
+      attr-only: true
+      no-global: default
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+    misspell:
+      locale: US
+    # Structure beyond gocognit (AGENTS.md, "Rules the tools check").
+    nestif:
+      min-complexity: 4
+    dupl:
+      threshold: 100
+    maintidx:
+      under: 20
+    cyclop:
+      max-complexity: 15
+      package-average: 8
+    # A long line is mostly a smell: a condition without a name, values
+    # that travel together, repeated setup. The limit is where 99.5% of
+    # the Go lines fell when it was set; what stays long for a good reason
+    # (a mapping, a table row, a signature) wraps by group.
+    lll:
+      line-length: 160
+      tab-width: 1
+    # Doc comments on exported identifiers and packages (AGENTS.md,
+    # "Comments"); only these two rules of revive. The rule asks for a
+    # comment, not a naming scheme, so the stutter check is off.
+    revive:
+      rules:
+        - name: exported
+          arguments: [disableStutteringCheck]
+        - name: package-comments
+  exclusions:
+    # Generated code (AGENTS.md: never edited) is not ours to shape.
+    paths:
+      - '\.gen\.go$'
+      - "internal/.*/postgres/gen/"
+    rules:
+      # A test reads its own files and makes its own data; what gosec guards
+      # against there is the test itself.
+      - path: _test\.go
+        linters: [gosec]
+      # A test is one path: cyclop would count its assertions (each err check
+      # and ||) as branches. gocognit still measures a test's nesting.
+      # A store contract (<name>test/contract*.go, chattest/contract/) is
+      # test code another package runs.
+      - path: (_test|test/contract[a-z]*|test/contract/[a-z]+)\.go$
+        linters: [cyclop]
+      # The comment rule asks that a doc comment exists. revive also wants
+      # it to start with the name; Aiyori writes "ErrX: when it happens" for
+      # errors and events, which reads better in a list of them.
+      - linters: [revive]
+        text: "comment on exported .* should be of the form"
+      # A struct tag cannot be wrapped, and a jsonschema tag is the tool
+      # description MCP clients read.
+      - linters: [lll]
+        source: 'jsonschema:"'
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/data-insights-ai/aiyori

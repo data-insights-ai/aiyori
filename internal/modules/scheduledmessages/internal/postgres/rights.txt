@@ -1,0 +1,5 @@
+columns scheduledmessages.messages: UPDATE (attachment_ids, claimed_until, failure, markdown, message_id, send_at, state, updated_at)
+columns scheduledmessages.proposals: UPDATE (claimed_until, edited, message_id)
+schema scheduledmessages: USAGE
+table scheduledmessages.messages: DELETE, INSERT, SELECT
+table scheduledmessages.proposals: DELETE, INSERT, SELECT

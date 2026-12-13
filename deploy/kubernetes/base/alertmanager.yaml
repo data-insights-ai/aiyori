@@ -1,0 +1,94 @@
+# Alertmanager as on a Compose host (deploy/compose/prometheus/alertmanager.sh):
+# it mails every alert Prometheus raises to ALERT_MAIL_TO through the
+# SMTP server of the settings, over egress, and listens for Prometheus
+# alone. One replica on a volume of its own for silences and what it sent.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: alertmanager
+  labels:
+    app.kubernetes.io/name: alertmanager
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: alertmanager
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: alertmanager
+        network.aiyori.io/egress: "true"
+        network.aiyori.io/monitor: "true"
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        fsGroup: 65534
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: alertmanager
+          image: prom/alertmanager:v0.35.1@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36
+          command: [/bin/sh, /etc/alertmanager/alertmanager.sh]
+          ports:
+            - { name: alertmanager, containerPort: 9093 }
+          env:
+            - { name: ALERT_MAIL_TO, valueFrom: { configMapKeyRef: { name: settings, key: ALERT_MAIL_TO } } }
+            - { name: SMTP_HOST, valueFrom: { configMapKeyRef: { name: settings, key: SMTP_HOST } } }
+            - { name: SMTP_PORT, valueFrom: { configMapKeyRef: { name: settings, key: SMTP_PORT } } }
+            - { name: SMTP_TLS, valueFrom: { configMapKeyRef: { name: settings, key: SMTP_TLS } } }
+            - { name: SMTP_USERNAME, valueFrom: { configMapKeyRef: { name: settings, key: SMTP_USERNAME } } }
+            - { name: SMTP_FROM, valueFrom: { configMapKeyRef: { name: settings, key: SMTP_FROM } } }
+            - { name: SMTP_PASSWORD_FILE, value: /run/secrets/smtp_password }
+            - { name: MAIL_RECIPIENT_ALLOWLIST, valueFrom: { configMapKeyRef: { name: settings, key: MAIL_RECIPIENT_ALLOWLIST } } }
+          volumeMounts:
+            - { name: config, mountPath: /etc/alertmanager, readOnly: true }
+            - { name: certs-alertmanager, mountPath: /run/certs, readOnly: true }
+            - { name: secrets, mountPath: /run/secrets, readOnly: true }
+            - { name: alertmanager, mountPath: /alertmanager }
+            - { name: tmp, mountPath: /tmp }
+          resources:
+            requests: { cpu: 20m, memory: 64Mi }
+            limits: { cpu: 500m, memory: 128Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            privileged: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities: { drop: [ALL] }
+            seccompProfile: { type: RuntimeDefault }
+      volumes:
+        - name: config
+          configMap: { name: monitoring }
+        - name: certs-alertmanager
+          secret: { secretName: certs-alertmanager, defaultMode: 0440 }
+        - name: secrets
+          projected:
+            defaultMode: 0440
+            sources:
+              - secret: { name: smtp-password, items: [{ key: smtp_password, path: smtp_password }] }
+        - name: alertmanager
+          persistentVolumeClaim: { claimName: alertmanager }
+        - name: tmp
+          emptyDir: { medium: Memory, sizeLimit: 1Mi }
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: alertmanager
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests: { storage: 1Gi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: alertmanager
+spec:
+  selector: { app.kubernetes.io/name: alertmanager }
+  ports:
+    - { name: alertmanager, port: 9093, targetPort: alertmanager }

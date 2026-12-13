@@ -1,0 +1,293 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+import {
+  Button,
+  ConfirmDialog,
+  DangerAction,
+  Dialog,
+  DialogFooter,
+  Panel,
+  Stack,
+} from '@data-insights-ai/ui';
+import { type ReactNode, type SyntheticEvent, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+
+/**
+ * A record opened from its row, or a create or edit form: the design
+ * system's side `Dialog`, which docks in the page's side column where the
+ * page is wide enough and covers it otherwise. Focus moves in and returns
+ * to what opened it.
+ */
+export function SideDialog({
+  title,
+  eyebrow,
+  lede,
+  size = 'md',
+  onClose,
+  children,
+}: {
+  title: string;
+  /** The kind of record, such as "Assistant". */
+  eyebrow?: string | undefined;
+  lede?: string | undefined;
+  /** `lg` for a record that holds tables of its own. */
+  size?: 'md' | 'lg';
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const { t } = useTranslation();
+  return (
+    <Dialog
+      open
+      placement="side"
+      size={size}
+      title={title}
+      closeLabel={t('ui.close')}
+      onClose={onClose}
+      {...(eyebrow === undefined ? {} : { eyebrow })}
+      {...(lede === undefined ? {} : { lede })}
+    >
+      {children}
+    </Dialog>
+  );
+}
+
+/**
+ * A create or edit form in a side dialog: its fields, then Cancel and the
+ * one action that commits. `error` shows why the last attempt failed.
+ * `done` replaces the form once its work is done, such as a secret shown
+ * once, in the same dialog, so the focus still returns to what opened it.
+ */
+export function FormDialog({
+  title,
+  eyebrow,
+  lede,
+  submitLabel,
+  pending,
+  canSubmit = true,
+  onSubmit,
+  onClose,
+  done,
+  children,
+}: {
+  title: string;
+  eyebrow?: string | undefined;
+  lede?: string | undefined;
+  submitLabel: string;
+  pending: boolean;
+  /** False keeps the action disabled until the form is complete. */
+  canSubmit?: boolean;
+  onSubmit: () => void;
+  onClose: () => void;
+  /** What shows once the work is done, with Done to close it. */
+  done?: ReactNode;
+  /** The fields and the error of the last attempt. */
+  children: ReactNode;
+}) {
+  const { t } = useTranslation();
+  return (
+    <Dialog
+      open
+      placement="side"
+      size="md"
+      title={title}
+      closeLabel={t('ui.close')}
+      onClose={onClose}
+      {...(done === undefined
+        ? {
+            onSubmit: (event: SyntheticEvent) => {
+              event.preventDefault();
+              onSubmit();
+            },
+          }
+        : {})}
+      {...(eyebrow === undefined ? {} : { eyebrow })}
+      {...(lede === undefined ? {} : { lede })}
+    >
+      {/* The footer is a direct child of the Dialog, never inside a
+          fragment or a component of ours: only so does the Dialog pin it
+          to the bottom edge, which a phone shows as the screen's foot. */}
+      {done ?? <Stack variant="form">{children}</Stack>}
+      {done === undefined ? (
+        <DialogFooter>
+          <Button variant="secondary" onClick={onClose}>
+            {t('ui.cancel')}
+          </Button>
+          <Button type="submit" loading={pending} disabled={!canSubmit}>
+            {submitLabel}
+          </Button>
+        </DialogFooter>
+      ) : (
+        <DialogFooter>
+          <DoneButton onClose={onClose} />
+        </DialogFooter>
+      )}
+    </Dialog>
+  );
+}
+
+/** The action of a dialog whose work is done, such as one showing a new
+ * secret once: one button that closes it, in the dialog's own
+ * `DialogFooter`. */
+export function DoneButton({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation();
+  return <Button onClick={onClose}>{t('ui.done')}</Button>;
+}
+
+/** One destructive action of a danger panel. */
+export interface Danger {
+  /** What it does: the row's title, and the button's label unless `label`
+   * says it shorter or more exactly. */
+  title: string;
+  /** What follows from it, in one or two sentences. */
+  body: string;
+  label?: string | undefined;
+  /** `secondary` for a step that leads to the action, such as signing in
+   * again first, or one that only takes the reader out (leave). */
+  variant?: 'danger' | 'secondary';
+  pending?: boolean;
+  /** Why the action is not available now, under its button. */
+  note?: string | undefined;
+  onClick: () => void;
+}
+
+/**
+ * The one way the app shows what cannot be undone: at the end of a record's
+ * dialog, a settings page or a channel's details, the danger panel with a
+ * row per action (what it does, what follows, its button). A button that
+ * asks first opens the feature's `ConfirmDialog`, passed as `children`
+ * with what went wrong. Actions that are `false` are left out.
+ */
+export function DangerPanel({
+  actions,
+  children,
+}: {
+  actions: readonly (Danger | false | undefined)[];
+  /** What went wrong, and the dialogs the buttons open. */
+  children?: ReactNode;
+}) {
+  const { t } = useTranslation();
+  const shown = actions.filter((a): a is Danger => Boolean(a));
+  if (shown.length === 0) return null;
+  return (
+    <Panel tone="danger" title={t('ui.danger')} heading={3}>
+      <Stack>
+        {shown.map((a) => (
+          <DangerAction
+            key={a.title}
+            title={a.title}
+            body={a.body}
+            {...(a.note ? { note: a.note } : {})}
+          >
+            <Button
+              variant={a.variant ?? 'danger'}
+              loading={a.pending ?? false}
+              onClick={a.onClick}
+            >
+              {a.label ?? a.title}
+            </Button>
+          </DangerAction>
+        ))}
+        {children}
+      </Stack>
+    </Panel>
+  );
+}
+
+/** A removal that takes no arguments, as a record's own delete mutation. */
+interface Removal {
+  isPending: boolean;
+  mutate: (variables: undefined, options: { onSuccess: () => void }) => void;
+}
+
+/**
+ * The danger panel of a record that is removed at once, without a
+ * confirmation, and closes when it is gone. `children` says what went wrong.
+ */
+export function RemovePanel({
+  title,
+  body,
+  label,
+  remove,
+  onRemoved,
+  children,
+}: {
+  title: string;
+  body: string;
+  label?: string;
+  remove: Removal;
+  onRemoved: () => void;
+  children?: ReactNode;
+}) {
+  return (
+    <DangerPanel
+      actions={[
+        {
+          title,
+          body,
+          label,
+          pending: remove.isPending,
+          onClick: () => {
+            remove.mutate(undefined, { onSuccess: onRemoved });
+          },
+        },
+      ]}
+    >
+      {children}
+    </DangerPanel>
+  );
+}
+
+/**
+ * A danger panel whose one removal asks first: removing a meeting tool or
+ * an OAuth client. `remove` gets what closes the question once it
+ * settled; `error` says what went wrong.
+ */
+export function ConfirmedRemoval({
+  title,
+  body,
+  confirmLabel,
+  pending,
+  error,
+  remove,
+}: {
+  title: string;
+  body: string;
+  confirmLabel: string;
+  pending: boolean;
+  error: ReactNode;
+  remove: (close: () => void) => void;
+}) {
+  const { t } = useTranslation();
+  const [asking, setAsking] = useState(false);
+  const close = () => {
+    setAsking(false);
+  };
+  return (
+    <DangerPanel
+      actions={[
+        {
+          title,
+          body,
+          onClick: () => {
+            setAsking(true);
+          },
+        },
+      ]}
+    >
+      {error}
+      <ConfirmDialog
+        open={asking}
+        tone="danger"
+        title={title}
+        body={body}
+        confirmLabel={confirmLabel}
+        cancelLabel={t('ui.cancel')}
+        busy={pending}
+        onConfirm={() => {
+          remove(close);
+        }}
+        onClose={close}
+      />
+    </DangerPanel>
+  );
+}

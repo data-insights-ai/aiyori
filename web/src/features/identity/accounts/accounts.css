@@ -1,0 +1,10 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+/* A paged collection's count and pages, under its rows. */
+.collection-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--di-gap-8);
+  color: var(--di-text-muted);
+}

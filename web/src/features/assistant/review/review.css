@@ -1,0 +1,19 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+/* An answer held for the person who asked: its text, set apart from the
+   conversation it is not posted to yet; the design system has no
+   component for it. */
+
+.answer-preview-text {
+  padding: var(--di-space-8) var(--di-space-16);
+  border-inline-start: 3px solid var(--di-border-strong);
+  background: var(--di-bg-subtle);
+  overflow-wrap: anywhere;
+}
+
+.answer-preview-kept {
+  margin-block: var(--di-space-8);
+}
+
+.answer-preview-kept summary {
+  cursor: pointer;
+}

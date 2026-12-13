@@ -1,0 +1,17 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+/* "Jump to newest" floats over the list's foot as a pill, on every
+ * screen, clear of who is typing. */
+.msg-jump {
+  position: absolute;
+  inset-block-end: var(--di-space-32);
+  inset-inline: 0;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.msg-jump > * {
+  border-radius: var(--di-radius-pill);
+  box-shadow: var(--di-elevation-surface);
+  pointer-events: auto;
+}

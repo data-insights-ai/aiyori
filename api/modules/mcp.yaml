@@ -1,0 +1,26 @@
+# The mcp module's endpoint outside the contract
+# (docs/adr/0018-feature-modules.md): MCP over Streamable HTTP for API
+# keys alone. Each tool call runs operations of the contract as the key,
+# so it needs no scope of its own.
+x-endpoints:
+  /mcp:
+    post:
+      operationId: callMcp
+      x-access: key
+      summary: The MCP endpoint (Streamable HTTP, stateless, JSON answers).
+      # A file of 5 MiB in base64 and the JSON around it
+      # (internal/modules/mcp/wire).
+      x-body-limit: 7056044
+      # A tool call may carry a file either way, and answers once its
+      # operations ran.
+      x-stream: {direction: both, timeout: 5m}
+    # The endpoint is stateless: it opens no stream and keeps no session,
+    # and answers both 405, as Streamable HTTP asks.
+    get:
+      operationId: openMcpStream
+      x-access: key
+      summary: A stream of the server's messages; not offered.
+    delete:
+      operationId: endMcpSession
+      x-access: key
+      summary: The end of a session; the endpoint keeps none.

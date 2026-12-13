@@ -1,0 +1,23 @@
+# The instance's namespace holds no more than the small profile runs
+# (kustomization.yaml): its Deployments, the largest Job of deploy.sh's
+# sequence and the surge pods of every Deployment, which deploy.sh rolls
+# together, with requests and limits and a little headroom; one load
+# balancer (web), no node port, one volume (backups). What a tenant
+# creates in its namespace beyond that is refused, so it cannot take the
+# platform's nodes (deploy/OPERATIONS.md, "Many instances on one
+# platform"; TestTheQuotaHoldsTheSmallProfile keeps it above the profile).
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: instance
+spec:
+  hard:
+    pods: "16"
+    requests.cpu: 600m
+    requests.memory: 1280Mi
+    limits.cpu: "18"
+    limits.memory: 8Gi
+    services.loadbalancers: "1"
+    services.nodeports: "0"
+    persistentvolumeclaims: "1"
+    requests.storage: 10Gi

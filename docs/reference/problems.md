@@ -1,0 +1,119 @@
+# Problem types
+
+Every API error is an RFC 9457 problem (`application/problem+json`). A
+client decides by `type`, which never changes; `detail` is text for a
+person. `instance` is the request id (`X-Request-Id`), which finds the
+request in the server's log.
+
+A type's URI is this page with the type as anchor, such as
+`https://github.com/data-insights-ai/aiyori/blob/main/docs/reference/problems.md#not-found`.
+`about:blank` says no more than its status. A client treats an unknown
+type by its status. Some operations add members, documented with the
+operation.
+
+## Types
+
+### invalid-request
+
+400. The request breaks the contract. `detail` names the field and the
+rule, never the value. Sending it again fails again.
+
+### unauthenticated
+
+401. No valid session or API key, or a signature that does not verify.
+
+### forbidden
+
+403. The caller may not do this.
+
+### sign-in-again
+
+403. The change needs a sign-in within the last 10 minutes. Confirm who you are (a passkey with `beginLogin` and `confirm`, or a fresh single sign-on), then repeat it.
+
+### not-found
+
+404. The resource does not exist, or the caller may not know that it does.
+
+### timeout
+
+408 or 504. The request or a service it waited for took too long. It may
+be repeated.
+
+### conflict
+
+409. The request contradicts the resource's state.
+
+### gone
+
+410. The resource is gone for good.
+
+### too-large
+
+413. The body is larger than the operation takes.
+
+### unprocessable
+
+422. Well formed, but the content is refused in this state. `detail` says
+which.
+
+### rate-limited
+
+429. Over a rate limit. `Retry-After` gives the seconds to wait;
+`RateLimit-Policy` and `RateLimit` name the request limit when that
+refused it.
+
+### internal
+
+500. The server failed.
+
+### upstream
+
+502. A service the server depends on failed.
+
+### unavailable
+
+503. The server cannot answer now. `Retry-After` says when to try again.
+
+### storage-full
+
+507. The storage the request writes to is full.
+
+### switched-off
+
+503. An admin or the operator switched off the module that owns the
+operation or endpoint (listSwitches). It answers again once its switch
+is on; `Retry-After` says when to ask again.
+
+### idempotency-key-in-flight
+
+409. A request with the same `Idempotency-Key` is still being answered.
+A retry later gets its answer.
+
+### idempotency-key-reused
+
+422. The `Idempotency-Key` was used on this route with a different body.
+Use a new key for a new request.
+
+### message-deleted
+
+410. A retry of a post whose message was posted and has since been
+deleted. `messageId` names it. Do not send it again, not even with a new
+key.
+
+### message-edited
+
+410. A retry of a post whose message was posted and has since been
+edited. `messageId` names it; read it with getMessage. Do not send it
+again, not even with a new key.
+
+### created-gone
+
+410. A retry of a create whose first request created something that has
+since been deleted, or that the caller may no longer reach. `id` names
+it. Do not create it again, not even with a new key.
+
+### created-unreadable
+
+403. A retry of a create by a caller whose rights (an API key's scopes)
+do not take in reading what it created. `id` names it, as the first
+answer did. Do not create it again, not even with a new key.

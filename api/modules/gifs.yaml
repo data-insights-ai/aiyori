@@ -1,0 +1,202 @@
+# The gifs module's part of the contract (internal/modules/gifs,
+# docs/adr/0018-feature-modules.md); make generate bundles it into
+# api/openapi.yaml. The realtime event gifs.changed is described with the
+# others in api/core.yaml.
+paths:
+  /gif-settings:
+    get:
+      operationId: getGifSettings
+      summary: Get whether GIF search is on and with which provider.
+      description: >-
+        GIF search is off until an admin enables it with a provider's key;
+        while it is off, searchGifs and getGifImage are 404. The key is never
+        shown. Everyone signed in hears gifs.changed on public-channels when
+        the settings change.
+      tags: [integrations]
+      x-guests: true
+      x-permission: signed-in
+      responses:
+        "200":
+          description: The settings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GifSettings"
+        default:
+          $ref: "#/components/responses/Problem"
+    patch:
+      operationId: updateGifSettings
+      summary: Turn GIF search on or off, choose its provider or set its key.
+      description: >-
+        Fields left out stay; enabling needs a key, which is stored sealed
+        and never shown again. The provider receives the search text and the
+        server's address, never who searches or reads. Goes to the audit
+        log, without the key.
+      tags: [integrations]
+      x-permission: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GifSettingsChange"
+      responses:
+        "200":
+          description: The settings after the change.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GifSettings"
+        default:
+          $ref: "#/components/responses/Problem"
+  /gifs:
+    get:
+      operationId: searchGifs
+      x-channels: true
+      summary: Search GIFs at the enabled provider.
+      description: >-
+        To post a result, put its markdown into a message; readers load the
+        image from Aiyori (getGifImage), never from the provider. 404 while
+        GIF search is off.
+      tags: [integrations]
+      x-guests: true
+      x-permission: signed-in
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+      responses:
+        "200":
+          description: Up to 24 GIFs, the best match first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GifList"
+        default:
+          $ref: "#/components/responses/Problem"
+  /gifs/{gifId}/image:
+    parameters:
+      - $ref: "#/components/parameters/GifId"
+    get:
+      operationId: getGifImage
+      x-channels: true
+      summary: Get a GIF from the provider through the server.
+      description: >-
+        The provider sees the server, never the reader. 404 while GIF search
+        is off.
+      tags: [integrations]
+      x-guests: true
+      x-permission: signed-in
+      parameters:
+        - name: still
+          in: query
+          description: >-
+            The first frame only, which clients show until the reader plays
+            the GIF, and always for reduced motion.
+          schema:
+            type: boolean
+            default: false
+      responses:
+        "200":
+          description: The image, a GIF.
+          headers:
+            X-Content-Type-Options:
+              required: true
+              schema:
+                type: string
+                enum: [nosniff]
+            Content-Security-Policy:
+              required: true
+              schema:
+                type: string
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+          content:
+            image/gif:
+              schema:
+                type: string
+                format: binary
+        default:
+          $ref: "#/components/responses/Problem"
+components:
+  parameters:
+    GifId:
+      name: gifId
+      in: path
+      required: true
+      description: The provider's id of the GIF.
+      schema:
+        type: string
+        pattern: "^[A-Za-z0-9]{1,64}$"
+  schemas:
+    GifProvider:
+      type: string
+      enum: [giphy]
+      description: The GIF provider; GIPHY is the one there is.
+    GifSettings:
+      type: object
+      additionalProperties: false
+      required: [enabled, provider, keySet]
+      properties:
+        enabled:
+          type: boolean
+        provider:
+          $ref: "#/components/schemas/GifProvider"
+        keySet:
+          type: boolean
+          description: Whether a key is stored; the key itself is never shown.
+    GifSettingsChange:
+      type: object
+      additionalProperties: false
+      properties:
+        enabled:
+          type: boolean
+        provider:
+          $ref: "#/components/schemas/GifProvider"
+        key:
+          type: string
+          minLength: 8
+          maxLength: 256
+          writeOnly: true
+          description: The provider's API key; stored sealed, never shown again.
+    Gif:
+      type: object
+      additionalProperties: false
+      required: [id, title, width, height, markdown]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+          description: The provider's title, the alternative text; "GIF" when it has none.
+        width:
+          type: integer
+        height:
+          type: integer
+        markdown:
+          type: string
+          description: >-
+            The Markdown that posts it,
+            `![title](/api/v1/gifs/<id>/image#<width>x<height>)`; the fragment
+            gives readers its size before it loads and is left out when the
+            provider gave none.
+    GifList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Gif"
+        nextCursor:
+          type: string
+          description: Absent after the last page.
+x-audit-actions:
+  gif_provider.updated: the GIF search's settings changed (details name the fields, never the key).

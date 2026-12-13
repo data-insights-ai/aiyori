@@ -1,0 +1,80 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+
+/*
+ * The profile card and the profile pages: what the design system has no
+ * component for. Avatars are in src/app/styles.css. Every value is one of
+ * the system's tokens.
+ */
+
+/* A name or an avatar that opens the profile card: it reads as what it shows. */
+.profile-anchor {
+  display: inline-flex;
+}
+
+.profile-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--di-gap-8);
+  /* WCAG 2.5.8: a target of 24 pixels at least, also a short name. */
+  min-block-size: var(--di-space-24);
+  min-inline-size: var(--di-space-24);
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  background: none;
+  border: 0;
+  border-radius: var(--di-radius-control);
+  cursor: pointer;
+}
+
+.profile-trigger:hover {
+  text-decoration: underline;
+}
+
+.profile-card {
+  display: flex;
+  gap: var(--di-gap-16);
+  align-items: flex-start;
+}
+
+.profile-card-text {
+  display: grid;
+  gap: var(--di-gap-4);
+  min-inline-size: 0;
+}
+
+.profile-card-text p {
+  margin: 0;
+}
+
+.profile-title {
+  font-weight: var(--di-weight-semibold);
+}
+
+.profile-quiet,
+.profile-zone {
+  color: var(--di-text-muted);
+}
+
+.profile-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--di-gap-8);
+  justify-content: flex-start;
+}
+
+.profile-heading {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--di-gap-16);
+  align-items: center;
+}
+
+.profile-channels {
+  display: grid;
+  gap: var(--di-gap-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

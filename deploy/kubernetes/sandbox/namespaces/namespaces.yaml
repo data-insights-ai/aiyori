@@ -1,0 +1,38 @@
+# Skills' sandboxes on Kubernetes (ADR 0021): offline ones in
+# aiyori-sandbox, internet ones in aiyori-sandbox-internet, as Compose
+# runs them on networks of their own, and OpenSandbox's controller, which
+# makes their pods, in aiyori-sandbox-system. Pod Security Admission
+# enforces the restricted profile on all three; admission.yaml adds what
+# docker-proxy enforces on a Compose host.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: aiyori-sandbox
+  labels:
+    # The cluster's admission policies act here (../cluster).
+    aiyori.io/sandboxes: offline
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: aiyori-sandbox-internet
+  labels:
+    aiyori.io/sandboxes: internet
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: aiyori-sandbox-system
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted

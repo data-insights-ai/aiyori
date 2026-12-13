@@ -1,0 +1,58 @@
+# notify
+
+What reaches a person about the work of others: the notification center,
+preferences, do not disturb, appearing offline, and the inbox
+(`getInbox`). It owns the schema `notify`. Decision:
+`docs/adr/0012-notifications.md`.
+
+| Path | Holds |
+|---|---|
+| `*.go` | the root: `Kernel`, `Service`, shared types, the producer port (`request.go`), ports (`ports.go`, `delivery.go`), errors and events |
+| `fanout/` | a producer's request becoming notifications: recipients, silencing, keywords; composes the one transaction spanning the parts |
+| `inbox/` | the notification center, the inbox, retention, export and erasure |
+| `preferences/` | level, keywords, do not disturb, conversation overrides, appearing offline |
+| `availability/` | what others learn of a person's do not disturb |
+| `postgres/` | `Store` on the schema `notify`; migrations, queries, `gen/` |
+| `httpapi/` | the operations tagged `notifications` |
+| `notifytest/` | in-memory fakes and the `Harness` the parts' tests run on |
+
+Each part is a package on the `Kernel`; a part with tables has its own `Store`.
+
+## Ports
+
+- `Conversations` is answered by the chat service
+  (`internal/app/cores/notify.go`); notify never reads the `chat`
+  schema, and chat knows notify only by the request types.
+- `Delivery` is the delivery module's: web push and the email digest.
+
+## The producer port
+
+A producer writes a `notify.Request` into the outbox in the transaction
+of its change (topic `outbox.Notify`); the relay hands it to
+`fanout.Service.Deliver`. A request reaches each recipient once
+(`Request.ID`, or `DerivedID`). It carries identifiers and the
+producer's fixed texts, never what a person wrote.
+
+notify's own sources are `mention`, `direct`, `threadReply` and
+`keyword`. Any other `notify.Source` is defined next to the producer's
+code, and its request says what notify needs, so notify and the delivery
+module name no producer:
+
+- `Subject`: what it is about beyond a message; the producer ends it.
+- `Line`: what its push says, in English, German and Spanish.
+- `Asked`: the person asked for it, so neither mute nor a level of
+  nothing holds it back.
+- `Link`: the page its push opens when it is about no message.
+- `Removed`: it tells the person of their own removal, so it reaches
+  them though they may no longer read the conversation.
+
+## Rules
+
+- Only who may hear of it is told, checked at delivery and again before
+  a push (`fanout.Service.Told`), always an enabled account, never an
+  assistant or a service account.
+- Whether a notification alerts is decided once, when it arrives, and
+  stored as `silencedBy`. Do not disturb holds back alerts, never the
+  unread count.
+- A direct message and a thread reply keep no notification
+  (`Source.Kept`): chat's read positions say what is unread.

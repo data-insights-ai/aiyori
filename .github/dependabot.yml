@@ -1,0 +1,49 @@
+# Version updates wait 7 days after a release (AGENTS.md, Dependencies);
+# our own libraries come at once. Security updates ignore the cooldown and
+# come at once; check their diff and publisher before merging.
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directories: ["/", "/tools", "/tools/lint"]
+    schedule: { interval: weekly, day: monday }
+    cooldown:
+      default-days: 7
+      exclude: ["github.com/bds421/*"]
+    groups:
+      go:
+        update-types: [minor, patch]
+    commit-message: { prefix: "deps" }
+
+  - package-ecosystem: npm # pnpm, from the web app's, the documentation site's and Squawk's pnpm-lock.yaml
+    directories: ["/web", "/docs", "/tools/squawk"]
+    schedule: { interval: weekly, day: monday }
+    cooldown:
+      default-days: 7
+    groups:
+      web:
+        update-types: [minor, patch]
+    commit-message: { prefix: "deps" }
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule: { interval: weekly, day: monday }
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message: { prefix: "ci" }
+
+  - package-ecosystem: docker
+    directories: ["/deploy", "/deploy/web", "/deploy/postgres"]
+    schedule: { interval: weekly, day: monday }
+    cooldown:
+      default-days: 7
+    commit-message: { prefix: "deps" }
+
+  - package-ecosystem: docker-compose
+    directory: "/deploy/compose"
+    schedule: { interval: weekly, day: monday }
+    cooldown:
+      default-days: 7
+    commit-message: { prefix: "deps" }

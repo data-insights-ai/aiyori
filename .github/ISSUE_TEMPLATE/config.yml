@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/data-insights-ai/aiyori/security/advisories/new
+    about: Report it privately, never in a public issue (SECURITY.md).
+  - name: Questions and help
+    url: https://github.com/data-insights-ai/aiyori/discussions
+    about: Ask how to install, run or use Aiyori.

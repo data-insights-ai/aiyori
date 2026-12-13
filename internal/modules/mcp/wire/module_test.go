@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package wire
+
+import (
+	"encoding/base64"
+	"net/http"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/data-insights-ai/aiyori/internal/api"
+	"github.com/data-insights-ai/aiyori/internal/module"
+	"github.com/data-insights-ai/aiyori/internal/module/moduletest"
+	"github.com/data-insights-ai/aiyori/internal/modules/mcp"
+	"github.com/data-insights-ai/aiyori/internal/modules/mcp/internal/httpapi"
+)
+
+// The fragment lists the endpoint's path for keys: POST with the body
+// limit the endpoint reads, which holds the largest file in base64, and
+// GET and DELETE, which it refuses as stateless.
+func TestTheFragmentListsTheEndpoint(t *testing.T) {
+	spec, err := api.GetSpec()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var methods []string
+	for _, e := range api.Endpoints(spec) {
+		if e.Module != mcp.ModuleName {
+			continue
+		}
+		methods = append(methods, e.Method)
+		if e.Path != strings.TrimPrefix(httpapi.Path, httpapi.BasePath) || e.Access != api.AccessKey {
+			t.Errorf("%s: access %q, the endpoint serves %s for keys", e.Pattern(), e.Access, httpapi.Path)
+		}
+		if limit, _ := e.Extensions["x-body-limit"].(float64); e.Method == http.MethodPost && int64(limit) != maxRequest {
+			t.Errorf("x-body-limit %v, the endpoint reads %d", limit, maxRequest)
+		}
+	}
+	if want := []string{http.MethodDelete, http.MethodGet, http.MethodPost}; !slices.Equal(slices.Sorted(slices.Values(methods)), want) {
+		t.Errorf("methods %v, want %v", methods, want)
+	}
+	if base64.StdEncoding.EncodedLen(maxFile) >= maxRequest {
+		t.Error("a tool call with the largest file in base64 does not fit its body limit")
+	}
+}
+
+// The module builds its endpoint on the contract's catalog; each call
+// counts against the limits, not the tool call.
+func TestTheEndpointBuildsOnTheOperations(t *testing.T) {
+	p, err := build(moduletest.Core(t))
+	if err != nil || p.Endpoint == nil || !p.Endpoint.PerCall {
+		t.Fatalf("%+v, %v", p.Endpoint, err)
+	}
+	if _, err := p.Endpoint.Serve(module.Calls{Operations: http.NotFoundHandler()}); err != nil {
+		t.Error(err)
+	}
+}

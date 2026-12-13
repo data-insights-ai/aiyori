@@ -1,0 +1,17 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+/* A list entry's lead of a name and its mark (a group's, a default
+ * link's): apart by the scale's gap, wrapping on a narrow line. */
+.entry-named {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--di-gap-8);
+  min-inline-size: 0;
+}
+
+/* A row whose link is its name alone: the row rings on its focus. */
+.item-row-link {
+  color: inherit;
+  text-decoration: none;
+  outline: none;
+}

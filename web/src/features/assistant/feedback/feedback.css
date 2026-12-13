@@ -1,0 +1,57 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+/* The rating under an assistant's answer, the side-by-side answers of an
+   evaluation and the results per version; the design system has no
+   component for these. */
+
+.answer-rating {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--di-gap-4);
+  align-items: center;
+  margin: var(--di-space-4) 0 0;
+}
+
+.answer-rating [aria-pressed='true'] {
+  background: var(--di-choice-selected-bg);
+  color: var(--di-choice-selected-fg);
+}
+
+.answer-rating-reason select {
+  min-height: var(--di-space-24);
+  padding: 0 var(--di-space-8);
+  border: 1px solid var(--di-border);
+  border-radius: var(--di-radius-control);
+  background: var(--di-bg-surface);
+  color: var(--di-text);
+  font: inherit;
+  font-size: var(--di-font-size-200);
+}
+
+.evaluation-answers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: var(--di-gap-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.evaluation-answer {
+  padding: var(--di-space-8);
+  border: 1px solid var(--di-border);
+  border-radius: var(--di-radius-surface);
+  background: var(--di-bg-surface);
+}
+
+.version-results {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--di-font-size-200);
+}
+
+.version-results th,
+.version-results td {
+  padding: var(--di-space-4) var(--di-space-8);
+  border-bottom: 1px solid var(--di-border);
+  text-align: start;
+}

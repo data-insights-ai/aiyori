@@ -1,0 +1,19 @@
+{
+  "trustDomain": "aiyori",
+  "workloads": [
+    { "name": "web", "group": 65532 },
+    { "name": "api", "dns": ["api"], "group": 65532 },
+    { "name": "migrate", "group": 65532 },
+    { "name": "audit-retention", "group": 65532 },
+    { "name": "postgres", "dns": ["postgres"], "group": 70 },
+    { "name": "redis", "dns": ["redis"], "group": 65532 },
+    { "name": "work", "dns": ["work"], "group": 65532 },
+    { "name": "monitor", "group": 65534 },
+    { "name": "collector", "dns": ["collector"], "group": 10001 },
+    { "name": "alertmanager", "dns": ["alertmanager"], "group": 65534 },
+    { "name": "postgres-exporter", "dns": ["postgres-exporter"], "group": 65534 },
+    { "name": "redis-exporter", "dns": ["redis-exporter"], "group": 65534 },
+    { "name": "node-exporter", "dns": ["node-exporter"], "group": 65534 },
+    { "name": "blackbox-exporter", "dns": ["blackbox-exporter"], "group": 65534 }
+  ]
+}

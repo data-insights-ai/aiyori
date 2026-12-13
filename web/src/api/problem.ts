@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+/** An API error as problem details; `status` drives what the page shows,
+ * `requestId` (the answer's X-Request-Id) finds the call in the server's
+ * log. */
+export class ProblemError extends Error {
+  constructor(
+    readonly status: number,
+    title: string,
+    readonly requestId?: string,
+  ) {
+    super(title);
+  }
+}
+
+/** What went wrong, said by the text of `key`: for a cause the page knows
+ * better than the server's answer (ErrorText shows it). */
+export class Explained extends Error {
+  constructor(readonly key: string) {
+    super(key);
+    this.name = 'Explained';
+  }
+}
+
+/** Throws the problem an API call answered, for TanStack Query to hold. */
+export function fail(error: { status: number; title: string }, response: Response): never {
+  throw new ProblemError(
+    error.status || response.status,
+    error.title,
+    response.headers.get('X-Request-Id') ?? undefined,
+  );
+}
+
+/** The type of the problems named `name` (docs/reference/problems.md): a
+ * client decides by the type, never by the detail's text. */
+export function problemType(name: string): string {
+  return `https://github.com/data-insights-ai/aiyori/blob/main/docs/reference/problems.md#${name}`;
+}
+
+/** Whether a problem is the server's refusal of a stale session
+ * (sign-in-again), not one for a missing right. */
+export function isSignInAgain(problem: { type?: string }): boolean {
+  return problem.type === problemType('sign-in-again');
+}
+
+/** The person declined a question a change needed (confirming who they
+ * are): nothing happened, so ErrorText shows nothing. */
+export class Declined extends Error {
+  constructor() {
+    super('declined');
+    this.name = 'Declined';
+  }
+}

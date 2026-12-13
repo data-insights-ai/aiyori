@@ -1,0 +1,41 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+/* A member's row (Members.tsx): avatar, name over status, the role pill
+ * and the menu, each centred on the row with the scale's gaps. */
+.member-row {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--di-gap-12);
+  min-inline-size: 0;
+}
+
+.member-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--di-space-2);
+  min-inline-size: 0;
+}
+
+.member-name,
+.member-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--di-gap-4) var(--di-gap-8);
+}
+
+.member-meta {
+  color: var(--di-text-muted);
+  font-size: var(--di-font-size-300);
+}
+
+.member-meta:empty {
+  display: none;
+}
+
+/* A member's title, and the linked groups they came through (ADR 0014). */
+.member-title,
+.member-through {
+  font-size: var(--di-font-size-200);
+  color: var(--di-text-muted);
+}

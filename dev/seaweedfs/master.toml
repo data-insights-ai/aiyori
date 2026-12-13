@@ -1,0 +1,13 @@
+# The test SeaweedFS's master (dev/test-services.yaml). Every bucket is a
+# collection with volumes of its own, 7 at a time by default; a test
+# bucket needs one, so of the 200 slots each takes one, and the test
+# deletes it again (dropBucket in internal/app). The rest are the
+# defaults of `weed scaffold -config=master`.
+[master.volume_growth]
+copy_1 = 1
+copy_2 = 6
+copy_3 = 3
+copy_other = 1
+threshold = 0.9
+reservation_timeout = "5m"
+disable = false

@@ -1,0 +1,33 @@
+# This instance's Jobs in the platform's namespace (ADR 0034): provision
+# and reset, named after the instance in ../instance.yaml. deploy.sh runs
+# them; the platform keeps the Secret admin-database-url and the ConfigMap
+# db-ca in aiyori-platform. Images as ../kustomization.yaml's (examples).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../instance.yaml
+  - ../../../platform
+images:
+  - name: aiyori
+    newName: ghcr.io/data-insights-ai/aiyori
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000001
+  - name: aiyori-postgres
+    newName: ghcr.io/data-insights-ai/aiyori-postgres
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000003
+replacements:
+  - source: { kind: ConfigMap, name: instance, fieldPath: data.name }
+    targets:
+      - select: { kind: Job }
+        fieldPaths:
+          - metadata.labels.[aiyori.io/instance]
+        options: { create: false }
+      - select: { kind: Job }
+        fieldPaths:
+          - metadata.name
+        options: { delimiter: "-", index: 1 }
+      - select: { kind: Job, name: "^provision-.*$" }
+        fieldPaths:
+          - spec.template.spec.containers.0.args.2
+      - select: { kind: Job, name: "^reset-.*$" }
+        fieldPaths:
+          - spec.template.spec.containers.0.args.2

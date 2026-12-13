@@ -1,0 +1,58 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: audit-prune
+  labels:
+    app.kubernetes.io/name: audit-prune
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: audit-prune
+        network.aiyori.io/db: "true"
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: audit-prune
+          image: aiyori
+          command: [/aiyori, audit-prune]
+          # The cut audit-cut printed; Kubernetes puts AUDIT_CUT in.
+          args: ["$(AUDIT_CUT)"]
+          env:
+            - { name: GOMEMLIMIT, value: 108MiB }
+            - { name: AUDIT_CUT, valueFrom: { configMapKeyRef: { name: audit-prune-cut, key: cut } } }
+            - { name: DATABASE_URL, value: host=postgres dbname=aiyori user=aiyori_audit_retention sslmode=verify-full sslrootcert=/run/certs/ca.crt sslcert=/run/certs/tls.crt sslkey=/run/certs/tls.key }
+            - { name: AUDIT_CUT_VERIFYING_KEY_FILE, value: /run/secrets/audit_cut_verifying_key }
+            - { name: AUDIT_RETENTION_KEY_FILE, value: /run/secrets/audit_retention_key }
+          volumeMounts:
+            - { name: certs-audit-retention, mountPath: /run/certs, readOnly: true }
+            - { name: secrets, mountPath: /run/secrets, readOnly: true }
+          resources:
+            requests: { cpu: 100m, memory: 64Mi }
+            limits: { cpu: "1", memory: 128Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            privileged: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities: { drop: [ALL] }
+            seccompProfile: { type: RuntimeDefault }
+      volumes:
+        - name: certs-audit-retention
+          secret: { secretName: certs-audit-retention, defaultMode: 0440 }
+        - name: secrets
+          projected:
+            defaultMode: 0440
+            sources:
+              - secret: { name: audit-cut-verifying-key, items: [{ key: audit_cut_verifying_key, path: audit_cut_verifying_key }] }
+              - secret: { name: audit-retention-key, items: [{ key: audit_retention_key, path: audit_retention_key }] }

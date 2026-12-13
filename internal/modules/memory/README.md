@@ -1,0 +1,31 @@
+# memory
+
+What a channel remembers and what a person tells their own assistants to
+keep. A channel's record holds decisions, open questions and action
+items: assistants propose them, and a person who may post there confirms,
+edits or rejects each. A person's notes are for one of their own
+assistants and only they see them. Assistants read both at the start of a
+run, as data (`docs/explanation/assistants.md`, "Record and notes").
+
+| Path | Holds |
+|---|---|
+| `*.go` | the root: `Service` (`memory.go`), the facade the assistant module calls (`facade.go`: `Propose` and `Remembered`, which the record answers through the port `Record`, `FollowUpsDue`, `NotesFor`), the entries' and notes' types (`entry.go`, `note.go`), ports in `ports.go` (`Store`, `Chat`, `Accounts`, `Reminders`), errors, events, compliance in `personal.go` and `visitor.go` |
+| `internal/record/` | the channels' record on the root: proposing and listing (`entries.go`), confirming, editing and removing (`changes.go`), an action item's owner (`actionitems.go`) and what a run reads (`remembered.go`) |
+| `internal/notes/` | a person's notes for their own assistants on the root (`notes.go`) |
+| `internal/postgres/` | `Store` on the schema `memory`; migrations, its logins' rights (`rights.txt`, `rights-work.txt`), sqlc queries, generated `gen/` |
+| `internal/httpapi/` | the operations of `api/modules/memory.yaml` (tag `memory`) and the module's personal data (`Personal`: `assistantNotes`, `channelEntries`, `StageData`) |
+| `memorytest/` | in-memory fakes of `Store` and `Accounts`, the parts on a service as the wire builds them (`PartsOf`) and `Harness`, the module on the real chat and reminders services on their fakes |
+| `wire/` | the module's composition root: the facade, the record and the notes in the api and the work role, the facade offered to the assistant module (`Offers`), and its hearing of `message.deleted`; `wire/wiretest` builds it on `memorytest` |
+
+- Only a person who may post in the channel confirms, edits or removes
+  an entry; an assistant only proposes.
+- End-to-end encrypted channels keep no record (ADR 0006).
+- An action item's owner is notified and reminded in the change's
+  transaction (`notify.Request`, `reminders.Service.RemindOf`).
+- Every change sends an event with identifiers only:
+  `channel-entries.changed` to the channel, `assistant-notes.changed` to
+  the person.
+- Compliance exports, erases and expires entries (`AllOf`,
+  `ErasePerson`, `Expire`; `docs/adr/0016-retention-and-personal-data.md`).
+
+The module reads no other module's tables.

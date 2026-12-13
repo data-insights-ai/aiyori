@@ -1,0 +1,402 @@
+# A tag vX.Y.Z on main builds the aiyori, aiyori-web and aiyori-postgres
+# images for linux/amd64 and linux/arm64 and pushes each to ghcr.io as
+# one index, by digest only. It scans and describes each platform of them
+# (SPDX SBOM) and signs each image's index, its platforms and its SBOMs
+# keylessly with cosign (Sigstore; the certificate names this workflow and
+# the tag). Only then does it give them the
+# version tag and publish a GitHub release with the SBOMs, the scan
+# reports, the digests a host deploys by (images.env) and deploy/ as a
+# bundle, both signed keylessly by this workflow and attested with their
+# build provenance (deploy/OPERATIONS.md, Deploy a release); its text is
+# the release's section of CHANGELOG.md. The gates before the tag are
+# local (.claude/skills/release); verify also waits for CI to pass on the
+# tagged commit, and publish stops when the version was released before
+# (docs/adr/0028-release-trust.md).
+#
+# The jobs run side by side where they can: verify, the binary, the site
+# and the postgres image first; the aiyori image after the binaries and the
+# site (for THIRD_PARTY_LICENSES), the web image after the site (each
+# image by release-image.yml); then
+# publish, and last a job that only dispatches Scorecard (actions: write).
+# Everything is built from the tag alone, without a build cache, so
+# nothing another run wrote reaches a signed image. The jobs that run
+# the Go and npm toolchains may write nothing; the image jobs may push,
+# and only publish, which runs no toolchain, signs and releases, so a
+# compromised dependency never sees those permissions.
+name: Release
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  GOTOOLCHAIN: local
+  GOFLAGS: -mod=readonly
+
+jobs:
+  verify:
+    name: The tag is on main and passed CI; the release notes
+    runs-on: ubuntu-latest
+    # Most of it waits for CI's run of the tagged commit.
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      actions: read # CI's runs of the tagged commit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # the check below needs main's history
+
+      - name: The tag is on main
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+
+      # dev/release.sh pushes main and the tag at once, so CI's run of the
+      # tagged commit usually starts beside this one: wait for it. A
+      # hotfix's commit reaches main only by a merge that keeps main's
+      # tree, so CI runs on it before the tag, by dispatch on its branch.
+      - name: CI passed on the tagged commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for _ in $(seq 30); do
+            runs=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$GITHUB_SHA" --limit 20 --json databaseId,status,conclusion)
+            if jq -e 'any(.[]; .conclusion == "success")' <<<"$runs" >/dev/null; then exit 0; fi
+            run=$(jq -r 'map(select(.status != "completed"))[0].databaseId // empty' <<<"$runs")
+            if [ -n "$run" ]; then
+              gh run watch "$run" --repo "$GITHUB_REPOSITORY" --exit-status --interval 30 >/dev/null && exit 0
+              echo "::error::CI run $run failed on $GITHUB_SHA; fix main and release again" >&2
+              exit 1
+            fi
+            [ "$runs" = "[]" ] || break
+            sleep 10
+          done
+          echo "::error::CI has not passed on $GITHUB_SHA. A hotfix runs it first: gh workflow run ci.yml --ref <its branch>" >&2
+          exit 1
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      # An expired scan exception, or a pin Dependabot cannot see that
+      # nobody reviewed for 90 days (dev/pins.yaml), stops the release
+      # until it is reviewed.
+      - name: Scan exceptions and pins are current
+        env:
+          PIN_REVIEW_DAYS: 90
+        run: go test -count=1 ./internal/checks -run 'TestScanExceptionsAreNarrowAndExpire|TestPinsAreListedAndReviewed'
+
+      # The release's section of CHANGELOG.md, written before the tag
+      # (.claude/skills/release); a tag without one stops here.
+      - name: Release notes
+        env:
+          VERSION: ${{ github.ref_name }}
+        run: |
+          mkdir -p build
+          go run ./internal/changelog/cmd/changelog notes "$VERSION" >build/release-notes.md
+          printf '\n---\n\nImages by digest in images.env; deploy by deploy/OPERATIONS.md (Deploy a release).\n' >>build/release-notes.md
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: notes
+          path: build/release-notes.md
+          if-no-files-found: error
+          retention-days: 1
+
+  binaries:
+    name: Binary for linux/${{ matrix.arch }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        # Cross-compiled by Go on the runner, so neither needs emulation.
+        arch: [amd64, arm64]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Binary
+        env:
+          VERSION: ${{ github.ref_name }}
+          ARCH: ${{ matrix.arch }}
+        run: make build ARCH="$ARCH" VERSION="$VERSION"
+
+      # Named after its folder, so the image job downloads it to
+      # build/linux-<arch>/aiyori, where deploy/Dockerfile copies it from.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-${{ matrix.arch }}
+          path: build/linux-${{ matrix.arch }}/aiyori
+          if-no-files-found: error
+          retention-days: 1
+
+  site:
+    name: The web app and the documentation site
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: read # the design system from GitHub Packages
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # docs-check generates the API and MCP pages with go run.
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      # Served at /docs/ by the web image; its axe run is CI's (ci.yml).
+      # The two builds share nothing, so they run side by side; then the
+      # licenses of what both images ship, which both copy.
+      - name: Web app, documentation site and THIRD_PARTY_LICENSES
+        env:
+          VERSION: ${{ github.ref_name }}
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: corepack enable && make -j2 --output-sync=target web-build docs-build && make third-party-licenses
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site
+          path: |
+            web/dist/
+            docs/.vitepress/dist/
+            build/THIRD_PARTY_LICENSES
+          if-no-files-found: error
+          retention-days: 1
+
+  # Each image waits only for what it copies. Every one names its scan
+  # exceptions (docs/explanation/security.md, Supply chain), an empty list
+  # where none is accepted.
+  aiyori:
+    name: aiyori
+    needs: [verify, binaries, site]
+    permissions:
+      contents: read
+      packages: write # push to ghcr.io
+    uses: ./.github/workflows/release-image.yml
+    with:
+      name: aiyori
+      file: deploy/Dockerfile
+      context: .
+      binaries: true
+      site: true
+      exceptions: deploy/grype.yaml
+
+  aiyori-web:
+    name: aiyori-web
+    needs: [verify, site]
+    permissions:
+      contents: read
+      packages: write # push to ghcr.io
+    uses: ./.github/workflows/release-image.yml
+    with:
+      name: aiyori-web
+      file: deploy/web/Dockerfile
+      context: .
+      site: true
+      emulate: true
+      exceptions: deploy/web/grype.yaml
+
+  aiyori-postgres:
+    name: aiyori-postgres
+    needs: [verify]
+    permissions:
+      contents: read
+      packages: write # push to ghcr.io
+    uses: ./.github/workflows/release-image.yml
+    with:
+      name: aiyori-postgres
+      file: deploy/postgres/Dockerfile
+      context: deploy/postgres
+      emulate: true
+      exceptions: deploy/postgres/grype.yaml
+
+  publish:
+    name: Sign, tag and release the images
+    needs: [verify, aiyori, aiyori-web, aiyori-postgres]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # the GitHub release
+      packages: write # sign and tag on ghcr.io
+      id-token: write # the OIDC token cosign trades for a signing certificate
+      attestations: write # the build provenance of images.env and the deploy bundle
+    env:
+      REGISTRY: ghcr.io/${{ github.repository_owner }}
+      VERSION: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Each image job's files by its exact name into a folder of their
+      # own, so no job's file can stand in for another's.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: image-aiyori
+          path: images/aiyori
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: image-aiyori-web
+          path: images/aiyori-web
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: image-aiyori-postgres
+          path: images/aiyori-postgres
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: notes
+          path: build
+
+      # A digest is one sha256 and each image's own; anything else stops
+      # the release before it reaches the environment or images.env.
+      - name: Images by digest
+        run: |
+          declare -A seen
+          for pair in "API aiyori" "WEB aiyori-web" "POSTGRES aiyori-postgres"; do
+            read -r name image <<<"$pair"
+            digest=$(<"images/$image/$image.digest")
+            if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+              echo "::error::$image: the digest is not one sha256" >&2
+              exit 1
+            fi
+            if [[ -n "${seen[$digest]:-}" ]]; then
+              echo "::error::$image has the digest of ${seen[$digest]}" >&2
+              exit 1
+            fi
+            seen[$digest]=$image
+            printf '%s=%s/%s@%s\n' "$name" "$REGISTRY" "$image" "$digest" >>"$GITHUB_ENV"
+          done
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # A version is released once: a re-run would sign other images under
+      # the same tag. Hosts deploy by digest (images.env), never by tag.
+      - name: The version is not released yet
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        # Only the answer "not found" lets it go on; any other error (the
+        # network, a token) stops it rather than pass for "not released".
+        run: |
+          if out=$(gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" 2>&1); then
+            echo "::error::release $VERSION exists; a fix is a new version" >&2
+            exit 1
+          elif [[ "$out" != *"release not found"* ]]; then
+            echo "::error::cannot tell whether release $VERSION exists: $out" >&2
+            exit 1
+          fi
+          for image in aiyori aiyori-web aiyori-postgres; do
+            if out=$(docker buildx imagetools inspect "$REGISTRY/$image:$VERSION" 2>&1); then
+              echo "::error::$REGISTRY/$image:$VERSION exists; a fix is a new version" >&2
+              exit 1
+            elif [[ "$out" != *"not found"* ]]; then
+              echo "::error::cannot tell whether $REGISTRY/$image:$VERSION exists: $out" >&2
+              exit 1
+            fi
+          done
+
+      - uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
+
+      # The index is signed with each platform's manifest (--recursive), so
+      # the digest images.env names and a host verifies
+      # (deploy/OPERATIONS.md) and the one a host's runtime pulls for its
+      # architecture both carry the signature. Each platform's SBOM is
+      # attested on the index digest; the SBOM itself names the platform's
+      # digest it describes.
+      - name: Sign the images and their SBOMs
+        run: |
+          cosign sign --yes --recursive "$API"
+          cosign sign --yes --recursive "$WEB"
+          cosign sign --yes --recursive "$POSTGRES"
+          for arch in amd64 arm64; do
+            cosign attest --yes --type spdxjson --predicate "images/aiyori/aiyori-$arch.spdx.json" "$API"
+            cosign attest --yes --type spdxjson --predicate "images/aiyori-web/aiyori-web-$arch.spdx.json" "$WEB"
+            cosign attest --yes --type spdxjson --predicate "images/aiyori-postgres/aiyori-postgres-$arch.spdx.json" "$POSTGRES"
+          done
+          printf 'AIYORI_IMAGE=%s\nAIYORI_WEB_IMAGE=%s\nAIYORI_POSTGRES_IMAGE=%s\n' "$API" "$WEB" "$POSTGRES" >images.env
+
+      # A host runs deploy/ from this bundle, not from a git checkout, so
+      # it trusts this workflow's identity rather than a person's key.
+      # A host checks both signatures before it reads either file
+      # (deploy.sh verify). The uncompressed tar is git archive's of the
+      # tag's tree: tree order, the commit's time, owner root, the same
+      # bytes for a given git version. The gzip around it may differ
+      # between gzip versions, so compare the content, not the file:
+      #   gzip -dc deploy-vX.Y.Z.tar.gz | sha256sum
+      #   git archive --format=tar <the tag's commit> deploy | sha256sum
+      - name: Sign images.env and the deploy bundle
+        run: |
+          git archive --format=tar "$GITHUB_SHA" deploy | gzip -9n >"deploy-$VERSION.tar.gz"
+          cosign sign-blob --yes --bundle images.env.sigstore.json images.env
+          cosign sign-blob --yes --bundle "deploy-$VERSION.tar.gz.sigstore.json" "deploy-$VERSION.tar.gz"
+
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            images.env
+            deploy-${{ github.ref_name }}.tar.gz
+
+      - name: Tag the signed images
+        run: |
+          docker buildx imagetools create --tag "$REGISTRY/aiyori:$VERSION" "$API"
+          docker buildx imagetools create --tag "$REGISTRY/aiyori-web:$VERSION" "$WEB"
+          docker buildx imagetools create --tag "$REGISTRY/aiyori-postgres:$VERSION" "$POSTGRES"
+
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$VERSION" --verify-tag --title "$VERSION" \
+            --notes-file build/release-notes.md \
+            images.env images.env.sigstore.json "deploy-$VERSION.tar.gz" "deploy-$VERSION.tar.gz.sigstore.json" \
+            images/*/*.spdx.json images/*/*.vulnerabilities.json images/*/*.vulnerabilities.sarif
+
+  # Scorecard rates the repository once per release. It publishes only from
+  # the default branch, so it runs there by dispatch (gh's default ref)
+  # rather than on the tag.
+  scorecard:
+    name: Start Scorecard
+    needs: [publish]
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write # dispatch scorecard.yml
+    steps:
+      - name: Dispatch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run scorecard.yml --repo "$GITHUB_REPOSITORY"

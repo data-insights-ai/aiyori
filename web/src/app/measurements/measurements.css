@@ -1,0 +1,31 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+/* The screen measurements (ScreenMeasurements): small, at the top of the
+   screen over everything, high contrast in both themes, and every touch
+   goes through to the app below. */
+
+.screen-measurements {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline: 0;
+  z-index: 2147483647;
+  pointer-events: none;
+}
+
+.screen-measurements pre {
+  margin: 0;
+  padding: var(--di-space-2) var(--di-space-4);
+  color: var(--di-text-on-strong);
+  font-family: var(--di-font-code);
+  font-size: var(--di-font-size-100);
+  line-height: 1.3;
+  white-space: pre-wrap;
+  background: var(--di-fill-strong);
+}
+
+/* Reads env() for the readout as its padding. */
+.screen-measurements-probe {
+  position: absolute;
+  visibility: hidden;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+    env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}

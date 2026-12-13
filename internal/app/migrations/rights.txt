@@ -1,0 +1,237 @@
+columns chat.attachments: UPDATE (deleted_at, kept_until, message_id, size, state, thumb_height, thumb_width)
+columns chat.channel_groups: UPDATE (is_default, linked_as, linked_by)
+columns chat.channel_heads: UPDATE (large, large_since, last_broadcast_seq, last_meta_seq, last_msg_seq, prev_msg_seq, seq, xid)
+columns chat.channels: UPDATE (archived_at, assistant_mode, description, is_default, kind, link_previews, name, observe_pause_lifted_at, observe_pause_reason, observe_paused_until, observer_id, posting_mode, reader_reactions, reader_replies, topic)
+columns chat.hand_removals: UPDATE (removed_at)
+columns chat.interactions: UPDATE (closed_at, people, ui, updated_at, wake_asked, wake_for, wake_key_id)
+columns chat.members: UPDATE (hidden_at, last_read_id, read_at, read_seq, role)
+columns chat.message_versions: UPDATE (markdown)
+columns chat.messages: UPDATE (answer_closed_at, answer_held_for, answer_place, answer_problem, answer_state, answer_steps, answer_stopped_by, answer_waiting_for, cards, deleted_at, edited_at, no_previews, origin_author_id, origin_author_name, origin_changed_at, quote_of, seq)
+columns chat.sidebars: UPDATE (sections, updated_at)
+columns chat.statuses: UPDATE (emoji, expires_at, text, updated_at)
+columns chat.thread_heads: UPDATE (seq, xid)
+columns chat.thread_reads: UPDATE (following, last_read_id, only_read, read_at)
+columns identity.account_notices: UPDATE (attempts)
+columns identity.api_keys: UPDATE (last_used_at, owner_message_yes, revoked_at, scopes)
+columns identity.provisioning_accounts: UPDATE (last_error, last_error_at, last_sync_at)
+columns identity.sign_on_links: UPDATE (last_used_at)
+columns identity.users: UPDATE (claimable, deleted_at, disabled_at, display_name, email, email_confirmed_at, initials, owner_id, role, sign_on_refused_at)
+columns notify.channel_settings: UPDATE (ignore_broadcasts, level, muted, push_level)
+columns notify.notifications: UPDATE (read_at)
+columns notify.settings: UPDATE (appear_offline, dnd_until, keywords, level, push_level, schedule, schedule_enabled, sound, time_zone, updated_at)
+database: CONNECT
+function chat.held(channel_id uuid, author_id uuid, created_at timestamp with time zone, kinds text[], ids uuid[], froms timestamp with time zone[], tos timestamp with time zone[]): EXECUTE
+function chat.reset_embeddings(at timestamp with time zone): EXECUTE
+function chat.unaccent(regdictionary, text): EXECUTE
+function chat.unaccent(text): EXECUTE
+function chat.unaccent_init(internal): EXECUTE
+function chat.unaccent_lexize(internal, internal, internal, internal): EXECUTE
+function identity.forget_demo_visitor(visitor uuid): EXECUTE
+function jobs.river_job_state_in_bitmask(bitmask bit, state jobs.river_job_state): EXECUTE
+function pgvector.array_to_halfvec(double precision[], integer, boolean): EXECUTE
+function pgvector.array_to_halfvec(integer[], integer, boolean): EXECUTE
+function pgvector.array_to_halfvec(numeric[], integer, boolean): EXECUTE
+function pgvector.array_to_halfvec(real[], integer, boolean): EXECUTE
+function pgvector.array_to_sparsevec(double precision[], integer, boolean): EXECUTE
+function pgvector.array_to_sparsevec(integer[], integer, boolean): EXECUTE
+function pgvector.array_to_sparsevec(numeric[], integer, boolean): EXECUTE
+function pgvector.array_to_sparsevec(real[], integer, boolean): EXECUTE
+function pgvector.array_to_vector(double precision[], integer, boolean): EXECUTE
+function pgvector.array_to_vector(integer[], integer, boolean): EXECUTE
+function pgvector.array_to_vector(numeric[], integer, boolean): EXECUTE
+function pgvector.array_to_vector(real[], integer, boolean): EXECUTE
+function pgvector.avg(pgvector.halfvec): EXECUTE
+function pgvector.avg(pgvector.vector): EXECUTE
+function pgvector.binary_quantize(pgvector.halfvec): EXECUTE
+function pgvector.binary_quantize(pgvector.vector): EXECUTE
+function pgvector.cosine_distance(pgvector.halfvec, pgvector.halfvec): EXECUTE
+function pgvector.cosine_distance(pgvector.sparsevec, pgvector.sparsevec): EXECUTE
+function pgvector.cosine_distance(pgvector.vector, pgvector.vector): EXECUTE
+function pgvector.halfvec(pgvector.halfvec, integer, boolean): EXECUTE
+function pgvector.halfvec_accum(double precision[], pgvector.halfvec): EXECUTE
+function pgvector.halfvec_add(pgvector.halfvec, pgvector.halfvec): EXECUTE
+function pgvector.halfvec_avg(double precision[]): EXECUTE
+function pgvector.halfvec_cmp(pgvector.halfvec, pgvector.halfvec): EXECUTE
+function pgvector.halfvec_combine(double precision[], double precision[]): EXECUTE
+function pgvector.halfvec_concat(pgvector.halfvec, pgvector.halfvec): EXECUTE
+function pgvector.halfvec_eq(pgvector.halfvec, pgvector.halfvec): EXECUTE
+function pgvector.halfvec_ge(pgvector.halfvec, pgvector.halfvec): EXECUTE
+function pgvector.halfvec_gt(pgvector.halfvec, pgvector.halfvec): EXECUTE
+function pgvector.halfvec_in(cstring, oid, integer): EXECUTE
+function pgvector.halfvec_l2_squared_distance(pgvector.halfvec, pgvector.halfvec): EXECUTE
+function pgvector.halfvec_le(pgvector.halfvec, pgvector.halfvec): EXECUTE
+function pgvector.halfvec_lt(pgvector.halfvec, pgvector.halfvec): EXECUTE
+function pgvector.halfvec_mul(pgvector.halfvec, pgvector.halfvec): EXECUTE
+function pgvector.halfvec_ne(pgvector.halfvec, pgvector.halfvec): EXECUTE
+function pgvector.halfvec_negative_inner_product(pgvector.halfvec, pgvector.halfvec): EXECUTE
+function pgvector.halfvec_out(pgvector.halfvec): EXECUTE
+function pgvector.halfvec_recv(internal, oid, integer): EXECUTE
+function pgvector.halfvec_send(pgvector.halfvec): EXECUTE
+function pgvector.halfvec_spherical_distance(pgvector.halfvec, pgvector.halfvec): EXECUTE
+function pgvector.halfvec_sub(pgvector.halfvec, pgvector.halfvec): EXECUTE
+function pgvector.halfvec_to_float4(pgvector.halfvec, integer, boolean): EXECUTE
+function pgvector.halfvec_to_sparsevec(pgvector.halfvec, integer, boolean): EXECUTE
+function pgvector.halfvec_to_vector(pgvector.halfvec, integer, boolean): EXECUTE
+function pgvector.halfvec_typmod_in(cstring[]): EXECUTE
+function pgvector.hamming_distance(bit, bit): EXECUTE
+function pgvector.hnsw_bit_support(internal): EXECUTE
+function pgvector.hnsw_halfvec_support(internal): EXECUTE
+function pgvector.hnsw_sparsevec_support(internal): EXECUTE
+function pgvector.hnswhandler(internal): EXECUTE
+function pgvector.inner_product(pgvector.halfvec, pgvector.halfvec): EXECUTE
+function pgvector.inner_product(pgvector.sparsevec, pgvector.sparsevec): EXECUTE
+function pgvector.inner_product(pgvector.vector, pgvector.vector): EXECUTE
+function pgvector.ivfflat_bit_support(internal): EXECUTE
+function pgvector.ivfflat_halfvec_support(internal): EXECUTE
+function pgvector.ivfflathandler(internal): EXECUTE
+function pgvector.jaccard_distance(bit, bit): EXECUTE
+function pgvector.l1_distance(pgvector.halfvec, pgvector.halfvec): EXECUTE
+function pgvector.l1_distance(pgvector.sparsevec, pgvector.sparsevec): EXECUTE
+function pgvector.l1_distance(pgvector.vector, pgvector.vector): EXECUTE
+function pgvector.l2_distance(pgvector.halfvec, pgvector.halfvec): EXECUTE
+function pgvector.l2_distance(pgvector.sparsevec, pgvector.sparsevec): EXECUTE
+function pgvector.l2_distance(pgvector.vector, pgvector.vector): EXECUTE
+function pgvector.l2_norm(pgvector.halfvec): EXECUTE
+function pgvector.l2_norm(pgvector.sparsevec): EXECUTE
+function pgvector.l2_normalize(pgvector.halfvec): EXECUTE
+function pgvector.l2_normalize(pgvector.sparsevec): EXECUTE
+function pgvector.l2_normalize(pgvector.vector): EXECUTE
+function pgvector.sparsevec(pgvector.sparsevec, integer, boolean): EXECUTE
+function pgvector.sparsevec_cmp(pgvector.sparsevec, pgvector.sparsevec): EXECUTE
+function pgvector.sparsevec_eq(pgvector.sparsevec, pgvector.sparsevec): EXECUTE
+function pgvector.sparsevec_ge(pgvector.sparsevec, pgvector.sparsevec): EXECUTE
+function pgvector.sparsevec_gt(pgvector.sparsevec, pgvector.sparsevec): EXECUTE
+function pgvector.sparsevec_in(cstring, oid, integer): EXECUTE
+function pgvector.sparsevec_l2_squared_distance(pgvector.sparsevec, pgvector.sparsevec): EXECUTE
+function pgvector.sparsevec_le(pgvector.sparsevec, pgvector.sparsevec): EXECUTE
+function pgvector.sparsevec_lt(pgvector.sparsevec, pgvector.sparsevec): EXECUTE
+function pgvector.sparsevec_ne(pgvector.sparsevec, pgvector.sparsevec): EXECUTE
+function pgvector.sparsevec_negative_inner_product(pgvector.sparsevec, pgvector.sparsevec): EXECUTE
+function pgvector.sparsevec_out(pgvector.sparsevec): EXECUTE
+function pgvector.sparsevec_recv(internal, oid, integer): EXECUTE
+function pgvector.sparsevec_send(pgvector.sparsevec): EXECUTE
+function pgvector.sparsevec_to_halfvec(pgvector.sparsevec, integer, boolean): EXECUTE
+function pgvector.sparsevec_to_vector(pgvector.sparsevec, integer, boolean): EXECUTE
+function pgvector.sparsevec_typmod_in(cstring[]): EXECUTE
+function pgvector.subvector(pgvector.halfvec, integer, integer): EXECUTE
+function pgvector.subvector(pgvector.vector, integer, integer): EXECUTE
+function pgvector.sum(pgvector.halfvec): EXECUTE
+function pgvector.sum(pgvector.vector): EXECUTE
+function pgvector.vector(pgvector.vector, integer, boolean): EXECUTE
+function pgvector.vector_accum(double precision[], pgvector.vector): EXECUTE
+function pgvector.vector_add(pgvector.vector, pgvector.vector): EXECUTE
+function pgvector.vector_avg(double precision[]): EXECUTE
+function pgvector.vector_cmp(pgvector.vector, pgvector.vector): EXECUTE
+function pgvector.vector_combine(double precision[], double precision[]): EXECUTE
+function pgvector.vector_concat(pgvector.vector, pgvector.vector): EXECUTE
+function pgvector.vector_dims(pgvector.halfvec): EXECUTE
+function pgvector.vector_dims(pgvector.vector): EXECUTE
+function pgvector.vector_eq(pgvector.vector, pgvector.vector): EXECUTE
+function pgvector.vector_ge(pgvector.vector, pgvector.vector): EXECUTE
+function pgvector.vector_gt(pgvector.vector, pgvector.vector): EXECUTE
+function pgvector.vector_in(cstring, oid, integer): EXECUTE
+function pgvector.vector_l2_squared_distance(pgvector.vector, pgvector.vector): EXECUTE
+function pgvector.vector_le(pgvector.vector, pgvector.vector): EXECUTE
+function pgvector.vector_lt(pgvector.vector, pgvector.vector): EXECUTE
+function pgvector.vector_mul(pgvector.vector, pgvector.vector): EXECUTE
+function pgvector.vector_ne(pgvector.vector, pgvector.vector): EXECUTE
+function pgvector.vector_negative_inner_product(pgvector.vector, pgvector.vector): EXECUTE
+function pgvector.vector_norm(pgvector.vector): EXECUTE
+function pgvector.vector_out(pgvector.vector): EXECUTE
+function pgvector.vector_recv(internal, oid, integer): EXECUTE
+function pgvector.vector_send(pgvector.vector): EXECUTE
+function pgvector.vector_spherical_distance(pgvector.vector, pgvector.vector): EXECUTE
+function pgvector.vector_sub(pgvector.vector, pgvector.vector): EXECUTE
+function pgvector.vector_to_float4(pgvector.vector, integer, boolean): EXECUTE
+function pgvector.vector_to_halfvec(pgvector.vector, integer, boolean): EXECUTE
+function pgvector.vector_to_sparsevec(pgvector.vector, integer, boolean): EXECUTE
+function pgvector.vector_typmod_in(cstring[]): EXECUTE
+schema audit: USAGE
+schema audit_handover: USAGE
+schema chat: USAGE
+schema compliance: USAGE
+schema idempotency: USAGE
+schema identity: USAGE
+schema jobs: USAGE
+schema notify: USAGE
+schema outbox: USAGE
+schema pgvector: USAGE
+schema switches: USAGE
+sequence audit.audit_log_events_seq_seq: USAGE
+sequence jobs.river_job_id_seq: USAGE
+table audit.audit_log_cuts: SELECT
+table audit.audit_log_events: INSERT, SELECT
+table audit.audit_log_retention: SELECT
+table audit.audit_log_uncut: SELECT
+table audit.work_wrote_until: SELECT
+table audit_handover.outbox_entries: DELETE, INSERT, SELECT, UPDATE
+table chat.acknowledgements: DELETE, INSERT, SELECT
+table chat.attachments: DELETE, INSERT, SELECT
+table chat.broadcasts: DELETE, INSERT, SELECT
+table chat.channel_changes: DELETE, INSERT, SELECT
+table chat.channel_groups: DELETE, INSERT, SELECT
+table chat.channel_heads: INSERT, SELECT
+table chat.channel_posters: DELETE, INSERT, SELECT
+table chat.channels: INSERT, SELECT
+table chat.expired_origins: DELETE, INSERT, SELECT
+table chat.hand_removals: DELETE, INSERT, SELECT
+table chat.held_acknowledgements: DELETE, INSERT, SELECT
+table chat.held_answers: DELETE, INSERT, SELECT
+table chat.held_messages: DELETE, INSERT, SELECT
+table chat.held_reactions: DELETE, INSERT, SELECT
+table chat.held_versions: DELETE, INSERT, SELECT
+table chat.interaction_answers: DELETE, INSERT, SELECT
+table chat.interactions: DELETE, INSERT, SELECT
+table chat.member_groups: DELETE, INSERT, SELECT
+table chat.members: DELETE, INSERT, SELECT
+table chat.mentions: DELETE, INSERT, SELECT
+table chat.message_embeddings: SELECT
+table chat.message_search: SELECT
+table chat.message_versions: DELETE, INSERT, SELECT
+table chat.messages: DELETE, INSERT, SELECT
+table chat.pins: DELETE, INSERT, SELECT
+table chat.reactions: DELETE, INSERT, SELECT
+table chat.saved_messages: DELETE, INSERT, SELECT
+table chat.sidebars: DELETE, INSERT, SELECT
+table chat.statuses: DELETE, INSERT, SELECT
+table chat.sync_epoch: SELECT
+table chat.thread_heads: INSERT, SELECT
+table chat.thread_reads: DELETE, INSERT, SELECT
+table chat.user_changes: DELETE, INSERT, SELECT
+table compliance.channel_policies: DELETE, INSERT, SELECT, UPDATE
+table compliance.erasures: DELETE, INSERT, SELECT
+table compliance.policy: INSERT, SELECT, UPDATE
+table idempotency.idempotency_keys: DELETE, INSERT, SELECT, UPDATE
+table idempotency.kept_messages: DELETE, INSERT, SELECT, UPDATE
+table identity.account_notices: DELETE, INSERT, SELECT
+table identity.api_keys: DELETE, INSERT, SELECT
+table identity.demo_accounts: INSERT, SELECT
+table identity.emergency_accounts: DELETE, INSERT, SELECT
+table identity.guests: DELETE, INSERT, SELECT, UPDATE
+table identity.internal_hosts: DELETE, INSERT, SELECT
+table identity.invites: DELETE, INSERT, SELECT, UPDATE
+table identity.managed_accounts: DELETE, INSERT, SELECT, UPDATE
+table identity.oauth_clients: DELETE, INSERT, SELECT, UPDATE
+table identity.oauth_owner_access: DELETE, INSERT, SELECT, UPDATE
+table identity.oauth_refresh_families: DELETE, INSERT, SELECT, UPDATE
+table identity.oauth_requests: DELETE, INSERT, SELECT, UPDATE
+table identity.oauth_tokens: DELETE, INSERT, SELECT
+table identity.passkeys: DELETE, INSERT, SELECT, UPDATE
+table identity.preferences: DELETE, INSERT, SELECT, UPDATE
+table identity.profiles: DELETE, INSERT, SELECT, UPDATE
+table identity.provisioning_accounts: DELETE, INSERT, SELECT
+table identity.sessions: DELETE, INSERT, SELECT, UPDATE
+table identity.sign_on_links: DELETE, INSERT, SELECT
+table identity.sign_on_providers: DELETE, INSERT, SELECT, UPDATE
+table identity.users: INSERT, SELECT
+table identity.workspace: SELECT, UPDATE
+table jobs.river_job: DELETE, INSERT, SELECT, UPDATE
+table jobs.river_leader: DELETE, INSERT, SELECT, UPDATE
+table jobs.river_migration: SELECT
+table jobs.river_queue: DELETE, INSERT, SELECT, UPDATE
+table notify.channel_settings: DELETE, INSERT, SELECT
+table notify.notifications: DELETE, INSERT, SELECT
+table notify.settings: DELETE, INSERT, SELECT
+table outbox.outbox_entries: DELETE, INSERT, SELECT, UPDATE
+table switches.paused_queues: DELETE, INSERT, SELECT
+table switches.switches: INSERT, SELECT, UPDATE

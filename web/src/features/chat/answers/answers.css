@@ -1,0 +1,37 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+.msg-answer-dots::after {
+  display: inline-block;
+  inline-size: 1.5em;
+  content: '…';
+  animation: msg-answer-dots calc(var(--di-duration-slow) * 4) steps(3, end) infinite;
+  overflow: hidden;
+  vertical-align: bottom;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .msg-answer-dots::after {
+    animation: none;
+  }
+}
+
+/* The work of a long run: its current step and time, and every step. */
+.msg-answer-run {
+  display: grid;
+  gap: var(--di-space-4);
+  color: var(--di-text-muted);
+  font-size: var(--di-font-size-200);
+}
+
+.msg-answer-step {
+  margin: 0;
+}
+
+.msg-answer-log ol {
+  margin: var(--di-space-4) 0 0;
+  padding-inline-start: var(--di-space-24);
+  overflow-wrap: anywhere;
+}
+
+.msg-answer-log time {
+  font-variant-numeric: tabular-nums;
+}

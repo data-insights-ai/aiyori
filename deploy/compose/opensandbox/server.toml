@@ -1,0 +1,48 @@
+# An OpenSandbox server on a Compose host (ADR 0010, deploy/OPERATIONS.md):
+# the work role gives it one sandbox at a time, which runs with gVisor on
+# a network of its own (@NETWORK@), internal and without an address of the host, so a sandbox
+# shares it with no other. The server listens only at its address on
+# sandbox-control (@HOST@) and proxies the work role's calls to the
+# sandbox's execd on that network; no port is published. start.sh puts
+# in each server's address and network; sandbox_test.go checks what
+# Aiyori relies on here.
+[server]
+host = "@HOST@"
+port = 8080
+# A sandbox lives for its script's longest time and its setup, 15 and 2
+# minutes at most (internal/modules/assistant), never longer.
+max_sandbox_timeout_seconds = 1020
+
+[log]
+level = "INFO"
+
+[runtime]
+type = "docker"
+execd_image = "opensandbox/execd:release-1.2.1@sha256:6b12d17844ac7167271488302c71934e47f76abb9ddab19ec8529bd1c1c56b23"
+
+[docker]
+network_mode = "@NETWORK@"
+# Docker publishes no port on an internal network; were it to, only on
+# the loopback of the host.
+publish_host = "127.0.0.1"
+no_new_privileges = true
+pids_limit = 256
+
+[proxy]
+# execd at the sandbox's own address, never a host port.
+resolve_internal = true
+
+[secure_runtime]
+type = "gvisor"
+docker_runtime = "runsc"
+
+[storage]
+# No sandbox mounts anything of the host.
+allowed_host_paths = []
+
+[store]
+type = "sqlite"
+path = "/tmp/opensandbox/opensandbox.db"
+
+[ingress]
+mode = "direct"

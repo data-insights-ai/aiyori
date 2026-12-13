@@ -1,0 +1,4 @@
+go test fuzz v1
+[]byte("{\"sub\":{\"x\":1},\"email\":[\"a\"],\"picture\":\"\"}")
+[]byte("{\"picture\":5}")
+string("")

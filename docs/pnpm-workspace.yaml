@@ -1,0 +1,12 @@
+# A release is installed once it is 7 days old (AGENTS.md); as in
+# web/pnpm-workspace.yaml.
+minimumReleaseAge: 10080
+savePrefix: ''
+allowBuilds:
+  esbuild: true
+# VitePress 1.6.4 asks for vite 5, whose 5.4.21 and its esbuild 0.21 have
+# advisories that 6.4.4 and esbuild 0.25 fix (GHSA-587h-7wmj-h5pm,
+# GHSA-rq7h-c2jc-7f22, GHSA-67mh-4wv8-2f99 and others); VitePress builds
+# and serves on vite 6 (make docs).
+overrides:
+  vite: 6.4.6

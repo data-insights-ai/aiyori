@@ -1,0 +1,12 @@
+# What every instance's connection strings share: the cluster's CA and
+# the database certificates (dbcerts.yaml) of the logins named in the
+# string.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: instance-constants
+  annotations: { config.kubernetes.io/local-config: "true" }
+data:
+  sslrootcert: sslrootcert=/run/db-ca/ca.crt
+  sslcert: sslcert=/run/db-certs/tls.crt
+  sslkey: sslkey=/run/db-certs/tls.key

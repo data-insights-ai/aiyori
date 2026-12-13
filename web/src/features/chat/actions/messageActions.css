@@ -1,0 +1,64 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+.msg-swipe svg {
+  inline-size: var(--di-icon-sm);
+  block-size: var(--di-icon-sm);
+}
+
+/* The quote the composer carries, a quote's
+   source above its words, the forward dialog's preview, and a message's
+   action sheet on a phone. */
+
+.composer-quote {
+  display: flex;
+  gap: var(--di-gap-8);
+  align-items: center;
+  padding-inline-start: var(--di-space-12);
+  border-inline-start: 3px solid var(--di-border-strong);
+}
+
+.composer-quote-text {
+  flex: 1;
+  min-inline-size: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--di-text-muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.composer-quote-who {
+  color: var(--di-text);
+  font-weight: var(--di-weight-semibold);
+}
+
+.msg-quote-source {
+  font-size: var(--di-font-size-200);
+}
+
+.forward-preview {
+  max-block-size: calc(var(--di-space-96) * 2);
+  padding: var(--di-space-8) var(--di-space-12);
+  overflow: auto;
+  overscroll-behavior-y: contain;
+  border-inline-start: 3px solid var(--di-border-strong);
+  background: var(--di-bg-subtle);
+}
+
+/* The sheet: the quick reactions in a row, then every action a row of its
+   own, each a finger's target (the design system's on a touch screen). */
+.action-sheet-reactions {
+  display: flex;
+  gap: var(--di-gap-8);
+  padding-block-end: var(--di-space-8);
+}
+
+/* A quick reaction reads at about 28 px in its 44 px cell, a size a thumb
+   aims at, as the phone chat apps show them. */
+.action-sheet-reactions .quick-reaction {
+  font-size: var(--di-font-size-700);
+}
+
+.action-sheet-menu {
+  display: flex;
+  flex-direction: column;
+}

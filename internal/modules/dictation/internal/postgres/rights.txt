@@ -1,0 +1,3 @@
+columns dictation.settings: UPDATE (base_url, mode, model, sealed_key, updated_at, updated_by)
+schema dictation: USAGE
+table dictation.settings: INSERT, SELECT

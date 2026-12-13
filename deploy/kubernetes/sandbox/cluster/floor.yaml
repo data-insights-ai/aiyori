@@ -1,0 +1,22 @@
+# The cluster's floor of every sandbox namespace (admission.yaml, the
+# binding aiyori-sandbox-pods-floor): the RuntimeClass and one container's
+# capacity, in the platform's namespace, which no instance can write. A
+# cluster with gVisor or Kata names its RuntimeClass here
+# (deploy/OPERATIONS.md); empty where it has none (the dev overlay).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: aiyori-platform
+  # Its Jobs (../../platform) run as the workloads do.
+  labels: { pod-security.kubernetes.io/enforce: restricted }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: sandbox-floor
+  namespace: aiyori-platform
+data:
+  runtimeClassName: ""
+  # As sandbox-policy's: one container's most (runs.MaxResources).
+  maxCPU: "4"
+  maxMemory: 8Gi

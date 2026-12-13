@@ -1,0 +1,403 @@
+# The delivery module's part of the contract (internal/modules/delivery,
+# docs/adr/0018-feature-modules.md): web push and the email digest. Its
+# operations answer with the caller's NotificationSettings, of which push
+# and the digest are a part (notify's Delivery port); make generate
+# bundles it into api/openapi.yaml.
+paths:
+  /notifications/delivery:
+    get:
+      operationId: getDeliveryOptions
+      summary: Get whether this server sends web push and mail, and the key a browser subscribes to push with.
+      description: >-
+        While the server sends no web push or no mail, turnOnPush or setDigest
+        is 409.
+      tags: [notifications]
+      x-guests: true
+      x-permission: signed-in
+      responses:
+        "200":
+          description: What the server offers.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryOptions"
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/push:
+    put:
+      operationId: turnOnPush
+      summary: Turn on web push to the caller's subscribed browsers.
+      description: >-
+        A push goes for each notification that alerts, and at the level all
+        for every new message, unless the conversation is muted or do not
+        disturb is on. While a focused tab reported input within the last
+        two minutes (reportActivity), the push waits for the person's push
+        delay (setPushDelay) and goes to all their browsers only if it is
+        still unread then. A push names the conversation and why, never
+        message text, and is encrypted for the browser (RFC 8291).
+      tags: [notifications]
+      x-guests: true
+      x-permission: signed-in
+      responses:
+        "200":
+          description: The settings with push on.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationSettings"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: turnOffPush
+      summary: Turn off web push to the caller.
+      description: >-
+        Their subscriptions stay.
+      tags: [notifications]
+      x-guests: true
+      x-permission: signed-in
+      responses:
+        "200":
+          description: The settings with push off.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationSettings"
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/push/delay:
+    put:
+      operationId: setPushDelay
+      summary: Choose how long a notification may stay unread while the caller uses Aiyori before it is pushed to all their browsers.
+      description: >-
+        immediately pushes at once even while a focused tab is in use;
+        twoMinutes (the default) and fiveMinutes push what is still unread
+        then, to every subscribed browser.
+      tags: [notifications]
+      x-guests: true
+      x-permission: signed-in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PushDelayChange"
+      responses:
+        "200":
+          description: The settings with the new delay.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationSettings"
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/push/test:
+    post:
+      operationId: sendTestPush
+      summary: Send one test push to each of the caller's subscribed browsers now and report how each went.
+      description: >-
+        Goes whether push is on or off and whatever the caller's presence, so
+        a person can check that a device alerts. A browser whose push
+        service no longer knows it is expired and removed. 409 while the
+        server sends no web push; 429 after 5 in a minute, as each is an
+        urgent push to every browser and a push service may throttle the
+        server for many.
+      tags: [notifications]
+      x-guests: true
+      x-permission: signed-in
+      responses:
+        "200":
+          description: One result per browser, newest renewal first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PushTestResult"
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/push-subscriptions:
+    get:
+      operationId: listPushSubscriptions
+      summary: List the browsers that receive the caller's web push.
+      tags: [notifications]
+      x-guests: true
+      x-permission: signed-in
+      responses:
+        "200":
+          description: The subscriptions, newest renewal first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PushSubscriptionList"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createPushSubscription
+      summary: Add a browser's push subscription, or renew it when its endpoint is known.
+      description: >-
+        A person keeps up to 10; an eleventh replaces the one renewed longest
+        ago. A subscription not renewed for 90 days is deleted.
+        409 when another account holds the endpoint: it stays theirs, and
+        the browser subscribes afresh for a new one.
+      tags: [notifications]
+      x-guests: true
+      x-permission: signed-in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PushSubscriptionCreate"
+      responses:
+        "200":
+          description: The subscription as stored.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PushSubscription"
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/push-subscriptions/{subscriptionId}:
+    parameters:
+      - name: subscriptionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    delete:
+      operationId: deletePushSubscription
+      summary: Remove one of the caller's push subscriptions.
+      tags: [notifications]
+      x-guests: true
+      x-permission: owner
+      responses:
+        "204":
+          description: Removed.
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/digest:
+    put:
+      operationId: setDigest
+      summary: Turn on the daily email digest at an hour of the caller's time zone, or change the hour.
+      description: >-
+        The digest goes to the account's address once it is confirmed; until
+        then this sends a confirmation link, at most every 10 minutes. 409
+        when the server sends no mail or the account has no address.
+      tags: [notifications]
+      x-guests: true
+      x-permission: signed-in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DigestRequest"
+      responses:
+        "200":
+          description: The settings with the digest on.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationSettings"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: endDigest
+      summary: Turn the email digest off.
+      tags: [notifications]
+      x-guests: true
+      x-permission: signed-in
+      responses:
+        "200":
+          description: The settings with the digest off.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationSettings"
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/digest/confirm:
+    post:
+      operationId: confirmDigest
+      summary: Confirm the caller's address with the token from the confirmation mail.
+      description: The token is valid for 24 hours and only for the address it was sent to; 422 otherwise.
+      tags: [notifications]
+      x-guests: true
+      x-permission: signed-in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DigestConfirmation"
+      responses:
+        "200":
+          description: The settings with the address confirmed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationSettings"
+        default:
+          $ref: "#/components/responses/Problem"
+components:
+  schemas:
+    DigestRequest:
+      type: object
+      additionalProperties: false
+      description: The daily digest's hour, the missed mail's interval, or both; at least one (422 otherwise). What is absent is off.
+      properties:
+        hour:
+          type: integer
+          minimum: 0
+          maximum: 23
+          description: >-
+            The hour in the caller's time zone. The digest lists unread
+            conversations and notifications (as getInbox), never message text;
+            during do not disturb it goes once that ends, later that day, and
+            with nothing unread it does not go.
+        missed:
+          $ref: "#/components/schemas/MissedMail"
+    DigestConfirmation:
+      type: object
+      additionalProperties: false
+      required: [token]
+      properties:
+        token:
+          type: string
+          maxLength: 64
+    DeliveryOptions:
+      type: object
+      additionalProperties: false
+      required: [push, mail]
+      properties:
+        push:
+          type: boolean
+          description: The server sends web push.
+        publicKey:
+          type: string
+          description: The VAPID application server key, base64url without padding, for PushManager.subscribe; absent without push.
+        mail:
+          type: boolean
+          description: The server sends mail, so the digest can be turned on.
+    PushSubscription:
+      type: object
+      additionalProperties: false
+      required: [id, endpoint, createdAt, renewedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        endpoint:
+          type: string
+          description: The browser's push service URL; the browser compares it with its own.
+        createdAt:
+          type: string
+          format: date-time
+        renewedAt:
+          type: string
+          format: date-time
+    PushSubscriptionList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PushSubscription"
+        nextCursor:
+          type: string
+          description: Absent after the last page.
+    PushDelayChange:
+      type: object
+      additionalProperties: false
+      required: [delay]
+      properties:
+        delay:
+          $ref: "#/components/schemas/PushDelay"
+    PushTestResult:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/PushTestDevice"
+    PushTestDevice:
+      type: object
+      additionalProperties: false
+      required: [subscriptionId, status]
+      properties:
+        subscriptionId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [ok, failed, expired]
+          description: ok when its push service took the push; failed when it refused it for now; expired when it no longer knows the browser, which is then removed.
+    PushSubscriptionCreate:
+      type: object
+      additionalProperties: false
+      required: [endpoint, keys]
+      description: What PushSubscription.toJSON() gives in the browser, without expirationTime.
+      properties:
+        endpoint:
+          type: string
+          maxLength: 2048
+          description: >-
+            An https URL of the browser's push service on port 443, stored
+            without the port; pushes reach it only at a public address.
+        keys:
+          type: object
+          additionalProperties: false
+          required: [p256dh, auth]
+          properties:
+            p256dh:
+              type: string
+              maxLength: 100
+              description: The browser's P-256 public key, base64url.
+            auth:
+              type: string
+              maxLength: 40
+              description: The browser's authentication secret, base64url.
+    ExportedPushSubscription:
+      type: object
+      additionalProperties: false
+      required: [endpoint, createdAt, renewedAt]
+      properties:
+        endpoint:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        renewedAt:
+          type: string
+          format: date-time
+    ExportedDeliveryChoice:
+      type: object
+      additionalProperties: false
+      required: [push, digestConfirmed]
+      properties:
+        push:
+          type: boolean
+        digestHour:
+          type: integer
+          description: The hour the digest goes at; absent when off.
+        digestConfirmed:
+          type: boolean
+          description: The account's address was confirmed for the digest (the address itself is in account).
+        missed:
+          $ref: "#/components/schemas/MissedMail"
+x-personal-data:
+  deliveryChoice:
+    type: array
+    maxItems: 1
+    description: The person's choice of web push and the email digest, one item.
+    items:
+      $ref: "#/components/schemas/ExportedDeliveryChoice"
+  pushSubscriptions:
+    type: array
+    description: The browsers that receive the person's web push, without their keys.
+    items:
+      $ref: "#/components/schemas/ExportedPushSubscription"

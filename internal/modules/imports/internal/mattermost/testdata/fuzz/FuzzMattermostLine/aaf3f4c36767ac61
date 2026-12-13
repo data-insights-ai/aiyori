@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"type\":\"post\",\"post\":{\"team\":\"a\",\"channel\":\"b\",\"user\":\"c\",\"message\":\"hi\",\"create_at\":250}}")

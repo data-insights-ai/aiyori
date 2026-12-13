@@ -1,0 +1,63 @@
+# The certificates the instance's workloads log in to the shared cluster
+# with (ADR 0034), from the platform's ClusterIssuer aiyori-db, whose key
+# no instance's namespace holds. The cluster trusts that CA alone for its
+# clients, never an instance's own: a key that leaks from one namespace
+# signs nothing the cluster accepts. The platform's approval policy lets a
+# namespace aiyori-<instance> have only its own organization signed
+# (deploy/OPERATIONS.md, Many instances on one platform), which the
+# cluster maps to the instance's logins.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: db-api
+spec:
+  secretName: db-certs-api
+  commonName: api
+  subject: { organizations: [INSTANCE] }
+  usages: [digital signature, client auth]
+  duration: 720h
+  renewBefore: 240h
+  privateKey: { algorithm: ECDSA, size: 256, rotationPolicy: Always }
+  issuerRef: { name: aiyori-db, kind: ClusterIssuer }
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: db-work
+spec:
+  secretName: db-certs-work
+  commonName: work
+  subject: { organizations: [INSTANCE] }
+  usages: [digital signature, client auth]
+  duration: 720h
+  renewBefore: 240h
+  privateKey: { algorithm: ECDSA, size: 256, rotationPolicy: Always }
+  issuerRef: { name: aiyori-db, kind: ClusterIssuer }
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: db-migrate
+spec:
+  secretName: db-certs-migrate
+  commonName: migrate
+  subject: { organizations: [INSTANCE] }
+  usages: [digital signature, client auth]
+  duration: 720h
+  renewBefore: 240h
+  privateKey: { algorithm: ECDSA, size: 256, rotationPolicy: Always }
+  issuerRef: { name: aiyori-db, kind: ClusterIssuer }
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: db-audit-retention
+spec:
+  secretName: db-certs-audit-retention
+  commonName: audit-retention
+  subject: { organizations: [INSTANCE] }
+  usages: [digital signature, client auth]
+  duration: 720h
+  renewBefore: 240h
+  privateKey: { algorithm: ECDSA, size: 256, rotationPolicy: Always }
+  issuerRef: { name: aiyori-db, kind: ClusterIssuer }

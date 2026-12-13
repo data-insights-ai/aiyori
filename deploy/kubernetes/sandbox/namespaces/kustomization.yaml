@@ -1,0 +1,13 @@
+# One instance's sandbox namespaces (ADR 0021, ADR 0034): offline and
+# internet sandboxes, OpenSandbox's controller that makes their pods, the
+# Roles of the instance's servers and the controller, the admission
+# policies' values, quota and network policies.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespaces.yaml
+  - rbac.yaml
+  - controller.yaml
+  - policy.yaml
+  - quota.yaml
+  - networkpolicies.yaml

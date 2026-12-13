@@ -1,0 +1,92 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package people_test
+
+import (
+	"context"
+	"encoding/base64"
+	"errors"
+	"slices"
+	"strings"
+	"testing"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/identity/people"
+)
+
+// userNames pages through the accounts q asks for, two at a time.
+func userNames(t *testing.T, h *harness, ctx context.Context, q people.UserQuery) []string {
+	t.Helper()
+	var out []string
+	q.Limit = 2
+	for range 10 {
+		page, err := h.People.Users(ctx, q)
+		if err != nil {
+			t.Fatalf("users %+v: %v", q, err)
+		}
+		for _, u := range page.Items {
+			out = append(out, u.DisplayName)
+		}
+		if page.Next == "" {
+			return out
+		}
+		q.Cursor = page.Next
+	}
+	t.Fatalf("more than 10 pages for %+v", q)
+	return nil
+}
+
+func (h *harness) account(kind identity.Kind, name, email string) identity.User {
+	h.T.Helper()
+	u := identity.User{ID: uuid.NewV7(), Kind: kind, DisplayName: name, Email: email, Role: identity.RoleMember, CreatedAt: h.Now}
+	if err := h.Store.InsertUser(context.Background(), u); err != nil {
+		h.T.Fatal(err)
+	}
+	return u
+}
+
+func TestUsersSearchedSortedAndPaged(t *testing.T) {
+	h := newHarness(t)
+	admin := h.As(h.Admin().Token)
+	h.account(identity.KindPerson, "Carla Reyes", "carla@example.org")
+	h.account(identity.KindPerson, "Bob", "bob@example.org")
+	h.account(identity.KindPerson, "Devika Rao", "dev@ops.example.org")
+	h.account(identity.KindService, "Deploy bot", "")
+
+	all := userNames(t, h, admin, people.UserQuery{})
+	if !slices.IsSorted(all) || len(all) != 5 {
+		t.Errorf("all accounts: %v, want 5 by name", all)
+	}
+	for q, want := range map[people.UserQuery][]string{
+		{Text: " RE "}:                          {"Carla Reyes"},
+		{Text: "ops.example"}:                   {"Devika Rao"},
+		{Text: "de"}:                            {"Deploy bot", "Devika Rao"},
+		{Kind: identity.KindService}:            {"Deploy bot"},
+		{Text: "%"}:                             nil,
+		{Text: "de", Kind: identity.KindPerson}: {"Devika Rao"},
+	} {
+		if got := userNames(t, h, admin, q); !slices.Equal(got, want) {
+			t.Errorf("%+v: %v, want %v", q, got, want)
+		}
+	}
+}
+
+// A cursor carries a key and names no account, so an account's id is no
+// cursor; a malformed one, a wrong kind, a long text or text PostgreSQL
+// refuses (not UTF-8, NUL) is refused.
+func TestUsersRefuseABadQuery(t *testing.T) {
+	h := newHarness(t)
+	admin := h.As(h.Admin().Token)
+	bob := h.account(identity.KindPerson, "Bob", "bob@example.org")
+	for _, q := range []people.UserQuery{
+		{Cursor: bob.ID.String()}, {Cursor: "!!"}, {Cursor: "c2hvcnQ"},
+		{Kind: "robot"}, {Text: strings.Repeat("a", 101)}, {Text: "bo\xffb"}, {Text: "bo\x00b"},
+		{Cursor: base64.RawURLEncoding.EncodeToString([]byte(bob.ID.String() + "Bo\xffb"))},
+		{Cursor: base64.RawURLEncoding.EncodeToString([]byte(bob.ID.String() + "Bo\x00b"))},
+	} {
+		if _, err := h.People.Users(admin, q); !errors.Is(err, identity.ErrInvalidInput) {
+			t.Errorf("%+v: %v, want identity.ErrInvalidInput", q, err)
+		}
+	}
+}

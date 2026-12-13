@@ -1,0 +1,36 @@
+# Versions pinned inside strings, scripts and URLs, where Dependabot does
+# not see them (.github/dependabot.yml sees Dockerfiles' FROM, Compose's
+# image: lines, Go, npm and the actions). Each entry names the pin as it
+# is written, every file that holds it, and the day someone last checked
+# it against its upstream's releases. internal/checks keeps the list true
+# to the files; the release's verify job stops on an entry not reviewed
+# for 90 days: check upstream, update the pin in every file or keep it,
+# and set reviewed to today.
+pins:
+  - pin: opensandbox/execd:release-1.2.1@sha256:6b12d17844ac7167271488302c71934e47f76abb9ddab19ec8529bd1c1c56b23
+    files: [deploy/compose/compose.yaml, deploy/compose/opensandbox/server.toml, deploy/kubernetes/base/opensandbox/server.toml, deploy/kubernetes/sandbox/namespaces/policy.yaml]
+    reviewed: 2026-12-10
+  - pin: python:3.13.17-slim-trixie@sha256:d98cc29d3266e535dd9da1099688d9cb3ca4753813571e071763d17725460962
+    files: [deploy/compose/compose.yaml, deploy/kubernetes/sandbox-smoke.sh, deploy/kubernetes/sandbox/namespaces/policy.yaml, internal/modules/assistant/wire/sandbox.go]
+    reviewed: 2026-12-10
+  - pin: mcr.microsoft.com/playwright/mcp:v0.0.86@sha256:2dfc17e08e8db54678ec965ce9ffb4100be0aa68135774d761bac9035ceb6668
+    files: [deploy/compose/compose.yaml, deploy/kubernetes/sandbox/namespaces/policy.yaml, internal/modules/assistant/wire/sandbox.go]
+    reviewed: 2026-12-10
+  - pin: opensandbox/controller:release-1.2.1@sha256:cf44111b69920f711a245f8a7dea6be1709e2a135d0aa8be151978571e1b915f
+    files: [deploy/kubernetes/sandbox/namespaces/controller.yaml]
+    reviewed: 2026-12-10
+  - pin: PGVECTOR=0.8.7
+    files: [deploy/postgres/Dockerfile]
+    reviewed: 2026-12-10
+  - pin: AGE=v1.4.0
+    files: [deploy/postgres/Dockerfile]
+    reviewed: 2026-12-11
+  - pin: tonistiigi/binfmt:qemu-v10.2.3@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0
+    files: [.github/workflows/release-image.yml]
+    reviewed: 2026-12-11
+  - pin: cert-manager/releases/download/v1.21.3/cert-manager.yaml
+    files: [Makefile]
+    reviewed: 2026-12-10
+  - pin: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+    files: [deploy/kubernetes/overlays/dev/kind-config.yaml]
+    reviewed: 2026-12-10

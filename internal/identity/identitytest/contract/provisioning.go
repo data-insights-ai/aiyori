@@ -1,0 +1,223 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package contract
+
+import (
+	"errors"
+	"slices"
+	"testing"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/identity/provisioning"
+)
+
+// provisioningCases are what a provisioning.Store holds of provisioning
+// connections and the accounts a provider manages.
+var provisioningCases = cases{
+	{"a provider has one connection, listed by its name, that records its syncs", connections},
+	{"a provider manages an account under one external id, changed and removed", managedAccounts},
+	{"a provider's accounts are paged by creation and filtered by address or id", managedPages},
+	{"an address changes unless another account has it", userEmail},
+	{"removing a provider or erasing an account takes its marks and connection", provisioningRemovals},
+}
+
+// serviceAccount stores a service account named name.
+func serviceAccount(t *testing.T, s Store, name string, minute int) identity.User {
+	t.Helper()
+	return insert(t, s, identity.User{
+		ID: uuid.NewV7(), Kind: identity.KindService, DisplayName: name, Role: identity.RoleMember, Handle: handle(), CreatedAt: at(minute),
+	})
+}
+
+// connect stores p's provisioning connection with a new service account.
+func connect(t *testing.T, s Store, providerID uuid.UUID, minute int) identity.ProvisioningAccount {
+	t.Helper()
+	a := identity.ProvisioningAccount{AccountID: serviceAccount(t, s, "SCIM", minute).ID, ProviderID: providerID, CreatedAt: at(minute)}
+	if err := s.InsertProvisioningAccount(t.Context(), a); err != nil {
+		t.Fatal(err)
+	}
+	return a
+}
+
+// manage marks u as managed by providerID under external.
+func manage(t *testing.T, s Store, u identity.User, providerID uuid.UUID, external string, minute int) identity.Managed {
+	t.Helper()
+	m := identity.Managed{UserID: u.ID, ProviderID: providerID, ExternalID: external, CreatedAt: at(minute), UpdatedAt: at(minute)}
+	if err := s.InsertManagedAccount(t.Context(), m); err != nil {
+		t.Fatal(err)
+	}
+	return m
+}
+
+func connections(t *testing.T, s Store) {
+	ctx := t.Context()
+	zitadel, okta := oidc(t, s, "Zitadel", "https://id.example", "aiyori"), oidc(t, s, "Okta", "https://okta.example", "aiyori")
+	z, o := connect(t, s, zitadel.ID, 1), connect(t, s, okta.ID, 2)
+	err := s.InsertProvisioningAccount(ctx, identity.ProvisioningAccount{AccountID: serviceAccount(t, s, "Again", 3).ID, ProviderID: zitadel.ID, CreatedAt: at(3)})
+	if !errors.Is(err, identity.ErrConflict) {
+		t.Errorf("a second connection: %v, want ErrConflict", err)
+	}
+	all := must(s.ProvisioningAccounts(ctx))(t)
+	if len(all) != 2 || all[0].AccountID != o.AccountID || all[0].ProviderName != "Okta" || all[1].AccountID != z.AccountID || !all[1].CreatedAt.Equal(at(1)) {
+		t.Errorf("connections %+v, want by provider name", all)
+	}
+	if got := must(s.ProvisioningAccountsOfProvider(ctx, zitadel.ID))(t); !slices.Equal(got, []uuid.UUID{z.AccountID}) {
+		t.Errorf("zitadel's %v", got)
+	}
+	failure := "PATCH /Users: 400"
+	for _, sync := range []struct {
+		minute  int
+		failure *string
+	}{{4, nil}, {5, &failure}, {6, nil}} {
+		if err := s.RecordProvisioningSync(ctx, z.AccountID, at(sync.minute), sync.failure); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := must(s.ProvisioningAccountOf(ctx, z.AccountID))(t)
+	if got.ProviderID != zitadel.ID || got.ProviderName != "Zitadel" || got.LastSyncAt == nil || !got.LastSyncAt.Equal(at(6)) ||
+		got.LastErrorAt == nil || !got.LastErrorAt.Equal(at(5)) || got.LastError != failure {
+		t.Errorf("after three syncs %+v", got)
+	}
+	if err := s.DeleteProvisioningAccount(ctx, z.AccountID); err != nil {
+		t.Fatal(err)
+	}
+	_, err = s.ProvisioningAccountOf(ctx, z.AccountID)
+	notFound(t, "a deleted connection", err)
+	notFound(t, "a deleted connection deleted again", s.DeleteProvisioningAccount(ctx, z.AccountID))
+}
+
+func managedAccounts(t *testing.T, s Store) {
+	ctx := t.Context()
+	p := oidc(t, s, "Okta", "https://okta.example", "aiyori")
+	dana, eli, fay := person(t, s, "Dana", 1), person(t, s, "Eli", 2), person(t, s, "Fay", 3)
+	m := manage(t, s, dana, p.ID, "00u1", 4)
+	manage(t, s, eli, p.ID, "00u2", 5)
+	err := s.InsertManagedAccount(ctx, identity.Managed{UserID: fay.ID, ProviderID: p.ID, ExternalID: "00u1", CreatedAt: at(6), UpdatedAt: at(6)})
+	if !errors.Is(err, identity.ErrConflict) {
+		t.Errorf("an external id twice: %v, want ErrConflict", err)
+	}
+	if got := must(s.ManagedAccount(ctx, dana.ID))(t); got.ProviderID != p.ID || got.ExternalID != "00u1" || got.DisabledByProvider || got.TitleManaged ||
+		got.RemovedAt != nil || !got.CreatedAt.Equal(at(4)) || !got.UpdatedAt.Equal(at(4)) {
+		t.Errorf("read back %+v, want %+v", got, m)
+	}
+	_, err = s.ManagedAccount(ctx, fay.ID)
+	notFound(t, "an unmanaged account", err)
+	m.ExternalID, m.DisabledByProvider, m.TitleManaged, m.RemovedAt, m.UpdatedAt = "00u9", true, true, new(at(7)), at(7)
+	if err := s.UpdateManagedAccount(ctx, m); err != nil {
+		t.Fatal(err)
+	}
+	got := must(s.ManagedAccount(ctx, dana.ID))(t)
+	if got.ExternalID != "00u9" || !got.DisabledByProvider || !got.TitleManaged ||
+		got.RemovedAt == nil || !got.RemovedAt.Equal(at(7)) || !got.UpdatedAt.Equal(at(7)) {
+		t.Errorf("changed %+v", got)
+	}
+	if err := s.ClearDisabledByProvider(ctx, dana.ID); err != nil || must(s.ManagedAccount(ctx, dana.ID))(t).DisabledByProvider {
+		t.Errorf("not cleared: %v", err)
+	}
+	if got := must(s.ManagedOf(ctx, p.ID, []uuid.UUID{dana.ID, eli.ID, fay.ID}))(t); !slices.Equal(got, []uuid.UUID{eli.ID}) {
+		t.Errorf("managed of %v, want eli's alone (dana's removed)", got)
+	}
+	managers := must(s.Managers(ctx, []uuid.UUID{dana.ID, eli.ID, fay.ID}))(t)
+	if len(managers) != 1 || managers[eli.ID] != (identity.Manager{Provider: "Okta"}) {
+		t.Errorf("managers %+v", managers)
+	}
+	if err := s.DeleteManagedAccount(ctx, dana.ID); err != nil {
+		t.Fatal(err)
+	}
+	_, err = s.ManagedAccount(ctx, dana.ID)
+	notFound(t, "a released account", err)
+}
+
+func managedPages(t *testing.T, s Store) {
+	ctx := t.Context()
+	p, other := oidc(t, s, "Okta", "https://okta.example", "aiyori"), oidc(t, s, "ID", "https://id.example", "aiyori")
+	var want []uuid.UUID
+	for i, name := range []string{"Cy", "Ada", "Bob", "Dan"} {
+		u := person(t, s, name, i)
+		m := manage(t, s, u, p.ID, "ext-"+name, 10-i)
+		want = append([]uuid.UUID{m.UserID}, want...)
+	}
+	removed := manage(t, s, person(t, s, "Rex", 5), p.ID, "ext-Rex", 0)
+	removed.RemovedAt = new(at(1))
+	if err := s.UpdateManagedAccount(ctx, removed); err != nil {
+		t.Fatal(err)
+	}
+	manage(t, s, person(t, s, "Oz", 6), other.ID, "ext-Oz", 0)
+	userIDs := func(ms []identity.Managed) []uuid.UUID {
+		out := []uuid.UUID{}
+		for _, m := range ms {
+			out = append(out, m.UserID)
+		}
+		return out
+	}
+	page, total := must2(s.ManagedAccounts(ctx, p.ID, provisioning.UserQuery{Offset: 1, Limit: 2}))(t)
+	if total != 4 || !slices.Equal(userIDs(page), want[1:3]) {
+		t.Errorf("page %v of %d, want %v of 4", userIDs(page), total, want[1:3])
+	}
+	page, total = must2(s.ManagedAccounts(ctx, p.ID, provisioning.UserQuery{Email: "bob@example.org", Limit: 10}))(t)
+	if total != 1 || len(page) != 1 || page[0].ExternalID != "ext-Bob" {
+		t.Errorf("by address %+v of %d", page, total)
+	}
+	page, total = must2(s.ManagedAccounts(ctx, p.ID, provisioning.UserQuery{ExternalID: "ext-Cy", Limit: 10}))(t)
+	if total != 1 || len(page) != 1 || page[0].ExternalID != "ext-Cy" {
+		t.Errorf("by external id %+v of %d", page, total)
+	}
+}
+
+func userEmail(t *testing.T, s Store) {
+	ctx := t.Context()
+	ada, bob := person(t, s, "Ada", 1), person(t, s, "Bob", 2)
+	if err := s.SetUserEmail(ctx, ada.ID, bob.Email); !errors.Is(err, identity.ErrConflict) {
+		t.Errorf("another's address: %v, want ErrConflict", err)
+	}
+	if confirmed := must(s.EmailConfirmed(ctx, ada.ID))(t); confirmed {
+		t.Error("an address nobody confirmed counts as confirmed")
+	}
+	if err := s.ConfirmEmail(ctx, ada.ID, "ada.old@example.org", at(3)); err != nil {
+		t.Fatal(err)
+	}
+	if confirmed := must(s.EmailConfirmed(ctx, ada.ID))(t); confirmed {
+		t.Error("a link to an address the account no longer has confirmed its address")
+	}
+	if err := s.ConfirmEmail(ctx, ada.ID, ada.Email, at(3)); err != nil {
+		t.Fatal(err)
+	}
+	if confirmed := must(s.EmailConfirmed(ctx, ada.ID))(t); !confirmed {
+		t.Error("a confirmed address is not")
+	}
+	if err := s.SetUserEmail(ctx, ada.ID, "ada.l@example.org"); err != nil {
+		t.Fatal(err)
+	}
+	if confirmed := must(s.EmailConfirmed(ctx, ada.ID))(t); confirmed {
+		t.Error("an address a provider changed is still confirmed")
+	}
+	if got := must(s.UserByEmail(ctx, "ada.l@example.org"))(t); got.ID != ada.ID {
+		t.Errorf("by the new address %v", got.ID)
+	}
+	_, err := s.UserByEmail(ctx, ada.Email)
+	notFound(t, "the old address", err)
+}
+
+func provisioningRemovals(t *testing.T, s Store) {
+	ctx := t.Context()
+	p, other := oidc(t, s, "Okta", "https://okta.example", "aiyori"), oidc(t, s, "ID", "https://id.example", "aiyori")
+	dana, eli := person(t, s, "Dana", 1), person(t, s, "Eli", 2)
+	manage(t, s, dana, p.ID, "00u1", 3)
+	manage(t, s, eli, other.ID, "00u2", 3)
+	connect(t, s, p.ID, 4)
+	kept := connect(t, s, other.ID, 4)
+	if err := s.DeleteSignOnProvider(ctx, p.ID); err != nil {
+		t.Fatal(err)
+	}
+	_, err := s.ManagedAccount(ctx, dana.ID)
+	notFound(t, "a mark of a deleted provider", err)
+	if all := must(s.ProvisioningAccounts(ctx))(t); len(all) != 1 || all[0].AccountID != kept.AccountID {
+		t.Errorf("connections %+v, want the other provider's", all)
+	}
+	if _, err := s.EraseUser(ctx, eli.ID, at(5)); err != nil {
+		t.Fatal(err)
+	}
+	_, err = s.ManagedAccount(ctx, eli.ID)
+	notFound(t, "the mark of an erased account", err)
+}

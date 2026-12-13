@@ -1,0 +1,3 @@
+go test fuzz v1
+[]byte("{\"schemas\":[\"urn:ietf:params:scim:schemas:core:2.0:User\",\"urn:ietf:params:scim:schemas:extension:enterprise:2.0:User\"],\"externalId\":\"6f9f4d2b-55a8-4d7e-9c55-3f2d8a0b1c11\",\"userName\":\"eva@contoso.example\",\"active\":true,\"displayName\":\"Eva Example\",\"title\":\"Engineer\",\"emails\":[{\"primary\":true,\"type\":\"work\",\"value\":\"eva@contoso.example\"}],\"name\":{\"formatted\":\"Eva Example\",\"familyName\":\"Example\",\"givenName\":\"Eva\"},\"urn:ietf:params:scim:schemas:extension:enterprise:2.0:User\":{\"department\":\"R&D\",\"manager\":{\"value\":\"1b2c\"}}}")
+string("userName eq \"eva@contoso.example\"")

@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+# Backs up a Compose host into a new directory: the database as a
+# pg_dump archive, the attachments volume (ciphertext) as a tar archive,
+# the host's secrets (.state/secrets) as a tar archive, all encrypted
+# with age to the operator's public keys, and a manifest with their
+# checksums and the migration versions the dump holds. Each backup so
+# carries the keys its own data was sealed with; only the age identity
+# is kept apart (deploy/OPERATIONS.md, Backup and restore, ADR 0036).
+# restore-test.sh checks it.
+#
+#   deploy/compose/backup.sh /var/backups/aiyori/$(date +%F)
+#
+# The public keys are the age recipients file BACKUP_RECIPIENTS, by
+# default .state/backup-recipients.txt. Without one it refuses, unless
+# BACKUP_UNENCRYPTED=yes: then the dump and the archive lie in plaintext,
+# a copy off the host carries every message and account, and the secrets
+# are left out, never written in plaintext.
+set -euo pipefail
+
+out=${1:-}
+case "$out" in
+	"" | /) echo "usage: backup.sh <new directory>" >&2; exit 1 ;;
+esac
+if [ -e "$out" ]; then
+	echo "backup.sh: $out exists; a backup goes into a new directory" >&2
+	exit 1
+fi
+here=$(cd "$(dirname "$0")" && pwd)
+state=${AIYORI_STATE:-$here/.state}
+recipients=${BACKUP_RECIPIENTS:-$state/backup-recipients.txt}
+if [ "${BACKUP_UNENCRYPTED:-}" = yes ]; then
+	echo "backup.sh: BACKUP_UNENCRYPTED=yes: the backup is not encrypted" >&2
+	echo "backup.sh: BACKUP_UNENCRYPTED=yes: the secrets are left out of it; keep a copy of $state/secrets apart" >&2
+	sealed=""
+	seal() { cat; }
+elif [ -s "$recipients" ]; then
+	sealed=.age
+	seal() { age --encrypt --recipients-file "$recipients"; }
+else
+	echo "backup.sh: no age recipients in $recipients: write the operator's public key there (deploy/OPERATIONS.md, Backup and restore)" >&2
+	exit 1
+fi
+if [ -n "$sealed" ] && [ ! -d "$state/secrets" ]; then
+	echo "backup.sh: no secrets in $state/secrets: this host has never started" >&2
+	exit 1
+fi
+# Only regular files directly in a real directory, as secrets.sh makes
+# them: a restore refuses anything else (backup_secrets_check).
+if [ -n "$sealed" ] && { [ -L "$state/secrets" ] || [ -n "$(find "$state/secrets" -mindepth 1 ! -type f)" ]; }; then
+	echo "backup.sh: $state/secrets holds more than regular files; a restore would refuse them" >&2
+	exit 1
+fi
+# shellcheck source=compose.sh
+. "$here/compose.sh"
+psql_ops() { compose exec -T postgres psql -U postgres -d aiyori -v ON_ERROR_STOP=1 -Atq "$@"; }
+
+umask 077
+mkdir -p "$out"
+
+# The highest applied migration of every set, from the goose version
+# tables in public (internal/app/migrations) and River's own.
+versions() {
+	psql_ops <<'SQL'
+SELECT format('SELECT %L || '' '' || coalesce(max(version_id), 0) FROM public.%I WHERE is_applied', tablename, tablename)
+FROM pg_tables WHERE schemaname = 'public' AND tablename LIKE '%\_migrations' ORDER BY tablename
+\gexec
+SELECT 'jobs.river_migration ' || coalesce(max(version), 0) FROM jobs.river_migration;
+SQL
+}
+
+before=$(versions)
+# One consistent snapshot of the whole database; the archive keeps owners
+# and grants, which the logins of init.sql need on the restored host. It
+# leaves out pgvector's schema and extension: init.sql creates them as
+# superuser before the restore, which would fail on them otherwise.
+compose exec -T postgres pg_dump -U postgres -d aiyori --format=custom --exclude-schema=pgvector | seal >"$out/database.dump$sealed"
+after=$(versions)
+if [ "$before" != "$after" ]; then
+	echo "backup.sh: a migration ran during the backup; run it again" >&2
+	exit 1
+fi
+printf '%s\n' "$after" >"$out/versions.txt"
+
+# The files after the database: a row of the dump whose file was purged in
+# between answers 404 after a restore, a file without a row is never served.
+# Hosts with STORAGE=s3 have no volume; the bucket's versioning backs them up.
+# No log driver: the archive goes to stdout, which Docker's json-file log
+# would otherwise keep a second, several times larger copy of on the disk.
+if docker volume inspect aiyori_attachments >/dev/null 2>&1; then
+	image=$(compose config | compose_image postgres)
+	docker run --rm --log-driver none --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
+		--user 65532:65532 -v aiyori_attachments:/a:ro "$image" \
+		tar -C /a -czf - . | seal >"$out/attachments.tar.gz$sealed"
+fi
+
+# The secrets last: a key rotated during the backup is then in it as the
+# current key, with the one before among the older keys, so both the
+# values sealed before and after open. tar writes only into age, so no
+# plaintext copy lands on the disk; a plaintext backup leaves them out.
+if [ -n "$sealed" ]; then
+	tar -C "$state" -czf - secrets | seal >"$out/secrets.tar.gz$sealed"
+fi
+
+# Over what lies on the disk, the ciphertext: a copy is checked without
+# the identity.
+sums=$(cd "$out" && sha256sum -- *)
+printf "%s\n" "$sums" >"$out/SHA256SUMS"
+echo "backup.sh: $out"

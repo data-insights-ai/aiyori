@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"type\":\"direct_post\",\"direct_post\":{\"channel_members\":[\"alice\",\"bob\"],\"user\":\"bob\",\"message\":\"Lunch?\",\"create_at\":1700000600000,")

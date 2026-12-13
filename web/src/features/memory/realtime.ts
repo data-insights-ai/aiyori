@@ -1,0 +1,19 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+import type { QueryKey } from '@tanstack/react-query';
+
+import type { RealtimeEvent } from '../../realtime/contract';
+import { memoryKeys } from './queries';
+
+/** A channel's record, on the channel's topic; the person's notes for an
+ * assistant, on their own. Undefined for other events. */
+export function memoryEventKeys(event: RealtimeEvent): QueryKey[] | undefined {
+  // Changed, or left: its entries are no longer heard of.
+  if (
+    (event.type === 'channel-entries.changed' || event.type === 'channel.stale') &&
+    event.channelId
+  )
+    return [memoryKeys.entries(event.channelId)];
+  if (event.type === 'assistant-notes.changed')
+    return [event.assistantId ? memoryKeys.notes(event.assistantId) : memoryKeys.allNotes];
+  return undefined;
+}

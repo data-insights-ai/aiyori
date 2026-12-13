@@ -1,0 +1,292 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package compliance_test
+
+import (
+	"context"
+	"errors"
+	"iter"
+	"slices"
+	"testing"
+	"time"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/audit"
+	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/records"
+	"github.com/data-insights-ai/aiyori/internal/compliance"
+	"github.com/data-insights-ai/aiyori/internal/compliance/compliancetest"
+	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/module"
+)
+
+type harness struct {
+	store   *compliancetest.Store
+	modules *compliancetest.Modules
+	// acting and data are two modules' parts, one of each stage.
+	acting, data *compliancetest.Part
+	service      *compliance.Service
+	now          time.Time
+}
+
+func newHarness(t *testing.T, hold compliance.Hold) *harness {
+	t.Helper()
+	h := &harness{
+		store: compliancetest.NewStore(), modules: &compliancetest.Modules{Channels: map[uuid.UUID]chat.ChannelView{}},
+		now: time.Date(2026, 11, 27, 9, 0, 0, 0, time.UTC),
+	}
+	h.acting = &compliancetest.Part{Name: "acting", Stage: module.StageActing, M: h.modules, Field: "acting", Items: []any{1}}
+	h.data = &compliancetest.Part{Name: "data", M: h.modules, Kept: []byte(`["kept"]`), Field: "data", Items: []any{2}}
+	deps := h.modules.Deps(h.store, h.acting, h.data)
+	deps.Hold = hold
+	h.service = compliance.NewService(deps, compliance.Fixed{}, compliance.WithClock(func() time.Time { return h.now }))
+	return h
+}
+
+func as(role identity.Role) context.Context {
+	return identity.WithPrincipal(context.Background(), identity.Principal{UserID: uuid.NewV7(), Role: role, SessionID: uuid.NewV7()})
+}
+
+func (h *harness) channel(kind chat.Kind, role chat.Role) uuid.UUID {
+	id := uuid.NewV7()
+	h.modules.Channels[id] = chat.ChannelView{ID: id, Kind: kind, Role: role}
+	return id
+}
+
+// Only admins set the workspace's policy, within its bounds, and every
+// change is in the audit log; everyone signed in reads it.
+func TestTheWorkspacePolicy(t *testing.T) {
+	h := newHarness(t, nil)
+	p, err := h.service.Policy(as(identity.RoleMember))
+	if err != nil || p != compliance.DefaultPolicy {
+		t.Fatalf("default: %+v, %v", p, err)
+	}
+	want := compliance.Policy{MessageDays: 365, NotificationReadDays: 30, NotificationDays: 90}
+	if _, err := h.service.SetPolicy(as(identity.RoleMember), want); !errors.Is(err, identity.ErrForbidden) {
+		t.Errorf("a member set the policy: %v", err)
+	}
+	for _, bad := range []compliance.Policy{
+		{MessageDays: -1, NotificationReadDays: 1, NotificationDays: 1}, {NotificationReadDays: 10, NotificationDays: 5}, {NotificationReadDays: 1},
+	} {
+		if _, err := h.service.SetPolicy(as(identity.RoleAdmin), bad); !errors.Is(err, compliance.ErrInvalidInput) {
+			t.Errorf("%+v: %v", bad, err)
+		}
+	}
+	if got, err := h.service.SetPolicy(as(identity.RoleAdmin), want); err != nil || got != want {
+		t.Fatalf("set: %+v, %v", got, err)
+	}
+	if len(h.modules.Entries) != 1 || h.modules.Entries[0].Action != audit.RetentionUpdated {
+		t.Errorf("audit %+v", h.modules.Entries)
+	}
+	if len(h.store.Events()) != 1 || h.store.Events()[0] != (compliance.Event{Type: compliance.RetentionUpdated, Topic: chat.PublicChannels}) {
+		t.Errorf("events %+v, want the change told to everyone", h.store.Events())
+	}
+}
+
+// A channel's owner shortens its retention, never beyond the workspace's;
+// a direct conversation and a mere member may not.
+func TestAChannelOnlyShortensItsRetention(t *testing.T) {
+	h := newHarness(t, nil)
+	admin := as(identity.RoleAdmin)
+	if _, err := h.service.SetPolicy(admin, compliance.Policy{MessageDays: 90, NotificationReadDays: 30, NotificationDays: 90}); err != nil {
+		t.Fatal(err)
+	}
+	owned := h.channel(chat.KindPublic, chat.RoleOwner)
+	joined := h.channel(chat.KindPublic, chat.RoleMember)
+	direct := h.channel(chat.KindDirect, chat.RoleMember)
+	owner := as(identity.RoleMember)
+	if _, err := h.service.SetChannelRetention(owner, owned, 120); !errors.Is(err, compliance.ErrInvalidInput) {
+		t.Errorf("longer than the workspace: %v", err)
+	}
+	got, err := h.service.SetChannelRetention(owner, owned, 30)
+	if err != nil || got.MessageDays != 30 || got.EffectiveDays != 30 {
+		t.Errorf("shorter: %+v, %v", got, err)
+	}
+	last := h.store.Events()[len(h.store.Events())-1]
+	if last != (compliance.Event{Type: compliance.ChannelRetentionUpdated, Topic: chat.ChannelTopic(owned), ChannelID: owned}) {
+		t.Errorf("event %+v, want the change told to the channel", last)
+	}
+	if _, err := h.service.SetChannelRetention(owner, joined, 30); !errors.Is(err, identity.ErrForbidden) {
+		t.Errorf("a member: %v", err)
+	}
+	if _, err := h.service.SetChannelRetention(admin, direct, 30); !errors.Is(err, compliance.ErrInvalidInput) {
+		t.Errorf("a direct conversation: %v", err)
+	}
+	if got, _ := h.service.ChannelRetention(owner, joined); got.MessageDays != 0 || got.EffectiveDays != 90 {
+		t.Errorf("a channel that follows the workspace: %+v", got)
+	}
+	if _, err := h.service.ChannelRetention(owner, uuid.NewV7()); !errors.Is(err, chat.ErrNotFound) {
+		t.Errorf("a channel the caller cannot read: %v", err)
+	}
+}
+
+// The sweep applies the workspace's and each channel's period (chat keeps
+// what legal holds cover), keeps notifications no longer than messages,
+// lets the purge take what holds no longer keep, and hands every part the
+// same expiries.
+func TestTheSweepAppliesEveryPolicy(t *testing.T) {
+	h := newHarness(t, nil)
+	h.modules.Released = 3
+	h.modules.PrunedChanges = 5
+	admin := as(identity.RoleAdmin)
+	if _, err := h.service.SetPolicy(admin, compliance.Policy{MessageDays: 60, NotificationReadDays: 30, NotificationDays: 365}); err != nil {
+		t.Fatal(err)
+	}
+	short := h.channel(chat.KindPrivate, chat.RoleOwner)
+	if _, err := h.service.SetChannelRetention(admin, short, 7); err != nil {
+		t.Fatal(err)
+	}
+	swept, err := h.service.Sweep(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := h.modules
+	if len(m.Expired) != 2 || !m.Expired[0].Before.Equal(h.now.Add(-60*compliance.Day)) || m.Expired[0].Channel != (uuid.UUID{}) {
+		t.Errorf("workspace expiry %+v", m.Expired)
+	}
+	if m.Expired[1].Channel != short || !slices.Equal(m.ChannelPruned, []uuid.UUID{short}) {
+		t.Errorf("channel expiry %+v, notifications %v", m.Expired[1:], m.ChannelPruned)
+	}
+	if len(m.Pruned) != 1 || m.Pruned[0].All != 60*compliance.Day || m.Pruned[0].Read != 30*compliance.Day {
+		t.Errorf("notifications %+v, want none older than messages", m.Pruned)
+	}
+	for _, part := range []*compliancetest.Part{h.acting, h.data} {
+		if len(part.Retained) != 1 || !part.Retained[0].Now.Equal(h.now) || !slices.EqualFunc(part.Retained[0].Expiries, m.Expired, func(x, y records.Expiry) bool {
+			return x.Before.Equal(y.Before) && x.Channel == y.Channel
+		}) {
+			t.Errorf("%s retained %+v, want the messages' expiries %+v", part.Name, part.Retained, m.Expired)
+		}
+	}
+	if swept["messages"] != 2 || swept["releasedFromHolds"] != 3 || swept["changes"] != 5 || swept["acting"] != 1 || swept["data"] != 1 {
+		t.Errorf("swept %v", swept)
+	}
+}
+
+// A deletion records what each part reads first, erases identity, then
+// the parts that act in the person's name, chat, notify and the other
+// parts, each with what it kept, and is in the audit log; one that stops
+// half way is finished by the next sweep from what was recorded; a
+// refused one erases nothing.
+func TestDeletingAnAccountAndFinishingItLater(t *testing.T) {
+	h := newHarness(t, nil)
+	ctx := as(identity.RoleMember)
+	h.modules.Fail = map[string]error{"notifications": errors.New("database down")}
+	if _, err := h.service.DeleteMyAccount(ctx); err == nil {
+		t.Fatal("a failed step went unnoticed")
+	}
+	if pending, _ := h.store.PendingErasures(ctx); len(pending) != 1 || string(pending[0].Kept["data"]) != `["kept"]` {
+		t.Fatalf("pending %+v, want the deletion kept with what the parts read", pending)
+	}
+	h.modules.Fail, h.data.Kept = nil, []byte(`["changed"]`)
+	if _, err := h.service.Sweep(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if pending, _ := h.store.PendingErasures(ctx); len(pending) != 0 {
+		t.Errorf("pending %v after the sweep", pending)
+	}
+	want := []string{"identity", "acting", "chat", "notifications", "identity", "acting", "chat", "notifications", "data"}
+	if !slices.Equal(h.modules.Calls, want) {
+		t.Errorf("calls %v, want %v", h.modules.Calls, want)
+	}
+	if len(h.data.Erased) != 1 || string(h.data.Erased[0]) != `["kept"]` {
+		t.Errorf("the data part erased with %q, want what it read when the deletion began", h.data.Erased)
+	}
+	if len(h.modules.Entries) != 1 || h.modules.Entries[0].Action != audit.UserDeleted {
+		t.Errorf("audit %+v", h.modules.Entries)
+	}
+
+	h.modules.Calls, h.modules.Refuse = nil, identity.ErrForbidden
+	if _, err := h.service.DeleteAccount(ctx, uuid.NewV7()); !errors.Is(err, identity.ErrForbidden) || len(h.modules.Calls) != 0 {
+		t.Errorf("a refused deletion: %v, calls %v", err, h.modules.Calls)
+	}
+	h.modules.Calls, h.data.Erased = nil, nil
+	h.modules.Refuse, h.modules.Fail = nil, map[string]error{"identity": identity.ErrInvalidInput}
+	if _, err := h.service.DeleteMyAccount(ctx); !errors.Is(err, identity.ErrInvalidInput) {
+		t.Errorf("the last admin: %v", err)
+	}
+	if len(h.data.Erased) != 0 || !slices.Equal(h.modules.Calls, []string{"identity"}) {
+		t.Errorf("a refused account deletion erased the parts (calls %v)", h.modules.Calls)
+	}
+	if pending, _ := h.store.PendingErasures(ctx); len(pending) != 0 {
+		t.Errorf("a refused erasure stays pending: %v", pending)
+	}
+}
+
+// The export is the caller's own, with every part's fields, and goes to
+// the audit log.
+func TestTheExportIsTheCallersOwn(t *testing.T) {
+	h := newHarness(t, nil)
+	ctx := as(identity.RoleMember)
+	p, _ := identity.PrincipalFrom(ctx)
+	e, err := h.service.Export(ctx)
+	if err != nil || e.Account.User.ID != p.UserID {
+		t.Fatalf("export %+v, %v", e.Account, err)
+	}
+	for m := range e.Messages {
+		if m.AuthorID != p.UserID {
+			t.Errorf("someone else's message %+v", m)
+		}
+	}
+	w := fields{}
+	for _, write := range e.Parts {
+		write(w)
+	}
+	if len(w) != 2 || !slices.Equal(w["acting"], []any{1}) || !slices.Equal(w["data"], []any{2}) {
+		t.Errorf("the parts wrote %v", w)
+	}
+	if len(h.modules.Entries) != 1 || h.modules.Entries[0].Action != audit.PersonalDataExported {
+		t.Errorf("audit %+v", h.modules.Entries)
+	}
+	if _, err := h.service.Export(context.Background()); err == nil {
+		t.Error("an export without a caller")
+	}
+}
+
+// fields is an export's fields by name.
+type fields map[string][]any
+
+func (f fields) Items(name string, items iter.Seq2[any, error]) {
+	var all []any
+	for v := range items {
+		all = append(all, v)
+	}
+	f[name] = all
+}
+
+// An erasure of a person a legal hold covers names what it kept (GDPR
+// Art. 17(3)(e)), and the audit entry says so; without a hold it keeps
+// nothing more.
+func TestAnErasureNamesWhatAHoldKeeps(t *testing.T) {
+	person := uuid.NewV7()
+	h := newHarness(t, compliancetest.Hold{
+		Now:       chat.Held{{ID: uuid.NewV7(), Custodians: []uuid.UUID{person}}},
+		Custodian: 1,
+	})
+	h.modules.Held = records.HeldCounts{Messages: 4, Reactions: 2}
+	kept, err := h.service.DeleteAccount(as(identity.RoleAdmin), person)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []compliance.Kept{{Item: compliance.KeptMessages, Count: 4}, {Item: compliance.KeptReactions, Count: 2}, {Item: compliance.KeptCustodian, Count: 1}}
+	if !slices.Equal(kept, want) {
+		t.Errorf("kept %+v, want %+v", kept, want)
+	}
+	if e := h.modules.Entries; len(e) != 1 || e[0].Details["kept.messages"] != "4" || e[0].Details["kept.custodian"] != "1" {
+		t.Errorf("audit %+v", e)
+	}
+
+	free := newHarness(t, nil)
+	free.modules.Held = records.HeldCounts{Messages: 4}
+	if kept, err := free.service.DeleteAccount(as(identity.RoleAdmin), uuid.NewV7()); err != nil || len(kept) != 0 {
+		t.Errorf("without a hold: %+v, %v", kept, err)
+	}
+}
+
+// A run a person asked an assistant for is theirs in their export.
+func TestAnExportNamesWhoAskedTheAssistant(t *testing.T) {
+	ada, bot := uuid.NewV7(), uuid.NewV7()
+	e := audit.Event{Action: audit.ConnectorCalled, Actor: bot, Details: map[string]string{audit.RequestedBy: ada.String(), audit.HandedBy: "work"}}
+	if !compliance.NamesAsActor(e, ada) {
+		t.Error("the run Ada asked for names her as its target")
+	}
+}

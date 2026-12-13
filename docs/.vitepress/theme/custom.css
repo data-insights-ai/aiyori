@@ -1,0 +1,13 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+/* Where the default theme falls short of WCAG 2.2 AA (a11y.spec.ts). */
+
+/* A code block's language label is text-3, below 4.5:1 on the block. */
+.vp-doc [class*='language-'] > span.lang {
+  color: var(--vp-c-text-2);
+}
+
+/* The search button's shortcut keys are visible text its accessible name
+   lacks (2.5.3 Label in Name); Ctrl+K still opens the search. */
+.DocSearch-Button .DocSearch-Button-Keys {
+  display: none;
+}

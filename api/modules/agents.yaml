@@ -1,0 +1,27 @@
+# The agents module's endpoints outside the contract
+# (docs/adr/0018-feature-modules.md): A2A 1.0 and AG-UI for an assistant,
+# for API keys alone. Each step is an operation of the contract called as
+# the key, so they need no scope of their own.
+x-endpoints:
+  /a2a/assistants/{assistantId}:
+    post:
+      operationId: callAssistantA2A
+      x-access: key
+      summary: An assistant's A2A endpoint (JSON-RPC binding, A2A 1.0).
+      # A message's text, as posting one (internal/modules/agents/wire).
+      x-body-limit: 262144
+      # SendMessage waits for the answer, at the model's pace.
+      x-latency-excluded: true
+  /a2a/assistants/{assistantId}/agent-card.json:
+    get:
+      operationId: getAssistantAgentCard
+      x-access: key
+      summary: An assistant's agent card (A2A 1.0); it takes the key too.
+  /ag-ui/assistants/{assistantId}:
+    post:
+      operationId: runAssistantAGUI
+      x-access: key
+      summary: An assistant's AG-UI run, streamed as server-sent events.
+      x-body-limit: 262144
+      # The answer streams while the model writes it.
+      x-stream: {direction: download, timeout: 5m}

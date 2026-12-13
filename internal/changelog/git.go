@@ -1,0 +1,108 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package changelog
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"os/exec"
+	"regexp"
+	"strings"
+)
+
+// releaseTag is a release's tag, as .github/workflows/release.yml takes it.
+var releaseTag = regexp.MustCompile(`^v(\d+)\.(\d+)\.(\d+)$`)
+
+// Commit is a non-merge commit of the range.
+type Commit struct {
+	Hash string
+	// Text is the whole message, subject, body and footers.
+	Text string
+	// Files are the paths the commit changed.
+	Files []string
+}
+
+// Subject is the message's first line.
+func (c Commit) Subject() string {
+	subject, _, _ := strings.Cut(strings.TrimLeft(c.Text, "\n"), "\n")
+	return subject
+}
+
+// Repository reads a Git repository through the git command.
+type Repository struct {
+	Dir string
+}
+
+func (r Repository) git(ctx context.Context, args ...string) (string, error) {
+	cmd := exec.CommandContext(ctx, "git", args...) // #nosec G204 -- fixed git subcommands; the only variable is a tag of this repository
+	cmd.Dir = r.Dir
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	if err != nil {
+		return "", fmt.Errorf("git %s: %w: %s", strings.Join(args, " "), err, strings.TrimSpace(stderr.String()))
+	}
+	return string(out), nil
+}
+
+// Base returns the newest release tag that HEAD contains, or "" before
+// the first release.
+func (r Repository) Base(ctx context.Context) (string, error) {
+	out, err := r.git(ctx, "tag", "--merged", "HEAD", "--list", "v*", "--sort=-v:refname")
+	if err != nil {
+		return "", err
+	}
+	for tag := range strings.FieldsSeq(out) {
+		if releaseTag.MatchString(tag) {
+			return tag, nil
+		}
+	}
+	return "", nil
+}
+
+// Unreleased lists the non-merge commits HEAD has and base has not (all
+// of HEAD's when base is ""), oldest first, each with the files it changed.
+func (r Repository) Unreleased(ctx context.Context, base string) ([]Commit, error) {
+	rev := "HEAD"
+	if base != "" {
+		rev = base + "..HEAD"
+	}
+	// Record and unit separators: neither appears in a commit message or a
+	// path. --name-only lists the files after each commit's format.
+	out, err := r.git(ctx, "log", "--no-merges", "--reverse", "--name-only", "--format=%x1e%H%x1f%B%x1f", rev)
+	if err != nil {
+		return nil, err
+	}
+	var commits []Commit
+	for record := range strings.SplitSeq(out, "\x1e") {
+		parts := strings.SplitN(record, "\x1f", 3)
+		if len(parts) != 3 {
+			continue
+		}
+		c := Commit{Hash: parts[0], Text: strings.TrimSpace(parts[1])}
+		for line := range strings.SplitSeq(parts[2], "\n") {
+			if line != "" {
+				c.Files = append(c.Files, line)
+			}
+		}
+		commits = append(commits, c)
+	}
+	return commits, nil
+}
+
+// ReleaseBase is Base for the API checks, which must not pass by not
+// seeing the history: it fails in a shallow clone, where the last tag and
+// the commits since it are cut off. Complete history without a release
+// tag is before the first release (a new repository): "".
+func (r Repository) ReleaseBase(ctx context.Context) (string, error) {
+	shallow, err := r.git(ctx, "rev-parse", "--is-shallow-repository")
+	if err != nil {
+		return "", err
+	}
+	if strings.TrimSpace(shallow) == "true" {
+		return "", errors.New("the clone is shallow: the last release tag and the commits since it are missing (git fetch --unshallow --tags)")
+	}
+	return r.Base(ctx)
+}

@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"type\":\"channel\",\"channel\":{\"team\":\"other\",\"name\":\"elsewhere\",\"display_name\":\"Elsewhere\",\"type\":\"O\"}}")

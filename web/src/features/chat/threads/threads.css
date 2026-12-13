@@ -1,0 +1,27 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+/* What ends a row before its action: when, and how many are new, in one
+ * column at the row's end. */
+.item-row-end {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--di-gap-4);
+}
+
+/* The action a swipe shows at a row's end (swipeAction.ts). */
+.item-row-swiped {
+  flex: none;
+}
+
+/* The state of a list's filter under the header ("Filtered by: …"),
+ * announced; empty while nothing is filtered. */
+.list-filter-note {
+  margin: 0;
+  color: var(--di-text-muted);
+  font-size: var(--di-font-size-300);
+}
+
+.list-filter-note:empty {
+  display: none;
+}

@@ -1,0 +1,51 @@
+# The migrations of a release, as the migrate login, before the new api and
+# work start (deploy/kubernetes/deploy.sh applies everything but them,
+# waits for this Job, then applies them). Migrations are expand-only, so the
+# running release keeps working meanwhile. A Job's pod template cannot
+# change, so deploy.sh deletes the previous release's Job first.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migrate
+  labels:
+    app.kubernetes.io/name: migrate
+    aiyori.io/job: migrate
+spec:
+  backoffLimit: 10
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: migrate
+        network.aiyori.io/db: "true"
+    spec:
+      restartPolicy: OnFailure
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: migrate
+          image: aiyori
+          args: [migrate]
+          env:
+            - { name: GOMEMLIMIT, value: 435MiB }
+            - { name: DATABASE_URL, value: host=postgres dbname=aiyori user=aiyori_migrate sslmode=verify-full sslrootcert=/run/certs/ca.crt sslcert=/run/certs/tls.crt sslkey=/run/certs/tls.key }
+          volumeMounts:
+            - { name: certs-migrate, mountPath: /run/certs, readOnly: true }
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: "1", memory: 512Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            privileged: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities: { drop: [ALL] }
+            seccompProfile: { type: RuntimeDefault }
+      volumes:
+        - name: certs-migrate
+          secret: { secretName: certs-migrate, defaultMode: 0440 }

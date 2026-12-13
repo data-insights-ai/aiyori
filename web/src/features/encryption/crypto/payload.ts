@@ -1,0 +1,117 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+// What an encrypted message carries inside its MLS ciphertext: where it
+// belongs (its id, channel and thread, so a reader notices a message the
+// server lists elsewhere), its place among its sender's messages, the text
+// and, for each attached file, the key that opens it with its real name
+// and type, as the server keeps the file only as encrypted bytes under a
+// fixed name (ADR 0006).
+
+/** An attached file's key and what the server must not see of it. */
+export interface SealedFile {
+  attachmentId: string;
+  /** The AES-GCM key, 32 bytes in base64. */
+  key: string;
+  name: string;
+  type: string;
+  size: number;
+}
+
+/** What a person writes: the text and the files. */
+export interface Content {
+  text: string;
+  files: SealedFile[];
+}
+
+/** Where a message belongs, as its sender sealed it. */
+export interface Place {
+  id: string;
+  channelId: string;
+  /** The thread's first message; null for a message in the channel. */
+  threadRootId: string | null;
+  /** The sending device's count of its messages in the channel, so its
+   * messages keep their order whatever the server lists. */
+  seq: number;
+}
+
+/** A message's plaintext. */
+export interface Payload extends Content, Place {
+  v: 2;
+}
+
+import { fromBase64 as unb64, toBase64 as b64 } from './bytes';
+
+const random = (n: number) => globalThis.crypto.getRandomValues(new Uint8Array(n));
+
+export const encodePayload = (p: Payload) => new TextEncoder().encode(JSON.stringify(p));
+
+const isPlace = (p: Partial<Payload>) =>
+  typeof p.id === 'string' &&
+  typeof p.channelId === 'string' &&
+  (p.threadRootId === null || typeof p.threadRootId === 'string') &&
+  Number.isSafeInteger(p.seq);
+
+/** The payload of decrypted bytes; undefined for bytes that are none. */
+export function decodePayload(bytes: Uint8Array): Payload | undefined {
+  try {
+    const p = JSON.parse(new TextDecoder().decode(bytes)) as Partial<Payload>;
+    if (p.v !== 2 || typeof p.text !== 'string' || !Array.isArray(p.files) || !isPlace(p))
+      return undefined;
+    return p as Payload;
+  } catch {
+    return undefined;
+  }
+}
+
+/** A file encrypted with a new key: the nonce, then the ciphertext. */
+export async function sealFile(plain: Uint8Array): Promise<{ bytes: Uint8Array; key: string }> {
+  const raw = random(32);
+  const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt']);
+  const iv = random(12);
+  const ct = new Uint8Array(
+    await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new Uint8Array(plain)),
+  );
+  const bytes = new Uint8Array(12 + ct.length);
+  bytes.set(iv);
+  bytes.set(ct, 12);
+  return { bytes, key: b64(raw) };
+}
+
+/** A file's bytes from what sealFile made; it throws for a wrong key. */
+export async function openFile(bytes: Uint8Array, key: string): Promise<Uint8Array> {
+  const k = await crypto.subtle.importKey('raw', unb64(key), 'AES-GCM', false, ['decrypt']);
+  return new Uint8Array(
+    await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.slice(0, 12) }, k, bytes.slice(12)),
+  );
+}
+
+/** Who sent a message, from the leaf that encrypted it. verified is
+ * false when that device was not trusted in the message's epoch (revoked
+ * since, its owner's key changed), or the message says it belongs
+ * elsewhere or out of its sender's order: the page shows it unverified. */
+export interface Sender {
+  userId: string;
+  deviceId: string;
+  verified: boolean;
+}
+
+/** A message as the device sees it. misplaced: its sealed id, channel or
+ * thread is not where the server lists it. */
+export type Opened =
+  | { state: 'open'; payload: Payload; sender: Sender; misplaced?: true }
+  | { state: 'beforeJoined' }
+  | { state: 'notYet' };
+
+/** A message the device keeps, and hands to the key backup. */
+export interface Kept {
+  channelId: string;
+  messageId: string;
+  payload: Payload;
+  sender: Sender;
+}
+
+/** A message the server lists, as the device reads it. */
+export interface Listed {
+  id: string;
+  threadRootId?: string | undefined;
+  ciphertext: Uint8Array;
+}

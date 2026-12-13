@@ -1,0 +1,57 @@
+# The instance's audit-prune (ADR 0016, 0034): ../../../audit-prune in the
+# instance's namespace, logging in to the shared cluster as the instance's
+# audit_retention login with its certificate of the platform's issuer
+# (components/instance/dbcerts.yaml), as every other connection of it.
+# Built like the instance with KUSTOMIZE (deploy/OPERATIONS.md, "Many
+# instances on one platform"); values marked "example" as in
+# ../kustomization.yaml.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: aiyori-example
+resources:
+  - ../instance.yaml
+  - ../../../components/instance/constants.yaml
+  - ../../../audit-prune
+images:
+  - name: aiyori
+    newName: ghcr.io/data-insights-ai/aiyori
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000001
+patches:
+  - patch: |-
+      - { op: add, path: /spec/template/spec/volumes/-, value: { name: db-ca, configMap: { name: db-ca } } }
+      - { op: add, path: /spec/template/spec/volumes/-, value: { name: db-certs, secret: { secretName: db-certs-audit-retention, defaultMode: 0440 } } }
+      - { op: add, path: /spec/template/spec/containers/0/volumeMounts/-, value: { name: db-ca, mountPath: /run/db-ca, readOnly: true } }
+      - { op: add, path: /spec/template/spec/containers/0/volumeMounts/-, value: { name: db-certs, mountPath: /run/db-certs, readOnly: true } }
+    target: { kind: Job, name: audit-prune }
+# host=postgres dbname=… user=… sslmode=… sslrootcert=… sslcert=… sslkey=…
+replacements:
+  - source: { kind: ConfigMap, name: instance, fieldPath: data.dbname }
+    targets:
+      - select: { kind: Job, name: audit-prune }
+        fieldPaths:
+          - spec.template.spec.containers.0.env.[name=DATABASE_URL].value
+        options: { delimiter: " ", index: 1 }
+  - source: { kind: ConfigMap, name: instance, fieldPath: data.user-audit-retention }
+    targets:
+      - select: { kind: Job, name: audit-prune }
+        fieldPaths:
+          - spec.template.spec.containers.0.env.[name=DATABASE_URL].value
+        options: { delimiter: " ", index: 2 }
+  - source: { kind: ConfigMap, name: instance-constants, fieldPath: data.sslrootcert }
+    targets:
+      - select: { kind: Job, name: audit-prune }
+        fieldPaths:
+          - spec.template.spec.containers.0.env.[name=DATABASE_URL].value
+        options: { delimiter: " ", index: 4 }
+  - source: { kind: ConfigMap, name: instance-constants, fieldPath: data.sslcert }
+    targets:
+      - select: { kind: Job, name: audit-prune }
+        fieldPaths:
+          - spec.template.spec.containers.0.env.[name=DATABASE_URL].value
+        options: { delimiter: " ", index: 5 }
+  - source: { kind: ConfigMap, name: instance-constants, fieldPath: data.sslkey }
+    targets:
+      - select: { kind: Job, name: audit-prune }
+        fieldPaths:
+          - spec.template.spec.containers.0.env.[name=DATABASE_URL].value
+        options: { delimiter: " ", index: 6 }

@@ -1,0 +1,18 @@
+# What OpenSandbox merges into every sandbox's pod (ADR 0021): the
+# folders a script writes, bounded, since its root is read-only; it takes
+# only volumes and the sandbox container's mounts from here. The admission
+# policies of deploy/kubernetes/sandbox set who it runs as and check the
+# rest.
+spec:
+  template:
+    spec:
+      volumes:
+        - name: tmp
+          emptyDir: { sizeLimit: 512Mi }
+        - name: workspace
+          emptyDir: { sizeLimit: 1Gi }
+      containers:
+        - name: sandbox
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+            - { name: workspace, mountPath: /workspace }

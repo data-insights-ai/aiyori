@@ -1,0 +1,4 @@
+go test fuzz v1
+[]byte("{\"event\":\"message.posted\",\"channel\":\"c1\"}")
+string("-9223372036854775808")
+string("sha256=2f20bc84490ea91dc6d6793891dbdb25f673bebce8fa77365ad81a99dfe1dbd5")

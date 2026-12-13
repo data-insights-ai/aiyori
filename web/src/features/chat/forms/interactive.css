@@ -1,0 +1,67 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+/* The frame of a message's buttons and form (A2UI): the design system
+   draws every control; this lays them out inside a message. */
+
+.msg-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--di-gap-8);
+  max-width: 40rem;
+  margin: var(--di-space-8) 0 0;
+  padding: var(--di-space-12);
+  border: 1px solid var(--di-border);
+  border-radius: var(--di-radius-surface);
+}
+
+.msg-form-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--di-gap-12);
+}
+
+.msg-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--di-gap-8);
+  align-items: flex-end;
+}
+
+.msg-form-text {
+  margin: 0;
+  color: var(--di-text);
+  white-space: pre-wrap;
+}
+
+.msg-form-heading {
+  font-size: var(--di-font-size-300);
+  font-weight: var(--di-weight-semibold);
+}
+
+.msg-form-caption {
+  color: var(--di-text-muted);
+  font-size: var(--di-font-size-100);
+}
+
+.msg-form-divider {
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--di-border);
+}
+
+.msg-form-status {
+  margin: 0;
+  color: var(--di-text-muted);
+  font-size: var(--di-font-size-200);
+}
+
+/* Empty, it stays a live region in the accessibility tree, so the first
+   answer is announced; it only takes no room. */
+.msg-form-status:empty {
+  position: absolute;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  inline-size: 1px;
+  block-size: 1px;
+}

@@ -1,0 +1,17 @@
+# The OpenTelemetry collector, as Compose's profile tracing: it receives
+# the traces of the api and the work role over mutual TLS on the monitor
+# network and forwards them over egress to TRACING_UPSTREAM, which an
+# overlay sets with TRACING_ENDPOINT=collector:4317 (deploy/OPERATIONS.md,
+# Kubernetes). Its configuration is compose's.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - collector.yaml
+configMapGenerator:
+  - name: settings
+    behavior: merge
+    literals:
+      - TRACING_ENDPOINT=collector:4317
+  - name: collector
+    files:
+      - config.yaml=../../../compose/collector/collector.yaml

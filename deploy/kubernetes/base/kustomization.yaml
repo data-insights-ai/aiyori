@@ -1,0 +1,47 @@
+# Aiyori on Kubernetes (ADR 0021): web, api, work, the migrate Job,
+# Prometheus, Alertmanager and the exporters, cert-manager's certificates
+# and compose's networks as NetworkPolicies, and the sandboxes'
+# OpenSandbox servers and proxy, whose cluster side is ../sandbox.
+# PostgreSQL, Redis and object storage are outside the cluster
+# (overlays/production) or the dev overlay's. Built with --load-restrictor
+# LoadRestrictionsNone, since the monitoring files are compose's
+# (deploy/compose/prometheus/).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+labels:
+  - pairs: { app.kubernetes.io/part-of: aiyori }
+resources:
+  - certificates.yaml
+  - networkpolicies.yaml
+  - migrate.yaml
+  - rekey.yaml
+  - audit-verify.yaml
+  - api.yaml
+  - work.yaml
+  - web.yaml
+  - prometheus.yaml
+  - alertmanager.yaml
+  - exporters.yaml
+  - sandbox.yaml
+configMapGenerator:
+  # What the operator sets; an overlay merges its values
+  # (deploy/OPERATIONS.md, Kubernetes).
+  - name: settings
+    envs: [settings.env]
+  - name: prometheus
+    files:
+      - prometheus/prometheus.yml
+      - rules.yml=../../compose/prometheus/rules.yml
+      - golden-signals.html=../../compose/prometheus/golden-signals.html
+  # Alertmanager's start and the exporters' listener and probe, as compose's.
+  - name: monitoring
+    files:
+      - alertmanager.sh=../../compose/prometheus/alertmanager.sh
+      - blackbox.sh=../../compose/prometheus/blackbox.sh
+      - blackbox.yml=../../compose/prometheus/blackbox.yml
+      - web.yml=../../compose/prometheus/web.yml
+  - name: opensandbox
+    files:
+      - opensandbox/server.toml
+      - opensandbox/batchsandbox.yaml
+      - start.sh=../../compose/opensandbox/start.sh

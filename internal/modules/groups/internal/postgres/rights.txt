@@ -1,0 +1,4 @@
+columns groups.groups: UPDATE (claim, claim_provider, display_name, external_id, handle, updated_at)
+schema groups: USAGE
+table groups.groups: DELETE, INSERT, SELECT
+table groups.members: DELETE, INSERT, SELECT

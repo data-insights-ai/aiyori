@@ -1,0 +1,9 @@
+#!/bin/sh
+# SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+# COMPOSE of deploy/OPERATIONS.md and the Makefile: docker compose as the
+# scripts run it (compose.sh), with the Traefik overlay when
+# deploy/compose/.env names a network and the checksums of the mounted
+# files, so a typed `up` recreates only a service whose files changed.
+here=$(cd "$(dirname "$0")" && pwd)
+. "$here/compose.sh"
+compose "$@"

@@ -1,0 +1,30 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+
+/* A file of a skill proposal: its path and what the proposal does with
+   it, then its lines as written, wrapped rather than scrolled out of
+   sight, in the code face so indentation and hidden characters' codes
+   line up. */
+.proposal-file-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--di-gap-8);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.proposal-diff {
+  margin: var(--di-gap-8) 0 0;
+  padding: var(--di-gap-8);
+  list-style: none;
+  border: 1px solid var(--di-border);
+  border-radius: var(--di-radius-control);
+  background: var(--di-bg-subtle);
+  font-family: var(--di-font-code);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.proposal-diff li {
+  min-height: 1lh;
+}

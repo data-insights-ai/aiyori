@@ -1,0 +1,173 @@
+# The dictation module's part of the contract (internal/modules/dictation,
+# docs/adr/0018-feature-modules.md); make generate bundles it into
+# api/openapi.yaml. The realtime event dictation.changed is described with
+# the others in api/core.yaml.
+tags:
+  - name: dictation
+    description: >-
+      Dictation in the message field: how the workspace turns speech into
+      text (off, the browser's own recognition, or a speech-to-text
+      service the server calls), and transcribing a recording through that
+      service.
+    x-scope-group: conversations
+
+paths:
+  /dictation-settings:
+    get:
+      operationId: getDictationSettings
+      summary: Get how dictation works in this workspace.
+      description: >-
+        off: no dictation. browser: the browser's own speech recognition,
+        which sends the audio to the browser maker's service (Chrome to
+        Google, Safari to Apple); the server takes no part. service: the
+        browser records and transcribeAudio sends the recording to the
+        speech-to-text service at host, which guests cannot use. A new
+        workspace has browser. Everyone signed in reads the mode and the
+        host; admins also the address, the model and whether a key is
+        stored. The key is never shown. Everyone signed in hears
+        dictation.changed on public-channels when the settings change.
+      tags: [dictation]
+      x-guests: true
+      x-permission: signed-in
+      responses:
+        "200":
+          description: The settings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DictationSettings"
+        default:
+          $ref: "#/components/responses/Problem"
+    patch:
+      operationId: updateDictationSettings
+      summary: Choose how dictation works, and the speech-to-text service.
+      description: >-
+        Fields left out stay. service needs a baseUrl and a model; the key
+        is optional (a service of one's own may need none), stored sealed
+        and never shown again. A new baseUrl drops the stored key unless the
+        same change sets one. The service receives the recordings and the
+        language, never who speaks. Refused on a demo instance for service.
+        Goes to the audit log, without the key.
+      tags: [dictation]
+      x-permission: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DictationSettingsChange"
+      responses:
+        "200":
+          description: The settings after the change.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DictationSettings"
+        default:
+          $ref: "#/components/responses/Problem"
+  /transcriptions:
+    post:
+      operationId: transcribeAudio
+      # A recording of up to 4 MiB (dictation.MaxAudio).
+      x-body-limit: 4194304
+      # The upload, then the service's answer (DICTATION_TIMEOUT, at most 90s).
+      x-stream:
+        direction: upload
+        timeout: 2m
+      summary: Turn a recording into text through the workspace's speech-to-text service.
+      description: >-
+        The body is the recording, at most 4 MiB: WebM, Ogg, MP4/M4A, WAV,
+        MP3 or FLAC, detected from the bytes. The server sends it with the
+        language to the service of the settings and answers with the text;
+        it keeps neither, and logs only sizes, durations and the outcome.
+        The server bounds a recording by its size alone; browsers stop
+        one after two minutes. 403 for a guest (the organization pays the
+        service; guests dictate in the browser only); 404 unless dictation
+        is service; 429 over 20 recordings a minute per account; 502 when
+        the service failed.
+      tags: [dictation]
+      x-guests: true
+      x-permission: signed-in
+      parameters:
+        - name: language
+          in: query
+          description: The spoken language, ISO 639-1 (en, de, es); the service guesses without it.
+          schema:
+            type: string
+            pattern: "^[a-z]{2}$"
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: The text.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Transcription"
+        default:
+          $ref: "#/components/responses/Problem"
+components:
+  schemas:
+    DictationMode:
+      type: string
+      enum: [off, browser, service]
+      description: >-
+        off: no dictation. browser: the browser's speech recognition.
+        service: the speech-to-text service the server calls.
+    DictationSettings:
+      type: object
+      additionalProperties: false
+      required: [mode, host]
+      properties:
+        mode:
+          $ref: "#/components/schemas/DictationMode"
+        host:
+          type: string
+          description: >-
+            The host name of the service's address, where a recording goes in
+            service mode; empty until an admin sets one.
+        baseUrl:
+          type: string
+          description: >-
+            Admins only. The service's address, which takes POST
+            {baseUrl}/audio/transcriptions as OpenAI's API does; empty until
+            an admin sets one.
+        model:
+          type: string
+          description: Admins only. The model the service is asked for, such as whisper-1; empty until set.
+        keySet:
+          type: boolean
+          description: Admins only. Whether a key is stored; the key itself is never shown.
+    DictationSettingsChange:
+      type: object
+      additionalProperties: false
+      properties:
+        mode:
+          $ref: "#/components/schemas/DictationMode"
+        baseUrl:
+          type: string
+          maxLength: 500
+          description: http or https, without user, query or fragment; an empty one clears it.
+        model:
+          type: string
+          maxLength: 100
+        key:
+          type: string
+          maxLength: 500
+          writeOnly: true
+          description: The service's API key; stored sealed, never shown again. An empty one removes it.
+    Transcription:
+      type: object
+      additionalProperties: false
+      required: [text]
+      properties:
+        text:
+          type: string
+          description: What the service heard, trimmed; empty when it heard nothing.
+x-audit-actions:
+  dictation_settings.updated: the dictation settings changed (details name the fields, never the key).

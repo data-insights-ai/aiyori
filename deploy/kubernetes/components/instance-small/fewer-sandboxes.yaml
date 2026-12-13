@@ -1,0 +1,41 @@
+# The OpenSandbox servers a small instance does without: one per kind is
+# one sandbox at a time of each (kustomization.yaml).
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: opensandbox-2 }
+$patch: delete
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: opensandbox-internet-2 }
+$patch: delete
+---
+apiVersion: v1
+kind: Service
+metadata: { name: opensandbox-2 }
+$patch: delete
+---
+apiVersion: v1
+kind: Service
+metadata: { name: opensandbox-internet-2 }
+$patch: delete
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: sandbox-control-opensandbox-2-egress }
+$patch: delete
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: sandbox-control-opensandbox-2-ingress }
+$patch: delete
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: sandbox-control-opensandbox-internet-2-egress }
+$patch: delete
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: sandbox-control-opensandbox-internet-2-ingress }
+$patch: delete

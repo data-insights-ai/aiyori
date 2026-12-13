@@ -1,0 +1,5 @@
+columns memory.entries: UPDATE (closed_at, confirmed_at, confirmed_by, due_at, message_id, owner_id, proposed_by, reminder_id, requested_by, state, text, updated_at)
+columns memory.notes: UPDATE (text, updated_at)
+schema memory: USAGE
+table memory.entries: DELETE, INSERT, SELECT
+table memory.notes: DELETE, INSERT, SELECT

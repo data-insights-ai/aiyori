@@ -1,0 +1,152 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package chat
+
+import (
+	"context"
+	"encoding/base64"
+
+	"fmt"
+	"uuid"
+)
+
+// An end-to-end encrypted channel (docs/adr/0006-end-to-end-encryption.md)
+// keeps its messages' metadata as every channel does and, as each
+// version's text, the MLS PrivateMessage the browser encrypted, in
+// standard base64. The server never has the text: Bodies refuses the
+// channel, lists show the ciphertext apart from the text
+// (MessageView.Ciphertext), and every reader that needs text is off.
+
+// MaxCiphertext bounds a message's ciphertext in base64 characters, as a
+// version's text is bounded (MaxMarkdown): about 29 KiB of MLS message.
+const MaxCiphertext = MaxMarkdown
+
+var (
+	// ErrEncryptionForbidden: the organization forbids new end-to-end
+	// encrypted channels while a legal hold is active (ADR 0023). It is
+	// an ErrConflict.
+	ErrEncryptionForbidden = fmt.Errorf("%w: the organization forbids end-to-end encrypted channels while a legal hold is active", ErrConflict)
+	// ErrEncryptionUnavailable: the workspace runs without the encryption
+	// module, so no encrypted channel can be created or written.
+	ErrEncryptionUnavailable = fmt.Errorf("%w: encrypted: this workspace offers no end-to-end encrypted channels", ErrInvalidInput)
+	// ErrEncryptionOff: the workspace's admins have not turned encrypted
+	// channels on (identity.Workspace.EncryptedChannels).
+	ErrEncryptionOff = fmt.Errorf("%w: encrypted: an admin has not turned on end-to-end encrypted channels in this workspace", ErrForbidden)
+	// ErrStaleEpoch: the message was encrypted in an epoch the group has
+	// left, or a removed member or device is still in the group; the
+	// client processes the group's commits, commits the removal and
+	// encrypts again. It is an ErrConflict.
+	ErrStaleEpoch = fmt.Errorf("%w: epoch: the group moved on or still holds a removed member; process its commits and encrypt again", ErrConflict)
+)
+
+// EncryptionPolicy answers whether the organization forbids new end-to-end
+// encrypted channels now; the holds module implements it (ADR 0023). Chat
+// asks it before it creates one; without it nothing forbids them.
+type EncryptionPolicy interface {
+	ForbidsEncryptedChannels(ctx context.Context) (bool, error)
+}
+
+// Epochs is the MLS delivery service as chat asks it (the encryption
+// module): whether a message encrypted in epoch may be posted to the
+// channel now. It answers ErrStaleEpoch unless epoch is the group's
+// current one and no member removed from the channel, nor a revoked
+// device, is left in the group; otherwise it runs then, which stores the
+// message, while it holds the group so no commit moves it on meanwhile.
+// Without it chat creates and takes no encrypted channel
+// (ErrEncryptionUnavailable).
+type Epochs interface {
+	Admits(ctx context.Context, channelID uuid.UUID, epoch int64, then func(context.Context) error) error
+}
+
+type noPolicy struct{}
+
+func (noPolicy) ForbidsEncryptedChannels(context.Context) (bool, error) { return false, nil }
+
+type noEpochs struct{}
+
+func (noEpochs) Admits(context.Context, uuid.UUID, int64, func(context.Context) error) error {
+	return ErrEncryptionUnavailable
+}
+
+// SetEncryptionPolicy lets chat ask whether encrypted channels are
+// forbidden; internal/app calls it from its table of core ports.
+func (s *Service) SetEncryptionPolicy(p EncryptionPolicy) { s.records.policy = p }
+
+// SetEpochs lets chat take encrypted channels and their messages;
+// internal/app calls it from its table of core ports.
+func (s *Service) SetEpochs(e Epochs) { s.records.epochs = e }
+
+// MayEncrypt is nil when a new end-to-end encrypted channel may be
+// created now: the encryption module runs, an admin turned encrypted
+// channels on for the workspace, and no legal hold forbids them.
+func (k Kernel) MayEncrypt(ctx context.Context) error {
+	if _, none := k.s.records.epochs.(noEpochs); none {
+		return ErrEncryptionUnavailable
+	}
+	rules, err := k.Rules(ctx)
+	if err != nil {
+		return err
+	}
+	if !rules.EncryptedChannels {
+		return ErrEncryptionOff
+	}
+	forbidden, err := k.s.records.policy.ForbidsEncryptedChannels(ctx)
+	if err != nil {
+		return fmt.Errorf("ask the legal holds: %w", err)
+	}
+	if forbidden {
+		return ErrEncryptionForbidden
+	}
+	return nil
+}
+
+// Admits asks the delivery service whether a message encrypted in epoch
+// may be posted to the channel now, and stores it with then while the
+// group cannot move on.
+func (k Kernel) Admits(ctx context.Context, channelID uuid.UUID, epoch int64, then func(context.Context) error) error {
+	return k.s.records.epochs.Admits(ctx, channelID, epoch, then)
+}
+
+// CiphertextWritable refuses ciphertext where it does not belong: only an
+// end-to-end encrypted channel takes it, and not when archived.
+func CiphertextWritable(c Channel) error {
+	if !c.Encrypted {
+		return fmt.Errorf("%w: ciphertext: only for an end-to-end encrypted channel", ErrInvalidInput)
+	}
+	if c.Archived() {
+		return ErrArchived
+	}
+	return nil
+}
+
+// NormalizeCiphertext checks a message's ciphertext: standard base64 with
+// padding, 1 to MaxCiphertext characters. The server reads nothing in it.
+func NormalizeCiphertext(raw string) (string, error) {
+	if raw == "" || len(raw) > MaxCiphertext {
+		return "", fmt.Errorf("%w: ciphertext: 1 to %d characters of base64", ErrInvalidInput, MaxCiphertext)
+	}
+	if _, err := base64.StdEncoding.Strict().DecodeString(raw); err != nil {
+		return "", fmt.Errorf("%w: ciphertext: not standard base64", ErrInvalidInput)
+	}
+	return raw, nil
+}
+
+// EditableSealed is Editable for an edit of a message of an end-to-end
+// encrypted channel, which takes ciphertext only; as an edit says it
+// anew, it needs the right to post there now (mayAct).
+func (k Kernel) EditableSealed(ctx context.Context, messageID uuid.UUID) (Message, Access, error) {
+	m, a, err := k.s.editableAs(ctx, messageID, CiphertextWritable)
+	if err != nil {
+		return Message{}, Access{}, err
+	}
+	return m, a, k.s.mayAct(ctx, a, ActOf(m.ThreadRootID, m.AlsoInChannel))
+}
+
+// SealedContentType is the type of every file in an end-to-end encrypted
+// channel: the browser encrypted it, so the server sees only bytes and
+// never shows one inline.
+const SealedContentType = "application/octet-stream"
+
+// SealedFileName is the name the server keeps for every file of an
+// encrypted channel; the real one is in the message.
+const SealedFileName = "encrypted"

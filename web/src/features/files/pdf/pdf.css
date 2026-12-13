@@ -1,0 +1,47 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+/* A message's PDF: a card (.att-card, app/styles.css) whose face opens the
+   viewer and whose button beside it downloads; in the viewer the page,
+   and the notes while a PDF opens or when it does not. */
+
+.pdf-card {
+  padding-inline-end: var(--di-space-4);
+}
+
+.pdf-card-open {
+  display: flex;
+  flex: 1;
+  gap: var(--di-gap-12);
+  align-items: center;
+  min-inline-size: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.pdf-card:has(.pdf-card-open:focus-visible) {
+  outline: var(--di-focus-ring-width) solid var(--di-focus-ring-color);
+  outline-offset: var(--di-focus-ring-offset);
+}
+
+.pdf-card-open:focus-visible {
+  outline: none;
+}
+
+/* A white page keeps its edge on the dialog's white in the light theme. */
+.pdf-page {
+  border: 1px solid var(--di-rule);
+}
+
+.pdf-status {
+  display: grid;
+  place-items: center;
+  min-block-size: calc(var(--di-space-96) * 2);
+  margin: 0;
+  padding: var(--di-space-16);
+  color: var(--di-text-muted);
+  text-align: center;
+}

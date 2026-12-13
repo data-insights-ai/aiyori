@@ -1,0 +1,7 @@
+columns connectors.connections: UPDATE (expires_at, refreshed_at, tokens, version)
+columns connectors.connectors: UPDATE (import_count, import_problem, import_state, imported_at)
+schema connectors: USAGE
+table connectors.connections: SELECT
+table connectors.connectors: SELECT
+table connectors.servers: SELECT
+table connectors.unbound_seals: DELETE, SELECT

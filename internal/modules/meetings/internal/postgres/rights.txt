@@ -1,0 +1,13 @@
+columns meetings.apps: UPDATE (client_id, sealed, updated_at, updated_by)
+columns meetings.call_imports: UPDATE (attempts, error, message_id, next_attempt_at, status, updated_at)
+columns meetings.call_settings: UPDATE (account_id, pubsub_topic, push_account, updated_at, updated_by)
+columns meetings.calls: UPDATE (due_at, expires_at, subscription)
+columns meetings.feeds: UPDATE (assistant_id, assistant_key_id, expires_at, meeting_id, refreshed_at, refused_at, sealed)
+columns meetings.imports: UPDATE (attempts, error, instance, message_id, next_attempt_at, status, updated_at)
+schema meetings: USAGE
+table meetings.apps: DELETE, INSERT, SELECT
+table meetings.call_imports: DELETE, INSERT, SELECT
+table meetings.call_settings: DELETE, INSERT, SELECT
+table meetings.calls: DELETE, INSERT, SELECT
+table meetings.feeds: DELETE, INSERT, SELECT
+table meetings.imports: DELETE, INSERT, SELECT

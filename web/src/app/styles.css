@@ -1,0 +1,1310 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+/*
+ * The app's own styles, on top of @data-insights-ai/ui/styles.css: only
+ * what the design system has no component for (the chat view, a message,
+ * Markdown, an avatar). Every value is one of its tokens; `make web-lint`
+ * runs its token lint over this file.
+ */
+
+/* The screen, which a conversation on a phone shortens to the visual
+ * viewport while the keyboard is in (.phone-app), and a phone's insets:
+ * the status bar's above the app, the home indicator's below it (the
+ * design system's --di-safe-bottom, which its bottom and side dialogs keep
+ * free themselves). The tab bar and the composer leave the whole bottom
+ * inset free: on Android it is the gesture bar, which takes every touch in
+ * it, so a field reaching into it can hardly be tapped. None while the
+ * keyboard covers it. */
+:root {
+  --aiyori-screen: 100dvh;
+  --aiyori-safe-top: env(safe-area-inset-top, 0px);
+  --aiyori-home-inset: var(--di-safe-bottom);
+}
+
+:root[data-keyboard] {
+  --aiyori-home-inset: 0px;
+}
+
+.hint {
+  margin: 0;
+  color: var(--di-text-muted);
+}
+
+.chat {
+  display: grid;
+  flex: 1 1 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--di-gap-16);
+  min-block-size: calc(var(--di-space-96) * 2);
+}
+
+/* A collection that is the one card of its page (ui/lists/collection.tsx
+ * Collection, Panel narrow="bleed") on a phone: the top bar names it
+ * already, so its title goes, and its action stands at the end of its
+ * first line. */
+@media (max-width: 720px) {
+  .collection.is-part .di-panel-title-row {
+    display: none;
+  }
+
+  /* Its action then stands at the end of its first line. */
+  .collection.is-part:has(.di-panel-lead):has(> .di-panel-header .di-panel-actions) {
+    position: relative;
+  }
+
+  .collection.is-part:has(.di-panel-lead) > .di-panel-header:has(.di-panel-actions) {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-end: 0;
+  }
+
+  .collection.is-part:has(.di-panel-lead):has(> .di-panel-header .di-panel-actions)
+    > .di-panel-content
+    > :first-child {
+    padding-inline-end: calc(44px + var(--di-space-8));
+  }
+
+  .collection.is-part > .di-panel-header:not(:has(.di-panel-actions)) {
+    display: none;
+  }
+}
+
+/* On a phone the chat is the page: no card, no margins around it. */
+@media (max-width: 720px) {
+  /* The whole of the screen's main (.phone-main): the screen (.phone-app)
+   * less the status bar above it, where the app starts. The room left for
+   * the home indicator is the pane's own, in its colour, under the
+   * composer. */
+  .chat {
+    gap: 0;
+    block-size: 100%;
+  }
+
+  .chat .chat-pane {
+    --di-pane-inset: var(--di-space-12);
+    padding-block-end: var(--aiyori-home-inset);
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  /* Pins and files are in the conversation's menu; the line keeps room
+   * for the name. */
+  .chat-head .chat-quick.is-more {
+    display: none;
+  }
+
+  /* The header is one line, as in the phone apps: back, the name that
+   * opens the menu, members and details as icons. The topic and the marks
+   * are in the details, but for "Archived": it says why there is no
+   * composer. */
+  .chat .chat-head {
+    flex-wrap: nowrap;
+    gap: var(--di-gap-4);
+    padding: var(--di-space-8) var(--di-space-12);
+  }
+
+  .chat .chat-head-text {
+    flex: 1 1 auto;
+  }
+
+  .chat .chat-title {
+    flex-wrap: nowrap;
+  }
+
+  /* The flags after the name; not the dialogs its menu opens, which sit
+   * there too. */
+  .chat-title > :not(:first-child, .chat-archived, dialog),
+  .chat-topic {
+    display: none;
+  }
+
+  .chat-head .chat-head-actions {
+    flex: none;
+    flex-wrap: nowrap;
+  }
+
+  .chat-back {
+    display: inline-flex;
+    flex: none;
+  }
+
+  .chat-thread .thread-close {
+    display: none;
+  }
+
+  /* With the keyboard in, a conversation is the part of the screen above
+   * it (.phone-app): its header keeps its place, and the messages and the
+   * composer make room. While a message is edited the composer below
+   * steps aside, as on the phone chat apps. */
+  :root[data-keyboard] .chat-pane:has(.msg-edit) .composer {
+    display: none;
+  }
+
+  /* Its editor leaves room for Save and Cancel above the keyboard and
+   * scrolls inside itself. */
+  :root[data-keyboard] .msg-edit .message-editor {
+    max-block-size: calc(var(--di-visible-height, 100dvh) / 2);
+  }
+}
+
+/* Touch, the query of useTouchLayout (ui/media.ts): a thread's replies
+ * line is a target of at least --di-target-min (WCAG 2.2, 2.5.8), as the
+ * design system's controls are on a touch screen. */
+@media (pointer: coarse), (max-width: 720px) {
+  .msg-thread button {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--di-target-min);
+  }
+}
+
+/* Touch: the × that takes a file out of the draft is a 44 px target, as
+ * the composer's other buttons (a GIF's: gifs.css). */
+@media (pointer: coarse), (max-width: 720px) {
+  .att-chip > button {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+}
+
+/* Landscape on a phone with a notch: the page keeps clear of it. */
+body {
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+}
+
+/* Beside the channel on a wide screen, as wide as the reader dragged it
+ * (ThreadResizer, which keeps the channel 480 px); in its place on a
+ * narrow one. */
+@media (min-width: 1100px) {
+  .chat.has-thread {
+    position: relative;
+    grid-template-columns: minmax(0, 1fr) min(var(--thread-width), calc(100% - 30rem));
+  }
+}
+
+/* The divider sits in the gap between the two panes. */
+.thread-resizer {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: calc(min(var(--thread-width), calc(100% - 30rem)) + var(--di-space-2) - 6px);
+  z-index: 1;
+  /* 24 px: the smallest target WCAG 2.5.8 accepts. */
+  inline-size: var(--di-space-24);
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.thread-resizer::after {
+  position: absolute;
+  inset-block: var(--di-space-24);
+  inset-inline-start: calc(50% - 1px);
+  inline-size: 2px;
+  border-radius: var(--di-radius-control);
+  content: '';
+}
+
+.thread-resizer:hover::after,
+.thread-resizer:focus-visible::after {
+  background: var(--di-border-strong);
+}
+
+.thread-resizer:focus-visible {
+  outline: var(--di-focus-ring-width) solid var(--di-focus-ring-color);
+}
+
+@media (max-width: 1099px) {
+  .thread-resizer,
+  .thread-width-menu {
+    display: none;
+  }
+
+  /* The thread lies over the channel, which stays laid out under it,
+   * hidden and inert (ChannelPage): so its feed keeps its scroll position
+   * for the way back. Not displayed at all, the feed would lose it and
+   * open at the newest message again. */
+  .chat.has-thread > .chat-pane {
+    grid-area: 1 / 1;
+  }
+
+  .chat.has-thread .chat-main {
+    visibility: hidden;
+  }
+}
+
+.chat-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--di-gap-8) var(--di-gap-12);
+  align-items: center;
+  padding: var(--di-space-12) var(--di-space-16);
+}
+
+/* The name keeps a readable width; the actions wrap under it before they
+   squeeze it. */
+.chat-head-text {
+  flex: 1 1 20rem;
+  min-inline-size: 0;
+}
+
+.chat-title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--di-gap-8);
+  align-items: center;
+  margin: 0;
+  font-family: var(--di-heading-family);
+  font-size: var(--di-block-title-size);
+  line-height: var(--di-leading-tight);
+}
+
+.chat-title:focus-visible,
+.att-image:focus-visible,
+.att-card:focus-visible,
+.profile-trigger:focus-visible,
+.reaction:focus-visible,
+.emoji-cell:focus-visible,
+.gif-grid button:focus-visible,
+.search-hit-link:focus-visible,
+.chat-title-trigger:focus-visible,
+.file-row-thumb:focus-visible,
+.item-row-main:focus-visible,
+.item-row:has(.item-row-link:focus-visible),
+.you-status:focus-visible {
+  outline: var(--di-focus-ring-width) solid var(--di-focus-ring-color);
+  outline-offset: var(--di-focus-ring-offset);
+}
+
+.chat-join,
+.composer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--di-gap-8);
+  padding: var(--di-space-12) var(--di-space-16);
+}
+
+.composer-also {
+  display: flex;
+  gap: var(--di-gap-4);
+  align-items: center;
+  margin: 0;
+  padding-inline: var(--di-space-4);
+  color: var(--di-text-muted);
+  font-size: var(--di-font-size-200);
+}
+
+.composer-also > svg {
+  flex: none;
+  inline-size: var(--di-icon-xs);
+  block-size: var(--di-icon-xs);
+}
+
+.typing ~ .composer-also {
+  margin-block-start: var(--di-space-4);
+}
+
+/* The picker: as wide as a phone's sheet at a desk too, its tabs over
+ * the emoji or the GIF search. */
+.composer-picker-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--di-gap-8);
+  inline-size: min(calc(var(--di-space-32) * 12), calc(100vw - 2 * var(--di-space-16)));
+  /* One height for every tab, so the picker does not jump as one
+   * switches: the panel fills it (TabPanel fill), and the emoji grid and
+   * the GIFs scroll in it. */
+  block-size: min(calc(var(--di-space-96) * 3.5), 60dvh);
+}
+
+.composer-picker-tabs :is(.emoji-grid, .gif-grid) {
+  flex: 1;
+  min-block-size: 0;
+  max-block-size: none;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  align-content: start;
+}
+
+/* The "+" panel: a row per tool, its icon and name, a finger's height on
+ * a touch screen. */
+.composer-tools {
+  display: flex;
+  flex-direction: column;
+}
+
+.composer-tools .emoji-picker-anchor {
+  display: contents;
+}
+
+.composer-tools .composer-tool {
+  justify-content: flex-start;
+  gap: var(--di-gap-12);
+  inline-size: 100%;
+  text-align: start;
+}
+
+@media (pointer: coarse), (max-width: 720px) {
+  .composer-tools .composer-tool {
+    min-block-size: var(--di-target);
+    font-size: var(--di-font-size-500);
+  }
+}
+
+.composer-tool > svg {
+  flex: none;
+  inline-size: var(--di-icon-xl);
+  block-size: var(--di-icon-xl);
+}
+
+.msg-frame {
+  flex: 1;
+  min-block-size: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  overflow-anchor: none;
+  background: var(--di-bg-surface);
+}
+
+.msg-article {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  inline-size: 100%;
+  padding-block-end: var(--di-space-2);
+}
+
+/* Each article is its own stacking context (its transform), and a later
+ * one paints over an earlier one: the article in use lifts, so its
+ * profile card, emoji picker or actions stay on top of the next. The
+ * focused one, whose card may be open, wins over the hovered one. */
+.msg-article:hover {
+  z-index: 1;
+}
+
+.msg-article:focus-within {
+  z-index: 2;
+}
+
+.msg-article:focus-visible,
+.phone-tab:focus-visible {
+  outline: var(--di-focus-ring-width) solid var(--di-focus-ring-color);
+  outline-offset: var(--di-focus-ring-inset);
+}
+
+/* A message a link jumped to. */
+.msg-article.is-target .msg {
+  background: var(--di-bg-selected);
+}
+
+/* The end of a list that loads its next page (AutoLoad), which its
+ * observer watches: in the flow, so it stays where the list ends. Out of
+ * the flow, a flex parent would place it at its start, always in view, and
+ * every page would load at once. Idle it has no height; loading or
+ * failed, it shows its line under the list. */
+.auto-load {
+  block-size: 0;
+}
+
+.auto-load:has(> :not(.visually-hidden)) {
+  position: static;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  inline-size: auto;
+  block-size: auto;
+  padding-block: var(--di-space-8);
+}
+
+.auto-load-failed {
+  display: flex;
+  gap: var(--di-gap-8);
+  align-items: center;
+  margin: 0;
+  color: var(--di-text-muted);
+}
+
+.msg-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A quiet label heading: a day in the feed, a channel among search hits. */
+.msg-day-label,
+.search-group {
+  margin: 0;
+  color: var(--di-text-muted);
+  font-size: var(--di-font-size-200);
+  font-weight: var(--di-weight-semibold);
+}
+
+.msg {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--di-space-48) minmax(0, 1fr);
+  gap: var(--di-gap-4);
+  /* The gaps follow the person's density: tighter in compact, more open
+   * in spacious. */
+  padding: var(--di-gap-6) var(--di-gap-16) var(--di-gap-6) var(--di-gap-8);
+}
+
+.msg:not(.is-continued) {
+  margin-top: var(--di-gap-6);
+}
+
+.msg:hover,
+.msg:focus-within {
+  background: var(--di-bg-row-hover);
+}
+
+.msg-head,
+.msg-context,
+.msg-deleted {
+  margin: 0;
+}
+
+.msg-author {
+  font-weight: var(--di-weight-semibold);
+}
+
+.msg-time,
+.msg-time-quiet,
+.msg-edited,
+.msg-context {
+  color: var(--di-text-muted);
+  font-size: var(--di-font-size-200);
+}
+
+/* A continued message shows its time only while it is pointed at. */
+.msg-time-quiet {
+  padding-top: var(--di-space-2);
+  opacity: 0;
+}
+
+.msg:hover .msg-time-quiet,
+.msg:focus-within .msg-time-quiet {
+  opacity: 1;
+}
+
+.msg-deleted {
+  color: var(--di-text-muted);
+  font-style: italic;
+}
+
+/* The hover bar floats at the message's top right edge, half over the
+ * line between it and the one above, as in Slack and Mattermost; the
+ * message under the pointer comes to the front so the bar covers its
+ * neighbour, never the reverse. */
+.msg-actions {
+  position: absolute;
+  inset-block-start: calc(-1 * var(--di-space-16));
+  inset-inline-end: var(--di-space-16);
+  z-index: 3;
+  display: flex;
+  gap: var(--di-gap-2);
+  padding: var(--di-space-2);
+  border: 1px solid var(--di-border);
+  background: var(--di-bg-surface);
+  border-radius: var(--di-radius-control);
+  box-shadow: var(--di-elevation-surface);
+  opacity: 0;
+}
+
+.msg-article:hover {
+  z-index: 2;
+}
+
+/* The first message has nothing above it to float over. */
+.msg-article[aria-posinset='1'] .msg-actions {
+  inset-block-start: var(--di-space-4);
+}
+
+.msg:hover .msg-actions,
+.msg:focus-within .msg-actions {
+  opacity: 1;
+}
+
+/* A long press on a message opens its action sheet (useMessageTouch), not
+ * the browser's text selection and callout, only while the finger rests
+ * on it: its text stays selectable afterwards ("Copy text" is in the sheet
+ * too). The pressed message stays highlighted while its sheet is open. */
+.msg.is-pressing {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.msg.is-held {
+  background: var(--di-bg-selected);
+}
+
+/* A swipe to the right replies (useMessageTouch): the message's content
+ * follows the finger, the arrow at its start grows and takes the primary
+ * colour at the threshold, and the content springs back once let go
+ * (only then a transition; none for reduced motion, which the hook skips).
+ * The row clips what moves past its end, so the page never widens. A
+ * vertical move stays the browser's scroll, a pinch its zoom. */
+@media (pointer: coarse), (max-width: 720px) {
+  .msg {
+    touch-action: pan-y pinch-zoom;
+  }
+}
+
+.msg-swipe {
+  display: none;
+}
+
+.msg:is(.is-swiping, .is-settling) {
+  overflow-x: clip;
+}
+
+.msg:is(.is-swiping, .is-settling) > :not(.msg-swipe) {
+  transform: translateX(var(--swipe-x, 0px));
+}
+
+.msg.is-settling > :not(.msg-swipe) {
+  transition: transform var(--di-duration) var(--di-ease);
+}
+
+.msg:is(.is-swiping, .is-settling) > .msg-swipe {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: var(--di-space-8);
+  display: grid;
+  place-items: center;
+  inline-size: var(--di-space-32);
+  block-size: var(--di-space-32);
+  border-radius: var(--di-radius-pill);
+  background: var(--di-bg-subtle);
+  color: var(--di-text-muted);
+  opacity: var(--swipe-fill, 0);
+  transform: translateY(-50%) scale(calc(0.5 + 0.5 * var(--swipe-fill, 0)));
+}
+
+.msg.is-armed > .msg-swipe {
+  background: var(--di-button-primary-bg);
+  color: var(--di-button-primary-fg);
+}
+
+/* On a touch screen nothing shows on a message, as in the phone chat apps:
+ * a long press opens its sheet. Its one button (MessageActions) is
+ * visually hidden for VoiceOver and shows at the message's top right
+ * corner only under the keyboard's focus (an iPad's keyboard); a narrow
+ * window with a mouse shows it on hover as at a desk. */
+@media (pointer: coarse), (max-width: 720px) {
+  .msg-actions {
+    inset-block-start: var(--di-space-2);
+    inset-inline-end: var(--di-space-4);
+    padding: 0;
+  }
+
+  .msg-actions:not(:has(:focus-visible)) {
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .msg:hover .msg-actions,
+  .msg:focus-within .msg-actions {
+    opacity: 0;
+  }
+
+  .msg .msg-actions:has(:focus-visible) {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 720px) and (hover: hover) and (pointer: fine) {
+  .msg:hover .msg-actions {
+    inline-size: auto;
+    block-size: auto;
+    overflow: visible;
+    clip-path: none;
+    opacity: 1;
+  }
+}
+
+/* An avatar: the design system has none yet. */
+.avatar {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  inline-size: var(--di-space-32);
+  block-size: var(--di-space-32);
+  color: var(--di-text);
+  font-size: var(--di-font-size-200);
+  font-weight: var(--di-weight-semibold);
+  background: var(--di-bg-selected);
+  border-radius: var(--di-radius-pill);
+}
+
+/* The other sizes (Avatar.tsx); `.avatar` twice so they win over it. */
+.avatar.avatar-16 {
+  inline-size: var(--di-space-16);
+  block-size: var(--di-space-16);
+  font-size: var(--di-font-size-100);
+}
+
+.avatar.avatar-64 {
+  inline-size: var(--di-space-64);
+  block-size: var(--di-space-64);
+  font-size: var(--di-font-size-500);
+}
+
+.avatar.avatar-96 {
+  inline-size: var(--di-space-96);
+  block-size: var(--di-space-96);
+  font-size: var(--di-font-size-700);
+}
+
+img.avatar {
+  object-fit: cover;
+}
+
+/* Markdown in a message */
+
+.md {
+  overflow-wrap: anywhere;
+}
+
+.md [role='paragraph'] {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+.md ul,
+.md ol,
+.md blockquote,
+.md table {
+  margin: 0;
+}
+
+/* A message's blocks stand one line apart, as a blank line parts them in
+ * its text, wherever it is shown and in the field it is written in; an
+ * empty line (lines.ts; in the field an empty paragraph) adds one line
+ * to that gap. */
+.md > :not(:first-child) {
+  margin-top: 1lh;
+}
+
+.md > :is(.md-empty, p:has(> br.ProseMirror-trailingBreak:only-child)):not(:first-child) {
+  margin-top: 0;
+}
+
+.md ul,
+.md ol {
+  padding-inline-start: var(--di-space-24);
+}
+
+.md blockquote {
+  padding-inline-start: var(--di-space-12);
+  color: var(--di-text-muted);
+  border-inline-start: 3px solid var(--di-border-strong);
+}
+
+.md table {
+  border-collapse: collapse;
+}
+
+.md th,
+.md td {
+  padding: var(--di-space-4) var(--di-space-8);
+  text-align: start;
+  border: 1px solid var(--di-rule);
+}
+
+/* An unread conversation reads bolder in the sidebar. */
+.is-unread {
+  font-weight: var(--di-weight-semibold);
+}
+
+/* Read, not shown: the heading GFM puts above a message's footnotes, how
+   many people the mention list holds, the feed's announcements, that an
+   assistant's answer is complete, and a presence or status beside its
+   mark. */
+.sr-only {
+  position: absolute;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  inline-size: 1px;
+  block-size: 1px;
+}
+
+/* Attachments: the files waiting in a composer, and a message's files. */
+
+.composer {
+  position: relative;
+}
+
+.att-pending,
+.att-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--di-gap-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.att-list {
+  margin-top: var(--di-space-6);
+}
+
+.att-list > li {
+  max-inline-size: 100%;
+}
+
+/* A message's files in the chips above the pill shrink to the room there:
+ * a long name ends in an ellipsis, so the size, the state and the × stay
+ * in the pane, however narrow (a thread beside the channel, a small
+ * phone). */
+.att-pending {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+/* The workspace's logo: in the sidebar beside its name, larger on the
+ * sign-in page. A raster PNG of at most 256 pixels a side. */
+.workspace-logo {
+  inline-size: var(--di-space-16);
+  block-size: var(--di-space-16);
+  object-fit: contain;
+  border-radius: var(--di-radius-micro);
+}
+
+/* The list opens above the pill; it and the format bar over selected
+ * text (FormatBubble), icons or the link form in their place, are planes
+ * above the page, as a menu is. */
+:is(.mention-list, .format-bubble) {
+  z-index: 10;
+  color: var(--di-text);
+  background: var(--di-bg-surface);
+  border: 1px solid var(--di-border-strong);
+  border-radius: var(--di-radius-control);
+  box-shadow: var(--di-shadow-plane);
+}
+
+.presence {
+  position: absolute;
+  inset-block-end: calc(-1 * var(--di-space-2));
+  inset-inline-end: calc(-1 * var(--di-space-2));
+  display: inline-flex;
+}
+
+/* Who is typing has a line of its own at the composer's top, in the
+   flow, so it never covers the last message, a message being edited or
+   its Save and Cancel. The line is there while nobody types too: the
+   list does not jump each time someone starts or stops. It takes the
+   composer's top inset and its gap, so the composer grows little. */
+.typing {
+  block-size: calc(var(--di-font-size-200) * var(--di-leading-tight));
+  margin: calc(-1 * var(--di-space-8)) 0 calc(-1 * var(--di-gap-8) + var(--di-space-4));
+  overflow: hidden;
+  padding-inline: var(--di-space-4);
+  color: var(--di-text-muted);
+  font-size: var(--di-font-size-200);
+  line-height: var(--di-leading-tight);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Chips right under it keep a full gap from its line. */
+.typing + .composer-chips:not(:empty) {
+  margin-block-start: var(--di-space-4);
+}
+
+.mention {
+  padding: 0 var(--di-space-2);
+  font-weight: var(--di-weight-semibold);
+  color: var(--di-text);
+  background: var(--di-bg-selected);
+  border-radius: var(--di-radius-micro);
+}
+
+/* The reader's own name stands out, as the search highlight does. */
+.mention.is-me {
+  color: var(--di-highlight-ink);
+  background: var(--di-highlight-tint);
+}
+
+.member {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--di-gap-12);
+  min-inline-size: 0;
+}
+
+/* Notifications: the inbox's lines, the bell's empty panel, a muted
+   conversation in the sidebar. A section that is one collection of its
+   name keeps its heading for the outline only: the card's head names it,
+   beside its action (ui/lists/collection.tsx SectionName). */
+.visually-hidden,
+section:has(.collection.is-part) .section-title {
+  position: absolute;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  inline-size: 1px;
+  block-size: 1px;
+}
+
+.is-muted {
+  color: var(--di-text-muted);
+}
+
+/* An assistant's answer: that it is coming, and why it failed. */
+.msg-answer-status {
+  margin: 0;
+  color: var(--di-text-muted);
+  font-style: italic;
+}
+
+@keyframes msg-answer-dots {
+  from {
+    inline-size: 0.5em;
+  }
+  to {
+    inline-size: 1.5em;
+  }
+}
+
+.msg-answer-problem {
+  display: flex;
+  gap: var(--di-space-8);
+  align-items: center;
+  margin: 0;
+  color: var(--di-text-muted);
+  font-size: var(--di-font-size-200);
+}
+
+/* A writing call's input: each field and its value in full, wrapped. */
+.msg-answer-problem.is-failed {
+  color: var(--di-status-danger-fg);
+}
+
+/* The offline notice (src/worker/WorkerNotices.tsx) above the
+ * page. Its live region stays in place while it is empty. */
+.worker-notices {
+  display: grid;
+  gap: var(--di-gap-12);
+}
+
+.worker-notices:not(:empty) {
+  margin-block-end: var(--di-space-16);
+}
+
+/* Empty, it takes no row of the page's grid. */
+.worker-notices:empty {
+  position: absolute;
+}
+
+/* The page is an app, never a document that springs: iOS let a swipe
+ * that reached a scroller's end, or began beside one, pull the whole page
+ * down or up, and while it sprang back the next swipe moved the page,
+ * not the feed. The page itself never scrolls (.phone-app is fixed, the
+ * desk's shell fits the window); each scroller keeps its swipes
+ * (overscroll-behavior-y: contain). Sideways stays the browser's, for
+ * its back gesture. */
+html,
+body {
+  overscroll-behavior-y: none;
+}
+
+/* The phone's app (PhoneShell): the screen, then on a tab screen the tab
+ * bar, which never covers what is above it. A conversation is the whole
+ * height and has no tab bar. With the keyboard in, iOS moves the visual
+ * viewport down the page, and the app follows it (useKeyboardInset), so
+ * it stays on the screen where it was; the keyboard covers a tab
+ * screen's lower part. A conversation is then exactly the visual
+ * viewport, whose size and place iOS reports: the window's height
+ * (innerHeight, 100dvh) and the insets are not where the keyboard starts
+ * on an iPhone, and a composer placed by them ended under it. The home
+ * indicator is under the keyboard. */
+.phone-app {
+  position: fixed;
+  inset-block-start: var(--di-visible-top, 0px);
+  inset-inline: 0;
+  display: grid;
+  min-inline-size: 0;
+  grid-template-rows: minmax(0, 1fr) auto;
+  block-size: var(--aiyori-screen);
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+  padding-block-start: var(--aiyori-safe-top);
+  background: var(--di-bg-plane);
+  overflow: clip;
+  overscroll-behavior-x: none;
+}
+
+/* Nothing on the phone moves sideways: what is wider than its column
+ * wraps or scrolls inside itself (a code block), and iOS has nothing to
+ * pan and spring back. */
+.phone-main,
+.phone-app .msg-frame {
+  overflow-x: hidden;
+  overscroll-behavior-x: none;
+}
+
+.phone-app[data-screen='conversation'] {
+  grid-template-rows: minmax(0, 1fr);
+}
+
+:root[data-keyboard] .phone-app[data-screen='conversation'] {
+  --aiyori-screen: var(--di-visible-height, 100dvh);
+}
+
+.phone-main {
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+
+.phone-main:focus {
+  outline: none;
+}
+
+.phone-app[data-screen='tab'] .phone-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--di-space-8);
+  padding: var(--di-space-8) var(--di-space-12);
+}
+
+/* The tab bar, as iOS lays one out: icon over label, centred in the bar,
+ * and under them the room left for the home indicator or the gesture bar
+ * (--aiyori-home-inset). */
+.phone-tabs {
+  display: flex;
+  border-block-start: 1px solid var(--di-border);
+  padding-block-end: var(--aiyori-home-inset);
+  background: var(--di-bg-surface);
+}
+
+.phone-tab {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--di-space-2);
+  min-block-size: var(--di-target);
+  padding-block: var(--di-space-8);
+  color: var(--di-text-muted);
+  font-size: var(--di-font-size-200);
+  text-decoration: none;
+}
+
+.phone-tab[aria-current='page'] {
+  color: var(--di-text);
+  font-weight: var(--di-weight-semibold);
+}
+
+.phone-tab-icon {
+  position: relative;
+  display: inline-flex;
+}
+
+.phone-tab-badge {
+  position: absolute;
+  inset-block-start: -4px;
+  inset-inline-start: 14px;
+  min-inline-size: 18px;
+  padding-inline: var(--di-space-4);
+  border-radius: var(--di-radius-pill);
+  background: var(--di-status-danger-fg);
+  color: var(--di-bg-surface);
+  font-size: var(--di-font-size-100);
+  font-weight: var(--di-weight-semibold);
+  line-height: 18px;
+  text-align: center;
+}
+
+/* A phone screen's top bar (TopBar): the back arrow, a 44 px
+ * target, and the screen's name beside it on one line. An icon button's
+ * box has no surface, so it is the target; a labelled action keeps its
+ * size and takes the finger's target unseen (pointer: coarse). */
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: var(--di-gap-4);
+  margin-inline-start: calc(-1 * var(--di-space-8));
+}
+
+.topbar-action {
+  margin-inline-start: auto;
+}
+
+.topbar h1 {
+  overflow: hidden;
+  margin: 0;
+  font-family: var(--di-heading-family);
+  font-size: var(--di-font-size-600);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The start screen: the workspace's name with search and a new message,
+ * then the conversations full width. */
+.phone-head {
+  display: flex;
+  align-items: center;
+  gap: var(--di-gap-4);
+}
+
+.phone-head h1 {
+  flex: 1;
+  margin: 0;
+  font-family: var(--di-heading-family);
+  font-size: var(--di-font-size-600);
+}
+
+.phone-home,
+.phone-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--di-gap-8);
+}
+
+/* The running release (AppVersion) at the sidebar's foot and the You
+ * tab's end: a fact in the mono track, quiet, selectable to quote it,
+ * and under it the way to a waiting version: a quiet link at the
+ * sidebar's foot, a button in the You tab, where a thumb has to hit it. The rail has no room for
+ * either; it offers that version as an item of its own (UpdateRailItem). */
+.app-version {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  color: var(--di-sidebar-muted);
+  font-family: var(--di-font-code);
+  font-size: var(--di-font-size-200);
+  letter-spacing: var(--di-tracking-mono);
+  user-select: text;
+}
+
+.di-sb[data-state='collapsed'] .app-version {
+  display: none;
+}
+
+.you-version {
+  align-items: center;
+  gap: var(--di-gap-8);
+  padding-block: var(--di-gap-8);
+  color: var(--di-text-subtle);
+}
+
+/* The person's own page (YouPage): groups of rows, each row at least
+ * 44 px; the status a row's second line that opens its dialog; signing
+ * out a destructive row. */
+.you-list .item-row {
+  min-block-size: 44px;
+}
+
+.you-status {
+  padding: 0;
+  border: 0;
+  color: var(--di-text-muted);
+  font: inherit;
+  text-align: start;
+  background: none;
+  cursor: pointer;
+}
+
+.you-theme-label {
+  flex: 1;
+}
+
+.you-theme {
+  flex: none;
+}
+
+.item-row-main.you-sign-out {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--di-gap-12);
+  color: var(--di-status-danger-fg);
+}
+
+.you-sign-out .item-row-icon {
+  color: inherit;
+}
+
+/* A list of rows and its states share one surface (ui/lists/listStates.tsx
+ * ItemList): the empty state, the loading line and what went wrong stand
+ * where the rows stand. A phone draws it edge to edge; the You tab's
+ * groups keep theirs. */
+.item-surface,
+.you-list {
+  overflow: hidden;
+  border: 1px solid var(--di-border);
+  border-radius: var(--di-radius-surface);
+  background: var(--di-bg-surface);
+}
+
+/* The states have no inset of their own (the design system's EmptyState
+ * takes its surface's): the surface gives them a panel's inner space, so an
+ * empty state stands centred with room above and below. */
+.item-surface > :not(.item-list) {
+  padding: var(--di-panel-pad);
+}
+
+@media (max-width: 720px) {
+  .item-surface {
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+}
+
+.item-list:empty {
+  display: none;
+}
+
+.item-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--di-gap-12);
+  padding: var(--di-space-8) var(--di-space-12);
+}
+
+/* The row as a whole opens what its link opens; its own controls stay
+ * above that, so they keep their clicks. */
+:is(a, button).item-row-main::after,
+.item-row-link::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+button.item-row-main {
+  cursor: pointer;
+}
+
+.item-row :is(button, a):not(.item-row-main, .item-row-link) {
+  position: relative;
+  z-index: 1;
+}
+
+.item-row + .item-row {
+  border-block-start: 1px solid var(--di-rule);
+}
+
+.item-row:hover {
+  background: var(--di-bg-row-hover);
+}
+
+.item-row-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--di-text-muted);
+}
+
+.item-row-icon svg {
+  inline-size: var(--di-icon-md);
+  block-size: var(--di-icon-md);
+}
+
+.item-row.is-mention .item-row-icon,
+.item-row.is-direct .item-row-icon {
+  color: var(--di-status-danger-fg);
+}
+
+.item-row-main {
+  padding: 0;
+  border: 0;
+  font: inherit;
+  text-align: start;
+  background: none;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-inline-size: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.item-row-title {
+  overflow: hidden;
+  font-weight: var(--di-weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.item-row-meta {
+  color: var(--di-text-muted);
+  font-size: var(--di-font-size-300);
+}
+
+/* The thread beside a conversation, compact: its header on one line with
+ * Following and close at its end, the composer's text the pane's full
+ * width with its buttons under it, a small hint. */
+.chat-thread .chat-head {
+  flex-wrap: nowrap;
+  gap: var(--di-gap-4);
+  padding-block: var(--di-space-8);
+}
+
+.chat-thread .chat-head-text {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.chat-thread .composer {
+  gap: var(--di-gap-4);
+  padding: var(--di-space-8) var(--di-space-12);
+}
+
+/* A card of a link under a message (a page's preview, a Drive file);
+   the design system has no card for a link that is text only. */
+.link-cards {
+  display: grid;
+  gap: var(--di-gap-4);
+  margin: var(--di-space-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.link-card {
+  display: flex;
+  gap: var(--di-gap-4);
+  align-items: flex-start;
+  max-inline-size: calc(var(--di-space-96) * 6);
+  padding: var(--di-space-8) var(--di-space-12);
+  border-inline-start: 3px solid var(--di-border-strong);
+  background: var(--di-bg-subtle);
+}
+
+.link-card-text {
+  display: grid;
+  flex: 1;
+  gap: var(--di-gap-4);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The page that could not start (failures/bootFailure.ts): plain text and
+ * a button of its own, as no component's stylesheet may have loaded. */
+.boot-failure {
+  display: grid;
+  gap: var(--di-gap-12);
+  justify-items: start;
+  max-inline-size: 40rem;
+  margin: var(--di-space-48) auto;
+  padding-inline: var(--di-space-16);
+}
+
+.boot-failure button {
+  min-block-size: 44px;
+  padding-inline: var(--di-space-16);
+  border: 1px solid var(--di-border-strong);
+  border-radius: var(--di-radius-control);
+  background: var(--di-bg-surface);
+  color: var(--di-text);
+  font: inherit;
+}

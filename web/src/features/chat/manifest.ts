@@ -1,0 +1,89 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+// Chat in the app: its pages and its events.
+import { createRoute, lazyRouteComponent } from '@tanstack/react-router';
+
+import { signedInRoute } from '../../app/baseRoutes';
+import type { FeatureManifest } from '../slots';
+import { channelSearch } from './conversation';
+import { chatEventKeys } from './realtime';
+
+const channelsRoute = createRoute({
+  getParentRoute: () => signedInRoute,
+  path: '/channels',
+  component: lazyRouteComponent(() => import('./channels/ChannelsPage'), 'ChannelsPage'),
+});
+
+const channelRoute = createRoute({
+  getParentRoute: () => signedInRoute,
+  path: '/channels/$channelId',
+  validateSearch: channelSearch,
+  // The conversation scrolls itself: the page is the window below the bar.
+  staticData: { fillsPage: true },
+  component: lazyRouteComponent(() => import('./conversation/ChannelRoute'), 'ChannelRoute'),
+});
+
+// A conversation's details: one page of tabs, each tab its own address.
+const channelDetailsRoute = createRoute({
+  getParentRoute: () => signedInRoute,
+  path: '/channels/$channelId/details',
+  component: lazyRouteComponent(
+    () => import('./channels/details/ChannelDetailsRoute'),
+    'ChannelDetailsRoute',
+  ),
+});
+
+const channelDetailsIndexRoute = createRoute({
+  getParentRoute: () => channelDetailsRoute,
+  path: '/',
+  component: lazyRouteComponent(
+    () => import('./channels/details/ChannelDetailsRoute'),
+    'ChannelDetailsTab',
+  ),
+});
+
+const channelDetailsTabRoute = createRoute({
+  getParentRoute: () => channelDetailsRoute,
+  path: '$tab',
+  component: lazyRouteComponent(
+    () => import('./channels/details/ChannelDetailsRoute'),
+    'ChannelDetailsTab',
+  ),
+});
+
+const directRoute = createRoute({
+  getParentRoute: () => signedInRoute,
+  path: '/direct/$userId',
+  component: lazyRouteComponent(() => import('./conversation/DirectRoute'), 'DirectRoute'),
+});
+
+const messageRoute = createRoute({
+  getParentRoute: () => signedInRoute,
+  path: '/messages/$messageId',
+  component: lazyRouteComponent(() => import('./threads/MessageRoute'), 'MessageRoute'),
+});
+
+const threadsRoute = createRoute({
+  getParentRoute: () => signedInRoute,
+  path: '/threads',
+  component: lazyRouteComponent(() => import('./threads/ThreadsPage'), 'ThreadsPage'),
+});
+
+const savedRoute = createRoute({
+  getParentRoute: () => signedInRoute,
+  path: '/saved',
+  component: lazyRouteComponent(() => import('./organizing/SavedPage'), 'SavedPage'),
+});
+
+export const chat = {
+  routes: [
+    channelsRoute,
+    channelRoute,
+    channelDetailsRoute.addChildren([channelDetailsIndexRoute, channelDetailsTabRoute]),
+    directRoute,
+    messageRoute,
+    threadsRoute,
+    savedRoute,
+  ],
+  realtime: { keys: chatEventKeys },
+  mocks: import.meta.env.MODE === 'production' ? undefined : () => import('./mocks'),
+} satisfies FeatureManifest;

@@ -1,0 +1,14 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+/* A message's acknowledgements (chat/priority/Acknowledgements.tsx). */
+.msg-acks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--di-gap-8);
+  align-items: center;
+  margin-block-start: var(--di-space-4);
+}
+
+.msg-acks-who {
+  color: var(--di-text-muted);
+  font-size: var(--di-font-size-200);
+}

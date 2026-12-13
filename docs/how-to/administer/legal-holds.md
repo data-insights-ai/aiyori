@@ -1,0 +1,89 @@
+# Legal holds
+
+A legal hold keeps what a matter covers, such as an expected claim or an
+investigation. While a hold is active, retention, account deletion and
+the deletion of a message or file leave held content in place. You can
+export a hold for counsel as one file that the server signs.
+
+Only a **Compliance** account works with legal holds. An admin gives the
+role under **Administration → People**, but cannot create or see holds.
+A compliance account finds them under **Administration → Legal holds**
+and sees no other part of the administration.
+
+Every step asks for a reason. The hold keeps it under **Steps**, which
+only compliance accounts see; the audit log names the step without it.
+
+## Put people and channels on hold
+
+1. Choose **New hold**.
+2. Enter the **Matter**, such as the case's name.
+3. Choose the **Custodians**. The hold keeps their messages in every
+   conversation, and their direct conversations.
+4. Choose the **Channels** the hold keeps in full, public or private. You
+   do not need to be a member.
+5. If the matter covers only some days, set the **First day kept** and
+   the **Last day kept**. An empty field keeps everything before or after.
+6. Enter the **Reason** and choose **Put on hold**.
+
+A hold takes no search query. It keeps what it names, whatever the
+messages say.
+
+While the hold is active:
+
+- **Retention** does not remove held content.
+- **A deleted message** disappears from the chat for everyone, with its
+  files, and stays in the hold.
+- **A deleted account** leaves the person's held messages and the name
+  and address the hold recorded. The deletion names what it kept and why
+  (GDPR Art. 17(3)(e)).
+- **Encrypted channels** are kept and exported as ciphertext only. To
+  stop new encrypted channels while a hold is active, turn on **Forbid
+  new encrypted channels while a hold is active** and enter a reason.
+
+To change what a hold names, open it and choose **Change**. If someone
+else changed it in the meantime, open it again.
+
+## Export a hold
+
+1. Open the hold, choose **Export** and enter the reason.
+2. The server writes the export in the background. When it shows
+   **Ready**, choose **Download** and enter the reason.
+
+An export can be downloaded once. The server deletes it after the
+download, or after 7 days without one. Ask for a new export when you
+need another copy.
+
+The export is a zip file with:
+
+- every held message as JSON Lines, with its edits, deletion, priority,
+  acknowledgements (who and when), reactions, answers to its buttons
+  and forms, and files, and each conversation's members over time; an
+  acknowledgement or reaction taken back while the hold kept the message
+  is there with `withdrawnAt`, and an answer that left the chat with its
+  deleted message or its erased author is marked `kept`;
+- the files as they were uploaded;
+- the same conversations in RSMF 2.0, the chat format that review
+  platforms such as Relativity import;
+- `manifest.json`, which lists every other file with its size and SHA-256;
+- `manifest.sig`, the server's Ed25519 signature over `manifest.json`.
+
+### Verify an export
+
+1. Copy the public key under **Export signing key** on the Legal holds
+   page.
+2. Check `manifest.sig` over `manifest.json` with that key.
+3. Check that the archive holds exactly the files the manifest lists.
+4. Check each file's size and SHA-256 against the manifest.
+
+The key changes only when the operator changes `INTEGRATION_KEY`. Keep a
+copy of it with the exports.
+
+## Release a hold
+
+Open the hold, choose **Release** and enter the reason. The next
+retention run removes what only this hold kept. Content that another
+active hold covers stays. A released hold stays in the list with the
+history of its exports.
+
+Everything on this page also works through the API and MCP, with a
+compliance account's key and the scopes `holds:read` and `holds:write`.

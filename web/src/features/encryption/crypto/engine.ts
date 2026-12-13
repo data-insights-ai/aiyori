@@ -1,0 +1,309 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+// What the crypto worker does for the page (worker.ts): the person's keys,
+// this device, its channels' messages and the local search. The page holds
+// no identity, device, group or backup key; it gets text to show and hands
+// text to send. It holds a file's key only from encrypting the file until
+// the message carrying it is sent or the draft lets it go (sealing.ts), and
+// while it opens a file to download.
+import * as account from './account';
+import { fromBase64, toBase64 } from './bytes';
+import { type Backup, type ChannelState, Client, type Kept, type Opened } from './client';
+import type { Content } from './payload';
+import { BackupFull, Conflict, type Server } from './server';
+import { type Store, getJson, putJson } from './store';
+import { type Person, revoke } from './trust';
+
+/** Whether the device's backup takes what it opens: full (the person's
+ * backup holds all it may) or stale (another device renewed the backup
+ * key; the person opens the backup again on this device). */
+export type BackupState = 'ok' | 'full' | 'stale';
+
+/** What removing this device came to: it holds no keys, the server took
+ * its revocation, or it was not revoked. */
+export type Removal = 'none' | 'revoked' | 'notRevoked';
+
+/** Where the person and this device stand. */
+export interface Status {
+  /** The person set up keys (on any device). */
+  keys: boolean;
+  /** This device is enrolled and can join encrypted channels. */
+  device: boolean;
+  /** People whose identity key changed since this device first saw it,
+   * with the new key's fingerprint to compare with them. */
+  changed: { userId: string; fingerprint: string }[];
+  /** People this device knows the identity key of, compared or not. */
+  people: Person[];
+  backup: BackupState;
+}
+
+/** A hit of the local search. */
+export interface Hit {
+  channelId: string;
+  messageId: string;
+  text: string;
+}
+
+interface SavedBackup {
+  key: string;
+  generation: number;
+  state: BackupState;
+}
+
+export class Engine {
+  private client: Client | undefined;
+  private backup: SavedBackup | undefined;
+  private readonly ready: Promise<void>;
+
+  constructor(
+    private readonly server: Server,
+    private readonly store: Store,
+    private readonly userId: string,
+  ) {
+    this.ready = this.load();
+  }
+
+  private async load() {
+    this.backup = await getJson<SavedBackup>(this.store, 'backup');
+    this.client = await Client.open(this.server, this.store, this.backupHooks());
+  }
+
+  private backupKey(): account.BackupKey | undefined {
+    const b = this.backup;
+    return b && b.state !== 'stale'
+      ? { key: fromBase64(b.key), generation: b.generation }
+      : undefined;
+  }
+
+  private async setBackup(b: account.BackupKey | undefined, state: BackupState = 'ok') {
+    this.backup = b && { key: toBase64(b.key), generation: b.generation, state };
+    if (this.backup) await putJson(this.store, 'backup', this.backup);
+    else await this.store.delete('backup');
+  }
+
+  /** Hands entries to the backup; a full or renewed backup is noted for
+   * the page, and the message stays on this device. */
+  private async toBackup(add: (b: account.BackupKey) => Promise<void>) {
+    const b = this.backupKey();
+    if (!b || this.backup?.state === 'full') return;
+    try {
+      await add(b);
+    } catch (e) {
+      if (e instanceof BackupFull) await this.setBackup(b, 'full');
+      else if (e instanceof Conflict) await this.setBackup(b, 'stale');
+      else throw e;
+    }
+  }
+
+  /** The pins of the person's other devices; none while the backup key
+   * is stale, until the person opens the backup again. */
+  private async backedUpPins() {
+    const b = this.backupKey();
+    return b ? account.backedUpPins(this.server, b) : [];
+  }
+
+  private backupHooks(): Backup {
+    return {
+      message: (m: Kept) => this.toBackup((b) => account.remember(this.server, b, m)),
+      pins: {
+        read: () => this.backedUpPins(),
+        write: (p) => this.toBackup((b) => account.rememberPins(this.server, b, p)),
+      },
+      people: {
+        read: async (channelId) => {
+          const b = this.backupKey();
+          return b ? account.backedUpPeople(this.server, b, channelId) : [];
+        },
+        write: (channelId, p) =>
+          this.toBackup((b) => account.rememberPeople(this.server, b, channelId, p)),
+      },
+    };
+  }
+
+  private async device(): Promise<Client> {
+    await this.ready;
+    if (!this.client) throw new Error('this device is not set up for encrypted channels');
+    return this.client;
+  }
+
+  /** Removes this device for good, signed with the identity key from the
+   * backup, before its store is deleted (signing out and forgetting the
+   * device): none when the device holds no keys, revoked once the server
+   * took the revocation. It does not revoke while the backup is not ok
+   * (full or stale: messages may be kept only here) or holds no identity
+   * key; the page then asks before it deletes anything. */
+  async removeThisDevice(): Promise<Removal> {
+    await this.ready;
+    if (!this.client) return 'none';
+    const b = this.backupKey();
+    if (!b || this.backup?.state !== 'ok') return 'notRevoked';
+    const identity = await account.identityOf(this.server, b);
+    if (!identity) return 'notRevoked';
+    const { deviceId, publicKey } = this.client.device;
+    await this.server.removeDevice(
+      deviceId,
+      await revoke(identity.signKey, this.userId, publicKey),
+    );
+    return 'revoked';
+  }
+
+  async status(): Promise<Status> {
+    await this.ready;
+    const keys = (await this.server.keys()) !== undefined;
+    return {
+      keys,
+      device: keys && this.client !== undefined,
+      changed: (await this.client?.trust.changed()) ?? [],
+      people: (await this.client?.trust.people(this.userId)) ?? [],
+      backup: this.backup?.state ?? 'ok',
+    };
+  }
+
+  private async enroll(opened: {
+    identity: { signKey: Uint8Array; publicKey: Uint8Array };
+    backup: account.BackupKey;
+    name: string;
+  }) {
+    for (const k of await this.store.keys('')) await this.store.delete(k);
+    await this.setBackup(opened.backup);
+    this.client = await Client.enroll({
+      server: this.server,
+      store: this.store,
+      userId: this.userId,
+      identitySignKey: opened.identity.signKey,
+      name: opened.name,
+      backup: this.backupHooks(),
+    });
+    // The person's own key is pinned from the backup, never taken from
+    // the server's roster.
+    await this.client.trust.pinSelf(this.userId, opened.identity.publicKey);
+  }
+
+  /** Sets up (or resets) the person's keys with this device; it returns
+   * the recovery code to show once. */
+  async setUp(prf: account.Prf, name: string): Promise<string> {
+    await this.ready;
+    const k = await account.setUp(this.server, prf);
+    await this.enroll({ identity: k.identity, backup: k.backup, name });
+    return k.code;
+  }
+
+  /** The PRF inputs of the person's passkeys, for the page to evaluate. */
+  async prfInputs() {
+    return account.prfInputs(this.server);
+  }
+
+  /** Opens the backup: on a new device it enrolls it with the history and
+   * the pins; on this one, after another device renewed the backup key,
+   * it takes the new key. */
+  async recover(by: { code: string } | { prf: account.Prf }, name: string) {
+    await this.ready;
+    const opened = await account.recover(this.server, by);
+    if (this.client && this.backup?.state === 'stale') {
+      await this.setBackup(opened.backup);
+      return;
+    }
+    await this.enroll({ ...opened, name });
+    await this.client?.trust.restore(opened.pins);
+    await this.client?.restore(opened.messages);
+  }
+
+  private async rotated(r: Promise<{ code: string; backup: account.BackupKey }>) {
+    const { code, backup } = await r;
+    await this.setBackup(backup);
+    return code;
+  }
+
+  /** A new recovery code and backup key, confirmed with a passkey that
+   * then is the only one to open the backup. */
+  async renewRecoveryCode(prf: account.Prf): Promise<string> {
+    await this.device();
+    const b = this.backupKey();
+    if (!b) throw new Error('no backup key on this device');
+    return this.rotated(account.rotate(this.server, b, prf));
+  }
+
+  async addPasskey(prf: account.Prf) {
+    await this.device();
+    const b = this.backupKey();
+    if (!b) throw new Error('no backup key on this device');
+    await account.addPasskey(this.server, b, prf);
+  }
+
+  /** Stops a passkey from opening the backup, with a new recovery code. */
+  async removePasskey(credentialId: Uint8Array, prf: account.Prf): Promise<string> {
+    await this.device();
+    const b = this.backupKey();
+    if (!b) throw new Error('no backup key on this device');
+    return this.rotated(account.removePasskey(this.server, b, credentialId, prf));
+  }
+
+  /** Trusts the identity key a person changed to, by the fingerprint the
+   * reader was shown (Status.changed) and compared with them. */
+  async acceptIdentity(userId: string, fingerprint: string) {
+    await (await this.device()).trust.accept(userId, fingerprint);
+  }
+
+  /** Marks a person's key compared, by the fingerprint the reader saw. */
+  async verifyPerson(userId: string, fingerprint: string) {
+    await (await this.device()).trust.verify(userId, fingerprint);
+  }
+
+  /** Where this device stands in a channel; undefined before its group
+   * or without a device. */
+  async channel(channelId: string): Promise<ChannelState | undefined> {
+    await this.ready;
+    return this.client?.channel(channelId);
+  }
+
+  /** Starts the channel's next encrypted group, on a member's action, when
+   * the group cannot go on; the old group's messages stay readable here. */
+  async resetChannel(channelId: string) {
+    await (await this.device()).restart(channelId);
+  }
+
+  /** Adds a member to the channel's group, on the reader's action. */
+  async invite(channelId: string, userId: string) {
+    await (await this.device()).invite(channelId, userId);
+  }
+
+  /** Encrypts and posts; it returns the message's id. */
+  async send(
+    channelId: string,
+    content: Content,
+    extra: { threadRootId?: string; attachmentIds?: string[] },
+  ) {
+    return (await this.device()).send(channelId, content, extra);
+  }
+
+  /** Opens a channel's messages (ciphertext in base64), oldest first. */
+  async read(
+    channelId: string,
+    messages: { id: string; threadRootId?: string; ciphertext: string }[],
+  ): Promise<Record<string, Opened>> {
+    await this.ready;
+    if (!this.client)
+      return Object.fromEntries(messages.map((m) => [m.id, { state: 'notYet' } as const]));
+    const opened = await this.client.read(
+      channelId,
+      messages.map((m) => ({ ...m, ciphertext: fromBase64(m.ciphertext) })),
+    );
+    return Object.fromEntries(opened);
+  }
+
+  /** The messages this device opened that contain every word of q. */
+  async search(q: string, channelId?: string): Promise<Hit[]> {
+    await this.ready;
+    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+    if (words.length === 0) return [];
+    const hits: Hit[] = [];
+    for (const key of await this.store.keys(channelId ? `msg:${channelId}:` : 'msg:')) {
+      const k = await getJson<{ payload?: { text?: string } }>(this.store, key);
+      const text = k?.payload?.text ?? '';
+      if (!words.every((w) => text.toLowerCase().includes(w))) continue;
+      const [, ch = '', id = ''] = key.split(':');
+      hits.push({ channelId: ch, messageId: id, text });
+      if (hits.length >= 50) break;
+    }
+    return hits;
+  }
+}

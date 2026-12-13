@@ -1,0 +1,100 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+import { alertOptions, cacheName, pushAlert, route, staleCaches, type RequestFacts } from './rules';
+
+const origin = 'https://aiyori.test';
+const precached = new Set(['/index.html', '/assets/index-abc123.js', '/manifest.webmanifest']);
+
+function get(path: string, mode: RequestMode = 'no-cors', method = 'GET'): RequestFacts {
+  return { url: new URL(path, origin).href, method, mode };
+}
+
+test('pages of the app get the cached shell', () => {
+  for (const path of ['/', '/channels/0193a5d0', '/settings/notifications?x=1', '/sign-in']) {
+    expect(route(get(path, 'navigate'), origin, precached)).toBe('shell');
+  }
+});
+
+test('the build files are taken from the cache', () => {
+  expect(route(get('/assets/index-abc123.js'), origin, precached)).toBe('cache');
+  // A file of the previous build, which an open page of it still loads.
+  expect(route(get('/assets/other-def456.js'), origin, precached)).toBe('cache');
+  expect(route(get('/manifest.webmanifest'), origin, precached)).toBe('cache');
+});
+
+test('the API, realtime, uploads and anything personal never touch the cache', () => {
+  for (const path of [
+    '/api/v1/me',
+    '/api/v1/realtime/connection',
+    '/api/v1/channels/1/attachments',
+    '/api/v1/files/1',
+    '/api/v1/me/avatar',
+    '/api/v1/workspace/logo',
+  ]) {
+    expect(route(get(path), origin, precached)).toBe('network');
+    expect(route(get(path, 'navigate'), origin, precached)).toBe('network');
+  }
+});
+
+test('what is not of the build goes to the network', () => {
+  // Writes, other origins, the documentation site, files the browser
+  // opens, a build file with a query, files not in the list.
+  expect(route(get('/assets/index-abc123.js', 'cors', 'POST'), origin, precached)).toBe('network');
+  expect(route(get('https://push.example.org/x'), origin, precached)).toBe('network');
+  expect(route(get('/docs/', 'navigate'), origin, precached)).toBe('network');
+  expect(route(get('/docs', 'navigate'), origin, precached)).toBe('network');
+  expect(route(get('/llms.txt', 'navigate'), origin, precached)).toBe('network');
+  expect(route(get('/assets/index-abc123.js?v=2'), origin, precached)).toBe('network');
+  expect(route(get('/sw.js'), origin, precached)).toBe('network');
+});
+
+test('activate keeps the current version cache and the one made before it', () => {
+  const current = cacheName('v3');
+  expect(staleCaches([cacheName('v1'), cacheName('v2'), current], current)).toEqual([
+    cacheName('v1'),
+  ]);
+  expect(staleCaches([cacheName('v2'), current], current)).toEqual([]);
+  expect(staleCaches([current], current)).toEqual([]);
+});
+
+test('a push shows its title, line and a page of this origin only', () => {
+  expect(pushAlert({ title: 'Bob', body: 'in #general', tag: 't', url: '/channels/1' })).toEqual({
+    title: 'Bob',
+    body: 'in #general',
+    tag: 't',
+    url: '/channels/1',
+  });
+  expect(pushAlert({ url: '//evil.example/x' }).url).toBe('/');
+  expect(pushAlert({ url: 'https://evil.example/' }).url).toBe('/');
+  // The browser reads a backslash as a slash and drops tabs and newlines.
+  for (const url of [
+    '/\\evil.example',
+    '/\t/evil.example',
+    '/\n\\evil.example',
+    '\\\\evil.example',
+  ])
+    expect(pushAlert({ url }).url, JSON.stringify(url)).toBe('/');
+  expect(pushAlert({ url: '/messages/1?thread=2' }).url).toBe('/messages/1?thread=2');
+  expect(pushAlert(null)).toEqual({ title: 'Aiyori', body: '', tag: undefined, url: '/' });
+});
+
+test('a tagged notification alerts again when it replaces one of its conversation', () => {
+  const alert = pushAlert({
+    title: 'Aiyori',
+    body: 'New message in #general',
+    tag: 'c1',
+    url: '/channels/c1',
+  });
+  expect(alertOptions(alert)).toEqual({
+    body: 'New message in #general',
+    data: { url: '/channels/c1' },
+    tag: 'c1',
+    renotify: true,
+  });
+  expect(alertOptions(pushAlert({ title: 'Aiyori' }))).toEqual({ body: '', data: { url: '/' } });
+  expect(alertOptions({ body: 'b', tag: 'aiyori', silent: true })).toEqual({
+    body: 'b',
+    tag: 'aiyori',
+    renotify: true,
+    silent: true,
+  });
+});

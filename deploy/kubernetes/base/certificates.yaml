@@ -1,0 +1,247 @@
+# The internal CA and one certificate per workload, issued by cert-manager
+# as the certs role issues them on a Compose host (deploy/compose/certs.json,
+# internal/pki): ECDSA P-256, the workload as common name, its SPIFFE ID
+# spiffe://aiyori/<name> as URI SAN and, for servers, its DNS name; 90 days,
+# renewed 30 days before they end. Each Secret holds ca.crt, tls.crt and
+# tls.key, the files the workloads read under /run/certs and reload
+# (ADR 0004, ADR 0021). kubernetes_test.go keeps them equal to certs.json.
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: selfsigned
+spec:
+  selfSigned: {}
+---
+# The CA lasts five years like the certs role's. A renewal keeps its key
+# (rotationPolicy Never), so the certificates it signed stay trusted;
+# replacing the key is "Replace the CA" in deploy/OPERATIONS.md.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: ca
+spec:
+  isCA: true
+  commonName: aiyori internal CA
+  secretName: ca
+  duration: 43800h
+  renewBefore: 720h
+  privateKey: { algorithm: ECDSA, size: 256, rotationPolicy: Never }
+  issuerRef: { name: selfsigned, kind: Issuer }
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: internal-ca
+spec:
+  ca:
+    secretName: ca
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: certs-web
+spec:
+  secretName: certs-web
+  commonName: web
+  uris: [spiffe://aiyori/web]
+  usages: [digital signature, client auth]
+  duration: 720h
+  renewBefore: 240h
+  privateKey: { algorithm: ECDSA, size: 256, rotationPolicy: Always }
+  issuerRef: { name: internal-ca, kind: Issuer }
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: certs-api
+spec:
+  secretName: certs-api
+  commonName: api
+  dnsNames: [api]
+  uris: [spiffe://aiyori/api]
+  usages: [digital signature, client auth, server auth]
+  duration: 720h
+  renewBefore: 240h
+  privateKey: { algorithm: ECDSA, size: 256, rotationPolicy: Always }
+  issuerRef: { name: internal-ca, kind: Issuer }
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: certs-migrate
+spec:
+  secretName: certs-migrate
+  commonName: migrate
+  uris: [spiffe://aiyori/migrate]
+  usages: [digital signature, client auth]
+  duration: 720h
+  renewBefore: 240h
+  privateKey: { algorithm: ECDSA, size: 256, rotationPolicy: Always }
+  issuerRef: { name: internal-ca, kind: Issuer }
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: certs-audit-retention
+spec:
+  secretName: certs-audit-retention
+  commonName: audit-retention
+  uris: [spiffe://aiyori/audit-retention]
+  usages: [digital signature, client auth]
+  duration: 720h
+  renewBefore: 240h
+  privateKey: { algorithm: ECDSA, size: 256, rotationPolicy: Always }
+  issuerRef: { name: internal-ca, kind: Issuer }
+---
+# PostgreSQL's and Redis's certificates are issued here for the servers
+# outside the cluster too: the operator hands them to the database and
+# the cache, which must present them under these names (deploy/OPERATIONS.md,
+# Kubernetes).
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: certs-postgres
+spec:
+  secretName: certs-postgres
+  commonName: postgres
+  dnsNames: [postgres]
+  uris: [spiffe://aiyori/postgres]
+  usages: [digital signature, client auth, server auth]
+  duration: 720h
+  renewBefore: 240h
+  privateKey: { algorithm: ECDSA, size: 256, rotationPolicy: Always }
+  issuerRef: { name: internal-ca, kind: Issuer }
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: certs-redis
+spec:
+  secretName: certs-redis
+  commonName: redis
+  dnsNames: [redis]
+  uris: [spiffe://aiyori/redis]
+  usages: [digital signature, client auth, server auth]
+  duration: 720h
+  renewBefore: 240h
+  privateKey: { algorithm: ECDSA, size: 256, rotationPolicy: Always }
+  issuerRef: { name: internal-ca, kind: Issuer }
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: certs-work
+spec:
+  secretName: certs-work
+  commonName: work
+  dnsNames: [work]
+  uris: [spiffe://aiyori/work]
+  usages: [digital signature, client auth, server auth]
+  duration: 720h
+  renewBefore: 240h
+  privateKey: { algorithm: ECDSA, size: 256, rotationPolicy: Always }
+  issuerRef: { name: internal-ca, kind: Issuer }
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: certs-monitor
+spec:
+  secretName: certs-monitor
+  commonName: monitor
+  uris: [spiffe://aiyori/monitor]
+  usages: [digital signature, client auth]
+  duration: 720h
+  renewBefore: 240h
+  privateKey: { algorithm: ECDSA, size: 256, rotationPolicy: Always }
+  issuerRef: { name: internal-ca, kind: Issuer }
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: certs-collector
+spec:
+  secretName: certs-collector
+  commonName: collector
+  dnsNames: [collector]
+  uris: [spiffe://aiyori/collector]
+  usages: [digital signature, client auth, server auth]
+  duration: 720h
+  renewBefore: 240h
+  privateKey: { algorithm: ECDSA, size: 256, rotationPolicy: Always }
+  issuerRef: { name: internal-ca, kind: Issuer }
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: certs-alertmanager
+spec:
+  secretName: certs-alertmanager
+  commonName: alertmanager
+  dnsNames: [alertmanager]
+  uris: [spiffe://aiyori/alertmanager]
+  usages: [digital signature, client auth, server auth]
+  duration: 720h
+  renewBefore: 240h
+  privateKey: { algorithm: ECDSA, size: 256, rotationPolicy: Always }
+  issuerRef: { name: internal-ca, kind: Issuer }
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: certs-postgres-exporter
+spec:
+  secretName: certs-postgres-exporter
+  commonName: postgres-exporter
+  dnsNames: [postgres-exporter]
+  uris: [spiffe://aiyori/postgres-exporter]
+  usages: [digital signature, client auth, server auth]
+  duration: 720h
+  renewBefore: 240h
+  privateKey: { algorithm: ECDSA, size: 256, rotationPolicy: Always }
+  issuerRef: { name: internal-ca, kind: Issuer }
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: certs-redis-exporter
+spec:
+  secretName: certs-redis-exporter
+  commonName: redis-exporter
+  dnsNames: [redis-exporter]
+  uris: [spiffe://aiyori/redis-exporter]
+  usages: [digital signature, client auth, server auth]
+  duration: 720h
+  renewBefore: 240h
+  privateKey: { algorithm: ECDSA, size: 256, rotationPolicy: Always }
+  issuerRef: { name: internal-ca, kind: Issuer }
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: certs-node-exporter
+spec:
+  secretName: certs-node-exporter
+  commonName: node-exporter
+  dnsNames: [node-exporter]
+  uris: [spiffe://aiyori/node-exporter]
+  usages: [digital signature, client auth, server auth]
+  duration: 720h
+  renewBefore: 240h
+  privateKey: { algorithm: ECDSA, size: 256, rotationPolicy: Always }
+  issuerRef: { name: internal-ca, kind: Issuer }
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: certs-blackbox-exporter
+spec:
+  secretName: certs-blackbox-exporter
+  commonName: blackbox-exporter
+  dnsNames: [blackbox-exporter]
+  uris: [spiffe://aiyori/blackbox-exporter]
+  usages: [digital signature, client auth, server auth]
+  duration: 720h
+  renewBefore: 240h
+  privateKey: { algorithm: ECDSA, size: 256, rotationPolicy: Always }
+  issuerRef: { name: internal-ca, kind: Issuer }

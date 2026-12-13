@@ -1,0 +1,297 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package compose_test
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// upgrade is a release v1.0.0 whose bundle holds a deploy/ named NEW with
+// upgradeEnv as its upgrade.env, deployed on a host named OLD that runs
+// running (none when empty). It returns the host's root, the backup and
+// what the release printed, and fails the test when the release's
+// success is not wantOK. smokeFails makes the new release's smoke test
+// fail once.
+type upgrade struct {
+	running, upgradeEnv string
+	smokeFails, wantOK  bool
+	// imageVersion is the version label of the running api's image;
+	// backupFails makes the backup fail.
+	imageVersion string
+	backupFails  bool
+	// image replaces the running api's image in .env.
+	image string
+	// noIdentity leaves out BACKUP_IDENTITY, the backup's age identity;
+	// sealed makes the backup encrypted, which that identity cannot open.
+	noIdentity, sealed bool
+}
+
+func (u upgrade) run(t *testing.T) (root, backup, out string) {
+	t.Helper()
+	origin, sha := originRepo(t)
+	root, host := newHost(t, "OLD")
+	dotenv := "PUBLIC_HOST=chat.example.org\n" + imagesEnv("old")
+	if u.image != "" {
+		dotenv += "AIYORI_IMAGE=" + u.image + "\n"
+	}
+	writeFile(t, filepath.Join(host, ".env"), dotenv)
+	if u.running != "" {
+		writeFile(t, filepath.Join(host, ".state", "release"), u.running+"\n")
+	}
+	writeFile(t, filepath.Join(host, ".state", "audit-head"), "head-before\n")
+	src := t.TempDir()
+	hostTree(t, filepath.Join(src, "deploy", "compose"), "NEW")
+	writeFile(t, filepath.Join(src, "deploy", "upgrade.env"), u.upgradeEnv)
+	bundle := filepath.Join(t.TempDir(), "bundle.tar.gz")
+	run(t, src, "tar", "-czf", bundle, "deploy")
+	data, err := os.ReadFile(bundle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := releaseFiles("v1.0.0", imagesEnv("new"), certificate("v1.0.0", sha["a"]))
+	files["deploy-v1.0.0.tar.gz"] = string(data)
+	backup = filepath.Join(root, "backup")
+	env := append(hostEnv(releaseShims(t, origin, map[string]map[string]string{"v1.0.0": files})), "BACKUP_DIR="+backup)
+	cmd := exec.CommandContext(t.Context(), filepath.Join(host, "deploy.sh"), "release", "v1.0.0")
+	cmd.Env = append(env, u.env(t)...)
+	b, err := cmd.CombinedOutput()
+	if (err == nil) != u.wantOK {
+		t.Fatalf("release: %v, want success %v:\n%s", err, u.wantOK, b)
+	}
+	return root, backup, string(b)
+}
+
+// env is what the upgrade's settings add to the host's environment.
+func (u upgrade) env(t *testing.T) []string {
+	t.Helper()
+	env := []string{"IMAGE_VERSION=" + u.imageVersion}
+	if !u.noIdentity {
+		identity := filepath.Join(t.TempDir(), "identity")
+		writeFile(t, identity, "AGE-SECRET-KEY-TEST")
+		env = append(env, "BACKUP_IDENTITY="+identity)
+	}
+	if u.sealed {
+		env = append(env, "BACKUP_SEALED=1")
+	}
+	if u.backupFails {
+		env = append(env, "BACKUP_FAILS=1")
+	}
+	if u.smokeFails {
+		fail := filepath.Join(t.TempDir(), "smoke-fails")
+		writeFile(t, fail, "")
+		env = append(env, "SMOKE_FAILS="+fail)
+	}
+	return env
+}
+
+// composeCalls is what Compose was asked since the host was made.
+func composeCalls(t *testing.T, root string) string {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(root, "compose-calls"))
+	if err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+// A release whose upgrade.env names it as STOP stops the api and the work
+// role of an older host before the backup, verifies the audit chain
+// against the kept head and records the release and the new head.
+func TestDeployStopsBeforeTheBackupWhenTheReleaseAsks(t *testing.T) {
+	root, backup, out := upgrade{running: "v0.9.3", upgradeEnv: "# a comment\nFROM=v0.9.0\nSTOP=v1.0.0\n", wantOK: true}.run(t)
+	calls := composeCalls(t, root)
+	if !strings.HasPrefix(calls, "stop api work\n") {
+		t.Errorf("did not stop api and work first:\n%s", calls)
+	}
+	if !strings.Contains(calls, "run --rm --no-deps -T api audit-verify -anchor head-before\n") {
+		t.Errorf("did not verify the chain against the kept head:\n%s", calls)
+	}
+	if _, err := os.Stat(filepath.Join(backup, "stopped")); err != nil {
+		t.Errorf("the backup is not marked stopped: %v\n%s", err, out)
+	}
+	host := filepath.Join(root, "deploy", "compose")
+	assertFile(t, filepath.Join(host, ".state", "release"), "v1.0.0\n")
+	assertFile(t, filepath.Join(host, ".state", "audit-head"), "head-NEW\n")
+}
+
+// A host that runs STOP or a later release, or a release that names no
+// STOP, keeps the api and the work role running during the migrations.
+func TestDeployKeepsTheRolesRunningWithoutAStop(t *testing.T) {
+	for name, u := range map[string]upgrade{
+		"at STOP":        {running: "v1.0.0", upgradeEnv: "FROM=v0.9.0\nSTOP=v1.0.0\n", wantOK: true},
+		"after STOP":     {running: "v0.9.3", upgradeEnv: "FROM=v0.9.0\nSTOP=v0.9.1\n", wantOK: true},
+		"no STOP":        {upgradeEnv: "FROM=v0.9.0\nSTOP=\n", wantOK: true},
+		"no upgrade.env": {running: "v0.9.3", wantOK: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			root, backup, _ := u.run(t)
+			if calls := composeCalls(t, root); strings.Contains(calls, "stop api work") {
+				t.Errorf("stopped the roles:\n%s", calls)
+			}
+			if _, err := os.Stat(filepath.Join(backup, "stopped")); err == nil {
+				t.Error("the backup is marked stopped")
+			}
+		})
+	}
+}
+
+// A host older than FROM, or an upgrade.env that holds anything but its
+// two settings, is refused before the host changes.
+func TestDeployRefusesAnUpgradeItCannotMake(t *testing.T) {
+	for name, c := range map[string]struct {
+		u    upgrade
+		want string
+	}{
+		"older than FROM":   {upgrade{running: "v0.8.9", upgradeEnv: "FROM=v0.9.0\nSTOP=\n"}, "v0.8.9 is older than v0.9.0"},
+		"a crafted setting": {upgrade{running: "v0.9.3", upgradeEnv: "FROM=$(touch /tmp/x)\n"}, "upgrade.env: refused"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			root, backup, out := c.u.run(t)
+			if !strings.Contains(out, c.want) {
+				t.Errorf("want %q:\n%s", c.want, out)
+			}
+			if calls := composeCalls(t, root); calls != "" {
+				t.Errorf("ran Compose:\n%s", calls)
+			}
+			if _, err := os.Stat(backup); err == nil {
+				t.Error("took a backup")
+			}
+		})
+	}
+}
+
+// A release that fails after its backup rolls back by itself: the deploy/
+// and images that ran before, and, after a stop, the backup's database,
+// which the release before needs.
+func TestDeployRollsBackWhenAReleaseFails(t *testing.T) {
+	for name, c := range map[string]struct {
+		u       upgrade
+		restore bool
+	}{
+		"without a stop": {upgrade{running: "v0.9.3", upgradeEnv: "FROM=v0.9.0\nSTOP=\n", smokeFails: true}, false},
+		"after a stop":   {upgrade{running: "v0.9.3", upgradeEnv: "FROM=v0.9.0\nSTOP=v1.0.0\n", smokeFails: true}, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			root, _, out := c.u.run(t)
+			if !strings.Contains(out, "rolled back; the release before runs again") {
+				t.Fatalf("did not roll back:\n%s", out)
+			}
+			calls := composeCalls(t, root)
+			if restored := strings.Contains(calls, "pg_restore -U postgres -d aiyori --exit-on-error --single-transaction\n"); restored != c.restore {
+				t.Errorf("restored the database %v, want %v:\n%s", restored, c.restore, calls)
+			}
+			host := filepath.Join(root, "deploy", "compose")
+			assertFile(t, filepath.Join(host, ".env"), "PUBLIC_HOST=chat.example.org\n"+imagesEnv("old"))
+			assertFile(t, filepath.Join(root, "deploy", "OLD"), "OLD")
+			assertFile(t, filepath.Join(host, ".state", "release"), "v0.9.3\n")
+			assertFile(t, filepath.Join(host, ".state", "audit-head"), "head-before\n")
+		})
+	}
+}
+
+// A host deployed before the release was recorded (0.2.0 and older) runs
+// the release its api's image names: Aiyori's host on v0.2.0 upgrades to
+// a release with STOP=v0.2.0 without a stop.
+func TestDeployReadsTheReleaseOfAnUnrecordedHostFromItsImage(t *testing.T) {
+	for name, u := range map[string]upgrade{
+		"by its label": {imageVersion: "v1.0.0"},
+		"by its tag":   {image: "ghcr.io/data-insights-ai/aiyori:v1.0.0"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			u.upgradeEnv, u.wantOK = "FROM=v0.9.0\nSTOP=v1.0.0\n", true
+			root, _, _ := u.run(t)
+			if calls := composeCalls(t, root); strings.Contains(calls, "stop api work") {
+				t.Errorf("stopped a host that runs v1.0.0:\n%s", calls)
+			}
+		})
+	}
+}
+
+// A backup that fails after the stop leaves the host as it was: the api
+// and the work role start again.
+func TestDeployStartsTheRolesAgainWhenTheBackupFails(t *testing.T) {
+	root, _, out := upgrade{running: "v0.9.3", upgradeEnv: "FROM=v0.9.0\nSTOP=v1.0.0\n", backupFails: true}.run(t)
+	calls := composeCalls(t, root)
+	if !strings.HasPrefix(calls, "stop api work\nstart api work\n") || !strings.Contains(out, "run again, nothing changed") {
+		t.Errorf("did not start the roles again:\n%s\n%s", calls, out)
+	}
+}
+
+// A release that stops the one before restores the backup's database on
+// a failure, so without the identity that decrypts it nothing stops.
+func TestDeployRefusesAStopWithoutTheBackupIdentity(t *testing.T) {
+	root, _, out := upgrade{running: "v0.9.3", upgradeEnv: "FROM=v0.9.0\nSTOP=v1.0.0\n", noIdentity: true}.run(t)
+	if calls := composeCalls(t, root); calls != "" || !strings.Contains(out, "BACKUP_IDENTITY") {
+		t.Errorf("went on without the identity:\n%s\n%s", calls, out)
+	}
+}
+
+// A stop's way back restores the backup's database, so a backup the
+// identity cannot decrypt stops the release before anything changed: the
+// database is never dropped and the roles start again.
+func TestDeployStopsWhenTheBackupDoesNotDecrypt(t *testing.T) {
+	root, _, out := upgrade{running: "v0.9.3", upgradeEnv: "FROM=v0.9.0\nSTOP=v1.0.0\n", sealed: true}.run(t)
+	calls := composeCalls(t, root)
+	if strings.Contains(calls, "DROP DATABASE") || !strings.Contains(calls, "start api work") || !strings.Contains(out, "does not decrypt") {
+		t.Errorf("went on with a backup it cannot restore:\n%s\n%s", calls, out)
+	}
+}
+
+// A rollback that restores the backup's database restores its secrets
+// where the host's differ, as after a rotation, keeping the host's aside,
+// and then takes the stack down so every container starts on them; with
+// the host's holding the backup's, nothing of them changes.
+func TestDeployRollbackRestoresTheBackupsSecrets(t *testing.T) {
+	for name, c := range map[string]struct {
+		hostKEK string
+		down    bool
+	}{
+		"after a rotation": {"new", true},
+		"unchanged":        {"old", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			root, host := newHost(t, "NEW")
+			writeFile(t, filepath.Join(host, ".env"), "PUBLIC_HOST=chat.example.org\n"+imagesEnv("new"))
+			writeFile(t, filepath.Join(host, ".state", "secrets", "secrets_kek"), c.hostKEK)
+			src := t.TempDir()
+			hostTree(t, filepath.Join(src, "deploy", "compose"), "OLD")
+			backup := filepath.Join(root, "backup")
+			if err := os.MkdirAll(backup, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			run(t, src, "tar", "-czf", filepath.Join(backup, "deploy.previous.tar.gz"), "deploy")
+			writeFile(t, filepath.Join(backup, "images.env.previous"), imagesEnv("old"))
+			writeFile(t, filepath.Join(backup, "stopped"), "")
+			writeFile(t, filepath.Join(backup, "database.dump"), "dump")
+			writeFile(t, filepath.Join(backup, "secrets.tar.gz.age"), sealed(secretsArchive(t, map[string]string{"secrets_kek": "old"})))
+			writeFile(t, filepath.Join(backup, "SHA256SUMS"), "")
+			bin := releaseShims(t, t.TempDir(), nil)
+			ageShim(t, bin)
+			identity := filepath.Join(t.TempDir(), "identity")
+			writeFile(t, identity, "AGE-SECRET-KEY-TEST")
+
+			cmd := exec.CommandContext(t.Context(), filepath.Join(host, "deploy.sh"), "rollback", backup)
+			cmd.Env = append(hostEnv(bin), "BACKUP_IDENTITY="+identity)
+			out, err := cmd.CombinedOutput()
+			if err != nil {
+				t.Fatalf("rollback: %v\n%s", err, out)
+			}
+			assertFile(t, filepath.Join(host, ".state", "secrets", "secrets_kek"), "old")
+			calls := composeCalls(t, root)
+			if down := strings.Contains(calls, "\ndown\n"); down != c.down {
+				t.Errorf("took the stack down %v, want %v:\n%s", down, c.down, calls)
+			}
+			aside, err := filepath.Glob(filepath.Join(host, ".state", "secrets.replaced-*"))
+			if err != nil || (len(aside) == 1) != c.down {
+				t.Fatalf("kept the host's secrets aside in %v, %v:\n%s", aside, err, out)
+			}
+			if c.down {
+				assertFile(t, filepath.Join(aside[0], "secrets_kek"), "new")
+			}
+		})
+	}
+}

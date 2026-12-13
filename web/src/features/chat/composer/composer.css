@@ -1,0 +1,239 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+/* The message field: an editor (MentionField) that shows the text as it
+ * will be sent, at least its rows high and growing with what is written,
+ * up to a cap. */
+.message-editor {
+  block-size: auto;
+  min-block-size: calc(
+    var(--message-rows, 1) * var(--di-font-size-400) * var(--di-leading-snug) + 2 * var(--di-gap-8)
+  );
+  max-block-size: 40vh;
+  padding: var(--di-gap-8);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  line-height: var(--di-leading-snug);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.message-editor > :first-child {
+  margin-block-start: 0;
+}
+
+.message-editor > :last-child {
+  margin-block-end: 0;
+}
+
+/* The placeholder of an empty field, which the editor marks: one line,
+ * cut with an ellipsis where a long conversation name would wrap it (a
+ * phone, a long German "Nachricht an …"). Laid over the empty line, so
+ * the caret stays at its start. */
+.message-editor .is-editor-empty:first-child {
+  position: relative;
+}
+
+.message-editor .is-editor-empty:first-child::before {
+  position: absolute;
+  inset-inline: 0;
+  overflow: hidden;
+  color: var(--di-text-subtle);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  content: attr(data-placeholder);
+}
+
+/* The composer is one pill at every width, as the phone chat apps have
+ * it: "+", the text, the emoji and the action button in one rounded bar,
+ * as round as half its height with one line. The text grows with what is
+ * written, to six lines on a phone and twelve at a desk, then scrolls
+ * inside itself. The pill shows the focus while one writes; its buttons
+ * show their own. Its buttons are round and sit on the text's last line. */
+.composer-pill {
+  --composer-line: calc(var(--composer-font) * var(--di-leading-snug));
+  --composer-font: var(--di-font-size-400);
+  --composer-lines: 12;
+  --composer-inset: calc(var(--di-space-8) + var(--di-space-2));
+  --composer-height: calc(var(--composer-line) + 2 * var(--composer-inset) + 2px);
+  /* A standard button's face, inside the pill's inset on a phone too;
+   * its hit area (di-hit) reaches the touch target past the pill. */
+  --composer-button: var(--di-control-h-md);
+  display: flex;
+  align-items: flex-end;
+  gap: var(--di-gap-2);
+  padding-inline: var(--di-space-6);
+  background: var(--di-field-bg);
+  border: 1px solid var(--di-field-border);
+  border-radius: calc(var(--composer-height) / 2);
+  transition: border-color var(--di-duration) var(--di-ease);
+}
+
+.composer-pill:hover {
+  border-color: var(--di-field-border-hover);
+}
+
+.composer-pill:has(.message-editor:focus) {
+  outline: var(--di-focus-ring-width) solid var(--di-focus-ring-color);
+  outline-offset: var(--di-focus-ring-inset);
+}
+
+.composer-pill .mention-field {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.composer-pill .message-editor {
+  min-block-size: calc(var(--composer-line) + 2 * var(--composer-inset));
+  max-block-size: calc(var(--composer-lines) * var(--composer-line) + 2 * var(--composer-inset));
+  padding: var(--composer-inset) var(--di-space-8);
+  font-size: var(--composer-font);
+  line-height: var(--di-leading-snug);
+  background: none;
+  border: 0;
+}
+
+.composer-pill .message-editor:is(:focus, :focus-visible) {
+  outline: none;
+  box-shadow: none;
+}
+
+/* A button stands in the pill itself, in the menu Send later puts around
+ * Send, or at a desk in the Flyout of "+" and the picker (ComposerPanel);
+ * what it opens rises over the whole pill (their anchor, ComposerPill).
+ * Each sits as far above the pill's foot as a one-line text's middle is,
+ * so one line of text is centred against it. */
+.composer-pill > :is(.di-btn, .di-menu-anchor, .di-flyout-anchor) {
+  display: flex;
+  flex: none;
+  margin-block-end: calc((var(--composer-height) - 2px - var(--composer-button)) / 2);
+}
+
+/* Round in the round pill. */
+.composer-pill > .di-btn,
+.composer-pill > .di-menu-anchor > .di-btn,
+.composer-pill > .di-flyout-anchor > .di-flyout-trigger > .di-btn {
+  position: relative;
+  border-radius: 50%;
+}
+
+/* "+" stands out from the quiet emoji, as the action's counterpart. */
+.composer-pill .composer-more {
+  color: var(--di-text);
+  background: var(--di-bg-subtle);
+}
+
+/* A hold on Send opens Send later, without the page's own callout. */
+.composer-send {
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+/* A send that leaves Aiyori (an email) is green, never the primary of
+   posting; both themes' pair keeps the contrast of text. */
+.composer-send.composer-send-external {
+  --di-button-primary-bg: var(--di-status-ok-fg);
+  --di-button-primary-bg-hover: color-mix(
+    in srgb,
+    var(--di-status-ok-fg) 85%,
+    var(--di-bg-surface)
+  );
+  --di-button-primary-fg: var(--di-bg-surface);
+}
+
+/* A phone writes at 16 px, which iOS does not zoom into, to six lines. */
+@media (max-width: 720px) {
+  .composer-pill {
+    --composer-font: var(--di-font-size-500);
+    --composer-lines: 6;
+  }
+}
+
+/* A reply's "also in the channel": a toggle in the pill, marked as
+ * selected while on, and then a line above the pill, small and quiet
+ * like who is typing above it, that says where the reply goes too. */
+.composer-also-toggle[aria-pressed='true'] {
+  color: var(--di-choice-selected-fg);
+  background: var(--di-bg-selected);
+}
+
+/* The waiting line's live region stays in place, empty, without a gap in the composer. */
+.composer-waiting:empty {
+  position: absolute;
+}
+
+/* A choice made in the "+" that stays (a priority) marks the "+" too, in
+ * the colour of its chip (.composer-chip.is-<level>). */
+.composer-more.is-marked::before {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  inline-size: var(--di-space-8);
+  block-size: var(--di-space-8);
+  background: var(--di-text-muted);
+  border-radius: 50%;
+  content: '';
+}
+
+/* A panel of the pill at a desk ("+", the emoji and GIF picker), in the
+ * design system's Flyout beside its button. */
+.composer-panel {
+  min-inline-size: calc(var(--di-space-32) * 8);
+}
+
+@media (max-width: 720px) {
+  .composer-picker-tabs {
+    inline-size: auto;
+  }
+}
+
+/* Mentions: the list over a message field while @ is typed, opening
+   upwards because a composer sits at the bottom, and a mention in a
+}
+
+/* Mentions and commands: the list over a message field while @ or / is
+   typed, opening upwards because a composer sits at the bottom, and a mention in a
+   message as a name chip. */
+
+.mention-field {
+  position: relative;
+}
+
+/* In the composer the list opens above the whole pill, as wide as it. */
+.composer-pill {
+  position: relative;
+}
+
+.composer-pill .mention-field {
+  position: static;
+}
+
+/* What is set for the next message, above the pill: send later's time,
+ * the priority (PriorityChosen), then the files, as one row of chips
+ * with × each. A priority's chip and the dot on "+" take its colour. */
+.composer-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--di-gap-6);
+  align-items: center;
+  padding-inline: var(--di-space-12);
+}
+
+.composer-chips:empty {
+  display: none;
+}
+
+/* Why the action button's Schedule is off, under the chips. */
+.composer-chip-note {
+  margin: 0;
+  padding-inline: var(--di-space-12);
+  color: var(--di-text-muted);
+  font-size: var(--di-font-size-200);
+}
+
+.composer-more.is-important::before {
+  background: var(--di-status-warn-fg);
+}
+
+.composer-more.is-urgent::before {
+  background: var(--di-status-danger-fg);
+}

@@ -1,0 +1,182 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+// The slots a feature plugs into, and the list of installed features that
+// fills them (src/app/features.ts, the web app's module list). The shell,
+// the router, chat and realtime read the slots; no feature names another
+// that plugs into it.
+import type { QueryKey } from '@tanstack/react-query';
+import type { AnyRoute } from '@tanstack/react-router';
+import type { HttpHandler } from 'msw';
+import type { ComponentType } from 'react';
+
+import type { RealtimeEvent } from '../../realtime/contract';
+import type { ComposerAction } from './composer';
+import type {
+  AnswerPart,
+  BackgroundPart,
+  NotificationSettingsPart,
+  PushReceiver,
+  GroupList,
+  CustomEmojiSource,
+  MarkdownImage,
+  ChannelSettingsPart,
+  DraftedChannels,
+  BuiltinConnectorPanel,
+  ChannelHeaderPart,
+  ChannelMenuPart,
+  ChannelTab,
+  ServiceAccountPart,
+  MessageMenuPart,
+  MessagePart,
+  Part,
+  Sealing,
+  Section,
+} from './parts';
+
+export type * from './composer';
+export type * from './parts';
+
+/** What a feature's mocks add to the mock server, and how a test resets
+ * their state. */
+export interface FeatureMocks {
+  handlers: readonly HttpHandler[];
+  reset?: () => void;
+}
+
+/** One feature, as the app plugs it in. */
+export interface FeatureManifest {
+  /** Pages in the signed-in frame. */
+  routes?: readonly AnyRoute[];
+  /** Pages without the frame (signing in, joining). */
+  standalone?: readonly AnyRoute[];
+  /** Sections of the settings, each in a named group. */
+  settings?: readonly Section<'account' | 'workspace' | 'security'>[];
+  /** Sections of the administration, each in a named group. */
+  admin?: readonly Section<'organization' | 'records'>[];
+  /** Tabs of a conversation's details, after chat's own. */
+  channelTabs?: readonly ChannelTab[];
+  /** Sections of a conversation's settings, after who may post and
+   * before leaving and archiving. */
+  channelSettings?: readonly ChannelSettingsPart[];
+  /** Sections of a service account's dialog, after its keys. */
+  serviceAccountParts?: readonly ServiceAccountPart[];
+  /** Notices at the top of every signed-in page, after the offline and
+   * update notices, each loaded with its own chunk. */
+  notices?: readonly Part<object>[];
+  /** Parts the signed-in frame keeps mounted: they show nothing, or only
+   * a question while one is asked. */
+  background?: readonly BackgroundPart[];
+  /** Sections of the notification settings. */
+  notificationSettings?: readonly NotificationSettingsPart[];
+  /** Whether this device gets notifications by push. */
+  pushReceivers?: readonly PushReceiver[];
+  /** Entries of the sidebar's menu under the threads and saved messages. */
+  sidebar?: readonly ComponentType[];
+  /** The conversations the sidebar marks as drafted. */
+  draftedChannels?: readonly DraftedChannels[];
+  /** The groups chat and notify mention, name and pick. */
+  groups?: readonly GroupList[];
+  /** Parts of a message: above an answer, first under its text, among
+   * the extras under it, or at its end. */
+  messageParts?: readonly MessagePart[];
+  /** Images a message's Markdown shows as images, where every other
+   * image is a link (a posted GIF). */
+  markdownImages?: readonly MarkdownImage[];
+  /** The workspace's custom emoji, shown beside the standard ones; the
+   * first installed serves. */
+  customEmoji?: readonly CustomEmojiSource[];
+  /** Parts of an assistant's answer: where it waits for the reader,
+   * under it once closed, or at its end; each decides whether it shows. */
+  answerParts?: readonly AnswerPart[];
+  /** Items of a message's "…" menu. */
+  messageMenu?: readonly MessageMenuPart[];
+  /** A mark after a conversation's name. */
+  channelHeader?: readonly ChannelHeaderPart[];
+  /** Items of a conversation's menu. */
+  channelMenu?: readonly ChannelMenuPart[];
+  /** End-to-end encryption of conversations (ADR 0006); the first
+   * installed serves. */
+  sealing?: readonly Sealing[];
+  /** Panels of built-in connectors on the person's connectors page. */
+  builtinConnectors?: readonly BuiltinConnectorPanel[];
+  /** What it adds to the composer, each loaded with its own chunk. */
+  composerActions?: readonly (() => Promise<ComposerAction>)[];
+  /** Those of its composer actions that also serve an end-to-end
+   * encrypted channel, whose composer runs no other: the others would
+   * hand the server text (drafts, commands, scheduling). */
+  sealedComposerActions?: readonly (() => Promise<ComposerAction>)[];
+  /** The queries an event makes stale that the feature shows (undefined
+   * when it shows none; every feature's keys refetch). */
+  realtime?: {
+    keys: (event: RealtimeEvent) => QueryKey[] | undefined;
+  };
+  /** Its mocks, loaded in mock mode and by tests; a production build drops them. */
+  mocks?: (() => Promise<FeatureMocks>) | undefined;
+}
+
+type Slot = Exclude<
+  keyof FeatureManifest,
+  'realtime' | 'mocks' | 'composerActions' | 'sealedComposerActions'
+>;
+
+let installed: readonly FeatureManifest[] = [];
+
+/** Installs the app's features; src/app/features.ts calls it once. */
+export function installFeatures(features: readonly FeatureManifest[]) {
+  installed = features;
+}
+
+/** The installed features. */
+export function installedFeatures(): readonly FeatureManifest[] {
+  return installed;
+}
+
+/** A slot's entries, in the order of the features. */
+export function slot<K extends Slot>(key: K): NonNullable<FeatureManifest[K]>[number][] {
+  return installed.flatMap((f): readonly unknown[] => f[key] ?? []) as NonNullable<
+    FeatureManifest[K]
+  >[number][];
+}
+
+let preloading: Promise<unknown> | undefined;
+let composer: readonly ComposerAction[] = [];
+let sealedComposer: readonly ComposerAction[] = [];
+
+/** The composer's actions, once the signed-in frame loaded them; in an
+ * end-to-end encrypted channel only those that serve one. */
+export function composerActions(sealed = false): readonly ComposerAction[] {
+  return sealed ? sealedComposer : composer;
+}
+
+/** Loads the parts pages show (notices, tabs, message and header parts,
+ * the composer's actions), which come in chunks of their own, so a page shows
+ * them at once; the signed-in frame waits for it once. */
+export function preloadSlots(): Promise<unknown> {
+  const parts = [
+    ...slot('notices'),
+    ...slot('background'),
+    ...slot('notificationSettings'),
+    ...slot('channelTabs').map((t) => t.Tab),
+    ...slot('channelSettings'),
+    ...slot('builtinConnectors').map((p) => p.Part),
+    ...slot('messageParts').map((p) => p.Part),
+    ...slot('answerParts').map((p) => p.Part),
+    ...slot('markdownImages').map((p) => p.Image),
+    ...slot('customEmoji').map((s) => s.Image),
+    ...slot('messageMenu').map((p) => p.Part),
+    ...slot('channelHeader').map((p) => p.Part),
+    ...slot('channelMenu').map((p) => p.Part),
+  ];
+  const actions = installed.flatMap((f) => f.composerActions ?? []);
+  const sealed = installed.flatMap((f) => f.sealedComposerActions ?? []);
+  preloading ??= Promise.all([
+    ...parts.flatMap((c) => c.preload?.() ?? []),
+    ...slot('sealing').flatMap((s) => [s.Body.preload?.(), s.Gate.preload?.()]),
+    Promise.all(actions.map((load) => load())).then((loaded) => {
+      composer = loaded;
+    }),
+    Promise.all(sealed.map((load) => load())).then((loaded) => {
+      sealedComposer = loaded;
+    }),
+  ]);
+  return preloading;
+}

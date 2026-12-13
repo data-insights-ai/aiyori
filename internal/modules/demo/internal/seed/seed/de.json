@@ -1,0 +1,42 @@
+{
+  "workspace": "Aiyori Demo",
+  "titles": ["Produktleitung", "Design", "Entwicklung", "Support-Leitung"],
+  "group": { "handle": "design", "name": "Design-Team" },
+  "channels": [
+    {
+      "name": "allgemein",
+      "topic": "Alles für alle. Erwähnen Sie @Scout, um den Assistenten auszuprobieren.",
+      "assistant": true,
+      "thread": [
+        { "author": 0, "text": "Willkommen in der Demo! Alles hier wird regelmäßig zurückgesetzt. Probieren Sie also alles aus: schreiben, antworten, reagieren, hochladen, Kanäle und Assistenten anlegen." },
+        { "author": 1, "text": "Danke! Wo sammeln wir die Release Notes?" },
+        { "author": 2, "text": "In #produkt. Die Roadmap hängt am ersten Thread dort." }
+      ]
+    },
+    {
+      "name": "produkt",
+      "topic": "Roadmap und Releases.",
+      "assistant": true,
+      "attach": true,
+      "thread": [
+        { "author": 0, "text": "Hier ist die Roadmap für das nächste Quartal. Bitte kommentieren Sie in diesem Thread." },
+        { "author": 3, "text": "Der Support wünscht sich zuerst den Export: Kunden fragen jede Woche danach." },
+        { "author": 2, "text": "Der Export ist bereit zur Prüfung; ich kann ihn am Donnerstag vorführen." }
+      ]
+    },
+    {
+      "name": "design-review",
+      "topic": "Privat: Entwürfe, bevor sie veröffentlicht werden.",
+      "private": true,
+      "thread": [
+        { "author": 1, "text": "Die neue Anmeldeseite ist in Prüfung. Kontrast und Fokusreihenfolge erfüllen WCAG 2.2 AA." },
+        { "author": 2, "text": "Sieht gut aus. Können wir die Passkey-Schaltfläche an erster Stelle lassen?" }
+      ]
+    }
+  ],
+  "file": { "name": "roadmap.md", "text": "# Roadmap\n\n1. Export von Unterhaltungen\n2. Erinnerungen im Kalender\n3. Ein zweiter Assistent für den Support\n" },
+  "assistant": { "name": "Scout", "instructions": "Sie unterstützen dieses Team. Antworten Sie kurz und nennen Sie die Nachrichten, die Sie gelesen haben." },
+  "skill": "---\nname: meeting-notes\ndescription: Macht aus einem Thread ein kurzes Protokoll mit Entscheidungen und Aufgaben.\n---\n\n# Protokoll\n\nNennen Sie zuerst die Entscheidungen, dann die offenen Fragen, dann jede Aufgabe mit der verantwortlichen Person.\n",
+  "hook": "Vor Reaktionen fragen",
+  "question": "können Sie diesen Kanal zusammenfassen?"
+}

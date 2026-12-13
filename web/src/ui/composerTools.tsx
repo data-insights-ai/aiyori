@@ -1,0 +1,79 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+import { Button } from '@data-insights-ai/ui';
+import { type ButtonHTMLAttributes, createContext, type ReactNode, type Ref, use } from 'react';
+
+/** Closes the composer's "+" once a tool did its work, and gives the
+ * message field the focus back unless the tool took it (`false`). */
+type Done = (focusField?: boolean) => void;
+
+const Sheet = createContext<Done | undefined>(undefined);
+
+/** Around the tools of the composer's "+": they show as labelled rows and
+ * close it with `done`. */
+export const ToolSheet = Sheet.Provider;
+
+const nothing: Done = () => undefined;
+
+/** What a composer's tool calls once it did its work: close the "+";
+ * outside it (the reactions' emoji button), nothing. */
+export function useToolDone(): Done {
+  return use(Sheet) ?? nothing;
+}
+
+/**
+ * A composer's tool (attach, send later, …): a row with the icon and the
+ * label in the composer's "+", an icon named `label` elsewhere (the
+ * reactions' emoji button). It takes a menu's or a panel's trigger props.
+ */
+export function ToolButton({
+  label,
+  icon,
+  title,
+  loading,
+  disabled,
+  ref,
+  className,
+  ...rest
+}: Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'aria-label'> & {
+  label: string;
+  icon: ReactNode;
+  loading?: boolean;
+  ref?: Ref<HTMLButtonElement>;
+}) {
+  const inSheet = use(Sheet) !== undefined;
+  const common = {
+    ...rest,
+    ...(ref === undefined ? {} : { ref }),
+    type: 'button' as const,
+    variant: 'ghost' as const,
+  };
+  const busy = {
+    ...(loading === undefined ? {} : { loading }),
+    ...(disabled === undefined ? {} : { disabled }),
+  };
+  if (inSheet)
+    return (
+      <Button
+        {...common}
+        {...busy}
+        size="md"
+        className={className ? `composer-tool ${className}` : 'composer-tool'}
+      >
+        {icon}
+        <span>{label}</span>
+      </Button>
+    );
+  return (
+    <Button
+      {...common}
+      {...busy}
+      size="sm"
+      iconOnly
+      {...(className ? { className } : {})}
+      aria-label={label}
+      title={title ?? label}
+    >
+      {icon}
+    </Button>
+  );
+}

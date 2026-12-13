@@ -1,0 +1,200 @@
+# The api: the public operations behind web, the realtime connections
+# (Centrifuge on Redis, so any replica serves any client) and the outbox
+# relay, which several replicas share (FOR UPDATE SKIP LOCKED). Its
+# environment is compose.yaml's; what the operator sets comes from the
+# settings ConfigMap (deploy/OPERATIONS.md, Kubernetes). ADR 0021 lists
+# what several replicas need.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  labels:
+    app.kubernetes.io/name: api
+    aiyori.io/after-migrate: "true"
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: api
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: api
+        network.aiyori.io/edge: "true"
+        network.aiyori.io/db: "true"
+        network.aiyori.io/cache: "true"
+        network.aiyori.io/egress: "true"
+        network.aiyori.io/monitor: "true"
+        network.aiyori.io/work-api: "true"
+    spec:
+      # As compose.yaml's stop_grace_period.
+      terminationGracePeriodSeconds: 10
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile: { type: RuntimeDefault }
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: { app.kubernetes.io/name: api }
+      containers:
+        - name: api
+          image: aiyori
+          args: [serve]
+          ports:
+            - { name: https, containerPort: 8443 }
+            - { name: internal, containerPort: 9090 }
+          env:
+            - { name: GOMEMLIMIT, value: 870MiB }
+            - { name: SERVER_PORT, value: "8443" }
+            - { name: TLS_CA_CERT, value: /run/certs/ca.crt }
+            - { name: TLS_CERT, value: /run/certs/tls.crt }
+            - { name: TLS_KEY, value: /run/certs/tls.key }
+            - { name: DATABASE_URL, value: host=postgres dbname=aiyori user=aiyori_app sslmode=verify-full sslrootcert=/run/certs/ca.crt }
+            - { name: DATABASE_MAX_CONNS, value: "30" }
+            - { name: API_MAX_IN_FLIGHT, value: "512" }
+            - { name: REDIS_ADDR, value: "redis:6379" }
+            - { name: REDIS_USERNAME, value: api }
+            - { name: REDIS_PASSWORD_FILE, value: /run/secrets/redis_api_password }
+            - { name: ALLOWED_PEERS, value: spiffe://aiyori/web }
+            - { name: PUBLIC_URL, valueFrom: { configMapKeyRef: { name: settings, key: PUBLIC_URL } } }
+            # Pods have no fixed address: the pod network. Only web reaches
+            # the api's port (NetworkPolicy edge) and only its certificate
+            # passes (ALLOWED_PEERS).
+            - { name: TRUSTED_PROXIES, valueFrom: { configMapKeyRef: { name: settings, key: TRUSTED_PROXIES } } }
+            - { name: REALTIME_SIGNING_KEY_FILE, value: /run/secrets/realtime_signing_key }
+            - { name: STORAGE, valueFrom: { configMapKeyRef: { name: settings, key: STORAGE } } }
+            - { name: STORAGE_DIR, value: /var/lib/aiyori/attachments }
+            - { name: STORAGE_ENCRYPTION_KEY_FILE, value: /run/secrets/storage_encryption_key }
+            - { name: STORAGE_S3_REGION, valueFrom: { configMapKeyRef: { name: settings, key: STORAGE_S3_REGION } } }
+            - { name: STORAGE_S3_BUCKET, valueFrom: { configMapKeyRef: { name: settings, key: STORAGE_S3_BUCKET } } }
+            - { name: STORAGE_S3_ENDPOINT, valueFrom: { configMapKeyRef: { name: settings, key: STORAGE_S3_ENDPOINT } } }
+            - { name: STORAGE_S3_FORCE_PATH_STYLE, valueFrom: { configMapKeyRef: { name: settings, key: STORAGE_S3_FORCE_PATH_STYLE } } }
+            - { name: STORAGE_S3_ACCESS_KEY_ID, valueFrom: { configMapKeyRef: { name: settings, key: STORAGE_S3_ACCESS_KEY_ID } } }
+            - { name: STORAGE_S3_SECRET_ACCESS_KEY_FILE, value: /run/secrets/storage_s3_secret_access_key }
+            # S3 needs an upload's length first: every attachment, and an
+            # import's archive whose client sent no length, is written here
+            # before it goes to the bucket.
+            - { name: STORAGE_SPOOL_DIR, value: /var/lib/aiyori/spool }
+            - { name: AUDIT_CHAIN_KEY_FILE, value: /run/secrets/audit_chain_key }
+            - { name: AUDIT_CHAIN_KEYS_OLDER_FILE, value: /run/secrets/audit_chain_keys_older }
+            - { name: AUDIT_CURSOR_KEY_FILE, value: /run/secrets/audit_cursor_key }
+            - { name: AUDIT_TARGET_KEY_FILE, value: /run/secrets/audit_target_key }
+            - { name: AUDIT_RETENTION_KEY_FILE, value: /run/secrets/audit_retention_key }
+            - { name: AUDIT_CUT_SIGNING_KEY_FILE, value: /run/secrets/audit_cut_signing_key }
+            - { name: AI_PROVIDER, valueFrom: { configMapKeyRef: { name: settings, key: AI_PROVIDER } } }
+            - { name: INTEGRATION_KEY_FILE, value: /run/secrets/integration_key }
+            - { name: AI_KEYS_PUBLIC_KEY_FILE, value: /run/secrets/ai_keys_public_key }
+            - { name: SECRETS_KEK_FILE, value: /run/secrets/secrets_kek }
+            - { name: SECRETS_KEKS_OLDER_FILE, value: /run/secrets/secrets_keks_older }
+            - { name: VAPID_PRIVATE_KEY_FILE, value: /run/secrets/vapid_private_key }
+            - { name: SMTP_HOST, valueFrom: { configMapKeyRef: { name: settings, key: SMTP_HOST } } }
+            - { name: SMTP_PORT, valueFrom: { configMapKeyRef: { name: settings, key: SMTP_PORT } } }
+            - { name: SMTP_TLS, valueFrom: { configMapKeyRef: { name: settings, key: SMTP_TLS } } }
+            - { name: SMTP_USERNAME, valueFrom: { configMapKeyRef: { name: settings, key: SMTP_USERNAME } } }
+            - { name: SMTP_FROM, valueFrom: { configMapKeyRef: { name: settings, key: SMTP_FROM } } }
+            - { name: SMTP_PASSWORD_FILE, value: /run/secrets/smtp_password }
+            - { name: MAIL_RECIPIENT_ALLOWLIST, valueFrom: { configMapKeyRef: { name: settings, key: MAIL_RECIPIENT_ALLOWLIST } } }
+            - { name: INTERNAL_HOST, value: 0.0.0.0 }
+            - { name: TRACING_ENDPOINT, valueFrom: { configMapKeyRef: { name: settings, key: TRACING_ENDPOINT } } }
+            - { name: TRACING_SAMPLE_RATE, valueFrom: { configMapKeyRef: { name: settings, key: TRACING_SAMPLE_RATE } } }
+          volumeMounts:
+            - { name: certs-api, mountPath: /run/certs, readOnly: true }
+            - { name: secrets, mountPath: /run/secrets, readOnly: true }
+            - { name: spool, mountPath: /var/lib/aiyori/spool }
+          startupProbe:
+            exec: { command: [/aiyori, health] }
+            periodSeconds: 2
+            timeoutSeconds: 3
+            failureThreshold: 90
+          readinessProbe:
+            exec: { command: [/aiyori, health] }
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:
+            exec: { command: [/aiyori, health, --live] }
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 6
+          resources:
+            requests: { cpu: 250m, memory: 256Mi }
+            limits: { cpu: "2", memory: 1Gi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            privileged: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities: { drop: [ALL] }
+            seccompProfile: { type: RuntimeDefault }
+      volumes:
+        - name: certs-api
+          secret: { secretName: certs-api, defaultMode: 0440 }
+        # On the node's disk, not in memory: an import's archive of up to
+        # IMPORT_MAX_ARCHIVE_MB (2 GiB) without a length and the attachments
+        # being uploaded at once (25 MiB each). Raise sizeLimit with
+        # IMPORT_MAX_ARCHIVE_MB above 4096 (docs/reference/configuration.md).
+        - name: spool
+          emptyDir: { sizeLimit: 4Gi }
+        # One Secret per key, as Compose has one secret file per key, so
+        # each workload mounts exactly the keys it uses.
+        - name: secrets
+          projected:
+            defaultMode: 0440
+            sources:
+              - secret: { name: redis-api-password, items: [{ key: redis_api_password, path: redis_api_password }] }
+              - secret: { name: realtime-signing-key, items: [{ key: realtime_signing_key, path: realtime_signing_key }] }
+              - secret: { name: storage-encryption-key, items: [{ key: storage_encryption_key, path: storage_encryption_key }] }
+              - secret: { name: audit-chain-key, items: [{ key: audit_chain_key, path: audit_chain_key }] }
+              - secret: { name: audit-chain-keys-older, items: [{ key: audit_chain_keys_older, path: audit_chain_keys_older }] }
+              - secret: { name: audit-cursor-key, items: [{ key: audit_cursor_key, path: audit_cursor_key }] }
+              - secret: { name: audit-target-key, items: [{ key: audit_target_key, path: audit_target_key }] }
+              - secret: { name: integration-key, items: [{ key: integration_key, path: integration_key }] }
+              - secret: { name: secrets-kek, items: [{ key: secrets_kek, path: secrets_kek }] }
+              - secret: { name: secrets-keks-older, items: [{ key: secrets_keks_older, path: secrets_keks_older }] }
+              - secret: { name: ai-keys-public-key, items: [{ key: ai_keys_public_key, path: ai_keys_public_key }] }
+              - secret: { name: audit-retention-key, items: [{ key: audit_retention_key, path: audit_retention_key }] }
+              - secret: { name: audit-cut-signing-key, items: [{ key: audit_cut_signing_key, path: audit_cut_signing_key }] }
+              - secret: { name: vapid-private-key, items: [{ key: vapid_private_key, path: vapid_private_key }] }
+              - secret: { name: smtp-password, items: [{ key: smtp_password, path: smtp_password }] }
+              # Only with STORAGE=s3 and static credentials.
+              - secret: { name: storage-s3-secret-access-key, optional: true, items: [{ key: storage_s3_secret_access_key, path: storage_s3_secret_access_key }] }
+---
+# web's route to the api (tls_server_name api).
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+spec:
+  selector: { app.kubernetes.io/name: api }
+  ports:
+    - { name: https, port: 8443, targetPort: https }
+---
+# Every replica's internal port, for Prometheus (dns_sd_configs), which
+# scrapes each pod and not one behind a virtual address.
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-pods
+spec:
+  clusterIP: None
+  selector: { app.kubernetes.io/name: api }
+  ports:
+    - { name: internal, port: 9090, targetPort: internal }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: api
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels: { app.kubernetes.io/name: api }

@@ -1,0 +1,560 @@
+# The scheduled messages module's part of the contract
+# (internal/modules/scheduledmessages, docs/adr/0018-feature-modules.md);
+# make generate bundles it into api/openapi.yaml. It declares the tag
+# schedule, which the drafts' and reminders' fragments use too.
+tags:
+  - name: schedule
+    description: Drafts, messages to send later, reminders and the messages the caller's service accounts propose, each the caller's own.
+    x-scope-group: conversations
+
+paths:
+  /schedule-summary:
+    get:
+      operationId: getScheduleSummary
+      summary: Count the caller's drafts, scheduled and failed messages and due reminders, and list the channels with a draft.
+      description: A key limited to channels counts only what is in them.
+      tags: [schedule]
+      x-guests: true
+      x-permission: signed-in
+      x-channels: true
+      responses:
+        "200":
+          description: The counts.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScheduleSummary"
+        default:
+          $ref: "#/components/responses/Problem"
+  /scheduled-messages:
+    get:
+      operationId: listScheduledMessages
+      summary: List the caller's scheduled and failed messages by send time.
+      description: A key limited to channels lists only the messages to them.
+      tags: [schedule]
+      x-guests: true
+      x-permission: signed-in
+      x-channels: true
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page; nextCursor leads to the next.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScheduledMessageList"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: scheduleMessage
+      x-idempotent: get getScheduledMessage
+      # A message's text (40000 characters, up to 4 bytes each, more when
+      # JSON escapes them), as a post has.
+      x-body-limit: 262144
+      summary: Schedule a message to post as the caller later.
+      description: >-
+        At most 100 at once (409). Its files are the caller's uploads to the
+        channel (attachmentIds, 422 otherwise), kept for it until it is sent
+        and attached then; an upload two messages hold goes with the one
+        sent first. An API key needs chat:write
+        as well (403). Whether the caller may post there, @channel and
+        @here included, is checked now as for a post and again when it is
+        sent; end-to-end encrypted channels refuse it (409). At its time it
+        is posted with what the caller and the key may do then. A message
+        that can no longer be posted is kept as failed with the reason; a
+        revoked or expired key gives access_lost. The caller's sessions hear
+        scheduled-messages.changed.
+      tags: [schedule]
+      x-guests: true
+      x-permission: channel member
+      x-channels: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScheduledMessageRequest"
+      responses:
+        "201":
+          description: The scheduled message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScheduledMessage"
+        default:
+          $ref: "#/components/responses/Problem"
+  /scheduled-messages/{scheduledMessageId}:
+    parameters:
+      - $ref: "#/components/parameters/ScheduledMessageId"
+    get:
+      operationId: getScheduledMessage
+      summary: Get one of the caller's scheduled messages.
+      tags: [schedule]
+      x-guests: true
+      x-permission: owner
+      x-channels: true
+      responses:
+        "200":
+          description: The scheduled message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScheduledMessage"
+        default:
+          $ref: "#/components/responses/Problem"
+    patch:
+      operationId: updateScheduledMessage
+      # A message's text (40000 characters, up to 4 bytes each, more when
+      # JSON escapes them), as a post has.
+      x-body-limit: 262144
+      summary: Change the text or the send time of a scheduled message.
+      description: >-
+        A new time schedules a failed message again; a failed one needs it
+        (422). The text is checked as for scheduleMessage. 409 while it is
+        being sent or when it changed since it was read. The caller's
+        sessions hear scheduled-messages.changed.
+      tags: [schedule]
+      x-guests: true
+      x-permission: owner
+      x-channels: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScheduledMessageChange"
+      responses:
+        "200":
+          description: The changed message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScheduledMessage"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: cancelScheduledMessage
+      summary: Cancel a scheduled message so it is not sent.
+      description: >-
+        409 while it is being sent. Its files go back to the purge of
+        uploads, which removes them a day after their upload unless another
+        scheduled message holds them. The caller's sessions hear
+        scheduled-messages.changed.
+      tags: [schedule]
+      x-guests: true
+      x-permission: owner
+      x-channels: true
+      responses:
+        "204":
+          description: Cancelled.
+        default:
+          $ref: "#/components/responses/Problem"
+  /message-proposals:
+    get:
+      operationId: listMessageProposals
+      summary: List the message proposals waiting for the caller's decision.
+      description: >-
+        The proposals of the caller's own service accounts (their AI tools),
+        which only they see and decide on, by creation, oldest first. A key
+        limited to channels lists only the proposals to them.
+      tags: [schedule]
+      x-guests: true
+      x-permission: signed-in
+      x-channels: true
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page; nextCursor leads to the next.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageProposalList"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: proposeMessage
+      x-idempotent: get getMessageProposal
+      # A message's text (40000 characters, up to 4 bytes each, more when
+      # JSON escapes them), as a post has.
+      x-body-limit: 262144
+      summary: Propose a message for the service account's owner to send, edit or discard.
+      description: >-
+        Only a person's own service account proposes (403 for any other
+        caller), in a channel or thread it may post to now, as for a post
+        (end-to-end encrypted channels refuse it, 409). Nothing is posted:
+        its owner sees a private preview and sends it as the account,
+        edits it first, or discards it. At most 20 wait per account (409).
+        One not sent within 7 days, or of an account that is disabled, is
+        dropped.
+        An API key needs chat:write as well (403). The owner's sessions hear
+        message-proposals.changed.
+      tags: [schedule]
+      x-guests: true
+      x-permission: a person's service account, channel member
+      x-channels: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MessageProposalRequest"
+      responses:
+        "201":
+          description: The proposal, waiting for the owner.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageProposal"
+        default:
+          $ref: "#/components/responses/Problem"
+  /message-proposals/{messageProposalId}:
+    parameters:
+      - $ref: "#/components/parameters/MessageProposalId"
+    get:
+      operationId: getMessageProposal
+      summary: Get a message proposal that waits for the caller, or one the caller made.
+      tags: [schedule]
+      x-guests: true
+      x-permission: the account's owner, or the account
+      x-channels: true
+      responses:
+        "200":
+          description: The proposal.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageProposal"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: discardMessageProposal
+      summary: Discard a message proposal; nothing is posted.
+      description: >-
+        The owner discards it, or the service account takes it back. The
+        owner's sessions hear message-proposals.changed.
+      tags: [schedule]
+      x-guests: true
+      x-permission: the account's owner, or the account
+      x-channels: true
+      responses:
+        "204":
+          description: Discarded.
+        default:
+          $ref: "#/components/responses/Problem"
+  /message-proposals/{messageProposalId}/send:
+    parameters:
+      - $ref: "#/components/parameters/MessageProposalId"
+    post:
+      operationId: sendMessageProposal
+      x-idempotent: id
+      # A message's text (40000 characters, up to 4 bytes each, more when
+      # JSON escapes them), as a post has.
+      x-body-limit: 262144
+      summary: Send a message proposal as the service account that made it, with the owner's edit if any.
+      description: >-
+        Only the account's owner sends it. It is posted as the account, with
+        what the key that proposed it may do now: 409 when that key is
+        revoked or expired, the account is disabled, or the account may no
+        longer post there, and the proposal stays to discard; 403 when the
+        owner may no longer issue the account a key (a guest, or the
+        workspace lets only admins create service accounts) or no longer
+        reads the conversation. 409 too while another send of it runs; a
+        send whose answer was lost posts nothing new when sent again after a
+        minute, and its message is answered. An edited text is checked as
+        for a post. An API key needs chat:write as well (403). The
+        owner's sessions hear message-proposals.changed, the channel's
+        readers message.posted.
+      tags: [schedule]
+      x-guests: true
+      x-permission: the account's owner
+      x-channels: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MessageProposalSend"
+      responses:
+        "201":
+          description: The message, posted as the service account.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+        default:
+          $ref: "#/components/responses/Problem"
+components:
+  parameters:
+    ScheduledMessageId:
+      name: scheduledMessageId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    MessageProposalId:
+      name: messageProposalId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  schemas:
+    MessageProposal:
+      type: object
+      additionalProperties: false
+      required: [id, accountId, ownerId, channelId, markdown, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        accountId:
+          type: string
+          format: uuid
+          description: The service account that proposed it and posts it when sent.
+        ownerId:
+          type: string
+          format: uuid
+          description: The account's owner, who alone sees and decides on it.
+        channelId:
+          type: string
+          format: uuid
+        threadRootId:
+          type: string
+          format: uuid
+          description: The thread it replies in; absent for the channel.
+        markdown:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    MessageProposalList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MessageProposal"
+        nextCursor:
+          type: string
+          description: Leads to the next page; absent after the last.
+    MessageProposalRequest:
+      type: object
+      additionalProperties: false
+      required: [channelId, markdown]
+      properties:
+        channelId:
+          type: string
+          format: uuid
+        threadRootId:
+          type: string
+          format: uuid
+          description: Reply in the thread of this message of the channel.
+        markdown:
+          type: string
+          minLength: 1
+          maxLength: 40000
+    MessageProposalSend:
+      type: object
+      additionalProperties: false
+      properties:
+        markdown:
+          type: string
+          minLength: 1
+          maxLength: 40000
+          description: The owner's edit, sent instead of the proposed text; absent sends it as proposed.
+    ExportedMessageProposal:
+      type: object
+      additionalProperties: false
+      required: [accountId, channelId, text, createdAt]
+      properties:
+        accountId:
+          type: string
+          format: uuid
+        channelId:
+          type: string
+          format: uuid
+        threadRootId:
+          type: string
+          format: uuid
+        text:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    ScheduledMessageState:
+      type: string
+      enum: [scheduled, failed]
+    ScheduledMessageFailure:
+      type: string
+      enum: [access_lost, account_disabled, channel_archived, thread_unavailable, notify_all_refused, not_poster, recipient_deactivated, files_unavailable]
+      description: |
+        Why it was not sent: access_lost (no longer a member who may post
+        there), account_disabled, channel_archived, recipient_deactivated
+        (every other member of the direct conversation is deactivated, which
+        keeps it read-only), thread_unavailable (the thread's first message
+        was deleted), notify_all_refused (the text has @channel or @here,
+        which the author may no longer send there; edit it and give a new
+        time to send it again), not_poster (the channel is an announcement
+        channel whose posters no longer include the author, or whose
+        readers may no longer reply), files_unavailable (one of its files was
+        deleted, sent with another message, or removed a day after a failed
+        send; a new time drops the files that are gone and sends the text).
+    ScheduledMessage:
+      type: object
+      additionalProperties: false
+      required: [id, channelId, markdown, sendAt, state, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        channelId:
+          type: string
+          format: uuid
+        threadRootId:
+          type: string
+          format: uuid
+          description: The thread it replies in; absent for the channel.
+        alsoInChannel:
+          type: boolean
+          description: A reply that shows in the channel too; absent for the channel.
+        priority:
+          $ref: "#/components/schemas/MessagePriority"
+          description: What the message is posted with; absent for a standard one that asks for no acknowledgement.
+        markdown:
+          type: string
+        attachmentIds:
+          $ref: "#/components/schemas/AttachmentIds"
+          description: The uploads it posts with; absent for none.
+        sendAt:
+          type: string
+          format: date-time
+        state:
+          $ref: "#/components/schemas/ScheduledMessageState"
+        failure:
+          $ref: "#/components/schemas/ScheduledMessageFailure"
+        sending:
+          type: boolean
+          description: A send is under way; it cannot be changed or cancelled until it is done.
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    ScheduleSummary:
+      type: object
+      additionalProperties: false
+      required: [drafts, scheduled, failed, dueReminders, draftChannelIds]
+      properties:
+        drafts:
+          type: integer
+          minimum: 0
+        scheduled:
+          type: integer
+          minimum: 0
+          description: Messages waiting or failed.
+        failed:
+          type: integer
+          minimum: 0
+        dueReminders:
+          type: integer
+          minimum: 0
+        draftChannelIds:
+          type: array
+          description: The channels with a draft, in it or in one of its threads.
+          items:
+            type: string
+            format: uuid
+    ScheduledMessageList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScheduledMessage"
+        nextCursor:
+          type: string
+          description: Leads to the next page; absent after the last.
+    ScheduledMessageRequest:
+      type: object
+      additionalProperties: false
+      required: [channelId, markdown, sendAt]
+      properties:
+        channelId:
+          type: string
+          format: uuid
+        threadRootId:
+          type: string
+          format: uuid
+          description: Reply in the thread of this message of the channel.
+        alsoInChannel:
+          type: boolean
+          description: Show the reply in the channel too; only with threadRootId.
+        priority:
+          $ref: "#/components/schemas/MessagePriority"
+          description: Posted with the message as postMessage takes it; only for a thread's first message (422 with threadRootId).
+        markdown:
+          type: string
+          minLength: 1
+          maxLength: 40000
+        attachmentIds:
+          $ref: "#/components/schemas/AttachmentIds"
+          description: The caller's uploads to the channel to post with it, as postMessage takes them.
+        sendAt:
+          type: string
+          format: date-time
+          description: When to send it, after now and within a year, with its offset (the web app uses the person's time zone).
+    ScheduledMessageChange:
+      type: object
+      additionalProperties: false
+      description: What changes; at least one of the two.
+      properties:
+        markdown:
+          type: string
+          minLength: 1
+          maxLength: 40000
+        sendAt:
+          type: string
+          format: date-time
+          description: The new time; needed to schedule a failed message again.
+    ExportedScheduledMessage:
+      type: object
+      additionalProperties: false
+      required: [channelId, text, sendAt, state, createdAt]
+      properties:
+        channelId:
+          type: string
+          format: uuid
+        threadRootId:
+          type: string
+          format: uuid
+        text:
+          type: string
+        sendAt:
+          type: string
+          format: date-time
+        state:
+          $ref: "#/components/schemas/ScheduledMessageState"
+        createdAt:
+          type: string
+          format: date-time
+x-personal-data:
+  scheduledMessages:
+    type: array
+    items:
+      $ref: "#/components/schemas/ExportedScheduledMessage"
+  messageProposals:
+    type: array
+    description: The proposals of the person's service accounts that wait for them.
+    items:
+      $ref: "#/components/schemas/ExportedMessageProposal"
+x-audit-actions:
+  message_proposal.sent: a person sent a message their own service account proposed, as the account (target the message; details hold the account, the proposal and whether the person edited it, never the text).

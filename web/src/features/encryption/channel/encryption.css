@@ -1,0 +1,32 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+.sealed-body {
+  display: grid;
+  gap: var(--di-space-6);
+  justify-items: start;
+}
+
+.sealed-text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.sealed-file {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--di-space-8);
+  align-items: center;
+}
+
+.sealed-fingerprint {
+  font-family: var(--di-font-code);
+  letter-spacing: 0.04em;
+  overflow-wrap: anywhere;
+}
+
+.sealed-log {
+  display: grid;
+  gap: var(--di-space-6);
+  margin: 0;
+  padding-inline-start: var(--di-space-24);
+}

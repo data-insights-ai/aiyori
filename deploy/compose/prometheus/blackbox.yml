@@ -1,0 +1,15 @@
+# The public certificate as a browser gets it: a TLS connection to web
+# naming PUBLIC_HOST (blackbox.sh writes it in), which Caddy answers with
+# its ACME certificate or the one PUBLIC_TLS names. The prober reads only
+# the end date (probe_ssl_earliest_cert_expiry) and checks nothing, so an
+# expired or self-signed certificate still reports its date.
+modules:
+  public_tls:
+    prober: tcp
+    timeout: 10s
+    tcp:
+      tls: true
+      tls_config:
+        server_name: "@PUBLIC_HOST@"
+        insecure_skip_verify: true
+        min_version: TLS12

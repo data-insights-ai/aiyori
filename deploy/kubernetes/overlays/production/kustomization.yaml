@@ -1,0 +1,55 @@
+# An example production overlay; every value marked "example" is the
+# operator's (deploy/OPERATIONS.md, Kubernetes, "The production overlay").
+# PostgreSQL, Redis and the bucket are outside the cluster; the secrets come
+# from the operator's store through External Secrets.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: aiyori
+resources:
+  - namespace.yaml
+  - ../../base
+  - external.yaml
+  - public-tls.yaml
+components:
+  - ../../components/external-secrets
+  - ../../components/tracing
+# The release's images by digest, from its images.env (deploy/OPERATIONS.md,
+# Kubernetes, "Upgrade"); these digests are examples.
+images:
+  - name: aiyori
+    newName: ghcr.io/data-insights-ai/aiyori
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000001
+  - name: aiyori-web
+    newName: ghcr.io/data-insights-ai/aiyori-web
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000002
+replicas:
+  - { name: api, count: 3 }
+  - { name: work, count: 2 }
+  - { name: web, count: 2 }
+configMapGenerator:
+  - name: settings
+    behavior: merge
+    literals:
+      - PUBLIC_HOST=chat.example.org
+      - PUBLIC_URL=https://chat.example.org
+      # Shared by every web replica, renewed by cert-manager (public-tls.yaml).
+      - PUBLIC_TLS=/run/public-tls/tls.crt /run/public-tls/tls.key
+      - SECURITY_CONTACT=mailto:security@example.org
+      # The cluster's pod network (example).
+      - TRUSTED_PROXIES=10.244.0.0/16
+      - STORAGE=s3
+      - STORAGE_S3_REGION=eu-central-1
+      - STORAGE_S3_BUCKET=aiyori-attachments
+      - STORAGE_S3_ACCESS_KEY_ID=AKIAEXAMPLE
+      - SMTP_HOST=smtp.example.org
+      - SMTP_FROM=chat@example.org
+      - SMTP_USERNAME=chat@example.org
+      - TRACING_UPSTREAM=traces.example.org:4317
+      # sandbox-proxy's fixed address in the cluster's service range
+      # (example: the base's), once per internet server.
+      - SANDBOX_INTERNET_PROXY=http://10.96.31.28:3128,http://10.96.31.28:3128
+patches:
+  # The servers reach the cluster's API server (example, as sandbox/).
+  - patch: |-
+      - { op: replace, path: /spec/egress/1/to/0/ipBlock/cidr, value: 10.0.0.10/32 }
+    target: { kind: NetworkPolicy, name: "^sandboxes-(offline|internet)-execd-egress$" }

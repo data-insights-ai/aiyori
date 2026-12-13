@@ -1,0 +1,96 @@
+# PostgreSQL as compose.yaml runs it, for a development cluster: the
+# aiyori-postgres image, compose's configuration (TLS 1.3, client
+# certificates mapped to one login per workload, no password login) and
+# the certificate certs-postgres. A production cluster reaches its own
+# server instead (overlays/production).
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  labels:
+    app.kubernetes.io/name: postgres
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: postgres
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: postgres
+        network.aiyori.io/db: "true"
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 70
+        runAsGroup: 70
+        fsGroup: 70
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: postgres
+          image: aiyori-postgres
+          command: [/bin/sh, /usr/local/bin/reload-on-renewal.sh]
+          args: [postgres, -c, config_file=/etc/postgresql/postgresql.conf]
+          ports:
+            - { name: postgres, containerPort: 5432 }
+          env:
+            - { name: POSTGRES_DB, value: aiyori }
+            - { name: POSTGRES_PASSWORD_FILE, value: /run/secrets/postgres_password }
+          volumeMounts:
+            - { name: postgres, mountPath: /var/lib/postgresql }
+            - { name: certs-postgres, mountPath: /run/certs, readOnly: true }
+            - { name: secrets, mountPath: /run/secrets, readOnly: true }
+            - { name: config, mountPath: /etc/postgresql/postgresql.conf, subPath: postgresql.conf, readOnly: true }
+            - { name: config, mountPath: /etc/postgresql/pg_hba.conf, subPath: pg_hba.conf, readOnly: true }
+            - { name: config, mountPath: /etc/postgresql/pg_ident.conf, subPath: pg_ident.conf, readOnly: true }
+            - { name: config, mountPath: /docker-entrypoint-initdb.d/init.sql, subPath: init.sql, readOnly: true }
+            - { name: config, mountPath: /usr/local/bin/reload-on-renewal.sh, subPath: reload-on-renewal.sh, readOnly: true }
+            - { name: run, mountPath: /var/run/postgresql }
+            - { name: tmp, mountPath: /tmp }
+          readinessProbe:
+            exec: { command: [pg_isready, -h, /var/run/postgresql, -U, postgres] }
+            periodSeconds: 5
+            timeoutSeconds: 3
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { cpu: "2", memory: 1Gi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            privileged: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities: { drop: [ALL] }
+            seccompProfile: { type: RuntimeDefault }
+      volumes:
+        - name: certs-postgres
+          secret: { secretName: certs-postgres, defaultMode: 0440 }
+        - name: secrets
+          projected:
+            defaultMode: 0440
+            sources:
+              - secret: { name: postgres-password, items: [{ key: postgres_password, path: postgres_password }] }
+        - name: config
+          configMap: { name: postgres }
+        - name: run
+          emptyDir: { medium: Memory, sizeLimit: 16Mi }
+        - name: tmp
+          emptyDir: { medium: Memory, sizeLimit: 64Mi }
+  volumeClaimTemplates:
+    - metadata:
+        name: postgres
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests: { storage: 2Gi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+spec:
+  selector: { app.kubernetes.io/name: postgres }
+  ports:
+    - { name: postgres, port: 5432, targetPort: postgres }

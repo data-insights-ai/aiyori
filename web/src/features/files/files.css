@@ -1,0 +1,189 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+/* Files dragged over a composer: it takes them where they are dropped. */
+.composer-drop {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  font-weight: var(--di-weight-semibold);
+  background: var(--di-bg-selected);
+  border: 2px dashed var(--di-border-strong);
+  border-radius: var(--di-radius-control);
+  pointer-events: none;
+}
+
+.att-chip-name {
+  min-inline-size: 0;
+}
+
+.att-chip-size {
+  flex: none;
+  white-space: nowrap;
+}
+
+.att-chip-name,
+.att-card-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.att-chip-size,
+.att-card-details {
+  color: var(--di-text-muted);
+  font-size: var(--di-font-size-200);
+}
+
+/* A preview stays a target large enough to hit, even for a tiny image
+ * (WCAG 2.5.8). */
+.att-image {
+  display: inline-grid;
+  place-items: center;
+  /* As wide as the image may be, so a thumbnail's width attribute does not widen it. */
+  max-inline-size: min(100%, calc(var(--di-space-96) * 4));
+  min-inline-size: var(--di-space-48);
+  min-block-size: var(--di-space-48);
+  padding: 0;
+  overflow: hidden;
+  background: var(--di-bg-subtle);
+  border: 1px solid var(--di-rule);
+  border-radius: var(--di-radius-control);
+  cursor: zoom-in;
+}
+
+.att-image:hover {
+  border-color: var(--di-border-strong);
+}
+
+.att-image img {
+  display: block;
+  /* The thumbnail's width and height reserve its place; scaled down, it keeps its aspect. */
+  block-size: auto;
+  /* At most four times 96px, and never wider than its column on a phone. */
+  max-inline-size: min(100%, calc(var(--di-space-96) * 4));
+  max-block-size: calc(var(--di-space-96) * 3);
+  object-fit: contain;
+}
+
+.att-card {
+  display: inline-flex;
+  gap: var(--di-gap-12);
+  align-items: center;
+  min-inline-size: calc(var(--di-space-96) * 2.5);
+  max-inline-size: calc(var(--di-space-96) * 4);
+  padding: var(--di-space-8) var(--di-space-12) var(--di-space-8) var(--di-space-8);
+  color: var(--di-text);
+  text-decoration: none;
+  background: var(--di-bg-surface);
+  border: 1px solid var(--di-rule);
+  border-radius: var(--di-radius-control);
+}
+
+.att-card:hover {
+  background: var(--di-bg-row-hover);
+  border-color: var(--di-border-strong);
+}
+
+.att-card-text {
+  display: grid;
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.att-card-name {
+  font-weight: var(--di-weight-semibold);
+}
+
+/* The image fitted to the window, which the viewer (Lightbox) zooms and
+ * moves by a transform inside this frame. */
+.att-lightbox-frame.att-lightbox-frame {
+  inline-size: 100%;
+  touch-action: none;
+}
+
+.att-lightbox-content.att-lightbox-content {
+  inline-size: 100%;
+}
+
+/* Paging and zoom: one row, centred where a phone stacks the footer. */
+.att-lightbox-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--di-gap-8);
+  align-items: center;
+  justify-content: center;
+}
+
+.att-lightbox-tools:empty {
+  display: none;
+}
+
+.att-lightbox-image {
+  display: block;
+  max-inline-size: 100%;
+  max-block-size: calc(100dvh - var(--di-space-96) * 3);
+  margin-inline: auto;
+  object-fit: contain;
+  cursor: grab;
+}
+
+/* Files as a list (FileRows): a channel's Files tab. */
+.file-rows {
+  display: flex;
+  flex-direction: column;
+  inline-size: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.file-row {
+  display: flex;
+  gap: var(--di-gap-12);
+  align-items: center;
+  padding-block: var(--di-space-8);
+  border-block-end: 1px solid var(--di-border);
+}
+
+.file-row:last-child {
+  border-block-end: 0;
+}
+
+/* As large as a file's icon beside it (IconTile size="lg"). */
+.file-row-thumb {
+  flex: none;
+  inline-size: var(--di-tile-lg);
+  block-size: var(--di-tile-lg);
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--di-radius-control);
+  background: var(--di-bg-subtle);
+  cursor: zoom-in;
+}
+
+.file-row-thumb img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.file-row-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.file-row-name {
+  overflow: hidden;
+  font-weight: var(--di-weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-row-detail {
+  color: var(--di-text-muted);
+  font-size: var(--di-font-size-200);
+}

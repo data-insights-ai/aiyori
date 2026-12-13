@@ -1,0 +1,4 @@
+schema holds: USAGE
+table holds.channels: SELECT
+table holds.custodians: SELECT
+table holds.holds: SELECT

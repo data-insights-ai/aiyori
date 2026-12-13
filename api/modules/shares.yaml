@@ -1,0 +1,352 @@
+# The shares module's part of the contract (internal/modules/shares,
+# docs/adr/0018-feature-modules.md, docs/adr/0017-shared-channels-and-link-previews.md);
+# make generate bundles it into api/openapi.yaml. The realtime event
+# share.changed is described with the others in api/core.yaml.
+paths:
+  /channels/{channelId}/share:
+    parameters:
+      - $ref: "#/components/parameters/ChannelId"
+    get:
+      operationId: getChannelShare
+      summary: Get the channel's share with another Aiyori workspace.
+      description: >-
+        Without `share` when the channel is not shared.
+      tags: [integrations]
+      x-permission: whoever reads the channel
+      responses:
+        "200":
+          description: The share, if the channel has one.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChannelSharing"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createChannelShare
+      summary: Invite another Aiyori workspace into the channel.
+      description: >-
+        The other workspace's admin enters this workspace's address and the
+        code (acceptChannelShare) within seven days. Once connected,
+        messages with their edits, deletions and threads go both ways,
+        signed; files, reactions and pins stay on each side, and each side's
+        rules decide what it takes. Refused in direct, end-to-end encrypted
+        or archived channels and in a channel already shared.
+      tags: [integrations]
+      x-permission: admin who reads the channel
+      responses:
+        "201":
+          description: The invitation, its code and this workspace's address.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChannelShareInvitation"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deleteChannelShare
+      summary: Stop sharing the channel, or withdraw its invitation.
+      description: >-
+        The other workspace is told once. Its account leaves the channel and
+        is disabled; its messages stay, and both sides keep their copies.
+      tags: [integrations]
+      x-permission: channel owner or admin
+      responses:
+        "204":
+          description: No longer shared.
+        default:
+          $ref: "#/components/responses/Problem"
+  /channels/{channelId}/share/accept:
+    parameters:
+      - $ref: "#/components/parameters/ChannelId"
+    post:
+      operationId: acceptChannelShare
+      summary: Connect the channel to another Aiyori workspace's invitation.
+      description: >-
+        An account named after the other workspace joins the channel and
+        posts what its people write. A wrong, used or expired code is 422.
+      tags: [integrations]
+      x-permission: admin who reads the channel
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChannelShareAcceptance"
+      responses:
+        "201":
+          description: The share, connected.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChannelShare"
+        default:
+          $ref: "#/components/responses/Problem"
+  /channel-shares:
+    get:
+      operationId: listChannelShares
+      summary: List every channel this workspace shares with another, invitations included.
+      tags: [integrations]
+      x-permission: admin
+      responses:
+        "200":
+          description: The shares, oldest first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChannelShareList"
+        default:
+          $ref: "#/components/responses/Problem"
+x-endpoints:
+  /channel-shares/connect:
+    post:
+      operationId: connectChannelShare
+      summary: Connect another Aiyori workspace to an invitation of this one.
+      description: >-
+        Called by the other workspace's server (acceptChannelShare) with the
+        invitation code as its credential; the first connection spends it. A
+        wrong, used or expired code is 401. The answer holds the secret both
+        sides sign their events with. The answer names the protocol version
+        this side speaks; the request names it only above 1, which none
+        means. Members this side does not know are ignored
+        (docs/adr/0033-api-compatibility-and-versions.md).
+      tags: [integrations]
+      x-access: signed
+      x-permission: invitation code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChannelShareConnect"
+      responses:
+        "200":
+          description: This side of the share.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChannelShareConnected"
+        default:
+          $ref: "#/components/responses/Problem"
+  /channel-shares/events:
+    post:
+      operationId: receiveChannelShareEvent
+      summary: Receive a message, an edit, a deletion or a change of the share from the other side of a shared channel.
+      description: >-
+        Called by the other workspace's server. An unknown share or a wrong
+        signature is 401; 409 asks to send again later (a reply whose thread
+        has not arrived, or an event of a protocol version newer than this
+        side's). Members and event types this side does not know are
+        ignored, so a newer workspace can talk to an older one. At most
+        600 events a minute per share.
+      tags: [integrations]
+      x-access: signed
+      x-permission: share signature
+      x-body-limit: 262144
+      parameters:
+        - name: X-Aiyori-Timestamp
+          in: header
+          required: true
+          description: The time of sending; at most five minutes off.
+          schema:
+            type: string
+            maxLength: 20
+        - name: X-Aiyori-Signature
+          in: header
+          required: true
+          description: >-
+            `sha256=` and the hex HMAC-SHA256 of `<timestamp>.<event>` with the
+            share's secret.
+          schema:
+            type: string
+            maxLength: 100
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChannelShareEvent"
+      responses:
+        "200":
+          description: >-
+            Applied, dropped by this side's rules, or of a type this side does
+            not know. An older workspace answers 204 without a body, which
+            means protocol version 1.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChannelShareEventReceived"
+        default:
+          $ref: "#/components/responses/Problem"
+components:
+  schemas:
+    ChannelSharing:
+      type: object
+      description: A channel's share; without `share` when the channel is not shared.
+      additionalProperties: false
+      properties:
+        share:
+          $ref: "#/components/schemas/ChannelShare"
+    ChannelShare:
+      type: object
+      additionalProperties: false
+      required: [id, channelId, state, createdAt, failedDeliveries, waitingDeliveries]
+      properties:
+        id:
+          type: string
+          format: uuid
+        channelId:
+          type: string
+          format: uuid
+        state:
+          type: string
+          enum: [invited, active]
+          description: "`invited` waits for the other workspace to connect; `active` is shared."
+        peerName:
+          type: string
+          maxLength: 80
+          description: The other workspace's name, once connected.
+        peerUrl:
+          type: string
+          description: The other workspace's address, once connected.
+        accountId:
+          type: string
+          format: uuid
+          description: The account the other workspace's messages are posted as, once connected.
+        expiresAt:
+          type: string
+          format: date-time
+          description: When the invitation's code expires, while invited.
+        createdAt:
+          type: string
+          format: date-time
+        connectedAt:
+          type: string
+          format: date-time
+        failedDeliveries:
+          type: integer
+          minimum: 0
+          description: What the other workspace did not take in the last 30 days.
+        waitingDeliveries:
+          type: integer
+          minimum: 0
+          description: >-
+            What waits for the other workspace to update to a protocol version
+            that knows it; it goes out once that workspace answers with one.
+    ChannelShareList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChannelShare"
+        nextCursor:
+          type: string
+          description: Absent after the last page.
+    ChannelShareInvitation:
+      type: object
+      additionalProperties: false
+      required: [share, code, url]
+      properties:
+        share:
+          $ref: "#/components/schemas/ChannelShare"
+        code:
+          type: string
+          description: Shown only now; the other workspace's admin enters it.
+        url:
+          type: string
+          description: This workspace's address, which the other workspace's admin enters with the code.
+    ChannelShareAcceptance:
+      type: object
+      additionalProperties: false
+      required: [url, code]
+      properties:
+        url:
+          type: string
+          maxLength: 2048
+          description: The inviting workspace's public https address, such as https://chat.example.org.
+        code:
+          type: string
+          maxLength: 128
+    ChannelShareConnect:
+      type: object
+      description: Members the inviting side does not know are ignored.
+      required: [code, url, shareId, name]
+      properties:
+        code:
+          type: string
+          maxLength: 128
+        url:
+          type: string
+          maxLength: 2048
+          description: The connecting workspace's https address.
+        shareId:
+          type: string
+          format: uuid
+          description: The connecting side's share.
+        name:
+          type: string
+          maxLength: 100
+          description: The connecting workspace's name.
+        protocolVersion:
+          $ref: "#/components/schemas/ChannelShareProtocolVersion"
+    ChannelShareConnected:
+      type: object
+      description: Members the connecting side does not know are ignored.
+      required: [shareId, name, channelName, secret]
+      properties:
+        shareId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        channelName:
+          type: string
+        secret:
+          type: string
+          description: The secret both sides sign their events with.
+        protocolVersion:
+          $ref: "#/components/schemas/ChannelShareProtocolVersion"
+    ChannelShareProtocolVersion:
+      type: integer
+      minimum: 1
+      description: >-
+        The version of the shares protocol: on connecting, the one the
+        sender speaks; on an event, the one both sides speak, which gives
+        the event its meaning. Now 1; none means 1. A receiver ignores
+        members it does not know, and answers an event of a version newer
+        than its own with 409, which the sender retries.
+    ChannelShareEventReceived:
+      type: object
+      description: >-
+        This side's protocol version, so the sender learns when it updated
+        and sends what waited for that.
+      required: [protocolVersion]
+      properties:
+        protocolVersion:
+          $ref: "#/components/schemas/ChannelShareProtocolVersion"
+    ChannelShareEvent:
+      type: object
+      description: Members the receiving side does not know are ignored.
+      required: [shareId, event]
+      properties:
+        shareId:
+          type: string
+          format: uuid
+          description: The receiving side's share.
+        event:
+          type: string
+          maxLength: 250000
+          description: >-
+            The event as JSON in a string, so the signature covers its exact
+            bytes: `{"id","protocolVersion","type"}` and, by type,
+            `"message":{"id","threadRootId","threadRootHere","authorId",
+            "authorName","markdown","deleted","changedAt"}` for `message`,
+            `"authorId"` for `author.removed`, nothing more for
+            `share.ended`. `protocolVersion` is ChannelShareProtocolVersion.
+x-audit-actions:
+  channel_share.created: an admin invited another workspace into a channel.
+  channel_share.connected: a channel was connected with the other workspace.
+  channel_share.ended: sharing a channel ended, on either side.

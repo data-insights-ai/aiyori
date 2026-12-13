@@ -1,0 +1,9 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+/* The action that adds a section; the sections themselves are the design
+   system's SidebarGroup, and a conversation's menu its SidebarMenuAction,
+   which on a touch screen is hidden: there the conversation's own menu,
+   from its name in its header, holds the same (Move to, notifications). */
+
+.nav-section-add {
+  padding: var(--di-space-4) var(--di-gap-4);
+}

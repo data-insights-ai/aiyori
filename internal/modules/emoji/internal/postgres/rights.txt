@@ -1,0 +1,2 @@
+schema emoji: USAGE
+table emoji.custom_emoji: DELETE, INSERT, SELECT

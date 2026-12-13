@@ -1,0 +1,54 @@
+columns assistant.answer_previews: UPDATE (decided_at, decision)
+columns assistant.assistants: UPDATE (browser, connectors, instructions, model, provider, updated_at, version, web, workspace)
+columns assistant.billing: UPDATE (policy, updated_at, updated_by)
+columns assistant.confirmations: UPDATE (answer, confirmed_by, decided_at, expires_at, key_id, read_granted, requested_by, spent_at, state, turns, wake)
+columns assistant.evaluation_sets: UPDATE (name, questions, updated_at)
+columns assistant.event_rules: UPDATE (after_minutes, created_by, instruction, name, pattern, paused, updated_at, words)
+columns assistant.keys: UPDATE (last4, monthly_limit_micros, person_limit_micros, sealed, updated_at)
+columns assistant.organization_instructions: UPDATE (instructions, updated_at, updated_by)
+columns assistant.person_limits: UPDATE (monthly_limit_micros, updated_at, updated_by)
+columns assistant.ratings: UPDATE (helpful, rated_at, rater_id, reason)
+columns assistant.run_tool_grants: UPDATE (expires_at)
+columns assistant.runs: UPDATE (assistant_version, cache_read_tokens, cache_write_tokens, compaction_failed, cost_usd, finished_at, input_tokens, key_id, key_scope, model, output_tokens, payer, problem, provider, requested_by, skills, state, tools)
+columns assistant.sandbox_runs: SELECT (attached, call_id, confirmation_id, id, inputs, kind, output_names, read_confirmation_id, reply_id, state, timeout_seconds)
+columns assistant.sandbox_runs: UPDATE (attached)
+columns assistant.search_settings: UPDATE (model, provider, updated_at, updated_by)
+columns assistant.skills: UPDATE (allowed_tools, api, approved_at, approved_by, approved_digest, compatibility, cpu_millis, description, digest, license, memory_mib, name, network, scripts, size, timeout_seconds, updated_at, updated_by)
+columns assistant.tasks: UPDATE (attempt_id, canceled, claimed_until, run_at, status)
+columns assistant.trust_policy: UPDATE (blanket, calls_per_hour, external_per_hour, internal_domains, internal_mail_only, max_levels, rule_days, unattended, updated_at, updated_by)
+columns assistant.workspace_files: UPDATE (blob, size, updated_at, written_by)
+columns assistant.workspaces: UPDATE (used_at)
+schema assistant: USAGE
+table assistant.answer_previews: DELETE, SELECT
+table assistant.assistants: DELETE, INSERT, SELECT
+table assistant.billing: INSERT, SELECT
+table assistant.confirmations: DELETE, SELECT
+table assistant.defaults: DELETE, INSERT, SELECT
+table assistant.evaluation_answers: SELECT
+table assistant.evaluation_sets: DELETE, INSERT, SELECT
+table assistant.evaluation_sides: INSERT, SELECT
+table assistant.evaluation_starts: DELETE, INSERT, SELECT
+table assistant.evaluations: DELETE, INSERT, SELECT
+table assistant.event_rule_firings: DELETE, INSERT, SELECT
+table assistant.event_rule_runs: DELETE, INSERT, SELECT
+table assistant.event_rules: DELETE, INSERT, SELECT
+table assistant.held_workspace_files: DELETE, INSERT, SELECT
+table assistant.hooks: DELETE, INSERT, SELECT
+table assistant.keys: DELETE, INSERT, SELECT
+table assistant.organization_instructions: INSERT, SELECT
+table assistant.person_limits: DELETE, INSERT, SELECT
+table assistant.ratings: DELETE, INSERT, SELECT
+table assistant.run_tool_grants: DELETE, INSERT, SELECT
+table assistant.runs: INSERT, SELECT
+table assistant.search_settings: INSERT, SELECT
+table assistant.skill_files: DELETE, INSERT, SELECT
+table assistant.skill_proposal_files: DELETE, SELECT
+table assistant.skill_proposals: DELETE, SELECT
+table assistant.skills: DELETE, INSERT, SELECT
+table assistant.summaries: DELETE, SELECT
+table assistant.tasks: DELETE, INSERT, SELECT
+table assistant.trust_policy: INSERT, SELECT
+table assistant.trust_uses: DELETE, INSERT, SELECT
+table assistant.versions: DELETE, INSERT, SELECT
+table assistant.workspace_files: DELETE, INSERT, SELECT
+table assistant.workspaces: DELETE, INSERT, SELECT

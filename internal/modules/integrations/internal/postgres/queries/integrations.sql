@@ -1,0 +1,59 @@
+-- name: InsertIntegration :exec
+INSERT INTO integrations.integrations
+    (id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16);
+
+-- name: IntegrationByID :one
+SELECT * FROM integrations.integrations WHERE id = $1;
+
+-- name: IntegrationsOfChannel :many
+SELECT * FROM integrations.integrations WHERE channel_id = $1 ORDER BY id;
+
+-- name: OutgoingOfChannel :many
+SELECT * FROM integrations.integrations WHERE channel_id = $1 AND kind = 'outgoing' ORDER BY id;
+
+-- name: Commands :many
+SELECT * FROM integrations.integrations WHERE kind = 'command' ORDER BY name;
+
+-- name: CommandByName :one
+SELECT * FROM integrations.integrations WHERE kind = 'command' AND name = $1;
+
+-- name: UpdateIntegration :execrows
+UPDATE integrations.integrations
+SET url = $2, trigger_words = $3, description = $4, argument_hint = $5, visibility = $6, privileged = $7, overrides = $8
+WHERE id = $1;
+
+-- name: UpdateIntegrationSecret :execrows
+UPDATE integrations.integrations SET token_hash = $2, secret_salt = $3 WHERE id = $1;
+
+-- name: DeleteIntegration :execrows
+DELETE FROM integrations.integrations WHERE id = $1;
+
+-- name: IsIntegrationAccount :one
+-- An account webhook's account is a service account of its own, not an
+-- integration's.
+SELECT EXISTS (SELECT 1 FROM integrations.integrations WHERE account_id = $1 AND kind <> 'account');
+
+-- name: WebhooksCreatedBy :many
+SELECT * FROM integrations.integrations WHERE created_by = $1 AND kind <> 'command' ORDER BY id;
+
+-- name: WorkingWebhooks :many
+-- The webhooks that act on their creator's access: unprivileged and not
+-- paused.
+SELECT * FROM integrations.integrations WHERE kind IN ('incoming', 'outgoing') AND paused_at IS NULL AND NOT privileged ORDER BY id;
+
+-- name: PauseWebhook :execrows
+-- Only a webhook that still works on the access of the creator the pause
+-- decided on pauses: not one an owner resumed meanwhile, nor one an admin
+-- made privileged.
+UPDATE integrations.integrations SET paused_at = $2, paused_notified = $3
+WHERE id = $1 AND paused_at IS NULL AND created_by = $4 AND NOT privileged;
+
+-- name: ResumeWebhook :execrows
+UPDATE integrations.integrations SET paused_at = NULL, paused_notified = '{}', created_by = $2 WHERE id = $1;
+
+-- name: AccountWebhooks :many
+SELECT * FROM integrations.integrations WHERE kind = 'account' ORDER BY id;
+
+-- name: AccountWebhookOf :one
+SELECT * FROM integrations.integrations WHERE kind = 'account' AND account_id = $1;

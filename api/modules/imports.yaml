@@ -1,0 +1,526 @@
+# The imports module's part of the contract (internal/modules/imports,
+# docs/adr/0018-feature-modules.md); make generate bundles it into
+# api/openapi.yaml.
+paths:
+  /imports:
+    get:
+      operationId: listImports
+      summary: List the imports from Mattermost, newest first.
+      description: >-
+        Each with its state, progress and counts, never content. Changes
+        reach the admins as import.updated.
+      tags: [workspace]
+      x-permission: admin
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page; nextCursor leads to older imports.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportList"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createImport
+      # An export of up to 8 GiB (imports.MaxArchiveSize) and room; uploading
+      # it needs longer than an ordinary transfer: 3h carries 8 GiB at
+      # about 0.8 MB/s.
+      x-body-limit: 8590000128
+      x-stream:
+        direction: upload
+        timeout: 3h
+      summary: Upload a Mattermost bulk export (the zip of mmctl export create) and read it.
+      description: >-
+        The body is the zip, at most IMPORT_MAX_ARCHIVE_MB (8192 at most)
+        with at most IMPORT_MAX_ENTRIES files. One import holds an archive
+        at a time: 409 while another has not ended or been deleted. The
+        archive is stored encrypted and read in the background as
+        untrusted input; an unsafe or oversized archive, or one without
+        exactly one JSONL file at its root, fails the import with the
+        reason. The answer is the import in state analyzing; once read it
+        is ready and names the teams and bots. Nothing is imported before
+        startImport, and nobody gets mail. The audit log records
+        import.created.
+      tags: [workspace]
+      x-permission: admin
+      parameters:
+        # The archive's size, which lets the blob store stream it to S3; a
+        # chunked upload without it is spooled to STORAGE_SPOOL_DIR first.
+        - name: Content-Length
+          in: header
+          required: false
+          description: The size of the zip in bytes, which every client that sends a file sets; without it the server first writes the upload to its disk.
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "201":
+          description: Stored; the archive is read next.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Import"
+        default:
+          $ref: "#/components/responses/Problem"
+  /imports/{importId}:
+    parameters:
+      - $ref: "#/components/parameters/ImportId"
+    get:
+      operationId: getImport
+      summary: Get one import from Mattermost, with its progress, counts and the first 100 lines it skipped.
+      tags: [workspace]
+      x-permission: admin
+      responses:
+        "200":
+          description: The import.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Import"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deleteImport
+      summary: Remove an import's archive and record; what it imported stays.
+      description: >-
+        409 while it is uploading, analyzing or importing, unless that
+        stalled. Admins hear import.updated.
+      tags: [workspace]
+      x-permission: admin
+      responses:
+        "204":
+          description: Removed.
+        default:
+          $ref: "#/components/responses/Problem"
+  /imports/{importId}/start:
+    parameters:
+      - $ref: "#/components/parameters/ImportId"
+    post:
+      operationId: startImport
+      summary: Import one team of a read archive, or go on with an import that stopped.
+      description: |
+        A ready import takes team and bots. One that stopped (interrupted,
+        or ready again with failure peopleChanged) goes on as it was. 409
+        in any other state, when the archive is gone, or when a suggested
+        account changed since it was suggested (check the people, then
+        start again).
+
+        The team's public and private channels come into this workspace
+        with their members, and its people's direct and group
+        conversations. Messages come with threads, their last version,
+        reactions, pins, saves, priorities, acknowledgements and files;
+        thread followers, favorites and custom emoji come too.
+        An @username of a person or bot the import brings becomes a
+        mention, @channel, @all and @here a broadcast; nobody is notified.
+        A new account gets no mail; an admin lets its person in with
+        createInvites. A new account nobody has used gets the person's own
+        settings, status and avatar.
+
+        People go where listImportPeople says (mapImportPeople changes
+        it); people deactivated in Mattermost come as disabled accounts.
+        Bots become service accounts only when listed in bots; other bots'
+        posts are skipped. A malformed line, or one that names what does
+        not exist, is skipped and listed, never half imported.
+
+        Every object keeps its Mattermost key. A later import of the same
+        team, from the same or a newer export, adds only what is missing,
+        also to messages made before. A message deleted here since stays
+        deleted (deletedSince).
+
+        A suggested account is checked again when the run brings the
+        person. One that is no longer an enabled member's stops the run,
+        ready again with failure peopleChanged; that person is skipped, with
+        the account as match. A person whose chosen account no one may go
+        to any more is skipped and listed. Progress reaches the admins as
+        import.updated; the end writes the audit entry import.finished with
+        the counts.
+      tags: [workspace]
+      x-permission: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImportStart"
+      responses:
+        "202":
+          description: Started; it runs in the background.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Import"
+        default:
+          $ref: "#/components/responses/Problem"
+  /imports/{importId}/people:
+    parameters:
+      - $ref: "#/components/parameters/ImportId"
+    get:
+      operationId: listImportPeople
+      summary: List the people of a read archive by username, each with where the import takes them.
+      description: >-
+        Each person has a suggestion: the account an earlier import of
+        their team brought them to (kept, which stays); else the account
+        with their address if it is an enabled member's; else a new
+        account; skip when no account can have their address. A name never
+        chooses an account. The one account whose name is their display
+        name or username, and an admin's or disabled account with their
+        address, come as match only. No account is suggested or matched for
+        two people. mapImportPeople changes it before startImport.
+      tags: [workspace]
+      x-permission: admin
+      parameters:
+        - name: team
+          in: query
+          description: Only the people of this team of the archive.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 64
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page by username; nextCursor leads to the next.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportPersonList"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: mapImportPeople
+      summary: Choose where people of a read archive go, before the import starts.
+      description: >-
+        Per person: account (accountId of a member or admin, never a guest
+        or service account; matched, never renamed; an admin's only when
+        named here), new (an account without passkey or mail, which an admin
+        lets in with createInvites; 422 when an account has the address) or
+        skip (no account; their messages stay under "Removed account" and
+        they join no channel). People not named keep what they have. 409
+        unless the import is ready, and for a person an earlier import
+        brought. The audit log records
+        import.people_mapped with how many people, and import.person_mapped
+        for each person sent to an existing account.
+      tags: [workspace]
+      x-permission: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImportPeopleMapping"
+      responses:
+        "204":
+          description: Stored.
+        default:
+          $ref: "#/components/responses/Problem"
+components:
+  parameters:
+    ImportId:
+      name: importId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  schemas:
+    ExportedImportedAccount:
+      type: object
+      additionalProperties: false
+      required: [system, team, kind, key, importId]
+      properties:
+        system:
+          type: string
+          enum: [mattermost]
+        team:
+          type: string
+        kind:
+          type: string
+          enum: [user]
+        key:
+          type: string
+          description: The username there.
+        importId:
+          type: string
+          format: uuid
+    ImportState:
+      type: string
+      description: uploading while the archive is stored, analyzing while it is read, ready to start, importing, done, or failed (failure says why).
+      enum: [uploading, analyzing, ready, importing, done, failed]
+    ImportFailure:
+      type: string
+      description: Why the archive or the run failed; tooLarge, notZip, tooManyEntries, unsafePath (a name that leaves the archive), expandsTooFar (a zip bomb, or a JSONL file over 4 GiB inflated), noJsonl (not exactly one JSONL file at the archive's root), tooManyLines, version (not a bulk export of version 1), noTeam, interrupted (the server stopped; start again to go on), expired (not finished within IMPORT_ARCHIVE_DAYS, so the archive was deleted), copyTooSlow (the JSONL file could not be copied out of the archive within a step), peopleChanged (a ready run whose suggested account for a person changed while it ran; check the people and start it again to go on), archiveChanged (the stored archive changed, was cut short, is gone or is damaged since it was stored; upload it again).
+      enum: [tooLarge, notZip, tooManyEntries, unsafePath, expandsTooFar, noJsonl, tooManyLines, version, noTeam, interrupted, expired, copyTooSlow, peopleChanged, archiveChanged]
+    ImportSkip:
+      type: string
+      description: Why a line or an object of it was skipped. invalid includes times before 2000 or after the upload, custom emoji images that are not square PNG, GIF or WebP of at most 256 KiB, and custom emoji beyond the workspace's cap; unknownEmoji is a reaction with a name that is neither a standard emoji nor one a custom emoji may have (a custom emoji the export lacks keeps its name). unresolvedMention skips nothing - an @name in an imported message that names no person or bot of the import, nor @channel, @all or @here, stays text; the problem's name says which. deletedSince is a message an earlier import made that was deleted since (retention, its author); a run again never brings it back.
+      enum: [malformed, unknownType, invalid, unknownPerson, unknownChannel, botNotConfirmed, missingFile, fileTooLarge, unknownEmoji, tooLong, unresolvedMention, deletedSince]
+    ImportProblem:
+      type: object
+      additionalProperties: false
+      required: [line, reason]
+      properties:
+        line:
+          type: integer
+          description: The line of the JSONL file, from 1.
+        reason:
+          $ref: "#/components/schemas/ImportSkip"
+        name:
+          type: string
+          description: What the problem is about where its reason names something - for unresolvedMention the mention, without the @. Never the line's text.
+    ImportTeam:
+      type: object
+      additionalProperties: false
+      required: [name, displayName]
+      properties:
+        name:
+          type: string
+        displayName:
+          type: string
+    ImportBot:
+      type: object
+      additionalProperties: false
+      required: [username, displayName]
+      properties:
+        username:
+          type: string
+        displayName:
+          type: string
+    ImportCounts:
+      type: object
+      additionalProperties: false
+      description: What the import created; an object imported before counts as none.
+      required: [people, matched, removed, bots, channels, conversations, messages, reactions, pins, saved, files, emoji, skipped, unresolvedMentions]
+      properties:
+        people:
+          type: integer
+          description: Accounts created.
+        matched:
+          type: integer
+          description: People mapped or matched to an existing account.
+        removed:
+          type: integer
+          description: People skipped, or whose address no account can have; their messages stay under "Removed account".
+        bots:
+          type: integer
+        channels:
+          type: integer
+        conversations:
+          type: integer
+          description: Direct and group conversations.
+        messages:
+          type: integer
+          description: Messages and replies.
+        reactions:
+          type: integer
+        pins:
+          type: integer
+        saved:
+          type: integer
+        files:
+          type: integer
+        emoji:
+          type: integer
+          description: Custom emoji added; a name the workspace has keeps its emoji.
+        skipped:
+          type: integer
+          description: Lines and objects skipped; problems lists the first 100.
+        unresolvedMentions:
+          type: integer
+          description: Mentions that stayed text, as they name nobody the import brought (unresolvedMention); nothing of their messages is skipped.
+    Import:
+      type: object
+      additionalProperties: false
+      required: [id, state, createdAt, archiveSize, teams, bots, linesDone, linesTotal, counts, problems]
+      properties:
+        id:
+          type: string
+          format: uuid
+        state:
+          $ref: "#/components/schemas/ImportState"
+        failure:
+          $ref: "#/components/schemas/ImportFailure"
+        createdAt:
+          type: string
+          format: date-time
+        createdBy:
+          type: string
+          format: uuid
+          description: The admin who started it last, or uploaded it; absent once their account was deleted.
+        finishedAt:
+          type: string
+          format: date-time
+        archiveSize:
+          type: integer
+          format: int64
+        teams:
+          type: array
+          description: The teams of the archive, once read.
+          items:
+            $ref: "#/components/schemas/ImportTeam"
+        bots:
+          type: array
+          description: The bots of the archive, once read.
+          items:
+            $ref: "#/components/schemas/ImportBot"
+        team:
+          type: string
+          description: The team being imported, once started.
+        confirmedBots:
+          type: array
+          items:
+            type: string
+        linesDone:
+          type: integer
+        linesTotal:
+          type: integer
+        counts:
+          $ref: "#/components/schemas/ImportCounts"
+        problems:
+          type: array
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/ImportProblem"
+    ImportPersonAction:
+      type: string
+      description: account (an existing account), new (a new account) or skip (none; their messages stay under "Removed account").
+      enum: [account, new, skip]
+    ImportPerson:
+      type: object
+      additionalProperties: false
+      required: [username, displayName, teams, deactivated, action, suggested, kept]
+      properties:
+        username:
+          type: string
+        email:
+          type: string
+          description: The address in Mattermost, as the export has it.
+        displayName:
+          type: string
+        teams:
+          type: array
+          items:
+            type: string
+        deactivated:
+          type: boolean
+          description: Deactivated in Mattermost; a new account of theirs is disabled.
+        action:
+          $ref: "#/components/schemas/ImportPersonAction"
+        accountId:
+          type: string
+          format: uuid
+          description: The account of action account.
+        accountName:
+          type: string
+          description: That account's display name.
+        match:
+          $ref: "#/components/schemas/ImportPersonMatch"
+        suggested:
+          type: boolean
+          description: The import's suggestion; false once an admin chose.
+        kept:
+          type: boolean
+          description: An import brought them, an earlier one of their team or this one; where they went stays.
+    ImportPersonMatch:
+      type: object
+      additionalProperties: false
+      description: An account the person may be, which the import never chooses for them; an admin maps them onto it with mapImportPeople.
+      required: [accountId, by]
+      properties:
+        accountId:
+          type: string
+          format: uuid
+        accountName:
+          type: string
+        by:
+          type: string
+          description: name (its name is their display name or username) or address (an admin's account with their address).
+          enum: [name, address]
+    ImportPersonList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ImportPerson"
+        nextCursor:
+          type: string
+    ImportPersonMapping:
+      type: object
+      additionalProperties: false
+      required: [username, action]
+      properties:
+        username:
+          type: string
+          minLength: 1
+          maxLength: 64
+        action:
+          $ref: "#/components/schemas/ImportPersonAction"
+        accountId:
+          type: string
+          format: uuid
+          description: Required for action account, absent otherwise.
+    ImportPeopleMapping:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          minItems: 1
+          maxItems: 1000
+          items:
+            $ref: "#/components/schemas/ImportPersonMapping"
+    ImportList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Import"
+        nextCursor:
+          type: string
+    ImportStart:
+      type: object
+      additionalProperties: false
+      required: [team]
+      properties:
+        team:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: The name of the team to import, one of the import's teams.
+        bots:
+          type: array
+          maxItems: 100
+          description: The bots, by username, to bring in as service accounts.
+          items:
+            type: string
+            minLength: 1
+            maxLength: 64
+x-audit-actions:
+  import.created: an admin, or the operator on the host (details.by operator), stored the archive of an import from Mattermost (details.bytes its size, never content).
+  import.finished: a run of an import from Mattermost (details hold its state and counts, never content).
+  import.people_mapped: an admin chose where people of an import go (details hold how many, never names).
+  import.person_mapped: an admin sent a person of an import to an existing account, the target (details hold the import's id).
+x-personal-data:
+  importedAccounts:
+    type: array
+    description: The accounts in other chat systems this account was imported from (V2-18).
+    items:
+      $ref: "#/components/schemas/ExportedImportedAccount"

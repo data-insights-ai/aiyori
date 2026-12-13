@@ -1,0 +1,425 @@
+# The memory module's part of the contract (internal/modules/memory,
+# docs/adr/0018-feature-modules.md); make generate bundles it into
+# api/openapi.yaml.
+tags:
+  - name: memory
+    description: A channel's decisions, open questions and action items, which assistants propose and people confirm, and a person's notes for their own assistants.
+    x-scope-group: integrations
+paths:
+  /channels/{channelId}/entries:
+    parameters:
+      - $ref: "#/components/parameters/ChannelId"
+    get:
+      operationId: listChannelEntries
+      summary: List a channel's decisions, open questions and action items, proposed and confirmed, oldest first.
+      description: >-
+        Only confirmed entries count; a proposal waits for a person to
+        confirm or reject it. Changes reach channel:<id> as
+        channel-entries.changed.
+      tags: [memory]
+      x-guests: true
+      x-permission: channel reader
+      x-channels: true
+      parameters:
+        - name: state
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/ChannelEntryState"
+        - name: kind
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/ChannelEntryKind"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page; nextCursor leads to the next.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChannelEntryList"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: proposeChannelEntries
+      summary: Propose entries for a channel's record, each linked to a message of the channel.
+      description: >-
+        Each stays a proposal until a person who may post in the channel
+        confirms it (confirmChannelEntry) or rejects it (deleteChannelEntry).
+        A channel holds at most 200 proposals; an end-to-end encrypted channel
+        keeps no record.
+      tags: [memory]
+      x-permission: channel reader
+      x-channels: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChannelEntryProposal"
+      responses:
+        "201":
+          description: The proposals.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChannelEntryList"
+        default:
+          $ref: "#/components/responses/Problem"
+  /channel-entries/{entryId}:
+    parameters:
+      - $ref: "#/components/parameters/EntryId"
+    patch:
+      operationId: updateChannelEntry
+      summary: Change an entry's text, owner or due date, or close or reopen a confirmed question or action item.
+      description: >-
+        Assistants and service accounts get 403. For a confirmed action item,
+        a new owner or date replaces the owner's reminder and tells them in
+        their inbox; closing it removes both.
+      tags: [memory]
+      x-permission: channel member, a person
+      x-channels: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChannelEntryChange"
+      responses:
+        "200":
+          description: The changed entry.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChannelEntry"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deleteChannelEntry
+      summary: Reject a proposal, or remove a confirmed entry.
+      tags: [memory]
+      x-permission: channel member, a person
+      x-channels: true
+      responses:
+        "204":
+          description: Removed.
+        default:
+          $ref: "#/components/responses/Problem"
+  /channel-entries/{entryId}/confirmation:
+    parameters:
+      - $ref: "#/components/parameters/EntryId"
+    post:
+      operationId: confirmChannelEntry
+      summary: Confirm a proposal, with edits.
+      description: >-
+        Assistants and service accounts get 403, an entry already confirmed
+        409. An action item needs an owner who reads the channel and a due
+        date within a year; it goes into the owner's inbox (source
+        actionItem) and becomes their reminder on that date.
+      tags: [memory]
+      x-permission: channel member, a person
+      x-channels: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChannelEntryConfirmation"
+      responses:
+        "200":
+          description: The confirmed entry.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChannelEntry"
+        default:
+          $ref: "#/components/responses/Problem"
+  /assistants/{assistantId}/notes:
+    parameters:
+      - $ref: "#/components/parameters/AssistantId"
+    get:
+      operationId: listAssistantNotes
+      summary: List the caller's notes for one of their own assistants, oldest first.
+      description: >-
+        Preferences and context the assistant reads in the caller's own
+        runs (their direct conversation with it, its tasks, their slash
+        commands). Only the caller sees them, admins included; another
+        person's assistant is 404. Changes reach the caller's user:<id> as
+        assistant-notes.changed.
+      tags: [memory]
+      x-permission: owner
+      responses:
+        "200":
+          description: Every note; at most 50.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantNoteList"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createAssistantNote
+      summary: Add a note for one of the caller's own assistants.
+      tags: [memory]
+      x-permission: owner
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssistantNoteRequest"
+      responses:
+        "201":
+          description: The note.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantNote"
+        default:
+          $ref: "#/components/responses/Problem"
+  /assistant-notes/{noteId}:
+    parameters:
+      - $ref: "#/components/parameters/NoteId"
+    patch:
+      operationId: updateAssistantNote
+      summary: Change the text of one of the caller's notes.
+      tags: [memory]
+      x-permission: owner
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssistantNoteRequest"
+      responses:
+        "200":
+          description: The changed note.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantNote"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deleteAssistantNote
+      summary: Remove one of the caller's notes.
+      tags: [memory]
+      x-permission: owner
+      responses:
+        "204":
+          description: Removed.
+        default:
+          $ref: "#/components/responses/Problem"
+components:
+  parameters:
+    EntryId:
+      name: entryId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    NoteId:
+      name: noteId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  schemas:
+    ChannelEntryKind:
+      type: string
+      enum: [decision, question, actionItem]
+      description: A decision, an open question (closed once answered) or an action item (closed once done).
+    ChannelEntryState:
+      type: string
+      enum: [proposed, confirmed]
+      description: Proposed until a person confirms it; only confirmed entries count and reach assistants.
+    ChannelEntry:
+      type: object
+      additionalProperties: false
+      required: [id, channelId, kind, state, text, closed, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        channelId:
+          type: string
+          format: uuid
+        kind:
+          $ref: "#/components/schemas/ChannelEntryKind"
+        state:
+          $ref: "#/components/schemas/ChannelEntryState"
+        text:
+          type: string
+          maxLength: 500
+        messageId:
+          type: string
+          format: uuid
+          description: The message it comes from, in the channel; absent once that message was deleted after the entry was confirmed (a deleted message takes its proposals with it).
+        ownerId:
+          type: string
+          format: uuid
+          description: Who does an action item, or whom a question is asked; absent on decisions, on a proposal without one, and once the owner's account was deleted. An event rule of kind question reminds that person while the question stays open.
+        dueAt:
+          type: string
+          format: date-time
+          description: When an action item is due; its owner is reminded then.
+        closed:
+          type: boolean
+          description: A question answered or an action item done.
+        closedAt:
+          type: string
+          format: date-time
+        proposedBy:
+          type: string
+          format: uuid
+          description: The assistant or person that proposed it; absent once that account was deleted.
+        requestedBy:
+          type: string
+          format: uuid
+          description: The person an assistant proposed it for, who asked it.
+        confirmedBy:
+          type: string
+          format: uuid
+        confirmedAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    ChannelEntryList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChannelEntry"
+        nextCursor:
+          type: string
+          description: Leads to the next page; absent after the last.
+    NewChannelEntry:
+      type: object
+      additionalProperties: false
+      required: [kind, text, messageId]
+      properties:
+        kind:
+          $ref: "#/components/schemas/ChannelEntryKind"
+        text:
+          type: string
+          minLength: 1
+          maxLength: 500
+        messageId:
+          type: string
+          format: uuid
+        ownerId:
+          type: string
+          format: uuid
+          description: A person; who does an action item, or whom a question is asked. Not for a decision.
+        dueAt:
+          type: string
+          format: date-time
+          description: An action item's due date, after now and within a year; only for an action item.
+    ChannelEntryProposal:
+      type: object
+      additionalProperties: false
+      required: [entries]
+      properties:
+        entries:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/NewChannelEntry"
+    ChannelEntryConfirmation:
+      type: object
+      additionalProperties: false
+      description: Edits made while confirming; each absent field stays as proposed.
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 500
+        ownerId:
+          type: string
+          format: uuid
+        dueAt:
+          type: string
+          format: date-time
+    ChannelEntryChange:
+      type: object
+      additionalProperties: false
+      description: What changes; each absent field stays.
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 500
+        ownerId:
+          type: string
+          format: uuid
+        dueAt:
+          type: string
+          format: date-time
+        closed:
+          type: boolean
+          description: Close or reopen a confirmed question or action item; reopening an action item needs a due date after now.
+    AssistantNote:
+      type: object
+      additionalProperties: false
+      required: [id, assistantId, text, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        assistantId:
+          type: string
+          format: uuid
+        text:
+          type: string
+          maxLength: 1000
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    AssistantNoteList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AssistantNote"
+        nextCursor:
+          type: string
+          description: Absent after the last page.
+    AssistantNoteRequest:
+      type: object
+      additionalProperties: false
+      required: [text]
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 1000
+x-personal-data:
+  assistantNotes:
+    type: array
+    description: The notes the person gave their own assistants.
+    items:
+      $ref: "#/components/schemas/AssistantNote"
+  channelEntries:
+    type: array
+    description: The channels' entries that name the person as owner, proposer, the one an assistant proposed for, or who confirmed.
+    items:
+      $ref: "#/components/schemas/ChannelEntry"

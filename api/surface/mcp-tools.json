@@ -1,0 +1,4997 @@
+[
+  {
+    "name": "answer_form",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "description": "The action of one of its buttons",
+          "minLength": 1,
+          "type": "string"
+        },
+        "message": {
+          "description": "The message's id",
+          "minLength": 1,
+          "type": "string"
+        },
+        "values": {
+          "additionalProperties": {
+            "additionalProperties": false,
+            "properties": {
+              "checked": {
+                "type": "boolean"
+              },
+              "selected": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "description": "The fields' answers by their name",
+          "type": "object"
+        }
+      },
+      "required": [
+        "message",
+        "action"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "done": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
+    "name": "calendar_create_event",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "account": {
+          "description": "The address of the person's connected Google account to use; their first one that grants it when left out",
+          "maxLength": 320,
+          "type": "string"
+        },
+        "allDay": {
+          "description": "A whole day's event, on the dates of start and end",
+          "type": "boolean"
+        },
+        "attendees": {
+          "description": "Every attendee's address besides the person, replacing those it had; only those the person named",
+          "items": {
+            "format": "email",
+            "type": "string"
+          },
+          "maxItems": 50,
+          "type": "array"
+        },
+        "calendarId": {
+          "description": "One of the person's own calendars, as calendar_events names it; their primary when left out",
+          "maxLength": 1024,
+          "type": "string"
+        },
+        "description": {
+          "description": "Its description",
+          "maxLength": 8192,
+          "type": "string"
+        },
+        "end": {
+          "description": "End (RFC 3339), after start; for a whole day's event a time on the day after its last",
+          "format": "date-time",
+          "type": "string"
+        },
+        "location": {
+          "description": "Where it takes place",
+          "maxLength": 1024,
+          "type": "string"
+        },
+        "notifyAttendees": {
+          "description": "Send Google's invitation, or its update, to the attendees; only when the person asked for it",
+          "type": "boolean"
+        },
+        "start": {
+          "description": "Start (RFC 3339 with the offset of the person's time zone)",
+          "format": "date-time",
+          "type": "string"
+        },
+        "title": {
+          "description": "The event's title",
+          "maxLength": 1024,
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "start",
+        "end"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "account": {
+          "type": "string"
+        },
+        "event": {
+          "additionalProperties": false,
+          "properties": {
+            "allDay": {
+              "type": "boolean"
+            },
+            "attendees": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "calendarId": {
+              "type": "string"
+            },
+            "end": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "free": {
+              "type": "boolean"
+            },
+            "id": {
+              "type": "string"
+            },
+            "link": {
+              "type": "string"
+            },
+            "location": {
+              "type": "string"
+            },
+            "response": {
+              "type": "string"
+            },
+            "start": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "type": "object"
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
+    "name": "calendar_delete_event",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "account": {
+          "description": "The address of the person's connected Google account to use; their first one that grants it when left out",
+          "maxLength": 320,
+          "type": "string"
+        },
+        "calendarId": {
+          "description": "Its calendar, the primary when left out",
+          "maxLength": 1024,
+          "type": "string"
+        },
+        "eventId": {
+          "description": "The event's id from calendar_events",
+          "maxLength": 1000,
+          "type": "string"
+        },
+        "notifyAttendees": {
+          "description": "Tell the attendees it is called off",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "eventId"
+      ],
+      "type": "object",
+      "x-destructive": true
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "done": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
+    "name": "calendar_events",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "account": {
+          "description": "The address of the person's connected Google account to use; their first one that grants it when left out",
+          "maxLength": 320,
+          "type": "string"
+        },
+        "from": {
+          "description": "Start of the range (RFC 3339)",
+          "format": "date-time",
+          "type": "string"
+        },
+        "to": {
+          "description": "End of the range (RFC 3339), at most 31 days after from",
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "from",
+        "to"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "account": {
+          "type": "string"
+        },
+        "items": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "allDay": {
+                "type": "boolean"
+              },
+              "attendees": {
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              },
+              "calendarId": {
+                "type": "string"
+              },
+              "end": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "free": {
+                "type": "boolean"
+              },
+              "id": {
+                "type": "string"
+              },
+              "link": {
+                "type": "string"
+              },
+              "location": {
+                "type": "string"
+              },
+              "response": {
+                "type": "string"
+              },
+              "start": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "nextCursor": {
+          "type": "string"
+        },
+        "timeZone": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
+    "name": "calendar_free_busy",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "account": {
+          "description": "The address of the person's connected Google account to use; their first one that grants it when left out",
+          "maxLength": 320,
+          "type": "string"
+        },
+        "from": {
+          "description": "Start of the range (RFC 3339)",
+          "format": "date-time",
+          "type": "string"
+        },
+        "to": {
+          "description": "End of the range (RFC 3339), at most 31 days after from",
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "from",
+        "to"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "account": {
+          "type": "string"
+        },
+        "calendars": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "busy": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "end": {
+                      "format": "date-time",
+                      "type": "string"
+                    },
+                    "start": {
+                      "format": "date-time",
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "primary": {
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "timeZone": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
+    "name": "calendar_update_event",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "account": {
+          "description": "The address of the person's connected Google account to use; their first one that grants it when left out",
+          "maxLength": 320,
+          "type": "string"
+        },
+        "allDay": {
+          "description": "A whole day's event, on the dates of start and end",
+          "type": "boolean"
+        },
+        "attendees": {
+          "description": "Every attendee's address besides the person, replacing those it had; only those the person named",
+          "items": {
+            "format": "email",
+            "type": "string"
+          },
+          "maxItems": 50,
+          "type": "array"
+        },
+        "calendarId": {
+          "description": "One of the person's own calendars, as calendar_events names it; their primary when left out",
+          "maxLength": 1024,
+          "type": "string"
+        },
+        "description": {
+          "description": "Its description",
+          "maxLength": 8192,
+          "type": "string"
+        },
+        "end": {
+          "description": "End (RFC 3339), after start; for a whole day's event a time on the day after its last",
+          "format": "date-time",
+          "type": "string"
+        },
+        "eventId": {
+          "description": "The event's id from calendar_events",
+          "maxLength": 1000,
+          "type": "string"
+        },
+        "location": {
+          "description": "Where it takes place",
+          "maxLength": 1024,
+          "type": "string"
+        },
+        "notifyAttendees": {
+          "description": "Send Google's invitation, or its update, to the attendees; only when the person asked for it",
+          "type": "boolean"
+        },
+        "start": {
+          "description": "Start (RFC 3339 with the offset of the person's time zone)",
+          "format": "date-time",
+          "type": "string"
+        },
+        "title": {
+          "description": "The event's title",
+          "maxLength": 1024,
+          "type": "string"
+        }
+      },
+      "required": [
+        "eventId"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "account": {
+          "type": "string"
+        },
+        "event": {
+          "additionalProperties": false,
+          "properties": {
+            "allDay": {
+              "type": "boolean"
+            },
+            "attendees": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "calendarId": {
+              "type": "string"
+            },
+            "end": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "free": {
+              "type": "boolean"
+            },
+            "id": {
+              "type": "string"
+            },
+            "link": {
+              "type": "string"
+            },
+            "location": {
+              "type": "string"
+            },
+            "response": {
+              "type": "string"
+            },
+            "start": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "type": "object"
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
+    "name": "call_api",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "arguments": {
+          "additionalProperties": true,
+          "description": "Its path and query parameters and its body; describe_api gives the schema",
+          "type": "object"
+        },
+        "idempotency_key": {
+          "description": "A key of yours (such as a UUID) that makes a retry of a POST safe: the same key and arguments within 24 hours do it once and answer as the first time",
+          "maxLength": 200,
+          "pattern": "^[!-~]+$",
+          "type": "string"
+        },
+        "operation": {
+          "description": "An operation's name from describe_api",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "operation"
+      ],
+      "type": "object",
+      "x-destructive": true
+    }
+  },
+  {
+    "name": "catch_up",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "per_conversation": {
+          "description": "The newest unread messages shown per conversation; 5 when left out",
+          "maximum": 20,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "conversations": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "conversation": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "mentions": {
+                "type": "integer"
+              },
+              "messages": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "at": {
+                      "type": "string"
+                    },
+                    "author": {
+                      "type": "string"
+                    },
+                    "author_id": {
+                      "type": "string"
+                    },
+                    "cards": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "authorLink": {
+                            "type": "string"
+                          },
+                          "authorName": {
+                            "type": "string"
+                          },
+                          "color": {
+                            "type": "string"
+                          },
+                          "fields": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "short": {
+                                  "type": "boolean"
+                                },
+                                "title": {
+                                  "type": "string"
+                                },
+                                "value": {
+                                  "type": "string"
+                                }
+                              },
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          "footer": {
+                            "type": "string"
+                          },
+                          "pretext": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "titleLink": {
+                            "type": "string"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "deleted": {
+                      "type": "boolean"
+                    },
+                    "edited": {
+                      "type": "boolean"
+                    },
+                    "files": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "size": {
+                            "type": "integer"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "form": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "answers": {
+                          "type": "integer"
+                        },
+                        "can_answer": {
+                          "type": "boolean"
+                        },
+                        "closed": {
+                          "type": "boolean"
+                        },
+                        "ui": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "components": {
+                              "items": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "action": {
+                                    "type": "string"
+                                  },
+                                  "children": {
+                                    "items": {
+                                      "type": "string"
+                                    },
+                                    "type": "array"
+                                  },
+                                  "columns": {
+                                    "items": {
+                                      "type": "string"
+                                    },
+                                    "type": "array"
+                                  },
+                                  "component": {
+                                    "type": "string"
+                                  },
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "label": {
+                                    "type": "string"
+                                  },
+                                  "maxLength": {
+                                    "type": "integer"
+                                  },
+                                  "multiline": {
+                                    "type": "boolean"
+                                  },
+                                  "multiple": {
+                                    "type": "boolean"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "options": {
+                                    "items": {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "label": {
+                                          "type": "string"
+                                        },
+                                        "value": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "type": "object"
+                                    },
+                                    "type": "array"
+                                  },
+                                  "required": {
+                                    "type": "boolean"
+                                  },
+                                  "rows": {
+                                    "items": {
+                                      "items": {
+                                        "type": "string"
+                                      },
+                                      "type": "array"
+                                    },
+                                    "type": "array"
+                                  },
+                                  "text": {
+                                    "type": "string"
+                                  },
+                                  "variant": {
+                                    "type": "string"
+                                  }
+                                },
+                                "type": "object"
+                              },
+                              "type": [
+                                "array",
+                                "null"
+                              ]
+                            }
+                          },
+                          "type": "object"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "reactions": {
+                      "type": "string"
+                    },
+                    "replies": {
+                      "type": "integer"
+                    },
+                    "system": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "thread_root": {
+                      "type": "string"
+                    },
+                    "truncated": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              },
+              "unread": {
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "note": {
+          "type": "string"
+        },
+        "threads": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "conversation": {
+                "type": "string"
+              },
+              "root": {
+                "additionalProperties": false,
+                "properties": {
+                  "at": {
+                    "type": "string"
+                  },
+                  "author": {
+                    "type": "string"
+                  },
+                  "author_id": {
+                    "type": "string"
+                  },
+                  "cards": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "authorLink": {
+                          "type": "string"
+                        },
+                        "authorName": {
+                          "type": "string"
+                        },
+                        "color": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "short": {
+                                "type": "boolean"
+                              },
+                              "title": {
+                                "type": "string"
+                              },
+                              "value": {
+                                "type": "string"
+                              }
+                            },
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "footer": {
+                          "type": "string"
+                        },
+                        "pretext": {
+                          "type": "string"
+                        },
+                        "text": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "titleLink": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "deleted": {
+                    "type": "boolean"
+                  },
+                  "edited": {
+                    "type": "boolean"
+                  },
+                  "files": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "size": {
+                          "type": "integer"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "form": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "answers": {
+                        "type": "integer"
+                      },
+                      "can_answer": {
+                        "type": "boolean"
+                      },
+                      "closed": {
+                        "type": "boolean"
+                      },
+                      "ui": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "components": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "action": {
+                                  "type": "string"
+                                },
+                                "children": {
+                                  "items": {
+                                    "type": "string"
+                                  },
+                                  "type": "array"
+                                },
+                                "columns": {
+                                  "items": {
+                                    "type": "string"
+                                  },
+                                  "type": "array"
+                                },
+                                "component": {
+                                  "type": "string"
+                                },
+                                "id": {
+                                  "type": "string"
+                                },
+                                "label": {
+                                  "type": "string"
+                                },
+                                "maxLength": {
+                                  "type": "integer"
+                                },
+                                "multiline": {
+                                  "type": "boolean"
+                                },
+                                "multiple": {
+                                  "type": "boolean"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "options": {
+                                  "items": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "label": {
+                                        "type": "string"
+                                      },
+                                      "value": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "type": "object"
+                                  },
+                                  "type": "array"
+                                },
+                                "required": {
+                                  "type": "boolean"
+                                },
+                                "rows": {
+                                  "items": {
+                                    "items": {
+                                      "type": "string"
+                                    },
+                                    "type": "array"
+                                  },
+                                  "type": "array"
+                                },
+                                "text": {
+                                  "type": "string"
+                                },
+                                "variant": {
+                                  "type": "string"
+                                }
+                              },
+                              "type": "object"
+                            },
+                            "type": [
+                              "array",
+                              "null"
+                            ]
+                          }
+                        },
+                        "type": "object"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "reactions": {
+                    "type": "string"
+                  },
+                  "replies": {
+                    "type": "integer"
+                  },
+                  "system": {
+                    "type": "string"
+                  },
+                  "text": {
+                    "type": "string"
+                  },
+                  "thread_root": {
+                    "type": "string"
+                  },
+                  "truncated": {
+                    "type": "boolean"
+                  }
+                },
+                "type": "object"
+              },
+              "unread": {
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
+    "name": "delete_message",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "message": {
+          "description": "The message's id",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "message"
+      ],
+      "type": "object",
+      "x-destructive": true
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "done": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
+    "name": "describe_api",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "operation": {
+          "description": "Describe this operation fully",
+          "type": "string"
+        },
+        "tag": {
+          "description": "List this tag's operations",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "input_schema": true,
+        "name": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "operations": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "call": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "summary": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "tags": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "operations": {
+                "type": "integer"
+              },
+              "tag": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
+    "name": "docs_edit",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "account": {
+          "description": "The address of the person's connected Google account to use; their first one that grants it when left out",
+          "maxLength": 320,
+          "type": "string"
+        },
+        "edits": {
+          "description": "The edits",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "end": {
+                "description": "delete, style: to (exclusive)",
+                "minimum": 1,
+                "type": "integer"
+              },
+              "find": {
+                "description": "replace: the text to replace",
+                "maxLength": 1000,
+                "type": "string"
+              },
+              "index": {
+                "description": "insert: where",
+                "minimum": 1,
+                "type": "integer"
+              },
+              "matchCase": {
+                "description": "replace: match case",
+                "type": "boolean"
+              },
+              "op": {
+                "enum": [
+                  "insert",
+                  "replace",
+                  "delete",
+                  "style"
+                ],
+                "type": "string"
+              },
+              "start": {
+                "description": "delete, style: from",
+                "minimum": 1,
+                "type": "integer"
+              },
+              "style": {
+                "description": "style: the paragraph style",
+                "enum": [
+                  "NORMAL_TEXT",
+                  "TITLE",
+                  "SUBTITLE",
+                  "HEADING_1",
+                  "HEADING_2",
+                  "HEADING_3",
+                  "HEADING_4"
+                ],
+                "type": "string"
+              },
+              "text": {
+                "description": "insert: the text; replace: what replaces find",
+                "maxLength": 100000,
+                "type": "string"
+              }
+            },
+            "required": [
+              "op"
+            ],
+            "type": "object"
+          },
+          "maxItems": 50,
+          "type": "array"
+        },
+        "fileId": {
+          "description": "The document's id or its link",
+          "maxLength": 300,
+          "type": "string"
+        }
+      },
+      "required": [
+        "fileId",
+        "edits"
+      ],
+      "type": "object",
+      "x-destructive": true
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "account": {
+          "type": "string"
+        },
+        "edits": {
+          "type": "integer"
+        },
+        "link": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
+    "name": "docs_read",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "account": {
+          "description": "The address of the person's connected Google account to use; their first one that grants it when left out",
+          "maxLength": 320,
+          "type": "string"
+        },
+        "fileId": {
+          "description": "The document's id or its link",
+          "maxLength": 300,
+          "type": "string"
+        }
+      },
+      "required": [
+        "fileId"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "account": {
+          "type": "string"
+        },
+        "blocks": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "end": {
+                "type": "integer"
+              },
+              "start": {
+                "type": "integer"
+              },
+              "style": {
+                "type": "string"
+              },
+              "table": {
+                "type": "boolean"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "cut": {
+          "type": "boolean"
+        },
+        "end": {
+          "type": "integer"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "link": {
+          "type": "string"
+        },
+        "ranges": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "range": {
+                "type": "string"
+              },
+              "values": {
+                "items": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "sheets": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "columns": {
+                "type": "integer"
+              },
+              "id": {
+                "type": "integer"
+              },
+              "rows": {
+                "type": "integer"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "slides": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "elements": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              },
+              "id": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
+    "name": "drive_create_file",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "account": {
+          "description": "The address of the person's connected Google account to use; their first one that grants it when left out",
+          "maxLength": 320,
+          "type": "string"
+        },
+        "formulas": {
+          "description": "Enter a spreadsheet's cells as a person types them, so formulas (starting with =) run; only when the person asked for formulas. The person always confirms it.",
+          "type": "boolean"
+        },
+        "kind": {
+          "enum": [
+            "document",
+            "spreadsheet",
+            "presentation",
+            "folder",
+            "text"
+          ],
+          "type": "string"
+        },
+        "name": {
+          "description": "The file's name",
+          "maxLength": 255,
+          "type": "string"
+        },
+        "parentId": {
+          "description": "The folder to put it into; My Drive when left out's id or its link",
+          "maxLength": 300,
+          "type": "string"
+        },
+        "text": {
+          "description": "A document's or a text file's text, a spreadsheet's CSV",
+          "maxLength": 1000000,
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "kind"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "account": {
+          "type": "string"
+        },
+        "file": {
+          "additionalProperties": false,
+          "properties": {
+            "iconLink": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "link": {
+              "type": "string"
+            },
+            "mimeType": {
+              "type": "string"
+            },
+            "modifiedAt": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "owner": {
+              "type": "string"
+            },
+            "sharedDrive": {
+              "type": "boolean"
+            }
+          },
+          "type": "object"
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
+    "name": "drive_read",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "account": {
+          "description": "The address of the person's connected Google account to use; their first one that grants it when left out",
+          "maxLength": 320,
+          "type": "string"
+        },
+        "fileId": {
+          "description": "The file's id from drive_search or its link",
+          "maxLength": 200,
+          "type": "string"
+        }
+      },
+      "required": [
+        "fileId"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "account": {
+          "type": "string"
+        },
+        "cut": {
+          "type": "boolean"
+        },
+        "file": {
+          "additionalProperties": false,
+          "properties": {
+            "iconLink": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "link": {
+              "type": "string"
+            },
+            "mimeType": {
+              "type": "string"
+            },
+            "modifiedAt": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "owner": {
+              "type": "string"
+            },
+            "sharedDrive": {
+              "type": "boolean"
+            }
+          },
+          "type": "object"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
+    "name": "drive_search",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "account": {
+          "description": "The address of the person's connected Google account to use; their first one that grants it when left out",
+          "maxLength": 320,
+          "type": "string"
+        },
+        "query": {
+          "description": "Words the file's name or text holds",
+          "maxLength": 200,
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "account": {
+          "type": "string"
+        },
+        "items": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "iconLink": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "link": {
+                "type": "string"
+              },
+              "mimeType": {
+                "type": "string"
+              },
+              "modifiedAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "owner": {
+                "type": "string"
+              },
+              "sharedDrive": {
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "nextCursor": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
+    "name": "drive_update_file",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "account": {
+          "description": "The address of the person's connected Google account to use; their first one that grants it when left out",
+          "maxLength": 320,
+          "type": "string"
+        },
+        "fileId": {
+          "description": "The file's id or its link",
+          "maxLength": 300,
+          "type": "string"
+        },
+        "name": {
+          "description": "Its new name",
+          "maxLength": 255,
+          "type": "string"
+        },
+        "parentId": {
+          "description": "The folder to move it into's id or its link",
+          "maxLength": 300,
+          "type": "string"
+        },
+        "text": {
+          "description": "Its new content, replacing all of it",
+          "maxLength": 1000000,
+          "type": "string"
+        }
+      },
+      "required": [
+        "fileId"
+      ],
+      "type": "object",
+      "x-destructive": true
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "account": {
+          "type": "string"
+        },
+        "file": {
+          "additionalProperties": false,
+          "properties": {
+            "iconLink": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "link": {
+              "type": "string"
+            },
+            "mimeType": {
+              "type": "string"
+            },
+            "modifiedAt": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "owner": {
+              "type": "string"
+            },
+            "sharedDrive": {
+              "type": "boolean"
+            }
+          },
+          "type": "object"
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
+    "name": "edit_message",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "message": {
+          "description": "The message's id",
+          "minLength": 1,
+          "type": "string"
+        },
+        "text": {
+          "description": "The new Markdown (a line break is a new line, a blank line parts paragraphs, and each further blank line is an empty line, at most 2 in a row); the old text stays in the history",
+          "maxLength": 40000,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "message",
+        "text"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "done": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
+    "name": "find_channel",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "query": {
+          "description": "Part of a name",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "channels": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "has_unread": {
+                "type": "boolean"
+              },
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "member": {
+                "type": "boolean"
+              },
+              "mentions": {
+                "type": "integer"
+              },
+              "name": {
+                "type": "string"
+              },
+              "topic": {
+                "type": "string"
+              },
+              "unread": {
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "next_cursor": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
+    "name": "find_person",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "query": {
+          "description": "Part of a name",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "note": {
+          "type": "string"
+        },
+        "people": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "handle": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "mention": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
+    "name": "get_file",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "file_id": {
+          "description": "A file's id from a message's files",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "file_id"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "list_my_channels",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "cursor": {
+          "description": "next_cursor of an earlier answer",
+          "type": "string"
+        },
+        "limit": {
+          "description": "How many; 50 when left out",
+          "maximum": 200,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "channels": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "has_unread": {
+                "type": "boolean"
+              },
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "member": {
+                "type": "boolean"
+              },
+              "mentions": {
+                "type": "integer"
+              },
+              "name": {
+                "type": "string"
+              },
+              "topic": {
+                "type": "string"
+              },
+              "unread": {
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "next_cursor": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
+    "name": "my_mail_attachment",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "account": {
+          "description": "The address of the person's connected Google account to use; their first one that grants it when left out",
+          "maxLength": 320,
+          "type": "string"
+        },
+        "attachmentId": {
+          "description": "The attachment's id",
+          "maxLength": 1024,
+          "type": "string"
+        },
+        "mailId": {
+          "description": "The mail's id or its link",
+          "maxLength": 200,
+          "type": "string"
+        }
+      },
+      "required": [
+        "mailId",
+        "attachmentId"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "account": {
+          "type": "string"
+        },
+        "attachment": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "size": {
+              "type": "integer"
+            },
+            "type": {
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "cut": {
+          "type": "boolean"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
+    "name": "my_mail_draft",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "account": {
+          "description": "The address of the person's connected Google account to use; their first one that grants it when left out",
+          "maxLength": 320,
+          "type": "string"
+        },
+        "cc": {
+          "description": "Without mailId: copies the person named",
+          "items": {
+            "format": "email",
+            "type": "string"
+          },
+          "maxItems": 50,
+          "type": "array"
+        },
+        "mailId": {
+          "description": "The mail it answers, by its id or Gmail link: its recipients come from that mail, in its thread",
+          "maxLength": 200,
+          "type": "string"
+        },
+        "replyAll": {
+          "description": "With mailId: answer everyone the mail went to, not only its sender",
+          "type": "boolean"
+        },
+        "subject": {
+          "description": "Without mailId: the subject",
+          "maxLength": 998,
+          "type": "string"
+        },
+        "text": {
+          "description": "The text, plain",
+          "maxLength": 20000,
+          "type": "string"
+        },
+        "to": {
+          "description": "Without mailId: the recipients the person named",
+          "items": {
+            "format": "email",
+            "type": "string"
+          },
+          "maxItems": 50,
+          "type": "array"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "account": {
+          "type": "string"
+        },
+        "cc": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "email": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "link": {
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "threadId": {
+          "type": "string"
+        },
+        "to": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "email": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
+    "name": "my_mail_modify",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "account": {
+          "description": "The address of the person's connected Google account to use; their first one that grants it when left out",
+          "maxLength": 320,
+          "type": "string"
+        },
+        "add": {
+          "description": "Labels to add, by name",
+          "items": {
+            "maxLength": 225,
+            "type": "string"
+          },
+          "maxItems": 10,
+          "type": "array"
+        },
+        "mailId": {
+          "description": "The mail, by its id or Gmail link",
+          "maxLength": 200,
+          "type": "string"
+        },
+        "remove": {
+          "description": "Labels to remove, by name",
+          "items": {
+            "maxLength": 225,
+            "type": "string"
+          },
+          "maxItems": 10,
+          "type": "array"
+        },
+        "threadId": {
+          "description": "Instead of mailId: every mail of this thread",
+          "maxLength": 64,
+          "type": "string"
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "account": {
+          "type": "string"
+        },
+        "link": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
+    "name": "my_mail_read",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "account": {
+          "description": "The address of the person's connected Google account to use; their first one that grants it when left out",
+          "maxLength": 320,
+          "type": "string"
+        },
+        "mailId": {
+          "description": "The mail's id from my_mail_search or its Gmail link",
+          "maxLength": 200,
+          "type": "string"
+        }
+      },
+      "required": [
+        "mailId"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "account": {
+          "type": "string"
+        },
+        "cut": {
+          "type": "boolean"
+        },
+        "mail": {
+          "additionalProperties": false,
+          "properties": {
+            "attachments": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "size": {
+                    "type": "integer"
+                  },
+                  "type": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "cc": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "email": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "date": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "from": {
+              "additionalProperties": false,
+              "properties": {
+                "email": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "id": {
+              "type": "string"
+            },
+            "link": {
+              "type": "string"
+            },
+            "snippet": {
+              "type": "string"
+            },
+            "subject": {
+              "type": "string"
+            },
+            "threadId": {
+              "type": "string"
+            },
+            "to": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "email": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            }
+          },
+          "type": "object"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
+    "name": "my_mail_search",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "account": {
+          "description": "The address of the person's connected Google account to use; their first one that grants it when left out",
+          "maxLength": 320,
+          "type": "string"
+        },
+        "query": {
+          "description": "A Gmail search query",
+          "maxLength": 500,
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "account": {
+          "type": "string"
+        },
+        "items": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "attachments": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "size": {
+                      "type": "integer"
+                    },
+                    "type": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "cc": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "email": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "date": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "from": {
+                "additionalProperties": false,
+                "properties": {
+                  "email": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "id": {
+                "type": "string"
+              },
+              "link": {
+                "type": "string"
+              },
+              "snippet": {
+                "type": "string"
+              },
+              "subject": {
+                "type": "string"
+              },
+              "threadId": {
+                "type": "string"
+              },
+              "to": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "email": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "nextCursor": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
+    "name": "my_mail_send",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "account": {
+          "description": "The address of the person's connected Google account to use; their first one that grants it when left out",
+          "maxLength": 320,
+          "type": "string"
+        },
+        "cc": {
+          "description": "Without mailId: copies the person named",
+          "items": {
+            "format": "email",
+            "type": "string"
+          },
+          "maxItems": 50,
+          "type": "array"
+        },
+        "mailId": {
+          "description": "The mail it answers, by its id or Gmail link: its recipients come from that mail, in its thread",
+          "maxLength": 200,
+          "type": "string"
+        },
+        "replyAll": {
+          "description": "With mailId: answer everyone the mail went to, not only its sender",
+          "type": "boolean"
+        },
+        "subject": {
+          "description": "Without mailId: the subject",
+          "maxLength": 998,
+          "type": "string"
+        },
+        "text": {
+          "description": "The text, plain",
+          "maxLength": 20000,
+          "type": "string"
+        },
+        "to": {
+          "description": "Without mailId: the recipients the person named",
+          "items": {
+            "format": "email",
+            "type": "string"
+          },
+          "maxItems": 50,
+          "type": "array"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "account": {
+          "type": "string"
+        },
+        "cc": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "email": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "link": {
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "threadId": {
+          "type": "string"
+        },
+        "to": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "email": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
+    "name": "my_mail_thread",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "account": {
+          "description": "The address of the person's connected Google account to use; their first one that grants it when left out",
+          "maxLength": 320,
+          "type": "string"
+        },
+        "threadId": {
+          "description": "The thread's id",
+          "maxLength": 64,
+          "type": "string"
+        }
+      },
+      "required": [
+        "threadId"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "account": {
+                "type": "string"
+              },
+              "cut": {
+                "type": "boolean"
+              },
+              "mail": {
+                "additionalProperties": false,
+                "properties": {
+                  "attachments": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "size": {
+                          "type": "integer"
+                        },
+                        "type": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "cc": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "email": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "date": {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  "from": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "email": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "link": {
+                    "type": "string"
+                  },
+                  "snippet": {
+                    "type": "string"
+                  },
+                  "subject": {
+                    "type": "string"
+                  },
+                  "threadId": {
+                    "type": "string"
+                  },
+                  "to": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "email": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "type": [
+                      "array",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "nextCursor": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
+    "name": "pin_message",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "message": {
+          "description": "The message's id",
+          "minLength": 1,
+          "type": "string"
+        },
+        "undo": {
+          "description": "Unpin or unsave instead",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "message"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "done": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
+    "name": "propose_entries",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "conversation": {
+          "description": "#channel or an id",
+          "minLength": 1,
+          "type": "string"
+        },
+        "entries": {
+          "description": "1 to 20 entries",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "due": {
+                "description": "An action item's due date (RFC 3339) within a year",
+                "format": "date-time",
+                "type": "string"
+              },
+              "kind": {
+                "description": "enum=decision,enum=question,enum=actionItem",
+                "minLength": 1,
+                "type": "string"
+              },
+              "message": {
+                "description": "The id of the message it comes from",
+                "minLength": 1,
+                "type": "string"
+              },
+              "owner": {
+                "description": "Who does an action item, or whom a question is asked: a person's whole name or id",
+                "type": "string"
+              },
+              "text": {
+                "description": "The entry in one sentence",
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "text",
+              "message"
+            ],
+            "type": "object"
+          },
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "conversation",
+        "entries"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "conversation": {
+          "type": "string"
+        },
+        "ids": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
+    "name": "propose_message",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "idempotency_key": {
+          "description": "A key of yours (such as a UUID) that makes a retry of this call safe: the same key and input within 24 hours do it once and answer as the first time",
+          "maxLength": 200,
+          "pattern": "^[!-~]+$",
+          "type": "string"
+        },
+        "text": {
+          "description": "Markdown, as send_message takes it",
+          "maxLength": 40000,
+          "minLength": 1,
+          "type": "string"
+        },
+        "thread": {
+          "description": "Reply in the thread of this message",
+          "type": "string"
+        },
+        "to": {
+          "description": "#channel or @person or an id; may be left out with thread",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "conversation": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
+    "name": "react",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "emoji": {
+          "description": "One emoji as its characters or a custom emoji as :name: (listCustomEmoji)",
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string"
+        },
+        "message": {
+          "description": "The message's id",
+          "minLength": 1,
+          "type": "string"
+        },
+        "remove": {
+          "description": "Take the caller's reaction back",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "message",
+        "emoji"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "done": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
+    "name": "read_conversation",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "around": {
+          "description": "A message id: the messages before and after it",
+          "type": "string"
+        },
+        "conversation": {
+          "description": "#channel or @person or an id; may be left out with around",
+          "type": "string"
+        },
+        "cursor": {
+          "description": "older_cursor of an earlier answer: the messages before those",
+          "type": "string"
+        },
+        "limit": {
+          "description": "How many messages; 20 when left out",
+          "maximum": 100,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "unread": {
+          "description": "Only the messages after the caller's read position",
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "conversation": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "messages": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "at": {
+                "type": "string"
+              },
+              "author": {
+                "type": "string"
+              },
+              "author_id": {
+                "type": "string"
+              },
+              "cards": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "authorLink": {
+                      "type": "string"
+                    },
+                    "authorName": {
+                      "type": "string"
+                    },
+                    "color": {
+                      "type": "string"
+                    },
+                    "fields": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "short": {
+                            "type": "boolean"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": "string"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "footer": {
+                      "type": "string"
+                    },
+                    "pretext": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "titleLink": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "deleted": {
+                "type": "boolean"
+              },
+              "edited": {
+                "type": "boolean"
+              },
+              "files": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "size": {
+                      "type": "integer"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "form": {
+                "additionalProperties": false,
+                "properties": {
+                  "answers": {
+                    "type": "integer"
+                  },
+                  "can_answer": {
+                    "type": "boolean"
+                  },
+                  "closed": {
+                    "type": "boolean"
+                  },
+                  "ui": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "components": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "action": {
+                              "type": "string"
+                            },
+                            "children": {
+                              "items": {
+                                "type": "string"
+                              },
+                              "type": "array"
+                            },
+                            "columns": {
+                              "items": {
+                                "type": "string"
+                              },
+                              "type": "array"
+                            },
+                            "component": {
+                              "type": "string"
+                            },
+                            "id": {
+                              "type": "string"
+                            },
+                            "label": {
+                              "type": "string"
+                            },
+                            "maxLength": {
+                              "type": "integer"
+                            },
+                            "multiline": {
+                              "type": "boolean"
+                            },
+                            "multiple": {
+                              "type": "boolean"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "options": {
+                              "items": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "label": {
+                                    "type": "string"
+                                  },
+                                  "value": {
+                                    "type": "string"
+                                  }
+                                },
+                                "type": "object"
+                              },
+                              "type": "array"
+                            },
+                            "required": {
+                              "type": "boolean"
+                            },
+                            "rows": {
+                              "items": {
+                                "items": {
+                                  "type": "string"
+                                },
+                                "type": "array"
+                              },
+                              "type": "array"
+                            },
+                            "text": {
+                              "type": "string"
+                            },
+                            "variant": {
+                              "type": "string"
+                            }
+                          },
+                          "type": "object"
+                        },
+                        "type": [
+                          "array",
+                          "null"
+                        ]
+                      }
+                    },
+                    "type": "object"
+                  }
+                },
+                "type": "object"
+              },
+              "id": {
+                "type": "string"
+              },
+              "reactions": {
+                "type": "string"
+              },
+              "replies": {
+                "type": "integer"
+              },
+              "system": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              },
+              "thread_root": {
+                "type": "string"
+              },
+              "truncated": {
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "note": {
+          "type": "string"
+        },
+        "older_cursor": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
+    "name": "read_record",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "conversation": {
+          "description": "#channel or an id",
+          "minLength": 1,
+          "type": "string"
+        },
+        "proposed": {
+          "description": "Only the proposals that wait for a person; else only confirmed entries",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "conversation"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "conversation": {
+          "type": "string"
+        },
+        "entries": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "closed": {
+                "type": "boolean"
+              },
+              "due": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "owner": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
+    "name": "read_thread",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "cursor": {
+          "description": "older_cursor of an earlier answer: the replies before those",
+          "type": "string"
+        },
+        "limit": {
+          "description": "How many replies; 20 when left out",
+          "maximum": 100,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "message": {
+          "description": "The thread's first message or any reply in it",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "message"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "conversation": {
+          "type": "string"
+        },
+        "older_cursor": {
+          "type": "string"
+        },
+        "replies": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "at": {
+                "type": "string"
+              },
+              "author": {
+                "type": "string"
+              },
+              "author_id": {
+                "type": "string"
+              },
+              "cards": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "authorLink": {
+                      "type": "string"
+                    },
+                    "authorName": {
+                      "type": "string"
+                    },
+                    "color": {
+                      "type": "string"
+                    },
+                    "fields": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "short": {
+                            "type": "boolean"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": "string"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "footer": {
+                      "type": "string"
+                    },
+                    "pretext": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "titleLink": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "deleted": {
+                "type": "boolean"
+              },
+              "edited": {
+                "type": "boolean"
+              },
+              "files": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "size": {
+                      "type": "integer"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "form": {
+                "additionalProperties": false,
+                "properties": {
+                  "answers": {
+                    "type": "integer"
+                  },
+                  "can_answer": {
+                    "type": "boolean"
+                  },
+                  "closed": {
+                    "type": "boolean"
+                  },
+                  "ui": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "components": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "action": {
+                              "type": "string"
+                            },
+                            "children": {
+                              "items": {
+                                "type": "string"
+                              },
+                              "type": "array"
+                            },
+                            "columns": {
+                              "items": {
+                                "type": "string"
+                              },
+                              "type": "array"
+                            },
+                            "component": {
+                              "type": "string"
+                            },
+                            "id": {
+                              "type": "string"
+                            },
+                            "label": {
+                              "type": "string"
+                            },
+                            "maxLength": {
+                              "type": "integer"
+                            },
+                            "multiline": {
+                              "type": "boolean"
+                            },
+                            "multiple": {
+                              "type": "boolean"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "options": {
+                              "items": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "label": {
+                                    "type": "string"
+                                  },
+                                  "value": {
+                                    "type": "string"
+                                  }
+                                },
+                                "type": "object"
+                              },
+                              "type": "array"
+                            },
+                            "required": {
+                              "type": "boolean"
+                            },
+                            "rows": {
+                              "items": {
+                                "items": {
+                                  "type": "string"
+                                },
+                                "type": "array"
+                              },
+                              "type": "array"
+                            },
+                            "text": {
+                              "type": "string"
+                            },
+                            "variant": {
+                              "type": "string"
+                            }
+                          },
+                          "type": "object"
+                        },
+                        "type": [
+                          "array",
+                          "null"
+                        ]
+                      }
+                    },
+                    "type": "object"
+                  }
+                },
+                "type": "object"
+              },
+              "id": {
+                "type": "string"
+              },
+              "reactions": {
+                "type": "string"
+              },
+              "replies": {
+                "type": "integer"
+              },
+              "system": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              },
+              "thread_root": {
+                "type": "string"
+              },
+              "truncated": {
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "root": {
+          "additionalProperties": false,
+          "properties": {
+            "at": {
+              "type": "string"
+            },
+            "author": {
+              "type": "string"
+            },
+            "author_id": {
+              "type": "string"
+            },
+            "cards": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "authorLink": {
+                    "type": "string"
+                  },
+                  "authorName": {
+                    "type": "string"
+                  },
+                  "color": {
+                    "type": "string"
+                  },
+                  "fields": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "short": {
+                          "type": "boolean"
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "value": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "footer": {
+                    "type": "string"
+                  },
+                  "pretext": {
+                    "type": "string"
+                  },
+                  "text": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "titleLink": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "deleted": {
+              "type": "boolean"
+            },
+            "edited": {
+              "type": "boolean"
+            },
+            "files": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "size": {
+                    "type": "integer"
+                  }
+                },
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "form": {
+              "additionalProperties": false,
+              "properties": {
+                "answers": {
+                  "type": "integer"
+                },
+                "can_answer": {
+                  "type": "boolean"
+                },
+                "closed": {
+                  "type": "boolean"
+                },
+                "ui": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "components": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "action": {
+                            "type": "string"
+                          },
+                          "children": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "columns": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "component": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "maxLength": {
+                            "type": "integer"
+                          },
+                          "multiline": {
+                            "type": "boolean"
+                          },
+                          "multiple": {
+                            "type": "boolean"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "options": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "label": {
+                                  "type": "string"
+                                },
+                                "value": {
+                                  "type": "string"
+                                }
+                              },
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          "required": {
+                            "type": "boolean"
+                          },
+                          "rows": {
+                            "items": {
+                              "items": {
+                                "type": "string"
+                              },
+                              "type": "array"
+                            },
+                            "type": "array"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "variant": {
+                            "type": "string"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      "type": [
+                        "array",
+                        "null"
+                      ]
+                    }
+                  },
+                  "type": "object"
+                }
+              },
+              "type": "object"
+            },
+            "id": {
+              "type": "string"
+            },
+            "reactions": {
+              "type": "string"
+            },
+            "replies": {
+              "type": "integer"
+            },
+            "system": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            },
+            "thread_root": {
+              "type": "string"
+            },
+            "truncated": {
+              "type": "boolean"
+            }
+          },
+          "type": "object"
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
+    "name": "remind_me",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "description": "When (RFC 3339) within a year",
+          "format": "date-time",
+          "minLength": 1,
+          "type": "string"
+        },
+        "idempotency_key": {
+          "description": "A key of yours (such as a UUID) that makes a retry of this call safe: the same key and input within 24 hours do it once and answer as the first time",
+          "maxLength": 200,
+          "pattern": "^[!-~]+$",
+          "type": "string"
+        },
+        "message": {
+          "description": "The message to be reminded of",
+          "type": "string"
+        },
+        "text": {
+          "description": "What to be reminded of; with or without a message",
+          "type": "string"
+        }
+      },
+      "required": [
+        "at"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "type": "string"
+        },
+        "conversation": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
+    "name": "save_message",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "message": {
+          "description": "The message's id",
+          "minLength": 1,
+          "type": "string"
+        },
+        "undo": {
+          "description": "Unpin or unsave instead",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "message"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "done": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
+    "name": "schedule_message",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "also_in_channel": {
+          "description": "With thread: show the reply in the channel too",
+          "type": "boolean"
+        },
+        "at": {
+          "description": "When to send it (RFC 3339) within a year",
+          "format": "date-time",
+          "minLength": 1,
+          "type": "string"
+        },
+        "idempotency_key": {
+          "description": "A key of yours (such as a UUID) that makes a retry of this call safe: the same key and input within 24 hours do it once and answer as the first time",
+          "maxLength": 200,
+          "pattern": "^[!-~]+$",
+          "type": "string"
+        },
+        "text": {
+          "description": "Markdown; a line break is a new line, a blank line parts paragraphs, and each further blank line is an empty line, at most 2 in a row",
+          "maxLength": 40000,
+          "minLength": 1,
+          "type": "string"
+        },
+        "thread": {
+          "description": "Reply in the thread of this message",
+          "type": "string"
+        },
+        "to": {
+          "description": "#channel or @person or an id; may be left out with thread",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text",
+        "at"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "type": "string"
+        },
+        "conversation": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
+    "name": "search_handbook",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "description": "How many sections; 3 when left out",
+          "maximum": 5,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "query": {
+          "description": "The question, in English words",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "sections": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
+    "name": "search_messages",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "cursor": {
+          "description": "next_cursor of an earlier answer",
+          "type": "string"
+        },
+        "limit": {
+          "description": "How many results; 20 when left out",
+          "maximum": 50,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "query": {
+          "description": "Words and filters such as in:#channel from:@name after:2026-11-01 has:file",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "next_cursor": {
+          "type": "string"
+        },
+        "results": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "conversation": {
+                "type": "string"
+              },
+              "message": {
+                "additionalProperties": false,
+                "properties": {
+                  "at": {
+                    "type": "string"
+                  },
+                  "author": {
+                    "type": "string"
+                  },
+                  "author_id": {
+                    "type": "string"
+                  },
+                  "cards": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "authorLink": {
+                          "type": "string"
+                        },
+                        "authorName": {
+                          "type": "string"
+                        },
+                        "color": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "short": {
+                                "type": "boolean"
+                              },
+                              "title": {
+                                "type": "string"
+                              },
+                              "value": {
+                                "type": "string"
+                              }
+                            },
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "footer": {
+                          "type": "string"
+                        },
+                        "pretext": {
+                          "type": "string"
+                        },
+                        "text": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "titleLink": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "deleted": {
+                    "type": "boolean"
+                  },
+                  "edited": {
+                    "type": "boolean"
+                  },
+                  "files": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "size": {
+                          "type": "integer"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "form": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "answers": {
+                        "type": "integer"
+                      },
+                      "can_answer": {
+                        "type": "boolean"
+                      },
+                      "closed": {
+                        "type": "boolean"
+                      },
+                      "ui": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "components": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "action": {
+                                  "type": "string"
+                                },
+                                "children": {
+                                  "items": {
+                                    "type": "string"
+                                  },
+                                  "type": "array"
+                                },
+                                "columns": {
+                                  "items": {
+                                    "type": "string"
+                                  },
+                                  "type": "array"
+                                },
+                                "component": {
+                                  "type": "string"
+                                },
+                                "id": {
+                                  "type": "string"
+                                },
+                                "label": {
+                                  "type": "string"
+                                },
+                                "maxLength": {
+                                  "type": "integer"
+                                },
+                                "multiline": {
+                                  "type": "boolean"
+                                },
+                                "multiple": {
+                                  "type": "boolean"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "options": {
+                                  "items": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "label": {
+                                        "type": "string"
+                                      },
+                                      "value": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "type": "object"
+                                  },
+                                  "type": "array"
+                                },
+                                "required": {
+                                  "type": "boolean"
+                                },
+                                "rows": {
+                                  "items": {
+                                    "items": {
+                                      "type": "string"
+                                    },
+                                    "type": "array"
+                                  },
+                                  "type": "array"
+                                },
+                                "text": {
+                                  "type": "string"
+                                },
+                                "variant": {
+                                  "type": "string"
+                                }
+                              },
+                              "type": "object"
+                            },
+                            "type": [
+                              "array",
+                              "null"
+                            ]
+                          }
+                        },
+                        "type": "object"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "reactions": {
+                    "type": "string"
+                  },
+                  "replies": {
+                    "type": "integer"
+                  },
+                  "system": {
+                    "type": "string"
+                  },
+                  "text": {
+                    "type": "string"
+                  },
+                  "thread_root": {
+                    "type": "string"
+                  },
+                  "truncated": {
+                    "type": "boolean"
+                  }
+                },
+                "type": "object"
+              }
+            },
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
+    "name": "search_workspace",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "description": "How many messages; 10 when left out",
+          "maximum": 20,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "query": {
+          "description": "The question, in words, with filters if any",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "by_meaning": {
+          "type": "boolean"
+        },
+        "problem": {
+          "type": "string"
+        },
+        "results": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "conversation": {
+                "type": "string"
+              },
+              "link": {
+                "type": "string"
+              },
+              "message": {
+                "additionalProperties": false,
+                "properties": {
+                  "at": {
+                    "type": "string"
+                  },
+                  "author": {
+                    "type": "string"
+                  },
+                  "author_id": {
+                    "type": "string"
+                  },
+                  "cards": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "authorLink": {
+                          "type": "string"
+                        },
+                        "authorName": {
+                          "type": "string"
+                        },
+                        "color": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "short": {
+                                "type": "boolean"
+                              },
+                              "title": {
+                                "type": "string"
+                              },
+                              "value": {
+                                "type": "string"
+                              }
+                            },
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "footer": {
+                          "type": "string"
+                        },
+                        "pretext": {
+                          "type": "string"
+                        },
+                        "text": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "titleLink": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "deleted": {
+                    "type": "boolean"
+                  },
+                  "edited": {
+                    "type": "boolean"
+                  },
+                  "files": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "size": {
+                          "type": "integer"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "form": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "answers": {
+                        "type": "integer"
+                      },
+                      "can_answer": {
+                        "type": "boolean"
+                      },
+                      "closed": {
+                        "type": "boolean"
+                      },
+                      "ui": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "components": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "action": {
+                                  "type": "string"
+                                },
+                                "children": {
+                                  "items": {
+                                    "type": "string"
+                                  },
+                                  "type": "array"
+                                },
+                                "columns": {
+                                  "items": {
+                                    "type": "string"
+                                  },
+                                  "type": "array"
+                                },
+                                "component": {
+                                  "type": "string"
+                                },
+                                "id": {
+                                  "type": "string"
+                                },
+                                "label": {
+                                  "type": "string"
+                                },
+                                "maxLength": {
+                                  "type": "integer"
+                                },
+                                "multiline": {
+                                  "type": "boolean"
+                                },
+                                "multiple": {
+                                  "type": "boolean"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "options": {
+                                  "items": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "label": {
+                                        "type": "string"
+                                      },
+                                      "value": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "type": "object"
+                                  },
+                                  "type": "array"
+                                },
+                                "required": {
+                                  "type": "boolean"
+                                },
+                                "rows": {
+                                  "items": {
+                                    "items": {
+                                      "type": "string"
+                                    },
+                                    "type": "array"
+                                  },
+                                  "type": "array"
+                                },
+                                "text": {
+                                  "type": "string"
+                                },
+                                "variant": {
+                                  "type": "string"
+                                }
+                              },
+                              "type": "object"
+                            },
+                            "type": [
+                              "array",
+                              "null"
+                            ]
+                          }
+                        },
+                        "type": "object"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "reactions": {
+                    "type": "string"
+                  },
+                  "replies": {
+                    "type": "integer"
+                  },
+                  "system": {
+                    "type": "string"
+                  },
+                  "text": {
+                    "type": "string"
+                  },
+                  "thread_root": {
+                    "type": "string"
+                  },
+                  "truncated": {
+                    "type": "boolean"
+                  }
+                },
+                "type": "object"
+              }
+            },
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
+    "name": "send_message",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "also_in_channel": {
+          "description": "With thread: show the reply in the channel too",
+          "type": "boolean"
+        },
+        "file_ids": {
+          "description": "Files from upload_file to the same conversation",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 10,
+          "type": "array"
+        },
+        "idempotency_key": {
+          "description": "A key of yours (such as a UUID) that makes a retry of this call safe: the same key and input within 24 hours do it once and answer as the first time",
+          "maxLength": 200,
+          "pattern": "^[!-~]+$",
+          "type": "string"
+        },
+        "text": {
+          "description": "Markdown; a line break is a new line, a blank line parts paragraphs, and each further blank line is an empty line, at most 2 in a row; mention with <@user-id> or <@group:id> (find_person gives them)",
+          "maxLength": 40000,
+          "minLength": 1,
+          "type": "string"
+        },
+        "thread": {
+          "description": "Reply in the thread of this message",
+          "type": "string"
+        },
+        "to": {
+          "description": "#channel or @person (a direct message) or an id; may be left out with thread",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "conversation": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "thread_root": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
+    "name": "set_status",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "clear": {
+          "description": "Clear the status instead",
+          "type": "boolean"
+        },
+        "emoji": {
+          "description": "One emoji",
+          "maxLength": 32,
+          "type": "string"
+        },
+        "text": {
+          "description": "The status text",
+          "maxLength": 100,
+          "type": "string"
+        },
+        "until": {
+          "description": "When it ends (RFC 3339)",
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "done": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
+    "name": "sheets_edit",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "account": {
+          "description": "The address of the person's connected Google account to use; their first one that grants it when left out",
+          "maxLength": 320,
+          "type": "string"
+        },
+        "edits": {
+          "description": "The edits",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "op": {
+                "enum": [
+                  "set",
+                  "append",
+                  "clear",
+                  "addSheet"
+                ],
+                "type": "string"
+              },
+              "range": {
+                "description": "set, append, clear: the range in A1 notation",
+                "maxLength": 200,
+                "type": "string"
+              },
+              "title": {
+                "description": "addSheet: the new sheet's title",
+                "maxLength": 100,
+                "type": "string"
+              },
+              "values": {
+                "description": "Rows of cells, entered as they are: text starting with = stays text unless formulas is set",
+                "items": {
+                  "description": "",
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 200,
+                  "type": "array"
+                },
+                "maxItems": 1000,
+                "type": "array"
+              }
+            },
+            "required": [
+              "op"
+            ],
+            "type": "object"
+          },
+          "maxItems": 50,
+          "type": "array"
+        },
+        "fileId": {
+          "description": "The spreadsheet's id or its link",
+          "maxLength": 300,
+          "type": "string"
+        },
+        "formulas": {
+          "description": "Enter the values as a person types them, so formulas (starting with =) run; only when the person asked for formulas. The person always confirms it.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "fileId",
+        "edits"
+      ],
+      "type": "object",
+      "x-destructive": true
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "account": {
+          "type": "string"
+        },
+        "edits": {
+          "type": "integer"
+        },
+        "link": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
+    "name": "sheets_read",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "account": {
+          "description": "The address of the person's connected Google account to use; their first one that grants it when left out",
+          "maxLength": 320,
+          "type": "string"
+        },
+        "fileId": {
+          "description": "The spreadsheet's id or its link",
+          "maxLength": 300,
+          "type": "string"
+        },
+        "ranges": {
+          "description": "Ranges in A1 notation",
+          "items": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "maxItems": 10,
+          "type": "array"
+        }
+      },
+      "required": [
+        "fileId"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "account": {
+          "type": "string"
+        },
+        "blocks": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "end": {
+                "type": "integer"
+              },
+              "start": {
+                "type": "integer"
+              },
+              "style": {
+                "type": "string"
+              },
+              "table": {
+                "type": "boolean"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "cut": {
+          "type": "boolean"
+        },
+        "end": {
+          "type": "integer"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "link": {
+          "type": "string"
+        },
+        "ranges": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "range": {
+                "type": "string"
+              },
+              "values": {
+                "items": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "sheets": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "columns": {
+                "type": "integer"
+              },
+              "id": {
+                "type": "integer"
+              },
+              "rows": {
+                "type": "integer"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "slides": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "elements": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              },
+              "id": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
+    "name": "slides_edit",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "account": {
+          "description": "The address of the person's connected Google account to use; their first one that grants it when left out",
+          "maxLength": 320,
+          "type": "string"
+        },
+        "edits": {
+          "description": "The edits",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "find": {
+                "description": "replace: the text to replace",
+                "maxLength": 1000,
+                "type": "string"
+              },
+              "matchCase": {
+                "description": "replace: match case",
+                "type": "boolean"
+              },
+              "objectId": {
+                "description": "setText, delete: the shape's or slide's id",
+                "maxLength": 100,
+                "type": "string"
+              },
+              "op": {
+                "enum": [
+                  "replace",
+                  "setText",
+                  "delete",
+                  "addSlide"
+                ],
+                "type": "string"
+              },
+              "text": {
+                "description": "replace: what replaces find; setText: the shape's text; addSlide: the body",
+                "maxLength": 20000,
+                "type": "string"
+              },
+              "title": {
+                "description": "addSlide: the title",
+                "maxLength": 1000,
+                "type": "string"
+              }
+            },
+            "required": [
+              "op"
+            ],
+            "type": "object"
+          },
+          "maxItems": 50,
+          "type": "array"
+        },
+        "fileId": {
+          "description": "The presentation's id or its link",
+          "maxLength": 300,
+          "type": "string"
+        }
+      },
+      "required": [
+        "fileId",
+        "edits"
+      ],
+      "type": "object",
+      "x-destructive": true
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "account": {
+          "type": "string"
+        },
+        "edits": {
+          "type": "integer"
+        },
+        "link": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
+    "name": "slides_read",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "account": {
+          "description": "The address of the person's connected Google account to use; their first one that grants it when left out",
+          "maxLength": 320,
+          "type": "string"
+        },
+        "fileId": {
+          "description": "The presentation's id or its link",
+          "maxLength": 300,
+          "type": "string"
+        }
+      },
+      "required": [
+        "fileId"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "account": {
+          "type": "string"
+        },
+        "blocks": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "end": {
+                "type": "integer"
+              },
+              "start": {
+                "type": "integer"
+              },
+              "style": {
+                "type": "string"
+              },
+              "table": {
+                "type": "boolean"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "cut": {
+          "type": "boolean"
+        },
+        "end": {
+          "type": "integer"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "link": {
+          "type": "string"
+        },
+        "ranges": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "range": {
+                "type": "string"
+              },
+              "values": {
+                "items": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "sheets": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "columns": {
+                "type": "integer"
+              },
+              "id": {
+                "type": "integer"
+              },
+              "rows": {
+                "type": "integer"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "slides": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "elements": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              },
+              "id": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
+    "name": "start_call",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "thread": {
+          "description": "Post the card in the thread of this message",
+          "type": "string"
+        },
+        "title": {
+          "description": "The call's title in its card",
+          "maxLength": 200,
+          "type": "string"
+        },
+        "to": {
+          "description": "#channel or @person or an id; may be left out with thread",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "conversation": {
+          "type": "string"
+        },
+        "join": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
+    "name": "upload_file",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "content": {
+          "description": "The file's bytes in base64",
+          "minLength": 1,
+          "type": "string"
+        },
+        "name": {
+          "description": "The file name",
+          "maxLength": 255,
+          "minLength": 1,
+          "type": "string"
+        },
+        "to": {
+          "description": "#channel or @person or an id: where the file will be sent",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "to",
+        "name",
+        "content"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "conversation": {
+          "type": "string"
+        },
+        "file_id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "size": {
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    }
+  }
+]

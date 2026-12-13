@@ -1,0 +1,18 @@
+name: Idea
+description: A feature or a change you would like.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What you want to do
+      description: The task, not the solution. Who does it, and how often?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: How it could work
+      description: >-
+        Every function is an API operation usable with an API key and
+        through MCP (AGENTS.md, "AI first"); say how yours would be.

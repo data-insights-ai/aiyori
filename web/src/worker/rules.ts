@@ -1,0 +1,137 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+// What the app worker (worker.ts) caches and what it never touches, and
+// what it reads from a push. Pure, so the page's tests check the rules the
+// worker runs.
+
+/** How the worker answers a request. `shell`: the cached app (index.html),
+ * from the network only while the cache is empty; `cache`: a precached file
+ * of the build; `network`: the worker stays out, as if it did not exist, and
+ * caches nothing. */
+export type Route = 'shell' | 'cache' | 'network';
+
+/** The parts of a Request the rules read. */
+export interface RequestFacts {
+  url: string;
+  method: string;
+  mode: RequestMode;
+}
+
+/** The page the worker answers every navigation of the app with. */
+export const shellPath = '/index.html';
+
+/** The worker's caches are named by this prefix and the build's version. */
+const cachePrefix = 'aiyori-shell-';
+
+export function cacheName(version: string): string {
+  return cachePrefix + version;
+}
+
+/** The caches activate deletes: all but the current version's and the one
+ * made before it. A new version takes over the open pages at once
+ * (worker.ts), which keep running the previous release's code; its cache
+ * serves the files they load later. `caches.keys()` lists the caches in
+ * the order they were made; the origin holds no other cache. */
+export function staleCaches(names: readonly string[], current: string): string[] {
+  return names.filter((name) => name !== current).slice(0, -1);
+}
+
+/** The folder of the build's hashed files: one of an older build, which a
+ * page of the previous release still loads, is in that release's cache. */
+const assets = '/assets/';
+
+/** Paths the worker never answers: the API (with realtime, uploads, files,
+ * avatars and everything else personal) and the documentation site, a site
+ * of its own. */
+const networkOnly = ['/api/', '/docs/'];
+
+export function route(
+  request: RequestFacts,
+  origin: string,
+  precached: ReadonlySet<string>,
+): Route {
+  if (request.method !== 'GET') return 'network';
+  const url = new URL(request.url);
+  if (url.origin !== origin) return 'network';
+  const path = url.pathname;
+  if (path === '/docs' || networkOnly.some((prefix) => path.startsWith(prefix))) return 'network';
+  // A page of the app has no file extension; a file the browser opens
+  // (llms.txt, an icon) comes from the server.
+  if (request.mode === 'navigate') return lastSegment(path).includes('.') ? 'network' : 'shell';
+  return url.search === '' && (precached.has(path) || path.startsWith(assets))
+    ? 'cache'
+    : 'network';
+}
+
+function lastSegment(path: string): string {
+  return path.slice(path.lastIndexOf('/') + 1);
+}
+
+/** The page asks the waiting worker to take over (the update notice). */
+export const updateMessage = 'aiyori.update';
+/** The worker has a tab show the page of an opened alert (useRenewPush). */
+export const openMessage = 'aiyori.open';
+/** The browser changed the push subscription; the tabs store the new one
+ * (useRenewPush). */
+export const subscriptionMessage = 'aiyori.subscription';
+
+/** Whether a value is a path of this origin. The URL parser decides, as
+ * the browser does: it reads `/\host`, and `/` tab `/host`, as `//host`, another
+ * origin. */
+export function isLocalPath(value: unknown): value is string {
+  if (typeof value !== 'string' || !value.startsWith('/')) return false;
+  const base = 'https://aiyori.invalid';
+  try {
+    return new URL(value, base).origin === base;
+  } catch {
+    return false;
+  }
+}
+
+/** A path of this origin, or the start page. */
+export function localPath(value: unknown): string {
+  return isLocalPath(value) ? value : '/';
+}
+
+export interface PushAlert {
+  title: string;
+  body: string;
+  tag: string | undefined;
+  url: string;
+}
+
+/** A push the server encrypted for this browser (RFC 8291): a title, a line
+ * naming the conversation and why, never message text, and the page to
+ * open. Anything else in it is dropped. */
+export function pushAlert(data: unknown): PushAlert {
+  const value = (typeof data === 'object' && data !== null ? data : {}) as Record<string, unknown>;
+  return {
+    title: typeof value.title === 'string' ? value.title : 'Aiyori',
+    body: typeof value.body === 'string' ? value.body : '',
+    tag: typeof value.tag === 'string' ? value.tag : undefined,
+    url: localPath(value.url),
+  };
+}
+
+/** The options of a notification: DOM's, with `renotify`, which the
+ * TypeScript library leaves out though Chrome and Firefox honour it. */
+export interface AlertOptions extends NotificationOptions {
+  renotify?: boolean;
+}
+
+/** How a notification shows, from the worker's push or from an open tab:
+ * a tag keeps one conversation one entry, and with a tag it alerts again
+ * (`renotify`), or a later message of that conversation would replace the
+ * entry silently, with no banner and no sound (macOS Chrome). */
+export function alertOptions(alert: {
+  body: string;
+  tag: string | undefined;
+  url?: string;
+  silent?: boolean;
+}): AlertOptions {
+  return {
+    body: alert.body,
+    ...(alert.url !== undefined && { data: { url: alert.url } }),
+    ...(alert.tag !== undefined && { tag: alert.tag, renotify: true }),
+    ...(alert.silent !== undefined && { silent: alert.silent }),
+  };
+}

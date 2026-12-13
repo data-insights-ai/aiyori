@@ -1,0 +1,2 @@
+schema reminders: USAGE
+table reminders.reminders: INSERT, SELECT

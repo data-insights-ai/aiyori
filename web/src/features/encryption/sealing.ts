@@ -1,0 +1,95 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+// Chat's and files' way into an end-to-end encrypted channel (the sealing
+// slot): a file is encrypted before it is uploaded, under a name that says
+// nothing, and its key, name and type go into the message that attaches
+// it; the message itself is encrypted in the crypto worker (ADR 0006).
+import { api } from '../../api/client';
+import { Explained, fail } from '../../api/problem';
+import type { components } from '../../api/schema.gen';
+import { ClockOff, type SealedFile, sealFile } from './crypto';
+import { activeEngine } from './engineClient';
+
+type Message = components['schemas']['Message'];
+
+/** The keys of files sealed in this page and not sent yet, by upload. */
+const sealed = new Map<string, SealedFile>();
+
+/** Encrypts a file and hands it to send to upload. */
+export async function upload<A extends { id: string }>(
+  _channelId: string,
+  file: File,
+  send: (sealedFile: File) => Promise<A>,
+): Promise<A> {
+  const { bytes, key } = await sealFile(new Uint8Array(await file.arrayBuffer()));
+  const uploaded = await send(
+    new File([new Uint8Array(bytes)], 'file', { type: 'application/octet-stream' }),
+  );
+  sealed.set(uploaded.id, {
+    attachmentId: uploaded.id,
+    key,
+    name: file.name,
+    type: file.type || 'application/octet-stream',
+    size: file.size,
+  });
+  return uploaded;
+}
+
+/** Drops the key of a file the draft let go unsent. */
+export function forget(uploadId: string) {
+  sealed.delete(uploadId);
+}
+
+/** Who reads a channel's state again when a send finds this device out
+ * of step with its group (onStalled). */
+const stalled = new Set<(channelId: string) => void>();
+
+/** Calls listener with the channel of each send that failed because this
+ * device cannot write in the channel's group now: its state is stale, and
+ * reading it again shows why without waiting for an event. */
+export function onStalled(listener: (channelId: string) => void) {
+  stalled.add(listener);
+  return () => {
+    stalled.delete(listener);
+  };
+}
+
+/** A send's error, as the person reads it. */
+function explained(channelId: string, e: unknown) {
+  if (e instanceof ClockOff) return new Explained('encryption.message.clockOff');
+  if (e instanceof Error && (e.name === 'Stuck' || e.name === 'NotReady')) {
+    for (const listener of stalled) listener(channelId);
+    return new Explained('encryption.message.notInGroup');
+  }
+  return e;
+}
+
+/** Encrypts and posts a message with the files sealed for it; it answers
+ * the message as the server lists it. Of the composer's choices only the
+ * thread and the files go along: the others would be text the server reads. */
+export async function post(
+  channelId: string,
+  body: components['schemas']['NewMessage'],
+): Promise<Message> {
+  const attachmentIds = body.attachmentIds ?? [];
+  const files = attachmentIds.map((id) => sealed.get(id));
+  if (files.some((f) => f === undefined))
+    throw new Error('a file of this message was not encrypted in this page');
+  const id = await activeEngine()
+    .send(
+      channelId,
+      { text: body.markdown, files: files.flatMap((f) => (f ? [f] : [])) },
+      {
+        ...(body.threadRootId ? { threadRootId: body.threadRootId } : {}),
+        ...(attachmentIds.length > 0 ? { attachmentIds } : {}),
+      },
+    )
+    .catch((e: unknown) => {
+      throw explained(channelId, e);
+    });
+  for (const a of attachmentIds) sealed.delete(a);
+  const { data, error, response } = await api.GET('/messages/{messageId}', {
+    params: { path: { messageId: id } },
+  });
+  if (error) fail(error, response);
+  return data;
+}

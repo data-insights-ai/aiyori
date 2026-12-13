@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"type\":\"direct_channel\",\"direct_channel\":{\"participants\":[{\"username\":\"a\",\"msg_count\":3,\"notify_props\":{\"desktop\":\"all\"}},{\"username\":\"b\"}],")

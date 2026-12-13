@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"type\":\"user\",\"user\":{\"username\":\"aking\",\"email\":\"ada@old.example.org\",\"first_name\":\"A.\",\"last_name\":\"King\",\"teams\":[{\"name\":\"acme\",")

@@ -1,0 +1,146 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package migrations_test
+
+import (
+	"fmt"
+	"io/fs"
+	"regexp"
+	"strings"
+	"testing"
+
+	"github.com/data-insights-ai/aiyori/internal/app/migrations"
+)
+
+var fileName = regexp.MustCompile(`^\d{5}_[a-z0-9_]+\.sql$`)
+
+// Expand-only (AGENTS.md): a statement that removes, renames, retypes or
+// tightens must declare the release that stopped using what it changes,
+// and so must one that removes rows (TRUNCATE, or DELETE as a statement
+// of its own; a function's body, indented, deletes only when called).
+var contracting = regexp.MustCompile(`(?im)\b(drop\s+(table|column|schema|index|type|function|view|constraint)|rename\s+|` +
+	`alter\s+column\s+\S+\s+(type|set\s+not\s+null|drop\s+not\s+null)|truncate)\b|^delete\s+from\b`)
+
+var contractDeclaration = regexp.MustCompile(`(?m)^-- contract: v\d+\.\d+\.\d+ \S`)
+
+// A check that only accepts more (a new enum value) is replaced by
+// dropping it and adding the wider one under the same name. The release
+// before never writes what only the new check allows, so it runs on the
+// new schema: no contraction, if the file declares `-- widens: <name>
+// <why>` and adds a CHECK of that name. That the new check is wider is
+// for the review to see.
+var (
+	widensDeclaration = regexp.MustCompile(`(?m)^-- widens: (\S+) \S`)
+	dropConstraint    = `(?i)\bdrop\s+constraint\s+(?:if\s+exists\s+)?%s\b`
+	addCheck          = `(?i)\badd\s+constraint\s+%s\s+check\b`
+)
+
+// withoutWidenings is sql without the drops of the checks it declares to
+// widen and replaces with a check of the same name.
+func withoutWidenings(sql string) string {
+	for _, m := range widensDeclaration.FindAllStringSubmatch(sql, -1) {
+		name := regexp.QuoteMeta(m[1])
+		if regexp.MustCompile(fmt.Sprintf(addCheck, name)).MatchString(sql) {
+			sql = regexp.MustCompile(fmt.Sprintf(dropConstraint, name)).ReplaceAllString(sql, "")
+		}
+	}
+	return sql
+}
+
+func TestMigrationsAreNamedAndExpandOnly(t *testing.T) {
+	for _, set := range migrations.Sets() {
+		if set.Vendor {
+			continue
+		}
+		entries, err := fs.ReadDir(set.Dir, ".")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(entries) == 0 {
+			t.Errorf("%s: no migrations", set.Table)
+		}
+		versions := map[string]string{}
+		for _, entry := range entries {
+			checkMigration(t, set, entry.Name())
+			// Two branches may pick the same number; goose refuses the set then.
+			version, _, _ := strings.Cut(entry.Name(), "_")
+			if other, taken := versions[version]; taken {
+				t.Errorf("%s: %s and %s share version %s", set.Table, other, entry.Name(), version)
+			}
+			versions[version] = entry.Name()
+		}
+		// goose refuses a missing version too, so each takes the next number.
+		for n := 1; n <= len(entries); n++ {
+			if _, ok := versions[fmt.Sprintf("%05d", n)]; !ok {
+				t.Errorf("%s: version %05d is missing", set.Table, n)
+			}
+		}
+	}
+}
+
+func checkMigration(t *testing.T, set migrations.Set, name string) {
+	t.Helper()
+	if !fileName.MatchString(name) {
+		t.Errorf("%s: %s is not named NNNNN_what.sql", set.Table, name)
+		return
+	}
+	content, err := fs.ReadFile(set.Dir, name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sql := string(content)
+	if !strings.Contains(sql, "-- +goose Up") {
+		t.Errorf("%s: no goose Up section", name)
+	}
+	if strings.Contains(sql, "-- +goose Down") {
+		t.Errorf("%s: has a Down section; rollbacks keep the schema (expand-only)", name)
+	}
+	if contracting.MatchString(withoutWidenings(sql)) && !contractDeclaration.MatchString(sql) {
+		t.Errorf("%s contracts the schema without a '-- contract: vX.Y.Z <why>' line", name)
+	}
+}
+
+// A change that an older release cannot read through is a contraction,
+// relaxing NOT NULL included: old code scans the column into a non-pointer.
+func TestContractionsAreRecognised(t *testing.T) {
+	for sql, want := range map[string]bool{
+		"ALTER TABLE t ALTER COLUMN email DROP NOT NULL;": true,
+		"ALTER TABLE t ALTER COLUMN email SET NOT NULL;":  true,
+		"ALTER TABLE t ALTER COLUMN n TYPE bigint;":       true,
+		"ALTER TABLE t DROP COLUMN legacy;":               true,
+		"ALTER TABLE t RENAME TO u;":                      true,
+		"ALTER TABLE t ADD COLUMN kind text DEFAULT 'x';": false,
+		"CREATE INDEX i ON t (c);":                        false,
+		"DELETE FROM integrations.shares;":                true,
+		"TRUNCATE chat.attachments;":                      true,
+		"BEGIN\n    DELETE FROM t WHERE id = old.id;":     false,
+	} {
+		if got := contracting.MatchString(sql); got != want {
+			t.Errorf("%q: contracting = %v, want %v", sql, got, want)
+		}
+	}
+}
+
+func TestOnlyADeclaredWideningIsNoContraction(t *testing.T) {
+	const replace = "ALTER TABLE chat.messages DROP CONSTRAINT system_kind,\n" +
+		"    ADD CONSTRAINT system_kind CHECK (kind IN ('added', 'owner')) NOT VALID;"
+	for sql, want := range map[string]bool{
+		"-- widens: system_kind takes owner\n" + replace: false,
+		replace: true,
+		"-- widens: other_check takes owner\n" + replace:                                      true,
+		"-- widens: system_kind takes owner\nALTER TABLE t DROP CONSTRAINT system_kind;":      true,
+		"-- widens: system_kind takes owner\n" + replace + "\nALTER TABLE t DROP COLUMN old;": true,
+	} {
+		if got := contracting.MatchString(withoutWidenings(sql)); got != want {
+			t.Errorf("%q: contracting = %v, want %v", sql, got, want)
+		}
+	}
+}
+
+func TestVendorMigrationsRunInTheirSchema(t *testing.T) {
+	for _, set := range migrations.Sets() {
+		if set.Vendor && set.Schema == "" {
+			t.Errorf("%s names no schema; its objects would land wherever the search path points", set.Table)
+		}
+	}
+}

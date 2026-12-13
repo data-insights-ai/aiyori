@@ -1,0 +1,3 @@
+columns drafts.drafts: UPDATE (markdown, updated_at)
+schema drafts: USAGE
+table drafts.drafts: DELETE, INSERT, SELECT

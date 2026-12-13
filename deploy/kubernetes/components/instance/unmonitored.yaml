@@ -1,0 +1,177 @@
+# What the platform's monitoring replaces (monitoring.yaml): the instance's
+# own Prometheus, Alertmanager, exporters of the database and the nodes, the
+# blackbox probe, their certificates, volumes, settings and policies.
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: prometheus }
+$patch: delete
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: alertmanager }
+$patch: delete
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: postgres-exporter }
+$patch: delete
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: blackbox-exporter }
+$patch: delete
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata: { name: node-exporter }
+$patch: delete
+---
+apiVersion: v1
+kind: Service
+metadata: { name: alertmanager }
+$patch: delete
+---
+apiVersion: v1
+kind: Service
+metadata: { name: postgres-exporter }
+$patch: delete
+---
+apiVersion: v1
+kind: Service
+metadata: { name: blackbox-exporter }
+$patch: delete
+---
+apiVersion: v1
+kind: Service
+metadata: { name: node-exporter }
+$patch: delete
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: prometheus }
+$patch: delete
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: alertmanager }
+$patch: delete
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: prometheus }
+$patch: delete
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: monitoring }
+$patch: delete
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata: { name: certs-monitor }
+$patch: delete
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata: { name: certs-alertmanager }
+$patch: delete
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata: { name: certs-postgres-exporter }
+$patch: delete
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata: { name: certs-node-exporter }
+$patch: delete
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata: { name: certs-blackbox-exporter }
+$patch: delete
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata: { name: certs-collector }
+$patch: delete
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: monitor-alertmanager-egress }
+$patch: delete
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: monitor-alertmanager-ingress }
+$patch: delete
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: monitor-api-egress }
+$patch: delete
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: monitor-api-ingress }
+$patch: delete
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: monitor-blackbox-exporter-egress }
+$patch: delete
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: monitor-blackbox-exporter-ingress }
+$patch: delete
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: monitor-collector-egress }
+$patch: delete
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: monitor-collector-ingress }
+$patch: delete
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: monitor-node-exporter-egress }
+$patch: delete
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: monitor-node-exporter-ingress }
+$patch: delete
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: monitor-postgres-exporter-egress }
+$patch: delete
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: monitor-postgres-exporter-ingress }
+$patch: delete
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: monitor-work-egress }
+$patch: delete
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: monitor-work-ingress }
+$patch: delete
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: redis-metrics-redis-exporter-egress }
+$patch: delete
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: redis-metrics-redis-exporter-ingress }
+$patch: delete

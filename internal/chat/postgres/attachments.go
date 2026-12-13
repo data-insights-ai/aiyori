@@ -1,0 +1,152 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package postgres
+
+import (
+	"context"
+	"time"
+	"uuid"
+
+	"github.com/bds421/rho-kit/core/v2/safecast"
+
+	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/files"
+	"github.com/data-insights-ai/aiyori/internal/chat/postgres/gen"
+	"github.com/data-insights-ai/aiyori/internal/chat/postgres/schema"
+)
+
+// InsertAttachment implements chat.Store.
+func (s *Store) InsertAttachment(ctx context.Context, a chat.Attachment) error {
+	return schema.Err(s.q(ctx).InsertAttachment(ctx, gen.InsertAttachmentParams{
+		ID: a.ID, ChannelID: a.ChannelID, UploaderID: a.UploaderID, Name: a.Name, ContentType: a.ContentType,
+		Size: a.Size, State: string(a.State), CreatedAt: a.CreatedAt,
+	}))
+}
+
+// AttachmentByID implements chat.Store.
+func (s *Store) AttachmentByID(ctx context.Context, id uuid.UUID) (chat.Attachment, error) {
+	a, err := s.q(ctx).AttachmentByID(ctx, id)
+	return schema.Attachment(a), schema.Err(err)
+}
+
+// AttachmentForUpdate implements chat.Store.
+func (s *Store) AttachmentForUpdate(ctx context.Context, id uuid.UUID) (chat.Attachment, error) {
+	a, err := s.q(ctx).AttachmentForUpdate(ctx, id)
+	return schema.Attachment(a), schema.Err(err)
+}
+
+// MarkAttachmentReady implements chat.Store.
+func (s *Store) MarkAttachmentReady(ctx context.Context, id uuid.UUID, size int64, state chat.AttachmentState) error {
+	return schema.One(s.q(ctx).MarkAttachmentReady(ctx, gen.MarkAttachmentReadyParams{ID: id, Size: size, State: string(state)}))
+}
+
+// SetAttachmentThumbnail implements files.Store.
+func (s *Store) SetAttachmentThumbnail(ctx context.Context, id uuid.UUID, size chat.Size) error {
+	return schema.One(s.q(ctx).SetAttachmentThumbnail(ctx, gen.SetAttachmentThumbnailParams{
+		ID: id, Width: safecast.IntToInt32(size.Width), Height: safecast.IntToInt32(size.Height),
+	}))
+}
+
+// AttachToMessage implements chat.Store.
+func (s *Store) AttachToMessage(ctx context.Context, id, messageID uuid.UUID) error {
+	return schema.One(s.q(ctx).AttachToMessage(ctx, gen.AttachToMessageParams{ID: id, MessageID: &messageID}))
+}
+
+// AttachmentsOfMessages implements chat.Store.
+func (s *Store) AttachmentsOfMessages(ctx context.Context, channelID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID][]chat.Attachment, error) {
+	rows, err := s.q(ctx).AttachmentsOfMessages(ctx, gen.AttachmentsOfMessagesParams{ChannelID: channelID, Ids: ids})
+	if err != nil {
+		return nil, err
+	}
+	out := map[uuid.UUID][]chat.Attachment{}
+	for _, r := range rows {
+		a := schema.Attachment(r)
+		out[a.MessageID] = append(out[a.MessageID], a)
+	}
+	return out, nil
+}
+
+// MarkAttachmentDeleted implements chat.Store.
+func (s *Store) MarkAttachmentDeleted(ctx context.Context, id uuid.UUID, at time.Time) error {
+	return s.q(ctx).MarkAttachmentDeleted(ctx, gen.MarkAttachmentDeletedParams{ID: id, DeletedAt: &at})
+}
+
+// MarkMessageAttachmentsDeleted implements chat.Store.
+func (s *Store) MarkMessageAttachmentsDeleted(ctx context.Context, messageID uuid.UUID, at time.Time) error {
+	return s.q(ctx).MarkMessageAttachmentsDeleted(ctx, gen.MarkMessageAttachmentsDeletedParams{MessageID: &messageID, DeletedAt: &at})
+}
+
+// MarkStaleUploadsDeleted implements chat.Store.
+func (s *Store) MarkStaleUploadsDeleted(ctx context.Context, before, at time.Time) error {
+	return s.q(ctx).MarkStaleUploadsDeleted(ctx, gen.MarkStaleUploadsDeletedParams{Before: before, At: &at})
+}
+
+// KeepUpload implements files.Store.
+func (s *Store) KeepUpload(ctx context.Context, id uuid.UUID, until time.Time) error {
+	return schema.One(s.q(ctx).KeepUpload(ctx, gen.KeepUploadParams{ID: id, KeptUntil: &until}))
+}
+
+// ReleaseUpload implements files.Store.
+func (s *Store) ReleaseUpload(ctx context.Context, id, uploaderID uuid.UUID) error {
+	return s.q(ctx).ReleaseUpload(ctx, gen.ReleaseUploadParams{ID: id, UploaderID: uploaderID})
+}
+
+// DeletedAttachments implements chat.Store.
+func (s *Store) DeletedAttachments(ctx context.Context, limit int) ([]chat.Attachment, error) {
+	rows, err := s.q(ctx).DeletedAttachments(ctx, safecast.IntToInt32(min(limit, 1000)))
+	if err != nil {
+		return nil, err
+	}
+	return schema.Attachments(rows), nil
+}
+
+// DeleteAttachment implements chat.Store.
+func (s *Store) DeleteAttachment(ctx context.Context, id uuid.UUID) error {
+	return s.q(ctx).DeleteAttachment(ctx, id)
+}
+
+// RequeueDeletedAttachment implements chat.Store.
+func (s *Store) RequeueDeletedAttachment(ctx context.Context, id uuid.UUID, at time.Time) error {
+	return s.q(ctx).RequeueDeletedAttachment(ctx, gen.RequeueDeletedAttachmentParams{ID: id, DeletedAt: &at})
+}
+
+// FilesOfChannel implements chat.Store: one query per order, each on its
+// own index, so a page costs its rows whatever the channel holds.
+func (s *Store) FilesOfChannel(ctx context.Context, channelID uuid.UUID, l files.FileListing) ([]chat.Attachment, error) {
+	pattern := ""
+	if l.Text != "" {
+		pattern = "%" + schema.Like(l.Text) + "%"
+	}
+	kind, limit := ptr(string(l.Kind)), safecast.IntToInt32(min(l.Limit, 1000))
+	var after files.FileKey
+	if l.After != nil {
+		after = *l.After
+	}
+	var (
+		rows []gen.ChatAttachment
+		err  error
+	)
+	switch l.Sort {
+	case files.SortByName:
+		rows, err = s.q(ctx).FilesOfChannelByName(ctx, gen.FilesOfChannelByNameParams{
+			ChannelID: channelID, Kind: kind, Pattern: pattern, RowLimit: limit,
+			Continues: l.After != nil, AfterName: after.Name, AfterID: after.ID,
+		})
+	case files.SortBySize:
+		rows, err = s.q(ctx).FilesOfChannelBySize(ctx, gen.FilesOfChannelBySizeParams{
+			ChannelID: channelID, Kind: kind, Pattern: pattern, RowLimit: limit,
+			Continues: l.After != nil, AfterSize: after.Size, AfterID: after.ID,
+		})
+	default:
+		rows, err = s.q(ctx).FilesOfChannelNewest(ctx, gen.FilesOfChannelNewestParams{
+			ChannelID: channelID, Kind: kind, Pattern: pattern, RowLimit: limit,
+			Continues: l.After != nil, AfterID: after.ID,
+		})
+	}
+	return schema.Attachments(rows), err
+}
+
+// UploadedBytesOf implements files.Store.
+func (s *Store) UploadedBytesOf(ctx context.Context, uploaderID uuid.UUID) (int64, error) {
+	return s.q(ctx).UploadedBytesOf(ctx, uploaderID)
+}

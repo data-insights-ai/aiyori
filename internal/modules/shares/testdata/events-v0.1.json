@@ -1,0 +1,12 @@
+{
+  "about": "Events of a shared channel exactly as Aiyori v0.1.35 sends them (its shareEvent and relayedMessage through json.Marshal, without protocolVersion), in the order one side sent them. Frozen: never edit them; TestEventsOfThePreviousMinorStillApply replays them against the current receiver (docs/adr/0033-api-compatibility-and-versions.md), which holds the message 0195f0a0-0000-7000-8000-0000000000ff of its own as the root of the receiving side's thread. A new minor adds its own file and the one before the previous minor goes.",
+  "events": [
+    { "name": "a message", "event": {"id":"0195f0a0-0000-7000-8000-000000000101","type":"message","message":{"id":"0195f0a0-0000-7000-8000-00000000a001","authorId":"0195f0a0-0000-7000-8000-00000000b001","authorName":"Ann","markdown":"Launch on Monday?","changedAt":"2026-11-27T09:00:00.123456Z"}} },
+    { "name": "a reply in its thread", "event": {"id":"0195f0a0-0000-7000-8000-000000000102","type":"message","message":{"id":"0195f0a0-0000-7000-8000-00000000a002","threadRootId":"0195f0a0-0000-7000-8000-00000000a001","authorId":"0195f0a0-0000-7000-8000-00000000b002","authorName":"Ben","markdown":"Yes","changedAt":"2026-11-27T09:00:10.123456Z"}} },
+    { "name": "a reply in a thread begun on the receiving side", "event": {"id":"0195f0a0-0000-7000-8000-000000000107","type":"message","message":{"id":"0195f0a0-0000-7000-8000-00000000a004","threadRootId":"0195f0a0-0000-7000-8000-0000000000ff","threadRootHere":true,"authorId":"0195f0a0-0000-7000-8000-00000000b002","authorName":"Ben","markdown":"Agreed","changedAt":"2026-11-27T09:00:15.123456Z"}} },
+    { "name": "an edit", "event": {"id":"0195f0a0-0000-7000-8000-000000000103","type":"message","message":{"id":"0195f0a0-0000-7000-8000-00000000a001","authorId":"0195f0a0-0000-7000-8000-00000000b001","authorName":"Ann","markdown":"Launch on Tuesday?","changedAt":"2026-11-27T09:00:20.123456Z"}} },
+    { "name": "a deletion", "event": {"id":"0195f0a0-0000-7000-8000-000000000104","type":"message","message":{"id":"0195f0a0-0000-7000-8000-00000000a002","authorId":"0195f0a0-0000-7000-8000-00000000b002","authorName":"","deleted":true,"changedAt":"2026-11-27T09:00:30.123456Z"}} },
+    { "name": "an author removed", "event": {"id":"0195f0a0-0000-7000-8000-000000000105","type":"author.removed","authorId":"0195f0a0-0000-7000-8000-00000000b001"} },
+    { "name": "the end of sharing", "event": {"id":"0195f0a0-0000-7000-8000-000000000106","type":"share.ended"} }
+  ]
+}

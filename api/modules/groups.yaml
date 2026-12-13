@@ -1,0 +1,337 @@
+# The groups module's part of the contract (internal/modules/groups, ADR
+# 0014, docs/adr/0018-feature-modules.md); make generate bundles it into
+# api/openapi.yaml. Adding a group's members to a channel is chat's
+# (addChannelGroup, in api/core.yaml), as is the realtime event
+# group.updated, described with the others there. The operations keep
+# the identity tag, and so its scopes.
+paths:
+  /groups:
+    get:
+      operationId: listGroups
+      x-channels: true
+      summary: List every group with its members, by handle.
+      description: >-
+        A group's members are enabled people; a disabled one is left out
+        until enabled again.
+      tags: [identity]
+      x-permission: signed-in
+      responses:
+        "200":
+          description: The groups.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroupList"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createGroup
+      x-idempotent: get getGroup
+      summary: Create a group such as @backend, with its members.
+      description: >-
+        Who may is the workspace's groupCreation. The caller becomes the
+        group's creator and may change it as admins do. Everyone signed in
+        hears group.updated on directory.
+      tags: [identity]
+      x-permission: groupCreation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GroupRequest"
+      responses:
+        "201":
+          description: The new group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Group"
+        default:
+          $ref: "#/components/responses/Problem"
+  /groups/{groupId}:
+    parameters:
+      - $ref: "#/components/parameters/GroupId"
+    get:
+      operationId: getGroup
+      x-channels: true
+      summary: Get one group with its members.
+      tags: [identity]
+      x-permission: signed-in
+      responses:
+        "200":
+          description: The group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Group"
+        default:
+          $ref: "#/components/responses/Problem"
+    patch:
+      operationId: updateGroup
+      summary: Change a group's handle or name.
+      tags: [identity]
+      x-permission: group creator or admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GroupChange"
+      responses:
+        "200":
+          description: The group after the change.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Group"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deleteGroup
+      summary: Delete a group.
+      description: >-
+        Channels keep the members it brought in.
+      tags: [identity]
+      x-permission: group creator or admin
+      responses:
+        "204":
+          description: Deleted.
+        default:
+          $ref: "#/components/responses/Problem"
+  /groups/{groupId}/members/{userId}:
+    parameters:
+      - $ref: "#/components/parameters/GroupId"
+      - $ref: "#/components/parameters/UserId"
+    put:
+      operationId: addGroupMember
+      summary: Add an enabled person to a group.
+      description: >-
+        Someone already in it changes nothing. 409 while a provider manages
+        the group over SCIM or a group claim. 403 for an admin who is not
+        its creator while the group is linked to a private channel.
+      tags: [identity]
+      x-permission: group creator or admin
+      responses:
+        "200":
+          description: The group after the change.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Group"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: removeGroupMember
+      summary: Remove someone from a group, or leave it.
+      description: >-
+        409 while a provider manages the group over SCIM or a group claim.
+        403 for an admin removing someone else while the group is linked to
+        a private channel and they are not its creator.
+      tags: [identity]
+      x-permission: self, group creator or admin
+      responses:
+        "200":
+          description: The group after the change.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Group"
+        default:
+          $ref: "#/components/responses/Problem"
+  /groups/{groupId}/claim:
+    parameters:
+      - $ref: "#/components/parameters/GroupId"
+    put:
+      operationId: setGroupClaim
+      summary: Let a sign-on provider's group claim set a group's members.
+      description: >-
+        At each sign-in through the provider, the person joins the group when
+        their group claim (OIDC groups claim, SAML groups attribute) lists
+        `claim`, and leaves it otherwise; guests never join. A group managed
+        over SCIM is 409. Entra ID's groups overage (a token that points to
+        Microsoft Graph instead of listing more than 200 groups) is not
+        followed: the person's groups stay as they are, and the audit log
+        notes it.
+      tags: [identity]
+      x-permission: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GroupClaimRequest"
+      responses:
+        "200":
+          description: The group after the change.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Group"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: clearGroupClaim
+      summary: Stop a group claim setting a group's members.
+      description: >-
+        The members stay.
+      tags: [identity]
+      x-permission: admin
+      responses:
+        "200":
+          description: The group after the change.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Group"
+        default:
+          $ref: "#/components/responses/Problem"
+components:
+  parameters:
+    GroupId:
+      name: groupId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  schemas:
+    Group:
+      type: object
+      additionalProperties: false
+      description: A group such as @backend; mentioned as <@group:id>, it mentions its members who may read the channel.
+      required: [id, handle, displayName, createdBy, createdAt, updatedAt, memberIds]
+      properties:
+        id:
+          type: string
+          format: uuid
+        handle:
+          type: string
+        displayName:
+          type: string
+        createdBy:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        memberIds:
+          type: array
+          description: The enabled people in it, in the order they were added.
+          items:
+            type: string
+            format: uuid
+        managed:
+          type: boolean
+          description: An identity provider manages the group over SCIM; only it changes it (the operations here answer 409).
+        managedBy:
+          type: string
+          description: The name of that provider, when known.
+        claim:
+          $ref: "#/components/schemas/GroupClaim"
+    GroupClaim:
+      type: object
+      additionalProperties: false
+      required: [providerId, providerName, claim]
+      description: >-
+        The sign-on provider whose group claim sets the group's members at
+        each sign-in (setGroupClaim), and the value that names the group
+        there.
+      properties:
+        providerId:
+          type: string
+          format: uuid
+        providerName:
+          type: string
+        claim:
+          type: string
+    GroupClaimRequest:
+      type: object
+      additionalProperties: false
+      required: [providerId, claim]
+      properties:
+        providerId:
+          type: string
+          format: uuid
+        claim:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: The value the provider's claim names the group by (Okta a group's name, Entra ID its object id).
+    GroupList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Group"
+        nextCursor:
+          type: string
+          description: Absent after the last page.
+    GroupHandle:
+      type: string
+      description: Lower case letters, digits, ".", "_" and "-", starting with a letter or digit; unique; channel, here and everyone are reserved. A leading @ and upper case are accepted and dropped.
+      minLength: 1
+      maxLength: 41
+    GroupRequest:
+      type: object
+      additionalProperties: false
+      required: [handle, displayName]
+      properties:
+        handle:
+          $ref: "#/components/schemas/GroupHandle"
+        displayName:
+          type: string
+          minLength: 1
+          maxLength: 100
+        memberIds:
+          type: array
+          description: Enabled people only.
+          maxItems: 1000
+          items:
+            type: string
+            format: uuid
+    GroupChange:
+      type: object
+      additionalProperties: false
+      description: What changes; fields left out stay.
+      properties:
+        handle:
+          $ref: "#/components/schemas/GroupHandle"
+        displayName:
+          type: string
+          minLength: 1
+          maxLength: 100
+    ExportedGroup:
+      type: object
+      additionalProperties: false
+      required: [id, handle, displayName]
+      properties:
+        id:
+          type: string
+          format: uuid
+        handle:
+          type: string
+        displayName:
+          type: string
+x-audit-actions:
+  group.created: a group was created (target groups/<id>).
+  group.updated: a group's handle or name changed.
+  group.deleted: a group was deleted; channels keep the members it brought in.
+  group.member_added: someone was added to a group (details.user).
+  group.member_removed: someone was taken out of a group or left it (details.user); details.reason claim when a sign-in's group claim took them out.
+  group.claim_set: an admin marked a group as managed by a sign-on provider's group claim, or cleared it (details.provider, details.claim).
+  group.claim_failed: a sign-in's group claim could not be applied (details.provider); the sign-in went on.
+  group.google_failed: no longer written (Google Groups links are gone); reading a group's Google Group failed for a new reason (details.googleGroup, details.reason).
+  group.google_set: no longer written (Google Groups links are gone); an admin linked a group to a Google Group (details.googleGroup) or unlinked it.
+x-personal-data:
+  groups:
+    type: array
+    description: The groups the account is a member of (ADR 0014).
+    items:
+      $ref: "#/components/schemas/ExportedGroup"

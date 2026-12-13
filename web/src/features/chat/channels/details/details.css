@@ -1,0 +1,32 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+/* An assistant that reads the conversation along (ObserverMark): a small
+ * mark beside the name, not a pill. */
+.observer-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--di-space-4);
+  color: var(--di-text-muted);
+  font-size: var(--di-font-size-200);
+  font-weight: normal;
+}
+
+.observer-mark svg {
+  inline-size: var(--di-icon-xs);
+  block-size: var(--di-icon-xs);
+}
+
+.observer-mark.is-paused {
+  color: var(--di-status-warn-fg);
+}
+
+/* A channel's details page: its description as written and its files. */
+
+.details-description {
+  white-space: pre-wrap;
+}
+
+.details-files {
+  display: flex;
+  flex-direction: column;
+  gap: var(--di-gap-12);
+}

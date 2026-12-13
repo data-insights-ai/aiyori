@@ -1,0 +1,4 @@
+go test fuzz v1
+[]byte("{\"sub\":\"\",\"groups\":\"admins\",\"xms_edov\":true,\"tid\":7}")
+[]byte("[]")
+string("a.b.c")

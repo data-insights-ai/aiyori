@@ -1,0 +1,5 @@
+database: CONNECT
+schema audit: USAGE
+table audit.audit_log_cuts: INSERT
+table audit.audit_log_events: DELETE, SELECT
+table audit.audit_log_retention: INSERT, SELECT, UPDATE

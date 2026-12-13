@@ -1,0 +1,173 @@
+# Who may touch the sandboxes (ADR 0021), each in its namespaces only: no
+# ClusterRole, no Secret, no exec. An OpenSandbox server creates, reads
+# and deletes the BatchSandboxes of its network, which describe a
+# sandbox's pod, and reads their pods and snapshots; it never changes a pod. OpenSandbox's controller makes
+# each BatchSandbox's pod and reports its status. sandbox_test.go keeps
+# these the only grants.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: opensandbox-server
+  namespace: aiyori-sandbox
+rules:
+  - apiGroups: [sandbox.opensandbox.io]
+    resources: [batchsandboxes]
+    verbs: [create, get, list, watch, delete]
+  # Read only: a sandbox's pod gives its address and state.
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list, watch]
+  # Read only: the list of a server's sandboxes merges its snapshots and
+  # those of OpenSandbox's fast-sandbox backend, whose kinds this cluster
+  # does not have (a 404 is an empty list, a 403 fails the list).
+  - apiGroups: [sandbox.opensandbox.io]
+    resources: [sandboxsnapshots]
+    verbs: [get, list, watch]
+  - apiGroups: [sandbox.fast.io]
+    resources: [sandboxes, sandboxsnapshots]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: opensandbox-server
+  namespace: aiyori-sandbox-internet
+rules:
+  - apiGroups: [sandbox.opensandbox.io]
+    resources: [batchsandboxes]
+    verbs: [create, get, list, watch, delete]
+  # Read only: a sandbox's pod gives its address and state.
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list, watch]
+  # Read only: the list of a server's sandboxes merges its snapshots and
+  # those of OpenSandbox's fast-sandbox backend, whose kinds this cluster
+  # does not have (a 404 is an empty list, a 403 fails the list).
+  - apiGroups: [sandbox.opensandbox.io]
+    resources: [sandboxsnapshots]
+    verbs: [get, list, watch]
+  - apiGroups: [sandbox.fast.io]
+    resources: [sandboxes, sandboxsnapshots]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: opensandbox-server
+  namespace: aiyori-sandbox
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: opensandbox-server }
+subjects:
+  - { kind: ServiceAccount, name: opensandbox, namespace: aiyori }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: opensandbox-server
+  namespace: aiyori-sandbox-internet
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: opensandbox-server }
+subjects:
+  - { kind: ServiceAccount, name: opensandbox-internet, namespace: aiyori }
+---
+# The controller in a sandbox namespace: the pods of its BatchSandboxes,
+# their events, and reading the kinds it watches (Pools, snapshots and
+# their Jobs, which Aiyori never creates).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: opensandbox-controller
+  namespace: aiyori-sandbox
+rules:
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [create, delete, get, list, watch, patch, update]
+  - apiGroups: [""]
+    resources: [events]
+    verbs: [create, patch]
+  - apiGroups: [sandbox.opensandbox.io]
+    resources: [batchsandboxes]
+    verbs: [get, list, watch, patch, update]
+  - apiGroups: [sandbox.opensandbox.io]
+    resources: [batchsandboxes/status]
+    verbs: [get, patch, update]
+  - apiGroups: [sandbox.opensandbox.io]
+    resources: [batchsandboxes/finalizers]
+    verbs: [update]
+  - apiGroups: [sandbox.opensandbox.io]
+    resources: [pools, sandboxsnapshots]
+    verbs: [get, list, watch]
+  - apiGroups: [batch]
+    resources: [jobs]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: opensandbox-controller
+  namespace: aiyori-sandbox-internet
+rules:
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [create, delete, get, list, watch, patch, update]
+  - apiGroups: [""]
+    resources: [events]
+    verbs: [create, patch]
+  - apiGroups: [sandbox.opensandbox.io]
+    resources: [batchsandboxes]
+    verbs: [get, list, watch, patch, update]
+  - apiGroups: [sandbox.opensandbox.io]
+    resources: [batchsandboxes/status]
+    verbs: [get, patch, update]
+  - apiGroups: [sandbox.opensandbox.io]
+    resources: [batchsandboxes/finalizers]
+    verbs: [update]
+  - apiGroups: [sandbox.opensandbox.io]
+    resources: [pools, sandboxsnapshots]
+    verbs: [get, list, watch]
+  - apiGroups: [batch]
+    resources: [jobs]
+    verbs: [get, list, watch]
+---
+# Its own namespace: its settings' ConfigMaps, and reading what it
+# watches, since its cache spans the three namespaces.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: opensandbox-controller
+  namespace: aiyori-sandbox-system
+rules:
+  - apiGroups: [""]
+    resources: [configmaps, pods]
+    verbs: [get, list, watch]
+  - apiGroups: [sandbox.opensandbox.io]
+    resources: [batchsandboxes, pools, sandboxsnapshots]
+    verbs: [get, list, watch]
+  - apiGroups: [batch]
+    resources: [jobs]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: opensandbox-controller
+  namespace: aiyori-sandbox
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: opensandbox-controller }
+subjects:
+  - { kind: ServiceAccount, name: opensandbox-controller, namespace: aiyori-sandbox-system }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: opensandbox-controller
+  namespace: aiyori-sandbox-internet
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: opensandbox-controller }
+subjects:
+  - { kind: ServiceAccount, name: opensandbox-controller, namespace: aiyori-sandbox-system }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: opensandbox-controller
+  namespace: aiyori-sandbox-system
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: opensandbox-controller }
+subjects:
+  - { kind: ServiceAccount, name: opensandbox-controller, namespace: aiyori-sandbox-system }

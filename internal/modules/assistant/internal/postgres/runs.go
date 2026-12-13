@@ -1,0 +1,222 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package postgres
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"math"
+	"slices"
+	"time"
+	"uuid"
+
+	"github.com/bds421/rho-kit/core/v2/safecast"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/maybe"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/postgres/gen"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
+)
+
+// StartRun implements assistant.Runs: under the advisory lock of the
+// person, or of the channel for an observe run, it counts the runs of the
+// last hour and inserts the new one, in one transaction, so two replicas
+// cannot both start the last allowed run.
+func (s *Store) StartRun(ctx context.Context, r runs.Run, perHour int) (bool, error) {
+	started := false
+	err := s.db.InTx(ctx, func(ctx context.Context) error {
+		q := s.q(ctx)
+		if err := q.LockRuns(ctx, rateKey(r)); err != nil {
+			return err
+		}
+		again, err := q.RunExists(ctx, r.ID)
+		if err != nil {
+			return err
+		}
+		if !again {
+			n, err := runsInHour(ctx, q, r)
+			if err != nil || n >= int64(perHour) {
+				return err
+			}
+		}
+		started = true
+		err = q.StartRun(ctx, gen.StartRunParams{
+			ID: r.ID, AssistantID: r.AssistantID, ChannelID: nullable(r.ChannelID), MessageID: nullable(r.MessageID), RequestedBy: r.RequestedBy,
+			Trigger: string(r.Trigger), Payer: string(r.Payer), StartedAt: r.StartedAt, EventRuleID: nullable(r.EventRuleID),
+		})
+		if err != nil || r.ToolGrant == nil {
+			return err
+		}
+		return q.PutToolGrant(ctx, grantParams(r.ID, *r.ToolGrant, r.StartedAt))
+	})
+	return started && err == nil, err
+}
+
+// FinishRun implements assistant.Runs.
+func (s *Store) FinishRun(ctx context.Context, r runs.Run) error {
+	var problem *string
+	if r.Problem != "" {
+		problem = new(string(r.Problem))
+	}
+	u := r.Usage
+	return s.changes.inTx(ctx, s.usageChanged(ctx, r), func(q *gen.Queries) error {
+		return q.FinishRun(ctx, gen.FinishRunParams{
+			ID: r.ID, State: string(r.State), Problem: problem, Model: u.Model,
+			InputTokens: count(u.InputTokens), OutputTokens: count(u.OutputTokens),
+			CacheReadTokens: count(u.CacheReadTokens), CacheWriteTokens: count(u.CacheWriteTokens),
+			CostUsd: u.CostUSD, FinishedAt: r.FinishedAt, Provider: r.Provider, KeyScope: keyScope(r), KeyID: nullable(r.KeyID), Payer: string(r.Payer),
+			CompactionFailed: r.CompactionFailed,
+			AssistantVersion: version(r.AssistantVersion), Skills: orEmpty(r.Usage.Skills), Tools: orEmpty(r.Usage.Tools),
+		})
+	})
+}
+
+// usageChanged is ai_usage.changed of a run for the admins and the person
+// who asked, who read the usage; nobody without WithAdmins, and only the
+// person who asked when the admins cannot be listed (logged).
+func (s *Store) usageChanged(ctx context.Context, r runs.Run) assistant.Event {
+	ev := assistant.Event{Type: assistant.UsageChanged, ID: r.ID}
+	if s.changes.admins == nil {
+		return ev
+	}
+	admins, err := s.changes.admins.AdminIDs(ctx)
+	if err != nil {
+		s.changes.log.WarnContext(ctx, "assistant: list the admins for a run's usage", slog.String("run", r.ID.String()), slog.Any("err", err))
+	}
+	for _, id := range append(admins, r.RequestedBy) {
+		if id != (uuid.UUID{}) && id != r.AssistantID {
+			ev.Topics = append(ev.Topics, chat.UserTopic(id))
+		}
+	}
+	slices.Sort(ev.Topics)
+	ev.Topics = slices.Compact(ev.Topics)
+	return ev
+}
+
+// Run returns a recorded run; assistant.ErrNotFound when there is none.
+func (s *Store) Run(ctx context.Context, id uuid.UUID) (runs.Run, error) {
+	row, err := s.q(ctx).Run(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return runs.Run{}, assistant.ErrNotFound
+	}
+	if err != nil {
+		return runs.Run{}, err
+	}
+	out := runs.Run{
+		ID: row.ID, AssistantID: row.AssistantID, ChannelID: maybe.Value(row.ChannelID), RequestedBy: row.RequestedBy,
+		Trigger: runs.Trigger(row.Trigger), Payer: runs.Payer(row.Payer), State: chat.AnswerState(row.State),
+		Usage: runs.Usage{
+			Model: row.Model, InputTokens: int(row.InputTokens), OutputTokens: int(row.OutputTokens),
+			CacheReadTokens: int(row.CacheReadTokens), CacheWriteTokens: int(row.CacheWriteTokens), CostUSD: row.CostUsd,
+			Tools: row.Tools, Skills: row.Skills,
+		},
+		StartedAt: row.StartedAt, FinishedAt: row.FinishedAt, CompactionFailed: row.CompactionFailed,
+		AssistantVersion: int(row.AssistantVersion.Int32),
+	}
+	if row.Problem != nil {
+		out.Problem = chat.AnswerProblem(*row.Problem)
+	}
+	if row.MessageID != nil {
+		out.MessageID = *row.MessageID
+	}
+	if row.KeyID != nil {
+		out.KeyID = *row.KeyID
+	}
+	if row.KeyScope != nil {
+		out.KeyScope = runs.KeyScope(*row.KeyScope)
+	}
+	out.Provider = row.Provider
+	return out, nil
+}
+
+// count stores a token count; providers report far less than the column holds.
+func count(n int) int32 { return safecast.IntToInt32(max(n, 0)) }
+
+// keyScope is the scope of the key that paid r; NULL when none did.
+func keyScope(r runs.Run) *string {
+	if r.KeyScope == "" {
+		return nil
+	}
+	return new(string(r.KeyScope))
+}
+
+// nullable stores a zero id as NULL: the configured fallback key, no key,
+// a slash command's missing message and an evaluation's missing channel.
+func nullable(id uuid.UUID) *uuid.UUID {
+	if id == uuid.Nil() {
+		return nil
+	}
+	return &id
+}
+
+// observing says r is a run no person asked, of observe mode or an
+// event rule, counted per channel and trigger.
+func observing(r runs.Run) bool {
+	return r.Trigger == runs.TriggerObserve || r.Trigger == runs.TriggerObserveReply || r.Trigger == runs.TriggerEventRule
+}
+
+// rateKey is what the hourly rate of r is counted by: its channel and
+// trigger for an observe run, else the person who asked.
+func rateKey(r runs.Run) string {
+	if observing(r) {
+		return "channel:" + r.ChannelID.String() + ":" + string(r.Trigger)
+	}
+	if searching(r) {
+		return "search:" + r.RequestedBy.String()
+	}
+	return r.RequestedBy.String()
+}
+
+// searching reports whether r is a person's own workspace search through
+// the API, which counts against the searches of the hour.
+func searching(r runs.Run) bool {
+	return r.Trigger == runs.TriggerSearch && r.AssistantID == (uuid.UUID{})
+}
+
+// runsInHour counts the runs of the last hour before r that r's rate
+// counts: the channel's runs of its observe trigger, a person's searches
+// through the API, or the person's runs.
+func runsInHour(ctx context.Context, q *gen.Queries, r runs.Run) (int64, error) {
+	since := r.StartedAt.Add(-time.Hour)
+	if observing(r) {
+		row, err := q.ObserveRunsSince(ctx, gen.ObserveRunsSinceParams{ChannelID: &r.ChannelID, Trigger: string(r.Trigger), Since: since})
+		return row.Runs, err
+	}
+	if searching(r) {
+		return q.SearchesSince(ctx, gen.SearchesSinceParams{RequestedBy: r.RequestedBy, StartedAt: since})
+	}
+	return q.RunsSince(ctx, gen.RunsSinceParams{RequestedBy: r.RequestedBy, StartedAt: since})
+}
+
+// ObserveWindow implements assistant.Runs.
+func (s *Store) ObserveWindow(ctx context.Context, channelID uuid.UUID, trigger runs.Trigger, since time.Time) (int, time.Time, error) {
+	row, err := s.q(ctx).ObserveRunsSince(ctx, gen.ObserveRunsSinceParams{ChannelID: &channelID, Trigger: string(trigger), Since: since})
+	return int(row.Runs), row.Oldest, err
+}
+
+// CommandRun implements assistant.CommandRuns.
+func (s *Store) CommandRun(ctx context.Context, id uuid.UUID) (runs.Run, error) {
+	return s.Run(ctx, id)
+}
+
+// OpenEvaluationRuns implements feedback.OpenRuns.
+func (s *Store) OpenEvaluationRuns(ctx context.Context, before time.Time) ([]uuid.UUID, error) {
+	return s.q(ctx).OpenEvaluationRuns(ctx, before)
+}
+
+// OpenCommandRuns implements assistant.CommandRuns.
+func (s *Store) OpenCommandRuns(ctx context.Context, before time.Time) ([]uuid.UUID, error) {
+	return s.q(ctx).OpenCommandRuns(ctx, before)
+}
+
+// version is a settings' version as a nullable column: NULL for 0.
+func version(v int) pgtype.Int4 {
+	if v <= 0 || v > math.MaxInt32 {
+		return pgtype.Int4{}
+	}
+	return pgtype.Int4{Int32: int32(v), Valid: true}
+}

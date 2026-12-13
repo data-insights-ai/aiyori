@@ -1,0 +1,15 @@
+# Redis in the namespace, as compose.yaml runs it (ADR 0007): TLS 1.3
+# with client certificates, then an ACL user per workload, nothing on
+# disk. The dev overlay and every instance on a shared platform run their
+# own (ADR 0034); its ACL is the Secret redis-users-acl, which
+# deploy/kubernetes/secrets.sh or the instance's secret store fills.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - redis.yaml
+configMapGenerator:
+  - name: redis
+    files:
+      - redis.conf=../../../compose/redis/redis.conf
+      - reload-on-renewal.sh=../../../compose/redis/reload-on-renewal.sh
+      - healthcheck.sh=../../../compose/redis/healthcheck.sh

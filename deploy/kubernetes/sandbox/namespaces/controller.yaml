@@ -1,0 +1,70 @@
+# OpenSandbox's controller (ADR 0021): makes the pod of each BatchSandbox
+# a server creates, in the two sandbox namespaces only (--namespaces
+# scopes its cache; rbac.yaml its rights). One replica, no leader
+# election, no metrics or webhook listener.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: opensandbox-controller
+  namespace: aiyori-sandbox-system
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: opensandbox-controller
+  namespace: aiyori-sandbox-system
+  labels: { app.kubernetes.io/name: opensandbox-controller }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app.kubernetes.io/name: opensandbox-controller }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: opensandbox-controller }
+    spec:
+      serviceAccountName: opensandbox-controller
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: controller
+          image: opensandbox/controller:release-1.2.1@sha256:cf44111b69920f711a245f8a7dea6be1709e2a135d0aa8be151978571e1b915f
+          args:
+            - --namespaces=$(SANDBOX_OFFLINE),$(SANDBOX_INTERNET),$(POD_NAMESPACE)
+            - --leader-elect=false
+            - --metrics-bind-address=0
+            - --health-probe-bind-address=:8081
+          env:
+            - name: POD_NAMESPACE
+              valueFrom: { fieldRef: { fieldPath: metadata.namespace } }
+            # The instance's sandbox namespaces, one value each, so an
+            # instance's overlay names its own (ADR 0034).
+            - { name: SANDBOX_OFFLINE, value: aiyori-sandbox }
+            - { name: SANDBOX_INTERNET, value: aiyori-sandbox-internet }
+          ports:
+            - { name: health, containerPort: 8081 }
+          readinessProbe:
+            httpGet: { path: /readyz, port: health }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /healthz, port: health }
+            periodSeconds: 10
+            failureThreshold: 6
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            privileged: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities: { drop: [ALL] }
+            seccompProfile: { type: RuntimeDefault }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: { medium: Memory, sizeLimit: 16Mi }

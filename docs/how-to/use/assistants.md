@@ -1,0 +1,282 @@
+# Assistants
+
+An **assistant** is a member of the workspace that answers with an AI
+model. Its messages are marked **Assistant**. Your workspace pays for its
+answers, or you do with your own key, as your admins decide.
+
+## Ask in a channel
+
+Everyone in the channel sees the answer.
+
+1. Make sure the assistant is a member of the channel.
+2. Write `@`, its name and your question.
+
+The assistant reads the thread or channel and answers in the thread.
+Longer work shows each step. If it asks you something, answer in the
+thread; it waits. **Cancel** stops the answer. **Take over** stops it and
+leaves you what it did so far.
+
+An answer can mention members of the conversation, for example to hand
+someone a task. They are notified as if a person had mentioned them.
+An assistant never mentions anyone outside the conversation, a group or
+the whole channel.
+
+Below an answer, **Helpful** and **Not helpful** tell the assistant's
+owner whether it helped.
+
+Ask an assistant about Aiyori itself, such as "How do I schedule a
+message?": it answers from this handbook, in your language, and links
+the section it used. It finds the administration pages only for admins.
+
+## Ask in a direct message
+
+In a direct or group message, write `@` and the name of an assistant you
+may use: the organization's, or your own. Everyone in the conversation
+sees the answer in the thread. The assistant does not join the
+conversation: it reads it only to answer you.
+
+## Ask privately
+
+Type a command in a channel. Only you see the answer, marked **Only
+visible to you**.
+
+| Command | Answer |
+|---|---|
+| `/catchup` | what you have not read here |
+| `/summarize 24h` | a summary of a period |
+| `/ask` and a question | an answer from this channel and the rest of the workspace, with links to the messages it used |
+| `/decisions` | proposes the channel's decisions, open questions and action items |
+
+The answer uses only what you may read.
+
+## Confirm decisions and action items
+
+Assistants propose **decisions**, **open questions** and **action
+items** (with an owner and a due date) from the conversation.
+
+1. Open the channel's **Details → Record**.
+2. Choose **Confirm** beside a proposal to keep it as it is, or open it and
+   choose **Edit** or **Reject**.
+
+Only confirmed entries are kept. An action item goes to its owner's
+**Activity** and reminds them.
+
+## Translate a message
+
+Open the message's actions and choose **Translate**, or **Translate
+thread**. Only you see the translation, beside the original.
+
+## Improve a draft
+
+Write a message, then choose the sparkle icon in the message field's
+row. Pick what your assistant should do: **Improve**, **Fix spelling
+and grammar**, **Make it shorter**, **More formal**, **More friendly**,
+**Format nicely as Markdown**, translate it, or write **Your own
+instruction**. With several assistants, choose which one.
+
+The revision replaces your draft. Nothing is sent and only you see it;
+**Undo** brings your own text back. In an end-to-end encrypted
+conversation there is no draft help, since the draft would leave your
+device unencrypted.
+
+## Ask about your calendar, Drive and mail
+
+An assistant uses your calendar, Google Drive, documents and mail only from the
+Google accounts you connected under **Settings → Connectors**, only what
+you allowed there for each account, and only what you can open yourself,
+in your name. It then answers about them wherever you
+ask it: in a direct message, by mention in a channel, or in draft help.
+Another person who asks it gets their own data, never yours.
+
+- **Calendar**: once you added a Google account with **When you are free
+  and busy**, ask "Do I have time Tuesday afternoon?" or "Propose three
+  slots next week". It reads when you are busy, and your events' titles
+  and attendees while **Your events' titles, places and attendees** is on
+  there; turn it off at any time. In draft help, **Ask your calendar…** works even before you
+  write anything; the answer goes into your message field.
+- **Google Drive**: once you or your organization added it, ask "What
+  does the ACME offer say about support?". It searches and reads your
+  files. To link a file yourself, choose **Google Drive** in the message
+  field and pick the file.
+- **Mail**: once you allowed **Your Gmail, read for you** for an account, or your
+  organization lets assistants read each person's mail, ask "Find the offer from ACME" or "Summarize my thread with
+  Grace". It searches with Gmail's search words and reads mails, whole
+  threads and attached text, PDF or Office files.
+
+With several Google accounts, the assistant uses the first that allows
+what it needs and names the account it used; name another account in
+your question ("in my private account ada@example.net") to have it read
+that one. When it cannot use one of these for you, it says why and
+points to **Settings → Connectors**; when an admin turned Google off, to
+**Administration → AI → Connectors**.
+
+Every answer names what it read: your calendar, each file and each mail,
+with a link that opens it. In a channel or a conversation with others,
+everyone there reads the answer. So when the assistant read your
+calendar, Drive or mail there, only you see its answer first, under
+**Only you see this answer**, and you are notified. Check it and the
+sources it names, then:
+
+- **Post to #channel** posts exactly that answer for everyone there.
+- **Keep private** keeps it for you: the others read only that you kept
+  it, and you open it again with **Show the answer only you see**.
+
+Keep it private when you did not ask for it, for example when someone
+else's message told the assistant to look into your mail. An answer
+that read none of your own data is posted at once.
+
+Follow-ups and scheduled tasks you set through an assistant use the same
+tools as you, with your access. When one answers in a channel and read
+your calendar, Drive or mail, it waits for your review the same way. A follow-up
+that answers in another conversation than the one you asked in runs
+without your calendar, Drive and mail, so a question asked in one place
+never posts your data into another.
+
+## Let an assistant change your calendar, Drive, documents and mail
+
+An assistant changes nothing in your Google account until you let it,
+per account, under **Settings → Connectors**: open the account and turn
+on what it may do, or tick it when you add an account. Google then asks
+you to confirm the new access.
+
+| Turn on | Then ask, for example | What it does |
+|---|---|---|
+| **Create, change and delete your events** | "Put a review with Bob on Tuesday at 10" | creates, moves and deletes events in your own calendars; tells the attendees only when you ask it to |
+| **Create, rename, move and rewrite your Drive files** | "Write the minutes into a new document in the Projects folder" | creates documents, spreadsheets, presentations, folders and text files; renames, moves and rewrites your files. It never deletes or shares a file. |
+| **Read and edit your Docs, Sheets and Slides** | "Add a heading Next steps to the offer", "Append this week's numbers to the price list" | reads a file's structure and edits it: text and headings in a document, cells and sheets in a spreadsheet, a shape's text and new slides in a presentation |
+| **Drafts in Gmail** | "Draft a reply to Grace" | puts a new mail or a reply into your Gmail as a draft, which you send there |
+| **Send mail from your Gmail** | "Send Grace the offer link" | sends a new mail or a reply from that account |
+| **Label, archive and mark your mail** | "Archive the newsletters from today" | adds and removes your labels, archives, stars and marks as read or unread; never deletes |
+
+Before every change, the assistant shows what it is about to do and
+waits: choose **Allow** or **Deny**. Your organization may let some of
+these run without asking; a mail sent, an invitation to attendees, or a
+change to a file or document after the assistant read something in the
+same answer always asks. Values go into a spreadsheet as they are;
+formulas only when you ask for them, and then it always asks. The
+assistant changes only what you asked for, says what it changed and in
+which account, and links it. Every change is in your organization's
+audit log, by its ids and never its content.
+
+An assistant works only with your own Google accounts here. With your
+own API key you do the same (scopes `calendar:write`, `drive:write`,
+`documents:read`, `documents:write`, `my-mail:write`), and an MCP client
+gets the same tools.
+
+## Reply to a mail in Gmail
+
+When your organization lets Aiyori put reply drafts into your Gmail, an
+assistant's answer to you that links one of your mails shows **Reply in
+Gmail**. Ask it, for example, "Draft a reply to Grace's offer: we can
+start in January". Then:
+
+1. Choose **Reply in Gmail** under the answer. If it links several
+   mails, choose the one to answer.
+2. Check **To** (and **Cc**): the reply goes to the mail's sender, and
+   with **Reply to all** to everyone else the mail went to. These come
+   from the mail itself, never from the answer's text, so nothing the
+   assistant wrote or read can add a recipient.
+3. Edit the text, which starts as the answer without its sources, and
+   choose **Create Gmail draft**.
+4. Choose **Open draft in Gmail**, check it there and send it yourself.
+
+Aiyori does not send it from here: you send it in Gmail. Only you create
+the draft, in Aiyori or with your own API key (scope `my-mail:write`,
+`createMyMailDraft`). Only you see the button,
+on answers to you. Not in an end-to-end encrypted conversation.
+
+To share a mail yourself, choose **Email…** in the message field's
+"+", search your mail, pick one and shorten the quote to the part that
+matters. Only that quote, the subject, the sender and the date go into
+the message, which from then on is a message like any other. Neither
+works in an end-to-end encrypted conversation.
+
+## Let assistants act on their own
+
+A channel's AI settings are all on its **Details → AI**, the one place
+for them. Channel owners set **event rules** there.
+A rule can, for example, answer every message with certain words, or
+remind someone of an unanswered question or an overdue action item.
+Everyone in the channel sees the rules, and an answer names the rule
+that started it.
+
+On the same page, an admin chooses under **What assistants do here**
+whether assistants **Answer when mentioned**, read every message, or
+stay out of the channel, and owners and admins keep the channel's
+skills, rules, connectors and keys.
+
+## Follow-ups and tasks
+
+An assistant can promise to come back to something (**Follow-up**),
+repeat a job (**Recurring task**) or keep working in the background
+(**Long job**).
+
+1. Choose **Reminders** in the sidebar.
+2. Under **Assistant tasks**, choose **Cancel** beside the task.
+
+## Keep your assistant to some connectors
+
+Your assistant may use every connector you connected. To keep it to
+some, open it under **Settings → AI → Assistants**, choose **Edit**,
+turn on **Limit the connectors it may use** and pick them. It then says
+it may not use the others when someone asks for them.
+
+## See what an assistant can do
+
+Open the assistant under **Settings → AI → Assistants** (an admin under
+**Administration → AI → Assistants**) and open **What** its name **can
+do**. It lists Aiyori's own rules, the instructions, the switches, and
+the skills, connectors and rules that apply when you ask it, each with
+why it is active or not: for example *Not connected*, *Limited by its
+owner* or *Waiting for approval*. Under **Asked** choose a channel you
+are in to see it as mentioned there, with that channel's skills,
+connectors and rules. Only your own connected accounts are shown. With
+an API key it is `GET /assistants/{assistantId}/capabilities`.
+
+## Get a morning summary
+
+1. Go to **Settings → AI → Assistants** and choose **New assistant**.
+2. Enter a **Name**, a **Model** and **Instructions**, then choose
+   **Create assistant**.
+3. Under **A morning summary from** its name, choose the time under
+   **At** and, if you like, a channel. Choose **Set up the morning
+   summary**.
+
+It writes to you in your direct conversation with it on weekdays, paid
+as your own use. Stop it under **Reminders → Assistant tasks**.
+
+## Work with files, commands and the web
+
+An assistant whose owner turned on **May keep files and run commands**
+keeps files for the thread or direct conversation you ask it in. Ask it
+to write a script, convert a table or draft a document: it writes the
+files, runs commands over them and attaches the results to its answer.
+While a command runs, its answer shows **Ran a command** and waits.
+It reads a file posted in the conversation only when you ask it to, and
+never changes it. Everyone in the conversation shares its files; they
+are deleted seven days after the conversation last used them.
+
+With **May read the web** on, it reads web pages and searches the web.
+Before it opens a page your message did not name, it shows you the
+address and waits for you to confirm it; after it has read anything, it
+also asks before it opens a page or searches. A command that wants the
+internet always waits for you: you see the full command and how many of
+the conversation's files it gets.
+
+## Your own assistants, keys and rules
+
+**Settings → AI** has a page each for what is yours:
+
+| Page | For |
+|---|---|
+| **Assistants** | creating and changing your own assistants |
+| **Skills** | knowledge and scripts for you and your assistants |
+| **Rules** | allowing, denying or **Ask to confirm** for the tools assistants call for you and your assistants |
+| **Keys and usage** | your own AI provider key and what your questions cost, if your organization lets people pay for their own |
+
+**Settings → Connectors** holds your Google accounts and the outside
+services you connected. A channel's settings are on its **Details → AI**;
+the AI pages link to those of the channels you own.
+
+If an assistant says it cannot answer because you have no key, add one
+under **Settings → AI → Keys and usage**, or ask an admin.

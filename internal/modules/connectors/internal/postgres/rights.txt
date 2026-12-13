@@ -1,0 +1,11 @@
+columns connectors.apps: UPDATE (secret, updated_at)
+columns connectors.connections: UPDATE (accesses, app, client_id, connected_at, connected_by, expires_at, issuer, refreshed_at, resource, revocation_endpoint, scopes, subject, token_endpoint, tokens, version)
+columns connectors.connectors: UPDATE (import_count, import_problem, import_state, imported_at)
+columns connectors.installation_apps: UPDATE (client_id, secret, updated_at, updated_by)
+columns connectors.servers: UPDATE (accesses, channels_use_organization, description, enabled, name, own_apps, title)
+schema connectors: USAGE
+table connectors.apps: DELETE, INSERT, SELECT
+table connectors.connections: DELETE, INSERT, SELECT
+table connectors.connectors: DELETE, INSERT, SELECT
+table connectors.installation_apps: DELETE, INSERT, SELECT
+table connectors.servers: DELETE, INSERT, SELECT

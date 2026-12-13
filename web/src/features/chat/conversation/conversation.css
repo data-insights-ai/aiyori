@@ -1,0 +1,51 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+.chat-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--di-gap-4);
+  align-items: center;
+}
+
+/* The name opens the conversation's menu (ChannelMenu), as in Mattermost. */
+.chat-title-trigger {
+  display: inline-flex;
+  gap: var(--di-gap-6);
+  align-items: center;
+  min-inline-size: 0;
+  /* The margin pulls it out by its padding, so a cap at its container's
+   * width would cut a name that fits. */
+  max-inline-size: none;
+  margin-inline-start: calc(-1 * var(--di-space-6));
+  padding: var(--di-space-2) var(--di-space-6);
+}
+
+.chat-title-trigger:hover,
+.chat-title-trigger[aria-expanded='true'] {
+  background: var(--di-bg-row-hover);
+}
+
+.chat-title-trigger:focus-visible,
+.chat-title-trigger > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* An encrypted channel's named lock keeps its size beside a long name. */
+.chat-title-trigger > .chat-title-lock {
+  display: inline-flex;
+  flex: none;
+  overflow: visible;
+}
+
+.chat-title-icon {
+  inline-size: var(--di-icon-md);
+  block-size: var(--di-icon-md);
+  color: var(--di-text-muted);
+}
+
+/* The header's quick icons: an icon and its count. */
+.chat-quick {
+  gap: var(--di-space-4);
+  font-variant-numeric: tabular-nums;
+}

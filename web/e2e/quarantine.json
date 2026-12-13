@@ -1,0 +1,4 @@
+{
+  "about": "End-to-end tests held out of the suite while the cause of their failing now and then is found: each by its title path (spec file › describe › title), the day it was held out (since, YYYY-MM-DD) and why. e2e/test.ts skips them with that note, which the JUnit report (build/e2e/junit.xml) shows; src/test/quarantine.test.ts checks the format and fails on an entry older than 30 days, which is fixed or deleted by then. Fixing one deletes its entry.",
+  "tests": []
+}

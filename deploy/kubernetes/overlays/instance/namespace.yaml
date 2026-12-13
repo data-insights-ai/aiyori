@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: aiyori-example
+  labels:
+    # The pod security standard every workload meets.
+    pod-security.kubernetes.io/enforce: restricted

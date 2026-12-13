@@ -1,0 +1,438 @@
+# Skills' scripts and the browser on Kubernetes (ADR 0021), as on a
+# Compose host: two OpenSandbox servers for offline skills, two for
+# internet ones, each with one sandbox at a time, which it creates in its
+# network's namespace (deploy/kubernetes/sandbox) and reaches at execd's
+# port; the work role calls them on sandbox-control. Internet sandboxes
+# reach out only through sandbox-proxy, at its fixed address, without DNS.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: opensandbox
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: opensandbox-internet
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: opensandbox-1
+  labels: { app.kubernetes.io/name: opensandbox-1 }
+spec:
+  # One replica: the server keeps its sandboxes in SQLite, and the work
+  # role gives it one sandbox at a time.
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app.kubernetes.io/name: opensandbox-1 }
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: opensandbox-1
+        aiyori.io/sandbox-server: offline
+        network.aiyori.io/sandbox-control: "true"
+    spec:
+      # The one workload that calls the Kubernetes API: its Role, in aiyori-sandbox
+      # alone, creates and deletes BatchSandboxes (deploy/kubernetes/sandbox).
+      serviceAccountName: opensandbox
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: opensandbox
+          image: opensandbox/server:release-1.2.1@sha256:07f9b39adb8cadf68357dd1b86367068210e960fc4cb50e11b75176387557ea7
+          command: [/bin/sh, /usr/local/bin/start.sh]
+          env:
+            - { name: HOME, value: /tmp }
+            - { name: SANDBOX_HOST, value: 0.0.0.0 }
+            - { name: SANDBOX_NETWORK, value: aiyori-sandbox }
+            - { name: OPENSANDBOX_SERVER_API_KEY_FILE, value: /run/secrets/opensandbox_1_api_key }
+          ports:
+            - { name: http, containerPort: 8080 }
+          readinessProbe:
+            tcpSocket: { port: http }
+            periodSeconds: 5
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { cpu: "1", memory: 512Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            privileged: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities: { drop: [ALL] }
+            seccompProfile: { type: RuntimeDefault }
+          volumeMounts:
+            - { name: opensandbox, mountPath: /etc/opensandbox, readOnly: true }
+            - { name: start, mountPath: /usr/local/bin/start.sh, subPath: start.sh, readOnly: true }
+            - { name: secrets, mountPath: /run/secrets, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: opensandbox
+          configMap: { name: opensandbox, items: [{ key: server.toml, path: server.toml }, { key: batchsandbox.yaml, path: batchsandbox.yaml }] }
+        - name: start
+          configMap: { name: opensandbox, items: [{ key: start.sh, path: start.sh }] }
+        - name: secrets
+          projected:
+            defaultMode: 0440
+            sources:
+              - secret: { name: opensandbox-1-api-key, items: [{ key: opensandbox_1_api_key, path: opensandbox_1_api_key }] }
+              # The account's token where the Kubernetes client looks, inside
+              # /run/secrets: a mount of its own would need that directory.
+              - serviceAccountToken: { path: kubernetes.io/serviceaccount/token, expirationSeconds: 3600 }
+              - configMap: { name: kube-root-ca.crt, items: [{ key: ca.crt, path: kubernetes.io/serviceaccount/ca.crt }] }
+              - downwardAPI: { items: [{ path: kubernetes.io/serviceaccount/namespace, fieldRef: { fieldPath: metadata.namespace } }] }
+        - name: tmp
+          emptyDir: { medium: Memory, sizeLimit: 64Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: opensandbox-1
+spec:
+  selector: { app.kubernetes.io/name: opensandbox-1 }
+  ports:
+    - { name: http, port: 8080, targetPort: http }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: opensandbox-2
+  labels: { app.kubernetes.io/name: opensandbox-2 }
+spec:
+  # One replica: the server keeps its sandboxes in SQLite, and the work
+  # role gives it one sandbox at a time.
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app.kubernetes.io/name: opensandbox-2 }
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: opensandbox-2
+        aiyori.io/sandbox-server: offline
+        network.aiyori.io/sandbox-control: "true"
+    spec:
+      # The one workload that calls the Kubernetes API: its Role, in aiyori-sandbox
+      # alone, creates and deletes BatchSandboxes (deploy/kubernetes/sandbox).
+      serviceAccountName: opensandbox
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: opensandbox
+          image: opensandbox/server:release-1.2.1@sha256:07f9b39adb8cadf68357dd1b86367068210e960fc4cb50e11b75176387557ea7
+          command: [/bin/sh, /usr/local/bin/start.sh]
+          env:
+            - { name: HOME, value: /tmp }
+            - { name: SANDBOX_HOST, value: 0.0.0.0 }
+            - { name: SANDBOX_NETWORK, value: aiyori-sandbox }
+            - { name: OPENSANDBOX_SERVER_API_KEY_FILE, value: /run/secrets/opensandbox_2_api_key }
+          ports:
+            - { name: http, containerPort: 8080 }
+          readinessProbe:
+            tcpSocket: { port: http }
+            periodSeconds: 5
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { cpu: "1", memory: 512Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            privileged: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities: { drop: [ALL] }
+            seccompProfile: { type: RuntimeDefault }
+          volumeMounts:
+            - { name: opensandbox, mountPath: /etc/opensandbox, readOnly: true }
+            - { name: start, mountPath: /usr/local/bin/start.sh, subPath: start.sh, readOnly: true }
+            - { name: secrets, mountPath: /run/secrets, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: opensandbox
+          configMap: { name: opensandbox, items: [{ key: server.toml, path: server.toml }, { key: batchsandbox.yaml, path: batchsandbox.yaml }] }
+        - name: start
+          configMap: { name: opensandbox, items: [{ key: start.sh, path: start.sh }] }
+        - name: secrets
+          projected:
+            defaultMode: 0440
+            sources:
+              - secret: { name: opensandbox-2-api-key, items: [{ key: opensandbox_2_api_key, path: opensandbox_2_api_key }] }
+              # The account's token where the Kubernetes client looks, inside
+              # /run/secrets: a mount of its own would need that directory.
+              - serviceAccountToken: { path: kubernetes.io/serviceaccount/token, expirationSeconds: 3600 }
+              - configMap: { name: kube-root-ca.crt, items: [{ key: ca.crt, path: kubernetes.io/serviceaccount/ca.crt }] }
+              - downwardAPI: { items: [{ path: kubernetes.io/serviceaccount/namespace, fieldRef: { fieldPath: metadata.namespace } }] }
+        - name: tmp
+          emptyDir: { medium: Memory, sizeLimit: 64Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: opensandbox-2
+spec:
+  selector: { app.kubernetes.io/name: opensandbox-2 }
+  ports:
+    - { name: http, port: 8080, targetPort: http }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: opensandbox-internet-1
+  labels: { app.kubernetes.io/name: opensandbox-internet-1 }
+spec:
+  # One replica: the server keeps its sandboxes in SQLite, and the work
+  # role gives it one sandbox at a time.
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app.kubernetes.io/name: opensandbox-internet-1 }
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: opensandbox-internet-1
+        aiyori.io/sandbox-server: internet
+        network.aiyori.io/sandbox-control: "true"
+    spec:
+      # The one workload that calls the Kubernetes API: its Role, in aiyori-sandbox-internet
+      # alone, creates and deletes BatchSandboxes (deploy/kubernetes/sandbox).
+      serviceAccountName: opensandbox-internet
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: opensandbox
+          image: opensandbox/server:release-1.2.1@sha256:07f9b39adb8cadf68357dd1b86367068210e960fc4cb50e11b75176387557ea7
+          command: [/bin/sh, /usr/local/bin/start.sh]
+          env:
+            - { name: HOME, value: /tmp }
+            - { name: SANDBOX_HOST, value: 0.0.0.0 }
+            - { name: SANDBOX_NETWORK, value: aiyori-sandbox-internet }
+            - { name: OPENSANDBOX_SERVER_API_KEY_FILE, value: /run/secrets/opensandbox_internet_1_api_key }
+          ports:
+            - { name: http, containerPort: 8080 }
+          readinessProbe:
+            tcpSocket: { port: http }
+            periodSeconds: 5
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { cpu: "1", memory: 512Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            privileged: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities: { drop: [ALL] }
+            seccompProfile: { type: RuntimeDefault }
+          volumeMounts:
+            - { name: opensandbox, mountPath: /etc/opensandbox, readOnly: true }
+            - { name: start, mountPath: /usr/local/bin/start.sh, subPath: start.sh, readOnly: true }
+            - { name: secrets, mountPath: /run/secrets, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: opensandbox
+          configMap: { name: opensandbox, items: [{ key: server.toml, path: server.toml }, { key: batchsandbox.yaml, path: batchsandbox.yaml }] }
+        - name: start
+          configMap: { name: opensandbox, items: [{ key: start.sh, path: start.sh }] }
+        - name: secrets
+          projected:
+            defaultMode: 0440
+            sources:
+              - secret: { name: opensandbox-internet-1-api-key, items: [{ key: opensandbox_internet_1_api_key, path: opensandbox_internet_1_api_key }] }
+              # The account's token where the Kubernetes client looks, inside
+              # /run/secrets: a mount of its own would need that directory.
+              - serviceAccountToken: { path: kubernetes.io/serviceaccount/token, expirationSeconds: 3600 }
+              - configMap: { name: kube-root-ca.crt, items: [{ key: ca.crt, path: kubernetes.io/serviceaccount/ca.crt }] }
+              - downwardAPI: { items: [{ path: kubernetes.io/serviceaccount/namespace, fieldRef: { fieldPath: metadata.namespace } }] }
+        - name: tmp
+          emptyDir: { medium: Memory, sizeLimit: 64Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: opensandbox-internet-1
+spec:
+  selector: { app.kubernetes.io/name: opensandbox-internet-1 }
+  ports:
+    - { name: http, port: 8080, targetPort: http }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: opensandbox-internet-2
+  labels: { app.kubernetes.io/name: opensandbox-internet-2 }
+spec:
+  # One replica: the server keeps its sandboxes in SQLite, and the work
+  # role gives it one sandbox at a time.
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app.kubernetes.io/name: opensandbox-internet-2 }
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: opensandbox-internet-2
+        aiyori.io/sandbox-server: internet
+        network.aiyori.io/sandbox-control: "true"
+    spec:
+      # The one workload that calls the Kubernetes API: its Role, in aiyori-sandbox-internet
+      # alone, creates and deletes BatchSandboxes (deploy/kubernetes/sandbox).
+      serviceAccountName: opensandbox-internet
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: opensandbox
+          image: opensandbox/server:release-1.2.1@sha256:07f9b39adb8cadf68357dd1b86367068210e960fc4cb50e11b75176387557ea7
+          command: [/bin/sh, /usr/local/bin/start.sh]
+          env:
+            - { name: HOME, value: /tmp }
+            - { name: SANDBOX_HOST, value: 0.0.0.0 }
+            - { name: SANDBOX_NETWORK, value: aiyori-sandbox-internet }
+            - { name: OPENSANDBOX_SERVER_API_KEY_FILE, value: /run/secrets/opensandbox_internet_2_api_key }
+          ports:
+            - { name: http, containerPort: 8080 }
+          readinessProbe:
+            tcpSocket: { port: http }
+            periodSeconds: 5
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { cpu: "1", memory: 512Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            privileged: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities: { drop: [ALL] }
+            seccompProfile: { type: RuntimeDefault }
+          volumeMounts:
+            - { name: opensandbox, mountPath: /etc/opensandbox, readOnly: true }
+            - { name: start, mountPath: /usr/local/bin/start.sh, subPath: start.sh, readOnly: true }
+            - { name: secrets, mountPath: /run/secrets, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: opensandbox
+          configMap: { name: opensandbox, items: [{ key: server.toml, path: server.toml }, { key: batchsandbox.yaml, path: batchsandbox.yaml }] }
+        - name: start
+          configMap: { name: opensandbox, items: [{ key: start.sh, path: start.sh }] }
+        - name: secrets
+          projected:
+            defaultMode: 0440
+            sources:
+              - secret: { name: opensandbox-internet-2-api-key, items: [{ key: opensandbox_internet_2_api_key, path: opensandbox_internet_2_api_key }] }
+              # The account's token where the Kubernetes client looks, inside
+              # /run/secrets: a mount of its own would need that directory.
+              - serviceAccountToken: { path: kubernetes.io/serviceaccount/token, expirationSeconds: 3600 }
+              - configMap: { name: kube-root-ca.crt, items: [{ key: ca.crt, path: kubernetes.io/serviceaccount/ca.crt }] }
+              - downwardAPI: { items: [{ path: kubernetes.io/serviceaccount/namespace, fieldRef: { fieldPath: metadata.namespace } }] }
+        - name: tmp
+          emptyDir: { medium: Memory, sizeLimit: 64Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: opensandbox-internet-2
+spec:
+  selector: { app.kubernetes.io/name: opensandbox-internet-2 }
+  ports:
+    - { name: http, port: 8080, targetPort: http }
+---
+# The only way out of internet sandboxes (compose.yaml's sandbox-proxy):
+# public addresses only, PUBLIC_URL only with a run's signed credential.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sandbox-proxy
+  labels: { app.kubernetes.io/name: sandbox-proxy }
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app.kubernetes.io/name: sandbox-proxy }
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: sandbox-proxy
+        network.aiyori.io/egress: "true"
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: sandbox-proxy
+          image: aiyori
+          args: [sandbox-proxy]
+          env:
+            - { name: GOMEMLIMIT, value: 217MiB }
+            - { name: PUBLIC_URL, valueFrom: { configMapKeyRef: { name: settings, key: PUBLIC_URL } } }
+            - { name: SANDBOX_PROXY_SECRET_FILE, value: /run/secrets/sandbox_proxy_secret }
+          ports:
+            - { name: proxy, containerPort: 3128 }
+          readinessProbe:
+            tcpSocket: { port: proxy }
+            periodSeconds: 5
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { cpu: "1", memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            privileged: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities: { drop: [ALL] }
+            seccompProfile: { type: RuntimeDefault }
+          volumeMounts:
+            - { name: secrets, mountPath: /run/secrets, readOnly: true }
+      volumes:
+        - name: secrets
+          projected:
+            defaultMode: 0440
+            sources:
+              - secret: { name: sandbox-proxy-secret, items: [{ key: sandbox_proxy_secret, path: sandbox_proxy_secret }] }
+---
+# A fixed address in the cluster's service range, which the work role
+# names in SANDBOX_INTERNET_PROXY (an overlay sets both): sandboxes have
+# no DNS.
+apiVersion: v1
+kind: Service
+metadata:
+  name: sandbox-proxy
+spec:
+  clusterIP: 10.96.31.28
+  selector: { app.kubernetes.io/name: sandbox-proxy }
+  ports:
+    - { name: proxy, port: 3128, targetPort: proxy }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: sandbox-proxy
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels: { app.kubernetes.io/name: sandbox-proxy }

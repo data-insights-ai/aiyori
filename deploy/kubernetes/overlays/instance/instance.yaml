@@ -1,0 +1,17 @@
+# The instance, named once for both builds (not applied): its name is its
+# database's and its certificates' organization, its namespace holds its
+# workloads and prefixes its sandbox namespaces. The platform's GitOps
+# repository writes one per instance (ADR 0034); these are examples.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: instance
+  annotations: { config.kubernetes.io/local-config: "true" }
+data:
+  name: example
+  namespace: aiyori-example
+  dbname: dbname=example
+  user-app: user=example_app
+  user-work: user=example_work
+  user-migrate: user=example_migrate
+  user-audit-retention: user=example_audit_retention

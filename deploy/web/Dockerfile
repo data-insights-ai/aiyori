@@ -1,0 +1,26 @@
+# The web image: Caddy as the public entry, the static web app, built by
+# `make web-build` into web/dist, and this version's documentation site
+# at /docs/, built by `make docs-build` into docs/.vitepress/dist (the
+# build context is the repository root). /data (Caddy's certificates) and
+# /config belong to the unprivileged user it runs as, so named volumes
+# start out writable for it. The Alpine packages with a fixed known
+# vulnerability are upgraded to at least the fixed release, so the build
+# fails rather than ship one the release scan would stop; drop a floor
+# once the base image carries it.
+FROM caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+RUN apk add --no-cache --upgrade "libcrypto3>=3.5.9-r1" "libssl3>=3.5.9-r1" "zlib>=1.4-r0" \
+    "busybox>=1.37.0-r32" "busybox-binsh>=1.37.0-r32" "ssl_client>=1.37.0-r32" \
+    && mkdir -p /data /config /srv && chown 65532:65532 /data /config
+COPY deploy/web/Caddyfile /etc/caddy/Caddyfile
+COPY --chmod=0555 deploy/web/reload-on-renewal.sh /usr/local/bin/reload-on-renewal.sh
+COPY web/dist/ /srv/
+COPY docs/.vitepress/dist/ /srv/docs/
+# Served at /docs/THIRD_PARTY_LICENSES, built by `make third-party-licenses`.
+COPY build/THIRD_PARTY_LICENSES /srv/docs/THIRD_PARTY_LICENSES
+# Aiyori's app and documentation under its license, Caddy under its own;
+# without these the image would carry the Caddy image's labels.
+LABEL org.opencontainers.image.title="aiyori-web" \
+      org.opencontainers.image.licenses="LicenseRef-PolyForm-Internal-Use-1.0.0 AND Apache-2.0" \
+      org.opencontainers.image.source="https://github.com/data-insights-ai/aiyori"
+USER 65532:65532
+ENTRYPOINT ["/usr/local/bin/reload-on-renewal.sh"]

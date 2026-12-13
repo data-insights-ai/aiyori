@@ -1,0 +1,9 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+/* A preview of the logo in the administration. */
+.workspace-logo-preview {
+  inline-size: var(--di-space-96);
+  block-size: var(--di-space-96);
+  object-fit: contain;
+  border: 1px solid var(--di-rule);
+  border-radius: var(--di-radius-control);
+}

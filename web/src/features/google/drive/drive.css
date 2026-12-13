@@ -1,0 +1,50 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+/* A Google Drive file's card (a link card, app/styles.css) and the
+   picker's list. */
+
+.drive-card-icon {
+  flex: none;
+  inline-size: 20px;
+  block-size: 20px;
+  color: var(--di-text-muted);
+}
+
+.drive-card-meta {
+  color: var(--di-text-muted);
+  font-size: var(--di-font-size-200);
+}
+
+.drive-files {
+  display: grid;
+  gap: var(--di-gap-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A row is no wider than the list. */
+.drive-files > li {
+  min-inline-size: 0;
+}
+
+/* A file is a full-width row, a 44px target on a phone (WCAG 2.5.5). */
+.drive-files button {
+  inline-size: 100%;
+  min-inline-size: 0;
+  justify-content: flex-start;
+}
+
+/* A long name or subject ends in an ellipsis within the dialog; the
+   button's name stays whole for a screen reader and the tooltip. */
+.drive-files button > span {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (pointer: coarse), (max-width: 720px) {
+  .drive-files button {
+    min-block-size: 44px;
+  }
+}

@@ -1,0 +1,110 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package memory
+
+import (
+	"context"
+	"time"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/modules/reminders"
+	"github.com/data-insights-ai/aiyori/internal/notify"
+)
+
+// Store keeps the channels' entries and the people's notes;
+// internal/postgres implements it.
+type Store interface {
+	// InTx runs fn with a Store whose writes commit together or not at all.
+	InTx(ctx context.Context, fn func(context.Context, Store) error) error
+	// Emit writes a realtime event; only inside InTx.
+	Emit(ctx context.Context, e Event) error
+	// Notify asks notify for notifications (an action item's owner); only
+	// inside InTx, so they go out exactly when the change commits.
+	Notify(ctx context.Context, m notify.Message) error
+
+	InsertEntry(ctx context.Context, e Entry) error
+	Entry(ctx context.Context, id uuid.UUID) (Entry, error)
+	// EntryForUpdate reads and locks one until the transaction ends.
+	EntryForUpdate(ctx context.Context, id uuid.UUID) (Entry, error)
+	// UpdateEntry stores everything but the channel, kind, link, proposer
+	// and creation.
+	UpdateEntry(ctx context.Context, e Entry) error
+	DeleteEntry(ctx context.Context, id uuid.UUID) error
+	// EntriesOf lists a channel's entries after the cursor id, by id,
+	// those of f only.
+	EntriesOf(ctx context.Context, channelID uuid.UUID, f Filter, after uuid.UUID, limit int) ([]Entry, error)
+	// CountEntries counts a channel's entries and its proposals among them.
+	CountEntries(ctx context.Context, channelID uuid.UUID) (all, proposed int, err error)
+	// Remembered lists up to limit of a channel's confirmed entries that
+	// are not closed, newest first.
+	Remembered(ctx context.Context, channelID uuid.UUID, limit int) ([]Entry, error)
+	// FollowUpsDue lists up to limit of a channel's confirmed, open entries
+	// of kind that name a person (OwnerID), whose time (a question's
+	// confirmation, an action item's due date) is in [from, to), by id.
+	FollowUpsDue(ctx context.Context, channelID uuid.UUID, kind Kind, from, to time.Time, limit int) ([]Entry, error)
+
+	InsertNote(ctx context.Context, n Note) error
+	// Note reads one of the person's notes; ErrNotFound for anyone else's.
+	Note(ctx context.Context, userID, id uuid.UUID) (Note, error)
+	UpdateNote(ctx context.Context, n Note) error
+	DeleteNote(ctx context.Context, userID, id uuid.UUID) error
+	// NotesOf lists the person's notes for an assistant, oldest first.
+	NotesOf(ctx context.Context, userID, assistantID uuid.UUID) ([]Note, error)
+
+	// PersonalData reads everything of one person; ErasePerson deletes
+	// their notes and makes the entries name them no more.
+	PersonalData(ctx context.Context, userID uuid.UUID) (PersonalData, error)
+	ErasePerson(ctx context.Context, userID uuid.UUID) error
+	// ForgetMessage deletes the proposals linked to a deleted message and
+	// unlinks the confirmed entries, as of at.
+	ForgetMessage(ctx context.Context, messageID uuid.UUID, at time.Time) (dropped, unlinked []Entry, err error)
+	// DeleteVisitorEntries deletes and returns the entries proposed by or
+	// for the visitor, those of messages and those in channels.
+	DeleteVisitorEntries(ctx context.Context, visitorID uuid.UUID, messages, channels []uuid.UUID) ([]Entry, error)
+	// ExpireEntries deletes up to limit entries whose message was written
+	// before the expiry's time, in its channel or in every one, but those
+	// of a message held keeps or did not check, and returns them;
+	// ExpiringMessages are the messages of the entries it considers. LockHolds takes chat.HoldsLock
+	// shared until the transaction ends, before chat is asked which a hold
+	// keeps.
+	ExpireEntries(ctx context.Context, e Expiry, held HeldCheck, limit int) ([]Entry, error)
+	ExpiringMessages(ctx context.Context, e Expiry) ([]uuid.UUID, error)
+	LockHolds(ctx context.Context) error
+}
+
+// Chat is what the module needs of conversations; *chat.Service is one.
+// Each method acts for the caller in the context.
+type Chat interface {
+	Channel(ctx context.Context, id uuid.UUID) (chat.ChannelView, error)
+	Message(ctx context.Context, id uuid.UUID) (chat.MessageView, error)
+	// CanPost checks a post there: who may post keeps the channel's record.
+	CanPost(ctx context.Context, channelID uuid.UUID, in chat.NewMessage) error
+}
+
+// Accounts tells who an account is; *identity.Service is one.
+type Accounts interface {
+	// PrincipalOf rebuilds a person as they sign in now, to check what an
+	// action item's owner may read.
+	PrincipalOf(ctx context.Context, userID, keyID uuid.UUID) (identity.Principal, error)
+	// AssistantAccount is an assistant's account with its owner;
+	// identity.ErrNotFound for any other id.
+	AssistantAccount(ctx context.Context, id uuid.UUID) (identity.User, error)
+	Kinds(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]identity.Kind, error)
+}
+
+// Reminders reminds an action item's owner on its due date;
+// *reminders.Service is one.
+type Reminders interface {
+	// RemindOf sets the reminder as the caller, for the owner.
+	RemindOf(ctx context.Context, person uuid.UUID, in reminders.NewReminder) (reminders.Reminder, error)
+	// DropReminder removes it once the item is settled; checks no caller.
+	DropReminder(ctx context.Context, userID, id uuid.UUID) error
+}
+
+// HeldCheck is chat's answer on legal holds for a removal: the messages
+// it was asked about and those of them a hold keeps. A removal takes only
+// entries of the first and none of the second, so one written in between
+// waits for the next sweep.
+type HeldCheck struct{ Checked, Keep []uuid.UUID }

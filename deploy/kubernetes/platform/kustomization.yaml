@@ -1,0 +1,10 @@
+# The platform's side of an instance on a shared cluster (ADR 0034): the
+# Jobs that need the cluster's administrator, in aiyori-platform. An
+# instance's overlay names the instance (overlays/instance/platform).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: aiyori-platform
+labels:
+  - pairs: { app.kubernetes.io/part-of: aiyori }
+resources:
+  - jobs.yaml

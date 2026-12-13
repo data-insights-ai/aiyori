@@ -1,0 +1,3 @@
+go test fuzz v1
+[]byte("{\"schemas\":[\"urn:ietf:params:scim:schemas:core:2.0:User\"],\"userName\":\"dana@example.org\",\"name\":{\"givenName\":\"Dana\",\"familyName\":\"Doe\"},\"emails\":[{\"primary\":true,\"value\":\"dana@example.org\",\"type\":\"work\"}],\"displayName\":\"Dana Doe\",\"locale\":\"en-US\",\"externalId\":\"00u1okta0dana\",\"groups\":[],\"password\":\"not-kept-1\",\"active\":true}")
+string("userName eq \"eva@contoso.example\"")

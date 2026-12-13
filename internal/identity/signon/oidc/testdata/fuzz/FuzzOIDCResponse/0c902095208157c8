@@ -1,0 +1,4 @@
+go test fuzz v1
+[]byte("{\"sub\":\"abc\",\"groups\":[\" a \",\"a\",\"\",\"b\"]}")
+[]byte("{}")
+string("eyJhbGciOiJSUzI1NiIsImtpZCI6IngifQ.e30.AAAA")

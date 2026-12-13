@@ -1,0 +1,61 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+/* Search: the field in the app bar and the results page. */
+.app-search {
+  flex: 0 1 22rem;
+  min-inline-size: 0;
+  margin-inline-start: auto;
+}
+
+.search-count:empty {
+  display: none;
+}
+
+.search-hits {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.search-hit + .search-hit {
+  border-block-start: 1px solid var(--di-rule);
+}
+
+.search-hit-link {
+  display: grid;
+  gap: var(--di-gap-2);
+  padding: var(--di-space-8);
+  border-radius: var(--di-radius-control);
+  color: var(--di-text);
+  text-decoration: none;
+}
+
+.search-hit-link:hover {
+  background: var(--di-bg-row-hover);
+}
+
+.search-hit-text {
+  overflow-wrap: anywhere;
+}
+
+.search-more {
+  display: flex;
+  justify-content: center;
+}
+
+.search-filters {
+  display: grid;
+  gap: var(--di-gap-8);
+  margin: 0;
+}
+
+.search-filters dd {
+  margin: 0;
+  color: var(--di-text-muted);
+}
+
+/* On a phone the field sits on the results page, full width. */
+.phone-main .app-search {
+  flex: none;
+  margin-inline-start: 0;
+}

@@ -1,0 +1,242 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package contract
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"testing"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/files"
+)
+
+// filesCases are what a files.Store holds of uploads, attached files and
+// the purge queue.
+var filesCases = cases{
+	{"an upload is stored, made ready and attached once", uploads},
+	{"a message's files are listed oldest upload first, without deleted ones", messageFiles},
+	{"a channel's files are listed by kind, name and order", channelFiles},
+	{"a free upload is kept, released and marked stale", staleUploads},
+	{"the purge takes deleted files in the order deleted", purgeQueue},
+}
+
+// upload stores a ready upload of uploader in the channel at minute.
+func upload(t *testing.T, s Store, channelID, uploader uuid.UUID, name, contentType string, size int64, minute int) chat.Attachment {
+	t.Helper()
+	a := chat.Attachment{
+		ID: uuid.NewV7(), ChannelID: channelID, UploaderID: uploader, Name: name, ContentType: contentType, Size: size,
+		State: chat.AttachmentReady, CreatedAt: at(minute),
+	}
+	if err := s.InsertAttachment(t.Context(), a); err != nil {
+		t.Fatal(err)
+	}
+	return a
+}
+
+// attach attaches the upload to the message.
+func attach(t *testing.T, s Store, a chat.Attachment, messageID uuid.UUID) {
+	t.Helper()
+	if err := s.AttachToMessage(t.Context(), a.ID, messageID); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func uploads(t *testing.T, s Store) {
+	ctx, ada := t.Context(), uuid.NewV7()
+	c := channel(t, s, chat.KindPublic, "general", ada, 1)
+	a := chat.Attachment{
+		ID: uuid.NewV7(), ChannelID: c.ID, UploaderID: ada, Name: "plan.pdf", ContentType: "application/pdf",
+		State: chat.AttachmentScanning, CreatedAt: at(2),
+	}
+	if err := s.InsertAttachment(ctx, a); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.MarkAttachmentReady(ctx, a.ID, 1234, chat.AttachmentReady); err != nil {
+		t.Fatal(err)
+	}
+	got := must(s.AttachmentByID(ctx, a.ID))(t)
+	if got.Size != 1234 || got.State != chat.AttachmentReady || got.Name != "plan.pdf" || got.MessageID != (uuid.UUID{}) || !got.CreatedAt.Equal(at(2)) {
+		t.Errorf("ready: %+v", got)
+	}
+	if _, err := s.AttachmentByID(ctx, uuid.NewV7()); !errors.Is(err, chat.ErrNotFound) {
+		t.Errorf("an unknown upload: %v", err)
+	}
+	m := post(t, s, c.ID, ada, uuid.UUID{}, 3)
+	err := s.InTx(ctx, func(ctx context.Context, tx chat.Store) error {
+		if locked, err := tx.AttachmentForUpdate(ctx, a.ID); err != nil || locked.ID != a.ID {
+			t.Errorf("for update: %+v, %v", locked, err)
+		}
+		return tx.AttachToMessage(ctx, a.ID, m.ID)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.AttachToMessage(ctx, a.ID, post(t, s, c.ID, ada, uuid.UUID{}, 4).ID); !errors.Is(err, chat.ErrNotFound) {
+		t.Errorf("attached twice: %v", err)
+	}
+	deleted := upload(t, s, c.ID, ada, "old.txt", "text/plain", 1, 5)
+	if err := s.MarkAttachmentDeleted(ctx, deleted.ID, at(6)); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.AttachToMessage(ctx, deleted.ID, m.ID); !errors.Is(err, chat.ErrNotFound) {
+		t.Errorf("a deleted upload attached: %v", err)
+	}
+	if err := s.MarkAttachmentReady(ctx, deleted.ID, 2, chat.AttachmentReady); !errors.Is(err, chat.ErrNotFound) {
+		t.Errorf("a deleted upload made ready: %v", err)
+	}
+}
+
+func messageFiles(t *testing.T, s Store) {
+	ctx, ada := t.Context(), uuid.NewV7()
+	c := channel(t, s, chat.KindPublic, "general", ada, 1)
+	other := channel(t, s, chat.KindPublic, "other", ada, 1)
+	m, n, elsewhere := post(t, s, c.ID, ada, uuid.UUID{}, 2), post(t, s, c.ID, ada, uuid.UUID{}, 2), post(t, s, other.ID, ada, uuid.UUID{}, 2)
+	first, second := upload(t, s, c.ID, ada, "a.png", "image/png", 1, 3), upload(t, s, c.ID, ada, "b.png", "image/png", 1, 4)
+	gone, third := upload(t, s, c.ID, ada, "c.png", "image/png", 1, 5), upload(t, s, c.ID, ada, "d.png", "image/png", 1, 6)
+	outside := upload(t, s, other.ID, ada, "e.png", "image/png", 1, 6)
+	attach(t, s, second, m.ID)
+	attach(t, s, first, m.ID)
+	attach(t, s, gone, m.ID)
+	attach(t, s, third, n.ID)
+	attach(t, s, outside, elsewhere.ID)
+	if err := s.MarkAttachmentDeleted(ctx, gone.ID, at(7)); err != nil {
+		t.Fatal(err)
+	}
+	got := must(s.AttachmentsOfMessages(ctx, c.ID, []uuid.UUID{m.ID, n.ID, elsewhere.ID}))(t)
+	if len(got) != 2 || !slices.Equal(attachmentIDs(got[m.ID]), []uuid.UUID{first.ID, second.ID}) ||
+		!slices.Equal(attachmentIDs(got[n.ID]), []uuid.UUID{third.ID}) {
+		t.Errorf("the channel's message files: %v", got)
+	}
+	if err := s.MarkMessageAttachmentsDeleted(ctx, m.ID, at(8)); err != nil {
+		t.Fatal(err)
+	}
+	if got := must(s.AttachmentsOfMessages(ctx, c.ID, []uuid.UUID{m.ID, n.ID}))(t); len(got) != 1 || len(got[n.ID]) != 1 {
+		t.Errorf("after deleting the message's files: %v", got)
+	}
+	if a := must(s.AttachmentByID(ctx, gone.ID))(t); a.DeletedAt == nil || !a.DeletedAt.Equal(at(7)) {
+		t.Errorf("a deleted file keeps when it was deleted: %+v", a)
+	}
+}
+
+func channelFiles(t *testing.T, s Store) {
+	ctx, ada := t.Context(), uuid.NewV7()
+	c := channel(t, s, chat.KindPublic, "general", ada, 1)
+	m, gone := post(t, s, c.ID, ada, uuid.UUID{}, 2), post(t, s, c.ID, ada, uuid.UUID{}, 2)
+	photo := upload(t, s, c.ID, ada, "photo.png", "image/png", 300, 3)
+	plan := upload(t, s, c.ID, ada, "plan.pdf", "application/pdf", 100, 4)
+	song := upload(t, s, c.ID, ada, "song.mp3", "audio/mpeg", 200, 5)
+	hidden := upload(t, s, c.ID, ada, "zip.zip", "application/zip", 50, 6)
+	upload(t, s, c.ID, ada, "free.png", "image/png", 10, 7)
+	for _, a := range []chat.Attachment{photo, plan, song} {
+		attach(t, s, a, m.ID)
+	}
+	attach(t, s, hidden, gone.ID)
+	if err := s.MarkDeleted(ctx, gone.ID, at(8)); err != nil {
+		t.Fatal(err)
+	}
+	list := func(l files.FileListing) []uuid.UUID {
+		t.Helper()
+		l.Limit = 10
+		return attachmentIDs(must(s.FilesOfChannel(ctx, c.ID, l))(t))
+	}
+	for _, c := range []struct {
+		l    files.FileListing
+		want []uuid.UUID
+	}{
+		{files.FileListing{Sort: files.SortNewest}, []uuid.UUID{song.ID, plan.ID, photo.ID}},
+		{files.FileListing{Sort: files.SortByName}, []uuid.UUID{photo.ID, plan.ID, song.ID}},
+		{files.FileListing{Sort: files.SortBySize}, []uuid.UUID{photo.ID, song.ID, plan.ID}},
+		{files.FileListing{Sort: files.SortByName, Kind: files.FileDocument}, []uuid.UUID{plan.ID}},
+		{files.FileListing{Sort: files.SortByName, Kind: files.FileAudio}, []uuid.UUID{song.ID}},
+		{files.FileListing{Sort: files.SortByName, Text: "pl"}, []uuid.UUID{plan.ID}},
+		{files.FileListing{Sort: files.SortByName, After: &files.FileKey{Name: "photo.png", ID: photo.ID}}, []uuid.UUID{plan.ID, song.ID}},
+		{files.FileListing{Sort: files.SortBySize, After: &files.FileKey{Size: 300, ID: photo.ID}}, []uuid.UUID{song.ID, plan.ID}},
+		{files.FileListing{Sort: files.SortNewest, After: &files.FileKey{ID: song.ID}}, []uuid.UUID{plan.ID, photo.ID}},
+	} {
+		if got := list(c.l); !slices.Equal(got, c.want) {
+			t.Errorf("%+v: %v, want %v", c.l, got, c.want)
+		}
+	}
+}
+
+func staleUploads(t *testing.T, s Store) {
+	ctx, ada, bob := t.Context(), uuid.NewV7(), uuid.NewV7()
+	c := channel(t, s, chat.KindPublic, "general", ada, 1)
+	plain := func(name string) chat.Attachment { return upload(t, s, c.ID, ada, name, "text/plain", 1, 2) }
+	stale, kept, released, attached := plain("a"), plain("b"), plain("c"), plain("d")
+	fresh := upload(t, s, c.ID, ada, "e", "text/plain", 1, 20)
+	attach(t, s, attached, post(t, s, c.ID, ada, uuid.UUID{}, 3).ID)
+	for _, id := range []uuid.UUID{kept.ID, released.ID} {
+		if err := s.KeepUpload(ctx, id, at(30)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.KeepUpload(ctx, attached.ID, at(30)); !errors.Is(err, chat.ErrNotFound) {
+		t.Errorf("an attached upload kept: %v", err)
+	}
+	if err := s.ReleaseUpload(ctx, kept.ID, bob); err != nil {
+		t.Errorf("another's upload released: %v", err)
+	}
+	if err := s.ReleaseUpload(ctx, released.ID, ada); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.MarkStaleUploadsDeleted(ctx, at(10), at(11)); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		a       chat.Attachment
+		deleted bool
+	}{{stale, true}, {kept, false}, {released, true}, {attached, false}, {fresh, false}} {
+		got := must(s.AttachmentByID(ctx, c.a.ID))(t)
+		if (got.DeletedAt != nil) != c.deleted || c.deleted && !got.DeletedAt.Equal(at(11)) {
+			t.Errorf("%s: deleted at %v, want deleted %v", c.a.Name, got.DeletedAt, c.deleted)
+		}
+	}
+	if got := must(s.AttachmentByID(ctx, kept.ID))(t); got.KeptUntil == nil || !got.KeptUntil.Equal(at(30)) {
+		t.Errorf("kept until: %v", got.KeptUntil)
+	}
+}
+
+func purgeQueue(t *testing.T, s Store) {
+	ctx, ada := t.Context(), uuid.NewV7()
+	c := channel(t, s, chat.KindPublic, "general", ada, 1)
+	plain := func(name string) chat.Attachment { return upload(t, s, c.ID, ada, name, "text/plain", 1, 2) }
+	first, second, live := plain("a"), plain("b"), plain("c")
+	for i, a := range []chat.Attachment{second, first} {
+		if err := s.MarkAttachmentDeleted(ctx, a.ID, at(3+i)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := attachmentIDs(must(s.DeletedAttachments(ctx, 10))(t)); !slices.Equal(got, []uuid.UUID{second.ID, first.ID}) {
+		t.Errorf("the purge queue: %v", got)
+	}
+	if err := s.RequeueDeletedAttachment(ctx, second.ID, at(9)); err != nil {
+		t.Fatal(err)
+	}
+	if got := attachmentIDs(must(s.DeletedAttachments(ctx, 1))(t)); !slices.Equal(got, []uuid.UUID{first.ID}) {
+		t.Errorf("after requeueing the first one: %v", got)
+	}
+	if err := s.DeleteAttachment(ctx, live.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.AttachmentByID(ctx, live.ID); err != nil {
+		t.Errorf("a live file is not removed: %v", err)
+	}
+	if err := s.DeleteAttachment(ctx, first.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.AttachmentByID(ctx, first.ID); !errors.Is(err, chat.ErrNotFound) {
+		t.Errorf("a removed file: %v", err)
+	}
+}
+
+func attachmentIDs(as []chat.Attachment) []uuid.UUID {
+	out := make([]uuid.UUID, len(as))
+	for i, a := range as {
+		out[i] = a.ID
+	}
+	return out
+}

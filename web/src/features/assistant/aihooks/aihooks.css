@@ -1,0 +1,118 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+/* A browser call's steps: every URL and text in full, long ones wrapped. */
+.msg-answer-steps {
+  margin: 0;
+  padding-inline-start: var(--di-space-24);
+  overflow-wrap: anywhere;
+}
+
+/* A question the assistant asks: its words, apart from the app's. */
+.msg-answer-question {
+  margin: 0;
+  padding-inline-start: var(--di-space-16);
+  border-inline-start: 3px solid var(--di-border-strong);
+  white-space: pre-wrap;
+}
+
+/* A command or address the person confirms: in full, long ones wrapped. */
+.msg-answer-command,
+.msg-answer-url {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  font-family: var(--di-font-code);
+}
+
+/* What a writing call sets: each field under its name, every value in
+   full, never cut or scrolled out of sight (a long one lengthens the
+   confirmation), and each value isolated, so no text turns its
+   neighbours around. */
+.msg-answer-input {
+  display: grid;
+  gap: var(--di-gap-8);
+  margin: 0;
+}
+
+.msg-answer-input dt {
+  color: var(--di-text-muted);
+  font-size: var(--di-font-size-200);
+}
+
+.msg-answer-input dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.msg-answer-list,
+.msg-answer-edits {
+  display: grid;
+  gap: var(--di-gap-4);
+  margin: 0;
+  padding-inline-start: var(--di-gap-24);
+}
+
+.msg-answer-input dd,
+.msg-answer-input li,
+.msg-answer-input td {
+  unicode-bidi: isolate;
+}
+
+.msg-answer-text {
+  margin: var(--di-gap-4) 0;
+  padding: var(--di-gap-8);
+  unicode-bidi: isolate;
+  border: 1px solid var(--di-border);
+  border-radius: var(--di-radius-control);
+  background: var(--di-bg-subtle);
+  font-family: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.msg-answer-cells {
+  margin: var(--di-gap-4) 0;
+}
+
+.msg-answer-cells table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.msg-answer-cells td {
+  padding: var(--di-gap-4) var(--di-gap-8);
+  border: 1px solid var(--di-border);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}
+
+/* The guarded actions an organization's trust rule lifts, one under the
+   other without the browser's fieldset frame. */
+.hook-guards {
+  display: grid;
+  gap: var(--di-gap-8);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* The calls an always-allow rule let run, under the answer: small, with
+   the rule's Revoke beside each. */
+.msg-answer-receipts ul {
+  display: grid;
+  gap: var(--di-gap-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--di-font-size-200);
+  color: var(--di-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.msg-answer-receipts li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--di-gap-8);
+}

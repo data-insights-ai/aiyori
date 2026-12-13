@@ -1,0 +1,61 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: collector
+  labels:
+    app.kubernetes.io/name: collector
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: collector
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: collector
+        network.aiyori.io/egress: "true"
+        network.aiyori.io/monitor: "true"
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: collector
+          image: otel/opentelemetry-collector:0.165.0@sha256:34b24b740c3c88d3467740e8642a397c13898ef76d7295c5425164c482ed1b73
+          args: [--config=/etc/otelcol/config.yaml]
+          ports:
+            - { name: otlp, containerPort: 4317 }
+          env:
+            - { name: TRACING_UPSTREAM, valueFrom: { configMapKeyRef: { name: settings, key: TRACING_UPSTREAM } } }
+          volumeMounts:
+            - { name: config, mountPath: /etc/otelcol, readOnly: true }
+            - { name: certs-collector, mountPath: /run/certs, readOnly: true }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            privileged: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities: { drop: [ALL] }
+            seccompProfile: { type: RuntimeDefault }
+      volumes:
+        - name: config
+          configMap: { name: collector }
+        - name: certs-collector
+          secret: { secretName: certs-collector, defaultMode: 0440 }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: collector
+spec:
+  selector: { app.kubernetes.io/name: collector }
+  ports:
+    - { name: otlp, port: 4317, targetPort: otlp }

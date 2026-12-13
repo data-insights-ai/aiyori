@@ -1,0 +1,6 @@
+columns shares.deliveries: UPDATE (attempts, error, next_attempt_at, status, status_code, updated_at)
+columns shares.shares: UPDATE (account_id, code_hash, connected_at, expires_at, peer_name, peer_protocol_version, peer_share_id, peer_url, sealed_secret, state)
+schema shares: USAGE
+table shares.deliveries: DELETE, INSERT, SELECT
+table shares.receipts: DELETE, INSERT, SELECT
+table shares.shares: DELETE, INSERT, SELECT

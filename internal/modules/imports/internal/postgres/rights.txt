@@ -1,0 +1,8 @@
+columns imports.people: UPDATE (account_id, action, kept, match_account_id, match_by, suggested)
+columns imports.runs: UPDATE (archive_size, archived, bots, confirmed_bots, counts, created_by, failure, finished_at, jsonl_copied, jsonl_size, line_offset, lines_done, lines_total, state, team, teams, updated_at)
+schema imports: USAGE
+table imports.given: DELETE, INSERT, SELECT
+table imports.objects: DELETE, INSERT, SELECT
+table imports.people: DELETE, INSERT, SELECT
+table imports.problems: INSERT, SELECT
+table imports.runs: DELETE, INSERT, SELECT

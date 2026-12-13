@@ -1,0 +1,265 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package chat
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/identity"
+)
+
+// Whether the caller may add to a conversation (Postable): not to a direct
+// one whose other members are all deactivated, and in a channel only as
+// its posting mode lets them (mayAct, the one check of announcement
+// channels).
+
+// others are the members of a direct conversation besides userID; none
+// for a channel and for the notes to self.
+func others(c Channel, userID uuid.UUID) []uuid.UUID {
+	if c.Kind != KindDirect {
+		return nil
+	}
+	return slices.DeleteFunc(c.DirectMembers(), func(id uuid.UUID) bool { return id == userID })
+}
+
+// MarkDeactivated sets Deactivated on those of views that are direct
+// conversations whose every member besides userID is disabled or erased,
+// asking identity once. A group conversation with one enabled member
+// besides userID stays open, as in Mattermost and Slack.
+func (k Kernel) MarkDeactivated(ctx context.Context, userID uuid.UUID, views []ChannelView) error {
+	return k.s.markDeactivated(ctx, userID, views)
+}
+
+func (s *Service) markDeactivated(ctx context.Context, userID uuid.UUID, views []ChannelView) error {
+	var ids []uuid.UUID
+	for _, v := range views {
+		ids = append(ids, others(v.Channel, userID)...)
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	active, err := s.accounts.ActiveOf(ctx, ids)
+	if err != nil {
+		return fmt.Errorf("look up the members: %w", err)
+	}
+	for i, v := range views {
+		o := others(v.Channel, userID)
+		views[i].Deactivated = len(o) > 0 && !slices.ContainsFunc(o, func(id uuid.UUID) bool { return slices.Contains(active, id) })
+	}
+	return nil
+}
+
+// Postable is Writable for adding act to a conversation as the caller of a,
+// under its posting mode (mayAct):
+// a direct conversation whose every other member is disabled or erased
+// stays readable and takes nothing new (ErrDeactivated): no message,
+// reply, reaction, answer or file. Deleting what one wrote stays open, as in
+// Slack; editing it too, where the posting mode still lets one say it.
+func (k Kernel) Postable(ctx context.Context, a Access, act Act) error {
+	return k.s.postable(ctx, a, act)
+}
+
+func (s *Service) postable(ctx context.Context, a Access, act Act) error {
+	if err := Writable(a.Channel); err != nil {
+		return err
+	}
+	v := []ChannelView{{Channel: a.Channel}}
+	if err := s.markDeactivated(ctx, a.Caller.UserID, v); err != nil {
+		return err
+	}
+	if v[0].Deactivated {
+		return ErrDeactivated
+	}
+	return s.mayAct(ctx, a, act)
+}
+
+// PostingMode says who writes messages in a channel.
+type PostingMode string
+
+// The posting modes. In an announcement channel only its owners, admins
+// and posters write messages; its other members, the readers, react and
+// reply in threads as the channel's Posting allows.
+const (
+	PostingEveryone     PostingMode = "everyone"
+	PostingAnnouncement PostingMode = "announcement"
+)
+
+// Posting is a channel's posting mode and what its readers may do in an
+// announcement channel.
+type Posting struct {
+	Mode            PostingMode
+	ReaderReactions bool
+	ReaderReplies   bool
+}
+
+// DefaultPosting is a new channel's: everyone posts, and once it becomes
+// an announcement channel its readers react and reply in threads, as a
+// question about an announcement belongs under it.
+func DefaultPosting() Posting {
+	return Posting{Mode: PostingEveryone, ReaderReactions: true, ReaderReplies: true}
+}
+
+// Announcement reports whether only posters write messages here.
+func (p Posting) Announcement() bool { return p.Mode == PostingAnnouncement }
+
+// PosterKind is what a poster is: an account (a person, an assistant or a
+// service account) or a group of the groups module, whose people post.
+type PosterKind string
+
+// The kinds of posters.
+const (
+	PosterAccount PosterKind = "account"
+	PosterGroup   PosterKind = "group"
+)
+
+// Poster is one entry of a channel's poster list.
+type Poster struct {
+	Kind PosterKind
+	ID   uuid.UUID
+}
+
+// MaxPosters bounds a channel's poster list.
+const MaxPosters = 100
+
+// Act is what the caller adds to a channel, which its posting mode
+// decides (Kernel.Postable).
+type Act int
+
+// The acts.
+const (
+	// ActPost: a message in the channel, a reply also sent to it, a pin,
+	// an assistant's answer, typing in the channel.
+	ActPost Act = iota
+	// ActReply: a reply that stays in its thread, typing there.
+	ActReply
+	// ActReact: a reaction.
+	ActReact
+	// ActUpload: a file for a message to come, a post or a reply.
+	ActUpload
+	// ActAnswer: answering a message's buttons or form, which the message
+	// asked of its readers.
+	ActAnswer
+)
+
+// ActOf is the act of a new message: a post, or a reply that stays in
+// its thread.
+func ActOf(threadRootID uuid.UUID, alsoInChannel bool) Act {
+	if threadRootID == (uuid.UUID{}) || alsoInChannel {
+		return ActPost
+	}
+	return ActReply
+}
+
+// ErrNotPoster: the channel is an announcement channel and the caller is
+// none of its owners, admins and posters, and its readers may not do
+// this. It is an ErrForbidden.
+var ErrNotPoster = fmt.Errorf("%w: only the channel's posters write here; readers react and reply as the channel allows", ErrForbidden)
+
+// mayAct is the one check of a channel's posting mode: in an announcement
+// channel owners and admins do everything, so do its posters; a reader
+// reacts while ReaderReactions allows, replies in threads and uploads for
+// them while ReaderReplies does, and answers what a message asks of it.
+// An assistant is no reader: it writes only as a named poster.
+func (s *Service) mayAct(ctx context.Context, a Access, act Act) error {
+	p := a.Channel.Posting
+	if !p.Announcement() || act == ActAnswer || a.Owner() || a.Admin() {
+		return nil
+	}
+	kind, err := s.authorKind(ctx, a.Caller.UserID)
+	if err != nil {
+		return err
+	}
+	poster, err := s.poster(ctx, a.Channel.ID, a.Caller, kind)
+	switch {
+	case err != nil:
+		return err
+	case poster:
+		return nil
+	case kind == identity.KindAssistant:
+		return ErrNotPoster
+	case act == ActReact && p.ReaderReactions, (act == ActReply || act == ActUpload) && p.ReaderReplies:
+		return nil
+	}
+	return ErrNotPoster
+}
+
+// poster reports whether the caller of kind is on the channel's poster
+// list: named, or a person in a named group. A guest (ADR 0019) and an
+// assistant or service account post only when named themselves, never
+// through a group, as no group brings them into a channel either.
+func (s *Service) poster(ctx context.Context, channelID uuid.UUID, p identity.Principal, kind identity.Kind) (bool, error) {
+	posters, err := s.store.ChannelPosters(ctx, channelID)
+	if err != nil {
+		return false, err
+	}
+	var groups []uuid.UUID
+	for _, x := range posters {
+		switch {
+		case x.Kind == PosterAccount && x.ID == p.UserID:
+			return true, nil
+		case x.Kind == PosterGroup:
+			groups = append(groups, x.ID)
+		}
+	}
+	if len(groups) == 0 || kind != identity.KindPerson || p.Guest() {
+		return false, nil
+	}
+	members, err := s.workspace.groups.GroupMembers(ctx, groups)
+	if err != nil {
+		return false, fmt.Errorf("look up the posters' groups: %w", err)
+	}
+	for _, people := range members {
+		if slices.Contains(people, p.UserID) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// MayAct is nil when the caller of a may do act under the channel's
+// posting mode (mayAct); Postable checks it with the rest, a sealed
+// message and an edit check it alone.
+func (k Kernel) MayAct(ctx context.Context, a Access, act Act) error { return k.s.mayAct(ctx, a, act) }
+
+// AssistantPosts is nil when the assistant may write its answers in c:
+// any channel but an announcement one, where only as a named poster
+// (ErrNotPoster). It checks no caller: a wake and an asked assistant's
+// answer check it for the assistant before they open the answer.
+func (k Kernel) AssistantPosts(ctx context.Context, c Channel, assistantID uuid.UUID) error {
+	if !c.Posting.Announcement() {
+		return nil
+	}
+	poster, err := k.s.poster(ctx, c.ID, identity.Principal{UserID: assistantID}, identity.KindAssistant)
+	if err != nil || poster {
+		return err
+	}
+	return ErrNotPoster
+}
+
+// mayPost reports whether the caller may post messages in the channel of
+// a under its posting mode, for its view (ChannelView.MayPost).
+func (s *Service) mayPost(ctx context.Context, a Access) (bool, error) {
+	if !a.Joined() {
+		return false, nil
+	}
+	switch err := s.mayAct(ctx, a, ActPost); {
+	case err == nil:
+		return true, nil
+	case errors.Is(err, ErrNotPoster):
+		return false, nil
+	default:
+		return false, err
+	}
+}
+
+// Posters lists the poster list of a channel the caller may read.
+func (s *Service) Posters(ctx context.Context, channelID uuid.UUID) ([]Poster, error) {
+	if _, err := s.accessTo(ctx, channelID); err != nil {
+		return nil, err
+	}
+	return s.store.ChannelPosters(ctx, channelID)
+}

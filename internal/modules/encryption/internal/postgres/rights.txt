@@ -1,0 +1,16 @@
+columns encryption.devices: UPDATE (name, revocation, revoked_at)
+columns encryption.groups: UPDATE (epoch, generation, group_info, initial_group_info, started_at, started_by, updated_at)
+columns encryption.keys: UPDATE (generation, identity_key, recovery, recovery_updated_at, renewal, updated_at)
+columns encryption.passkeys: UPDATE (created_at, name, wrapped)
+schema encryption: USAGE
+table encryption.commits: DELETE, INSERT, SELECT
+table encryption.devices: INSERT, SELECT
+table encryption.entries: DELETE, INSERT, SELECT
+table encryption.groups: INSERT, SELECT
+table encryption.key_packages: DELETE, INSERT, SELECT
+table encryption.keys: DELETE, INSERT, SELECT
+table encryption.passkeys: DELETE, INSERT, SELECT
+table encryption.reports: DELETE, INSERT, SELECT
+table encryption.seats: DELETE, INSERT, SELECT
+table encryption.skipped: INSERT, SELECT
+table encryption.welcomes: DELETE, INSERT, SELECT

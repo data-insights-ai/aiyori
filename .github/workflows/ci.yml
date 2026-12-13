@@ -1,0 +1,227 @@
+# Lint, unit tests, generated code and licenses on every pull request, on
+# every push to main and on demand, through the same make targets used
+# locally (AGENTS.md), and the documentation site, which each instance
+# serves at /docs/ from its web image (deploy/web/Caddyfile). A push to
+# main also saves the build caches the pull requests start from.
+# Integration and stack tests run locally, batched, in the release gate
+# (dev/release.sh).
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # A pull request's runs share its ref's group, and a newer push cancels
+  # the older run. A push to main gets a group of its own commit, so its
+  # run neither waits for nor cancels another and every commit of main is
+  # checked to the end. A manual run waits for its ref's run before it.
+  group: ${{ github.workflow }}-${{ github.event_name == 'push' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  GOTOOLCHAIN: local
+
+jobs:
+  # Lint and tests run as two jobs side by side, so neither waits for the other.
+  go-lint:
+    name: Go lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # gitleaks scans the history; lint-commits and api-breaking read it from the last tag, which api-breaking refuses to miss
+
+      # The runner's preinstalled toolchains leave too little disk for the
+      # restored Go build cache and the build; drop the ones we never use.
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL && df -h /
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: go-cache
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+            ~/.cache/golangci-lint
+          key: go-lint-${{ hashFiles('go.mod', 'go.sum', 'tools/go.sum', 'tools/lint/go.sum') }}-${{ github.sha }}
+          restore-keys: go-lint-
+
+      - name: Lint
+        run: make lint-config lint-commits api-breaking go-lint deadcode k8s-lint actions-lint secrets go-vulns
+
+      # Only main saves, under a key of its commit, so the next run starts
+      # from the newest build and test results (an existing key is never
+      # overwritten); pull requests start from main's. GitHub evicts the
+      # oldest past the repository's limit. The release builds without one
+      # (release.yml).
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.ref == 'refs/heads/main' && steps.go-cache.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+            ~/.cache/golangci-lint
+          key: ${{ steps.go-cache.outputs.cache-primary-key }}
+
+  go-test:
+    name: Go tests, generated code, licenses
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The runner's preinstalled toolchains leave too little disk for the
+      # restored Go build cache and the build; drop the ones we never use.
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL && df -h /
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: go-cache
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-test-${{ hashFiles('go.mod', 'go.sum', 'tools/go.sum') }}-${{ github.sha }}
+          restore-keys: go-test-
+
+      # deploy/kubernetes renders its builds with the pinned kustomize; built
+      # here, so the tests do not pay for it.
+      - name: Kubernetes tools
+        run: go tool -modfile=tools/go.mod kustomize version
+
+      - name: Unit tests
+        # Its time limit only catches a hang (GO_HANG); the job has room for
+        # the build and that limit.
+        run: make test-go
+
+      - name: Generated code is up to date
+        # go generate writes web/public/llms.txt too (internal/modules/mcp).
+        run: make generate-go && git add -N internal web/public && git diff --exit-code -- '*.gen.go' 'internal/*/postgres/gen/' 'web/public/llms.txt'
+
+      - name: Licenses
+        run: make licenses-go
+
+      # Only main saves, as in Go lint.
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.ref == 'refs/heads/main' && steps.go-cache.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: ${{ steps.go-cache.outputs.cache-primary-key }}
+
+  web:
+    name: Web app types, lint, tests, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # The design system @data-insights-ai/ui comes from GitHub Packages.
+    permissions:
+      contents: read
+      packages: read
+    env:
+      NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Go reads pnpm audit's report (make web-vulns).
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+
+      - name: Install
+        run: corepack enable && make web-install
+
+      - name: Lint
+        run: make web-lint migrations-lint
+
+      - name: Known vulnerabilities
+        run: make web-vulns
+
+      - name: Unit tests
+        run: cd web && corepack pnpm test
+
+      - name: Generated types are up to date
+        run: cd web && corepack pnpm generate && git diff --exit-code -- src/api/schema.gen.ts
+
+      - name: Licenses
+        run: make licenses-web
+
+      - name: Build
+        run: make web-build
+
+  docs:
+    name: Documentation site
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The runner's preinstalled toolchains leave too little disk for the
+      # restored Go build cache and the build; drop the ones we never use.
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL && df -h /
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: go-cache
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-docs-${{ hashFiles('go.mod', 'go.sum') }}-${{ github.sha }}
+          restore-keys: go-docs-
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+
+      - name: Install
+        run: corepack enable && make docs-install && cd docs && corepack pnpm exec playwright install --with-deps chromium
+
+      - name: Build, links, navigation, CSP, axe
+        run: make docs
+
+      - name: Licenses
+        run: make licenses-docs
+
+      # Only main saves, as in Go lint.
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.ref == 'refs/heads/main' && steps.go-cache.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: ${{ steps.go-cache.outputs.cache-primary-key }}

@@ -1,0 +1,208 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+// Package wire is the delivery module's composition root
+// (docs/adr/0018-feature-modules.md): it reads web push's and mail's
+// settings, builds the service on its adapters, starts the digest's round
+// and returns what the module provides to the core: notify's Delivery
+// port and the events it hears. Only the module list in internal/app
+// imports it.
+package wire
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"net/url"
+	"time"
+
+	"github.com/bds421/rho-kit/core/v2/config"
+	"github.com/bds421/rho-kit/data/queue/riverqueue/v2/periodic"
+	"github.com/bds421/rho-kit/security/v2/netutil"
+
+	"github.com/data-insights-ai/aiyori/internal/api"
+	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/module"
+	"github.com/data-insights-ai/aiyori/internal/modules/delivery"
+	"github.com/data-insights-ai/aiyori/internal/modules/delivery/internal/accountmail"
+	"github.com/data-insights-ai/aiyori/internal/modules/delivery/internal/digest"
+	"github.com/data-insights-ai/aiyori/internal/modules/delivery/internal/directory"
+	"github.com/data-insights-ai/aiyori/internal/modules/delivery/internal/httpapi"
+	"github.com/data-insights-ai/aiyori/internal/modules/delivery/internal/jobs"
+	"github.com/data-insights-ai/aiyori/internal/modules/delivery/internal/postgres"
+	"github.com/data-insights-ai/aiyori/internal/modules/delivery/internal/push"
+	"github.com/data-insights-ai/aiyori/internal/modules/delivery/internal/smtp"
+	"github.com/data-insights-ai/aiyori/internal/modules/delivery/internal/webpush"
+)
+
+// Name is the module's name: its schema, fragment and settings' prefix.
+const Name = "delivery"
+
+// testPushLimiter is the api's keyed limiter of the test pushes each person
+// sends, configured in internal/app (5 a minute).
+const testPushLimiter = "test-pushes"
+
+// Outside calls of web push and mail (V2-3) leave through the egress
+// guard like the integrations' (docs/adr/0013-egress.md): a push service
+// is a public https host, reached by the egress package's web push client
+// with its limits (module.Core.Egress), the SMTP server a public
+// address. A mail has smtpTimeout.
+const (
+	smtpTimeout = 30 * time.Second
+	smtpDial    = 10 * time.Second
+	defaultSMTP = 465
+	digestRound = time.Minute
+)
+
+// Settings are web push and mail as the operator configured them; each
+// is off without its setting: push without VAPID_PRIVATE_KEY, mail
+// without SMTP_HOST.
+type Settings struct {
+	VAPIDKey     string
+	VAPIDSubject string
+	// Mailer is nil without SMTP_HOST.
+	Mailer *smtp.Mailer
+	// DigestEvery is how often the api looks for digests that are due
+	// (DELIVERY_DIGEST_INTERVAL).
+	DigestEvery time.Duration
+}
+
+// Module is web push and the email digest.
+func Module() module.Module {
+	return On(func(core module.Core) delivery.Store { return postgres.NewStore(core.Pool, core.Events) })
+}
+
+// On is the module on the store newStore builds; wiretest passes its
+// fake, Module the schema.
+func On(newStore func(module.Core) delivery.Store) module.Module {
+	return module.Module{
+		Name:   Name,
+		Schema: &module.Schema{Migrations: postgres.Migrations(), Rights: postgres.Rights()},
+		// A person sends at most 5 test pushes a minute: each is an urgent push
+		// to up to 10 browsers, which a push service may throttle the VAPID key for.
+		Limits: []module.Limit{{Name: testPushLimiter, Count: 5, Window: time.Minute}},
+		Configure: func(env *module.Env) module.Build {
+			s := ReadSettings(env)
+			return func(core module.Core) (module.Provides, error) { return build(core, s, newStore(core)) }
+		},
+	}
+}
+
+// ReadSettings reads the module's settings
+// (docs/reference/configuration.md): VAPID_*, SMTP_*,
+// MAIL_RECIPIENT_ALLOWLIST and DELIVERY_DIGEST_INTERVAL.
+func ReadSettings(env *module.Env) Settings {
+	s := Settings{
+		VAPIDKey: config.MustGetSecret("VAPID_PRIVATE_KEY", ""), VAPIDSubject: config.Get("VAPID_SUBJECT", ""),
+		DigestEvery: env.Duration("DELIVERY_DIGEST_INTERVAL", digestRound),
+	}
+	if host := config.Get("SMTP_HOST", ""); host != "" {
+		mailer, err := smtp.New(smtp.Config{
+			Host: host, Port: env.PositiveInt("SMTP_PORT", defaultSMTP), Mode: smtp.Mode(config.Get("SMTP_TLS", string(smtp.Implicit))),
+			Username: config.Get("SMTP_USERNAME", ""), Password: config.MustGetSecret("SMTP_PASSWORD", ""),
+			From: config.Get("SMTP_FROM", ""), Timeout: smtpTimeout, Allowlist: env.List("MAIL_RECIPIENT_ALLOWLIST"),
+		}, nil, netutil.EgressDialer(netutil.WithEgressDialTimeout(smtpDial)))
+		if err != nil {
+			env.Fail(err)
+		} else {
+			s.Mailer = mailer
+		}
+	}
+	return s
+}
+
+// hearNotices sends a person's notices when identity wrote one; they go
+// with retries, as River tries a heard job again.
+func hearNotices(mail *accountmail.Service) module.Hear {
+	return func(ctx context.Context, payload []byte) error {
+		ids, err := module.ParseEventIDs(payload)
+		if err != nil {
+			return err
+		}
+		return mail.SendNotices(ctx, ids.UserID)
+	}
+}
+
+// build signs pushes with the VAPID key, whose subject defaults to the
+// workspace's address, posts them through the api's egress client and
+// mails through the operator's server; it hears new notifications and
+// messages (with push) and identity's notices (with mail), and sends the
+// digests that are due every DigestEvery.
+func build(core module.Core, s Settings, store delivery.Store) (module.Provides, error) {
+	public := ""
+	if core.PublicURL != nil {
+		public = core.PublicURL.String()
+	}
+	ports := delivery.Ports{
+		Store: store, Notify: core.Notifications(), Messages: core.ChatParts.Messages, Presence: core.ChatParts.Presence,
+		Directory: directory.Directory{People: core.IdentityParts.People, Chats: chatsOf(core)}, PublicURL: public,
+		Logger: core.Logger,
+	}
+	limiter, err := core.LimiterOf(testPushLimiter)
+	if err != nil {
+		return module.Provides{}, err
+	}
+	if limiter != nil { // a nil module.Limiter would be a limiter that is set
+		ports.TestPushes = limiter
+	}
+	queue := &jobs.Queue{}
+	if s.VAPIDKey != "" {
+		if core.Egress == nil {
+			return module.Provides{}, errors.New("web push needs the role's egress client")
+		}
+		pusher, err := webpush.New([]byte(s.VAPIDKey), cmp.Or(s.VAPIDSubject, public))
+		if err != nil {
+			return module.Provides{}, err
+		}
+		ports.Push, ports.Later = pusher.Through(core.Egress.WebPush()), queue
+	}
+	if s.Mailer != nil { // a nil *smtp.Mailer would be a mailer that is set
+		ports.Mail = s.Mailer
+	}
+	service := delivery.NewService(ports)
+	pushes, digests := push.NewService(service), digest.NewService(service)
+	p := module.Provides{
+		API:      api.DeliveryPart{DeliveryOperations: httpapi.NewHandlers(pushes, digests, core.NotificationSettings)},
+		Status:   httpapi.Status,
+		Detail:   httpapi.Detail,
+		Personal: httpapi.Personal(service),
+		Ports:    module.Ports{Delivery: service},
+		Hears:    map[module.CoreEvent]module.Hear{},
+	}
+	if ports.Push != nil { // without a VAPID key nothing is pushed, so nothing needs a job
+		for event, hear := range pushes.Hears() {
+			p.Hears[module.CoreEvent(event)] = hear
+		}
+		p.Jobs = []module.Jobs{{
+			Queue: jobs.QueueName, MaxWorkers: 2, Use: queue.Use,
+			Register: func(r *periodic.Registry) { jobs.AddWorker(r, pushes.Delayed) },
+		}}
+	}
+	if ports.Mail != nil {
+		mail := accountmail.NewService(service, core.IdentityParts.Notices)
+		p.Ports.AccountMail = mail
+		p.Hears[module.CoreEvent(identity.NoticeCreated)] = hearNotices(mail)
+	}
+	if ports.Mail != nil && core.Background != nil {
+		core.Background("digest-sender", func(ctx context.Context) error { return digests.RunDigests(ctx, core.Logger, s.DigestEvery) })
+	}
+	return p, nil
+}
+
+// errNoMail refuses a mailed invitation on a server without mail.
+var errNoMail = errors.New("delivery: mailing the invitation needs SMTP_HOST")
+
+// MailFirstAdmin mails the first admin's invitation link to to through the
+// operator's mail server (SMTP_*), from the operator's command `aiyori
+// invite -once -mail`, for an instance whose link no one else may read
+// (ADR 0034).
+func MailFirstAdmin(ctx context.Context, public *url.URL, to, link string, until time.Time) error {
+	env := &module.Env{}
+	s := ReadSettings(env)
+	if err := env.Err(); err != nil {
+		return err
+	}
+	if s.Mailer == nil {
+		return errNoMail
+	}
+	return accountmail.FirstAdmin(ctx, s.Mailer, public.Host, to, link, until)
+}

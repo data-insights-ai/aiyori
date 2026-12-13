@@ -1,0 +1,4 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+.home-screen-help p {
+  margin-block: 0 var(--di-space-8);
+}

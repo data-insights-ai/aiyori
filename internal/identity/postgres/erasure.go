@@ -1,0 +1,48 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package postgres
+
+import (
+	"context"
+	"time"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/identity/postgres/gen"
+	"github.com/data-insights-ai/aiyori/internal/identity/records"
+)
+
+// The store implements the records' port.
+var _ records.Store = (*Store)(nil)
+
+// EraseUser implements identity.Store. The caller runs it in a
+// transaction (InTx), so the account ends at once or not at all.
+func (s *Store) EraseUser(ctx context.Context, id uuid.UUID, at time.Time) ([]uuid.UUID, error) {
+	q := s.q(ctx)
+	// The invitations first: they are found by the address the tombstone drops.
+	for _, del := range []func(context.Context, uuid.UUID) error{
+		q.DeleteInvitesTo, q.DeletePasskeysOf, q.DeleteSessionsOf, q.DeleteAPIKeysOf, q.DeleteProfileOf, q.DeletePreferencesOf,
+		q.DeleteSignOnLinksOf, q.DeleteEmergencyAccountOf, q.DeleteManagedAccount, q.DeleteAccountNoticesOf,
+	} {
+		if err := del(ctx, id); err != nil {
+			return nil, err
+		}
+	}
+	released, err := s.q(ctx).ReleaseOwnedAccounts(ctx, gen.ReleaseOwnedAccountsParams{At: at, OwnerID: &id})
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.q(ctx).TombstoneUser(ctx, gen.TombstoneUserParams{At: at, ID: id})
+	return released, one(rows, err, identity.ErrNotFound)
+}
+
+// Erased implements identity.Store.
+func (s *Store) Erased(ctx context.Context, id uuid.UUID) (bool, error) {
+	erased, err := s.q(ctx).Erased(ctx, id)
+	return erased, notFound(err)
+}
+
+// ErasedIDs implements identity.Store.
+func (s *Store) ErasedIDs(ctx context.Context) ([]uuid.UUID, error) {
+	return s.q(ctx).ErasedUserIDs(ctx)
+}

@@ -1,0 +1,201 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package wake
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/identity"
+)
+
+// Request opens the answer of a wake: its reply's id, the assistant,
+// the person it is for, and where it answers. Asked is how the run that
+// set it was asked (a mention or a direct conversation), which keeps its
+// scopes and its payer; a task is the person's own (AskedByDirect); an
+// event rule's run is AskedByEventRule, paid by the channel side.
+// MessageID is the message an event rule matched, zero for any other.
+type Request struct {
+	ReplyID      uuid.UUID
+	AssistantID  uuid.UUID
+	For          uuid.UUID
+	ChannelID    uuid.UUID
+	ThreadRootID uuid.UUID
+	MessageID    uuid.UUID
+	// KeyID is the API key the person asked with, which the run keeps
+	// (chat.AnswerJob.KeyID); zero for a browser session.
+	KeyID uuid.UUID
+	Asked chat.Asking
+	Wake  chat.Wake
+}
+
+// WakeAssistant opens a queued answer of an assistant where r says and
+// enqueues its job, in one transaction, without a message that asked: a
+// follow-up the assistant set, a person's task, an event rule, or a
+// meeting's transcript to summarize. It is no request of a person: the
+// schedule module's scheduler, the event rules or the integrations
+// module's import call it. It checks no membership and no account: the
+// answerer finds that the assistant was disabled or may no longer write
+// there and closes the answer with that problem, so the thread says why
+// the follow-up failed. A reply id that is already this assistant's
+// message was opened by an earlier attempt, and nothing more happens; so
+// does an event rule's run on a message the assistant answers already
+// (its mention, or another rule): a message asks each assistant once. No
+// person asked an event rule's run, so the assistant itself is its
+// requester and nobody but the thread hears of it. ErrNotFound for a
+// channel or a thread that is gone, ErrArchived for an archived channel,
+// ErrNotPoster for an announcement channel the assistant is no poster of
+// (no answer opens that it could not write).
+func (s *Service) WakeAssistant(ctx context.Context, r Request) error {
+	if err := r.check(); err != nil {
+		return err
+	}
+	c, err := s.store.ChannelByID(ctx, r.ChannelID)
+	if err != nil {
+		return err
+	}
+	if c.Archived() {
+		return chat.ErrArchived
+	}
+	if err := s.k.AssistantPosts(ctx, c, r.AssistantID); err != nil {
+		return err
+	}
+	if r.ThreadRootID != (uuid.UUID{}) {
+		root, err := s.store.MessageByID(ctx, r.ThreadRootID)
+		if err != nil || root.ChannelID != c.ID || root.Deleted() {
+			return chat.ErrNotFound
+		}
+	}
+	err = s.k.InTx(ctx, func(ctx context.Context, tx chat.Store, events *chat.Events) error {
+		if m, err := tx.MessageByID(ctx, r.ReplyID); err == nil {
+			if m.AuthorID != r.AssistantID {
+				return chat.ErrIDTaken
+			}
+			return nil
+		} else if !errors.Is(err, chat.ErrNotFound) {
+			return err
+		}
+		return Open(ctx, tx, events, c, r, s.k.Now())
+	})
+	if errors.Is(err, chat.ErrAnsweredOnce) && r.Asked == chat.AskedByEventRule {
+		return nil
+	}
+	return err
+}
+
+// check refuses a request whose asking does not fit its wake: a
+// follow-up or a task as a mention or in a direct conversation, an event
+// rule as itself.
+func (r Request) check() error {
+	rule := r.Wake.Kind == chat.WakeEventRule
+	switch {
+	case rule != (r.Asked == chat.AskedByEventRule):
+		return fmt.Errorf("%w: an event rule's wake is asked as one, and only it", chat.ErrInvalidInput)
+	case !rule && r.Asked != chat.AskedByMention && r.Asked != chat.AskedByDirect:
+		return fmt.Errorf("%w: a wake is asked as a mention or in a direct conversation", chat.ErrInvalidInput)
+	case !rule && r.MessageID != (uuid.UUID{}):
+		return fmt.Errorf("%w: only an event rule's wake names a message", chat.ErrInvalidInput)
+	}
+	return nil
+}
+
+// Open inserts the queued reply of r in c and enqueues its job.
+func Open(ctx context.Context, tx chat.Store, events *chat.Events, c chat.Channel, r Request, at time.Time) error {
+	requested, key, answer := r.For, r.KeyID, chat.Answer{State: chat.AnswerQueued, For: r.For}
+	if r.Asked == chat.AskedByEventRule {
+		requested, key, answer = r.AssistantID, uuid.UUID{}, chat.Answer{State: chat.AnswerQueued, To: r.MessageID, EventRule: r.Wake.ItemID}
+	}
+	reply := chat.Message{
+		ID: r.ReplyID, ChannelID: c.ID, AuthorID: r.AssistantID, CreatedAt: at,
+		ThreadRootID: r.ThreadRootID, Answer: answer,
+	}
+	if err := tx.InsertMessage(ctx, reply); err != nil {
+		return err
+	}
+	events.Add(chat.MessageEvent(chat.MessagePosted, reply))
+	wake, err := wakeDepth(ctx, tx, r)
+	if err != nil {
+		return err
+	}
+	job := chat.AnswerJob{
+		ReplyID: reply.ID, MessageID: r.MessageID, ChannelID: c.ID, ThreadRootID: r.ThreadRootID,
+		AssistantID: r.AssistantID, RequestedBy: requested, KeyID: key, Asked: r.Asked, Wake: &wake, AgentDepth: wake.AgentDepth,
+	}
+	if err := tx.EnqueueAnswer(ctx, job); err != nil {
+		return fmt.Errorf("enqueue answer: %w", err)
+	}
+	return nil
+}
+
+// OpenTaskAnswer opens, as the calling assistant, an answer that shows a
+// long job of a connector (an MCP task) in the thread of threadRootID,
+// or in the conversation when it is zero: its progress is written into
+// it and its result closes it. No job answers it; the assistant module
+// follows the task. The assistant must be a member of a writable
+// channel, as for any answer it writes, and runID its own open answer
+// there, which started the job: an answer held for its person opens none
+// (chat.ErrAnswerHeld), as everyone would read the job's result.
+func (s *Service) OpenTaskAnswer(ctx context.Context, runID, channelID, threadRootID, forID uuid.UUID) (chat.MessageView, error) {
+	a, err := s.k.AccessTo(ctx, channelID)
+	if err != nil {
+		return chat.MessageView{}, err
+	}
+	if !a.Joined() {
+		return chat.MessageView{}, chat.ErrForbidden
+	}
+	if err := s.k.Postable(ctx, a, chat.ActPost); err != nil {
+		return chat.MessageView{}, err
+	}
+	run, err := s.store.MessageByID(ctx, runID)
+	if err != nil || run.ChannelID != channelID {
+		return chat.MessageView{}, chat.ErrNotFound
+	}
+	if err := run.ShowsMore(a.Caller.UserID); err != nil {
+		return chat.MessageView{}, err
+	}
+	if threadRootID != (uuid.UUID{}) {
+		root, err := s.store.MessageByID(ctx, threadRootID)
+		if err != nil || root.ChannelID != channelID || root.Deleted() {
+			return chat.MessageView{}, chat.ErrNotFound
+		}
+	}
+	reply := chat.Message{
+		ID: uuid.NewV7(), ChannelID: channelID, AuthorID: a.Caller.UserID, CreatedAt: s.k.Now(),
+		ThreadRootID: threadRootID, Answer: chat.Answer{State: chat.AnswerWriting, For: forID},
+	}
+	err = s.k.InTx(ctx, func(ctx context.Context, tx chat.Store, events *chat.Events) error {
+		if err := tx.InsertMessage(ctx, reply); err != nil {
+			return err
+		}
+		events.Add(chat.MessageEvent(chat.MessagePosted, reply))
+		return nil
+	})
+	if err != nil {
+		return chat.MessageView{}, err
+	}
+	return chat.MessageView{Message: reply, AuthorKind: identity.KindAssistant}, nil
+}
+
+// wakeDepth is r's wake at its place in a chain of agents: the depth of
+// the run that set it, or of the message an event rule acted on, if that
+// is deeper, so a rule that fires on an outside agent's message hands no
+// more to other agents than the chain allows.
+func wakeDepth(ctx context.Context, tx chat.Store, r Request) (chat.Wake, error) {
+	wake := r.Wake
+	if r.MessageID == (uuid.UUID{}) {
+		return wake, nil
+	}
+	m, err := tx.MessageByID(ctx, r.MessageID)
+	switch {
+	case errors.Is(err, chat.ErrNotFound):
+		return wake, nil
+	case err != nil:
+		return wake, err
+	}
+	wake.AgentDepth = max(wake.AgentDepth, m.AgentDepth)
+	return wake, nil
+}

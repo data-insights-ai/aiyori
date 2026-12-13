@@ -1,0 +1,238 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package compose_test
+
+import (
+	"net"
+	"os"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+
+	"go.yaml.in/yaml/v3"
+)
+
+type tlsClient struct {
+	CAFile     string `yaml:"ca_file"`
+	CertFile   string `yaml:"cert_file"`
+	KeyFile    string `yaml:"key_file"`
+	ServerName string `yaml:"server_name"`
+	Insecure   bool   `yaml:"insecure_skip_verify"`
+}
+
+type scrapeConfig struct {
+	JobName       string    `yaml:"job_name"`
+	Scheme        string    `yaml:"scheme"`
+	TLSConfig     tlsClient `yaml:"tls_config"`
+	StaticConfigs []struct {
+		Targets []string `yaml:"targets"`
+	} `yaml:"static_configs"`
+}
+
+// monitored are the jobs Prometheus scrapes: the roles and the exporters of
+// PostgreSQL, Redis, the host and the public certificate.
+var monitored = []string{"api", "blackbox-exporter", "node-exporter", "postgres-exporter", "redis-exporter", "work"}
+
+// Prometheus reads metrics and hands alerts to Alertmanager only over
+// mutual TLS: it verifies each target against the internal CA under the
+// target's own name and presents the monitor workload's certificate
+// (ADR 0004).
+func TestPrometheusScrapesOnlyOverMutualTLS(t *testing.T) {
+	raw, err := os.ReadFile("prometheus/prometheus.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var config struct {
+		ScrapeConfigs []scrapeConfig `yaml:"scrape_configs"`
+		Alerting      struct {
+			Alertmanagers []scrapeConfig `yaml:"alertmanagers"`
+		} `yaml:"alerting"`
+	}
+	if err := yaml.Unmarshal(raw, &config); err != nil {
+		t.Fatal(err)
+	}
+	var jobs []string
+	for _, s := range slices.Concat(config.ScrapeConfigs, config.Alerting.Alertmanagers) {
+		jobs = append(jobs, s.JobName)
+		checkMutualTLS(t, s)
+	}
+	if want := append([]string{""}, monitored...); !slices.Equal(slices.Sorted(slices.Values(jobs)), want) {
+		t.Errorf("Prometheus scrapes %v, want %v and one Alertmanager", jobs, monitored)
+	}
+}
+
+func checkMutualTLS(t *testing.T, s scrapeConfig) {
+	t.Helper()
+	tls := s.TLSConfig
+	if s.Scheme != "https" || tls.Insecure || tls.CAFile != "/run/certs/ca.crt" ||
+		tls.CertFile != "/run/certs/tls.crt" || tls.KeyFile != "/run/certs/tls.key" {
+		t.Errorf("%s: not mutual TLS with the monitor certificate: %+v", s.JobName, s)
+	}
+	for _, static := range s.StaticConfigs {
+		for _, target := range static.Targets {
+			if host, _, _ := net.SplitHostPort(target); host != tls.ServerName {
+				t.Errorf("%s: target %s is verified as %q", s.JobName, target, tls.ServerName)
+			}
+		}
+	}
+}
+
+// Every listener Prometheus calls but the roles' requires a client
+// certificate of the internal CA and admits only Prometheus's
+// (prometheus/web.yml): those services share networks with workloads
+// that hold certificates of the same CA. Redis's exporter reads no such
+// file; TestOnlyPrometheusReachesRedisExporter keeps it apart.
+func TestMonitoringListenersAdmitOnlyPrometheus(t *testing.T) {
+	raw, err := os.ReadFile("prometheus/web.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var web struct {
+		TLS struct {
+			ClientCA    string   `yaml:"client_ca_file"`
+			ClientAuth  string   `yaml:"client_auth_type"`
+			AllowedSANs []string `yaml:"client_allowed_sans"`
+			MinVersion  string   `yaml:"min_version"`
+		} `yaml:"tls_server_config"`
+	}
+	if err := yaml.Unmarshal(raw, &web); err != nil {
+		t.Fatal(err)
+	}
+	if c := web.TLS; c.ClientCA != "/run/certs/ca.crt" || c.ClientAuth != "RequireAndVerifyClientCert" ||
+		!slices.Equal(c.AllowedSANs, []string{"spiffe://aiyori/monitor"}) || c.MinVersion != "TLS13" {
+		t.Errorf("web.yml: %+v, want TLS 1.3 admitting only the monitor certificate", c)
+	}
+	services := load(t).Services
+	for _, name := range []string{"alertmanager", "postgres-exporter", "node-exporter", "blackbox-exporter"} {
+		s := services[name]
+		mounted := slices.ContainsFunc(s.Volumes, func(v string) bool { return strings.HasPrefix(v, "./prometheus/web.yml:") })
+		if !mounted || !slices.Contains(s.Volumes, "certs-"+name+":/run/certs:ro") {
+			t.Errorf("%s: mounts %v, want web.yml and its own certificate", name, s.Volumes)
+		}
+	}
+}
+
+// Every alert names the section of deploy/OPERATIONS.md that says what to
+// do, by the anchor GitHub and the handbook give its heading.
+func TestEveryAlertLinksItsRunbook(t *testing.T) {
+	raw, err := os.ReadFile("prometheus/rules.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rules struct {
+		Groups []struct {
+			Rules []struct {
+				Alert       string            `yaml:"alert"`
+				Annotations map[string]string `yaml:"annotations"`
+			} `yaml:"rules"`
+		} `yaml:"groups"`
+	}
+	if err := yaml.Unmarshal(raw, &rules); err != nil {
+		t.Fatal(err)
+	}
+	anchors := operationsAnchors(t)
+	const base = "https://github.com/data-insights-ai/aiyori/blob/main/deploy/OPERATIONS.md#"
+	for _, g := range rules.Groups {
+		for _, r := range g.Rules {
+			anchor, ok := strings.CutPrefix(r.Annotations["runbook_url"], base)
+			if !ok || !anchors[anchor] {
+				t.Errorf("%s: runbook_url %q is no section of deploy/OPERATIONS.md", r.Alert, r.Annotations["runbook_url"])
+			}
+		}
+	}
+}
+
+// operationsAnchors are the anchors of the headings of
+// deploy/OPERATIONS.md: lower case, without punctuation, spaces as dashes.
+func operationsAnchors(t *testing.T) map[string]bool {
+	t.Helper()
+	raw, err := os.ReadFile("../OPERATIONS.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	punctuation := regexp.MustCompile(`[^a-z0-9 -]`)
+	anchors := map[string]bool{}
+	fenced := false
+	for line := range strings.Lines(string(raw)) {
+		if strings.HasPrefix(line, "```") {
+			fenced = !fenced
+		}
+		if heading, ok := strings.CutPrefix(strings.TrimLeft(line, "#"), " "); ok && !fenced && strings.HasPrefix(line, "#") {
+			slug := punctuation.ReplaceAllString(strings.ToLower(strings.TrimSpace(heading)), "")
+			anchors[strings.ReplaceAll(slug, " ", "-")] = true
+		}
+	}
+	return anchors
+}
+
+// An internal port that leaves loopback serves mutual TLS and sits on the
+// monitor network, so Prometheus reaches it. It listens on the service's
+// other networks too; there its TLS admits only the monitor certificate
+// and the service's own (internal/app/internaltls.go), so web or migrate
+// with a valid certificate of the same CA is refused.
+func TestOnlyMonitoredServicesOpenTheirInternalPort(t *testing.T) {
+	for name, s := range load(t).Services {
+		host, open := s.Environment["INTERNAL_HOST"].(string)
+		if !open || host == "" || strings.HasPrefix(host, "127.") {
+			continue
+		}
+		if _, ok := s.Environment["TLS_CERT"].(string); !ok {
+			t.Errorf("%s: internal port on %s without TLS", name, host)
+		}
+		if !slices.Contains(networkNames(t, s.Networks), "monitor") {
+			t.Errorf("%s: internal port on %s but not on the monitor network", name, host)
+		}
+	}
+}
+
+// The collector receives traces only over mutual TLS: it serves its own
+// certificate, requires a client certificate of the internal CA, reloads
+// both, and forwards over verified TLS (ADR 0004).
+func TestCollectorReceivesOnlyOverMutualTLS(t *testing.T) {
+	raw, err := os.ReadFile("collector/collector.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	type tlsSettings struct {
+		CertFile     string `yaml:"cert_file"`
+		KeyFile      string `yaml:"key_file"`
+		ClientCAFile string `yaml:"client_ca_file"`
+		ClientCARe   bool   `yaml:"client_ca_file_reload"`
+		Reload       string `yaml:"reload_interval"`
+		MinVersion   string `yaml:"min_version"`
+		Insecure     bool   `yaml:"insecure"`
+		SkipVerify   bool   `yaml:"insecure_skip_verify"`
+	}
+	var config struct {
+		Receivers map[string]struct {
+			Protocols map[string]struct {
+				TLS *tlsSettings `yaml:"tls"`
+			} `yaml:"protocols"`
+		} `yaml:"receivers"`
+		Exporters map[string]struct {
+			TLS *tlsSettings `yaml:"tls"`
+		} `yaml:"exporters"`
+	}
+	if err := yaml.Unmarshal(raw, &config); err != nil {
+		t.Fatal(err)
+	}
+	want := tlsSettings{CertFile: "/run/certs/tls.crt", KeyFile: "/run/certs/tls.key", ClientCAFile: "/run/certs/ca.crt",
+		ClientCARe: true, Reload: "1m", MinVersion: "1.3"}
+	for name, r := range config.Receivers {
+		for protocol, p := range r.Protocols {
+			if p.TLS == nil || *p.TLS != want {
+				t.Errorf("receiver %s/%s: TLS %+v, want %+v", name, protocol, p.TLS, want)
+			}
+		}
+	}
+	for name, e := range config.Exporters {
+		if e.TLS == nil || e.TLS.Insecure || e.TLS.SkipVerify {
+			t.Errorf("exporter %s does not verify its upstream", name)
+		}
+	}
+	collector := load(t).Services["collector"]
+	if !slices.Contains(collector.Volumes, "certs-collector:/run/certs:ro") {
+		t.Errorf("collector mounts %v, want its own certificate", collector.Volumes)
+	}
+}

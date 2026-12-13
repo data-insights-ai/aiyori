@@ -1,0 +1,150 @@
+# One instance on a shared platform (ADR 0034), for overlays/instance and
+# the platform's copies of it. Its overlay names the instance in the
+# ConfigMap instance (local, not applied): every name below that is the
+# instance's comes from there.
+# - backup, restore-check, restore and first-admin (jobs.yaml), which
+#   deploy.sh runs in its sequence;
+# - its database on the shared cluster: each connection string names the
+#   instance's database and login and trusts the cluster's CA (the
+#   ConfigMap db-ca, the platform's); each workload logs in with a
+#   certificate of the platform's issuer (dbcerts.yaml), never one of the
+#   instance's own CA, which the cluster does not trust;
+# - its keys from its own SecretStore aiyori, the Redis ACL made from
+#   them (externalsecrets.yaml);
+# - its sandbox namespaces, aiyori-sandbox* renamed to <namespace>-sandbox*.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - jobs.yaml
+  - dbcerts.yaml
+  - externalsecrets.yaml
+  - constants.yaml
+  - monitoring.yaml
+patches:
+  - patch: |-
+      - { op: replace, path: /spec/secretStoreRef/kind, value: SecretStore }
+    target: { kind: ExternalSecret }
+  # The cluster's CA, for every workload that connects.
+  - patch: |-
+      - { op: add, path: /spec/template/spec/volumes/-, value: { name: db-ca, configMap: { name: db-ca } } }
+      - { op: add, path: /spec/template/spec/containers/0/volumeMounts/-, value: { name: db-ca, mountPath: /run/db-ca, readOnly: true } }
+    target: { kind: Deployment, name: "^(api|work)$" }
+  - patch: |-
+      - { op: add, path: /spec/template/spec/volumes/-, value: { name: db-ca, configMap: { name: db-ca } } }
+      - { op: add, path: /spec/template/spec/containers/0/volumeMounts/-, value: { name: db-ca, mountPath: /run/db-ca, readOnly: true } }
+    target: { kind: Job, name: "^(migrate|rekey|audit-verify)$" }
+  # The database certificate of each login: the app's roles present it in
+  # place of their workload certificate (DATABASE_TLS_*), the others name
+  # it in their connection string (below).
+  - patch: |-
+      - { op: add, path: /spec/template/spec/volumes/-, value: { name: db-certs, secret: { secretName: db-certs-api, defaultMode: 0440 } } }
+      - { op: add, path: /spec/template/spec/containers/0/volumeMounts/-, value: { name: db-certs, mountPath: /run/db-certs, readOnly: true } }
+      - { op: add, path: /spec/template/spec/containers/0/env/-, value: { name: DATABASE_TLS_CERT, value: /run/db-certs/tls.crt } }
+      - { op: add, path: /spec/template/spec/containers/0/env/-, value: { name: DATABASE_TLS_KEY, value: /run/db-certs/tls.key } }
+    target: { name: "^(api|rekey|audit-verify)$", kind: "^(Deployment|Job)$" }
+  - patch: |-
+      - { op: add, path: /spec/template/spec/volumes/-, value: { name: db-certs, secret: { secretName: db-certs-work, defaultMode: 0440 } } }
+      - { op: add, path: /spec/template/spec/containers/0/volumeMounts/-, value: { name: db-certs, mountPath: /run/db-certs, readOnly: true } }
+      - { op: add, path: /spec/template/spec/containers/0/env/-, value: { name: DATABASE_TLS_CERT, value: /run/db-certs/tls.crt } }
+      - { op: add, path: /spec/template/spec/containers/0/env/-, value: { name: DATABASE_TLS_KEY, value: /run/db-certs/tls.key } }
+    target: { kind: Deployment, name: work }
+  - patch: |-
+      - { op: add, path: /spec/template/spec/volumes/-, value: { name: db-certs, secret: { secretName: db-certs-migrate, defaultMode: 0440 } } }
+      - { op: add, path: /spec/template/spec/containers/0/volumeMounts/-, value: { name: db-certs, mountPath: /run/db-certs, readOnly: true } }
+    target: { kind: Job, name: migrate }
+  # The platform's monitoring in place of the instance's own (monitoring.yaml).
+  - path: unmonitored.yaml
+  - patch: |-
+      - { op: add, path: /spec/template/spec/volumes/-, value: { name: monitoring-ca, configMap: { name: monitoring-ca } } }
+      - { op: add, path: /spec/template/spec/containers/0/volumeMounts/-, value: { name: monitoring-ca, mountPath: /run/monitoring-ca, readOnly: true } }
+      - { op: add, path: /spec/template/spec/containers/0/env/-, value: { name: MONITOR_CA_CERT, value: /run/monitoring-ca/ca.crt } }
+    target: { kind: Deployment, name: "^(api|work)$" }
+  - patch: |-
+      - { op: add, path: /spec/template/spec/volumes/-, value: { name: monitoring-ca, configMap: { name: monitoring-ca } } }
+      - { op: add, path: /spec/template/spec/containers/0/volumeMounts/-, value: { name: monitoring-ca, mountPath: /run/monitoring-ca, readOnly: true } }
+      - { op: test, path: /spec/template/spec/containers/0/args/3, value: --tls-server-ca-cert-file=/run/certs/ca.crt }
+      - { op: replace, path: /spec/template/spec/containers/0/args/3, value: --tls-server-ca-cert-file=/run/monitoring-ca/ca.crt }
+    target: { kind: Deployment, name: redis-exporter }
+replacements:
+  # Connection strings: host=postgres dbname=… user=… sslmode=… sslrootcert=…
+  - source: { kind: ConfigMap, name: instance-constants, fieldPath: data.sslrootcert }
+    targets:
+      - select: { kind: Deployment, name: "^(api|work)$" }
+        fieldPaths:
+          - spec.template.spec.containers.0.env.[name=DATABASE_URL].value
+        options: { delimiter: " ", index: 4 }
+      - select: { kind: Job, name: "^(migrate|rekey|audit-verify|first-admin|backup)$" }
+        fieldPaths:
+          - spec.template.spec.containers.0.env.[name=DATABASE_URL].value
+        options: { delimiter: " ", index: 4 }
+      - select: { kind: Job, name: restore }
+        fieldPaths:
+          - spec.template.spec.containers.0.env.[name=DATABASE_URL].value
+        options: { delimiter: " ", index: 4 }
+  # … sslcert=… sslkey=…, where the connection string names the certificate.
+  - source: { kind: ConfigMap, name: instance-constants, fieldPath: data.sslcert }
+    targets:
+      - select: { kind: Job, name: migrate }
+        fieldPaths:
+          - spec.template.spec.containers.0.env.[name=DATABASE_URL].value
+        options: { delimiter: " ", index: 5 }
+  - source: { kind: ConfigMap, name: instance-constants, fieldPath: data.sslkey }
+    targets:
+      - select: { kind: Job, name: migrate }
+        fieldPaths:
+          - spec.template.spec.containers.0.env.[name=DATABASE_URL].value
+        options: { delimiter: " ", index: 6 }
+  - source: { kind: ConfigMap, name: instance, fieldPath: data.dbname }
+    targets:
+      - select: { kind: Deployment, name: "^(api|work)$" }
+        fieldPaths:
+          - spec.template.spec.containers.0.env.[name=DATABASE_URL].value
+        options: { delimiter: " ", index: 1 }
+      - select: { kind: Job, name: "^(migrate|rekey|audit-verify|first-admin|backup|restore)$" }
+        fieldPaths:
+          - spec.template.spec.containers.0.env.[name=DATABASE_URL].value
+        options: { delimiter: " ", index: 1 }
+  - source: { kind: ConfigMap, name: instance, fieldPath: data.user-app }
+    targets:
+      - select: { kind: Deployment, name: api }
+        fieldPaths:
+          - spec.template.spec.containers.0.env.[name=DATABASE_URL].value
+        options: { delimiter: " ", index: 2 }
+      - select: { kind: Job, name: "^(rekey|audit-verify|first-admin)$" }
+        fieldPaths:
+          - spec.template.spec.containers.0.env.[name=DATABASE_URL].value
+        options: { delimiter: " ", index: 2 }
+  - source: { kind: ConfigMap, name: instance, fieldPath: data.user-work }
+    targets:
+      - select: { kind: Deployment, name: work }
+        fieldPaths:
+          - spec.template.spec.containers.0.env.[name=DATABASE_URL].value
+        options: { delimiter: " ", index: 2 }
+  - source: { kind: ConfigMap, name: instance, fieldPath: data.user-migrate }
+    targets:
+      - select: { kind: Job, name: "^(migrate|backup|restore)$" }
+        fieldPaths:
+          - spec.template.spec.containers.0.env.[name=DATABASE_URL].value
+        options: { delimiter: " ", index: 2 }
+  # The instance's name: the database certificates' organization.
+  - source: { kind: ConfigMap, name: instance, fieldPath: data.name }
+    targets:
+      - select: { kind: Certificate, name: "^db-(api|work|migrate|audit-retention)$" }
+        fieldPaths:
+          - spec.subject.organizations.0
+  # The sandbox namespaces: aiyori-sandbox and aiyori-sandbox-internet
+  # become <namespace>-sandbox and <namespace>-sandbox-internet.
+  - source: { kind: ConfigMap, name: instance, fieldPath: data.namespace }
+    targets:
+      - select: { kind: Deployment, name: "^opensandbox(-internet)?-[12]$" }
+        fieldPaths:
+          - spec.template.spec.containers.0.env.[name=SANDBOX_NETWORK].value
+        options: { delimiter: "-", index: 0 }
+      - select: { kind: NetworkPolicy, name: "^sandboxes-(offline|internet)-execd-egress$" }
+        fieldPaths:
+          - spec.egress.0.to.0.namespaceSelector.matchLabels.kubernetes\.io/metadata\.name
+        options: { delimiter: "-", index: 0 }
+      - select: { kind: NetworkPolicy, name: sandboxes-internet-sandbox-proxy-ingress }
+        fieldPaths:
+          - spec.ingress.0.from.0.namespaceSelector.matchLabels.kubernetes\.io/metadata\.name
+        options: { delimiter: "-", index: 0 }

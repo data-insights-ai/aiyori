@@ -1,0 +1,44 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+/* Reactions under a message; the design system has
+   no component for them. */
+
+.reactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--di-gap-4);
+  align-items: center;
+  margin: var(--di-space-4) 0 0;
+}
+
+.reaction {
+  display: inline-flex;
+  gap: var(--di-gap-4);
+  align-items: center;
+  min-height: var(--di-space-24);
+  padding: 0 var(--di-space-8);
+  border: 1px solid var(--di-border);
+  border-radius: var(--di-radius-pill);
+  background: var(--di-bg-surface);
+  color: var(--di-text);
+  font: inherit;
+  font-size: var(--di-font-size-200);
+  cursor: pointer;
+}
+
+.reaction:hover:not(:disabled) {
+  background: var(--di-bg-row-hover);
+}
+
+.reaction.is-mine {
+  border-color: var(--di-choice-selected-edge);
+  background: var(--di-choice-selected-bg);
+  color: var(--di-choice-selected-fg);
+}
+
+.reaction:disabled {
+  cursor: default;
+}
+
+.reaction-count {
+  font-weight: var(--di-weight-semibold);
+}

@@ -1,0 +1,14 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+.msg-edit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--di-gap-8);
+}
+
+/* The quoted words above the comment one edits of a quote or forward. */
+
+.msg-edit-note {
+  margin: 0;
+  color: var(--di-text-muted);
+  font-size: var(--di-font-size-200);
+}

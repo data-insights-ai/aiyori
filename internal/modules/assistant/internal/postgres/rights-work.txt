@@ -1,0 +1,35 @@
+columns assistant.answer_previews: INSERT (created_at, reply_id, text)
+columns assistant.confirmations: INSERT (agent_depth, ask, asked, assistant_id, call, channel_id, created_at, decided_at, expires_at, hook_id, id, key_id, kind, message_id, reads_channel, reply_id, requested_by, resumed_at, resumed_by, state, target, thread_root_id, turns, wake)
+columns assistant.confirmations: UPDATE (decided_at, resumed_at, resumed_by, state, turns, wake)
+columns assistant.evaluations: UPDATE (finished_at, state)
+columns assistant.runs: UPDATE (assistant_version, cache_read_tokens, cache_write_tokens, compaction_failed, cost_usd, finished_at, input_tokens, key_id, key_scope, model, output_tokens, payer, problem, provider, skills, state, tools)
+columns assistant.sandbox_runs: UPDATE (exit_code, finished_at, output, outputs, place, slot, started_at, state)
+columns assistant.skill_proposals: INSERT (assistant_id, base_digest, created_at, digest, id, name, owner_id, reason, recipients, requested_by, run_id, scope, size, skill_id)
+columns assistant.skill_proposals: SELECT (id, owner_id, scope, skill_id)
+columns assistant.skills: INSERT (allowed_tools, api, compatibility, cpu_millis, created_at, created_by, description, digest, id, license, memory_mib, name, network, owner_id, scope, scripts, size, source_connector_id, source_uri, timeout_seconds, updated_at, updated_by)
+columns assistant.skills: UPDATE (allowed_tools, api, compatibility, cpu_millis, description, digest, license, memory_mib, name, network, scripts, size, timeout_seconds, updated_at, updated_by)
+columns assistant.tasks: INSERT (agent_depth, asked, assistant_id, channel_id, confirmed_by, created_at, depth, guests, id, instruction, key_id, kind, remote_id, repeat, reply_id, run_at, server_id, set_by_run, status, thread_root_id, time_zone, tool, user_id)
+columns assistant.tasks: UPDATE (status)
+schema assistant: USAGE
+table assistant.answer_previews: SELECT
+table assistant.assistants: SELECT
+table assistant.billing: SELECT
+table assistant.confirmations: DELETE, SELECT
+table assistant.defaults: SELECT
+table assistant.evaluation_answers: INSERT, SELECT
+table assistant.evaluation_sides: SELECT
+table assistant.evaluations: SELECT
+table assistant.hooks: SELECT
+table assistant.keys: SELECT
+table assistant.organization_instructions: SELECT
+table assistant.person_limits: SELECT
+table assistant.runs: INSERT, SELECT
+table assistant.sandbox_runs: INSERT, SELECT
+table assistant.search_settings: SELECT
+table assistant.skill_files: DELETE, INSERT, SELECT
+table assistant.skill_proposal_files: INSERT
+table assistant.skills: SELECT
+table assistant.summaries: DELETE, INSERT, SELECT, UPDATE
+table assistant.tasks: DELETE, SELECT
+table assistant.trust_policy: SELECT
+table assistant.trust_uses: SELECT

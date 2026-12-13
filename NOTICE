@@ -1,0 +1,26 @@
+Aiyori
+Copyright 2026 datAInsights GmbH
+
+Aiyori is source-available under the PolyForm Internal Use License 1.0.0
+with an additional permission (LICENSE): an organization may use, modify
+and self-host it for itself; running it for others needs a commercial
+license from datAInsights GmbH.
+
+Third-party components are listed with their licenses and notices in
+THIRD_PARTY_LICENSES, which the images carry (/THIRD_PARTY_LICENSES in the
+aiyori image) and every instance serves at /docs/THIRD_PARTY_LICENSES, and
+in the software bills of materials attached to each release.
+
+internal/chat/reactions/emojidata/emoji-test.txt is Unicode's emoji test data,
+Copyright © 2025 Unicode, Inc., under the Unicode License v3
+(internal/chat/reactions/emojidata/LICENSE-UNICODE).
+
+internal/chat/reactions/emojidata/shortcodes.json is taken from emojibase-data
+18.0.0, Copyright (c) 2017-2019 Miles Johnson, under the MIT License
+(internal/chat/reactions/emojidata/LICENSE-EMOJIBASE).
+
+internal/modules/holds/internal/export/testdata/rsmf/rsmf_schema_2_0_0.json is
+the RSMF 2.0.0 schema and sample.eml beside it the RSMF sample library's
+Sample3, Copyright (c) 2016 kCura LLC, under the BSD-3-Clause License
+(internal/modules/holds/internal/export/testdata/rsmf/LICENSE); their
+names and email addresses are replaced with example ones.

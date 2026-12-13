@@ -1,0 +1,4 @@
+{
+  "entry": ["scripts/*.mjs", "src/worker/worker.ts"],
+  "project": ["src/**/*.{ts,tsx}", "e2e/**/*.ts", "scripts/*.mjs", "vite/*.ts"]
+}

@@ -1,0 +1,9 @@
+{{/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */ -}}
+{{/* The Go modules in the aiyori binary, for THIRD_PARTY_LICENSES (make third-party-licenses): go-licenses report fills it, one entry per module and license. */ -}}
+{{range . -}}
+--------------------------------------------------------------------------------
+{{.Name}} {{.Version}}
+License: {{.LicenseName}}{{if ne .LicenseURL "Unknown"}} ({{.LicenseURL}}){{end}}
+
+{{if ne .LicensePath "Unknown"}}{{.LicenseText}}{{end}}
+{{end -}}

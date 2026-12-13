@@ -1,0 +1,38 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+/* Under the text while dictating: a dot in the danger tone, as a
+   recording light is red, the state and, recording, its time in digits of one
+   width, so it does not jitter. The dot holds still: nothing moves on its own. */
+.dictation-status {
+  display: flex;
+  align-items: center;
+  gap: var(--di-space-8);
+  margin: var(--di-space-4) 0 0;
+  padding-inline: var(--di-space-12);
+  color: var(--di-text-muted);
+  font-size: var(--di-font-size-200);
+}
+
+.dictation-dot {
+  width: var(--di-space-8);
+  height: var(--di-space-8);
+  border-radius: 50%;
+  background: var(--di-status-danger-dot);
+}
+
+.dictation-time {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The pressed microphone is red, as a recording light is, so it reads as
+   on in both themes; both themes' pair keeps the contrast of text, as
+   the external send's does. It wins over that green by its specificity
+   (the attribute twice), whichever stylesheet loads last. */
+.composer-send[aria-pressed][aria-pressed='true'] {
+  --di-button-primary-bg: var(--di-status-danger-fg);
+  --di-button-primary-bg-hover: color-mix(
+    in srgb,
+    var(--di-status-danger-fg) 85%,
+    var(--di-bg-surface)
+  );
+  --di-button-primary-fg: var(--di-bg-surface);
+}

@@ -1,0 +1,44 @@
+# Behind a Traefik that owns ports 80 and 443 (deploy/OPERATIONS.md,
+# Behind a reverse proxy), added to compose.yaml and never run alone:
+# docker compose -f compose.yaml -f traefik.yaml. Traefik passes TLS
+# through by the name the client asks for (SNI), so Caddy keeps its own
+# certificate, and with it TLS, from the browser to web; ACME reaches
+# Caddy by TLS-ALPN-01 on that same port, the only challenge it tries.
+# web publishes no port and joins TRAEFIK_NETWORK, an external network
+# that only Traefik and web join (deploy.sh start refuses any other
+# member).
+# Traefik heads each connection with a PROXY protocol header, which Caddy
+# believes only from Traefik's own address, TRAEFIK_ADDRESS, so the api
+# sees the client's address and no other container can name one. No UDP
+# passes a TCP router, so Caddy serves HTTP/1.1 and 2 and announces no
+# HTTP/3.
+# PUBLIC_PORT is the port of TRAEFIK_ENTRYPOINT, 443, for the public URL.
+# traefik_test.go checks that this is all it changes.
+services:
+  web:
+    ports: !reset []
+    environment:
+      HTTP_VERSIONS: h1 h2
+      # One address: a subnet given here becomes x/16/32, which Caddy
+      # refuses to start with.
+      PROXY_PROTOCOL_FROM: ${TRAEFIK_ADDRESS:?set TRAEFIK_ADDRESS to Traefik's IPv4 address on TRAEFIK_NETWORK}/32
+    networks:
+      traefik: {}
+    # In the list form, which Compose interpolates names in too, so two
+    # stacks on one Traefik differ by TRAEFIK_ROUTER. The PROXY protocol
+    # option of the TCP service is deprecated since Traefik v3.5.2 in
+    # favour of a servers transport, which labels cannot define.
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=${TRAEFIK_NETWORK:?set TRAEFIK_NETWORK to the network Traefik watches}
+      - traefik.tcp.routers.${TRAEFIK_ROUTER:-aiyori}.rule=HostSNI(`${PUBLIC_HOST:?set PUBLIC_HOST}`)
+      - traefik.tcp.routers.${TRAEFIK_ROUTER:-aiyori}.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}
+      - traefik.tcp.routers.${TRAEFIK_ROUTER:-aiyori}.tls.passthrough=true
+      - traefik.tcp.routers.${TRAEFIK_ROUTER:-aiyori}.service=${TRAEFIK_ROUTER:-aiyori}
+      - traefik.tcp.services.${TRAEFIK_ROUTER:-aiyori}.loadbalancer.server.port=8443
+      - traefik.tcp.services.${TRAEFIK_ROUTER:-aiyori}.loadbalancer.proxyprotocol.version=2
+
+networks:
+  traefik:
+    name: ${TRAEFIK_NETWORK:?set TRAEFIK_NETWORK to the network Traefik watches}
+    external: true

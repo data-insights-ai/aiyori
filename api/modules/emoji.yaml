@@ -1,0 +1,208 @@
+# The emoji module's part of the contract (internal/modules/emoji,
+# docs/adr/0018-feature-modules.md); make generate bundles it into
+# api/openapi.yaml. A reaction names a custom emoji as `:name:`
+# (addReaction, in api/core.yaml); the realtime event emoji.changed is
+# described with the others there.
+paths:
+  /emoji:
+    get:
+      operationId: listCustomEmoji
+      x-channels: true
+      summary: List the workspace's custom emoji, by name.
+      description: >-
+        A custom emoji is written `:name:` in a message's Markdown, and a
+        reaction names it the same way (addReaction). Everyone signed in
+        hears emoji.changed on public-channels when the list changes.
+        Without limit the answer holds them all (the workspace keeps at most
+        EMOJI_MAX, 2000 by default); with it, a page and nextCursor.
+      tags: [chat]
+      x-guests: true
+      x-permission: signed-in
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - name: limit
+          in: query
+          description: At most this many; absent for all.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+      responses:
+        "200":
+          description: The emoji.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomEmojiList"
+        default:
+          $ref: "#/components/responses/Problem"
+  /emoji/{name}:
+    parameters:
+      - $ref: "#/components/parameters/EmojiName"
+    put:
+      operationId: addCustomEmoji
+      # An image of up to 256 KiB (emoji.MaxSize) and room.
+      x-body-limit: 327680
+      summary: Add a custom emoji under a name.
+      description: >-
+        The body is the image: PNG, GIF or WebP, detected from the bytes,
+        square, at most 256 KiB and 512 pixels a side. A name that is taken
+        is 409. A still PNG of the first frame is kept beside it; an
+        animated GIF stays animated. Who may add one says the workspace's
+        emojiCreation; admins always may. 409 too beyond the caps: the
+        workspace keeps at most EMOJI_MAX (2000), a person adds at most
+        EMOJI_MAX_PER_PERSON (200). Goes to the audit log.
+      tags: [chat]
+      x-permission: as the workspace's emojiCreation allows
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "201":
+          description: The emoji.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomEmoji"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deleteCustomEmoji
+      summary: Delete a custom emoji.
+      description: >-
+        Its images are deleted at once; messages and reactions that use it
+        show its name. Goes to the audit log.
+      tags: [chat]
+      x-permission: whoever added it, or an admin
+      responses:
+        "204":
+          description: Deleted.
+        default:
+          $ref: "#/components/responses/Problem"
+  /emoji/{name}/image:
+    parameters:
+      - $ref: "#/components/parameters/EmojiName"
+    get:
+      operationId: getCustomEmojiImage
+      x-channels: true
+      summary: Get a custom emoji's image.
+      description: >-
+        The type is the one detected at upload (PNG, GIF or WebP); with
+        still, a PNG.
+      tags: [chat]
+      x-guests: true
+      x-permission: signed-in
+      parameters:
+        - name: still
+          in: query
+          description: The first frame only, which clients show until the emoji is hovered or focused and always for reduced motion.
+          schema:
+            type: boolean
+            default: false
+        - name: v
+          in: query
+          description: >-
+            The emoji's id; with it the answer may be cached for a day.
+          schema:
+            type: string
+            maxLength: 64
+      responses:
+        "200":
+          description: The image.
+          headers:
+            X-Content-Type-Options:
+              required: true
+              schema:
+                type: string
+                enum: [nosniff]
+            Content-Security-Policy:
+              required: true
+              schema:
+                type: string
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+          content:
+            "*/*":
+              schema:
+                type: string
+                format: binary
+        default:
+          $ref: "#/components/responses/Problem"
+components:
+  parameters:
+    EmojiName:
+      name: name
+      in: path
+      required: true
+      description: The emoji's name, without colons; lower-case letters, digits, "_" and "-".
+      schema:
+        type: string
+        pattern: "^[a-z0-9_-]{2,32}$"
+  schemas:
+    CustomEmoji:
+      type: object
+      additionalProperties: false
+      required: [id, name, contentType, animated, createdBy, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: A name deleted and added again gets a new id; name it in getCustomEmojiImage's v.
+        name:
+          type: string
+          description: Written `:name:` in messages and reactions.
+        contentType:
+          type: string
+          enum: [image/png, image/gif, image/webp]
+        animated:
+          type: boolean
+          description: An animated GIF or APNG; clients show its still (getCustomEmojiImage with still) until it is hovered or focused, and always for reduced motion.
+        createdBy:
+          type: string
+          format: uuid
+          description: Who added it; a removed account's id resolves to nothing.
+        createdAt:
+          type: string
+          format: date-time
+    CustomEmojiList:
+      type: object
+      additionalProperties: false
+      required: [items, canAdd]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomEmoji"
+        nextCursor:
+          type: string
+          description: Absent after the last page.
+        canAdd:
+          type: boolean
+          description: Whether the caller may add one now (the workspace's emojiCreation).
+    ExportedEmoji:
+      type: object
+      additionalProperties: false
+      required: [name, contentType, createdAt]
+      properties:
+        name:
+          type: string
+        contentType:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+x-audit-actions:
+  emoji.added: a custom emoji was added.
+  emoji.deleted: a custom emoji was deleted.
+x-personal-data:
+  customEmoji:
+    type: array
+    description: The custom emoji the person added that are not deleted; they are the workspace's and stay when the account is deleted.
+    items:
+      $ref: "#/components/schemas/ExportedEmoji"

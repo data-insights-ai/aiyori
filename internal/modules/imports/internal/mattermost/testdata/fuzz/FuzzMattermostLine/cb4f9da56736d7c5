@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"type\":\"user\",\"user\":{\"username\":\"carol\",\"email\":\"carol@example.org\",\"teams\":[{\"name\":\"other\",\"channels\":[]}]}}")

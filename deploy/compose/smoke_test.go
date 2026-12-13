@@ -1,0 +1,100 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package compose_test
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+)
+
+// The smoke test calls PUBLIC_URL and checks its certificate: against
+// Caddy's local CA while PUBLIC_TLS is empty or internal, against the
+// system's CAs for a public certificate, and never without a check.
+func TestDeploySmokeChecksTheCertificate(t *testing.T) {
+	for name, c := range map[string]struct{ env, url, ca string }{
+		"no settings":         {"", "https://localhost:8443/", "ca: CADDY-CA"},
+		"an empty PUBLIC_TLS": {"PUBLIC_HOST=chat.example.org\nPUBLIC_TLS=\n", "https://chat.example.org:8443/", "ca: CADDY-CA"},
+		"internal":            {"PUBLIC_HOST=chat.example.org\nPUBLIC_TLS=internal\nPUBLIC_PORT=9443\n", "https://chat.example.org:9443/", "ca: CADDY-CA"},
+		"ACME":                {"PUBLIC_HOST=chat.example.org\nPUBLIC_TLS=ops@example.org\nPUBLIC_PORT=443\n", "https://chat.example.org:443/", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got := smokeCalls(t, c.env)
+			for _, path := range []string{"api/v1/health", "", "docs/", "docs/THIRD_PARTY_LICENSES"} {
+				if !strings.Contains(got, c.url+path+"\n") {
+					t.Errorf("no call of %s:\n%s", c.url+path, got)
+				}
+			}
+			want := 0
+			if c.ca != "" {
+				want = 4
+			}
+			if strings.Count(got, "--cacert") != want || !strings.Contains(got, c.ca) {
+				t.Errorf("want %d calls trusting %q:\n%s", want, c.ca, got)
+			}
+			if slices.ContainsFunc(slices.Collect(strings.FieldsSeq(got)), func(f string) bool { return f == "-k" || f == "--insecure" }) {
+				t.Errorf("a call skips the certificate check:\n%s", got)
+			}
+		})
+	}
+}
+
+// smokeHost is a host's deploy/compose with the scripts deploy.sh smoke
+// runs, and the upgrade rules it reads.
+func smokeHost(t *testing.T) string {
+	t.Helper()
+	host := filepath.Join(t.TempDir(), "deploy", "compose")
+	for _, file := range []string{"deploy.sh", "compose.sh", "../upgrade.sh"} {
+		script, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		writeScript(t, filepath.Join(host, file), string(script))
+	}
+	return host
+}
+
+// smokeCalls runs deploy.sh smoke on a host whose .env is env and returns
+// what curl was called with, one call a line, each --cacert's file after
+// it.
+func smokeCalls(t *testing.T, env string) string {
+	t.Helper()
+	host := smokeHost(t)
+	writeFile(t, filepath.Join(host, ".env"), env)
+	log := filepath.Join(t.TempDir(), "curl.log")
+	cmd := exec.CommandContext(t.Context(), filepath.Join(host, "deploy.sh"), "smoke")
+	cmd.Env = append(hostEnv(releaseShims(t, "", nil)), "CURL_LOG="+log)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("smoke: %v\n%s", err, out)
+	}
+	calls, err := os.ReadFile(log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(calls)
+}
+
+// The smoke test fails when a target Prometheus scrapes is down, such as
+// an exporter that restarts in a loop, and names it; it asks only once
+// every target has been scraped after it began.
+func TestDeploySmokeFailsWhenATargetIsDown(t *testing.T) {
+	host := smokeHost(t)
+	log := filepath.Join(t.TempDir(), "docker.log")
+	cmd := exec.CommandContext(t.Context(), filepath.Join(host, "deploy.sh"), "smoke")
+	cmd.Env = append(hostEnv(releaseShims(t, "", nil)), "TARGET_DOWN=redis-exporter", "DOCKER_LOG="+log)
+	out, err := cmd.CombinedOutput()
+	if err == nil || !strings.Contains(string(out), `up{job="redis-exporter"} => 0`) {
+		t.Errorf("smoke: %v\n%s; want a failure naming redis-exporter", err, out)
+	}
+	calls, err := os.ReadFile(log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	scraped := strings.Index(string(calls), "count(up) == count(timestamp(up) > ")
+	if scraped < 0 || scraped > strings.Index(string(calls), "up == 0") {
+		t.Errorf("smoke asked for the down targets before every target was scraped:\n%s", calls)
+	}
+}

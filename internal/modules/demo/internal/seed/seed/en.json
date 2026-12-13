@@ -1,0 +1,42 @@
+{
+  "workspace": "Aiyori Demo",
+  "titles": ["Head of product", "Designer", "Engineer", "Support lead"],
+  "group": { "handle": "design", "name": "Design team" },
+  "channels": [
+    {
+      "name": "general",
+      "topic": "Everything for everyone. Mention @Scout to try the assistant.",
+      "assistant": true,
+      "thread": [
+        { "author": 0, "text": "Welcome to the demo! Everything here resets on a schedule, so try anything: post, reply, react, upload, create channels and assistants." },
+        { "author": 1, "text": "Thanks! Where do we collect the release notes?" },
+        { "author": 2, "text": "In #product. The roadmap file is attached to the first thread there." }
+      ]
+    },
+    {
+      "name": "product",
+      "topic": "Roadmap and releases.",
+      "assistant": true,
+      "attach": true,
+      "thread": [
+        { "author": 0, "text": "Here is the roadmap for the next quarter. Please comment in this thread." },
+        { "author": 3, "text": "Support asks for the export first: customers mention it every week." },
+        { "author": 2, "text": "The export is ready for review; I can show it on Thursday." }
+      ]
+    },
+    {
+      "name": "design-review",
+      "topic": "Private: drafts before they go out.",
+      "private": true,
+      "thread": [
+        { "author": 1, "text": "The new sign-in page is in review. Contrast and focus order pass WCAG 2.2 AA." },
+        { "author": 2, "text": "Looks good. Can we keep the passkey button first?" }
+      ]
+    }
+  ],
+  "file": { "name": "roadmap.md", "text": "# Roadmap\n\n1. Export of conversations\n2. Calendar reminders\n3. A second assistant for support\n" },
+  "assistant": { "name": "Scout", "instructions": "You help this team. Answer briefly and name the messages you read." },
+  "skill": "---\nname: meeting-notes\ndescription: Turn a thread into short meeting notes with decisions and action items.\n---\n\n# Meeting notes\n\nList the decisions first, then the open questions, then each action item with its owner.\n",
+  "hook": "Ask before reacting",
+  "question": "can you sum up this channel?"
+}

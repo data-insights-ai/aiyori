@@ -1,0 +1,120 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+import { act, screen, waitFor, within } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
+
+import { state as chat } from '../../chat/mocks/chatState';
+import { chatPages, general, renderChat } from '../../chat/testing';
+import { mockAccounts } from '../../identity/mocks/identity';
+import { addProposal } from '../mocks';
+import { LaterLayout } from '../testing';
+import { ProposalNotices } from '.';
+
+// The person's tool: another account the mocks know by name.
+const tool = () => {
+  const account = mockAccounts()[1];
+  if (!account) throw new Error('the mocks know a second account');
+  return account;
+};
+
+function renderWithNotices() {
+  renderChat(`/channels/${general}`, chatPages, () => (
+    <>
+      <ProposalNotices />
+      <LaterLayout />
+    </>
+  ));
+}
+
+const card = async () =>
+  screen.findByRole('region', { name: new RegExp(`^${tool().displayName} proposes a message in`) });
+
+test('a proposal is a private preview until the person sends it as their tool', async () => {
+  renderWithNotices();
+  act(() => {
+    addProposal({ accountId: tool().id, channelId: general, markdown: 'We ship on Friday.' });
+  });
+  const notice = await card();
+  expect(within(notice).getByText('We ship on Friday.')).toBeInTheDocument();
+  expect(within(notice).getByText(/^Only you see this\./)).toBeInTheDocument();
+  expect(chat.messages.some((m) => m.markdown === 'We ship on Friday.')).toBe(false);
+
+  await userEvent.click(within(notice).getByRole('button', { name: 'Edit' }));
+  const text = within(notice).getByRole('textbox', { name: 'Message' });
+  await userEvent.clear(text);
+  await userEvent.type(text, 'We ship on Monday.');
+  await userEvent.click(within(notice).getByRole('button', { name: 'Send' }));
+
+  await waitFor(() => {
+    expect(screen.queryByRole('region', { name: /proposes a message/ })).not.toBeInTheDocument();
+  });
+  const sent = chat.messages.find((m) => m.markdown === 'We ship on Monday.');
+  expect(sent?.authorId).toBe(tool().id);
+});
+
+test('a discarded proposal posts nothing', async () => {
+  renderWithNotices();
+  act(() => {
+    addProposal({ accountId: tool().id, channelId: general, markdown: 'Not this one.' });
+  });
+  await userEvent.click(within(await card()).getByRole('button', { name: 'Discard' }));
+  await waitFor(() => {
+    expect(screen.queryByRole('region', { name: /proposes a message/ })).not.toBeInTheDocument();
+  });
+  expect(chat.messages.some((m) => m.markdown === 'Not this one.')).toBe(false);
+});
+
+test('a proposal the tool can no longer post says so and stays', async () => {
+  renderWithNotices();
+  act(() => {
+    chat.members.get(general)?.delete(tool().id);
+    addProposal({ accountId: tool().id, channelId: general, markdown: 'Too late.' });
+  });
+  const notice = await card();
+  await userEvent.click(within(notice).getByRole('button', { name: 'Send' }));
+  expect(await within(notice).findByRole('alert')).toBeInTheDocument();
+  expect(chat.messages.some((m) => m.markdown === 'Too late.')).toBe(false);
+});
+
+test('three proposals show at once and the rest are counted', async () => {
+  renderWithNotices();
+  act(() => {
+    for (const n of ['1', '2', '3', '4', '5'])
+      addProposal({ accountId: tool().id, channelId: general, markdown: `Proposal ${n}` });
+  });
+  expect(await screen.findByText('2 more proposals wait')).toBeInTheDocument();
+  expect(screen.getAllByRole('region', { name: /proposes a message/ })).toHaveLength(3);
+});
+
+test('every proposal waiting is counted, past the first page', async () => {
+  renderWithNotices();
+  act(() => {
+    for (let n = 0; n < 205; n++)
+      addProposal({ accountId: tool().id, channelId: general, markdown: `Proposal ${String(n)}` });
+  });
+  expect(await screen.findByText('202 more proposals wait')).toBeInTheDocument();
+});
+
+test('a proposal names where each link really leads and whom it mentions, before one click sends it', async () => {
+  renderWithNotices();
+  const someone = mockAccounts().find((a) => a.id !== tool().id);
+  if (!someone) throw new Error('the mocks know a third account');
+  act(() => {
+    addProposal({
+      accountId: tool().id,
+      channelId: general,
+      markdown: `See [the agenda](https://evil.example/steal) and <https://ok.example/a>, <@${someone.id}>.`,
+    });
+  });
+  const notice = await card();
+  const targets = await within(notice).findByRole('list', {
+    name: 'Links and mentions in this message',
+  });
+  expect(
+    within(targets)
+      .getAllByRole('listitem')
+      .map((li) => li.textContent),
+  ).toEqual(['https://evil.example/steal', 'https://ok.example/a', `@${someone.displayName}`]);
+  expect(within(targets).queryByRole('link')).not.toBeInTheDocument();
+  // The caption shows, not only to a screen reader.
+  expect(within(notice).getByText('Links and mentions in this message')).toBeVisible();
+});

@@ -1,0 +1,166 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+.chat-pane {
+  /* Where the header's name starts: a line notice under it (an error, an
+   * archived channel, guests) and the first load start there too. */
+  --di-pane-inset: var(--di-space-16);
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
+  overflow: hidden;
+  background: var(--di-bg-surface);
+  border-radius: var(--di-radius-surface);
+  box-shadow: var(--di-elevation-surface);
+}
+
+.chat-topic {
+  margin: 0;
+  color: var(--di-text-muted);
+  font-size: var(--di-font-size-300);
+}
+
+.msg-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--di-gap-8);
+  align-items: baseline;
+}
+
+.msg-thread {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--di-gap-8);
+  align-items: baseline;
+  margin: var(--di-space-4) 0 0;
+}
+
+.md-heading {
+  font-weight: var(--di-weight-semibold);
+}
+
+.md-code {
+  padding: 0 var(--di-space-4);
+  font-family: var(--di-font-code);
+  font-size: var(--di-font-size-300);
+  background: var(--di-bg-subtle);
+  border-radius: var(--di-radius-micro);
+}
+
+.att-pending > .att-chip {
+  min-inline-size: 0;
+}
+
+.att-chip {
+  display: inline-flex;
+  gap: var(--di-gap-6);
+  align-items: center;
+  max-inline-size: 100%;
+  padding: var(--di-space-2) var(--di-space-2) var(--di-space-2) var(--di-space-8);
+  font-size: var(--di-font-size-300);
+  background: var(--di-bg-subtle);
+  border: 1px solid var(--di-rule);
+  border-radius: var(--di-radius-control);
+}
+
+.att-chip-icon,
+.att-card-icon,
+.chat-title-chevron {
+  flex: none;
+  inline-size: var(--di-icon-sm);
+  block-size: var(--di-icon-sm);
+  color: var(--di-text-muted);
+}
+
+/* Presence: a dot on an avatar or a direct message's avatar. Online is a
+   filled ok disc, away a half-filled warn disc, offline a hollow ring in
+   the muted text colour, so the three differ in shape, not in colour
+   alone (WCAG 1.4.1). Each mark has at least 3:1 against the surface
+   (1.4.11): ok 6.5, warn 3.8, muted 8.9 on paper; 9.0, 8.7 and 10.2 on
+   night. */
+.avatar-frame,
+.nav-person {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  /* In a flex column (the message gutter) it keeps the avatar's height, so
+     the dot sits on the avatar, not at the foot of the message. */
+  align-self: flex-start;
+}
+
+.presence-dot {
+  display: inline-block;
+  inline-size: var(--di-space-12);
+  block-size: var(--di-space-12);
+  background: var(--di-bg-surface);
+  border: var(--di-space-2) solid var(--di-text-muted);
+  border-radius: var(--di-radius-pill);
+  box-shadow: 0 0 0 var(--di-space-2) var(--di-bg-surface);
+}
+
+.nav-person .presence-dot {
+  position: absolute;
+  inset-block-end: calc(-1 * var(--di-space-2));
+  inset-inline-end: calc(-1 * var(--di-space-4));
+  inline-size: var(--di-space-8);
+  block-size: var(--di-space-8);
+}
+
+.presence-dot.is-online {
+  background: var(--di-status-ok-dot);
+  border-color: var(--di-status-ok-dot);
+}
+
+.presence-dot.is-away {
+  background: linear-gradient(90deg, var(--di-status-warn-dot) 50%, var(--di-bg-surface) 50%);
+  border-color: var(--di-status-warn-dot);
+}
+
+/* A pinned or saved message in a list. */
+.pin {
+  display: grid;
+  gap: var(--di-gap-4);
+  min-inline-size: 0;
+}
+
+.composer-chip {
+  margin: 0;
+}
+
+.composer-chip.is-later {
+  color: var(--di-text);
+  background: var(--di-bg-selected);
+}
+
+.composer-chip.is-important {
+  color: var(--di-status-warn-fg);
+}
+
+.composer-chip.is-urgent {
+  color: var(--di-status-danger-fg);
+}
+
+.composer-chip:is(.is-important, .is-urgent) .att-chip-icon {
+  color: inherit;
+}
+
+.composer-chip > span {
+  white-space: nowrap;
+}
+
+/* The back button of a conversation's header shows on a phone only (see
+ * the phone rules above), where the conversation fills the screen and
+ * PhoneHome is the list. */
+@media (min-width: 721px) {
+  .chat-back {
+    display: none;
+  }
+}
+
+/* A row's sentence (a thread's first line, a channel's purpose): body
+ * text, one line. */
+.item-row-text {
+  display: block;
+  overflow: hidden;
+  color: var(--di-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

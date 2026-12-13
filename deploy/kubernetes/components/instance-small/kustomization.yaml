@@ -1,0 +1,53 @@
+# The small profile of an instance on a shared platform (ADR 0034), the
+# default of overlays/instance: "a mini server to get started". One
+# replica of api, work, web and the sandbox proxy, one OpenSandbox server
+# per kind (one script and one browser at a time), and requests from what
+# each used at rest plus headroom (deploy/OPERATIONS.md, "Many instances on
+# one platform"); the limits stay those of base, so a spike is throttled
+# or reclaimed, not killed, up to them. web's limit, 512 MiB, holds a few
+# hundred people online (OPERATIONS, "Layout"). The PodDisruption-
+# Budgets allow one pod down, so a single replica never blocks a drain; a
+# drain is a short outage. An instance that needs availability leaves this
+# component out of its overlay, gets base's two replicas of each and sets
+# a ResourceQuota of its own (quota.yaml holds the small profile).
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - quota.yaml
+patches:
+  - path: fewer-sandboxes.yaml
+  - patch: |-
+      - { op: replace, path: /spec/replicas, value: 1 }
+    target: { kind: Deployment, name: "^(api|work|web|sandbox-proxy)$" }
+  - patch: |-
+      - { op: replace, path: /spec/template/spec/containers/0/resources/requests, value: { cpu: 50m, memory: 128Mi } }
+    target: { kind: Deployment, name: api }
+  - patch: |-
+      - { op: replace, path: /spec/template/spec/containers/0/resources/requests, value: { cpu: 25m, memory: 96Mi } }
+    target: { kind: Deployment, name: work }
+  - patch: |-
+      - { op: replace, path: /spec/template/spec/containers/0/resources, value: { requests: { cpu: 25m, memory: 64Mi }, limits: { cpu: "1", memory: 512Mi } } }
+      - { op: test, path: /spec/template/spec/containers/0/env/0/name, value: GOMEMLIMIT }
+      - { op: replace, path: /spec/template/spec/containers/0/env/0/value, value: 435MiB }
+    target: { kind: Deployment, name: web }
+  - patch: |-
+      - { op: replace, path: /spec/template/spec/containers/0/resources/requests, value: { cpu: 25m, memory: 32Mi } }
+    target: { kind: Deployment, name: redis }
+  - patch: |-
+      - { op: replace, path: /spec/template/spec/containers/0/resources/requests, value: { cpu: 10m, memory: 24Mi } }
+    target: { kind: Deployment, name: redis-exporter }
+  - patch: |-
+      - { op: replace, path: /spec/template/spec/containers/0/resources/requests, value: { cpu: 25m, memory: 48Mi } }
+    target: { kind: Deployment, name: sandbox-proxy }
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: { name: work }
+      spec:
+        template:
+          spec:
+            containers:
+              - name: work
+                env:
+                  - { name: SANDBOX_URL, value: "http://opensandbox-1:8080" }
+                  - { name: SANDBOX_INTERNET_URL, value: "http://opensandbox-internet-1:8080" }

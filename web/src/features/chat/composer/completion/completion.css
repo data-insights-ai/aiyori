@@ -1,0 +1,38 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+.mention-list {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 100%;
+  margin: 0 0 var(--di-space-4);
+  max-block-size: var(--di-listbox-max-h);
+  padding: var(--di-gap-4);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+
+.mention-option {
+  display: flex;
+  gap: var(--di-gap-8);
+  align-items: center;
+  padding: var(--di-space-4) var(--di-space-8);
+  cursor: pointer;
+  border-radius: var(--di-radius-control);
+}
+
+.mention-option:hover {
+  background: var(--di-bg-row-hover);
+}
+
+/* The keyboard's highlight keeps a focus ring, as in the design system's lists. */
+.mention-option[aria-selected='true'] {
+  background: var(--di-bg-selected);
+  outline: var(--di-focus-ring-width) solid var(--di-focus-ring-color);
+  outline-offset: var(--di-focus-ring-inset);
+}
+
+.mention-meta {
+  margin-inline-start: auto;
+  color: var(--di-text-muted);
+  font-size: var(--di-font-size-200);
+}

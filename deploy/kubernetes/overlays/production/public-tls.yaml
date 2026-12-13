@@ -1,0 +1,12 @@
+# The public certificate every web replica serves (PUBLIC_TLS), from the
+# operator's ACME ClusterIssuer (example name); Caddy reloads it when
+# cert-manager renews it (deploy/web/reload-on-renewal.sh).
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: public-tls
+spec:
+  secretName: public-tls
+  dnsNames: [chat.example.org]
+  privateKey: { algorithm: ECDSA, size: 256, rotationPolicy: Always }
+  issuerRef: { name: letsencrypt, kind: ClusterIssuer }

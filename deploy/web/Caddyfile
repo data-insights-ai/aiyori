@@ -1,0 +1,633 @@
+# Public entry: TLS (Caddy's own certificate for localhost, ACME or a
+# provided certificate in production through PUBLIC_TLS), HTTP/1.1, 2 and,
+# unless HTTP_VERSIONS leaves it out, 3.
+# Towards the api Caddy authenticates with the web workload certificate;
+# the api lets no other workload in (docs/adr/0004-internal-mtls.md).
+{
+	admin 127.0.0.1:2019
+	https_port 8443
+	auto_https disable_redirects
+	servers {
+		# Behind a TCP proxy (deploy/compose/traefik.yaml) no UDP reaches
+		# Caddy, so it serves h1 h2 and announces no HTTP/3.
+		protocols {$HTTP_VERSIONS:h1 h2 h3}
+		# A client that sends its headers slowly or idles is dropped, so
+		# slow connections cannot pile up in the container's memory. The body
+		# has no deadline here: uploads and imports stream, within the api's transfer
+		# deadlines (internal/app/limits/timeouts.go).
+		timeouts {
+			read_header 10s
+			idle 2m
+		}
+		# Only a connection from PROXY_PROTOCOL_FROM (the proxy that passes
+		# TLS through) may name its client in a PROXY protocol header, so
+		# the api sees the real address in X-Forwarded-For; every other
+		# connection is read as it is. Unset, that is none.
+		listener_wrappers {
+			proxy_protocol {
+				allow {$PROXY_PROTOCOL_FROM}
+				fallback_policy skip
+			}
+			tls
+		}
+	}
+}
+
+# The headers of every response, the error pages included. The deletion
+# (-Server) defers the whole block to when the response is written, after
+# every handler: so the policy is set only where none is set yet (?), and a
+# stricter one of a route (/docs/*) or of the api (an attachment's
+# sandbox, an avatar's, the logo's) stays. No other site may hold a window
+# of Aiyori's (COOP) nor load its responses, an avatar or an attachment
+# included (CORP): every page and file is used only by Aiyori itself.
+# The app's policy allows no inline script or style; scripts and workers
+# come from the site's own files, frames from nowhere. Trusted Types:
+# every string a sink would run passes the page's default policy
+# (web/src/app/trustedTypes.ts) or ProseMirror's clipboard policy. The
+# page may use the microphone (dictation) and nothing else a
+# Permissions-Policy names. HSTS has no preload: nothing commits a
+# host's domain to the browsers' preload list.
+(security_headers) {
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		?Content-Security-Policy "default-src 'self'; script-src 'self'; worker-src 'self'; connect-src 'self'; img-src 'self' data:; object-src 'none'; frame-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; require-trusted-types-for 'script'; trusted-types default ProseMirrorClipboard"
+		Permissions-Policy "accelerometer=(), autoplay=(), bluetooth=(), browsing-topics=(), camera=(), display-capture=(), encrypted-media=(), fullscreen=(), geolocation=(), gyroscope=(), hid=(), idle-detection=(), magnetometer=(), microphone=(self), midi=(), payment=(), picture-in-picture=(), screen-wake-lock=(), serial=(), usb=(), xr-spatial-tracking=()"
+		Cross-Origin-Opener-Policy same-origin
+		Cross-Origin-Resource-Policy same-origin
+		-Server
+	}
+}
+
+# The documentation site's policy: the app's without its strictness on
+# inline code. VitePress writes two fixed inline scripts per page (the
+# theme before paint, allowed by hash; docs/.vitepress/csp.ts checks them
+# after every build) and colours code with style attributes.
+(docs_policy) {
+	header Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-DQUgNM9X0iH2019NkUxeBvnBoEoRKkHBc/I0iLqPNPA=' 'sha256-La1r0VSk0Po4KFI0duEKhmPu+u0I416JW3oONqtdf4M='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+}
+
+# The site's certificate from PUBLIC_TLS: Caddy's internal CA (internal),
+# a certificate and key, or an e-mail address for ACME, whose kind
+# reload-on-renewal.sh names in PUBLIC_TLS_KIND. ACME validates only by
+# TLS-ALPN-01 on the TLS port: no Compose host publishes port 80, and a
+# proxy in front owns it, so every HTTP-01 attempt would fail and count
+# against the CA's limits.
+(certificate_tls) {
+	tls {args[:]}
+}
+(certificate_acme) {
+	tls {
+		issuer acme {
+			email {args[0]}
+			disable_http_challenge
+		}
+	}
+}
+
+{$PUBLIC_HOST:localhost}:8443 {
+	# No access log. An incoming webhook may carry its token in the query
+	# (/api/v1/hooks/*?token=…), so an access log turned on here must drop
+	# it:
+	#   log {
+	#   	format filter {
+	#   		request>uri query {
+	#   			delete token
+	#   		}
+	#   	}
+	#   }
+	# The api logs paths without the query.
+	import certificate_{$PUBLIC_TLS_KIND} {$PUBLIC_TLS:internal}
+	# Responses are compressed by stateless gzip (-3), which keeps no
+	# window between writes: about 40 KiB a response instead of 490 KiB
+	# for gzip 1 and 630 KiB for zstd fastest, and JSON comes out 1 to 2
+	# points larger. About a thousand people refetch at once after each
+	# message to all, and Caddy's pool keeps the encoders of the largest
+	# such burst: with zstd and gzip 1 that took more than 700 MiB and
+	# Caddy was killed for memory (deploy/OPERATIONS.md, Layout).
+	encode {
+		gzip -3
+	}
+
+	import security_headers
+
+	# The realtime WebSocket: an HTTP/2 connection to the api cannot be
+	# upgraded, so this route speaks HTTP/1.1 to it. Same mTLS as below.
+	handle /api/v1/realtime/connection {
+		reverse_proxy https://api:8443 {
+			header_up -X-Real-IP
+			header_up X-Request-Id {http.request.uuid}
+			transport http {
+				versions 1.1
+				tls_server_name api
+				tls_trust_pool file /run/certs/ca.crt
+				tls_client_auth /run/certs/tls.crt /run/certs/tls.key
+			}
+		}
+	}
+
+	handle /api/* {
+		# A response of the api is no one's to keep: a shared or browser cache
+		# would hold a person's messages after sign-out. ? keeps the value an
+		# operation sets itself (an avatar's, an attachment's).
+		header ?Cache-Control no-store
+		# The api limits bodies too (internal/app/limits/bodies.go); this stops large
+		# ones before they cross the internal network. Messages get more room
+		# (40000 characters, also through an incoming webhook), avatars an
+		# image of 5 MiB, the workspace's logo 5 MiB, uploads a file of 25 MiB.
+		# A module's operation or endpoint with x-body-limit in its contract
+		# fragment gets its own block below.
+		@message path /api/v1/channels/*/messages /api/v1/messages/*
+		request_body @message {
+			max_size 256KiB
+		}
+		@upload path /api/v1/channels/*/attachments
+		request_body @upload {
+			max_size 26MiB
+		}
+		@avatar path /api/v1/me/avatar
+		request_body @avatar {
+			max_size 6MiB
+		}
+		@logo path /api/v1/workspace/logo
+		request_body @logo {
+			max_size 5184KiB
+		}
+		# A SAML identity provider's answer (finishSamlSignOn, x-body-limit).
+		@samlAnswer {
+			path /api/v1/sign-on/providers/*/saml/acs
+			method POST
+		}
+		request_body @samlAnswer {
+			max_size 256KiB
+		}
+		# begin module limits (make generate)
+		@exchangeOAuthToken {
+			path /api/v1/oauth/token
+			method POST
+		}
+		request_body @exchangeOAuthToken {
+			max_size 16384
+		}
+		@registerOAuthClient {
+			path /api/v1/oauth/register
+			method POST
+		}
+		request_body @registerOAuthClient {
+			max_size 16384
+		}
+		@revokeOAuthToken {
+			path /api/v1/oauth/revoke
+			method POST
+		}
+		request_body @revokeOAuthToken {
+			max_size 16384
+		}
+		@callAssistantA2A {
+			path /api/v1/a2a/assistants/*
+			method POST
+		}
+		request_body @callAssistantA2A {
+			max_size 262144
+		}
+		@runAssistantAGUI {
+			path /api/v1/ag-ui/assistants/*
+			method POST
+		}
+		request_body @runAssistantAGUI {
+			max_size 262144
+		}
+		@createSkill {
+			path /api/v1/skills
+			method POST
+		}
+		request_body @createSkill {
+			max_size 2861740
+		}
+		@replaceSkillFiles {
+			path /api/v1/skills/*/files
+			method PUT
+		}
+		request_body @replaceSkillFiles {
+			max_size 2861740
+		}
+		@acceptSkillProposal {
+			path /api/v1/skill-proposals/*/acceptance
+			method POST
+		}
+		request_body @acceptSkillProposal {
+			max_size 2861740
+		}
+		@transcribeAudio {
+			path /api/v1/transcriptions
+			method POST
+		}
+		request_body @transcribeAudio {
+			max_size 4194304
+		}
+		@saveDraft {
+			path /api/v1/drafts
+			method PUT
+		}
+		request_body @saveDraft {
+			max_size 262144
+		}
+		@addCustomEmoji {
+			path /api/v1/emoji/*
+			method PUT
+		}
+		request_body @addCustomEmoji {
+			max_size 327680
+		}
+		@addBackupEntry {
+			path /api/v1/encryption/backup/entries
+			method POST
+		}
+		request_body @addBackupEntry {
+			max_size 360000
+		}
+		@addKeyPackages {
+			path /api/v1/encryption/devices/*/key-packages
+			method POST
+		}
+		request_body @addKeyPackages {
+			max_size 2300000
+		}
+		@createEncryptionGroup {
+			path /api/v1/encryption/channels/*/group
+			method PUT
+		}
+		request_body @createEncryptionGroup {
+			max_size 1500000
+		}
+		@postCommit {
+			path /api/v1/encryption/channels/*/commits
+			method POST
+		}
+		request_body @postCommit {
+			max_size 4500000
+		}
+		@resetEncryptionGroup {
+			path /api/v1/encryption/channels/*/group/reset
+			method POST
+		}
+		request_body @resetEncryptionGroup {
+			max_size 1500000
+		}
+		@createImport {
+			path /api/v1/imports
+			method POST
+		}
+		request_body @createImport {
+			max_size 8590000128
+		}
+		@postWebhookMessage {
+			path /api/v1/hooks/*
+			method POST
+		}
+		request_body @postWebhookMessage {
+			max_size 262144
+		}
+		@callMcp {
+			path /api/v1/mcp
+			method POST
+		}
+		request_body @callMcp {
+			max_size 7056044
+		}
+		@scheduleMessage {
+			path /api/v1/scheduled-messages
+			method POST
+		}
+		request_body @scheduleMessage {
+			max_size 262144
+		}
+		@updateScheduledMessage {
+			path /api/v1/scheduled-messages/*
+			method PATCH
+		}
+		request_body @updateScheduledMessage {
+			max_size 262144
+		}
+		@proposeMessage {
+			path /api/v1/message-proposals
+			method POST
+		}
+		request_body @proposeMessage {
+			max_size 262144
+		}
+		@sendMessageProposal {
+			path /api/v1/message-proposals/*/send
+			method POST
+		}
+		request_body @sendMessageProposal {
+			max_size 262144
+		}
+		@createScimUser {
+			path /api/v1/scim/v2/Users
+			method POST
+		}
+		request_body @createScimUser {
+			max_size 262144
+		}
+		@replaceScimUser {
+			path /api/v1/scim/v2/Users/*
+			method PUT
+		}
+		request_body @replaceScimUser {
+			max_size 262144
+		}
+		@patchScimUser {
+			path /api/v1/scim/v2/Users/*
+			method PATCH
+		}
+		request_body @patchScimUser {
+			max_size 262144
+		}
+		@createScimGroup {
+			path /api/v1/scim/v2/Groups
+			method POST
+		}
+		request_body @createScimGroup {
+			max_size 262144
+		}
+		@replaceScimGroup {
+			path /api/v1/scim/v2/Groups/*
+			method PUT
+		}
+		request_body @replaceScimGroup {
+			max_size 262144
+		}
+		@patchScimGroup {
+			path /api/v1/scim/v2/Groups/*
+			method PATCH
+		}
+		request_body @patchScimGroup {
+			max_size 262144
+		}
+		@receiveChannelShareEvent {
+			path /api/v1/channel-shares/events
+			method POST
+		}
+		request_body @receiveChannelShareEvent {
+			max_size 262144
+		}
+		# end module limits
+		@other {
+			not path /api/v1/channels/*/messages /api/v1/messages/* /api/v1/channels/*/attachments /api/v1/me/avatar /api/v1/workspace/logo
+			# begin module paths (make generate)
+			not {
+				path /api/v1/oauth/token
+				method POST
+			}
+			not {
+				path /api/v1/oauth/register
+				method POST
+			}
+			not {
+				path /api/v1/oauth/revoke
+				method POST
+			}
+			not {
+				path /api/v1/a2a/assistants/*
+				method POST
+			}
+			not {
+				path /api/v1/ag-ui/assistants/*
+				method POST
+			}
+			not {
+				path /api/v1/skills
+				method POST
+			}
+			not {
+				path /api/v1/skills/*/files
+				method PUT
+			}
+			not {
+				path /api/v1/skill-proposals/*/acceptance
+				method POST
+			}
+			not {
+				path /api/v1/transcriptions
+				method POST
+			}
+			not {
+				path /api/v1/drafts
+				method PUT
+			}
+			not {
+				path /api/v1/emoji/*
+				method PUT
+			}
+			not {
+				path /api/v1/encryption/backup/entries
+				method POST
+			}
+			not {
+				path /api/v1/encryption/devices/*/key-packages
+				method POST
+			}
+			not {
+				path /api/v1/encryption/channels/*/group
+				method PUT
+			}
+			not {
+				path /api/v1/encryption/channels/*/commits
+				method POST
+			}
+			not {
+				path /api/v1/encryption/channels/*/group/reset
+				method POST
+			}
+			not {
+				path /api/v1/imports
+				method POST
+			}
+			not {
+				path /api/v1/hooks/*
+				method POST
+			}
+			not {
+				path /api/v1/mcp
+				method POST
+			}
+			not {
+				path /api/v1/scheduled-messages
+				method POST
+			}
+			not {
+				path /api/v1/scheduled-messages/*
+				method PATCH
+			}
+			not {
+				path /api/v1/message-proposals
+				method POST
+			}
+			not {
+				path /api/v1/message-proposals/*/send
+				method POST
+			}
+			not {
+				path /api/v1/scim/v2/Users
+				method POST
+			}
+			not {
+				path /api/v1/scim/v2/Users/*
+				method PUT
+			}
+			not {
+				path /api/v1/scim/v2/Users/*
+				method PATCH
+			}
+			not {
+				path /api/v1/scim/v2/Groups
+				method POST
+			}
+			not {
+				path /api/v1/scim/v2/Groups/*
+				method PUT
+			}
+			not {
+				path /api/v1/scim/v2/Groups/*
+				method PATCH
+			}
+			not {
+				path /api/v1/channel-shares/events
+				method POST
+			}
+			# end module paths
+		}
+		request_body @other {
+			max_size 64KiB
+		}
+		reverse_proxy https://api:8443 {
+			# The api sees the client in X-Forwarded-For, which Caddy writes;
+			# an X-Real-IP the client sent never reaches it. The request id is
+			# Caddy's own: the audit log records it, so a client must not
+			# choose it.
+			header_up -X-Real-IP
+			header_up X-Request-Id {http.request.uuid}
+			transport http {
+				# HTTP/2: the requests in flight share a few connections. Over
+				# HTTP/1.1 each needed one of its own, and when about a
+				# thousand people online refetched at once after a message to
+				# all, web opened as many mutual-TLS connections to the api and
+				# dropped them again after the burst.
+				versions 2
+				tls_server_name api
+				tls_trust_pool file /run/certs/ca.crt
+				tls_client_auth /run/certs/tls.crt /run/certs/tls.key
+			}
+		}
+	}
+
+	# The OAuth discovery documents of the MCP endpoint (ADR 0035, RFC 8414,
+	# RFC 9728) live at the site's root, where MCP clients look for them;
+	# the api answers them (internal/app/routes.go), 404 while the
+	# workspace lets no MCP client sign in. GET only: no body to bound.
+	@oauthMetadata {
+		path /.well-known/oauth-authorization-server /.well-known/oauth-protected-resource /.well-known/oauth-protected-resource/*
+		method GET HEAD OPTIONS
+	}
+	handle @oauthMetadata {
+		header ?Cache-Control "no-cache"
+		reverse_proxy https://api:8443 {
+			header_up -X-Real-IP
+			header_up X-Request-Id {http.request.uuid}
+			transport http {
+				versions 2
+				tls_server_name api
+				tls_trust_pool file /run/certs/ca.crt
+				tls_client_auth /run/certs/tls.crt /run/certs/tls.key
+			}
+		}
+	}
+	handle /.well-known/oauth-* {
+		respond 404
+	}
+
+	# Whom to tell about a vulnerability (RFC 9116): the operator's
+	# SECURITY_CONTACT, a mailto: or https: URI. Expires is the end of the
+	# current year, always less than a year ahead. Without a contact there
+	# is no file, never the app's page in its place.
+	@securityTxt {
+		path /.well-known/security.txt
+		expression `{env.SECURITY_CONTACT} != ""`
+	}
+	handle @securityTxt {
+		header Content-Type "text/plain; charset=utf-8"
+		header Cache-Control "no-cache"
+		respond <<TXT
+			Contact: {env.SECURITY_CONTACT}
+			Expires: {time.now.year}-12-31T23:59:59Z
+			Preferred-Languages: en
+			TXT 200
+	}
+	handle /.well-known/security.txt {
+		respond 404
+	}
+
+	# The documentation site of this version (docs/, built by make docs-build
+	# into /srv/docs). Public like the repository it comes from: the sign-in
+	# page and an operator setting up need it too, and Caddy could check a
+	# session only by asking the api. Only files, never the api.
+	redir /docs /docs/ 308
+	handle /docs/* {
+		root * /srv
+		import docs_policy
+		@docsAssets path /docs/assets/*
+		header @docsAssets Cache-Control "public, max-age=31536000, immutable"
+		@docsPages not path /docs/assets/*
+		header @docsPages Cache-Control "no-cache"
+		# Clean URLs: /docs/how-to/use/search is search.html.
+		try_files {path} {path}.html
+		file_server
+	}
+
+	# A page of the documentation that does not exist: the site's own 404
+	# page, with status 404; a build asset that does not exist: an empty 404,
+	# checked again on the next load. An error route runs none of the handlers
+	# above, so it sets the headers itself.
+	handle_errors 404 {
+		@docs path /docs/*
+		handle @docs {
+			import security_headers
+			import docs_policy
+			header Cache-Control "no-cache"
+			root * /srv
+			rewrite * /docs/404.html
+			file_server
+		}
+		@assets path /assets/*
+		handle @assets {
+			import security_headers
+			header Cache-Control "no-cache"
+			respond 404
+		}
+	}
+
+	# Hashed build assets never change, so they are cached for good. One
+	# that does not exist is 404 (handle_errors), never the app's page, and
+	# is not cached: a page or a 404 kept for a year under the asset's name
+	# would break the release that brings the asset.
+	handle /assets/* {
+		root * /srv
+		@exists file
+		header @exists Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	# Everything else, above all index.html and the app worker /sw.js
+	# (whose scope / is its own directory, so it needs no header to widen
+	# it), is checked on every load so a release shows at once.
+	handle {
+		root * /srv
+		header Cache-Control "no-cache"
+		@manifest path /manifest.webmanifest
+		header @manifest Content-Type "application/manifest+json"
+		try_files {path} /index.html
+		file_server
+	}
+}

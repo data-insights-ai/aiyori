@@ -1,0 +1,194 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+/* Messages */
+
+/* The feed: the frame scrolls, the sizer is as tall as every row measured
+ * or estimated, and each article sits at its offset (TanStack Virtual). */
+.msg-view {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-block-size: 0;
+}
+
+.msg-sizer {
+  position: relative;
+  inline-size: 100%;
+  /* The articles' z-index stays inside the list, below "Jump to newest". */
+  isolation: isolate;
+}
+
+/* While older messages load: a line over the feed's top, which keeps
+ * the messages where they are. */
+.msg-edge {
+  position: absolute;
+  inset-inline: 0;
+  z-index: 4;
+  display: flex;
+  gap: var(--di-gap-8);
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: var(--di-space-8);
+  pointer-events: none;
+}
+
+.msg-edge.is-start {
+  inset-block-start: 0;
+  background: linear-gradient(var(--di-bg-surface), transparent);
+}
+
+.msg-edge.is-end {
+  inset-block-end: 0;
+  background: linear-gradient(transparent, var(--di-bg-surface));
+}
+
+.msg-edge.is-failed {
+  color: var(--di-text-muted);
+  pointer-events: auto;
+}
+
+/* Above the first message once nothing is older. */
+.msg-beginning {
+  margin: 0;
+  padding: var(--di-space-16) var(--di-space-16) var(--di-space-8);
+  color: var(--di-text-muted);
+  font-size: var(--di-font-size-300);
+  text-align: center;
+}
+
+.msg-day {
+  display: flex;
+  gap: var(--di-gap-12);
+  align-items: center;
+  padding: var(--di-space-12) var(--di-space-16) var(--di-space-4);
+}
+
+.msg-day::before,
+.msg-day::after {
+  flex: 1;
+  border-top: 1px solid var(--di-rule);
+  content: '';
+}
+
+.msg-gutter {
+  display: flex;
+  justify-content: center;
+}
+
+.msg-body {
+  min-inline-size: 0;
+}
+
+/* A system message: one muted line, indented like a continued message. */
+.msg-system {
+  margin: 0;
+  padding: var(--di-space-2) var(--di-space-16);
+  color: var(--di-text-muted);
+  font-size: var(--di-font-size-200);
+  overflow-wrap: anywhere;
+}
+
+/* A webhook's cards under a message (MessageCards): the sender's colour
+   as a bar, which is decoration; its text keeps the theme's colours. */
+.msg-cards {
+  display: grid;
+  gap: var(--di-space-8);
+  margin-block-start: var(--di-space-4);
+}
+
+.msg-card {
+  --msg-card-color: var(--di-border-strong);
+  display: grid;
+  gap: var(--di-space-4);
+  max-inline-size: 60ch;
+  padding: var(--di-space-8) var(--di-space-12);
+  border-inline-start: var(--di-space-4) solid var(--msg-card-color);
+  border-radius: var(--di-radius-micro);
+  background: var(--di-bg-subtle);
+  overflow-wrap: anywhere;
+}
+
+.msg-card[data-tone='good'] {
+  --msg-card-color: var(--di-status-ok-dot);
+}
+
+.msg-card[data-tone='warning'] {
+  --msg-card-color: var(--di-status-warn-dot);
+}
+
+.msg-card[data-tone='danger'] {
+  --msg-card-color: var(--di-status-danger-dot);
+}
+
+.msg-card p {
+  margin: 0;
+}
+
+.msg-card-author,
+.msg-card-footer {
+  color: var(--di-text-muted);
+  font-size: var(--di-font-size-200);
+}
+
+.msg-card-title {
+  font-weight: var(--di-weight-semibold);
+}
+
+.msg-card-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--di-space-4) var(--di-space-12);
+  margin: 0;
+}
+
+.msg-card-fields > div {
+  grid-column: 1 / -1;
+}
+
+.msg-card-fields > .msg-card-field-short {
+  grid-column: auto;
+}
+
+.msg-card-fields dt {
+  font-weight: var(--di-weight-semibold);
+}
+
+.msg-card-fields dd {
+  margin: 0;
+}
+
+/* Under a thread's first message, the count of its replies and a rule
+ * to the end of the line, as in Slack. */
+.msg-divider {
+  display: flex;
+  gap: var(--di-gap-8);
+  align-items: center;
+  margin: 0;
+  padding: var(--di-space-8) var(--di-space-16) var(--di-space-4);
+  color: var(--di-text-muted);
+  font-size: var(--di-font-size-200);
+}
+
+.msg-divider::after {
+  flex: 1;
+  border-top: 1px solid var(--di-rule);
+  content: '';
+}
+
+/* Above a message: saved, pinned (MessageMarks). */
+.msg-marks {
+  display: flex;
+  gap: var(--di-gap-12);
+}
+
+.msg-mark {
+  display: inline-flex;
+  gap: var(--di-gap-4);
+  align-items: center;
+}
+
+.msg-mark svg {
+  inline-size: var(--di-space-12);
+  block-size: var(--di-space-12);
+}

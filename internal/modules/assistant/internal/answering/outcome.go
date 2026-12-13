@@ -1,0 +1,162 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package answering
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
+)
+
+// RunOutcome is how a run ended: the answer's text, its closing state and
+// what it used. closed means the answer was closed meanwhile (deleted),
+// so nothing more is written.
+type RunOutcome struct {
+	Text   string
+	Answer chat.Answer
+	Usage  runs.Usage
+	closed bool
+	// charge is the key that paid, nil when no model was called.
+	charge *runs.Charge
+	// payer is the side billing settled, paid or refused; empty when
+	// billing was not reached.
+	payer    runs.Payer
+	provider string
+	// confirmation is the call the answer waits for, when it waits.
+	confirmation *runs.Confirmation
+	// compactionFailed says a summary could not be written; the answer
+	// went on with the summary as it was.
+	compactionFailed bool
+	// version is the settings' version that answered, 0 before they were read.
+	version int
+}
+
+// Failed is a run that ended failed with problem p.
+func Failed(p chat.AnswerProblem) RunOutcome {
+	return RunOutcome{Answer: assistant.FailedAnswer(p)}
+}
+
+// Done is a run that ended with text: failed when it is empty, cut off
+// when the model stopped at its limit.
+func Done(text string, usage runs.Usage) RunOutcome {
+	out := RunOutcome{Text: text, Usage: usage, Answer: chat.Answer{State: chat.AnswerDone}}
+	switch {
+	case strings.TrimSpace(text) == "":
+		out.Answer = Failed(chat.ProblemFailed).Answer
+	case usage.CutOff:
+		out.Answer.Problem = chat.ProblemCutOff
+	}
+	return out
+}
+
+// stopped is the outcome of a run whose write was refused: the answer was
+// closed meanwhile, the assistant was disabled, or it may no longer write
+// there. The text so far stays as it was last stored.
+func (a *Answerer) stopped(ctx context.Context, j chat.AnswerJob, err error, usage runs.Usage) RunOutcome {
+	if errors.Is(err, chat.ErrAnswerClosed) {
+		return RunOutcome{closed: true, Usage: usage, Answer: a.closedAs(ctx, j.ReplyID)}
+	}
+	problem := chat.ProblemNoAccess
+	if account, lookup := a.turn.Accounts.AssistantAccount(ctx, j.AssistantID); lookup == nil && account.Disabled {
+		problem = chat.ProblemDisabled
+	}
+	return RunOutcome{Usage: usage, Answer: Failed(problem).Answer}
+}
+
+// finish closes the answer, or makes it wait, records the run and audits it. An answer the
+// assistant may no longer write text into is closed with noAccess. When
+// closing fails otherwise, the run still records what the call used, as
+// failed, before the job tries again: that call was paid for.
+func (a *Answerer) finish(ctx context.Context, run runs.Run, out RunOutcome) error {
+	closeErr := a.close(ctx, run.ID, &out)
+	end := a.now()
+	run.State, run.Problem, run.Usage, run.FinishedAt = out.Answer.State, out.Answer.Problem, out.Usage, &end
+	run.Provider = out.provider
+	run.CompactionFailed = out.compactionFailed
+	run.AssistantVersion = out.version
+	if out.charge != nil {
+		run.KeyID, run.KeyScope = out.charge.KeyID, out.charge.KeyScope
+	}
+	if out.closed || closeErr != nil {
+		run.State = chat.AnswerFailed
+	}
+	if out.confirmation != nil && run.State != chat.AnswerWaiting {
+		// The answer did not begin to wait: nothing waits for the decision.
+		_, _ = a.waits.Confirmations.Expire(ctx, out.confirmation.ID, end)
+	}
+	// Without a side from billing the run keeps the one stored, which an
+	// attempt before may have settled.
+	stored := run
+	stored.Payer = out.payer
+	if out.payer != "" {
+		run.Payer = out.payer
+	}
+	if err := a.turn.Runs.FinishRun(ctx, stored); err != nil {
+		return errors.Join(closeErr, err)
+	}
+	// The run holds the cost now; a job that runs again adds its own call.
+	if out.charge != nil {
+		a.spend.Billing.Settle(ctx, *out.charge, out.Usage.CostUSD)
+	}
+	if closeErr != nil {
+		return closeErr
+	}
+	// A waiting answer is recorded once it closes; its call is the tool
+	// call's entry.
+	if run.State != chat.AnswerWaiting {
+		a.turn.Audit.Record(ctx, answeredEntry(run))
+	}
+	return nil
+}
+
+// close writes the outcome's text and state, unless the answer was closed
+// meanwhile.
+func (a *Answerer) close(ctx context.Context, replyID uuid.UUID, out *RunOutcome) error {
+	if out.closed {
+		return nil
+	}
+	err := a.turn.Chat.WriteAnswer(ctx, replyID, out.Text, out.Answer)
+	if errors.Is(err, chat.ErrAnswerHeld) {
+		err = a.heldText(ctx, replyID, out)
+	}
+	if errors.Is(err, chat.ErrNotFound) || errors.Is(err, chat.ErrForbidden) || errors.Is(err, chat.ErrConflict) || errors.Is(err, chat.ErrEncrypted) {
+		out.Answer = Failed(chat.ProblemNoAccess).Answer
+		err = a.closeQuietly(ctx, replyID, out.Answer)
+	}
+	if errors.Is(err, chat.ErrAnswerClosed) {
+		// Someone stopped it meanwhile: the run records how.
+		out.closed, out.Answer = true, a.closedAs(ctx, replyID)
+		return nil
+	}
+	return err
+}
+
+// closedAs is how an answer that was closed meanwhile ended, as the run
+// records it: canceled or taken over when someone stopped it, failed
+// otherwise.
+func (a *Answerer) closedAs(ctx context.Context, replyID uuid.UUID) chat.Answer {
+	m, err := a.turn.Chat.Message(ctx, replyID)
+	if err != nil || m.Answer.Open() || m.Answer.Problem == "" {
+		return Failed(chat.ProblemFailed).Answer
+	}
+	return chat.Answer{State: chat.AnswerFailed, Problem: m.Answer.Problem}
+}
+
+// interrupted keeps the answer of a run that a stop of the work role
+// canceled (internal/app/work.go) open, as a crash would, so its job
+// resumes it on another replica; the call made so far is recorded and
+// paid, as every attempt is.
+func (a *Answerer) interrupted(ctx context.Context, run runs.Run, out RunOutcome) error {
+	end := a.now()
+	run.Usage, run.FinishedAt, run.Payer, run.Provider = out.Usage, &end, out.payer, out.provider
+	err := a.turn.Runs.FinishRun(ctx, run)
+	if out.charge != nil {
+		a.spend.Billing.Settle(ctx, *out.charge, out.Usage.CostUSD)
+	}
+	return errors.Join(runs.ErrInterrupted, err)
+}

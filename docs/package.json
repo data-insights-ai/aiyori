@@ -1,0 +1,26 @@
+{
+  "name": "aiyori-docs",
+  "private": true,
+  "type": "module",
+  "license": "LicenseRef-PolyForm-Internal-Use-1.0.0",
+  "packageManager": "pnpm@12.18.0+sha512.9d7882d5dc82147ecfc4e062aa34834e0ad0296710a1837a1115ae012127d36b7109e321ac1598a1dd0a65597681b1e99917e12ed0d749eae91187943363beb3",
+  "scripts": {
+    "dev": "vitepress dev",
+    "build": "vitepress build",
+    "preview": "vitepress preview",
+    "typecheck": "tsc --noEmit",
+    "check": "node .vitepress/check.ts",
+    "csp": "node .vitepress/csp.ts",
+    "a11y": "playwright test -c .vitepress/playwright.config.ts"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.0",
+    "@playwright/test": "1.65.0",
+    "@types/node": "24.19.2",
+    "typescript": "6.0.3",
+    "vitepress": "1.6.4"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

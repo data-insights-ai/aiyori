@@ -1,0 +1,138 @@
+# Notifications
+
+The settings on this page are under **Settings → Notifications**.
+
+At a desk, the bell at the top opens **Activity** in a panel: the same
+items as the Activity page, and its number is how many there are. Open
+an item, mark it done with the tick, or choose **Mark all done**. Direct
+messages and thread replies are not notifications: their conversations
+and threads are in Activity until you read them.
+
+## Get push notifications
+
+A push notification reaches your phone or computer even when Aiyori is
+closed. It names the conversation, never the message text.
+
+1. Under **Push notifications**, turn on **Push to my browsers while I am
+   not using Aiyori**.
+2. Choose **Receive push in this browser** and allow notifications.
+3. Repeat step 2 on each device: the browser on your laptop, your phone.
+
+On a device that could receive push but does not yet, Aiyori shows
+**Get notifications on this device** at the top. **Turn on** does steps 1
+and 2 at once; **Not now** hides it on that device for 14 days, **Do not
+show again** for good.
+
+**Browsers that receive push** lists your devices. **Remove** stops push
+to one.
+
+| When | Push |
+|---|---|
+| You typed or clicked in a focused Aiyori window within the last 2 minutes | after the delay, if still unread |
+| An Aiyori window has the focus, but nobody typed or clicked in it for 2 minutes | yes |
+| The Aiyori window is behind other windows or apps, or only open in a background tab | yes |
+| Do not disturb is on, or the conversation is muted | no |
+
+While you use Aiyori in a focused window, a notification waits. If you
+have not read it after the delay under **Push to my other devices**, it
+goes to all your browsers, your phone among them. Choose **At once, even
+while I use Aiyori**, **After 2 minutes unread** (the default) or **After
+5 minutes unread**.
+
+Each device alerts you once: a browser that receives push shows no
+second notification for the same message.
+
+To check a device, choose **Send test notification**. Each browser shows
+one at once, and the page says for each whether it was sent, refused by
+its push service for now, or is no longer reachable and was removed.
+
+If the section says **This server sends no push notifications**, your
+workspace has not set up push. Ask an admin.
+
+### On iPhone and iPad
+
+Push works only when Aiyori is on the Home Screen.
+
+1. Open Aiyori in Safari, tap **Share**, then **Add to Home Screen**.
+2. Open Aiyori from the Home Screen and follow the steps above.
+
+Until you do, Aiyori shows these steps at the top of the page. **Not
+now** hides them for 14 days, **Do not show again** for good.
+
+## Choose what alerts you
+
+1. Under **Notify me about**, choose:
+   - **All new messages**: every message in your conversations.
+   - **Mentions and direct messages**: mentions, direct messages, replies
+     in your threads, keywords and reminders.
+   - **Nothing**: only reminders. Everything still shows in Activity.
+2. Under **Push notifications to my phone or closed browser**, choose
+   what reaches you by push: **Same as above**, or another level, such as
+   every message by push while the screen alerts only for mentions.
+3. Turn **Play a sound with desktop notifications** off to see them
+   silently.
+4. Under **Keywords**, enter words that should alert you, separated by
+   commas.
+
+For one conversation, choose its name at the top to open its menu. Set
+its own level under **Notify me about** and **Push notifications**,
+choose **Ignore mentions of everyone (@channel, @here, @all)** so those
+count as plain messages there, or choose **Mute**; a muted conversation
+shows **Muted** beside its name.
+
+## Alerts while Aiyori is open
+
+With the focus in the Aiyori window, a new notification shows inside the
+page, and nothing when its conversation is open and scrolled to the
+newest message. Without the focus, even when the window is visible
+behind others, it shows as a browser notification:
+
+1. Under **Browser notifications**, choose **Allow browser
+   notifications**.
+2. Confirm in your browser.
+
+If the browser blocks them, allow notifications for Aiyori in the
+browser's site settings.
+
+In the browser, the sound comes from an open Aiyori tab: it plays once per
+notification when the window has no focus, after you first clicked or
+typed in Aiyori, and only with **Play a sound with desktop notifications**
+on. When push reaches this browser, the push notification brings the
+sound instead, except in Chrome on macOS, which shows push without sound:
+there the open tab plays it. With no Aiyori tab open, a push notification
+in Chrome on macOS shows without sound.
+
+## Pause alerts
+
+- For a while: at the top, choose **Pause notifications** (the moon) and how long, such as
+  **For 1 hour**. While the pause lasts, the moon is highlighted. **Resume notifications** in its menu ends the pause.
+- Every week: under **Notification hours**, choose the **Days**, **From**
+  and **Until**. Outside these hours, do not disturb is on.
+
+Others see that you do not want to be disturbed. Notifications are kept
+and shown when the pause ends.
+
+## Get a daily email
+
+1. Under **Email digest**, turn on **Send me a daily digest of what is
+   unread**.
+2. Under **Send at**, choose the hour.
+3. Open the link in the email Aiyori sends you to confirm your address.
+   No digest comes before that.
+
+The digest holds no message text and skips days with nothing unread. If
+it says **This server sends no mail**, ask an admin.
+
+## Get an email about unread mentions
+
+1. Under **Email digest**, choose under **Email me about unread mentions
+   and direct messages** how long one may stay unread: **After 15
+   minutes** or **After an hour**.
+2. Confirm your address as for the digest, if you have not yet.
+
+The email lists what stayed unread that long, without message text, at
+most once per interval and never during do not disturb. It comes only
+while you are away: what arrived before you last used Aiyori in a focused
+window is left out, and so is a mention that is not pushed to you either
+(a muted conversation, do not disturb). It works with or without the
+daily digest.

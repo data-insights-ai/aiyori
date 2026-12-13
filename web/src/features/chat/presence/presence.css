@@ -1,0 +1,23 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+/* A status beside a name. */
+.status-mark {
+  display: inline-flex;
+  gap: var(--di-gap-4);
+  align-items: baseline;
+}
+
+.status-text {
+  color: var(--di-text-muted);
+  font-size: var(--di-font-size-200);
+}
+
+.status-form {
+  display: grid;
+  gap: var(--di-gap-12);
+}
+
+.status-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--di-gap-4);
+}

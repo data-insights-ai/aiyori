@@ -1,0 +1,3 @@
+columns reminders.reminders: UPDATE (due_at, remind_at, text)
+schema reminders: USAGE
+table reminders.reminders: DELETE, INSERT, SELECT

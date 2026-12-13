@@ -1,0 +1,819 @@
+# The meetings module's part of the contract (internal/modules/meetings,
+# docs/adr/0018-feature-modules.md); make generate bundles it into
+# api/openapi.yaml. The realtime events meeting_feeds.changed and
+# meeting_import.updated are described with the others in api/core.yaml.
+tags:
+  - name: meetings
+    description: Video calls a person starts from a conversation (/meet), with the Google account they connected (Settings → Connectors).
+    x-scope-group: conversations
+paths:
+  /meeting-apps:
+    get:
+      operationId: listMeetingApps
+      summary: List the meeting tools whose transcripts come into channels that the workspace set up, with the URLs their apps need.
+      tags: [integrations]
+      x-permission: signed-in
+      responses:
+        "200":
+          description: The meeting tools set up, by name.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeetingAppList"
+        default:
+          $ref: "#/components/responses/Problem"
+  /meeting-apps/{tool}:
+    parameters:
+      - $ref: "#/components/parameters/MeetingTool"
+    put:
+      operationId: setMeetingApp
+      summary: Set up a meeting tool with the workspace's app, or replace its credentials.
+      description: >-
+        The client ID and secret sign channels in with OAuth and PKCE; the
+        webhook secret verifies the tool's events. The secrets are stored
+        sealed and never shown again. Register the answer's redirectUrl as
+        the app's OAuth redirect URL and its eventUrl as the event
+        subscription for `recording.transcript_completed`. Google's OAuth
+        client is the connectors module's (setConnectorInstallationApp).
+      tags: [integrations]
+      x-permission: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MeetingAppRequest"
+      responses:
+        "200":
+          description: The meeting tool.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeetingApp"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deleteMeetingApp
+      summary: Remove a meeting tool.
+      description: >-
+        409 while a channel is connected to it.
+      tags: [integrations]
+      x-permission: admin
+      responses:
+        "204":
+          description: Removed.
+        default:
+          $ref: "#/components/responses/Problem"
+  /meeting-call-settings/{tool}:
+    parameters:
+      - $ref: "#/components/parameters/MeetingCallTool"
+    get:
+      operationId: getMeetingCallSettings
+      summary: Get where the events of a call provider's calls come in, for their transcripts.
+      description: >-
+        Google Meet's calls are created with each person's Google account,
+        signed in with the OAuth client of the connectors module's built-in
+        connector google (getConnectorInstallationApp).
+      tags: [integrations]
+      x-permission: admin
+      responses:
+        "200":
+          description: The settings; without pubsubTopic while no transcripts come in.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeetingCallSettings"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: setMeetingCallSettings
+      summary: Set where the events of a call provider's calls come in, for their transcripts.
+      description: >-
+        pubsubTopic and pushServiceAccount (both or neither) bring the
+        transcripts of the calls started with /meet in a channel into that
+        channel, posted by an integration account named after the tool:
+        register eventUrl as the push endpoint of the topic's subscription,
+        authenticating as that service account. Neither stops following
+        calls. A person who connected before a topic was named connects
+        again at their next call, granting the transcripts. Refused on a
+        demo instance. Audited as meeting_call_settings.set.
+      tags: [integrations]
+      x-permission: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MeetingCallSettingsRequest"
+      responses:
+        "200":
+          description: The settings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeetingCallSettings"
+        default:
+          $ref: "#/components/responses/Problem"
+  /channels/{channelId}/meeting-feeds:
+    parameters:
+      - $ref: "#/components/parameters/ChannelId"
+    get:
+      operationId: listMeetingFeeds
+      summary: List the meeting tools a channel is connected to.
+      tags: [integrations]
+      x-permission: channel owner or admin
+      responses:
+        "200":
+          description: The feeds, oldest first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeetingFeedList"
+        default:
+          $ref: "#/components/responses/Problem"
+  /meeting-feeds/sign-in:
+    post:
+      operationId: startMeetingFeedSignIn
+      summary: Start connecting a channel to a meeting tool.
+      description: >-
+        The browser goes to `url`, signs in at the meeting tool and returns
+        to the web app's /meetings/callback, which calls
+        finishMeetingFeedSignIn within 10 minutes. Refused in direct and
+        end-to-end encrypted conversations; a named assistant must be a
+        member of the channel.
+      tags: [integrations]
+      x-permission: channel owner or admin
+      x-api-key: false
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MeetingFeedSignInRequest"
+      responses:
+        "200":
+          description: Where the browser goes next.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SignOnRedirectTarget"
+        default:
+          $ref: "#/components/responses/Problem"
+  /meeting-feeds/sign-in/finish:
+    post:
+      operationId: finishMeetingFeedSignIn
+      summary: Finish connecting a channel with what the meeting tool sent back.
+      description: >-
+        Only once, from the browser session that started it. The feed's
+        integration account, named after the tool, joins the channel and
+        posts the transcripts.
+      tags: [integrations]
+      x-permission: channel owner or admin
+      x-api-key: false
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MeetingSignInAnswer"
+      responses:
+        "201":
+          description: The feed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeetingFeed"
+        default:
+          $ref: "#/components/responses/Problem"
+  /meeting-feeds/{feedId}:
+    parameters:
+      - $ref: "#/components/parameters/FeedId"
+    put:
+      operationId: updateMeetingFeed
+      summary: Replace a feed's settings, the assistant that summarizes and the meeting it is limited to.
+      description: >-
+        Only the person who connected the feed may choose the assistant or
+        widen the meetings (403 otherwise); another owner or admin of the
+        channel may only drop the assistant or limit the feed to one meeting.
+      tags: [integrations]
+      x-permission: the person who connected the feed; another channel owner or admin to narrow it
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MeetingFeedSettings"
+      responses:
+        "200":
+          description: The feed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeetingFeed"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deleteMeetingFeed
+      summary: Disconnect a channel from a meeting tool.
+      description: >-
+        Its tokens are revoked and its account leaves the channel; the
+        transcripts it brought stay, under the channel's retention.
+      tags: [integrations]
+      x-permission: channel owner or admin
+      responses:
+        "204":
+          description: Disconnected.
+        default:
+          $ref: "#/components/responses/Problem"
+  /meeting-feeds/{feedId}/imports:
+    parameters:
+      - $ref: "#/components/parameters/FeedId"
+    get:
+      operationId: listMeetingImports
+      summary: List the transcripts a feed brought or tries to bring, newest first.
+      description: >-
+        Imports are kept 30 days.
+      tags: [integrations]
+      x-permission: channel owner or admin
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page; nextCursor leads to older imports.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeetingImportList"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: importMeetingTranscript
+      summary: Bring the transcript of a past meeting into the channel.
+      description: >-
+        Only the person who connected the feed may ask, for a meeting of the
+        connected account (403 otherwise); a feed limited to a meeting is 422
+        for another meeting's ID. The import runs in the background, and a
+        meeting already asked for is not imported twice;
+        meeting_import.updated on the channel tells when it changes.
+      tags: [integrations]
+      x-permission: the person who connected the feed, while they own or administer the channel
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MeetingImportRequest"
+      responses:
+        "202":
+          description: The import, queued.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeetingImport"
+        default:
+          $ref: "#/components/responses/Problem"
+  /channels/{channelId}/meeting-calls:
+    parameters:
+      - $ref: "#/components/parameters/ChannelId"
+    post:
+      operationId: createMeetingCall
+      summary: Start a video call in the caller's name and post its card in the conversation.
+      description: >-
+        The call is created at the meeting tool with the caller's own
+        connection (/meet does the same) and its card (title, join link)
+        is posted as the caller's message, in the thread when one is named.
+        Without `tool`, the first tool set up that the caller connected,
+        else the first set up. Checked before the tool is asked: 403 for
+        one who is not a member, 409 in an archived or deactivated
+        conversation, 422 in an end-to-end encrypted one, for a thread root
+        of another conversation or without a tool set up. 409 too when the
+        caller has not connected their Google account, or Google refused
+        the grant (connect it under Settings → Connectors,
+        startConnectorSignIn, then call again); the call is made with
+        their first account; 502 with the reason when
+        the tool refused the call by its policy, such as Google Meet off
+        for the account.
+      tags: [meetings]
+      x-channels: true
+      x-permission: a member who may post in the conversation, with their own connection at the tool
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MeetingCallRequest"
+      responses:
+        "201":
+          description: The call and its message.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeetingCall"
+        default:
+          $ref: "#/components/responses/Problem"
+x-endpoints:
+  /meeting-events/{tool}:
+    post:
+      operationId: receiveMeetingEvent
+      summary: Receive an event a meeting tool sends, at the URL its setup shows (eventUrl).
+      description: >-
+        Each tool's own implementation verifies the request with the tool's
+        credential before anything reads it; one that fails, or a tool not
+        set up, is 401. zoom: Zoom's signature over the body
+        (`x-zm-signature`, `x-zm-request-timestamp`) with the app's webhook
+        secret; `endpoint.url_validation` gets the encrypted token Zoom
+        asks for, `recording.transcript_completed` queues an import for
+        each channel connected to the meeting's host, other events are
+        ignored, and the answer is 200. google: a Pub/Sub push with an OIDC
+        token from Google for this URL as its audience, issued to the
+        call settings' pushServiceAccount; a Meet transcript's
+        `google.workspace.meet.transcript.v2.fileGenerated` of a call
+        started with /meet in a channel queues its import, other messages
+        are acknowledged and dropped; 204 acknowledges the message, and a
+        problem makes Pub/Sub deliver it again later.
+      tags: [integrations]
+      x-access: signed
+      x-permission: the tool's own credential (Zoom's webhook signature, Google's OIDC token of the push subscription)
+      parameters:
+        - name: tool
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/MeetingToolName"
+        - name: x-zm-signature
+          in: header
+          description: "zoom: Zoom's signature over `v0:<timestamp>:<body>` with the app's webhook secret."
+          schema:
+            type: string
+            maxLength: 128
+        - name: x-zm-request-timestamp
+          in: header
+          description: "zoom: the request's time; refused when more than 5 minutes off."
+          schema:
+            type: string
+            maxLength: 20
+        - name: authorization
+          in: header
+          description: "google: `Bearer` and the OIDC token Pub/Sub signs for the push subscription."
+          schema:
+            type: string
+            maxLength: 4096
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MeetingEvent"
+      responses:
+        "200":
+          description: "zoom: received; for a URL validation, the answer Zoom asks for."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ZoomEventAnswer"
+        "204":
+          description: "google: acknowledged."
+        default:
+          $ref: "#/components/responses/Problem"
+components:
+  parameters:
+    MeetingTool:
+      name: tool
+      in: path
+      required: true
+      schema:
+        $ref: "#/components/schemas/MeetingAppTool"
+    MeetingCallTool:
+      name: tool
+      in: path
+      required: true
+      schema:
+        $ref: "#/components/schemas/MeetingCallToolName"
+    FeedId:
+      name: feedId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  schemas:
+    MeetingAppTool:
+      type: string
+      enum: [zoom]
+      description: A meeting tool whose transcripts come into channels, through an app of the workspace there.
+    MeetingCallToolName:
+      type: string
+      enum: [google]
+      description: A meeting tool where people create video calls whose transcripts may come in.
+    MeetingToolName:
+      type: string
+      enum: [zoom, google]
+      description: A meeting tool. zoom is Zoom, through a Zoom app of the workspace, whose transcripts come into channels; google is Google Meet, where people create video calls with their Google account.
+    MeetingApp:
+      type: object
+      additionalProperties: false
+      required: [tool, clientId, redirectUrl, eventUrl, updatedBy, updatedAt]
+      description: A meeting tool the workspace set up; never its secrets.
+      properties:
+        tool:
+          $ref: "#/components/schemas/MeetingAppTool"
+        clientId:
+          type: string
+        redirectUrl:
+          type: string
+          format: uri
+          description: The URL to register as the app's OAuth redirect URL.
+        eventUrl:
+          type: string
+          format: uri
+          description: The URL to register as the app's event notification endpoint.
+        updatedBy:
+          type: string
+          format: uuid
+        updatedAt:
+          type: string
+          format: date-time
+    MeetingAppList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MeetingApp"
+        nextCursor:
+          type: string
+          description: Absent after the last page.
+    MeetingAppRequest:
+      type: object
+      additionalProperties: false
+      required: [clientId, clientSecret, webhookSecret]
+      properties:
+        clientId:
+          type: string
+          minLength: 1
+          maxLength: 256
+        clientSecret:
+          type: string
+          minLength: 1
+          maxLength: 512
+        webhookSecret:
+          type: string
+          minLength: 1
+          maxLength: 512
+          description: The secret token the app signs its events with.
+    MeetingCallSettings:
+      type: object
+      additionalProperties: false
+      required: [tool, eventUrl]
+      description: Where the events of a call provider's calls come in, for their transcripts.
+      properties:
+        tool:
+          $ref: "#/components/schemas/MeetingCallToolName"
+        eventUrl:
+          type: string
+          format: uri
+          description: The URL to register as the push endpoint of the Pub/Sub subscription the calls' events come through.
+        pubsubTopic:
+          type: string
+          description: The Pub/Sub topic Google publishes the calls' events to; absent while the calls' transcripts do not come in.
+        pushServiceAccount:
+          type: string
+          description: The service account the topic's push subscription authenticates as; a push signed for another is refused.
+        updatedBy:
+          type: string
+          format: uuid
+          description: Absent before an admin set them.
+        updatedAt:
+          type: string
+          format: date-time
+    MeetingCallSettingsRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        pubsubTopic:
+          type: string
+          maxLength: 300
+          description: With pushServiceAccount; the full name of the Pub/Sub topic, projects/<project>/topics/<topic>, in the project of Google's OAuth client.
+        pushServiceAccount:
+          type: string
+          maxLength: 254
+          description: With pubsubTopic; the email of the service account the push subscription authenticates as.
+    MeetingCallTitle:
+      type: string
+      maxLength: 200
+      description: The call's title in its card, one line; the tool's name without one.
+    MeetingCallRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        tool:
+          $ref: "#/components/schemas/MeetingToolName"
+        title:
+          $ref: "#/components/schemas/MeetingCallTitle"
+        threadRootId:
+          type: string
+          format: uuid
+          description: Post the card as a reply in this thread.
+    MeetingCall:
+      type: object
+      additionalProperties: false
+      required: [tool, joinUrl, channelId, messageId, startedAt]
+      description: A video call made in the caller's name and the message whose card carries it; never a token.
+      properties:
+        tool:
+          $ref: "#/components/schemas/MeetingToolName"
+        joinUrl:
+          type: string
+          format: uri
+          description: The link everyone joins the call with.
+        code:
+          type: string
+          description: The call's code at the tool (Meet's abc-mnop-xyz).
+        title:
+          type: string
+        channelId:
+          type: string
+          format: uuid
+        messageId:
+          type: string
+          format: uuid
+        startedAt:
+          type: string
+          format: date-time
+    ExportedFollowedCall:
+      type: object
+      additionalProperties: false
+      required: [channelId, account, space, title, startedAt, followedUntil]
+      properties:
+        channelId:
+          type: string
+          format: uuid
+        account:
+          type: string
+          description: The Google account the call was created in; empty for a call from before accounts, which follows the person's first.
+        space:
+          type: string
+          description: The call's space at the tool.
+        title:
+          type: string
+        startedAt:
+          type: string
+          format: date-time
+        followedUntil:
+          type: string
+          format: date-time
+    MeetingFeed:
+      type: object
+      additionalProperties: false
+      required: [id, channelId, tool, accountId, connectedBy, connectedAt]
+      description: A channel's connection to an account at a meeting tool, whose meetings' transcripts it brings; never its tokens.
+      properties:
+        id:
+          type: string
+          format: uuid
+        channelId:
+          type: string
+          format: uuid
+        tool:
+          $ref: "#/components/schemas/MeetingToolName"
+        accountId:
+          type: string
+          format: uuid
+          description: The integration account that posts the transcripts.
+        assistantId:
+          type: string
+          format: uuid
+          description: The assistant that summarizes each transcript and proposes its entries; absent for none.
+        meetingId:
+          type: string
+          description: The one meeting (a recurring one's ID) the feed brings; absent for every meeting of the account.
+        connectedBy:
+          type: string
+          format: uuid
+        connectedAt:
+          type: string
+          format: date-time
+        refusedAt:
+          type: string
+          format: date-time
+          description: When the meeting tool refused to renew the feed's sign-in. The feed brings nothing more until the channel is connected again (disconnect it, then connect anew); absent while the sign-in holds.
+    MeetingFeedList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MeetingFeed"
+        nextCursor:
+          type: string
+          description: Absent after the last page.
+    MeetingFeedSettings:
+      type: object
+      additionalProperties: false
+      properties:
+        assistantId:
+          type: string
+          format: uuid
+          description: An assistant that is a member of the channel; absent for none.
+        meetingId:
+          $ref: "#/components/schemas/MeetingRef"
+    MeetingRef:
+      type: string
+      minLength: 1
+      maxLength: 64
+      pattern: "^[A-Za-z0-9+/=_-]+$"
+      description: A meeting's ID (its number) or the UUID of one of its instances, as the meeting tool names it.
+    MeetingFeedSignInRequest:
+      type: object
+      additionalProperties: false
+      required: [channelId, tool]
+      properties:
+        channelId:
+          type: string
+          format: uuid
+        tool:
+          $ref: "#/components/schemas/MeetingToolName"
+        assistantId:
+          type: string
+          format: uuid
+          description: An assistant that is a member of the channel, to summarize each transcript; absent for none.
+        meetingId:
+          $ref: "#/components/schemas/MeetingRef"
+    MeetingSignInAnswer:
+      type: object
+      additionalProperties: false
+      required: [state]
+      properties:
+        state:
+          type: string
+          minLength: 1
+          maxLength: 512
+        code:
+          type: string
+          maxLength: 4096
+        iss:
+          type: string
+          maxLength: 2048
+        error:
+          type: string
+          maxLength: 256
+    MeetingImportStatus:
+      type: string
+      enum: [pending, imported, failed, skipped]
+      description: pending is queued or retried later; imported is posted; failed gave up; skipped found the feed or its channel gone.
+    MeetingImport:
+      type: object
+      additionalProperties: false
+      required: [id, feedId, meetingId, status, attempts, createdAt, updatedAt]
+      description: A transcript a feed brought or tries to bring, without content.
+      properties:
+        id:
+          type: string
+          format: uuid
+        feedId:
+          type: string
+          format: uuid
+        meetingId:
+          type: string
+          description: The meeting as the event or the request named it.
+        status:
+          $ref: "#/components/schemas/MeetingImportStatus"
+        attempts:
+          type: integer
+          minimum: 0
+        error:
+          type: string
+          description: Why the last attempt failed, without content.
+        messageId:
+          type: string
+          format: uuid
+          description: The message that holds the transcript, once imported.
+        nextAttemptAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    MeetingImportList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MeetingImport"
+        nextCursor:
+          type: string
+    MeetingImportRequest:
+      type: object
+      additionalProperties: false
+      required: [meetingId]
+      properties:
+        meetingId:
+          $ref: "#/components/schemas/MeetingRef"
+    MeetingEvent:
+      description: An event as the tool the path names sends it; the server reads only what it verified.
+      anyOf:
+        - $ref: "#/components/schemas/ZoomEvent"
+        - $ref: "#/components/schemas/PubSubPush"
+    ZoomEvent:
+      type: object
+      additionalProperties: true
+      required: [event]
+      description: An event as Zoom sends it; the server reads only what it verified.
+      properties:
+        event:
+          type: string
+          maxLength: 128
+    PubSubPush:
+      type: object
+      additionalProperties: true
+      required: [message]
+      description: A Pub/Sub push in the wrapped format; the server reads only what it verified.
+      properties:
+        message:
+          type: object
+          additionalProperties: true
+        subscription:
+          type: string
+          maxLength: 512
+    ZoomEventAnswer:
+      type: object
+      additionalProperties: false
+      properties:
+        plainToken:
+          type: string
+        encryptedToken:
+          type: string
+    ExportedMeetingFeed:
+      type: object
+      additionalProperties: false
+      required: [channelId, tool, connectedAt, imports]
+      properties:
+        channelId:
+          type: string
+          format: uuid
+        tool:
+          $ref: "#/components/schemas/MeetingToolName"
+        meetingId:
+          type: string
+        connectedAt:
+          type: string
+          format: date-time
+        imports:
+          type: array
+          description: The transcripts it brought in the last 30 days, by the message that holds each; their text is that message's thread.
+          items:
+            $ref: "#/components/schemas/ExportedMeetingImport"
+    ExportedMeetingImport:
+      type: object
+      additionalProperties: false
+      required: [meetingId, status, createdAt]
+      properties:
+        meetingId:
+          type: string
+        status:
+          $ref: "#/components/schemas/MeetingImportStatus"
+        messageId:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+x-audit-actions:
+  meeting_app.set: an admin set up a meeting tool or replaced its credentials.
+  meeting_app.deleted: an admin removed a meeting tool.
+  meeting_call_settings.set: an admin changed where the events of a call provider's calls come in (details.pubsubTopic, details.pushServiceAccount).
+  meeting_delegation.set: no longer written (domain-wide delegation is gone); an admin connected the organization at a tool or replaced its key (details.clientId, details.access).
+  meeting_delegation.deleted: no longer written (domain-wide delegation is gone); an admin removed the organization's connection at a tool.
+  mailbox.settings_changed: no longer written (team mailboxes are gone); an admin turned team mailboxes on or off or changed the storage modes allowed (details.enabled, details.modes, details.defaultMode).
+  mailbox.connected: no longer written (team mailboxes are gone); an admin connected a team address to a channel (details.address, details.channelId, details.mode).
+  mailbox.mode_changed: no longer written (team mailboxes are gone); an admin switched a mailbox's storage mode (details.mode, details.past).
+  mailbox.disconnected: no longer written (team mailboxes are gone); an admin disconnected a mailbox (details.address).
+  mailbox.stopped: no longer written (team mailboxes are gone); Aiyori stopped reading and sending as a mailbox (details.address, details.reason).
+  mailbox.mail_sent: no longer written (team mailboxes are gone); a person replied by email as a team address (details.messageId, details.recipients, details.domains).
+  meeting_feed.connected: a channel was connected to a meeting tool.
+  meeting_feed.updated: a feed's assistant or meeting changed.
+  meeting_feed.deleted: a channel was disconnected from a meeting tool.
+  meeting_connection.removed: no longer written (the move to the connectors module is done); a Google connection this module kept before Google became a built-in connector went, handed over to the connectors module (details.reason moved) or dropped (no_account, refused, unreadable, account, or attempts once it failed to move for a day).
+  meeting_call.created: a person started a video call in a conversation.
+x-personal-data:
+  meetingFeeds:
+    type: array
+    description: The channels the person connected to a meeting tool, never a token.
+    items:
+      $ref: "#/components/schemas/ExportedMeetingFeed"
+  followedCalls:
+    type: array
+    description: The calls the person started in a channel whose transcripts still come into it.
+    items:
+      $ref: "#/components/schemas/ExportedFollowedCall"

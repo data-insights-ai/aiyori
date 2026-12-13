@@ -1,0 +1,3 @@
+columns previews.links: UPDATE (attempts, description, next_attempt_at, site_name, state, title)
+schema previews: USAGE
+table previews.links: DELETE, INSERT, SELECT

@@ -1,0 +1,283 @@
+# The exporters of compose.yaml over mutual TLS. Each but Redis's admits
+# only Prometheus's certificate (deploy/compose/prometheus/web.yml);
+# Redis's admits any certificate of the internal CA, so its NetworkPolicy
+# admits only the Prometheus pod (redis-metrics-redis-exporter-ingress).
+# PostgreSQL's and Redis's reach the servers outside the cluster as the
+# roles do, node-exporter runs on every node and sees it as far as a
+# restricted pod may, blackbox-exporter reads the public certificate from
+# web (deploy/OPERATIONS.md, Kubernetes).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres-exporter
+  labels:
+    app.kubernetes.io/name: postgres-exporter
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: postgres-exporter
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: postgres-exporter
+        network.aiyori.io/db: "true"
+        network.aiyori.io/monitor: "true"
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        fsGroup: 65534
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: postgres-exporter
+          image: quay.io/prometheuscommunity/postgres-exporter:v0.21.1@sha256:a88794758ad461c75f3825b51cde4bde730bdff04b3b24d00efe14217e41f615
+          args: [--web.listen-address=:9187, --web.config.file=/etc/postgres_exporter/web.yml]
+          ports:
+            - { name: metrics, containerPort: 9187 }
+          env:
+            - { name: DATA_SOURCE_NAME, value: host=postgres dbname=aiyori user=aiyori_monitor sslmode=verify-full sslrootcert=/run/certs/ca.crt sslcert=/run/certs/tls.crt sslkey=/run/certs/tls.key }
+          volumeMounts:
+            - { name: config, mountPath: /etc/postgres_exporter, readOnly: true }
+            - { name: certs-postgres-exporter, mountPath: /run/certs, readOnly: true }
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { cpu: 200m, memory: 64Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            privileged: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities: { drop: [ALL] }
+            seccompProfile: { type: RuntimeDefault }
+      volumes:
+        - name: config
+          configMap: { name: monitoring }
+        - name: certs-postgres-exporter
+          secret: { secretName: certs-postgres-exporter, defaultMode: 0440 }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-exporter
+spec:
+  selector: { app.kubernetes.io/name: postgres-exporter }
+  ports:
+    - { name: metrics, port: 9187, targetPort: metrics }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis-exporter
+  labels:
+    app.kubernetes.io/name: redis-exporter
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: redis-exporter
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: redis-exporter
+        network.aiyori.io/cache: "true"
+        network.aiyori.io/redis-metrics: "true"
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        fsGroup: 65534
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: redis-exporter
+          image: oliver006/redis_exporter:v1.99.0@sha256:2c0cdc2452096b5af460d870e72fa6ee2ebb971780f443a616885685d2c0ebad
+          args:
+            - --web.listen-address=:9121
+            - --tls-server-cert-file=/run/certs/tls.crt
+            - --tls-server-key-file=/run/certs/tls.key
+            - --tls-server-ca-cert-file=/run/certs/ca.crt
+            - --tls-server-min-version=TLS1.3
+            - --tls-client-cert-file=/run/certs/tls.crt
+            - --tls-client-key-file=/run/certs/tls.key
+            - --tls-ca-cert-file=/run/certs/ca.crt
+            - --tls-server-name=redis
+            - --disable-scrape-endpoint
+            - --config-command=-
+            - --set-client-name=false
+            - --exclude-latency-histogram-metrics
+            - --exclude-slowlog-metrics
+            - --exclude-commandlog-metrics
+          ports:
+            - { name: metrics, containerPort: 9121 }
+          env:
+            - { name: REDIS_ADDR, value: "rediss://redis:6379" }
+            - { name: REDIS_USER, value: redis-exporter }
+            - { name: REDIS_PASSWORD_FILE, value: /run/secrets/redis_exporter_passwords }
+          volumeMounts:
+            - { name: certs-redis-exporter, mountPath: /run/certs, readOnly: true }
+            - { name: secrets, mountPath: /run/secrets, readOnly: true }
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { cpu: 200m, memory: 64Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            privileged: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities: { drop: [ALL] }
+            seccompProfile: { type: RuntimeDefault }
+      volumes:
+        - name: certs-redis-exporter
+          secret: { secretName: certs-redis-exporter, defaultMode: 0440 }
+        - name: secrets
+          projected:
+            defaultMode: 0440
+            sources:
+              - secret: { name: redis-exporter-passwords, items: [{ key: redis_exporter_passwords, path: redis_exporter_passwords }] }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis-exporter
+spec:
+  selector: { app.kubernetes.io/name: redis-exporter }
+  ports:
+    - { name: metrics, port: 9121, targetPort: metrics }
+---
+# One per node, without a path of the node: /proc shows the node's CPU,
+# memory and load, and the root file system lies on the container
+# runtime's disk.
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: node-exporter
+  labels:
+    app.kubernetes.io/name: node-exporter
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: node-exporter
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: node-exporter
+        network.aiyori.io/monitor: "true"
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        fsGroup: 65534
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: node-exporter
+          image: prom/node-exporter:v1.13.1@sha256:7296504d4ada44b7d7ab4431e27e9f9900d8488f8d55842f4b12ae2704e16dfe
+          args:
+            - --web.listen-address=:9100
+            - --web.config.file=/etc/node_exporter/web.yml
+            - --collector.filesystem.mount-points-exclude=^/.+
+            - --collector.filesystem.fs-types-exclude=^$
+          ports:
+            - { name: metrics, containerPort: 9100 }
+          volumeMounts:
+            - { name: config, mountPath: /etc/node_exporter, readOnly: true }
+            - { name: certs-node-exporter, mountPath: /run/certs, readOnly: true }
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { cpu: 200m, memory: 64Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            privileged: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities: { drop: [ALL] }
+            seccompProfile: { type: RuntimeDefault }
+      volumes:
+        - name: config
+          configMap: { name: monitoring }
+        - name: certs-node-exporter
+          secret: { secretName: certs-node-exporter, defaultMode: 0440 }
+---
+# Every node's exporter, found by its A records.
+apiVersion: v1
+kind: Service
+metadata:
+  name: node-exporter
+spec:
+  clusterIP: None
+  selector: { app.kubernetes.io/name: node-exporter }
+  ports:
+    - { name: metrics, port: 9100, targetPort: metrics }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: blackbox-exporter
+  labels:
+    app.kubernetes.io/name: blackbox-exporter
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: blackbox-exporter
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: blackbox-exporter
+        network.aiyori.io/edge: "true"
+        network.aiyori.io/monitor: "true"
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        fsGroup: 65534
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: blackbox-exporter
+          image: prom/blackbox-exporter:v0.29.1@sha256:ea1c7aa3ef3f307cd03e85f34abb604478ccb90b567fc690da0cd9776da76b13
+          command: [/bin/sh, /etc/blackbox_exporter/blackbox.sh]
+          ports:
+            - { name: metrics, containerPort: 9115 }
+          env:
+            - { name: PUBLIC_HOST, valueFrom: { configMapKeyRef: { name: settings, key: PUBLIC_HOST } } }
+          volumeMounts:
+            - { name: config, mountPath: /etc/blackbox_exporter, readOnly: true }
+            - { name: certs-blackbox-exporter, mountPath: /run/certs, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { cpu: 200m, memory: 64Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            privileged: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities: { drop: [ALL] }
+            seccompProfile: { type: RuntimeDefault }
+      volumes:
+        - name: config
+          configMap: { name: monitoring }
+        - name: certs-blackbox-exporter
+          secret: { secretName: certs-blackbox-exporter, defaultMode: 0440 }
+        - name: tmp
+          emptyDir: { medium: Memory, sizeLimit: 1Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: blackbox-exporter
+spec:
+  selector: { app.kubernetes.io/name: blackbox-exporter }
+  ports:
+    - { name: metrics, port: 9115, targetPort: metrics }

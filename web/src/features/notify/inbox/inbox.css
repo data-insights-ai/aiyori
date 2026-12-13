@@ -1,0 +1,12 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+/* The bell's panel (NotificationBell) is Activity's surface already: its
+ * list draws none of its own and its rows reach the panel's edges. */
+.bell-activity {
+  margin-inline: calc(-1 * var(--di-space-12));
+}
+
+.bell-activity .item-surface {
+  border: 0;
+  border-radius: 0;
+  background: none;
+}

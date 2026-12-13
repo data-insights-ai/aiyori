@@ -1,0 +1,2 @@
+schema imports: USAGE
+table imports.given: DELETE, SELECT

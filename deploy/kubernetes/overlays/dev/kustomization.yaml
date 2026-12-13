@@ -1,0 +1,54 @@
+# A development cluster on kind (make k8s-smoke): the base with the images
+# of `make image`, PostgreSQL and Redis as compose runs them, attachments
+# on one volume (STORAGE=disk; a one-node cluster mounts it in every pod)
+# and web on a node port, which kind-config.yaml maps to localhost:18443.
+# One web replica: Caddy's local CA differs per pod.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: aiyori
+resources:
+  - namespace.yaml
+  - ../../base
+  - postgres.yaml
+  - attachments.yaml
+components:
+  - ../../components/redis
+images:
+  - { name: aiyori, newTag: dev }
+  - { name: aiyori-web, newTag: dev }
+  - { name: aiyori-postgres, newTag: dev }
+configMapGenerator:
+  - name: settings
+    behavior: merge
+    literals:
+      - PUBLIC_HOST=localhost
+      - PUBLIC_URL=https://localhost:18443
+      - TRUSTED_PROXIES=10.244.0.0/16
+      - STORAGE=disk
+      - AI_PROVIDER=fake
+  - name: postgres
+    files:
+      - postgresql.conf=../../../compose/postgres/postgresql.conf
+      - pg_hba.conf=../../../compose/postgres/pg_hba.conf
+      - pg_ident.conf=../../../compose/postgres/pg_ident.conf
+      - init.sql=../../../compose/postgres/init.sql
+      - reload-on-renewal.sh=../../../compose/postgres/reload-on-renewal.sh
+patches:
+  # The api and the work role (its purge) mount the attachments, as in
+  # compose.yaml.
+  - patch: |-
+      - { op: add, path: /spec/template/spec/containers/0/volumeMounts/-, value: { name: attachments, mountPath: /var/lib/aiyori/attachments } }
+      - { op: add, path: /spec/template/spec/volumes/-, value: { name: attachments, persistentVolumeClaim: { claimName: attachments } } }
+    target: { kind: Deployment, name: "^(api|work)$" }
+  - patch: |-
+      - { op: replace, path: /spec/replicas, value: 1 }
+    target: { kind: Deployment, name: web }
+  - patch: |-
+      - { op: replace, path: /spec/type, value: NodePort }
+      - { op: add, path: /spec/ports/0/nodePort, value: 30443 }
+      - { op: add, path: /spec/ports/1/nodePort, value: 30443 }
+    target: { kind: Service, name: web }
+  # The servers reach the API server, the kind node (sandbox/).
+  - patch: |-
+      - { op: replace, path: /spec/egress/1/to/0/ipBlock/cidr, value: 172.16.0.0/12 }
+    target: { kind: NetworkPolicy, name: "^sandboxes-(offline|internet)-execd-egress$" }

@@ -1,0 +1,51 @@
+{
+  "capabilities": {
+    "extendedAgentCard": false,
+    "pushNotifications": false,
+    "streaming": false
+  },
+  "defaultInputModes": [
+    "text/plain",
+    "application/json"
+  ],
+  "defaultOutputModes": [
+    "text/markdown"
+  ],
+  "description": "An assistant of this Aiyori workspace. It answers in a conversation of the workspace as the API key's account: a channel or thread the key reaches (contextId channel:<id> or thread:<channel>:<message>), else the account's direct conversation with it.",
+  "name": "An assistant",
+  "securityRequirements": [
+    {
+      "schemes": {
+        "aiyoriApiKey": {
+          "list": []
+        }
+      }
+    }
+  ],
+  "securitySchemes": {
+    "aiyoriApiKey": {
+      "httpAuthSecurityScheme": {
+        "description": "An Aiyori API key: the assistant acts with its scopes and channels.",
+        "scheme": "Bearer"
+      }
+    }
+  },
+  "skills": [
+    {
+      "description": "Answers a message in a conversation of the workspace, with what the conversation, its skills and connectors give it.",
+      "id": "converse",
+      "name": "Converse",
+      "tags": [
+        "chat"
+      ]
+    }
+  ],
+  "supportedInterfaces": [
+    {
+      "protocolBinding": "JSONRPC",
+      "protocolVersion": "1.0",
+      "url": "https://aiyori.example/api/v1/a2a/assistants/{assistantId}"
+    }
+  ],
+  "version": "1"
+}

@@ -1,0 +1,64 @@
+# One instance on a shared platform (ADR 0034), an example the platform's
+# GitOps repository copies per instance; every value marked "example" is
+# the platform's (deploy/OPERATIONS.md, "Many instances on one platform").
+# Its database is on the shared PostgreSQL cluster (platform.yaml), its
+# Redis in its namespace, its keys in its own SecretStore aiyori, which
+# the platform defines; instance.yaml names it.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: aiyori-example
+resources:
+  - instance.yaml
+  - namespace.yaml
+  - ../../base
+  - platform.yaml
+  - ../production/public-tls.yaml
+components:
+  - ../../components/external-secrets
+  - ../../components/redis
+  - ../../components/instance
+  - ../../components/instance-small
+# The release's images by digest, from its images.env; examples.
+images:
+  - name: aiyori
+    newName: ghcr.io/data-insights-ai/aiyori
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000001
+  - name: aiyori-web
+    newName: ghcr.io/data-insights-ai/aiyori-web
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000002
+  - name: aiyori-postgres
+    newName: ghcr.io/data-insights-ai/aiyori-postgres
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000003
+configMapGenerator:
+  # The backup key (backup-recipients.txt); the platform's copy names the
+  # instance's own.
+  - name: backup-recipients
+    files: [backup-recipients.txt]
+  - name: settings
+    behavior: merge
+    literals:
+      - PUBLIC_HOST=example.chat.example.org
+      - PUBLIC_URL=https://example.chat.example.org
+      - PUBLIC_TLS=/run/public-tls/tls.crt /run/public-tls/tls.key
+      - SECURITY_CONTACT=mailto:security@example.org
+      - TRUSTED_PROXIES=10.244.0.0/16
+      - STORAGE=s3
+      - STORAGE_S3_REGION=eu-central-1
+      - STORAGE_S3_BUCKET=aiyori-example
+      - STORAGE_S3_ACCESS_KEY_ID=AKIAEXAMPLE
+      # The platform's mail relay, shared by every instance.
+      - SMTP_HOST=relay.example.org
+      - SMTP_FROM=example@chat.example.org
+      - SMTP_USERNAME=example@chat.example.org
+      # Invited once by the Job first-admin (ADR 0034).
+      - FIRST_ADMIN_EMAIL=admin@example.org
+      - SANDBOX_INTERNET_PROXY=http://10.96.31.28:3128,http://10.96.31.28:3128
+patches:
+  # The public certificate for this instance's name (example).
+  - patch: |-
+      - { op: replace, path: /spec/dnsNames, value: [example.chat.example.org] }
+    target: { kind: Certificate, name: public-tls }
+  # The servers reach the cluster's API server (example, as sandbox/).
+  - patch: |-
+      - { op: replace, path: /spec/egress/1/to/0/ipBlock/cidr, value: 10.0.0.10/32 }
+    target: { kind: NetworkPolicy, name: "^sandboxes-(offline|internet)-execd-egress$" }

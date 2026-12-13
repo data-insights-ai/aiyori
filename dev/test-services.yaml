@@ -1,0 +1,71 @@
+# PostgreSQL (two clusters), Redis and S3 (SeaweedFS) for the integration
+# tests (make test-integration), on loopback only, with their data in
+# memory. Development only: the deployment is deploy/compose/compose.yaml,
+# where nothing is reachable from the host and every connection is mutual
+# TLS.
+name: aiyori-test
+
+services:
+  postgres:
+    # The deployment's PostgreSQL with pgvector (deploy/postgres), built here.
+    image: aiyori-postgres:dev
+    build: ../deploy/postgres
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: trust
+    command: [postgres, -c, fsync=off, -c, synchronous_commit=off, -c, full_page_writes=off]
+    ports: ["127.0.0.1:${TEST_POSTGRES_PORT:-55470}:5432"]
+    tmpfs: ["/var/lib/postgresql:uid=70,gid=70"]
+    healthcheck:
+      test: [CMD, pg_isready, -U, postgres]
+      interval: 1s
+      retries: 30
+
+  # A cluster of its own for internal/app/provision's tests: provision
+  # -platform makes aiyori_migrate, aiyori_app, aiyori_work and
+  # aiyori_audit_retention groups that cannot log in, and roles belong to
+  # the whole cluster, while testdb's init.sql on postgres keeps whatever
+  # role of those names it finds and logs in with it. Its address is
+  # TEST_POSTGRES_PLATFORM.
+  postgres-platform:
+    image: aiyori-postgres:dev
+    build: ../deploy/postgres
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: trust
+    # Autovacuum visits a database every second, so the reset test meets a
+    # worker in the instance's database at once.
+    command: [postgres, -c, fsync=off, -c, synchronous_commit=off, -c, full_page_writes=off, -c, autovacuum_naptime=1]
+    ports: ["127.0.0.1:${TEST_POSTGRES_PLATFORM_PORT:-55471}:5432"]
+    tmpfs: ["/var/lib/postgresql:uid=70,gid=70"]
+    healthcheck:
+      test: [CMD, pg_isready, -U, postgres]
+      interval: 1s
+      retries: 30
+
+  redis:
+    image: redis:8.2.11-alpine@sha256:da23c2478319ceb4903857d77a2fd7aa5137d9e9d4c8165dafbacedac6403e95
+    command: [redis-server, --save, "", --appendonly, "no"]
+    ports: ["127.0.0.1:${TEST_REDIS_PORT:-56470}:6379"]
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 1s
+      retries: 30
+
+  # S3 for the storage conformance test (internal/app); its credentials are
+  # for this loopback service only.
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.54@sha256:4b42c212543a0acd4c0e675215ecdcaf62a186ef98def76c7e12701871222d15
+    command: [server, -dir=/data, -s3, -s3.port=8333, -master.volumeSizeLimitMB=32, -volume.max=200]
+    environment:
+      AWS_ACCESS_KEY_ID: aiyori-test
+      AWS_SECRET_ACCESS_KEY: aiyori-test-only-not-a-secret
+      # SSE-S3, which rho-kit's s3backend asks for, needs a key (s3.sse.key,
+      # 32 bytes in hex); this one is for the loopback test only.
+      WEED_S3_SSE_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef # gitleaks:allow loopback test value
+    ports: ["127.0.0.1:${TEST_S3_PORT:-58333}:8333"]
+    # One volume per bucket rather than 7 (seaweedfs/master.toml).
+    volumes: ["./seaweedfs/master.toml:/etc/seaweedfs/master.toml:ro"]
+    tmpfs: [/data]
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:8333/healthz]
+      interval: 1s
+      retries: 60

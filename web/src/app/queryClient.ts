@@ -1,0 +1,44 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+import { QueryCache, QueryClient, onlineManager } from '@tanstack/react-query';
+
+import { ProblemError } from '../api/problem';
+import { identityKeys } from '../features/identity';
+
+// Data stays fresh until a realtime message invalidates it
+// (docs/explanation/architecture.md, Realtime), so queries do not refetch
+// on focus or on a timer.
+/** A read that failed runs once more, unless the server refused it (a 4xx):
+ * the same request gets the same refusal, and the page says it at once.
+ * Tests see every failure at once instead of after a retry delay. */
+export function retryOnce(failures: number, error: Error): boolean {
+  if (error instanceof ProblemError && error.status >= 400 && error.status < 500) return false;
+  return failures < 1;
+}
+
+export function createQueryClient(): QueryClient {
+  // A start without a connection (the offline shell) waits for it instead
+  // of failing; the online event sends the waiting queries.
+  onlineManager.setOnline(navigator.onLine);
+  const queryClient: QueryClient = new QueryClient({
+    // A refusal for want of a session asks who is signed in: nobody, and
+    // the page shows sign-in and forgets the account (RequireSignedIn).
+    queryCache: new QueryCache({
+      onError: (error, query) => {
+        if (
+          error instanceof ProblemError &&
+          error.status === 401 &&
+          query.queryKey[0] !== identityKeys.all[0]
+        )
+          void queryClient.invalidateQueries({ queryKey: identityKeys.me, exact: true });
+      },
+    }),
+    defaultOptions: {
+      queries: {
+        staleTime: Infinity,
+        refetchOnWindowFocus: false,
+        retry: import.meta.env.MODE === 'test' ? false : retryOnce,
+      },
+    },
+  });
+  return queryClient;
+}

@@ -1,0 +1,106 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package records
+
+import (
+	"context"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/postgres/schema"
+	"github.com/data-insights-ai/aiyori/internal/chat/presence"
+	"github.com/data-insights-ai/aiyori/internal/chat/records"
+)
+
+// PersonalData implements chat.Store.
+func (s *Store) PersonalData(ctx context.Context, userID uuid.UUID) (records.PersonalData, error) {
+	var out records.PersonalData
+	members, err := s.q(ctx).MembershipsOfUser(ctx, userID)
+	if err != nil {
+		return out, err
+	}
+	for _, m := range members {
+		out.Memberships = append(out.Memberships, chat.Member{ChannelID: m.ChannelID, UserID: userID, Role: chat.Role(m.Role), JoinedAt: m.JoinedAt})
+	}
+	if out.Through, out.HandRemovals, err = s.wayIn(ctx, userID); err != nil {
+		return out, err
+	}
+	statuses, err := s.q(ctx).StatusOfUser(ctx, userID)
+	if err != nil {
+		return out, err
+	}
+	for _, r := range statuses {
+		out.Status = &presence.Status{UserID: r.UserID, Emoji: r.Emoji, Text: r.Text, Until: r.ExpiresAt, UpdatedAt: r.UpdatedAt}
+	}
+	saves, err := s.q(ctx).SavesOfUser(ctx, userID)
+	if err != nil {
+		return out, err
+	}
+	for _, r := range saves {
+		out.Saved = append(out.Saved, records.MessageMark{MessageID: r.MessageID, ChannelID: r.ChannelID, At: r.SavedAt})
+	}
+	pins, err := s.q(ctx).PinsByUser(ctx, userID)
+	if err != nil {
+		return out, err
+	}
+	for _, r := range pins {
+		out.Pins = append(out.Pins, records.MessageMark{MessageID: r.MessageID, ChannelID: r.ChannelID, At: r.PinnedAt})
+	}
+	files, err := s.q(ctx).FilesOfUploader(ctx, userID)
+	if err != nil {
+		return out, err
+	}
+	out.Files = schema.Attachments(files)
+	if out.Acknowledged, err = s.acknowledgementsOfUser(ctx, userID); err != nil {
+		return out, err
+	}
+	posting, err := s.q(ctx).PosterChannelsOf(ctx, userID)
+	if err != nil {
+		return out, err
+	}
+	for _, r := range posting {
+		out.Posting = append(out.Posting, records.PosterMark{ChannelID: r.ChannelID, Since: r.AddedAt})
+	}
+	answers, err := s.q(ctx).AnswersByUser(ctx, userID)
+	if err != nil {
+		return out, err
+	}
+	out.Answers, err = schema.InteractionAnswers(answers)
+	return out, err
+}
+
+// wayIn is the linked groups the person's memberships came through and
+// the channels they were taken out of by hand.
+func (s *Store) wayIn(ctx context.Context, userID uuid.UUID) (map[uuid.UUID][]uuid.UUID, []records.HandRemoval, error) {
+	rows, err := s.q(ctx).MemberGroupsOfUser(ctx, userID)
+	if err != nil {
+		return nil, nil, err
+	}
+	through := map[uuid.UUID][]uuid.UUID{}
+	for _, r := range rows {
+		through[r.ChannelID] = append(through[r.ChannelID], r.GroupID)
+	}
+	removals, err := s.q(ctx).HandRemovalsOf(ctx, userID)
+	if err != nil {
+		return nil, nil, err
+	}
+	out := make([]records.HandRemoval, len(removals))
+	for i, r := range removals {
+		out[i] = records.HandRemoval{ChannelID: r.ChannelID, At: r.RemovedAt}
+	}
+	return through, out, nil
+}
+
+// acknowledgementsOfUser are a person's acknowledgements, for their
+// export (PersonalData).
+func (s *Store) acknowledgementsOfUser(ctx context.Context, userID uuid.UUID) ([]records.MessageMark, error) {
+	rows, err := s.q(ctx).AcknowledgementsOfUser(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]records.MessageMark, len(rows))
+	for i, r := range rows {
+		out[i] = records.MessageMark{MessageID: r.MessageID, ChannelID: r.ChannelID, At: r.CreatedAt}
+	}
+	return out, nil
+}

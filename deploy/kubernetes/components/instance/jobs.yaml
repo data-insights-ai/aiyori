@@ -1,0 +1,321 @@
+# The Jobs of an instance on a shared platform (ADR 0034) that act as its
+# migrate login (its database certificate, dbcerts.yaml), which owns
+# everything in its database, and the first admin's invitation; deploy.sh
+# runs them in its sequence. What needs the cluster's administrator
+# (provision, and the reset before a restore) runs in the platform's
+# namespace (../../overlays/instance/platform), never here: no Secret of
+# this namespace can create or drop another instance's roles. The volume
+# backups keeps the backup of the last deploy in last/, as backup.sh
+# writes one on a Compose host: the dump encrypted with age to the
+# operator's public keys (the ConfigMap backup-recipients, which the
+# overlay makes), the migration versions it holds and their checksums.
+# The identity never enters the cluster: deploy.sh decrypts on the
+# operator's machine and streams the dump to the Job restore-check, then,
+# after the reset, to the Job restore.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: backups
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: { requests: { storage: 10Gi } }
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: backup
+  labels:
+    app.kubernetes.io/name: backup
+    aiyori.io/job: backup
+spec:
+  backoffLimit: 2
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: backup
+        network.aiyori.io/db: "true"
+    spec:
+      restartPolicy: OnFailure
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 70
+        runAsGroup: 70
+        fsGroup: 70
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: backup
+          image: aiyori-postgres
+          # One consistent snapshot as backup.sh takes it on a Compose
+          # host, without pgvector's schema and extension, which
+          # provisioning makes and the migrate login, which restores, could
+          # not create. pg_dump writes only into age: no plaintext touches
+          # the volume. The backup is written into next/ and replaces last/
+          # once complete; the plaintext dump of releases before this one
+          # is removed.
+          command: [/bin/sh, -ec]
+          args:
+            - |
+              set -o pipefail
+              umask 077
+              cd /backups
+              # A run that stopped between its two moves left the backup in previous/.
+              [ -d last ] || [ ! -d previous ] || mv previous last
+              rm -rf next previous database.dump database.dump.new
+              mkdir next
+              versions() {
+                psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -Atq <<'SQL'
+              SELECT format('SELECT %L || '' '' || coalesce(max(version_id), 0) FROM public.%I WHERE is_applied', tablename, tablename)
+              FROM pg_tables WHERE schemaname = 'public' AND tablename LIKE '%\_migrations' ORDER BY tablename
+              \gexec
+              SELECT 'SELECT ''jobs.river_migration '' || coalesce(max(version), 0) FROM jobs.river_migration' WHERE to_regclass('jobs.river_migration') IS NOT NULL
+              \gexec
+              SQL
+              }
+              before=$(versions)
+              pg_dump "$DATABASE_URL" --format=custom --exclude-schema=pgvector --exclude-extension=vector | age --encrypt --recipients-file /run/backup-recipients/backup-recipients.txt >next/database.dump.age
+              after=$(versions)
+              [ "$before" = "$after" ] || { echo "a migration ran during the backup" >&2; exit 1; }
+              printf '%s\n' "$after" >next/versions.txt
+              (cd next && sha256sum database.dump.age versions.txt >SHA256SUMS)
+              [ ! -d last ] || mv last previous
+              mv next last
+              rm -rf previous
+          env:
+            - { name: DATABASE_URL, value: host=postgres dbname=aiyori user=aiyori_migrate sslmode=verify-full sslrootcert=/run/db-ca/ca.crt sslcert=/run/db-certs/tls.crt sslkey=/run/db-certs/tls.key }
+          volumeMounts:
+            - { name: db-certs, mountPath: /run/db-certs, readOnly: true }
+            - { name: db-ca, mountPath: /run/db-ca, readOnly: true }
+            - { name: backup-recipients, mountPath: /run/backup-recipients, readOnly: true }
+            - { name: backups, mountPath: /backups }
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: "1", memory: 512Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            privileged: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities: { drop: [ALL] }
+            seccompProfile: { type: RuntimeDefault }
+      volumes:
+        - name: db-certs
+          secret: { secretName: db-certs-migrate, defaultMode: 0440 }
+        - name: db-ca
+          configMap: { name: db-ca }
+        - name: backup-recipients
+          configMap: { name: backup-recipients }
+        - name: backups
+          persistentVolumeClaim: { claimName: backups }
+---
+# The check deploy.sh runs before the platform's Job reset drops the
+# database: the last backup's checksums, then the whole dump, decrypted on
+# the operator's machine and streamed into its standard input (deploy.sh
+# attaches; stdinOnce: the end of that stream ends it), read by
+# pg_restore --list to its end. It needs no database. A pod left waiting
+# for its input (deploy.sh stopped) ends at the deadline and frees the
+# volume backups; a dump that streams longer than 12 hours needs a
+# larger one in the overlay (deploy/OPERATIONS.md, Roll back).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: restore-check
+  labels:
+    app.kubernetes.io/name: restore-check
+    aiyori.io/job: restore-check
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 43200
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: restore-check
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 70
+        runAsGroup: 70
+        fsGroup: 70
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: restore-check
+          image: aiyori-postgres
+          stdin: true
+          stdinOnce: true
+          command: [/bin/sh, -ec]
+          args:
+            - cd /backups/last && sha256sum -c -s SHA256SUMS && pg_restore --list >/dev/null && cat >/dev/null
+          volumeMounts:
+            - { name: backups, mountPath: /backups, readOnly: true }
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: "1", memory: 512Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            privileged: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities: { drop: [ALL] }
+            seccompProfile: { type: RuntimeDefault }
+      volumes:
+        - name: backups
+          persistentVolumeClaim: { claimName: backups }
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: restore
+  labels:
+    app.kubernetes.io/name: restore
+    aiyori.io/job: restore
+spec:
+  backoffLimit: 0
+  # Created after the check, ready before the reset, so its deadline
+  # counts the restore and the reset: 12 hours, larger in the overlay
+  # for a dump that takes longer (deploy/OPERATIONS.md, Roll back).
+  activeDeadlineSeconds: 43200
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: restore
+        network.aiyori.io/db: "true"
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 70
+        runAsGroup: 70
+        fsGroup: 70
+        seccompProfile: { type: RuntimeDefault }
+      # The last backup as the migrate login, in one transaction, into the
+      # database the platform's Job reset dropped and provisioned again.
+      # It reads the dump decrypted from its standard input, which
+      # deploy.sh attaches to (stdinOnce: the end of that stream ends the
+      # dump), after the Job restore-check passed. pg_restore reads the
+      # dump's table of contents before it connects, so the pod holds no
+      # session while it waits through the reset.
+      containers:
+        - name: restore
+          image: aiyori-postgres
+          stdin: true
+          stdinOnce: true
+          command: [/bin/sh, -ec]
+          args:
+            - cd /backups/last && sha256sum -c -s SHA256SUMS && exec pg_restore --dbname="$DATABASE_URL" --exit-on-error --single-transaction
+          env:
+            - { name: DATABASE_URL, value: host=postgres dbname=aiyori user=aiyori_migrate sslmode=verify-full sslrootcert=/run/db-ca/ca.crt sslcert=/run/db-certs/tls.crt sslkey=/run/db-certs/tls.key }
+          volumeMounts:
+            - { name: db-certs, mountPath: /run/db-certs, readOnly: true }
+            - { name: db-ca, mountPath: /run/db-ca, readOnly: true }
+            - { name: backups, mountPath: /backups, readOnly: true }
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: "1", memory: 512Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            privileged: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities: { drop: [ALL] }
+            seccompProfile: { type: RuntimeDefault }
+      volumes:
+        - name: db-certs
+          secret: { secretName: db-certs-migrate, defaultMode: 0440 }
+        - name: db-ca
+          configMap: { name: db-ca }
+        - name: backups
+          persistentVolumeClaim: { claimName: backups }
+---
+# The first admin without a shell: `invite -once -mail` on every deploy,
+# an invitation only while the workspace has no enabled admin, its link
+# mailed to FIRST_ADMIN_EMAIL through the mail server (ADR 0034), so no
+# log, pod status or event holds it.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: first-admin
+  labels:
+    app.kubernetes.io/name: first-admin
+    aiyori.io/after-migrate: "true"
+    aiyori.io/job: first-admin
+spec:
+  backoffLimit: 2
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: first-admin
+        network.aiyori.io/db: "true"
+        network.aiyori.io/egress: "true"
+    spec:
+      restartPolicy: OnFailure
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: first-admin
+          image: aiyori
+          args: [invite, -once, -mail, -role, admin, -email, $(FIRST_ADMIN_EMAIL)]
+          env:
+            - { name: GOMEMLIMIT, value: 217MiB }
+            - { name: FIRST_ADMIN_EMAIL, valueFrom: { configMapKeyRef: { name: settings, key: FIRST_ADMIN_EMAIL } } }
+            - { name: PUBLIC_URL, valueFrom: { configMapKeyRef: { name: settings, key: PUBLIC_URL } } }
+            - { name: SMTP_HOST, valueFrom: { configMapKeyRef: { name: settings, key: SMTP_HOST } } }
+            - { name: SMTP_PORT, valueFrom: { configMapKeyRef: { name: settings, key: SMTP_PORT } } }
+            - { name: SMTP_TLS, valueFrom: { configMapKeyRef: { name: settings, key: SMTP_TLS } } }
+            - { name: SMTP_USERNAME, valueFrom: { configMapKeyRef: { name: settings, key: SMTP_USERNAME } } }
+            - { name: SMTP_FROM, valueFrom: { configMapKeyRef: { name: settings, key: SMTP_FROM } } }
+            - { name: SMTP_PASSWORD_FILE, value: /run/secrets/smtp_password }
+            - { name: MAIL_RECIPIENT_ALLOWLIST, valueFrom: { configMapKeyRef: { name: settings, key: MAIL_RECIPIENT_ALLOWLIST } } }
+            - { name: TLS_CA_CERT, value: /run/certs/ca.crt }
+            - { name: TLS_CERT, value: /run/certs/tls.crt }
+            - { name: TLS_KEY, value: /run/certs/tls.key }
+            - { name: DATABASE_URL, value: host=postgres dbname=aiyori user=aiyori_app sslmode=verify-full sslrootcert=/run/db-ca/ca.crt }
+            - { name: DATABASE_TLS_CERT, value: /run/db-certs/tls.crt }
+            - { name: DATABASE_TLS_KEY, value: /run/db-certs/tls.key }
+            - { name: AUDIT_CHAIN_KEY_FILE, value: /run/secrets/audit_chain_key }
+            - { name: AUDIT_CHAIN_KEYS_OLDER_FILE, value: /run/secrets/audit_chain_keys_older }
+            - { name: AUDIT_CURSOR_KEY_FILE, value: /run/secrets/audit_cursor_key }
+            - { name: AUDIT_RETENTION_KEY_FILE, value: /run/secrets/audit_retention_key }
+          volumeMounts:
+            - { name: certs-api, mountPath: /run/certs, readOnly: true }
+            - { name: db-ca, mountPath: /run/db-ca, readOnly: true }
+            - { name: db-certs, mountPath: /run/db-certs, readOnly: true }
+            - { name: secrets, mountPath: /run/secrets, readOnly: true }
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            privileged: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities: { drop: [ALL] }
+            seccompProfile: { type: RuntimeDefault }
+      volumes:
+        - name: certs-api
+          secret: { secretName: certs-api, defaultMode: 0440 }
+        - name: db-ca
+          configMap: { name: db-ca }
+        - name: db-certs
+          secret: { secretName: db-certs-api, defaultMode: 0440 }
+        - name: secrets
+          projected:
+            defaultMode: 0440
+            sources:
+              - secret: { name: audit-chain-key, items: [{ key: audit_chain_key, path: audit_chain_key }] }
+              - secret: { name: audit-chain-keys-older, items: [{ key: audit_chain_keys_older, path: audit_chain_keys_older }] }
+              - secret: { name: audit-cursor-key, items: [{ key: audit_cursor_key, path: audit_cursor_key }] }
+              - secret: { name: audit-retention-key, items: [{ key: audit_retention_key, path: audit_retention_key }] }
+              - secret: { name: smtp-password, items: [{ key: smtp_password, path: smtp_password }] }

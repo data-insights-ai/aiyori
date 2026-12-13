@@ -1,0 +1,74 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+import { addChannel, addDirect, addMessage, state } from './chatState';
+import { mockAccounts, mockAllAccounts } from '../../identity/mocks/identity';
+import { notifyMe } from '../../notify/mocks/notifyState';
+import { generatedName, sampleTexts } from '../../../mocks/scale';
+
+const minute = 60_000;
+
+/** Who writes and when: the nth colleague, the nth step of seven minutes
+ * from thirty days ago, so ids and times grow together, as on the server. */
+interface Seed {
+  me: string;
+  someone: (n: number) => string;
+  people: string[];
+  at: (n: number) => string;
+}
+
+const text = (n: number) => sampleTexts[n % sampleTexts.length] ?? '';
+
+/** The large seed of the chat mock (scale.ts): #company-wide with 600
+ * messages to page back through and 120 mentions, 320 public channels with
+ * Ada in every eighth and some unread messages, and 30 direct
+ * conversations. */
+export function seedLargeChat() {
+  const [ada] = mockAccounts();
+  if (!ada) return;
+  const people = mockAllAccounts()
+    .filter((u) => u.kind === 'person' && u.id !== ada.id)
+    .map((u) => u.id);
+  const start = Date.now() - 30 * 24 * 60 * minute;
+  const seed: Seed = {
+    me: ada.id,
+    people,
+    someone: (n) => people[n % people.length] ?? ada.id,
+    at: (n) => new Date(start + n * 7 * minute).toISOString(),
+  };
+  seedCompany(seed);
+  for (let n = 0; n < 320; n += 1) seedChannel(seed, n);
+  for (let n = 0; n < 30; n += 1) {
+    const direct = addDirect([ada.id, seed.someone(n * 7)]);
+    addMessage(direct.id, seed.someone(n * 7), text(n), { createdAt: seed.at(3000 + n) });
+  }
+}
+
+function seedCompany({ me, people, someone, at }: Seed) {
+  const company = addChannel('company-wide', me, [me, ...people.slice(0, 200)], {
+    topic: text(2),
+    description: text(3),
+  });
+  for (let i = 0; i < 600; i += 1)
+    addMessage(company.id, someone(i), text(i), { createdAt: at(i) });
+  state.reads.set(company.id, state.messages.at(-20)?.id ?? '');
+  for (const m of state.messages.filter((x) => x.channelId === company.id).slice(-120))
+    notifyMe(
+      'mention',
+      { channelId: company.id, messageId: m.id, actorId: m.authorId },
+      m.createdAt,
+    );
+}
+
+/** The nth public channel, of 3 to 42 members; one Ada is in has six
+ * messages, unread in every third. */
+function seedChannel({ me, people, someone, at }: Seed, n: number) {
+  const joined = n % 8 === 0;
+  const members = people.slice(n % 50, (n % 50) + 3 + (n % 40));
+  const c = addChannel(generatedName(n), someone(n), joined ? [me, ...members] : members, {
+    topic: n % 5 === 0 ? '' : text(n),
+    createdAt: at(600 + n),
+  });
+  if (!joined) return;
+  for (let i = 0; i < 6; i += 1)
+    addMessage(c.id, someone(n + i), text(n + i), { createdAt: at(1000 + n * 6 + i) });
+  state.reads.set(c.id, state.messages.at(n % 3 === 0 ? -6 : -1)?.id ?? '');
+}

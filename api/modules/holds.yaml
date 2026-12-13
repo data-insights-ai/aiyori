@@ -1,0 +1,737 @@
+# The holds module's part of the contract (internal/modules/holds,
+# docs/adr/0023-legal-hold-and-ediscovery.md); make generate bundles it
+# into api/openapi.yaml.
+tags:
+  - name: holds
+    description: Legal holds, which keep what a matter covers from retention, erasure and deletion, and their signed exports; only a compliance account uses them.
+    x-scope-group: administration
+paths:
+  /holds:
+    get:
+      operationId: listHolds
+      summary: List the legal holds, active and released, newest first.
+      description: Changes reach the compliance accounts as hold.updated.
+      tags: [holds]
+      x-permission: compliance
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page; nextCursor leads to older holds.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HoldList"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createHold
+      x-idempotent: get getHold
+      summary: Put custodians and channels on legal hold.
+      description: >-
+        From then on, retention, erasure and deletion keep every message
+        written in the range in the hold's channels, by its custodians and
+        in their direct conversations, with versions, reactions and files. A
+        deleted message leaves the chat and stays in the hold; encrypted
+        channels are held as ciphertext. A hold never takes a search query.
+        Channels are public or private ones; a direct conversation is held
+        through its people. The hold records each custodian's name and
+        address as they are now. The reason is kept as the
+        hold's step (listHoldSteps); the audit log records hold.created
+        with the step's id.
+      tags: [holds]
+      x-permission: compliance
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HoldInput"
+      responses:
+        "201":
+          description: In force.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Hold"
+        default:
+          $ref: "#/components/responses/Problem"
+  /holds/{holdId}:
+    parameters:
+      - $ref: "#/components/parameters/HoldId"
+    get:
+      operationId: getHold
+      summary: Get one legal hold.
+      tags: [holds]
+      x-permission: compliance
+      responses:
+        "200":
+          description: The hold.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Hold"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: updateHold
+      summary: Change what an active hold covers.
+      description: >-
+        Replaces its matter, custodians, channels and range; 409 when the hold
+        changed since `version` or was released. What it no longer covers
+        goes with the next retention sweep. The reason is kept as a step
+        (listHoldSteps); the audit log records hold.updated with its id.
+      tags: [holds]
+      x-permission: compliance
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HoldUpdate"
+      responses:
+        "200":
+          description: Changed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Hold"
+        default:
+          $ref: "#/components/responses/Problem"
+  /holds/{holdId}/release:
+    parameters:
+      - $ref: "#/components/parameters/HoldId"
+    post:
+      operationId: releaseHold
+      summary: Release a legal hold.
+      description: >-
+        The next retention sweep removes what only this hold kept. The hold
+        stays as the record of the matter and can still be exported; 409 when
+        it is released already. The reason is kept as a step
+        (listHoldSteps); the audit log records hold.released with its id.
+      tags: [holds]
+      x-permission: compliance
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HoldReason"
+      responses:
+        "200":
+          description: Released.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Hold"
+        default:
+          $ref: "#/components/responses/Problem"
+  /holds/{holdId}/steps:
+    parameters:
+      - $ref: "#/components/parameters/HoldId"
+    get:
+      operationId: listHoldSteps
+      summary: List a hold's steps with their reasons, newest first.
+      description: >-
+        Each creation, change, release, export request and download with
+        the reason its compliance account gave and who gave it (absent once
+        that account was erased); the newest 200. Only here: the audit log,
+        which admins read, names a step by its id.
+      tags: [holds]
+      x-permission: compliance
+      responses:
+        "200":
+          description: The steps.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HoldStepList"
+        default:
+          $ref: "#/components/responses/Problem"
+  /holds/{holdId}/exports:
+    parameters:
+      - $ref: "#/components/parameters/HoldId"
+    get:
+      operationId: listHoldExports
+      summary: List a hold's exports, newest first.
+      tags: [holds]
+      x-permission: compliance
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: The exports.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HoldExportList"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createHoldExport
+      summary: Export everything a hold keeps, as a background job.
+      description: >-
+        One zip: hold.json; per conversation channel.json (its members and
+        who was added and removed when) and messages-NNNNN.jsonl (each
+        message with every version, its deletion, reactions and files);
+        people.jsonl; every file under files/; an RSMF 2.0 rendering of each
+        conversation under rsmf/. manifest.json lists every file with its
+        SHA-256, and manifest.sig is the server's Ed25519 signature of it
+        (getHoldExportKey). An encrypted channel's messages and files are
+        its ciphertext. getHoldExport shows the state; progress reaches the
+        compliance accounts as hold.updated. The reason is kept as a step
+        (listHoldSteps); the audit log records hold.export_requested with
+        its id and hold.export_finished with the counts and the hash.
+      tags: [holds]
+      x-permission: compliance
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HoldReason"
+      responses:
+        "202":
+          description: Queued.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HoldExport"
+        default:
+          $ref: "#/components/responses/Problem"
+  /holds/{holdId}/exports/{exportId}:
+    parameters:
+      - $ref: "#/components/parameters/HoldId"
+      - $ref: "#/components/parameters/HoldExportId"
+    get:
+      operationId: getHoldExport
+      summary: Get one export of a hold.
+      tags: [holds]
+      x-permission: compliance
+      responses:
+        "200":
+          description: The export.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HoldExport"
+        default:
+          $ref: "#/components/responses/Problem"
+  /holds/{holdId}/exports/{exportId}/download:
+    parameters:
+      - $ref: "#/components/parameters/HoldId"
+      - $ref: "#/components/parameters/HoldExportId"
+    post:
+      operationId: downloadHoldExport
+      x-stream:
+        direction: download
+        timeout: 1h
+      summary: Download a ready export, once.
+      description: >-
+        The export counts as downloaded from the first byte, and its file is
+        deleted when the answer ends: a second call is 410, as is a call for
+        an export that failed or expired; a ready export waits 7 days. 409
+        while it is still written. The reason is kept as a step
+        (listHoldSteps); the audit log records hold.export_downloaded with
+        its id.
+      tags: [holds]
+      x-permission: compliance
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HoldReason"
+      responses:
+        "200":
+          description: The export.
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+          content:
+            application/zip:
+              schema:
+                type: string
+                format: binary
+        default:
+          $ref: "#/components/responses/Problem"
+  /hold-export-key:
+    get:
+      operationId: getHoldExportKey
+      summary: Get the public key that verifies export manifests.
+      description: >-
+        Ed25519. With pem saved as key.pem, `openssl pkeyutl -verify -pubin
+        -inkey key.pem -rawin -in manifest.json -sigfile manifest.sig` checks
+        an export's manifest; then check each file's SHA-256 against it.
+        keyId is the one manifest.json names.
+      tags: [holds]
+      x-permission: compliance
+      responses:
+        "200":
+          description: The key.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HoldExportKey"
+        default:
+          $ref: "#/components/responses/Problem"
+  /hold-settings:
+    get:
+      operationId: getHoldSettings
+      summary: Get the organization's settings for legal holds.
+      tags: [holds]
+      x-permission: compliance
+      responses:
+        "200":
+          description: The settings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HoldSettings"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: setHoldSettings
+      summary: Change the settings for legal holds.
+      description: >-
+        encryptedChannelsForbidden refuses new end-to-end encrypted channels
+        while a hold is active, as a hold keeps only their ciphertext. The
+        reason is kept as a step (listHoldSettingsSteps); the audit log
+        records hold.settings_updated with its id.
+      tags: [holds]
+      x-permission: compliance
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HoldSettingsInput"
+      responses:
+        "200":
+          description: Changed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HoldSettings"
+        default:
+          $ref: "#/components/responses/Problem"
+  /hold-settings/steps:
+    get:
+      operationId: listHoldSettingsSteps
+      summary: List the changes of the settings for legal holds with their reasons, newest first.
+      description: The newest 200, as listHoldSteps lists a hold's.
+      tags: [holds]
+      x-permission: compliance
+      responses:
+        "200":
+          description: The steps.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HoldStepList"
+        default:
+          $ref: "#/components/responses/Problem"
+  /hold-channels:
+    get:
+      operationId: searchHoldChannels
+      summary: Find channels to hold by the start of their name.
+      description: >-
+        Covers public and private channels, archived ones too, whether or not
+        the caller is a member; never direct conversations.
+      tags: [holds]
+      x-permission: compliance
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+            maxLength: 80
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Up to limit channels by name.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HoldChannelList"
+        default:
+          $ref: "#/components/responses/Problem"
+components:
+  parameters:
+    HoldId:
+      name: holdId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    HoldExportId:
+      name: exportId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  schemas:
+    HoldReason:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: Why, for the audit log.
+    HoldInput:
+      type: object
+      additionalProperties: false
+      required: [matter, custodians, channels, reason]
+      properties:
+        matter:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 4000
+        custodians:
+          type: array
+          maxItems: 500
+          description: People's account ids.
+          items:
+            type: string
+            format: uuid
+        channels:
+          type: array
+          maxItems: 500
+          items:
+            type: string
+            format: uuid
+        from:
+          type: string
+          format: date-time
+          description: The earliest message it keeps; absent keeps from the start.
+        to:
+          type: string
+          format: date-time
+          description: The first moment it keeps no more; absent keeps on.
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 1000
+    HoldUpdate:
+      type: object
+      additionalProperties: false
+      description: A hold's whole new definition, with the version it was read at.
+      required: [matter, custodians, channels, reason, version]
+      properties:
+        matter:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 4000
+        custodians:
+          type: array
+          maxItems: 500
+          description: People's account ids.
+          items:
+            type: string
+            format: uuid
+        channels:
+          type: array
+          maxItems: 500
+          items:
+            type: string
+            format: uuid
+        from:
+          type: string
+          format: date-time
+          description: The earliest message it keeps; absent keeps from the start.
+        to:
+          type: string
+          format: date-time
+          description: The first moment it keeps no more; absent keeps on.
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 1000
+        version:
+          type: integer
+          minimum: 1
+          description: The version read; a hold changed since refuses the update.
+    HoldCustodian:
+      type: object
+      additionalProperties: false
+      required: [personId, name, email]
+      properties:
+        personId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          description: As the hold recorded it; empty once the person was erased after the release.
+        email:
+          type: string
+    HoldChannel:
+      type: object
+      additionalProperties: false
+      required: [id, name, kind]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          description: Empty when the channel no longer exists.
+        kind:
+          type: string
+          enum: [public, private, unknown]
+    Hold:
+      type: object
+      additionalProperties: false
+      required: [id, matter, description, custodians, channels, active, version, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        matter:
+          type: string
+        description:
+          type: string
+        custodians:
+          type: array
+          items:
+            $ref: "#/components/schemas/HoldCustodian"
+        channels:
+          type: array
+          items:
+            $ref: "#/components/schemas/HoldChannel"
+        from:
+          type: string
+          format: date-time
+        to:
+          type: string
+          format: date-time
+        active:
+          type: boolean
+        version:
+          type: integer
+        createdBy:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        releasedBy:
+          type: string
+          format: uuid
+        releasedAt:
+          type: string
+          format: date-time
+    HoldList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Hold"
+        nextCursor:
+          type: string
+    HoldExportState:
+      type: string
+      description: queued, running, ready to download, downloaded (once), failed (failure says why), or expired (not downloaded within 7 days).
+      enum: [queued, running, ready, downloaded, failed, expired]
+    HoldExport:
+      type: object
+      additionalProperties: false
+      required: [id, holdId, state, requestedAt, size, messages, files, conversations]
+      properties:
+        id:
+          type: string
+          format: uuid
+        holdId:
+          type: string
+          format: uuid
+        state:
+          $ref: "#/components/schemas/HoldExportState"
+        failure:
+          type: string
+          enum: [write, interrupted]
+        requestedBy:
+          type: string
+          format: uuid
+        requestedAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: string
+          format: date-time
+        size:
+          type: integer
+          format: int64
+          description: Bytes of the zip.
+        sha256:
+          type: string
+          description: The zip's SHA-256, in hex.
+        keyId:
+          type: string
+          description: The key its manifest is signed with.
+        messages:
+          type: integer
+        files:
+          type: integer
+        conversations:
+          type: integer
+        downloadedBy:
+          type: string
+          format: uuid
+        downloadedAt:
+          type: string
+          format: date-time
+    HoldExportList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/HoldExport"
+        nextCursor:
+          type: string
+          description: Absent after the last page.
+    HoldExportKey:
+      type: object
+      additionalProperties: false
+      required: [keyId, algorithm, publicKey, pem]
+      properties:
+        keyId:
+          type: string
+        algorithm:
+          type: string
+          enum: [Ed25519]
+        publicKey:
+          type: string
+          description: The 32 bytes of the key, base64.
+        pem:
+          type: string
+          description: The key as a PEM SubjectPublicKeyInfo.
+    HoldSettings:
+      type: object
+      additionalProperties: false
+      required: [encryptedChannelsForbidden]
+      properties:
+        encryptedChannelsForbidden:
+          type: boolean
+        updatedBy:
+          type: string
+          format: uuid
+        updatedAt:
+          type: string
+          format: date-time
+    HoldStep:
+      type: object
+      additionalProperties: false
+      required: [id, action, reason, at]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The id the step's audit entry names (details.step).
+        action:
+          type: string
+          description: created, updated, released, exportRequested, exportDownloaded or settingsUpdated; the list may grow.
+        actorId:
+          type: string
+          format: uuid
+          description: The compliance account that took it; absent once erased.
+        reason:
+          type: string
+        exportId:
+          type: string
+          format: uuid
+          description: The export of an export's step.
+        at:
+          type: string
+          format: date-time
+    HoldStepList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/HoldStep"
+        nextCursor:
+          type: string
+          description: Absent today; the newest 200 steps answer in one page.
+    HoldSettingsInput:
+      type: object
+      additionalProperties: false
+      required: [encryptedChannelsForbidden, reason]
+      properties:
+        encryptedChannelsForbidden:
+          type: boolean
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 1000
+    HoldChannelList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/HoldChannel"
+        nextCursor:
+          type: string
+          description: Absent after the last page.
+    ExportedLegalHold:
+      type: object
+      additionalProperties: false
+      required: [holdId, matter, since]
+      properties:
+        holdId:
+          type: string
+          format: uuid
+        matter:
+          type: string
+        from:
+          type: string
+          format: date-time
+        to:
+          type: string
+          format: date-time
+        since:
+          type: string
+          format: date-time
+        releasedAt:
+          type: string
+          format: date-time
+x-audit-actions:
+  hold.created: a compliance account put custodians and channels on legal hold, the target (details hold the id of its step and how many custodians and channels).
+  hold.updated: a compliance account changed what a hold covers (details hold the id of its step, the counts and the version).
+  hold.released: a compliance account released a hold (details hold the id of its step).
+  hold.settings_updated: a compliance account changed the settings for legal holds (details hold the id of its step and the setting).
+  hold.export_requested: a compliance account asked for an export of a hold (details hold the id of its step and the export's id).
+  hold.export_finished: an export of a hold was written or failed (details hold its state, counts, SHA-256 and key).
+  hold.export_downloaded: a compliance account downloaded an export, once (details hold the id of its step, the export's id and its SHA-256).
+x-personal-data:
+  legalHolds:
+    type: array
+    description: The legal holds that name this account as custodian, with their range and whether released (V2-4).
+    items:
+      $ref: "#/components/schemas/ExportedLegalHold"

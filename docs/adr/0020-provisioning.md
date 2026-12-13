@@ -1,0 +1,58 @@
+# 0020 SCIM provisioning
+
+## Context
+
+Without provisioning, people from an identity provider (Okta, Entra ID)
+are invited and removed by hand, and a leaver keeps their account. Both
+provision over SCIM 2.0 with a bearer token, a credential that creates
+and removes access (ADR 0009).
+
+## Decision
+
+- **One connection per sign-on provider** (ADR 0015).
+  `createScimConnection` makes a service account `SCIM: <provider>` with
+  a key (`scim:read`, `scim:write`, at most one year) shown once;
+  `rotateScimToken` replaces it. Both need an admin's browser session;
+  `deleteScimConnection` also works with an admin key.
+  `identity.provisioning_accounts` binds the account to the provider and
+  holds the last request and refusal.
+- **Only that key provisions**: `/api/v1/scim/v2` (`x-access: key`)
+  answers 403 to anyone else, admins included, under the per-key rate
+  limit.
+- **Identity decides.** The scim module speaks the protocol; identity's
+  `provisioning` changes accounts. A created person is a member linked
+  by `externalId` (Okta's user id, Entra's object id), so they sign in
+  without an invitation; `identity.managed_accounts` marks them, and
+  their name and address change only through the provider (409).
+- An existing account with the address is 409 until an admin adopts it
+  (`adoptScimAccount`, fresh session).
+- **A new `externalId` moves the link**, so whoever signs in as the new
+  subject is the account. For an admin or a compliance account it is
+  409: an admin adopts the account again under the new id. Any other
+  account's sessions and keys end, audited as `scim.user_relinked` with
+  both subjects; so do an admin's, when it is adopted again under a new
+  id.
+- `active: false` and DELETE disable the account and end its sessions;
+  DELETE also hides it until a later create. `active: true` enables only
+  an account the provider disabled and no admin enabled or disabled by
+  hand since. Erasure stays an admin's (ADR 0016).
+- **Locks** as in `internal/identity/README.md`: sign-on rules, admins
+  when disabling (the last admin stays), the account
+  (`identity.WaysIn`). An emergency account is refused while the
+  workspace is SSO only.
+- **Groups** from the provider are user groups (ADR 0014) marked
+  `groups.groups.managed_by`, changed only through SCIM, with only its
+  managed accounts as members. The service account's key operations
+  answer 409.
+- Removing the provider removes its links, marks and connection and
+  disables its service account.
+
+## Consequences
+
+- Okta's and Entra's recorded requests in
+  `internal/modules/scim/scimtest/testdata` run in memory and on
+  PostgreSQL.
+- A leaked token cannot create admins, take over an admin's or a
+  compliance account by moving its link, change emergency accounts under
+  SSO only or disable the last admin, and expires within a year.
+- Bulk, sorting, ETags and `/Me` are not offered.

@@ -1,0 +1,22 @@
+# The default rules, an Aiyori API key rule, and gitignored paths:
+# deploy/compose/.state/ and deploy/kubernetes/.state/ (the kind cluster
+# of make k8s-smoke) are where a host's secrets belong (secrets.sh writes
+# them there), .worktrees/ holds other checkouts, each scanned by its own
+# lint, and Playwright's output keeps a failed test's page, mock secrets
+# included. `make secrets` scans the history too, which never holds either,
+# and proves the key rule on a generated sample (dev/gitleaks-rule.sh).
+[extend]
+useDefault = true
+
+# A token is <prefix>_<UUIDv7>_<43 letters and digits> (rho-kit
+# security/apikey); "omk" started the keys issued before "aiyori". The
+# documentation's placeholders (aiyori_<id>_<secret>, aiyori_…) do not match.
+[[rules]]
+id = "aiyori-api-key"
+description = "Aiyori API key"
+regex = '''\b(?:aiyori|omk)_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}_[A-Za-z0-9]{43}\b'''
+keywords = ["aiyori_", "omk_"]
+
+[allowlist]
+description = "the host's own secrets, other checkouts and test output, gitignored"
+paths = ['''^deploy/compose/\.state/''', '''^deploy/kubernetes/\.state/''', '''^\.worktrees/''', '''^web/(test-results|playwright-report)/''', '''^docs/\.vitepress/test-results/''']

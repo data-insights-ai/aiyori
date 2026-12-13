@@ -1,0 +1,14 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+/* Link previews under a message: the site and description of a link
+   card (app/styles.css). */
+
+.link-preview-site {
+  color: var(--di-text-muted);
+  font-size: var(--di-font-size-200);
+}
+
+.link-preview-description {
+  margin: 0;
+  color: var(--di-text-muted);
+  font-size: var(--di-font-size-200);
+}

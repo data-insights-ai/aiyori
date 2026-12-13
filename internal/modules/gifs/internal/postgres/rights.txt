@@ -1,0 +1,3 @@
+columns gifs.settings: UPDATE (enabled, provider, sealed_key, updated_at, updated_by)
+schema gifs: USAGE
+table gifs.settings: INSERT, SELECT

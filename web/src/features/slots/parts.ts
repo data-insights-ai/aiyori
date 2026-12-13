@@ -1,0 +1,228 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+// The parts a feature plugs into the pages of others: sections, tabs, a
+// message's and a conversation's parts and menus, the sealing of an
+// encrypted channel.
+import type { AnyRoute } from '@tanstack/react-router';
+import type { ComponentType, ReactNode } from 'react';
+
+import type { components } from '../../api/schema.gen';
+
+type Channel = components['schemas']['Channel'];
+type Message = components['schemas']['Message'];
+
+/** A component a slot shows; one loaded with its own chunk preloads. */
+export type Part<P> = ComponentType<P> & { preload?: () => Promise<void> | undefined };
+
+/** A section of the settings or of the administration, in its group of
+ * the navigation (src/app/shell/sectionPages.tsx names the groups). Its route is
+ * a child of settingsRoute or adminRoute (src/app/baseRoutes.tsx). */
+export interface Section<G extends string = string> {
+  group: G;
+  /** The i18n key of its name. */
+  label: string;
+  route: AnyRoute;
+  /** The label of the section it follows in its group, when that is
+   * another feature's (meeting tools after slash commands); otherwise it
+   * follows the features' order. */
+  after?: string;
+  /** The i18n key of the section it is a page of (Administration → AI):
+   * the pages of one section show as that one section in the navigation,
+   * and each under a strip of its pages. */
+  under?: string;
+  /** Shown to a guest too: its operations are open to guests (x-guests,
+   * ADR 0019). Every other section is left out of a guest's settings. */
+  guests?: true;
+  /** For compliance accounts alone (legal holds, ADR 0023): only they see
+   * it, and of the administration they see nothing else. */
+  compliance?: true;
+}
+
+/** A tab of a conversation's details, after chat's own (about, members,
+ * files), for the readers it is shown to. */
+export interface ChannelTab {
+  id: string;
+  /** The i18n key of its name. */
+  label: string;
+  shown: (channel: Channel, admin: boolean) => boolean;
+  /** The query `shown` reads, if any: the details fetch it, so a link
+   * straight to the tab opens it once it answered. */
+  query?: () => { queryKey: readonly unknown[]; queryFn: () => Promise<unknown> };
+  Tab: Part<{ channel: Channel; admin: boolean }>;
+}
+
+/** A part of a message: above an assistant's answer, first under its
+ * text (the reader's translation), among the extras under it, or at
+ * their end after its form (link previews). */
+export interface MessagePart {
+  place: 'answer' | 'lead' | 'extras' | 'end';
+  /** `mine` when the reader wrote the message. */
+  Part: Part<{ message: Message; mine: boolean }>;
+}
+
+/** Items a feature adds to a message's "…" menu (reminders' "Remind me"):
+ * design system `MenuItem`s or a `MenuGroup` of them. `close` closes the
+ * menu; `dialog` shows a dialog the menu outlives (it closes as an item is
+ * chosen), and `dialog(undefined)` takes it away. */
+export interface MessageMenuPart {
+  /** Where its items stand: by default among saving and pinning; `text`
+   * after copying the text and the link, for what works on the text
+   * (Translate). */
+  place?: 'text';
+  /** A part that is a submenu: the i18n key of the item that opens it;
+   * the part names its items' group ("Set a reminder for:"). */
+  submenu?: string;
+  Part: Part<{
+    message: Message;
+    close: () => void;
+    dialog: (node: ReactNode) => void;
+  }>;
+}
+
+/** A mark of a conversation's header, after its name (shares' mark,
+ * notify's "Muted"). */
+export interface ChannelHeaderPart {
+  place: 'marks';
+  Part: Part<{ channel: Channel; title: string; me: string }>;
+}
+
+/** Items a feature adds to a conversation's menu, under its name in the
+ * header (notify's notification levels, each a `MenuSubmenu`, and mute);
+ * `close` closes it. */
+export interface ChannelMenuPart {
+  Part: Part<{ channel: Channel; title: string; me: string; close: () => void }>;
+}
+
+/** An end-to-end encrypted channel's messages and files (ADR 0006):
+ * encrypted and opened in the browser, never as text on the server. Chat
+ * and files use the first installed one; without one, an encrypted
+ * channel shows nothing to read and takes nothing to write. */
+export interface Sealing {
+  /** The channels marked encrypted for good here (ADR 0006), as read;
+   * onMarked hears of each one another tab or the crypto worker marks. */
+  openSealed: (userId: string, onMarked: (id: string) => void) => Promise<ReadonlySet<string>>;
+  /** Whether marked, from memory; undefined until the marks are read. */
+  sealedNow: (userId: string, channelId: string) => boolean | undefined;
+  knownSealed: (userId: string, channelId: string) => Promise<boolean>;
+  markSealed: (userId: string, channelId: string) => Promise<void>;
+  /** Encrypts and posts a message, with the keys of its files. */
+  post: (channelId: string, body: components['schemas']['NewMessage']) => Promise<Message>;
+  /** Encrypts a file for send to upload, named blank; its key goes with the message. */
+  upload: <A extends { id: string }>(
+    channelId: string,
+    file: File,
+    send: (sealed: File) => Promise<A>,
+  ) => Promise<A>;
+  /** Drops the key of an upload a draft let go unsent. */
+  forget: (uploadId: string) => void;
+  /** A sealed message's text and files as this device opened them. */
+  Body: Part<{ message: Message; mine: boolean }>;
+  /** The composer (children) once this device may write; until then why not. */
+  Gate: Part<{ channelId: string; children: ReactNode }>;
+}
+
+/** The panel of a built-in connector on Settings → Connectors (Google's
+ * accounts), for the catalog's built-in connector of that name. The page
+ * shows it while the catalog has that connector, and people's own apps
+ * for it below while the admin allows them. */
+export interface BuiltinConnectorPanel {
+  /** The built-in connector's name in the catalog (`google`). */
+  connector: string;
+  /** `server` is undefined while the catalog loads or failed to load:
+   * the panel shows its loading state, then the error. */
+  Part: Part<{ server: components['schemas']['ConnectorServer'] | undefined }>;
+  /** What people's own apps say of this provider alone: the handbook's
+   * page on registering an app there, and the i18n keys of the section's
+   * intro, of where the secret is found, and of what the admin's switch
+   * that allows own apps says when on (`{{connector}}` its name). */
+  ownApps?: { guide: string; intro: string; secretHint: string; allowedOn: string };
+}
+
+/** What an answer part is shown with: the answer's message id and its
+ * conversation's, the answer, its assistant's name and the
+ * conversation's way of rendering Markdown. */
+export interface AnswerPartProps {
+  id: string;
+  channelId: string;
+  answer: NonNullable<Message['answer']>;
+  author: string;
+  render: (markdown: string) => ReactNode;
+}
+
+/** A part of an assistant's answer in a conversation: where it waits for
+ * the reader (`waiting`: their review of a held answer, their
+ * confirmation of a call), under it once it closed (`done`: rating it),
+ * or at its end (`end`: a kept answer's text). The part decides from the
+ * answer whether it shows. */
+export interface AnswerPart {
+  place: 'waiting' | 'done' | 'end';
+  Part: Part<AnswerPartProps>;
+}
+
+/** The conversations the reader keeps a draft in, which the sidebar marks:
+ * a hook the sidebar calls on every render. */
+export type DraftedChannels = () => ReadonlySet<string>;
+
+/** A section of a conversation's settings, after who may post and before
+ * leaving and archiving (sharing it with another organization). */
+export type ChannelSettingsPart = Part<{ channel: Channel; admin: boolean }>;
+
+/** A section of a service account's dialog, after its keys: its owner's
+ * own account (mine) or, in the administration, any account. `set` says
+ * whether the caller may change what the part manages: the owner of a
+ * person's account, an admin for the workspace's (its webhook). */
+export type ServiceAccountPart = Part<{
+  account: components['schemas']['User'];
+  set: boolean;
+}>;
+
+/** An image a message's Markdown shows as one, where every other image is
+ * a link, so a message loads no tracking pixel: one a feature passes on
+ * through the API (a posted GIF). */
+export interface MarkdownImage {
+  /** Whether the image's address is this feature's. */
+  accepts: (src: string) => boolean;
+  Image: Part<{ src: string; alt: string }>;
+}
+
+/** The workspace's custom emoji, which messages, reactions and the emoji
+ * picker show beside the standard ones: a hook that reads them (undefined
+ * while they load), called on every render, and the image of one, whose
+ * name `decorative` leaves to what surrounds it. The first installed
+ * serves. */
+export interface CustomEmojiSource {
+  emoji: () => readonly components['schemas']['CustomEmoji'][] | undefined;
+  Image: Part<{ emoji: components['schemas']['CustomEmoji']; decorative: boolean }>;
+}
+
+/** A group of people as chat and notify name, mention and pick it (ADR
+ * 0014). */
+export interface NamedGroup {
+  id: string;
+  handle: string;
+  displayName: string;
+  memberIds: readonly string[];
+  /** The account that manages it by hand, its creator; undefined while an
+   * identity or sign-on provider manages it. */
+  handManagedBy: string | undefined;
+}
+
+/** The groups the reader may mention and pick: a hook, called on every
+ * render; undefined while they load and for a guest, to whom groups are
+ * closed. The first installed serves; without one there are none. */
+export type GroupList = () => readonly NamedGroup[] | undefined;
+
+/** A section of the notification settings, after notify's own and before
+ * the conversations' own settings (browser alerts, push, the digest). */
+export type NotificationSettingsPart = Part<{
+  settings: components['schemas']['NotificationSettings'];
+}>;
+
+/** Whether this device gets the person's notifications by push, given
+ * their push setting, so an open page leaves its alerts to push: a hook,
+ * called on every render. The first installed serves; without one no
+ * device does. */
+export type PushReceiver = (pushOn: boolean) => boolean;
+
+/** What the signed-in frame keeps mounted that shows nothing (keeping this
+ * device's push subscription fresh). */
+export type BackgroundPart = Part<object>;

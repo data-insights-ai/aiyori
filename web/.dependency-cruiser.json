@@ -1,0 +1,307 @@
+{
+  "forbidden": [
+    {
+      "name": "no-circular",
+      "comment": "Modules depend one way; a cycle hides which one is the base.",
+      "severity": "error",
+      "from": {},
+      "to": {
+        "circular": true
+      }
+    },
+    {
+      "name": "feature-entry",
+      "comment": "A feature folder is one domain: others reach it only through its index.ts, while a sub-folder builds on its parent folder's files directly (docs/explanation/frontend.md). Tests, their setup (src/test/), a feature's testing.tsx or testing/ folder and its mocks may reach further.",
+      "severity": "error",
+      "from": {
+        "path": "^((src/.+)/[^/]+)/[^/]+$",
+        "pathNot": [
+          "\\.test\\.tsx?$",
+          "^src/test/",
+          "/testing\\.tsx?$",
+          "/testing/",
+          "/manifest\\.tsx?$",
+          "/mocks/"
+        ]
+      },
+      "to": {
+        "path": "^src/features/.+\\.tsx?$",
+        "pathNot": [
+          "^$1/[^/]+$",
+          "^$2/[^/]+$",
+          "/index\\.ts$",
+          "^src/features/slots/",
+          "/manifest\\.tsx?$"
+        ]
+      }
+    },
+    {
+      "name": "feature-entry-from-top-folders",
+      "comment": "As feature-entry, for the files directly in a top folder of src (app, i18n, mocks, realtime): they reach a feature only through its index.ts.",
+      "severity": "error",
+      "from": {
+        "path": "^(src/[^/]+)/[^/]+$",
+        "pathNot": [
+          "\\.test\\.tsx?$",
+          "^src/test/",
+          "/testing\\.tsx?$",
+          "/testing/",
+          "/manifest\\.tsx?$",
+          "/mocks/"
+        ]
+      },
+      "to": {
+        "path": "^src/features/.+\\.tsx?$",
+        "pathNot": ["^$1/[^/]+$", "/index\\.ts$", "^src/features/slots/", "/manifest\\.tsx?$"]
+      }
+    },
+    {
+      "name": "core-names-no-module",
+      "comment": "A core feature (chat, identity, notify and the others the server has as a core or a core part, not as a module in internal/modules) names no module feature, as depguard forbids it on the server: a module plugs into the core through the slots its manifest fills (docs/explanation/frontend.md, Features). Tests, testing helpers and mocks, which play the whole server, may reach further. src/app/features.test.ts keeps the list of cores in step with the Go modules.",
+      "severity": "error",
+      "from": {
+        "path": "^src/features/(audit|chat|compliance|files|identity|notify|people|search|workspace)/",
+        "pathNot": ["\\.test\\.tsx?$", "/testing\\.tsx?$", "/testing/", "/mocks/"]
+      },
+      "to": {
+        "path": "^src/features/",
+        "pathNot": [
+          "^src/features/(audit|chat|compliance|files|identity|notify|people|search|workspace)/",
+          "^src/features/slots/"
+        ]
+      }
+    },
+    {
+      "name": "composer-names-no-plug-in",
+      "comment": "What plugs into the composer (files, commands, GIFs, drafts, sending later, reminders, future ones) comes through its composer actions (src/features/slots/): the composer imports chat, the slots and only the features every part of the app builds on (who one is, people with their profiles and preferences, the workspace).",
+      "severity": "error",
+      "from": {
+        "path": "^src/features/chat/composer/",
+        "pathNot": "\\.test\\.tsx?$"
+      },
+      "to": {
+        "path": "^src/features/",
+        "pathNot": ["^src/features/(chat|identity|people|workspace)/", "^src/features/slots/"]
+      }
+    },
+    {
+      "name": "manifests-in-the-list",
+      "comment": "A feature's manifest is read by the app's module list (src/app/features.ts) only; it is how the feature plugs in.",
+      "severity": "error",
+      "from": {
+        "pathNot": "^src/app/features\\.ts$"
+      },
+      "to": {
+        "path": "^src/features/.+/manifest\\.tsx?$"
+      }
+    },
+    {
+      "name": "manifest-reaches-its-own-feature",
+      "comment": "A manifest loads its own pages and parts; another feature it reaches through its index.ts.",
+      "severity": "error",
+      "from": {
+        "path": "^src/features/([^/]+)/manifest\\.tsx?$"
+      },
+      "to": {
+        "path": "^src/features/.+\\.tsx?$",
+        "pathNot": ["^src/features/$1/", "/index\\.ts$", "^src/features/slots/"]
+      }
+    },
+    {
+      "name": "route-parents-for-manifests",
+      "comment": "Only manifests hang routes on the frame (src/app/baseRoutes.tsx).",
+      "severity": "error",
+      "from": {
+        "path": "^src/features/",
+        "pathNot": "/manifest\\.tsx?$"
+      },
+      "to": {
+        "path": "^src/app/baseRoutes\\.tsx$"
+      }
+    },
+    {
+      "name": "test-helpers-in-tests",
+      "comment": "A feature's testing.tsx renders on the mocks; only tests use it.",
+      "severity": "error",
+      "from": {
+        "pathNot": "\\.test\\.tsx?$"
+      },
+      "to": {
+        "path": "/testing\\.tsx?$"
+      }
+    },
+    {
+      "name": "worker-runs-alone",
+      "comment": "The app worker runs outside the page: it imports only its rules, which the page shares.",
+      "severity": "error",
+      "from": {
+        "path": "^src/worker/(worker|rules)\\.ts$"
+      },
+      "to": {
+        "path": "^src/",
+        "pathNot": "^src/worker/rules\\.ts$"
+      }
+    },
+    {
+      "name": "worker-page-side-is-a-base",
+      "comment": "The page side of the worker (register, notices) knows nothing of the app above it.",
+      "severity": "error",
+      "from": {
+        "path": "^src/worker/",
+        "pathNot": "\\.test\\.tsx?$"
+      },
+      "to": {
+        "path": "^src/",
+        "pathNot": "^src/worker/"
+      }
+    },
+    {
+      "name": "api-is-the-base",
+      "comment": "src/api is the typed client; it knows nothing of the app above it.",
+      "severity": "error",
+      "from": {
+        "path": "^src/api/"
+      },
+      "to": {
+        "path": "^src/",
+        "pathNot": "^src/api/"
+      }
+    },
+    {
+      "name": "realtime-knows-api-and-query-keys",
+      "comment": "Realtime takes the keys events make stale from the installed features (src/features/slots/) and features' public entries; it fetches nothing itself.",
+      "severity": "error",
+      "from": {
+        "path": "^src/realtime/",
+        "pathNot": "\\.test\\.tsx?$"
+      },
+      "to": {
+        "path": "^src/(app|features|i18n|mocks)/",
+        "pathNot": ["^src/features/.+/index\\.ts$", "^src/features/slots/"]
+      }
+    },
+    {
+      "name": "app-shell-is-the-top",
+      "comment": "Only main.tsx starts the shell; features use only its platform detection, page title, query client and sign-in callback page, manifests its frame's routes, and the test setup and mocks its module list.",
+      "severity": "error",
+      "from": {
+        "pathNot": ["^src/app/", "^src/main\\.tsx$"]
+      },
+      "to": {
+        "path": "^src/app/",
+        "pathNot": "^src/app/(platform\\.ts|pageTitle\\.tsx|queryClient\\.ts|signInCallback\\.tsx|baseRoutes\\.tsx|features\\.ts)$"
+      }
+    },
+    {
+      "name": "module-list-for-the-app",
+      "comment": "The module list is read by the app shell, the test setup, mocks and tests.",
+      "severity": "error",
+      "from": {
+        "pathNot": ["^src/(app|test|mocks)/", "\\.test\\.tsx?$", "/testing\\.tsx?$"]
+      },
+      "to": {
+        "path": "^src/app/features\\.ts$"
+      }
+    },
+    {
+      "name": "ui-is-shared-composition",
+      "comment": "src/ui composes the design system into the app's shared patterns (dialogs, collections); it knows no feature, shell or server data: of the API it reads only how a call failed (src/api/problem.ts), for ErrorText.",
+      "severity": "error",
+      "from": {
+        "path": "^src/ui/"
+      },
+      "to": {
+        "path": "^src/(api|app|features|mocks|realtime)/",
+        "pathNot": "^src/api/problem\\.ts$"
+      }
+    },
+    {
+      "name": "mocks-stay-out-of-the-app",
+      "comment": "Mocks serve mock mode (main.tsx) and tests; app code never reaches them, and a manifest names its mocks only to load them later (a production build drops them).",
+      "severity": "error",
+      "from": {
+        "path": "^src/",
+        "pathNot": [
+          "^src/(mocks|test)/",
+          "/mocks/",
+          "^src/main\\.tsx$",
+          "\\.test\\.tsx?$",
+          "/testing\\.tsx?$",
+          "/manifest\\.tsx?$"
+        ]
+      },
+      "to": {
+        "path": "^src/(mocks/|features/.+/mocks/)"
+      }
+    },
+    {
+      "name": "manifest-loads-its-mocks-later",
+      "comment": "A manifest loads its own mocks with import(), so they stay out of the app's chunks.",
+      "severity": "error",
+      "from": {
+        "path": "^src/features/([^/]+)/manifest\\.tsx?$"
+      },
+      "to": {
+        "path": "/mocks/",
+        "pathNot": "^src/features/$1/mocks/index\\.ts$"
+      }
+    },
+    {
+      "name": "manifest-mocks-are-dynamic",
+      "comment": "A manifest's mocks load with import(), never statically.",
+      "severity": "error",
+      "from": {
+        "path": "/manifest\\.tsx?$"
+      },
+      "to": {
+        "path": "/mocks/",
+        "dynamic": false
+      }
+    },
+    {
+      "name": "mocks-know-only-the-contracts",
+      "comment": "Mocks play the server: they know the API and realtime contracts and each other, not the app. The list of handlers reads the module list for the features' mocks.",
+      "severity": "error",
+      "from": {
+        "path": "^src/(mocks/|features/.+/mocks/)",
+        "pathNot": "^src/mocks/handlers\\.ts$"
+      },
+      "to": {
+        "path": "^src/",
+        "pathNot": [
+          "^src/(mocks|api)/",
+          "^src/features/.+/mocks/",
+          "^src/realtime/contract\\.ts$",
+          "^src/features/slots/"
+        ]
+      }
+    },
+    {
+      "name": "mock-handlers-read-the-module-list",
+      "comment": "The list of handlers takes each feature's mocks from its manifest.",
+      "severity": "error",
+      "from": {
+        "path": "^src/mocks/handlers\\.ts$"
+      },
+      "to": {
+        "path": "^src/",
+        "pathNot": [
+          "^src/(mocks|api)/",
+          "^src/features/.+/mocks/",
+          "^src/realtime/contract\\.ts$",
+          "^src/features/slots/",
+          "^src/app/features\\.ts$"
+        ]
+      }
+    }
+  ],
+  "options": {
+    "doNotFollow": {
+      "path": "node_modules"
+    },
+    "tsPreCompilationDeps": true,
+    "tsConfig": {
+      "fileName": "tsconfig.json"
+    }
+  }
+}

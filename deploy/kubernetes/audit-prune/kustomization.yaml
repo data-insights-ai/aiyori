@@ -1,0 +1,13 @@
+# audit-prune, which removes the oldest audit entries by a cut the api
+# signed, as the only login that may delete them (ADR 0016). It runs only
+# when the operator starts it, with the cut in the ConfigMap audit-prune-cut
+# (deploy/OPERATIONS.md, Kubernetes, "Audit log"): kubectl apply -k this
+# directory with -n set to the cluster's namespace.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+labels:
+  - pairs: { app.kubernetes.io/part-of: aiyori }
+images:
+  - { name: aiyori, newTag: dev }
+resources:
+  - job.yaml

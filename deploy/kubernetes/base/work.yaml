@@ -1,0 +1,159 @@
+# The background jobs (River on PostgreSQL: any replica takes any job,
+# one leader runs the periodic ones). Its environment is compose.yaml's,
+# with the sandbox profile's servers (sandbox.yaml).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: work
+  labels:
+    app.kubernetes.io/name: work
+    aiyori.io/after-migrate: "true"
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: work
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: work
+        network.aiyori.io/db: "true"
+        network.aiyori.io/cache: "true"
+        network.aiyori.io/egress: "true"
+        network.aiyori.io/monitor: "true"
+        network.aiyori.io/work-api: "true"
+        network.aiyori.io/sandbox-control: "true"
+    spec:
+      # As compose.yaml: running jobs finish for 30 s, then the rest is
+      # cancelled for another replica (internal/app/work.go).
+      terminationGracePeriodSeconds: 45
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile: { type: RuntimeDefault }
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: { app.kubernetes.io/name: work }
+      containers:
+        - name: work
+          image: aiyori
+          args: [work]
+          ports:
+            - { name: internal, containerPort: 9090 }
+          env:
+            - { name: GOMEMLIMIT, value: 870MiB }
+            - { name: TLS_CA_CERT, value: /run/certs/ca.crt }
+            - { name: TLS_CERT, value: /run/certs/tls.crt }
+            - { name: TLS_KEY, value: /run/certs/tls.key }
+            - { name: DATABASE_URL, value: host=postgres dbname=aiyori user=aiyori_work sslmode=verify-full sslrootcert=/run/certs/ca.crt }
+            - { name: REDIS_ADDR, value: "redis:6379" }
+            - { name: REDIS_USERNAME, value: work }
+            - { name: REDIS_PASSWORD_FILE, value: /run/secrets/redis_work_password }
+            - { name: PUBLIC_URL, valueFrom: { configMapKeyRef: { name: settings, key: PUBLIC_URL } } }
+            - { name: STORAGE, valueFrom: { configMapKeyRef: { name: settings, key: STORAGE } } }
+            - { name: STORAGE_DIR, value: /var/lib/aiyori/attachments }
+            - { name: STORAGE_S3_REGION, valueFrom: { configMapKeyRef: { name: settings, key: STORAGE_S3_REGION } } }
+            - { name: STORAGE_S3_BUCKET, valueFrom: { configMapKeyRef: { name: settings, key: STORAGE_S3_BUCKET } } }
+            - { name: STORAGE_S3_ENDPOINT, valueFrom: { configMapKeyRef: { name: settings, key: STORAGE_S3_ENDPOINT } } }
+            - { name: STORAGE_S3_FORCE_PATH_STYLE, valueFrom: { configMapKeyRef: { name: settings, key: STORAGE_S3_FORCE_PATH_STYLE } } }
+            - { name: STORAGE_S3_ACCESS_KEY_ID, valueFrom: { configMapKeyRef: { name: settings, key: STORAGE_S3_ACCESS_KEY_ID } } }
+            - { name: STORAGE_S3_SECRET_ACCESS_KEY_FILE, value: /run/secrets/storage_s3_secret_access_key }
+            - { name: AUDIT_TARGET_KEY_FILE, value: /run/secrets/audit_target_key }
+            - { name: AI_PROVIDER, valueFrom: { configMapKeyRef: { name: settings, key: AI_PROVIDER } } }
+            - { name: AI_ORGANIZATION_KEY_FILE, value: /run/secrets/ai_organization_key }
+            - { name: AI_KEYS_PRIVATE_KEY_FILE, value: /run/secrets/ai_keys_private_key }
+            - { name: AI_KEYS_PRIVATE_KEYS_OLDER_FILE, value: /run/secrets/ai_keys_private_keys_older }
+            - { name: AI_KEYS_KEK_FILE, value: /run/secrets/ai_keys_kek }
+            - { name: AI_KEYS_KEKS_OLDER_FILE, value: /run/secrets/ai_keys_keks_older }
+            - { name: SANDBOX_URL, value: "http://opensandbox-1:8080,http://opensandbox-2:8080" }
+            - { name: SANDBOX_API_KEY_1_FILE, value: /run/secrets/opensandbox_1_api_key }
+            - { name: SANDBOX_API_KEY_2_FILE, value: /run/secrets/opensandbox_2_api_key }
+            - { name: SANDBOX_INTERNET_URL, value: "http://opensandbox-internet-1:8080,http://opensandbox-internet-2:8080" }
+            - { name: SANDBOX_INTERNET_API_KEY_1_FILE, value: /run/secrets/opensandbox_internet_1_api_key }
+            - { name: SANDBOX_INTERNET_API_KEY_2_FILE, value: /run/secrets/opensandbox_internet_2_api_key }
+            - { name: SANDBOX_PROXY_SECRET_FILE, value: /run/secrets/sandbox_proxy_secret }
+            - { name: SANDBOX_INTERNET_PROXY, valueFrom: { configMapKeyRef: { name: settings, key: SANDBOX_INTERNET_PROXY } } }
+            - { name: SANDBOX_INPUTS_URL, value: "https://api:8443" }
+            - { name: INTERNAL_HOST, value: 0.0.0.0 }
+            - { name: TRACING_ENDPOINT, valueFrom: { configMapKeyRef: { name: settings, key: TRACING_ENDPOINT } } }
+            - { name: TRACING_SAMPLE_RATE, valueFrom: { configMapKeyRef: { name: settings, key: TRACING_SAMPLE_RATE } } }
+          volumeMounts:
+            - { name: certs-work, mountPath: /run/certs, readOnly: true }
+            - { name: secrets, mountPath: /run/secrets, readOnly: true }
+          startupProbe:
+            exec: { command: [/aiyori, health] }
+            periodSeconds: 2
+            timeoutSeconds: 3
+            failureThreshold: 90
+          readinessProbe:
+            exec: { command: [/aiyori, health] }
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:
+            exec: { command: [/aiyori, health, --live] }
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 6
+          resources:
+            requests: { cpu: 250m, memory: 256Mi }
+            limits: { cpu: "2", memory: 1Gi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            privileged: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities: { drop: [ALL] }
+            seccompProfile: { type: RuntimeDefault }
+      volumes:
+        - name: certs-work
+          secret: { secretName: certs-work, defaultMode: 0440 }
+        - name: secrets
+          projected:
+            defaultMode: 0440
+            sources:
+              - secret: { name: redis-work-password, items: [{ key: redis_work_password, path: redis_work_password }] }
+              - secret: { name: audit-target-key, items: [{ key: audit_target_key, path: audit_target_key }] }
+              - secret: { name: ai-organization-key, items: [{ key: ai_organization_key, path: ai_organization_key }] }
+              - secret: { name: ai-keys-private-key, items: [{ key: ai_keys_private_key, path: ai_keys_private_key }] }
+              - secret: { name: ai-keys-private-keys-older, items: [{ key: ai_keys_private_keys_older, path: ai_keys_private_keys_older }] }
+              - secret: { name: ai-keys-kek, items: [{ key: ai_keys_kek, path: ai_keys_kek }] }
+              - secret: { name: ai-keys-keks-older, items: [{ key: ai_keys_keks_older, path: ai_keys_keks_older }] }
+              - secret: { name: opensandbox-1-api-key, items: [{ key: opensandbox_1_api_key, path: opensandbox_1_api_key }] }
+              - secret: { name: opensandbox-2-api-key, items: [{ key: opensandbox_2_api_key, path: opensandbox_2_api_key }] }
+              - secret: { name: opensandbox-internet-1-api-key, items: [{ key: opensandbox_internet_1_api_key, path: opensandbox_internet_1_api_key }] }
+              - secret: { name: opensandbox-internet-2-api-key, items: [{ key: opensandbox_internet_2_api_key, path: opensandbox_internet_2_api_key }] }
+              - secret: { name: sandbox-proxy-secret, items: [{ key: sandbox_proxy_secret, path: sandbox_proxy_secret }] }
+              # Only with STORAGE=s3 and static credentials: the purge
+              # deletes objects.
+              - secret: { name: storage-s3-secret-access-key, optional: true, items: [{ key: storage_s3_secret_access_key, path: storage_s3_secret_access_key }] }
+---
+# The work role's DNS name (its certificate's), one address per replica,
+# for Prometheus.
+apiVersion: v1
+kind: Service
+metadata:
+  name: work
+spec:
+  clusterIP: None
+  selector: { app.kubernetes.io/name: work }
+  ports:
+    - { name: internal, port: 9090, targetPort: internal }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: work
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels: { app.kubernetes.io/name: work }

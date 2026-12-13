@@ -1,0 +1,227 @@
+# The reminders module's part of the contract (internal/modules/reminders,
+# docs/adr/0018-feature-modules.md); make generate bundles it into
+# api/openapi.yaml. Its operations keep the tag schedule (declared in
+# api/modules/scheduledmessages.yaml), so a key's scopes stay as they were.
+paths:
+  /reminders:
+    get:
+      operationId: listReminders
+      summary: List the caller's reminders, waiting and due, the earliest first.
+      description: >-
+        A key limited to channels lists only reminders of messages in its
+        channels; text reminders are left out.
+      tags: [schedule]
+      x-guests: true
+      x-permission: signed-in
+      x-channels: true
+      parameters:
+        - name: due
+          in: query
+          description: Only the due reminders (true) or only those still waiting (false); both when absent.
+          schema:
+            type: boolean
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page; nextCursor leads to the next.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReminderList"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createReminder
+      x-idempotent: get getReminder
+      summary: Create a reminder for the caller of a message or a text.
+      description: >-
+        When it is due, the caller's realtime channel gets reminder.due with
+        its id, and it shows as due until it is snoozed (updateReminder) or
+        completed (completeReminder). A reminder of a message needs an API
+        key to have the scope chat:read as well. A key limited to channels
+        gets 403 for a text reminder.
+      tags: [schedule]
+      x-guests: true
+      x-permission: signed-in
+      x-channels: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReminderRequest"
+      responses:
+        "201":
+          description: The reminder.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Reminder"
+        default:
+          $ref: "#/components/responses/Problem"
+  /reminders/{reminderId}:
+    parameters:
+      - $ref: "#/components/parameters/ReminderId"
+    get:
+      operationId: getReminder
+      summary: Get one of the caller's reminders.
+      tags: [schedule]
+      x-guests: true
+      x-permission: owner
+      x-channels: true
+      responses:
+        "200":
+          description: The reminder.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Reminder"
+        default:
+          $ref: "#/components/responses/Problem"
+    patch:
+      operationId: updateReminder
+      summary: Change a reminder's text or time.
+      description: >-
+        A new time snoozes a due reminder.
+      tags: [schedule]
+      x-guests: true
+      x-permission: owner
+      x-channels: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReminderChange"
+      responses:
+        "200":
+          description: The changed reminder.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Reminder"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: completeReminder
+      summary: Complete a reminder, or drop one not yet due.
+      description: >-
+        Either way the reminder is removed.
+      tags: [schedule]
+      x-guests: true
+      x-permission: owner
+      x-channels: true
+      responses:
+        "204":
+          description: Done.
+        default:
+          $ref: "#/components/responses/Problem"
+components:
+  parameters:
+    ReminderId:
+      name: reminderId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  schemas:
+    Reminder:
+      type: object
+      additionalProperties: false
+      required: [id, text, remindAt, due, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        channelId:
+          type: string
+          format: uuid
+          description: The channel of the message it is about; absent for a plain reminder.
+        messageId:
+          type: string
+          format: uuid
+          description: The message it is about (getMessage shows it); absent for a plain reminder.
+        text:
+          type: string
+          description: The caller's own words; may be empty for a reminder of a message.
+        remindAt:
+          type: string
+          format: date-time
+        due:
+          type: boolean
+          description: >-
+            Its time came and it waits to be completed or snoozed.
+        dueAt:
+          type: string
+          format: date-time
+          description: When it fell due; absent while it waits.
+        createdAt:
+          type: string
+          format: date-time
+        setBy:
+          type: string
+          format: uuid
+          description: Who set it for the caller, an assistant they asked or a person who confirmed or changed an action item of theirs; absent for one of their own.
+    ReminderList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Reminder"
+        nextCursor:
+          type: string
+          description: Leads to the next page; absent after the last.
+    ReminderRequest:
+      type: object
+      additionalProperties: false
+      required: [remindAt]
+      description: A message, a text or both.
+      properties:
+        messageId:
+          type: string
+          format: uuid
+        text:
+          type: string
+          maxLength: 1000
+        remindAt:
+          type: string
+          format: date-time
+          description: After now and within a year.
+    ReminderChange:
+      type: object
+      additionalProperties: false
+      description: What changes; at least one of the two.
+      properties:
+        text:
+          type: string
+          maxLength: 1000
+        remindAt:
+          type: string
+          format: date-time
+    ExportedReminder:
+      type: object
+      additionalProperties: false
+      required: [text, remindAt, createdAt]
+      properties:
+        messageId:
+          type: string
+          format: uuid
+          description: The message it is about; absent for a reminder of a text only.
+        text:
+          type: string
+        remindAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+x-personal-data:
+  reminders:
+    type: array
+    items:
+      $ref: "#/components/schemas/ExportedReminder"

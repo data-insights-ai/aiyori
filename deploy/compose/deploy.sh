@@ -1,0 +1,541 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+# Installs, starts, upgrades or rolls back a Compose host by
+# deploy/OPERATIONS.md, without a person (ADR 0034). It runs from a
+# release's unpacked deploy/ bundle and needs no git checkout and no
+# Makefile: the directory that holds deploy/ is the host's root.
+#
+#   deploy/compose/deploy.sh install vX.Y.Z # the first release of a new host: verify, unpack deploy/, start, smoke test, first admin
+#   deploy/compose/deploy.sh start          # secrets, database logins, Redis ACL, every service
+#   deploy/compose/deploy.sh release vX.Y.Z # verify, stop if asked, backup, unpack deploy/, start, smoke test, audit chain
+#   deploy/compose/deploy.sh verify vX.Y.Z <empty dir>  # only the checks; dir/images.checked
+#   deploy/compose/deploy.sh rollback <backup dir>      # the deploy/, images and, after a stop, database a release replaced
+#   deploy/compose/deploy.sh smoke          # the API and /docs/ through Caddy
+#   deploy/compose/deploy.sh audit          # audit-verify against the head kept last, keeping the new one
+#
+# start is what `make dev-up` and a release share: secrets.sh, PostgreSQL
+# first so init.sql finds its extensions, init.sql again for logins a
+# release adds, Redis again when the ACL changed (it reads it only at
+# start), then `up --wait`, which runs certs, migrate and rekey before the
+# api and the work role.
+#
+# release stops at its first failure. It checks before it changes
+# anything (verify): GitHub names the tag's commit and it is on main,
+# and the release's images.env and deploy/ bundle carry the release
+# workflow's keyless certificate for a push of that tag at that commit,
+# checked before either is read (docs/adr/0028-release-trust.md);
+# images.env, never sourced, holds exactly three images by digest
+# (check-images); those images and their SBOMs carry the same
+# certificate. A personal signature on the git tag is not needed. Then
+# the bundle's deploy/upgrade.env (deploy/upgrade.sh) against the release
+# the host runs (.state/release, or before that record its api image's
+# version): a host older than its FROM is refused, one older than its STOP
+# stops the api and the work role first, and starts them again when the
+# backup then fails; such a release needs the backup's age identity in
+# BACKUP_IDENTITY first. Then a backup into BACKUP_DIR (default
+# /var/backups/aiyori/<date>-before-<tag>) with the running images as
+# images.env.previous, the running deploy/ as deploy.previous.tar.gz and,
+# after a stop, the mark "stopped"; the bundle's deploy/ over the host's
+# (its .state and .env stay), the checked lines in deploy/compose/.env,
+# start, smoke, and audit-verify against the head the last run kept
+# (.state/audit-head). Then it records the release. A failure after the
+# backup rolls back by itself: rollback puts the deploy/ and the images
+# back and, when the release had stopped the one before, the backup's
+# database, which that release could no longer use. install is release
+# without the backup, for a host that has no secrets yet; with
+# FIRST_ADMIN_EMAIL in .env it invites the first admin.
+#
+# make exports SHELLOPTS (Makefile); keep this script's nounset away
+# from the tools it starts, whose shell wrappers do not expect it.
+export -n SHELLOPTS
+set -euo pipefail
+
+here=$(cd "$(dirname "$0")" && pwd)
+root=$(cd "$here/../.." && pwd)
+state=${AIYORI_STATE:-$here/.state}
+# The signer a release's files and images must carry. Readonly before anything is
+# downloaded, so nothing read later can steer the signature check.
+readonly repository=${AIYORI_REPOSITORY:-data-insights-ai/aiyori}
+readonly issuer=https://token.actions.githubusercontent.com
+# shellcheck source=compose.sh
+. "$here/compose.sh"
+# shellcheck source=../upgrade.sh
+. "$here/../upgrade.sh"
+
+# traefik_alone: behind Traefik, Caddy believes a PROXY protocol header
+# from TRAEFIK_ADDRESS alone, which holds only while nothing but Traefik
+# and web is on TRAEFIK_NETWORK: another container there could take that
+# address (ARP needs no more than Docker's default capabilities) and name
+# any client. So start refuses a network with a third member.
+traefik_alone() {
+	local net address name ip others=""
+	net=$(compose_setting TRAEFIK_NETWORK)
+	[ -n "$net" ] || return 0
+	address=$(compose_setting TRAEFIK_ADDRESS)
+	while read -r name ip; do
+		[ -n "$name" ] || continue
+		case "$name" in aiyori-web-[0-9]*) continue ;; esac
+		[ "${ip%/*}" = "$address" ] || others="$others $name"
+	done < <(docker network inspect -f '{{range .Containers}}{{.Name}} {{.IPv4Address}}{{"\n"}}{{end}}' "$net")
+	[ -z "$others" ] || {
+		echo "deploy.sh: $net holds more than Traefik ($address) and web:$others; give Aiyori a network of its own with Traefik (deploy/OPERATIONS.md, Behind a reverse proxy)" >&2
+		return 1
+	}
+}
+
+# cpus_fit: no CPU limit of compose.yaml's *_CPUS settings, as the
+# environment, .env or its default sets it, exceeds the CPUs Docker has:
+# Docker would refuse to create that container midway through `up`, so
+# start refuses before it with the setting to lower.
+cpus_fit() {
+	local have name default value over=""
+	have=$(docker info --format '{{.NCPU}}' 2>/dev/null || true)
+	printf '%s\n' "$have" | grep -Eq '^[0-9]+$' || return 0
+	while read -r name default; do
+		value=${!name:-$(compose_setting "$name")}
+		value=${value:-$default}
+		awk -v v="$value" -v n="$have" 'BEGIN { exit !(v + 0 > n + 0) }' || continue
+		over="$over $name=$value"
+	done < <(sed -n 's/.*cpus: "\${\([A-Z_]*_CPUS\):-\([0-9.]*\)}".*/\1 \2/p' "$here/compose.yaml")
+	[ -z "$over" ] || {
+		echo "deploy.sh: Docker has $have CPUs, fewer than$over; set each to at most $have in deploy/compose/.env (deploy/OPERATIONS.md, Sizing)" >&2
+		return 1
+	}
+}
+
+start() {
+	local acl=""
+	traefik_alone
+	cpus_fit
+	[ ! -f "$state/secrets/redis_users_acl" ] || acl=$(cksum <"$state/secrets/redis_users_acl")
+	"$here/secrets.sh" "$state"
+	compose up -d --wait postgres
+	compose exec -T postgres psql -q -U postgres -d aiyori -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/init.sql >/dev/null
+	[ "$acl" = "$(cksum <"$state/secrets/redis_users_acl")" ] || compose up -d --force-recreate --wait redis
+	compose up -d --wait
+}
+
+# check_images <images.env>: the file is data from the network, never
+# sourced. It passes only as exactly the three image lines, each an image
+# by digest, and prints them; any other line refuses it.
+check_images() {
+	local line key seen=" " out=""
+	while IFS= read -r line || [ -n "$line" ]; do
+		if ! printf '%s\n' "$line" | grep -Eq '^(AIYORI_IMAGE|AIYORI_WEB_IMAGE|AIYORI_POSTGRES_IMAGE)=[a-z0-9./_:-]+@sha256:[0-9a-f]{64}$'; then
+			echo "deploy.sh: $1: refused, a line is not an image by digest" >&2
+			return 1
+		fi
+		key=${line%%=*}
+		case "$seen" in *" $key "*) echo "deploy.sh: $1: refused, $key twice" >&2; return 1 ;; esac
+		seen="$seen$key "
+		out="$out$line
+"
+	done <"$1"
+	for key in AIYORI_IMAGE AIYORI_WEB_IMAGE AIYORI_POSTGRES_IMAGE; do
+		case "$seen" in *" $key "*) ;; *) echo "deploy.sh: $1: refused, no $key" >&2; return 1 ;; esac
+	done
+	printf '%s' "$out"
+}
+
+# valid_tag <tag>: exactly vX.Y.Z, so the tag never reads as an option or
+# a path.
+valid_tag() {
+	printf '%s\n' "${1:-}" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'
+}
+
+# github <path> prints GitHub's API answer for repos/$repository/<path>.
+# The repository is public, so a host signs in nowhere; a read-only,
+# fine-grained token in GH_TOKEN only lifts the rate limit, and goes to
+# curl on stdin, never on its command line.
+github() {
+	printf 'Authorization: Bearer %s\n' "${GH_TOKEN:-}" |
+		curl -fsS --proto =https --tlsv1.2 -H 'Accept: application/vnd.github+json' \
+			${GH_TOKEN:+-H @-} "https://api.github.com/repos/$repository/$1"
+}
+
+# tag_commit <tag> prints the commit GitHub's API names for the tag,
+# through an annotated tag object; anything but one commit's hash fails.
+# Asked by its full ref, so a branch of the same name cannot stand in.
+tag_commit() {
+	local kind sha
+	read -r kind sha < <(github "git/ref/tags/$1" | jq -r '.object.type + " " + .object.sha') || return 1
+	if [ "$kind" = tag ]; then
+		read -r kind sha < <(github "git/tags/$sha" | jq -r '.object.type + " " + .object.sha') || return 1
+	fi
+	[ "$kind" = commit ] && printf '%s\n' "$sha" | grep -Eq '^[0-9a-f]{40}$' || return 1
+	printf '%s\n' "$sha"
+}
+
+# on_main <sha>: the commit is main's head or one of its ancestors, as
+# GitHub compares them.
+on_main() {
+	local main status
+	main=$(github git/ref/heads/main | jq -r .object.sha) || return 1
+	status=$(github "compare/$1...$main" | jq -r .status) || return 1
+	[ "$status" = ahead ] || [ "$status" = identical ]
+}
+
+# verify <tag> <dir>: a release is trusted as a commit on main, which
+# only maintainers update, built by the release workflow from a v* tag
+# (docs/adr/0028-release-trust.md).
+# The host asks GitHub for the tag's commit and takes it only when it is
+# on main. Then it downloads the release's images.env and deploy/
+# bundle into dir and checks both, before reading either, against a
+# keyless certificate of the release workflow pinned to this repository,
+# a push of exactly this tag and exactly that commit: a workflow changed
+# on another commit, or a tag moved after signing, does not pass. Then
+# images.env into dir/images.checked, and the images' and SBOMs'
+# signatures under the same pins. It needs curl, jq and cosign, no
+# checkout and no GitHub account.
+verify() {
+	local tag=$1 dir=$2 identity bundle sha file image line
+	valid_tag "$tag" || { echo "usage: deploy.sh verify vX.Y.Z <empty directory>" >&2; exit 2; }
+	[ -n "$dir" ] && [ -d "$dir" ] && [ -z "$(ls -A "$dir")" ] || { echo "deploy.sh: verify needs an empty directory, not '$dir'" >&2; exit 2; }
+	sha=$(tag_commit "$tag") || { echo "deploy.sh: no tag $tag in $repository" >&2; exit 1; }
+	on_main "$sha" || { echo "deploy.sh: $tag ($sha) is not on main" >&2; exit 1; }
+	identity="https://github.com/$repository/.github/workflows/release.yml@refs/tags/$tag"
+	bundle=deploy-$tag.tar.gz
+	readonly identity bundle sha
+	local pinned=(--certificate-oidc-issuer "$issuer" --certificate-identity "$identity" \
+			--certificate-github-workflow-trigger push --certificate-github-workflow-ref "refs/tags/$tag" \
+			--certificate-github-workflow-repository "$repository" --certificate-github-workflow-sha "$sha")
+	# A public release's assets download without an account; one missing
+	# leaves no file, which the loop below refuses.
+	for file in images.env images.env.sigstore.json "$bundle" "$bundle.sigstore.json"; do
+		curl -fsSL --proto =https --proto-redir =https --tlsv1.2 -o "$dir/$file" \
+			"https://github.com/$repository/releases/download/$tag/$file" || rm -f "$dir/$file"
+	done
+	for file in images.env "$bundle"; do
+		[ -f "$dir/$file" ] && [ -f "$dir/$file.sigstore.json" ] ||
+			{ echo "deploy.sh: $tag has no signed $file" >&2; exit 1; }
+		cosign verify-blob --bundle "$dir/$file.sigstore.json" "${pinned[@]}" "$dir/$file" >/dev/null ||
+			{ echo "deploy.sh: $file of $tag is not signed by the release workflow for $sha" >&2; exit 1; }
+	done
+	check_images "$dir/images.env" >"$dir/images.checked"
+	while IFS= read -r line; do
+		image=${line#*=}
+		cosign verify "${pinned[@]}" "$image" >/dev/null
+		cosign verify-attestation --type spdxjson "${pinned[@]}" "$image" >/dev/null
+	done <"$dir/images.checked"
+	echo "verified: $tag ($sha); images in $dir/images.checked, deploy/ in $dir/$bundle"
+}
+
+# unpack <archive>: a deploy/ tree over the host's. It takes only regular
+# files and directories (no link can point a later write elsewhere), all
+# under deploy/ by canonical names (no empty, . or .. step), and never a
+# host's own .state or
+# deploy/compose/.env*, which stay as they are. A file a later release
+# removed stays too, unused. Each check reads its whole input, so a
+# pipe's early exit cannot pass for a clean archive.
+unpack() {
+	local names types
+	names=$(tar -tzf "$1") && types=$(tar -tvzf "$1" | cut -c1) || refuse_archive "$1" "not a tar.gz archive"
+	[ -z "$(printf '%s\n' "$types" | grep -v '^[-d]$')" ] || refuse_archive "$1" "a member that is no regular file or directory"
+	# Canonical names only: deploy//compose/.env or deploy/./compose/.env
+	# would slip past the .state and .env rule below.
+	[ -z "$(printf '%s\n' "$names" | grep -Ev '^deploy(/[^/]+)*/?$')" ] || refuse_archive "$1" "a member outside deploy/ or with an empty step"
+	[ -z "$(printf '%s\n' "$names" | grep -E '(^|/)\.{1,2}(/|$)')" ] || refuse_archive "$1" "a member with a . or .. step"
+	[ -z "$(printf '%s\n' "$names" | grep -E '^deploy/([^/]+/)*\.state(/|$)|^deploy/compose/\.env')" ] || refuse_archive "$1" "a member in a host's .state or .env"
+	tar -xzf "$1" -C "$root" --no-same-owner
+}
+
+refuse_archive() {
+	echo "deploy.sh: $1: refused, $2" >&2
+	exit 1
+}
+
+# use_images <checked images.env>: its three lines replace those in .env,
+# the rest of .env (PUBLIC_HOST and the like) stays.
+use_images() {
+	local env=$here/.env
+	touch "$env"
+	grep -vE '^(AIYORI_IMAGE|AIYORI_WEB_IMAGE|AIYORI_POSTGRES_IMAGE)=' "$env" >"$env.new" || true
+	cat "$1" >>"$env.new"
+	mv "$env.new" "$env"
+}
+
+# put <dir with a verified release> <tag>: its deploy/ over the host's, its
+# images into .env, then start and smoke with the unpacked deploy.sh, so a
+# release starts with its own compose() and start, never with the ones of
+# the release before.
+put() {
+	unpack "$1/deploy-$2.tar.gz"
+	use_images "$1/images.checked"
+	"$here/deploy.sh" start
+	"$here/deploy.sh" smoke
+}
+
+# install <tag>: the first release of a host, which has no secrets yet and
+# so nothing to back up. The operator unpacked this release's bundle to
+# get this script; install verifies the release as release does and puts
+# the verified bundle over it. With FIRST_ADMIN_EMAIL in .env it invites
+# that address as the first admin, once (aiyori invite -once), and prints
+# the link to send to it.
+install() {
+	local tag=${1:-} admin
+	valid_tag "$tag" || { echo "usage: deploy.sh install vX.Y.Z" >&2; exit 2; }
+	[ ! -e "$state/secrets" ] || { echo "deploy.sh: $state/secrets exists: this host runs Aiyori already; upgrade with deploy.sh release" >&2; exit 1; }
+	# Global, so the trap still sees it when the script exits.
+	download=$(mktemp -d)
+	trap 'rm -rf "$download"' EXIT
+	verify "$tag" "$download"
+	put "$download" "$tag"
+	"$here/deploy.sh" audit
+	printf '%s\n' "$tag" >"$state/release"
+	admin=$(compose_setting FIRST_ADMIN_EMAIL)
+	if [ -n "$admin" ]; then
+		compose run --rm --no-deps -T api invite -once -role admin -email "$admin"
+		echo "installed: $tag. Send the link above to $admin (deploy/OPERATIONS.md, The first admin)."
+	else
+		echo "installed: $tag. Invite the first admin (deploy/OPERATIONS.md, The first admin)."
+	fi
+}
+
+# release <tag> upgrades the host without a person (ADR 0034): the plan of
+# the release's upgrade.env, a stop when it asks for one, the backup, the
+# release, the audit chain, and on a failure after the backup a rollback
+# to it.
+release() {
+	local tag=${1:-} settings plan running=""
+	valid_tag "$tag" || { echo "usage: deploy.sh release vX.Y.Z" >&2; exit 2; }
+	# Global, so the traps still see them when the script exits.
+	backup=${BACKUP_DIR:-/var/backups/aiyori/$(date +%F)-before-$tag}
+	download=$(mktemp -d)
+	trap 'rm -rf "$download"' EXIT
+
+	verify "$tag" "$download"
+	# The verified bundle's upgrade.env; a release before it had none.
+	settings=$(tar -xzOf "$download/deploy-$tag.tar.gz" deploy/upgrade.env 2>/dev/null || true)
+	settings=$(printf '%s\n' "$settings" | upgrade_settings) || exit 1
+	running=$(running_release)
+	# shellcheck disable=SC2086 # FROM and STOP, two words
+	plan=$(upgrade_plan "$running" $settings) || exit 1
+	# Its way back restores the backup's database, which only the
+	# identity the operator keeps off the host decrypts: asked for before
+	# anything stops.
+	if [ "$plan" = stop ] && [ "${BACKUP_UNENCRYPTED:-}" != yes ] && [ ! -r "${BACKUP_IDENTITY:-}" ]; then
+		echo "deploy.sh: $tag stops the release before, and a failure restores the backup's database: run again with BACKUP_IDENTITY naming the age identity file (deploy/OPERATIONS.md, Backup and restore)" >&2
+		exit 1
+	fi
+	if [ "$plan" = stop ]; then
+		echo "deploy.sh: $tag stops the api and the work role of ${running:-the running release} first (deploy/upgrade.env)"
+		# Until the backup is complete nothing has changed but the stop: a
+		# failure starts the roles again.
+		trap 'status=$?; rm -rf "$download"; [ "$status" -eq 0 ] || restart_roles' EXIT
+		compose stop api work
+	fi
+	"$here/backup.sh" "$backup"
+	# A stop's way back restores this backup: it must decrypt now, while a
+	# failure still only starts the roles again.
+	[ "$plan" != stop ] || restorable "$backup"
+	[ "$plan" != stop ] || : >"$backup/stopped"
+	[ -z "$running" ] || printf '%s\n' "$running" >"$backup/release.previous"
+	# From here on the host changes: a failure goes back to the backup.
+	trap 'status=$?; rm -rf "$download"; [ "$status" -eq 0 ] || back "$backup"' EXIT
+	[ ! -f "$here/.env" ] || grep -E '^(AIYORI_IMAGE|AIYORI_WEB_IMAGE|AIYORI_POSTGRES_IMAGE)=' "$here/.env" >"$backup/images.env.previous" || true
+	tar -czf "$backup/deploy.previous.tar.gz" -C "$root" --exclude .state --exclude .env --exclude .env.new deploy
+	put "$download" "$tag"
+	"$here/deploy.sh" audit
+	printf '%s\n' "$tag" >"$state/release"
+	trap 'rm -rf "$download"' EXIT
+	echo "deployed: $tag; backup in $backup."
+}
+
+# running_release: the release the host runs, as the last release
+# recorded it (.state/release); a host deployed before that record (0.2.0
+# and older) runs the release its api's image names, by a :vX.Y.Z tag or
+# the image's label org.opencontainers.image.version. Nothing else counts;
+# an unknown release stops when the release names a STOP.
+running_release() {
+	local image version=""
+	if [ -f "$state/release" ]; then
+		grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' "$state/release" || true
+		return
+	fi
+	image=$(compose_setting AIYORI_IMAGE)
+	[ -n "$image" ] || return 0
+	version=$(printf '%s\n' "$image" | sed -n 's/^[^@]*:\(v[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)\(@.*\)\{0,1\}$/\1/p')
+	[ -n "$version" ] || version=$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' "$image" 2>/dev/null || true)
+	printf '%s\n' "$version" | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true
+}
+
+# restart_roles: a release failed after its stop and before its backup was
+# complete; nothing else changed, so the release before runs on.
+restart_roles() {
+	if compose start api work; then
+		echo "deploy.sh: release failed before its backup; the api and the work role run again, nothing changed" >&2
+	else
+		echo "deploy.sh: release failed before its backup and the api and the work role did not start again: deploy/compose/deploy.sh start" >&2
+	fi
+}
+
+# back <backup dir>: a release failed after its backup. The rollback runs
+# as a script of its own, with errexit: the release's deploy.sh once
+# put unpacked it, which knows the mark "stopped"; before that the
+# database is untouched and the running script suffices.
+back() {
+	echo "deploy.sh: release failed; rolling back to $1" >&2
+	if [ -f "$1/images.env.previous" ] && "$here/deploy.sh" rollback "$1"; then
+		echo "deploy.sh: rolled back; the release before runs again" >&2
+	else
+		echo "deploy.sh: the rollback failed too; restore by hand (deploy/OPERATIONS.md, Backup and restore) from $1" >&2
+	fi
+}
+
+# rollback <backup dir>: the deploy/ and the images that ran before the
+# release which made the backup, then start. The database stays, as the
+# previous release runs on the newer schema (migrations are expand-only),
+# unless that release had stopped the one before ("stopped" in the
+# backup): then the backup's database comes back too, since the release
+# before can no longer use the schema or open the re-wrapped secrets,
+# and with it the backup's secrets where the host's differ
+# (restore_secrets, compose.sh). Changed secrets take the whole stack
+# down first, so every container starts on the files it mounts: start
+# alone would leave Redis on its old ACL.
+rollback() {
+	local backup=${1:-} secrets
+	[ -n "$backup" ] && [ -f "$backup/images.env.previous" ] && [ -f "$backup/deploy.previous.tar.gz" ] ||
+		{ echo "usage: deploy.sh rollback <backup dir with images.env.previous and deploy.previous.tar.gz>" >&2; exit 2; }
+	check_images "$backup/images.env.previous" >"$backup/images.checked"
+	if [ -f "$backup/stopped" ]; then
+		restorable "$backup"
+		secrets=$(compose_mounts "$state"/secrets/*)
+		restore_secrets "$backup" "$state"
+		compose stop api work
+		restore_database "$backup"
+		[ "$secrets" = "$(compose_mounts "$state"/secrets/*)" ] || compose down
+	fi
+	unpack "$backup/deploy.previous.tar.gz"
+	use_images "$backup/images.checked"
+	if [ -f "$backup/release.previous" ]; then cp "$backup/release.previous" "$state/release"; else rm -f "$state/release"; fi
+	"$here/deploy.sh" start
+	"$here/deploy.sh" smoke
+	echo "rolled back to the release before $backup"
+}
+
+# restorable <backup dir>: the backup matches its checksums, its dump
+# decrypts (BACKUP_IDENTITY) and reads to its end as an archive
+# pg_restore takes, and its secrets, where it holds them, decrypt and
+# hold only regular files (backup_secrets_check, compose.sh). Checked
+# before anything is stopped or dropped, so a missing or wrong identity,
+# or a crafted part, leaves the database as it is.
+restorable() {
+	(cd "$1" && sha256sum -c --quiet SHA256SUMS) || { echo "deploy.sh: $1 does not match its SHA256SUMS" >&2; return 1; }
+	compose up -d --wait postgres
+	backup_read "$1" database.dump | compose exec -T postgres pg_restore --list >/dev/null ||
+		{ echo "deploy.sh: the database of $1 does not decrypt or read (BACKUP_IDENTITY)" >&2; return 1; }
+	[ ! -f "$1/secrets.tar.gz.age" ] || backup_secrets_check "$1" >/dev/null
+}
+
+# restore_database <backup dir>: the backup's database in place of the
+# current one, called only after restorable passed: a new database with
+# init.sql's owner, grants and pgvector, then the dump in one transaction.
+restore_database() {
+	compose exec -T postgres psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q \
+		-c 'DROP DATABASE IF EXISTS aiyori WITH (FORCE)' -c 'CREATE DATABASE aiyori'
+	compose exec -T postgres psql -U postgres -d aiyori -v ON_ERROR_STOP=1 -q -f /docker-entrypoint-initdb.d/init.sql >/dev/null
+	backup_read "$1" database.dump | compose exec -T postgres pg_restore -U postgres -d aiyori --exit-on-error --single-transaction
+	echo "deploy.sh: restored the database of $1"
+}
+
+# audit: audit-verify against the head the last run kept, then keep the
+# head it prints (.state/audit-head). The first run takes no anchor. A
+# failed chain keeps the old head and fails, which a release treats as a
+# failed upgrade.
+audit() {
+	local anchor="" head
+	[ ! -s "$state/audit-head" ] || anchor=$(cat "$state/audit-head")
+	head=$(compose run --rm --no-deps -T api audit-verify ${anchor:+-anchor "$anchor"} | tail -n 1) ||
+		{ echo "deploy.sh: the audit chain does not verify against $state/audit-head (deploy/OPERATIONS.md, Audit log)" >&2; exit 1; }
+	[ -n "$head" ] || { echo "deploy.sh: audit-verify printed no head" >&2; exit 1; }
+	printf '%s\n' "$head" >"$state/audit-head"
+	echo "audit chain verified; head kept in $state/audit-head"
+}
+
+# smoke: the API's health, the app's page with its Content-Security-Policy
+# (Trusted Types required), /docs/ with its own and THIRD_PARTY_LICENSES,
+# through Caddy as a browser reaches them, then
+# every Prometheus target up (targets_up). The address is PUBLIC_URL's
+# (https://PUBLIC_HOST:PUBLIC_PORT from .env, by default
+# https://localhost:8443) unless SMOKE_URL names another. The
+# certificate is checked against SMOKE_CA_FILE when given, else against
+# Caddy's local CA while .env's PUBLIC_TLS is empty or internal, else
+# against the system's CAs (ACME, Traefik).
+smoke() {
+	local url tls ca
+	url=${SMOKE_URL:-https://$(compose_setting PUBLIC_HOST | grep . || echo localhost):$(compose_setting PUBLIC_PORT | grep . || echo 8443)}
+	tls=$(compose_setting PUBLIC_TLS)
+	ca=$(mktemp)
+	# Global for the trap.
+	smoke_ca=$ca
+	trap 'rm -f "$smoke_ca"' EXIT
+	if [ -n "${SMOKE_CA_FILE:-}" ]; then
+		cat -- "$SMOKE_CA_FILE" >"$ca"
+	elif [ -z "$tls" ] || [ "$tls" = internal ]; then
+		compose exec -T web cat /data/caddy/pki/authorities/local/root.crt >"$ca"
+	fi
+	# An empty file leaves curl with the system's CAs.
+	local get=(curl --fail --silent --show-error)
+	[ ! -s "$ca" ] || get+=(--cacert "$ca")
+	"${get[@]}" "$url/api/v1/health"
+	echo
+	"${get[@]}" --output /dev/null --dump-header - "$url/" |
+		grep -i "^content-security-policy: .*require-trusted-types-for 'script'" >/dev/null ||
+		{ echo "deploy.sh: the app is not served with its Content-Security-Policy (deploy/web/Caddyfile)" >&2; exit 1; }
+	"${get[@]}" --output /dev/null --dump-header - "$url/docs/" |
+		grep -i "^content-security-policy: .*script-src 'self' 'sha256-" >/dev/null ||
+		{ echo "deploy.sh: /docs/ is not served with the documentation's Content-Security-Policy" >&2; exit 1; }
+	"${get[@]}" --output /dev/null "$url/docs/THIRD_PARTY_LICENSES" ||
+		{ echo "deploy.sh: /docs/THIRD_PARTY_LICENSES is missing" >&2; exit 1; }
+	echo "app and docs: served with their own Content-Security-Policy; docs with THIRD_PARTY_LICENSES"
+	targets_up
+}
+
+# targets_up: every target Prometheus scrapes is up, once each has been
+# scraped after this check began: a container that restarts in a loop
+# passes `up --wait` but not its scrape. Prometheus is queried with
+# promtool in its container, as operators do (deploy/OPERATIONS.md,
+# Monitoring); SMOKE_PROMTOOL names another promtool command (k8s-smoke's
+# in the prometheus pod). It waits up to SMOKE_SCRAPE_WAIT seconds
+# (default 120, four scrape intervals).
+targets_up() {
+	local since waited=0 down
+	since=$(date +%s)
+	until [[ $(prom "count(up) == count(timestamp(up) > $since)" 2>/dev/null) == *'=>'* ]]; do
+		[ "$waited" -lt "${SMOKE_SCRAPE_WAIT:-120}" ] ||
+			{ echo "deploy.sh: Prometheus has not scraped every target within ${SMOKE_SCRAPE_WAIT:-120}s" >&2; exit 1; }
+		sleep 5
+		waited=$((waited + 5))
+	done
+	down=$(prom 'up == 0')
+	if [ -n "$down" ]; then
+		printf 'deploy.sh: Prometheus targets down (deploy/OPERATIONS.md, Monitoring):\n%s\n' "$down" >&2
+		exit 1
+	fi
+	echo "monitoring: every Prometheus target is up"
+}
+
+# prom <query> prints Prometheus's answer as promtool does: one line a
+# series, "<labels> => <value> @[<time>]", nothing for an empty result.
+prom() {
+	local promtool=(compose exec -T prometheus promtool)
+	[ -z "${SMOKE_PROMTOOL:-}" ] || read -ra promtool <<<"$SMOKE_PROMTOOL"
+	"${promtool[@]}" query instant http://127.0.0.1:9090 "$1"
+}
+
+# main is read whole before it runs: release and rollback replace this
+# file while it runs, and bash reads a script as it goes.
+main() {
+	case "${1:-}" in
+	install) install "${2:-}" ;;
+	start) start ;;
+	release) release "${2:-}" ;;
+	verify) verify "${2:-}" "${3:-}" ;;
+	rollback) rollback "${2:-}" ;;
+	smoke) smoke ;;
+	audit) audit ;;
+	check-images) check_images "${2:?usage: deploy.sh check-images <images.env>}" ;;
+	*) echo "usage: deploy.sh install vX.Y.Z | start | release vX.Y.Z | verify vX.Y.Z <empty directory> | rollback <backup dir> | smoke | audit | check-images <images.env>" >&2; exit 2 ;;
+	esac
+}
+main "$@"; exit

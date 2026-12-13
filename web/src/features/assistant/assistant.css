@@ -1,0 +1,24 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+/* An assistant's instructions and a skill's keep the lines they were
+   written in; the design system has no text style for that (CopyValue's is
+   for commands). */
+.assistant-instructions,
+.skill-body {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* The tool call a waiting answer asks the reader to confirm. */
+.msg-answer-confirm {
+  display: grid;
+  gap: var(--di-space-8);
+  margin-block: var(--di-space-8);
+  padding: var(--di-space-16);
+  border: 1px solid var(--di-border-strong);
+  border-radius: var(--di-radius-surface);
+}
+
+.msg-answer-confirm p {
+  margin: 0;
+}

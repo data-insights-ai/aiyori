@@ -1,0 +1,31 @@
+# The previews module's part of the contract (internal/modules/previews,
+# docs/adr/0018-feature-modules.md); make generate bundles it into
+# api/openapi.yaml. A message's previews are part of chat's Message
+# (LinkPreview, in api/core.yaml); the realtime event message.previewed is
+# described with the others there.
+paths:
+  /messages/{messageId}/previews/{position}:
+    parameters:
+      - $ref: "#/components/parameters/MessageId"
+      - name: position
+        in: path
+        required: true
+        description: The preview's position (LinkPreview.position).
+        schema:
+          type: integer
+          minimum: 0
+          maximum: 2
+    delete:
+      operationId: removeLinkPreview
+      x-channels: true
+      summary: Remove a link's preview from a message.
+      description: >-
+        The preview stays off while the link stays in the text.
+      tags: [chat]
+      x-guests: true
+      x-permission: the message's author, or a channel owner or admin
+      responses:
+        "204":
+          description: Removed, or there was none.
+        default:
+          $ref: "#/components/responses/Problem"

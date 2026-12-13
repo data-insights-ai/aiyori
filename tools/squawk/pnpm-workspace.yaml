@@ -1,0 +1,6 @@
+# Squawk, the migrations' lock check (make migrations-lint): a prebuilt
+# binary per platform, chosen as an optional dependency, so nothing builds.
+# A release is installed once it is 7 days old (AGENTS.md); as in
+# web/pnpm-workspace.yaml.
+minimumReleaseAge: 10080
+savePrefix: ''

@@ -1,0 +1,115 @@
+# The public entry: Caddy with the web app and the documentation, the only
+# workload reachable from outside (NetworkPolicy public). Towards the api it
+# presents the web certificate. With several replicas the public
+# certificate must be one they share: PUBLIC_TLS names its files from the
+# Secret public-tls (cert-manager or the operator, deploy/OPERATIONS.md,
+# Kubernetes); Caddy's own ACME or local CA would differ per pod.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  labels:
+    app.kubernetes.io/name: web
+    aiyori.io/after-migrate: "true"
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: web
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: web
+        network.aiyori.io/public: "true"
+        network.aiyori.io/edge: "true"
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile: { type: RuntimeDefault }
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: { app.kubernetes.io/name: web }
+      containers:
+        - name: web
+          image: aiyori-web
+          ports:
+            - { name: https, containerPort: 8443, protocol: TCP }
+            - { name: h3, containerPort: 8443, protocol: UDP }
+          env:
+            # Sized with the limit for 1,000 people online (deploy/OPERATIONS.md);
+            # unset, Caddy would take 90% of the limit.
+            - { name: GOMEMLIMIT, value: 1305MiB }
+            - { name: PUBLIC_HOST, valueFrom: { configMapKeyRef: { name: settings, key: PUBLIC_HOST } } }
+            - { name: PUBLIC_TLS, valueFrom: { configMapKeyRef: { name: settings, key: PUBLIC_TLS } } }
+            - { name: SECURITY_CONTACT, valueFrom: { configMapKeyRef: { name: settings, key: SECURITY_CONTACT } } }
+          volumeMounts:
+            - { name: certs-web, mountPath: /run/certs, readOnly: true }
+            - { name: public-tls, mountPath: /run/public-tls, readOnly: true }
+            - { name: caddy-data, mountPath: /data }
+            - { name: caddy-config, mountPath: /config }
+            - { name: tmp, mountPath: /tmp }
+          readinessProbe:
+            # The admin endpoint listens only inside the container.
+            exec: { command: [wget, -q, -O, /dev/null, "http://127.0.0.1:2019/config/"] }
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:
+            exec: { command: [wget, -q, -O, /dev/null, "http://127.0.0.1:2019/config/"] }
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 6
+          resources:
+            requests: { cpu: 100m, memory: 1Gi }
+            limits: { cpu: "2", memory: 1536Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            privileged: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities: { drop: [ALL] }
+            seccompProfile: { type: RuntimeDefault }
+      volumes:
+        - name: certs-web
+          secret: { secretName: certs-web, defaultMode: 0440 }
+        - name: public-tls
+          secret: { secretName: public-tls, defaultMode: 0440, optional: true }
+        - name: caddy-data
+          emptyDir: {}
+        - name: caddy-config
+          emptyDir: {}
+        - name: tmp
+          emptyDir: { medium: Memory, sizeLimit: 64Mi }
+---
+# TCP for HTTP/1.1 and 2, UDP for HTTP/3. Local keeps the client's address
+# for the api's limits per address.
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+spec:
+  type: LoadBalancer
+  externalTrafficPolicy: Local
+  selector: { app.kubernetes.io/name: web }
+  ports:
+    - { name: https, port: 443, targetPort: 8443, protocol: TCP }
+    - { name: h3, port: 443, targetPort: 8443, protocol: UDP }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: web
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels: { app.kubernetes.io/name: web }

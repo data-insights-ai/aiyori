@@ -1,0 +1,52 @@
+# integrations
+
+Outside tools in the chat, a module (`docs/adr/0018-feature-modules.md`):
+incoming webhooks post into a channel, with buttons and a form if they
+like, and hear the answers at their action URL; outgoing webhooks send a
+channel's messages to a URL and may answer; a service account's webhook
+sends what reaches the account (a direct message, a mention, a reply in
+a thread it follows) to its tool; slash commands call a URL from the
+composer (`docs/adr/0013-egress.md` for the way out).
+
+| Path | Holds |
+|---|---|
+| `*.go` | the root: `Service`, the module's core both parts build on (posting as an integration's account, issuing secrets, dropping an account, listing deliveries), the save-time check of a URL against identity's internal hosts (`hosts.go`, `CheckTarget`), the integrations and their deliveries (`integration.go`, `delivery.go`), a person's erasure (`erasure.go`); ports in `ports.go` (`Store`, `Chat`, `BodyReader`, `Accounts`, `Sender`, `Fetcher`, `Hosts`, `Limiter`), `Audit` in `audit.go`, errors and events |
+| `internal/webhooks/` | `Service` on the root: incoming webhooks (`incoming.go`: `VerifyToken`, `Receive`), outgoing ones (`outgoing.go`: `MessagePosted`), their management (`webhooks.go`), service accounts' webhooks (`accounts.go`: who sets them; `reached.go`: which messages reach an account and what its payload carries), the delivery worker that signs, sends and retries (`worker.go`: `Work`, `DeliverDue`, `Send`), the action URLs' answers to buttons and forms (`answers.go`) and the core events it hears (`hears.go`) |
+| `internal/slashcommands/` | `Service` on the root and the webhooks' signed delivery: the menu and runs over the built-in commands, the registered ones and the other modules' (`commands.go`), and the registered commands (`slashcommands.go`) |
+| `internal/postgres/` | `Store` on the schema `integrations`; migrations, sqlc queries, generated `gen/`, `rights.txt` |
+| `internal/httpapi/` | the operations of `api/modules/integrations.yaml`, the incoming webhook's endpoint (`Endpoint`: `VerifyToken` in its `Verify`) and the part of a person's data |
+| `wire/` | the module's composition root; `wiretest/` builds it on `integrationstest` |
+| `integrationstest/` | in-memory fakes of `Store` and `Fetcher`, `Harness`, the module with both parts on the fakes for its tests, and `RoundTrip`, which checks a payload against the contract (`egresstest.Sender` sends, `identitytest.IntegrationAccounts` creates the accounts); tests take a real `chat.Service` on `chattest` |
+
+- Every integration posts as its own service account, through chat's
+  permission checks like anyone.
+- A channel owner's webhook acts on its creator's access: it pauses
+  (`paused_at`; `webhooks/paused.go`) when identity disables the creator
+  or chat removes them from its channel (a round every 15 minutes,
+  `PauseOrphaned`, pauses what those jobs missed; an enabled admin keeps
+  access, as `ManageChannel` lets admins manage every channel's
+  webhooks), and then neither delivers nor accepts posts; the channel's
+  other owners are told (notify source `webhookPaused`), and the owner
+  or admin who resumes it becomes its creator. A privileged webhook is
+  the workspace's and never pauses.
+- Only a privileged integration (one an admin set up, and every slash
+  command) may call a host admins listed or mention a whole channel;
+  every other URL is https to a public address.
+- Secrets: an incoming webhook's token is stored as SHA-256; signing
+  secrets are derived from `INTEGRATION_KEY` (`Core.SecretOf`), so the
+  database holds none. Requests are signed with rho-kit's
+  `crypto/signing`.
+- Outgoing deliveries are a queue and a log (`integrations.deliveries`)
+  worked by rho-kit's `batchworker`; a delivery may arrive twice, so
+  receivers deduplicate by `X-Aiyori-Delivery`. Message text comes from
+  `BodyReader`, so an encrypted channel sends nothing.
+- A service account's webhook (kind `account`, no channel, one per
+  account) is set by the owner of a person's account or by an admin for
+  the workspace's, as its keys are; it posts nothing. Each new message
+  is checked as the account, among the conversation's members
+  (`Members`, chat's changes), again when it is sent; messages of
+  service accounts and assistants reach none, and the text goes only
+  while one of the account's keys reads the conversation
+  (`Accounts.KeyReads`). Its events go to the owner's or the admins'
+  topic (`AccountTopic`), never the conversation's.
+- Every change is audited with ids only, never a URL or secret.

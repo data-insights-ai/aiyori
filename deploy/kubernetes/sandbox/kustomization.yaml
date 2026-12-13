@@ -1,0 +1,16 @@
+# The sandboxes' side of the cluster (ADR 0021): their namespaces with
+# Pod Security restricted, OpenSandbox's controller, the servers' and the
+# controller's Roles, the admission policies' values, quota and network
+# policies, and the cluster's part (cluster/: CRDs and the admission
+# policies), which an instance on a shared cluster leaves to the platform
+# (ADR 0034, overlays/instance/sandbox). An overlay's sandbox/ sets the
+# API server's address and the RuntimeClass; deploy.sh applies it before
+# the app, whose servers (base/sandbox.yaml) these name in namespace
+# aiyori.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+labels:
+  - pairs: { app.kubernetes.io/part-of: aiyori }
+resources:
+  - cluster
+  - namespaces

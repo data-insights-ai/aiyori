@@ -1,0 +1,145 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package postgres
+
+import (
+	"context"
+	"time"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/maybe"
+	"github.com/data-insights-ai/aiyori/internal/module"
+	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
+	"github.com/data-insights-ai/aiyori/internal/modules/integrations/internal/postgres/gen"
+)
+
+func toIntegration(r gen.IntegrationsIntegration) integrations.Integration {
+	return integrations.Integration{
+		ID: r.ID, Kind: integrations.Kind(r.Kind), Name: r.Name, ChannelID: maybe.Value(r.ChannelID), AccountID: r.AccountID,
+		URL: maybe.Value(r.Url), TriggerWords: r.TriggerWords, Description: r.Description, ArgumentHint: r.ArgumentHint,
+		Visibility: module.SlashVisibility(maybe.Value(r.Visibility)), TokenHash: r.TokenHash, SecretSalt: r.SecretSalt,
+		Privileged: r.Privileged, CreatedBy: r.CreatedBy, CreatedAt: r.CreatedAt, Overrides: r.Overrides, PausedAt: r.PausedAt, PauseNotified: r.PausedNotified,
+	}
+}
+
+func toIntegrations(rows []gen.IntegrationsIntegration, err error) ([]integrations.Integration, error) {
+	if err != nil {
+		return nil, err
+	}
+	out := make([]integrations.Integration, len(rows))
+	for i, r := range rows {
+		out[i] = toIntegration(r)
+	}
+	return out, nil
+}
+
+func words(w []string) []string {
+	if w == nil {
+		return []string{}
+	}
+	return w
+}
+
+// InsertIntegration implements integrations.Store.
+func (s *Store) InsertIntegration(ctx context.Context, i integrations.Integration) error {
+	return mapErr(s.q(ctx).InsertIntegration(ctx, gen.InsertIntegrationParams{
+		ID: i.ID, Kind: string(i.Kind), Name: i.Name, ChannelID: ptr(i.ChannelID), AccountID: i.AccountID,
+		Url: ptr(i.URL), TriggerWords: words(i.TriggerWords), Description: i.Description, ArgumentHint: i.ArgumentHint,
+		Visibility: ptr(string(i.Visibility)), TokenHash: i.TokenHash, SecretSalt: i.SecretSalt,
+		Privileged: i.Privileged, CreatedBy: i.CreatedBy, CreatedAt: i.CreatedAt, Overrides: i.Overrides,
+	}))
+}
+
+// IntegrationByID implements integrations.Store.
+func (s *Store) IntegrationByID(ctx context.Context, id uuid.UUID) (integrations.Integration, error) {
+	r, err := s.q(ctx).IntegrationByID(ctx, id)
+	if err != nil {
+		return integrations.Integration{}, mapErr(err)
+	}
+	return toIntegration(r), nil
+}
+
+// IntegrationsOfChannel implements integrations.Store.
+func (s *Store) IntegrationsOfChannel(ctx context.Context, channelID uuid.UUID) ([]integrations.Integration, error) {
+	return toIntegrations(s.q(ctx).IntegrationsOfChannel(ctx, &channelID))
+}
+
+// OutgoingOfChannel implements integrations.Store.
+func (s *Store) OutgoingOfChannel(ctx context.Context, channelID uuid.UUID) ([]integrations.Integration, error) {
+	return toIntegrations(s.q(ctx).OutgoingOfChannel(ctx, &channelID))
+}
+
+// Commands implements integrations.Store.
+func (s *Store) Commands(ctx context.Context) ([]integrations.Integration, error) {
+	return toIntegrations(s.q(ctx).Commands(ctx))
+}
+
+// CommandByName implements integrations.Store.
+func (s *Store) CommandByName(ctx context.Context, name string) (integrations.Integration, error) {
+	r, err := s.q(ctx).CommandByName(ctx, name)
+	if err != nil {
+		return integrations.Integration{}, mapErr(err)
+	}
+	return toIntegration(r), nil
+}
+
+// UpdateIntegration implements integrations.Store.
+func (s *Store) UpdateIntegration(ctx context.Context, i integrations.Integration) error {
+	return one(s.q(ctx).UpdateIntegration(ctx, gen.UpdateIntegrationParams{
+		ID: i.ID, Url: ptr(i.URL), TriggerWords: words(i.TriggerWords), Description: i.Description,
+		ArgumentHint: i.ArgumentHint, Visibility: ptr(string(i.Visibility)), Privileged: i.Privileged, Overrides: i.Overrides,
+	}))
+}
+
+// UpdateSecret implements integrations.Store.
+func (s *Store) UpdateSecret(ctx context.Context, id uuid.UUID, tokenHash, salt []byte) error {
+	return one(s.q(ctx).UpdateIntegrationSecret(ctx, gen.UpdateIntegrationSecretParams{ID: id, TokenHash: tokenHash, SecretSalt: salt}))
+}
+
+// DeleteIntegration implements integrations.Store.
+func (s *Store) DeleteIntegration(ctx context.Context, id uuid.UUID) error {
+	return one(s.q(ctx).DeleteIntegration(ctx, id))
+}
+
+// IsIntegrationAccount implements integrations.Store.
+func (s *Store) IsIntegrationAccount(ctx context.Context, accountID uuid.UUID) (bool, error) {
+	return s.q(ctx).IsIntegrationAccount(ctx, accountID)
+}
+
+// WebhooksCreatedBy implements integrations.Store.
+func (s *Store) WebhooksCreatedBy(ctx context.Context, creatorID uuid.UUID) ([]integrations.Integration, error) {
+	return toIntegrations(s.q(ctx).WebhooksCreatedBy(ctx, creatorID))
+}
+
+// WorkingWebhooks implements integrations.Store.
+func (s *Store) WorkingWebhooks(ctx context.Context) ([]integrations.Integration, error) {
+	return toIntegrations(s.q(ctx).WorkingWebhooks(ctx))
+}
+
+// PauseWebhook implements integrations.Store.
+func (s *Store) PauseWebhook(ctx context.Context, id uuid.UUID, at time.Time, notified []uuid.UUID, creator uuid.UUID) (bool, error) {
+	if notified == nil {
+		notified = []uuid.UUID{} // the column is NOT NULL
+	}
+	rows, err := s.q(ctx).PauseWebhook(ctx, gen.PauseWebhookParams{ID: id, PausedAt: &at, PausedNotified: notified, CreatedBy: creator})
+	return rows > 0, mapErr(err)
+}
+
+// ResumeWebhook implements integrations.Store.
+func (s *Store) ResumeWebhook(ctx context.Context, id uuid.UUID, createdBy uuid.UUID) error {
+	return one(s.q(ctx).ResumeWebhook(ctx, gen.ResumeWebhookParams{ID: id, CreatedBy: createdBy}))
+}
+
+// AccountWebhooks implements integrations.Store.
+func (s *Store) AccountWebhooks(ctx context.Context) ([]integrations.Integration, error) {
+	return toIntegrations(s.q(ctx).AccountWebhooks(ctx))
+}
+
+// AccountWebhookOf implements integrations.Store.
+func (s *Store) AccountWebhookOf(ctx context.Context, accountID uuid.UUID) (integrations.Integration, error) {
+	r, err := s.q(ctx).AccountWebhookOf(ctx, accountID)
+	if err != nil {
+		return integrations.Integration{}, mapErr(err)
+	}
+	return toIntegration(r), nil
+}

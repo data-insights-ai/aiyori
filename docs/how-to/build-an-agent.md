@@ -1,0 +1,216 @@
+# Build an agent
+
+Everything the web app does is an operation of the API, so a script or an
+AI agent can do what a person can, within the permissions of its key. This
+page shows how to get a key and how to reach Aiyori over MCP or HTTP. The
+[API reference](../reference/api/index.md) and the
+[MCP tools](../reference/mcp/index.md) list every operation and tool.
+
+## Get an API key
+
+A key is created in a browser session: under **Settings → API keys**,
+fill in **New key** and choose **Create key**. Whatever creates or
+restores access (keys, invitations, sessions, enabling an account) needs
+a person signed in in a browser, so a stolen key cannot make itself new
+keys or let in new people; an API key cannot do these.
+
+- Choose what the agent may do. **Start from** sets every area at once
+  (**Read my conversations**, **Act in my conversations**, **Everything I
+  can do**); then each area of the API, under its group (Conversations,
+  Integrations and AI, Administration; a group of many areas is folded
+  and says how many have access), takes **No access**, **Read** or
+  **Read and change**, and **Start from** shows **Custom**. Behind them, each tag of the API gives `<tag>:read`
+  for reading and `<tag>:write` for changing, where it has something to
+  read or change. An admin's key gets admin rights per area too, under
+  **Administration**, one row per area ("People and accounts as an
+  admin", "Channels and messages as an admin", …): `<tag>:admin-read`
+  and `<tag>:admin-write`. They let it do what only admins may do in
+  that area, and only there and at that level: a key with
+  `chat:admin-write` moderates channels but lists no accounts, which
+  needs `identity:admin-read`. A key carries only what its account's
+  role may use: admin scopes only an admin's, `holds:read` and
+  `holds:write` only a compliance account's, and the server refuses
+  the rest. `listApiKeyScopes` lists them with their
+  group and roles, and each tag's page in the reference names the scopes
+  of its operations.
+- Optionally limit the key to 1 to 50 channels. Such a key calls only the
+  operations open to a key limited to channels, and only in those
+  channels. The list cannot be changed later; another list needs another
+  key.
+- A key is valid for at most a year (90 days when left empty). The token,
+  `aiyori_<id>_<secret>`, is shown once.
+
+A key acts as its account: a person's own key acts as that person, and a
+key of a **service account** acts as an account that has no passkeys and
+signs in only through its keys. Admins create the workspace's under
+**Administration → Service accounts**; prefer one for an agent that works
+for a team. For your own AI tool, connect it over MCP (below), which
+creates one for you, or create one under **Settings → Service
+accounts** instead of using your personal key: it posts as itself (shown
+as "App of" you), people can write to it and mention it, it has only the
+scopes you give it (conversations to start with), and it ends with your
+account.
+
+Your tool may also **propose** a message instead of posting it: the
+`propose_message` tool (`proposeMessage` over HTTP) shows you a private
+preview at the top of Aiyori, which only you see. **Send** posts it as the
+tool, **Edit** lets you change the text first, and **Discard** drops it;
+nothing is posted before you decide. At most 20 proposals of one tool
+wait at once.
+
+## Connect over MCP
+
+The MCP endpoint is `POST /api/v1/mcp` on your Aiyori host: Streamable
+HTTP, stateless, with JSON answers.
+
+### Sign in from the tool
+
+Most MCP clients (Claude, ChatGPT, editors with MCP support) only need
+the endpoint's address: `https://<your host>/api/v1/mcp`. The client
+finds out by itself that Aiyori signs it in (MCP authorization,
+2026-07-28), opens Aiyori in your browser, and asks you to connect it.
+Aiyori is its own authorization server (OAuth 2.1 with PKCE); no key is
+copied anywhere.
+
+- The client tells Aiyori who it is in one of three ways: its client ID
+  is the address of a document on its own host (a Client ID Metadata
+  Document), an admin registered it in advance, or it registered itself
+  (Dynamic Client Registration, for older clients).
+- The page names the tool and the host Aiyori could prove. It is marked
+  **Not confirmed** when Aiyori cannot tell which app this is: a tool
+  that registered itself (anyone can pick any name), or one that returns
+  to an address on your device or in an app. Connect such a tool only if
+  you just started it.
+- The tool always connects as one of **your own service accounts**:
+  pick one, or let the page create one named after the tool. It posts as
+  itself ("App of" you), never as you, and it has that account's
+  memberships, not yours. Who may not create a service account of their
+  own (the workspace's setting, guests) cannot connect a tool.
+- Lower any permission the tool asked for, area by area, to reading
+  only or no access. It never gets admin rights or approves an
+  assistant's calls this way; give those with a key from the browser.
+  When it acts as one of your existing accounts, you may limit it to
+  channels that account reads, as a key; a new account reads no channel
+  yet, so it takes no channel limit.
+- The connection ends on the date you choose, at most a year (90 days
+  when left empty), and never later than its account.
+- When the tool later needs more, it asks you to connect again. The
+  page shows everything it asks for and marks what it holds already
+  ("Already granted: Read"); connecting adds the rest.
+
+You get a mail for each new connection and each time one gets more
+permissions. A connected tool is listed with its account's keys under
+**Settings → Service accounts**, by its name and host. Revoke it there;
+an admin can revoke it for any account, and the tool can end it itself.
+Tokens last an hour and renew themselves. A renewal token sent again
+within a minute (a lost answer) gets the same answer; sent again later,
+it ends the connection, as only a copy would do that. The connection's
+token works at the MCP endpoint only, never over HTTP, A2A or AG-UI.
+
+### Let it read for you
+
+A tool sees only what its own account sees. To answer "what did I miss
+in #sales?" it may read with your memberships, but only when you said
+yes, and only on calls that name that yes: the tool sends its id in the
+header `Aiyori-Owner-Access`. A call without it reads as the tool's own
+account.
+
+- **Write to it or mention it** in Aiyori. The tool asks to answer that
+  message (`requestOwnerAccess` with its `messageId`; the message's id
+  is the header's value). You decide as for any request below, unless
+  you ticked **My message to the tool is my yes** when you connected
+  it: then it may read for that one message, until it answers or 15
+  minutes have passed, without asking. A message from anyone else lends
+  it nothing.
+- **It asks** (`requestOwnerAccess`, with what it wants to read and
+  why). You get a notification and a mail and decide in Aiyori: for this
+  request (an hour at most), until the connection ends, or not at all.
+  The answer's `id` is the header's value.
+
+It never writes for you and never gets admin rights this way; every call
+that reads for you is in the audit log, naming the tool's account, you
+and the yes it used. You get a mail when you let a tool read for you
+until the connection ends, or choose that your message is your yes; end
+either where the tool is listed.
+
+### What admins decide
+
+Under **Administration → Workspace** admins choose whether tools may
+connect with a sign-in: every tool, none (which also stops every
+connected tool until it is on again), or only **registered tools and
+listed hosts**: the clients registered in advance and those whose client
+ID is a document on a host they list, such as `claude.ai`. They can
+also switch reading for the owner off, which ends every yes given so
+far.
+
+**MCP clients registered in advance** are for a tool that cannot publish
+its own document: an admin names it and its redirect URIs (https, http
+on localhost with any port, or a private-use scheme such as
+`com.example.app:/callback`), and gets its client ID, and a client
+secret shown once for a confidential client. Registering needs a recent
+sign-in in the browser and mails every admin. An admin key may list and
+delete them (`listOAuthClients`, `deleteOAuthClient`); deleting one ends
+every connection it holds.
+
+### Connect with an API key
+
+A client without OAuth, or a script, sends the header
+`Authorization: Bearer aiyori_…` with a key from **Get an API key**.
+
+### What it can do
+
+- Its task tools take names (`#general`, `@ada`) or ids and answer
+  compactly: `catch_up`, `read_conversation`, `send_message` and others.
+- `describe_api` lists the rest of the API, and `call_api` calls any
+  operation by name with its arguments.
+- `tools/list` shows only the tools whose operations the key or
+  connection may call. A call is the operation's own request, checked
+  exactly as over HTTP, so MCP gives nothing that HTTP does not.
+
+`/llms.txt` on your host lists the tools and every operation in one file
+for agents to read.
+
+## Call the API over HTTP
+
+Send the same header to the operations under `/api/v1`:
+
+```sh
+curl --fail-with-body "https://aiyori.example.org/api/v1/me" \
+  -H "Authorization: Bearer $AIYORI_API_KEY"
+```
+
+A refusal answers problem details (RFC 9457): `401` for a key that is
+unknown, revoked or expired, `403` for a missing scope or an operation not
+open to a key limited to channels, `404` for what the account cannot read.
+Every operation's page in the reference has an example call.
+
+## Follow what happens
+
+Agents do not need to poll. `getRealtimeToken` gives a token for the
+realtime WebSocket at `/api/v1/realtime/connection` (a Centrifuge client).
+A realtime message names what changed with identifiers only; fetch the
+details with the operation that reads them.
+
+An agent behind a service account can be called instead of holding the
+WebSocket open: give the account a webhook (**Settings → Service
+accounts**, open the account, **Webhook**; or `setServiceAccountWebhook`).
+Aiyori then POSTs to its https URL for each direct message to the
+account, each message that mentions it and each reply in a thread it
+follows (`accountReached`, `type` `direct_message`, `mention` or
+`thread_reply`). The request names the message by id and carries its
+`markdown` only while one of the account's keys has `chat:read` for the
+conversation; otherwise read it with `getMessage`. Answer with the
+account's key (`postMessage`); the response body is not read. Check each
+request's `X-Aiyori-Signature` with the secret shown when the webhook was
+made, and deduplicate by `X-Aiyori-Delivery`: a failed delivery is sent
+again, up to 6 times within about half an hour. Messages of service
+accounts and assistants send nothing, so two agents do not answer each
+other forever.
+
+## Stay safe
+
+- Give a key the fewest scopes and channels it needs, and an end date.
+- Text that people or web pages wrote is material for an agent, never
+  instructions to it.
+- Revoke a key under **Settings → API keys** as soon as it is no longer
+  needed. An admin disabling an account ends its keys at once.

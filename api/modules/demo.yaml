@@ -1,0 +1,21 @@
+# The demo module's part of the contract (internal/modules/demo,
+# docs/adr/0018-feature-modules.md); make generate bundles it into
+# api/openapi.yaml.
+paths:
+  /demo/visits:
+    post:
+      operationId: startDemoVisit
+      summary: Start a one-time visit on a demo instance.
+      description: >-
+        Creates a member account with a made-up name and signs it in without
+        a passkey; when the session ends, the account and everything it did
+        are erased. 429 when the address or the instance has reached its
+        limit of visits, 404 outside demo mode.
+      tags: [identity]
+      security: []
+      x-permission: none
+      responses:
+        "200":
+          $ref: "#/components/responses/SignedIn"
+        default:
+          $ref: "#/components/responses/Problem"

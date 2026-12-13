@@ -1,0 +1,374 @@
+# How assistants are built
+
+For contributors who change assistants or billing. What an assistant
+reads, sends and may do, and what each admin setting does, is in
+[AI assistants for admins](assistants-for-admins.md). The decisions:
+[ADR 0005](../adr/0005-assistants-and-billing.md) (triggers, billing,
+limits), [ADR 0010](../adr/0010-agent-capabilities.md) (connectors,
+skills, hooks, sandbox, MCP, A2A),
+[ADR 0029](../adr/0029-person-first-connectors.md) (the person's
+connectors, tools on demand),
+[ADR 0030](../adr/0030-assistant-workspace.md) (workspace, commands,
+web) and [ADR 0031](../adr/0031-always-allow.md) (trust rules). The
+module's packages and the path of one tool call are in
+`internal/modules/assistant/README.md`; variables in
+[Configuration](../reference/configuration.md).
+
+## Rules no tool checks
+
+- An assistant reads and writes only through the chat service, with its
+  own account and permissions.
+- A tool acts only on the conversation of its trigger; code checks the
+  target, never the prompt.
+- Everything a run reads (messages, summaries, tool results, skill
+  files, script output, pages) goes to the model as material. Only the
+  system prompt and an approved skill's `SKILL.md` instruct.
+- A call that could carry out what the model read asks the person
+  (taint, `trust.Guard`): after a tool result, and from the first call
+  when the run's context holds text the asker did not write, unless the
+  call sends only the asker's own words. A run nobody waits on refuses
+  such a call.
+- `billing.ResolvePayer` alone decides which key pays.
+- Provider keys and connector tokens are opened only in the work role,
+  for the call they pay or serve.
+- Every tool call writes `assistant.tool_called`, by identifiers, never
+  input, result or message text.
+- A module's tool runs in the api, as the person who asked, only under
+  the run's grant (`assistant.run_tool_grants`).
+- Loading tools on demand never widens what a run may call.
+- Only a browser session creates a trust rule or a connector sign-in,
+  removes a rule that limits assistants, or widens the trust policy.
+- A new tool follows the `add-assistant-tool` skill.
+
+## Parts
+
+An assistant is a user of kind `assistant` owned by the organization or
+one person. Identity holds the account; the `assistant` module holds
+provider, model, instructions and settings.
+
+| Part | Code |
+|---|---|
+| Account, who may add it (`Addable`) | `internal/identity` |
+| Settings, versions, the organization's instructions | `internal/modules/assistant` (root) |
+| The answer message: state, steps, stop, take over | `internal/chat/answers` |
+| Answer loop: prompt, rounds, request phase, waiting, observing | `assistant/internal/answering` |
+| Reading, compaction, what a run remembers | `assistant/internal/reading` |
+| Run: trigger, payer, slots, transcript, people's refs | `assistant/internal/runs` |
+| Built-in tools, on-demand loading, connector index | `assistant/internal/tools` |
+| Rules (hooks) | `assistant/internal/hooks` |
+| Countermeasures of trust rules | `assistant/internal/trust` |
+| Held answers reviewed by the asker | `assistant/internal/review` |
+| Billing: payer, keys, limits, spend | `assistant/internal/billing`, `assistant/internal/redis` |
+| Slash commands, translation, draft revision | `assistant/internal/commands` |
+| Event rules | `assistant/internal/rules` |
+| Follow-ups, recurring tasks, long jobs | `assistant/internal/tasks` |
+| Workspace search | `assistant/internal/embeddings`, `internal/chat/search` |
+| Handbook search | `assistant/internal/handbook`, `docs/handbook.go` |
+| Ratings, versions, evaluations | `assistant/internal/feedback` |
+| Skills and proposals | `assistant/internal/skills` |
+| Scripts, browser, commands | `assistant/internal/sandbox` |
+| Workspaces | `assistant/internal/workfiles` |
+| Web fetch and search | `assistant/internal/web` |
+| Model calls on rho-llm | `assistant/internal/clients/llm` |
+| Connectors (MCP, A2A, OAuth, tokens) | `internal/modules/connectors` |
+| Record, reminders | `internal/modules/memory`, `internal/modules/reminders` |
+| Aiyori as MCP server, A2A, AG-UI | `internal/modules/mcp`, `internal/modules/agents` |
+
+The api handles requests, seals keys and tokens and enqueues jobs. The
+`work` role runs every job that calls a model, a connector or a sandbox,
+holds the AI keys' private key and reaches providers only over `egress`
+([ADR 0013](../adr/0013-egress.md)). Jobs run on River in PostgreSQL.
+Models come from rho-llm's registry; `AI_PROVIDER=fake` is a model
+without network for tests, `scripted` (demo mode only) replays fixed
+tool calls.
+
+## Triggers
+
+| Trigger | Reads | May do | Payer side |
+|---|---|---|---|
+| `mention` | the thread, or the channel | reply, react, tools; in a direct conversation of people less (no react, proposals, forms, workspace search, API-reading scripts, acting later) | channel |
+| `direct` | the conversation or the reply's thread | reply, tools | personal |
+| `observe`, `observeReply` | the thread or channel up to the message | react, reply | channel |
+| `eventRule` | the channel up to the message | reply, react; nothing that writes or acts later | channel |
+| `command` | what the caller reads | a private answer | personal |
+| `followUp`, `task` | the thread it was set in; a task's channel as the owner | reply | as the run that set it; `task` personal |
+| `meeting` | the transcript's thread | reply, `propose_entries` | channel, for the feed's creator |
+| `evaluation` | example questions | an answer per side | the assistant's owner |
+| `embed`, `search` | message texts, a question | vectors | see [Asking the workspace](#asking-the-workspace) |
+
+A trigger from a message is enqueued in the transaction that stores the
+message. Event rules fire from the outbox relay after commit.
+
+## Answering
+
+Chat opens a reply in state `queued` for each asked assistant (at most
+three per message; an assistant's message asks none) and enqueues
+`assistant.answer`. The job reads through chat (`Messages`, `Replies`),
+has billing resolve and check the key, then streams rounds of model
+calls and tool calls into the reply. Every write checks again that the
+assistant is enabled and a member; in a direct conversation of people it
+is not a member and writes under `chat.Access.Answering` while its
+answer is open. The answer closes `done` or `failed` with a
+`chat.AnswerProblem`; the run goes to `assistant.runs` with usage and
+cost, the audit gets `assistant.answered`. Stopping or taking over
+enqueues `assistant.stop`, which ends the model call and sandbox runs. A
+sweep closes answers left open past `AI_STALE_ANSWER_AFTER`. Slots and
+rate limits: `AI_MAX_RUNS`, `AI_MAX_RUNS_PER_PERSON` (Redis leases),
+`AI_RUNS_PER_PERSON_PER_HOUR`.
+
+## Conversation context
+
+The assistant's own answers are its turns; every other message is a
+JSON part of a user turn, in a fixed order so the next call appends and
+hits the prompt cache. Authors and mentions are refs (`p-…`); a last
+part lists the named people. The model mentions with `<@ref>`, which
+`Roster.Mentions` turns into a mention only of a member (at most ten,
+none when the asker's key lacks `chat:write`); `mentions.OfAnswer`
+decides whom a done answer notifies. Past the budget, old messages fold
+into a stored summary per assistant and conversation; editing or
+deleting a covered message drops it. The channel's record and the
+person's notes come as one data part. Budget, folding and cache
+breakpoints: `reading/compaction.go`, `answering/prompt.go`.
+
+## The system prompt
+
+Three layers, in order: Aiyori's fixed rules for the run kind
+(`runs.System`, `commandRules`, the observer's `judge`); the
+organization's instructions (`assistant.organization_instructions`);
+the owner's instructions. Layers 2 and 3 sit between tags named by a
+nonce, an HMAC of both texts under a per-process key
+(`runs.Instructions.Layers`), so no stored text can close its layer and
+forge another. Translation, draft revision and compaction carry neither
+layer.
+
+## Tools
+
+The built-in tools and who is offered them are in `tools.Kit`; the
+workspace and web tools in ADR 0030. Observers and event rules get no
+writing tool; what each command gets is `commands.commandTools`.
+
+### Tools on demand
+
+Connectors' tools, remote (`<server>__<tool>`) and built-in (calendar,
+Drive, documents, mail), are loaded on demand (ADR 0029); Aiyori's own
+tools are offered from the first round. The system prompt carries an
+index of connectors and of what the run misses and where to fix it
+(`tools.Index`, `module.ToolOffer.Missing`). `find_tools` loads through
+the provider's own tool search where rho-llm reports
+`CapabilityToolSearch` (`defer_loading`, `tool_reference`); elsewhere
+`load_tools` and `call_tool`. Rules:
+
+- The loaders reach only tools left after every filter
+  (`Chain.Offers`, `ForAsker`, `ForVisitor`, no writing tool where
+  nobody asked). Rules and audit see them as `tool-search`.
+- A loaded tool's call, also through `call_tool`, is that tool's call
+  for rules, audit, confirmation, limits and `ConfirmAfterResult`.
+  Aiyori checks its input against the schema and fetches no `$ref`.
+- What was loaded follows from the run's rounds (`tools.Loaded`), so a
+  resumed run keeps it.
+- The offered tools stay the same during a run and between runs of a
+  conversation, as they lead the cached prompt prefix.
+- A failing source drops only its own tools
+  (`module.AssistantToolSources`).
+
+### The person's own accounts
+
+The modules' tools (Google calendar, Drive, documents, mail) follow the
+asker's connected accounts (`BuiltinTools`, ADR 0029), not the
+assistant's settings. The api lists and calls them only while the
+asking key has the tool's scope, as the asker (`moduletools.granted`);
+a command's grant has the place `command`. The answer names every
+source read (`withSources`).
+The api checks a write's grant, scope and hold, and decides its rules
+itself (`moduletools.cleared`): it prepares the call as the work role
+does (`tools.ModuleCall`) and runs the same evaluator (`hooks.Chain`)
+on the rules and the policy it reads from its database. A denial
+refuses the write. One that asks runs only on a yes that
+`decideAssistantConfirmation` wrote (`confirmations.confirmed_by`,
+which the work role cannot write), for this run and exactly this tool
+and input (`callHash`), and only once (`spent_at`); one a trust rule
+lifts runs when the api finds that rule holds and the call stays within
+the rule's hourly caps, which the api counts. Only the api writes that
+count (`assistant.trust_uses`), so a work role that is taken over can
+neither reset it nor run a module's write past it. One check of a
+module's write stays with the work role: the judge, which a trust rule
+calls for a new destination after the run read something (taint),
+because only the work role knows what the run read. A work role that is
+taken over can therefore skip the judge, within the rule's level and
+caps. A tool that only reads runs on its grant alone. The work role's
+own tools (web, browser, sandbox, connectors) have the api count their
+calls too (`/internal/assistant-tools/trust-uses`), only under a rule of
+the run's own chain, but the work role runs them itself, so every check
+on them stays its own.
+
+In a shared run, before `moduletools` returns such a result, the api
+holds the answer for the asker (`HoldAnswer`,
+`messages.answer_held_for`). A held answer takes no step, file, form,
+reaction, proposal or long job; triggers on `chat.messages` and
+`chat.message_versions` (chat 00020) keep the work role to open answers
+of its own. The finished text waits in `assistant.answer_previews` until
+the asker posts exactly that text (`textHash`, `ReleaseAnswer`) or keeps
+it private (`keptPrivate`). A task or follow-up set by a granted run
+wakes with a grant of its own (`WakeGrantTx`); one the work role made up
+gets nothing.
+
+The same tools as MCP task tools are one spec per module
+(`module.Module.MCPTools`), so both describe a tool alike.
+
+## Rules and trust
+
+Every call passes the rule chain (`Chain`): the organization's first,
+then the assistant's and the channel's, or the person's; a denial wins.
+Rules match the parsed input, so `messages/<id>` matches however the
+model spelled it. Before the call a rule allows, denies or confirms;
+after it, rules redact or cut the result. Which calls ask by default,
+which always ask and how a trust rule lifts them:
+[ADR 0031](../adr/0031-always-allow.md) and the admin page's
+[What an assistant does on its own](assistants-for-admins.md#what-an-assistant-does-on-its-own).
+Countermeasures (taint, known destinations, judge, hourly caps in
+`assistant.trust_uses`) are `assistant/internal/trust`; destinations are
+compared in one form (`module.Disguised`,
+`module.ToolDestination.Format`, `module.IDFormat`).
+
+A call to confirm stores the rounds so far and the answer waits.
+`decideAssistantConfirmation` decides only while the stored call still
+has the `callHash` the person was shown, else 409, and enqueues the job
+once. An answer gets no link preview, as a link could carry out what the
+assistant read.
+An API key approves a call only with the scope
+`assistant-confirmation:write`, which the person grants knowingly: the
+agent holding it then approves its own assistant's calls (ADR 0031).
+Refusing a call or answering a question needs only `assistant:write`.
+
+## Observe mode
+
+The observer's provider's cheapest priced model answers `none`, `react`
+or `reply`; code reads only those, and `reply` opens an answer of the
+assistant's own model. The observer is the requester; the channel side
+pays. At a cap or a billing refusal chat pauses observing
+(`PauseObserving`); a change of key, limit or policy lifts a billing
+pause (`LiftBillingPauses`). Messages of assistants and service
+accounts start no decision.
+
+## Event rules
+
+Up to 20 per channel (`/assistant-event-rules`), heard from
+`message.posted` and `member.added` as River jobs.
+
+| Kind | Fires on | Does |
+|---|---|---|
+| `message` | a person's message with the rule's words, RE2 pattern or sender | runs the assistant in the message's thread |
+| `file` | a person's message with a file | the same |
+| `member` | a person who joins, once | runs the assistant in the channel |
+| `question` | a confirmed open question still open after `afterMinutes` | reminds the person asked, without a model |
+| `actionItem` | an action item open `afterMinutes` past its date | reminds its owner, without a model |
+
+A match opens an answer through `WakeAssistant`, once per message and
+assistant, within `AI_EVENT_RULE_RUNS_PER_CHANNEL_PER_HOUR`. Its answer
+fires no rule, so rules cannot chain. The reminder kinds run in the
+api's tasks round.
+
+## Acting later
+
+`create_reminder` goes through the reminders module. `schedule_followup`
+and `schedule_task` store rows in `assistant.tasks`; the api's tasks
+round opens a queued answer when one is due. A woken run asks nobody and
+sets at most one follow-up; a chain ends at three. A connector's MCP
+task or unfinished A2A task is a long job in the same table, followed by
+the work role.
+
+## Record and notes
+
+`propose_entries` proposes decisions, open questions and action items;
+a person confirms each (`internal/modules/memory`). Notes are a
+person's, per own assistant, read by nobody else.
+
+## Asking the workspace
+
+`searchWorkspace`, the MCP tool and the assistant tool are one search
+(`internal/chat/search/workspace.go`): keyword and vector hits fused by
+reciprocal rank. The query filters by the audience (the caller, or every
+non-assistant account of the conversation) before any text is read;
+links in a finished answer are checked again (`chat.Service.Citable`).
+Triggers queue new and edited texts (`chat.embedding_queue`); the work
+role embeds them (`assistant.embed`) into pgvector. The api relays a
+question's embedding through Redis and finds by words alone without it.
+
+## Answering about Aiyori
+
+`searchHandbook` and its tools search the handbook pages
+(`docs/how-to/use`, `docs/how-to/administer`) embedded in the binary,
+by BM25 on `search.Words`. Administration pages only for a caller who
+acts as admin. `runs.HandbookRule` tells the model to search in English,
+answer in the person's language and link what it used.
+
+## Slash commands, translation and draft revision
+
+These answer one person privately, as the caller through chat's
+`BodyReader`, so the assistant need not be a member. The api stores an
+empty answer in Redis and enqueues the job; the work role streams into
+it with `command.answer.updated`, and it expires after
+`AI_COMMAND_ANSWER_TTL`. Translation and draft revision use a fixed
+system prompt; a draft is dropped from the request once the call is
+built (`forgetDraft`), and an encrypted conversation is refused first.
+
+## Who pays
+
+Keys belong to the organization, a channel or a person, one per
+provider each. The policy `ai_billing` names the owners whose keys pay:
+
+| `ai_billing` | A mention in a channel, observe mode, an event rule | A mention in a direct conversation of several people | A direct conversation with the assistant, a slash command, a translation |
+|---|---|---|---|
+| `organization` (The organization pays everything) | the organization | the organization | the organization |
+| `channel_and_user` (Channels and people pay their own) | the channel | the person (personal side) | the person |
+| `mixed` (Channels pay, else the organization; people pay their own) | the channel, else the organization | the organization | the person |
+
+The first owner with a key of the assistant's provider pays.
+`billing.ResolvePayer` is the only place that decides; its table test
+covers every policy, conversation and trigger. Spend lives in Redis and
+is summed from `assistant.runs` again when Redis lost it or it is older
+than ten minutes. Keys are envelope-encrypted with the AI keys' public key, bound to id,
+owner and provider; the api seals and cannot open them.
+Limits: [ADR 0005](../adr/0005-assistants-and-billing.md).
+
+## Feedback
+
+A rating counts for the settings version that answered; a version is
+saved when provider, model, instructions or browser change.
+Evaluations run on their own River queue, one at a time, without tools.
+
+## Skills
+
+Agent Skills folders, pinned by a SHA-256 digest and bound to the
+organization, a channel, a person or an assistant (ADR 0010). No run
+uses a skill before someone approves its digest; one with scripts only
+an admin approves. `read_skill` checks the digest on every read.
+`metadata.network`, `cpu`, `memory`, `timeout` and `api: read` size and
+open a script run.
+
+`propose_skill` stores a pending proposal, never used, from a run a
+person asked for with a key that has `skill:write`. It asks first when
+someone it tells does not read the conversation, or after any tool
+result. Whoever may write the skill accepts (through `replaceSkillFiles`
+or `createSkill`, as them) or rejects it; either deletes the proposal.
+Proposals are personal data of both people (export `skillProposals`).
+
+## Sandbox
+
+Scripts (`run_skill_script`), the browser (`use_browser`) and workspace
+commands (`run`) run in OpenSandbox, admitted in PostgreSQL within the
+`SANDBOX_*` limits; the answer waits with `waitingFor: sandbox`.
+Isolation, networks and the browser proxy: ADR 0010. Workspace files go
+through the api's internal routes (`workfiles/httpapi`), naming the
+answer or command, from which the api reads the conversation
+(ADR 0030). Web tools use the egress client and run nowhere while the
+answer is held.
+
+## MCP and outside agents
+
+`POST /api/v1/mcp` serves task tools plus `describe_api` and `call_api`
+(`internal/modules/mcp`); every call is the operation's own request
+inside the api. The agents module serves A2A 1.0 and AG-UI; a request
+posts a message that mentions the assistant, so the run is a mention's.
+A run declares its hops (`aiyori.hops`); at `MaxAgentDepth` it is
+offered no agent. Details: `internal/modules/agents/README.md`.

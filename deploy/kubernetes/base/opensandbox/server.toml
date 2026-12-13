@@ -1,0 +1,41 @@
+# An OpenSandbox server on Kubernetes (ADR 0021): it creates a sandbox as
+# a BatchSandbox in its network's namespace (@NETWORK@), whose pod
+# OpenSandbox's controller makes and the admission policies of
+# deploy/kubernetes/sandbox complete and check, and proxies the work
+# role's calls to the sandbox's execd at its pod's address. start.sh of
+# deploy/compose puts in the address (@HOST@) and the namespace.
+[server]
+host = "@HOST@"
+port = 8080
+# A sandbox lives for its script's longest time and its setup, 15 and 2
+# minutes at most (internal/modules/assistant), never longer.
+max_sandbox_timeout_seconds = 1020
+
+[log]
+level = "INFO"
+
+[runtime]
+type = "kubernetes"
+execd_image = "opensandbox/execd:release-1.2.1@sha256:6b12d17844ac7167271488302c71934e47f76abb9ddab19ec8529bd1c1c56b23"
+
+[kubernetes]
+# The pod's service account, whose Roles reach this namespace alone.
+namespace = "@NETWORK@"
+workload_provider = "batchsandbox"
+batchsandbox_template_file = "/etc/opensandbox/batchsandbox.yaml"
+image_pull_policy = "IfNotPresent"
+
+[proxy]
+# execd at the sandbox pod's own address.
+resolve_internal = true
+
+[storage]
+# No sandbox mounts anything of the node.
+allowed_host_paths = []
+
+[store]
+type = "sqlite"
+path = "/tmp/opensandbox/opensandbox.db"
+
+[ingress]
+mode = "direct"
