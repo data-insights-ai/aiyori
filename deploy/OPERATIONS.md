@@ -1924,10 +1924,10 @@ kubectl -n aiyori-platform wait --for=condition=complete job/reset-<instance> --
 stream restore
 ```
 
-The Job `restore-check` checks the backup's checksums and reads the
-whole dump with `pg_restore --list`; it needs no database, so a wrong
-identity or a broken backup stops before the reset. Its pod is gone
-before the Job `restore` starts (the volume mounts on one node), and
+The Job `restore-check` checks the backup's checksums, decrypts the
+whole dump and reads its table of contents with `pg_restore --list`; it
+needs no database, so a wrong identity or a broken backup stops before
+the reset. Its pod is gone before the Job `restore` starts (the volume mounts on one node), and
 that Job waits ready before the reset, so a pod that cannot start leaves
 the database as it was; `pg_restore` reads the dump's table of contents
 before it connects, so the waiting pod holds no session the reset

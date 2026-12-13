@@ -151,8 +151,8 @@ run_platform_job() {
 # out of that pod, decrypts it here and streams it in (stream). Before the
 # platform's Job reset drops the database, the Job restore-check checks
 # the backup as the Compose path does: its checksums, then the whole dump
-# read by pg_restore --list, so a wrong identity or a broken backup leaves
-# the database as it is. Then the Job restore starts and waits, ready,
+# decrypted and its table of contents read by pg_restore --list, so a
+# wrong identity or a broken backup leaves the database as it is. Then the Job restore starts and waits, ready,
 # before the reset: a pod that cannot start (the volume, its image, the
 # quota) fails the way back while nothing is dropped. pg_restore reads the
 # dump's table of contents before it connects, so the waiting pod holds no

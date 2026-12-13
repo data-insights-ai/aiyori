@@ -255,8 +255,10 @@ GO_HANG := 10m
 # them five times slower and three times larger, past a CI runner's memory.
 # They run after the race suite, alone.
 GO_NORACE := ./internal/app/auditing
-# GO_NORACE_IN are those of them that PKG (default ./...) covers.
-GO_NORACE_IN = $(filter $(patsubst %/...,%/%,$(or $(PKG),./...)),$(GO_NORACE))
+# GO_NORACE_IN are those of them that PKG (default ./...) covers, written
+# with or without ./ and /... (a pattern also covers its own directory).
+go_pkg_norm = $(addprefix ./,$(patsubst ./%,%,$(1)))
+GO_NORACE_IN = $(filter $(foreach p,$(call go_pkg_norm,$(or $(PKG),./...)),$(patsubst %/...,%/%,$p) $(patsubst %/...,%,$p)),$(GO_NORACE))
 
 .PHONY: test
 test: web-install ## Unit tests and repository checks (no Docker) [COVER=profile]

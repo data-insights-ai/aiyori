@@ -112,8 +112,9 @@ spec:
 # The check deploy.sh runs before the platform's Job reset drops the
 # database: the last backup's checksums, then the whole dump, decrypted on
 # the operator's machine and streamed into its standard input (deploy.sh
-# attaches; stdinOnce: the end of that stream ends it), read by
-# pg_restore --list to its end. It needs no database. A pod left waiting
+# attaches; stdinOnce: the end of that stream ends it), decrypted to
+# its end: pg_restore --list reads its table of contents and cat the
+# rest. It needs no database. A pod left waiting
 # for its input (deploy.sh stopped) ends at the deadline and frees the
 # volume backups; a dump that streams longer than 12 hours needs a
 # larger one in the overlay (deploy/OPERATIONS.md, Roll back).
