@@ -36,11 +36,14 @@ type Manifest struct {
 	Files     []File    `json:"files"`
 }
 
-// File is one file of an export.
+// File is one file of an export. Quarantined marks a file the malware
+// scanner blocked, kept as evidence (quarantine/, QuarantineSuffix): open
+// it only in an isolated environment.
 type File struct {
-	Path   string `json:"path"`
-	Size   int64  `json:"size"`
-	SHA256 string `json:"sha256"`
+	Path        string `json:"path"`
+	Size        int64  `json:"size"`
+	SHA256      string `json:"sha256"`
+	Quarantined bool   `json:"quarantined,omitzero"`
 }
 
 // Signer signs exports with the server's Ed25519 key, which it derives

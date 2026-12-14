@@ -113,6 +113,10 @@ type Answer struct {
 }
 
 // Attachment is one file of a message; Path is where the export holds it.
+// State and Scan are what the malware scanner made of it (api
+// AttachmentState and AttachmentScan); a blocked file's bytes are kept as
+// evidence under quarantine/ (quarantinePath), with Threat the scanner's
+// name for what it found.
 type Attachment struct {
 	ID          uuid.UUID `json:"id"`
 	Name        string    `json:"name"`
@@ -120,6 +124,9 @@ type Attachment struct {
 	Size        int64     `json:"size"`
 	UploaderID  uuid.UUID `json:"uploaderId"`
 	Path        string    `json:"path"`
+	State       string    `json:"state"`
+	Scan        string    `json:"scan,omitempty"`
+	Threat      string    `json:"threat,omitempty"`
 }
 
 // part is up to EventsPerFile events of one conversation.
@@ -226,6 +233,9 @@ func (p part) writeMessages(w io.Writer) error {
 // encrypted conversation.
 func (x *writer) file(a chat.Attachment) error {
 	x.sum.Files++
+	if quarantined(a) {
+		defer x.quarantine(filePath(a))
+	}
 	return x.entry(filePath(a), func(w io.Writer) error {
 		r, err := x.src.OpenFile(x.ctx, a)
 		if err != nil {
@@ -274,14 +284,20 @@ func messageOf(m records.HeldMessage) Message {
 	for _, a := range m.Attachments {
 		out.Attachments = append(out.Attachments, Attachment{
 			ID: a.ID, Name: a.Name, ContentType: a.ContentType, Size: a.Size, UploaderID: a.UploaderID, Path: filePath(a),
+			State: string(a.State), Scan: string(a.Scan), Threat: a.Threat,
 		})
 	}
 	return out
 }
 
 // filePath is where the export holds a file: under its id, with its name
-// made safe for every file system.
-func filePath(a chat.Attachment) string { return path.Join("files", a.ID.String(), SafeName(a.Name)) }
+// made safe for every file system; a blocked one under quarantine/.
+func filePath(a chat.Attachment) string {
+	if quarantined(a) {
+		return path.Join("quarantine", a.ID.String(), quarantineName(a))
+	}
+	return path.Join("files", a.ID.String(), SafeName(a.Name))
+}
 
 // SafeName is a file's name without separators or control characters, at
 // most 120 runes; "file" when nothing is left.

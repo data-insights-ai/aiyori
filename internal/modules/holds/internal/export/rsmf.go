@@ -183,6 +183,9 @@ func eventOf(m records.HeldMessage, conv string, add func(uuid.UUID) string) RSM
 	e.Reactions = reactionsOf(m.Reactions, add)
 	for _, a := range m.Attachments {
 		e.Attachments = append(e.Attachments, RSMFAttachment{ID: rsmfFile(a), Display: a.Name, Size: a.Size})
+		if a.State == chat.AttachmentBlocked || a.State == chat.AttachmentScanning || a.Scan != chat.ScanNone {
+			e.Custom = append(e.Custom, scanOf(a)...)
+		}
 	}
 	if m.Encrypted {
 		e.Custom = append(e.Custom, RSMFCustom{Name: "encrypted", Value: "true"})
@@ -237,9 +240,6 @@ func reactionsOf(rs []chat.Reaction, add func(uuid.UUID) string) []RSMFReaction 
 	}
 	return out
 }
-
-// rsmfFile is a file's name in rsmf.zip: unique by its id.
-func rsmfFile(a chat.Attachment) string { return a.ID.String() + "-" + SafeName(a.Name) }
 
 // rsmf writes a part as an RSMF EML file: the headers, a readable
 // transcript and rsmf.zip, base64 in lines of 76.
