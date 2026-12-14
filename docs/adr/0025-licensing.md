@@ -29,7 +29,8 @@ other companies' products.
   someone who signed the Contributor License Agreement in
   `CONTRIBUTING.md`, which grants datAInsights the right to license
   contributions under any license, commercial ones included.
-  `make lint-commits` checks it against `.github/cla-signatures.txt`.
+  `make lint-commits` checks it against `.github/cla-signatures.txt`;
+  Dependabot's dependency updates are exempt.
 
 ## Consequences
 

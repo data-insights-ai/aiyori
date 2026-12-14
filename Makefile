@@ -86,7 +86,7 @@ check-generated: generate ## Fail when generated code is not committed
 lint: lint-config lint-commits api-breaking go-lint deadcode web-lint docs-check k8s-lint actions-lint migrations-lint secrets vulns ## All static checks
 
 .PHONY: lint-commits
-lint-commits: ## Every commit since the last release tag is a Conventional Commit signed off by a CLA signer (CONTRIBUTING.md)
+lint-commits: ## Every commit since the last release tag is a Conventional Commit signed off by a CLA signer, Dependabot's dependency updates exempt (CONTRIBUTING.md)
 	go run ./internal/changelog/cmd/changelog check
 
 # The public surface's changes since the last release tag, oasdiff's JSON

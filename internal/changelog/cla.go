@@ -37,13 +37,17 @@ func Signers(text string) (map[string]bool, error) {
 	return signers, nil
 }
 
+// Dependabot is the author GitHub records on Dependabot's commits.
+const Dependabot = "dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>"
+
 // CheckSignedOff returns an error naming every commit that is not signed
 // off (the Developer Certificate of Origin) by someone who
-// signed the contributor license agreement.
+// signed the contributor license agreement. Dependabot's dependency
+// updates are exempt (CONTRIBUTING.md): they carry no sign-off.
 func CheckSignedOff(commits []Commit, signers map[string]bool) error {
 	var errs []error
 	for _, c := range commits {
-		if !signedOffBySigner(c.Text, signers) {
+		if !dependencyUpdate(c) && !signedOffBySigner(c.Text, signers) {
 			errs = append(errs, fmt.Errorf("%.12s %q: no Signed-off-by of someone in %s", c.Hash, c.Subject(), SignaturesFile))
 		}
 	}
@@ -55,6 +59,29 @@ func signedOffBySigner(text string, signers map[string]bool) bool {
 		if signers[strings.ToLower(m[1])] {
 			return true
 		}
+	}
+	return false
+}
+
+// dependencyUpdate reports a commit of Dependabot's whose subject is one
+// .github/dependabot.yml configures. The author can be set by anyone, so
+// the exemption is only as wide as a dependency update: build(deps),
+// build(deps-dev) or ci, never breaking. A version bump adds no work of
+// the author's that the agreement would have to cover; the review of its
+// diff before the merge does what the sign-off cannot.
+func dependencyUpdate(c Commit) bool {
+	if c.Author != Dependabot {
+		return false
+	}
+	msg, err := ParseText(c.Text)
+	if err != nil || msg.Breaking {
+		return false
+	}
+	switch msg.Type {
+	case "build":
+		return msg.Scope == "deps" || msg.Scope == "deps-dev"
+	case "ci":
+		return msg.Scope == "" || msg.Scope == "deps"
 	}
 	return false
 }
