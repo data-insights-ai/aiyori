@@ -47,6 +47,11 @@ func storedBlockedLine(n int) notify.Line {
 	}
 }
 
+// scanningChanged is the scanning module's realtime event: a copy on
+// each admin's own topic says how many stored files wait changed, so their
+// settings page refetches (getScanningSettings, backfillWaiting).
+const scanningChanged chat.EventType = "scanning.changed"
+
 // backfillPace paces the check of stored files at the admin's rate, with a
 // burst of what accrues between two rounds (ScanInterval), by the
 // kernel's clock.
@@ -54,6 +59,9 @@ type backfillPace struct {
 	mu        sync.Mutex
 	limiter   *rate.Limiter
 	perMinute int
+	// told is how many stored files waited when the admins last heard;
+	// -1 before they first did.
+	told int
 }
 
 func (p *backfillPace) allow(now time.Time, perMinute int) bool {
@@ -107,7 +115,42 @@ func (s *Service) drainBackfill(ctx context.Context) (int, error) {
 	if len(blocked) > 0 {
 		err = errors.Join(err, s.tellAdmins(ctx, blocked))
 	}
+	if n > 0 {
+		err = errors.Join(err, s.showProgress(ctx))
+	}
 	return n, err
+}
+
+// showProgress tells the admins' open pages, at most once a round, that
+// the count of stored files still to check changed (ids only: they
+// refetch it).
+func (s *Service) showProgress(ctx context.Context) error {
+	waiting, err := s.store.AttachmentBackfillWaiting(ctx)
+	if err != nil || !s.scans.pace.changed(waiting) {
+		return err
+	}
+	admins, err := s.scanner.Admins(ctx)
+	if err != nil || len(admins) == 0 {
+		return err
+	}
+	return chat.InTxAs(ctx, s.k, func(_ context.Context, _ Store, events *chat.Events) error {
+		for _, admin := range admins {
+			events.Add(chat.Event{Type: scanningChanged, Topic: chat.UserTopic(admin), UserID: admin})
+		}
+		return nil
+	})
+}
+
+// changed records the count of stored files still waiting and says
+// whether it differs from the one the admins last heard of.
+func (p *backfillPace) changed(waiting int) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.told == waiting {
+		return false
+	}
+	p.told = waiting
+	return true
 }
 
 // checkStored sends a stored file to the scanner, unless no scanner may

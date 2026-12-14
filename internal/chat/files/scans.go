@@ -83,7 +83,7 @@ func newScanQueue() scanQueue {
 			Name: "aiyori_attachment_scans_backfill_waiting",
 			Help: "Files stored without a malware scan that wait for their first check, while scanning is on.",
 		})),
-		pace: &backfillPace{},
+		pace: &backfillPace{told: -1},
 	}
 }
 

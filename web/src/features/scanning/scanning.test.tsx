@@ -1,20 +1,34 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { screen, within } from '@testing-library/react';
+import { Outlet } from '@tanstack/react-router';
+import { act, screen, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 
+import { SignedInTopics } from '../../realtime/useTopic';
+import { me } from '../chat/mocks/chatState';
 import { chatPages, renderChat } from '../chat/testing';
 import { mockAccounts } from '../identity/mocks/identity';
-import { resetScanningMock } from './mocks/scanning';
+import { mockBackfillWaiting, resetScanningMock } from './mocks/scanning';
 import { ScanningSettings } from './ScanningSettingsPanel';
 
 // Malware scanning on the mocks (src/features/scanning/mocks/scanning.ts):
 // off until an admin sets up a scanner; Ada, signed in, is an admin.
 
-function renderAdmin() {
-  renderChat('/admin/scanning', [
-    ...chatPages,
-    { path: '/admin/scanning', component: ScanningSettings },
-  ]);
+/** The realtime topics, which carry an admin's scanning.changed. */
+function WithTopics() {
+  return (
+    <>
+      <SignedInTopics me={me()} />
+      <Outlet />
+    </>
+  );
+}
+
+function renderAdmin(live = false) {
+  renderChat(
+    '/admin/scanning',
+    [...chatPages, { path: '/admin/scanning', component: ScanningSettings }],
+    live ? WithTopics : undefined,
+  );
 }
 
 test('an admin points the workspace at an ICAP scanner and chooses its rules', async () => {
@@ -82,4 +96,19 @@ test('an admin sees how many stored files are still to check, and sets the pace'
   await userEvent.type(pace, '20');
   await userEvent.click(screen.getByRole('button', { name: 'Save malware scanning' }));
   expect(await section.findByText('20')).toBeInTheDocument();
+});
+
+test('the count of stored files still to check follows the server live', async () => {
+  resetScanningMock({
+    mode: 'icap',
+    url: 'icap://clamav.internal/srv_clamav',
+    backfillWaiting: 12,
+  });
+  renderAdmin(true);
+  const section = within(await screen.findByRole('region', { name: 'Scanning of uploads' }));
+  expect(section.getByText('12 files')).toBeInTheDocument();
+  act(() => {
+    mockBackfillWaiting(8, me());
+  });
+  expect(await section.findByText('8 files')).toBeInTheDocument();
 });
