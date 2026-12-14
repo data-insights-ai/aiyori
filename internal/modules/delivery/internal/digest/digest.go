@@ -91,11 +91,12 @@ func (s *Service) queueConfirmation(d *delivery.Choice, c delivery.Contact) bool
 }
 
 // SendConfirmation mails the person's confirmation link that SetDigest
-// queued, run by the job: the token is made now and stored with the
-// send, which happens inside the transaction, so a send that fails
-// leaves no token and the job's next attempt makes another. Nothing is
-// sent when the link went already, the address changed since, or the
-// person is gone.
+// queued, run by the job: a short transaction makes the token and stores
+// its hash, then the mail goes with no transaction open. Each attempt
+// makes a new token, which voids the one before: an attempt runs again
+// only when the one before did not finish, so its link may never have
+// arrived. Nothing is sent when the address is confirmed, changed since
+// or the person is gone.
 func (s *Service) SendConfirmation(ctx context.Context, userID uuid.UUID) error {
 	if s.Mail == nil {
 		return nil
@@ -112,9 +113,10 @@ func (s *Service) SendConfirmation(ctx context.Context, userID uuid.UUID) error 
 		return err
 	}
 	as := identity.WithPrincipal(ctx, identity.Principal{UserID: userID, Role: c.Role})
-	return s.Change(as, func(d *delivery.Choice) error {
+	link := ""
+	err = s.Change(as, func(d *delivery.Choice) error {
 		address := delivery.AddressHash(c.Email)
-		if d.TokenHash != nil || subtle.ConstantTimeCompare(d.TokenAddress, address) != 1 || subtle.ConstantTimeCompare(d.AddressHash, address) == 1 {
+		if subtle.ConstantTimeCompare(d.TokenAddress, address) != 1 || subtle.ConstantTimeCompare(d.AddressHash, address) == 1 {
 			return nil
 		}
 		raw := make([]byte, tokenBytes)
@@ -122,9 +124,13 @@ func (s *Service) SendConfirmation(ctx context.Context, userID uuid.UUID) error 
 		token := base64.RawURLEncoding.EncodeToString(raw)
 		sum := apikey.Hash(token)
 		d.TokenHash, d.TokenSentAt = sum[:], s.Now()
-		link := s.PublicURL + "/settings/notifications#digest=" + token
-		return s.Mail.Send(ctx, ConfirmLetter(brand, s.Host(), c.Language, link).Mail(c.Email))
+		link = s.PublicURL + "/settings/notifications#digest=" + token
+		return nil
 	})
+	if err != nil || link == "" {
+		return err
+	}
+	return s.Mail.Send(ctx, ConfirmLetter(brand, s.Host(), c.Language, link).Mail(c.Email))
 }
 
 // ConfirmLetter is the mail of a digest's confirmation link.

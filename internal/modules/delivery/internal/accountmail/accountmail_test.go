@@ -5,6 +5,7 @@ package accountmail_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -75,6 +76,11 @@ func TestALinkGoesToItsAddress(t *testing.T) {
 	o.MailFails = true
 	if err := s.Recovery(t.Context(), bob, "https://chat.example/join#token", until); err == nil {
 		t.Error("a failed recovery mail reported no error")
+	}
+	o.MailFails = false
+	o.Mailing = func(delivery.Mail) error { return fmt.Errorf("%w: 550 no such user", delivery.ErrRefused) }
+	if err := s.Invitation(t.Context(), ada, "nobody@example.org", "https://chat.example/join#x", until); !errors.Is(err, identity.ErrNoRecipient) {
+		t.Errorf("a refused address: %v, want it given up (identity.ErrNoRecipient)", err)
 	}
 }
 

@@ -31,46 +31,55 @@ func (q *Queries) AcceptInvite(ctx context.Context, arg AcceptInviteParams) (int
 	return result.RowsAffected(), nil
 }
 
-const claimInviteMails = `-- name: ClaimInviteMails :many
-SELECT id, email, role, token_hash, created_by, created_at, expires_at, accepted_at, accepted_by, revoked_at, admin_only, channel_ids, guest_until, mailed, mail_state, mail_attempts FROM identity.invites
-WHERE mail_state = 'sending' AND accepted_at IS NULL AND revoked_at IS NULL
-ORDER BY created_at
-FOR UPDATE SKIP LOCKED
+const expireInviteMails = `-- name: ExpireInviteMails :many
+UPDATE identity.invites SET mail_state = 'failed', mail_next_at = NULL
+WHERE mail_state = 'sending' AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at <= $1
+RETURNING id
 `
 
-// The pending invitations whose mail is to send, oldest first, locked
-// until the transaction ends; those another transaction holds are left
-// out, so two workers never send one.
-func (q *Queries) ClaimInviteMails(ctx context.Context) ([]IdentityInvite, error) {
-	rows, err := q.db.Query(ctx, claimInviteMails)
+// The invitations whose mail was still to go when they expired: failed,
+// as no link of theirs works any more.
+func (q *Queries) ExpireInviteMails(ctx context.Context, expiresAt time.Time) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, expireInviteMails, expiresAt)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []IdentityInvite{}
+	items := []uuid.UUID{}
 	for rows.Next() {
-		var i IdentityInvite
-		if err := rows.Scan(
-			&i.ID,
-			&i.Email,
-			&i.Role,
-			&i.TokenHash,
-			&i.CreatedBy,
-			&i.CreatedAt,
-			&i.ExpiresAt,
-			&i.AcceptedAt,
-			&i.AcceptedBy,
-			&i.RevokedAt,
-			&i.AdminOnly,
-			&i.ChannelIds,
-			&i.GuestUntil,
-			&i.Mailed,
-			&i.MailState,
-			&i.MailAttempts,
-		); err != nil {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
 			return nil, err
 		}
-		items = append(items, i)
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const failInviteMails = `-- name: FailInviteMails :many
+UPDATE identity.invites SET mail_state = 'failed', mail_next_at = NULL
+WHERE mail_state = 'sending' AND accepted_at IS NULL AND revoked_at IS NULL
+RETURNING id
+`
+
+// Every invitation whose mail is still to go, failed: the server sends no
+// mail any more.
+func (q *Queries) FailInviteMails(ctx context.Context) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, failInviteMails)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -117,7 +126,7 @@ func (q *Queries) InsertInvite(ctx context.Context, arg InsertInviteParams) erro
 }
 
 const inviteByID = `-- name: InviteByID :one
-SELECT id, email, role, token_hash, created_by, created_at, expires_at, accepted_at, accepted_by, revoked_at, admin_only, channel_ids, guest_until, mailed, mail_state, mail_attempts FROM identity.invites WHERE id = $1
+SELECT id, email, role, token_hash, created_by, created_at, expires_at, accepted_at, accepted_by, revoked_at, admin_only, channel_ids, guest_until, mailed, mail_state, mail_attempts, mail_next_at FROM identity.invites WHERE id = $1
 `
 
 func (q *Queries) InviteByID(ctx context.Context, id uuid.UUID) (IdentityInvite, error) {
@@ -140,12 +149,13 @@ func (q *Queries) InviteByID(ctx context.Context, id uuid.UUID) (IdentityInvite,
 		&i.Mailed,
 		&i.MailState,
 		&i.MailAttempts,
+		&i.MailNextAt,
 	)
 	return i, err
 }
 
 const inviteByTokenHash = `-- name: InviteByTokenHash :one
-SELECT id, email, role, token_hash, created_by, created_at, expires_at, accepted_at, accepted_by, revoked_at, admin_only, channel_ids, guest_until, mailed, mail_state, mail_attempts FROM identity.invites WHERE token_hash = $1
+SELECT id, email, role, token_hash, created_by, created_at, expires_at, accepted_at, accepted_by, revoked_at, admin_only, channel_ids, guest_until, mailed, mail_state, mail_attempts, mail_next_at FROM identity.invites WHERE token_hash = $1
 `
 
 func (q *Queries) InviteByTokenHash(ctx context.Context, tokenHash []byte) (IdentityInvite, error) {
@@ -168,12 +178,87 @@ func (q *Queries) InviteByTokenHash(ctx context.Context, tokenHash []byte) (Iden
 		&i.Mailed,
 		&i.MailState,
 		&i.MailAttempts,
+		&i.MailNextAt,
+	)
+	return i, err
+}
+
+const leaseInviteMail = `-- name: LeaseInviteMail :one
+UPDATE identity.invites SET mail_next_at = $2, token_hash = $3
+WHERE id = (SELECT i.id FROM identity.invites i
+            WHERE i.mail_state = 'sending' AND i.accepted_at IS NULL AND i.revoked_at IS NULL
+              AND i.expires_at > $1 AND (i.mail_next_at IS NULL OR i.mail_next_at <= $1)
+            ORDER BY i.created_at
+            LIMIT 1
+            FOR UPDATE SKIP LOCKED)
+RETURNING id, email, role, token_hash, created_by, created_at, expires_at, accepted_at, accepted_by, revoked_at, admin_only, channel_ids, guest_until, mailed, mail_state, mail_attempts, mail_next_at
+`
+
+type LeaseInviteMailParams struct {
+	ExpiresAt  time.Time
+	MailNextAt *time.Time
+	TokenHash  []byte
+}
+
+// The oldest invitation whose mail is due at $1, leased until $2 with the
+// hash of the token its mail carries; another worker skips it while the
+// lease lasts. A row another transaction holds is left out.
+func (q *Queries) LeaseInviteMail(ctx context.Context, arg LeaseInviteMailParams) (IdentityInvite, error) {
+	row := q.db.QueryRow(ctx, leaseInviteMail, arg.ExpiresAt, arg.MailNextAt, arg.TokenHash)
+	var i IdentityInvite
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.Role,
+		&i.TokenHash,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.ExpiresAt,
+		&i.AcceptedAt,
+		&i.AcceptedBy,
+		&i.RevokedAt,
+		&i.AdminOnly,
+		&i.ChannelIds,
+		&i.GuestUntil,
+		&i.Mailed,
+		&i.MailState,
+		&i.MailAttempts,
+		&i.MailNextAt,
+	)
+	return i, err
+}
+
+const lockInvite = `-- name: LockInvite :one
+SELECT id, email, role, token_hash, created_by, created_at, expires_at, accepted_at, accepted_by, revoked_at, admin_only, channel_ids, guest_until, mailed, mail_state, mail_attempts, mail_next_at FROM identity.invites WHERE id = $1 FOR UPDATE
+`
+
+func (q *Queries) LockInvite(ctx context.Context, id uuid.UUID) (IdentityInvite, error) {
+	row := q.db.QueryRow(ctx, lockInvite, id)
+	var i IdentityInvite
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.Role,
+		&i.TokenHash,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.ExpiresAt,
+		&i.AcceptedAt,
+		&i.AcceptedBy,
+		&i.RevokedAt,
+		&i.AdminOnly,
+		&i.ChannelIds,
+		&i.GuestUntil,
+		&i.Mailed,
+		&i.MailState,
+		&i.MailAttempts,
+		&i.MailNextAt,
 	)
 	return i, err
 }
 
 const pendingInvites = `-- name: PendingInvites :many
-SELECT id, email, role, token_hash, created_by, created_at, expires_at, accepted_at, accepted_by, revoked_at, admin_only, channel_ids, guest_until, mailed, mail_state, mail_attempts FROM identity.invites
+SELECT id, email, role, token_hash, created_by, created_at, expires_at, accepted_at, accepted_by, revoked_at, admin_only, channel_ids, guest_until, mailed, mail_state, mail_attempts, mail_next_at FROM identity.invites
 WHERE accepted_at IS NULL AND revoked_at IS NULL AND expires_at > $1
 ORDER BY created_at DESC
 LIMIT $2
@@ -211,6 +296,7 @@ func (q *Queries) PendingInvites(ctx context.Context, arg PendingInvitesParams) 
 			&i.Mailed,
 			&i.MailState,
 			&i.MailAttempts,
+			&i.MailNextAt,
 		); err != nil {
 			return nil, err
 		}
@@ -282,7 +368,7 @@ func (q *Queries) RevokePendingInvites(ctx context.Context, arg RevokePendingInv
 }
 
 const setInviteMail = `-- name: SetInviteMail :execrows
-UPDATE identity.invites SET mail_state = $2, mail_attempts = $3, token_hash = $4
+UPDATE identity.invites SET mail_state = $2, mail_attempts = $3, token_hash = $4, mail_next_at = NULL
 WHERE id = $1
 `
 
@@ -293,12 +379,43 @@ type SetInviteMailParams struct {
 	TokenHash    []byte
 }
 
+// Queues the mail again (resend): a new state, no attempts, due now and a
+// token hash nobody holds, so the link sent before stops working.
 func (q *Queries) SetInviteMail(ctx context.Context, arg SetInviteMailParams) (int64, error) {
 	result, err := q.db.Exec(ctx, setInviteMail,
 		arg.ID,
 		arg.MailState,
 		arg.MailAttempts,
 		arg.TokenHash,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const settleInviteMail = `-- name: SettleInviteMail :execrows
+UPDATE identity.invites SET mail_state = $3, mail_attempts = $4, mail_next_at = $5
+WHERE id = $1 AND token_hash = $2 AND mail_state = 'sending' AND accepted_at IS NULL AND revoked_at IS NULL
+`
+
+type SettleInviteMailParams struct {
+	ID           uuid.UUID
+	TokenHash    []byte
+	MailState    *string
+	MailAttempts int32
+	MailNextAt   *time.Time
+}
+
+// The outcome of a leased send, only while the invitation still carries
+// the token that went (a resend or a newer invitation voided it).
+func (q *Queries) SettleInviteMail(ctx context.Context, arg SettleInviteMailParams) (int64, error) {
+	result, err := q.db.Exec(ctx, settleInviteMail,
+		arg.ID,
+		arg.TokenHash,
+		arg.MailState,
+		arg.MailAttempts,
+		arg.MailNextAt,
 	)
 	if err != nil {
 		return 0, err

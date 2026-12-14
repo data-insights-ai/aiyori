@@ -41,8 +41,10 @@ digest of their inbox and the mail about their account. A feature module
   each (`ClaimDigest`, `ClaimMissed`).
 - A dropped push is logged with its reason, never its text.
 - No request waits for the SMTP server: an invitation's link goes when
-  the module hears `invite_mail.queued` (identity's `SendMails`), a
-  digest's confirmation from a job; each link's token is made when it
-  is sent, never stored in a job.
+  the module hears `invite_mail.queued` and, after a failed attempt,
+  from the api's loop `invite-mails` every minute (identity's
+  `SendMails`, each invitation leased on its own schedule); a digest's
+  confirmation from a job. Each link's token is made when it is sent,
+  never stored in a job, and no transaction is open while a mail goes.
 - A mail shows the workspace's name and logo (`Directory.Brand`,
   `pictures.MailLogo`), never a remote image.

@@ -327,3 +327,13 @@ func (s *Store) EraseUser(_ context.Context, userID uuid.UUID) error {
 	maps.DeleteFunc(s.data.pushed, func(key [2]uuid.UUID, _ time.Time) bool { return key[0] == userID })
 	return nil
 }
+
+// Open reports whether a transaction is open, for a test that checks
+// nothing slow happens inside one.
+func (s *Store) Open() bool {
+	if s.mu.TryLock() {
+		s.mu.Unlock()
+		return false
+	}
+	return true
+}

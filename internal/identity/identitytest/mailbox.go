@@ -10,6 +10,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/identity/invitations"
 )
 
 // Mailbox is identity.AccountMail that keeps each account's last recovery
@@ -19,7 +20,10 @@ import (
 type Mailbox struct {
 	mu sync.Mutex
 	// Fails makes every mail fail.
-	Fails      bool
+	Fails bool
+	// Sending, when set, runs as a mail goes, before it arrives; its
+	// error fails the mail. A test steps in there, or refuses one.
+	Sending    func(to string) error
 	recoveries map[uuid.UUID]string
 	invited    map[string]string
 	send       func(context.Context) error
@@ -52,6 +56,9 @@ func NewMailbox() *Mailbox {
 
 // Invitation implements identity.AccountMail.
 func (m *Mailbox) Invitation(_ context.Context, _ uuid.UUID, to, link string, _ time.Time) error {
+	if err := m.sending(to); err != nil {
+		return err
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.Fails {
@@ -72,6 +79,9 @@ func (m *Mailbox) InvitationLink(to string) string {
 
 // Recovery implements identity.AccountMail.
 func (m *Mailbox) Recovery(_ context.Context, userID uuid.UUID, link string, _ time.Time) error {
+	if err := m.sending(userID.String()); err != nil {
+		return err
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.Fails {
@@ -90,6 +100,17 @@ func (m *Mailbox) RecoveryLink(userID uuid.UUID) string {
 	return m.recoveries[userID]
 }
 
+// sending runs Sending outside the lock, so it may read the mailbox.
+func (m *Mailbox) sending(to string) error {
+	m.mu.Lock()
+	sending := m.Sending
+	m.mu.Unlock()
+	if sending == nil {
+		return nil
+	}
+	return sending(to)
+}
+
 // InviteMailAttempts is how often the job tries an invitation's mail in a
-// test, as the delivery module's worker does (accountmail.MaxAttempts).
-const InviteMailAttempts = 5
+// test: invitations.MailPolicy's.
+var InviteMailAttempts = invitations.MailPolicy.MaxRetries + 1

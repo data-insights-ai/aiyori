@@ -12,6 +12,7 @@ package accountmail
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 	"time"
@@ -58,7 +59,7 @@ func (s *Service) Invitation(ctx context.Context, by uuid.UUID, to, link string,
 	if err != nil {
 		s.Logger.WarnContext(ctx, "invitation mail failed", slog.String("by", by.String()), slog.Any("error", err))
 	}
-	return err
+	return given(err)
 }
 
 // Recovery implements identity.AccountMail. The link goes nowhere else,
@@ -71,7 +72,7 @@ func (s *Service) Recovery(ctx context.Context, userID uuid.UUID, link string, u
 	if err != nil {
 		s.Logger.WarnContext(ctx, "recovery mail failed", slog.String("user", userID.String()), slog.Any("error", err))
 	}
-	return err
+	return given(err)
 }
 
 // SendNotices sends the person's pending notices: one that failed is
@@ -95,7 +96,7 @@ func (s *Service) sendNotice(ctx context.Context, n identity.Notice) error {
 		s.Logger.WarnContext(ctx, "account notice failed", slog.String("user", n.UserID.String()),
 			slog.String("notice", string(n.Kind)), slog.Any("error", err))
 	}
-	return err
+	return given(err)
 }
 
 func (s *Service) mailNotice(ctx context.Context, n identity.Notice) error {
@@ -182,4 +183,13 @@ func why(key string) string {
 // workspace's default, under Aiyori's.
 func FirstAdmin(ctx context.Context, mail delivery.Mailer, host, to, link string, until time.Time) error {
 	return mail.Send(ctx, Link(delivery.Brand{}, host, "en", "invitation", link, until).Mail(to))
+}
+
+// given marks a refused address as identity.ErrNoRecipient, so identity
+// gives the mail up at once instead of trying it again.
+func given(err error) error {
+	if errors.Is(err, delivery.ErrRefused) {
+		return fmt.Errorf("%w: %w", identity.ErrNoRecipient, err)
+	}
+	return err
 }

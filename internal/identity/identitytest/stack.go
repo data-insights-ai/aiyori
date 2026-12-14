@@ -54,7 +54,7 @@ func NewStack(t *testing.T, opts ...identity.Option) *Stack {
 	s.Service = service
 	s.People = people.New(service, s.Store)
 	s.Invitations = invitations.New(service, s.Store)
-	s.Mail.SendWith(func(ctx context.Context) error { return s.Invitations.SendMails(ctx, InviteMailAttempts) })
+	s.Mail.SendWith(func(ctx context.Context) error { return s.Invitations.SendMails(ctx) })
 	s.ServiceAccounts = serviceaccounts.New(service, s.Store)
 	s.Accounts = accounts.New(service, s.Store)
 	return s

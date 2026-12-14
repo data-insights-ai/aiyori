@@ -177,31 +177,6 @@ func (s *Store) Admission(_ context.Context, userID uuid.UUID, keyID, sessionID 
 	return a, nil
 }
 
-// ClaimInviteMails implements invitations.Store; the fake holds no locks.
-func (s *Store) ClaimInviteMails(_ context.Context) ([]identity.Invite, error) {
-	defer s.lock()()
-	var out []identity.Invite
-	for _, i := range s.data.invites {
-		if pending(i) && i.MailState == identity.MailSending {
-			out = append(out, i)
-		}
-	}
-	slices.SortFunc(out, func(a, b identity.Invite) int { return a.CreatedAt.Compare(b.CreatedAt) })
-	return out, nil
-}
-
-// SetInviteMail implements invitations.Store.
-func (s *Store) SetInviteMail(_ context.Context, id uuid.UUID, state identity.MailState, attempts int, tokenHash []byte) error {
-	defer s.lock()()
-	i, ok := s.data.invites[id]
-	if !ok {
-		return identity.ErrNotFound
-	}
-	i.MailState, i.MailAttempts, i.TokenHash = state, attempts, tokenHash
-	s.data.invites[id] = i
-	return nil
-}
-
 // PendingInvites implements invitations.Store.
 func (s *Store) PendingInvites(_ context.Context, now time.Time, limit int) ([]identity.Invite, error) {
 	defer s.lock()()
@@ -213,4 +188,76 @@ func (s *Store) PendingInvites(_ context.Context, now time.Time, limit int) ([]i
 	}
 	slices.SortFunc(out, func(a, b identity.Invite) int { return b.CreatedAt.Compare(a.CreatedAt) })
 	return out[:min(len(out), limit)], nil
+}
+
+// LeaseInviteMail implements invitations.Store; the fake holds no locks
+// but the lease.
+func (s *Store) LeaseInviteMail(_ context.Context, now, until time.Time, tokenHash []byte) (identity.Invite, error) {
+	defer s.lock()()
+	var due []identity.Invite
+	for _, i := range s.data.invites {
+		if pending(i) && i.MailState == identity.MailSending && now.Before(i.ExpiresAt) && (i.MailNextAt == nil || !now.Before(*i.MailNextAt)) {
+			due = append(due, i)
+		}
+	}
+	if len(due) == 0 {
+		return identity.Invite{}, identity.ErrNotFound
+	}
+	slices.SortFunc(due, func(a, b identity.Invite) int { return a.CreatedAt.Compare(b.CreatedAt) })
+	i := due[0]
+	i.MailNextAt, i.TokenHash = &until, tokenHash
+	s.data.invites[i.ID] = i
+	return i, nil
+}
+
+// SettleInviteMail implements invitations.Store.
+func (s *Store) SettleInviteMail(_ context.Context, id uuid.UUID, tokenHash []byte, state identity.MailState, attempts int, next *time.Time) (bool, error) {
+	defer s.lock()()
+	i, ok := s.data.invites[id]
+	if !ok || !pending(i) || i.MailState != identity.MailSending || !bytes.Equal(i.TokenHash, tokenHash) {
+		return false, nil
+	}
+	i.MailState, i.MailAttempts, i.MailNextAt = state, attempts, next
+	s.data.invites[id] = i
+	return true, nil
+}
+
+// ExpireInviteMails implements invitations.Store.
+func (s *Store) ExpireInviteMails(_ context.Context, now time.Time) ([]uuid.UUID, error) {
+	return s.failMails(func(i identity.Invite) bool { return !now.Before(i.ExpiresAt) }), nil
+}
+
+// FailInviteMails implements invitations.Store.
+func (s *Store) FailInviteMails(context.Context) ([]uuid.UUID, error) {
+	return s.failMails(func(identity.Invite) bool { return true }), nil
+}
+
+func (s *Store) failMails(match func(identity.Invite) bool) []uuid.UUID {
+	defer s.lock()()
+	var ids []uuid.UUID
+	for id, i := range s.data.invites {
+		if pending(i) && i.MailState == identity.MailSending && match(i) {
+			i.MailState, i.MailNextAt = identity.MailFailed, nil
+			s.data.invites[id] = i
+			ids = append(ids, id)
+		}
+	}
+	return ids
+}
+
+// LockInvite implements invitations.Store; the fake holds no locks.
+func (s *Store) LockInvite(ctx context.Context, id uuid.UUID) (identity.Invite, error) {
+	return s.InviteByID(ctx, id)
+}
+
+// SetInviteMail implements invitations.Store.
+func (s *Store) SetInviteMail(_ context.Context, id uuid.UUID, state identity.MailState, attempts int, tokenHash []byte) error {
+	defer s.lock()()
+	i, ok := s.data.invites[id]
+	if !ok {
+		return identity.ErrNotFound
+	}
+	i.MailState, i.MailAttempts, i.TokenHash, i.MailNextAt = state, attempts, tokenHash, nil
+	s.data.invites[id] = i
+	return nil
 }

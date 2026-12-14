@@ -33,6 +33,7 @@ import (
 // go into WorkActions, or here once someone checked that the work role
 // does not run it.
 var apiRecords = map[audit.Action]string{
+	audit.AccountMailFailed:     "invitation mails (api: the hear of invite_mail.queued and Background invite-mails)",
 	audit.APIKeyRevoked:         "assistant run-key sweep (api Background)",
 	audit.ChannelCreated:        "assistant tasks round (api Background) opens the direct conversation",
 	audit.ChannelGroupUnlinked:  "groups and chat (api requests)",

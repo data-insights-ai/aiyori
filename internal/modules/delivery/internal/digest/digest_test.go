@@ -223,9 +223,6 @@ func TestAFailedConfirmationMailIsTriedAgain(t *testing.T) {
 	if err := h.service.SendConfirmation(t.Context(), queued[0]); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.service.SendConfirmation(t.Context(), queued[0]); err != nil {
-		t.Fatal(err)
-	}
 	mails := o.Mailed()
 	if len(mails) != 1 {
 		t.Fatalf("no new link after the failure: %+v", mails)
@@ -269,5 +266,47 @@ func TestAMentionLeftUnreadIsMailedAfterTheInterval(t *testing.T) {
 	}
 	if err := h.service.SetDigest(ctx, -1, 0); !errors.Is(err, delivery.ErrInvalidInput) {
 		t.Errorf("neither: %v", err)
+	}
+}
+
+// The confirmation goes with no transaction open, so a slow mail server
+// holds no row; an attempt after one that failed mails a new link, and
+// the link of the failed one no longer works.
+func TestTheConfirmationGoesOutsideATransaction(t *testing.T) {
+	h := newHarness(t)
+	o := h.Outside()
+	ctx, id := h.Person()
+	o.Contacts[id] = delivery.Contact{Email: "person@example.org", Language: "en", Role: identity.RoleMember}
+	if err := h.service.SetDigest(ctx, 9, 0); err != nil {
+		t.Fatal(err)
+	}
+	var open []bool
+	var failed string
+	o.Mailing = func(m delivery.Mail) error {
+		open = append(open, h.Choices.Open())
+		if len(open) == 1 {
+			failed = token(t, m.Text)
+		}
+		return nil
+	}
+	o.MailFails = true
+	err := h.service.SendConfirmation(t.Context(), id)
+	if err == nil {
+		t.Fatal("a failed mail did not fail the job")
+	}
+	o.MailFails = false
+	err = h.service.SendConfirmation(t.Context(), id)
+	if err != nil || len(open) != 2 || open[0] || open[1] {
+		t.Fatalf("attempts %v, a transaction open while mailing: %v", err, open)
+	}
+	if err := h.service.ConfirmDigest(ctx, failed); !errors.Is(err, delivery.ErrInvalidInput) {
+		t.Errorf("the failed attempt's link works: %v", err)
+	}
+	mails := o.Mailed()
+	if len(mails) != 1 {
+		t.Fatalf("mails %+v", mails)
+	}
+	if err := h.service.ConfirmDigest(ctx, token(t, mails[0].Text)); err != nil {
+		t.Errorf("the new link: %v", err)
 	}
 }

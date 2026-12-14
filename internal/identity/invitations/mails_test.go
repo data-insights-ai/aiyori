@@ -4,8 +4,11 @@ package invitations_test
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
+
+	"github.com/bds421/rho-kit/security/v2/apikey"
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/audit/audittest"
@@ -53,13 +56,17 @@ func TestAFailedInvitationMailIsShownAndSentAgain(t *testing.T) {
 	if issued, err := h.Invitations.Invites(asAda, mailed); err != nil || issued[0].Err != nil {
 		t.Fatalf("mailed: %+v, %v", issued, err)
 	}
-	for attempt := 1; attempt < identitytest.InviteMailAttempts; attempt++ {
+	for attempt := 1; attempt <= identitytest.InviteMailAttempts; attempt++ {
 		if err := h.Mail.Deliver(); err == nil {
 			t.Fatalf("attempt %d: a failed mail did not fail the job", attempt)
 		}
+		if err := h.Mail.Deliver(); err != nil {
+			t.Fatalf("attempt %d was tried again before its backoff: %v", attempt, err)
+		}
+		h.Advance(invitations.MailPolicy.MaxDelay)
 	}
 	if err := h.Mail.Deliver(); err != nil {
-		t.Fatalf("the last attempt has the job tried again: %v", err)
+		t.Fatalf("the spent mail was tried again: %v", err)
 	}
 	list, err := h.Invitations.ListInvites(asAda)
 	if err != nil || len(list) != 1 || list[0].MailState != identity.MailFailed || list[0].MailAttempts != identitytest.InviteMailAttempts {
@@ -109,4 +116,186 @@ func TestOnlyAdminsListAndResendInvitations(t *testing.T) {
 	if _, err := h.Invitations.ResendMail(asAda, handed.Invite.ID); !errors.Is(err, identity.ErrConflict) {
 		t.Errorf("a handed link mailed: %v", err)
 	}
+}
+
+// Each invitation keeps its own schedule: a bulk invitation whose mails
+// fail spends one attempt of each per round, not one per invitation in
+// the batch, and none is tried again before its backoff.
+func TestEachInvitationMailHasItsOwnSchedule(t *testing.T) {
+	h := identitytest.NewStack(t)
+	asAda := h.As(h.Admin().Token)
+	h.Mail.SendWith(nil) // the test runs the job itself
+	h.Mail.Fails = true
+	var bulk []invitations.InviteRequest
+	for _, name := range []string{"a", "b", "c", "d", "e"} {
+		bulk = append(bulk, invitations.InviteRequest{Email: name + "@example.org", Role: identity.RoleMember, Mail: true})
+	}
+	if rows, err := h.Invitations.Invites(asAda, bulk); err != nil || len(rows) != len(bulk) {
+		t.Fatalf("bulk: %+v, %v", rows, err)
+	}
+	err := h.Invitations.SendMails(t.Context())
+	if err == nil {
+		t.Fatal("failed mails did not fail the round")
+	}
+	err = h.Invitations.SendMails(t.Context())
+	if err != nil {
+		t.Fatalf("a mail was tried again before its backoff: %v", err)
+	}
+	list, err := h.Invitations.ListInvites(asAda)
+	if err != nil || len(list) != len(bulk) {
+		t.Fatalf("pending %+v, %v", list, err)
+	}
+	for _, i := range list {
+		if i.MailState != identity.MailSending || i.MailAttempts != 1 || i.MailNextAt == nil || !i.MailNextAt.After(h.Now) {
+			t.Errorf("%s: %s after %d attempts, next %v; want one attempt and a later one", i.Email, i.MailState, i.MailAttempts, i.MailNextAt)
+		}
+	}
+}
+
+// An address the mail server refuses is not tried again: the mail failed
+// at once, audited as refused.
+func TestARefusedInvitationMailIsNotTriedAgain(t *testing.T) {
+	log := &audittest.Recorder{}
+	h := identitytest.NewStack(t, identity.WithAudit(log))
+	asAda := h.As(h.Admin().Token)
+	h.Mail.SendWith(nil)
+	h.Mail.Sending = func(string) error { return fmt.Errorf("%w: 550 no such user", identity.ErrNoRecipient) }
+	if _, err := h.Invitations.Invites(asAda, []invitations.InviteRequest{{Email: "x@example.org", Role: identity.RoleMember, Mail: true}}); err != nil {
+		t.Fatal(err)
+	}
+	_ = h.Invitations.SendMails(t.Context())
+	list, err := h.Invitations.ListInvites(asAda)
+	if err != nil || len(list) != 1 || list[0].MailState != identity.MailFailed || list[0].MailAttempts != 1 {
+		t.Fatalf("pending %+v, %v; want failed after one attempt", list, err)
+	}
+	if e := log.Last(t); e.Action != audit.AccountMailFailed || e.Details["reason"] != "refused" {
+		t.Errorf("audit %+v, want the refusal", e)
+	}
+}
+
+// A mail still to go when its invitation expired is not sent with a dead
+// link: it failed, audited as expired.
+func TestAnExpiredInvitationMailFails(t *testing.T) {
+	log := &audittest.Recorder{}
+	h := identitytest.NewStack(t, identity.WithAudit(log))
+	asAda := h.As(h.Admin().Token)
+	h.Mail.SendWith(nil)
+	rows, err := h.Invitations.Invites(asAda, []invitations.InviteRequest{{Email: "x@example.org", Role: identity.RoleMember, Mail: true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.Advance(rows[0].Issued.Invite.ExpiresAt.Sub(h.Now))
+	err = h.Invitations.SendMails(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if h.Mail.InvitationLink("x@example.org") != "" {
+		t.Error("an expired invitation was mailed")
+	}
+	i, err := h.Store.InviteByID(t.Context(), rows[0].Issued.Invite.ID)
+	if err != nil || i.MailState != identity.MailFailed {
+		t.Errorf("invitation %+v, %v; want its mail failed", i, err)
+	}
+	if e := log.Last(t); e.Action != audit.AccountMailFailed || e.Details["reason"] != "expired" {
+		t.Errorf("audit %+v, want the expiry", e)
+	}
+}
+
+// On a server whose mail went away, a mail still to go does not stay
+// "sending": it failed, audited, and the list shows it.
+func TestWithoutAMailServerQueuedMailsFail(t *testing.T) {
+	log := &audittest.Recorder{}
+	h := identitytest.NewStack(t, identity.WithAudit(log))
+	asAda := h.As(h.Admin().Token)
+	h.Mail.SendWith(nil)
+	if _, err := h.Invitations.Invites(asAda, []invitations.InviteRequest{{Email: "x@example.org", Role: identity.RoleMember, Mail: true}}); err != nil {
+		t.Fatal(err)
+	}
+	h.Service.SetAccountMail(nil)
+	list, err := h.Invitations.ListInvites(asAda)
+	if err != nil || len(list) != 1 || list[0].MailState != identity.MailFailed {
+		t.Fatalf("pending %+v, %v; want the mail failed", list, err)
+	}
+	if e := log.Last(t); e.Action != audit.AccountMailFailed || e.Details["reason"] != "no_mail_server" {
+		t.Errorf("audit %+v, want no mail server", e)
+	}
+}
+
+// A resend while the mail is under way voids the link that goes: the
+// send cannot settle the invitation, its link never works, and the next
+// mail carries a link that does.
+func TestAResendDuringASendVoidsItsLink(t *testing.T) {
+	h := identitytest.NewStack(t)
+	asAda := h.As(h.Admin().Token)
+	h.Mail.SendWith(nil)
+	rows, err := h.Invitations.Invites(asAda, []invitations.InviteRequest{{Email: "bob@example.org", Role: identity.RoleMember, Mail: true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := rows[0].Issued.Invite.ID
+	var resent []error
+	var first string // the link of the send the resend overtook
+	h.Mail.Sending = func(string) error {
+		switch len(resent) {
+		case 0: // the first send: an admin resends meanwhile
+			_, err := h.Invitations.ResendMail(asAda, id)
+			resent = append(resent, err)
+		case 1: // the second send: the first one's link has arrived
+			first = h.Mail.InvitationLink("bob@example.org")
+			resent = append(resent, nil)
+		}
+		return nil
+	}
+	err = h.Invitations.SendMails(t.Context())
+	if err != nil || len(resent) != 2 || resent[0] != nil || first == "" {
+		t.Fatalf("round %v, resend %v, first link %q", err, resent, first)
+	}
+	if usable(t, h, first) {
+		t.Error("the link of the send the resend overtook works")
+	}
+	if !usable(t, h, h.Mail.InvitationLink("bob@example.org")) {
+		t.Error("the mail after the resend carries a link that does not work")
+	}
+	i, err := h.Store.InviteByID(t.Context(), id)
+	if err != nil || i.MailState != identity.MailSent {
+		t.Errorf("invitation %+v, %v; want its mail sent", i, err)
+	}
+}
+
+// A resend gives the invitation a token nobody holds: the link mailed
+// before stops working at once, before the new mail goes.
+func TestAResendVoidsTheLinkMailedBefore(t *testing.T) {
+	h := identitytest.NewStack(t)
+	asAda := h.As(h.Admin().Token)
+	rows, err := h.Invitations.Invites(asAda, []invitations.InviteRequest{{Email: "bob@example.org", Role: identity.RoleMember, Mail: true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := h.Mail.InvitationLink("bob@example.org")
+	if !usable(t, h, old) {
+		t.Fatal("the mailed link does not work")
+	}
+	h.Mail.SendWith(nil) // the new mail has not gone yet
+	_, err = h.Invitations.ResendMail(asAda, rows[0].Issued.Invite.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if usable(t, h, old) {
+		t.Error("the link mailed before still works after the resend")
+	}
+}
+
+// usable reports whether the invitation link's token finds a pending
+// invitation.
+func usable(t *testing.T, h *identitytest.Stack, link string) bool {
+	t.Helper()
+	if link == "" {
+		return false
+	}
+	sum := apikey.Hash(h.Token(link))
+	_, err := h.Store.InviteByTokenHash(t.Context(), sum[:])
+	if err != nil && !errors.Is(err, identity.ErrNotFound) {
+		t.Fatal(err)
+	}
+	return err == nil
 }
