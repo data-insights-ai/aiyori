@@ -183,15 +183,17 @@ Four principles hold for this ADR and for ADR 0037 and ADR 0039:
   are in effect or proposals; the digest is never a proposal: it is
   marked as written by the assistant, replaced by each run and read by
   no assistant as fact.
-- **Debounced with a guaranteed latest start.** A run starts when the
-  channel was quiet for `quietMinutes` after at least `minMessages`
-  new messages of people, and at the latest `maxWaitMinutes` after the
-  first of them, however busy the channel is. The channel's owners set
-  the three (defaults 10, 5 and 120) and a number of runs per day,
-  within the admin's bounds.
-- **Switched by the channel's owners**, with the assistant that keeps
-  the document; on once an owner chose that assistant. The channel's
-  list of workflows shows it with its run history and cost.
+- **Debounced with a guaranteed latest start.** The `quiet` trigger
+  fires once the channel was quiet after new messages of people, and at
+  the latest a set time after the first of them, however busy the
+  channel is (ADR 0037).
+- **Its switch and thresholds are the workflow's.** The channel's
+  owners switch upkeep on, choose the assistant that keeps the document
+  and set `quietMinutes`, `minMessages` and `maxWaitMinutes` on the
+  built-in workflow in the channel's list of workflows, where its run
+  history and cost are shown too (ADR 0037). `documents` and `memory`
+  have no setting or operation for it, and its runs count against the
+  workflows' bounds.
 - **The channel side pays** (`billing.ResolvePayer`, as observe mode).
   At a cap or a billing refusal it pauses and says why.
 
@@ -366,7 +368,6 @@ configuration.
 | documents per conversation | 200 | `DOCUMENTS_MAX_PER_CONVERSATION` |
 | blocks per document, size of a text block | 2,000, 16 KiB | `DOCUMENTS_MAX_BLOCKS`, `DOCUMENTS_MAX_BLOCK_BYTES` |
 | operations per person and minute | 600 | `DOCUMENTS_MAX_OPERATIONS_PER_MINUTE` |
-| upkeep runs per channel and day (0.6.0) | 6 | `AI_UPKEEP_MAX_RUNS_PER_CHANNEL_PER_DAY` |
 
 The policy also narrows who creates documents and polls (default:
 whoever may post) and the default autonomy.
