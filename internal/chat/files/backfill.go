@@ -51,11 +51,17 @@ func storedBlockedLine(n int) notify.Line {
 // settings page refetches (getScanningSettings, backfillWaiting).
 const scanningChanged chat.EventType = "scanning.changed"
 
+// progressEvery is how often at most the admins hear that the count of
+// stored files still to check changed: each event has every admin page
+// count them anew.
+const progressEvery = 10 * time.Second
+
 // backfillProgress is how many stored files waited when the admins last
-// heard; -1 before they first did.
+// heard, -1 before they first did, and when they heard.
 type backfillProgress struct {
 	mu   sync.Mutex
 	told int
+	at   time.Time
 }
 
 // BackfillWaiting is how many stored files still wait for their first
@@ -76,11 +82,18 @@ func (s *Service) drainBackfill(ctx context.Context) (int, error) {
 		mu      sync.Mutex
 		blocked []uuid.UUID
 	)
+	var exhausted bool // no stored file was left to claim, not the pace
 	claim := func(ctx context.Context, now, until time.Time) (chat.Attachment, bool, error) {
 		if ok, err := s.scanner.Pace(ctx); err != nil || !ok {
 			return chat.Attachment{}, false, err
 		}
-		return s.store.ClaimAttachmentBackfill(ctx, now, until)
+		att, ok, err := s.store.ClaimAttachmentBackfill(ctx, now, until)
+		if err == nil && !ok {
+			mu.Lock()
+			defer mu.Unlock()
+			exhausted = true
+		}
+		return att, ok, err
 	}
 	finish := func(ctx context.Context, att chat.Attachment, t scanTry, lease time.Time) error {
 		done, err := s.finishBackfill(ctx, att, t, lease)
@@ -96,18 +109,18 @@ func (s *Service) drainBackfill(ctx context.Context) (int, error) {
 	if len(blocked) > 0 {
 		err = errors.Join(err, s.tellAdmins(ctx, blocked))
 	}
-	if n > 0 {
+	if n > 0 && (exhausted || s.scans.progress.due(s.k.Now())) {
 		err = errors.Join(err, s.showProgress(ctx))
 	}
 	return n, err
 }
 
-// showProgress tells the admins' open pages, at most once a round, that
-// the count of stored files still to check changed (ids only: they
-// refetch it).
+// showProgress tells the admins' open pages that the count of stored
+// files still to check changed (ids only: they refetch it): at most every
+// progressEvery, and once none is left.
 func (s *Service) showProgress(ctx context.Context) error {
 	waiting, err := s.store.AttachmentBackfillWaiting(ctx)
-	if err != nil || !s.scans.progress.changed(waiting) {
+	if err != nil || !s.scans.progress.changed(waiting, s.k.Now()) {
 		return err
 	}
 	admins, err := s.scanner.Admins(ctx)
@@ -122,15 +135,22 @@ func (s *Service) showProgress(ctx context.Context) error {
 	})
 }
 
+// due says whether progressEvery passed since the admins last heard.
+func (p *backfillProgress) due(now time.Time) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return now.Sub(p.at) >= progressEvery
+}
+
 // changed records the count of stored files still waiting and says
 // whether it differs from the one the admins last heard of.
-func (p *backfillProgress) changed(waiting int) bool {
+func (p *backfillProgress) changed(waiting int, now time.Time) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.told == waiting {
 		return false
 	}
-	p.told = waiting
+	p.told, p.at = waiting, now
 	return true
 }
 

@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"testing/iotest"
 	"time"
 	"uuid"
 
@@ -295,5 +296,29 @@ func TestAnAnswerBeforeTheWholeFile(t *testing.T) {
 	v, err := icap.New(plain, time.Minute).Scan(t.Context(), "icap://"+addr+"/avscan", file(big))
 	if err != nil || !v.Infected || v.Threat != "Eicar-Test-Signature" {
 		t.Errorf("a threat named early: %+v, %v", v, err)
+	}
+}
+
+// A writer that sent the whole file but tells so only after the answer
+// was read still counts as having sent it: the verdict stands.
+func TestAWriterThatTellsLateSentTheFile(t *testing.T) {
+	read := make(chan struct{})
+	t.Cleanup(icap.SetHooks(func() { <-read }, func() { close(read) }))
+	addr := scanner(t, "ICAP/1.0 204 No Content\r\n\r\n", make(chan request, 1), nil)
+	v, err := icap.New(plain, time.Minute).Scan(t.Context(), "icap://"+addr+"/avscan", file("abc"))
+	if err != nil || v.Infected {
+		t.Errorf("verdict %+v, %v", v, err)
+	}
+}
+
+// A file that cannot be read to its end stops the exchange at once, not
+// after the timeout, and gives no verdict.
+func TestAFileThatFailsMidwayStopsTheExchange(t *testing.T) {
+	addr := scanner(t, "ICAP/1.0 204 No Content\r\n\r\n", make(chan request, 1), nil)
+	f := file("abc")
+	f.Body = io.MultiReader(strings.NewReader("ab"), iotest.ErrReader(errors.New("storage went away")))
+	_, err := icap.New(plain, time.Hour).Scan(t.Context(), "icap://"+addr+"/avscan", f)
+	if err == nil || !strings.Contains(err.Error(), "storage went away") {
+		t.Errorf("a file read halfway: %v", err)
 	}
 }
