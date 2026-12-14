@@ -1382,8 +1382,13 @@ deploy/compose/backup.sh /var/backups/aiyori/$(date +%F-%H%M)   # a new director
 It names what stops it (no recipients, a migration during the backup,
 the disk). A backup that ends with "its time could not be recorded" is
 complete; make `deploy/compose/.state/metrics` the operator's again
-(`chown`, mode 0755). The alert ends at the next scrape after a complete
-backup.
+(`chown`, mode 0755; `secrets.sh` names such a directory). The alert ends
+at the next scrape after a complete backup.
+
+A release before 0.4.3 records nothing. After a rollback to one the
+alert fires once the last recorded backup is too old, and a redeploy
+does not end it: its backup is taken by the release it replaces. It ends
+with the next cron run of the redeployed release's `backup.sh`.
 
 #### PostgreSQL
 

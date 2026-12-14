@@ -154,3 +154,12 @@ printf '{"rediss://redis-exporter@redis:6379":"%s"}' \
 # mounts; the directory itself stays private to the operator.
 chmod 0644 "$dir"/*
 chmod 0700 "$dir"
+
+# backup.sh records each complete backup in metrics, which node-exporter
+# mounts read-only (BackupTooOld). Made here, before any `compose up`, it
+# is the operator's; Docker would make a missing one as root. One the
+# operator cannot write is left as it is and named: the backups still
+# work, only their time goes unrecorded.
+metrics="$state/metrics"
+[ -d "$metrics" ] || mkdir -m 0755 "$metrics"
+[ -w "$metrics" ] || echo "secrets.sh: $metrics is not writable for $(id -un): backup.sh cannot record its backups and BackupTooOld fires; chown it to $(id -un)" >&2

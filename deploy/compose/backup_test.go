@@ -378,6 +378,43 @@ func TestABackupThatCannotRecordItsTimeSaysSo(t *testing.T) {
 	}
 }
 
+// secrets.sh, which every start runs before Compose, makes the directory
+// node-exporter mounts, so it is the operator's and backup.sh may write
+// into it; Docker would make a missing one as root.
+func TestSecretsMakesTheMetricsDirectory(t *testing.T) {
+	state := t.TempDir()
+	out, err := runSecrets(t, state)
+	if err != nil {
+		t.Fatalf("secrets.sh: %v\n%s", err, out)
+	}
+	info, err := os.Stat(filepath.Join(state, "metrics"))
+	if err != nil || !info.IsDir() || info.Mode().Perm() != 0o755 {
+		t.Errorf("metrics: %v, %v; want a directory of mode 0755", info, err)
+	}
+}
+
+// A metrics directory the operator cannot write, as Docker makes it,
+// stops no start: secrets.sh leaves it and says to chown it.
+func TestSecretsNamesAMetricsDirectoryItCannotWrite(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root writes any directory")
+	}
+	state := t.TempDir()
+	metrics := filepath.Join(state, "metrics")
+	if err := os.Mkdir(metrics, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(metrics, 0o755) })
+	out, err := runSecrets(t, state)
+	if err != nil || !strings.Contains(string(out), "chown it") {
+		t.Errorf("secrets.sh: %v\n%s; want it to pass and name the directory", err, out)
+	}
+	info, err := os.Stat(metrics)
+	if err != nil || info.Mode().Perm() != 0o555 {
+		t.Errorf("metrics: %v, %v; want it left as it was", info, err)
+	}
+}
+
 // restoreSecrets runs restore_secrets of compose.sh on a backup whose
 // secrets.tar.gz.age is part (empty: none) and a state directory holding
 // hostSecrets (none: no secrets directory), and returns the state
