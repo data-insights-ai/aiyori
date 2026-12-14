@@ -94,10 +94,29 @@ base's two replicas.
 
 ### Upgrades without a person
 
-A release's signed bundle holds `deploy/upgrade.env`: `FROM`, the oldest
-release it upgrades from (ADR 0033), and `STOP`, the last release whose
-upgrade stops the api and work role first. `dev/release.sh` refuses a
-release whose migrations contract the schema unless `STOP` names it.
+No step of an upgrade is left to a person: a platform of many instances
+upgrades from its GitOps repository by running scripts. A release's
+signed bundle holds `deploy/upgrade.env`: `FROM`, the oldest release it
+upgrades from (ADR 0033), and `STOP`, the last release whose upgrade
+stops the api and work role first. `dev/release.sh` refuses a release
+whose migrations contract the schema unless `STOP` names it.
+
+The cluster's part (OpenSandbox's CRDs, the admission policies, the
+sandboxes' floor) is cluster-scoped, so the instance's deployer, which
+applies nothing outside its namespaces, cannot apply it. On a shared
+platform `deploy/kubernetes/cluster.sh <cluster overlay> vX.Y.Z` applies
+it first, with the cluster administrator's credential, waits for its
+CRDs and records the release as `cluster-release` in `aiyori-platform`;
+then each instance deploys. `CLUSTER` in `deploy/kubernetes/upgrade.env`
+names the oldest cluster release an instance needs, and `deploy.sh`
+refuses an instance, before it changes anything, while the record is
+older or missing; `dev/release.sh` refuses a release that changes the
+cluster's part unless `CLUSTER` names it. The cluster's part only grows,
+so `cluster.sh` refuses a release older than the recorded one and older
+instances run on it. A single-instance overlay that holds the cluster's
+part applies it in its own deploy and needs no record. `CLUSTER` has a
+file of its own because a Compose host reads `deploy/upgrade.env` with
+the parser of the release it runs, which refuses unknown lines.
 
 Both deploy scripts run one sequence: verify, refuse a host older than
 `FROM`, stop if `STOP` says so, back up, provision, migrate, `rekey`,

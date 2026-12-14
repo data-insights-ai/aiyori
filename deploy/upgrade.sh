@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-# Sourced by deploy/compose/deploy.sh and deploy/kubernetes/deploy.sh:
-# what deploy/upgrade.env asks of an upgrade (ADR 0034). POSIX sh.
+# Sourced by deploy/compose/deploy.sh and the Kubernetes deploy.sh and
+# cluster.sh: what deploy/upgrade.env and deploy/kubernetes/upgrade.env
+# ask of an upgrade (ADR 0034). POSIX sh.
 
 # upgrade_settings prints FROM and STOP of the upgrade.env on stdin, each
 # a version or "-" when unset. The file is data of a release: parsed,
@@ -50,4 +51,25 @@ upgrade_plan() {
 	else
 		echo go
 	fi
+}
+
+# cluster_setting prints CLUSTER of the deploy/kubernetes/upgrade.env on
+# stdin, the oldest release of the cluster's part (deploy/kubernetes/
+# cluster.sh) an instance of this release runs on, or "-" when unset. It
+# is a file of its own because a Compose host parses deploy/upgrade.env
+# with the deploy.sh of the release it runs, which refuses any other line.
+# Parsed, never sourced; a line that is no comment or CLUSTER= with a
+# version refuses it.
+cluster_setting() {
+	cluster_value=-
+	while IFS= read -r cluster_line || [ -n "$cluster_line" ]; do
+		case $cluster_line in "" | "#"*) continue ;; esac
+		if ! printf '%s\n' "$cluster_line" | grep -Eq '^CLUSTER=(v[0-9]+\.[0-9]+\.[0-9]+)?$'; then
+			echo "kubernetes/upgrade.env: refused, a line is not CLUSTER= with a version" >&2
+			return 1
+		fi
+		cluster_value=${cluster_line#CLUSTER=}
+		cluster_value=${cluster_value:--}
+	done
+	echo "$cluster_value"
 }

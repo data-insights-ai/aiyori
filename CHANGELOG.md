@@ -21,6 +21,12 @@ first release they are the whole section.
   certificate, also after an automatic rollback: behind Traefik a
   release or rollback no longer fails on Traefik's default certificate
   in the seconds after the stack starts.
+- Kubernetes: a shared platform runs
+  `deploy/kubernetes/cluster.sh <cluster overlay> v0.4.2` with the
+  cluster administrator's credential before it deploys the instances, as
+  a scripted step of its rollout (deploy/OPERATIONS.md, Many instances on
+  one platform). It applies OpenSandbox 1.3.0's CRDs; `deploy.sh` refuses
+  an instance until it ran.
 
 ### Changed
 

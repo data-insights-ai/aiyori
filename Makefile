@@ -431,7 +431,7 @@ dev-clean: ## Stop the local stack and delete its data, certificates and secrets
 KUSTOMIZE := $(TOOL) kustomize build --load-restrictor LoadRestrictionsNone
 # Every kustomization an operator applies; kubernetes_test.go renders the same.
 K8S_BUILDS := deploy/kubernetes/base deploy/kubernetes/overlays/dev deploy/kubernetes/overlays/production deploy/kubernetes/overlays/instance deploy/kubernetes/overlays/instance/audit-prune deploy/kubernetes/overlays/instance/platform deploy/kubernetes/audit-prune \
-	deploy/kubernetes/sandbox deploy/kubernetes/overlays/dev/sandbox deploy/kubernetes/overlays/production/sandbox deploy/kubernetes/overlays/instance/sandbox
+	deploy/kubernetes/sandbox deploy/kubernetes/overlays/cluster deploy/kubernetes/overlays/dev/sandbox deploy/kubernetes/overlays/production/sandbox deploy/kubernetes/overlays/instance/sandbox
 # Kubernetes 1.36, the oldest with MutatingAdmissionPolicy GA, which the
 # sandboxes need; its schemas and cert-manager's and External Secrets' are
 # the files of deploy/kubernetes/schemas.sha256, checked by their checksums.

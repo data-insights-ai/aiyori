@@ -1,0 +1,76 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package kubernetes_test
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// runCluster is cluster.sh on the example cluster overlay with version
+// against a cluster that kubectl fakes, whose record names recorded (none
+// when empty). It returns what kubectl was asked, one call a line, what
+// it was given and the output, and fails unless the run's success is
+// wantOK.
+func runCluster(t *testing.T, recorded, version string, wantOK bool) (calls, applied, out string) {
+	t.Helper()
+	dir := t.TempDir()
+	log, appliedFile, kubectl := filepath.Join(dir, "kubectl.log"), filepath.Join(dir, "applied"), filepath.Join(dir, "kubectl")
+	writeTestFile(t, kubectl, `#!/bin/sh
+echo "$*" >>`+log+`
+case "$*" in *" -f -"*) cat >>`+appliedFile+` ;; esac
+case "$*" in
+"-n aiyori-platform get configmap cluster-release -o jsonpath={.data.version}") [ -n "`+recorded+`" ] || exit 1; echo "`+recorded+`" ;;
+esac
+`)
+	if err := os.Chmod(kubectl, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.CommandContext(t.Context(), "deploy/kubernetes/cluster.sh", "deploy/kubernetes/overlays/cluster", version)
+	cmd.Dir = "../.."
+	cmd.Env = append(os.Environ(), "KUBECTL="+kubectl)
+	b, err := cmd.CombinedOutput()
+	if (err == nil) != wantOK {
+		t.Fatalf("cluster.sh: %v, want success %v:\n%s", err, wantOK, b)
+	}
+	c, err := os.ReadFile(log)
+	if err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	a, err := os.ReadFile(appliedFile)
+	if err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	return string(c), string(a), string(b)
+}
+
+// The cluster's part is applied server-side, its CRDs waited for until
+// Established, and only then the release recorded; on a new cluster, and
+// again with the same release.
+func TestClusterAppliesItsPartAndRecordsTheRelease(t *testing.T) {
+	for _, recorded := range []string{"", "v0.4.1", "v0.4.2"} {
+		calls, applied, _ := runCluster(t, recorded, "v0.4.2", true)
+		inOrder(t, calls, "apply --server-side -f -",
+			"wait --for=condition=Established customresourcedefinition/batchsandboxes.sandbox.opensandbox.io "+
+				"customresourcedefinition/pools.sandbox.opensandbox.io customresourcedefinition/sandboxsnapshots.sandbox.opensandbox.io",
+			"-n aiyori-platform create configmap cluster-release --from-literal=version=v0.4.2")
+		if !strings.Contains(applied, "runtimeClassName: gvisor") {
+			t.Errorf("recorded %q: the overlay's floor was not applied:\n%s", recorded, calls)
+		}
+	}
+}
+
+// A release older than the recorded one, or a record that is no
+// version, is refused before anything is applied: newer instances may
+// use what the older CRDs lack.
+func TestClusterRefusesToGoBack(t *testing.T) {
+	for recorded, want := range map[string]string{"v0.5.0": "newer than v0.4.2", "v0.5;x": "no vX.Y.Z"} {
+		calls, _, out := runCluster(t, recorded, "v0.4.2", false)
+		if !strings.Contains(out, want) || strings.Contains(calls, "apply") {
+			t.Errorf("recorded %s: not refused before applying:\n%s\n%s", recorded, out, calls)
+		}
+	}
+}

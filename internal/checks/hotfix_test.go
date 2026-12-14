@@ -255,3 +255,28 @@ func TestANewMinorUpgradesFromTheLatestReleaseBefore(t *testing.T) {
 		})
 	}
 }
+
+// A release that changes the cluster's part (deploy/kubernetes/sandbox/
+// cluster) since the last release must name itself as CLUSTER, which
+// instances wait for: dev/release.sh refuses it otherwise.
+func TestAReleaseThatChangesTheClusterPartNamesIt(t *testing.T) {
+	for cluster, want := range map[string]string{
+		"":       "set CLUSTER=v1.1.0 in deploy/kubernetes/upgrade.env",
+		"v1.0.0": "set CLUSTER=v1.1.0 in deploy/kubernetes/upgrade.env",
+		"v1.2.0": "CLUSTER v1.2.0 is newer than v1.1.0",
+		"v1.1.0": "is not the commit release-notes gated",
+	} {
+		t.Run("CLUSTER="+cluster, func(t *testing.T) {
+			r := newReleaseRepo(t)
+			r.write(r.work, "deploy/upgrade.env", "FROM=v1.0.0\nSTOP=\n")
+			r.write(r.work, "deploy/kubernetes/upgrade.env", "CLUSTER="+cluster+"\n")
+			r.run(r.work, "git", "add", "deploy/upgrade.env", "deploy/kubernetes/upgrade.env")
+			r.commit(r.work, "deploy/kubernetes/sandbox/cluster/crds/x.yaml", "kind: CustomResourceDefinition\n", "build(deps): a new CRD")
+			r.run(r.work, "git", "push", "-q", "origin", "main")
+			out, err := r.try(r.work, "bash", r.script, "tag", "v1.1.0")
+			if err == nil || !strings.Contains(out, want) {
+				t.Errorf("want refused with %q, got %v:\n%s", want, err, out)
+			}
+		})
+	}
+}

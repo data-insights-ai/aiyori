@@ -1873,7 +1873,10 @@ person (ADR 0034):
    in the instance's namespace; for another
    overlay, back the database up ("Backup and restore") and run with
    `BACKUP_TAKEN=yes`, and a failure once `migrate` began leaves the api
-   and the work role stopped for that backup's restore;
+   and the work role stopped for that backup's restore. An overlay whose
+   `sandbox/` leaves the cluster's part to the platform is refused while
+   the cluster's record is older than `CLUSTER` in
+   `deploy/kubernetes/upgrade.env` ("Many instances on one platform");
 2. the overlay's `sandbox/`, and waits for the OpenSandbox controller;
 3. everything but the Jobs and the api, work and web Deployments; every
    key the ExternalSecrets read that the store lacks, generated as
@@ -2245,13 +2248,15 @@ database on the shared PostgreSQL cluster.
      one volume). A larger instance sets its own with its replicas;
    - no Role of the tenant's writes `resourcequotas` or `limitranges` in
      its namespaces, which would lift the quota;
-2. the cluster's part of the sandboxes, `KUSTOMIZE deploy/kubernetes/sandbox/cluster | kubectl apply --server-side -f -`
-   (OpenSandbox's CRDs, the admission policies, which apply to every
-   namespace labeled `aiyori.io/sandboxes`, each reading the
-   `sandbox-policy` ConfigMap of its namespace and the cluster's floor
-   `sandbox-floor` in `aiyori-platform`, whose `runtimeClassName` names
-   the cluster's gVisor or Kata). No instance's RBAC covers
-   `aiyori-platform` or an instance's sandbox namespaces;
+2. the cluster's part of the sandboxes, with each release before its
+   instances (below): OpenSandbox's CRDs, the admission policies, which
+   apply to every namespace labeled `aiyori.io/sandboxes`, each reading
+   the `sandbox-policy` ConfigMap of its namespace and the cluster's
+   floor `sandbox-floor` in `aiyori-platform`, whose `runtimeClassName`
+   names the cluster's gVisor or Kata. The platform's repository keeps a
+   copy of `deploy/kubernetes/overlays/cluster` with that name. No
+   instance's RBAC covers `aiyori-platform` or an instance's sandbox
+   namespaces;
 3. on the PostgreSQL cluster (17 or later, pgvector installed, TLS 1.3),
    which serves the platform alone, never a single-instance install
    ("The platform's own cluster", below): an administrator login with
@@ -2541,9 +2546,32 @@ administrator, rotate those passwords and audit those instances.
 | the store | a `SecretStore` named `aiyori` in the namespace that reads and writes only this instance's keys; `aiyori/storage_s3_secret_access_key`. Never the administrator's credential |
 | `platform/` | this instance's Jobs `provision` and `reset` in `aiyori-platform`, named after it; their images as the instance's |
 
-Then `deploy/kubernetes/deploy.sh <overlay> vX.Y.Z` creates the keys the
-store lacks, provisions the database, migrates, starts, verifies and
-invites the first admin; the same command upgrades. The Job `backup`
+**A release on the platform** is two scripted steps from a checkout of
+its tag, which the platform's GitOps pipeline runs without a person:
+first the cluster's part, with the cluster administrator's credential,
+then each instance with its own:
+
+```sh
+deploy/kubernetes/cluster.sh <cluster overlay> vX.Y.Z
+deploy/kubernetes/deploy.sh <instance overlay> vX.Y.Z   # per instance
+```
+
+`cluster.sh` applies the overlay server-side, waits until its CRDs are
+Established and records the release as the ConfigMap `cluster-release`
+in `aiyori-platform`. Run again with the same release, it changes
+nothing; a release older than the recorded one is refused, since newer
+instances may use what the older CRDs lack. The cluster's part only
+grows, so instances of an older release run on a newer one. A release
+whose cluster's part changed names itself as `CLUSTER` in
+`deploy/kubernetes/upgrade.env`, and `deploy.sh` refuses an instance,
+before it changes anything, while `cluster-release` is missing or older.
+An install of one instance whose overlay's `sandbox/` holds the
+cluster's part (as `overlays/production` does) applies it in its own
+step 2 and needs neither `cluster.sh` nor the record.
+
+`deploy.sh <overlay> vX.Y.Z` creates the keys the store lacks,
+provisions the database, migrates, starts, verifies and invites the
+first admin; the same command upgrades. The Job `backup`
 keeps the dump of the last deploy, encrypted to the instance's backup
 key, in the volume `backups` for the way back; the cluster's own backup
 (point-in-time recovery) stays the platform's.
