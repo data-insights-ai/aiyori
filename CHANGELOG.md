@@ -11,6 +11,8 @@ first release they are the whole section.
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-15
+
 ### Upgrade
 
 - A Compose host that runs v0.4.1 upgrades with `deploy.sh release
@@ -36,10 +38,12 @@ first release they are the whole section.
   one platform). It applies OpenSandbox 1.3.0's CRDs and the Role and
   RoleBinding `deployer-cluster-release`, with which the instances'
   deployers read its record; `deploy.sh` refuses an instance until it
-  ran. The cluster overlay is the platform's copy of
+  ran, and names kubectl's error when it cannot read the record. The
+  cluster overlay is the platform's copy of
   `deploy/kubernetes/overlays/cluster`, new in this release, with its
   RuntimeClass and its deployers' accounts as the RoleBinding's subjects
-  (the example's two patches); no Role is added by hand.
+  (the example's two patches); no Role is added by hand. A single
+  instance with its own CRDs needs no step.
 
 ### Changed
 
@@ -54,6 +58,26 @@ first release they are the whole section.
   0.166, the blackbox exporter 0.30 and a new distroless base.
 - The web app's icons come from lucide-react 1.88 with the design
   system 0.60.1; a few icons were redrawn upstream.
+- Building the web app or the handbook from source needs Node 26.
+
+### Fixed
+
+- On an iPhone, Save and Cancel of a message being edited stay above
+  the keyboard again, and starting an edit brings the message into view
+  from its first line.
+- Deploying behind Traefik: the smoke test waits until Traefik routes
+  to the new web container and presents the trusted certificate, also
+  in an automatic rollback, and `deploy.sh install` waits up to five
+  minutes for the first Let's Encrypt certificate.
+- `deploy.sh verify` names a cosign older than v3 instead of reporting
+  no signatures, and no longer calls a release of main "not on main" on
+  a busy host. The cosign install steps pin v3.1.6 and stop on a wrong
+  checksum.
+- Contributions: a commit under Dependabot's name skips the sign-off
+  only when it changes dependency versions and digests alone, a renamed
+  file counts under both its paths, and a commit message can no longer
+  hide its commit from the sign-off check. CI checks that every pinned
+  GitHub Action is the commit of the version its comment names.
 
 ## [0.4.1] - 2026-12-13
 
