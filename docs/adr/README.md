@@ -46,3 +46,4 @@ numbers; its number is not used again.
 | [0037](0037-workflows.md) | Workflows are one trigger and steps on River, doing exactly what their owner may, directly where it can be undone |
 | [0038](0038-channel-document-and-polls.md) | Documents of blocks in conversations, the channel document as the first of them, and polls as messages with a form |
 | [0037](0037-assistant-templates.md) | An assistant template is a versioned bundle of an assistant, workflows and skills, applied through the existing operations as the applier |
+| [0039](0039-assistant-templates.md) | An assistant template is a versioned bundle of an assistant, workflows and skills, applied through the existing operations as the applier |
