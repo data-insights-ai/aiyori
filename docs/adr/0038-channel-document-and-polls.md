@@ -4,7 +4,7 @@
 
 Proposed. Nothing is built. It is decided together with ADR 0037
 (workflows across channels) and ADR 0039 (assistant templates), which
-use its words. The open questions are at the end.
+use its words. The maintainer decided its open questions; none is left.
 
 ## Context
 
@@ -207,13 +207,14 @@ edits) at 0.9 s to apply and 223 KB encoded, the same size as yjs.
   blocks, relative positions) and one adapter fills it. Because the
   format is Yjs's, the adapter can change to the other port or to yrs
   on wazero without touching stored documents.
-- **Which one is chosen by a spike**, the first step of the documents
-  phase: both pure-Go ports run our own cross-test, in which the web
-  app's real `yjs` and `@tiptap/y-tiptap` and the Go side exchange
-  updates of our schema and compare bytes and content, plus our own
-  fuzz targets on decode and apply. The preference before the spike is
-  Deln0r/ygo for its single dependency and its Tiptap fixtures, with
-  yrs on wazero as the fallback should neither port hold.
+- **The engine is Deln0r/ygo, once a spike confirms it**, as the first
+  step of the documents phase: both pure-Go ports run our own
+  cross-test, in which the web app's real `yjs` and `@tiptap/y-tiptap`
+  and the Go side exchange updates of our schema and compare bytes and
+  content, plus our own fuzz targets on decode and apply. If both hold,
+  Deln0r/ygo is taken for its single dependency and its Tiptap
+  fixtures; if only reearth/ygo holds, that one; if neither, yrs on
+  wazero.
 - **Applying is bounded.** An update is limited in size before it is
   parsed, parsed with a deadline and under `recover`, and a document in
   size and blocks after it; an update that fails is refused and the
@@ -532,18 +533,3 @@ nothing; an entry by automation shows as confirmed.
 - **Anonymous sealed polls by trusting the devices** to hide names: the
   server and every member could still read who sent which ballot.
 
-## Open questions
-
-Each with the recommendation.
-
-1. **Yjs for documents?** Yes, with the Go engine behind a port and
-   chosen by the spike ("Collaboration engine").
-2. **Which Go engine, if the spike finds both ports sound?**
-   Deln0r/ygo, for its single dependency and its Tiptap fixtures;
-   reearth/ygo has an organization behind it and open defects in the
-   engine. Either is one person's work, which the port answers.
-3. **Where does a channel's autonomy live?** In chat's conversation
-   settings, since four modules read it; ADR 0037 and ADR 0039 name the
-   same setting.
-4. **May the key of a changeable anonymous vote exist until closing?**
-   Yes, said in the poll; who needs more chooses `final`.
