@@ -25,6 +25,10 @@
 # The jobs, the outbox and the workload certificates are measured by
 # rho-kit in the roles (riverqueue, the outbox relay, netutil), the rest by
 # the exporters.
+# The scanning alerts watch the api's queue of uploads waiting for the
+# malware scanner an admin set up (internal/chat/files, scans.go): one that
+# waits long means people cannot open new files; failures mean the scanner
+# does not answer as it should. Without a scanner both stay quiet.
 # ClientErrors fires when signed-in browsers report failures
 # (internal/app/clienterrors): a page that crashes for many, as v0.1.34's
 # inbox did, shows here before anyone writes in. Reports refused over a
@@ -269,3 +273,19 @@ groups:
         annotations:
           summary: "Over 2000 MCP clients registered themselves in an hour: someone fills the table of OAuth clients, not people connecting tools."
           runbook_url: https://github.com/data-insights-ai/aiyori/blob/main/deploy/OPERATIONS.md#oauth-registrations-high
+
+  - name: aiyori-scanning
+    rules:
+      - alert: AttachmentScansWaiting
+        expr: max(aiyori_attachment_scan_oldest_seconds) > 900
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: "An upload has waited over 15 minutes for the malware scanner: people cannot open new files, or they are released unchecked if the admins chose so."
+          runbook_url: https://github.com/data-insights-ai/aiyori/blob/main/deploy/OPERATIONS.md#malware-scanner-failing
+      - alert: AttachmentScannerFailing
+        expr: sum(increase(aiyori_attachment_scans_total{result="failed"}[15m])) > 5
+        labels: { severity: ticket }
+        annotations:
+          summary: "The malware scanner could not check {{ $value }} upload(s) in 15 minutes; they wait and are tried again."
+          runbook_url: https://github.com/data-insights-ai/aiyori/blob/main/deploy/OPERATIONS.md#malware-scanner-failing

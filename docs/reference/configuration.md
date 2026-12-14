@@ -61,6 +61,7 @@ holds the value of `NAME`. `secrets.sh` creates what this page marks
 | `MAIL_RECIPIENT_ALLOWLIST` | comma-separated addresses that alone may get mail (default every confirmed address) |
 | `DELIVERY_DIGEST_INTERVAL` | how often due digests are sent (default `1m`) |
 | `DICTATION_TIMEOUT` | wait for the speech-to-text service (default `1m`, at most `90s`) |
+| `SCANNING_TIMEOUT` | wait for the malware scanner for one file (default `1m`, at most `2m`) |
 | `TRANSFER_IDLE_TIMEOUT` | how long a transfer may stall (default `30s`) |
 | `UPLOAD_MIN_RATE` | slowest upload in bytes per second (default `65536`) |
 | `UPLOAD_QUOTA_ACCOUNT_GB` | what one account's files take at most, in GiB; `0` for no limit (default `10`) |

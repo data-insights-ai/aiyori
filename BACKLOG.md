@@ -3,9 +3,6 @@
 Decisions deliberately postponed, with the reason. Open work is in
 `tasks/`. Remove an entry when it is decided.
 
-- **Virus scanning of attachments.** Attachments have a `scanning` state;
-  which scanner (ClamAV as a service, or a cloud API) is decided when a
-  customer needs it.
 - **Calls, huddles and polls** come as plugins in v2 or v3, outside the core
   product: calls through an SFU such as LiveKit or Jitsi with its own TURN
   service, polls as a small plugin. Import from Slack is not planned;

@@ -83,8 +83,8 @@ they leave the channel, until their account is disabled.
 2. Enter the **Host and port**, such as `ci.internal:8443`, and choose
    **Allow host**.
 
-Only single sign-on and the webhooks, commands and dictation service an
-admin set up may reach it. The list is the workspace's, so sign-on keeps
+Only single sign-on and the webhooks, commands, dictation service and
+malware scanner an admin set up may reach it. The list is the workspace's, so sign-on keeps
 it when the integrations are switched off.
 
 ## Bring in meeting transcripts

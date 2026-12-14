@@ -88,6 +88,10 @@ refuses private, link-local and metadata addresses after DNS and on each
 redirect, so the instance is no relay into the operator's network
 ([ADR 0013](../adr/0013-egress.md),
 [ADR 0017](../adr/0017-shared-channels-and-link-previews.md)).
+A file a person uploads may carry malware for its readers: with a
+scanner an admin set up, nobody opens an upload until the scanner found
+it clean, and one it names is blocked
+([Security, Uploads](./security.md#uploads)).
 
 ### AI assistants
 

@@ -382,6 +382,18 @@ Annex A 8.6, 8.7.
 - Avatars and the workspace logo are re-encoded as PNG, dropping
   metadata. The installed app's icons are drawn from that PNG, never
   from the upload; their sizes are fixed by the contract.
+- Malware: an admin may point Aiyori at an ICAP scanner (ClamAV behind
+  c-icap, or a vendor gateway); the api sends each upload up to the
+  chosen size to it before anyone can open the file. Until then the
+  file is `scanning`; one the scanner names is `blocked`, never served
+  or attached, its uploader notified and the audit log told
+  (`attachment.blocked`). Larger files are stored marked `tooLarge` or
+  refused; while the scanner cannot be reached files wait (the default)
+  or, if the admin chose so, are released marked `unavailable` after a
+  while (`attachment.released_unscanned`). End-to-end encrypted files
+  are marked `encrypted`. Plain `icap://` reaches only a listed internal
+  host ([ADR 0013](../adr/0013-egress.md)). Set-up:
+  [Scan attachments for malware](../how-to/administer/scan-attachments.md).
 - Size limits: [Configuration](../reference/configuration.md).
 - A Mattermost import is untrusted: archive size, file count, expansion
   and each line are checked first. It records what it gave
@@ -543,8 +555,11 @@ visitor's address is recorded. Details:
 
 ## Known gaps
 
-- Uploads pass a `scanning` state, but no virus scanner is connected
-  (`BACKLOG.md`).
+- Aiyori brings no malware scanner; without one an admin set up, uploads
+  are not checked. Files an import or an assistant stores (work role,
+  no storage key) and end-to-end encrypted files are never scanned. ICAP
+  has no standard authentication, so the scanner is reached by network
+  rules and TLS only.
 - The sandbox servers (OpenSandbox) speak plain HTTP on their own
   internal network, which no person and no sandbox reaches.
 - The audit chain proves that no entry in the middle was changed or

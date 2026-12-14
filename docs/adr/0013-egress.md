@@ -30,8 +30,9 @@ differently at check and connect.
   has its own answer limit and timeout (`internal/egress`).
 - **Internal hosts.** An admin may list a host and port for an internal
   receiver, audited. The list counts only for sign-on providers, the
-  dictation service and integrations an admin set up (http allowed
-  there; the dictation client follows no redirect); metadata addresses
+  dictation service, the malware scanner and integrations an admin set
+  up (http allowed there, plain icap only to a listed host; the
+  dictation and scanner clients follow no redirect); metadata addresses
   stay refused even then, and a redirect from an unlisted host never
   leads to a listed one.
 - URLs are also checked when saved, to show a mistake at once; that

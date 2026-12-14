@@ -43,7 +43,7 @@ Every role is the binary `cmd/aiyori` with a role argument (`serve`,
 
 | Role | Does |
 |---|---|
-| `serve` (api) | answers requests, relays the outbox to realtime, runs the rounds of due items and deliveries, enqueues jobs |
+| `serve` (api) | answers requests, relays the outbox to realtime, runs the rounds of due items and deliveries, sends uploads to the malware scanner an admin set up (it alone holds the storage key), enqueues jobs |
 | `work` | runs the jobs: assistants' answers and slash commands, workspace search vectors, the attachment purge. It holds the AI provider keys and serves no request. |
 | `migrate` | applies the migrations as the schema owner, then exits |
 | `certs` | issues and renews every workload certificate, without network |
