@@ -20,6 +20,9 @@ STATE := deploy/compose/.state
 # tools/corepack pins (by its integrity, and Dependabot keeps it current);
 # make and what it runs find it first.
 export PATH := $(CURDIR)/tools/corepack/node_modules/.bin:$(PATH)
+# What runs pnpm depends on it: npm writes this file at each install, so a
+# changed lockfile installs again.
+COREPACK := tools/corepack/node_modules/.package-lock.json
 # corepack reads the pnpm version from web/package.json, so it runs from there.
 PNPM := cd web && corepack pnpm
 # The design system comes from GitHub Packages. pnpm expands no variable in a
@@ -63,7 +66,9 @@ setup: ## Once after cloning: check the toolchain, install the web and docs depe
 	@$(MAKE) --no-print-directory docs-install hooks
 	@echo "setup: done. make dev runs the web app on its mocks; make check while you work; make lint test before a commit."
 
-corepack: ## Install the corepack that runs pnpm (tools/corepack): Node.js ships without it from 25
+corepack: $(COREPACK) ## Install the corepack that runs pnpm (tools/corepack): Node.js ships without it from 25
+
+$(COREPACK): tools/corepack/package-lock.json
 	@cd tools/corepack && npm ci --ignore-scripts --no-fund --no-audit --silent
 
 dev: web-install ## The web app on its mocks, without a backend, with the documentation at /docs/
@@ -76,7 +81,7 @@ dev: web-install ## The web app on its mocks, without a backend, with the docume
 GENERATED := '*.gen.go' '*.gen.ts' 'internal/*/postgres/gen/' 'internal/modules/*/internal/postgres/gen/' 'web/public/llms.txt' 'api/openapi.yaml' 'api/surface/' 'sqlc.yaml' 'deploy/web/Caddyfile' 'deploy/compose/prometheus/rules.yml'
 
 .PHONY: generate generate-go
-generate: generate-go ## Regenerate code from api/openapi.yaml and the SQL queries
+generate: $(COREPACK) generate-go ## Regenerate code from api/openapi.yaml and the SQL queries
 	$(PNPM) generate
 
 generate-go: ## Regenerate the Go server types and the sqlc stores
@@ -135,7 +140,7 @@ lint-config: ## The rho-kit block in .golangci.yml is the pinned one
 	test "$$digest" = "$$(cat .golangci.sha256)" || { echo ".golangci.yml: the rho-kit block differs from .golangci.sha256" >&2; exit 1; }
 
 .PHONY: fmt
-fmt: ## Format the Go and web code in place (golangci-lint run reports what this fixes)
+fmt: $(COREPACK) ## Format the Go and web code in place (golangci-lint run reports what this fixes)
 	$(LINT) fmt ./...
 	$(PNPM) format
 
@@ -185,7 +190,7 @@ go-vulns:
 # site's dependencies are all development ones, and vitepress and Vue ship
 # in every instance's /docs/, so all of them count. pnpm audit reads only
 # the lockfiles: CI runs this in the web job, without the site installed.
-web-vulns:
+web-vulns: $(COREPACK)
 	@mkdir -p build/scan
 	($(PNPM) audit --prod --json) >build/scan/web.json || true
 	($(DOCS_PNPM) audit --json) >build/scan/docs.json || true
@@ -198,7 +203,7 @@ actions-lint: ## Every action a workflow runs is pinned by its commit with its v
 	$(TOOL) pinact run --fix=false --no-api
 
 .PHONY: migrations-lint
-migrations-lint: ## Every migration keeps its locks on tables that exist short (Squawk, .squawk.toml)
+migrations-lint: $(COREPACK) ## Every migration keeps its locks on tables that exist short (Squawk, .squawk.toml)
 	@cd tools/squawk && corepack pnpm install --frozen-lockfile --silent
 	tools/squawk/node_modules/.bin/squawk $$(git ls-files '*/migrations/*.sql')
 
@@ -336,7 +341,7 @@ test-integration: test-services-up ## Adapter tests against real PostgreSQL, Red
 ## Images and the local stack
 
 .PHONY: web-install
-web-install: ## Install the web app's dependencies from the lockfile
+web-install: $(COREPACK) ## Install the web app's dependencies from the lockfile
 	$(PNPM_AUTH) install --frozen-lockfile --silent
 	@# The mock worker lives in mock-public/, which Vite serves only in mock mode.
 	$(PNPM) exec msw init mock-public --save=false >/dev/null
@@ -489,7 +494,7 @@ demo-clean: ## Stop the demo and delete its data
 ## Documentation site
 
 .PHONY: docs-install docs-check docs-build docs docs-preview
-docs-install: ## Install the documentation site's tools from the lockfile
+docs-install: $(COREPACK) ## Install the documentation site's tools from the lockfile
 	$(DOCS_PNPM) install --frozen-lockfile --silent
 
 docs-check: docs-install ## The documentation site's checks without a build or browser: an operation or MCP tool without description, a broken link, a page missing from the navigation, raw HTML outside code
@@ -507,7 +512,7 @@ docs-build: docs-check ## Build the documentation site into docs/.vitepress/dist
 docs: docs-build ## Build the documentation site and run axe over it (needs Chromium)
 	$(DOCS_PNPM) a11y
 
-docs-preview: ## Serve the built documentation site at http://localhost:4173/docs/
+docs-preview: $(COREPACK) ## Serve the built documentation site at http://localhost:4173/docs/
 	$(DOCS_PNPM) preview
 
 ## Public website (homepage/, .github/workflows/pages.yml)
