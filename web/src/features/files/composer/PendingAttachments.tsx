@@ -4,10 +4,10 @@ import { FileText, X } from 'lucide-react';
 import type { ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { formatSize } from './format';
+import { formatSize } from '../format';
 import type { Draft, DraftFile } from './useDraftAttachments';
-import './files.css';
-import '../chat/chat.css';
+import '../files.css';
+import '../../chat/chat.css';
 
 const tones: Record<DraftFile['status'], NonNullable<ComponentProps<typeof StatusPill>['tone']>> = {
   uploading: 'neutral',

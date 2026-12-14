@@ -2,10 +2,10 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 
-import { ProblemError } from '../../api/problem';
-import { plainOnly } from '../chat';
-import { slot } from '../slots';
-import { type Attachment, uploadFile, useDeleteUpload, useUploadLimits } from './queries';
+import { ProblemError } from '../../../api/problem';
+import { plainOnly } from '../../chat';
+import { slot } from '../../slots';
+import { type Attachment, uploadFile, useDeleteUpload, useUploadLimits } from '../queries';
 
 /** A file on its way into a message: uploading, uploaded, or refused. */
 export interface DraftFile {

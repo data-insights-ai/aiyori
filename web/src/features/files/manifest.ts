@@ -11,7 +11,7 @@ export const files = {
       Part: lazyRouteComponent(() => import('./AttachmentList'), 'MessageAttachments'),
     },
   ],
-  composerActions: [() => import('./composerAction').then((m) => m.attachmentsAction)],
-  sealedComposerActions: [() => import('./composerAction').then((m) => m.sealedAttachmentsAction)],
+  composerActions: [() => import('./composer').then((m) => m.attachmentsAction)],
+  sealedComposerActions: [() => import('./composer').then((m) => m.sealedAttachmentsAction)],
   mocks: import.meta.env.MODE === 'production' ? undefined : () => import('./mocks'),
 } satisfies FeatureManifest;
