@@ -4,7 +4,7 @@
 
 Proposed. Nothing is built. It is decided together with ADR 0038
 (channel document and polls) and ADR 0039 (assistant templates), which
-use its words. The open questions are at the end.
+use its words.
 
 ## Context
 
@@ -30,6 +30,7 @@ a second channel. Templates (ADR 0039) and the document's upkeep (ADR
 | place | a channel or thread a workflow reads or writes |
 | owner | the person a workflow acts for; a workspace workflow has none |
 | approval | a named person's yes or no that lets a workflow run go on (ADR 0038's words; it confirms nothing by itself) |
+| autonomy | whether automation's changes count at once (`act`) or wait for a person (`propose`) |
 
 "Rule", "task" and "template" keep their meanings.
 
@@ -65,9 +66,9 @@ read the same catalog.
 
 | Kind | Fires on | From |
 |---|---|---|
-| `schedule` | weekdays and times of day in an IANA time zone, a day of the month, or every N minutes (at least 15). After downtime the missed times fire once, not each | the module's round, by the database's clock |
+| `schedule` | weekdays and times of day in an IANA time zone, a day of the month, or every N minutes. After downtime the missed times fire once, not each | the module's round, by the database's clock |
 | `message` | a person's message in a place: words, RE2 pattern, sender, with a file (an event rule's match today) | `message.posted` |
-| `quiet` | a place was quiet for a time after at least N new messages of people, with a longest wait (ADR 0038's upkeep) | `message.posted` and the round |
+| `quiet` | a place was quiet for `quietFor` after at least `minMessages` new messages of people, and at the latest `maxWait` after the first of them: a channel that is never quiet still fires then. The workflow's owner sets the three (defaults 10 minutes, 5 messages, 2 hours; ADR 0038's upkeep) | `message.posted` and the round |
 | `member` | a person joins a place, once per person | `member.added` |
 | `form` | an answer to a standing form or a press of a button the workflow posted | `interaction.answered` |
 | `command` | a person starts it: a slash command the workflow registers, the web app's button or `startWorkflowRun`, with a form for its inputs | `Provides.SlashCommands`, the API |
@@ -83,18 +84,22 @@ read the same catalog.
 | `ask` | posts a form or buttons to named people or a group and waits: first answer or everyone's, with a reminder and a deadline | who answered, the action, the values, or `timedOut` |
 | `poll` | "ask the channel": a `post` with a poll that waits for `poll.closed` | options, counts, winner or tie |
 | `post` | posts a message in a place, a thread of the run, or to a person the trigger names; it may carry buttons, a form or a poll and goes on without waiting | the message |
-| `entry` | proposes an entry, a change of one or of a document section (`memory`) | the proposal; confirmed or rejected if the step waits |
+| `entry` | writes an entry, a change of one or of a document section (`memory`), or proposes it, by the autonomy that applies | the entry, or the proposal and, if the step waits, confirmed or rejected |
 | `remind` | sets a reminder for a person the trigger or an entry names | |
 | `connector` | calls one tool of a connector with fixed arguments | the tool's result |
 | `call` | sends a signed request to an endpoint registered in `integrations` | status and JSON answer |
 | `wait` | for a duration or until a time | |
 | `condition` | if / otherwise over typed comparisons (equals, contains, greater, empty; and, or) | |
-| `repeat` | repeats its steps every N minutes (at least 15) until a button of the run is pressed, an entry of the run is done or a time, at most 200 rounds | |
+| `parallel` | runs up to 5 branches of steps side by side and joins them: when `all` ended, when `any` did, or when `n` of them did. The join cancels the branches still open and closes their forms | each branch's results; which branches ended |
+| `repeat` | repeats its steps every N minutes until a button of the run is pressed, an entry of the run is done or a time, at most 200 rounds | |
 | `start` | starts another workflow with inputs and may wait for it | its result |
 
-Steps run in order. `condition` and `repeat` hold steps; there are no
-parallel branches, scripts or free loops. A step names what happens
-when it fails: stop (default), go on, or the steps under `otherwise`.
+Steps run in order. `condition`, `parallel` and `repeat` hold steps,
+also each other, four levels deep; there are no scripts and no loop
+over a list. A branch reads the results of steps before the `parallel`
+and its own; steps after the join read every ended branch's. A step
+names what happens when it fails: stop (default), go on, or the steps
+under `otherwise`.
 
 **Data between steps.** A text field names a value between
 double braces, `trigger.x` or `steps.<id>.x`, as a template's
@@ -119,60 +124,102 @@ the version, instructs.
 
 ### Who creates, sees and runs
 
-| Scope | Created and changed by | Places | Seen by |
-|---|---|---|---|
-| `channel` | the channel's owners and admins, as event rules today | that channel; another channel only if the caller manages it too | the channel's members read name, steps and run states; its managers read run data |
-| `person` | every member for themselves, where the policy allows; no guests | the channels they read, read only; results go to themselves | only the person, admins included (as reminders) |
-| `workspace` | admins | every channel the acting admin manages | admins; each place's members see that it runs there |
+A workflow may do exactly what its owner may do, wherever the owner
+may do it: read where they read, post where they post, manage what
+they manage. There is no admission per channel and no boundary of the
+workflows' own. Admins narrow by policy; nothing needs an admin to
+widen it.
 
-`getWorkflowPolicy` and `setWorkflowPolicy` (admins) hold who may
-create per scope, which step kinds each scope may use (default: `call`
-and `connector` for admins only), and the bounds below.
+| Scope | Created and changed by | Belongs to | Seen by |
+|---|---|---|---|
+| `channel` | the channel's owners and admins, as event rules today | the channel: its side pays, it is listed there | the channel's members read name, steps and run states; its managers read run data |
+| `person` | every account for itself | the person | only the person, admins included (as reminders); what it posts is seen where it is posted |
+| `workspace` | admins | the workspace | admins; each place's members see that it runs there |
+
+A channel's workflow is not held to its channel: it reads and writes
+every place its owner may, so "a request in #support becomes an action
+item in #team" is one workflow.
+
+`getWorkflowPolicy` and `setWorkflowPolicy` (admins) narrow: who may
+create per scope, which step kinds each scope may use, and the limits
+below. The default policy narrows nothing.
 
 ### Identity
 
 - A channel or workspace workflow acts as **a service account of its
-  own**, as an integration does: a member of exactly its places, shown
-  as a workflow, through chat's checks like anyone. People see that a
-  workflow wrote, not a colleague.
-- It **never does more than its owner**. Each step is checked as the
-  account and again as the owner at that moment: the owner must still
-  manage the place. A version enabled with an API key keeps the key's
-  id; each step is checked against its scopes and stops with the key
-  (ADR 0009). Enabling in a browser session binds it to the person.
-- A person's workflow has no account. It reads as its owner and tells
-  only them, as a recurring task does today.
-- **When the owner goes**, the workflow pauses as a channel owner's
-  webhook does: on `account.disabled`, on `member.removed`, and in a
-  round for what those missed. The channel's other owners are told;
-  who resumes it becomes its owner. A workspace workflow is the
-  workspace's and does not pause with a person; a person's workflow is
-  erased with the account.
-- **Assistant steps.** The assistant is an enabled member of the place
-  and the channel's assistants are not off. Nobody waits on the run, so
-  ADR 0031 holds unchanged: it replies, reads, searches and proposes;
-  any other writing tool is refused unless a level-3 rule marked "also
-  unattended" covers it (the owner's for a person's workflow, the
-  organization's otherwise). What must be written is a step of the
-  workflow, which a person wrote and can read.
-- **A writing `connector` or `call` step** runs under such a trust rule
-  or directly after an `ask` step whose card showed the tool and its
-  input; that yes is a tool confirmation for this call, once
-  (`callHash`). A channel's workflow uses the channel's shared
-  connections and those of the organization an admin allowed there, a
-  person's their own; a person's sign-in is never used in a channel
-  (ADR 0029). `call` reaches only endpoints of `integrations`, which
-  keeps secrets, signing, the egress guard (ADR 0013), the delivery log
-  and `X-Aiyori-Delivery`.
-- **An `entry` step proposes.** It is stored confirmed only when an
-  `ask` step of the same run had that item approved by someone who may
-  post in the channel, who is `confirmedBy` (ADR 0038).
+  own**, shown as a workflow, so people see that a workflow wrote and
+  not a colleague. The account is no member of anything: chat checks
+  each step as the owner at that moment and stores the account as the
+  author, an access of chat's own as an assistant has while it answers
+  in a direct conversation of people.
+- **A person's workflow acts as the person**, wherever they may post,
+  and every effect is marked as automation on their behalf ("for Ann,
+  by workflow X").
+- **An API key writes and enables a workflow like a session**, within
+  its scopes at that call. The workflow then is its owner's, not the
+  key's: it runs on when the key expires or is revoked.
+- **It pauses only when its owner loses the rights or leaves**, as a
+  channel owner's webhook does: on `account.disabled`, on
+  `member.removed`, and in a round for what those missed. A step whose
+  place the owner no longer reaches fails that run and pauses the
+  workflow. The channel's other owners are told; who resumes it becomes
+  its owner. A workspace workflow acts within what admins may do and
+  does not pause with a person; a person's workflow is erased with the
+  account.
+
+### Autonomy
+
+Automation acts directly where the effect is reversible, visible and
+attributed. A message a workflow posts and an entry or document change
+it writes are marked "by workflow X" (or "for Ann, by workflow X"),
+tell the people concerned, and whoever may post in the channel edits or
+undoes them, from the item itself.
+
+- **A setting per channel and per workflow**: `act` (act and notify,
+  the default) or `propose`. A channel's owners set the channel's, a
+  workflow's managers its own; `propose` on either wins. Under
+  `propose` an `entry` step writes a proposal that a person confirms
+  (ADR 0038); a message is posted either way, since it is how a
+  proposal reaches people. The same setting decides for the entries an
+  assistant proposes in that channel.
+- **An approval is needed only for what cannot be undone or leaves
+  Aiyori.** ADR 0031's guarded actions (a payment, a permanent
+  deletion, sharing to the public or outside the organization,
+  credentials) in a `connector` step run only directly after an `ask`
+  step whose card showed the tool and its input, for that call, once
+  (`callHash`), unless an organization trust rule names the guard.
+- **`call` and `connector` are open to whoever may create that
+  integration or use that connection.** A `call` reaches an endpoint
+  registered in `integrations`, which keeps secrets, signing, the
+  egress guard (ADR 0013), the delivery log and `X-Aiyori-Delivery`;
+  whoever may register the endpoint may call it from a workflow, as an
+  outgoing webhook sends without asking today. A `connector` step uses
+  the connections its owner may use: a channel's workflow the channel's
+  shared ones and the organization's an admin allowed there, a person's
+  workflow the person's own, also when it posts the result in a
+  channel, because the person wrote that step (ADR 0029's rule is for
+  runs others start).
+- **A writing `connector` step is a standing yes** for one tool and
+  the targets written in the step, the same as a level-3 trust rule
+  marked "also unattended" (ADR 0031), listed with the person's rules
+  and revoked with the workflow. Like every trust rule it is given in a
+  browser session: enabled with an API key, such a step asks its owner
+  on each run until they confirmed the version once in the browser.
+  Nothing else in a workflow needs a session.
+- **Assistant steps keep ADR 0031 as it is.** The assistant may be
+  asked by the owner in that place and the channel's assistants are not
+  off. Nobody waits on the run: it replies, reads, searches and writes
+  entries; another writing tool runs under a trust rule marked "also
+  unattended" (the owner's, or the organization's) and is refused
+  otherwise. What a workflow must write beyond that is a step, which a
+  person wrote and can read.
 
 ### Billing
 
 `billing.ResolvePayer` stays the only place that decides. An assistant
-step in a channel is paid by the channel side, a person's workflow by
-the personal side; the owner is the requester for limits per person.
+step of a channel's or the workspace's workflow is paid by the channel
+side of the step's place, a person's workflow by the personal side; the
+owner is the requester for limits per person.
 Assistant steps count against the channel's hourly cap of event rules.
 At a cap or a billing refusal the workflow pauses and says why; a
 change of key, limit or policy lifts the pause, as for observing. Each
@@ -201,11 +248,16 @@ causes it, locks the run and executes the next step.
   failed for good fails the run, unless it says otherwise;
   `retryWorkflowRun` goes on from it. Model calls run in the work role
   as every answer; connector calls there too; the api needs no new key.
-- **Timeouts.** Every wait has a deadline: an approval 7 days by
-  default, a run 30 days at most.
+- **Branches.** A run has one position per open branch. The job locks
+  the run, so branches advance one step at a time while their waits
+  overlap; the join is decided under the same lock.
+- **Timeouts.** Every wait has a deadline the step sets: an approval 7
+  days and a run 30 days unless set otherwise.
 - **Retention.** Run data (form values, webhook bodies, tool and call
-  results) goes 30 days after the run ended; states, times and costs
-  stay as an assistant run's do. Form values and a person's own
+  results) follows the retention of the channel the run belongs to,
+  for a person's or the workspace's workflow the workspace's default;
+  an admin sets another period for workflows, a channel's owners one
+  within it. States, times and costs stay as an assistant run's do. Form values and a person's own
   workflows are personal data (export, erasure, ADR 0016); a held
   channel keeps its runs' answers (ADR 0023).
 
@@ -217,22 +269,34 @@ version it started with. Disabling or pausing starts no new run and
 lets open ones finish; deleting cancels them and closes their forms. A
 version stays readable while a run of it is kept.
 
-### Bounds and abuse
+### Limits
 
-- 20 workflows per channel (event rules count), 20 per person, 30
-  steps, 256 KiB of data per run, 60 runs per workflow and hour, 5 at
-  once (later ones queue, then are skipped and shown), 20 posts per
-  run. Defaults; the policy lowers them.
-- **Loops.** A message of a workflow's account or of an assistant
-  answering for a workflow fires no `message` or `quiet` trigger. Every
-  effect carries its run's depth: an entry it proposed, a form it
-  posted and a workflow it started fire at depth + 1, and depth 3 fires
-  nothing. A definition that starts itself, directly or around, is
-  refused.
-- **Fan-out.** A group in `ask` or `post` is at most 50 people
-  (`maxAnswerers`); whole-channel mentions only for a workspace
-  workflow.
-- Five failed runs in a row pause a workflow.
+Every limit is a default. Admins change it for the workspace in the
+policy, a channel's owners for their channel within the workspace's
+value, and the operator sets a ceiling in the configuration
+(`WORKFLOWS_MAX_*`) that no policy passes; the ceilings protect the
+server, not people from their own workflows.
+
+| Limit | Default |
+|---|---|
+| workflows per channel (event rules count), per person | 50 |
+| steps per definition; branches per `parallel` | 100; 5 |
+| runs of one workflow per hour; at once (later ones queue, then are skipped and shown) | 120; 10 |
+| shortest interval of `schedule` and `repeat` | 5 minutes |
+| data per run | 1 MiB |
+| failed runs in a row before the workflow pauses | 5 |
+| depth of what runs cause | 3 |
+
+- **Loops** are the one thing limits cannot be configured away from.
+  A message of a workflow, or of an assistant answering for one, fires
+  no `message` or `quiet` trigger of the same workflow. Every effect
+  carries its run's depth: an entry it wrote, a form it posted, a
+  message another workflow hears and a workflow it started fire at
+  depth + 1, and past the depth limit nothing fires. A definition that
+  starts itself, directly or around, is refused.
+- Whom a step may address is the owner's right: a group, a whole
+  channel where the owner may mention it. An `ask` is held to chat's
+  50 answerers.
 
 ### End-to-end encrypted channels
 
@@ -240,7 +304,7 @@ An encrypted channel is never a place. The server reads no text there
 and a workflow's account has no device, so it cannot post, ask, run an
 assistant or read a file's name (ADR 0006). The events the server does
 see there (a message was posted, a member came) are not triggers
-either: they would carry who talks when into another channel.
+either: they would carry who talks when out of the channel.
 
 ### Audit and observability
 
@@ -261,8 +325,9 @@ either: they would carry who talks when into another channel.
 ### API and MCP
 
 Tag `workflow`: scopes `workflow:read`, `workflow:write`,
-`workflow:admin-read`, `workflow:admin-write`; operations of a channel
-workflow are `x-channels: true`. `listWorkflowKinds`, `listWorkflows`,
+`workflow:admin-read`, `workflow:admin-write`. The operations are
+`x-channels: true`: a key limited to channels writes and reads only
+workflows whose every place is one of its channels. `listWorkflowKinds`, `listWorkflows`,
 `createWorkflow`, `getWorkflow`, `updateWorkflow`, `deleteWorkflow`,
 `validateWorkflow` (the same body as create; stores nothing; returns
 every problem, the places, and who pays each assistant step),
@@ -273,36 +338,30 @@ every problem, the places, and who pays each assistant step),
 Assistants get `propose_workflow`: it stores a disabled workflow the
 asker reviews and enables.
 
-None needs a browser session, except enabling a version with a writing
-`connector` or `call` step that no approval guards: it lets automation
-do more on its own, as a trust rule does (ADR 0031).
+None needs a browser session; only the standing yes of a writing
+`connector` step does (Autonomy).
 
 Compatibility (ADR 0033): all additive. A client ignores a kind it does
 not know; the catalog, not the contract's enums, lists them.
 
 ### Event rules and recurring tasks become workflows
 
-One engine in the end, in two releases, with an expand-only schema.
-
-1. Workflows ship beside rules and tasks.
-2. A release copies each event rule into a one-step workflow with the
-   rule's id and marks the rule copied (a new nullable column). The new
-   release fires only workflows; a rolled-back release fires the rules
-   as before. The operations under `/assistant-event-rules` keep their
-   paths, ids and tag `assistant` and are served by the workflows
-   module over those workflows, so `assistant` never imports
-   `workflows`. A person's recurring task moves the same way. Follow-ups
-   an assistant set itself stay tasks.
-3. The old operations go in a later breaking minor.
-
-Observe mode is not a workflow.
+One engine in the end. In 0.7.0 each event rule and each recurring
+task is copied into a workflow with its id, and only workflows fire.
+The operations under `/assistant-event-rules` and the tasks' keep
+their paths, ids and tag and are served by the workflows module over
+those workflows, so `assistant` never imports `workflows`; they go in a
+later breaking minor (ADR 0033). The migration expands only: new rows
+and one nullable column that marks a rule as copied, so the release
+before runs on the new schema and fires the rules itself. Follow-ups an
+assistant set itself stay tasks. Observe mode is not a workflow.
 
 ### Authoring
 
 A form-based list, not a canvas: "When" (the trigger) and "Then" (the
 steps) as cards in one column. A step opens as a form built from the
-catalog's schema with design-system fields; `condition` and `repeat`
-show their steps indented under a heading. Steps move with "Move up"
+catalog's schema with design-system fields; `condition`, `parallel` and
+`repeat` show their steps indented under a heading ("Branch 2 of 3"). Steps move with "Move up"
 and "Move down" buttons, values of earlier steps come from a picker,
 and `validateWorkflow` marks problems on the field. The run view is the
 same list with each step's state. It works at 320 px and with a
@@ -321,34 +380,37 @@ Workflows**, the admins' overview.
   channel's switch, the workflows module keeps the workflow; owners see
   it in the channel's list with the same switch, run history and cost
   as their own workflows and cannot edit its steps (ADR 0038). A
-  built-in definition ships in the binary and counts against no bound.
+  built-in definition ships in the binary and counts against no limit.
+  There is no interim mechanism: upkeep ships with the `quiet` trigger.
 - A vote is a `poll` step, a named person's yes an `ask` step. Both are
   chat's interactions; the engine counts nothing itself.
 
-## Phases
+## Releases
 
-1. **Engine and channel workflows**: module, definition, versions, run
-   history, policy; triggers `schedule`, `message`, `member`,
-   `command`; steps `assistant`, `post`, `ask`, `wait`, `condition`,
-   `entry`, `remind`; the list editor. Enough for the standup, triage
-   and onboarding templates.
-2. **Outside systems and the document**: `webhook`, `form`, `poll`,
-   `record` and `quiet` triggers; `call`, `connector`, `poll`, `repeat`
-   steps; upkeep on the engine; a person's workflows.
-3. **One engine**: event rules and recurring tasks copied over;
-   workspace workflows across channels; `start`; `propose_workflow`.
+| Release | Holds |
+|---|---|
+| 0.5.0 | the engine: module, definition, versions, run history, policy and limits, autonomy; channel and workspace workflows in every place their owner reaches; triggers `schedule`, `message`, `member`, `command`; steps `assistant`, `post`, `ask`, `poll`, `wait`, `condition`, `entry`, `remind`; the list editor. With polls, the people-edited document and the standup, triage and onboarding templates |
+| 0.6.0 | triggers `quiet`, `webhook`, `form`, `poll`, `record`; steps `call`, `connector`, `repeat`, `parallel`, `start`; a person's workflows; upkeep; the incident and digest templates |
+| 0.7.0 | event rules and recurring tasks become workflows; `propose_workflow` |
 
 ## Consequences
 
-- Chat gets the asking kind `workflow`; `memory` and `integrations`
-  emit events modules can hear; `integrations` gets a webhook kind and
-  an endpoint kind for workflows.
-- A workflow enabled with an API key stops when the key ends, and every
-  key expires. Its owner resumes it in the browser.
-- An assistant in a workflow still cannot write on its own. What a
-  workflow writes is a step, so a template is longer and readable.
-- No loops over a list and no parallel branches: "for each open action
-  item" needs a `record` trigger per item or an outside system.
+- Chat gets the asking kind `workflow`, an access for a workflow's
+  account acting within its owner's rights, and a mark on messages
+  posted for a person. `memory` and `integrations` emit events modules
+  can hear; `integrations` gets a webhook kind and an endpoint kind for
+  workflows.
+- Entries and document changes a workflow writes count at once unless
+  the channel or the workflow says `propose`. A wrong one is undone by
+  a person, after the fact.
+- A workflow outlives the key that enabled it. Revoking a key no
+  longer stops what it set up; pausing or deleting the workflow does,
+  and the audit names the key that enabled each version.
+- A person's workflow posts in their name wherever they may post. The
+  mark tells readers it was automation; the limits on runs are what
+  keeps it from flooding a channel.
+- There is no loop over a list: "for each open action item" is a
+  `record` trigger per item or an outside system.
 - Answers to a workflow's form are read by its managers; the form says
   so.
 
@@ -356,8 +418,8 @@ Workflows**, the admins' overview.
 
 - **A canvas editor**: needs a drag alternative for every move, a
   reading order and reflow at phone width (WCAG 2.2: 2.5.7, 1.3.2,
-  1.4.10), and a component the design system lacks, for a list without
-  parallel branches.
+  1.4.10), and a component the design system lacks. Branches of a
+  `parallel` read well as indented groups.
 - **An outside engine (Temporal, n8n) or a second queue**: one more
   service with its own permissions, audit and backups. River and rows
   claimed with `SKIP LOCKED` already carry tasks, reminders and
@@ -366,6 +428,16 @@ Workflows**, the admins' overview.
   colleague, and every workflow would end with a person's account.
 - **A service account alone, without the owner's ceiling**: a workflow
   would keep reading a channel its creator was removed from.
+- **A workflow bound to the API key that enabled it** (ADR 0009's rule
+  for later work): every key expires, so every workflow an agent set up
+  would stop on a date nobody chose.
+- **Admission per channel, or step kinds for admins only**: a second
+  permission model beside the owner's rights, which already decide.
+- **Automation only proposes**: every entry waits for a click, and
+  people stop reading proposals. Marked, notified and undoable is the
+  safeguard; `propose` is there for the channels that want the click.
+- **Steps strictly in order**: "ask legal and finance, go on when both
+  said yes" would take two workflows and a third to join them.
 - **Let the assistant do the writing with its tools**: a model chooses
   the target; ADR 0031 refuses that where nobody waits.
 - **An expression language (CEL) or scripts in steps**: no form can
@@ -381,26 +453,3 @@ Workflows**, the admins' overview.
   and two places owners look for what costs them.
 - **Workflows in encrypted channels run by a member's browser**: runs
   only while that browser is open, and with that person's keys.
-
-## Open questions
-
-Each with the recommendation.
-
-1. **May an API key enable a workflow?** Yes, bound to the key and
-   stopped with it; only an unguarded writing `connector` or `call`
-   step needs a browser session.
-2. **Do event rules and recurring tasks become workflows?** Yes, in
-   phase 3, once the engine ran a release.
-3. **May a person's workflow post in a channel?** No. It tells only its
-   owner; a post into a channel is a channel workflow, which its owners
-   see.
-4. **Who admits a workflow into a channel its owner does not manage?**
-   In phases 1 and 2 nobody: the caller manages every place. Later that
-   channel's owner adds the workflow's account, as they add an
-   assistant.
-5. **Is a yes in an `ask` step a tool confirmation for the next
-   writing step?** Yes, when its card showed the tool and input, for
-   that call, once.
-6. **How long is run data kept?** 30 days, then only states and costs.
-7. **`call` and `connector` for channel owners?** Off by default; the
-   policy opens them per scope.
