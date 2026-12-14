@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -80,3 +81,31 @@ func TestClusterRefusesToGoBack(t *testing.T) {
 
 // forbidden is kubectl's error for a read the credential may not make.
 const forbidden = `Error from server (Forbidden): configmaps cluster-release is forbidden`
+
+// The cluster's part grants the instances' deployer what deploy.sh reads
+// in aiyori-platform, the record of cluster.sh, and nothing more: a
+// platform upgrades without an RBAC step of its own.
+func TestClusterLetsTheDeployerReadItsRecord(t *testing.T) {
+	objects := render(t, "overlays/cluster")
+	var role, binding *object
+	for i, o := range objects {
+		if o.Metadata.Name == "deployer-cluster-release" && o.Metadata.Namespace == "aiyori-platform" {
+			switch o.Kind {
+			case "Role":
+				role = &objects[i]
+			case "RoleBinding":
+				binding = &objects[i]
+			}
+		}
+	}
+	if role == nil || binding == nil {
+		t.Fatalf("overlays/cluster renders no Role and RoleBinding deployer-cluster-release in aiyori-platform")
+	}
+	want := policyRule{APIGroups: []string{""}, Resources: []string{"configmaps"}, ResourceNames: []string{"cluster-release"}, Verbs: []string{"get"}}
+	if len(role.Rules) != 1 || !reflect.DeepEqual(role.Rules[0], want) {
+		t.Errorf("Role deployer-cluster-release grants %+v, want only %+v", role.Rules, want)
+	}
+	if binding.RoleRef.Kind != "Role" || binding.RoleRef.Name != "deployer-cluster-release" || len(binding.Subjects) == 0 {
+		t.Errorf("RoleBinding deployer-cluster-release binds %+v to %+v", binding.RoleRef, binding.Subjects)
+	}
+}

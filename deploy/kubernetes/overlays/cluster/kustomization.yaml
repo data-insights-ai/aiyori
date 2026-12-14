@@ -1,15 +1,25 @@
 # The cluster's part of a shared platform (ADR 0034), which
 # deploy/kubernetes/cluster.sh applies before any instance's deploy:
-# OpenSandbox's CRDs, the admission policies and the floor of every
-# sandbox namespace, here on gVisor (deploy/OPERATIONS.md, Many instances
-# on one platform). The platform's repository copies it; values marked
+# OpenSandbox's CRDs, the admission policies, the floor of every sandbox
+# namespace, here on gVisor, and the instances' deployers' read of the
+# record cluster.sh writes (deploy/OPERATIONS.md, Many instances on one
+# platform). The platform's repository copies it; values marked
 # "example" are its own.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - ../../sandbox/cluster
+  - deployer.yaml
 patches:
   # example: the RuntimeClass of the cluster's gVisor or Kata
   - patch: |-
       - { op: replace, path: /data/runtimeClassName, value: gvisor }
     target: { kind: ConfigMap, name: sandbox-floor }
+  # example: the accounts the instances' deploy.sh runs as, one subject
+  # each (a ServiceAccount, a User or a Group of the cluster's identity)
+  - patch: |-
+      - op: replace
+        path: /subjects
+        value:
+          - { kind: ServiceAccount, name: deployer, namespace: aiyori-platform }
+    target: { kind: RoleBinding, name: deployer-cluster-release }
