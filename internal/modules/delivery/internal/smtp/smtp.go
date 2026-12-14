@@ -35,7 +35,7 @@ import (
 )
 
 // ErrNotAllowed: the recipient is not on MAIL_RECIPIENT_ALLOWLIST.
-var ErrNotAllowed = fmt.Errorf("%w: mail: the recipient is not on MAIL_RECIPIENT_ALLOWLIST", delivery.ErrConflict)
+var ErrNotAllowed = fmt.Errorf("%w: %w: mail: the recipient is not on MAIL_RECIPIENT_ALLOWLIST", delivery.ErrConflict, delivery.ErrRefused)
 
 // Mode is how TLS starts.
 type Mode string
@@ -125,7 +125,10 @@ func (m *Mailer) Send(ctx context.Context, msg delivery.Mail) error {
 	}
 	err = m.send(ctx, to.Address, body)
 	result := "sent"
-	if err != nil {
+	switch {
+	case errors.Is(err, delivery.ErrRefused):
+		result = "refused"
+	case err != nil:
 		result = "failed"
 	}
 	m.sends.WithLabelValues(result).Inc()
@@ -147,14 +150,29 @@ func (m *Mailer) send(ctx context.Context, to string, body []byte) error {
 	return c.Quit()
 }
 
-// Sends counts the mails handed to the SMTP server, by result: sent, or
-// failed (no connection, TLS, a refusal); deploy/compose/prometheus's
-// rules alert on failures that last (MailFailing).
+// Sends counts the mails handed to the SMTP server, by result: sent;
+// refused, the server answered 5xx for the recipient (a wrong address,
+// not the server's fault); or failed, the server took no mail (no
+// connection, TLS, authentication, a temporary refusal).
+// deploy/compose/prometheus's rules alert on failures that last
+// (MailFailing). Every result starts at 0, so the rate of each exists
+// before the first mail.
 func Sends() *prometheus.CounterVec {
-	return promutil.MustRegisterOrGet(prometheus.DefaultRegisterer, prometheus.NewCounterVec(prometheus.CounterOpts{
+	sends := promutil.MustRegisterOrGet(prometheus.DefaultRegisterer, prometheus.NewCounterVec(prometheus.CounterOpts{
 		Name: "aiyori_mail_sends_total",
-		Help: "Mails handed to the SMTP server, by result: sent or failed.",
+		Help: "Mails handed to the SMTP server, by result: sent, refused (5xx for the recipient) or failed.",
 	}, []string{"result"}))
+	for _, result := range []string{"sent", "refused", "failed"} {
+		sends.WithLabelValues(result)
+	}
+	return sends
+}
+
+// refused is a permanent answer to RCPT TO (5xx): the address, not the
+// server, is the problem.
+func refused(err error) bool {
+	var answer *textproto.Error
+	return errors.As(err, &answer) && answer.Code >= 500 && answer.Code < 600
 }
 
 // connect opens the connection and has TLS up before it returns.
@@ -199,6 +217,9 @@ func (m *Mailer) deliver(c *smtp.Client, to string, body []byte) error {
 		return fmt.Errorf("smtp: MAIL FROM: %w", err)
 	}
 	if err := c.Rcpt(to); err != nil {
+		if refused(err) {
+			return fmt.Errorf("%w: smtp: RCPT TO: %w", delivery.ErrRefused, err)
+		}
 		return fmt.Errorf("smtp: RCPT TO: %w", err)
 	}
 	w, err := c.Data()

@@ -924,12 +924,16 @@ TLS: Resend, for example, also listens on 2465 (implicit) and 2587
 **What is sent and how.** Every mail goes as plain text and HTML in the
 workspace's look: its name and logo (the logo inline, no remote image,
 no tracking), the design system's colours, light and dark. Mail goes in
-the background, never inside a request: an invitation's or a recovery's
-link and a digest's confirmation from a job that tries 5 times over
-about a quarter of an hour, the account notices likewise, the digests
-on their round. An invitation whose mail finally failed shows "Mail not
-delivered" under People → Pending invitations, where an admin sends it
-again; the audit log has `account_mail.failed` for it.
+the background, never inside a request. Each invitation's or recovery's
+mail has its own schedule: it goes at once, and after a failed attempt
+again 1, 2, 4 and 8 minutes later at most, 5 attempts in all; an
+address the server refuses (5xx) or that expired meanwhile is not tried
+again. The digest's confirmation and the account notices go from jobs
+that try 5 times, the digests on their round. An invitation whose mail
+failed shows "Mail not delivered" under People → Pending invitations,
+where an admin sends it again with a new link (the old one stops
+working); the audit log has `account_mail.failed` with the reason
+(`send_failed`, `refused`, `expired`, `no_mail_server`).
 
 **The sender.** Mail comes from `SMTP_FROM`'s address. Without a name
 in it (`noreply@example.com`), the workspace's name is the sender's
@@ -1489,17 +1493,28 @@ cause (the update dialog); otherwise it is a bug of the web app. Many
 
 #### Mail failing
 
-`MailFailing` (`ticket`): for 30 minutes sends to the SMTP server failed
-and none went (`aiyori_mail_sends_total`, results `sent` and `failed`),
-for 15 minutes. Invitations, recoveries, notices and digests do not
-arrive; Alertmanager's own mail, through the same server, may not
-either, so look at the alerts after a change of the mail settings. Find
-the cause with `$COMPOSE logs --since 1h api | grep -i mail`:
-`dial tcp …: i/o timeout` is a blocked port (see "Web push and the
-email digest": use 587 or the provider's other port), `auth` a wrong
-`SMTP_USERNAME` or password, `x509` a certificate the server presents
-for another name. Fix `.env`, recreate the api, then send the failed
-invitations again under People → Pending invitations.
+`MailFailing` (`ticket`): for 10 minutes on end, more than half of the
+mails of the last 30 minutes failed, at least 3 of them
+(`aiyori_mail_sends_total`, result `failed` against `sent`). It fires
+about 10 minutes after the failures start, and clears once half of the
+mails of the last 30 minutes go. A recipient the server refuses (5xx,
+result `refused`) is a wrong address, not a failing server, and counts
+for neither side. While it fires, invitations, recoveries, notices and
+digests do not arrive; Alertmanager's own mail may go through the same
+server, so look at the alerts after you change the mail settings.
+
+Find the cause with `$COMPOSE logs --since 1h api | grep -i mail`:
+
+- `dial tcp …: i/o timeout`: the port is blocked (see "Web push and the
+  email digest": use 587 or the provider's other port).
+- `smtp: auth`: `SMTP_USERNAME` or `SMTP_PASSWORD` is wrong.
+- `x509`: the server presents a certificate for another name than
+  `SMTP_HOST`.
+
+Fix `.env` and recreate the api. Invitations still
+within their 5 attempts go by themselves; those whose mail failed show
+"Mail not delivered" under People → Pending invitations, where an admin
+sends each again.
 
 ### Traces
 

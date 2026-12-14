@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
@@ -35,7 +36,7 @@ type Workspace interface {
 
 // Logos is the workspace's logo for a mail (identity's pictures).
 type Logos interface {
-	MailLogo(ctx context.Context) ([]byte, error)
+	MailLogo(ctx context.Context, version time.Time) ([]byte, error)
 }
 
 // Brand implements delivery.Directory: the workspace's name and its logo
@@ -48,7 +49,7 @@ func (d Directory) Brand(ctx context.Context) (delivery.Brand, error) {
 	if w.LogoUpdatedAt == nil {
 		return delivery.Brand{Name: w.Name}, nil
 	}
-	logo, err := d.Logos.MailLogo(ctx)
+	logo, err := d.Logos.MailLogo(ctx, *w.LogoUpdatedAt)
 	if errors.Is(err, identity.ErrNotFound) { // removed since the settings were read
 		return delivery.Brand{Name: w.Name}, nil
 	}

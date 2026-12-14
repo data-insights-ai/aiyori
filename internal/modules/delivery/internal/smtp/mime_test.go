@@ -15,10 +15,12 @@ import (
 	"net/mail"
 	"net/textproto"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus"
 	dto "github.com/prometheus/client_model/go"
 
 	"github.com/data-insights-ai/aiyori/internal/modules/delivery"
@@ -190,10 +192,13 @@ func base64Reader(raw []byte) io.Reader {
 }
 
 // failures is the count of failed sends.
-func failures(t *testing.T) float64 {
+func failures(t *testing.T) float64 { t.Helper(); return sends(t, "failed") }
+
+// sends is the count of sends with result.
+func sends(t *testing.T, result string) float64 {
 	t.Helper()
 	var m dto.Metric
-	if err := smtp.Sends().WithLabelValues("failed").Write(&m); err != nil {
+	if err := smtp.Sends().WithLabelValues(result).Write(&m); err != nil {
 		t.Fatal(err)
 	}
 	return m.GetCounter().GetValue()
@@ -206,12 +211,54 @@ func TestFailingMailAlerts(t *testing.T) {
 		t.Fatal(err)
 	}
 	desc := smtp.Sends().WithLabelValues("failed").Desc().String()
-	for _, want := range []string{"alert: MailFailing", `aiyori_mail_sends_total{result="failed"}`, `aiyori_mail_sends_total{result="sent"}`} {
+	for _, want := range []string{"alert: MailFailing", `aiyori_mail_sends_total{result="failed"}`, `aiyori_mail_sends_total{result=~"sent|failed"}`} {
 		if !strings.Contains(string(rules), want) {
 			t.Errorf("the rules lack %s", want)
 		}
 	}
 	if !strings.Contains(desc, `"aiyori_mail_sends_total"`) {
 		t.Errorf("counter %s", desc)
+	}
+}
+
+// Every result is there before the first mail, so the alert's rates
+// exist; a gathered registry lists all three.
+func TestEveryResultStartsAtZero(t *testing.T) {
+	smtp.Sends()
+	families, err := prometheus.DefaultGatherer.Gather()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var results []string
+	for _, f := range families {
+		if f.GetName() != "aiyori_mail_sends_total" {
+			continue
+		}
+		for _, m := range f.GetMetric() {
+			for _, l := range m.GetLabel() {
+				results = append(results, l.GetValue())
+			}
+		}
+	}
+	slices.Sort(results)
+	if !slices.Equal(results, []string{"failed", "refused", "sent"}) {
+		t.Errorf("results %v, want failed, refused and sent", results)
+	}
+}
+
+// A 5xx for the recipient is the address's fault: it is refused (not
+// tried again, not counted as the server failing); a 4xx is the server's
+// and fails.
+func TestARefusedRecipientIsNotAFailingServer(t *testing.T) {
+	s, roots := newServer(t, false, false)
+	m := mailer(t, s, smtp.Implicit, roots)
+	refused, failed := sends(t, "refused"), failures(t)
+	err := m.Send(t.Context(), delivery.Mail{To: "nobody@example.org", Subject: "s", Text: "t"})
+	if !errors.Is(err, delivery.ErrRefused) || sends(t, "refused") != refused+1 || failures(t) != failed {
+		t.Errorf("550: %v, refused %v, failed %v", err, sends(t, "refused")-refused, failures(t)-failed)
+	}
+	err = m.Send(t.Context(), delivery.Mail{To: "busy@example.org", Subject: "s", Text: "t"})
+	if err == nil || errors.Is(err, delivery.ErrRefused) || failures(t) != failed+1 {
+		t.Errorf("451: %v, failed %v", err, failures(t)-failed)
 	}
 }

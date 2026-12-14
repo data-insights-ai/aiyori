@@ -37,7 +37,7 @@ Está invitado a Aiyori en chat.example.
 Abra este enlace para crear su cuenta con una llave de acceso:
 https://chat.example/join#token
 
-El enlace funciona una vez, hasta las 2026-12-09 10:00 UTC. Si no lo esperaba, ignore este correo.
+El enlace funciona una vez, hasta el 2026-12-09 10:00 UTC. Si no lo esperaba, ignore este correo.
 
 -- 
 Recibe este correo porque alguien en Aiyori ha invitado a esta dirección.
@@ -82,7 +82,7 @@ Está invitado a Data Insights en chat.example.
 Abra este enlace para crear su cuenta con una llave de acceso:
 https://chat.example/join#token
 
-El enlace funciona una vez, hasta las 2026-12-09 10:00 UTC. Si no lo esperaba, ignore este correo.
+El enlace funciona una vez, hasta el 2026-12-09 10:00 UTC. Si no lo esperaba, ignore este correo.
 
 -- 
 Recibe este correo porque alguien en Data Insights ha invitado a esta dirección.
