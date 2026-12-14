@@ -91,6 +91,7 @@ const adrs: [string, string][] = [
   ['0037-workflows', '0037 Workflows across channels'],
   ['0037-channel-document-and-polls', '0037 Channel document and polls'],
   ['0038-channel-document-and-polls', '0038 Channel document and polls'],
+  ['0038-channel-document-and-polls', '0038 Documents, the channel document and polls'],
 ];
 
 /** The English sidebar of the pages for operators, agent developers and
