@@ -74,7 +74,7 @@ read the same catalog.
 | `command` | a person starts it: a slash command the workflow registers, the web app's button or `startWorkflowRun`, with a form for its inputs | `Provides.SlashCommands`, the API |
 | `webhook` | an incoming webhook of kind `workflow` | `integrations` emits `webhook.received`; it keeps the body |
 | `poll` | a poll in a place closed | `poll.closed` (ADR 0038) |
-| `record` | an entry of the record was written, changed, confirmed or done, or is overdue by N minutes; or a document of the place changed | `memory` emits `channel-entries.changed`, `documents` emits `document.changed` (ADR 0038); the round |
+| `record` | an entry of the record was written, changed, confirmed or done, or is overdue by N minutes; or a document of the place got an update | `memory` emits `channel-entries.changed`, `documents` emits `document.changed` (ADR 0038); the round |
 
 **Steps**
 
@@ -85,7 +85,7 @@ read the same catalog.
 | `poll` | "ask the channel": a `post` with a poll that waits for `poll.closed` | options, counts, winner or tie |
 | `post` | posts a message in a place, a thread of the run, or to a person the trigger names; it may carry buttons, a form or a poll and goes on without waiting | the message |
 | `entry` | writes an entry of the record or a change of one (`memory`), in effect or as a proposal by the autonomy that applies | the entry, or the proposal and, if the step waits, accepted or rejected |
-| `document` | creates a document in a place, or edits one: inserts, replaces or removes a block with `documents`' own operations (`applyDocumentOperations`), in effect or as a suggestion by the autonomy that applies | the document, its message and position |
+| `document` | creates a document in a place, or edits one through `documents`' `editDocument`, which names blocks and Markdown and has the server write the document update (clients send theirs with `sendDocumentUpdates`), in effect or as a suggestion by the autonomy that applies | the document, its message and position |
 | `remind` | sets a reminder for a person the trigger or an entry names | |
 | `connector` | calls one tool of a connector with fixed arguments | the tool's result |
 | `call` | sends a signed request to an endpoint registered in `integrations` | status and JSON answer |
