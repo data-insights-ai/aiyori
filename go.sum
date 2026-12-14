@@ -65,8 +65,8 @@ github.com/bds421/rho-kit/auth/oauth2/redis/v2 v2.96.0 h1:7XUX6uMBI1jKDvHcuOK/gt
 github.com/bds421/rho-kit/auth/oauth2/redis/v2 v2.96.0/go.mod h1:MeVZLG+Xw350nWV61Fsrqt4TfUWsL00/YjlEqGn/3s0=
 github.com/bds421/rho-kit/auth/oauth2/server/v2 v2.96.0 h1:URWA4Ipy8UNBEKFoXxFopR/znHNxlw6y9Zr/mhVVm6Y=
 github.com/bds421/rho-kit/auth/oauth2/server/v2 v2.96.0/go.mod h1:34sLE4Vfy/jMP1z3VkyleH3sWjQcI+0afKru0cBRiZc=
-github.com/bds421/rho-kit/auth/oauth2/v2 v2.96.0 h1:tO7yr5gVGnyD/js9Fkz/yWHXGanEElRdhPB58h+6fro=
-github.com/bds421/rho-kit/auth/oauth2/v2 v2.96.0/go.mod h1:yEoqtkhsJEJ/ForQmk9l6NKhwU7JUeyPp0E8dhGPexk=
+github.com/bds421/rho-kit/auth/oauth2/v2 v2.96.1-0.20261214234208-e1d77ae1cc00 h1:oXnNyax30MzP6YQ7EU3xpOvHA83j740JIdXbqa+rRC4=
+github.com/bds421/rho-kit/auth/oauth2/v2 v2.96.1-0.20261214234208-e1d77ae1cc00/go.mod h1:yEoqtkhsJEJ/ForQmk9l6NKhwU7JUeyPp0E8dhGPexk=
 github.com/bds421/rho-kit/auth/saml/v2 v2.96.0 h1:NBs9olJySwCz/0msYSbhvYt4+mGNaGgyeUusiVTdNmk=
 github.com/bds421/rho-kit/auth/saml/v2 v2.96.0/go.mod h1:rldHP22sTztKNEFlz+5viCR8xDbakh3uQ/RLMy0DP7Y=
 github.com/bds421/rho-kit/core/v2 v2.96.0 h1:HwqzhT4K4Vx5ZPb0eZeREA3z2nOfHEltLK+Sgbuxc9U=

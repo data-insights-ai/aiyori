@@ -279,11 +279,13 @@ func TestARefusedLogoutMayComeAgain(t *testing.T) {
 
 // A token signed with a key the provider did not have at the last fetch,
 // which was moments ago, asks the provider to retry: after a key rotation
-// it is heard once the keys may be fetched again.
+// it is heard once the keys may be fetched again. The clock stands still,
+// so the last fetch stays moments ago however slow the machine is.
 func TestALogoutWithAnUnfetchedKeyIsRetried(t *testing.T) {
 	iss := oauth2test.NewIssuer(t, "aiyori", "s3cret")
 	rotated := oauth2test.NewIssuer(t, "aiyori", "s3cret")
-	flow, err := oidc.New(kitoauth.NewMemoryStateStore(), iss.Client())
+	now := time.Now()
+	flow, err := oidc.New(kitoauth.NewMemoryStateStore(), iss.Client(), kitoauth.WithFlowClock(func() time.Time { return now }))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -293,7 +295,7 @@ func TestALogoutWithAnUnfetchedKeyIsRetried(t *testing.T) {
 	}
 	err = flow.VerifyLogout(t.Context(), client, rotated.LogoutToken(t, map[string]any{"sub": "abc", "iss": iss.URL()}), admitAll)
 	busy, ok := errors.AsType[*identity.LogoutKeysBusyError](err)
-	if !ok || busy.RetryAfter <= 0 || busy.RetryAfter > time.Minute {
+	if !ok || busy.RetryAfter != time.Minute {
 		t.Fatalf("a token with an unfetched key: %v", err)
 	}
 }
