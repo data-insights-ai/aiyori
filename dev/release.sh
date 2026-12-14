@@ -148,12 +148,12 @@ notes() {
 	if [ -n "${FRESH:-}" ]; then
 		rm -f "$passes"
 	elif [ -f "$passes" ]; then
-		awk -v k="$key" '$3 == k' "$passes" >"$passes.new" && mv "$passes.new" "$passes"
+		awk -v k="$key" 'index($3, k) == 1' "$passes" >"$passes.new" && mv "$passes.new" "$passes"
 	fi
 	for step in $reusable; do
 		if at=$(passed "$step"); then reused="$reused${reused:+, }$step at $at"; fi
 	done
-	[ -z "$reused" ] || echo "release: reused for $(git rev-parse HEAD): $reused (FRESH=1 runs them again)"
+	[ -z "$reused" ] || echo "release: reused for ${key%%:*}: $reused (FRESH=1 runs them again)"
 	make check-generated lint
 	if ! passed unit >/dev/null; then
 		make test COVER="$logs/coverage-unit.out"
@@ -176,8 +176,10 @@ notes() {
 		fi
 	fi
 	if [ -n "$integration" ]; then
-		if wait "$integration"; then pass integration; else failed="${failed:+$failed, }integration ($logs/integration.log)"; fi
+		local integrated=0
+		wait "$integration" || integrated=$?
 		make --no-print-directory test-services-down >/dev/null 2>&1 || true
+		if [ "$integrated" = 0 ]; then pass integration; else failed="${failed:+$failed, }integration ($logs/integration.log)"; fi
 	fi
 	if [ -n "$e2e" ]; then
 		if wait "$e2e"; then
@@ -194,53 +196,93 @@ notes() {
 	for step in $reusable; do
 		passed "$step" >/dev/null || { echo "release: $step has no pass for this commit in $passes" >&2; exit 1; }
 	done
+	still_gating
 	coverage "$logs"
-	git rev-parse HEAD >"$logs/gated-$version"
+	printf '%s\n' "${key%%:*}" >"$logs/gated-$version"
 	make changelog VERSION="$version"
 	echo "release: edit the $version section of CHANGELOG.md, run review-change, then dev/release.sh tag $version"
 }
 
 # The gate's steps whose result is a function of the commit and the
-# toolchain that ran them. Each pass is a line "step time key" in
-# build/release/passes, and a rerun with the same key runs only the
-# steps without one, so a failure from outside the commit (a port another
-# process held, a machine that slept) costs only that suite. The rest
-# runs each time: check-generated and lint read the vulnerability
-# databases and the release tags, the seed stack can change between
-# runs, and the changelog reads the tags. The file is a convenience of
-# the maintainer's machine, as gated-vX.Y.Z is: the release workflow
-# still takes a tag only on a commit CI passed.
+# toolchain that ran them. Each pass is a line "step time key"
+# (step_key) in build/release/passes, and a rerun with the same key
+# runs only the steps without one, so a failure from outside the commit
+# (a port another process held, a machine that slept) costs only that
+# suite. The rest runs each time: check-generated and lint read the
+# vulnerability databases and the release tags, the seed stack can
+# change between runs, and the changelog reads the tags. The file is a
+# convenience of the maintainer's machine, as gated-vX.Y.Z is: the
+# release workflow still takes a tag only on a commit CI passed.
 reusable="unit fuzz integration e2e"
 
-# gate_key: HEAD, its tree (notes requires a clean one) and the Go and
-# Node versions that ran the steps; the version to release does not
-# matter, since no step reads it.
+# gate_key: HEAD, its tree and the Go and Node versions that run the
+# steps; the version to release does not matter, since no step reads it.
+# That the working tree is HEAD's is what still_gating checks.
 gate_key() {
 	printf '%s:%s:%s:%s\n' "$(git rev-parse HEAD)" "$(git rev-parse 'HEAD^{tree}')" "$(go env GOVERSION)" "$(node --version)"
 }
 
-# passed <step> prints the time of the step's pass under key; unit and
-# integration count only with the coverage profile they wrote.
-passed() {
-	case $1 in unit | integration) [ -s "$logs/coverage-$1.out" ] || return 1 ;; esac
-	[ -f "$passes" ] && awk -v s="$1" -v k="$key" '$1 == s && $3 == k { t = $2 } END { if (t == "") exit 1; print t }' "$passes"
+# still_gating: HEAD, the toolchain and the clean working tree are still
+# those of key. A run takes an hour, and a merge or an edit in this
+# checkout meanwhile would otherwise credit the old key, or gate the new
+# HEAD, with results of the other.
+still_gating() {
+	[ "$(gate_key)" = "$key" ] && [ -z "$(git status --porcelain)" ] ||
+		{ echo "release: HEAD, the toolchain or the working tree changed during the gate; run it again" >&2; return 1; }
 }
 
+# step_key <step>: the key a pass of step holds. The integration tests
+# run on the local aiyori-postgres:dev image, which their Compose file
+# does not build, so its ID is part of theirs; without it nothing is
+# reused or kept.
+step_key() {
+	local image
+	case $1 in
+	integration)
+		image=$(docker image inspect -f '{{.Id}}' aiyori-postgres:dev 2>/dev/null) && [ -n "$image" ] || return 1
+		printf '%s:%s\n' "$key" "$image"
+		;;
+	*) printf '%s\n' "$key" ;;
+	esac
+}
+
+# passed <step> prints the time of the step's pass under its key; unit
+# and integration count only with the coverage profile they wrote.
+passed() {
+	local k
+	case $1 in unit | integration) [ -s "$logs/coverage-$1.out" ] || return 1 ;; esac
+	k=$(step_key "$1") || return 1
+	[ -f "$passes" ] && awk -v s="$1" -v k="$k" '$1 == s && $3 == k { t = $2 } END { if (t == "") exit 1; print t }' "$passes"
+}
+
+# pass <step> records the step's pass, only while the run still gates key.
 pass() {
-	printf '%s %s %s\n' "$1" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$key" >>"$passes"
+	local k
+	still_gating || return 1
+	k=$(step_key "$1") || { echo "release: no aiyori-postgres:dev image after $1 passed; its pass is not kept" >&2; return 1; }
+	printf '%s %s %s\n' "$1" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$k" >>"$passes"
 }
 
 # e2e_ports_free: nothing listens on the ports the e2e suite serves the
 # app on (web/playwright.config.ts, which never reuses a server);
-# otherwise it names each one's holder, which Playwright does not.
+# otherwise it names each one's holder, which Playwright does not. A
+# port that takes a connection while lsof names no process (missing, or
+# another user's process it cannot see) is reported without one.
 e2e_ports_free() {
-	command -v lsof >/dev/null || return 0
-	local port pid free=0
+	local port pid named free=0
+	command -v lsof >/dev/null || echo "release: lsof is missing, so a held e2e port is reported without its process" >&2
 	for port in "${E2E_PORT:-5174}" "${E2E_PWA_PORT:-5176}" "${E2E_POLICY_PORT:-5177}"; do
-		for pid in $(lsof -nP -t -iTCP:"$port" -sTCP:LISTEN 2>/dev/null || true); do
-			echo "release: e2e needs port $port, which PID $pid holds: $(ps -o command= -p "$pid" 2>/dev/null || true)" >&2
+		named=""
+		if command -v lsof >/dev/null; then
+			for pid in $(lsof -nP -t -iTCP:"$port" -sTCP:LISTEN 2>/dev/null || true); do
+				echo "release: e2e needs port $port, which PID $pid holds: $(ps -o command= -p "$pid" 2>/dev/null || true)" >&2
+				named=1 free=1
+			done
+		fi
+		if [ -z "$named" ] && (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null; then
+			echo "release: e2e needs port $port, which a process lsof cannot name holds" >&2
 			free=1
-		done
+		fi
 	done
 	return "$free"
 }

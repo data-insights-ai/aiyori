@@ -42,9 +42,11 @@ agent never starts one on its own.
    finding is a bug: fix it with its input in `testdata/fuzz` (`fix-bug`).
    Fix a failure on `main` first. A failure from outside the commit (a
    port another process holds, which the gate names with its PID) needs
-   only the same command again: on the same commit, Go and Node it
-   reuses the passes of the unit, fuzz, integration and e2e suites
-   (`build/release/passes`) and says which; check-generated, lint (the
+   only the same command again: on the same commit, Go and Node (for
+   integration also the same `aiyori-postgres:dev` image) it reuses the
+   passes of the unit, fuzz, integration and e2e suites
+   (`build/release/passes`) and says which; a HEAD or working tree that
+   changes during the run keeps no pass and gates nothing; check-generated, lint (the
    vulnerability databases, the tags), the migrations and the notes run
    each time. `FRESH=1` runs everything.
 3. **Edit the notes** into what a person reads: group by area, merge
