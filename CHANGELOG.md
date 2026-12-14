@@ -25,10 +25,13 @@ first release they are the whole section.
   `deploy/kubernetes/cluster.sh <cluster overlay> v0.4.2` with the
   cluster administrator's credential before it deploys the instances, as
   a scripted step of its rollout (deploy/OPERATIONS.md, Many instances on
-  one platform). It applies OpenSandbox 1.3.0's CRDs; `deploy.sh` refuses
-  an instance until it ran. The instance's deployer needs `get` on the
-  ConfigMap `cluster-release` in `aiyori-platform` (deploy/OPERATIONS.md,
-  Backup and restore).
+  one platform). It applies OpenSandbox 1.3.0's CRDs and the Role and
+  RoleBinding `deployer-cluster-release`, with which the instances'
+  deployers read its record; `deploy.sh` refuses an instance until it
+  ran. The cluster overlay is the platform's copy of
+  `deploy/kubernetes/overlays/cluster`, new in this release, with its
+  RuntimeClass and its deployers' accounts as the RoleBinding's subjects
+  (the example's two patches); no Role is added by hand.
 
 ### Changed
 

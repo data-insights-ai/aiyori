@@ -2064,8 +2064,8 @@ never in `aiyori-platform` or a sandbox namespace, where exec would
 reach the administrator's Jobs or the scripts' pods. `deploy.sh` checks
 both verbs before it changes anything. On a shared platform it also
 reads the cluster's record, `get` on the ConfigMap `cluster-release` in
-`aiyori-platform` alone ("Many instances on one platform"); a credential
-without it is refused with kubectl's error. With the deployer's account
+`aiyori-platform` alone, which the cluster's part grants ("Many instances
+on one platform"). With the deployer's account
 (here the ServiceAccount `deployer` of `aiyori-platform`):
 
 ```yaml
@@ -2079,19 +2079,6 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata: { name: deployer-restore, namespace: aiyori-<instance> }
 roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: deployer-restore }
-subjects:
-  - { kind: ServiceAccount, name: deployer, namespace: aiyori-platform }
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: Role
-metadata: { name: deployer-cluster-release, namespace: aiyori-platform }
-rules:
-  - { apiGroups: [""], resources: [configmaps], resourceNames: [cluster-release], verbs: [get] }
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata: { name: deployer-cluster-release, namespace: aiyori-platform }
-roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: deployer-cluster-release }
 subjects:
   - { kind: ServiceAccount, name: deployer, namespace: aiyori-platform }
 ```
@@ -2269,10 +2256,14 @@ database on the shared PostgreSQL cluster.
    apply to every namespace labeled `aiyori.io/sandboxes`, each reading
    the `sandbox-policy` ConfigMap of its namespace and the cluster's
    floor `sandbox-floor` in `aiyori-platform`, whose `runtimeClassName`
-   names the cluster's gVisor or Kata. The platform's repository keeps a
-   copy of `deploy/kubernetes/overlays/cluster` with that name. No
-   instance's RBAC covers `aiyori-platform` or an instance's sandbox
-   namespaces;
+   names the cluster's gVisor or Kata, and the Role and RoleBinding
+   `deployer-cluster-release`, with which the instances' deployers `get`
+   the ConfigMap `cluster-release` in `aiyori-platform` and nothing else
+   there. The platform's repository keeps a copy of
+   `deploy/kubernetes/overlays/cluster` with that name and its deployers'
+   accounts as the RoleBinding's subjects (the example's second patch,
+   one subject per account). No instance's RBAC covers `aiyori-platform`
+   or an instance's sandbox namespaces beyond that read;
 3. on the PostgreSQL cluster (17 or later, pgvector installed, TLS 1.3),
    which serves the platform alone, never a single-instance install
    ("The platform's own cluster", below): an administrator login with
@@ -2561,7 +2552,7 @@ administrator, rotate those passwords and audit those instances.
 | `patches`, `sandbox/` | the API server's address, as "The production overlay" |
 | the store | a `SecretStore` named `aiyori` in the namespace that reads and writes only this instance's keys; `aiyori/storage_s3_secret_access_key`. Never the administrator's credential |
 | `platform/` | this instance's Jobs `provision` and `reset` in `aiyori-platform`, named after it; their images as the instance's |
-| its deployer | `get` on the ConfigMap `cluster-release` in `aiyori-platform` ("Backup and restore", the deployer's Roles) |
+| its deployer | a subject of the RoleBinding `deployer-cluster-release` in the platform's `overlays/cluster` (step 2 above) |
 
 **A release on the platform** is two scripted steps from a checkout of
 its tag, which the platform's GitOps pipeline runs without a person:

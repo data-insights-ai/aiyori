@@ -458,9 +458,9 @@ build "$overlay/sandbox" "$sandbox"
 cluster=$(cluster_setting <"$here/upgrade.env")
 if [ "$cluster" != - ] && ! grep -q '^kind: CustomResourceDefinition$' "$sandbox"; then
 	# Only a missing record means cluster.sh has not run; a read that fails
-	# (Forbidden: the deployer's Role, OPERATIONS) says so with kubectl's error.
+	# (Forbidden: the platform's overlays/cluster lacks this deployer) says so with kubectl's error.
 	at=$($kubectl -n aiyori-platform get configmap cluster-release --ignore-not-found -o 'jsonpath={.data.version}') || {
-		echo "deploy.sh: refused, the ConfigMap cluster-release of aiyori-platform cannot be read (above): this credential needs get on it (deploy/OPERATIONS.md, Backup and restore)" >&2
+		echo "deploy.sh: refused, the ConfigMap cluster-release of aiyori-platform cannot be read (above): this credential needs get on it, which the platform's overlays/cluster grants its deployers (deploy/OPERATIONS.md, Many instances on one platform)" >&2
 		exit 1
 	}
 	if ! is_version "$at" || older "$at" "$cluster"; then
