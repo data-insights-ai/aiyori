@@ -36,6 +36,9 @@ type Ports struct {
 	// Demo refuses icap on a demo instance (DEMO_MODE): a visitor's files
 	// stay on the server.
 	Demo bool
+	// Timeout is SCANNING_TIMEOUT: how long one file's try may take, its
+	// read from storage included (files.ScanPolicy.Timeout).
+	Timeout time.Duration
 	// Now is the clock; nil is time.Now.
 	Now func() time.Time
 }
@@ -223,7 +226,7 @@ func (s *Service) ScanPolicy(ctx context.Context) (files.ScanPolicy, error) {
 	if c.Mode != ModeICAP || s.p.Demo {
 		return files.ScanPolicy{}, nil
 	}
-	policy := files.ScanPolicy{On: true, MaxSize: c.MaxSize, RefuseLarger: c.OverLimit == OverLimitRefuse}
+	policy := files.ScanPolicy{On: true, MaxSize: c.MaxSize, RefuseLarger: c.OverLimit == OverLimitRefuse, Timeout: s.p.Timeout}
 	if c.Unreachable == UnreachableRelease {
 		policy.ReleaseAfter = c.ReleaseAfter
 	}

@@ -149,6 +149,11 @@ func (s *Service) Thumbnail(ctx context.Context, id uuid.UUID) (chat.Attachment,
 	if err != nil {
 		return chat.Attachment{}, nil, err
 	}
+	// A thumbnail is made once the scanner found the image clean, but it
+	// is served by the file's state, as the file is (finishScan).
+	if err := downloadable(att); err != nil {
+		return chat.Attachment{}, nil, err
+	}
 	if !att.HasThumbnail() {
 		return chat.Attachment{}, nil, fmt.Errorf("%w: the file has no thumbnail", chat.ErrNotFound)
 	}

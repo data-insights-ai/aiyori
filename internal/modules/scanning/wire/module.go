@@ -58,8 +58,9 @@ func build(core module.Core, store scanning.Store, timeout time.Duration) (modul
 	}
 	service := scanning.NewService(scanning.Ports{
 		Store: store, Scanner: icap.New(core.Egress.Scanner(), timeout), Audit: core.Audit, Logger: core.Logger,
-		On:   func() bool { return core.On(Name) },
-		Demo: core.Identity != nil && core.Identity.Demo(),
+		On:      func() bool { return core.On(Name) },
+		Demo:    core.Identity != nil && core.Identity.Demo(),
+		Timeout: timeout,
 	})
 	return module.Provides{
 		API:      api.ScanningPart{ScanningOperations: httpapi.NewHandlers(service)},

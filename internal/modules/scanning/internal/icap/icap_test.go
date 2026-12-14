@@ -119,8 +119,8 @@ func TestA204IsCleanAndTheFileGoesWhole(t *testing.T) {
 }
 
 // Each vendor's way of naming what it found, and a block page in the
-// file's place, is a verdict of infected; a response handed back
-// unchanged is clean.
+// file's place, is a verdict of infected; the file handed back byte for
+// byte is clean.
 func TestTheVerdictOfA200(t *testing.T) {
 	blockPage := "HTTP/1.1 403 Forbidden\r\nContent-Type: text/html\r\n\r\n"
 	echoed := "HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\n"
@@ -150,13 +150,21 @@ func TestTheVerdictOfA200(t *testing.T) {
 }
 
 // What is no verdict is an error, so the file waits and is tried again.
+// A 200 that hands back a 2xx with another body than the file (cleaned,
+// cut, or none) says the scanner changed it without naming a threat.
 func TestNoVerdictIsAnError(t *testing.T) {
+	echoed := "HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\n"
+	changed := "ICAP/1.0 200 OK\r\nEncapsulated: res-hdr=0, res-body=" + strconv.Itoa(len(echoed)) + "\r\n\r\n" + echoed
 	for name, answer := range map[string]string{
-		"a server error":             "ICAP/1.0 500 Server Error\r\n\r\n",
-		"a service unknown":          "ICAP/1.0 404 ICAP Service not found\r\n\r\n",
-		"no ICAP":                    "HTTP/1.1 200 OK\r\n\r\n",
-		"a 200 without its response": "ICAP/1.0 200 OK\r\nEncapsulated: null-body=0\r\n\r\n",
-		"nothing":                    "",
+		"a 2xx with another body":     changed + "3\r\nabd\r\n0\r\n\r\n",
+		"a 2xx with the body cut":     changed + "2\r\nab\r\n0\r\n\r\n",
+		"a 2xx with no body":          "ICAP/1.0 200 OK\r\nEncapsulated: res-hdr=0, null-body=" + strconv.Itoa(len(echoed)) + "\r\n\r\n" + echoed,
+		"a 2xx whose body never ends": changed + "3\r\nabc\r\n",
+		"a server error":              "ICAP/1.0 500 Server Error\r\n\r\n",
+		"a service unknown":           "ICAP/1.0 404 ICAP Service not found\r\n\r\n",
+		"no ICAP":                     "HTTP/1.1 200 OK\r\n\r\n",
+		"a 200 without its response":  "ICAP/1.0 200 OK\r\nEncapsulated: null-body=0\r\n\r\n",
+		"nothing":                     "",
 	} {
 		t.Run(name, func(t *testing.T) {
 			addr := scanner(t, answer, make(chan request, 1), nil)

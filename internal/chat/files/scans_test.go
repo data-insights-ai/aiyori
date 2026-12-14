@@ -3,6 +3,7 @@
 package files_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
@@ -11,6 +12,8 @@ import (
 	"testing"
 	"time"
 	"uuid"
+
+	"github.com/bds421/rho-kit/infra/v2/storage"
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat"
@@ -26,6 +29,8 @@ type scanner struct {
 	verdict files.Verdict
 	err     error
 	got     []string
+	// during runs inside Scan, as the scanner works on the file.
+	during func()
 }
 
 func (s *scanner) ScanPolicy(context.Context) (files.ScanPolicy, error) {
@@ -35,6 +40,9 @@ func (s *scanner) ScanPolicy(context.Context) (files.ScanPolicy, error) {
 }
 
 func (s *scanner) Scan(_ context.Context, f files.ScanFile) (files.Verdict, error) {
+	if s.during != nil {
+		s.during()
+	}
 	body, err := io.ReadAll(f.Body)
 	if err != nil {
 		return files.Verdict{}, err
@@ -246,12 +254,88 @@ func TestTurningScanningOffReleasesWhatWaits(t *testing.T) {
 // most chat.MaxThreat characters.
 func TestAThreatIsOnePrintableLine(t *testing.T) {
 	for in, want := range map[string]string{
-		"  Win.Test.EICAR_HDB-1 ": "Win.Test.EICAR_HDB-1",
-		"a\r\nb c\x1bd":           "abcd",
-		strings.Repeat("x", 300):  strings.Repeat("x", chat.MaxThreat),
+		"  Win.Test.EICAR_HDB-1 ":          "Win.Test.EICAR_HDB-1",
+		"a\r\nb c\x1bd":                    "abcd",
+		strings.Repeat("x", 300):           strings.Repeat("x", chat.MaxThreat),
+		"Eicar\u202egnp.exe\u200b-1\ufeff": "Eicargnp.exe-1",
 	} {
 		if got := files.Threat(in); got != want {
 			t.Errorf("Threat(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+// A thumbnail is served only once its image is ready: one made for an
+// image found clean whose try then lost its lease is not.
+func TestAThumbnailWaitsForTheScan(t *testing.T) {
+	h := newHarness(t)
+	sc := scanning(h)
+	ada, _ := h.Member()
+	c := h.Channel(ada, "general", chat.KindPublic)
+	a, err := h.service.Upload(ada, c.ID, chat.Upload{Name: "wide.png", ContentType: "image/png", Body: bytes.NewReader(pngOf(t, 600, 300))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sc.during = func() {
+		// Another api takes the file over once this try's lease ran out.
+		later := h.Now.Add(time.Hour)
+		if _, ok, err := h.Store.ClaimAttachmentScan(t.Context(), later, later.Add(time.Minute)); err != nil || !ok {
+			t.Errorf("claim: %v, %v", ok, err)
+		}
+	}
+	h.drain()
+	got := h.attachment(a.ID)
+	if got.State != chat.AttachmentScanning || !got.HasThumbnail() {
+		t.Fatalf("after a lost lease %+v", got)
+	}
+	_, _, err = h.service.Thumbnail(ada, a.ID)
+	if !errors.Is(err, chat.ErrConflict) {
+		t.Errorf("a thumbnail served before the scan: %v", err)
+	}
+}
+
+// stalledBlobs hands out readers that block until they are closed, as a
+// storage read that stalls; closed says the scan closed it.
+type stalledBlobs struct {
+	chat.BlobStore
+	closed chan struct{}
+}
+
+func (b stalledBlobs) Get(context.Context, string) (io.ReadCloser, storage.ObjectMeta, error) {
+	return stalled{closed: b.closed}, storage.ObjectMeta{}, nil
+}
+
+type stalled struct{ closed chan struct{} }
+
+func (s stalled) Read([]byte) (int, error) {
+	<-s.closed
+	return 0, io.ErrClosedPipe
+}
+
+func (s stalled) Close() error {
+	close(s.closed)
+	return nil
+}
+
+// A read from storage that stalls ends with the scanner's timeout, so
+// the file is tried again later and not held up past the lease.
+func TestAStalledReadEndsWithTheTimeout(t *testing.T) {
+	h := newHarness(t)
+	ada, _ := h.Member()
+	c := h.Channel(ada, "general", chat.KindPublic)
+	blobs := stalledBlobs{BlobStore: h.Blobs, closed: make(chan struct{})}
+	h.on(blobs)
+	sc := scanning(h)
+	sc.set(func(s *scanner) { s.policy.Timeout = time.Nanosecond })
+	a := h.upload(ada, c.ID, "notes.txt", "hello")
+	h.drain()
+	got := h.attachment(a.ID)
+	if got.State != chat.AttachmentScanning || got.ScanAttempts != 1 {
+		t.Errorf("after a stalled read %+v", got)
+	}
+	select {
+	case <-blobs.closed:
+	default:
+		t.Error("the stalled read was never closed")
 	}
 }

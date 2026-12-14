@@ -36,6 +36,10 @@ type ScanPolicy struct {
 	// the scanner could not check within so long of its upload; zero holds
 	// it until the scanner has checked it.
 	ReleaseAfter time.Duration
+	// Timeout bounds one try, the read of the file from storage included,
+	// so a stalled read cannot outlive the lease (scanLease); zero is
+	// scanLease less a minute.
+	Timeout time.Duration
 }
 
 // ScanFile is one file for the scanner: its bytes and what the scanner

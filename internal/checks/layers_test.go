@@ -13,12 +13,13 @@ import (
 // providers, MCP, the sandboxes, the contract's export, the outside pages
 // a module fetches (page), web push and mail (webpush, smtp), the outside
 // services a module calls (giphy, google and googleapi, zoom, a search
-// backend: searxng, a speech-to-text service: openai), and a role that
+// backend: searxng, a speech-to-text service: openai, a malware scanner:
+// icap), and a role that
 // drives the API (a module's Command: reset, through the API client seed).
 // Every other package there is the module's domain
 // (docs/adr/0001-structure.md).
 var adapterKinds = []string{
-	"a2a", "docker", "giphy", "google", "googleapi", "httpapi", "jobs", "llm", "mcp", "openai", "opensandbox",
+	"a2a", "docker", "giphy", "google", "googleapi", "httpapi", "icap", "jobs", "llm", "mcp", "openai", "opensandbox",
 	"page", "personal", "postgres", "proxy", "queue", "redis", "reset", "runfiles", "searxng", "seed", "smtp", "webpush", "zoom",
 }
 
