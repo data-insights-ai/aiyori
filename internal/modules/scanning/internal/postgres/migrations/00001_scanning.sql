@@ -18,8 +18,9 @@ CREATE TABLE scanning.settings (
     over_limit    text NOT NULL CHECK (over_limit IN ('store', 'refuse')),
     unreachable   text NOT NULL CHECK (unreachable IN ('hold', 'release')),
     release_after integer NOT NULL CHECK (release_after BETWEEN 300 AND 604800),
+    backfill_per_minute integer NOT NULL DEFAULT 60 CHECK (backfill_per_minute BETWEEN 1 AND 600),
     updated_by    uuid NOT NULL,
     updated_at    timestamptz NOT NULL
 );
-GRANT SELECT, INSERT, UPDATE (mode, url, max_size, over_limit, unreachable, release_after, updated_by, updated_at)
+GRANT SELECT, INSERT, UPDATE (mode, url, max_size, over_limit, unreachable, release_after, backfill_per_minute, updated_by, updated_at)
     ON scanning.settings TO aiyori_app;

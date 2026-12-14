@@ -62,6 +62,11 @@ const (
 	MinReleaseAfter           = 5 * time.Minute
 	MaxReleaseAfter           = 7 * 24 * time.Hour
 	DefaultReleaseAfter       = time.Hour
+	// The files stored before scanning was on (files.ScanPolicy
+	// .BackfillPerMinute): a pace an ICAP ClamAV checks beside new uploads.
+	MinBackfillPerMinute     = 1
+	MaxBackfillPerMinute     = 600
+	DefaultBackfillPerMinute = 60
 )
 
 // The errors the service returns; the HTTP adapter maps each to a status.
@@ -92,13 +97,19 @@ type Config struct {
 	OverLimit    OverLimit
 	Unreachable  Unreachable
 	ReleaseAfter time.Duration
-	UpdatedBy    uuid.UUID
-	UpdatedAt    time.Time
+	// BackfillPerMinute is how many files stored without a scan are
+	// checked a minute at most, after the new uploads.
+	BackfillPerMinute int
+	UpdatedBy         uuid.UUID
+	UpdatedAt         time.Time
 }
 
 // Defaults is a new workspace's configuration.
 func Defaults() Config {
-	return Config{Mode: ModeOff, MaxSize: DefaultMaxSize, OverLimit: OverLimitStore, Unreachable: UnreachableHold, ReleaseAfter: DefaultReleaseAfter}
+	return Config{
+		Mode: ModeOff, MaxSize: DefaultMaxSize, OverLimit: OverLimitStore, Unreachable: UnreachableHold, ReleaseAfter: DefaultReleaseAfter,
+		BackfillPerMinute: DefaultBackfillPerMinute,
+	}
 }
 
 // Settings is Config as the caller may read it: everyone where files go
@@ -110,20 +121,37 @@ type Settings struct {
 	MaxSize   int64
 	OverLimit OverLimit
 	// Full is set for an admin, who gets the fields below.
-	Full         bool
-	URL          string
-	Unreachable  Unreachable
-	ReleaseAfter time.Duration
+	Full              bool
+	URL               string
+	Unreachable       Unreachable
+	ReleaseAfter      time.Duration
+	BackfillPerMinute int
+	// BackfillWaiting is how many stored files still wait for their first
+	// check (files.Service.BackfillWaiting).
+	BackfillWaiting int
 }
 
 // Change holds the settings to change; nil fields stay.
 type Change struct {
-	Mode         *Mode
-	URL          *string
-	MaxSize      *int64
-	OverLimit    *OverLimit
-	Unreachable  *Unreachable
-	ReleaseAfter *time.Duration
+	Mode              *Mode
+	URL               *string
+	MaxSize           *int64
+	OverLimit         *OverLimit
+	Unreachable       *Unreachable
+	ReleaseAfter      *time.Duration
+	BackfillPerMinute *int
+}
+
+// Progress is how far the check of the files stored without one has
+// come; chat's files answer it.
+type Progress interface {
+	BackfillWaiting(ctx context.Context) (int, error)
+}
+
+// People names the admins, who hear of stored files the scanner blocked;
+// identity answers it.
+type People interface {
+	AdminIDs(ctx context.Context) ([]uuid.UUID, error)
 }
 
 // Store keeps the one Config; internal/postgres implements it.

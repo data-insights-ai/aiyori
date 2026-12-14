@@ -55,6 +55,7 @@ type Store interface {
 	UploadedBytesOf(ctx context.Context, uploaderID uuid.UUID) (int64, error)
 	StoredBytes(ctx context.Context) (int64, error)
 	ScanQueue
+	BackfillQueue
 }
 
 // ScanQueue is the files waiting for the malware scanner (chat.ScanPending).
@@ -69,6 +70,21 @@ type ScanQueue interface {
 	// AttachmentScanBacklog is how many files wait and the upload time of
 	// the oldest, now when none does.
 	AttachmentScanBacklog(ctx context.Context, now time.Time) (int, time.Time, error)
+}
+
+// BackfillQueue is the files stored ready without a scan (chat.ScanNone,
+// chat.ScanUnavailable): before scanning was on, while it was off, by an
+// import or by an earlier release. They stay ready while they wait.
+type BackfillQueue interface {
+	// ClaimAttachmentBackfill leases the newest such file that is due at
+	// now until until for one try; false when none is due.
+	ClaimAttachmentBackfill(ctx context.Context, now, until time.Time) (chat.Attachment, bool, error)
+	// FinishAttachmentBackfill stores a try's outcome while its lease
+	// holds, as FinishAttachmentScan; an empty Scan keeps the file's, for
+	// one tried again at Next.
+	FinishAttachmentBackfill(ctx context.Context, f ScanFinish) (chat.Attachment, error)
+	// AttachmentBackfillWaiting is how many such files wait.
+	AttachmentBackfillWaiting(ctx context.Context) (int, error)
 }
 
 // ScanFinish is a try's outcome: the file's state and the scanner's word

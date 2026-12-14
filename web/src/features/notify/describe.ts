@@ -6,12 +6,14 @@ import type { Notification } from './queries';
 import { useNames } from '../people/directory';
 
 /** Where a notification leads: its conversation, with the thread open for
- * a reply; a skill proposal, to the proposals that wait for the person; a
- * reminder of a text, which is in none, to the reminders. */
+ * a reply; a skill proposal, to the proposals that wait for the person;
+ * stored files the malware scanner blocked, to its settings; a reminder of
+ * a text, which is in none, to the reminders. */
 export function placeOf(
   n: Pick<Notification, 'channelId' | 'threadRootId'> & { source?: Notification['source'] },
 ) {
   if (n.source === 'skillProposal') return { to: '/settings/ai/skill-proposals' as const };
+  if (n.source === 'storedFilesBlocked') return { to: '/admin/scanning' as const };
   if (n.channelId === undefined) return { to: '/reminders' as const };
   return {
     to: '/channels/$channelId' as const,
@@ -23,6 +25,7 @@ export function placeOf(
 /** Where a notification of no conversation is from. */
 function placeName(n: Notification, t: (key: string) => string) {
   if (n.source === 'skillProposal') return t('notify.skillsPlace');
+  if (n.source === 'storedFilesBlocked') return t('notify.scanningPlace');
   return t('notify.reminderText');
 }
 

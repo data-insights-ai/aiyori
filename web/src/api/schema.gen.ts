@@ -6985,7 +6985,7 @@ export interface components {
          * @enum {string}
          */
         NotificationLevel: "all" | "mentions" | "nothing";
-        /** @description What a notification is about: mention and keyword of a message; any other is named by the part of Aiyori that asks for it, so the list grows with them. A direct message or a thread reply is no notification: the inbox lists its conversation or thread (directMessages, threads). Today: reminder, a reminder that is due (subject reminder); assistant, an assistant's answer that waits for the person or failed (answer); observerPaused tells the workspace's admins that billing refused the calls of a channel's observer, which pauses observing there (ADR 0005); actionItem tells a person that a confirmed action item of a channel is theirs, and is read once it is done, handed over or removed (subject actionItem); groupJoined and groupLeft tell a person that a group linked to the channel added them or took them out, and groupUnlinked tells a channel's owner that the link they made as the group's manager went with that right (ADR 0014; subject group); skillProposal tells whoever may write a skill (its person, a channel's owners, an assistant's owner, else the admins) that an assistant (actorId) proposed a change to it or a new skill, which they accept or reject (listSkillProposals), of no conversation; it is read once the proposal is decided or its skill deleted (subject skillProposal); attachmentBlocked tells an uploader that the malware scanner blocked their file (subject attachment); webhookPaused tells the other owners of a channel that a webhook paused because its creator's account was disabled or left the channel, until one of them resumes it (resumeWebhook), which reads it for everyone it told, owner still or not (subject webhook). */
+        /** @description What a notification is about: mention and keyword of a message; any other is named by the part of Aiyori that asks for it, so the list grows with them. A direct message or a thread reply is no notification: the inbox lists its conversation or thread (directMessages, threads). Today: reminder, a reminder that is due (subject reminder); assistant, an assistant's answer that waits for the person or failed (answer); observerPaused tells the workspace's admins that billing refused the calls of a channel's observer, which pauses observing there (ADR 0005); actionItem tells a person that a confirmed action item of a channel is theirs, and is read once it is done, handed over or removed (subject actionItem); groupJoined and groupLeft tell a person that a group linked to the channel added them or took them out, and groupUnlinked tells a channel's owner that the link they made as the group's manager went with that right (ADR 0014; subject group); skillProposal tells whoever may write a skill (its person, a channel's owners, an assistant's owner, else the admins) that an assistant (actorId) proposed a change to it or a new skill, which they accept or reject (listSkillProposals), of no conversation; it is read once the proposal is decided or its skill deleted (subject skillProposal); attachmentBlocked tells an uploader that the malware scanner blocked their file (subject attachment); storedFilesBlocked tells the admins how many files stored before they were scanned the malware scanner blocked (link /admin/scanning); webhookPaused tells the other owners of a channel that a webhook paused because its creator's account was disabled or left the channel, until one of them resumes it (resumeWebhook), which reads it for everyone it told, owner still or not (subject webhook). */
         NotificationSource: string;
         /** @description What a notification is about beyond a message, by the kind its producer names (group, reminder, actionItem, skillProposal, webhook) and its id. Reading the message does not read such a notification, and deleting the message does not end it. */
         NotificationSubject: {
@@ -13292,6 +13292,10 @@ export interface components {
             unreachable?: components["schemas"]["ScanningUnreachable"];
             /** @description Admins only. With unreachable release, how long after its upload a file the scanner could not check is released. */
             releaseAfterMinutes?: number;
+            /** @description Admins only. How many files stored without a scan (before scanning was on, while it was off, by an import or during a rollback) are checked a minute at most, after the new uploads. They stay available while they wait; one with malware is blocked as a new upload is. */
+            backfillPerMinute?: number;
+            /** @description Admins only, in icap mode. How many stored files still wait for their first check; it falls as the scanner works through them. */
+            backfillWaiting?: number;
         };
         ScanningSettingsChange: {
             mode?: components["schemas"]["ScanningMode"];
@@ -13306,6 +13310,8 @@ export interface components {
             unreachable?: components["schemas"]["ScanningUnreachable"];
             /** @description 60 for a new workspace. */
             releaseAfterMinutes?: number;
+            /** @description 60 for a new workspace. */
+            backfillPerMinute?: number;
         };
         MessageProposal: {
             /** Format: uuid */

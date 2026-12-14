@@ -2454,7 +2454,8 @@
       "groupUnlinked": "Ihre Verknüpfung mit {{group}} wurde gelöst: Sie verwalten die Gruppe nicht mehr",
       "skillProposal": "{{name}} schlägt Ihnen einen Skill zur Prüfung vor",
       "webhookPaused": "Ein Webhook pausiert: Die Person, die ihn erstellt hat, hat keinen Zugang mehr. Setzen Sie ihn in den Kanaleinstellungen fort.",
-      "attachmentBlocked": "Der Malware-Scanner hat eine von Ihnen hochgeladene Datei gesperrt"
+      "attachmentBlocked": "Der Malware-Scanner hat eine von Ihnen hochgeladene Datei gesperrt",
+      "storedFilesBlocked": "Der Malware-Scanner hat Dateien gesperrt, die vor ihrer Prüfung gespeichert wurden"
     },
     "bell": {
       "toDo": "zu erledigen",
@@ -2648,7 +2649,8 @@
       "important": "Wichtig · {{title}}",
       "urgent": "Dringend · {{title}}"
     },
-    "skillsPlace": "Skills"
+    "skillsPlace": "Skills",
+    "scanningPlace": "Malware-Prüfung"
   },
   "inbox": {
     "title": "Aktivität",
@@ -4525,7 +4527,13 @@
       "releaseAfter": "Freigeben nach (Minuten)",
       "releaseAfterHint": "Von 5 Minuten bis 7 Tage nach dem Upload.",
       "save": "Malware-Prüfung speichern",
-      "invalid": "ICAP braucht eine Adresse, die mit icap:// oder icaps:// beginnt und den Dienst nennt, etwa /srv_clamav."
+      "invalid": "ICAP braucht eine Adresse, die mit icap:// oder icaps:// beginnt und den Dienst nennt, etwa /srv_clamav.",
+      "backfill": "Gespeicherte Dateien geprüft pro Minute",
+      "backfillHint": "Dateien, die vor dem Einschalten der Prüfung, während sie aus war, oder durch einen Import gespeichert wurden, werden nach neuen Uploads geprüft, höchstens so viele pro Minute (1 bis 600). Sie bleiben solange verfügbar; eine Datei mit Malware wird gesperrt.",
+      "backfillWaiting": "Noch zu prüfende gespeicherte Dateien",
+      "backfillDone": "Keine",
+      "backfillLeft_one": "{{count}} Datei",
+      "backfillLeft_other": "{{count}} Dateien"
     }
   }
 }

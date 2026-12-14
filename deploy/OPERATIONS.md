@@ -1218,7 +1218,7 @@ and keeps 35 days:
 
 | Job | What | Measures |
 |---|---|---|
-| `api`, `work` | the roles' internal port 9090 | requests, service levels, audit drops; the api also the oldest waiting job per queue, the jobs River discarded in the last hour, the oldest outbox entry, the uploads waiting for the malware scanner and the end of its own certificate and the CA's |
+| `api`, `work` | the roles' internal port 9090 | requests, service levels, audit drops; the api also the oldest waiting job per queue, the jobs River discarded in the last hour, the oldest outbox entry, the uploads and the stored files waiting for the malware scanner and the end of its own certificate and the CA's |
 | `postgres-exporter` | PostgreSQL, as the login `aiyori_monitor` (`pg_monitor`, no table) | connections, sizes, activity |
 | `redis-exporter` | Redis, as the ACL user `redis-exporter` (INFO only), on the network `redis-metrics` | memory, clients, commands |
 | `node-exporter` | the host, from inside its container; its only mount of the host is `.state/metrics`, read-only | CPU, memory, load; the file system of Docker's data root, where every volume lies; the time of the last complete `backup.sh` |
@@ -1405,8 +1405,9 @@ or a host not under **Internal hosts** (plain `icap://`), a TLS error
 (`icaps://`), a timeout (`SCANNING_TIMEOUT`, or the scanner is short of
 memory) or a status the scanner answered. The line names the file's id
 and size, never its name. Once the scanner answers, the waiting files
-are checked within a minute. To let people work meanwhile, an admin
-turns scanning off, which releases them marked as not checked
+are checked within a minute, and the stored files after them. To let
+people work meanwhile, an admin turns scanning off, which releases them
+marked as not checked; they are checked again once it is back on
 ([Scan attachments for malware](../docs/how-to/administer/scan-attachments.md)).
 
 #### Disk almost full

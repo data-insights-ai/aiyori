@@ -43,6 +43,7 @@ interface Draft {
   overLimit: ScanningOverLimit;
   unreachable: ScanningUnreachable;
   releaseAfter: string;
+  backfill: string;
 }
 
 const draftOf = (s: Settings): Draft => ({
@@ -52,6 +53,7 @@ const draftOf = (s: Settings): Draft => ({
   overLimit: s.overLimit,
   unreachable: s.unreachable ?? 'hold',
   releaseAfter: String(s.releaseAfterMinutes ?? 60),
+  backfill: String(s.backfillPerMinute ?? 60),
 });
 
 /** The change a saved form makes: the scanner's fields only for icap. */
@@ -63,6 +65,7 @@ function changeOf(d: Draft): ScanningSettingsChange {
     maxSize: Number(d.maxSize) * mb,
     overLimit: d.overLimit,
     unreachable: d.unreachable,
+    backfillPerMinute: Number(d.backfill),
     ...(d.unreachable === 'release' && { releaseAfterMinutes: Number(d.releaseAfter) }),
   };
 }
@@ -120,6 +123,16 @@ function Facts({ settings }: { settings: Settings }) {
           )}
           {settings.unreachable === 'release' && (
             <Fact label={t('scanning.admin.releaseAfter')}>{settings.releaseAfterMinutes}</Fact>
+          )}
+          {settings.backfillPerMinute !== undefined && (
+            <Fact label={t('scanning.admin.backfill')}>{settings.backfillPerMinute}</Fact>
+          )}
+          {settings.backfillWaiting !== undefined && (
+            <Fact label={t('scanning.admin.backfillWaiting')}>
+              {settings.backfillWaiting === 0
+                ? t('scanning.admin.backfillDone')
+                : t('scanning.admin.backfillLeft', { count: settings.backfillWaiting })}
+            </Fact>
           )}
         </>
       )}
@@ -190,6 +203,25 @@ function ScannerFields({
           label: t(`scanning.admin.unreachables.${u}`),
         }))}
       />
+      <LaterFields id={id} draft={draft} set={set} />
+    </>
+  );
+}
+
+/** How long a file waits for a scanner that is down before it is
+ * released, and how many stored files are checked a minute. */
+function LaterFields({
+  id,
+  draft,
+  set,
+}: {
+  id: string;
+  draft: Draft;
+  set: (patch: Partial<Draft>) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <>
       {draft.unreachable === 'release' && (
         <TextField
           id={`${id}-release`}
@@ -206,6 +238,36 @@ function ScannerFields({
           }}
         />
       )}
+      <PaceField id={id} draft={draft} set={set} />
     </>
+  );
+}
+
+/** How many stored files without a scan are checked a minute. */
+function PaceField({
+  id,
+  draft,
+  set,
+}: {
+  id: string;
+  draft: Draft;
+  set: (patch: Partial<Draft>) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <TextField
+      id={`${id}-backfill`}
+      label={t('scanning.admin.backfill')}
+      hint={t('scanning.admin.backfillHint')}
+      type="number"
+      inputMode="numeric"
+      min={1}
+      max={600}
+      required
+      value={draft.backfill}
+      onChange={(event) => {
+        set({ backfill: event.target.value });
+      }}
+    />
   );
 }

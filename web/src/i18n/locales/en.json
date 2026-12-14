@@ -2454,7 +2454,8 @@
       "groupUnlinked": "Your link of {{group}} went: you no longer manage the group",
       "skillProposal": "{{name}} proposes a skill for you to review",
       "webhookPaused": "A webhook paused: its creator lost access. Resume it in the channel settings.",
-      "attachmentBlocked": "The malware scanner blocked a file you uploaded"
+      "attachmentBlocked": "The malware scanner blocked a file you uploaded",
+      "storedFilesBlocked": "The malware scanner blocked files stored before they were checked"
     },
     "bell": {
       "toDo": "to do",
@@ -2648,7 +2649,8 @@
       "important": "Important · {{title}}",
       "urgent": "Urgent · {{title}}"
     },
-    "skillsPlace": "Skills"
+    "skillsPlace": "Skills",
+    "scanningPlace": "Malware scanning"
   },
   "inbox": {
     "title": "Activity",
@@ -4525,7 +4527,13 @@
       "releaseAfter": "Release after (minutes)",
       "releaseAfterHint": "From 5 minutes to 7 days after the upload.",
       "save": "Save malware scanning",
-      "invalid": "ICAP needs an address starting with icap:// or icaps:// and naming the service, such as /srv_clamav."
+      "invalid": "ICAP needs an address starting with icap:// or icaps:// and naming the service, such as /srv_clamav.",
+      "backfill": "Stored files checked per minute",
+      "backfillHint": "Files stored before scanning was on, while it was off or by an import are checked after new uploads, at most this many a minute (1 to 600). They stay available meanwhile; one with malware is blocked.",
+      "backfillWaiting": "Stored files still to check",
+      "backfillDone": "None",
+      "backfillLeft_one": "{{count}} file",
+      "backfillLeft_other": "{{count}} files"
     }
   }
 }

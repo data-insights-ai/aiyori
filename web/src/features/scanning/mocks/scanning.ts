@@ -18,6 +18,8 @@ const initial: Required<ScanningSettings> = {
   url: '',
   unreachable: 'hold',
   releaseAfterMinutes: 60,
+  backfillPerMinute: 60,
+  backfillWaiting: 0,
 };
 const state: { settings: Required<ScanningSettings> } = { settings: initial };
 
@@ -39,7 +41,10 @@ function hostOf(raw: string): string {
 /** The settings as the caller may read them: everyone where files go and
  * which are checked, an admin everything. */
 function asRead(): ScanningSettings {
-  if (mockAccounts()[0]?.role === 'admin') return state.settings;
+  if (mockAccounts()[0]?.role === 'admin') {
+    const { backfillWaiting, ...rest } = state.settings;
+    return rest.mode === 'icap' ? { ...rest, backfillWaiting } : rest;
+  }
   const { mode, host, maxSize, overLimit } = state.settings;
   return { mode, host, maxSize, overLimit };
 }

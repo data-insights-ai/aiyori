@@ -23,6 +23,7 @@ var filesCases = cases{
 	{"a free upload is kept, released and marked stale", staleUploads},
 	{"the purge takes deleted files in the order deleted", purgeQueue},
 	{"the scan queue leases pending files, keeps a lease and records outcomes", scanQueue},
+	{"the backfill queue leases stored files without a scan, newest first", backfillQueue},
 }
 
 // upload stores a ready upload of uploader in the channel at minute.
@@ -321,4 +322,46 @@ func scanOutcomes(t *testing.T, s Store, older, newer chat.Attachment) {
 		t.Fatal(err)
 	}
 	backlog(t, s, at(50), 0, at(50))
+}
+
+// backfillQueue: the ready files without a scan, or released unchecked,
+// newest first, each leased once; a retry keeps the file unscanned.
+func backfillQueue(t *testing.T, s Store) {
+	ctx, ada := t.Context(), uuid.NewV7()
+	c := channel(t, s, chat.KindPublic, "general", ada, 1)
+	older, newer := upload(t, s, c.ID, ada, "older.txt", "text/plain", 1, 2), upload(t, s, c.ID, ada, "newer.txt", "text/plain", 1, 3)
+	pending(t, s, c.ID, ada, 4)
+	if n, err := s.AttachmentBackfillWaiting(ctx); err != nil || n != 2 {
+		t.Errorf("waiting: %d, %v", n, err)
+	}
+	first, ok, err := s.ClaimAttachmentBackfill(ctx, at(5), at(10))
+	if err != nil || !ok || first.ID != newer.ID || first.ScanAttempts != 1 {
+		t.Fatalf("first claim: %+v, %v, %v", first, ok, err)
+	}
+	second, ok, err := s.ClaimAttachmentBackfill(ctx, at(5), at(11))
+	if err != nil || !ok || second.ID != older.ID {
+		t.Fatalf("second claim: %+v, %v, %v", second, ok, err)
+	}
+	if _, ok, err := s.ClaimAttachmentBackfill(ctx, at(5), at(12)); err != nil || ok {
+		t.Errorf("a leased file claimed again: %v, %v", ok, err)
+	}
+	stale := files.ScanFinish{ID: newer.ID, Lease: at(9), State: chat.AttachmentReady, Scan: chat.ScanClean}
+	if _, err := s.FinishAttachmentBackfill(ctx, stale); !errors.Is(err, chat.ErrNotFound) {
+		t.Errorf("finished under a lost lease: %v", err)
+	}
+	blocked := files.ScanFinish{ID: newer.ID, Lease: at(10), State: chat.AttachmentBlocked, Scan: chat.ScanInfected, Threat: "Eicar"}
+	got, err := s.FinishAttachmentBackfill(ctx, blocked)
+	if err != nil || got.State != chat.AttachmentBlocked || got.Scan != chat.ScanInfected || got.Threat != "Eicar" {
+		t.Errorf("blocked: %+v, %v", got, err)
+	}
+	got, err = s.FinishAttachmentBackfill(ctx, files.ScanFinish{ID: older.ID, Lease: at(11), State: chat.AttachmentReady, Next: new(at(30))})
+	if err != nil || got.State != chat.AttachmentReady || got.Scan != chat.ScanNone {
+		t.Errorf("tried again later: %+v, %v", got, err)
+	}
+	if _, ok, err := s.ClaimAttachmentBackfill(ctx, at(29), at(40)); err != nil || ok {
+		t.Errorf("claimed before its retry is due: %v, %v", ok, err)
+	}
+	if n, err := s.AttachmentBackfillWaiting(ctx); err != nil || n != 1 {
+		t.Errorf("waiting after: %d, %v", n, err)
+	}
 }

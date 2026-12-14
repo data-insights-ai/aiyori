@@ -15,7 +15,7 @@ message text is kept apart: `docs/adr/0006-end-to-end-encryption.md`.
 | `mentions/` | the mention tokens, whom they reach, the text helpers |
 | `notices/` | what chat asks notify to tell, in the change's transaction |
 | `postgres/` | `Store` on the schema `chat`, with `postgres/search` and `postgres/records`; migrations, queries, `gen/` |
-| `files/` | uploads, downloads, thumbnails, a channel's files, the purge, the queue of malware scans and its port `Scanner` (scanning module) |
+| `files/` | uploads, downloads, thumbnails, a channel's files, the purge, the queue of malware scans, the check of files stored without one, and its port `Scanner` (scanning module) |
 | `records/` | retention, a person's export and erasure, what legal holds keep (`held.go`) |
 | `statistics/` | the workspace statistics for admins |
 | `organizing/` | pins and saved messages |

@@ -66,3 +66,20 @@ test('people who are no admins read where files go and which are checked, not th
     me.role = 'admin';
   }
 });
+
+test('an admin sees how many stored files are still to check, and sets the pace', async () => {
+  resetScanningMock({
+    mode: 'icap',
+    url: 'icap://clamav.internal/srv_clamav',
+    backfillWaiting: 12,
+  });
+  renderAdmin();
+  const section = within(await screen.findByRole('region', { name: 'Scanning of uploads' }));
+  expect(section.getByText('12 files')).toBeInTheDocument();
+  await userEvent.click(section.getByRole('button', { name: 'Edit' }));
+  const pace = section.getByLabelText(/Stored files checked per minute/);
+  await userEvent.clear(pace);
+  await userEvent.type(pace, '20');
+  await userEvent.click(screen.getByRole('button', { name: 'Save malware scanning' }));
+  expect(await section.findByText('20')).toBeInTheDocument();
+});

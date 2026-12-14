@@ -29,6 +29,19 @@ func (q *Queries) AttachToMessage(ctx context.Context, arg AttachToMessageParams
 	return result.RowsAffected(), nil
 }
 
+const attachmentBackfillWaiting = `-- name: AttachmentBackfillWaiting :one
+SELECT count(*) FROM chat.attachments
+WHERE state = 'ready' AND (scan IS NULL OR scan = 'unavailable') AND deleted_at IS NULL
+`
+
+// How many stored files wait for their first check.
+func (q *Queries) AttachmentBackfillWaiting(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, attachmentBackfillWaiting)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const attachmentByID = `-- name: AttachmentByID :one
 SELECT id, channel_id, uploader_id, message_id, name, content_type, size, state, created_at, deleted_at, kept_until, thumb_width, thumb_height, scan, scan_due_at, scan_attempts, threat FROM chat.attachments WHERE id = $1
 `
@@ -154,6 +167,49 @@ func (q *Queries) AttachmentsOfMessages(ctx context.Context, arg AttachmentsOfMe
 		return nil, err
 	}
 	return items, nil
+}
+
+const claimAttachmentBackfill = `-- name: ClaimAttachmentBackfill :one
+UPDATE chat.attachments SET scan_due_at = $1, scan_attempts = scan_attempts + 1
+WHERE id = (
+    SELECT q.id FROM chat.attachments q
+    WHERE q.state = 'ready' AND (q.scan IS NULL OR q.scan = 'unavailable') AND q.deleted_at IS NULL
+      AND (q.scan_due_at IS NULL OR q.scan_due_at <= $2)
+    ORDER BY q.created_at DESC, q.id LIMIT 1 FOR UPDATE SKIP LOCKED)
+RETURNING id, channel_id, uploader_id, message_id, name, content_type, size, state, created_at, deleted_at, kept_until, thumb_width, thumb_height, scan, scan_due_at, scan_attempts, threat
+`
+
+type ClaimAttachmentBackfillParams struct {
+	Until *time.Time
+	Now   *time.Time
+}
+
+// The newest file stored without a scan (before scanning was on, while it
+// was off or released unchecked, by an import or an earlier release) that
+// is due, leased until until for one try. It stays ready meanwhile.
+func (q *Queries) ClaimAttachmentBackfill(ctx context.Context, arg ClaimAttachmentBackfillParams) (ChatAttachment, error) {
+	row := q.db.QueryRow(ctx, claimAttachmentBackfill, arg.Until, arg.Now)
+	var i ChatAttachment
+	err := row.Scan(
+		&i.ID,
+		&i.ChannelID,
+		&i.UploaderID,
+		&i.MessageID,
+		&i.Name,
+		&i.ContentType,
+		&i.Size,
+		&i.State,
+		&i.CreatedAt,
+		&i.DeletedAt,
+		&i.KeptUntil,
+		&i.ThumbWidth,
+		&i.ThumbHeight,
+		&i.Scan,
+		&i.ScanDueAt,
+		&i.ScanAttempts,
+		&i.Threat,
+	)
+	return i, err
 }
 
 const claimAttachmentScan = `-- name: ClaimAttachmentScan :one
@@ -476,6 +532,57 @@ func (q *Queries) FilesOfChannelNewest(ctx context.Context, arg FilesOfChannelNe
 		return nil, err
 	}
 	return items, nil
+}
+
+const finishAttachmentBackfill = `-- name: FinishAttachmentBackfill :one
+UPDATE chat.attachments SET state = $1, scan = coalesce($2, scan), threat = $3,
+    scan_due_at = $4
+WHERE id = $5 AND state = 'ready' AND (scan IS NULL OR scan = 'unavailable') AND scan_due_at = $6
+  AND deleted_at IS NULL
+RETURNING id, channel_id, uploader_id, message_id, name, content_type, size, state, created_at, deleted_at, kept_until, thumb_width, thumb_height, scan, scan_due_at, scan_attempts, threat
+`
+
+type FinishAttachmentBackfillParams struct {
+	State  string
+	Scan   *string
+	Threat *string
+	Next   *time.Time
+	ID     uuid.UUID
+	Lease  *time.Time
+}
+
+// A stored file's check, while its lease holds: its state, the scanner's
+// word (unchanged when null: tried again at next) and the threat it named.
+func (q *Queries) FinishAttachmentBackfill(ctx context.Context, arg FinishAttachmentBackfillParams) (ChatAttachment, error) {
+	row := q.db.QueryRow(ctx, finishAttachmentBackfill,
+		arg.State,
+		arg.Scan,
+		arg.Threat,
+		arg.Next,
+		arg.ID,
+		arg.Lease,
+	)
+	var i ChatAttachment
+	err := row.Scan(
+		&i.ID,
+		&i.ChannelID,
+		&i.UploaderID,
+		&i.MessageID,
+		&i.Name,
+		&i.ContentType,
+		&i.Size,
+		&i.State,
+		&i.CreatedAt,
+		&i.DeletedAt,
+		&i.KeptUntil,
+		&i.ThumbWidth,
+		&i.ThumbHeight,
+		&i.Scan,
+		&i.ScanDueAt,
+		&i.ScanAttempts,
+		&i.Threat,
+	)
+	return i, err
 }
 
 const finishAttachmentScan = `-- name: FinishAttachmentScan :one
