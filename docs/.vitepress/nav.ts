@@ -19,7 +19,7 @@ export function apiSidebar(docs: string): Item[] {
 /** The pages of the handbook, in the sidebar's order, under /how-to/use/
  * and /how-to/administer/. */
 const usePages = ['get-started', 'write', 'later', 'search', 'notifications', 'assistants', 'own-google-app', 'settings-and-privacy', 'problems'] as const;
-const administerPages = ['set-up', 'people', 'sign-on', 'provisioning', 'rules', 'integrations', 'google-workspace', 'data', 'legal-holds', 'ai'] as const;
+const administerPages = ['set-up', 'people', 'sign-on', 'provisioning', 'rules', 'integrations', 'scan-attachments', 'google-workspace', 'data', 'legal-holds', 'ai'] as const;
 
 type Titles = Record<(typeof usePages)[number] | (typeof administerPages)[number], string>;
 
@@ -47,6 +47,7 @@ const titles: Titles = {
   provisioning: 'Provisioning (SCIM)',
   rules: 'Workspace rules',
   integrations: 'Integrations',
+  'scan-attachments': 'Scan attachments for malware',
   'google-workspace': 'Google Workspace',
   data: 'Data',
   'legal-holds': 'Legal holds',

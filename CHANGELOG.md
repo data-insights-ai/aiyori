@@ -103,6 +103,18 @@ first release they are the whole section.
   (the example's two patches); no Role is added by hand. A single
   instance with its own CRDs needs no step.
 
+### Added
+
+- Admins can have every uploaded file checked for malware by a scanner
+  they run or buy that speaks ICAP, such as ClamAV behind c-icap
+  (Administration → Malware scanning, or `updateScanningSettings`). A file
+  being checked can be sent but not opened; one with malware is blocked,
+  its uploader notified and the audit log told. Larger files and the
+  behaviour while the scanner is down are the admin's choice (handbook,
+  Scan attachments for malware). `getAttachment` reads a file's state.
+  Files show a new state `blocked`; an older browser tab shows them as
+  unavailable until it reloads.
+
 ### Changed
 
 - MCP connectors no longer follow a redirect to another origin. A
