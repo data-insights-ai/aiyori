@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { Button } from '@data-insights-ai/ui';
-import { SmilePlus } from 'lucide-react';
+import { FaceSlightlySmilingPlus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { Message } from '..';
@@ -24,7 +24,7 @@ export function AddReaction({ message, onDone }: { message: Message; onDone?: ()
     <EmojiPicker
       label={t('reactions.add')}
       title={t('reactions.pickerTitle')}
-      icon={<SmilePlus aria-hidden />}
+      icon={<FaceSlightlySmilingPlus aria-hidden />}
       onPick={(emoji) => {
         const mine = message.reactions.some((r) => r.emoji === emoji && r.reacted);
         toggle.mutate({ emoji, on: !mine });

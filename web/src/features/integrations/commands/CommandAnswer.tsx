@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { Button, Notice, NoticeAction, NoticeText, NoticeTitle } from '@data-insights-ai/ui';
-import { CircleAlert, X } from 'lucide-react';
+import { CircleExclamationPoint, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { RateAnswer } from '../../assistant/feedback';
@@ -56,7 +56,7 @@ function PrivateAnswer({
           )}
         {answer.problem !== undefined && (
           <p className="msg-answer-problem">
-            <CircleAlert aria-hidden size={16} />
+            <CircleExclamationPoint aria-hidden size={16} />
             {t(
               answer.problem === 'empty'
                 ? 'chat.composer.nothingToRead'

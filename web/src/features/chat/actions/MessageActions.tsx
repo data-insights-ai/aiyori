@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { Button } from '@data-insights-ai/ui';
-import { MessageSquareText, MoreHorizontal } from 'lucide-react';
+import { MessageSquareText, Ellipsis } from 'lucide-react';
 import { type ReactNode, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -147,7 +147,7 @@ function SheetButton({ onOpen }: { onOpen: () => void }) {
       aria-haspopup="dialog"
       onClick={onOpen}
     >
-      <MoreHorizontal aria-hidden />
+      <Ellipsis aria-hidden />
     </Button>
   );
 }

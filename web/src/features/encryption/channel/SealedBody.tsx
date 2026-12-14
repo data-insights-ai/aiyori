@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { Button, StatusPill } from '@data-insights-ai/ui';
-import { Download, Eye, ShieldAlert } from 'lucide-react';
+import { Download, Eye, ShieldExclamationPoint } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -76,7 +76,7 @@ function Marks({
   if (!trusted)
     return (
       <StatusPill tone="warn">
-        <ShieldAlert aria-hidden />
+        <ShieldExclamationPoint aria-hidden />
         {t('encryption.message.unverified')}
       </StatusPill>
     );

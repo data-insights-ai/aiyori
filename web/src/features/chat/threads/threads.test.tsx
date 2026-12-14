@@ -136,16 +136,18 @@ const lastReply = (rootId: string) =>
 /** The feed's frame 200px tall, for this test only: with the virtualizer's
  * estimates, the newest seven messages are in view. */
 function shortFrame() {
-  const height = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
-  Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
-    configurable: true,
-    get(this: HTMLElement) {
-      return this.classList.contains('msg-frame') ? 200 : 0;
-    },
-  });
-  onTestFinished(() => {
-    if (height) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', height);
-  });
+  for (const side of ['offsetHeight', 'clientHeight'] as const) {
+    const height = Object.getOwnPropertyDescriptor(HTMLElement.prototype, side);
+    Object.defineProperty(HTMLElement.prototype, side, {
+      configurable: true,
+      get(this: HTMLElement) {
+        return this.classList.contains('msg-frame') ? 200 : 0;
+      },
+    });
+    onTestFinished(() => {
+      if (height) Object.defineProperty(HTMLElement.prototype, side, height);
+    });
+  }
 }
 
 test('the thread’s back arrow, a phone’s way out, returns to its channel', async () => {

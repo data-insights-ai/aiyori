@@ -4,7 +4,7 @@ import type { Editor } from '@tiptap/core';
 import { useEditorState } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
 import {
-  Bold,
+  LetterB,
   Code,
   Italic,
   Link,
@@ -47,7 +47,7 @@ const format = (name: Format['name'], icon: LucideIcon, type: string): Format =>
 });
 
 const textFormats = [
-  format('bold', Bold, 'bold'),
+  format('bold', LetterB, 'bold'),
   format('italic', Italic, 'italic'),
   format('strike', Strikethrough, 'strike'),
 ];

@@ -16,7 +16,7 @@ import {
   useKeyboardInset,
 } from '@data-insights-ai/ui';
 import { Link, useMatches, useRouterState } from '@tanstack/react-router';
-import { CircleHelp, MessagesSquare, Settings2, ShieldCheck } from 'lucide-react';
+import { CircleQuestionMark, MessagesSquare, Settings2, ShieldCheck } from 'lucide-react';
 import { type ReactNode, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -245,7 +245,7 @@ function HelpLink() {
         aria-describedby={newTab}
         render={<a href={docsStart} target="_blank" rel="noopener" />}
       >
-        <CircleHelp />
+        <CircleQuestionMark />
       </SidebarMenuButton>
       <span hidden id={newTab}>
         {t('navigation.newTab')}

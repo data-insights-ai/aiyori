@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { CircleAlert } from 'lucide-react';
+import { CircleExclamationPoint } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -101,7 +101,7 @@ function Problem({ answer, author }: { answer: Answer; author: string }) {
           : 'msg-answer-problem'
       }
     >
-      <CircleAlert aria-hidden size={16} />
+      <CircleExclamationPoint aria-hidden size={16} />
       {stopped ? (
         <StoppedBy answer={answer} author={author} />
       ) : (
