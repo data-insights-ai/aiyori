@@ -46,4 +46,5 @@ type IntegrationsIntegration struct {
 	Overrides      bool
 	PausedAt       *time.Time
 	PausedNotified []uuid.UUID
+	Bearer         []byte
 }

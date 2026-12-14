@@ -7,6 +7,7 @@ import { serviceAccounts } from '../../identity/mocks/apiKeys';
 import { mockAccounts } from '../../identity/mocks/identity';
 import { deliveryPage } from './webhooks';
 import { integrations, logDelivery, secret } from './integrationState';
+import { bearerAfter } from './bearer';
 import { urlRefusal } from './targets';
 
 type AccountWebhook = components['schemas']['AccountWebhook'];
@@ -78,13 +79,16 @@ export const accountWebhookHandlers = [
     const may = managed(params.userId, true);
     if ('status' in may)
       return response('default').json(problem(may.status), { status: may.status });
-    const { url } = await request.json();
+    const { url, bearerToken } = await request.json();
     const privileged = caller()?.role === 'admin';
     const refused = urlRefusal(url, privileged);
     if (refused) return response('default').json(problem(422, refused), { status: 422 });
     const existing = hooks().get(params.userId);
+    const bearer = bearerAfter(existing?.bearerTokenSet ?? false, existing?.url, url, bearerToken);
+    if (typeof bearer !== 'boolean')
+      return response('default').json(problem(422, bearer.refused), { status: 422 });
     if (existing) {
-      const hook = { ...existing, url, privileged };
+      const hook = { ...existing, url, privileged, bearerTokenSet: bearer };
       hooks().set(params.userId, hook);
       changed(params.userId);
       return response(200).json(hook);
@@ -94,6 +98,7 @@ export const accountWebhookHandlers = [
       accountId: params.userId,
       url,
       privileged,
+      bearerTokenSet: bearer,
       createdBy: caller()?.id ?? '',
       createdAt: new Date().toISOString(),
     };

@@ -19,17 +19,17 @@ func TestTheOwnerSetsTheirAccountsWebhookAndOnlyTheyChangeIt(t *testing.T) {
 	h := integrationstest.NewHarness(t)
 	owner, ownerID := h.Member()
 	grok := h.ServiceAccount(&ownerID)
-	issued, created, err := h.Webhooks.SetAccountWebhook(owner, grok, toolURL)
+	issued, created, err := h.Webhooks.SetAccountWebhook(owner, grok, toolURL, nil)
 	if err != nil || !created || issued.Secret == "" || issued.Kind != integrations.KindAccount || issued.Privileged {
 		t.Fatalf("set: %+v %v %v", issued, created, err)
 	}
-	changed, created, err := h.Webhooks.SetAccountWebhook(owner, grok, "https://tool.example.org/v2")
+	changed, created, err := h.Webhooks.SetAccountWebhook(owner, grok, "https://tool.example.org/v2", nil)
 	if err != nil || created || changed.ID != issued.ID || changed.Secret != "" || changed.Integration.URL != "https://tool.example.org/v2" {
 		t.Fatalf("change: %+v %v %v", changed, created, err)
 	}
 
 	admin, _ := h.Admin()
-	_, _, err = h.Webhooks.SetAccountWebhook(admin, grok, toolURL)
+	_, _, err = h.Webhooks.SetAccountWebhook(admin, grok, toolURL, nil)
 	if !errors.Is(err, integrations.ErrForbidden) {
 		t.Errorf("an admin set a person's account's webhook: %v", err)
 	}
@@ -63,12 +63,12 @@ func TestOnlyAnAdminSetsTheWorkspacesAccountsWebhookPrivileged(t *testing.T) {
 	h := integrationstest.NewHarness(t)
 	bot := h.ServiceAccount(nil)
 	member, _ := h.Member()
-	_, _, err := h.Webhooks.SetAccountWebhook(member, bot, toolURL)
+	_, _, err := h.Webhooks.SetAccountWebhook(member, bot, toolURL, nil)
 	if !errors.Is(err, integrations.ErrNotFound) {
 		t.Errorf("a member set the workspace's: %v", err)
 	}
 	admin, _ := h.Admin()
-	issued, created, err := h.Webhooks.SetAccountWebhook(admin, bot, toolURL)
+	issued, created, err := h.Webhooks.SetAccountWebhook(admin, bot, toolURL, nil)
 	if err != nil || !created || !issued.Privileged {
 		t.Fatalf("set: %+v %v %v", issued, created, err)
 	}
@@ -82,7 +82,7 @@ func TestASecretRotatesAndTheOldOneStops(t *testing.T) {
 	h := integrationstest.NewHarness(t)
 	owner, ownerID := h.Member()
 	grok := h.ServiceAccount(&ownerID)
-	first, _, err := h.Webhooks.SetAccountWebhook(owner, grok, toolURL)
+	first, _, err := h.Webhooks.SetAccountWebhook(owner, grok, toolURL, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +104,7 @@ func TestNoWebhookForADisabledAccountAnIntegrationsOrAPerson(t *testing.T) {
 	u := h.ServiceAccounts[grok]
 	u.Disabled = true
 	h.ServiceAccounts[grok] = u
-	_, _, err := h.Webhooks.SetAccountWebhook(owner, grok, toolURL)
+	_, _, err := h.Webhooks.SetAccountWebhook(owner, grok, toolURL, nil)
 	if !errors.Is(err, integrations.ErrConflict) {
 		t.Errorf("disabled: %v", err)
 	}
@@ -113,11 +113,11 @@ func TestNoWebhookForADisabledAccountAnIntegrationsOrAPerson(t *testing.T) {
 	c := h.Channel(owner, "ops", chat.KindPublic)
 	in := h.Webhook(owner, c.ID, integrations.NewWebhook{Kind: integrations.KindIncoming, Name: "Bot"})
 	h.ServiceAccounts[in.AccountID] = identity.User{ID: in.AccountID, Kind: identity.KindService}
-	_, _, err = h.Webhooks.SetAccountWebhook(admin, in.AccountID, toolURL)
+	_, _, err = h.Webhooks.SetAccountWebhook(admin, in.AccountID, toolURL, nil)
 	if !errors.Is(err, integrations.ErrConflict) {
 		t.Errorf("an integration's account: %v", err)
 	}
-	_, _, err = h.Webhooks.SetAccountWebhook(admin, ownerID, toolURL)
+	_, _, err = h.Webhooks.SetAccountWebhook(admin, ownerID, toolURL, nil)
 	if !errors.Is(err, integrations.ErrNotFound) {
 		t.Errorf("a person: %v", err)
 	}
@@ -127,7 +127,7 @@ func TestAPersonsWebhookNeedsHTTPS(t *testing.T) {
 	h := integrationstest.NewHarness(t)
 	owner, ownerID := h.Member()
 	grok := h.ServiceAccount(&ownerID)
-	_, _, err := h.Webhooks.SetAccountWebhook(owner, grok, "http://10.0.0.5/hook")
+	_, _, err := h.Webhooks.SetAccountWebhook(owner, grok, "http://10.0.0.5/hook", nil)
 	if !errors.Is(err, integrations.ErrInvalidInput) {
 		t.Errorf("a private address: %v", err)
 	}
@@ -137,7 +137,7 @@ func TestErasingTheCreatorDeletesTheAccountsWebhookAndLeavesTheAccount(t *testin
 	h := integrationstest.NewHarness(t)
 	owner, ownerID := h.Member()
 	grok := h.ServiceAccount(&ownerID)
-	issued, _, err := h.Webhooks.SetAccountWebhook(owner, grok, toolURL)
+	issued, _, err := h.Webhooks.SetAccountWebhook(owner, grok, toolURL, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,7 +162,7 @@ func TestAnAccountsWebhookNeverPauses(t *testing.T) {
 	h := integrationstest.NewHarness(t)
 	owner, ownerID := h.Member()
 	grok := h.ServiceAccount(&ownerID)
-	issued, _, err := h.Webhooks.SetAccountWebhook(owner, grok, toolURL)
+	issued, _, err := h.Webhooks.SetAccountWebhook(owner, grok, toolURL, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -188,20 +188,20 @@ func TestAnAccountsWebhookChangesOnlyAsAKeyIsIssued(t *testing.T) {
 	h := integrationstest.NewHarness(t)
 	owner, ownerID := h.Member()
 	grok := h.ServiceAccount(&ownerID)
-	if _, _, err := h.Webhooks.SetAccountWebhook(owner, grok, toolURL); err != nil {
+	if _, _, err := h.Webhooks.SetAccountWebhook(owner, grok, toolURL, nil); err != nil {
 		t.Fatal(err)
 	}
 	withKey := identity.WithPrincipal(t.Context(), identity.Principal{
 		UserID: ownerID, Role: identity.RoleMember, KeyID: uuid.NewV7(), Scopes: []string{identity.ScopeIntegrationsWrite},
 	})
-	if _, _, err := h.Webhooks.SetAccountWebhook(withKey, grok, "https://elsewhere.example.org"); !errors.Is(err, identity.ErrSignInAgain) {
+	if _, _, err := h.Webhooks.SetAccountWebhook(withKey, grok, "https://elsewhere.example.org", nil); !errors.Is(err, identity.ErrSignInAgain) {
 		t.Errorf("set with a key: %v", err)
 	}
 	if _, err := h.Webhooks.RotateAccountWebhookSecret(withKey, grok); !errors.Is(err, identity.ErrSignInAgain) {
 		t.Errorf("rotated with a key: %v", err)
 	}
 	h.AdminsCreate = true
-	if _, _, err := h.Webhooks.SetAccountWebhook(owner, grok, "https://elsewhere.example.org"); !errors.Is(err, identity.ErrForbidden) {
+	if _, _, err := h.Webhooks.SetAccountWebhook(owner, grok, "https://elsewhere.example.org", nil); !errors.Is(err, identity.ErrForbidden) {
 		t.Errorf("set while only admins create accounts: %v", err)
 	}
 	if _, err := h.Webhooks.RotateAccountWebhookSecret(owner, grok); !errors.Is(err, identity.ErrForbidden) {

@@ -57,6 +57,9 @@ type Integration struct {
 	Visibility   module.SlashVisibility
 	TokenHash    []byte
 	SecretSalt   []byte
+	// Bearer is the bearer token sent with each request, sealed
+	// (ChangeBearer); nil without one. Never answered.
+	Bearer []byte
 	// Privileged: an admin created it or last changed its URL. Only then
 	// may it reach a listed internal host and notify a whole channel.
 	Privileged bool
@@ -97,6 +100,8 @@ type NewWebhook struct {
 	URL          string
 	TriggerWords []string
 	Overrides    bool
+	// BearerToken is set when not nil and not empty (ChangeBearer).
+	BearerToken *string
 }
 
 // WebhookChange is what changes of a webhook; nil keeps it.
@@ -104,6 +109,7 @@ type WebhookChange struct {
 	URL          *string
 	TriggerWords *[]string
 	Overrides    *bool
+	BearerToken  *string
 }
 
 // NewCommand is what a slash command is registered with.
@@ -113,6 +119,7 @@ type NewCommand struct {
 	ArgumentHint string
 	URL          string
 	Visibility   module.SlashVisibility
+	BearerToken  *string
 }
 
 // CommandChange is what changes of a command; nil keeps it.
@@ -121,6 +128,7 @@ type CommandChange struct {
 	ArgumentHint *string
 	URL          *string
 	Visibility   *module.SlashVisibility
+	BearerToken  *string
 }
 
 const (

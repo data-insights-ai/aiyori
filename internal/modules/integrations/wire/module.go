@@ -14,6 +14,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/bds421/rho-kit/crypto/v2/envelope"
 	"github.com/bds421/rho-kit/runtime/v2/batchworker"
 
 	"github.com/data-insights-ai/aiyori/internal/api"
@@ -31,6 +32,13 @@ const Name = "integrations"
 // limiterName is the api's keyed limiter of the messages each incoming
 // webhook posts, configured in internal/app (60 a minute).
 const limiterName = "webhooks"
+
+// sealPurpose binds the sealed bearer tokens to their use.
+const sealPurpose = "integrations/bearer-tokens/v1"
+
+// sealed is the column of the bearer tokens, sealed under SECRETS_KEK,
+// which rekey re-wraps after a rotation.
+var sealed = []module.Sealed{{Table: "integrations.integrations", Column: "bearer", RowKey: "id", Key: module.SecretsKey}}
 
 // interval is how often the worker looks for deliveries it was not woken
 // for (retries, expired leases).
@@ -52,7 +60,7 @@ func Module() module.Module {
 func On(newStore func(module.Core) integrations.Store) module.Module {
 	return module.Module{
 		Name:   Name,
-		Schema: &module.Schema{Migrations: postgres.Migrations(), Rights: postgres.Rights()},
+		Schema: &module.Schema{Migrations: postgres.Migrations(), Rights: postgres.Rights(), Sealed: sealed},
 		// An incoming webhook posts at most 60 messages a minute.
 		Limits:    []module.Limit{{Name: limiterName, Count: 60, Window: time.Minute}},
 		Configure: func(*module.Env) module.Build { return builder(newStore) },
@@ -61,8 +69,8 @@ func On(newStore func(module.Core) integrations.Store) module.Module {
 
 func builder(newStore func(module.Core) integrations.Store) module.Build {
 	return func(core module.Core) (module.Provides, error) {
-		if core.SecretOf == nil || core.Egress == nil || core.Message == nil {
-			return module.Provides{}, errors.New("integrations need INTEGRATION_KEY, the egress client and chat's messages")
+		if core.SecretOf == nil || core.Secrets == nil || core.Egress == nil || core.Message == nil {
+			return module.Provides{}, errors.New("integrations need INTEGRATION_KEY, SECRETS_KEK, the egress client and chat's messages")
 		}
 		limiter, err := core.LimiterOf(limiterName)
 		if err != nil {
@@ -71,7 +79,8 @@ func builder(newStore func(module.Core) integrations.Store) module.Build {
 		var worker *batchworker.Worker
 		service, err := integrations.NewService(integrations.Deps{
 			Store: newStore(core), Chat: chatsOf(core), Bodies: core.Chat, Accounts: core.IdentityParts.ServiceAccounts,
-			Sender: core.Egress, Fetcher: core.Egress, Hosts: core.IdentityParts.Hosts, SecretOf: core.SecretOf, PublicURL: publicURL(core),
+			Sender: core.Egress, Fetcher: core.Egress, Hosts: core.IdentityParts.Hosts, SecretOf: core.SecretOf,
+			Sealer: envelope.NewBox(core.Secrets, sealPurpose), PublicURL: publicURL(core),
 		}, options(core, limiter, func() {
 			if worker != nil {
 				worker.Wake()

@@ -33,12 +33,17 @@ function renderSection(account: User, set: boolean) {
   );
 }
 
-test('the owner sets their account’s webhook and sees its secret once', async () => {
-  mockMeAs('member');
-  const account = await grok();
+/** Opens the owner's form for a first webhook and types its URL. */
+async function startSetting(account: User) {
   renderSection(account, true);
   await userEvent.click(await screen.findByRole('button', { name: 'Set a webhook for Grok' }));
   await userEvent.type(screen.getByLabelText('Webhook URL'), 'https://tool.example.org/aiyori');
+}
+
+test('the owner sets their account’s webhook and sees its secret once', async () => {
+  mockMeAs('member');
+  const account = await grok();
+  await startSetting(account);
   await userEvent.click(screen.getByRole('button', { name: 'Save' }));
   expect(await screen.findByText('https://tool.example.org/aiyori')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Replace secret of Grok' })).toBeInTheDocument();
@@ -58,4 +63,24 @@ test('who may not set it reads it without a way to change it', async () => {
   expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
   expect(screen.getByRole('heading', { level: 3, name: 'Webhook' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Replace secret of Grok' })).toBeNull();
+});
+
+test('a bearer token is set with the URL, shown only as set, and asked again for a new URL', async () => {
+  mockMeAs('member');
+  const account = await grok();
+  await startSetting(account);
+  await userEvent.type(screen.getByLabelText(/Bearer token/), 'xai-routine-key');
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(await screen.findByText('Set')).toBeInTheDocument();
+  expect(screen.queryByText('xai-routine-key')).toBeNull();
+
+  await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+  const url = screen.getByLabelText('Webhook URL');
+  await userEvent.clear(url);
+  await userEvent.type(url, 'https://elsewhere.example.org/hook');
+  expect(screen.getByLabelText(/Bearer token/)).toBeRequired();
+  await userEvent.click(screen.getByLabelText('Remove the bearer token'));
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(await screen.findByText('Not set')).toBeInTheDocument();
+  expect(screen.getByText('https://elsewhere.example.org/hook')).toBeInTheDocument();
 });

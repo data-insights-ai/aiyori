@@ -4,6 +4,7 @@ import { me, state as chat } from '../../chat/mocks/chatState';
 import { http } from '../../../mocks/http';
 import { mockAccounts } from '../../identity/mocks/identity';
 import { addWebhook, hookUrl, integrations, secret } from './integrationState';
+import { bearerAfter } from './bearer';
 import { urlRefusal } from './targets';
 import { mockRealtime } from '../../../mocks/realtime';
 import { problem } from '../../../mocks/problem';
@@ -75,8 +76,12 @@ export const webhookHandlers = [
     if (outgoing ? body.allowOverrides : body.triggerWords !== undefined)
       return response('default').json(problem(422), { status: 422 });
     if (refused) return response('default').json(problem(422, refused), { status: 422 });
+    const bearer = bearerAfter(false, undefined, url === '' ? undefined : url, body.bearerToken);
+    if (typeof bearer !== 'boolean')
+      return response('default').json(problem(422, bearer.refused), { status: 422 });
     const hook = addWebhook(params.channelId, body.kind, body.name.trim(), {
       allowOverrides: body.allowOverrides ?? false,
+      bearerTokenSet: bearer,
       ...(outgoing ? { url, triggerWords: body.triggerWords ?? [] } : url === '' ? {} : { url }),
     });
     changed(hook.channelId);
@@ -95,6 +100,11 @@ export const webhookHandlers = [
     const removes = hook.kind === 'incoming' && body.url === '';
     const refused = body.url === undefined || removes ? undefined : urlRefusal(body.url, admin());
     if (refused) return response('default').json(problem(422, refused), { status: 422 });
+    const newUrl = removes ? undefined : (body.url ?? hook.url);
+    const bearer = bearerAfter(hook.bearerTokenSet, hook.url, newUrl, body.bearerToken);
+    if (typeof bearer !== 'boolean')
+      return response('default').json(problem(422, bearer.refused), { status: 422 });
+    hook.bearerTokenSet = bearer;
     // Whoever sets the URL last decides whether the webhook is privileged.
     if (removes) delete hook.url;
     else if (body.url !== undefined) Object.assign(hook, { url: body.url, privileged: admin() });

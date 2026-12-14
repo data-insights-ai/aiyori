@@ -21,8 +21,8 @@ import {
   useSlashCommandDeliveries,
   useUpdateSlashCommand,
 } from './commandQueries';
-import { DeliveryLog, IssuedSecret, RotateSecretDialog } from '..';
-import { CommandFieldset } from './NewCommandDialog';
+import { BearerTokenFact, DeliveryLog, IssuedSecret, noBearerEdit, RotateSecretDialog } from '..';
+import { CommandFieldset, commandBody, type CommandFields } from './NewCommandDialog';
 
 /** One registered command, opened from its row: what it does, changed
  * with Edit, its calls, a new secret and deleting it, each after a
@@ -140,11 +140,12 @@ function Settings({ command }: { command: SlashCommand }) {
   const { t } = useTranslation();
   const id = useId();
   const update = useUpdateSlashCommand();
-  const current = {
+  const current: CommandFields = {
     description: command.description,
     argumentHint: command.argumentHint,
     url: command.url,
     visibility: command.visibility,
+    bearer: noBearerEdit,
   };
   const [fields, setFields] = useState(current);
   return (
@@ -161,6 +162,7 @@ function Settings({ command }: { command: SlashCommand }) {
             <Fact label={t('integrations.command.url')} mono>
               {command.url}
             </Fact>
+            <BearerTokenFact set={command.bearerTokenSet} />
             <Fact label={t('integrations.command.visibility')}>
               {t(`integrations.command.${command.visibility}`)}
             </Fact>
@@ -172,11 +174,16 @@ function Settings({ command }: { command: SlashCommand }) {
         update.reset();
       }}
       onSave={(done) => {
-        update.mutate({ commandId: command.id, change: fields }, { onSuccess: done });
+        update.mutate({ commandId: command.id, change: commandBody(fields) }, { onSuccess: done });
       }}
       saving={update.isPending}
     >
-      <CommandFieldset id={id} value={fields} onChange={setFields} />
+      <CommandFieldset
+        id={id}
+        value={fields}
+        onChange={setFields}
+        saved={{ url: command.url, bearerTokenSet: command.bearerTokenSet }}
+      />
       <ErrorText error={update.error} invalid={t('integrations.command.invalid')} />
     </SettingsSection>
   );

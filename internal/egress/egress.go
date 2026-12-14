@@ -142,11 +142,12 @@ func New(allowed AllowedHost, opts ...Option) *Client {
 	with := func(opts ...netutil.EgressOption) *http.Client {
 		return netutil.NewEgressClient(append(append([]netutil.EgressOption(nil), s.common...), opts...)...)
 	}
-	// The signature is for the integration's own host, public or listed;
-	// another host a redirect leads to does not get it. Send pauses a
+	// The signature and a bearer token are for the integration's own host,
+	// public or listed; another host a redirect leads to gets neither (Go
+	// keeps Authorization on a redirect to a subdomain). Send pauses a
 	// receiver that is down (receiverBreaker).
 	call := []netutil.EgressOption{netutil.WithEgressTimeout(RequestTimeout), netutil.WithEgressUserAgent("Aiyori-Integrations/1"),
-		netutil.WithEgressStripOnRedirect("X-Aiyori-"), receiverBreaker(s.slow)}
+		netutil.WithEgressStripOnRedirect("X-Aiyori-", "Authorization"), receiverBreaker(s.slow)}
 	return &Client{
 		public:   with(call...),
 		internal: with(append(call, netutil.WithEgressHosts(allowed))...),

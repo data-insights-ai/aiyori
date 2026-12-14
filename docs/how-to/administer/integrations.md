@@ -18,6 +18,12 @@ People call one of your services by typing `/name`.
 5. Copy the **Signing secret** now; it is shown only once. Your service
    uses it to check that requests come from Aiyori.
 
+A service that accepts a request only with `Authorization: Bearer <key>`
+gets its key in **Bearer token (optional)**, here and when you open the
+command, the channel's outgoing webhook or its incoming one's action URL.
+Aiyori sends it beside the signature and never shows it again; a new URL
+needs it again, or **Remove the bearer token**.
+
 ## Add a webhook to a channel
 
 Channel owners and admins do this in the channel.

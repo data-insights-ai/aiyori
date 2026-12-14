@@ -6,14 +6,27 @@ import { useTranslation } from 'react-i18next';
 import { FormDialog } from '../../../ui/page/dialogs';
 import { ErrorText } from '../../../ui/ErrorText';
 import { type SlashCommand, useCreateSlashCommand } from './commandQueries';
-import { IssuedSecret } from '..';
+import { BearerTokenField, bearerTokenOf, IssuedSecret, noBearerEdit, type BearerEdit } from '..';
 
 export type CommandFields = Pick<
   SlashCommand,
   'description' | 'argumentHint' | 'url' | 'visibility'
->;
+> & { bearer: BearerEdit };
 
-const empty: CommandFields = { description: '', argumentHint: '', url: '', visibility: 'public' };
+const empty: CommandFields = {
+  description: '',
+  argumentHint: '',
+  url: '',
+  visibility: 'public',
+  bearer: noBearerEdit,
+};
+
+/** The fields as a request sends them: the bearer token only when it
+ * changes. */
+export function commandBody({ bearer, ...fields }: CommandFields) {
+  const bearerToken = bearerTokenOf(bearer);
+  return bearerToken === undefined ? fields : { ...fields, bearerToken };
+}
 
 /** Registers a slash command in a side dialog and shows its signing
  * secret there once, until the dialog is closed. */
@@ -36,7 +49,7 @@ export function NewCommandDialog({ onClose }: { onClose: () => void }) {
       pending={create.isPending}
       onClose={onClose}
       onSubmit={() => {
-        create.mutate({ name: name.replace(/^\//, ''), ...fields });
+        create.mutate({ name: name.replace(/^\//, ''), ...commandBody(fields) });
       }}
     >
       <TextField
@@ -61,16 +74,19 @@ export function NewCommandDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** What a command says and does: its description, argument hint, URL and
- * who sees its answer. Registering and editing share it. */
+/** What a command says and does: its description, argument hint, URL,
+ * bearer token and who sees its answer. Registering and editing share it. */
 export function CommandFieldset({
   id,
   value,
   onChange,
+  saved,
 }: {
   id: string;
   value: CommandFields;
   onChange: (value: CommandFields) => void;
+  /** The command as stored, when it is changed rather than registered. */
+  saved?: { url: string; bearerTokenSet: boolean };
 }) {
   const { t } = useTranslation();
   const set = (change: Partial<CommandFields>) => {
@@ -110,27 +126,58 @@ export function CommandFieldset({
         required
         maxLength={2048}
       />
-      <ChoiceGroup
-        legend={t('integrations.command.visibility')}
-        name={`${id}-visibility`}
-        appearance="list"
-        value={value.visibility}
-        onChange={(v) => {
-          set({ visibility: v === 'private' ? 'private' : 'public' });
+      <BearerTokenField
+        id={id}
+        set={saved?.bearerTokenSet ?? false}
+        urlChanged={value.url.trim() !== (saved?.url ?? '')}
+        value={value.bearer}
+        onChange={(bearer) => {
+          set({ bearer });
         }}
-        options={[
-          {
-            value: 'public',
-            label: t('integrations.command.public'),
-            description: t('integrations.command.publicHint'),
-          },
-          {
-            value: 'private',
-            label: t('integrations.command.private'),
-            description: t('integrations.command.privateHint'),
-          },
-        ]}
+      />
+      <VisibilityChoice
+        id={id}
+        value={value.visibility}
+        onChange={(visibility) => {
+          set({ visibility });
+        }}
       />
     </>
+  );
+}
+
+/** Who sees a command's answer: everyone in the channel, or the caller. */
+function VisibilityChoice({
+  id,
+  value,
+  onChange,
+}: {
+  id: string;
+  value: CommandFields['visibility'];
+  onChange: (value: CommandFields['visibility']) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <ChoiceGroup
+      legend={t('integrations.command.visibility')}
+      name={`${id}-visibility`}
+      appearance="list"
+      value={value}
+      onChange={(v) => {
+        onChange(v === 'private' ? 'private' : 'public');
+      }}
+      options={[
+        {
+          value: 'public',
+          label: t('integrations.command.public'),
+          description: t('integrations.command.publicHint'),
+        },
+        {
+          value: 'private',
+          label: t('integrations.command.private'),
+          description: t('integrations.command.privateHint'),
+        },
+      ]}
+    />
   );
 }

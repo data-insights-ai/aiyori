@@ -25,7 +25,8 @@ differently at check and connect.
   environment.
 - Provider calls use rho-llm with `BlockPrivateBaseURL`; all other calls
   use rho-kit's egress client (`internal/egress`): public addresses over
-  https only, signature headers never sent to another host. Each caller
+  https only, signature headers and an integration's bearer token never
+  sent to another host. Each caller
   has its own answer limit and timeout (`internal/egress`).
 - **Internal hosts.** An admin may list a host and port for an internal
   receiver, audited. The list counts only for sign-on providers, the

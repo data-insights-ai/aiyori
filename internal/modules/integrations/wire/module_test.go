@@ -12,11 +12,12 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations/wire/wiretest"
 )
 
-// The module derives from INTEGRATION_KEY, calls out through the egress
-// client and answers a posted message as chat shows it: a core without
-// one does not build it.
-func TestTheModuleNeedsItsKeyTheEgressClientAndChatsMessages(t *testing.T) {
+// The module derives from INTEGRATION_KEY, seals under SECRETS_KEK,
+// calls out through the egress client and answers a posted message as
+// chat shows it: a core without one does not build it.
+func TestTheModuleNeedsItsKeysTheEgressClientAndChatsMessages(t *testing.T) {
 	for name, drop := range map[string]func(*module.Core){
+		"SECRETS_KEK":     func(c *module.Core) { c.Secrets = nil },
 		"INTEGRATION_KEY": func(c *module.Core) { c.SecretOf = nil },
 		"egress":          func(c *module.Core) { c.Egress = nil },
 		"messages":        func(c *module.Core) { c.Message = nil },

@@ -215,6 +215,7 @@ func (s *Store) UpdateIntegration(_ context.Context, i integrations.Integration)
 	return s.update(i.ID, func(stored *integrations.Integration) {
 		stored.URL, stored.TriggerWords, stored.Description = i.URL, slices.Clone(i.TriggerWords), i.Description
 		stored.ArgumentHint, stored.Visibility, stored.Privileged, stored.Overrides = i.ArgumentHint, i.Visibility, i.Privileged, i.Overrides
+		stored.Bearer = slices.Clone(i.Bearer)
 	})
 }
 

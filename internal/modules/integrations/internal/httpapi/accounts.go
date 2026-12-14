@@ -28,7 +28,7 @@ func (h *Handlers) GetServiceAccountWebhook(
 func (h *Handlers) SetServiceAccountWebhook(
 	ctx context.Context, r api.SetServiceAccountWebhookRequestObject,
 ) (api.SetServiceAccountWebhookResponseObject, error) {
-	issued, created, err := h.webhooks.SetAccountWebhook(ctx, uuid.UUID(r.UserId), r.Body.Url)
+	issued, created, err := h.webhooks.SetAccountWebhook(ctx, uuid.UUID(r.UserId), r.Body.Url, r.Body.BearerToken)
 	if err != nil {
 		return nil, err
 	}
@@ -76,7 +76,7 @@ func (h *Handlers) ListServiceAccountWebhookDeliveries(
 
 func toAccountWebhook(i integrations.Integration) api.AccountWebhook {
 	return api.AccountWebhook{
-		Id: types.UUID(i.ID), AccountId: types.UUID(i.AccountID), Url: i.URL, Privileged: i.Privileged,
+		Id: types.UUID(i.ID), AccountId: types.UUID(i.AccountID), Url: i.URL, Privileged: i.Privileged, BearerTokenSet: i.Bearer != nil,
 		CreatedBy: types.UUID(i.CreatedBy), CreatedAt: i.CreatedAt,
 	}
 }
@@ -84,7 +84,7 @@ func toAccountWebhook(i integrations.Integration) api.AccountWebhook {
 func toIssuedAccountWebhook(i integrations.Issued) api.IssuedAccountWebhook {
 	w := toAccountWebhook(i.Integration)
 	return api.IssuedAccountWebhook{
-		Id: w.Id, AccountId: w.AccountId, Url: w.Url, Privileged: w.Privileged, CreatedBy: w.CreatedBy, CreatedAt: w.CreatedAt,
+		Id: w.Id, AccountId: w.AccountId, Url: w.Url, Privileged: w.Privileged, BearerTokenSet: w.BearerTokenSet, CreatedBy: w.CreatedBy, CreatedAt: w.CreatedAt,
 		Secret: i.Secret,
 	}
 }

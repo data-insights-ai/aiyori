@@ -120,6 +120,7 @@ function develop(): Item[] {
       text: 'Build on the API',
       items: [
         { text: 'Build an agent', link: '/how-to/build-an-agent' },
+        { text: 'Connect a Grok Bot', link: '/how-to/connect-a-grok-bot' },
         { text: 'API reference', link: '/reference/api/' },
         { text: 'Problem types', link: '/reference/problems' },
         { text: 'MCP tools', link: '/reference/mcp/' },

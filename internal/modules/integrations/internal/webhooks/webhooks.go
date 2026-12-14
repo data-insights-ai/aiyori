@@ -52,11 +52,14 @@ func (s *Service) CreateWebhook(ctx context.Context, channelID uuid.UUID, in int
 		return integrations.Issued{}, err
 	}
 	i.ID, i.ChannelID, i.AccountID, i.CreatedBy, i.CreatedAt = uuid.NewV7(), channelID, account.ID, m.Caller.UserID, s.Now()
+	if _, err := s.ChangeBearer(ctx, &i, i.URL, in.BearerToken); err != nil {
+		return integrations.Issued{}, errors.Join(err, s.DropAccount(ctx, i))
+	}
 	issued, err := s.storeWebhook(ctx, &i)
 	if err != nil {
 		return integrations.Issued{}, errors.Join(err, s.DropAccount(ctx, i))
 	}
-	s.RecordIntegration(ctx, audit.WebhookCreated, i)
+	s.RecordChange(ctx, audit.WebhookCreated, i, integrations.BearerOf(i))
 	return issued, nil
 }
 
@@ -131,14 +134,20 @@ func (s *Service) webhook(ctx context.Context, id uuid.UUID) (integrations.Integ
 }
 
 // UpdateWebhook changes an outgoing webhook's URL or trigger words, or an
-// incoming webhook's action URL (empty removes it). A new URL makes it
+// incoming webhook's action URL (empty removes it). Its bearer token
+// changes as integrations.ChangeBearer says. A new URL makes it
 // privileged when an admin sets it, and unprivileged else.
 func (s *Service) UpdateWebhook(ctx context.Context, id uuid.UUID, change integrations.WebhookChange) (integrations.Integration, error) {
 	i, m, err := s.webhook(ctx, id)
 	if err != nil {
 		return integrations.Integration{}, err
 	}
+	old := i.URL
 	if err := s.changeURL(ctx, &i, m, change.URL); err != nil {
+		return integrations.Integration{}, err
+	}
+	bearer, err := s.ChangeBearer(ctx, &i, old, change.BearerToken)
+	if err != nil {
 		return integrations.Integration{}, err
 	}
 	if change.TriggerWords != nil {
@@ -158,7 +167,7 @@ func (s *Service) UpdateWebhook(ctx context.Context, id uuid.UUID, change integr
 	if err := s.Update(ctx, integrations.WebhooksEvent(i.ChannelID), i); err != nil {
 		return integrations.Integration{}, err
 	}
-	s.RecordIntegration(ctx, audit.WebhookUpdated, i)
+	s.RecordChange(ctx, audit.WebhookUpdated, i, bearer)
 	return i, nil
 }
 

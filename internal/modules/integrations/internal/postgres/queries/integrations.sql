@@ -1,7 +1,7 @@
 -- name: InsertIntegration :exec
 INSERT INTO integrations.integrations
-    (id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16);
+    (id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, bearer)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17);
 
 -- name: IntegrationByID :one
 SELECT * FROM integrations.integrations WHERE id = $1;
@@ -20,7 +20,7 @@ SELECT * FROM integrations.integrations WHERE kind = 'command' AND name = $1;
 
 -- name: UpdateIntegration :execrows
 UPDATE integrations.integrations
-SET url = $2, trigger_words = $3, description = $4, argument_hint = $5, visibility = $6, privileged = $7, overrides = $8
+SET url = $2, trigger_words = $3, description = $4, argument_hint = $5, visibility = $6, privileged = $7, overrides = $8, bearer = $9
 WHERE id = $1;
 
 -- name: UpdateIntegrationSecret :execrows

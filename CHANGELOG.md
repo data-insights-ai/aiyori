@@ -56,6 +56,16 @@ first release they are the whole section.
   deploy on a host without one (deploy/OPERATIONS.md, Backup and
   restore).
 
+### Added
+
+- Webhooks can send a bearer token: a service account's webhook, a
+  channel's webhooks and slash commands take an optional token that
+  Aiyori sends as `Authorization: Bearer …` beside its signature, for
+  tools such as Grok Bot routines that accept a webhook only so. It is
+  stored encrypted, never shown again, and must be entered again when
+  the URL changes. How to connect a Grok Bot:
+  docs/how-to/connect-a-grok-bot.md.
+
 ### Changed
 
 - MCP connectors no longer follow a redirect to another origin. A

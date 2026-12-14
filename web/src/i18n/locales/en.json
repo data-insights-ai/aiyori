@@ -2387,6 +2387,16 @@
       "hint": "Aiyori sends a signed request to this URL for every direct message to the account, every message that mentions it and every reply in a thread it follows. The request carries the message text only while one of the account’s API keys may read the conversation (chat:read); the tool behind the account replies with that key.",
       "delete": "Delete the webhook of {{name}}",
       "deleteBody": "Its secret stops working and its delivery log is deleted. The account and its keys stay."
+    },
+    "bearer": {
+      "label": "Bearer token (optional)",
+      "hint": "Some tools, such as Grok Bot routines, accept a webhook only with this token. Aiyori sends it as “Authorization: Bearer …” with every request, beside the signature, and never shows it again.",
+      "keep": "A token is set. Leave the field empty to keep it, or enter a new one to replace it.",
+      "again": "The URL changes: enter the token again, or remove it. A token never goes to another URL on its own.",
+      "remove": "Remove the bearer token",
+      "status": "Bearer token",
+      "isSet": "Set",
+      "notSet": "Not set"
     }
   },
   "notify": {

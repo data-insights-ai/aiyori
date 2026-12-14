@@ -2387,6 +2387,16 @@
       "hint": "Aiyori envía a esta URL una solicitud firmada por cada mensaje directo a la cuenta, cada mensaje que la menciona y cada respuesta en un hilo que sigue. La solicitud incluye el texto del mensaje solo mientras una de las claves de API de la cuenta pueda leer la conversación (chat:read); la herramienta detrás de la cuenta responde con esa clave.",
       "delete": "Eliminar el webhook de {{name}}",
       "deleteBody": "Su secreto deja de funcionar y se elimina su registro de entregas. La cuenta y sus claves se mantienen."
+    },
+    "bearer": {
+      "label": "Token de portador (opcional)",
+      "hint": "Algunas herramientas, como las rutinas de Grok Bot, solo aceptan un webhook con este token. Aiyori lo envía en cada solicitud como «Authorization: Bearer …», junto a la firma, y no lo vuelve a mostrar.",
+      "keep": "Hay un token configurado. Deje el campo vacío para conservarlo o introduzca uno nuevo para sustituirlo.",
+      "again": "La URL cambia: introduzca de nuevo el token o elimínelo. Un token nunca pasa por sí solo a otra URL.",
+      "remove": "Eliminar el token de portador",
+      "status": "Token de portador",
+      "isSet": "Configurado",
+      "notSet": "No configurado"
     }
   },
   "notify": {

@@ -3,6 +3,7 @@
 package integrationstest
 
 import (
+	"bytes"
 	"context"
 	"io"
 	"net"
@@ -13,6 +14,10 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/chattest"
 	"github.com/data-insights-ai/aiyori/internal/egress"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
+
+	"github.com/bds421/rho-kit/crypto/v2/envelope"
+	"github.com/bds421/rho-kit/crypto/v2/envelope/kekstatic"
 )
 
 // Fetcher serves Files by URL; any other URL is refused like a private
@@ -53,4 +58,14 @@ func (c Creators) RolesOf(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]ide
 		}
 	}
 	return out, nil
+}
+
+// NewSealer seals bearer tokens as the module does, with rho-kit's
+// envelope.Box, under a fixed test key.
+func NewSealer() integrations.Sealer {
+	kek, err := kekstatic.NewKEK("test", bytes.Repeat([]byte{9}, 32))
+	if err != nil {
+		panic(err) // a fixed 32-byte key always builds
+	}
+	return envelope.NewBox(kek, "integrations-test")
 }

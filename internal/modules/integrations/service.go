@@ -36,6 +36,8 @@ type Deps struct {
 	// its salt and INTEGRATION_KEY (module.Core.SecretOf); a new key
 	// changes every secret.
 	SecretOf func(salt []byte) string
+	// Sealer seals the bearer tokens integrations send (ChangeBearer).
+	Sealer Sealer
 	// PublicURL is where Aiyori is reached from outside, for the URL of
 	// an incoming webhook (https://chat.example.org).
 	PublicURL string
@@ -116,6 +118,9 @@ func (s *Service) RefuseInDemo(what string) error {
 func NewService(d Deps, opts ...Option) (*Service, error) {
 	if d.SecretOf == nil {
 		return nil, errors.New("integrations: no INTEGRATION_KEY to derive the signing secrets from")
+	}
+	if d.Sealer == nil {
+		return nil, errors.New("integrations: no SECRETS_KEK to seal the bearer tokens with")
 	}
 	if d.Hosts == nil {
 		return nil, errors.New("integrations: no list of internal hosts")
