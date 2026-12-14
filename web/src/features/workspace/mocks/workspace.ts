@@ -4,6 +4,8 @@ import { http } from '../../../mocks/http';
 import { mockRealtime } from '../../../mocks/realtime';
 import { problem } from '../../../mocks/problem';
 
+import { shortName } from './shortName';
+
 type Settings = components['schemas']['WorkspaceSettings'];
 type Change = components['schemas']['WorkspaceSettingsChange'];
 type Week = components['schemas']['WeekStatistics'];
@@ -172,7 +174,7 @@ export const workspaceHandlers = [
     const manifest: components['schemas']['AppManifest'] = {
       id: '/',
       name,
-      short_name: name.length <= 12 ? name : name.slice(0, 11) + '…',
+      short_name: shortName(name),
       start_url: '/',
       scope: '/',
       display: 'standalone',

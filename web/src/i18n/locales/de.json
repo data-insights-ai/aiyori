@@ -1198,7 +1198,7 @@
       "title": "Logo",
       "current": "Das Logo von {{name}}",
       "file": "Neues Logo",
-      "hint": "PNG, JPEG, GIF oder WebP, höchstens 5 MB. Es wird auf 256 Pixel skaliert.",
+      "hint": "PNG, JPEG, GIF oder WebP, höchstens 5 MB. Es wird auf 512 Pixel skaliert und ist auch das Symbol der installierten App.",
       "drop": "Bild hier ablegen",
       "choose": "Bild wählen",
       "empty": "Kein Bild gewählt",

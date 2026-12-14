@@ -1198,7 +1198,7 @@
       "title": "Logotipo",
       "current": "El logotipo de {{name}}",
       "file": "Nuevo logotipo",
-      "hint": "PNG, JPEG, GIF o WebP, como máximo 5 MB. Se escala a 256 píxeles.",
+      "hint": "PNG, JPEG, GIF o WebP, como máximo 5 MB. Se escala a 512 píxeles y es también el icono de la aplicación instalada.",
       "drop": "Suelte aquí una imagen",
       "choose": "Elegir imagen",
       "empty": "Ninguna imagen elegida",

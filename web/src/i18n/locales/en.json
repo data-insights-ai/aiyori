@@ -1198,7 +1198,7 @@
       "title": "Logo",
       "current": "The logo of {{name}}",
       "file": "New logo",
-      "hint": "PNG, JPEG, GIF or WebP, at most 5 MB. It is scaled to 256 pixels.",
+      "hint": "PNG, JPEG, GIF or WebP, at most 5 MB. It is scaled to 512 pixels and is also the icon of the installed app.",
       "drop": "Drop an image here",
       "choose": "Choose image",
       "empty": "No image chosen",
