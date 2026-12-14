@@ -599,21 +599,32 @@ prom() {
 	"${promtool[@]}" query instant http://127.0.0.1:9090 "$1"
 }
 
-# waits: the smoke test's waits are whole seconds up to a day, without a
-# leading zero (bash reads 08 as octal), checked before any command
-# changes anything, so a typo cannot pass for an endless wait or none.
+# waits <refuse|default>: the smoke test's waits are whole seconds up to
+# a day, without a leading zero (bash reads 08 as octal), so a typo
+# cannot pass for an endless wait or none. install, release and smoke
+# refuse another value before they change anything. A rollback is the
+# way back from a release that failed, perhaps on that very value (a
+# release before 0.4.2 took any): it warns and uses the defaults, for
+# itself and the scripts it runs (start, smoke), instead of leaving the
+# host between two releases.
 waits() {
 	local name
 	for name in SMOKE_TLS_WAIT SMOKE_SCRAPE_WAIT; do
-		[[ ${!name:-0} =~ ^(0|[1-9][0-9]{0,4})$ ]] && [ "${!name:-0}" -le 86400 ] ||
+		[[ ${!name:-0} =~ ^(0|[1-9][0-9]{0,4})$ ]] && [ "${!name:-0}" -le 86400 ] && continue
+		[ "$1" = default ] ||
 			{ echo "deploy.sh: $name must be whole seconds from 0 to 86400, not '${!name}'" >&2; exit 2; }
+		echo "deploy.sh: $name is not whole seconds from 0 to 86400 ('${!name}'); the rollback uses its default" >&2
+		unset "$name"
 	done
 }
 
 # main is read whole before it runs: release and rollback replace this
 # file while it runs, and bash reads a script as it goes.
 main() {
-	waits
+	case "${1:-}" in
+	install | release | smoke) waits refuse ;;
+	rollback) waits default ;;
+	esac
 	case "${1:-}" in
 	install) install "${2:-}" ;;
 	start) start ;;

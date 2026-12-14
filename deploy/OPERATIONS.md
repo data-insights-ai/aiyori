@@ -411,8 +411,10 @@ certificate check. Once Prometheus has scraped every target after that,
 it fails if one is down (`up == 0`, asked with `promtool` in the
 Prometheus container, waiting up to `SMOKE_SCRAPE_WAIT` seconds, default
 120): an exporter that restarts in a loop counts as started for
-`up --wait`. Both waits are whole seconds from 0 to 86400; `deploy.sh`
-refuses any other value before it does anything. It ends with `deploy.sh audit`:
+`up --wait`. Both waits are whole seconds from 0 to 86400 without a
+leading zero; `install`, `release` and `smoke` refuse any other value
+before they change anything, and `rollback` warns and uses the default,
+so the way back never stops on it. It ends with `deploy.sh audit`:
 `audit-verify` against the head the last run kept in
 `.state/audit-head`, keeping the new one ("Audit log"), and records the
 release. `make dev-up` runs the same start (`deploy.sh start`).

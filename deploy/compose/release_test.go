@@ -76,8 +76,21 @@ func TestDeployVerifyTrustsOnlyAReleaseOfMain(t *testing.T) {
 }
 
 // release puts the bundle's deploy/ and the new images on the host and
-// keeps what ran before; rollback puts that back.
+// keeps what ran before; rollback puts that back, also with a wait of the
+// smoke test that a release before 0.4.2 took and this one refuses: the
+// way back warns and uses the default instead of leaving the host half
+// upgraded.
 func TestDeployReleaseAndRollBack(t *testing.T) {
+	for name, waits := range map[string][]string{
+		"with valid waits":     nil,
+		"with an invalid wait": {"SMOKE_TLS_WAIT=1m", "SMOKE_SCRAPE_WAIT=08"},
+	} {
+		t.Run(name, func(t *testing.T) { releaseAndRollBack(t, waits) })
+	}
+}
+
+func releaseAndRollBack(t *testing.T, waits []string) {
+	t.Helper()
 	origin, sha := originRepo(t)
 	root, host := newHost(t, "OLD")
 	writeFile(t, filepath.Join(host, ".env"), "PUBLIC_HOST=chat.example.org\n"+imagesEnv("old"))
@@ -111,9 +124,13 @@ func TestDeployReleaseAndRollBack(t *testing.T) {
 		t.Fatal(err)
 	}
 	cmd = exec.CommandContext(t.Context(), filepath.Join(host, "deploy.sh"), "rollback", backup)
-	cmd.Env = hostEnv(bin)
-	if out, err := cmd.CombinedOutput(); err != nil {
+	cmd.Env = append(hostEnv(bin), waits...)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
 		t.Fatalf("rollback: %v\n%s", err, out)
+	}
+	if warned := strings.Contains(string(out), "the rollback uses its default"); warned != (waits != nil) {
+		t.Errorf("warned of the waits %v, want %v:\n%s", warned, waits != nil, out)
 	}
 	assertFile(t, filepath.Join(root, "deploy", "OLD"), "OLD")
 	startedBy(t, root, "OLD")
