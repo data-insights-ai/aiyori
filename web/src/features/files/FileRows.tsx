@@ -4,10 +4,10 @@ import { Link } from '@tanstack/react-router';
 import { Download, ExternalLink, MessageSquareText } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import { FileIcon, ImagePreview } from './AttachmentList';
+import { FileIcon, ImagePreview, scanNote } from './AttachmentList';
 import { formatSize } from './format';
 import { isPdf, PdfButton } from './pdf';
-import { type Attachment, contentUrl } from './queries';
+import { type Attachment, contentUrl, unchecked } from './queries';
 import './files.css';
 
 /**
@@ -32,7 +32,7 @@ export function FileRows({
     <ul className="file-rows" aria-label={label}>
       {files.map(({ attachment: a, detail }) => (
         <li key={a.id} className="file-row">
-          {a.inline ? (
+          {a.inline && a.state === 'ready' && !unchecked(a) ? (
             <ImagePreview attachment={a} className="file-row-thumb" />
           ) : (
             <FileIcon size="lg" />
@@ -42,9 +42,10 @@ export function FileRows({
             <span className="file-row-detail">
               {formatSize(a.size, t, i18n.language)} · {detail}
             </span>
+            {scanNote(a, t) && <span className="file-row-detail">{scanNote(a, t)}</span>}
           </span>
-          {isPdf(a.contentType) && <PdfButton attachment={a} />}
-          {!a.inline && opens(a.contentType) && (
+          {a.state === 'ready' && isPdf(a.contentType) && <PdfButton attachment={a} />}
+          {a.state === 'ready' && !a.inline && opens(a.contentType) && (
             <Button
               variant="ghost"
               size="sm"
@@ -68,16 +69,18 @@ export function FileRows({
               <MessageSquareText aria-hidden />
             </Button>
           )}
-          <Button
-            variant="ghost"
-            size="sm"
-            iconOnly
-            aria-label={t('attachments.downloadFile', { name: a.name })}
-            title={t('attachments.downloadFile', { name: a.name })}
-            render={<a href={contentUrl(a.id)} download={a.name} />}
-          >
-            <Download aria-hidden />
-          </Button>
+          {a.state === 'ready' && (
+            <Button
+              variant="ghost"
+              size="sm"
+              iconOnly
+              aria-label={t('attachments.downloadFile', { name: a.name })}
+              title={t('attachments.downloadFile', { name: a.name })}
+              render={<a href={contentUrl(a.id)} download={a.name} />}
+            >
+              <Download aria-hidden />
+            </Button>
+          )}
         </li>
       ))}
     </ul>

@@ -3,6 +3,7 @@ import type { components } from '../../../api/schema.gen';
 import { http } from '../../../mocks/http';
 import { mockAccounts } from '../../identity/mocks/identity';
 import { problem } from '../../../mocks/problem';
+import { mockRealtime } from '../../../mocks/realtime';
 
 type Attachment = components['schemas']['Attachment'];
 
@@ -28,6 +29,33 @@ function detect(bytes: Uint8Array): string {
 }
 
 const me = () => mockAccounts()[0]?.id ?? '';
+
+// While a test turns scanning on, uploads wait for the scanner, which the
+// test lets finish (mockScanned); the dev server scans nothing.
+let scanning = false;
+
+/** Makes the next uploads wait for the malware scanner; tests call it. */
+export function mockScanUploads(on: boolean) {
+  scanning = on;
+}
+
+/** Finishes the scan of an upload as the scanner would and tells its
+ * uploader, or the readers of its message; tests call it. */
+export function mockScanned(id: string, verdict: { infected: boolean; threat?: string }) {
+  const file = files.get(id);
+  if (!file) return;
+  const { attachment } = file;
+  attachment.state = verdict.infected ? 'blocked' : 'ready';
+  attachment.scan = verdict.infected ? 'infected' : 'clean';
+  if (verdict.threat) attachment.threat = verdict.threat;
+  const event = { type: 'attachment.scanned', channelId: attachment.channelId, attachmentId: id };
+  if (attachment.messageId)
+    mockRealtime.emit(`channel:${attachment.channelId}`, {
+      ...event,
+      messageId: attachment.messageId,
+    });
+  else mockRealtime.emit(`user:${file.uploader}`, event);
+}
 
 /** An image's width and height from its header: PNG, GIF and JPEG. */
 function imageSize(bytes: Uint8Array): { width: number; height: number } | undefined {
@@ -74,7 +102,7 @@ export function mockUpload(
     name,
     contentType,
     size: bytes.byteLength,
-    state: 'ready',
+    ...(scanning ? { state: 'scanning', scan: 'pending' } : { state: 'ready' }),
     inline: contentType.startsWith('image/'),
     ...(thumbnail ? { thumbnail } : {}),
     createdAt: new Date().toISOString(),
@@ -93,6 +121,11 @@ export function mockAttach(ids: string[], channelId: string, messageId: string):
   });
 }
 
+/** The id of the last upload; tests call it. */
+export function mockLastUpload(): string {
+  return [...files.keys()].at(-1) ?? '';
+}
+
 /** How many uploads the mock holds, attached or not; tests call it. */
 export function mockUploadCount(): number {
   return files.size;
@@ -102,12 +135,19 @@ export function mockUploadCount(): number {
 export function resetAttachmentsMock() {
   files.clear();
   next = 0;
+  scanning = false;
 }
 
 export const attachmentHandlers = [
   http.post('/channels/{channelId}/attachments', async ({ params, query, request, response }) => {
     const bytes = await request.arrayBuffer();
     return response(201).json(mockUpload(params.channelId, query.get('name'), bytes));
+  }),
+  http.get('/attachments/{attachmentId}', ({ params, response }) => {
+    const file = files.get(params.attachmentId);
+    if (!file || (!file.attachment.messageId && file.uploader !== me()))
+      return response('default').json(problem(404), { status: 404 });
+    return response(200).json(file.attachment);
   }),
   http.delete('/attachments/{attachmentId}', ({ params, response }) => {
     const file = files.get(params.attachmentId);
@@ -134,6 +174,10 @@ export const attachmentHandlers = [
   http.get('/attachments/{attachmentId}/content', ({ params, response }) => {
     const file = files.get(params.attachmentId);
     if (!file) return response('default').json(problem(404), { status: 404 });
+    if (file.attachment.state === 'blocked')
+      return response('default').json(problem(403), { status: 403 });
+    if (file.attachment.state !== 'ready')
+      return response('default').json(problem(409), { status: 409 });
     const { attachment } = file;
     return response.untyped(
       new Response(file.bytes, {

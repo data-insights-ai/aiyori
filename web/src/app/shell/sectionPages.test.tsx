@@ -89,6 +89,7 @@ test('the administration opens at People, and the sidebar names only its two pag
         'Meeting tools',
         'GIF search',
         'Dictation',
+        'Malware scanning',
         'Audit log',
       ],
     ],

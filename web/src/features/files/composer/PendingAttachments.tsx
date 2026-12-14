@@ -12,6 +12,8 @@ import '../../chat/chat.css';
 const tones: Record<DraftFile['status'], NonNullable<ComponentProps<typeof StatusPill>['tone']>> = {
   uploading: 'neutral',
   ready: 'ok',
+  scanning: 'neutral',
+  blocked: 'danger',
   tooLarge: 'danger',
   failed: 'danger',
 };

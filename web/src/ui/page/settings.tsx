@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { DetailSection, DetailSectionForm } from '@data-insights-ai/ui';
+import { ChoiceGroup, DetailSection, DetailSectionForm } from '@data-insights-ai/ui';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -63,5 +63,78 @@ export function SettingsSection({
         {children}
       </DetailSectionForm>
     </DetailSection>
+  );
+}
+
+/** How a section saves: a mutation of TanStack Query. */
+interface Saving<C> {
+  mutate: (change: C, options: { onSuccess: () => void }) => void;
+  reset: () => void;
+  isPending: boolean;
+}
+
+/**
+ * A section's form: the draft starts from the stored values on each
+ * Edit, and Save sends the change the draft makes. `section` goes onto
+ * SettingsSection.
+ */
+export function useSettingsDraft<S, D extends object, C>(
+  stored: S,
+  draftOf: (stored: S) => D,
+  changeOf: (draft: D) => C,
+  save: Saving<C>,
+) {
+  const [draft, setDraft] = useState(() => draftOf(stored));
+  return {
+    draft,
+    set: (patch: Partial<D>) => {
+      setDraft((d) => ({ ...d, ...patch }));
+    },
+    section: {
+      onEdit: () => {
+        setDraft(draftOf(stored));
+        save.reset();
+      },
+      onSave: (done: () => void) => {
+        save.mutate(changeOf(draft), { onSuccess: done });
+      },
+      saving: save.isPending,
+    },
+  };
+}
+
+/** A section's mode, one of a list, each with its name and what it does. */
+export function ModeChoice<M extends string>({
+  name,
+  legend,
+  label,
+  hint,
+  modes,
+  value,
+  onChange,
+}: {
+  name: string;
+  legend: string;
+  label: (mode: M) => string;
+  hint: (mode: M) => string;
+  modes: readonly M[];
+  value: M;
+  onChange: (mode: M) => void;
+}) {
+  return (
+    <ChoiceGroup
+      name={name}
+      legend={legend}
+      appearance="list"
+      value={value}
+      onChange={(v) => {
+        onChange(v as M);
+      }}
+      options={modes.map((m) => ({
+        value: m,
+        label: label(m),
+        description: hint(m),
+      }))}
+    />
   );
 }

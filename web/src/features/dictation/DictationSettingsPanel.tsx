@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { Checkbox, ChoiceGroup, Fact, FactList, Stack, TextField } from '@data-insights-ai/ui';
-import { useId, useState } from 'react';
+import { Checkbox, Fact, FactList, Stack, TextField } from '@data-insights-ai/ui';
+import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { SettingsSection } from '../../ui/page/settings';
+import { ModeChoice, SettingsSection, useSettingsDraft } from '../../ui/page/settings';
 import { ErrorText } from '../../ui/ErrorText';
 import {
   type DictationMode,
@@ -64,37 +64,24 @@ function DictationSection({ settings }: { settings: Settings }) {
   const { t } = useTranslation();
   const id = useId();
   const update = useUpdateDictationSettings();
-  const [draft, setDraft] = useState(() => draftOf(settings));
-  const set = (patch: Partial<Draft>) => {
-    setDraft((d) => ({ ...d, ...patch }));
-  };
+  const { draft, set, section } = useSettingsDraft(settings, draftOf, changeOf, update);
   return (
     <SettingsSection
       title={t('dictation.admin.section')}
       saveLabel={t('dictation.admin.save')}
       facts={<Facts settings={settings} />}
-      onEdit={() => {
-        setDraft(draftOf(settings));
-        update.reset();
-      }}
-      onSave={(done) => {
-        update.mutate(changeOf(draft), { onSuccess: done });
-      }}
-      saving={update.isPending}
+      {...section}
     >
-      <ChoiceGroup
+      <ModeChoice
         name={`${id}-mode`}
         legend={t('dictation.admin.mode')}
-        appearance="list"
+        label={(m) => t(`dictation.admin.modes.${m}`)}
+        hint={(m) => t(`dictation.admin.modeHints.${m}`)}
+        modes={modes}
         value={draft.mode}
-        onChange={(value) => {
-          set({ mode: value as DictationMode });
+        onChange={(mode) => {
+          set({ mode });
         }}
-        options={modes.map((m) => ({
-          value: m,
-          label: t(`dictation.admin.modes.${m}`),
-          description: t(`dictation.admin.modeHints.${m}`),
-        }))}
       />
       {draft.mode === 'service' && (
         <ServiceFields id={id} draft={draft} set={set} keySet={settings.keySet === true} />

@@ -50,6 +50,11 @@ function OpenedBody({ message, mine }: { message: Message; mine: boolean }) {
           {files.map((f) => (
             <li key={f.attachmentId}>
               <SealedDownload file={f} />
+              {/* While the workspace scans uploads, a reader learns that
+                  ciphertext was not checked (scan encrypted). */}
+              {message.attachments.some(
+                (a) => a.id === f.attachmentId && a.scan === 'encrypted',
+              ) && <p className="hint">{t('attachments.scan.encrypted')}</p>}
             </li>
           ))}
         </ul>

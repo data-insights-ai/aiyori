@@ -1,18 +1,26 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueries, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 
 import { ProblemError } from '../../../api/problem';
 import { plainOnly } from '../../chat';
 import { slot } from '../../slots';
-import { type Attachment, uploadFile, useDeleteUpload, useUploadLimits } from '../queries';
+import {
+  type Attachment,
+  attachmentQuery,
+  uploadFile,
+  useDeleteUpload,
+  useUploadLimits,
+} from '../queries';
 
-/** A file on its way into a message: uploading, uploaded, or refused. */
+/** A file on its way into a message: uploading, uploaded, refused, or,
+ * while the workspace scans for malware, being checked (it can be sent
+ * meanwhile) or blocked (it cannot). */
 export interface DraftFile {
   key: string;
   name: string;
   size: number;
-  status: 'uploading' | 'ready' | 'tooLarge' | 'failed';
+  status: 'uploading' | 'ready' | 'scanning' | 'blocked' | 'tooLarge' | 'failed';
   attachment?: Attachment;
 }
 
@@ -33,7 +41,29 @@ export interface Draft {
 
 let nextKey = 0;
 
-const counts = (f: DraftFile) => f.status === 'uploading' || f.status === 'ready';
+const counts = (f: DraftFile) =>
+  f.status === 'uploading' || f.status === 'ready' || f.status === 'scanning';
+
+/** The files with what the malware scanner said of each: uploads it still
+ * checks are read again on attachment.scanned, never polled. */
+function useScanned(files: DraftFile[]): DraftFile[] {
+  const waiting = files.flatMap((f) =>
+    f.status === 'ready' && f.attachment?.state === 'scanning' ? [f.attachment.id] : [],
+  );
+  const checked = useQueries({ queries: waiting.map((id) => attachmentQuery(id)) });
+  const latest = new Map(checked.flatMap((q) => (q.data ? [[q.data.id, q.data] as const] : [])));
+  return files.map((f) => withScan(f, latest));
+}
+
+/** A file as its upload stands now: an upload's latest record, which
+ * attachment.scanned refetches, decides whether it is still being
+ * checked or was blocked. */
+function withScan(f: DraftFile, latest: Map<string, Attachment>): DraftFile {
+  if (f.status !== 'ready' || !f.attachment) return f;
+  const attachment = latest.get(f.attachment.id) ?? f.attachment;
+  const status = attachment.state === 'ready' ? 'ready' : attachment.state;
+  return { ...f, attachment, status };
+}
 
 /** The files of one composer: uploaded as soon as they are chosen, attached on send. */
 export function useDraftAttachments(channelId: string, sealed = false): Draft {
@@ -104,9 +134,13 @@ export function useDraftAttachments(channelId: string, sealed = false): Draft {
     }
   };
 
+  const shown = useScanned(files);
+
   return {
-    files,
-    ids: files.flatMap((f) => (f.status === 'ready' && f.attachment ? [f.attachment.id] : [])),
+    files: shown,
+    ids: shown.flatMap((f) =>
+      (f.status === 'ready' || f.status === 'scanning') && f.attachment ? [f.attachment.id] : [],
+    ),
     uploading: files.some((f) => f.status === 'uploading'),
     tooMany,
     maxFiles: limits.maxFiles,

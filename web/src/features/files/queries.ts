@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { useMutation } from '@tanstack/react-query';
+import { queryOptions, useMutation } from '@tanstack/react-query';
 
 import { api, rawBody } from '../../api/client';
 import { fail, ProblemError } from '../../api/problem';
@@ -7,6 +7,35 @@ import type { components } from '../../api/schema.gen';
 import { useWorkspaceSettings } from '../workspace';
 
 export type Attachment = components['schemas']['Attachment'];
+
+// attachment.scanned (realtime.ts) makes a file's record stale.
+export const attachmentKeys = {
+  one: (id: string) => ['files', 'attachment', id] as const,
+};
+
+/** A file's record (getAttachment), for an upload whose malware scan the
+ * composer waits for. */
+export const attachmentQuery = (id: string) =>
+  queryOptions({
+    queryKey: attachmentKeys.one(id),
+    queryFn: async () => {
+      const { data, error, response } = await api.GET('/attachments/{attachmentId}', {
+        params: { path: { attachmentId: id } },
+      });
+      if (error) fail(error, response);
+      return data;
+    },
+  });
+
+/** Why nobody checked a ready file for malware, for the reader to know
+ * before a download; undefined for a file checked clean, or one stored
+ * while no scanner was set up. */
+export function unchecked(a: Attachment): 'tooLarge' | 'encrypted' | 'unavailable' | undefined {
+  if (a.state !== 'ready') return undefined;
+  return a.scan === 'tooLarge' || a.scan === 'encrypted' || a.scan === 'unavailable'
+    ? a.scan
+    : undefined;
+}
 
 /** What one file and one message may hold: the workspace's limits
  * (getWorkspaceSettings); larger files are refused here already. */

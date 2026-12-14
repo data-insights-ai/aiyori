@@ -1159,7 +1159,9 @@
       "uploading": "wird hochgeladen …",
       "ready": "bereit",
       "tooLarge": "zu groß",
-      "failed": "Hochladen fehlgeschlagen"
+      "failed": "Hochladen fehlgeschlagen",
+      "scanning": "wird auf Malware geprüft…",
+      "blocked": "gesperrt: Malware gefunden"
     },
     "remove": "{{name}} entfernen",
     "files": "Dateien",
@@ -1192,6 +1194,14 @@
       "next": "Nächste Seite",
       "place": "Seite {{n}} von {{count}}",
       "page": "{{name}}, Seite {{n}}"
+    },
+    "scan": {
+      "pending": "Wird auf Malware geprüft; nach der Prüfung lässt sie sich öffnen.",
+      "blocked": "Gesperrt: Der Malware-Scanner hat {{threat}} gefunden. Sie lässt sich nicht öffnen.",
+      "blockedUnnamed": "Gesperrt: Der Malware-Scanner hat Malware gefunden. Sie lässt sich nicht öffnen.",
+      "tooLarge": "Nicht auf Malware geprüft: größer, als der Scanner prüft.",
+      "encrypted": "Nicht auf Malware geprüft: Ende-zu-Ende-verschlüsselte Dateien lassen sich nicht prüfen.",
+      "unavailable": "Nicht auf Malware geprüft: Der Scanner war nicht erreichbar."
     }
   },
   "workspace": {
@@ -1894,7 +1904,9 @@
         "forwarded": "Nachricht weitergeleitet"
       },
       "attachment": {
-        "deleted": "Datei gelöscht"
+        "deleted": "Datei gelöscht",
+        "blocked": "Malware in einer Datei gefunden; Datei gesperrt",
+        "released_unscanned": "Datei ohne Malware-Prüfung freigegeben"
       },
       "assistant": {
         "created": "Assistent erstellt",
@@ -2166,6 +2178,9 @@
       },
       "oauth_grant": {
         "ended": "Zugriff eines MCP-Werkzeugs beendet"
+      },
+      "scanning_settings": {
+        "updated": "Einstellungen der Malware-Prüfung geändert"
       }
     },
     "removedAccount": "Entferntes Konto",
@@ -2438,7 +2453,8 @@
       "groupLeft": "Sie haben den Kanal mit {{group}} verlassen",
       "groupUnlinked": "Ihre Verknüpfung mit {{group}} wurde gelöst: Sie verwalten die Gruppe nicht mehr",
       "skillProposal": "{{name}} schlägt Ihnen einen Skill zur Prüfung vor",
-      "webhookPaused": "Ein Webhook pausiert: Die Person, die ihn erstellt hat, hat keinen Zugang mehr. Setzen Sie ihn in den Kanaleinstellungen fort."
+      "webhookPaused": "Ein Webhook pausiert: Die Person, die ihn erstellt hat, hat keinen Zugang mehr. Setzen Sie ihn in den Kanaleinstellungen fort.",
+      "attachmentBlocked": "Der Malware-Scanner hat eine von Ihnen hochgeladene Datei gesperrt"
     },
     "bell": {
       "toDo": "zu erledigen",
@@ -4475,5 +4491,41 @@
     "row": "Export vom {{date}}",
     "none": "Noch keine Importe",
     "noneBody": "Laden Sie einen Mattermost-Export hoch, um seine Kanäle und Nachrichten zu übernehmen."
+  },
+  "scanning": {
+    "admin": {
+      "title": "Malware-Prüfung",
+      "intro": "Ob hochgeladene Dateien auf Malware geprüft werden, bevor jemand sie öffnen kann. Aiyori bringt keinen eigenen Scanner mit: Geben Sie einen an, den Sie betreiben (etwa ClamAV hinter c-icap) oder kaufen und der ICAP spricht.",
+      "section": "Prüfung von Uploads",
+      "mode": "Modus",
+      "modes": {
+        "off": "Aus",
+        "icap": "ICAP-Scanner"
+      },
+      "modeHints": {
+        "off": "Dateien lassen sich öffnen, sobald sie hochgeladen sind.",
+        "icap": "Jeder Upload geht zuerst an den Scanner unten. Bis er geprüft ist, sehen alle, dass er geprüft wird; eine Datei mit Malware wird gesperrt und ihre hochladende Person benachrichtigt."
+      },
+      "where": "Dateien gehen an",
+      "whereOff": "Nirgendwohin",
+      "url": "Adresse des Scanners",
+      "urlHint": "Etwa icap://clamav.internal:1344/srv_clamav, oder icaps:// für TLS. Ohne TLS muss der Host zuerst unter Erlaubte Hosts stehen.",
+      "maxSize": "Größte geprüfte Datei (MB)",
+      "maxSizeHint": "Von 1 bis 1024 MB. Größere Prüfungen brauchen einen Scanner mit mehr Speicher und Zeit.",
+      "overLimit": "Größere Dateien",
+      "overLimits": {
+        "store": "Speichern, als nicht geprüft gekennzeichnet",
+        "refuse": "Upload ablehnen"
+      },
+      "unreachable": "Solange der Scanner nicht erreichbar ist",
+      "unreachables": {
+        "hold": "Dateien zurückhalten, bis sie geprüft sind",
+        "release": "Dateien nach einer Weile ungeprüft freigeben, als solche gekennzeichnet"
+      },
+      "releaseAfter": "Freigeben nach (Minuten)",
+      "releaseAfterHint": "Von 5 Minuten bis 7 Tage nach dem Upload.",
+      "save": "Malware-Prüfung speichern",
+      "invalid": "ICAP braucht eine Adresse, die mit icap:// oder icaps:// beginnt und den Dienst nennt, etwa /srv_clamav."
+    }
   }
 }

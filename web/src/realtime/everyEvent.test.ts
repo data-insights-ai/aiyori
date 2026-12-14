@@ -100,6 +100,13 @@ const updates: Record<string, QueryKey[]> = {
     ['assistant', 'list'],
     ['assistant', 'capabilities'],
   ],
+  // A file of a message shows anew, and an upload in the composer.
+  'attachment.scanned': [
+    ['chat', 'messages', 'c1'],
+    ['chat', 'files', 'c1'],
+    ...changedMessage,
+    ['files', 'attachment', 'at1'],
+  ],
   'audit.recorded': [['audit', 'events']],
   'billing.changed': [
     ['billing', 'policy'],
@@ -281,6 +288,7 @@ const updates: Record<string, QueryKey[]> = {
     ['identity', 'me'],
     ['identity', 'users'],
   ],
+  'scanning.changed': [['integrations', 'scanning-settings']],
   'scheduled-messages.changed': [
     ['schedule', 'scheduled-messages'],
     ['schedule', 'summary'],
@@ -341,6 +349,7 @@ const event = (type: string): RealtimeEvent => ({
   feedId: 'f1',
   ownerId: 'o1',
   skillId: 's1',
+  attachmentId: 'at1',
 });
 
 test('every event of the server has a row', () => {

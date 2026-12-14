@@ -71,6 +71,7 @@ const admin = [
   'switches',
   'gifs',
   'dictation',
+  'scanning',
   'audit',
 ];
 

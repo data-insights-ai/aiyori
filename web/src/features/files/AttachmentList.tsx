@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { IconTile, Pressable } from '@data-insights-ai/ui';
-import { Download, FileText } from 'lucide-react';
+import { Download, FileText, ShieldAlert } from 'lucide-react';
 import { useState } from 'react';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 
 import { formatSize } from './format';
 import { Lightbox } from './Lightbox';
 import { isPdf, PdfCard } from './pdf';
-import { type Attachment, contentUrl, thumbnailUrl } from './queries';
+import { type Attachment, contentUrl, thumbnailUrl, unchecked } from './queries';
 import './files.css';
 import '../chat/chat.css';
 
@@ -17,12 +18,15 @@ import '../chat/chat.css';
 export function AttachmentList({ attachments }: { attachments: Attachment[] }) {
   const { t } = useTranslation();
   if (attachments.length === 0) return null;
-  const images = attachments.filter((a) => a.inline);
+  // Only a file that can be opened shows as an image; one being checked,
+  // blocked or unchecked by the malware scanner shows as a card that says so.
+  const shows = (a: Attachment) => a.inline && a.state === 'ready' && !unchecked(a);
+  const images = attachments.filter(shows);
   return (
     <ul className="att-list" aria-label={t('attachments.files')}>
       {attachments.map((a) => (
         <li key={a.id}>
-          {a.inline ? (
+          {shows(a) ? (
             <ImagePreview attachment={a} gallery={images} />
           ) : (
             <FileCard attachment={a} />
@@ -93,8 +97,15 @@ export function FileIcon({ size = 'md' }: { size?: 'md' | 'lg' }) {
   );
 }
 
-/** A file's card: a PDF's opens it in the viewer, any other downloads it. */
+/** A file's card: a PDF's opens it in the viewer, any other downloads it;
+ * one the malware scanner checks or blocked does neither. */
 function FileCard({ attachment }: { attachment: Attachment }) {
+  if (attachment.state !== 'ready')
+    return (
+      <div className="att-card att-card-held">
+        <CardFace attachment={attachment} />
+      </div>
+    );
   if (isPdf(attachment.contentType))
     return (
       <PdfCard attachment={attachment}>
@@ -111,9 +122,16 @@ function FileCard({ attachment }: { attachment: Attachment }) {
 
 function CardFace({ attachment }: { attachment: Attachment }) {
   const { t, i18n } = useTranslation();
+  const note = scanNote(attachment, t);
   return (
     <>
-      <FileIcon />
+      {attachment.state === 'blocked' ? (
+        <IconTile size="md">
+          <ShieldAlert aria-hidden />
+        </IconTile>
+      ) : (
+        <FileIcon />
+      )}
       <span className="att-card-text">
         <span className="att-card-name">{attachment.name}</span>
         <span className="att-card-details">
@@ -122,6 +140,7 @@ function CardFace({ attachment }: { attachment: Attachment }) {
             type: attachment.contentType,
           })}
         </span>
+        {note && <span className="att-card-note">{note}</span>}
       </span>
     </>
   );
@@ -136,4 +155,16 @@ export function MessageAttachments({
   // An encrypted message's files are encrypted; its body opens them.
   if (message.ciphertext !== undefined) return null;
   return <AttachmentList attachments={message.attachments} />;
+}
+
+/** What the malware scanner said of a file that is not simply checked
+ * clean, for the reader before a download; undefined otherwise. */
+export function scanNote(a: Attachment, t: TFunction): string | undefined {
+  if (a.state === 'scanning') return t('attachments.scan.pending');
+  if (a.state === 'blocked')
+    return a.threat
+      ? t('attachments.scan.blocked', { threat: a.threat })
+      : t('attachments.scan.blockedUnnamed');
+  const why = unchecked(a);
+  return why && t(`attachments.scan.${why}`);
 }
