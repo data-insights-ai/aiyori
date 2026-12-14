@@ -1,4 +1,4 @@
-# 0037 Channel document and polls
+# 0038 Channel document and polls
 
 ## Context
 
@@ -13,7 +13,7 @@ there is no plugin runtime (ADR 0018), and a poll's votes need the same
 retention, erasure and legal hold as a form's answers.
 
 Two designs are drafted beside this one and share its words: assistant
-templates and workflows across channels.
+templates (ADR 0039) and workflows across channels (ADR 0037).
 
 ## Decision
 
@@ -124,6 +124,15 @@ with the approver as `confirmedBy`.
 - **The channel side pays** (`billing.ResolvePayer`, as observe mode).
   At a cap or a billing refusal upkeep pauses and says so; a change of
   key, limit or policy lifts the pause.
+- **What a run reads.** The confirmed text of `purpose` and `links`
+  comes to an assistant's run with the record, as one data part, never
+  as instructions; proposals and `recent` do not. A template's
+  assistant (ADR 0039, the onboarding buddy) reads the document this
+  way and needs no access of its own.
+- **Templates.** A template (ADR 0039) seeds a section only through
+  `proposeChannelDocumentChange` as the person who applies it: a
+  proposal, which a person confirms. It does not switch upkeep on,
+  which spends the channel's money; an owner does that in the channel.
 - **It runs on the workflow engine, as a built-in workflow.** Upkeep
   is one fixed definition: the trigger "the channel was quiet after new
   messages" and one assistant step of kind `upkeep`. Owners see it in
@@ -178,6 +187,8 @@ with the approver as `confirmedBy`.
   follows proposes, by the rule above. `poll.closed` and
   `interaction.answered` are trigger events of the engine; a form
   trigger and a poll are the same interaction.
+  A question with free answers (a standup's) is the same step with a
+  form each person answers once; a poll is for a choice.
 - **Where people start one.** The composer's "+" opens a dialog
   (chat's feature, folder `polls`); `/poll Question | A | B` is a
   built-in command run on the server with the defaults (single choice,
