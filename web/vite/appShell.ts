@@ -1,8 +1,14 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-// The installable app: the web app manifest, the head's tags for it and for
-// iOS, and the app worker (src/worker/worker.ts), built as a classic script
-// at /sw.js with the list of the build's files it precaches and a version
-// from them. Colours come from the design system's tokens.
+// The installable app: the head's tags for it and for iOS, Aiyori's own web
+// app manifest, and the app worker (src/worker/worker.ts), built as a
+// classic script at /sw.js with the list of the build's files it precaches
+// and a version from them. Colours come from the design system's tokens.
+//
+// A site with the api serves the manifest and iOS's icon from the api
+// (getAppManifest, getAppIcon), with the workspace's name and logo; the
+// web image's Caddy falls back to these files while the api cannot answer.
+// So neither is precached, and the head names no iOS title: Safari takes
+// the manifest's name.
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -14,8 +20,14 @@ import { pdfAssetsFolder } from './pdfAssets.ts';
 
 const manifestFile = 'manifest.webmanifest';
 
-/** The page's ground in light and dark, as the design system defines it. */
-function themeColours(): { light: string; dark: string } {
+/** The site's files the api answers with the workspace's name and logo
+ * (deploy/web/Caddyfile); the build's own are only their fallback. */
+export const dynamicFiles: readonly string[] = [`/${manifestFile}`, '/icons/apple-touch-icon.png'];
+
+/** The page's ground in light and dark, as the design system defines it.
+ * The api's manifest and icons name the light one too (AppGround in
+ * internal/identity/pictures/logosquare.go; appShell.test.ts compares). */
+export function themeColours(): { light: string; dark: string } {
   const css = readFileSync(
     createRequire(import.meta.url).resolve('@data-insights-ai/ui/styles.css'),
     'utf8',
@@ -70,20 +82,21 @@ function headTags(colours: { light: string; dark: string }): HtmlTagDescriptor[]
     meta({ name: 'theme-color', media: '(prefers-color-scheme: dark)', content: colours.dark }),
     meta({ name: 'mobile-web-app-capable', content: 'yes' }),
     meta({ name: 'apple-mobile-web-app-capable', content: 'yes' }),
-    meta({ name: 'apple-mobile-web-app-title', content: 'Aiyori' }),
     meta({ name: 'apple-mobile-web-app-status-bar-style', content: 'default' }),
   ];
 }
 
-/** The files the worker precaches: every file of the build but the worker
- * and pdf.js's data, which a PDF fetches as it needs it (pdfAssets.ts), and
- * the icons. */
-function shellFiles(bundleFiles: readonly string[], publicDir: string): string[] {
+/** The files the worker precaches: every file of the build but the worker,
+ * pdf.js's data, which a PDF fetches as it needs it (pdfAssets.ts), and the
+ * files the api answers with the workspace's name and logo (dynamicFiles),
+ * and the icons. */
+export function shellFiles(bundleFiles: readonly string[], publicDir: string): string[] {
   const icons = existsSync(resolve(publicDir, 'icons'))
     ? readdirSync(resolve(publicDir, 'icons')).map((name) => `icons/${name}`)
     : [];
   return [...bundleFiles.filter((name) => !name.startsWith(`${pdfAssetsFolder}/`)), ...icons]
     .map((name) => `/${name}`)
+    .filter((path) => !dynamicFiles.includes(path))
     .sort();
 }
 

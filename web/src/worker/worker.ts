@@ -16,7 +16,8 @@ import {
   updateMessage,
 } from './rules';
 
-/** The build's files (index.html, hashed assets, manifest, icons). */
+/** The build's files (index.html, hashed assets, icons) but those the
+ * server answers with the workspace's name and logo (vite/appShell.ts). */
 declare const __APP_SHELL__: readonly string[];
 /** A hash of that list and index.html: the cache's name. */
 declare const __APP_VERSION__: string;

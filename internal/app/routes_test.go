@@ -389,23 +389,59 @@ func TestTheDocsRouteServesFilesOnly(t *testing.T) {
 	}
 }
 
-// The app worker (/sw.js, scope /) and the manifest are revalidated on
-// every load, so a release reaches an installed app; the manifest gets its
-// own media type, which Caddy does not know by its extension.
-func TestTheAppRouteServesTheWorkerAndManifestFresh(t *testing.T) {
+// The app worker (/sw.js, scope /) is revalidated on every load, so a
+// release reaches an installed app.
+func TestTheAppRouteServesTheWorkerFresh(t *testing.T) {
 	t.Parallel()
 	app := caddyBlock(t, readCaddyfile(t), "\t", "handle")
-	for _, want := range []string{
-		"header Cache-Control \"no-cache\"",
-		"@manifest path /manifest.webmanifest\n\t\theader @manifest Content-Type \"application/manifest+json\"",
-		"try_files {path} /index.html",
-	} {
+	for _, want := range []string{"header Cache-Control \"no-cache\"", "try_files {path} /index.html"} {
 		if !strings.Contains(app, want) {
 			t.Errorf("the app's route lacks %q", want)
 		}
 	}
 	if strings.Contains(app, "Service-Worker-Allowed") {
 		t.Error("the worker's scope is its own directory; Service-Worker-Allowed would widen it")
+	}
+}
+
+// The manifest and iOS's home-screen icon stay at the paths the head of
+// index.html names, and come from the api with the workspace's name and
+// logo (getAppManifest, getAppIcon); while it cannot answer, or there is no
+// logo, the build's file (Aiyori's) stands in, with its media type, which
+// Caddy does not know for .webmanifest. Only reads reach the api.
+func TestTheAppsManifestAndIOSIconComeFromTheAPI(t *testing.T) {
+	t.Parallel()
+	caddyfile := readCaddyfile(t)
+	for matcher, route := range map[string]string{
+		"@appManifest":    "import from_api_or_build /api/v1/workspace/app-manifest application/manifest+json",
+		"@appleTouchIcon": "import from_api_or_build /api/v1/workspace/app-icons/apple-touch-icon image/png",
+	} {
+		if m := caddyBlock(t, caddyfile, "\t", matcher); !strings.Contains(m, "method GET HEAD") {
+			t.Errorf("%s lets other methods through: %q", matcher, m)
+		}
+		if got := caddyBlock(t, caddyfile, "\t", "handle "+matcher); strings.TrimSpace(got) != route {
+			t.Errorf("handle %s is %q, want %q", matcher, strings.TrimSpace(got), route)
+		}
+	}
+	snippet := caddyBlock(t, caddyfile, "", "(from_api_or_build)")
+	for _, want := range []string{
+		"rewrite * {args[0]}\n",
+		"reverse_proxy https://api:8443 {",
+		"header_up -X-Real-IP\n",
+		"tls_client_auth /run/certs/tls.crt /run/certs/tls.key\n",
+		"@unanswered status 404 429 5xx\n",
+		"root * /srv\n",
+		"rewrite * {http.request.orig_uri.path}\n",
+		"header Content-Type {args[1]}\n",
+		"header Cache-Control \"no-cache\"\n",
+		"file_server\n",
+	} {
+		if !strings.Contains(snippet, want) {
+			t.Errorf("from_api_or_build lacks %q", strings.TrimSpace(want))
+		}
+	}
+	if strings.Contains(snippet, "Cache-Control no-store") || strings.Contains(snippet, "?Cache-Control") {
+		t.Error("from_api_or_build overrides the api's caching of the manifest and icons")
 	}
 }
 

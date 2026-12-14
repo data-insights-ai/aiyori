@@ -262,12 +262,31 @@ written.
 
 ## Installable app and offline
 
-`vite/appShell.ts` writes the web manifest and builds the one service
-worker, `/sw.js`, from `src/worker/worker.ts`. The worker answers pages
-and build files from its cache and sends `/api/` and `/docs/` to the
-network, never cached. It runs only in a build: try it with
-`make dev-up` or the e2e `pwa` project.
+`vite/appShell.ts` writes the head's tags, Aiyori's own web manifest and
+builds the one service worker, `/sw.js`, from `src/worker/worker.ts`.
+The worker answers pages and build files from its cache and sends
+`/api/` and `/docs/` to the network, never cached. It runs only in a
+build: try it with `make dev-up` or the e2e `pwa` project.
 
+- The installed app shows the workspace's name and logo. The head names
+  the manifest and iOS's icon at fixed paths (`/manifest.webmanifest`,
+  `/icons/apple-touch-icon.png`), which the web image's Caddy answers
+  from the api (`getAppManifest`, `getAppIcon`); the build's files,
+  Aiyori's, stand in while the api cannot answer or there is no logo.
+  Neither is precached. The other icons are named by the manifest: with
+  a logo the api's, at a URL with their version, so they are cached for
+  good; without, the build's. Theme colours stay the design system's;
+  the api keeps the light ground as `AppGround`, which
+  `vite/appShell.test.ts` holds to the design system.
+- The head has no `apple-mobile-web-app-title`: Safari takes the
+  home-screen name from the manifest's `name` (since iOS 11.3), so a
+  fixed title would hide the workspace's. The tab's favicon stays
+  Aiyori's simplified mark, which is legible at 16 pixels where a logo
+  often is not; an installed app's window and dock use the manifest's
+  icons.
+- A changed name or logo reaches an installed app on Chrome, Edge and
+  Android at a later start, possibly after the browser asks the person;
+  iOS keeps what it was added with.
 - A new release's worker takes over at once; an open page only offers
   the reload (`UpdateDialog`) and never reloads while a field holds
   typed text.

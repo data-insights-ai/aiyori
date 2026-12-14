@@ -6,6 +6,12 @@ Work through this list once, in this order, before you invite everyone.
 1. **Name and logo.** In **Administration → Workspace**, under **Name and
    logo**, choose **Edit** and enter the **Name**, the **Default
    language** and the **Time zone**. Add a **Logo** under **Logo**.
+   The name and logo are also the installed app's name and icon on
+   phones and computers; without a logo it shows Aiyori's. Use a square
+   logo of 512 pixels or more for a sharp icon. An app installed before
+   follows a change: Chrome, Edge and Android on a later start, and they
+   may ask the person first; an iPhone or iPad keeps the name and icon it
+   was added with until it is added to the Home Screen again.
 2. **Rules.** On the same page, set who may create channels, invite
    people and create groups, and how long people may edit their messages
    ([Workspace rules](rules.md)).

@@ -65,7 +65,7 @@ export default defineConfig(({ mode, isPreview }) => ({
     environment: 'jsdom',
     globals: true,
     setupFiles: ['src/test/setup.ts'],
-    include: ['src/**/*.test.{ts,tsx}'],
+    include: ['src/**/*.test.{ts,tsx}', 'vite/**/*.test.ts'],
     // A worker runs file after file on the modules it has loaded and warmed
     // up, instead of loading the app again for each: the suite takes a
     // fifth of the time on two cores, and a file's first test no longer

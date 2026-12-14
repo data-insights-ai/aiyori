@@ -233,6 +233,7 @@ Annex A 5.15, 8.3.
 | A private channel | its members; others get 404. Being admin opens none, also when the account that alone owned it is deleted: its longest-standing member takes it over, or it is archived. |
 | Email addresses | the person, admins, and others if the person shows it. A full address finds its account. |
 | Name, title, avatar, status, phone, groups | everyone signed in |
+| The workspace's name and logo | everyone, before sign-in too: the sign-in page shows them (`getWorkspace`, `getWorkspaceLogo`), and the installed app's manifest and icons (`getAppManifest`, `getAppIcon`) show the same and nothing else of the workspace |
 | Presence | people who share a conversation; a person can appear offline |
 | Search results | channels the caller reads; never an end-to-end encrypted one |
 | Files | through the API only, by the channel's readers; no presigned URLs |
@@ -379,7 +380,8 @@ Annex A 8.6, 8.7.
   scripts, forms, links, annotation or text layer and WebAssembly, with
   capped sizes (`web/src/features/files/pdf/document.ts`).
 - Avatars and the workspace logo are re-encoded as PNG, dropping
-  metadata.
+  metadata. The installed app's icons are drawn from that PNG, never
+  from the upload; their sizes are fixed by the contract.
 - Size limits: [Configuration](../reference/configuration.md).
 - A Mattermost import is untrusted: archive size, file count, expansion
   and each line are checked first. It records what it gave

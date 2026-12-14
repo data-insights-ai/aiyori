@@ -38,6 +38,9 @@ test('the manifest and the head make the app installable', async ({ page, reques
     'content',
     'yes',
   );
+  // Safari takes the home-screen name from the manifest, which the api
+  // fills with the workspace's name; a fixed title would override it.
+  await expect(page.locator('meta[name="apple-mobile-web-app-title"]')).toHaveCount(0);
 });
 
 test('the worker controls the page, and the shell starts offline', async ({ page, context }) => {

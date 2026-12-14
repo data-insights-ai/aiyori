@@ -30,6 +30,17 @@ first release they are the whole section.
   ConfigMap `cluster-release` in `aiyori-platform` (deploy/OPERATIONS.md,
   Backup and restore).
 
+### Added
+
+- The installed app shows the workspace's name and logo instead of
+  "Aiyori": on Android and desktop browsers through the web app
+  manifest, on an iPhone or iPad as its Home Screen icon and name. The
+  icons are made from the logo on the server, for any use and maskable;
+  without a logo the app keeps Aiyori's. Chrome, Edge and Android pick
+  up a later change at a later start; iOS keeps what it was added with.
+  A logo is now stored at up to 512 pixels a side, so the large icons
+  stay sharp: upload it again if it was smaller than that.
+
 ### Changed
 
 - MCP connectors no longer follow a redirect to another origin. A
