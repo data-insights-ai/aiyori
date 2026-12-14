@@ -142,9 +142,15 @@ func (s *Service) UpdateWebhook(ctx context.Context, id uuid.UUID, change integr
 	if err != nil {
 		return integrations.Integration{}, err
 	}
-	old := i.URL
+	old, wasPrivileged := i.URL, i.Privileged
 	if err := s.changeURL(ctx, &i, m, change.URL); err != nil {
 		return integrations.Integration{}, err
+	}
+	// The token of a webhook an admin set up goes to the URL an admin
+	// chose, maybe a listed internal host: as its secret, only an admin
+	// changes it. An owner's new URL is theirs, with a token of theirs.
+	if change.BearerToken != nil && wasPrivileged && i.URL == old && !m.Caller.ActsAsAdmin() {
+		return integrations.Integration{}, fmt.Errorf("%w: only an admin changes the bearer token of a webhook an admin set up", integrations.ErrForbidden)
 	}
 	bearer, err := s.ChangeBearer(ctx, &i, old, change.BearerToken)
 	if err != nil {

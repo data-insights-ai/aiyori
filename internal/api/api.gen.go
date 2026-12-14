@@ -4229,7 +4229,7 @@ type AccountWebhook struct {
 
 // AccountWebhookRequest defines model for AccountWebhookRequest.
 type AccountWebhookRequest struct {
-	// BearerToken A token the receiver expects, sent as `Authorization: Bearer <token>` with every request beside the signature headers, for tools that accept a webhook only so (Grok Bot's routines). Stored sealed under SECRETS_KEK and never answered (bearerTokenSet tells whether one is set). Absent keeps it; empty removes it; a leading "Bearer " is dropped; at most 4096 visible ASCII characters without spaces. Bound to the URL: a request that changes the URL of an integration with a token must give it again, or empty to remove it (422 otherwise), so a token never follows a URL to another receiver. Set, replaced and removed by who may change the URL.
+	// BearerToken A token the receiver expects, sent as `Authorization: Bearer <token>` with every request beside the signature headers, for tools that accept a webhook only so (Grok Bot's routines). Stored sealed under SECRETS_KEK and never answered (bearerTokenSet tells whether one is set). Absent keeps it; empty removes it; a leading "Bearer " is dropped; at most 4096 visible ASCII characters without spaces. Bound to the URL: a request that changes the URL of an integration with a token must give it again, or empty to remove it (422 otherwise), so a token never follows a URL to another receiver. Set, replaced and removed by who may change the URL; that of a privileged webhook (an admin set its URL) only by an admin (403), as its secret.
 	BearerToken *BearerToken `json:"bearerToken,omitempty"`
 
 	// Url An https URL of a public address; for an admin also a listed internal host.
@@ -5381,7 +5381,7 @@ type BackupRotation struct {
 	Renewal openapi_types.UUID `json:"renewal"`
 }
 
-// BearerToken A token the receiver expects, sent as `Authorization: Bearer <token>` with every request beside the signature headers, for tools that accept a webhook only so (Grok Bot's routines). Stored sealed under SECRETS_KEK and never answered (bearerTokenSet tells whether one is set). Absent keeps it; empty removes it; a leading "Bearer " is dropped; at most 4096 visible ASCII characters without spaces. Bound to the URL: a request that changes the URL of an integration with a token must give it again, or empty to remove it (422 otherwise), so a token never follows a URL to another receiver. Set, replaced and removed by who may change the URL.
+// BearerToken A token the receiver expects, sent as `Authorization: Bearer <token>` with every request beside the signature headers, for tools that accept a webhook only so (Grok Bot's routines). Stored sealed under SECRETS_KEK and never answered (bearerTokenSet tells whether one is set). Absent keeps it; empty removes it; a leading "Bearer " is dropped; at most 4096 visible ASCII characters without spaces. Bound to the URL: a request that changes the URL of an integration with a token must give it again, or empty to remove it (422 otherwise), so a token never follows a URL to another receiver. Set, replaced and removed by who may change the URL; that of a privileged webhook (an admin set its URL) only by an admin (403), as its secret.
 type BearerToken = string
 
 // BearerTokenSet A bearer token is set and sent with every request (BearerToken); the token itself is never answered.
@@ -11174,7 +11174,7 @@ type SlashCommand struct {
 type SlashCommandChange struct {
 	ArgumentHint *string `json:"argumentHint,omitempty"`
 
-	// BearerToken A token the receiver expects, sent as `Authorization: Bearer <token>` with every request beside the signature headers, for tools that accept a webhook only so (Grok Bot's routines). Stored sealed under SECRETS_KEK and never answered (bearerTokenSet tells whether one is set). Absent keeps it; empty removes it; a leading "Bearer " is dropped; at most 4096 visible ASCII characters without spaces. Bound to the URL: a request that changes the URL of an integration with a token must give it again, or empty to remove it (422 otherwise), so a token never follows a URL to another receiver. Set, replaced and removed by who may change the URL.
+	// BearerToken A token the receiver expects, sent as `Authorization: Bearer <token>` with every request beside the signature headers, for tools that accept a webhook only so (Grok Bot's routines). Stored sealed under SECRETS_KEK and never answered (bearerTokenSet tells whether one is set). Absent keeps it; empty removes it; a leading "Bearer " is dropped; at most 4096 visible ASCII characters without spaces. Bound to the URL: a request that changes the URL of an integration with a token must give it again, or empty to remove it (422 otherwise), so a token never follows a URL to another receiver. Set, replaced and removed by who may change the URL; that of a privileged webhook (an admin set its URL) only by an admin (403), as its secret.
 	BearerToken *BearerToken `json:"bearerToken,omitempty"`
 	Description *string      `json:"description,omitempty"`
 	Url         *string      `json:"url,omitempty"`
@@ -11220,7 +11220,7 @@ type SlashCommandPayloadType string
 type SlashCommandRequest struct {
 	ArgumentHint *string `json:"argumentHint,omitempty"`
 
-	// BearerToken A token the receiver expects, sent as `Authorization: Bearer <token>` with every request beside the signature headers, for tools that accept a webhook only so (Grok Bot's routines). Stored sealed under SECRETS_KEK and never answered (bearerTokenSet tells whether one is set). Absent keeps it; empty removes it; a leading "Bearer " is dropped; at most 4096 visible ASCII characters without spaces. Bound to the URL: a request that changes the URL of an integration with a token must give it again, or empty to remove it (422 otherwise), so a token never follows a URL to another receiver. Set, replaced and removed by who may change the URL.
+	// BearerToken A token the receiver expects, sent as `Authorization: Bearer <token>` with every request beside the signature headers, for tools that accept a webhook only so (Grok Bot's routines). Stored sealed under SECRETS_KEK and never answered (bearerTokenSet tells whether one is set). Absent keeps it; empty removes it; a leading "Bearer " is dropped; at most 4096 visible ASCII characters without spaces. Bound to the URL: a request that changes the URL of an integration with a token must give it again, or empty to remove it (422 otherwise), so a token never follows a URL to another receiver. Set, replaced and removed by who may change the URL; that of a privileged webhook (an admin set its URL) only by an admin (403), as its secret.
 	BearerToken *BearerToken `json:"bearerToken,omitempty"`
 	Description string       `json:"description"`
 
@@ -11516,7 +11516,7 @@ type WebhookChange struct {
 	// AllowOverrides An incoming webhook's messages may name the display name (username) and emoji icon (icon_emoji) they show under, as in Mattermost and Slack. Set by whoever manages the webhook (the channel's owners and admins); off by default.
 	AllowOverrides *AllowOverrides `json:"allowOverrides,omitempty"`
 
-	// BearerToken A token the receiver expects, sent as `Authorization: Bearer <token>` with every request beside the signature headers, for tools that accept a webhook only so (Grok Bot's routines). Stored sealed under SECRETS_KEK and never answered (bearerTokenSet tells whether one is set). Absent keeps it; empty removes it; a leading "Bearer " is dropped; at most 4096 visible ASCII characters without spaces. Bound to the URL: a request that changes the URL of an integration with a token must give it again, or empty to remove it (422 otherwise), so a token never follows a URL to another receiver. Set, replaced and removed by who may change the URL.
+	// BearerToken A token the receiver expects, sent as `Authorization: Bearer <token>` with every request beside the signature headers, for tools that accept a webhook only so (Grok Bot's routines). Stored sealed under SECRETS_KEK and never answered (bearerTokenSet tells whether one is set). Absent keeps it; empty removes it; a leading "Bearer " is dropped; at most 4096 visible ASCII characters without spaces. Bound to the URL: a request that changes the URL of an integration with a token must give it again, or empty to remove it (422 otherwise), so a token never follows a URL to another receiver. Set, replaced and removed by who may change the URL; that of a privileged webhook (an admin set its URL) only by an admin (403), as its secret.
 	BearerToken  *BearerToken  `json:"bearerToken,omitempty"`
 	TriggerWords *TriggerWords `json:"triggerWords,omitempty"`
 
@@ -11579,7 +11579,7 @@ type WebhookRequest struct {
 	// AllowOverrides An incoming webhook's messages may name the display name (username) and emoji icon (icon_emoji) they show under, as in Mattermost and Slack. Set by whoever manages the webhook (the channel's owners and admins); off by default.
 	AllowOverrides *AllowOverrides `json:"allowOverrides,omitempty"`
 
-	// BearerToken A token the receiver expects, sent as `Authorization: Bearer <token>` with every request beside the signature headers, for tools that accept a webhook only so (Grok Bot's routines). Stored sealed under SECRETS_KEK and never answered (bearerTokenSet tells whether one is set). Absent keeps it; empty removes it; a leading "Bearer " is dropped; at most 4096 visible ASCII characters without spaces. Bound to the URL: a request that changes the URL of an integration with a token must give it again, or empty to remove it (422 otherwise), so a token never follows a URL to another receiver. Set, replaced and removed by who may change the URL.
+	// BearerToken A token the receiver expects, sent as `Authorization: Bearer <token>` with every request beside the signature headers, for tools that accept a webhook only so (Grok Bot's routines). Stored sealed under SECRETS_KEK and never answered (bearerTokenSet tells whether one is set). Absent keeps it; empty removes it; a leading "Bearer " is dropped; at most 4096 visible ASCII characters without spaces. Bound to the URL: a request that changes the URL of an integration with a token must give it again, or empty to remove it (422 otherwise), so a token never follows a URL to another receiver. Set, replaced and removed by who may change the URL; that of a privileged webhook (an admin set its URL) only by an admin (403), as its secret.
 	BearerToken  *BearerToken  `json:"bearerToken,omitempty"`
 	Kind         WebhookKind   `json:"kind"`
 	Name         string        `json:"name"`

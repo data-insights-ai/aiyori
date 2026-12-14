@@ -100,10 +100,15 @@ export const webhookHandlers = [
     const removes = hook.kind === 'incoming' && body.url === '';
     const refused = body.url === undefined || removes ? undefined : urlRefusal(body.url, admin());
     if (refused) return response('default').json(problem(422, refused), { status: 422 });
-    const newUrl = removes ? undefined : (body.url ?? hook.url);
-    const bearer = bearerAfter(hook.bearerTokenSet, hook.url, newUrl, body.bearerToken);
+    const bearer = changedBearer(
+      hook,
+      removes ? undefined : (body.url ?? hook.url),
+      body.bearerToken,
+    );
     if (typeof bearer !== 'boolean')
-      return response('default').json(problem(422, bearer.refused), { status: 422 });
+      return response('default').json(problem(bearer.status, bearer.refused), {
+        status: bearer.status,
+      });
     hook.bearerTokenSet = bearer;
     // Whoever sets the URL last decides whether the webhook is privileged.
     if (removes) delete hook.url;
@@ -149,3 +154,17 @@ export const webhookHandlers = [
     ),
   ),
 ];
+
+/** Whether a changed webhook has a bearer token, or the refusal: only an
+ * admin changes the token of a webhook an admin set up, unless an
+ * owner's new URL makes it theirs; the rest as bearerAfter says. */
+function changedBearer(
+  hook: Webhook,
+  newUrl: string | undefined,
+  token: string | undefined,
+): boolean | { status: 403 | 422; refused?: string } {
+  if (token !== undefined && hook.privileged && newUrl === hook.url && !admin())
+    return { status: 403 };
+  const bearer = bearerAfter(hook.bearerTokenSet, hook.url, newUrl, token);
+  return typeof bearer === 'boolean' ? bearer : { status: 422, refused: bearer.refused };
+}

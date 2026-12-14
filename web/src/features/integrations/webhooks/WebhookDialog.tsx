@@ -110,6 +110,7 @@ function Target({ hook }: { hook: Webhook }) {
   const { t } = useTranslation();
   const id = useId();
   const update = useUpdateWebhook(hook.channelId);
+  const admin = useMe().data?.role === 'admin';
   const outgoing = hook.kind === 'outgoing';
   const current: TargetValue = {
     url: hook.url ?? '',
@@ -171,7 +172,11 @@ function Target({ hook }: { hook: Webhook }) {
         kind={hook.kind}
         value={value}
         onChange={setValue}
-        saved={{ url: hook.url ?? '', bearerTokenSet: hook.bearerTokenSet }}
+        saved={{
+          url: hook.url ?? '',
+          bearerTokenSet: hook.bearerTokenSet,
+          locked: hook.privileged && !admin,
+        }}
       />
       <ErrorText error={update.error} invalid={t('integrations.webhook.invalid')} />
     </SettingsSection>
