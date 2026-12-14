@@ -70,7 +70,7 @@ func (s *Store) Config(ctx context.Context) (scanning.Config, error) {
 	return scanning.Config{
 		Mode: scanning.Mode(r.Mode), URL: r.Url, MaxSize: r.MaxSize, OverLimit: scanning.OverLimit(r.OverLimit),
 		Unreachable: scanning.Unreachable(r.Unreachable), ReleaseAfter: time.Duration(r.ReleaseAfter) * time.Second,
-		UpdatedBy: r.UpdatedBy, UpdatedAt: r.UpdatedAt,
+		BackfillPerMinute: int(r.BackfillPerMinute), UpdatedBy: r.UpdatedBy, UpdatedAt: r.UpdatedAt,
 	}, nil
 }
 
@@ -79,7 +79,8 @@ func (s *Store) Save(ctx context.Context, c scanning.Config) error {
 	return s.pool.InTx(ctx, func(ctx context.Context) error {
 		err := s.q(ctx).SaveSettings(ctx, gen.SaveSettingsParams{
 			Mode: string(c.Mode), Url: c.URL, MaxSize: c.MaxSize, OverLimit: string(c.OverLimit), Unreachable: string(c.Unreachable),
-			ReleaseAfter: safecast.IntToInt32(int(c.ReleaseAfter / time.Second)), UpdatedBy: c.UpdatedBy, UpdatedAt: c.UpdatedAt,
+			ReleaseAfter: safecast.IntToInt32(int(c.ReleaseAfter / time.Second)), BackfillPerMinute: safecast.IntToInt32(c.BackfillPerMinute),
+			UpdatedBy: c.UpdatedBy, UpdatedAt: c.UpdatedAt,
 		})
 		if err != nil {
 			return err

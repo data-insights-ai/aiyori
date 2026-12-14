@@ -559,11 +559,11 @@ visitor's address is recorded. Details:
 ## Known gaps
 
 - Aiyori brings no malware scanner; without one an admin set up, uploads
-  are not checked. End-to-end encrypted files and files a Mattermost
-  import stores are never scanned; nor are files stored before scanning
-  was turned on, while it was off, or while an earlier release ran
-  after a rollback: no file is scanned again later. The scanner gets
-  each file with its name. ICAP has no standard authentication, so the
+  are not checked. End-to-end encrypted files are never scanned. Files
+  stored before scanning was on, while it was off, by an import or while
+  an earlier release ran after a rollback are checked afterwards, at the
+  admin's pace, and stay available until then. The scanner gets each
+  file with its name. ICAP has no standard authentication, so the
   scanner is reached by network rules and TLS only.
 - The sandbox servers (OpenSandbox) speak plain HTTP on their own
   internal network, which no person and no sandbox reaches.

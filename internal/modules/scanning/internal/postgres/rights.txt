@@ -1,3 +1,3 @@
-columns scanning.settings: UPDATE (max_size, mode, over_limit, release_after, unreachable, updated_at, updated_by, url)
+columns scanning.settings: UPDATE (backfill_per_minute, max_size, mode, over_limit, release_after, unreachable, updated_at, updated_by, url)
 schema scanning: USAGE
 table scanning.settings: INSERT, SELECT

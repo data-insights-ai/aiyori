@@ -56,6 +56,7 @@ func (h *Handlers) UpdateScanningSettings(ctx context.Context, r api.UpdateScann
 		Mode: (*scanning.Mode)(r.Body.Mode), URL: r.Body.Url, MaxSize: r.Body.MaxSize,
 		OverLimit: (*scanning.OverLimit)(r.Body.OverLimit), Unreachable: (*scanning.Unreachable)(r.Body.Unreachable),
 	}
+	ch.BackfillPerMinute = r.Body.BackfillPerMinute
 	if r.Body.ReleaseAfterMinutes != nil {
 		ch.ReleaseAfter = new(time.Duration(*r.Body.ReleaseAfterMinutes) * time.Minute)
 	}
@@ -72,6 +73,7 @@ func toSettings(s scanning.Settings) api.ScanningSettings {
 	if s.Full {
 		out.Url, out.Unreachable = &s.URL, new(api.ScanningUnreachable(s.Unreachable))
 		out.ReleaseAfterMinutes = new(int(s.ReleaseAfter / time.Minute))
+		out.BackfillPerMinute, out.BackfillWaiting = &s.BackfillPerMinute, &s.BackfillWaiting
 	}
 	return out
 }

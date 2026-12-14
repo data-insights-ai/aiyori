@@ -13,22 +13,23 @@ import (
 )
 
 const saveSettings = `-- name: SaveSettings :exec
-INSERT INTO scanning.settings (mode, url, max_size, over_limit, unreachable, release_after, updated_by, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+INSERT INTO scanning.settings (mode, url, max_size, over_limit, unreachable, release_after, backfill_per_minute, updated_by, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 ON CONFLICT (id) DO UPDATE SET mode = excluded.mode, url = excluded.url, max_size = excluded.max_size,
     over_limit = excluded.over_limit, unreachable = excluded.unreachable, release_after = excluded.release_after,
-    updated_by = excluded.updated_by, updated_at = excluded.updated_at
+    backfill_per_minute = excluded.backfill_per_minute, updated_by = excluded.updated_by, updated_at = excluded.updated_at
 `
 
 type SaveSettingsParams struct {
-	Mode         string
-	Url          string
-	MaxSize      int64
-	OverLimit    string
-	Unreachable  string
-	ReleaseAfter int32
-	UpdatedBy    uuid.UUID
-	UpdatedAt    time.Time
+	Mode              string
+	Url               string
+	MaxSize           int64
+	OverLimit         string
+	Unreachable       string
+	ReleaseAfter      int32
+	BackfillPerMinute int32
+	UpdatedBy         uuid.UUID
+	UpdatedAt         time.Time
 }
 
 // release_after is in seconds.
@@ -40,6 +41,7 @@ func (q *Queries) SaveSettings(ctx context.Context, arg SaveSettingsParams) erro
 		arg.OverLimit,
 		arg.Unreachable,
 		arg.ReleaseAfter,
+		arg.BackfillPerMinute,
 		arg.UpdatedBy,
 		arg.UpdatedAt,
 	)
@@ -47,18 +49,19 @@ func (q *Queries) SaveSettings(ctx context.Context, arg SaveSettingsParams) erro
 }
 
 const settings = `-- name: Settings :one
-SELECT mode, url, max_size, over_limit, unreachable, release_after, updated_by, updated_at FROM scanning.settings
+SELECT mode, url, max_size, over_limit, unreachable, release_after, backfill_per_minute, updated_by, updated_at FROM scanning.settings
 `
 
 type SettingsRow struct {
-	Mode         string
-	Url          string
-	MaxSize      int64
-	OverLimit    string
-	Unreachable  string
-	ReleaseAfter int32
-	UpdatedBy    uuid.UUID
-	UpdatedAt    time.Time
+	Mode              string
+	Url               string
+	MaxSize           int64
+	OverLimit         string
+	Unreachable       string
+	ReleaseAfter      int32
+	BackfillPerMinute int32
+	UpdatedBy         uuid.UUID
+	UpdatedAt         time.Time
 }
 
 func (q *Queries) Settings(ctx context.Context) (SettingsRow, error) {
@@ -71,6 +74,7 @@ func (q *Queries) Settings(ctx context.Context) (SettingsRow, error) {
 		&i.OverLimit,
 		&i.Unreachable,
 		&i.ReleaseAfter,
+		&i.BackfillPerMinute,
 		&i.UpdatedBy,
 		&i.UpdatedAt,
 	)

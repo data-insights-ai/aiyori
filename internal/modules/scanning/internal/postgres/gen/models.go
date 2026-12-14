@@ -11,13 +11,14 @@ import (
 )
 
 type ScanningSetting struct {
-	ID           bool
-	Mode         string
-	Url          string
-	MaxSize      int64
-	OverLimit    string
-	Unreachable  string
-	ReleaseAfter int32
-	UpdatedBy    uuid.UUID
-	UpdatedAt    time.Time
+	ID                bool
+	Mode              string
+	Url               string
+	MaxSize           int64
+	OverLimit         string
+	Unreachable       string
+	ReleaseAfter      int32
+	BackfillPerMinute int32
+	UpdatedBy         uuid.UUID
+	UpdatedAt         time.Time
 }

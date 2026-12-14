@@ -56,12 +56,21 @@ func build(core module.Core, store scanning.Store, timeout time.Duration) (modul
 	if core.Egress == nil {
 		return module.Provides{}, errors.New("the scanning needs the egress client")
 	}
-	service := scanning.NewService(scanning.Ports{
+	ports := scanning.Ports{
 		Store: store, Scanner: icap.New(core.Egress.Scanner(), timeout), Audit: core.Audit, Logger: core.Logger,
 		On:      func() bool { return core.On(Name) },
 		Demo:    core.Identity != nil && core.Identity.Demo(),
 		Timeout: timeout,
-	})
+	}
+	// A role without identity's or chat's files tells no admin and
+	// counts nothing (a nil pointer in an interface would not be nil).
+	if core.Identity != nil {
+		ports.People = core.Identity
+	}
+	if core.ChatParts.Files != nil {
+		ports.Progress = core.ChatParts.Files
+	}
+	service := scanning.NewService(ports)
 	return module.Provides{
 		API:      api.ScanningPart{ScanningOperations: httpapi.NewHandlers(service)},
 		Status:   httpapi.Status,

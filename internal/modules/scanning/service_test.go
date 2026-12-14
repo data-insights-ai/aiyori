@@ -37,12 +37,17 @@ func newHarness(t *testing.T, demo bool) harness {
 	h := harness{store: &scanningtest.Store{}, scanner: &scanningtest.Scanner{}, log: &audittest.Recorder{}, lines: &bytes.Buffer{}, on: &on}
 	h.service = scanning.NewService(scanning.Ports{
 		Store: h.store, Scanner: h.scanner, Audit: h.log, Logger: slog.New(slog.NewTextHandler(h.lines, nil)),
-		On: func() bool { return *h.on }, Demo: demo,
+		On: func() bool { return *h.on }, Demo: demo, Progress: waitingFiles(42),
 	})
 	h.member = identity.WithPrincipal(t.Context(), identity.Principal{UserID: uuid.NewV7(), Role: identity.RoleMember})
 	h.admin = identity.WithPrincipal(t.Context(), identity.Principal{UserID: uuid.NewV7(), Role: identity.RoleAdmin})
 	return h
 }
+
+// waitingFiles is how many stored files wait for their first check.
+type waitingFiles int
+
+func (w waitingFiles) BackfillWaiting(context.Context) (int, error) { return int(w), nil }
 
 const scannerURL = "icap://scanner.internal:1344/srv_clamav"
 
@@ -81,7 +86,8 @@ func TestAMemberReadsTheHostAndAnAdminEverything(t *testing.T) {
 		t.Errorf("member %+v, %v", s, err)
 	}
 	s, err = h.service.Settings(h.admin)
-	if err != nil || !s.Full || s.URL != scannerURL || s.Unreachable != scanning.UnreachableRelease || s.ReleaseAfter != 2*time.Hour {
+	if err != nil || !s.Full || s.URL != scannerURL || s.Unreachable != scanning.UnreachableRelease || s.ReleaseAfter != 2*time.Hour ||
+		s.BackfillWaiting != 42 || s.BackfillPerMinute != scanning.DefaultBackfillPerMinute {
 		t.Errorf("admin %+v, %v", s, err)
 	}
 	if got := h.log.Last(t); got.Action != audit.ScanningSettingsUpdated || got.Details["mode"] != "icap" ||
@@ -136,14 +142,20 @@ func TestThePolicyFollowsTheSettings(t *testing.T) {
 	h := newHarness(t, false)
 	h.useICAP(t, scanning.Change{MaxSize: new(int64(10 << 20)), OverLimit: new(scanning.OverLimitRefuse)})
 	policy, err := h.service.ScanPolicy(t.Context())
-	if err != nil || policy != (files.ScanPolicy{On: true, MaxSize: 10 << 20, RefuseLarger: true}) {
+	if err != nil || policy != (files.ScanPolicy{On: true, MaxSize: 10 << 20, RefuseLarger: true, BackfillPerMinute: scanning.DefaultBackfillPerMinute}) {
 		t.Errorf("hold: %+v, %v", policy, err)
+	}
+	if _, err := h.service.Update(h.admin, scanning.Change{BackfillPerMinute: new(0)}); !errors.Is(err, scanning.ErrInvalidInput) {
+		t.Errorf("a pace of none: %v", err)
+	}
+	if _, err := h.service.Update(h.admin, scanning.Change{BackfillPerMinute: new(120)}); err != nil {
+		t.Fatal(err)
 	}
 	if _, err := h.service.Update(h.admin, scanning.Change{Unreachable: new(scanning.UnreachableRelease)}); err != nil {
 		t.Fatal(err)
 	}
 	policy, err = h.service.ScanPolicy(t.Context())
-	if err != nil || policy.ReleaseAfter != scanning.DefaultReleaseAfter {
+	if err != nil || policy.ReleaseAfter != scanning.DefaultReleaseAfter || policy.BackfillPerMinute != 120 {
 		t.Errorf("release: %+v, %v", policy, err)
 	}
 }

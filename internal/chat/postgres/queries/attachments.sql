@@ -152,3 +152,29 @@ RETURNING *;
 -- now when none waits.
 SELECT count(*) AS waiting, coalesce(min(created_at), sqlc.arg(now)::timestamptz)::timestamptz AS oldest
 FROM chat.attachments WHERE scan = 'pending' AND deleted_at IS NULL;
+
+-- name: ClaimAttachmentBackfill :one
+-- The newest file stored without a scan (before scanning was on, while it
+-- was off or released unchecked, by an import or an earlier release) that
+-- is due, leased until until for one try. It stays ready meanwhile.
+UPDATE chat.attachments SET scan_due_at = sqlc.arg(until), scan_attempts = scan_attempts + 1
+WHERE id = (
+    SELECT q.id FROM chat.attachments q
+    WHERE q.state = 'ready' AND (q.scan IS NULL OR q.scan = 'unavailable') AND q.deleted_at IS NULL
+      AND (q.scan_due_at IS NULL OR q.scan_due_at <= sqlc.arg(now))
+    ORDER BY q.created_at DESC, q.id LIMIT 1 FOR UPDATE SKIP LOCKED)
+RETURNING *;
+
+-- name: FinishAttachmentBackfill :one
+-- A stored file's check, while its lease holds: its state, the scanner's
+-- word (unchanged when null: tried again at next) and the threat it named.
+UPDATE chat.attachments SET state = sqlc.arg(state), scan = coalesce(sqlc.narg(scan), scan), threat = sqlc.narg(threat),
+    scan_due_at = sqlc.narg(next)
+WHERE id = sqlc.arg(id) AND state = 'ready' AND (scan IS NULL OR scan = 'unavailable') AND scan_due_at = sqlc.arg(lease)
+  AND deleted_at IS NULL
+RETURNING *;
+
+-- name: AttachmentBackfillWaiting :one
+-- How many stored files wait for their first check.
+SELECT count(*) FROM chat.attachments
+WHERE state = 'ready' AND (scan IS NULL OR scan = 'unavailable') AND deleted_at IS NULL;

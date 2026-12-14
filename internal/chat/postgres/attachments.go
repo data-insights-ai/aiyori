@@ -67,6 +67,29 @@ func (s *Store) AttachmentScanBacklog(ctx context.Context, now time.Time) (int, 
 	return int(b.Waiting), b.Oldest, err
 }
 
+// ClaimAttachmentBackfill implements files.Store.
+func (s *Store) ClaimAttachmentBackfill(ctx context.Context, now, until time.Time) (chat.Attachment, bool, error) {
+	a, err := s.q(ctx).ClaimAttachmentBackfill(ctx, gen.ClaimAttachmentBackfillParams{Now: &now, Until: &until})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return chat.Attachment{}, false, nil
+	}
+	return schema.Attachment(a), err == nil, err
+}
+
+// FinishAttachmentBackfill implements files.Store.
+func (s *Store) FinishAttachmentBackfill(ctx context.Context, f files.ScanFinish) (chat.Attachment, error) {
+	a, err := s.q(ctx).FinishAttachmentBackfill(ctx, gen.FinishAttachmentBackfillParams{
+		ID: f.ID, Lease: &f.Lease, State: string(f.State), Scan: ptr(string(f.Scan)), Threat: ptr(f.Threat), Next: f.Next,
+	})
+	return schema.Attachment(a), schema.Err(err)
+}
+
+// AttachmentBackfillWaiting implements files.Store.
+func (s *Store) AttachmentBackfillWaiting(ctx context.Context) (int, error) {
+	n, err := s.q(ctx).AttachmentBackfillWaiting(ctx)
+	return int(n), err
+}
+
 // SetAttachmentThumbnail implements files.Store.
 func (s *Store) SetAttachmentThumbnail(ctx context.Context, id uuid.UUID, size chat.Size) error {
 	return schema.One(s.q(ctx).SetAttachmentThumbnail(ctx, gen.SetAttachmentThumbnailParams{

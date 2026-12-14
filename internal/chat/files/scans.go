@@ -55,10 +55,13 @@ var blockedLine = notify.Line{
 
 // scanQueue is the queue's wake-up and its measures for Prometheus.
 type scanQueue struct {
-	wakeUp  chan struct{}
-	results *prometheus.CounterVec
-	waiting prometheus.Gauge
-	oldest  prometheus.Gauge
+	wakeUp   chan struct{}
+	results  *prometheus.CounterVec
+	waiting  prometheus.Gauge
+	oldest   prometheus.Gauge
+	backfill prometheus.Gauge
+	// pace paces the check of stored files (backfill.go).
+	pace *backfillPace
 }
 
 func newScanQueue() scanQueue {
@@ -76,6 +79,11 @@ func newScanQueue() scanQueue {
 			Name: "aiyori_attachment_scan_oldest_seconds",
 			Help: "How long the file waiting longest for the malware scanner has waited since its upload.",
 		})),
+		backfill: promutil.MustRegisterOrGet(prometheus.DefaultRegisterer, prometheus.NewGauge(prometheus.GaugeOpts{
+			Name: "aiyori_attachment_scans_backfill_waiting",
+			Help: "Files stored without a malware scan that wait for their first check, while scanning is on.",
+		})),
+		pace: &backfillPace{},
 	}
 }
 
@@ -140,6 +148,12 @@ func (s *Service) DrainScans(ctx context.Context) (int, error) {
 		})
 	}
 	lanes.Wait()
+	if total == 0 {
+		// Only once no new upload waits: those always go first.
+		n, err := s.drainBackfill(ctx)
+		total += n
+		errs = append(errs, err)
+	}
 	return total, errors.Join(errs...)
 }
 
@@ -153,6 +167,9 @@ type scanTry struct {
 	policy  ScanPolicy
 	verdict Verdict
 	err     error
+	// mark is what a stored file no scanner may check is marked with
+	// (backfill.go), without a try.
+	mark chat.Scan
 }
 
 // scan sends a claimed file to the scanner, unless the admin turned
@@ -290,6 +307,16 @@ func (s *Service) measureScans(ctx context.Context) error {
 	}
 	s.scans.waiting.Set(float64(waiting))
 	s.scans.oldest.Set(max(now.Sub(oldest), 0).Seconds())
+	policy, err := s.scanPolicy(ctx)
+	if err != nil || !policy.On {
+		s.scans.backfill.Set(0)
+		return err
+	}
+	stored, err := s.store.AttachmentBackfillWaiting(ctx)
+	if err != nil {
+		return err
+	}
+	s.scans.backfill.Set(float64(stored))
 	return nil
 }
 

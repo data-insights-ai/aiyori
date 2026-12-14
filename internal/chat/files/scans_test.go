@@ -31,7 +31,10 @@ type scanner struct {
 	got     []string
 	// during runs inside Scan, as the scanner works on the file.
 	during func()
+	admins []uuid.UUID
 }
+
+func (s *scanner) Admins(context.Context) ([]uuid.UUID, error) { return s.admins, nil }
 
 func (s *scanner) ScanPolicy(context.Context) (files.ScanPolicy, error) {
 	s.mu.Lock()
@@ -60,7 +63,7 @@ func (s *scanner) set(fn func(*scanner)) {
 }
 
 func scanning(h *harness) *scanner {
-	sc := &scanner{policy: files.ScanPolicy{On: true, MaxSize: 1 << 20}}
+	sc := &scanner{policy: files.ScanPolicy{On: true, MaxSize: 1 << 20, BackfillPerMinute: 60}}
 	h.service.SetScanner(sc)
 	return sc
 }

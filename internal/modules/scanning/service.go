@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat/files"
@@ -36,6 +37,10 @@ type Ports struct {
 	// Demo refuses icap on a demo instance (DEMO_MODE): a visitor's files
 	// stay on the server.
 	Demo bool
+	// Progress counts the files still to check; nil reports none.
+	Progress Progress
+	// People names the admins (files.Scanner.Admins).
+	People People
 	// Timeout is SCANNING_TIMEOUT: how long one file's try may take, its
 	// read from storage included (files.ScanPolicy.Timeout).
 	Timeout time.Duration
@@ -80,7 +85,12 @@ func (s *Service) Settings(ctx context.Context) (Settings, error) {
 	}
 	out := Settings{Mode: c.Mode, Host: hostOf(c.URL), MaxSize: c.MaxSize, OverLimit: c.OverLimit}
 	if p.ActsAsAdmin() {
-		out.Full, out.URL, out.Unreachable, out.ReleaseAfter = true, c.URL, c.Unreachable, c.ReleaseAfter
+		out.Full, out.URL, out.Unreachable, out.ReleaseAfter, out.BackfillPerMinute = true, c.URL, c.Unreachable, c.ReleaseAfter, c.BackfillPerMinute
+		if s.p.Progress != nil && c.Mode == ModeICAP {
+			if out.BackfillWaiting, err = s.p.Progress.BackfillWaiting(ctx); err != nil {
+				return Settings{}, err
+			}
+		}
 	}
 	return out, nil
 }
@@ -187,6 +197,13 @@ func applyFallback(c *Config, ch Change) ([]string, error) {
 		c.ReleaseAfter = *ch.ReleaseAfter
 		fields = append(fields, "releaseAfterMinutes")
 	}
+	if ch.BackfillPerMinute != nil {
+		if *ch.BackfillPerMinute < MinBackfillPerMinute || *ch.BackfillPerMinute > MaxBackfillPerMinute {
+			return nil, fmt.Errorf("%w: backfillPerMinute: %d to %d", ErrInvalidInput, MinBackfillPerMinute, MaxBackfillPerMinute)
+		}
+		c.BackfillPerMinute = *ch.BackfillPerMinute
+		fields = append(fields, "backfillPerMinute")
+	}
 	if ch.Mode != nil {
 		if *ch.Mode != ModeOff && *ch.Mode != ModeICAP {
 			return nil, fmt.Errorf("%w: mode: off or icap", ErrInvalidInput)
@@ -226,7 +243,8 @@ func (s *Service) ScanPolicy(ctx context.Context) (files.ScanPolicy, error) {
 	if c.Mode != ModeICAP || s.p.Demo {
 		return files.ScanPolicy{}, nil
 	}
-	policy := files.ScanPolicy{On: true, MaxSize: c.MaxSize, RefuseLarger: c.OverLimit == OverLimitRefuse, Timeout: s.p.Timeout}
+	policy := files.ScanPolicy{On: true, MaxSize: c.MaxSize, RefuseLarger: c.OverLimit == OverLimitRefuse, Timeout: s.p.Timeout,
+		BackfillPerMinute: c.BackfillPerMinute}
 	if c.Unreachable == UnreachableRelease {
 		policy.ReleaseAfter = c.ReleaseAfter
 	}
@@ -258,6 +276,15 @@ func (s *Service) Scan(ctx context.Context, f files.ScanFile) (files.Verdict, er
 	s.p.Logger.InfoContext(ctx, "scanning: scanned", slog.String("attachment", f.ID.String()), slog.Int64("bytes", f.Size),
 		slog.Duration("took", took), slog.Bool("infected", v.Infected))
 	return v, nil
+}
+
+// Admins implements files.Scanner: the workspace's admins, who hear of
+// stored files the scanner blocked.
+func (s *Service) Admins(ctx context.Context) ([]uuid.UUID, error) {
+	if s.p.People == nil {
+		return nil, nil
+	}
+	return s.p.People.AdminIDs(ctx)
 }
 
 // validPort reports whether an address's port, empty for the default,

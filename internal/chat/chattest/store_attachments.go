@@ -311,3 +311,61 @@ func (s *Store) AttachmentScanBacklog(_ context.Context, now time.Time) (int, ti
 	}
 	return n, oldest, nil
 }
+
+// unscanned says a file waits for its first check: ready without a scan.
+func unscanned(a chat.Attachment) bool {
+	return a.State == chat.AttachmentReady && (a.Scan == chat.ScanNone || a.Scan == chat.ScanUnavailable) && a.DeletedAt == nil
+}
+
+// ClaimAttachmentBackfill implements files.Store: the newest unscanned
+// file that is due, leased until until.
+func (s *Store) ClaimAttachmentBackfill(_ context.Context, now, until time.Time) (chat.Attachment, bool, error) {
+	defer s.lock()()
+	var found *chat.Attachment
+	for id, a := range s.data.files {
+		if !unscanned(a) || s.data.scanDue[id].After(now) {
+			continue
+		}
+		if found == nil || a.CreatedAt.After(found.CreatedAt) || a.CreatedAt.Equal(found.CreatedAt) && a.ID.String() < found.ID.String() {
+			found = &a
+		}
+	}
+	if found == nil {
+		return chat.Attachment{}, false, nil
+	}
+	found.ScanAttempts++
+	s.data.files[found.ID] = *found
+	s.data.scanDue[found.ID] = until
+	return *found, true, nil
+}
+
+// FinishAttachmentBackfill implements files.Store.
+func (s *Store) FinishAttachmentBackfill(_ context.Context, f files.ScanFinish) (chat.Attachment, error) {
+	defer s.lock()()
+	a, ok := s.data.files[f.ID]
+	if !ok || !unscanned(a) || !s.data.scanDue[f.ID].Equal(f.Lease) {
+		return chat.Attachment{}, chat.ErrNotFound
+	}
+	a.State, a.Threat = f.State, f.Threat
+	if f.Scan != chat.ScanNone {
+		a.Scan = f.Scan
+	}
+	s.data.files[f.ID] = a
+	delete(s.data.scanDue, f.ID)
+	if f.Next != nil {
+		s.data.scanDue[f.ID] = *f.Next
+	}
+	return a, nil
+}
+
+// AttachmentBackfillWaiting implements files.Store.
+func (s *Store) AttachmentBackfillWaiting(context.Context) (int, error) {
+	defer s.lock()()
+	n := 0
+	for _, a := range s.data.files {
+		if unscanned(a) {
+			n++
+		}
+	}
+	return n, nil
+}

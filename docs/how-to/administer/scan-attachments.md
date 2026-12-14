@@ -75,14 +75,21 @@ A single upload is at most 25 MiB (the workspace's limit can be lower),
 so the default of 100 MB checks every file; lower it only to spare a
 small scanner.
 
-## What is never scanned
+## Files stored before
 
-- End-to-end encrypted files: the server holds only ciphertext.
-- Files a Mattermost import stores.
-- Files stored before scanning was turned on, while it was off, or
-  while an earlier release ran after a rollback: no file is scanned
-  again later.
+Files stored before scanning was on, while it was off, by a Mattermost
+import or while an earlier release ran after a rollback are checked
+after the new uploads, newest first, at most **Stored files checked per
+minute** (default 60). They stay available while they wait. One with
+malware is blocked as a new upload is, and the admins get a notification
+with how many were blocked. **Stored files still to check** on the
+settings page, `backfillWaiting` in `getScanningSettings` and the metric
+`aiyori_attachment_scans_backfill_waiting` show how far it is. After a
+restart, a scanner outage or a rollback the check resumes where it left
+off.
 
 Files an assistant adds to its answers are scanned like uploads.
+End-to-end encrypted files are never scanned: the server holds only
+ciphertext.
 
 Monitoring: [Operations, Malware scanner failing](../../../deploy/OPERATIONS.md#malware-scanner-failing).

@@ -2454,7 +2454,8 @@
       "groupUnlinked": "Su vínculo con {{group}} se quitó: ya no gestiona el grupo",
       "skillProposal": "{{name}} le propone una habilidad para revisar",
       "webhookPaused": "Un webhook está en pausa: quien lo creó perdió el acceso. Reanúdelo en la configuración del canal.",
-      "attachmentBlocked": "El analizador de malware bloqueó un archivo que usted subió"
+      "attachmentBlocked": "El analizador de malware bloqueó un archivo que usted subió",
+      "storedFilesBlocked": "El analizador de malware bloqueó archivos guardados antes de comprobarlos"
     },
     "bell": {
       "toDo": "pendientes",
@@ -2648,7 +2649,8 @@
       "important": "Importante · {{title}}",
       "urgent": "Urgente · {{title}}"
     },
-    "skillsPlace": "Habilidades"
+    "skillsPlace": "Habilidades",
+    "scanningPlace": "Análisis de malware"
   },
   "inbox": {
     "title": "Actividad",
@@ -4525,7 +4527,13 @@
       "releaseAfter": "Liberar tras (minutos)",
       "releaseAfterHint": "De 5 minutos a 7 días después de la subida.",
       "save": "Guardar el análisis de malware",
-      "invalid": "ICAP necesita una dirección que empiece por icap:// o icaps:// y nombre el servicio, como /srv_clamav."
+      "invalid": "ICAP necesita una dirección que empiece por icap:// o icaps:// y nombre el servicio, como /srv_clamav.",
+      "backfill": "Archivos guardados comprobados por minuto",
+      "backfillHint": "Los archivos guardados antes de activar el análisis, mientras estaba desactivado o por una importación se comprueban después de los nuevos, como máximo tantos por minuto (1 a 600). Siguen disponibles mientras tanto; uno con malware se bloquea.",
+      "backfillWaiting": "Archivos guardados por comprobar",
+      "backfillDone": "Ninguno",
+      "backfillLeft_one": "{{count}} archivo",
+      "backfillLeft_other": "{{count}} archivos"
     }
   }
 }

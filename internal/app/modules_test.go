@@ -290,3 +290,5 @@ func (noScanner) ScanPolicy(context.Context) (files.ScanPolicy, error) {
 func (noScanner) Scan(context.Context, files.ScanFile) (files.Verdict, error) {
 	return files.Verdict{}, nil
 }
+
+func (noScanner) Admins(context.Context) ([]uuid.UUID, error) { return nil, nil }

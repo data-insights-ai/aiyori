@@ -22,6 +22,9 @@ type Scanner interface {
 	// error says the scanner could not tell (unreachable, switched off, an
 	// answer it does not understand): the file waits and is tried again.
 	Scan(ctx context.Context, f ScanFile) (Verdict, error)
+	// Admins are who hear that the check of stored files blocked some
+	// (SourceStoredFilesBlocked): their uploaders may be long gone.
+	Admins(ctx context.Context) ([]uuid.UUID, error)
 }
 
 // ScanPolicy is how uploads are scanned.
@@ -40,6 +43,10 @@ type ScanPolicy struct {
 	// so a stalled read cannot outlive the lease (scanLease); zero is
 	// scanLease less a minute.
 	Timeout time.Duration
+	// BackfillPerMinute bounds how many files stored without a scan are
+	// checked a minute, after the new uploads (backfill.go); zero checks
+	// none.
+	BackfillPerMinute int
 }
 
 // ScanFile is one file for the scanner: its bytes and what the scanner

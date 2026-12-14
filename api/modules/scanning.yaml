@@ -112,6 +112,20 @@ components:
         releaseAfterMinutes:
           type: integer
           description: Admins only. With unreachable release, how long after its upload a file the scanner could not check is released.
+        backfillPerMinute:
+          type: integer
+          description: >-
+            Admins only. How many files stored without a scan (before
+            scanning was on, while it was off, by an import or during a
+            rollback) are checked a minute at most, after the new uploads.
+            They stay available while they wait; one with malware is
+            blocked as a new upload is.
+        backfillWaiting:
+          type: integer
+          description: >-
+            Admins only, in icap mode. How many stored files still wait
+            for their first check; it falls as the scanner works through
+            them.
     ScanningSettingsChange:
       type: object
       additionalProperties: false
@@ -139,6 +153,11 @@ components:
           type: integer
           minimum: 5
           maximum: 10080
+          description: 60 for a new workspace.
+        backfillPerMinute:
+          type: integer
+          minimum: 1
+          maximum: 600
           description: 60 for a new workspace.
 x-audit-actions:
   scanning_settings.updated: the malware scanning settings changed (details name the fields).
