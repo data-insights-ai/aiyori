@@ -153,19 +153,19 @@ func TestAStoredFileWaitsOutAScannerThatIsDown(t *testing.T) {
 	}
 }
 
-// The admins' open pages hear, at most once a round and only when it
-// changed, that the count of stored files still to check moved; nobody
-// else does.
+// The admins' open pages hear that the count of stored files still to
+// check changed at most every 10 seconds, by the clock, and once none is
+// left; nobody else hears it.
 func TestTheAdminsSeeTheProgressLive(t *testing.T) {
 	h := newHarness(t)
 	ada, _ := h.Member()
 	_, adminID := h.Member()
 	c := h.Channel(ada, "general", chat.KindPublic)
-	for _, name := range []string{"a.txt", "b.txt"} {
+	for _, name := range []string{"a.txt", "b.txt", "c.txt", "d.txt"} {
 		h.upload(ada, c.ID, name, name)
 	}
 	sc := scanning(h)
-	sc.set(func(s *scanner) { s.paced, s.admins = 1, []uuid.UUID{adminID} })
+	sc.set(func(s *scanner) { s.admins = []uuid.UUID{adminID} })
 	h.Store.Events()
 	progress := func() []chat.Event {
 		var out []chat.Event
@@ -176,17 +176,25 @@ func TestTheAdminsSeeTheProgressLive(t *testing.T) {
 		}
 		return out
 	}
-	h.drain()
+	round := func(paced int) {
+		sc.set(func(s *scanner) { s.paced = paced })
+		h.drain()
+	}
+	round(1)
 	if got := progress(); len(got) != 1 || got[0].Topic != chat.UserTopic(adminID) {
-		t.Fatalf("after a round %+v", got)
+		t.Fatalf("the first round %+v", got)
 	}
-	h.drain()
+	round(1)
 	if got := progress(); len(got) != 0 {
-		t.Errorf("a round that checked nothing told %+v", got)
+		t.Errorf("within 10 seconds %+v", got)
 	}
-	sc.set(func(s *scanner) { s.paced = 1 })
-	h.drain()
+	h.Now = h.Now.Add(10 * time.Second)
+	round(1)
 	if got := progress(); len(got) != 1 {
-		t.Errorf("the next round told %+v", got)
+		t.Errorf("10 seconds later %+v", got)
+	}
+	round(-1)
+	if got := progress(); len(got) != 1 {
+		t.Errorf("once none is left %+v", got)
 	}
 }
