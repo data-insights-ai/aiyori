@@ -69,8 +69,9 @@ agent never starts one on its own.
    itself when a step fails). On Kubernetes:
    `deploy/kubernetes/cluster.sh <cluster overlay> vX.Y.Z` on a shared
    platform first, then `deploy/kubernetes/deploy.sh <overlay> vX.Y.Z`
-   per instance, the same sequence as Jobs (OPERATIONS.md, "Kubernetes", "Install and upgrade"). A step the
-   notes name beyond these is a gap: make it part of the sequence.
+   per instance, the same sequence as Jobs (OPERATIONS.md,
+   "Kubernetes", "Install and upgrade"). A step the notes name beyond
+   these is a gap: make it part of the sequence.
 6. **Verify.** The health endpoints report the new version and no alert
    fires (OPERATIONS.md, "Monitoring"). Otherwise "Roll back".
 

@@ -24,14 +24,17 @@ here=$(dirname "$0")
 kubectl=${KUBECTL:-kubectl}
 # shellcheck source=../upgrade.sh
 . "$here/../upgrade.sh"
-[ -n "$overlay" ] && printf '%s\n' "$version" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' ||
+[ -n "$overlay" ] && is_version "$version" ||
 	{ echo "usage: cluster.sh <cluster overlay> vX.Y.Z" >&2; exit 2; }
 manifests=$(mktemp)
 trap 'rm -f "$manifests"' EXIT
 
-recorded=$($kubectl -n aiyori-platform get configmap cluster-release -o 'jsonpath={.data.version}' 2>/dev/null || :)
+# A record that cannot be read (Forbidden, the API server) refuses with
+# kubectl's error: read as none, it would let an older release go back.
+recorded=$($kubectl -n aiyori-platform get configmap cluster-release --ignore-not-found -o 'jsonpath={.data.version}') ||
+	{ echo "cluster.sh: refused, the ConfigMap cluster-release of aiyori-platform cannot be read (above)" >&2; exit 1; }
 if [ -n "$recorded" ]; then
-	printf '%s\n' "$recorded" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || { echo "cluster.sh: refused, the recorded release is no vX.Y.Z" >&2; exit 1; }
+	is_version "$recorded" || { echo "cluster.sh: refused, the recorded release is no vX.Y.Z" >&2; exit 1; }
 	if older "$version" "$recorded"; then
 		echo "cluster.sh: refused, the cluster's part is at $recorded, newer than $version; instances of $recorded may need it" >&2
 		exit 1

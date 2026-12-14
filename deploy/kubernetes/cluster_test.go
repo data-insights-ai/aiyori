@@ -12,7 +12,7 @@ import (
 
 // runCluster is cluster.sh on the example cluster overlay with version
 // against a cluster that kubectl fakes, whose record names recorded (none
-// when empty). It returns what kubectl was asked, one call a line, what
+// when empty, unreadable when "forbidden"). It returns what kubectl was asked, one call a line, what
 // it was given and the output, and fails unless the run's success is
 // wantOK.
 func runCluster(t *testing.T, recorded, version string, wantOK bool) (calls, applied, out string) {
@@ -23,7 +23,8 @@ func runCluster(t *testing.T, recorded, version string, wantOK bool) (calls, app
 echo "$*" >>`+log+`
 case "$*" in *" -f -"*) cat >>`+appliedFile+` ;; esac
 case "$*" in
-"-n aiyori-platform get configmap cluster-release -o jsonpath={.data.version}") [ -n "`+recorded+`" ] || exit 1; echo "`+recorded+`" ;;
+"-n aiyori-platform get configmap cluster-release --ignore-not-found -o jsonpath={.data.version}")
+	case "`+recorded+`" in forbidden) echo "`+forbidden+`" >&2; exit 1 ;; *) echo "`+recorded+`" ;; esac ;;
 esac
 `)
 	if err := os.Chmod(kubectl, 0o700); err != nil {
@@ -63,14 +64,19 @@ func TestClusterAppliesItsPartAndRecordsTheRelease(t *testing.T) {
 	}
 }
 
-// A release older than the recorded one, or a record that is no
-// version, is refused before anything is applied: newer instances may
+// A release older than the recorded one, a record that is no version
+// (also one of several lines), or one that cannot be read is refused before anything is applied: newer instances may
 // use what the older CRDs lack.
 func TestClusterRefusesToGoBack(t *testing.T) {
-	for recorded, want := range map[string]string{"v0.5.0": "newer than v0.4.2", "v0.5;x": "no vX.Y.Z"} {
+	for recorded, want := range map[string]string{
+		"v0.5.0": "newer than v0.4.2", "v0.5;x": "no vX.Y.Z", "v0.4.2\nv0.5.0": "no vX.Y.Z", "forbidden": forbidden,
+	} {
 		calls, _, out := runCluster(t, recorded, "v0.4.2", false)
 		if !strings.Contains(out, want) || strings.Contains(calls, "apply") {
 			t.Errorf("recorded %s: not refused before applying:\n%s\n%s", recorded, out, calls)
 		}
 	}
 }
+
+// forbidden is kubectl's error for a read the credential may not make.
+const forbidden = `Error from server (Forbidden): configmaps cluster-release is forbidden`
