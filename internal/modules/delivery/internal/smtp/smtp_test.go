@@ -101,6 +101,10 @@ func (c *session) answer(line string) bool {
 		c.say("354 go")
 		c.data()
 		c.say("250 ok")
+	case strings.HasPrefix(cmd, "RCPT TO:<NOBODY@"):
+		c.say("550 5.1.1 no such user")
+	case strings.HasPrefix(cmd, "RCPT TO:<BUSY@"):
+		c.say("451 4.3.0 try again later")
 	case cmd == "QUIT":
 		c.say("221 bye")
 		return false

@@ -60,6 +60,8 @@ type Service struct {
 	failures failedPictures
 	// squares are the sizes of the logo drawn lately (logosquare.go).
 	squares logoSquares
+	// mailLogo keeps the last logo encoded for a mail (MailLogo).
+	mailLogo mailLogo
 }
 
 // Option changes how a Service is built.

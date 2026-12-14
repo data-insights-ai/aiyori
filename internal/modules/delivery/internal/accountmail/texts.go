@@ -145,7 +145,7 @@ var texts = delivery.Texts{
 		"invitation.intro":       "Está invitado a %[1]s en %[2]s.",
 		"invitation.lead":        "Abra este enlace para crear su cuenta con una llave de acceso:",
 		"invitation.action":      "Crear su cuenta",
-		"invitation.outro":       "El enlace funciona una vez, hasta las %[3]s UTC. Si no lo esperaba, ignore este correo.",
+		"invitation.outro":       "El enlace funciona una vez, hasta el %[3]s UTC. Si no lo esperaba, ignore este correo.",
 		"sign_on_linked.subject": "Se ha vinculado un inicio de sesión a su cuenta de %[1]s",
 		"sign_on_linked.body": "Se ha vinculado el inicio de sesión con %[3]q a su cuenta en %[2]s.\n\n" +
 			"Si no lo ha vinculado usted, informe de inmediato a un administrador: puede desactivar su cuenta y quitar el vínculo.",
