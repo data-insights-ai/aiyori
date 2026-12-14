@@ -48,20 +48,38 @@ func TestCheckSignedOffNamesTheCommitsWithoutASigner(t *testing.T) {
 // its name, and a person's unsigned commit, still does.
 func TestCheckSignedOffExemptsOnlyDependabotsDependencyUpdates(t *testing.T) {
 	signers := map[string]bool{"ada@example.org": true}
+	gomod := []string{"go.mod", "go.sum"}
+	bot := changelog.Dependabot
 	cases := []struct {
 		name   string
 		commit changelog.Commit
 		passes bool
 	}{
-		{"build(deps)", changelog.Commit{Author: changelog.Dependabot, Text: "build(deps): bump golang.org/x/net from 0.40.0 to 0.41.0\n"}, true},
-		{"build(deps-dev)", changelog.Commit{Author: changelog.Dependabot, Text: "build(deps-dev): bump vitest from 4.0.0 to 4.1.0\n"}, true},
-		{"ci", changelog.Commit{Author: changelog.Dependabot, Text: "ci: bump actions/checkout from 5 to 6\n"}, true},
-		{"Dependabot with another type", changelog.Commit{Author: changelog.Dependabot, Text: "feat(chat): a new feature\n"}, false},
-		{"Dependabot with another scope", changelog.Commit{Author: changelog.Dependabot, Text: "build(deploy): a changed build\n"}, false},
-		{"Dependabot breaking", changelog.Commit{Author: changelog.Dependabot, Text: "build(deps)!: bump x\n\nBREAKING CHANGE: y\n"}, false},
-		{"Dependabot not conventional", changelog.Commit{Author: changelog.Dependabot, Text: "Bump x from 1 to 2\n"}, false},
-		{"a person's unsigned deps commit", changelog.Commit{Author: "Eve <eve@example.org>", Text: "build(deps): bump x from 1 to 2\n"}, false},
-		{"Dependabot's name with another address", changelog.Commit{Author: "dependabot[bot] <eve@example.org>", Text: "build(deps): bump x from 1 to 2\n"}, false},
+		{"build(deps) of go.mod", changelog.Commit{Author: bot, Files: gomod,
+			Text: "build(deps): bump golang.org/x/net from 0.40.0 to 0.41.0\n"}, true},
+		{"build(deps-dev) of the web app", changelog.Commit{Author: bot, Files: []string{"web/package.json", "web/pnpm-lock.yaml"},
+			Text: "build(deps-dev): bump vitest from 4.0.0 to 4.1.0\n"}, true},
+		{"ci of the workflows", changelog.Commit{Author: bot, Files: []string{".github/workflows/ci.yml"},
+			Text: "ci: bump actions/checkout from 5 to 6\n"}, true},
+		{"build(deps) of compose.yaml", changelog.Commit{Author: bot, Files: []string{"deploy/compose/compose.yaml"},
+			Text: "build(deps): bump redis from 8.2 to 8.4\n"}, true},
+		{"build(deps) of code", changelog.Commit{Author: bot, Files: []string{"internal/x.go"},
+			Text: "build(deps): bump x from 1 to 2\n"}, false},
+		{"build(deps) of go.mod and code", changelog.Commit{Author: bot, Files: append(gomod, "internal/x.go"),
+			Text: "build(deps): bump x from 1 to 2\n"}, false},
+		{"build(deps) of a workflow's script", changelog.Commit{Author: bot, Files: []string{".github/workflows/scripts/x.sh"},
+			Text: "build(deps): bump x from 1 to 2\n"}, false},
+		{"no files", changelog.Commit{Author: bot, Text: "build(deps): bump x from 1 to 2\n"}, false},
+		{"ci(deps)", changelog.Commit{Author: bot, Files: []string{".github/workflows/ci.yml"},
+			Text: "ci(deps): bump actions/checkout from 5 to 6\n"}, false},
+		{"another type", changelog.Commit{Author: bot, Files: gomod, Text: "feat(chat): a new feature\n"}, false},
+		{"another scope", changelog.Commit{Author: bot, Files: gomod, Text: "build(deploy): a changed build\n"}, false},
+		{"breaking", changelog.Commit{Author: bot, Files: gomod, Text: "build(deps)!: bump x\n\nBREAKING CHANGE: y\n"}, false},
+		{"not conventional", changelog.Commit{Author: bot, Files: gomod, Text: "Bump x from 1 to 2\n"}, false},
+		{"a person's unsigned deps commit", changelog.Commit{Author: "Eve <eve@example.org>", Files: gomod,
+			Text: "build(deps): bump x from 1 to 2\n"}, false},
+		{"Dependabot's name with another address", changelog.Commit{Author: "dependabot[bot] <eve@example.org>", Files: gomod,
+			Text: "build(deps): bump x from 1 to 2\n"}, false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

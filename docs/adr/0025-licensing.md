@@ -30,7 +30,9 @@ other companies' products.
   `CONTRIBUTING.md`, which grants datAInsights the right to license
   contributions under any license, commercial ones included.
   `make lint-commits` checks it against `.github/cla-signatures.txt`;
-  Dependabot's dependency updates are exempt.
+  exempt are only commits by Dependabot's exact author with a
+  `build(deps)`, `build(deps-dev)` or `ci` subject that change only
+  dependency files, and they are still reviewed.
 
 ## Consequences
 

@@ -5,6 +5,7 @@ package changelog
 import (
 	"errors"
 	"fmt"
+	"path"
 	"regexp"
 	"strings"
 )
@@ -63,25 +64,58 @@ func signedOffBySigner(text string, signers map[string]bool) bool {
 	return false
 }
 
-// dependencyUpdate reports a commit of Dependabot's whose subject is one
-// .github/dependabot.yml configures. The author can be set by anyone, so
-// the exemption is only as wide as a dependency update: build(deps),
-// build(deps-dev) or ci, never breaking. A version bump adds no work of
-// the author's that the agreement would have to cover; the review of its
-// diff before the merge does what the sign-off cannot.
+// dependencyUpdate reports a commit of Dependabot's that only updates
+// dependencies. The author can be set by anyone, so the exemption is no
+// wider than what Dependabot writes: a non-breaking build(deps),
+// build(deps-dev) or ci subject, and only the files its ecosystems in
+// .github/dependabot.yml change. A version bump adds no work of the
+// author's that the agreement would have to cover; anything else, a
+// change made by hand on Dependabot's branch included, is signed off.
 func dependencyUpdate(c Commit) bool {
-	if c.Author != Dependabot {
+	if c.Author != Dependabot || len(c.Files) == 0 {
 		return false
 	}
 	msg, err := ParseText(c.Text)
 	if err != nil || msg.Breaking {
 		return false
 	}
-	switch msg.Type {
-	case "build":
-		return msg.Scope == "deps" || msg.Scope == "deps-dev"
-	case "ci":
-		return msg.Scope == "" || msg.Scope == "deps"
+	switch {
+	case msg.Type == "build" && (msg.Scope == "deps" || msg.Scope == "deps-dev"):
+	case msg.Type == "ci" && msg.Scope == "":
+	default:
+		return false
 	}
-	return false
+	for _, f := range c.Files {
+		if !dependencyFile(f) {
+			return false
+		}
+	}
+	return true
+}
+
+// dependencyFiles are the files the ecosystems and directories of
+// .github/dependabot.yml update; a new directory there adds its files
+// here.
+var dependencyFiles = map[string]bool{
+	// gomod: /, /tools, /tools/lint
+	"go.mod": true, "go.sum": true,
+	"tools/go.mod": true, "tools/go.sum": true,
+	"tools/lint/go.mod": true, "tools/lint/go.sum": true,
+	// npm (pnpm): /web, /docs, /tools/squawk
+	"web/package.json": true, "web/pnpm-lock.yaml": true,
+	"docs/package.json": true, "docs/pnpm-lock.yaml": true,
+	"tools/squawk/package.json": true, "tools/squawk/pnpm-lock.yaml": true,
+	// docker: /deploy, /deploy/web, /deploy/postgres
+	"deploy/Dockerfile": true, "deploy/web/Dockerfile": true, "deploy/postgres/Dockerfile": true,
+	// docker-compose: /deploy/compose
+	"deploy/compose/compose.yaml": true,
+}
+
+func dependencyFile(name string) bool {
+	if dependencyFiles[name] {
+		return true
+	}
+	// github-actions: the workflows of /.
+	workflow, err := path.Match(".github/workflows/*.yml", name)
+	return err == nil && workflow
 }
