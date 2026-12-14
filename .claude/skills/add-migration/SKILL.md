@@ -50,11 +50,13 @@ description: Add an Aiyori database migration that is expand-only, grants each l
    `-- +goose NO TRANSACTION`,
    `-- squawk-disable-assume-in-transaction` and `SET lock_timeout =
    '5s';` (no transaction, so not `LOCAL`), then `DROP INDEX
-   CONCURRENTLY IF EXISTS <index>;` and `CREATE INDEX CONCURRENTLY
-   <index> ...` without `IF NOT EXISTS`, which would keep an invalid
-   index a failed build (lock_timeout) left behind forever. That drop of
-   an index this file introduces, right before the create of the same
-   name in the same schema, removes only what the file builds: it needs no `-- contract:` line, so the release before keeps
+   CONCURRENTLY IF EXISTS <schema>.<index>;` and `CREATE INDEX
+   CONCURRENTLY <index> ON <schema>.<table> ...` without `IF NOT EXISTS`,
+   which would keep an invalid index a failed build (lock_timeout) left
+   behind forever. That drop of an index this file introduces (no other
+   migration of any set creates it), qualified with the table's schema
+   and right before the create of the same name, removes only what the
+   file builds: it needs no `-- contract:` line, so the release before keeps
    running during the upgrade.
    `make migrations-lint` checks it with Squawk (`.squawk.toml`), and
    `internal/app/migrations/locks_test.go` what Squawk lacks (the
