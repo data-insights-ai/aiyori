@@ -429,3 +429,36 @@ func TestProbesAskReadinessAndLivenessOnlyTheProcess(t *testing.T) {
 		}
 	}
 }
+
+// The servers start execd as Compose's do: server.toml's [runtime] is
+// Compose's but for its type, so the sandbox tests, which run on Compose,
+// hold for the cluster's sandboxes too.
+func TestOpenSandboxRuntimeMatchesCompose(t *testing.T) {
+	got := runtimeSettings(t, "base/opensandbox/server.toml")
+	want := runtimeSettings(t, "../compose/opensandbox/server.toml")
+	if len(want) == 0 || !slices.Equal(got, want) {
+		t.Errorf("server.toml [runtime]: %q, compose's %q", got, want)
+	}
+}
+
+// runtimeSettings are the lines of a server.toml's [runtime] other than
+// its type, without comments.
+func runtimeSettings(t *testing.T, name string) []string {
+	t.Helper()
+	data, err := os.ReadFile(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var settings []string
+	inRuntime := false
+	for line := range strings.Lines(string(data)) {
+		line = strings.TrimSpace(line)
+		switch {
+		case strings.HasPrefix(line, "["):
+			inRuntime = line == "[runtime]"
+		case inRuntime && line != "" && !strings.HasPrefix(line, "#") && !strings.HasPrefix(line, "type "):
+			settings = append(settings, line)
+		}
+	}
+	return settings
+}
