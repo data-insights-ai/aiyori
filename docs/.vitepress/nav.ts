@@ -88,6 +88,7 @@ const adrs: [string, string][] = [
   ['0034-many-instances-on-one-platform', '0034 Many instances on one platform'],
   ['0035-oauth-for-mcp-clients', '0035 OAuth for MCP clients'],
   ['0036-encrypted-backups-carry-their-secrets', '0036 Encrypted backups carry their secrets'],
+  ['0037-workflows', '0037 Workflows across channels'],
 ];
 
 /** The English sidebar of the pages for operators, agent developers and
