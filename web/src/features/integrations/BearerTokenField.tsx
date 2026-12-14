@@ -65,7 +65,7 @@ export function BearerTokenField({
         value={value.token}
         disabled={value.remove}
         required={again}
-        maxLength={4096}
+        maxLength={4112}
         mono
         onChange={(event) => {
           onChange({ token: event.target.value, remove: false });

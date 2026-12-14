@@ -135,9 +135,31 @@ export interface Target {
 
 export const emptyTarget: Target = { url: '', words: '', bearer: noBearerEdit };
 
-/** The request's bearerToken of a target, only when it changes. */
-export function bearerOfTarget(target: Target): { bearerToken?: string } {
-  const bearerToken = bearerTokenOf(target.bearer);
+/** A webhook as stored, when it is changed rather than created. */
+export interface SavedTarget {
+  url: string;
+  bearerTokenSet: boolean;
+  /** Only an admin changes its token. */
+  locked?: boolean;
+}
+
+/** Whether the bearer token field shows: for a URL the webhook has or
+ * gets, and for a webhook an admin set up only to an admin, unless the
+ * owner's new URL makes it theirs. */
+export function bearerShown(kind: Webhook['kind'], value: Target, saved?: SavedTarget): boolean {
+  const url = value.url.trim();
+  const editable = !saved?.locked || url !== saved.url;
+  return (kind === 'outgoing' || url !== '') && editable;
+}
+
+/** The request's bearerToken of a target, only when it changes and its
+ * field shows: an edit typed before the field went away is not sent. */
+export function bearerOfTarget(
+  kind: Webhook['kind'],
+  target: Target,
+  saved?: SavedTarget,
+): { bearerToken?: string } {
+  const bearerToken = bearerShown(kind, target, saved) ? bearerTokenOf(target.bearer) : undefined;
   return bearerToken === undefined ? {} : { bearerToken };
 }
 
@@ -155,24 +177,15 @@ export function TargetFields({
   kind: Webhook['kind'];
   value: Target;
   onChange: (value: Target) => void;
-  /** The webhook as stored, when it is changed rather than created. */
-  saved?: {
-    url: string;
-    bearerTokenSet: boolean;
-    /** Only an admin changes its token. */ locked?: boolean;
-  };
+  saved?: SavedTarget;
 }) {
   const { t } = useTranslation();
   const outgoing = kind === 'outgoing';
-  const urlChanged = value.url.trim() !== (saved?.url ?? '');
-  // A webhook an admin set up keeps its token from owners, unless a new
-  // URL of theirs makes it theirs.
-  const editable = !saved?.locked || urlChanged;
-  const bearer = (outgoing || value.url.trim() !== '') && editable && (
+  const bearer = bearerShown(kind, value, saved) && (
     <BearerTokenField
       id={id}
       set={saved?.bearerTokenSet ?? false}
-      urlChanged={urlChanged}
+      urlChanged={value.url.trim() !== (saved?.url ?? '')}
       value={value.bearer}
       onChange={(edit) => {
         onChange({ ...value, bearer: edit });
@@ -234,11 +247,11 @@ function newWebhookBody(kind: Webhook['kind'], name: string, target: Target) {
       name,
       url: target.url,
       triggerWords: parseWords(target.words),
-      ...bearerOfTarget(target),
+      ...bearerOfTarget(kind, target),
     };
   return {
     kind,
     name,
-    ...(target.url === '' ? {} : { url: target.url, ...bearerOfTarget(target) }),
+    ...(target.url === '' ? {} : { url: target.url, ...bearerOfTarget(kind, target) }),
   };
 }

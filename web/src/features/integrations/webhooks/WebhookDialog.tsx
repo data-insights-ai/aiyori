@@ -38,7 +38,12 @@ import {
   type Webhook,
 } from '..';
 import { useMe } from '../../identity';
-import { bearerOfTarget, TargetFields, type Target as TargetValue } from './NewWebhookDialog';
+import {
+  bearerOfTarget,
+  TargetFields,
+  type SavedTarget,
+  type Target as TargetValue,
+} from './NewWebhookDialog';
 
 /** One webhook, opened from its row: what it is, an outgoing one's
  * settings (edited in place) and delivery log, a new secret and deleting it. */
@@ -118,6 +123,12 @@ function Target({ hook }: { hook: Webhook }) {
     bearer: noBearerEdit,
   };
   const [value, setValue] = useState(current);
+  const saved: SavedTarget = {
+    url: hook.url ?? '',
+    bearerTokenSet: hook.bearerTokenSet,
+    locked: hook.privileged && !admin,
+  };
+  const bearer = bearerOfTarget(hook.kind, value, saved);
   return (
     <SettingsSection
       title={t('integrations.webhook.settings')}
@@ -159,25 +170,15 @@ function Target({ hook }: { hook: Webhook }) {
           {
             webhookId: hook.id,
             change: outgoing
-              ? { url: value.url, triggerWords: parseWords(value.words), ...bearerOfTarget(value) }
-              : { url: value.url, ...bearerOfTarget(value) },
+              ? { url: value.url, triggerWords: parseWords(value.words), ...bearer }
+              : { url: value.url, ...bearer },
           },
           { onSuccess: done },
         );
       }}
       saving={update.isPending}
     >
-      <TargetFields
-        id={id}
-        kind={hook.kind}
-        value={value}
-        onChange={setValue}
-        saved={{
-          url: hook.url ?? '',
-          bearerTokenSet: hook.bearerTokenSet,
-          locked: hook.privileged && !admin,
-        }}
-      />
+      <TargetFields id={id} kind={hook.kind} value={value} onChange={setValue} saved={saved} />
       <ErrorText error={update.error} invalid={t('integrations.webhook.invalid')} />
     </SettingsSection>
   );

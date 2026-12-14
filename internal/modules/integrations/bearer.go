@@ -15,8 +15,13 @@ import (
 // its integration and URL, so neither a copied row nor a URL changed by
 // any other path sends it elsewhere.
 
-// maxBearer bounds a token; a JWT fits.
-const maxBearer = 4096
+// maxBearer bounds a token; a JWT fits. maxBearerInput bounds what is
+// sent for it, a pasted "Bearer " and whitespace included, as the
+// contract's maxLength does.
+const (
+	maxBearer      = 4096
+	maxBearerInput = maxBearer + 16
+)
 
 // ErrBearerStale: the token was sealed for another URL of the
 // integration; it is not sent until it is set again.
@@ -34,14 +39,22 @@ const (
 
 // NormalizeBearer is a token as it is kept: trimmed, without a leading
 // "Bearer " a person pasted with it, of visible ASCII without spaces, as
-// a header value carries it safely; "" removes the token.
+// a header value carries it safely; only "" removes the token, so a
+// blank one is refused rather than taken as a removal.
 func NormalizeBearer(raw string) (string, error) {
+	if len(raw) > maxBearerInput {
+		return "", Invalid("bearerToken", "at most 4096 visible ASCII characters without spaces")
+	}
 	token := strings.TrimSpace(raw)
-	if len(token) > len("Bearer ") && strings.EqualFold(token[:len("Bearer ")], "Bearer ") {
-		token = strings.TrimSpace(token[len("Bearer "):])
+	if len(token) >= len("Bearer") && strings.EqualFold(token[:len("Bearer")], "Bearer") &&
+		(len(token) == len("Bearer") || token[len("Bearer")] == ' ' || token[len("Bearer")] == '\t') {
+		token = strings.TrimSpace(token[len("Bearer"):])
 	}
 	if len(token) > maxBearer || strings.ContainsFunc(token, func(r rune) bool { return r <= ' ' || r > '~' }) {
 		return "", Invalid("bearerToken", "at most 4096 visible ASCII characters without spaces")
+	}
+	if token == "" && raw != "" {
+		return "", Invalid("bearerToken", `a token, or "" to remove it`)
 	}
 	return token, nil
 }

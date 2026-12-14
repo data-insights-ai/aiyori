@@ -48,8 +48,8 @@ and `bearerToken` (from a browser session only).
 The token belongs to the URL. A new URL needs the token again, or its
 removal (**Remove the bearer token**, or `bearerToken: ""`); Aiyori
 refuses a new URL that would take the old token along, so a token never
-reaches another receiver. Deleting the webhook, or the deletion of the
-person who set it, deletes the token with it. The token is stored
+reaches another receiver. The token goes with the webhook: deleting it,
+or the erasure of the person who created it, deletes the token too. The token is stored
 encrypted under `SECRETS_KEK` and appears in no answer, delivery log or
 audit entry.
 
