@@ -26,6 +26,7 @@ and the **parts** around it:
 
 | Part | Is | Created through |
 |---|---|---|
+| `channel` | a new public or private channel with a name, a topic and labels (ADR 0037), its members and its invited guests | `createChannel`, `addChannelMember`, `createInvites` |
 | `assistant` | a new account with model and instructions, or an existing one | `createAssistant` |
 | `membership` | the assistant as a member of each chosen channel | `addChannelMember` |
 | `workflow` | a workflow definition of ADR 0037, scope `channel` or `person` | `createWorkflow` |
@@ -54,6 +55,7 @@ parameter labels per language, the parameters, and the parts. A
 `listWorkflowKinds`.
 
 A parameter has a name and a type: `channel`, `channels`, `person`,
+`people`, `addresses` (guests to invite),
 `text` (with a maximum length), `words`, `timeOfDay`, `weekdays`,
 `timeZone`, `choice`. A definition has no conditions and no loops
 beyond "one part per chosen channel".
@@ -121,6 +123,14 @@ gate: each part succeeds or is refused exactly as it would by hand,
 with the applier's rights and, with an API key, the scope its operation
 asks for.
 
+- A `channel` part is created first, and the other parts may name it
+  as their place, as they name a `channel` parameter: a channel per
+  customer or project with a guest, its assistant and its workflows in
+  one step. The applier needs the right to create a channel of that
+  kind and to add each member; a guest is invited by address through
+  the existing guest invitation, limited to that channel, by whoever
+  may invite guests (ADR 0019). The preview lists the channel, its
+  members and each invitation.
 - An admin creates an assistant of the organization; everyone creates
   their own; an existing assistant is used by whoever may add it to the
   place. With an existing assistant the template leaves its
@@ -168,7 +178,9 @@ creates counts against the bounds of workflows, skills and documents.
 Applying stores one row, `templates.applied`: the template's id,
 source and version, the parameter values, the applier, the owner (a
 person or none), and for each part its kind, the id of what was created
-and a hash of the content as written. It serves updating and removing.
+and a hash of the content as written. Of an `addresses` parameter it
+keeps the invitations' ids, never the addresses. It serves updating and
+removing.
 
 **Updating.** When the template has a newer version,
 `previewAppliedAssistantTemplateUpdate` returns each part with one
@@ -189,7 +201,10 @@ needs. An updated workflow is a new version of it (ADR 0037).
 **Removing** deletes the workflows and skills the template created that
 still exist, takes the assistant out of the channels it was added to
 and disables an assistant the template created. Messages and documents
-stay. An existing assistant is left as it was. Deleting a template
+stay. A channel the template created stays too, with its members and
+guests, since people work in it; it is archived only when the request
+says so (`archiveChannels`), by a caller who may archive it. An
+existing assistant is left as it was. Deleting a template
 leaves what was applied from it in place.
 
 An applied template of a person is their personal data (export field
@@ -240,7 +255,7 @@ German and Spanish, at phone width, WCAG 2.2 AA.
 
 | Release | Templates | Needs |
 |---|---|---|
-| 0.5.0 | Daily standup, Support triage, Onboarding buddy; written templates, save as template, export and import | workflows phase 1 (ADR 0037) |
+| 0.5.0 | Daily standup, Support triage, Onboarding buddy; the `channel` part; written templates, save as template, export and import | workflows phase 1 (ADR 0037) |
 | 0.6.0 | Incident companion, Weekly digest | workflows phase 2: `repeat`, `form`, a person's workflows |
 
 | Template | Workflow | Other parts |
