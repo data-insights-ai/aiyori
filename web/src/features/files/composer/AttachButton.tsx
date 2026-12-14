@@ -3,7 +3,7 @@ import { Paperclip } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { ToolButton, useToolDone } from '../../ui/composerTools';
+import { ToolButton, useToolDone } from '../../../ui/composerTools';
 
 /** Opens the file chooser: the alternative to dropping files (WCAG
  * 2.5.7). The input stays hidden, from assistive technology too: the

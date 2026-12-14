@@ -11,7 +11,7 @@ import { engineering, general, openAdd, releaseThread, renderChat } from '../cha
 import { formatSize } from './format';
 import { createQueryClient } from '../../app/queryClient';
 import { preloadSlots, slot } from '../slots';
-import { useDraftAttachments } from './useDraftAttachments';
+import { useDraftAttachments } from './composer';
 import type { ReactNode } from 'react';
 
 import { loadPdf } from './pdf/document';

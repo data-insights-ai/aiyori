@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { useTranslation } from 'react-i18next';
 
-import type { ComposerAction } from '../slots';
+import type { ComposerAction } from '../../slots';
 import { AttachButton } from './AttachButton';
 import { PendingAttachments } from './PendingAttachments';
 import { useDraftAttachments } from './useDraftAttachments';
 import { useFileDrop } from './useFileDrop';
-import './files.css';
+import '../files.css';
 
 /** Files in the composer: chosen with its paperclip or dropped on it, shown above the text while they upload,
  * sent with the message, and kept for the next one when a command takes
