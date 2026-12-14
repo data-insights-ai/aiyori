@@ -41,6 +41,9 @@ function markKeys(event: RealtimeEvent): QueryKey[] | undefined {
   if (event.type === 'message.saved' || event.type === 'message.unsaved')
     return savedKeys(channel, event.messageId);
   if (event.type === 'message.previewed') return channel ? messageKeys(channel, event) : [];
+  // A file of a message the malware scanner is done with shows anew.
+  if (event.type === 'attachment.scanned' && event.messageId)
+    return channel ? messageKeys(channel, event) : [];
   return undefined;
 }
 

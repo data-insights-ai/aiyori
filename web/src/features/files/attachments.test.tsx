@@ -5,9 +5,19 @@ import { userEvent } from '@testing-library/user-event';
 import i18next from 'i18next';
 import { http as mswHttp } from 'msw';
 
-import { mockUploadCount } from './mocks/attachments';
+import { Outlet } from '@tanstack/react-router';
+import { mockLastUpload, mockScanned, mockScanUploads, mockUploadCount } from './mocks/attachments';
+import { SignedInTopics } from '../../realtime/useTopic';
+import { me } from '../chat/mocks/chatState';
 import { server } from '../../mocks/server';
-import { engineering, general, openAdd, releaseThread, renderChat } from '../chat/testing';
+import {
+  chatPages,
+  engineering,
+  general,
+  openAdd,
+  releaseThread,
+  renderChat,
+} from '../chat/testing';
 import { formatSize } from './format';
 import { createQueryClient } from '../../app/queryClient';
 import { preloadSlots, slot } from '../slots';
@@ -288,4 +298,61 @@ test('in an encrypted channel a file the draft lets go drops its key', async () 
   const left = await ready();
   unmount();
   expect(forget).toHaveBeenCalledWith(left);
+});
+
+// Uploads while the workspace scans for malware, on the mocks: each waits
+// for the scanner (mockScanned), which the server tells as
+// attachment.scanned; the page refetches, never polls.
+
+/** The realtime topics, which carry attachment.scanned. */
+function WithTopics() {
+  return (
+    <>
+      <SignedInTopics me={me()} />
+      <Outlet />
+    </>
+  );
+}
+
+async function uploadScanned(file: File) {
+  mockScanUploads(true);
+  renderChat(`/channels/${general}`, chatPages, WithTopics);
+  await screen.findAllByRole('button', { name: 'Add' });
+  await openAdd(document.body);
+  const input = document.querySelector<HTMLInputElement>('[role="dialog"] input[type="file"]');
+  if (!input) throw new Error('no file input');
+  await userEvent.upload(input, file);
+  return screen.findByRole('list', { name: 'Files for this message' });
+}
+
+test('an upload the scanner blocks says so in the composer and is not sent', async () => {
+  const pending = await uploadScanned(new File(['X5O!P%@AP'], 'eicar.com', { type: 'text/plain' }));
+  expect(await within(pending).findByText('checking for malware…')).toBeInTheDocument();
+  act(() => {
+    mockScanned(mockLastUpload(), { infected: true, threat: 'Eicar-Test-Signature' });
+  });
+  expect(await within(pending).findByText('blocked: malware found')).toBeInTheDocument();
+});
+
+test('a file being checked goes with its message, and opens once the scanner found it clean', async () => {
+  const pending = await uploadScanned(
+    new File(['quarterly numbers'], 'report.txt', { type: 'text/plain' }),
+  );
+  await within(pending).findByText('checking for malware…');
+  await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+  const list = await screen.findByRole('feed', { name: 'Messages' });
+  expect(
+    await within(list).findByText(
+      'Being checked for malware; it can be opened once the check is done.',
+    ),
+  ).toBeInTheDocument();
+  expect(within(list).queryByRole('link', { name: /report\.txt/ })).not.toBeInTheDocument();
+  act(() => {
+    mockScanned(mockLastUpload(), { infected: false });
+  });
+  const card = await within(list).findByRole('link', { name: /report\.txt/ });
+  expect(card).toHaveAttribute('download', 'report.txt');
+  await waitFor(() => {
+    expect(within(list).queryByText(/Being checked for malware/)).not.toBeInTheDocument();
+  });
 });

@@ -95,6 +95,20 @@
   font-weight: var(--di-weight-semibold);
 }
 
+/* What the malware scanner said of a file that is not checked clean, read
+ * before a download. */
+.att-card-note {
+  font-size: var(--di-font-size-200);
+  color: var(--di-text-muted);
+}
+
+/* A file being checked or blocked opens nothing, so it does not look like
+ * it would. */
+.att-card-held:hover {
+  background: var(--di-bg-surface);
+  border-color: var(--di-rule);
+}
+
 /* The image fitted to the window, which the viewer (Lightbox) zooms and
  * moves by a transform inside this frame. */
 .att-lightbox-frame.att-lightbox-frame {

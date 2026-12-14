@@ -1159,7 +1159,9 @@
       "uploading": "uploading…",
       "ready": "ready",
       "tooLarge": "too large",
-      "failed": "upload failed"
+      "failed": "upload failed",
+      "scanning": "checking for malware…",
+      "blocked": "blocked: malware found"
     },
     "remove": "Remove {{name}}",
     "files": "Files",
@@ -1192,6 +1194,14 @@
       "next": "Next page",
       "place": "Page {{n}} of {{count}}",
       "page": "{{name}}, page {{n}}"
+    },
+    "scan": {
+      "pending": "Being checked for malware; it can be opened once the check is done.",
+      "blocked": "Blocked: the malware scanner found {{threat}}. It cannot be opened.",
+      "blockedUnnamed": "Blocked: the malware scanner found malware. It cannot be opened.",
+      "tooLarge": "Not checked for malware: larger than the scanner checks.",
+      "encrypted": "Not checked for malware: end-to-end encrypted files cannot be scanned.",
+      "unavailable": "Not checked for malware: the scanner could not be reached."
     }
   },
   "workspace": {
@@ -1894,7 +1904,9 @@
         "forwarded": "Message forwarded"
       },
       "attachment": {
-        "deleted": "File deleted"
+        "deleted": "File deleted",
+        "blocked": "Malware found in a file; file blocked",
+        "released_unscanned": "File released without a malware check"
       },
       "assistant": {
         "created": "Assistant created",
@@ -2166,6 +2178,9 @@
       },
       "oauth_grant": {
         "ended": "MCP tool's access ended"
+      },
+      "scanning_settings": {
+        "updated": "Malware scanning settings changed"
       }
     },
     "removedAccount": "Removed account",
@@ -2438,7 +2453,8 @@
       "groupLeft": "You left with {{group}}",
       "groupUnlinked": "Your link of {{group}} went: you no longer manage the group",
       "skillProposal": "{{name}} proposes a skill for you to review",
-      "webhookPaused": "A webhook paused: its creator lost access. Resume it in the channel settings."
+      "webhookPaused": "A webhook paused: its creator lost access. Resume it in the channel settings.",
+      "attachmentBlocked": "The malware scanner blocked a file you uploaded"
     },
     "bell": {
       "toDo": "to do",
@@ -4475,5 +4491,41 @@
     "row": "Export of {{date}}",
     "none": "No imports yet",
     "noneBody": "Upload a Mattermost export to bring its channels and messages in."
+  },
+  "scanning": {
+    "admin": {
+      "title": "Malware scanning",
+      "intro": "Whether uploaded files are checked for malware before anyone can open them. Aiyori brings no scanner of its own: point it at one you run (such as ClamAV behind c-icap) or buy, which speaks ICAP.",
+      "section": "Scanning of uploads",
+      "mode": "Mode",
+      "modes": {
+        "off": "Off",
+        "icap": "ICAP scanner"
+      },
+      "modeHints": {
+        "off": "Files can be opened as soon as they are uploaded.",
+        "icap": "Each upload goes to the scanner below first. Until it is checked, people see that it is being checked; a file with malware is blocked and its uploader told."
+      },
+      "where": "Files go to",
+      "whereOff": "Nowhere",
+      "url": "Scanner address",
+      "urlHint": "Such as icap://clamav.internal:1344/srv_clamav, or icaps:// for TLS. Without TLS the host must be listed under Allowed hosts first.",
+      "maxSize": "Largest file checked (MB)",
+      "maxSizeHint": "From 1 to 1024 MB. Larger scans need a scanner with more memory and time.",
+      "overLimit": "Larger files",
+      "overLimits": {
+        "store": "Store them, marked as not checked",
+        "refuse": "Refuse the upload"
+      },
+      "unreachable": "While the scanner cannot be reached",
+      "unreachables": {
+        "hold": "Hold files until they are checked",
+        "release": "Release files unchecked after a while, marked as such"
+      },
+      "releaseAfter": "Release after (minutes)",
+      "releaseAfterHint": "From 5 minutes to 7 days after the upload.",
+      "save": "Save malware scanning",
+      "invalid": "ICAP needs an address starting with icap:// or icaps:// and naming the service, such as /srv_clamav."
+    }
   }
 }

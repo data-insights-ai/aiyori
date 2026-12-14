@@ -1159,7 +1159,9 @@
       "uploading": "subiendo…",
       "ready": "listo",
       "tooLarge": "demasiado grande",
-      "failed": "no se pudo subir"
+      "failed": "no se pudo subir",
+      "scanning": "comprobando si hay malware…",
+      "blocked": "bloqueado: se encontró malware"
     },
     "remove": "Quitar {{name}}",
     "files": "Archivos",
@@ -1192,6 +1194,14 @@
       "next": "Página siguiente",
       "place": "Página {{n}} de {{count}}",
       "page": "{{name}}, página {{n}}"
+    },
+    "scan": {
+      "pending": "Se está comprobando si contiene malware; podrá abrirse cuando termine la comprobación.",
+      "blocked": "Bloqueado: el analizador de malware encontró {{threat}}. No puede abrirse.",
+      "blockedUnnamed": "Bloqueado: el analizador de malware encontró malware. No puede abrirse.",
+      "tooLarge": "Sin comprobar si contiene malware: es más grande de lo que comprueba el analizador.",
+      "encrypted": "Sin comprobar si contiene malware: los archivos cifrados de extremo a extremo no pueden analizarse.",
+      "unavailable": "Sin comprobar si contiene malware: no se pudo contactar con el analizador."
     }
   },
   "workspace": {
@@ -1894,7 +1904,9 @@
         "forwarded": "Mensaje reenviado"
       },
       "attachment": {
-        "deleted": "Archivo eliminado"
+        "deleted": "Archivo eliminado",
+        "blocked": "Malware encontrado en un archivo; archivo bloqueado",
+        "released_unscanned": "Archivo liberado sin comprobación de malware"
       },
       "assistant": {
         "created": "Asistente creado",
@@ -2166,6 +2178,9 @@
       },
       "oauth_grant": {
         "ended": "Acceso de una herramienta MCP finalizado"
+      },
+      "scanning_settings": {
+        "updated": "Configuración del análisis de malware cambiada"
       }
     },
     "removedAccount": "Cuenta eliminada",
@@ -2438,7 +2453,8 @@
       "groupLeft": "Ha dejado el canal con {{group}}",
       "groupUnlinked": "Su vínculo con {{group}} se quitó: ya no gestiona el grupo",
       "skillProposal": "{{name}} le propone una habilidad para revisar",
-      "webhookPaused": "Un webhook está en pausa: quien lo creó perdió el acceso. Reanúdelo en la configuración del canal."
+      "webhookPaused": "Un webhook está en pausa: quien lo creó perdió el acceso. Reanúdelo en la configuración del canal.",
+      "attachmentBlocked": "El analizador de malware bloqueó un archivo que usted subió"
     },
     "bell": {
       "toDo": "pendientes",
@@ -4475,5 +4491,41 @@
     "row": "Exportación del {{date}}",
     "none": "Aún no hay importaciones",
     "noneBody": "Suba una exportación de Mattermost para traer sus canales y mensajes."
+  },
+  "scanning": {
+    "admin": {
+      "title": "Análisis de malware",
+      "intro": "Si los archivos subidos se comprueban en busca de malware antes de que alguien pueda abrirlos. Aiyori no incluye un analizador propio: indique uno que usted opere (como ClamAV detrás de c-icap) o compre y que hable ICAP.",
+      "section": "Análisis de archivos subidos",
+      "mode": "Modo",
+      "modes": {
+        "off": "Desactivado",
+        "icap": "Analizador ICAP"
+      },
+      "modeHints": {
+        "off": "Los archivos pueden abrirse en cuanto se suben.",
+        "icap": "Cada archivo subido va primero al analizador indicado abajo. Hasta que se comprueba, todos ven que se está comprobando; un archivo con malware se bloquea y se avisa a quien lo subió."
+      },
+      "where": "Los archivos van a",
+      "whereOff": "Ningún sitio",
+      "url": "Dirección del analizador",
+      "urlHint": "Por ejemplo icap://clamav.internal:1344/srv_clamav, o icaps:// para TLS. Sin TLS, el host debe figurar antes en Hosts permitidos.",
+      "maxSize": "Archivo más grande comprobado (MB)",
+      "maxSizeHint": "De 1 a 1024 MB. Los análisis más grandes necesitan un analizador con más memoria y tiempo.",
+      "overLimit": "Archivos más grandes",
+      "overLimits": {
+        "store": "Guardarlos, marcados como no comprobados",
+        "refuse": "Rechazar la subida"
+      },
+      "unreachable": "Mientras no se pueda contactar con el analizador",
+      "unreachables": {
+        "hold": "Retener los archivos hasta que se comprueben",
+        "release": "Liberar los archivos sin comprobar tras un tiempo, marcados como tales"
+      },
+      "releaseAfter": "Liberar tras (minutos)",
+      "releaseAfterHint": "De 5 minutos a 7 días después de la subida.",
+      "save": "Guardar el análisis de malware",
+      "invalid": "ICAP necesita una dirección que empiece por icap:// o icaps:// y nombre el servicio, como /srv_clamav."
+    }
   }
 }

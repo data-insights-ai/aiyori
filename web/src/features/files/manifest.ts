@@ -3,6 +3,7 @@
 import { lazyRouteComponent } from '@tanstack/react-router';
 
 import type { FeatureManifest } from '../slots';
+import { filesEventKeys } from './realtime';
 
 export const files = {
   messageParts: [
@@ -11,6 +12,7 @@ export const files = {
       Part: lazyRouteComponent(() => import('./AttachmentList'), 'MessageAttachments'),
     },
   ],
+  realtime: { keys: filesEventKeys },
   composerActions: [() => import('./composer').then((m) => m.attachmentsAction)],
   sealedComposerActions: [() => import('./composer').then((m) => m.sealedAttachmentsAction)],
   mocks: import.meta.env.MODE === 'production' ? undefined : () => import('./mocks'),

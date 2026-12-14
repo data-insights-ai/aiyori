@@ -205,6 +205,10 @@ test('each event makes exactly its queries stale', () => {
   ]);
   // How dictation works changes every composer's microphone.
   expect(keysFor({ type: 'dictation.changed' })).toEqual([['integrations', 'dictation-settings']]);
+  // An upload no message holds yet: only its record, which the composer reads.
+  expect(keysFor({ type: 'attachment.scanned', channelId: 'c1', attachmentId: 'at1' })).toEqual([
+    ['files', 'attachment', 'at1'],
+  ]);
   expect(keysFor({ type: 'emoji.changed' })).toEqual([['chat', 'emoji']]);
   expect(keysFor({ type: 'resync' })).toEqual([
     ['identity'],
