@@ -1,7 +1,7 @@
 # Run Aiyori locally
 
-You need Go, Node.js 24 with corepack, Docker with Compose and buildx,
-and `make`. The stack runs the same containers as a server.
+You need Go, Node.js 26, Docker with Compose and buildx, and `make`. The
+stack runs the same containers as a server.
 
 1. Install the dependencies once (the token reads the design system from
    GitHub Packages, CONTRIBUTING.md), then check that the code builds and

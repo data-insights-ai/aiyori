@@ -10,7 +10,8 @@ React 19 and strict TypeScript, built by Vite. TanStack Router (typed
 routes), TanStack Query over openapi-fetch, Centrifuge for realtime,
 i18next, react-markdown, TanStack Virtual. MSW with openapi-msw for
 mocks; Vitest with Testing Library and Playwright with axe for tests.
-pnpm is pinned in `package.json` and runs through corepack.
+pnpm is pinned in `package.json` and runs through the corepack that
+`tools/corepack` pins (`make corepack`).
 
 ## Design system
 

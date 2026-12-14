@@ -62,8 +62,6 @@ jobs:
       contents: read
       packages: read # the design system @data-insights-ai/ui comes from GitHub Packages
       pages: read # configure-pages reads the site's path
-    env:
-      NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -81,20 +79,29 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24
+          node-version-file: .node-version
+
+      # Node.js ships without corepack (tools/corepack); the token stays
+      # out of its install.
+      - name: Corepack
+        run: make corepack && echo "$PWD/tools/corepack/node_modules/.bin" >> "$GITHUB_PATH"
 
       - name: Install
-        run: corepack enable && make web-install docs-install && cd docs && corepack pnpm exec playwright install --with-deps chromium
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: make web-install docs-install && cd docs && corepack pnpm exec playwright install --with-deps chromium
 
       # A pull request builds for the path the Makefile names.
       - name: Build
         env:
           BASE_PATH: ${{ steps.pages.outputs.base_path }}
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: make pages ${BASE_PATH:+PAGES_BASE="$BASE_PATH/"}
 
       - name: Check in a browser
         env:
           BASE_PATH: ${{ steps.pages.outputs.base_path }}
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: make pages-check ${BASE_PATH:+PAGES_BASE="$BASE_PATH/"}
 
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0

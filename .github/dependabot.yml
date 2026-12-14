@@ -14,8 +14,8 @@ updates:
         update-types: [minor, patch]
     commit-message: { prefix: "deps" }
 
-  - package-ecosystem: npm # pnpm, from the web app's, the documentation site's and Squawk's pnpm-lock.yaml
-    directories: ["/web", "/docs", "/tools/squawk"]
+  - package-ecosystem: npm # the pnpm-lock.yaml of the web app, the documentation site and Squawk; corepack's package-lock.json
+    directories: ["/web", "/docs", "/tools/squawk", "/tools/corepack"]
     schedule: { interval: weekly, day: monday }
     cooldown:
       default-days: 7

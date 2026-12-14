@@ -16,6 +16,10 @@ NATIVE_ARCH := $(shell go env GOARCH)
 ARCH ?= $(NATIVE_ARCH)
 COMPOSE := deploy/compose/compose
 STATE := deploy/compose/.state
+# Node.js 25 and later ship without corepack. make corepack installs the one
+# tools/corepack pins (by its integrity, and Dependabot keeps it current);
+# make and what it runs find it first.
+export PATH := $(CURDIR)/tools/corepack/node_modules/.bin:$(PATH)
 # corepack reads the pnpm version from web/package.json, so it runs from there.
 PNPM := cd web && corepack pnpm
 # The design system comes from GitHub Packages. pnpm expands no variable in a
@@ -49,15 +53,18 @@ help: ## List the targets
 
 ## Getting started
 
-.PHONY: setup dev
+.PHONY: setup dev corepack
 setup: ## Once after cloning: check the toolchain, install the web and docs dependencies and the commit hook
 	@go version >/dev/null || { echo "setup: install Go; the go line in go.mod fetches the version it names" >&2; exit 1; }
-	@node -e 'process.exit(+process.versions.node.split(".")[0] >= 24 ? 0 : 1)' || { echo "setup: Node.js 24 or newer is needed (.node-version)" >&2; exit 1; }
-	@corepack --version >/dev/null || { echo "setup: corepack is needed; it comes with Node.js" >&2; exit 1; }
+	@node -e 'process.exit(+process.versions.node.split(".")[0] >= 26 ? 0 : 1)' || { echo "setup: Node.js 26 or newer is needed (.node-version)" >&2; exit 1; }
+	@$(MAKE) --no-print-directory corepack
 	@docker compose version >/dev/null 2>&1 || echo "setup: no Docker Compose; make lint test need none, make dev-up and the integration tests do"
 	@$(MAKE) --no-print-directory web-install || { echo "setup: the design system comes from GitHub Packages: gh auth refresh -s read:packages, then NODE_AUTH_TOKEN=\$$(gh auth token) make setup (CONTRIBUTING.md, Setting up)" >&2; exit 1; }
 	@$(MAKE) --no-print-directory docs-install hooks
 	@echo "setup: done. make dev runs the web app on its mocks; make check while you work; make lint test before a commit."
+
+corepack: ## Install the corepack that runs pnpm (tools/corepack): Node.js ships without it from 25
+	@cd tools/corepack && npm ci --ignore-scripts --no-fund --no-audit --silent
 
 dev: web-install ## The web app on its mocks, without a backend, with the documentation at /docs/
 	$(PNPM) dev:mock

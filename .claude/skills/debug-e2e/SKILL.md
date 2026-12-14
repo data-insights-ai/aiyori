@@ -18,7 +18,7 @@ description: Debug a failing Aiyori Playwright spec or CI run - run the one spec
 3. **Read the failure.** The guard in `e2e/test.ts` fails a spec on a
    console error, a refused request or an axe finding: that is a bug in
    the app (`fix-bug`), not the spec. Open the trace with
-   `cd web && corepack pnpm exec playwright show-trace test-results/<dir>/trace.zip`.
+   `cd web && ../tools/corepack/node_modules/.bin/corepack pnpm exec playwright show-trace test-results/<dir>/trace.zip`.
 4. **Fix the right side.** The app is wrong when a person could not do
    the action. The spec is wrong when it depends on how the page is
    built: change it to find by role and name, wait for the outcome, and

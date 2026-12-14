@@ -166,8 +166,13 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24
+          node-version-file: .node-version
           package-manager-cache: false
+
+      # Node.js ships without corepack (tools/corepack); the token stays
+      # out of its install.
+      - name: Corepack
+        run: make corepack && echo "$PWD/tools/corepack/node_modules/.bin" >> "$GITHUB_PATH"
 
       # Served at /docs/ by the web image; its axe run is CI's (ci.yml).
       # The two builds share nothing, so they run side by side; then the
@@ -176,7 +181,7 @@ jobs:
         env:
           VERSION: ${{ github.ref_name }}
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: corepack enable && make -j2 --output-sync=target web-build docs-build && make third-party-licenses
+        run: make -j2 --output-sync=target web-build docs-build && make third-party-licenses
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

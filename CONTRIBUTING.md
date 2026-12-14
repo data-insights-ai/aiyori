@@ -7,8 +7,9 @@ AI agents alike. Everyone taking part follows the
 
 ## Setting up
 
-You need Go, Node.js 24 with corepack and `make`; Docker only for the
-local stack and the integration tests. Then, once:
+You need Go, Node.js 26 and `make`; Docker only for the local stack and
+the integration tests. `make setup` installs the corepack that runs pnpm
+(`tools/corepack`). Then, once:
 
 ```sh
 gh auth refresh -s read:packages
