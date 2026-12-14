@@ -62,6 +62,8 @@ func TestCheckSignedOffExemptsOnlyDependabotsDependencyUpdates(t *testing.T) {
 		}
 		return patches
 	}
+	npmBump := map[string]string{"web/package.json": "@@ -3 +3 @@\n-    \"vitest\": \"^4.0.0\"\n+    \"vitest\": \"^4.1.0\"\n"}
+	npmManifests := map[string][2]string{"web/package.json": {`{"devDependencies": {"vitest": "^4.0.0"}}`, `{"devDependencies": {"vitest": "^4.1.0"}}`}}
 	bot := changelog.Dependabot
 	cases := []struct {
 		name   string
@@ -71,7 +73,9 @@ func TestCheckSignedOffExemptsOnlyDependabotsDependencyUpdates(t *testing.T) {
 		{"build(deps) of go.mod", changelog.Commit{Author: bot, Files: gomod, Patches: bumped("go.mod"),
 			Text: "build(deps): bump golang.org/x/net from 0.40.0 to 0.41.0\n"}, true},
 		{"build(deps-dev) of the web app", changelog.Commit{Author: bot, Files: []string{"web/package.json", "web/pnpm-lock.yaml"},
-			Patches: bumped("web/package.json"), Text: "build(deps-dev): bump vitest from 4.0.0 to 4.1.0\n"}, true},
+			Patches: npmBump, Manifests: npmManifests, Text: "build(deps-dev): bump vitest from 4.0.0 to 4.1.0\n"}, true},
+		{"build(deps-dev) of the web app without its manifests", changelog.Commit{Author: bot, Files: []string{"web/package.json"},
+			Patches: npmBump, Text: "build(deps-dev): bump vitest from 4.0.0 to 4.1.0\n"}, false},
 		{"build(deps) of a lock file alone", changelog.Commit{Author: bot, Files: []string{"go.sum"},
 			Text: "build(deps): bump x from 1 to 2\n"}, true},
 		{"build(deps) of go.mod without its patch", changelog.Commit{Author: bot, Files: gomod,
@@ -115,7 +119,8 @@ var dependencyTree = map[string]string{
 	"deploy/compose/compose.yaml": "services:\n  redis:\n    image: redis:8.12.1-alpine@sha256:" + strings.Repeat("3", 64) + "\n" +
 		"    read_only: true\n    ports: [\"127.0.0.1:6379:6379\"]\n",
 	"web/package.json": "{\n  \"packageManager\": \"pnpm@12.17.0+sha512." + strings.Repeat("4", 128) + "\",\n" +
-		"  \"scripts\": {\n    \"build\": \"vite build\"\n  },\n  \"devDependencies\": {\n    \"vitest\": \"^4.0.0\"\n  }\n}\n",
+		"  \"license\": \"MPL-2.0\",\n  \"scripts\": {\n    \"dev\": \"vite --host 127.0.0.1\",\n    \"preview\": \"vite@7.1.0\",\n" +
+		"    \"build\": \"vite build\"\n  },\n  \"devDependencies\": {\n    \"vitest\": \"^4.0.0\"\n  }\n}\n",
 	"web/pnpm-lock.yaml": "lockfileVersion: '9.0'\n",
 	"go.mod":             "module example.org/x\n\ngo 1.27.4\n\ntoolchain go1.27.4\n\nrequire (\n\tgolang.org/x/net v0.40.0\n)\n",
 	"go.sum":             "golang.org/x/net v0.40.0 h1:x=\n",
@@ -162,6 +167,9 @@ func TestCheckSignedOffReadsWhatDependabotChanged(t *testing.T) {
 		{"a compose port opened by its numbers", &change{"deploy/compose/compose.yaml", "127.0.0.1:6379", "0.0.0.0:6379"}},
 		{"a compose setting added", &change{"deploy/compose/compose.yaml", "    read_only: true\n", "    read_only: true\n    privileged: true\n"}},
 		{"a package.json script changed", &change{"web/package.json", `"vite build"`, `"vite build && ` + evil + `"`}},
+		{"a package.json script's host changed by its numbers", &change{"web/package.json", "--host 127.0.0.1", "--host 0.0.0.0"}},
+		{"a package.json script without whitespace changed", &change{"web/package.json", "vite@7.1.0", "vite@6.6.6"}},
+		{"the package.json license changed by its version", &change{"web/package.json", "MPL-2.0", "MPL-1.1"}},
 		{"a package.json script added", &change{"web/package.json", "    \"build\": \"vite build\"\n",
 			"    \"build\": \"vite build\",\n    \"postinstall\": \"" + evil + "\"\n"}},
 		{"a go.mod replace added", &change{"go.mod", "\n)\n", "\n)\n\nreplace golang.org/x/net => evil.example/net v0.41.0\n"}},

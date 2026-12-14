@@ -3,9 +3,11 @@
 package changelog
 
 import (
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"path"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -88,15 +90,22 @@ func dependencyUpdate(c Commit) bool {
 	default:
 		return false
 	}
-	for _, f := range c.Files {
-		if !dependencyFile(f) {
-			return false
-		}
-		if !lockFile(f) && !versionOnly(f, c.Patches[f]) {
-			return false
-		}
+	return !slices.ContainsFunc(c.Files, func(f string) bool { return !updates(c, f) })
+}
+
+// updates reports a file of c that Dependabot's ecosystems write, changed
+// in versions alone: a lock file whole, a package.json in its
+// dependencies, any other in the lines versionOnly allows.
+func updates(c Commit, f string) bool {
+	switch {
+	case !dependencyFile(f):
+		return false
+	case lockFile(f):
+		return true
+	case path.Base(f) == "package.json" && !dependenciesOnly(c.Manifests[f]):
+		return false
 	}
-	return true
+	return versionOnly(f, c.Patches[f])
 }
 
 // dependencyFiles are the files the ecosystems and directories of
@@ -154,7 +163,11 @@ var (
 	dockerImage  = regexp.MustCompile(`(?i)^\s*(from\s|copy\s.*--from=)`)
 	composeImage = regexp.MustCompile(`^\s*image:\s`)
 	actionUse    = regexp.MustCompile(`^\s*(-\s+)?uses:\s`)
-	anyLine      = regexp.MustCompile(``)
+	// npmEntry is a package.json line Dependabot changes: a name and a
+	// value without whitespace, which no command is (dependenciesOnly
+	// checks its section).
+	npmEntry = regexp.MustCompile(`^\s*"[^"]+":\s*"[^\s"]*",?\s*$`)
+	anyLine  = regexp.MustCompile(``)
 	// goRequire is a line of go.mod's requirements, which Dependabot adds
 	// and removes with go.sum: a module and its version, or the block
 	// around them. A replace (=>) or a tool is none.
@@ -179,6 +192,8 @@ func versionOnly(file, patch string) bool {
 		lines = composeImage
 	case workflow(file):
 		lines = actionUse
+	case path.Base(file) == "package.json":
+		lines = npmEntry
 	}
 	for _, h := range hunks {
 		if path.Base(file) == "go.mod" {
@@ -225,4 +240,49 @@ func parsePatch(patch string) (hunks []hunk, ok bool) {
 		}
 	}
 	return hunks, true
+}
+
+// npmSections are the parts of a package.json Dependabot updates: the
+// versions of its dependencies and pnpm's overrides; packageManager is
+// the one value outside them.
+var npmSections = []string{"dependencies", "devDependencies", "peerDependencies", "optionalDependencies"}
+
+// dependenciesOnly reports a package.json (before, after) whose only
+// change is in the versions of npmSections, pnpm.overrides and
+// packageManager: a script, the license or any other value that changes
+// only in a version-shaped part (a host 127.0.0.1, MIT-1.0) is no update.
+func dependenciesOnly(manifest [2]string) bool {
+	var before, after map[string]any
+	if json.Unmarshal([]byte(manifest[0]), &before) != nil || json.Unmarshal([]byte(manifest[1]), &after) != nil {
+		return false
+	}
+	return reflect.DeepEqual(maskVersions(before), maskVersions(after))
+}
+
+// maskVersions replaces the version tokens of the values Dependabot
+// updates in a package.json, leaving every other value as it is.
+func maskVersions(m map[string]any) map[string]any {
+	mask := func(v any) any {
+		if s, ok := v.(string); ok {
+			return versionToken.ReplaceAllString(s, "\x00")
+		}
+		return v
+	}
+	maskAll := func(section any) {
+		if entries, ok := section.(map[string]any); ok {
+			for name, v := range entries {
+				entries[name] = mask(v)
+			}
+		}
+	}
+	if v, ok := m["packageManager"]; ok {
+		m["packageManager"] = mask(v)
+	}
+	for _, s := range npmSections {
+		maskAll(m[s])
+	}
+	if pnpm, ok := m["pnpm"].(map[string]any); ok {
+		maskAll(pnpm["overrides"])
+	}
+	return m
 }
