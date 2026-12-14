@@ -17,9 +17,9 @@ level = "INFO"
 [runtime]
 type = "kubernetes"
 execd_image = "opensandbox/execd:release-1.3.0@sha256:98b148fd299dd1b806692a9fcedc489e6ce1eaf69bf6e55d41b79cf4f6a52167"
-# execd starts beside the sandbox's process, not as its init, as up to
-# OpenSandbox 1.2: the policies of docker-proxy and the cluster and the
-# sandbox tests know that process tree. 1.3 makes init the default.
+# execd starts beside the sandbox's process, not as its init, which
+# keeps the process tree of OpenSandbox 1.2.1 until the sandbox tests have
+# run with execd as init, the default since 1.3.
 execd_run_as_init = false
 
 [kubernetes]

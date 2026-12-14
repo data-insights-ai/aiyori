@@ -192,7 +192,7 @@ func TestEachSandboxHasANetworkOfItsOwn(t *testing.T) {
 // Every sandbox runs with gVisor on its server's network; the server
 // listens only at its address on sandbox-control and reaches execd at the
 // sandbox's own address; nothing of the host is mounted into a sandbox.
-// Images are pinned by digest.
+// Images are pinned by digest; execd is not the sandbox's init.
 func TestSandboxesRunWithGVisorOnTheNetworkOfTheirServer(t *testing.T) {
 	f := loadSandbox(t)
 	cfg := openSandboxConfig(t, "server.toml")
@@ -200,6 +200,7 @@ func TestSandboxesRunWithGVisorOnTheNetworkOfTheirServer(t *testing.T) {
 		"docker.network_mode": "@NETWORK@", "server.host": "@HOST@",
 		"secure_runtime.type": "gvisor", "secure_runtime.docker_runtime": "runsc", "storage.allowed_host_paths": "[]",
 		"proxy.resolve_internal": "true", "docker.publish_host": "127.0.0.1",
+		"runtime.execd_run_as_init": "false",
 	}
 	for key, value := range want {
 		if cfg[key] != value {
