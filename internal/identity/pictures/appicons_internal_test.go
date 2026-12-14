@@ -13,6 +13,7 @@ func TestAHomeScreenNameIsCutAtAWord(t *testing.T) {
 		"Forschungsgemeinschaft Wien": "Forschungsg…",
 		"Ünïcödé Wörkspäcé für alle":  "Ünïcödé",
 		"Österreichischebundesbahnen": "Österreichi…",
+		"😀😀😀😀😀😀😀😀😀😀😀😀😀": "😀😀😀😀😀😀😀😀😀😀😀…",
 	} {
 		got := shortName(name)
 		if got != want {

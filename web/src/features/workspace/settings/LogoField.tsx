@@ -24,7 +24,8 @@ export function LogoFact({ settings }: { settings: WorkspaceSettings }) {
 }
 
 /** The logo's part of the Edit form, saved with the name. The server
- * scales it to 256 pixels and stores it as a new PNG. */
+ * scales it to 512 pixels and stores it as a new PNG, from which it also
+ * draws the installed app's icons. */
 export function useLogoChange(settings: WorkspaceSettings) {
   const { t } = useTranslation();
   const image = useImageChange({
