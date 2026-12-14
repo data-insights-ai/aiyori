@@ -113,8 +113,10 @@ function useStartHere(form: RefObject<HTMLFormElement | null>) {
   useEffect(() => {
     if (!open || !editor || shown.current) return;
     shown.current = true;
-    // After the design system's own scroll, which runs a frame earlier. The
-    // feed scrolls to the message itself (useShowEdited).
+    // After the design system's own scroll: it queues its animation frame
+    // before it tells the hooks that use it, so this one runs second, mostly
+    // in the same frame. The feed scrolls to the message itself
+    // (useShowEdited).
     const frame = requestAnimationFrame(() => {
       editor.view.dom.scrollTop = 0;
     });

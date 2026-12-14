@@ -42,8 +42,10 @@ export function useEditInView(scroller: Scroller, index: number) {
 
 /**
  * Shows the message being edited from its first line once the on-screen
- * keyboard comes in for it, once per edit, after the design system's own
- * scroll to the field a frame earlier.
+ * keyboard comes in for it, once per edit. In an animation frame after the
+ * design system's own scroll to the field: usually the same frame, but it
+ * queues its callback before it tells the hooks that use it, so ours runs
+ * second.
  */
 export function useShowEdited(
   scroller: Scroller,
