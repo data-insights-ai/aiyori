@@ -2,7 +2,8 @@
 
 // Package pictures is identity's images: the avatars people upload and the
 // workspace's logo, decoded from PNG, JPEG, GIF or WebP within a memory
-// bound and stored as new PNGs. It is a part of identity's core on its
+// bound and stored as new PNGs, and the installed app's name and icons
+// made from the workspace's name and logo. It is a part of identity's core on its
 // Kernel; the avatar files live in the Kernel's blob store, which
 // identity's erasure empties too.
 package pictures
@@ -57,6 +58,8 @@ type Service struct {
 	logger       *slog.Logger
 	// failures holds back the addresses whose fetch failed lately.
 	failures failedPictures
+	// squares are the sizes of the logo drawn lately (logosquare.go).
+	squares logoSquares
 }
 
 // Option changes how a Service is built.

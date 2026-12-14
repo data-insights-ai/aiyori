@@ -153,6 +153,60 @@ export const workspaceHandlers = [
       }),
     );
   }),
+  http.get('/workspace/app-manifest', ({ response }) => {
+    const version = state.settings.logoUpdatedAt;
+    const src = (icon: string, file: string) =>
+      version
+        ? `/api/v1/workspace/app-icons/${icon}?v=${encodeURIComponent(version)}`
+        : `/icons/${file}.png`;
+    const icon = (name: string, size: 192 | 512, purpose: 'any' | 'maskable') => ({
+      src: src(name, name),
+      sizes: size === 192 ? ('192x192' as const) : ('512x512' as const),
+      type: 'image/png' as const,
+      purpose,
+    });
+    const name = state.settings.name;
+    const manifest: components['schemas']['AppManifest'] = {
+      id: '/',
+      name,
+      short_name: name.length <= 12 ? name : name.slice(0, 11) + '…',
+      start_url: '/',
+      scope: '/',
+      display: 'standalone',
+      background_color: '#f4efe3',
+      theme_color: '#f4efe3',
+      icons: [
+        icon('icon-192', 192, 'any'),
+        icon('icon-512', 512, 'any'),
+        icon('maskable-192', 192, 'maskable'),
+        icon('maskable-512', 512, 'maskable'),
+      ],
+    };
+    return response.untyped(
+      new Response(JSON.stringify(manifest), {
+        headers: {
+          'Content-Type': 'application/manifest+json',
+          'Cache-Control': 'public, no-cache',
+          ETag: `"${String(version ?? 'none')}"`,
+        },
+      }),
+    );
+  }),
+  http.get('/workspace/app-icons/{icon}', ({ response }) => {
+    if (!state.logo) return response('default').json(problem(404, ''), { status: 404 });
+    // The server draws each icon from the logo; the mock serves the logo.
+    return response.untyped(
+      new Response(state.logo, {
+        headers: {
+          'Content-Type': 'image/png',
+          'X-Content-Type-Options': 'nosniff',
+          'Content-Security-Policy': "default-src 'none'; sandbox",
+          'Cache-Control': 'public, no-cache',
+          ETag: `"${String(state.settings.logoUpdatedAt)}"`,
+        },
+      }),
+    );
+  }),
   http.get('/workspace/statistics', ({ response }) =>
     response(200).json({
       timeZone: state.settings.timeZone,

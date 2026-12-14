@@ -52,7 +52,7 @@ func TestALogoIsScaledAndStoredAsANewPNG(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg, format, err := image.DecodeConfig(bytes.NewReader(logo.PNG))
-	if err != nil || format != "png" || cfg.Width != 256 || cfg.Height != 128 {
+	if err != nil || format != "png" || cfg.Width != 512 || cfg.Height != 256 {
 		t.Errorf("stored logo %s %dx%d, %v", format, cfg.Width, cfg.Height, err)
 	}
 	if err := h.pictures.DeleteWorkspaceLogo(admin); err != nil {

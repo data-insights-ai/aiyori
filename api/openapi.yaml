@@ -1436,7 +1436,7 @@ paths:
       operationId: setWorkspaceLogo
       summary: Replace the workspace's logo.
       description: >-
-        The body is a PNG, JPEG, GIF or WebP image of at most 5 MiB and 2048 pixels a side, detected from its bytes. It is stored scaled to 256 × 256 as PNG, without metadata.
+        The body is a PNG, JPEG, GIF or WebP image of at most 5 MiB and 2048 pixels a side, detected from its bytes. It is stored scaled to 512 × 512 as PNG, without metadata; the installed app's icons are made from it (getAppIcon).
       tags: [workspace]
       x-permission: admin
       requestBody:
@@ -1465,6 +1465,122 @@ paths:
       responses:
         "204":
           description: Removed, or there was none.
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /workspace/app-manifest:
+    get:
+      operationId: getAppManifest
+      summary: Get the installed app's web app manifest, with the workspace's name and logo.
+      description: >-
+        Public: a browser reads it before anyone signs in. It shows the workspace's name and logo, which getWorkspace and getWorkspaceLogo show the sign-in page anyway, and nothing else of the workspace. The site serves it at /manifest.webmanifest. short_name is the name cut to 12 characters at a word. With a logo the icons are getAppIcon's, with its version in v; without, Aiyori's. Revalidate with If-None-Match.
+      tags: [workspace]
+      x-guests: true
+      security: []
+      x-permission: none
+      parameters:
+        - name: If-None-Match
+          in: header
+          schema:
+            type: string
+            maxLength: 128
+      responses:
+        "200":
+          description: The manifest.
+          headers:
+            ETag:
+              required: true
+              schema:
+                type: string
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+          content:
+            application/manifest+json:
+              schema:
+                $ref: "#/components/schemas/AppManifest"
+        "304":
+          description: The caller has this manifest already.
+          headers:
+            ETag:
+              required: true
+              schema:
+                type: string
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /workspace/app-icons/{icon}:
+    get:
+      operationId: getAppIcon
+      summary: Get an icon of the installed app, made from the workspace's logo, as PNG.
+      description: >-
+        Public like getWorkspaceLogo. icon-192 and icon-512 show the logo on a transparent square (purpose any); maskable-192 and maskable-512 show it inside the central circle of 80 % on the design system's ground (purpose maskable); apple-touch-icon is 180 pixels on that ground with a margin of 10 %, for iOS's home screen (the site serves it at /icons/apple-touch-icon.png). Made again when the logo changes. With the version from getAppManifest in v the answer may be cached for good; without it, revalidate with If-None-Match. 404 when the workspace has no logo: show Aiyori's icons.
+      tags: [workspace]
+      x-guests: true
+      security: []
+      x-permission: none
+      parameters:
+        - name: icon
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [icon-192, icon-512, maskable-192, maskable-512, apple-touch-icon]
+        - name: v
+          in: query
+          description: The icons' version the URL is for; only for caching.
+          schema:
+            type: string
+            maxLength: 64
+        - name: If-None-Match
+          in: header
+          schema:
+            type: string
+            maxLength: 128
+      responses:
+        "200":
+          description: The icon.
+          headers:
+            ETag:
+              required: true
+              schema:
+                type: string
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+            X-Content-Type-Options:
+              required: true
+              schema:
+                type: string
+                enum: [nosniff]
+            Content-Security-Policy:
+              required: true
+              schema:
+                type: string
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+        "304":
+          description: The caller has this version already.
+          headers:
+            ETag:
+              required: true
+              schema:
+                type: string
+            Cache-Control:
+              required: true
+              schema:
+                type: string
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -15348,6 +15464,54 @@ components:
           type: string
           format: date-time
           description: When the guest's access ends, 1 to 365 days from now.
+    AppManifest:
+      type: object
+      additionalProperties: false
+      description: A web app manifest (W3C Web Application Manifest); its members are named as the standard names them.
+      required: [id, name, short_name, start_url, scope, display, background_color, theme_color, icons]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+          description: The workspace's name.
+        short_name:
+          type: string
+          description: The name cut to 12 characters at a word, for a home screen.
+        start_url:
+          type: string
+        scope:
+          type: string
+        display:
+          type: string
+          enum: [standalone]
+        background_color:
+          type: string
+          pattern: "^#[0-9a-f]{6}$"
+        theme_color:
+          type: string
+          pattern: "^#[0-9a-f]{6}$"
+        icons:
+          type: array
+          items:
+            $ref: "#/components/schemas/AppManifestIcon"
+    AppManifestIcon:
+      type: object
+      additionalProperties: false
+      required: [src, sizes, type, purpose]
+      properties:
+        src:
+          type: string
+          description: A path of this site.
+        sizes:
+          type: string
+          enum: [192x192, 512x512]
+        type:
+          type: string
+          enum: [image/png]
+        purpose:
+          type: string
+          enum: [any, maskable]
     WorkspaceLanguage:
       type: string
       enum: [en, de, es]

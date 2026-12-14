@@ -298,6 +298,72 @@ func (e ApiKeyScopeLevel) Valid() bool {
 	}
 }
 
+// Defines values for AppManifestDisplay.
+const (
+	AppManifestDisplayStandalone AppManifestDisplay = "standalone"
+)
+
+// Valid indicates whether the value is a known member of the AppManifestDisplay enum.
+func (e AppManifestDisplay) Valid() bool {
+	switch e {
+	case AppManifestDisplayStandalone:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AppManifestIconPurpose.
+const (
+	AppManifestIconPurposeAny      AppManifestIconPurpose = "any"
+	AppManifestIconPurposeMaskable AppManifestIconPurpose = "maskable"
+)
+
+// Valid indicates whether the value is a known member of the AppManifestIconPurpose enum.
+func (e AppManifestIconPurpose) Valid() bool {
+	switch e {
+	case AppManifestIconPurposeAny:
+		return true
+	case AppManifestIconPurposeMaskable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AppManifestIconSizes.
+const (
+	AppManifestIconSizesN192x192 AppManifestIconSizes = "192x192"
+	AppManifestIconSizesN512x512 AppManifestIconSizes = "512x512"
+)
+
+// Valid indicates whether the value is a known member of the AppManifestIconSizes enum.
+func (e AppManifestIconSizes) Valid() bool {
+	switch e {
+	case AppManifestIconSizesN192x192:
+		return true
+	case AppManifestIconSizesN512x512:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AppManifestIconType.
+const (
+	AppManifestIconTypeImagepng AppManifestIconType = "image/png"
+)
+
+// Valid indicates whether the value is a known member of the AppManifestIconType enum.
+func (e AppManifestIconType) Valid() bool {
+	switch e {
+	case AppManifestIconTypeImagepng:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AssistantAnswerPreviewDecision.
 const (
 	AssistantAnswerPreviewDecisionPosted  AssistantAnswerPreviewDecision = "posted"
@@ -4180,6 +4246,33 @@ func (e GetAvatarParamsSize) Valid() bool {
 	}
 }
 
+// Defines values for GetAppIconParamsIcon.
+const (
+	GetAppIconParamsIconAppleTouchIcon GetAppIconParamsIcon = "apple-touch-icon"
+	GetAppIconParamsIconIcon192        GetAppIconParamsIcon = "icon-192"
+	GetAppIconParamsIconIcon512        GetAppIconParamsIcon = "icon-512"
+	GetAppIconParamsIconMaskable192    GetAppIconParamsIcon = "maskable-192"
+	GetAppIconParamsIconMaskable512    GetAppIconParamsIcon = "maskable-512"
+)
+
+// Valid indicates whether the value is a known member of the GetAppIconParamsIcon enum.
+func (e GetAppIconParamsIcon) Valid() bool {
+	switch e {
+	case GetAppIconParamsIconAppleTouchIcon:
+		return true
+	case GetAppIconParamsIconIcon192:
+		return true
+	case GetAppIconParamsIconIcon512:
+		return true
+	case GetAppIconParamsIconMaskable192:
+		return true
+	case GetAppIconParamsIconMaskable512:
+		return true
+	default:
+		return false
+	}
+}
+
 // AccountErasure What the erasure could not remove because a legal hold keeps it (GDPR Art. 17(3)(e), the establishment, exercise or defence of legal claims); empty when no hold covers the person. It goes once the holds that keep it are released, with the next retention sweep.
 type AccountErasure struct {
 	Kept []HeldForErasure `json:"kept"`
@@ -4534,6 +4627,45 @@ type ApiKeyScopeList struct {
 	// NextCursor Absent after the last page.
 	NextCursor *string `json:"nextCursor,omitempty"`
 }
+
+// AppManifest A web app manifest (W3C Web Application Manifest); its members are named as the standard names them.
+type AppManifest struct {
+	BackgroundColor string             `json:"background_color"`
+	Display         AppManifestDisplay `json:"display"`
+	Icons           []AppManifestIcon  `json:"icons"`
+	Id              string             `json:"id"`
+
+	// Name The workspace's name.
+	Name  string `json:"name"`
+	Scope string `json:"scope"`
+
+	// ShortName The name cut to 12 characters at a word, for a home screen.
+	ShortName  string `json:"short_name"`
+	StartUrl   string `json:"start_url"`
+	ThemeColor string `json:"theme_color"`
+}
+
+// AppManifestDisplay defines model for AppManifest.Display.
+type AppManifestDisplay string
+
+// AppManifestIcon defines model for AppManifestIcon.
+type AppManifestIcon struct {
+	Purpose AppManifestIconPurpose `json:"purpose"`
+	Sizes   AppManifestIconSizes   `json:"sizes"`
+
+	// Src A path of this site.
+	Src  string              `json:"src"`
+	Type AppManifestIconType `json:"type"`
+}
+
+// AppManifestIconPurpose defines model for AppManifestIcon.Purpose.
+type AppManifestIconPurpose string
+
+// AppManifestIconSizes defines model for AppManifestIcon.Sizes.
+type AppManifestIconSizes string
+
+// AppManifestIconType defines model for AppManifestIcon.Type.
+type AppManifestIconType string
 
 // AskAssistantRequest defines model for AskAssistantRequest.
 type AskAssistantRequest struct {
@@ -12866,6 +12998,21 @@ type ListWebhookDeliveriesParams struct {
 	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// GetAppIconParams defines parameters for GetAppIcon.
+type GetAppIconParams struct {
+	// V The icons' version the URL is for; only for caching.
+	V           *string `form:"v,omitempty" json:"v,omitempty"`
+	IfNoneMatch *string `json:"If-None-Match,omitempty"`
+}
+
+// GetAppIconParamsIcon defines parameters for GetAppIcon.
+type GetAppIconParamsIcon string
+
+// GetAppManifestParams defines parameters for GetAppManifest.
+type GetAppManifestParams struct {
+	IfNoneMatch *string `json:"If-None-Match,omitempty"`
+}
+
 // GetWorkspaceLogoParams defines parameters for GetWorkspaceLogo.
 type GetWorkspaceLogoParams struct {
 	// V Any value; the web app passes logoUpdatedAt, so a new logo gets a new URL past every cache.
@@ -14906,6 +15053,12 @@ type ServerInterface interface {
 	// GetWorkspace Get the workspace's name, logo, default language and time zone.
 	// (GET /workspace)
 	GetWorkspace(w http.ResponseWriter, r *http.Request)
+	// GetAppIcon Get an icon of the installed app, made from the workspace's logo, as PNG.
+	// (GET /workspace/app-icons/{icon})
+	GetAppIcon(w http.ResponseWriter, r *http.Request, icon GetAppIconParamsIcon, params GetAppIconParams)
+	// GetAppManifest Get the installed app's web app manifest, with the workspace's name and logo.
+	// (GET /workspace/app-manifest)
+	GetAppManifest(w http.ResponseWriter, r *http.Request, params GetAppManifestParams)
 	// ListInternalHosts List the hosts and ports on private networks that sign-on and admins' integrations may reach.
 	// (GET /workspace/internal-hosts)
 	ListInternalHosts(w http.ResponseWriter, r *http.Request)
@@ -27399,6 +27552,110 @@ func (siw *ServerInterfaceWrapper) GetWorkspace(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// GetAppIcon operation middleware
+func (siw *ServerInterfaceWrapper) GetAppIcon(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "icon" -------------
+	var icon GetAppIconParamsIcon
+
+	err = runtime.BindStyledParameterWithOptions("simple", "icon", r.PathValue("icon"), &icon, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "icon", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetAppIconParams
+
+	// ------------- Optional query parameter "v" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "v", r.URL.Query(), &params.V, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "v"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "v", Err: err})
+		}
+		return
+	}
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAppIcon(w, r, icon, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAppManifest operation middleware
+func (siw *ServerInterfaceWrapper) GetAppManifest(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetAppManifestParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAppManifest(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListInternalHosts operation middleware
 func (siw *ServerInterfaceWrapper) ListInternalHosts(w http.ResponseWriter, r *http.Request) {
 
@@ -27805,6 +28062,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspace/logo", wrapper.DeleteWorkspaceLogo)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspace/logo", wrapper.GetWorkspaceLogo)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/workspace/logo", wrapper.SetWorkspaceLogo)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspace/app-manifest", wrapper.GetAppManifest)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspace/app-icons/{icon}", wrapper.GetAppIcon)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspace/statistics", wrapper.GetWorkspaceStatistics)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/users/{userId}/profile", wrapper.GetProfile)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/users/{userId}/profile", wrapper.UpdateUserProfile)
@@ -57254,6 +57513,195 @@ func (response GetWorkspacedefaultApplicationProblemPlusJSONResponse) VisitGetWo
 	return err
 }
 
+type GetAppIconRequestObject struct {
+	Icon   GetAppIconParamsIcon `json:"icon"`
+	Params GetAppIconParams
+}
+
+type GetAppIconResponseObject interface {
+	VisitGetAppIconResponse(w http.ResponseWriter) error
+}
+
+type GetAppIcon200ResponseHeaders struct {
+	CacheControl          string
+	ContentSecurityPolicy string
+	ETag                  string
+	XContentTypeOptions   string
+}
+
+type GetAppIcon200ImagepngResponse struct {
+	Body          io.Reader
+	Headers       GetAppIcon200ResponseHeaders
+	ContentLength int64
+}
+
+func (response GetAppIcon200ImagepngResponse) VisitGetAppIconResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "image/png")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Content-Security-Policy", fmt.Sprint(response.Headers.ContentSecurityPolicy))
+	w.Header().Set("ETag", fmt.Sprint(response.Headers.ETag))
+	w.Header().Set("X-Content-Type-Options", fmt.Sprint(response.Headers.XContentTypeOptions))
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetAppIcon304ResponseHeaders struct {
+	CacheControl string
+	ETag         string
+}
+
+type GetAppIcon304Response struct {
+	Headers GetAppIcon304ResponseHeaders
+}
+
+func (response GetAppIcon304Response) VisitGetAppIconResponse(w http.ResponseWriter) error {
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("ETag", fmt.Sprint(response.Headers.ETag))
+	w.WriteHeader(304)
+	return nil
+}
+
+type GetAppIcon429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetAppIcon429ApplicationProblemPlusJSONResponse) VisitGetAppIconResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAppIcondefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetAppIcondefaultApplicationProblemPlusJSONResponse) VisitGetAppIconResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAppManifestRequestObject struct {
+	Params GetAppManifestParams
+}
+
+type GetAppManifestResponseObject interface {
+	VisitGetAppManifestResponse(w http.ResponseWriter) error
+}
+
+type GetAppManifest200ResponseHeaders struct {
+	CacheControl string
+	ETag         string
+}
+
+type GetAppManifest200ApplicationManifestPlusJSONResponse struct {
+	Body    AppManifest
+	Headers GetAppManifest200ResponseHeaders
+}
+
+func (response GetAppManifest200ApplicationManifestPlusJSONResponse) VisitGetAppManifestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/manifest+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("ETag", fmt.Sprint(response.Headers.ETag))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAppManifest304ResponseHeaders struct {
+	CacheControl string
+	ETag         string
+}
+
+type GetAppManifest304Response struct {
+	Headers GetAppManifest304ResponseHeaders
+}
+
+func (response GetAppManifest304Response) VisitGetAppManifestResponse(w http.ResponseWriter) error {
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("ETag", fmt.Sprint(response.Headers.ETag))
+	w.WriteHeader(304)
+	return nil
+}
+
+type GetAppManifest429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetAppManifest429ApplicationProblemPlusJSONResponse) VisitGetAppManifestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAppManifestdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetAppManifestdefaultApplicationProblemPlusJSONResponse) VisitGetAppManifestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListInternalHostsRequestObject struct {
 }
 
@@ -59248,6 +59696,12 @@ type StrictServerInterface interface {
 	// GetWorkspace Get the workspace's name, logo, default language and time zone.
 	// (GET /workspace)
 	GetWorkspace(ctx context.Context, request GetWorkspaceRequestObject) (GetWorkspaceResponseObject, error)
+	// GetAppIcon Get an icon of the installed app, made from the workspace's logo, as PNG.
+	// (GET /workspace/app-icons/{icon})
+	GetAppIcon(ctx context.Context, request GetAppIconRequestObject) (GetAppIconResponseObject, error)
+	// GetAppManifest Get the installed app's web app manifest, with the workspace's name and logo.
+	// (GET /workspace/app-manifest)
+	GetAppManifest(ctx context.Context, request GetAppManifestRequestObject) (GetAppManifestResponseObject, error)
 	// ListInternalHosts List the hosts and ports on private networks that sign-on and admins' integrations may reach.
 	// (GET /workspace/internal-hosts)
 	ListInternalHosts(ctx context.Context, request ListInternalHostsRequestObject) (ListInternalHostsResponseObject, error)
@@ -71406,6 +71860,59 @@ func (sh *strictHandler) GetWorkspace(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetWorkspaceResponseObject); ok {
 		if err := validResponse.VisitGetWorkspaceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAppIcon operation middleware
+func (sh *strictHandler) GetAppIcon(w http.ResponseWriter, r *http.Request, icon GetAppIconParamsIcon, params GetAppIconParams) {
+	var request GetAppIconRequestObject
+
+	request.Icon = icon
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAppIcon(ctx, request.(GetAppIconRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAppIcon")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAppIconResponseObject); ok {
+		if err := validResponse.VisitGetAppIconResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAppManifest operation middleware
+func (sh *strictHandler) GetAppManifest(w http.ResponseWriter, r *http.Request, params GetAppManifestParams) {
+	var request GetAppManifestRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAppManifest(ctx, request.(GetAppManifestRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAppManifest")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAppManifestResponseObject); ok {
+		if err := validResponse.VisitGetAppManifestResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
