@@ -43,4 +43,4 @@ numbers; its number is not used again.
 | [0034](0034-many-instances-on-one-platform.md) | Many instances on one platform, each with its own namespace, keys and database |
 | [0035](0035-oauth-for-mcp-clients.md) | MCP clients connect with OAuth 2.1 as the person's own service account, with consent per scope |
 | [0036](0036-encrypted-backups-carry-their-secrets.md) | Encrypted backups carry the secrets their data needs; only the age identity is kept apart |
-| [0037](0037-workflows.md) | Proposed: workflows are one trigger and a list of steps on River, acting as their own account within their owner's rights |
+| [0037](0037-workflows.md) | Proposed: workflows are one trigger and steps on River, doing exactly what their owner may, directly where it can be undone |
