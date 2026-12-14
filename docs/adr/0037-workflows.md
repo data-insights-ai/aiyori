@@ -28,6 +28,7 @@ a second channel. Templates (ADR 0039) and the document's upkeep (ADR
 | step | one thing a run does; it has an id and a typed result |
 | workflow run | one execution of one version. Always with "workflow": a "run" alone stays an assistant's (`assistant.runs`) |
 | place | a channel or thread a workflow reads or writes |
+| label | a name admins define and a channel's owners put on their channel ("customer", "project"); a setting of the conversation in chat |
 | owner | the person a workflow acts for; a workspace workflow has none |
 | approval | a named person's yes or no that lets a workflow run go on (ADR 0038's words; it confirms nothing by itself) |
 | autonomy | whether automation's changes count at once (`act`) or wait for a person (`propose`) |
@@ -144,6 +145,32 @@ item in #team" is one workflow.
 `getWorkflowPolicy` and `setWorkflowPolicy` (admins) narrow: who may
 create per scope, which step kinds each scope may use, and the limits
 below. The default policy narrows nothing.
+
+### A label as a place
+
+A workspace workflow may name "every channel with label X" as its
+place, so one definition serves every customer channel or every
+project channel.
+
+- **Labels are chat's.** Admins manage the set of labels; a channel's
+  owners put them on their channel, as does a template's `channel` part
+  (ADR 0039). Putting a label on is the owners' act, and by it the
+  workspace's workflows that name the label reach the channel.
+- **Everything is per channel.** The trigger fires in each labelled
+  channel by itself, and a workflow run belongs to one channel: "the
+  place" in its steps is that channel. A `schedule` starts one run per
+  channel, spread over the queue.
+- **Joining and leaving need no edit.** A channel that gets the label
+  is served from then on, one that loses it starts no new run; its open
+  runs finish. The channel's list of workflows shows the workflow and
+  the label that brought it, and its owners see its runs there.
+- **Limits, billing and autonomy are each channel's.** The limits on
+  runs count per channel, with that channel's owners' values. An
+  assistant step is paid by the channel side of the run's channel
+  (`billing.ResolvePayer`), and a billing refusal pauses the workflow
+  in that channel only. Each run follows the autonomy of its channel,
+  unless the workflow itself says `propose`.
+- **An encrypted channel is never a place**, labelled or not.
 
 ### Identity
 
@@ -402,7 +429,7 @@ Workflows**, the admins' overview.
 
 | Release | Holds |
 |---|---|
-| 0.5.0 | the engine: module, definition, versions, run history, policy and limits, autonomy; channel and workspace workflows in every place their owner reaches; triggers `schedule`, `message`, `member`, `command`; steps `assistant`, `post`, `ask`, `poll`, `wait`, `condition`, `entry`, `document`, `remind`; the list editor. With polls, documents and the standup, triage and onboarding templates |
+| 0.5.0 | the engine: module, definition, versions, run history, policy and limits, autonomy; channel and workspace workflows in every place their owner reaches, channel labels and a label as a place; triggers `schedule`, `message`, `member`, `command`; steps `assistant`, `post`, `ask`, `poll`, `wait`, `condition`, `entry`, `document`, `remind`; the list editor. With polls, documents and the standup, triage and onboarding templates |
 | 0.6.0 | triggers `quiet`, `webhook`, `form`, `poll`, `record`; steps `call`, `connector`, `repeat`, `parallel`, `start`; a person's workflows; upkeep; the incident template and the weekly digest (a `person` workflow: `schedule`, then `assistant` reading the chosen channels as the owner) |
 | 0.7.0 | event rules and recurring tasks become workflows; `propose_workflow` |
 
@@ -410,7 +437,7 @@ Workflows**, the admins' overview.
 
 - Chat gets the asking kind `workflow`, an access for a workflow's
   account acting within its owner's rights, a mark on messages posted
-  for a person, and the conversation's autonomy setting. `memory`,
+  for a person, and the conversation's autonomy setting and labels. `memory`,
   `documents` and `integrations` emit events modules can hear; `integrations` gets a webhook kind and an endpoint kind for
   workflows.
 - Entries and document changes a workflow writes count at once unless
