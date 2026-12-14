@@ -167,7 +167,8 @@ func withFile(files map[string]string, name, content string) map[string]string {
 // the git repository origin, serving each tag's assets and, for the smoke
 // test, failing the handshake (TLS_CODE 35) or the certificate
 // check (60, the default) as often as the file TLS_FAILS counts (or
-// always), failing once while the file SMOKE_FAILS exists,
+// always), failing once while the file SMOKE_FAILS exists (and then
+// setting TLS_FAILS to TLS_FAILS_AFTER),
 // leaving out the Content-Security-Policy with NO_CSP and writing its
 // arguments and the CAs it trusts to CURL_LOG; sleep, which returns at
 // once and writes its seconds to SLEEP_LOG; docker, which writes
@@ -395,7 +396,11 @@ if [ -n "$TLS_FAILS" ] && n=$(cat "$TLS_FAILS") && [ "$n" != 0 ]; then
 	esac
 	exit "${TLS_CODE:-60}"
 fi
-if [ -n "$SMOKE_FAILS" ] && [ -e "$SMOKE_FAILS" ]; then rm "$SMOKE_FAILS"; exit 22; fi
+if [ -n "$SMOKE_FAILS" ] && [ -e "$SMOKE_FAILS" ]; then
+	rm "$SMOKE_FAILS"
+	[ -z "$TLS_FAILS_AFTER" ] || echo "$TLS_FAILS_AFTER" >"$TLS_FAILS"
+	exit 22
+fi
 if [ -n "$CURL_LOG" ]; then
 	echo "$*" >>"$CURL_LOG"
 	while [ $# -gt 1 ]; do [ "$1" = --cacert ] && echo "ca: $(cat "$2")" >>"$CURL_LOG"; shift; done

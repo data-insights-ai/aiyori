@@ -431,6 +431,12 @@ rollback() {
 	use_images "$backup/images.checked"
 	if [ -f "$backup/release.previous" ]; then cp "$backup/release.previous" "$state/release"; else rm -f "$state/release"; fi
 	"$here/deploy.sh" start
+	# With a public certificate (ACME, Traefik) this script waits for it
+	# first: the release before may smoke-test without waiting and fail on
+	# Traefik's default certificate while the stack it started runs.
+	# Caddy's local CA needs no wait, and reading it would run Compose
+	# from this script, not the release before's.
+	case $(compose_setting PUBLIC_TLS) in '' | internal) ;; *) serving ;; esac
 	"$here/deploy.sh" smoke
 	echo "rolled back to the release before $backup"
 }
@@ -477,33 +483,39 @@ audit() {
 	echo "audit chain verified; head kept in $state/audit-head"
 }
 
-# smoke: the API's health, the app's page with its Content-Security-Policy
-# (Trusted Types required), /docs/ with its own and THIRD_PARTY_LICENSES,
-# through Caddy as a browser reaches them, then
-# every Prometheus target up (targets_up). The address is PUBLIC_URL's
+# serving: the address smoke checks (smoke_url) and the curl command that
+# trusts its certificate (smoke_get), once the address presents a trusted
+# certificate (trusted). The address is PUBLIC_URL's
 # (https://PUBLIC_HOST:PUBLIC_PORT from .env, by default
 # https://localhost:8443) unless SMOKE_URL names another. The
 # certificate is checked against SMOKE_CA_FILE when given, else against
 # Caddy's local CA while .env's PUBLIC_TLS is empty or internal, else
-# against the system's CAs (ACME, Traefik). It begins once the address
-# presents a trusted certificate (trusted).
-smoke() {
-	local url tls ca
-	url=${SMOKE_URL:-https://$(compose_setting PUBLIC_HOST | grep . || echo localhost):$(compose_setting PUBLIC_PORT | grep . || echo 8443)}
+# against the system's CAs (ACME, Traefik).
+serving() {
+	local tls
+	smoke_url=${SMOKE_URL:-https://$(compose_setting PUBLIC_HOST | grep . || echo localhost):$(compose_setting PUBLIC_PORT | grep . || echo 8443)}
 	tls=$(compose_setting PUBLIC_TLS)
-	ca=$(mktemp)
 	# Global for the trap.
-	smoke_ca=$ca
+	smoke_ca=$(mktemp)
 	trap 'rm -f "$smoke_ca"' EXIT
 	if [ -n "${SMOKE_CA_FILE:-}" ]; then
-		cat -- "$SMOKE_CA_FILE" >"$ca"
+		cat -- "$SMOKE_CA_FILE" >"$smoke_ca"
 	elif [ -z "$tls" ] || [ "$tls" = internal ]; then
-		compose exec -T web cat /data/caddy/pki/authorities/local/root.crt >"$ca"
+		compose exec -T web cat /data/caddy/pki/authorities/local/root.crt >"$smoke_ca"
 	fi
 	# An empty file leaves curl with the system's CAs.
-	local get=(curl --fail --silent --show-error)
-	[ ! -s "$ca" ] || get+=(--cacert "$ca")
-	trusted "$url" "${get[@]}"
+	smoke_get=(curl --fail --silent --show-error)
+	[ ! -s "$smoke_ca" ] || smoke_get+=(--cacert "$smoke_ca")
+	trusted "$smoke_url" "${smoke_get[@]}"
+}
+
+# smoke: the API's health, the app's page with its Content-Security-Policy
+# (Trusted Types required), /docs/ with its own and THIRD_PARTY_LICENSES,
+# through Caddy as a browser reaches them (serving), then every
+# Prometheus target up (targets_up).
+smoke() {
+	serving
+	local url=$smoke_url get=("${smoke_get[@]}")
 	"${get[@]}" "$url/api/v1/health"
 	echo
 	"${get[@]}" --output /dev/null --dump-header - "$url/" |

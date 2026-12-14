@@ -28,6 +28,11 @@ type upgrade struct {
 	// noIdentity leaves out BACKUP_IDENTITY, the backup's age identity;
 	// sealed makes the backup encrypted, which that identity cannot open.
 	noIdentity, sealed bool
+	// previousWaitsNot gives the release before a smoke test that does not
+	// wait for a trusted certificate (v0.4.1 and older), and the host
+	// presents an untrusted one once more right after the release failed,
+	// as Traefik does while the stack restarts.
+	previousWaitsNot bool
 }
 
 func (u upgrade) run(t *testing.T) (root, backup, out string) {
@@ -38,7 +43,23 @@ func (u upgrade) run(t *testing.T) (root, backup, out string) {
 	if u.image != "" {
 		dotenv += "AIYORI_IMAGE=" + u.image + "\n"
 	}
+	if u.previousWaitsNot {
+		// Only a public certificate is waited for.
+		dotenv += "PUBLIC_TLS=ops@example.org\n"
+	}
 	writeFile(t, filepath.Join(host, ".env"), dotenv)
+	if u.previousWaitsNot {
+		script := filepath.Join(host, "deploy.sh")
+		b, err := os.ReadFile(script)
+		if err != nil {
+			t.Fatal(err)
+		}
+		waits := "\ttrusted \"$smoke_url\" \"${smoke_get[@]}\"\n"
+		if !strings.Contains(string(b), waits) {
+			t.Fatalf("deploy.sh has no line %q to leave out", waits)
+		}
+		writeScript(t, script, strings.Replace(string(b), waits, "", 1))
+	}
 	if u.running != "" {
 		writeFile(t, filepath.Join(host, ".state", "release"), u.running+"\n")
 	}
@@ -84,6 +105,11 @@ func (u upgrade) env(t *testing.T) []string {
 		fail := filepath.Join(t.TempDir(), "smoke-fails")
 		writeFile(t, fail, "")
 		env = append(env, "SMOKE_FAILS="+fail)
+		if u.previousWaitsNot {
+			tls := filepath.Join(t.TempDir(), "tls-fails")
+			writeFile(t, tls, "0")
+			env = append(env, "TLS_FAILS="+tls, "TLS_FAILS_AFTER=1")
+		}
 	}
 	return env
 }
@@ -191,6 +217,17 @@ func TestDeployRollsBackWhenAReleaseFails(t *testing.T) {
 			assertFile(t, filepath.Join(host, ".state", "audit-head"), "head-before\n")
 		})
 	}
+}
+
+// A rollback waits for a trusted certificate itself before the release
+// before smoke-tests, so behind Traefik it succeeds even when that
+// release's smoke test does not wait.
+func TestDeployRollbackWaitsForATrustedCertificate(t *testing.T) {
+	root, _, out := upgrade{running: "v0.9.3", upgradeEnv: "FROM=v0.9.0\nSTOP=\n", smokeFails: true, previousWaitsNot: true}.run(t)
+	if !strings.Contains(out, "rolled back; the release before runs again") {
+		t.Fatalf("did not roll back:\n%s", out)
+	}
+	assertFile(t, filepath.Join(root, "deploy", "compose", ".state", "release"), "v0.9.3\n")
 }
 
 // A host deployed before the release was recorded (0.2.0 and older) runs

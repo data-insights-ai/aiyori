@@ -13,16 +13,28 @@ first release they are the whole section.
 
 ### Upgrade
 
-- `deploy.sh verify` (and with it `release` and `install`) now needs
-  cosign v3 or later; install the pinned release binary
-  (deploy/OPERATIONS.md, Deploy a release) in place of a distribution's
-  cosign 2.
-- If the first release with this fix fails on a host, its automatic
-  rollback runs the previous release's smoke test, which does not yet
-  wait for a trusted certificate. Behind Traefik it may then report
-  "the rollback failed too" while the stack runs. Run
-  `deploy/compose/deploy.sh smoke` by hand a few seconds later. If it
-  passes, the previous release runs.
+- A Compose host that runs v0.4.1 upgrades with `deploy.sh release
+  v0.4.2` alone. `deploy.sh verify` now checks for cosign v3 or later,
+  which a host already uses to verify v0.4.1's signatures; a new host
+  installs the pinned binary (deploy/OPERATIONS.md, Deploy a release).
+- The smoke test waits until the address presents a trusted
+  certificate, also after an automatic rollback: behind Traefik a
+  release or rollback no longer fails on Traefik's default certificate
+  in the seconds after the stack starts.
+
+### Changed
+
+- MCP connectors no longer follow a redirect to another origin. A
+  connector whose server URL redirects to another host stops
+  connecting: set the final URL.
+- Aiyori's MCP endpoint answers with the standard JSON-RPC codes where
+  it sent 0: -32603 for an internal error of a request and -32600 for a
+  request before initialize. A tool's own failure is still a tool error.
+- The images run Redis 8.12.2 (security fixes), OpenSandbox 1.3.0 with
+  execd kept out of the sandbox's init, the OpenTelemetry collector
+  0.166, the blackbox exporter 0.30 and a new distroless base.
+- The web app's icons come from lucide-react 1.88 with the design
+  system 0.60.1; a few icons were redrawn upstream.
 
 ## [0.4.1] - 2026-12-13
 

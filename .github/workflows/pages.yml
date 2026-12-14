@@ -23,6 +23,8 @@ on:
       - web/public/icons/**
       - Makefile
       - go.sum
+      - .node-version
+      - tools/corepack/**
   pull_request:
     paths:
       - homepage/**
@@ -39,6 +41,8 @@ on:
       - web/public/icons/**
       - Makefile
       - go.sum
+      - .node-version
+      - tools/corepack/**
   workflow_dispatch:
 
 permissions:
