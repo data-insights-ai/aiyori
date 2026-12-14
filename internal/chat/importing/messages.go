@@ -299,7 +299,9 @@ func (s *Service) importFile(ctx context.Context, in ImportedMessage, f Imported
 	if err := s.k.Blobs().Put(ctx, att.BlobKey(), limited, storage.ObjectMeta{ContentType: att.ContentType}); err != nil {
 		return fmt.Errorf("store the file: %w", err)
 	}
-	return s.store.MarkAttachmentReady(ctx, att.ID, limited.Count(), chat.AttachmentReady)
+	// An imported file is ready at once: the import keeps what the source
+	// held, which its people had already shared there.
+	return s.store.MarkAttachmentReady(ctx, att.ID, limited.Count(), chat.AttachmentReady, chat.ScanNone, s.k.Now())
 }
 
 // importAcknowledgements stores who acknowledged a message that asks for

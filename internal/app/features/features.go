@@ -30,6 +30,7 @@ import (
 	memory "github.com/data-insights-ai/aiyori/internal/modules/memory/wire"
 	previews "github.com/data-insights-ai/aiyori/internal/modules/previews/wire"
 	reminders "github.com/data-insights-ai/aiyori/internal/modules/reminders/wire"
+	scanning "github.com/data-insights-ai/aiyori/internal/modules/scanning/wire"
 	scheduledmessages "github.com/data-insights-ai/aiyori/internal/modules/scheduledmessages/wire"
 	scim "github.com/data-insights-ai/aiyori/internal/modules/scim/wire"
 	shares "github.com/data-insights-ai/aiyori/internal/modules/shares/wire"
@@ -57,6 +58,7 @@ func List() []module.Module {
 		integrations.Module(),
 		gifs.Module(),
 		dictation.Module(),
+		scanning.Module(),
 		meetings.Module(),
 		google.Module(),
 		shares.Module(),

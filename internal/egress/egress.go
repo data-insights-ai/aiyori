@@ -17,8 +17,10 @@ import (
 	"crypto/x509"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/netip"
+	"strconv"
 	"strings"
 	"time"
 
@@ -107,8 +109,10 @@ type Client struct {
 	// allowed is the list of internal hosts, for clients built later
 	// with a setting of their own (Transcriptions).
 	allowed AllowedHost
-	// with builds a client under the guard with the options of New.
+	// with builds a client under the guard with the options of New, dial
+	// a guarded dialer.
 	with func(opts ...netutil.EgressOption) *http.Client
+	dial func(opts ...netutil.EgressOption) func(ctx context.Context, network, addr string) (net.Conn, error)
 }
 
 type settings struct {
@@ -173,7 +177,10 @@ func New(allowed AllowedHost, opts ...Option) *Client {
 			netutil.WithEgressUserAgent("Aiyori/1")),
 		documents: with(netutil.WithEgressMaxRedirects(0), netutil.WithEgressTimeout(documentTimeout), netutil.WithEgressMaxResponse(MaxDocument),
 			netutil.WithEgressUserAgent("Aiyori/1")),
-		with:     with,
+		with: with,
+		dial: func(opts ...netutil.EgressOption) func(ctx context.Context, network, addr string) (net.Conn, error) {
+			return netutil.EgressDialer(append(append([]netutil.EgressOption(nil), s.common...), opts...)...)
+		},
 		allowed:  allowed,
 		refusals: refusalBreaker(),
 	}
@@ -270,4 +277,32 @@ func (c *Client) Transcriptions(timeout time.Duration) *http.Client {
 // maxAnswer.
 func (c *Client) Google(timeout time.Duration, maxAnswer int64) *http.Client {
 	return c.with(netutil.WithEgressTimeout(timeout), netutil.WithEgressMaxResponse(maxAnswer), netutil.WithEgressUserAgent("Aiyori/1"))
+}
+
+// scannerDialTimeout bounds one connection to the malware scanner.
+const scannerDialTimeout = 5 * time.Second
+
+// Scanner dials the malware scanner an admin set up (the scanning
+// module's ICAP client). ICAP is no HTTP, so the client speaks it on a
+// connection of its own, which this dialer opens under the guard: as for
+// an admin's integration, a public address, or a listed host and port on
+// a private network; metadata addresses never. secure says the client
+// wraps the connection in TLS (icaps); without it only a listed host is
+// reached, as plain http only to one, so a file never crosses the
+// internet in the clear.
+func (c *Client) Scanner() func(ctx context.Context, secure bool, host string, port int) (net.Conn, error) {
+	dial := c.dial(netutil.WithEgressHosts(c.allowed), netutil.WithEgressDialTimeout(scannerDialTimeout))
+	return func(ctx context.Context, secure bool, host string, port int) (net.Conn, error) {
+		if !secure {
+			listed, err := c.allowed(ctx, strings.ToLower(host), port)
+			if err != nil {
+				return nil, err
+			}
+			if !listed {
+				return nil, fmt.Errorf("%w: icap without TLS reaches only a listed internal host", ErrBlocked)
+			}
+		}
+		conn, err := dial(ctx, "tcp", net.JoinHostPort(host, strconv.Itoa(port)))
+		return conn, Blocked(err)
+	}
 }

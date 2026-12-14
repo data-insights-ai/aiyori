@@ -46,6 +46,13 @@ func Attachment(a gen.ChatAttachment) chat.Attachment {
 	if a.ThumbWidth.Valid && a.ThumbHeight.Valid {
 		out.Thumbnail = chat.Size{Width: int(a.ThumbWidth.Int32), Height: int(a.ThumbHeight.Int32)}
 	}
+	if a.Scan != nil {
+		out.Scan = chat.Scan(*a.Scan)
+	}
+	if a.Threat != nil {
+		out.Threat = *a.Threat
+	}
+	out.ScanAttempts = int(a.ScanAttempts)
 	return out
 }
 

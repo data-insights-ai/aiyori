@@ -29,6 +29,7 @@ import (
 	memory "github.com/data-insights-ai/aiyori/internal/modules/memory/wire/wiretest"
 	previews "github.com/data-insights-ai/aiyori/internal/modules/previews/wire/wiretest"
 	reminders "github.com/data-insights-ai/aiyori/internal/modules/reminders/wire/wiretest"
+	scanning "github.com/data-insights-ai/aiyori/internal/modules/scanning/wire/wiretest"
 	scheduledmessages "github.com/data-insights-ai/aiyori/internal/modules/scheduledmessages/wire/wiretest"
 	shares "github.com/data-insights-ai/aiyori/internal/modules/shares/wire/wiretest"
 )
@@ -47,6 +48,7 @@ func inMemory() []module.Module {
 		integrations.Module(),
 		gifs.Module(),
 		dictation.Module(),
+		scanning.Module(),
 		meetings.Module(),
 		shares.Module(),
 		holds.Module(),

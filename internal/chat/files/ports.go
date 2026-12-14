@@ -14,9 +14,10 @@ import (
 type UploadStore interface {
 	InsertAttachment(ctx context.Context, a chat.Attachment) error
 	AttachmentByID(ctx context.Context, id uuid.UUID) (chat.Attachment, error)
-	// MarkAttachmentReady records the stored size and the next state;
+	// MarkAttachmentReady records the stored size, the next state and the
+	// scanner's word on it, due at at when it is chat.ScanPending;
 	// ErrNotFound when the attachment is deleted.
-	MarkAttachmentReady(ctx context.Context, id uuid.UUID, size int64, state chat.AttachmentState) error
+	MarkAttachmentReady(ctx context.Context, id uuid.UUID, size int64, state chat.AttachmentState, scan chat.Scan, at time.Time) error
 }
 
 // Store is what files keeps in chat's database: chat's store, the rows
@@ -53,4 +54,30 @@ type Store interface {
 	// deleted ones; StoredBytes what every file takes.
 	UploadedBytesOf(ctx context.Context, uploaderID uuid.UUID) (int64, error)
 	StoredBytes(ctx context.Context) (int64, error)
+	ScanQueue
+}
+
+// ScanQueue is the files waiting for the malware scanner (chat.ScanPending).
+type ScanQueue interface {
+	// ClaimAttachmentScan leases the file due longest at now until until
+	// for one try; false when none is due.
+	ClaimAttachmentScan(ctx context.Context, now, until time.Time) (chat.Attachment, bool, error)
+	// FinishAttachmentScan stores a try's outcome while its lease holds and
+	// returns the file as it is now; ErrNotFound when the lease is lost or
+	// the file deleted.
+	FinishAttachmentScan(ctx context.Context, f ScanFinish) (chat.Attachment, error)
+	// AttachmentScanBacklog is how many files wait and the upload time of
+	// the oldest, now when none does.
+	AttachmentScanBacklog(ctx context.Context, now time.Time) (int, time.Time, error)
+}
+
+// ScanFinish is a try's outcome: the file's state and the scanner's word
+// on it, and Next while it stays pending.
+type ScanFinish struct {
+	ID     uuid.UUID
+	Lease  time.Time
+	State  chat.AttachmentState
+	Scan   chat.Scan
+	Threat string
+	Next   *time.Time
 }

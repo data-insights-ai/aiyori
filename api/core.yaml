@@ -2703,7 +2703,12 @@ paths:
         postMessage or editMessage within a day, or it is deleted. In an
         end-to-end encrypted channel the body is the file the browser
         encrypted, whose key travels in the message; it is kept as
-        application/octet-stream and never shown inline.
+        application/octet-stream and never shown inline. While the workspace
+        scans for malware (getScanningSettings) a file comes back scanning
+        with scan pending; attach it at once, its readers download it once
+        it is ready, and attachment.scanned tells when the scanner is done.
+        A blocked file cannot be attached. A file over the scanner's
+        maxSize gets 413 when the admins chose to refuse such files.
       tags: [chat]
       x-guests: true
       x-permission: channel member
@@ -3320,6 +3325,27 @@ paths:
   /attachments/{attachmentId}:
     parameters:
       - $ref: "#/components/parameters/AttachmentId"
+    get:
+      operationId: getAttachment
+      x-channels: true
+      summary: Get a file's record.
+      description: >-
+        Readable by whoever reads the message's channel, and by the uploader
+        before it is attached, as getAttachmentContent. Read it again on
+        attachment.scanned to see whether the malware scanner released or
+        blocked a file.
+      tags: [chat]
+      x-guests: true
+      x-permission: signed-in
+      responses:
+        "200":
+          description: The file's record.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Attachment"
+        default:
+          $ref: "#/components/responses/Problem"
     delete:
       operationId: deleteAttachment
       x-channels: true
@@ -3342,7 +3368,8 @@ paths:
       description: >-
         Readable by whoever reads the message's channel, and by the uploader
         before it is attached. PNG, JPEG, GIF and WebP come inline, every
-        other type, SVG included, as a download.
+        other type, SVG included, as a download. 409 while the file is
+        scanning; 403 for a file the malware scanner blocked.
       tags: [chat]
       x-guests: true
       x-permission: signed-in
@@ -3945,7 +3972,9 @@ paths:
         position.
         On channel:<id>: message.posted (channelId, messageId, userId,
         threadRootId for a reply), message.previewed, answer.updated (an
-        assistant's answer streams or closes), webhooks.changed,
+        assistant's answer streams or closes), attachment.scanned
+        (channelId, messageId, threadRootId, attachmentId: the malware
+        scanner is done with a file of a message), webhooks.changed,
         delivery.updated (webhookId), meeting_feeds.changed,
         meeting_import.updated (feedId), share.changed, and typing.started
         (channelId, userId, threadRootId), which is not stored, is the
@@ -3957,12 +3986,15 @@ paths:
         channel.read (another of your sessions read a channel), channels.changed (your conversations changed; channelId
         when one did, also when the other person of a direct conversation
         was disabled, erased or enabled again), role.changed, preferences.changed, sidebar.changed,
-        command.answer.updated (answerId).
+        command.answer.updated (answerId), attachment.scanned (channelId,
+        attachmentId: the malware scanner is done with an upload of yours
+        that no message holds yet).
         On directory: profile.updated (userId: name, profile or avatar
         changed, or the account was disabled or enabled) and group.updated
         (groupId).
         On public-channels: commands.changed (integrations and
-        assistants), emoji.changed, gifs.changed and dictation.changed.
+        assistants), emoji.changed, gifs.changed, dictation.changed and
+        scanning.changed.
         A session's connection counts towards presence (listPresence); the
         presence, status and do not disturb of the people the connection
         names come on the connection itself (watchPresence). A connection
@@ -4930,7 +4962,7 @@ components:
       type: string
       pattern: "^[a-z][A-Za-z]{0,39}$"
       maxLength: 40
-      description: "What a notification is about: mention and keyword of a message; any other is named by the part of Aiyori that asks for it, so the list grows with them. A direct message or a thread reply is no notification: the inbox lists its conversation or thread (directMessages, threads). Today: reminder, a reminder that is due (subject reminder); assistant, an assistant's answer that waits for the person or failed (answer); observerPaused tells the workspace's admins that billing refused the calls of a channel's observer, which pauses observing there (ADR 0005); actionItem tells a person that a confirmed action item of a channel is theirs, and is read once it is done, handed over or removed (subject actionItem); groupJoined and groupLeft tell a person that a group linked to the channel added them or took them out, and groupUnlinked tells a channel's owner that the link they made as the group's manager went with that right (ADR 0014; subject group); skillProposal tells whoever may write a skill (its person, a channel's owners, an assistant's owner, else the admins) that an assistant (actorId) proposed a change to it or a new skill, which they accept or reject (listSkillProposals), of no conversation; it is read once the proposal is decided or its skill deleted (subject skillProposal); webhookPaused tells the other owners of a channel that a webhook paused because its creator's account was disabled or left the channel, until one of them resumes it (resumeWebhook), which reads it for everyone it told, owner still or not (subject webhook)."
+      description: "What a notification is about: mention and keyword of a message; any other is named by the part of Aiyori that asks for it, so the list grows with them. A direct message or a thread reply is no notification: the inbox lists its conversation or thread (directMessages, threads). Today: reminder, a reminder that is due (subject reminder); assistant, an assistant's answer that waits for the person or failed (answer); observerPaused tells the workspace's admins that billing refused the calls of a channel's observer, which pauses observing there (ADR 0005); actionItem tells a person that a confirmed action item of a channel is theirs, and is read once it is done, handed over or removed (subject actionItem); groupJoined and groupLeft tell a person that a group linked to the channel added them or took them out, and groupUnlinked tells a channel's owner that the link they made as the group's manager went with that right (ADR 0014; subject group); skillProposal tells whoever may write a skill (its person, a channel's owners, an assistant's owner, else the admins) that an assistant (actorId) proposed a change to it or a new skill, which they accept or reject (listSkillProposals), of no conversation; it is read once the proposal is decided or its skill deleted (subject skillProposal); attachmentBlocked tells an uploader that the malware scanner blocked their file (subject attachment); webhookPaused tells the other owners of a channel that a webhook paused because its creator's account was disabled or left the channel, until one of them resumes it (resumeWebhook), which reads it for everyone it told, owner still or not (subject webhook)."
     NotificationSubject:
       type: object
       additionalProperties: false
@@ -5851,7 +5883,7 @@ components:
           description: Whether the entry names the person as who acted or as what it was done to.
     AuditAction:
       type: string
-      description: What happened. session.sign_in_failed is a passkey or single sign-on that did not verify or was refused (details.method sso, details.reason); invite.accepted is an invitation turned into an account or a passkey; invite.mail_resent an admin's sending of a mailed invitation's link again (target invites/<id>). account_mail.failed is a notice about an account that its person did not get (target the account; details.mail passkey_added, api_key_created, sign_on_linked, address_changed or sign_on_refused, the mail every admin gets when a provider vouched for an address an account holds and the sign-on was refused; or invitation, a mailed invitation's link, target invites/<id>; details.reason send_failed after 5 attempts, no_recipient when the account has no address any more, or no_mail_server). sign_on.logged_out is a provider's back-channel logout (details.count, sessions and users; on failure details.reason invalid or replayed). passkey.removed names the passkey and the sessions it ended (details.passkey, details.sessions), its target the person. auditlog.chain_key_rotated is written by the audit log itself when a new chain key seals its first entry. internal_host.allowed and internal_host.removed are an admin's change of the internal hosts (target internal-hosts/<host:port>); integration_host.allowed and integration_host.removed are no longer written; they are the same change, recorded when the integrations module kept the list. switch.changed is an admin's change of a kill switch (target switches/<name>, details.on true or false). oauth.consented is a person letting an MCP client act as their own service account (target the grant, the key it is listed as; details hold the account, client (its client_id, never the name it gives itself), redirectHost, scopes, channels, messageIsYes, added when a later consent added scopes, and created when the account was created on the way). oauth.refused is a person refusing a client at consent (target the client). oauth_client.registered, oauth_client.changed and oauth_client.deleted are an admin's change of a client registered in advance (target oauth-clients/<client_id>). oauth_grant.ended is a grant that stopped working (details.by person, admin, client, client_deleted, refresh_reuse, code_reuse when its code was redeemed twice by its client, account_disabled or expiry). oauth.owner_access_requested is a connected tool asking to read with its owner's memberships (details hold the scopes, channels, the owner's message it answers and the tool's reason). oauth.owner_access_decided is the owner's answer (details.decision request, standing, refused, message when the owner's message was the yes, or ended). oauth.owner_read is a call of a connected tool that read with its owner's memberships (details name the tool's account, the owner, the operation and the handle).
+      description: What happened. session.sign_in_failed is a passkey or single sign-on that did not verify or was refused (details.method sso, details.reason); invite.accepted is an invitation turned into an account or a passkey; invite.mail_resent an admin's sending of a mailed invitation's link again (target invites/<id>). account_mail.failed is a notice about an account that its person did not get (target the account; details.mail passkey_added, api_key_created, sign_on_linked, address_changed or sign_on_refused, the mail every admin gets when a provider vouched for an address an account holds and the sign-on was refused; or invitation, a mailed invitation's link, target invites/<id>; details.reason send_failed after 5 attempts, no_recipient when the account has no address any more, or no_mail_server). sign_on.logged_out is a provider's back-channel logout (details.count, sessions and users; on failure details.reason invalid or replayed). passkey.removed names the passkey and the sessions it ended (details.passkey, details.sessions), its target the person. auditlog.chain_key_rotated is written by the audit log itself when a new chain key seals its first entry. internal_host.allowed and internal_host.removed are an admin's change of the internal hosts (target internal-hosts/<host:port>); integration_host.allowed and integration_host.removed are no longer written; they are the same change, recorded when the integrations module kept the list. attachment.blocked is an upload the malware scanner found something in (target attachments/<id>; details channelId, uploaderId and threat, the scanner's name for it); attachment.released_unscanned is a file released without a scan because the scanner could not check it within the time the admins chose (same details but threat); both have no actor. switch.changed is an admin's change of a kill switch (target switches/<name>, details.on true or false). oauth.consented is a person letting an MCP client act as their own service account (target the grant, the key it is listed as; details hold the account, client (its client_id, never the name it gives itself), redirectHost, scopes, channels, messageIsYes, added when a later consent added scopes, and created when the account was created on the way). oauth.refused is a person refusing a client at consent (target the client). oauth_client.registered, oauth_client.changed and oauth_client.deleted are an admin's change of a client registered in advance (target oauth-clients/<client_id>). oauth_grant.ended is a grant that stopped working (details.by person, admin, client, client_deleted, refresh_reuse, code_reuse when its code was redeemed twice by its client, account_disabled or expiry). oauth.owner_access_requested is a connected tool asking to read with its owner's memberships (details hold the scopes, channels, the owner's message it answers and the tool's reason). oauth.owner_access_decided is the owner's answer (details.decision request, standing, refused, message when the owner's message was the yes, or ended). oauth.owner_read is a call of a connected tool that read with its owner's memberships (details name the tool's account, the owner, the operation and the handle).
       enum:
         - session.signed_in
         - session.sign_in_failed
@@ -5889,6 +5921,8 @@ components:
         - interaction.answered
         - interaction.updated
         - attachment.deleted
+        - attachment.blocked
+        - attachment.released_unscanned
         - sign_on_provider.created
         - sign_on_provider.updated
         - sign_on_provider.deleted
@@ -7262,8 +7296,24 @@ components:
           type: string
     AttachmentState:
       type: string
-      description: scanning until the file is checked, then ready; only a ready file can be downloaded.
-      enum: [scanning, ready]
+      description: >-
+        scanning while the file is stored and while it waits for the
+        malware scanner (scan pending), then ready; blocked when the
+        scanner found malware in it. Only a ready file can be downloaded;
+        a blocked one never. Without a scanner a file is ready once stored.
+      enum: [scanning, ready, blocked]
+    AttachmentScan:
+      type: string
+      description: >-
+        The malware scanner's word on the file (getScanningSettings):
+        pending while it waits; clean when checked; infected when blocked;
+        tooLarge, encrypted and unavailable for a ready file nobody
+        checked: larger than the scanner checks, ciphertext of an
+        end-to-end encrypted channel, or released unscanned because the
+        scanner could not be reached in time. Tell the reader before a
+        download of an unchecked file. Absent when no scanner was set up
+        as the file was stored.
+      enum: [pending, clean, infected, tooLarge, encrypted, unavailable]
     Attachment:
       type: object
       additionalProperties: false
@@ -7290,6 +7340,12 @@ components:
           description: In bytes.
         state:
           $ref: "#/components/schemas/AttachmentState"
+        scan:
+          $ref: "#/components/schemas/AttachmentScan"
+        threat:
+          type: string
+          maxLength: 200
+          description: What the scanner found in a blocked file, by its own name; absent when it named nothing.
         inline:
           type: boolean
           description: A PNG, JPEG, GIF or WebP image, which getAttachmentContent serves inline.

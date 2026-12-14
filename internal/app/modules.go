@@ -193,6 +193,7 @@ var corePorts = []corePort{
 			s.audits.SetRuns(p.AuditRuns)
 		}
 	}},
+	{"Scanner", func(p module.Ports) bool { return p.Scanner != nil }, func(s coreServices, p module.Ports) { s.chatParts.Files.SetScanner(p.Scanner) }},
 }
 
 // wireCorePorts hands the core services what the modules implement of

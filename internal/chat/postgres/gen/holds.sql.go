@@ -252,7 +252,7 @@ func (q *Queries) HeldAmong(ctx context.Context, arg HeldAmongParams) ([]uuid.UU
 }
 
 const heldAttachmentsOf = `-- name: HeldAttachmentsOf :many
-SELECT a.id, a.channel_id, a.uploader_id, a.message_id, a.name, a.content_type, a.size, a.state, a.created_at, a.deleted_at, a.kept_until, a.thumb_width, a.thumb_height FROM chat.attachments a
+SELECT a.id, a.channel_id, a.uploader_id, a.message_id, a.name, a.content_type, a.size, a.state, a.created_at, a.deleted_at, a.kept_until, a.thumb_width, a.thumb_height, a.scan, a.scan_due_at, a.scan_attempts, a.threat FROM chat.attachments a
 WHERE a.message_id = ANY($1::uuid[])
   AND (a.deleted_at IS NULL OR EXISTS (SELECT FROM chat.held_messages h WHERE h.message_id = a.message_id))
 ORDER BY a.created_at, a.id
@@ -286,6 +286,10 @@ func (q *Queries) HeldAttachmentsOf(ctx context.Context, ids []uuid.UUID) ([]Hel
 			&i.ChatAttachment.KeptUntil,
 			&i.ChatAttachment.ThumbWidth,
 			&i.ChatAttachment.ThumbHeight,
+			&i.ChatAttachment.Scan,
+			&i.ChatAttachment.ScanDueAt,
+			&i.ChatAttachment.ScanAttempts,
+			&i.ChatAttachment.Threat,
 		); err != nil {
 			return nil, err
 		}

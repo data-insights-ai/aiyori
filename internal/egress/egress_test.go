@@ -254,3 +254,40 @@ func TestTheTranscriptionClientReachesAListedHostAndFollowsNoRedirect(t *testing
 		}
 	}
 }
+
+// The malware scanner's dialer reaches a listed host on a private
+// network, with or without TLS, and no unlisted one; without TLS it
+// refuses even a host the guard would let through, as plain http.
+func TestTheScannerDialerReachesOnlyAListedHostInside(t *testing.T) {
+	ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = ln.Close() })
+	go func() {
+		for {
+			conn, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			_ = conn.Close()
+		}
+	}()
+	host, portText, _ := net.SplitHostPort(ln.Addr().String())
+	port, _ := strconv.Atoi(portText)
+	for _, secure := range []bool{false, true} {
+		_, err := egress.New(allow()).Scanner()(t.Context(), secure, host, port)
+		if !errors.Is(err, egress.ErrBlocked) {
+			t.Errorf("secure %v, not listed: %v, want ErrBlocked", secure, err)
+		}
+		conn, err := egress.New(allow(ln.Addr().String())).Scanner()(t.Context(), secure, host, port)
+		if err != nil {
+			t.Fatalf("secure %v, listed: %v", secure, err)
+		}
+		_ = conn.Close()
+	}
+	_, err = egress.New(allow(), egress.WithAnyAddress()).Scanner()(t.Context(), false, host, port)
+	if !errors.Is(err, egress.ErrBlocked) {
+		t.Errorf("plain to a host the guard admits but nobody listed: %v, want ErrBlocked", err)
+	}
+}

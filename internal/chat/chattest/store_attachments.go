@@ -37,13 +37,16 @@ func (s *Store) AttachmentForUpdate(ctx context.Context, id uuid.UUID) (chat.Att
 }
 
 // MarkAttachmentReady implements chat.Store.
-func (s *Store) MarkAttachmentReady(_ context.Context, id uuid.UUID, size int64, state chat.AttachmentState) error {
+func (s *Store) MarkAttachmentReady(_ context.Context, id uuid.UUID, size int64, state chat.AttachmentState, scan chat.Scan, at time.Time) error {
 	defer s.lock()()
 	a, ok := s.data.files[id]
 	if !ok || a.DeletedAt != nil {
 		return chat.ErrNotFound
 	}
-	a.Size, a.State = size, state
+	a.Size, a.State, a.Scan = size, state, scan
+	if scan == chat.ScanPending {
+		s.data.scanDue[id] = at
+	}
 	s.data.files[id] = a
 	return nil
 }
@@ -253,4 +256,58 @@ func (s *Store) UploadedBytesOf(_ context.Context, uploaderID uuid.UUID) (int64,
 		}
 	}
 	return n, nil
+}
+
+// ClaimAttachmentScan implements files.Store: the pending file due
+// longest, leased until until.
+func (s *Store) ClaimAttachmentScan(_ context.Context, now, until time.Time) (chat.Attachment, bool, error) {
+	defer s.lock()()
+	var found *chat.Attachment
+	for id, a := range s.data.files {
+		due := s.data.scanDue[id]
+		if a.Scan != chat.ScanPending || a.DeletedAt != nil || due.After(now) {
+			continue
+		}
+		if found == nil || due.Before(s.data.scanDue[found.ID]) {
+			found = &a
+		}
+	}
+	if found == nil {
+		return chat.Attachment{}, false, nil
+	}
+	found.ScanAttempts++
+	s.data.files[found.ID] = *found
+	s.data.scanDue[found.ID] = until
+	return *found, true, nil
+}
+
+// FinishAttachmentScan implements files.Store.
+func (s *Store) FinishAttachmentScan(_ context.Context, f files.ScanFinish) (chat.Attachment, error) {
+	defer s.lock()()
+	a, ok := s.data.files[f.ID]
+	if !ok || a.DeletedAt != nil || a.Scan != chat.ScanPending || !s.data.scanDue[f.ID].Equal(f.Lease) {
+		return chat.Attachment{}, chat.ErrNotFound
+	}
+	a.State, a.Scan, a.Threat = f.State, f.Scan, f.Threat
+	s.data.files[f.ID] = a
+	delete(s.data.scanDue, f.ID)
+	if f.Next != nil {
+		s.data.scanDue[f.ID] = *f.Next
+	}
+	return a, nil
+}
+
+// AttachmentScanBacklog implements files.Store.
+func (s *Store) AttachmentScanBacklog(_ context.Context, now time.Time) (int, time.Time, error) {
+	defer s.lock()()
+	n, oldest := 0, now
+	for _, a := range s.data.files {
+		if a.Scan == chat.ScanPending && a.DeletedAt == nil {
+			n++
+			if a.CreatedAt.Before(oldest) {
+				oldest = a.CreatedAt
+			}
+		}
+	}
+	return n, oldest, nil
 }

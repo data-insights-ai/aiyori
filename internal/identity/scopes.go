@@ -35,6 +35,7 @@ const (
 	ScopeConnectorWrite             = "connector:write"
 	ScopeDictationRead              = "dictation:read"
 	ScopeDictationWrite             = "dictation:write"
+	ScopeScanningRead               = "scanning:read"
 	ScopeEncryptionRead             = "encryption:read"
 	ScopeEncryptionWrite            = "encryption:write"
 	ScopeCalendarRead               = "calendar:read"
@@ -76,6 +77,7 @@ const (
 	ScopeConnectorAdminRead     = "connector:admin-read"
 	ScopeConnectorAdminWrite    = "connector:admin-write"
 	ScopeDictationAdminWrite    = "dictation:admin-write"
+	ScopeScanningAdminWrite     = "scanning:admin-write"
 	ScopeScimAdminRead          = "scim:admin-read"
 	ScopeScimAdminWrite         = "scim:admin-write"
 )

@@ -32,6 +32,10 @@ type Service struct {
 	// take, of one uploader and of all (WithQuota); 0 bounds nothing.
 	accountQuota, workspaceQuota int64
 	stored                       storedTotal
+	// scanner checks uploads for malware (SetScanner); nil checks none.
+	// scans is its queue's wake-up and measures (RunScans).
+	scanner Scanner
+	scans   scanQueue
 }
 
 // Option changes how a Service is built.
@@ -91,6 +95,7 @@ func New(core *chat.Service, store Store, opts ...Option) *Service {
 		maxDownloads: DefaultMaxDownloads, maxCallerDownloads: DefaultMaxDownloadsPerCaller,
 		thumbs:       make(chan struct{}, thumbnailing),
 		accountQuota: DefaultAccountQuota, workspaceQuota: DefaultWorkspaceQuota,
+		scans: newScanQueue(),
 	}
 	for _, opt := range opts {
 		opt(s)

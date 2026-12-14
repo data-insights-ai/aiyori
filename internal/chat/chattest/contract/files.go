@@ -7,6 +7,7 @@ import (
 	"errors"
 	"slices"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
@@ -21,6 +22,7 @@ var filesCases = cases{
 	{"a channel's files are listed by kind, name and order", channelFiles},
 	{"a free upload is kept, released and marked stale", staleUploads},
 	{"the purge takes deleted files in the order deleted", purgeQueue},
+	{"the scan queue leases pending files, keeps a lease and records outcomes", scanQueue},
 }
 
 // upload stores a ready upload of uploader in the channel at minute.
@@ -54,11 +56,12 @@ func uploads(t *testing.T, s Store) {
 	if err := s.InsertAttachment(ctx, a); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.MarkAttachmentReady(ctx, a.ID, 1234, chat.AttachmentReady); err != nil {
+	if err := s.MarkAttachmentReady(ctx, a.ID, 1234, chat.AttachmentReady, chat.ScanTooLarge, at(2)); err != nil {
 		t.Fatal(err)
 	}
 	got := must(s.AttachmentByID(ctx, a.ID))(t)
-	if got.Size != 1234 || got.State != chat.AttachmentReady || got.Name != "plan.pdf" || got.MessageID != (uuid.UUID{}) || !got.CreatedAt.Equal(at(2)) {
+	if got.Size != 1234 || got.State != chat.AttachmentReady || got.Scan != chat.ScanTooLarge || got.Name != "plan.pdf" ||
+		got.MessageID != (uuid.UUID{}) || !got.CreatedAt.Equal(at(2)) {
 		t.Errorf("ready: %+v", got)
 	}
 	if _, err := s.AttachmentByID(ctx, uuid.NewV7()); !errors.Is(err, chat.ErrNotFound) {
@@ -84,7 +87,7 @@ func uploads(t *testing.T, s Store) {
 	if err := s.AttachToMessage(ctx, deleted.ID, m.ID); !errors.Is(err, chat.ErrNotFound) {
 		t.Errorf("a deleted upload attached: %v", err)
 	}
-	if err := s.MarkAttachmentReady(ctx, deleted.ID, 2, chat.AttachmentReady); !errors.Is(err, chat.ErrNotFound) {
+	if err := s.MarkAttachmentReady(ctx, deleted.ID, 2, chat.AttachmentReady, chat.ScanNone, at(6)); !errors.Is(err, chat.ErrNotFound) {
 		t.Errorf("a deleted upload made ready: %v", err)
 	}
 }
@@ -239,4 +242,83 @@ func attachmentIDs(as []chat.Attachment) []uuid.UUID {
 		out[i] = a.ID
 	}
 	return out
+}
+
+// pending stores an upload of uploader waiting for the scanner, due at
+// minute.
+func pending(t *testing.T, s Store, channelID, uploader uuid.UUID, minute int) chat.Attachment {
+	t.Helper()
+	a := chat.Attachment{
+		ID: uuid.NewV7(), ChannelID: channelID, UploaderID: uploader, Name: "f.bin", ContentType: "application/octet-stream",
+		State: chat.AttachmentScanning, CreatedAt: at(minute),
+	}
+	if err := s.InsertAttachment(t.Context(), a); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.MarkAttachmentReady(t.Context(), a.ID, 10, chat.AttachmentScanning, chat.ScanPending, at(minute)); err != nil {
+		t.Fatal(err)
+	}
+	return a
+}
+
+func scanQueue(t *testing.T, s Store) {
+	ctx, ada := t.Context(), uuid.NewV7()
+	c := channel(t, s, chat.KindPublic, "general", ada, 1)
+	older, newer := pending(t, s, c.ID, ada, 2), pending(t, s, c.ID, ada, 3)
+	upload(t, s, c.ID, ada, "ready.txt", "text/plain", 1, 1)
+	if _, ok, err := s.ClaimAttachmentScan(ctx, at(1), at(10)); err != nil || ok {
+		t.Fatalf("a claim before any is due: %v, %v", ok, err)
+	}
+	first, ok, err := s.ClaimAttachmentScan(ctx, at(4), at(10))
+	if err != nil || !ok || first.ID != older.ID || first.ScanAttempts != 1 || first.Scan != chat.ScanPending {
+		t.Fatalf("first claim: %+v, %v, %v", first, ok, err)
+	}
+	second, ok, err := s.ClaimAttachmentScan(ctx, at(4), at(11))
+	if err != nil || !ok || second.ID != newer.ID {
+		t.Fatalf("second claim: %+v, %v, %v", second, ok, err)
+	}
+	if _, ok, err := s.ClaimAttachmentScan(ctx, at(4), at(12)); err != nil || ok {
+		t.Errorf("a leased file claimed again: %v, %v", ok, err)
+	}
+	backlog(t, s, at(20), 2, at(2))
+	scanOutcomes(t, s, older, newer)
+}
+
+// backlog checks how many files wait at now and since when.
+func backlog(t *testing.T, s Store, now time.Time, want int, since time.Time) {
+	t.Helper()
+	waiting, oldest, err := s.AttachmentScanBacklog(t.Context(), now)
+	if err != nil || waiting != want || !oldest.Equal(since) {
+		t.Errorf("backlog: %d, %v, %v", waiting, oldest, err)
+	}
+}
+
+// scanOutcomes finishes the scans of older and newer, leased until
+// minutes 10 and 11.
+func scanOutcomes(t *testing.T, s Store, older, newer chat.Attachment) {
+	ctx := t.Context()
+	stale := files.ScanFinish{ID: older.ID, Lease: at(9), State: chat.AttachmentReady, Scan: chat.ScanClean}
+	if _, err := s.FinishAttachmentScan(ctx, stale); !errors.Is(err, chat.ErrNotFound) {
+		t.Errorf("finished under a lost lease: %v", err)
+	}
+	blocked := files.ScanFinish{ID: older.ID, Lease: at(10), State: chat.AttachmentBlocked, Scan: chat.ScanInfected, Threat: "Eicar-Test-Signature"}
+	got, err := s.FinishAttachmentScan(ctx, blocked)
+	if err != nil || got.State != chat.AttachmentBlocked || got.Scan != chat.ScanInfected || got.Threat != "Eicar-Test-Signature" {
+		t.Errorf("blocked: %+v, %v", got, err)
+	}
+	again := files.ScanFinish{ID: newer.ID, Lease: at(11), State: chat.AttachmentScanning, Scan: chat.ScanPending, Next: new(at(30))}
+	if _, err := s.FinishAttachmentScan(ctx, again); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, err := s.ClaimAttachmentScan(ctx, at(29), at(40)); err != nil || ok {
+		t.Errorf("claimed before its retry is due: %v, %v", ok, err)
+	}
+	retried, ok, err := s.ClaimAttachmentScan(ctx, at(30), at(40))
+	if err != nil || !ok || retried.ID != newer.ID || retried.ScanAttempts != 2 {
+		t.Errorf("retry: %+v, %v, %v", retried, ok, err)
+	}
+	if err := s.MarkAttachmentDeleted(ctx, newer.ID, at(41)); err != nil {
+		t.Fatal(err)
+	}
+	backlog(t, s, at(50), 0, at(50))
 }

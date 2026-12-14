@@ -5,6 +5,7 @@ package module
 import (
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/files"
 	chatpostgres "github.com/data-insights-ai/aiyori/internal/chat/postgres"
 	"github.com/data-insights-ai/aiyori/internal/chat/reactions"
 	"github.com/data-insights-ai/aiyori/internal/chat/search"
@@ -64,4 +65,7 @@ type Ports struct {
 	// the api), by which the api checks the entries the work role hands
 	// over; without it they name nobody who asked.
 	AuditRuns audit.Runs
+	// Scanner checks uploads for malware (scanning module); without it
+	// every upload is ready once stored.
+	Scanner files.Scanner
 }

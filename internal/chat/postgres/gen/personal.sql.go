@@ -13,7 +13,7 @@ import (
 )
 
 const filesOfUploader = `-- name: FilesOfUploader :many
-SELECT id, channel_id, uploader_id, message_id, name, content_type, size, state, created_at, deleted_at, kept_until, thumb_width, thumb_height FROM chat.attachments WHERE uploader_id = $1 AND deleted_at IS NULL ORDER BY id
+SELECT id, channel_id, uploader_id, message_id, name, content_type, size, state, created_at, deleted_at, kept_until, thumb_width, thumb_height, scan, scan_due_at, scan_attempts, threat FROM chat.attachments WHERE uploader_id = $1 AND deleted_at IS NULL ORDER BY id
 `
 
 func (q *Queries) FilesOfUploader(ctx context.Context, uploaderID uuid.UUID) ([]ChatAttachment, error) {
@@ -39,6 +39,10 @@ func (q *Queries) FilesOfUploader(ctx context.Context, uploaderID uuid.UUID) ([]
 			&i.KeptUntil,
 			&i.ThumbWidth,
 			&i.ThumbHeight,
+			&i.Scan,
+			&i.ScanDueAt,
+			&i.ScanAttempts,
+			&i.Threat,
 		); err != nil {
 			return nil, err
 		}

@@ -9,8 +9,11 @@ SELECT * FROM chat.attachments WHERE id = $1;
 SELECT * FROM chat.attachments WHERE id = $1 FOR UPDATE;
 
 -- name: MarkAttachmentReady :execrows
--- The stored size, and the state the upload goes on with.
-UPDATE chat.attachments SET size = $2, state = $3 WHERE id = $1 AND deleted_at IS NULL;
+-- The stored size, the state the upload goes on with and the scanner's
+-- word on it (null without a scanner); a pending scan is due at once.
+UPDATE chat.attachments SET size = sqlc.arg(size), state = sqlc.arg(state), scan = sqlc.narg(scan)::text,
+    scan_due_at = CASE WHEN sqlc.narg(scan)::text = 'pending' THEN sqlc.arg(at)::timestamptz END
+WHERE id = sqlc.arg(id) AND deleted_at IS NULL;
 
 -- name: SetAttachmentThumbnail :execrows
 -- The size of the image's thumbnail, once it is stored.
@@ -124,3 +127,28 @@ LIMIT sqlc.arg(row_limit);
 -- What the files an account uploaded take, not deleted ones, for its
 -- storage quota (files.WithQuota); by the index attachments_uploader.
 SELECT coalesce(sum(size), 0)::bigint FROM chat.attachments WHERE uploader_id = $1 AND deleted_at IS NULL;
+
+-- name: ClaimAttachmentScan :one
+-- The file waiting longest for the malware scanner that is due, leased
+-- until until for one try; another api skips it while it is locked.
+UPDATE chat.attachments SET scan_due_at = sqlc.arg(until), scan_attempts = scan_attempts + 1
+WHERE id = (
+    SELECT q.id FROM chat.attachments q
+    WHERE q.scan = 'pending' AND q.deleted_at IS NULL AND q.scan_due_at <= sqlc.arg(now)
+    ORDER BY q.scan_due_at LIMIT 1 FOR UPDATE SKIP LOCKED)
+RETURNING *;
+
+-- name: FinishAttachmentScan :one
+-- A scan's outcome, while its lease holds: the file's state, the
+-- scanner's word, the threat it named, and when it is due again while it
+-- stays pending.
+UPDATE chat.attachments SET state = sqlc.arg(state), scan = sqlc.arg(scan), threat = sqlc.narg(threat),
+    scan_due_at = sqlc.narg(next)
+WHERE id = sqlc.arg(id) AND scan = 'pending' AND scan_due_at = sqlc.arg(lease) AND deleted_at IS NULL
+RETURNING *;
+
+-- name: AttachmentScanBacklog :one
+-- How many files wait for the scanner, and the upload time of the oldest;
+-- now when none waits.
+SELECT count(*) AS waiting, coalesce(min(created_at), sqlc.arg(now)::timestamptz)::timestamptz AS oldest
+FROM chat.attachments WHERE scan = 'pending' AND deleted_at IS NULL;

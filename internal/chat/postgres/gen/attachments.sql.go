@@ -30,7 +30,7 @@ func (q *Queries) AttachToMessage(ctx context.Context, arg AttachToMessageParams
 }
 
 const attachmentByID = `-- name: AttachmentByID :one
-SELECT id, channel_id, uploader_id, message_id, name, content_type, size, state, created_at, deleted_at, kept_until, thumb_width, thumb_height FROM chat.attachments WHERE id = $1
+SELECT id, channel_id, uploader_id, message_id, name, content_type, size, state, created_at, deleted_at, kept_until, thumb_width, thumb_height, scan, scan_due_at, scan_attempts, threat FROM chat.attachments WHERE id = $1
 `
 
 func (q *Queries) AttachmentByID(ctx context.Context, id uuid.UUID) (ChatAttachment, error) {
@@ -50,12 +50,16 @@ func (q *Queries) AttachmentByID(ctx context.Context, id uuid.UUID) (ChatAttachm
 		&i.KeptUntil,
 		&i.ThumbWidth,
 		&i.ThumbHeight,
+		&i.Scan,
+		&i.ScanDueAt,
+		&i.ScanAttempts,
+		&i.Threat,
 	)
 	return i, err
 }
 
 const attachmentForUpdate = `-- name: AttachmentForUpdate :one
-SELECT id, channel_id, uploader_id, message_id, name, content_type, size, state, created_at, deleted_at, kept_until, thumb_width, thumb_height FROM chat.attachments WHERE id = $1 FOR UPDATE
+SELECT id, channel_id, uploader_id, message_id, name, content_type, size, state, created_at, deleted_at, kept_until, thumb_width, thumb_height, scan, scan_due_at, scan_attempts, threat FROM chat.attachments WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) AttachmentForUpdate(ctx context.Context, id uuid.UUID) (ChatAttachment, error) {
@@ -75,12 +79,35 @@ func (q *Queries) AttachmentForUpdate(ctx context.Context, id uuid.UUID) (ChatAt
 		&i.KeptUntil,
 		&i.ThumbWidth,
 		&i.ThumbHeight,
+		&i.Scan,
+		&i.ScanDueAt,
+		&i.ScanAttempts,
+		&i.Threat,
 	)
 	return i, err
 }
 
+const attachmentScanBacklog = `-- name: AttachmentScanBacklog :one
+SELECT count(*) AS waiting, coalesce(min(created_at), $1::timestamptz)::timestamptz AS oldest
+FROM chat.attachments WHERE scan = 'pending' AND deleted_at IS NULL
+`
+
+type AttachmentScanBacklogRow struct {
+	Waiting int64
+	Oldest  time.Time
+}
+
+// How many files wait for the scanner, and the upload time of the oldest;
+// now when none waits.
+func (q *Queries) AttachmentScanBacklog(ctx context.Context, now time.Time) (AttachmentScanBacklogRow, error) {
+	row := q.db.QueryRow(ctx, attachmentScanBacklog, now)
+	var i AttachmentScanBacklogRow
+	err := row.Scan(&i.Waiting, &i.Oldest)
+	return i, err
+}
+
 const attachmentsOfMessages = `-- name: AttachmentsOfMessages :many
-SELECT id, channel_id, uploader_id, message_id, name, content_type, size, state, created_at, deleted_at, kept_until, thumb_width, thumb_height FROM chat.attachments
+SELECT id, channel_id, uploader_id, message_id, name, content_type, size, state, created_at, deleted_at, kept_until, thumb_width, thumb_height, scan, scan_due_at, scan_attempts, threat FROM chat.attachments
 WHERE channel_id = $1 AND message_id = ANY($2::uuid[]) AND deleted_at IS NULL
 ORDER BY message_id, id
 `
@@ -114,6 +141,10 @@ func (q *Queries) AttachmentsOfMessages(ctx context.Context, arg AttachmentsOfMe
 			&i.KeptUntil,
 			&i.ThumbWidth,
 			&i.ThumbHeight,
+			&i.Scan,
+			&i.ScanDueAt,
+			&i.ScanAttempts,
+			&i.Threat,
 		); err != nil {
 			return nil, err
 		}
@@ -123,6 +154,47 @@ func (q *Queries) AttachmentsOfMessages(ctx context.Context, arg AttachmentsOfMe
 		return nil, err
 	}
 	return items, nil
+}
+
+const claimAttachmentScan = `-- name: ClaimAttachmentScan :one
+UPDATE chat.attachments SET scan_due_at = $1, scan_attempts = scan_attempts + 1
+WHERE id = (
+    SELECT q.id FROM chat.attachments q
+    WHERE q.scan = 'pending' AND q.deleted_at IS NULL AND q.scan_due_at <= $2
+    ORDER BY q.scan_due_at LIMIT 1 FOR UPDATE SKIP LOCKED)
+RETURNING id, channel_id, uploader_id, message_id, name, content_type, size, state, created_at, deleted_at, kept_until, thumb_width, thumb_height, scan, scan_due_at, scan_attempts, threat
+`
+
+type ClaimAttachmentScanParams struct {
+	Until *time.Time
+	Now   *time.Time
+}
+
+// The file waiting longest for the malware scanner that is due, leased
+// until until for one try; another api skips it while it is locked.
+func (q *Queries) ClaimAttachmentScan(ctx context.Context, arg ClaimAttachmentScanParams) (ChatAttachment, error) {
+	row := q.db.QueryRow(ctx, claimAttachmentScan, arg.Until, arg.Now)
+	var i ChatAttachment
+	err := row.Scan(
+		&i.ID,
+		&i.ChannelID,
+		&i.UploaderID,
+		&i.MessageID,
+		&i.Name,
+		&i.ContentType,
+		&i.Size,
+		&i.State,
+		&i.CreatedAt,
+		&i.DeletedAt,
+		&i.KeptUntil,
+		&i.ThumbWidth,
+		&i.ThumbHeight,
+		&i.Scan,
+		&i.ScanDueAt,
+		&i.ScanAttempts,
+		&i.Threat,
+	)
+	return i, err
 }
 
 const deleteAttachment = `-- name: DeleteAttachment :exec
@@ -135,7 +207,7 @@ func (q *Queries) DeleteAttachment(ctx context.Context, id uuid.UUID) error {
 }
 
 const deletedAttachments = `-- name: DeletedAttachments :many
-SELECT id, channel_id, uploader_id, message_id, name, content_type, size, state, created_at, deleted_at, kept_until, thumb_width, thumb_height FROM chat.attachments a WHERE a.deleted_at IS NOT NULL
+SELECT id, channel_id, uploader_id, message_id, name, content_type, size, state, created_at, deleted_at, kept_until, thumb_width, thumb_height, scan, scan_due_at, scan_attempts, threat FROM chat.attachments a WHERE a.deleted_at IS NOT NULL
     AND NOT EXISTS (SELECT FROM chat.held_messages h WHERE h.message_id = a.message_id)
 ORDER BY a.deleted_at LIMIT $1
 `
@@ -165,6 +237,10 @@ func (q *Queries) DeletedAttachments(ctx context.Context, limit int32) ([]ChatAt
 			&i.KeptUntil,
 			&i.ThumbWidth,
 			&i.ThumbHeight,
+			&i.Scan,
+			&i.ScanDueAt,
+			&i.ScanAttempts,
+			&i.Threat,
 		); err != nil {
 			return nil, err
 		}
@@ -177,7 +253,7 @@ func (q *Queries) DeletedAttachments(ctx context.Context, limit int32) ([]ChatAt
 }
 
 const filesOfChannelByName = `-- name: FilesOfChannelByName :many
-SELECT a.id, a.channel_id, a.uploader_id, a.message_id, a.name, a.content_type, a.size, a.state, a.created_at, a.deleted_at, a.kept_until, a.thumb_width, a.thumb_height FROM chat.attachments a JOIN chat.messages m ON m.id = a.message_id
+SELECT a.id, a.channel_id, a.uploader_id, a.message_id, a.name, a.content_type, a.size, a.state, a.created_at, a.deleted_at, a.kept_until, a.thumb_width, a.thumb_height, a.scan, a.scan_due_at, a.scan_attempts, a.threat FROM chat.attachments a JOIN chat.messages m ON m.id = a.message_id
 WHERE a.channel_id = $1 AND a.message_id IS NOT NULL AND a.deleted_at IS NULL
     AND m.deleted_at IS NULL
     AND ($2::text IS NULL OR $2::text = CASE
@@ -240,6 +316,10 @@ func (q *Queries) FilesOfChannelByName(ctx context.Context, arg FilesOfChannelBy
 			&i.KeptUntil,
 			&i.ThumbWidth,
 			&i.ThumbHeight,
+			&i.Scan,
+			&i.ScanDueAt,
+			&i.ScanAttempts,
+			&i.Threat,
 		); err != nil {
 			return nil, err
 		}
@@ -252,7 +332,7 @@ func (q *Queries) FilesOfChannelByName(ctx context.Context, arg FilesOfChannelBy
 }
 
 const filesOfChannelBySize = `-- name: FilesOfChannelBySize :many
-SELECT a.id, a.channel_id, a.uploader_id, a.message_id, a.name, a.content_type, a.size, a.state, a.created_at, a.deleted_at, a.kept_until, a.thumb_width, a.thumb_height FROM chat.attachments a JOIN chat.messages m ON m.id = a.message_id
+SELECT a.id, a.channel_id, a.uploader_id, a.message_id, a.name, a.content_type, a.size, a.state, a.created_at, a.deleted_at, a.kept_until, a.thumb_width, a.thumb_height, a.scan, a.scan_due_at, a.scan_attempts, a.threat FROM chat.attachments a JOIN chat.messages m ON m.id = a.message_id
 WHERE a.channel_id = $1 AND a.message_id IS NOT NULL AND a.deleted_at IS NULL
     AND m.deleted_at IS NULL
     AND ($2::text IS NULL OR $2::text = CASE
@@ -311,6 +391,10 @@ func (q *Queries) FilesOfChannelBySize(ctx context.Context, arg FilesOfChannelBy
 			&i.KeptUntil,
 			&i.ThumbWidth,
 			&i.ThumbHeight,
+			&i.Scan,
+			&i.ScanDueAt,
+			&i.ScanAttempts,
+			&i.Threat,
 		); err != nil {
 			return nil, err
 		}
@@ -323,7 +407,7 @@ func (q *Queries) FilesOfChannelBySize(ctx context.Context, arg FilesOfChannelBy
 }
 
 const filesOfChannelNewest = `-- name: FilesOfChannelNewest :many
-SELECT a.id, a.channel_id, a.uploader_id, a.message_id, a.name, a.content_type, a.size, a.state, a.created_at, a.deleted_at, a.kept_until, a.thumb_width, a.thumb_height FROM chat.attachments a JOIN chat.messages m ON m.id = a.message_id
+SELECT a.id, a.channel_id, a.uploader_id, a.message_id, a.name, a.content_type, a.size, a.state, a.created_at, a.deleted_at, a.kept_until, a.thumb_width, a.thumb_height, a.scan, a.scan_due_at, a.scan_attempts, a.threat FROM chat.attachments a JOIN chat.messages m ON m.id = a.message_id
 WHERE a.channel_id = $1 AND a.message_id IS NOT NULL AND a.deleted_at IS NULL
     AND m.deleted_at IS NULL
     AND ($2::text IS NULL OR $2::text = CASE
@@ -379,6 +463,10 @@ func (q *Queries) FilesOfChannelNewest(ctx context.Context, arg FilesOfChannelNe
 			&i.KeptUntil,
 			&i.ThumbWidth,
 			&i.ThumbHeight,
+			&i.Scan,
+			&i.ScanDueAt,
+			&i.ScanAttempts,
+			&i.Threat,
 		); err != nil {
 			return nil, err
 		}
@@ -388,6 +476,57 @@ func (q *Queries) FilesOfChannelNewest(ctx context.Context, arg FilesOfChannelNe
 		return nil, err
 	}
 	return items, nil
+}
+
+const finishAttachmentScan = `-- name: FinishAttachmentScan :one
+UPDATE chat.attachments SET state = $1, scan = $2, threat = $3,
+    scan_due_at = $4
+WHERE id = $5 AND scan = 'pending' AND scan_due_at = $6 AND deleted_at IS NULL
+RETURNING id, channel_id, uploader_id, message_id, name, content_type, size, state, created_at, deleted_at, kept_until, thumb_width, thumb_height, scan, scan_due_at, scan_attempts, threat
+`
+
+type FinishAttachmentScanParams struct {
+	State  string
+	Scan   *string
+	Threat *string
+	Next   *time.Time
+	ID     uuid.UUID
+	Lease  *time.Time
+}
+
+// A scan's outcome, while its lease holds: the file's state, the
+// scanner's word, the threat it named, and when it is due again while it
+// stays pending.
+func (q *Queries) FinishAttachmentScan(ctx context.Context, arg FinishAttachmentScanParams) (ChatAttachment, error) {
+	row := q.db.QueryRow(ctx, finishAttachmentScan,
+		arg.State,
+		arg.Scan,
+		arg.Threat,
+		arg.Next,
+		arg.ID,
+		arg.Lease,
+	)
+	var i ChatAttachment
+	err := row.Scan(
+		&i.ID,
+		&i.ChannelID,
+		&i.UploaderID,
+		&i.MessageID,
+		&i.Name,
+		&i.ContentType,
+		&i.Size,
+		&i.State,
+		&i.CreatedAt,
+		&i.DeletedAt,
+		&i.KeptUntil,
+		&i.ThumbWidth,
+		&i.ThumbHeight,
+		&i.Scan,
+		&i.ScanDueAt,
+		&i.ScanAttempts,
+		&i.Threat,
+	)
+	return i, err
 }
 
 const insertAttachment = `-- name: InsertAttachment :exec
@@ -454,18 +593,29 @@ func (q *Queries) MarkAttachmentDeleted(ctx context.Context, arg MarkAttachmentD
 }
 
 const markAttachmentReady = `-- name: MarkAttachmentReady :execrows
-UPDATE chat.attachments SET size = $2, state = $3 WHERE id = $1 AND deleted_at IS NULL
+UPDATE chat.attachments SET size = $1, state = $2, scan = $3::text,
+    scan_due_at = CASE WHEN $3::text = 'pending' THEN $4::timestamptz END
+WHERE id = $5 AND deleted_at IS NULL
 `
 
 type MarkAttachmentReadyParams struct {
-	ID    uuid.UUID
 	Size  int64
 	State string
+	Scan  *string
+	At    time.Time
+	ID    uuid.UUID
 }
 
-// The stored size, and the state the upload goes on with.
+// The stored size, the state the upload goes on with and the scanner's
+// word on it (null without a scanner); a pending scan is due at once.
 func (q *Queries) MarkAttachmentReady(ctx context.Context, arg MarkAttachmentReadyParams) (int64, error) {
-	result, err := q.db.Exec(ctx, markAttachmentReady, arg.ID, arg.Size, arg.State)
+	result, err := q.db.Exec(ctx, markAttachmentReady,
+		arg.Size,
+		arg.State,
+		arg.Scan,
+		arg.At,
+		arg.ID,
+	)
 	if err != nil {
 		return 0, err
 	}

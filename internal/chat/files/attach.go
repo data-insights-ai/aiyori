@@ -108,7 +108,9 @@ func checkIDs(a chat.Access, held int, ids []uuid.UUID) error {
 
 // free checks that att, read for id with err, is an upload of the caller
 // to the channel of a that no message holds, stored to its end: one
-// still being stored or scanned is no file to show yet.
+// still being stored is no file to show yet. One waiting for the malware
+// scanner may go with a message, whose readers see it being checked and
+// download it once it is clean; one the scanner blocked may not.
 func free(a chat.Access, id uuid.UUID, att chat.Attachment, err error) error {
 	if err != nil && !errors.Is(err, chat.ErrNotFound) {
 		return err
@@ -116,8 +118,11 @@ func free(a chat.Access, id uuid.UUID, att chat.Attachment, err error) error {
 	if err != nil || att.DeletedAt != nil || att.Attached() || att.UploaderID != a.Caller.UserID || att.ChannelID != a.Channel.ID {
 		return unavailable(id)
 	}
-	if att.State != chat.AttachmentReady {
-		return fmt.Errorf("%w: attachmentIds: %s is still being stored or scanned", chat.ErrUploadUnavailable, id)
+	switch {
+	case att.State == chat.AttachmentBlocked:
+		return fmt.Errorf("%w: attachmentIds: the malware scanner blocked %s", chat.ErrUploadUnavailable, id)
+	case att.State == chat.AttachmentScanning && att.Scan != chat.ScanPending:
+		return fmt.Errorf("%w: attachmentIds: %s is still being stored", chat.ErrUploadUnavailable, id)
 	}
 	return nil
 }

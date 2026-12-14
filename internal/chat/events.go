@@ -92,6 +92,9 @@ const (
 	// acknowledged a message that asks for it, or took that back.
 	MessageAcknowledged   EventType = "message.acknowledged"
 	MessageUnacknowledged EventType = "message.unacknowledged"
+	// AttachmentScanned: the malware scanner is done with a file (attachmentId);
+	// its uploader alone hears it while no message holds the file.
+	AttachmentScanned EventType = "attachment.scanned"
 )
 
 // PublicChannels is the realtime channel everyone signed in may follow:
@@ -118,6 +121,7 @@ type Event struct {
 	UserID    uuid.UUID
 	// ThreadRootID names the thread of a reply, so a client refetches it.
 	ThreadRootID uuid.UUID
+	AttachmentID uuid.UUID // a file whose state changed (AttachmentScanned)
 	// Seq is the conversation's position the change took (ADR 0032); the
 	// store sets it when it writes a Positioned event, zero for the others.
 	Seq int64
@@ -275,7 +279,7 @@ func (e Event) Payload() ([]byte, error) {
 		out["seq"] = e.Seq
 	}
 	for key, id := range map[string]uuid.UUID{
-		"channelId": e.ChannelID, "messageId": e.MessageID, "userId": e.UserID, "threadRootId": e.ThreadRootID,
+		"channelId": e.ChannelID, "messageId": e.MessageID, "userId": e.UserID, "threadRootId": e.ThreadRootID, "attachmentId": e.AttachmentID,
 	} {
 		if id != (uuid.UUID{}) {
 			out[key] = id.String()
@@ -299,6 +303,7 @@ var Emitted = map[EventType]string{
 	StatisticsChanged: identity.AdminsTopic, GroupLinksChanged: "channel",
 	AnswerUpdated: "channel", MessagesExpired: "channel", MessagesImported: "channel",
 	InteractionAnswered: "channel", InteractionUpdated: "channel", MessageAcknowledged: "channel", MessageUnacknowledged: "channel",
+	AttachmentScanned: "channel",
 }
 
 // inLockOrder is the events as they are written: those that take a

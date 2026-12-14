@@ -4,10 +4,12 @@ package postgres
 
 import (
 	"context"
+	"errors"
 	"time"
 	"uuid"
 
 	"github.com/bds421/rho-kit/core/v2/safecast"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/files"
@@ -36,8 +38,33 @@ func (s *Store) AttachmentForUpdate(ctx context.Context, id uuid.UUID) (chat.Att
 }
 
 // MarkAttachmentReady implements chat.Store.
-func (s *Store) MarkAttachmentReady(ctx context.Context, id uuid.UUID, size int64, state chat.AttachmentState) error {
-	return schema.One(s.q(ctx).MarkAttachmentReady(ctx, gen.MarkAttachmentReadyParams{ID: id, Size: size, State: string(state)}))
+func (s *Store) MarkAttachmentReady(ctx context.Context, id uuid.UUID, size int64, state chat.AttachmentState, scan chat.Scan, at time.Time) error {
+	return schema.One(s.q(ctx).MarkAttachmentReady(ctx, gen.MarkAttachmentReadyParams{
+		ID: id, Size: size, State: string(state), Scan: ptr(string(scan)), At: at,
+	}))
+}
+
+// ClaimAttachmentScan implements files.Store.
+func (s *Store) ClaimAttachmentScan(ctx context.Context, now, until time.Time) (chat.Attachment, bool, error) {
+	a, err := s.q(ctx).ClaimAttachmentScan(ctx, gen.ClaimAttachmentScanParams{Now: &now, Until: &until})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return chat.Attachment{}, false, nil
+	}
+	return schema.Attachment(a), err == nil, err
+}
+
+// FinishAttachmentScan implements files.Store.
+func (s *Store) FinishAttachmentScan(ctx context.Context, f files.ScanFinish) (chat.Attachment, error) {
+	a, err := s.q(ctx).FinishAttachmentScan(ctx, gen.FinishAttachmentScanParams{
+		ID: f.ID, Lease: &f.Lease, State: string(f.State), Scan: ptr(string(f.Scan)), Threat: ptr(f.Threat), Next: f.Next,
+	})
+	return schema.Attachment(a), schema.Err(err)
+}
+
+// AttachmentScanBacklog implements files.Store.
+func (s *Store) AttachmentScanBacklog(ctx context.Context, now time.Time) (int, time.Time, error) {
+	b, err := s.q(ctx).AttachmentScanBacklog(ctx, now)
+	return int(b.Waiting), b.Oldest, err
 }
 
 // SetAttachmentThumbnail implements files.Store.
