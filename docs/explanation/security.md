@@ -463,6 +463,13 @@ Annex A 5.30, 8.8, 8.13, 8.14, 8.25–8.29.
   after checking its diff and publisher.
 - Images start from upstream base images pinned by digest; a release
   builds from its tag alone, without a build cache.
+- Every action a workflow runs is pinned by its commit with its version
+  in a comment (`make actions-lint`, pinact). In CI it also asks GitHub,
+  with the workflow's read-only token, that the commit is the one of that
+  version's tag, so a commit of the action's repository network that no
+  release names cannot pass for an update; Dependabot's exemption from
+  the sign-off (CONTRIBUTING.md) cannot tell. Locally, without
+  `GITHUB_TOKEN`, it checks only the pins and runs offline.
 - The release scans each image's SBOM with Grype
   (`.github/workflows/release-image.yml`); a finding of high or above
   with a fix we can take stops it. A finding no upstream release fixes

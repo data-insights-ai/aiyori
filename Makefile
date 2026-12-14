@@ -198,9 +198,14 @@ web-vulns: $(COREPACK)
 	go run ./internal/checks/cmd/vulns web $(SCAN_EXCEPTIONS) <build/scan/docs.json
 
 .PHONY: actions-lint
-# Offline: the API check (--verify) would need a token for its rate limit.
-actions-lint: ## Every action a workflow runs is pinned by its commit with its version in a comment (pinact), so a moved tag runs nothing new
-	$(TOOL) pinact run --fix=false --no-api
+# With GITHUB_TOKEN (CI's Go lint job) pinact also asks GitHub that each
+# pinned commit is the one of the tag in its comment: a commit of the
+# same repository's network that no release names (an imposter commit)
+# passes the Dependabot exemption of the sign-off check (CONTRIBUTING.md),
+# which cannot tell. Without a token, locally and offline, it checks only
+# that every action is pinned.
+actions-lint: ## Every action a workflow runs is pinned by its commit with its version in a comment, that version's commit where GITHUB_TOKEN is set (pinact)
+	$(TOOL) pinact run --fix=false $(if $(GITHUB_TOKEN),--verify-comment,--no-api)
 
 .PHONY: migrations-lint
 migrations-lint: $(COREPACK) ## Every migration keeps its locks on tables that exist short (Squawk, .squawk.toml)
