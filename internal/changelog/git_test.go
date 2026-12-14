@@ -46,7 +46,8 @@ func TestUnreleasedStartsAtTheNewestReleaseTag(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(commits) != 2 || commits[0].Subject() != "fix: two" || commits[1].Text != "feat(chat): three\n\nWhy." {
+	if len(commits) != 2 || commits[0].Subject() != "fix: two" || commits[0].Author != "Test <test@example.org>" ||
+		commits[1].Text != "feat(chat): three\n\nWhy." {
 		t.Errorf("got %+v", commits)
 	}
 }

@@ -46,6 +46,14 @@ request. `make lint-commits`, which CI runs, fails on a commit that nobody
 in that file signed off. The check is part of this repository
 (`internal/changelog`); no outside service gets access to it.
 
+Dependabot's dependency updates are exempt: a commit whose author is
+`dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>` and
+whose subject is `build(deps): …`, `build(deps-dev): …` or `ci: …`
+(as [`.github/dependabot.yml`](.github/dependabot.yml) writes them) needs
+no sign-off. Anyone can set that author, so the exemption covers no other
+subject, and the diff of every such pull request is reviewed before the
+merge.
+
 ### Contributor License Agreement
 
 This agreement is between you and datAInsights GmbH, which publishes

@@ -18,6 +18,8 @@ var releaseTag = regexp.MustCompile(`^v(\d+)\.(\d+)\.(\d+)$`)
 // Commit is a non-merge commit of the range.
 type Commit struct {
 	Hash string
+	// Author is "Name <email>" as Git records it.
+	Author string
 	// Text is the whole message, subject, body and footers.
 	Text string
 	// Files are the paths the commit changed.
@@ -71,18 +73,18 @@ func (r Repository) Unreleased(ctx context.Context, base string) ([]Commit, erro
 	}
 	// Record and unit separators: neither appears in a commit message or a
 	// path. --name-only lists the files after each commit's format.
-	out, err := r.git(ctx, "log", "--no-merges", "--reverse", "--name-only", "--format=%x1e%H%x1f%B%x1f", rev)
+	out, err := r.git(ctx, "log", "--no-merges", "--reverse", "--name-only", "--format=%x1e%H%x1f%an <%ae>%x1f%B%x1f", rev)
 	if err != nil {
 		return nil, err
 	}
 	var commits []Commit
 	for record := range strings.SplitSeq(out, "\x1e") {
-		parts := strings.SplitN(record, "\x1f", 3)
-		if len(parts) != 3 {
+		parts := strings.SplitN(record, "\x1f", 4)
+		if len(parts) != 4 {
 			continue
 		}
-		c := Commit{Hash: parts[0], Text: strings.TrimSpace(parts[1])}
-		for line := range strings.SplitSeq(parts[2], "\n") {
+		c := Commit{Hash: parts[0], Author: parts[1], Text: strings.TrimSpace(parts[2])}
+		for line := range strings.SplitSeq(parts[3], "\n") {
 			if line != "" {
 				c.Files = append(c.Files, line)
 			}
