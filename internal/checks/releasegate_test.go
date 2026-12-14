@@ -5,9 +5,11 @@ package checks_test
 import (
 	"errors"
 	"io/fs"
+	"net"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -16,7 +18,10 @@ import (
 // whose Makefile stands in for each step of the gate: it writes the
 // target's name to the file CALLS, fails when FAILS holds a file of that
 // name, and writes the coverage profile COVER names; with move-<target>
-// in FAILS it commits, with dirty-<target> it leaves an untracked file.
+// in FAILS it commits, with dirty-<target> it leaves an untracked file;
+// it waits for the writer of the FIFO hold-<target> to close it before
+// it starts and writes to the FIFO signal-<target> when it ends, and
+// writes the name of a target that ended to CALLS.done.
 // Go, Node, Docker and lsof are shims too (GO_VERSION, IMAGE_ID of
 // aiyori-postgres:dev or none, HELD a port that PID 4242 listens on);
 // e2e's ports are 1 to 3, where nothing listens.
@@ -51,9 +56,11 @@ func newReleaseGate(t *testing.T) *releaseGate {
 	r.write(r.work, ".gitignore", "build/\ndeploy/compose/.state/\n")
 	r.write(r.work, "Makefile", "api-breaking:\n\t@true\n"+
 		"check-generated lint test fuzz test-integration test-e2e test-services-down dev-up changelog:\n"+
+		"\t@if [ -e \"$$FAILS/hold-$@\" ]; then cat \"$$FAILS/hold-$@\" >/dev/null; fi\n"+
 		"\t@echo $@ >>\"$$CALLS\"\n\t@test ! -e \"$$FAILS/$@\"\n\t@if [ -n \"$(COVER)\" ]; then echo 'mode: set' >\"$(COVER)\"; fi\n"+
 		"\t@if [ -e \"$$FAILS/move-$@\" ]; then git commit -q --allow-empty -s -m 'fix: meanwhile'; fi\n"+
-		"\t@if [ -e \"$$FAILS/dirty-$@\" ]; then touch stray; fi\n")
+		"\t@if [ -e \"$$FAILS/dirty-$@\" ]; then touch stray; fi\n"+
+		"\t@if [ -e \"$$FAILS/signal-$@\" ]; then echo >\"$$FAILS/signal-$@\"; fi\n\t@echo $@ >>\"$$CALLS.done\"\n")
 	r.write(r.work, "deploy/upgrade.env", "FROM=v1.0.0\nSTOP=\n")
 	r.write(r.work, "deploy/compose/compose", "#!/bin/sh\n")
 	if err := os.Chmod(filepath.Join(r.work, "deploy/compose/compose"), 0o700); err != nil {
@@ -70,8 +77,10 @@ func newReleaseGate(t *testing.T) *releaseGate {
 // ran, sorted.
 func (g *releaseGate) notes(env ...string) (calls []string, out string, err error) {
 	g.t.Helper()
-	if err := os.Remove(g.calls); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		g.t.Fatal(err)
+	for _, file := range []string{g.calls, g.calls + ".done"} {
+		if err := os.Remove(file); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			g.t.Fatal(err)
+		}
 	}
 	saved := g.env
 	g.env = append(append(slices.Clone(saved), g.path, "CALLS="+g.calls, "FAILS="+g.fails,
@@ -299,5 +308,61 @@ func TestTheGateRerunsASuiteWhoseCoverageIsGone(t *testing.T) {
 	calls, out, err = g.notes()
 	if want := sortedSteps(append(slices.Clone(alwaysRun), "test")...); err != nil || !slices.Equal(calls, want) {
 		t.Errorf("rerun: %v, ran %v, want %v:\n%s", err, calls, want, out)
+	}
+}
+
+// When the integration tests' pass cannot be kept (here: no image), the
+// gate still waits for the e2e suite to end, which would otherwise keep
+// its ports and fail the rerun the same way. The e2e stand-in starts only
+// after the integration stand-in ended.
+func TestTheGateWaitsForE2EWhenIntegrationsPassFails(t *testing.T) {
+	g := newReleaseGate(t)
+	hold, signal := filepath.Join(g.fails, "hold-test-e2e"), filepath.Join(g.fails, "signal-test-integration")
+	g.run(g.fails, "mkfifo", hold, signal)
+	type result struct {
+		out string
+		err error
+	}
+	ended := make(chan result, 1)
+	go func() {
+		_, out, err := g.notes("IMAGE_ID=none")
+		ended <- result{out, err}
+	}()
+	if _, err := os.ReadFile(signal); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(hold, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got := <-ended
+	if got.err == nil || !strings.Contains(got.out, "no aiyori-postgres:dev image") {
+		t.Fatalf("want refused for the missing image, got %v:\n%s", got.err, got.out)
+	}
+	raw, err := os.ReadFile(g.calls + ".done")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(strings.Fields(string(raw)), "test-e2e") {
+		t.Errorf("the gate ended before e2e did; ended: %s", raw)
+	}
+}
+
+// A port that takes connections while lsof names no process (another
+// user's, or lsof missing) still stops e2e; Vite listens on ::1 alone.
+func TestTheGateFindsAnE2EPortLsofCannotName(t *testing.T) {
+	var config net.ListenConfig
+	listener, err := config.Listen(t.Context(), "tcp6", "[::1]:0")
+	if err != nil {
+		listener, err = config.Listen(t.Context(), "tcp", "localhost:0")
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = listener.Close() })
+	port := strconv.Itoa(listener.Addr().(*net.TCPAddr).Port)
+	g := newReleaseGate(t)
+	calls, out, err := g.notes("E2E_PWA_PORT=" + port)
+	if err == nil || !strings.Contains(out, "e2e needs port "+port+", which a process lsof cannot name holds") || slices.Contains(calls, "test-e2e") {
+		t.Errorf("a port lsof cannot name: %v, ran %v:\n%s", err, calls, out)
 	}
 }

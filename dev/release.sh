@@ -148,7 +148,7 @@ notes() {
 	if [ -n "${FRESH:-}" ]; then
 		rm -f "$passes"
 	elif [ -f "$passes" ]; then
-		awk -v k="$key" 'index($3, k) == 1' "$passes" >"$passes.new" && mv "$passes.new" "$passes"
+		awk -v k="$key" '$3 == k || index($3, k ":") == 1' "$passes" >"$passes.new" && mv "$passes.new" "$passes"
 	fi
 	for step in $reusable; do
 		if at=$(passed "$step"); then reused="$reused${reused:+, }$step at $at"; fi
@@ -175,20 +175,20 @@ notes() {
 			failed="e2e (a port it serves on is held)"
 		fi
 	fi
+	# Both suites are waited for before anything can stop the script, so
+	# none is left running with its ports; a pass that cannot be kept is a
+	# failure like any other.
+	local integrated=1 tested=1
+	if [ -n "$integration" ]; then wait "$integration" && integrated=0; fi
+	if [ -n "$e2e" ]; then wait "$e2e" && tested=0; fi
 	if [ -n "$integration" ]; then
-		local integrated=0
-		wait "$integration" || integrated=$?
 		make --no-print-directory test-services-down >/dev/null 2>&1 || true
-		if [ "$integrated" = 0 ]; then pass integration; else failed="${failed:+$failed, }integration ($logs/integration.log)"; fi
+		if [ "$integrated" = 0 ] && pass integration; then :; else failed="${failed:+$failed, }integration ($logs/integration.log)"; fi
 	fi
 	if [ -n "$e2e" ]; then
-		if wait "$e2e"; then
-			pass e2e
-		else
-			failed="${failed:+$failed, }e2e ($logs/e2e.log, build/e2e/junit.xml)"
-			if grep -Eq 'already (in )?used|already in use' "$logs/e2e.log"; then
-				e2e_ports_free && echo "release: e2e's web server found a port in use that is free again" >&2 || true
-			fi
+		if [ "$tested" = 0 ] && pass e2e; then :; else failed="${failed:+$failed, }e2e ($logs/e2e.log, build/e2e/junit.xml)"; fi
+		if [ "$tested" != 0 ] && grep -Eq 'already (in )?used|already in use' "$logs/e2e.log"; then
+			e2e_ports_free && echo "release: e2e's web server found a port in use that is free again" >&2 || true
 		fi
 	fi
 	[ -z "$failed" ] || { echo "release: failed: $failed; make release-notes again on this commit runs only what has not passed" >&2; exit 1; }
@@ -279,7 +279,7 @@ e2e_ports_free() {
 				named=1 free=1
 			done
 		fi
-		if [ -z "$named" ] && (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null; then
+		if [ -z "$named" ] && (exec 3<>"/dev/tcp/localhost/$port") 2>/dev/null; then
 			echo "release: e2e needs port $port, which a process lsof cannot name holds" >&2
 			free=1
 		fi
