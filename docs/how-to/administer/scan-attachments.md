@@ -62,7 +62,8 @@ update them.
 Gateways from antivirus vendors speak ICAP too and name their service
 path in their manual, such as `icaps://scanner.example.com/avscan`. Use
 `icaps://` with a certificate a public authority signed when the gateway
-is outside your network. ICAP has no standard login, so restrict the
+is outside your network. Aiyori sends each file with its name and type,
+which some scanners judge by; a gateway outside your network learns both. ICAP has no standard login, so restrict the
 gateway to your Aiyori host's address.
 
 ## Sizing
@@ -77,6 +78,11 @@ small scanner.
 ## What is never scanned
 
 - End-to-end encrypted files: the server holds only ciphertext.
-- Files a Mattermost import or an assistant stores.
+- Files a Mattermost import stores.
+- Files stored before scanning was turned on, while it was off, or
+  while an earlier release ran after a rollback: no file is scanned
+  again later.
+
+Files an assistant adds to its answers are scanned like uploads.
 
 Monitoring: [Operations, Malware scanner failing](../../../deploy/OPERATIONS.md#malware-scanner-failing).

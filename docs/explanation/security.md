@@ -456,6 +456,9 @@ Annex A 5.28, 5.33, 5.34, 8.10. Details:
   being answered too (`internal/app/idempotency`).
 - A legal hold keeps what it covers despite retention and deletion;
   exports are signed (Ed25519) ([ADR 0023](../adr/0023-legal-hold-and-ediscovery.md)).
+  A file the malware scanner blocked is evidence too: the export keeps
+  it under `quarantine/` with a `.quarantined` suffix, marked in the
+  signed manifest, and names every file's scan state and threat.
 
 ## Operations
 
@@ -556,10 +559,12 @@ visitor's address is recorded. Details:
 ## Known gaps
 
 - Aiyori brings no malware scanner; without one an admin set up, uploads
-  are not checked. Files an import or an assistant stores (work role,
-  no storage key) and end-to-end encrypted files are never scanned. ICAP
-  has no standard authentication, so the scanner is reached by network
-  rules and TLS only.
+  are not checked. End-to-end encrypted files and files a Mattermost
+  import stores are never scanned; nor are files stored before scanning
+  was turned on, while it was off, or while an earlier release ran
+  after a rollback: no file is scanned again later. The scanner gets
+  each file with its name. ICAP has no standard authentication, so the
+  scanner is reached by network rules and TLS only.
 - The sandbox servers (OpenSandbox) speak plain HTTP on their own
   internal network, which no person and no sandbox reaches.
 - The audit chain proves that no entry in the middle was changed or
