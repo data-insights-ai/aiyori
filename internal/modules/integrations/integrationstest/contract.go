@@ -109,7 +109,8 @@ func kept(t *testing.T, s integrations.Store) {
 	if list, _ := s.Commands(ctx); !slices.Equal(ids(list), []uuid.UUID{build.ID, deploy.ID}) {
 		t.Errorf("the commands, by name: %+v", list)
 	}
-	if got, err := s.CommandByName(ctx, "deploy"); err != nil || got.ID != deploy.ID || got.Visibility != module.SlashPublic || got.ArgumentHint != "<env>" || string(got.Bearer) != "first" {
+	if got, err := s.CommandByName(ctx, "deploy"); err != nil || got.ID != deploy.ID ||
+		got.Visibility != module.SlashPublic || got.ArgumentHint != "<env>" || string(got.Bearer) != "first" {
 		t.Errorf("deploy: %+v, %v", got, err)
 	}
 	if _, err := s.CommandByName(ctx, "nothing"); !errors.Is(err, integrations.ErrNotFound) {

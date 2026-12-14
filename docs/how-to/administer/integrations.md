@@ -22,7 +22,8 @@ A service that accepts a request only with `Authorization: Bearer <key>`
 gets its key in **Bearer token (optional)**, here and when you open the
 command, the channel's outgoing webhook or its incoming one's action URL.
 Aiyori sends it beside the signature and never shows it again; a new URL
-needs it again, or **Remove the bearer token**.
+needs it again, or **Remove the bearer token**. The token of a webhook
+an admin set up is changed only by an admin, as its secret is.
 
 ## Add a webhook to a channel
 

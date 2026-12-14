@@ -156,15 +156,23 @@ export function TargetFields({
   value: Target;
   onChange: (value: Target) => void;
   /** The webhook as stored, when it is changed rather than created. */
-  saved?: { url: string; bearerTokenSet: boolean };
+  saved?: {
+    url: string;
+    bearerTokenSet: boolean;
+    /** Only an admin changes its token. */ locked?: boolean;
+  };
 }) {
   const { t } = useTranslation();
   const outgoing = kind === 'outgoing';
-  const bearer = (outgoing || value.url.trim() !== '') && (
+  const urlChanged = value.url.trim() !== (saved?.url ?? '');
+  // A webhook an admin set up keeps its token from owners, unless a new
+  // URL of theirs makes it theirs.
+  const editable = !saved?.locked || urlChanged;
+  const bearer = (outgoing || value.url.trim() !== '') && editable && (
     <BearerTokenField
       id={id}
       set={saved?.bearerTokenSet ?? false}
-      urlChanged={value.url.trim() !== (saved?.url ?? '')}
+      urlChanged={urlChanged}
       value={value.bearer}
       onChange={(edit) => {
         onChange({ ...value, bearer: edit });
