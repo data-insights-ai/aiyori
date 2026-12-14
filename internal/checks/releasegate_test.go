@@ -15,8 +15,11 @@ import (
 // releaseGate runs dev/release.sh notes v1.1.0 on main of a releaseRepo
 // whose Makefile stands in for each step of the gate: it writes the
 // target's name to the file CALLS, fails when FAILS holds a file of that
-// name, and writes the coverage profile COVER names. Go, Node and lsof
-// are shims too (GO_VERSION, HELD a port that PID 4242 listens on).
+// name, and writes the coverage profile COVER names; with move-<target>
+// in FAILS it commits, with dirty-<target> it leaves an untracked file.
+// Go, Node, Docker and lsof are shims too (GO_VERSION, IMAGE_ID of
+// aiyori-postgres:dev or none, HELD a port that PID 4242 listens on);
+// e2e's ports are 1 to 3, where nothing listens.
 type releaseGate struct {
 	*releaseRepo
 	fails, calls string
@@ -31,9 +34,10 @@ func newReleaseGate(t *testing.T) *releaseGate {
 	r := newReleaseRepo(t)
 	bin, dir := t.TempDir(), t.TempDir()
 	for name, script := range map[string]string{
-		"go":   "#!/bin/sh\ncase \"$1\" in env) echo \"${GO_VERSION:-go1.0}\" ;; tool) echo 'total: (statements) 50.0%' ;; esac\n",
-		"node": "#!/bin/sh\necho v1.0.0\n",
-		"lsof": "#!/bin/sh\ncase \"$* \" in *\"TCP:$HELD \"*) [ -n \"$HELD\" ] && echo 4242 ;; *) exit 1 ;; esac\n",
+		"go":     "#!/bin/sh\ncase \"$1\" in env) echo \"${GO_VERSION:-go1.0}\" ;; tool) echo 'total: (statements) 50.0%' ;; esac\n",
+		"node":   "#!/bin/sh\necho v1.0.0\n",
+		"docker": "#!/bin/sh\ncase \"$IMAGE_ID\" in none) exit 1 ;; \"\") echo sha256:1 ;; *) echo \"$IMAGE_ID\" ;; esac\n",
+		"lsof":   "#!/bin/sh\ncase \"$* \" in *\"TCP:$HELD \"*) [ -n \"$HELD\" ] && echo 4242 ;; *) exit 1 ;; esac\n",
 	} {
 		if err := os.WriteFile(filepath.Join(bin, name), []byte(script), 0o700); err != nil {
 			t.Fatal(err)
@@ -47,7 +51,9 @@ func newReleaseGate(t *testing.T) *releaseGate {
 	r.write(r.work, ".gitignore", "build/\ndeploy/compose/.state/\n")
 	r.write(r.work, "Makefile", "api-breaking:\n\t@true\n"+
 		"check-generated lint test fuzz test-integration test-e2e test-services-down dev-up changelog:\n"+
-		"\t@echo $@ >>\"$$CALLS\"\n\t@test ! -e \"$$FAILS/$@\"\n\t@if [ -n \"$(COVER)\" ]; then echo 'mode: set' >\"$(COVER)\"; fi\n")
+		"\t@echo $@ >>\"$$CALLS\"\n\t@test ! -e \"$$FAILS/$@\"\n\t@if [ -n \"$(COVER)\" ]; then echo 'mode: set' >\"$(COVER)\"; fi\n"+
+		"\t@if [ -e \"$$FAILS/move-$@\" ]; then git commit -q --allow-empty -s -m 'fix: meanwhile'; fi\n"+
+		"\t@if [ -e \"$$FAILS/dirty-$@\" ]; then touch stray; fi\n")
 	r.write(r.work, "deploy/upgrade.env", "FROM=v1.0.0\nSTOP=\n")
 	r.write(r.work, "deploy/compose/compose", "#!/bin/sh\n")
 	if err := os.Chmod(filepath.Join(r.work, "deploy/compose/compose"), 0o700); err != nil {
@@ -68,7 +74,8 @@ func (g *releaseGate) notes(env ...string) (calls []string, out string, err erro
 		g.t.Fatal(err)
 	}
 	saved := g.env
-	g.env = append(append(slices.Clone(saved), g.path, "CALLS="+g.calls, "FAILS="+g.fails), env...)
+	g.env = append(append(slices.Clone(saved), g.path, "CALLS="+g.calls, "FAILS="+g.fails,
+		"E2E_PORT=1", "E2E_PWA_PORT=2", "E2E_POLICY_PORT=3"), env...)
 	out, err = g.try(g.work, "bash", g.script, "notes", "v1.1.0")
 	g.env = saved
 	raw, readErr := os.ReadFile(g.calls)
@@ -216,13 +223,81 @@ func TestTheGateRunsEverythingForAnotherCommit(t *testing.T) {
 // alone.
 func TestTheGateNamesWhatHoldsAnE2EPort(t *testing.T) {
 	g := newReleaseGate(t)
-	calls, out, err := g.notes("HELD=5176")
-	if err == nil || g.gated() != "" || !strings.Contains(out, "e2e needs port 5176, which PID 4242 holds") ||
+	calls, out, err := g.notes("HELD=2")
+	if err == nil || g.gated() != "" || !strings.Contains(out, "e2e needs port 2, which PID 4242 holds") ||
 		slices.Contains(calls, "test-e2e") || !slices.Contains(calls, "test-integration") {
 		t.Fatalf("a held port: %v, gated %q, ran %v:\n%s", err, g.gated(), calls, out)
 	}
 	calls, out, err = g.notes()
 	if want := sortedSteps(append(slices.Clone(alwaysRun), "test-e2e")...); err != nil || !slices.Equal(calls, want) {
+		t.Errorf("rerun: %v, ran %v, want %v:\n%s", err, calls, want, out)
+	}
+}
+
+// passes are the gate's recorded passes, one "step time key" per line.
+func (g *releaseGate) passes() string {
+	raw, err := os.ReadFile(filepath.Join(g.work, "build/release/passes"))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		g.t.Fatal(err)
+	}
+	return string(raw)
+}
+
+// When HEAD moves or the working tree changes while the gate runs, the
+// step that ends after it keeps no pass and no commit is gated, neither
+// the old nor the new one.
+func TestTheGateKeepsNothingWhenHeadMovesDuringIt(t *testing.T) {
+	for change, step := range map[string]string{
+		"move-fuzz":      "fuzz",
+		"dirty-test-e2e": "e2e",
+		"move-dev-up":    "",
+	} {
+		t.Run(change, func(t *testing.T) {
+			g := newReleaseGate(t)
+			g.fail(change, true)
+			calls, out, err := g.notes()
+			if err == nil || g.gated() != "" || !strings.Contains(out, "changed during the gate") {
+				t.Fatalf("%s: %v, gated %q, ran %v:\n%s", change, err, g.gated(), calls, out)
+			}
+			if passes := g.passes(); step != "" && strings.Contains(passes, step+" ") {
+				t.Errorf("%s kept a pass:\n%s", step, passes)
+			}
+		})
+	}
+}
+
+// The integration tests' pass holds the ID of the aiyori-postgres:dev
+// image they ran on: another image runs them again, and without the
+// image no pass is kept.
+func TestTheGateRerunsIntegrationOnAnotherImage(t *testing.T) {
+	g := newReleaseGate(t)
+	calls, out, err := g.notes()
+	if err != nil {
+		t.Fatalf("first run: %v, ran %v:\n%s", err, calls, out)
+	}
+	calls, out, err = g.notes("IMAGE_ID=sha256:2")
+	if want := sortedSteps(append(slices.Clone(alwaysRun), "test-integration", "test-services-down")...); err != nil || !slices.Equal(calls, want) {
+		t.Fatalf("another image: %v, ran %v, want %v:\n%s", err, calls, want, out)
+	}
+	calls, out, err = g.notes("IMAGE_ID=none")
+	if err == nil || !slices.Contains(calls, "test-integration") || !strings.Contains(out, "no aiyori-postgres:dev image") {
+		t.Errorf("no image: %v, ran %v:\n%s", err, calls, out)
+	}
+}
+
+// A pass whose coverage profile is gone counts for nothing: the coverage
+// report needs it, so the suite runs again.
+func TestTheGateRerunsASuiteWhoseCoverageIsGone(t *testing.T) {
+	g := newReleaseGate(t)
+	calls, out, err := g.notes()
+	if err != nil {
+		t.Fatalf("first run: %v, ran %v:\n%s", err, calls, out)
+	}
+	if err := os.Remove(filepath.Join(g.work, "build/release/coverage-unit.out")); err != nil {
+		t.Fatal(err)
+	}
+	calls, out, err = g.notes()
+	if want := sortedSteps(append(slices.Clone(alwaysRun), "test")...); err != nil || !slices.Equal(calls, want) {
 		t.Errorf("rerun: %v, ran %v, want %v:\n%s", err, calls, want, out)
 	}
 }
