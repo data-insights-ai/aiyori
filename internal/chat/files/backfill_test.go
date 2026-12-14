@@ -155,7 +155,7 @@ func TestAStoredFileWaitsOutAScannerThatIsDown(t *testing.T) {
 
 // The admins' open pages hear that the count of stored files still to
 // check changed at most every 10 seconds, by the clock, and once none is
-// left; nobody else hears it.
+// left, also when the pace ended the round before; nobody else hears it.
 func TestTheAdminsSeeTheProgressLive(t *testing.T) {
 	h := newHarness(t)
 	ada, _ := h.Member()
@@ -193,8 +193,16 @@ func TestTheAdminsSeeTheProgressLive(t *testing.T) {
 	if got := progress(); len(got) != 1 {
 		t.Errorf("10 seconds later %+v", got)
 	}
+	round(1) // the last file; the pace stops the round before it finds none
+	if got := progress(); len(got) != 0 {
+		t.Errorf("the last file within 10 seconds %+v", got)
+	}
 	round(-1)
 	if got := progress(); len(got) != 1 {
 		t.Errorf("once none is left %+v", got)
+	}
+	round(-1)
+	if got := progress(); len(got) != 0 {
+		t.Errorf("an idle round %+v", got)
 	}
 }

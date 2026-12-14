@@ -562,8 +562,9 @@ visitor's address is recorded. Details:
   are not checked. End-to-end encrypted files are never scanned. Files
   stored before scanning was on, while it was off, by an import or while
   an earlier release ran after a rollback are checked afterwards, at the
-  admin's pace, and stay available until then. The scanner gets each
-  file with its name. ICAP has no standard authentication, so the
+  admin's pace, and stay available until then. A 204 from the scanner is trusted as clean: the
+  scanner's own size limits must cover Aiyori's largest file checked, or
+  larger files pass unscanned. The scanner gets each file with its name. ICAP has no standard authentication, so the
   scanner is reached by network rules and TLS only.
 - The sandbox servers (OpenSandbox) speak plain HTTP on their own
   internal network, which no person and no sandbox reaches.

@@ -109,7 +109,9 @@ func (s *Service) drainBackfill(ctx context.Context) (int, error) {
 	if len(blocked) > 0 {
 		err = errors.Join(err, s.tellAdmins(ctx, blocked))
 	}
-	if n > 0 && (exhausted || s.scans.progress.due(s.k.Now())) {
+	// Once none is left the admins hear it even when the pace stopped the
+	// round before; changed keeps an idle round from telling them again.
+	if (n > 0 && s.scans.progress.due(s.k.Now())) || exhausted {
 		err = errors.Join(err, s.showProgress(ctx))
 	}
 	return n, err
