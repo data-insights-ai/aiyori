@@ -205,10 +205,13 @@ undoes them, from the item itself.
 - **A writing `connector` step is a standing yes** for one tool and
   the targets written in the step, the same as a level-3 trust rule
   marked "also unattended" (ADR 0031), listed with the person's rules
-  and revoked with the workflow. Like every trust rule it is given in a
-  browser session: enabled with an API key, such a step asks its owner
-  on each run until they confirmed the version once in the browser.
-  Nothing else in a workflow needs a session.
+  and revoked with the workflow. It is given in a browser session:
+  enabled with an API key, such a step asks its owner on each run
+  until they confirmed the version once in the browser. Decided for
+  this reason: what spends money or acts permanently without asking
+  needs one real sign-in, and a leaked key must not grant itself a
+  standing pass (ADR 0009, ADR 0031). Nothing else in a workflow needs
+  a session.
 - **Assistant steps keep ADR 0031 as it is.** The assistant may be
   asked by the owner in that place and the channel's assistants are not
   off. Nobody waits on the run: it replies, reads, searches and writes
@@ -387,7 +390,10 @@ Workflows**, the admins' overview.
   assistant, set the trigger's three values there, and see the same
   run history and cost as for their own workflows; its steps are not
   editable (ADR 0038). A
-  built-in definition ships in the binary and counts against no limit.
+  built-in definition ships in the binary and does not count toward the
+  workflows per channel. Its runs count toward the runs per hour, and
+  its assistant steps toward the channel's shared hourly cap and the
+  channel side's billing, as any workflow's do.
   There is no interim mechanism: upkeep ships with the `quiet` trigger.
 - A vote is a `poll` step, a named person's yes an `ask` step. Both are
   chat's interactions; the engine counts nothing itself.
