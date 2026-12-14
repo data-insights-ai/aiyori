@@ -1,0 +1,72 @@
+=== aiyori, en
+From: Aiyori
+Subject: A connected tool was given more access in Aiyori
+
+"Claude", connected over MCP to one of your service accounts at chat.example, was given more scopes, or your own message to it now counts as your yes to read for you.
+
+If you did not grant this, revoke it in your settings under API keys and tell an admin.
+
+-- 
+You get this mail because it concerns your account at Aiyori.
+Aiyori · chat.example
+
+=== aiyori, de
+From: Aiyori
+Subject: Ein verbundenes Werkzeug hat bei Aiyori mehr Zugriff erhalten
+
+"Claude", unter chat.example über MCP mit einem Ihrer Dienstkonten verbunden, hat mehr Bereiche erhalten, oder Ihre eigene Nachricht an es gilt nun als Ihre Zustimmung, für Sie zu lesen.
+
+Wenn Sie das nicht gewährt haben, widerrufen Sie es in Ihren Einstellungen unter API-Schlüssel und informieren Sie einen Admin.
+
+-- 
+Sie erhalten diese E-Mail, weil sie Ihr Konto bei Aiyori betrifft.
+Aiyori · chat.example
+
+=== aiyori, es
+From: Aiyori
+Subject: Una herramienta conectada ha recibido más acceso en Aiyori
+
+"Claude", conectada por MCP a una de sus cuentas de servicio en chat.example, ha recibido más permisos, o su propio mensaje a ella cuenta ahora como su consentimiento para leer en su nombre.
+
+Si no lo ha concedido usted, revóquela en su configuración, en Claves de API, e informe a un administrador.
+
+-- 
+Recibe este correo porque se refiere a su cuenta en Aiyori.
+Aiyori · chat.example
+
+=== workspace, en
+From: Data Insights
+Subject: A connected tool was given more access in Data Insights
+
+"Claude", connected over MCP to one of your service accounts at chat.example, was given more scopes, or your own message to it now counts as your yes to read for you.
+
+If you did not grant this, revoke it in your settings under API keys and tell an admin.
+
+-- 
+You get this mail because it concerns your account at Data Insights.
+Data Insights · chat.example
+
+=== workspace, de
+From: Data Insights
+Subject: Ein verbundenes Werkzeug hat bei Data Insights mehr Zugriff erhalten
+
+"Claude", unter chat.example über MCP mit einem Ihrer Dienstkonten verbunden, hat mehr Bereiche erhalten, oder Ihre eigene Nachricht an es gilt nun als Ihre Zustimmung, für Sie zu lesen.
+
+Wenn Sie das nicht gewährt haben, widerrufen Sie es in Ihren Einstellungen unter API-Schlüssel und informieren Sie einen Admin.
+
+-- 
+Sie erhalten diese E-Mail, weil sie Ihr Konto bei Data Insights betrifft.
+Data Insights · chat.example
+
+=== workspace, es
+From: Data Insights
+Subject: Una herramienta conectada ha recibido más acceso en Data Insights
+
+"Claude", conectada por MCP a una de sus cuentas de servicio en chat.example, ha recibido más permisos, o su propio mensaje a ella cuenta ahora como su consentimiento para leer en su nombre.
+
+Si no lo ha concedido usted, revóquela en su configuración, en Claves de API, e informe a un administrador.
+
+-- 
+Recibe este correo porque se refiere a su cuenta en Data Insights.
+Data Insights · chat.example
+

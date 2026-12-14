@@ -13,11 +13,13 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"strings"
 	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/delivery"
+	"github.com/data-insights-ai/aiyori/internal/modules/delivery/internal/letter"
 )
 
 // MaxAttempts is how often a notice is tried before it is given up and
@@ -51,7 +53,7 @@ func NewService(core *delivery.Service, notices Notices) *Service {
 func (s *Service) Invitation(ctx context.Context, by uuid.UUID, to, link string, until time.Time) error {
 	language, err := s.Directory.Language(ctx, by)
 	if err == nil {
-		err = s.mail(ctx, to, language, "invitation", link, until.UTC().Format("2006-01-02 15:04"))
+		err = s.linkMail(ctx, to, language, "invitation", link, until)
 	}
 	if err != nil {
 		s.Logger.WarnContext(ctx, "invitation mail failed", slog.String("by", by.String()), slog.Any("error", err))
@@ -64,7 +66,7 @@ func (s *Service) Invitation(ctx context.Context, by uuid.UUID, to, link string,
 func (s *Service) Recovery(ctx context.Context, userID uuid.UUID, link string, until time.Time) error {
 	c, err := s.Directory.Contact(ctx, userID)
 	if err == nil {
-		err = s.mail(ctx, c.Email, c.Language, "recovery", link, until.UTC().Format("2006-01-02 15:04"))
+		err = s.linkMail(ctx, c.Email, c.Language, "recovery", link, until)
 	}
 	if err != nil {
 		s.Logger.WarnContext(ctx, "recovery mail failed", slog.String("user", userID.String()), slog.Any("error", err))
@@ -115,22 +117,69 @@ func (s *Service) mailNotice(ctx context.Context, n identity.Notice) error {
 	return s.mail(ctx, c.Email, c.Language, string(n.Kind), args...)
 }
 
-// mail sends the text key (key.subject, key.body) to to; the body's
-// placeholders are the server's host, then args.
+// mail sends the notice key to to, in the workspace's name: its body's
+// placeholders are the workspace's name and the server's host, then args.
 func (s *Service) mail(ctx context.Context, to, language, key string, args ...any) error {
-	return send(ctx, s.Mail, s.Host(), to, language, key, args...)
+	brand, err := s.Directory.Brand(ctx)
+	if err != nil {
+		return err
+	}
+	return s.Mail.Send(ctx, Notice(brand, s.Host(), language, key, args...).Mail(to))
 }
 
-func send(ctx context.Context, mail delivery.Mailer, host, to, language, key string, args ...any) error {
-	return mail.Send(ctx, delivery.Mail{
-		To: to, Subject: texts.Say(language, key+".subject"), Text: texts.Say(language, key+".body", append([]any{host}, args...)...),
-	})
+// linkMail sends the link mail key (an invitation or a recovery) to to.
+func (s *Service) linkMail(ctx context.Context, to, language, key, link string, until time.Time) error {
+	brand, err := s.Directory.Brand(ctx)
+	if err != nil {
+		return err
+	}
+	return s.Mail.Send(ctx, Link(brand, s.Host(), language, key, link, until).Mail(to))
+}
+
+// Notice is the letter of a notice: its body's paragraphs, and why the
+// person gets it.
+func Notice(brand delivery.Brand, host, language, key string, args ...any) letter.Letter {
+	all := append([]any{letter.Name(brand.Name), host}, args...)
+	return letter.Letter{
+		Language: language, Brand: brand, Host: host,
+		Subject: texts.Say(language, key+".subject", all...),
+		Intro:   strings.Split(texts.Say(language, key+".body", all...), "\n\n"),
+		Footer:  []string{texts.Say(language, why(key), all...)},
+	}
+}
+
+// Link is the letter of an invitation's or a recovery's link, valid until
+// until: the link is its one action.
+func Link(brand delivery.Brand, host, language, key, link string, until time.Time) letter.Letter {
+	all := []any{letter.Name(brand.Name), host, until.UTC().Format("2006-01-02 15:04")}
+	return letter.Letter{
+		Language: language, Brand: brand, Host: host,
+		Subject: texts.Say(language, key+".subject", all...),
+		Intro:   []string{texts.Say(language, key+".intro", all...)},
+		Action:  &letter.Action{Lead: texts.Say(language, key+".lead", all...), Label: texts.Say(language, key+".action", all...), URL: link},
+		Outro:   []string{texts.Say(language, key+".outro", all...)},
+		Footer:  []string{texts.Say(language, why(key), all...)},
+	}
+}
+
+// why is the text that says why a mail of key came: an invitation's and a
+// recovery's their own, an admin's notice that they are one, the rest
+// that it is about their account.
+func why(key string) string {
+	switch identity.NoticeKind(key) {
+	case "invitation", "recovery":
+		return key + ".why"
+	case identity.NoticeSignOnRefused, identity.NoticeOAuthClientRegistered, identity.NoticeOAuthClientChanged:
+		return "admin.why"
+	}
+	return "account.why"
 }
 
 // FirstAdmin mails the first admin's invitation for the operator's
 // command (aiyori invite -once -mail), so the link reaches only the
 // address and no log, pod status or terminal (ADR 0034). Nobody has a
-// language yet: it is in English, a fresh workspace's default.
+// language yet and the workspace no name: it is in English, a fresh
+// workspace's default, under Aiyori's.
 func FirstAdmin(ctx context.Context, mail delivery.Mailer, host, to, link string, until time.Time) error {
-	return send(ctx, mail, host, to, "en", "invitation", link, until.UTC().Format("2006-01-02 15:04"))
+	return mail.Send(ctx, Link(delivery.Brand{}, host, "en", "invitation", link, until).Mail(to))
 }

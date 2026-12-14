@@ -14,7 +14,8 @@ import type { ReactNode } from 'react';
 import { createQueryClient } from '../../app/queryClient';
 import { http } from '../../mocks/http';
 import { problem } from '../../mocks/problem';
-import { mockAccounts, mockManage, resetIdentityMock } from './mocks/identity';
+import { mockAccounts, mockManage, mockMe, resetIdentityMock } from './mocks/identity';
+import { resetInvitationMock } from './mocks/invitations';
 import { mockRealtime } from '../../mocks/realtime';
 import { SignedInTopics } from '../../realtime/useTopic';
 import type { components } from '../../api/schema.gen';
@@ -232,9 +233,11 @@ test('an admin invites several people at once, by mail, with a reason for each r
   expect(await form.findAllByText('Invitation created')).toHaveLength(3);
   expect(form.getAllByText('not invited')).toHaveLength(2);
   // Each link went by mail, Bob's as a recovery of his account: none here.
-  expect(form.getAllByText('Sent by mail to this address. You do not see this link.')).toHaveLength(
-    3,
-  );
+  expect(
+    form.getAllByText(
+      'Goes by mail to this address. You do not see this link; Pending invitations shows whether the mail arrived.',
+    ),
+  ).toHaveLength(3);
   expect(form.queryByRole('button', { name: 'Copy' })).not.toBeInTheDocument();
   await userEvent.click(form.getByRole('button', { name: 'Done' }));
   await waitFor(() => {
@@ -594,7 +597,9 @@ test('under SSO only the people page invites guests and sends members recovery i
   await userEvent.click(form.getByRole('button', { name: 'Send 3 recovery invitations' }));
   expect(await form.findAllByText('Invitation created')).toHaveLength(1);
   expect(
-    form.getByText('Sent by mail to this address. You do not see this link.'),
+    form.getByText(
+      'Goes by mail to this address. You do not see this link; Pending invitations shows whether the mail arrived.',
+    ),
   ).toBeInTheDocument();
   expect(form.getByText(/Only the operator recovers this account/)).toBeInTheDocument();
   expect(
@@ -621,4 +626,24 @@ test('removing a provider says beforehand how many links go and who is left with
   await waitFor(() => {
     expect(screen.queryByText('Example SSO')).not.toBeInTheDocument();
   });
+});
+
+test('an admin sees an invitation whose mail was not delivered and sends it again', async () => {
+  resetIdentityMock(true);
+  resetInvitationMock();
+  renderAt(
+    () => (
+      <>
+        <SignedInTopics me={mockMe().id} />
+        <PeopleAdminPage />
+      </>
+    ),
+    '/admin/people',
+  );
+  const list = await screen.findByRole('region', { name: 'Pending invitations' });
+  expect(await within(list).findByText('Mail not delivered')).toBeInTheDocument();
+  const dialog = await openRecord('dora@example.org', list);
+  await userEvent.click(dialog.getByRole('button', { name: 'Send the mail again' }));
+  // The mock's mail server takes it at once and tells the list (invites.changed).
+  expect(await within(list).findByText('Mail sent')).toBeInTheDocument();
 });

@@ -8,11 +8,12 @@ digest of their inbox and the mail about their account. A feature module
 |---|---|
 | `*.go` | the facade `Service`, its types, errors and ports (`Store`, `Notifications`, `Messages`, `Pusher`, `Presence`, `Mailer`, `Directory`, `Limiter`), personal data |
 | `internal/push/` | push settings, subscriptions, pushes, the texts of notify's own sources |
-| `internal/jobs/` | delayed pushes as River jobs |
+| `internal/jobs/` | delayed pushes and digest confirmations as River jobs |
 | `internal/accountmail/` | identity's `identity.AccountMail` and the sending of identity's notices |
 | `internal/digest/` | the digest and missed mail |
 | `internal/webpush/` | `Pusher`: web push (RFC 8291, VAPID) through the egress client |
-| `internal/smtp/` | `Mailer` through the operator's SMTP server |
+| `internal/letter/` | how every mail looks: one letter as plain text and HTML, the workspace's name and logo (inline, `cid:`), the design system's colours; golden files under each sender's `testdata/` |
+| `internal/smtp/` | `Mailer` through the operator's SMTP server: multipart/alternative with the HTML and its images in multipart/related, the sender's name, `aiyori_mail_sends_total` |
 | `internal/directory/` | `Directory`: address and language from identity, conversation names from chat |
 | `internal/postgres/` | the schema `delivery` and `rights.txt` |
 | `internal/httpapi/` | the operations of `api/modules/delivery.yaml` and `Personal` |
@@ -24,7 +25,7 @@ digest of their inbox and the mail about their account. A feature module
 - In: it implements `notify.Delivery` and, with a mail server,
   `identity.AccountMail`. notify never imports it.
 - It hears `notification.created`, `message.alerted`, `message.posted`
-  and `account_notice.created` through the outbox relay.
+  `account_notice.created` and `invite_mail.queued` through the outbox relay.
 
 ## Rules
 
@@ -39,3 +40,9 @@ digest of their inbox and the mail about their account. A feature module
 - The digest is counts and links, never message text; one replica sends
   each (`ClaimDigest`, `ClaimMissed`).
 - A dropped push is logged with its reason, never its text.
+- No request waits for the SMTP server: an invitation's link goes when
+  the module hears `invite_mail.queued` (identity's `SendMails`), a
+  digest's confirmation from a job; each link's token is made when it
+  is sent, never stored in a job.
+- A mail shows the workspace's name and logo (`Directory.Brand`,
+  `pictures.MailLogo`), never a remote image.

@@ -31,9 +31,56 @@ func (q *Queries) AcceptInvite(ctx context.Context, arg AcceptInviteParams) (int
 	return result.RowsAffected(), nil
 }
 
+const claimInviteMails = `-- name: ClaimInviteMails :many
+SELECT id, email, role, token_hash, created_by, created_at, expires_at, accepted_at, accepted_by, revoked_at, admin_only, channel_ids, guest_until, mailed, mail_state, mail_attempts FROM identity.invites
+WHERE mail_state = 'sending' AND accepted_at IS NULL AND revoked_at IS NULL
+ORDER BY created_at
+FOR UPDATE SKIP LOCKED
+`
+
+// The pending invitations whose mail is to send, oldest first, locked
+// until the transaction ends; those another transaction holds are left
+// out, so two workers never send one.
+func (q *Queries) ClaimInviteMails(ctx context.Context) ([]IdentityInvite, error) {
+	rows, err := q.db.Query(ctx, claimInviteMails)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []IdentityInvite{}
+	for rows.Next() {
+		var i IdentityInvite
+		if err := rows.Scan(
+			&i.ID,
+			&i.Email,
+			&i.Role,
+			&i.TokenHash,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.ExpiresAt,
+			&i.AcceptedAt,
+			&i.AcceptedBy,
+			&i.RevokedAt,
+			&i.AdminOnly,
+			&i.ChannelIds,
+			&i.GuestUntil,
+			&i.Mailed,
+			&i.MailState,
+			&i.MailAttempts,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const insertInvite = `-- name: InsertInvite :exec
-INSERT INTO identity.invites (id, email, role, token_hash, created_by, created_at, expires_at, admin_only, channel_ids, guest_until, mailed)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+INSERT INTO identity.invites (id, email, role, token_hash, created_by, created_at, expires_at, admin_only, channel_ids, guest_until, mailed, mail_state)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 `
 
 type InsertInviteParams struct {
@@ -48,6 +95,7 @@ type InsertInviteParams struct {
 	ChannelIds []uuid.UUID
 	GuestUntil *time.Time
 	Mailed     bool
+	MailState  *string
 }
 
 func (q *Queries) InsertInvite(ctx context.Context, arg InsertInviteParams) error {
@@ -63,12 +111,13 @@ func (q *Queries) InsertInvite(ctx context.Context, arg InsertInviteParams) erro
 		arg.ChannelIds,
 		arg.GuestUntil,
 		arg.Mailed,
+		arg.MailState,
 	)
 	return err
 }
 
 const inviteByID = `-- name: InviteByID :one
-SELECT id, email, role, token_hash, created_by, created_at, expires_at, accepted_at, accepted_by, revoked_at, admin_only, channel_ids, guest_until, mailed FROM identity.invites WHERE id = $1
+SELECT id, email, role, token_hash, created_by, created_at, expires_at, accepted_at, accepted_by, revoked_at, admin_only, channel_ids, guest_until, mailed, mail_state, mail_attempts FROM identity.invites WHERE id = $1
 `
 
 func (q *Queries) InviteByID(ctx context.Context, id uuid.UUID) (IdentityInvite, error) {
@@ -89,12 +138,14 @@ func (q *Queries) InviteByID(ctx context.Context, id uuid.UUID) (IdentityInvite,
 		&i.ChannelIds,
 		&i.GuestUntil,
 		&i.Mailed,
+		&i.MailState,
+		&i.MailAttempts,
 	)
 	return i, err
 }
 
 const inviteByTokenHash = `-- name: InviteByTokenHash :one
-SELECT id, email, role, token_hash, created_by, created_at, expires_at, accepted_at, accepted_by, revoked_at, admin_only, channel_ids, guest_until, mailed FROM identity.invites WHERE token_hash = $1
+SELECT id, email, role, token_hash, created_by, created_at, expires_at, accepted_at, accepted_by, revoked_at, admin_only, channel_ids, guest_until, mailed, mail_state, mail_attempts FROM identity.invites WHERE token_hash = $1
 `
 
 func (q *Queries) InviteByTokenHash(ctx context.Context, tokenHash []byte) (IdentityInvite, error) {
@@ -115,8 +166,60 @@ func (q *Queries) InviteByTokenHash(ctx context.Context, tokenHash []byte) (Iden
 		&i.ChannelIds,
 		&i.GuestUntil,
 		&i.Mailed,
+		&i.MailState,
+		&i.MailAttempts,
 	)
 	return i, err
+}
+
+const pendingInvites = `-- name: PendingInvites :many
+SELECT id, email, role, token_hash, created_by, created_at, expires_at, accepted_at, accepted_by, revoked_at, admin_only, channel_ids, guest_until, mailed, mail_state, mail_attempts FROM identity.invites
+WHERE accepted_at IS NULL AND revoked_at IS NULL AND expires_at > $1
+ORDER BY created_at DESC
+LIMIT $2
+`
+
+type PendingInvitesParams struct {
+	ExpiresAt time.Time
+	Limit     int32
+}
+
+// The invitations that can still be accepted, newest first.
+func (q *Queries) PendingInvites(ctx context.Context, arg PendingInvitesParams) ([]IdentityInvite, error) {
+	rows, err := q.db.Query(ctx, pendingInvites, arg.ExpiresAt, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []IdentityInvite{}
+	for rows.Next() {
+		var i IdentityInvite
+		if err := rows.Scan(
+			&i.ID,
+			&i.Email,
+			&i.Role,
+			&i.TokenHash,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.ExpiresAt,
+			&i.AcceptedAt,
+			&i.AcceptedBy,
+			&i.RevokedAt,
+			&i.AdminOnly,
+			&i.ChannelIds,
+			&i.GuestUntil,
+			&i.Mailed,
+			&i.MailState,
+			&i.MailAttempts,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const revokeExpiredInvites = `-- name: RevokeExpiredInvites :exec
@@ -176,4 +279,29 @@ type RevokePendingInvitesParams struct {
 func (q *Queries) RevokePendingInvites(ctx context.Context, arg RevokePendingInvitesParams) error {
 	_, err := q.db.Exec(ctx, revokePendingInvites, arg.Email, arg.RevokedAt)
 	return err
+}
+
+const setInviteMail = `-- name: SetInviteMail :execrows
+UPDATE identity.invites SET mail_state = $2, mail_attempts = $3, token_hash = $4
+WHERE id = $1
+`
+
+type SetInviteMailParams struct {
+	ID           uuid.UUID
+	MailState    *string
+	MailAttempts int32
+	TokenHash    []byte
+}
+
+func (q *Queries) SetInviteMail(ctx context.Context, arg SetInviteMailParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setInviteMail,
+		arg.ID,
+		arg.MailState,
+		arg.MailAttempts,
+		arg.TokenHash,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

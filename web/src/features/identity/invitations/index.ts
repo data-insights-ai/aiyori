@@ -2,3 +2,4 @@
 // Inviting people and guests.
 export { InviteDialog } from './InviteDialog';
 export { InviteGuestDialog } from './InviteGuestDialog';
+export { PendingInvites } from './PendingInvites';

@@ -1,0 +1,90 @@
+=== aiyori, en
+From: Aiyori
+Subject: You are invited to Aiyori
+
+You are invited to Aiyori at chat.example.
+
+Open this link to create your account with a passkey:
+https://chat.example/join#token
+
+The link works once, until 2026-12-09 10:00 UTC. If you did not expect it, ignore this mail.
+
+-- 
+You get this mail because someone at Aiyori invited this address.
+Aiyori · chat.example
+
+=== aiyori, de
+From: Aiyori
+Subject: Sie sind zu Aiyori eingeladen
+
+Sie sind zu Aiyori unter chat.example eingeladen.
+
+Öffnen Sie diesen Link, um Ihr Konto mit einem Passkey anzulegen:
+https://chat.example/join#token
+
+Der Link funktioniert einmal, bis 2026-12-09 10:00 UTC. Wenn Sie ihn nicht erwartet haben, ignorieren Sie diese E-Mail.
+
+-- 
+Sie erhalten diese E-Mail, weil jemand bei Aiyori diese Adresse eingeladen hat.
+Aiyori · chat.example
+
+=== aiyori, es
+From: Aiyori
+Subject: Está invitado a Aiyori
+
+Está invitado a Aiyori en chat.example.
+
+Abra este enlace para crear su cuenta con una llave de acceso:
+https://chat.example/join#token
+
+El enlace funciona una vez, hasta las 2026-12-09 10:00 UTC. Si no lo esperaba, ignore este correo.
+
+-- 
+Recibe este correo porque alguien en Aiyori ha invitado a esta dirección.
+Aiyori · chat.example
+
+=== workspace, en
+From: Data Insights
+Subject: You are invited to Data Insights
+
+You are invited to Data Insights at chat.example.
+
+Open this link to create your account with a passkey:
+https://chat.example/join#token
+
+The link works once, until 2026-12-09 10:00 UTC. If you did not expect it, ignore this mail.
+
+-- 
+You get this mail because someone at Data Insights invited this address.
+Data Insights · chat.example
+
+=== workspace, de
+From: Data Insights
+Subject: Sie sind zu Data Insights eingeladen
+
+Sie sind zu Data Insights unter chat.example eingeladen.
+
+Öffnen Sie diesen Link, um Ihr Konto mit einem Passkey anzulegen:
+https://chat.example/join#token
+
+Der Link funktioniert einmal, bis 2026-12-09 10:00 UTC. Wenn Sie ihn nicht erwartet haben, ignorieren Sie diese E-Mail.
+
+-- 
+Sie erhalten diese E-Mail, weil jemand bei Data Insights diese Adresse eingeladen hat.
+Data Insights · chat.example
+
+=== workspace, es
+From: Data Insights
+Subject: Está invitado a Data Insights
+
+Está invitado a Data Insights en chat.example.
+
+Abra este enlace para crear su cuenta con una llave de acceso:
+https://chat.example/join#token
+
+El enlace funciona una vez, hasta las 2026-12-09 10:00 UTC. Si no lo esperaba, ignore este correo.
+
+-- 
+Recibe este correo porque alguien en Data Insights ha invitado a esta dirección.
+Data Insights · chat.example
+

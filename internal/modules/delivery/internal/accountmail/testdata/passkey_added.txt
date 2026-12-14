@@ -1,0 +1,72 @@
+=== aiyori, en
+From: Aiyori
+Subject: A passkey was added to your account at Aiyori
+
+The passkey "Laptop" was added to your account at chat.example.
+
+If you did not add it, tell an admin at once: they can disable your account and remove the passkey.
+
+-- 
+You get this mail because it concerns your account at Aiyori.
+Aiyori · chat.example
+
+=== aiyori, de
+From: Aiyori
+Subject: Ihrem Konto bei Aiyori wurde ein Passkey hinzugefügt
+
+Der Passkey "Laptop" wurde Ihrem Konto unter chat.example hinzugefügt.
+
+Wenn Sie ihn nicht hinzugefügt haben, informieren Sie sofort einen Admin: Er kann Ihr Konto deaktivieren und den Passkey entfernen.
+
+-- 
+Sie erhalten diese E-Mail, weil sie Ihr Konto bei Aiyori betrifft.
+Aiyori · chat.example
+
+=== aiyori, es
+From: Aiyori
+Subject: Se ha añadido una llave de acceso a su cuenta de Aiyori
+
+Se ha añadido la llave de acceso "Laptop" a su cuenta en chat.example.
+
+Si no la ha añadido usted, informe de inmediato a un administrador: puede desactivar su cuenta y quitar la llave de acceso.
+
+-- 
+Recibe este correo porque se refiere a su cuenta en Aiyori.
+Aiyori · chat.example
+
+=== workspace, en
+From: Data Insights
+Subject: A passkey was added to your account at Data Insights
+
+The passkey "Laptop" was added to your account at chat.example.
+
+If you did not add it, tell an admin at once: they can disable your account and remove the passkey.
+
+-- 
+You get this mail because it concerns your account at Data Insights.
+Data Insights · chat.example
+
+=== workspace, de
+From: Data Insights
+Subject: Ihrem Konto bei Data Insights wurde ein Passkey hinzugefügt
+
+Der Passkey "Laptop" wurde Ihrem Konto unter chat.example hinzugefügt.
+
+Wenn Sie ihn nicht hinzugefügt haben, informieren Sie sofort einen Admin: Er kann Ihr Konto deaktivieren und den Passkey entfernen.
+
+-- 
+Sie erhalten diese E-Mail, weil sie Ihr Konto bei Data Insights betrifft.
+Data Insights · chat.example
+
+=== workspace, es
+From: Data Insights
+Subject: Se ha añadido una llave de acceso a su cuenta de Data Insights
+
+Se ha añadido la llave de acceso "Laptop" a su cuenta en chat.example.
+
+Si no la ha añadido usted, informe de inmediato a un administrador: puede desactivar su cuenta y quitar la llave de acceso.
+
+-- 
+Recibe este correo porque se refiere a su cuenta en Data Insights.
+Data Insights · chat.example
+

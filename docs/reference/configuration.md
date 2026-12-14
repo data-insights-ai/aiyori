@@ -56,7 +56,8 @@ holds the value of `NAME`. `secrets.sh` creates what this page marks
 | `SMTP_HOST` | mail server for the digest and account mail; empty (default) sends no mail |
 | `SMTP_PORT`, `SMTP_TLS` | its port (default `465`) and `implicit` (default) or `starttls` |
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | its login; none when the username is empty |
-| `SMTP_FROM` | sender address; required with `SMTP_HOST` |
+| `SMTP_FROM` | sender address; required with `SMTP_HOST`. Without a name in it the workspace's name is the sender's; a name given here (`Aiyori <noreply@example.com>`) wins |
+| `SMTP_DIAL_TIMEOUT` | how long a connection to the mail server may take (default `5s`); a mail as a whole has 30 s |
 | `MAIL_RECIPIENT_ALLOWLIST` | comma-separated addresses that alone may get mail (default every confirmed address) |
 | `DELIVERY_DIGEST_INTERVAL` | how often due digests are sent (default `1m`) |
 | `DICTATION_TIMEOUT` | wait for the speech-to-text service (default `1m`, at most `90s`) |

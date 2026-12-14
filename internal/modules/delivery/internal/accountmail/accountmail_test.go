@@ -65,7 +65,7 @@ func TestALinkGoesToItsAddress(t *testing.T) {
 	}
 	mailed := o.Mailed()
 	if len(mailed) != 2 || mailed[0].To != "bob@example.org" || !strings.Contains(mailed[0].Text, "join#token") ||
-		!strings.Contains(mailed[0].Text, "2026-12-09 10:00") || !strings.Contains(mailed[0].Subject, "Aiyori-Konto") {
+		!strings.Contains(mailed[0].Text, "2026-12-09 10:00") || !strings.Contains(mailed[0].Subject, "Konto bei Aiyori") {
 		t.Errorf("recovery %+v, want German to Bob with the link and its end", mailed)
 	}
 	if len(mailed) == 2 && (mailed[1].To != "carol@example.org" || !strings.Contains(mailed[1].Text, "join#new") ||
@@ -118,7 +118,7 @@ func TestTheWorkerSendsEachNotice(t *testing.T) {
 	want := []struct{ to, text, subject string }{
 		{"bob@example.org", `"CI"`, "clave de API"}, {"bob@example.org", `"Laptop"`, "llave de acceso"},
 		{"bob@example.org", `"Okta"`, "inicio de sesión"}, {"bob@example.org", "carol@example.org", "Se ha rechazado un inicio de sesión"},
-		{"dana@example.org", "chat.example", "Adresse Ihres Aiyori-Kontos"},
+		{"dana@example.org", "chat.example", "Adresse Ihres Kontos bei Aiyori"},
 	}
 	if len(mailed) != len(want) {
 		t.Fatalf("mailed %+v", mailed)

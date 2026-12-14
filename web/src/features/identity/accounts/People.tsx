@@ -18,7 +18,7 @@ import { SideDialog } from '../../../ui/page/dialogs';
 import { maxUserSearch, useMe, useSetDisabled, useSetRole, useUserPages } from '..';
 import { ErrorText } from '../../../ui/ErrorText';
 import { useDate } from '../../people';
-import { InviteDialog, InviteGuestDialog } from '../invitations';
+import { InviteDialog, InviteGuestDialog, PendingInvites } from '../invitations';
 import { ListFilters } from '../../../ui/lists/ListFilters';
 import { useSignOnOptions } from '../signon';
 import { GuestTerms } from './GuestTerms';
@@ -164,6 +164,7 @@ export function People() {
           />
         </div>
       </Collection>
+      <PendingInvites />
       {open && <PersonDialog user={open} onClose={opened.close} />}
       {inviting.opened && <InviteDialog recovery={ssoOnly} onClose={inviting.close} />}
       {guesting.opened && <InviteGuestDialog onClose={guesting.close} />}

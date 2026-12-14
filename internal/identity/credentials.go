@@ -193,7 +193,23 @@ type Invite struct {
 	// Mailed says its link went by mail to Email and was never shown, so
 	// redeeming it confirms the address (Store.ConfirmEmail).
 	Mailed bool
+	// MailState is where the mail of a mailed invitation stands, which a
+	// job sends (invitations.SendMails); "" for one of an earlier release,
+	// whose mail went in its request. MailAttempts counts the failed sends.
+	MailState    MailState
+	MailAttempts int
 }
+
+// MailState is where an invitation's mail stands.
+type MailState string
+
+// The states of an invitation's mail: queued or being tried again, at the
+// mail server, or given up after the job's attempts.
+const (
+	MailSending MailState = "sending"
+	MailSent    MailState = "sent"
+	MailFailed  MailState = "failed"
+)
 
 // Guest is the access of a guest account (ADR 0019): until when, and who
 // invited it. The sweep disables it at ExpiresAt; an admin extends it.

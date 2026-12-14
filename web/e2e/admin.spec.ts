@@ -50,7 +50,9 @@ test('the rules, statistics and people are accessible and work', async ({ page }
   await invite.getByLabel('Email addresses').fill('carol@example.org\nnot an address');
   await invite.getByRole('button', { name: 'Create 2 invitations' }).click();
   await expect(
-    invite.getByText('Sent by mail to this address. You do not see this link.'),
+    invite.getByText(
+      'Goes by mail to this address. You do not see this link; Pending invitations shows whether the mail arrived.',
+    ),
   ).toBeVisible();
   await expect(invite.getByText('not invited')).toBeVisible();
   await expectAccessible(page);

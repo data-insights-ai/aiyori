@@ -1,0 +1,156 @@
+=== aiyori, en
+From: Aiyori
+Subject: Your unread items in Aiyori
+
+This is what is waiting for you in Aiyori:
+
+Channels
+- #general: 3 unread
+  https://chat.example/channels/0193a1b2-0000-7000-8000-000000000001
+
+Direct messages
+- Ben <Berger>: 1 unread
+  https://chat.example/channels/0193a1b2-0000-7000-8000-000000000002
+
+Notifications
+- Mentions and keywords: 1
+- Threads with new replies: 2
+
+Open your inbox:
+https://chat.example/
+
+-- 
+You get this mail once a day from 08:00 (Europe/Vienna), outside do not disturb, because you turned on the digest.
+Turn it off in your notification settings: https://chat.example/settings/notifications
+Aiyori · chat.example
+
+=== aiyori, de
+From: Aiyori
+Subject: Ihre ungelesenen Einträge in Aiyori
+
+Das wartet in Aiyori auf Sie:
+
+Kanäle
+- #general: 3 ungelesen
+  https://chat.example/channels/0193a1b2-0000-7000-8000-000000000001
+
+Direktnachrichten
+- Ben <Berger>: 1 ungelesen
+  https://chat.example/channels/0193a1b2-0000-7000-8000-000000000002
+
+Benachrichtigungen
+- Erwähnungen und Stichwörter: 1
+- Threads mit neuen Antworten: 2
+
+Öffnen Sie Ihren Posteingang:
+https://chat.example/
+
+-- 
+Sie erhalten diese E-Mail einmal täglich ab 08:00 Uhr (Europe/Vienna), außerhalb von „Nicht stören“, weil Sie die Zusammenfassung eingeschaltet haben.
+In Ihren Benachrichtigungseinstellungen ausschalten: https://chat.example/settings/notifications
+Aiyori · chat.example
+
+=== aiyori, es
+From: Aiyori
+Subject: Sus elementos sin leer en Aiyori
+
+Esto le espera en Aiyori:
+
+Canales
+- #general: 3 sin leer
+  https://chat.example/channels/0193a1b2-0000-7000-8000-000000000001
+
+Mensajes directos
+- Ben <Berger>: 1 sin leer
+  https://chat.example/channels/0193a1b2-0000-7000-8000-000000000002
+
+Notificaciones
+- Menciones y palabras clave: 1
+- Hilos con respuestas nuevas: 2
+
+Abra su bandeja de entrada:
+https://chat.example/
+
+-- 
+Recibe este correo una vez al día a partir de las 08:00 (Europe/Vienna), fuera de «No molestar», porque ha activado el resumen.
+Desactivarlo en su configuración de notificaciones: https://chat.example/settings/notifications
+Aiyori · chat.example
+
+=== workspace, en
+From: Data Insights
+Subject: Your unread items in Data Insights
+
+This is what is waiting for you in Data Insights:
+
+Channels
+- #general: 3 unread
+  https://chat.example/channels/0193a1b2-0000-7000-8000-000000000001
+
+Direct messages
+- Ben <Berger>: 1 unread
+  https://chat.example/channels/0193a1b2-0000-7000-8000-000000000002
+
+Notifications
+- Mentions and keywords: 1
+- Threads with new replies: 2
+
+Open your inbox:
+https://chat.example/
+
+-- 
+You get this mail once a day from 08:00 (Europe/Vienna), outside do not disturb, because you turned on the digest.
+Turn it off in your notification settings: https://chat.example/settings/notifications
+Data Insights · chat.example
+
+=== workspace, de
+From: Data Insights
+Subject: Ihre ungelesenen Einträge in Data Insights
+
+Das wartet in Data Insights auf Sie:
+
+Kanäle
+- #general: 3 ungelesen
+  https://chat.example/channels/0193a1b2-0000-7000-8000-000000000001
+
+Direktnachrichten
+- Ben <Berger>: 1 ungelesen
+  https://chat.example/channels/0193a1b2-0000-7000-8000-000000000002
+
+Benachrichtigungen
+- Erwähnungen und Stichwörter: 1
+- Threads mit neuen Antworten: 2
+
+Öffnen Sie Ihren Posteingang:
+https://chat.example/
+
+-- 
+Sie erhalten diese E-Mail einmal täglich ab 08:00 Uhr (Europe/Vienna), außerhalb von „Nicht stören“, weil Sie die Zusammenfassung eingeschaltet haben.
+In Ihren Benachrichtigungseinstellungen ausschalten: https://chat.example/settings/notifications
+Data Insights · chat.example
+
+=== workspace, es
+From: Data Insights
+Subject: Sus elementos sin leer en Data Insights
+
+Esto le espera en Data Insights:
+
+Canales
+- #general: 3 sin leer
+  https://chat.example/channels/0193a1b2-0000-7000-8000-000000000001
+
+Mensajes directos
+- Ben <Berger>: 1 sin leer
+  https://chat.example/channels/0193a1b2-0000-7000-8000-000000000002
+
+Notificaciones
+- Menciones y palabras clave: 1
+- Hilos con respuestas nuevas: 2
+
+Abra su bandeja de entrada:
+https://chat.example/
+
+-- 
+Recibe este correo una vez al día a partir de las 08:00 (Europe/Vienna), fuera de «No molestar», porque ha activado el resumen.
+Desactivarlo en su configuración de notificaciones: https://chat.example/settings/notifications
+Data Insights · chat.example
+

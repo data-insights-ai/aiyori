@@ -1,0 +1,72 @@
+=== aiyori, en
+From: Aiyori
+Subject: A sign-on was linked to your account at Aiyori
+
+Signing in with "Okta" was linked to your account at chat.example.
+
+If you did not link it, tell an admin at once: they can disable your account and remove the link.
+
+-- 
+You get this mail because it concerns your account at Aiyori.
+Aiyori · chat.example
+
+=== aiyori, de
+From: Aiyori
+Subject: Mit Ihrem Konto bei Aiyori wurde eine Anmeldung verknüpft
+
+Die Anmeldung mit "Okta" wurde mit Ihrem Konto unter chat.example verknüpft.
+
+Wenn Sie sie nicht verknüpft haben, informieren Sie sofort einen Admin: Er kann Ihr Konto deaktivieren und die Verknüpfung entfernen.
+
+-- 
+Sie erhalten diese E-Mail, weil sie Ihr Konto bei Aiyori betrifft.
+Aiyori · chat.example
+
+=== aiyori, es
+From: Aiyori
+Subject: Se ha vinculado un inicio de sesión a su cuenta de Aiyori
+
+Se ha vinculado el inicio de sesión con "Okta" a su cuenta en chat.example.
+
+Si no lo ha vinculado usted, informe de inmediato a un administrador: puede desactivar su cuenta y quitar el vínculo.
+
+-- 
+Recibe este correo porque se refiere a su cuenta en Aiyori.
+Aiyori · chat.example
+
+=== workspace, en
+From: Data Insights
+Subject: A sign-on was linked to your account at Data Insights
+
+Signing in with "Okta" was linked to your account at chat.example.
+
+If you did not link it, tell an admin at once: they can disable your account and remove the link.
+
+-- 
+You get this mail because it concerns your account at Data Insights.
+Data Insights · chat.example
+
+=== workspace, de
+From: Data Insights
+Subject: Mit Ihrem Konto bei Data Insights wurde eine Anmeldung verknüpft
+
+Die Anmeldung mit "Okta" wurde mit Ihrem Konto unter chat.example verknüpft.
+
+Wenn Sie sie nicht verknüpft haben, informieren Sie sofort einen Admin: Er kann Ihr Konto deaktivieren und die Verknüpfung entfernen.
+
+-- 
+Sie erhalten diese E-Mail, weil sie Ihr Konto bei Data Insights betrifft.
+Data Insights · chat.example
+
+=== workspace, es
+From: Data Insights
+Subject: Se ha vinculado un inicio de sesión a su cuenta de Data Insights
+
+Se ha vinculado el inicio de sesión con "Okta" a su cuenta en chat.example.
+
+Si no lo ha vinculado usted, informe de inmediato a un administrador: puede desactivar su cuenta y quitar el vínculo.
+
+-- 
+Recibe este correo porque se refiere a su cuenta en Data Insights.
+Data Insights · chat.example
+

@@ -1,0 +1,90 @@
+=== aiyori, en
+From: Aiyori
+Subject: Confirm your email digest from Aiyori
+
+You turned on the daily email digest of Aiyori at chat.example.
+
+Open this link to confirm that this address is yours:
+https://chat.example/settings/notifications#digest=token
+
+The link is valid for 24 hours. If you did not turn it on, ignore this mail: no digest will be sent.
+
+-- 
+You get this mail because someone turned on the digest of Aiyori for this address.
+Aiyori · chat.example
+
+=== aiyori, de
+From: Aiyori
+Subject: Bestätigen Sie Ihre E-Mail-Zusammenfassung von Aiyori
+
+Sie haben die tägliche E-Mail-Zusammenfassung von Aiyori unter chat.example eingeschaltet.
+
+Öffnen Sie diesen Link, um zu bestätigen, dass diese Adresse Ihnen gehört:
+https://chat.example/settings/notifications#digest=token
+
+Der Link gilt 24 Stunden. Wenn Sie sie nicht eingeschaltet haben, ignorieren Sie diese E-Mail: Es wird keine Zusammenfassung gesendet.
+
+-- 
+Sie erhalten diese E-Mail, weil jemand die Zusammenfassung von Aiyori für diese Adresse eingeschaltet hat.
+Aiyori · chat.example
+
+=== aiyori, es
+From: Aiyori
+Subject: Confirme su resumen por correo de Aiyori
+
+Ha activado el resumen diario por correo de Aiyori en chat.example.
+
+Abra este enlace para confirmar que esta dirección es suya:
+https://chat.example/settings/notifications#digest=token
+
+El enlace es válido durante 24 horas. Si no lo ha activado usted, ignore este correo: no se enviará ningún resumen.
+
+-- 
+Recibe este correo porque alguien ha activado el resumen de Aiyori para esta dirección.
+Aiyori · chat.example
+
+=== workspace, en
+From: Data Insights
+Subject: Confirm your email digest from Data Insights
+
+You turned on the daily email digest of Data Insights at chat.example.
+
+Open this link to confirm that this address is yours:
+https://chat.example/settings/notifications#digest=token
+
+The link is valid for 24 hours. If you did not turn it on, ignore this mail: no digest will be sent.
+
+-- 
+You get this mail because someone turned on the digest of Data Insights for this address.
+Data Insights · chat.example
+
+=== workspace, de
+From: Data Insights
+Subject: Bestätigen Sie Ihre E-Mail-Zusammenfassung von Data Insights
+
+Sie haben die tägliche E-Mail-Zusammenfassung von Data Insights unter chat.example eingeschaltet.
+
+Öffnen Sie diesen Link, um zu bestätigen, dass diese Adresse Ihnen gehört:
+https://chat.example/settings/notifications#digest=token
+
+Der Link gilt 24 Stunden. Wenn Sie sie nicht eingeschaltet haben, ignorieren Sie diese E-Mail: Es wird keine Zusammenfassung gesendet.
+
+-- 
+Sie erhalten diese E-Mail, weil jemand die Zusammenfassung von Data Insights für diese Adresse eingeschaltet hat.
+Data Insights · chat.example
+
+=== workspace, es
+From: Data Insights
+Subject: Confirme su resumen por correo de Data Insights
+
+Ha activado el resumen diario por correo de Data Insights en chat.example.
+
+Abra este enlace para confirmar que esta dirección es suya:
+https://chat.example/settings/notifications#digest=token
+
+El enlace es válido durante 24 horas. Si no lo ha activado usted, ignore este correo: no se enviará ningún resumen.
+
+-- 
+Recibe este correo porque alguien ha activado el resumen de Data Insights para esta dirección.
+Data Insights · chat.example
+

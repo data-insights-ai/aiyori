@@ -75,20 +75,22 @@ type IdentityInternalHost struct {
 }
 
 type IdentityInvite struct {
-	ID         uuid.UUID
-	Email      string
-	Role       string
-	TokenHash  []byte
-	CreatedBy  *uuid.UUID
-	CreatedAt  time.Time
-	ExpiresAt  time.Time
-	AcceptedAt *time.Time
-	AcceptedBy *uuid.UUID
-	RevokedAt  *time.Time
-	AdminOnly  bool
-	ChannelIds []uuid.UUID
-	GuestUntil *time.Time
-	Mailed     bool
+	ID           uuid.UUID
+	Email        string
+	Role         string
+	TokenHash    []byte
+	CreatedBy    *uuid.UUID
+	CreatedAt    time.Time
+	ExpiresAt    time.Time
+	AcceptedAt   *time.Time
+	AcceptedBy   *uuid.UUID
+	RevokedAt    *time.Time
+	AdminOnly    bool
+	ChannelIds   []uuid.UUID
+	GuestUntil   *time.Time
+	Mailed       bool
+	MailState    *string
+	MailAttempts int32
 }
 
 type IdentityManagedAccount struct {

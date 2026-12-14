@@ -5,6 +5,7 @@ package identitytest
 import (
 	"bytes"
 	"context"
+	"slices"
 	"strings"
 	"time"
 	"uuid"
@@ -174,4 +175,42 @@ func (s *Store) Admission(_ context.Context, userID uuid.UUID, keyID, sessionID 
 		a.Session = &session
 	}
 	return a, nil
+}
+
+// ClaimInviteMails implements invitations.Store; the fake holds no locks.
+func (s *Store) ClaimInviteMails(_ context.Context) ([]identity.Invite, error) {
+	defer s.lock()()
+	var out []identity.Invite
+	for _, i := range s.data.invites {
+		if pending(i) && i.MailState == identity.MailSending {
+			out = append(out, i)
+		}
+	}
+	slices.SortFunc(out, func(a, b identity.Invite) int { return a.CreatedAt.Compare(b.CreatedAt) })
+	return out, nil
+}
+
+// SetInviteMail implements invitations.Store.
+func (s *Store) SetInviteMail(_ context.Context, id uuid.UUID, state identity.MailState, attempts int, tokenHash []byte) error {
+	defer s.lock()()
+	i, ok := s.data.invites[id]
+	if !ok {
+		return identity.ErrNotFound
+	}
+	i.MailState, i.MailAttempts, i.TokenHash = state, attempts, tokenHash
+	s.data.invites[id] = i
+	return nil
+}
+
+// PendingInvites implements invitations.Store.
+func (s *Store) PendingInvites(_ context.Context, now time.Time, limit int) ([]identity.Invite, error) {
+	defer s.lock()()
+	var out []identity.Invite
+	for _, i := range s.data.invites {
+		if pending(i) && now.Before(i.ExpiresAt) {
+			out = append(out, i)
+		}
+	}
+	slices.SortFunc(out, func(a, b identity.Invite) int { return b.CreatedAt.Compare(a.CreatedAt) })
+	return out[:min(len(out), limit)], nil
 }

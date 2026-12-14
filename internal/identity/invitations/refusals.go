@@ -19,7 +19,6 @@ const (
 	ReasonAccountDisabled  Reason = "accountDisabled"
 	ReasonOperatorRecovers Reason = "operatorRecovers"
 	ReasonNoMail           Reason = "noMail"
-	ReasonMailFailed       Reason = "mailFailed"
 	ReasonSSOOnly          Reason = "ssoOnly"
 )
 
@@ -61,9 +60,6 @@ var (
 	// mail: the link goes only to the account's address.
 	errNoMail = refused(ReasonNoMail, identity.ErrConflict,
 		"email: this server sends no mail, so only the operator recovers an account (aiyori invite)")
-	// errMailFailed: the invitation's mail did not go; the delivery module
-	// logs why. Nobody holds the link, which expires unused.
-	errMailFailed = refused(ReasonMailFailed, identity.ErrConflict, "email: the recovery mail could not be sent; try again later")
 	// errSSOOnly refuses, while the workspace is "SSO only", an invitation
 	// but a guest's and an admin's recovery of a member: people get in
 	// through the provider, and a new person's invitation would give them

@@ -25,6 +25,7 @@ const (
 	PasskeyRemoved               Action = "passkey.removed"
 	InviteCreated                Action = "invite.created"
 	InviteAccepted               Action = "invite.accepted"
+	InviteMailResent             Action = "invite.mail_resent"
 	APIKeyCreated                Action = "api_key.created"
 	APIKeyRevoked                Action = "api_key.revoked"
 	OAuthConsented               Action = "oauth.consented"

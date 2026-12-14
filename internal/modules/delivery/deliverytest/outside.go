@@ -39,6 +39,9 @@ type Outside struct {
 	Read map[[2]uuid.UUID]bool
 	// PresenceFails makes Attending fail, as a lost Redis.
 	PresenceFails bool
+	// Workspace is the brand every mail shows (Brand); the zero brand is
+	// a workspace with no name and no logo.
+	Workspace delivery.Brand
 	// MailFails makes every mail fail, as an SMTP server that refuses.
 	MailFails bool
 	// Allowance is how often each key may act (Allow); 0 is unlimited.
@@ -46,7 +49,10 @@ type Outside struct {
 	allowed   map[string]int
 	pushed    []Pushed
 	mailed    []delivery.Mail
-	scheduled []Scheduled
+	confirm   []uuid.UUID
+	// QueueFails makes Queue fail, as a database that refuses the job.
+	QueueFails bool
+	scheduled  []Scheduled
 }
 
 // Scheduled is one delayed push the fake was asked to run later.
@@ -170,6 +176,13 @@ func (o *Outside) Places(_ context.Context, _ uuid.UUID, ids []uuid.UUID) (map[u
 	return out, nil
 }
 
+// Brand implements delivery.Directory.
+func (o *Outside) Brand(context.Context) (delivery.Brand, error) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.Workspace, nil
+}
+
 // mailer is the fake as a delivery.Mailer.
 type mailer struct{ o *Outside }
 
@@ -213,4 +226,25 @@ func (o *Outside) Allow(_ context.Context, key string) (bool, time.Duration, err
 		return false, time.Minute, nil
 	}
 	return true, 0, nil
+}
+
+// Queue implements delivery.Confirmations: it keeps whom a confirmation
+// was queued for, which Confirming hands to the test to send.
+func (o *Outside) Queue(_ context.Context, userID uuid.UUID) error {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.QueueFails {
+		return errors.New("deliverytest: the queue refused the job")
+	}
+	o.confirm = append(o.confirm, userID)
+	return nil
+}
+
+// Confirming returns those whose confirmation was queued and forgets them.
+func (o *Outside) Confirming() []uuid.UUID {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	out := o.confirm
+	o.confirm = nil
+	return out
 }

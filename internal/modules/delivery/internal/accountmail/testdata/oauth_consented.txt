@@ -1,0 +1,72 @@
+=== aiyori, en
+From: Aiyori
+Subject: A tool was connected to your account at Aiyori
+
+"Claude" was connected over MCP to one of your service accounts at chat.example. It acts as that account within the scopes you granted.
+
+If you did not connect it, revoke it in your settings under API keys and tell an admin.
+
+-- 
+You get this mail because it concerns your account at Aiyori.
+Aiyori · chat.example
+
+=== aiyori, de
+From: Aiyori
+Subject: Mit Ihrem Konto bei Aiyori wurde ein Werkzeug verbunden
+
+"Claude" wurde unter chat.example über MCP mit einem Ihrer Dienstkonten verbunden. Es handelt als dieses Konto in den Bereichen, die Sie gewährt haben.
+
+Wenn Sie es nicht verbunden haben, widerrufen Sie es in Ihren Einstellungen unter API-Schlüssel und informieren Sie einen Admin.
+
+-- 
+Sie erhalten diese E-Mail, weil sie Ihr Konto bei Aiyori betrifft.
+Aiyori · chat.example
+
+=== aiyori, es
+From: Aiyori
+Subject: Se ha conectado una herramienta a su cuenta de Aiyori
+
+"Claude" se ha conectado por MCP a una de sus cuentas de servicio en chat.example. Actúa como esa cuenta dentro de los permisos que usted concedió.
+
+Si no la ha conectado usted, revóquela en su configuración, en Claves de API, e informe a un administrador.
+
+-- 
+Recibe este correo porque se refiere a su cuenta en Aiyori.
+Aiyori · chat.example
+
+=== workspace, en
+From: Data Insights
+Subject: A tool was connected to your account at Data Insights
+
+"Claude" was connected over MCP to one of your service accounts at chat.example. It acts as that account within the scopes you granted.
+
+If you did not connect it, revoke it in your settings under API keys and tell an admin.
+
+-- 
+You get this mail because it concerns your account at Data Insights.
+Data Insights · chat.example
+
+=== workspace, de
+From: Data Insights
+Subject: Mit Ihrem Konto bei Data Insights wurde ein Werkzeug verbunden
+
+"Claude" wurde unter chat.example über MCP mit einem Ihrer Dienstkonten verbunden. Es handelt als dieses Konto in den Bereichen, die Sie gewährt haben.
+
+Wenn Sie es nicht verbunden haben, widerrufen Sie es in Ihren Einstellungen unter API-Schlüssel und informieren Sie einen Admin.
+
+-- 
+Sie erhalten diese E-Mail, weil sie Ihr Konto bei Data Insights betrifft.
+Data Insights · chat.example
+
+=== workspace, es
+From: Data Insights
+Subject: Se ha conectado una herramienta a su cuenta de Data Insights
+
+"Claude" se ha conectado por MCP a una de sus cuentas de servicio en chat.example. Actúa como esa cuenta dentro de los permisos que usted concedió.
+
+Si no la ha conectado usted, revóquela en su configuración, en Claves de API, e informe a un administrador.
+
+-- 
+Recibe este correo porque se refiere a su cuenta en Data Insights.
+Data Insights · chat.example
+

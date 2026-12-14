@@ -1,0 +1,72 @@
+=== aiyori, en
+From: Aiyori
+Subject: A connected tool asks to read for you in Aiyori
+
+"Claude" asks to read with your memberships at chat.example. It reads nothing for you until you decide.
+
+Open Aiyori to see what it asks for and why, and to allow or refuse it. The request lapses after 24 hours.
+
+-- 
+You get this mail because it concerns your account at Aiyori.
+Aiyori · chat.example
+
+=== aiyori, de
+From: Aiyori
+Subject: Ein verbundenes Werkzeug möchte bei Aiyori für Sie lesen
+
+"Claude" möchte unter chat.example mit Ihren Mitgliedschaften lesen. Es liest nichts für Sie, bis Sie entscheiden.
+
+Öffnen Sie Aiyori, um zu sehen, was es wozu möchte, und es zu erlauben oder abzulehnen. Die Anfrage verfällt nach 24 Stunden.
+
+-- 
+Sie erhalten diese E-Mail, weil sie Ihr Konto bei Aiyori betrifft.
+Aiyori · chat.example
+
+=== aiyori, es
+From: Aiyori
+Subject: Una herramienta conectada pide leer en su nombre en Aiyori
+
+"Claude" pide leer con sus membresías en chat.example. No lee nada en su nombre hasta que usted decida.
+
+Abra Aiyori para ver qué pide y por qué, y para permitirlo o rechazarlo. La solicitud caduca a las 24 horas.
+
+-- 
+Recibe este correo porque se refiere a su cuenta en Aiyori.
+Aiyori · chat.example
+
+=== workspace, en
+From: Data Insights
+Subject: A connected tool asks to read for you in Data Insights
+
+"Claude" asks to read with your memberships at chat.example. It reads nothing for you until you decide.
+
+Open Data Insights to see what it asks for and why, and to allow or refuse it. The request lapses after 24 hours.
+
+-- 
+You get this mail because it concerns your account at Data Insights.
+Data Insights · chat.example
+
+=== workspace, de
+From: Data Insights
+Subject: Ein verbundenes Werkzeug möchte bei Data Insights für Sie lesen
+
+"Claude" möchte unter chat.example mit Ihren Mitgliedschaften lesen. Es liest nichts für Sie, bis Sie entscheiden.
+
+Öffnen Sie Data Insights, um zu sehen, was es wozu möchte, und es zu erlauben oder abzulehnen. Die Anfrage verfällt nach 24 Stunden.
+
+-- 
+Sie erhalten diese E-Mail, weil sie Ihr Konto bei Data Insights betrifft.
+Data Insights · chat.example
+
+=== workspace, es
+From: Data Insights
+Subject: Una herramienta conectada pide leer en su nombre en Data Insights
+
+"Claude" pide leer con sus membresías en chat.example. No lee nada en su nombre hasta que usted decida.
+
+Abra Data Insights para ver qué pide y por qué, y para permitirlo o rechazarlo. La solicitud caduca a las 24 horas.
+
+-- 
+Recibe este correo porque se refiere a su cuenta en Data Insights.
+Data Insights · chat.example
+

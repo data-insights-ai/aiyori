@@ -3,9 +3,10 @@
 package digest
 
 import (
-	"strings"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/modules/delivery"
+	"github.com/data-insights-ai/aiyori/internal/modules/delivery/internal/letter"
 	"github.com/data-insights-ai/aiyori/internal/notify"
 	"github.com/data-insights-ai/aiyori/internal/notify/inbox"
 )
@@ -30,67 +31,75 @@ func listed(in inbox.Inbox) []uuid.UUID {
 	return ids
 }
 
-type digestParts struct {
-	inbox    inbox.Inbox
-	names    map[uuid.UUID]string
-	language string
-	base     string
-	hour     int
-	zone     string
-	// missed is the interval in minutes of a missed mail; 0 for the digest.
-	missed int
+// DigestParts are what a digest or missed mail lists.
+type DigestParts struct {
+	Inbox    inbox.Inbox
+	Names    map[uuid.UUID]string
+	Language string
+	Brand    delivery.Brand
+	// Base is the public URL, Host its host.
+	Base, Host string
+	Hour       int
+	Zone       string
+	// Missed is the interval in minutes of a missed mail; 0 for the digest.
+	Missed int
 }
 
-// digestText writes the digest: counts and links, never message text, so
-// no body of any channel, encrypted or not, leaves in a mail.
-func digestText(p digestParts) string {
-	var b strings.Builder
-	line := func(s string) { b.WriteString(s + "\n") }
-	if p.missed > 0 {
-		line(texts.Say(p.language, "missed.intro"))
+// DigestLetter writes the digest or a missed mail: counts and links,
+// never message text, so no body of any channel, encrypted or not,
+// leaves in a mail.
+func DigestLetter(p DigestParts) letter.Letter {
+	name := letter.Name(p.Brand.Name)
+	l := letter.Letter{
+		Language: p.Language, Brand: p.Brand, Host: p.Host,
+		Action: &letter.Action{
+			Lead: texts.Say(p.Language, "digest.lead"), Label: texts.Say(p.Language, "digest.action"), URL: p.Base + "/",
+		},
+		Manage: &letter.Item{Text: texts.Say(p.Language, "digest.manage"), URL: p.Base + "/settings/notifications"},
+	}
+	if p.Missed > 0 {
+		l.Subject = texts.Say(p.Language, "missed.subject", name)
+		l.Intro = []string{texts.Say(p.Language, "missed.intro")}
+		l.Footer = []string{texts.Say(p.Language, "missed.footer", p.Missed)}
 	} else {
-		line(texts.Say(p.language, "digest.intro"))
+		l.Subject = texts.Say(p.Language, "digest.subject", name)
+		l.Intro = []string{texts.Say(p.Language, "digest.intro", name)}
+		l.Footer = []string{texts.Say(p.Language, "digest.footer", p.Hour, p.Zone)}
 	}
 	conversations := func(title string, list []notify.Conversation) {
 		if len(list) == 0 {
 			return
 		}
-		line("\n" + texts.Say(p.language, title))
+		out := letter.List{Title: texts.Say(p.Language, title)}
 		for _, c := range list[:min(len(list), digestListed)] {
-			name, ok := p.names[c.ChannelID]
+			place, ok := p.Names[c.ChannelID]
 			if !ok {
-				name = texts.Say(p.language, "digest.place")
+				place = texts.Say(p.Language, "digest.place")
 			}
-			line(texts.Say(p.language, "digest.unread", name, c.Unread, p.base+"/channels/"+c.ChannelID.String()))
+			out.Items = append(out.Items, letter.Item{
+				Text: texts.Say(p.Language, "digest.unread", place, c.Unread), URL: p.Base + "/channels/" + c.ChannelID.String(),
+			})
 		}
 		if len(list) > digestListed {
-			line(texts.Say(p.language, "digest.more", len(list)-digestListed))
+			out.Items = append(out.Items, letter.Item{Text: texts.Say(p.Language, "digest.more", len(list)-digestListed)})
 		}
+		l.Lists = append(l.Lists, out)
 	}
-	conversations("digest.channels", p.inbox.Channels)
-	conversations("digest.direct", p.inbox.Direct)
-	counts := []struct {
+	conversations("digest.channels", p.Inbox.Channels)
+	conversations("digest.direct", p.Inbox.Direct)
+	counts := letter.List{Title: texts.Say(p.Language, "digest.notifications")}
+	for _, c := range []struct {
 		key string
 		n   int
 	}{
-		{"digest.mentions", len(p.inbox.Mentions)}, {"digest.threads", len(p.inbox.Threads)}, {"digest.others", len(p.inbox.Notifications)},
-	}
-	header := false
-	for _, c := range counts {
-		if c.n == 0 {
-			continue
+		{"digest.mentions", len(p.Inbox.Mentions)}, {"digest.threads", len(p.Inbox.Threads)}, {"digest.others", len(p.Inbox.Notifications)},
+	} {
+		if c.n > 0 {
+			counts.Items = append(counts.Items, letter.Item{Text: texts.Say(p.Language, c.key, c.n)})
 		}
-		if !header {
-			line("\n" + texts.Say(p.language, "digest.notifications"))
-			header = true
-		}
-		line(texts.Say(p.language, c.key, c.n))
 	}
-	line("\n" + texts.Say(p.language, "digest.open", p.base+"/"))
-	if p.missed > 0 {
-		line("\n-- \n" + texts.Say(p.language, "missed.footer", p.missed, p.base+"/settings/notifications"))
-	} else {
-		line("\n-- \n" + texts.Say(p.language, "digest.footer", p.hour, p.zone, p.base+"/settings/notifications"))
+	if len(counts.Items) > 0 {
+		l.Lists = append(l.Lists, counts)
 	}
-	return b.String()
+	return l
 }

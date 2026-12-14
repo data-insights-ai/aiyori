@@ -54,6 +54,7 @@ func newHarness(t *testing.T, opts ...identity.Option) *harness {
 	h.people = people.New(service, h.store)
 	h.records = records.New(service, h.store)
 	h.invitations = invitations.New(service, h.store)
+	h.mail.SendWith(func(ctx context.Context) error { return h.invitations.SendMails(ctx, identitytest.InviteMailAttempts) })
 	h.keys = keys.New(service, h.store)
 	h.accounts = accounts.New(service, h.store)
 	h.workspace = settings.New(service, h.store)
