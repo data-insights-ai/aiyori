@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os/exec"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -24,6 +25,10 @@ type Commit struct {
 	Text string
 	// Files are the paths the commit changed.
 	Files []string
+	// Patches are the changes (git diff -U0) of the files other than a lock
+	// file, read only for a commit under Dependabot's name that changes
+	// its files alone: the sign-off check exempts it by them.
+	Patches map[string]string
 }
 
 // Subject is the message's first line.
@@ -111,6 +116,22 @@ func (r Repository) commit(ctx context.Context, hash string) (Commit, error) {
 	for f := range strings.SplitSeq(files, "\x00") {
 		if f != "" {
 			c.Files = append(c.Files, f)
+		}
+	}
+	if c.Author != Dependabot || slices.ContainsFunc(c.Files, func(f string) bool { return !dependencyFile(f) }) {
+		return c, nil
+	}
+	c.Patches = map[string]string{}
+	for _, f := range c.Files {
+		if lockFile(f) {
+			continue
+		}
+		// The path is literal, not a pattern; an external diff or a text
+		// conversion of the user's configuration would show other lines.
+		c.Patches[f], err = r.git(ctx, "--literal-pathspecs", "diff-tree", "--root", "--no-commit-id", "-p", "-U0", "--no-renames",
+			"--no-ext-diff", "--no-textconv", "--no-color", hash, "--", f)
+		if err != nil {
+			return Commit{}, err
 		}
 	}
 	return c, nil

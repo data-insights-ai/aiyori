@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"path"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -65,12 +66,14 @@ func signedOffBySigner(text string, signers map[string]bool) bool {
 }
 
 // dependencyUpdate reports a commit of Dependabot's that only updates
-// dependencies. The author can be set by anyone, so the exemption is no
-// wider than what Dependabot writes: a non-breaking build(deps),
-// build(deps-dev) or ci subject, and only the files its ecosystems in
-// .github/dependabot.yml change. A version bump adds no work of the
-// author's that the agreement would have to cover; anything else, a
-// change made by hand on Dependabot's branch included, is signed off.
+// dependencies. The author can be set by anyone, so the exemption rests on
+// the change itself: a non-breaking build(deps), build(deps-dev) or ci
+// subject, only the files its ecosystems in .github/dependabot.yml change,
+// and in those other than a lock file only lines that differ from their
+// old line in a version or digest (versionOnly). A version bump adds no
+// work of the author's that the agreement would have to cover; anything
+// else, a step, a script or a setting added under Dependabot's name or by
+// hand on its branch, is signed off.
 func dependencyUpdate(c Commit) bool {
 	if c.Author != Dependabot || len(c.Files) == 0 {
 		return false
@@ -87,6 +90,9 @@ func dependencyUpdate(c Commit) bool {
 	}
 	for _, f := range c.Files {
 		if !dependencyFile(f) {
+			return false
+		}
+		if !lockFile(f) && !versionOnly(f, c.Patches[f]) {
 			return false
 		}
 	}
@@ -116,7 +122,107 @@ func dependencyFile(name string) bool {
 	if dependencyFiles[name] {
 		return true
 	}
-	// github-actions: the workflows of /.
-	workflow, err := path.Match(".github/workflows/*.yml", name)
-	return err == nil && workflow
+	return workflow(name)
+}
+
+// workflow reports a workflow of /, which github-actions updates.
+func workflow(name string) bool {
+	ok, err := path.Match(".github/workflows/*.yml", name)
+	return err == nil && ok
+}
+
+// lockFile reports a file only the package managers write: checksums and
+// resolved versions, which a person reviews by the manifest beside it.
+func lockFile(name string) bool {
+	switch path.Base(name) {
+	case "go.sum", "pnpm-lock.yaml", "package-lock.json":
+		return true
+	}
+	return false
+}
+
+var (
+	// versionToken is what a dependency update changes in a line: an
+	// image's sha256 digest, a package manager's sha512 hash, an action's
+	// commit, a version (1.2.3, v1.2.3-alpine, 12.18.0+sha512.…, go1.27.5)
+	// or an action's major tag (v6).
+	versionToken = regexp.MustCompile(`sha256:[0-9a-f]{64}|sha512[.:][0-9A-Za-z+/=]+|\b[0-9a-f]{40}\b|` +
+		`v?\d+(?:\.\d+)+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z.-]+)?|\bv\d+\b`)
+	// The lines Dependabot changes in a file whose other lines are code:
+	// a Dockerfile's base images, compose.yaml's images and the actions
+	// of a workflow.
+	dockerImage  = regexp.MustCompile(`(?i)^\s*(from\s|copy\s.*--from=)`)
+	composeImage = regexp.MustCompile(`^\s*image:\s`)
+	actionUse    = regexp.MustCompile(`^\s*(-\s+)?uses:\s`)
+	anyLine      = regexp.MustCompile(``)
+	// goRequire is a line of go.mod's requirements, which Dependabot adds
+	// and removes with go.sum: a module and its version, or the block
+	// around them. A replace (=>) or a tool is none.
+	goRequire = regexp.MustCompile(`^\s*(require\s+)?[^\s()=>]+\s+v\d\S*(\s+//\s*indirect)?\s*$|^\s*require\s*\(\s*$|^\s*\)\s*$`)
+)
+
+// versionOnly reports a patch (git diff -U0) of file whose every changed
+// line, in Dependabot's lines of the file, differs from the old line it
+// replaces only in its version tokens, and that adds or removes no line
+// but go.mod's requirements. A patch with anything but hunks (a new,
+// deleted or binary file, a mode) or none at all is no update.
+func versionOnly(file, patch string) bool {
+	hunks, ok := parsePatch(patch)
+	if !ok || len(hunks) == 0 {
+		return false
+	}
+	lines := anyLine
+	switch {
+	case path.Base(file) == "Dockerfile":
+		lines = dockerImage
+	case path.Base(file) == "compose.yaml":
+		lines = composeImage
+	case workflow(file):
+		lines = actionUse
+	}
+	for _, h := range hunks {
+		if path.Base(file) == "go.mod" {
+			h.removed, h.added = slices.DeleteFunc(h.removed, goRequire.MatchString), slices.DeleteFunc(h.added, goRequire.MatchString)
+		}
+		// Dependabot replaces each line in place.
+		if len(h.removed) != len(h.added) {
+			return false
+		}
+		for i, old := range h.removed {
+			if !lines.MatchString(old) || !lines.MatchString(h.added[i]) ||
+				versionToken.ReplaceAllString(old, "\x00") != versionToken.ReplaceAllString(h.added[i], "\x00") {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// hunk is one change of a patch: the lines it removes and those it adds.
+type hunk struct{ removed, added []string }
+
+// parsePatch reads a patch of one file without context lines; it is not
+// one (ok false) when its header holds more than the file's names and
+// blobs, or a hunk more than removed and added lines.
+func parsePatch(patch string) (hunks []hunk, ok bool) {
+	header := []string{"diff --git ", "index ", "--- ", "+++ "}
+	for line := range strings.SplitSeq(patch, "\n") {
+		switch {
+		case strings.HasPrefix(line, "@@"):
+			hunks = append(hunks, hunk{})
+		case len(hunks) == 0:
+			if !slices.ContainsFunc(header, func(p string) bool { return strings.HasPrefix(line, p) }) {
+				return nil, false
+			}
+		case strings.HasPrefix(line, "-"):
+			hunks[len(hunks)-1].removed = append(hunks[len(hunks)-1].removed, line[1:])
+		case strings.HasPrefix(line, "+"):
+			hunks[len(hunks)-1].added = append(hunks[len(hunks)-1].added, line[1:])
+		case strings.HasPrefix(line, `\`), line == "":
+			// "\ No newline at end of file", the patch's last newline
+		default:
+			return nil, false
+		}
+	}
+	return hunks, true
 }

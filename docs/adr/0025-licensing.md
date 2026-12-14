@@ -32,7 +32,8 @@ other companies' products.
   `make lint-commits` checks it against `.github/cla-signatures.txt`;
   exempt are only commits by Dependabot's exact author with a
   `build(deps)`, `build(deps-dev)` or `ci` subject that change only
-  dependency files, and they are still reviewed.
+  dependency files, and in them, lock files aside, only versions and
+  digests; they are still reviewed.
 
 ## Consequences
 
