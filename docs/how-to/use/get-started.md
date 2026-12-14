@@ -48,6 +48,8 @@ give you more time.
   notifications while the browser runs, also with all its windows closed,
   and none after you quit the browser.
 
+The app carries your workspace's name and logo, if it has one.
+
 Aiyori is not in the App Store or on Google Play. When a new version is
 out, Aiyori says so. Choose **Reload now** to use it, or **Later**: then
 **Load the new version** waits under the version number at the foot of

@@ -2,7 +2,7 @@
 import { alertOptions, cacheName, pushAlert, route, staleCaches, type RequestFacts } from './rules';
 
 const origin = 'https://aiyori.test';
-const precached = new Set(['/index.html', '/assets/index-abc123.js', '/manifest.webmanifest']);
+const precached = new Set(['/index.html', '/assets/index-abc123.js', '/icons/icon-192.png']);
 
 function get(path: string, mode: RequestMode = 'no-cors', method = 'GET'): RequestFacts {
   return { url: new URL(path, origin).href, method, mode };
@@ -18,7 +18,11 @@ test('the build files are taken from the cache', () => {
   expect(route(get('/assets/index-abc123.js'), origin, precached)).toBe('cache');
   // A file of the previous build, which an open page of it still loads.
   expect(route(get('/assets/other-def456.js'), origin, precached)).toBe('cache');
-  expect(route(get('/manifest.webmanifest'), origin, precached)).toBe('cache');
+  expect(route(get('/icons/icon-192.png'), origin, precached)).toBe('cache');
+  // The manifest and iOS's icon carry the workspace's name and logo from
+  // the server (vite/appShell.ts leaves them out of the precache).
+  for (const path of ['/manifest.webmanifest', '/icons/apple-touch-icon.png'])
+    expect(route(get(path), origin, precached)).toBe('network');
 });
 
 test('the API, realtime, uploads and anything personal never touch the cache', () => {
