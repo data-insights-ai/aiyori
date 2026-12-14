@@ -48,3 +48,4 @@ numbers; its number is not used again.
 | [0037](0037-assistant-templates.md) | An assistant template is a versioned bundle of an assistant, workflows and skills, applied through the existing operations as the applier |
 | [0039](0039-assistant-templates.md) | An assistant template is a versioned bundle of an assistant, workflows and skills, applied through the existing operations as the applier |
 | [0039](0039-assistant-templates.md) | An assistant template is a versioned bundle of an assistant, workflows, skills and documents, shipped or written by members, applied through the existing operations as the applier |
+| [0039](0039-assistant-templates.md) | An assistant template is a versioned bundle of an assistant, channels, workflows, skills and documents, shipped or written by members, applied through the existing operations as the applier |
