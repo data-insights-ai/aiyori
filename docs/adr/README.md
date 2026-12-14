@@ -45,3 +45,4 @@ numbers; its number is not used again.
 | [0036](0036-encrypted-backups-carry-their-secrets.md) | Encrypted backups carry the secrets their data needs; only the age identity is kept apart |
 | [0037](0037-workflows.md) | Workflows are one trigger and steps on River, doing exactly what their owner may, directly where it can be undone |
 | [0037](0037-channel-document-and-polls.md) | A channel document the assistant keeps current by proposals, and polls as messages with a form |
+| [0038](0038-channel-document-and-polls.md) | A channel document the assistant keeps current by proposals, and polls as messages with a form |
