@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"path"
 	"regexp"
 	"slices"
 	"strings"
@@ -29,6 +30,9 @@ type Commit struct {
 	// file, read only for a commit under Dependabot's name that changes
 	// its files alone: the sign-off check exempts it by them.
 	Patches map[string]string
+	// Manifests are each package.json of such a commit before and after
+	// it: the check tells its sections apart.
+	Manifests map[string][2]string
 }
 
 // Subject is the message's first line.
@@ -133,6 +137,20 @@ func (r Repository) commit(ctx context.Context, hash string) (Commit, error) {
 		if err != nil {
 			return Commit{}, err
 		}
+		if path.Base(f) != "package.json" {
+			continue
+		}
+		if c.Manifests == nil {
+			c.Manifests = map[string][2]string{}
+		}
+		// cat-file, unlike show, converts no text. A file the parent lacks
+		// (a root commit, a new file) stays empty, which is no update.
+		before, _ := r.git(ctx, "cat-file", "blob", hash+"^:"+f)
+		after, err := r.git(ctx, "cat-file", "blob", hash+":"+f)
+		if err != nil {
+			return Commit{}, err
+		}
+		c.Manifests[f] = [2]string{before, after}
 	}
 	return c, nil
 }

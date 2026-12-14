@@ -57,8 +57,9 @@ changes only the dependency files of the ecosystems configured there
 `deploy/compose/compose.yaml`, the workflows), and every line it changes
 in them, the lock files aside, differs from the old line only in a
 version, a digest or an action's commit: a Dockerfile's base image,
-compose.yaml's `image:`, a workflow's `uses:`, a version in
-`package.json` or `go.mod`, whose requirements it may also add or
+compose.yaml's `image:`, a workflow's `uses:`, a dependency's
+version or `packageManager` in `package.json` (never a script or the
+license), a version in `go.mod`, whose requirements it may also add or
 remove. Anyone can set that author, so the check reads the change
 itself; any other commit, a step, a script or a setting added on
 Dependabot's branch included, is signed off. The exemption replaces
