@@ -154,27 +154,37 @@ test('editing a message in a channel keeps the field and the messages above the 
   await expectAboveKeyboard(page, page.getByLabel('Edit message'), feed);
 });
 
-// The view followed the caret at the end, so a long message's first lines
-// were hidden.
-test('editing a long message shows it from its first line, the caret at its end', async ({
-  page,
-}) => {
-  const words = 'and then the release notes, the changelog and the screenshots';
-  const feed = await editInEngineering(
-    page,
-    `First line of a long one, ${`${words} `.repeat(24)}last words`,
-  );
+/** A message longer than the edit field shows. */
+const words = 'and then the release notes, the changelog and the screenshots ';
+const longText = `First line of a long one, ${words.repeat(24)}last words`;
+
+/** The long message being edited shows from its first line below the
+ * header, its editor at its start, Save and Cancel above the keyboard, and
+ * the caret at its end, where typing goes on and the editor follows. */
+async function expectLongEditShown(page: Page, feed: Locator) {
   const field = page.getByLabel('Edit message');
-  await openKeyboard(page);
   const visible = await visibleArea(page);
   await expect(field).toBeFocused();
-  // The message from its first line below the header, its editor at its
-  // start, though it is longer than the editor shows.
   const message = feed.getByRole('article').filter({ has: field });
+  const save = page.getByRole('button', { name: 'Save', exact: true });
+  const cancel = page.getByRole('button', { name: 'Cancel', exact: true });
+  // Read together and polled: the virtualizer can still move the feed
+  // after its first measure, and a later correction must not slip past.
   await expect
     .poll(async () => {
-      const [frame, box] = await Promise.all([feed.boundingBox(), message.boundingBox()]);
-      return frame !== null && box !== null && box.y >= frame.y - 1 && box.y >= visible.top;
+      const [frame, box, ...buttons] = await Promise.all([
+        feed.boundingBox(),
+        message.boundingBox(),
+        save.boundingBox(),
+        cancel.boundingBox(),
+      ]);
+      return (
+        frame !== null &&
+        box !== null &&
+        box.y >= frame.y - 1 &&
+        box.y >= visible.top &&
+        buttons.every((b) => b !== null && b.y + b.height <= visible.bottom)
+      );
     })
     .toBe(true);
   // Only the feed scrolled to it, not the page, which iOS keeps over the
@@ -182,12 +192,6 @@ test('editing a long message shows it from its first line, the caret at its end'
   expect(await page.evaluate(() => document.scrollingElement?.scrollTop ?? 0)).toBe(0);
   expect(await field.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
   expect(await field.evaluate((el) => el.scrollTop)).toBe(0);
-  // Save and Cancel above the keyboard.
-  for (const name of ['Save', 'Cancel']) {
-    const button = await page.getByRole('button', { name, exact: true }).boundingBox();
-    expect(button && button.y + button.height <= visible.bottom, name).toBe(true);
-  }
-  // The caret at the end, where typing goes on.
   expect(
     await page.evaluate(() => {
       const caret = window.getSelection();
@@ -199,9 +203,36 @@ test('editing a long message shows it from its first line, the caret at its end'
       );
     }),
   ).toBe(true);
-  // Typing follows the caret.
   await page.keyboard.type('!');
   await expect.poll(() => field.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+}
+
+// The view followed the caret at the end, so a long message's first lines
+// were hidden; then the virtualizer moved it back down after the edit
+// form had scrolled it, and Save and Cancel went under the keyboard.
+test('editing a long message shows it from its first line, the caret at its end', async ({
+  page,
+}) => {
+  const feed = await editInEngineering(page, longText);
+  await openKeyboard(page);
+  await expectLongEditShown(page, feed);
+});
+
+// The keyboard stays in from the composer while the edit starts: the field
+// it writes into changes, the keyboard does not come in again.
+test('an edit started with the keyboard in shows the long message from its first line', async ({
+  page,
+}) => {
+  const composer = await typeInEngineering(page);
+  const feed = page.getByRole('feed', { name: 'Messages' });
+  await composer.fill(longText);
+  await send(page, composer);
+  await messageAction(
+    page,
+    feed.getByRole('article').filter({ hasText: longText.slice(0, 10) }),
+    'Edit',
+  );
+  await expectLongEditShown(page, feed);
 });
 
 // iOS 26 can leave the visual viewport short after the keyboard went

@@ -145,20 +145,33 @@ test('the up arrow in an empty composer edits the newest own message', async () 
   await userEvent.type(composer, 'Mine{Enter}');
   await articleWith('Mine');
   const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView');
+  // The feed's scrolls, and whether each came once the edit form was in:
+  // its request, not the feed's jump to the message before it.
+  const feedScrolls: boolean[] = [];
+  const scrolledTo = vi.spyOn(Element.prototype, 'scrollTo').mockImplementation(function (
+    this: Element,
+  ) {
+    if (this.classList.contains('msg-frame'))
+      feedScrolls.push(this.querySelector('.msg-edit') !== null);
+  });
   await userEvent.type(composer, '{ArrowUp}');
   const edit = await screen.findByRole('textbox', { name: 'Edit message' });
   expect(edit).toHaveTextContent('Mine');
-  // The editor has the focus, the caret at the end. The feed brings the
-  // message into view through its virtualizer (feed/showEdited.test.tsx):
-  // the form scrolls nothing itself, which the virtualizer would undo.
+  // The editor has the focus, the caret at the end, and the form has the
+  // feed's virtualizer bring the message into view (EditInView); it scrolls
+  // nothing itself, which the virtualizer would undo.
   await waitFor(() => {
     expect(edit).toHaveFocus();
   });
   const caret = window.getSelection();
   expect(caret?.anchorNode?.textContent).toBe('Mine');
   expect(caret?.anchorOffset).toBe('Mine'.length);
+  await waitFor(() => {
+    expect(feedScrolls).toContain(true);
+  });
   expect(scrolled.mock.contexts.some((el) => (el as Element).closest('.msg-frame'))).toBe(false);
   scrolled.mockRestore();
+  scrolledTo.mockRestore();
 });
 
 test('the up arrow passes over a system line of the person to their newest message', async () => {

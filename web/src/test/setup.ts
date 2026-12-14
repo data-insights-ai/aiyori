@@ -52,6 +52,9 @@ configure({ asyncUtilTimeout: 100_000 });
 // jsdom has no layout; the router's scroll restoration calls this.
 window.scrollTo = () => undefined;
 Element.prototype.scrollIntoView = () => undefined;
+// The message feed's virtualizer scrolls its frame with it, which a test
+// can watch.
+Element.prototype.scrollTo = () => undefined;
 // Nor does it measure text: the composer's editor (ProseMirror) asks where
 // the caret and a point are.
 const noRects = () => Object.assign([], { item: () => null }) as unknown as DOMRectList;
