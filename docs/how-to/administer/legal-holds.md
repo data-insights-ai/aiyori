@@ -61,9 +61,15 @@ The export is a zip file with:
   acknowledgement or reaction taken back while the hold kept the message
   is there with `withdrawnAt`, and an answer that left the chat with its
   deleted message or its erased author is marked `kept`;
-- the files as they were uploaded;
+- the files as they were uploaded, each with its malware check (`state`,
+  `scan` and `threat`) in its message;
+- under `quarantine/`, the files the malware scanner blocked, kept as
+  evidence with the suffix `.quarantined` so that no system opens or
+  runs them; `manifest.json` marks them `quarantined`. Open them only
+  in an isolated environment;
 - the same conversations in RSMF 2.0, the chat format that review
-  platforms such as Relativity import;
+  platforms such as Relativity import; a file's malware check is in its
+  message's custom fields (`<file>.state`, `.scan`, `.threat`);
 - `manifest.json`, which lists every other file with its size and SHA-256;
 - `manifest.sig`, the server's Ed25519 signature over `manifest.json`.
 

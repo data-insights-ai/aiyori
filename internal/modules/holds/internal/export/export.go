@@ -159,6 +159,15 @@ func (x *writer) entry(name string, fill func(io.Writer) error) error {
 	return nil
 }
 
+// quarantine marks the manifest's entry of name, once written.
+func (x *writer) quarantine(name string) {
+	for i := range x.manifest.Files {
+		if x.manifest.Files[i].Path == name {
+			x.manifest.Files[i].Quarantined = true
+		}
+	}
+}
+
 func (x *writer) jsonEntry(name string, v any) error {
 	return x.entry(name, func(w io.Writer) error { return json.MarshalWrite(w, v) })
 }
