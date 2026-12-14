@@ -101,10 +101,11 @@ var dependencyFiles = map[string]bool{
 	"go.mod": true, "go.sum": true,
 	"tools/go.mod": true, "tools/go.sum": true,
 	"tools/lint/go.mod": true, "tools/lint/go.sum": true,
-	// npm (pnpm): /web, /docs, /tools/squawk
+	// npm: /web, /docs, /tools/squawk (pnpm), /tools/corepack (npm)
 	"web/package.json": true, "web/pnpm-lock.yaml": true,
 	"docs/package.json": true, "docs/pnpm-lock.yaml": true,
 	"tools/squawk/package.json": true, "tools/squawk/pnpm-lock.yaml": true,
+	"tools/corepack/package.json": true, "tools/corepack/package-lock.json": true,
 	// docker: /deploy, /deploy/web, /deploy/postgres
 	"deploy/Dockerfile": true, "deploy/web/Dockerfile": true, "deploy/postgres/Dockerfile": true,
 	// docker-compose: /deploy/compose
