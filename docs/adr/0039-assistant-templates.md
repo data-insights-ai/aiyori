@@ -1,4 +1,4 @@
-# 0037 Assistant templates
+# 0039 Assistant templates
 
 ## Context
 
