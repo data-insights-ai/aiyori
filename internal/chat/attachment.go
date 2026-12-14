@@ -34,12 +34,35 @@ const (
 // AttachmentState is how far an upload got.
 type AttachmentState string
 
-// The states. An upload stays scanning until a virus scanner releases it;
-// while there is none, it is ready as soon as it is stored.
+// The states. An upload is scanning while it is stored and while it waits
+// for the malware scanner (ScanPending); without a scanner it is ready as
+// soon as it is stored. Only a ready file is downloaded; a blocked one,
+// in which the scanner found malware, never is.
 const (
 	AttachmentScanning AttachmentState = "scanning"
 	AttachmentReady    AttachmentState = "ready"
+	AttachmentBlocked  AttachmentState = "blocked"
 )
+
+// Scan is the malware scanner's word on a file; empty when no scanner was
+// set up as it was stored. The values are the API's AttachmentScan.
+type Scan string
+
+// The words. Only ScanClean was checked and found clean; tooLarge,
+// encrypted and unavailable are ready files nobody checked, which the
+// reader is told before a download.
+const (
+	ScanNone        Scan = ""
+	ScanPending     Scan = "pending"
+	ScanClean       Scan = "clean"
+	ScanInfected    Scan = "infected"
+	ScanTooLarge    Scan = "tooLarge"
+	ScanEncrypted   Scan = "encrypted"
+	ScanUnavailable Scan = "unavailable"
+)
+
+// MaxThreat bounds the scanner's name for what it found, in characters.
+const MaxThreat = 200
 
 // inlineTypes are the types a browser may show in the page; every other
 // type, SVG included (it can carry script), is offered as a download.
@@ -64,6 +87,12 @@ type Attachment struct {
 	// Thumbnail is the size of the image's small copy; zero without one
 	// (files.Service.Upload makes it).
 	Thumbnail Size
+	// Scan is the malware scanner's word on it, Threat its name for what
+	// it found in a blocked file.
+	Scan   Scan
+	Threat string
+	// ScanAttempts counts the scanner's tries, the one under way included.
+	ScanAttempts int
 }
 
 // Size is an image's width and height in pixels.

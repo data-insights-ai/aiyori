@@ -24,6 +24,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/answers"
 	"github.com/data-insights-ai/aiyori/internal/chat/channels"
 	"github.com/data-insights-ai/aiyori/internal/chat/chattest"
+	"github.com/data-insights-ai/aiyori/internal/chat/files"
 	chatpostgres "github.com/data-insights-ai/aiyori/internal/chat/postgres"
 	"github.com/data-insights-ai/aiyori/internal/chat/search"
 	"github.com/data-insights-ai/aiyori/internal/compliance"
@@ -59,6 +60,7 @@ var fakePorts = map[string]func(*module.Ports){
 	"Epochs":           func(p *module.Ports) { p.Epochs = noEpochs{} },
 	"AccountMail":      func(p *module.Ports) { p.AccountMail = noMail{} },
 	"AuditRuns":        func(p *module.Ports) { p.AuditRuns = noRuns{} },
+	"Scanner":          func(p *module.Ports) { p.Scanner = noScanner{} },
 }
 
 // noRuns knows no run.
@@ -276,4 +278,15 @@ func TestALegalHoldReachesCompliance(t *testing.T) {
 	if legalHold([]module.Built{{Name: "holds", Ports: module.Ports{Holds: noHolds{}}}}) == nil {
 		t.Error("the module's hold did not reach compliance")
 	}
+}
+
+// noScanner scans nothing.
+type noScanner struct{}
+
+func (noScanner) ScanPolicy(context.Context) (files.ScanPolicy, error) {
+	return files.ScanPolicy{}, nil
+}
+
+func (noScanner) Scan(context.Context, files.ScanFile) (files.Verdict, error) {
+	return files.Verdict{}, nil
 }

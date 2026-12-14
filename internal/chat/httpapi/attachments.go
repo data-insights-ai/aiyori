@@ -36,6 +36,15 @@ func (h *Handlers) UploadAttachment(ctx context.Context, r api.UploadAttachmentR
 	return api.UploadAttachment201JSONResponse(toAttachment(a)), nil
 }
 
+// GetAttachment implements api.StrictServerInterface.
+func (h *Handlers) GetAttachment(ctx context.Context, r api.GetAttachmentRequestObject) (api.GetAttachmentResponseObject, error) {
+	a, err := h.parts.Files.Attachment(ctx, uuid.UUID(r.AttachmentId))
+	if err != nil {
+		return nil, err
+	}
+	return api.GetAttachment200JSONResponse(toAttachment(a)), nil
+}
+
 // DeleteAttachment implements api.StrictServerInterface.
 func (h *Handlers) DeleteAttachment(ctx context.Context, r api.DeleteAttachmentRequestObject) (api.DeleteAttachmentResponseObject, error) {
 	if err := h.parts.Files.DeleteUpload(ctx, uuid.UUID(r.AttachmentId)); err != nil {
@@ -101,6 +110,12 @@ func toAttachment(a chat.Attachment) api.Attachment {
 	}
 	if a.HasThumbnail() {
 		out.Thumbnail = &api.AttachmentThumbnail{Width: a.Thumbnail.Width, Height: a.Thumbnail.Height}
+	}
+	if a.Scan != chat.ScanNone {
+		out.Scan = new(api.AttachmentScan(a.Scan))
+	}
+	if a.Threat != "" {
+		out.Threat = new(a.Threat)
 	}
 	return out
 }

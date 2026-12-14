@@ -1,0 +1,144 @@
+# The scanning module's part of the contract (internal/modules/scanning,
+# docs/adr/0018-feature-modules.md); make generate bundles it into
+# api/openapi.yaml. The realtime event scanning.changed is described with
+# the others in api/core.yaml.
+tags:
+  - name: scanning
+    description: >-
+      Malware scanning of uploads: whether the workspace sends uploaded
+      files to a scanner an admin runs or buys (ICAP), the largest file it
+      checks, and what happens to larger files and while the scanner
+      cannot be reached.
+    x-scope-group: administration
+
+paths:
+  /scanning-settings:
+    get:
+      operationId: getScanningSettings
+      summary: Get how uploads are scanned for malware.
+      description: >-
+        off: no scan; a file is ready once stored (a new workspace). icap:
+        each upload goes to the ICAP service at host (RFC 3507) before
+        anyone can download it; until then it is scanning with scan pending
+        (uploadAttachment). A file over maxSize is refused (overLimit
+        refuse) or stored unchecked and marked tooLarge (store). Files of
+        end-to-end encrypted channels are ciphertext to the server and
+        marked encrypted, never scanned. Everyone signed in reads the mode,
+        the host, maxSize and overLimit, so people know where files go and
+        which are checked; admins also the address and what happens while
+        the scanner cannot be reached. Everyone signed in hears
+        scanning.changed on public-channels when the settings change.
+      tags: [scanning]
+      x-guests: true
+      x-permission: signed-in
+      responses:
+        "200":
+          description: The settings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScanningSettings"
+        default:
+          $ref: "#/components/responses/Problem"
+    patch:
+      operationId: updateScanningSettings
+      summary: Choose whether and how uploads are scanned for malware.
+      description: >-
+        Fields left out stay. icap needs a url. The url is reached through
+        the egress rules: icaps (TLS) to a public address or a listed
+        internal host, icap without TLS only to a host an admin listed
+        (listInternalHosts). Turning scanning off releases the files still
+        waiting, marked unavailable. Refused on a demo instance for icap.
+        Goes to the audit log.
+      tags: [scanning]
+      x-permission: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScanningSettingsChange"
+      responses:
+        "200":
+          description: The settings after the change.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScanningSettings"
+        default:
+          $ref: "#/components/responses/Problem"
+components:
+  schemas:
+    ScanningMode:
+      type: string
+      enum: [off, icap]
+      description: "off: no scan. icap: the ICAP service at url scans each upload."
+    ScanningOverLimit:
+      type: string
+      enum: [store, refuse]
+      description: >-
+        What happens to an upload over maxSize: store keeps it, marked
+        tooLarge, and readers are told it was not checked; refuse refuses
+        it (413).
+    ScanningUnreachable:
+      type: string
+      enum: [hold, release]
+      description: >-
+        What happens to a file the scanner cannot check (unreachable, or
+        an answer it does not understand): hold keeps it from download
+        until the scanner has checked it; release releases it, marked
+        unavailable, once releaseAfterMinutes have passed since its upload.
+    ScanningSettings:
+      type: object
+      additionalProperties: false
+      required: [mode, host, maxSize, overLimit]
+      properties:
+        mode:
+          $ref: "#/components/schemas/ScanningMode"
+        host:
+          type: string
+          description: The host name of the scanner's address, where uploads go in icap mode; empty until an admin sets one.
+        maxSize:
+          type: integer
+          format: int64
+          description: The largest file the scanner checks, in bytes.
+        overLimit:
+          $ref: "#/components/schemas/ScanningOverLimit"
+        url:
+          type: string
+          description: Admins only. The ICAP service, icap://host[:port]/service or icaps://; empty until an admin sets one.
+        unreachable:
+          $ref: "#/components/schemas/ScanningUnreachable"
+        releaseAfterMinutes:
+          type: integer
+          description: Admins only. With unreachable release, how long after its upload a file the scanner could not check is released.
+    ScanningSettingsChange:
+      type: object
+      additionalProperties: false
+      properties:
+        mode:
+          $ref: "#/components/schemas/ScanningMode"
+        url:
+          type: string
+          maxLength: 500
+          description: >-
+            icap://host[:port]/service (port 1344 by default) or icaps://
+            (TLS, port 11344 by default), without user, query or fragment;
+            an empty one clears it.
+        maxSize:
+          type: integer
+          format: int64
+          minimum: 1048576
+          maximum: 1073741824
+          description: The largest file the scanner checks, in bytes, 1 MiB to 1 GiB; 100 MiB for a new workspace.
+        overLimit:
+          $ref: "#/components/schemas/ScanningOverLimit"
+        unreachable:
+          $ref: "#/components/schemas/ScanningUnreachable"
+        releaseAfterMinutes:
+          type: integer
+          minimum: 5
+          maximum: 10080
+          description: 60 for a new workspace.
+x-audit-actions:
+  scanning_settings.updated: the malware scanning settings changed (details name the fields).

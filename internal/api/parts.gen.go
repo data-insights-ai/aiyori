@@ -135,6 +135,7 @@ type CoreOperations interface {
 	MarkMessageUnread(ctx context.Context, request MarkMessageUnreadRequestObject) (MarkMessageUnreadResponseObject, error)
 	ListMyThreads(ctx context.Context, request ListMyThreadsRequestObject) (ListMyThreadsResponseObject, error)
 	MarkAllThreadsRead(ctx context.Context, request MarkAllThreadsReadRequestObject) (MarkAllThreadsReadResponseObject, error)
+	GetAttachment(ctx context.Context, request GetAttachmentRequestObject) (GetAttachmentResponseObject, error)
 	DeleteAttachment(ctx context.Context, request DeleteAttachmentRequestObject) (DeleteAttachmentResponseObject, error)
 	GetAttachmentContent(ctx context.Context, request GetAttachmentContentRequestObject) (GetAttachmentContentResponseObject, error)
 	GetAttachmentThumbnail(ctx context.Context, request GetAttachmentThumbnailRequestObject) (GetAttachmentThumbnailResponseObject, error)
@@ -602,6 +603,17 @@ type RemindersPart struct{ RemindersOperations }
 
 func (RemindersPart) fragment() string { return "api/modules/reminders.yaml" }
 
+// ScanningOperations are the operations of api/modules/scanning.yaml.
+type ScanningOperations interface {
+	GetScanningSettings(ctx context.Context, request GetScanningSettingsRequestObject) (GetScanningSettingsResponseObject, error)
+	UpdateScanningSettings(ctx context.Context, request UpdateScanningSettingsRequestObject) (UpdateScanningSettingsResponseObject, error)
+}
+
+// ScanningPart answers the operations of api/modules/scanning.yaml.
+type ScanningPart struct{ ScanningOperations }
+
+func (ScanningPart) fragment() string { return "api/modules/scanning.yaml" }
+
 // ScheduledmessagesOperations are the operations of api/modules/scheduledmessages.yaml.
 type ScheduledmessagesOperations interface {
 	GetScheduleSummary(ctx context.Context, request GetScheduleSummaryRequestObject) (GetScheduleSummaryResponseObject, error)
@@ -673,6 +685,7 @@ var PersonalFields = map[string][]string{
 	"memory":            {"assistantNotes", "channelEntries"},
 	"previews":          {},
 	"reminders":         {"reminders"},
+	"scanning":          {},
 	"scheduledmessages": {"scheduledMessages", "messageProposals"},
 	"scim":              {},
 	"shares":            {},
@@ -703,6 +716,7 @@ type assembled struct {
 	MemoryOperations
 	PreviewsOperations
 	RemindersOperations
+	ScanningOperations
 	ScheduledmessagesOperations
 	ScimOperations
 	SharesOperations
@@ -810,6 +824,11 @@ func Assemble(parts ...Part) (StrictServerInterface, error) {
 				errs = append(errs, fmt.Errorf("api: api/modules/reminders.yaml needs exactly one part"))
 			}
 			s.RemindersOperations = p.RemindersOperations
+		case ScanningPart:
+			if s.ScanningOperations != nil || p.ScanningOperations == nil {
+				errs = append(errs, fmt.Errorf("api: api/modules/scanning.yaml needs exactly one part"))
+			}
+			s.ScanningOperations = p.ScanningOperations
 		case ScheduledmessagesPart:
 			if s.ScheduledmessagesOperations != nil || p.ScheduledmessagesOperations == nil {
 				errs = append(errs, fmt.Errorf("api: api/modules/scheduledmessages.yaml needs exactly one part"))
@@ -883,6 +902,9 @@ func Assemble(parts ...Part) (StrictServerInterface, error) {
 	}
 	if s.RemindersOperations == nil {
 		errs = append(errs, errors.New("api: no part answers api/modules/reminders.yaml"))
+	}
+	if s.ScanningOperations == nil {
+		errs = append(errs, errors.New("api: no part answers api/modules/scanning.yaml"))
 	}
 	if s.ScheduledmessagesOperations == nil {
 		errs = append(errs, errors.New("api: no part answers api/modules/scheduledmessages.yaml"))

@@ -18,19 +18,23 @@ type ChatAcknowledgement struct {
 }
 
 type ChatAttachment struct {
-	ID          uuid.UUID
-	ChannelID   uuid.UUID
-	UploaderID  uuid.UUID
-	MessageID   *uuid.UUID
-	Name        string
-	ContentType string
-	Size        int64
-	State       string
-	CreatedAt   time.Time
-	DeletedAt   *time.Time
-	KeptUntil   *time.Time
-	ThumbWidth  pgtype.Int4
-	ThumbHeight pgtype.Int4
+	ID           uuid.UUID
+	ChannelID    uuid.UUID
+	UploaderID   uuid.UUID
+	MessageID    *uuid.UUID
+	Name         string
+	ContentType  string
+	Size         int64
+	State        string
+	CreatedAt    time.Time
+	DeletedAt    *time.Time
+	KeptUntil    *time.Time
+	ThumbWidth   pgtype.Int4
+	ThumbHeight  pgtype.Int4
+	Scan         *string
+	ScanDueAt    *time.Time
+	ScanAttempts int32
+	Threat       *string
 }
 
 type ChatBroadcast struct {

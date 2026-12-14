@@ -83,6 +83,8 @@ export interface RealtimeEvent {
   scope?: string;
   /** The run whose usage counts (ai_usage.changed). */
   runId?: string;
+  /** The file the malware scanner is done with (attachment.scanned). */
+  attachmentId?: string;
   /** What changed of the people the connection watches, whole
    * (presence.states). */
   states?: components['schemas']['Presence'][];
@@ -131,6 +133,7 @@ const kinds: { [K in keyof RealtimeEvent]-?: 'string' | 'number' | 'list' } = {
   hookId: 'string',
   scope: 'string',
   runId: 'string',
+  attachmentId: 'string',
   seq: 'number',
   lastMsgSeq: 'number',
   lastBroadcastSeq: 'number',

@@ -297,6 +297,9 @@ func (cfg serveConfig) startRounds(background func(string, func(context.Context)
 	background("oauth-sweep", cfg.retention.SweepOAuth(logger, m.identityParts.OAuth))
 	background("availability-announce", cfg.notify.Announce(logger, m.notifyParts.Availability))
 	background("saml-metadata", cfg.signOn.RefreshMetadata(logger, m.identityParts.SignOn))
+	// The api alone holds the blob store's key, so it sends uploads to the
+	// malware scanner (ADR 0013).
+	background("attachment-scans", m.chatParts.Files.RunScans(logger, files.ScanInterval))
 }
 
 // stopWith stops the api at start with err, as the task name: the router

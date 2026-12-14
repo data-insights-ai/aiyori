@@ -48,18 +48,12 @@ func (s *Service) Upload(ctx context.Context, channelID uuid.UUID, in chat.Uploa
 	if err != nil {
 		return chat.Attachment{}, err
 	}
-	rules, err := s.k.Rules(ctx)
-	if err != nil {
-		return chat.Attachment{}, err
-	}
 	release, err := s.uploads.Acquire(ctx, a.Caller.UserID)
 	if err != nil {
 		return chat.Attachment{}, err
 	}
 	defer release()
-	// The quota is read once the slot is held: uploads waiting for one
-	// would otherwise each take the room left before any of them stored.
-	limit, err := s.uploadLimit(ctx, a.Caller.UserID, rules.MaxUploadSize)
+	limit, by, policy, err := s.limits(ctx, a)
 	if err != nil {
 		return chat.Attachment{}, err
 	}
@@ -84,18 +78,17 @@ func (s *Service) Upload(ctx context.Context, channelID uuid.UUID, in chat.Uploa
 		case body.err != nil:
 			err = body.err
 		}
-		return chat.Attachment{}, errors.Join(s.Discard(ctx, att.ID), uploadError(err, body.max, body.max < rules.MaxUploadSize))
+		return chat.Attachment{}, errors.Join(s.Discard(ctx, att.ID), uploadError(err, body.max, by))
 	}
 	att.Size = body.n
-	return s.ready(ctx, att)
+	return s.settle(ctx, att, policy, a.Channel.Encrypted)
 }
 
-// ready marks a stored upload ready and makes an image's thumbnail. No
-// scanner yet: a stored file is ready at once. A scanner would take the
-// file from here and release it.
-func (s *Service) ready(ctx context.Context, att chat.Attachment) (chat.Attachment, error) {
-	att.State = chat.AttachmentReady
-	if err := s.store.MarkAttachmentReady(ctx, att.ID, att.Size, att.State); err != nil {
+// ready marks a stored upload ready that no scanner checks, with why
+// (scan), and makes an image's thumbnail.
+func (s *Service) ready(ctx context.Context, att chat.Attachment, scan chat.Scan) (chat.Attachment, error) {
+	att.State, att.Scan = chat.AttachmentReady, scan
+	if err := s.store.MarkAttachmentReady(ctx, att.ID, att.Size, att.State, att.Scan, s.k.Now()); err != nil {
 		return chat.Attachment{}, err
 	}
 	s.addStored(att.Size)
@@ -103,13 +96,54 @@ func (s *Service) ready(ctx context.Context, att chat.Attachment) (chat.Attachme
 	return att, nil
 }
 
+// limits is how large the caller's upload to a may be, what set that
+// limit, and the scan policy it is stored under. The quota is read once
+// the upload's slot is held: uploads waiting for one would otherwise each
+// take the room left before any of them stored.
+func (s *Service) limits(ctx context.Context, a chat.Access) (int64, bound, ScanPolicy, error) {
+	rules, err := s.k.Rules(ctx)
+	if err != nil {
+		return 0, 0, ScanPolicy{}, err
+	}
+	limit, err := s.uploadLimit(ctx, a.Caller.UserID, rules.MaxUploadSize)
+	if err != nil {
+		return 0, 0, ScanPolicy{}, err
+	}
+	policy, err := s.scanPolicy(ctx)
+	if err != nil {
+		return 0, 0, ScanPolicy{}, fmt.Errorf("read the scan policy: %w", err)
+	}
+	by := boundWorkspace
+	if limit < rules.MaxUploadSize {
+		by = boundQuota
+	}
+	// Ciphertext is never scanned, so the scanner's size bounds none.
+	if policy.On && policy.RefuseLarger && !a.Channel.Encrypted && policy.MaxSize < limit {
+		limit, by = policy.MaxSize, boundScanner
+	}
+	return limit, by, policy, nil
+}
+
+// bound is what set an upload's size limit.
+type bound int
+
+const (
+	boundWorkspace bound = iota
+	boundQuota
+	boundScanner
+)
+
 // uploadError keeps the size limit visible to the caller and every other
-// failure for the log; byQuota says the storage quotas left less than the
-// workspace's limit.
-func uploadError(err error, limit int64, byQuota bool) error {
+// failure for the log; by says what set the limit: the workspace, the
+// storage quotas that left less, or the scanner's size, over which the
+// admin chose to refuse files.
+func uploadError(err error, limit int64, by bound) error {
 	if errors.Is(err, chat.ErrTooLarge) {
-		if byQuota {
+		switch by {
+		case boundQuota:
 			return fmt.Errorf("%w: the storage quota leaves room for at most %s; delete files first", chat.ErrTooLarge, sizeText(limit))
+		case boundScanner:
+			return fmt.Errorf("%w: the malware scanner checks files of at most %s, and larger ones are refused", chat.ErrTooLarge, sizeText(limit))
 		}
 		return fmt.Errorf("%w: at most %s", chat.ErrTooLarge, sizeText(limit))
 	}
@@ -152,8 +186,8 @@ func (s *Service) Download(ctx context.Context, id uuid.UUID) (chat.Attachment, 
 	if err != nil {
 		return chat.Attachment{}, nil, err
 	}
-	if att.State != chat.AttachmentReady {
-		return chat.Attachment{}, nil, fmt.Errorf("%w: the file is still being checked", chat.ErrConflict)
+	if err := downloadable(att); err != nil {
+		return chat.Attachment{}, nil, err
 	}
 	body, err := s.OpenBlob(ctx, a.Caller.UserID, att.BlobKey())
 	if err != nil {
@@ -328,4 +362,17 @@ func sizeText(n int64) string {
 		return fmt.Sprintf("%d KiB", n>>10)
 	}
 	return fmt.Sprintf("%d bytes", n)
+}
+
+// downloadable refuses a file that is not ready: one still stored or
+// waiting for the scanner, and one the scanner blocked, which is never
+// downloaded.
+func downloadable(att chat.Attachment) error {
+	switch att.State {
+	case chat.AttachmentReady:
+		return nil
+	case chat.AttachmentBlocked:
+		return fmt.Errorf("%w: the malware scanner found something in the file; it cannot be downloaded", chat.ErrForbidden)
+	}
+	return fmt.Errorf("%w: the file is still being checked", chat.ErrConflict)
 }

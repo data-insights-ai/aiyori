@@ -158,6 +158,7 @@ Channels, direct conversations, their members and messages; pins, saved messages
 - `deleteMessage` (DELETE /api/v1/messages/{messageId}, chat:write): Delete a message's text and its history for good.
 - `editMessage` (PATCH /api/v1/messages/{messageId}, chat:write): Change a message's text or attach more files.
 - `followThread` (PUT /api/v1/messages/{messageId}/follow, chat:write): Follow a thread by choice.
+- `getAttachment` (GET /api/v1/attachments/{attachmentId}, chat:read): Get a file's record.
 - `getAttachmentContent` (GET /api/v1/attachments/{attachmentId}/content, chat:read): Download a file.
 - `getAttachmentThumbnail` (GET /api/v1/attachments/{attachmentId}/thumbnail, chat:read): Download an image's thumbnail.
 - `getChannel` (GET /api/v1/channels/{channelId}, chat:read): Get one channel.
@@ -525,6 +526,13 @@ A channel's decisions, open questions and action items, which assistants propose
 - `proposeChannelEntries` (POST /api/v1/channels/{channelId}/entries, memory:write): Propose entries for a channel's record, each linked to a message of the channel.
 - `updateAssistantNote` (PATCH /api/v1/assistant-notes/{noteId}, memory:write): Change the text of one of the caller's notes.
 - `updateChannelEntry` (PATCH /api/v1/channel-entries/{entryId}, memory:write): Change an entry's text, owner or due date, or close or reopen a confirmed question or action item.
+
+## API: scanning
+
+Malware scanning of uploads: whether the workspace sends uploaded files to a scanner an admin runs or buys (ICAP), the largest file it checks, and what happens to larger files and while the scanner cannot be reached.
+
+- `getScanningSettings` (GET /api/v1/scanning-settings, scanning:read): Get how uploads are scanned for malware.
+- `updateScanningSettings` (PATCH /api/v1/scanning-settings, scanning:admin-write): Choose whether and how uploads are scanned for malware.
 
 ## API: schedule
 

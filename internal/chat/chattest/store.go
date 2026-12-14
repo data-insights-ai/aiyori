@@ -24,13 +24,15 @@ import (
 )
 
 type data struct {
-	channels   map[uuid.UUID]chat.Channel
-	members    map[[2]uuid.UUID]chat.Member
-	messages   map[uuid.UUID]chat.Message
-	versions   map[uuid.UUID][]chat.Version
-	reads      map[[2]uuid.UUID]uuid.UUID // a member's read position
-	readAt     map[[2]uuid.UUID]time.Time // when they last marked it
-	files      map[uuid.UUID]chat.Attachment
+	channels map[uuid.UUID]chat.Channel
+	members  map[[2]uuid.UUID]chat.Member
+	messages map[uuid.UUID]chat.Message
+	versions map[uuid.UUID][]chat.Version
+	reads    map[[2]uuid.UUID]uuid.UUID // a member's read position
+	readAt   map[[2]uuid.UUID]time.Time // when they last marked it
+	files    map[uuid.UUID]chat.Attachment
+	// scanDue is when a pending scan is due, or its lease.
+	scanDue    map[uuid.UUID]time.Time
 	mentions   map[[2]uuid.UUID]uuid.UUID   // message and person to channel
 	broadcasts map[uuid.UUID]chat.Broadcast // per message
 	// reactions and acks are kept oldest first; threadReads map a follower
@@ -79,7 +81,8 @@ func (d data) clone() data {
 	}
 	return data{
 		channels: maps.Clone(d.channels), members: maps.Clone(d.members), messages: maps.Clone(d.messages), versions: versions,
-		reads: maps.Clone(d.reads), readAt: maps.Clone(d.readAt), files: maps.Clone(d.files), mentions: maps.Clone(d.mentions), broadcasts: maps.Clone(d.broadcasts),
+		reads: maps.Clone(d.reads), readAt: maps.Clone(d.readAt), files: maps.Clone(d.files), scanDue: maps.Clone(d.scanDue),
+		mentions: maps.Clone(d.mentions), broadcasts: maps.Clone(d.broadcasts),
 		reactions: slices.Clone(d.reactions), threadReads: maps.Clone(d.threadReads), acks: slices.Clone(d.acks),
 		statuses: maps.Clone(d.statuses), pins: maps.Clone(d.pins), saved: maps.Clone(d.saved), sidebars: maps.Clone(d.sidebars),
 		events: slices.Clone(d.events), log: d.log.clone(), notices: slices.Clone(d.notices), jobs: slices.Clone(d.jobs),
@@ -106,7 +109,8 @@ func NewStore() *Store {
 	return &Store{mu: &sync.Mutex{}, data: &data{
 		channels: map[uuid.UUID]chat.Channel{}, members: map[[2]uuid.UUID]chat.Member{},
 		messages: map[uuid.UUID]chat.Message{}, versions: map[uuid.UUID][]chat.Version{}, reads: map[[2]uuid.UUID]uuid.UUID{}, readAt: map[[2]uuid.UUID]time.Time{},
-		files: map[uuid.UUID]chat.Attachment{}, mentions: map[[2]uuid.UUID]uuid.UUID{}, broadcasts: map[uuid.UUID]chat.Broadcast{},
+		files: map[uuid.UUID]chat.Attachment{}, scanDue: map[uuid.UUID]time.Time{},
+		mentions: map[[2]uuid.UUID]uuid.UUID{}, broadcasts: map[uuid.UUID]chat.Broadcast{},
 		threadReads: map[[2]uuid.UUID]threadRead{},
 		log:         newChangeLog(),
 		statuses:    map[uuid.UUID]presence.Status{}, pins: map[uuid.UUID]organizing.Pin{}, saved: map[[2]uuid.UUID]organizing.Saved{},

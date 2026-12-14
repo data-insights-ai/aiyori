@@ -91,3 +91,21 @@ func TestFilesOverHTTP(t *testing.T) {
 		t.Errorf("a deleted upload: %d", rec.Code)
 	}
 }
+
+// A file's record reads as its download does: the uploader's alone until
+// a message holds it.
+func TestAFilesRecordOverHTTP(t *testing.T) {
+	ada, bob := uuid.NewV7(), uuid.NewV7()
+	c := newClient(t, chattest.Accounts{ada: true, bob: true})
+	c.as = ada
+	channel := decode[api.Channel](t, c.do(http.MethodPost, "/channels", map[string]string{"name": "general", "kind": "public"}))
+	a := decode[api.Attachment](t, c.upload(channel.Id.String(), "notes.txt", []byte("hello")))
+	rec := c.do(http.MethodGet, "/attachments/"+a.Id.String(), nil)
+	if got := decode[api.Attachment](t, rec); rec.Code != http.StatusOK || got.Id != a.Id || got.State != api.AttachmentStateReady || got.Scan != nil {
+		t.Errorf("the uploader reads it: %d %s", rec.Code, rec.Body)
+	}
+	c.as = bob
+	if rec := c.do(http.MethodGet, "/attachments/"+a.Id.String(), nil); rec.Code != http.StatusNotFound {
+		t.Errorf("someone else's free upload: %d", rec.Code)
+	}
+}
