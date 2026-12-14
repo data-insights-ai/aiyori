@@ -96,7 +96,9 @@ on_branch() {
 # minor or major (X.Y.0) names the last release, the latest of the minor
 # before (ADR 0033). STOP is no newer than this version, and names it
 # when a migration since the last release contracts the schema
-# (-- contract:), which the release before cannot run on. CLUSTER is no
+# (-- contract:), which the release before cannot run on. Which one does
+# is the expand-only check's to say (internal/app/migrations): an index
+# a file drops only to rebuild it declares nothing. CLUSTER is no
 # newer than this version, and names it when the cluster's part changed
 # since the last release, which the instances' deploy.sh then waits for.
 upgrade_checks() {

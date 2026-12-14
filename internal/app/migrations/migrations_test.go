@@ -35,6 +35,31 @@ var (
 	addCheck          = `(?i)\badd\s+constraint\s+%s\s+check\b`
 )
 
+// An index built concurrently in a file without a transaction is dropped
+// first when a failed build (lock_timeout) left it invalid: DROP INDEX
+// CONCURRENTLY IF EXISTS of the index, right followed by its CREATE
+// [UNIQUE] INDEX CONCURRENTLY under the same name. The drop removes only
+// what the file builds, so the release before runs on the result: no
+// contraction. A drop of another index, or one not rebuilt right after,
+// is one.
+var rebuild = regexp.MustCompile(`(?is)\bdrop\s+index\s+concurrently\s+if\s+exists\s+(?:\w+\.)?(\w+)\s*;\s*` +
+	`(create\s+(?:unique\s+)?index\s+concurrently\s+(\w+)\s+on\b)`)
+
+// withoutRebuilds is sql without the drops of the indexes it rebuilds,
+// in a file that runs without a transaction.
+func withoutRebuilds(sql string) string {
+	if !strings.Contains(sql, "-- +goose NO TRANSACTION") {
+		return sql
+	}
+	return rebuild.ReplaceAllStringFunc(sql, func(m string) string {
+		parts := rebuild.FindStringSubmatch(m)
+		if !strings.EqualFold(parts[1], parts[3]) {
+			return m
+		}
+		return parts[2]
+	})
+}
+
 // withoutWidenings is sql without the drops of the checks it declares to
 // widen and replaces with a check of the same name.
 func withoutWidenings(sql string) string {
@@ -95,7 +120,7 @@ func checkMigration(t *testing.T, set migrations.Set, name string) {
 	if strings.Contains(sql, "-- +goose Down") {
 		t.Errorf("%s: has a Down section; rollbacks keep the schema (expand-only)", name)
 	}
-	if contracting.MatchString(withoutWidenings(sql)) && !contractDeclaration.MatchString(sql) {
+	if contracting.MatchString(withoutRebuilds(withoutWidenings(sql))) && !contractDeclaration.MatchString(sql) {
 		t.Errorf("%s contracts the schema without a '-- contract: vX.Y.Z <why>' line", name)
 	}
 }
@@ -141,6 +166,27 @@ func TestVendorMigrationsRunInTheirSchema(t *testing.T) {
 	for _, set := range migrations.Sets() {
 		if set.Vendor && set.Schema == "" {
 			t.Errorf("%s names no schema; its objects would land wherever the search path points", set.Table)
+		}
+	}
+}
+
+// Rebuilding an index the file builds (drop, then create under its name,
+// concurrently, without a transaction) is no contraction; any other drop
+// of an index is.
+func TestOnlyARebuiltIndexIsNoContraction(t *testing.T) {
+	const noTx = "-- +goose NO TRANSACTION\n-- +goose Up\nSET lock_timeout = '5s';\n"
+	for sql, want := range map[string]bool{
+		noTx + "DROP INDEX CONCURRENTLY IF EXISTS identity.invites_due;\nCREATE INDEX CONCURRENTLY invites_due ON identity.invites (created_at);": false,
+		noTx + "DROP INDEX CONCURRENTLY IF EXISTS s.i;\nCREATE UNIQUE INDEX CONCURRENTLY i ON s.t (c);":                                           false,
+		noTx + "DROP INDEX CONCURRENTLY IF EXISTS s.old;\nCREATE INDEX CONCURRENTLY new ON s.t (c);":                                              true,
+		noTx + "DROP INDEX CONCURRENTLY IF EXISTS s.i;":                                                                                           true,
+		noTx + "DROP INDEX CONCURRENTLY IF EXISTS s.i;\nALTER TABLE s.t ADD COLUMN c int;\nCREATE INDEX CONCURRENTLY i ON s.t (c);":               true,
+		noTx + "DROP INDEX s.i;\nCREATE INDEX CONCURRENTLY i ON s.t (c);":                                                                         true,
+		"-- +goose Up\nDROP INDEX CONCURRENTLY IF EXISTS s.i;\nCREATE INDEX CONCURRENTLY i ON s.t (c);":                                           true,
+		noTx + "DROP INDEX CONCURRENTLY IF EXISTS s.i;\nCREATE INDEX CONCURRENTLY i ON s.t (c);\nDROP INDEX s.other;":                             true,
+	} {
+		if got := contracting.MatchString(withoutRebuilds(sql)); got != want {
+			t.Errorf("%q: contracting = %v, want %v", sql, got, want)
 		}
 	}
 }
