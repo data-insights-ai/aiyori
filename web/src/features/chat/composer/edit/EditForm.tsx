@@ -86,9 +86,9 @@ export function EditForm({ message, onDone }: { message: Message; onDone: () => 
  * editor takes it, the caret at the end of the text, and the message comes
  * into view; a long one from its first line at the top of the
  * conversation, its editor scrolled to its start. When the keyboard comes
- * in on a phone, the design system scrolls the field into view; the
- * message then shows from its first line again, once, and the editor
- * follows the caret as one types. */
+ * in on a phone, the feed shows the message from its first line again,
+ * once (useShowEdited), its editor at its start, and the editor follows
+ * the caret as one types. */
 function useStartHere(form: RefObject<HTMLFormElement | null>) {
   const [editor, setEditor] = useState<Editor>();
   useEffect(() => {
@@ -110,9 +110,10 @@ function useStartHere(form: RefObject<HTMLFormElement | null>) {
   useEffect(() => {
     if (!open || !editor || shown.current) return;
     shown.current = true;
-    // After the design system's own scroll, which runs a frame earlier.
+    // After the design system's own scroll, which runs a frame earlier. The
+    // feed scrolls to the message itself (useShowEdited).
     const frame = requestAnimationFrame(() => {
-      if (form.current) toStart(form.current, editor.view.dom);
+      editor.view.dom.scrollTop = 0;
     });
     return () => {
       cancelAnimationFrame(frame);
