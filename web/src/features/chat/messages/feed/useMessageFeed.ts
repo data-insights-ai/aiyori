@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+import { useKeyboardInset } from '@data-insights-ai/ui';
 import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual';
 import {
   type KeyboardEvent,
@@ -11,6 +12,7 @@ import {
 
 import { type FeedRow, nextIndex, withPinned } from './feedRows';
 import { useHoldTarget } from './holdTarget';
+import { useShowEdited } from './showEdited';
 import { endThreshold, useStickToEnd } from './stickToEnd';
 
 /** Within this distance of the top (px) older messages load by themselves,
@@ -90,6 +92,8 @@ export function useMessageFeed(
     start: target === undefined,
     follow: !newer?.has,
   });
+  const keyboard = useKeyboardInset().open;
+  useShowEdited(virtualizer, editing, indexOr(rows, editing, -1), keyboard);
   const held = useHoldTarget(frame, virtualizer, targetIndex);
   useJumpTo(target, targetIndex, (index) => {
     held.hold();
