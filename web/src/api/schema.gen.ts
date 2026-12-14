@@ -932,12 +932,52 @@ export interface paths {
         get: operations["getWorkspaceLogo"];
         /**
          * Replace the workspace's logo.
-         * @description The body is a PNG, JPEG, GIF or WebP image of at most 5 MiB and 2048 pixels a side, detected from its bytes. It is stored scaled to 256 × 256 as PNG, without metadata.
+         * @description The body is a PNG, JPEG, GIF or WebP image of at most 5 MiB and 2048 pixels a side, detected from its bytes. It is stored scaled to 512 × 512 as PNG, without metadata; the installed app's icons are made from it (getAppIcon).
          */
         put: operations["setWorkspaceLogo"];
         post?: never;
         /** Remove the workspace's logo. */
         delete: operations["deleteWorkspaceLogo"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspace/app-manifest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the installed app's web app manifest, with the workspace's name and logo.
+         * @description Public: a browser reads it before anyone signs in. It shows the workspace's name and logo, which getWorkspace and getWorkspaceLogo show the sign-in page anyway, and nothing else of the workspace. The site serves it at /manifest.webmanifest. short_name is the name cut to 12 characters at a word. With a logo the icons are getAppIcon's, with its version in v; without, Aiyori's. Revalidate with If-None-Match.
+         */
+        get: operations["getAppManifest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspace/app-icons/{icon}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get an icon of the installed app, made from the workspace's logo, as PNG.
+         * @description Public like getWorkspaceLogo. icon-192 and icon-512 show the logo on a transparent square (purpose any); maskable-192 and maskable-512 show it inside the central circle of 80 % on the design system's ground (purpose maskable); apple-touch-icon is 180 pixels on that ground with a margin of 10 %, for iOS's home screen (the site serves it at /icons/apple-touch-icon.png). Made again when the logo changes. With the version from getAppManifest in v the answer may be cached for good; without it, revalidate with If-None-Match. 404 when the workspace has no logo: show Aiyori's icons.
+         */
+        get: operations["getAppIcon"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -8993,6 +9033,31 @@ export interface components {
              */
             guestUntil: string;
         };
+        /** @description A web app manifest (W3C Web Application Manifest); its members are named as the standard names them. */
+        AppManifest: {
+            id: string;
+            /** @description The workspace's name. */
+            name: string;
+            /** @description The name cut to 12 characters at a word, for a home screen. */
+            short_name: string;
+            start_url: string;
+            scope: string;
+            /** @enum {string} */
+            display: "standalone";
+            background_color: string;
+            theme_color: string;
+            icons: components["schemas"]["AppManifestIcon"][];
+        };
+        AppManifestIcon: {
+            /** @description A path of this site. */
+            src: string;
+            /** @enum {string} */
+            sizes: "192x192" | "512x512";
+            /** @enum {string} */
+            type: "image/png";
+            /** @enum {string} */
+            purpose: "any" | "maskable";
+        };
         /**
          * @description The workspace's default language, for a browser that asks for none of Aiyori's languages.
          * @enum {string}
@@ -15010,6 +15075,83 @@ export interface operations {
             /** @description Removed, or there was none. */
             204: {
                 headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getAppManifest: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-None-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The manifest. */
+            200: {
+                headers: {
+                    ETag: string;
+                    "Cache-Control": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/manifest+json": components["schemas"]["AppManifest"];
+                };
+            };
+            /** @description The caller has this manifest already. */
+            304: {
+                headers: {
+                    ETag: string;
+                    "Cache-Control": string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getAppIcon: {
+        parameters: {
+            query?: {
+                /** @description The icons' version the URL is for; only for caching. */
+                v?: string;
+            };
+            header?: {
+                "If-None-Match"?: string;
+            };
+            path: {
+                icon: "icon-192" | "icon-512" | "maskable-192" | "maskable-512" | "apple-touch-icon";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The icon. */
+            200: {
+                headers: {
+                    ETag: string;
+                    "Cache-Control": string;
+                    "X-Content-Type-Options": "nosniff";
+                    "Content-Security-Policy": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": string;
+                };
+            };
+            /** @description The caller has this version already. */
+            304: {
+                headers: {
+                    ETag: string;
+                    "Cache-Control": string;
                     [name: string]: unknown;
                 };
                 content?: never;
@@ -25081,6 +25223,8 @@ type ReadonlyArray<T> = [
 ] ? Readonly<Exclude<T, undefined>> : Readonly<Exclude<T, undefined>[]>;
 export const pathsSignOnProvidersProviderIdLogoutPostResponses200HeadersCacheControlValues: ReadonlyArray<FlattenedDeepRequired<paths>["/sign-on/providers/{providerId}/logout"]["post"]["responses"]["200"]["headers"]["Cache-Control"]> = ["no-store"];
 export const pathsWorkspaceLogoGetResponses200HeadersXContentTypeOptionsValues: ReadonlyArray<FlattenedDeepRequired<paths>["/workspace/logo"]["get"]["responses"]["200"]["headers"]["X-Content-Type-Options"]> = ["nosniff"];
+export const pathsWorkspaceAppIconsIconGetParametersPathIconValues: ReadonlyArray<FlattenedDeepRequired<paths>["/workspace/app-icons/{icon}"]["get"]["parameters"]["path"]["icon"]> = ["icon-192", "icon-512", "maskable-192", "maskable-512", "apple-touch-icon"];
+export const pathsWorkspaceAppIconsIconGetResponses200HeadersXContentTypeOptionsValues: ReadonlyArray<FlattenedDeepRequired<paths>["/workspace/app-icons/{icon}"]["get"]["responses"]["200"]["headers"]["X-Content-Type-Options"]> = ["nosniff"];
 export const pathsUsersUserIdAvatarGetParametersQuerySizeValues: ReadonlyArray<FlattenedDeepRequired<paths>["/users/{userId}/avatar"]["get"]["parameters"]["query"]["size"]> = [32, 64, 256];
 export const pathsUsersUserIdAvatarGetResponses200HeadersXContentTypeOptionsValues: ReadonlyArray<FlattenedDeepRequired<paths>["/users/{userId}/avatar"]["get"]["responses"]["200"]["headers"]["X-Content-Type-Options"]> = ["nosniff"];
 export const pathsChannelDirectoryGetParametersQuerySortValues: ReadonlyArray<FlattenedDeepRequired<paths>["/channel-directory"]["get"]["parameters"]["query"]["sort"]> = ["name", "newest", "members"];
@@ -25143,6 +25287,10 @@ export const kindValues: ReadonlyArray<FlattenedDeepRequired<components>["schema
 export const profileAvatarSourceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Profile"]["avatarSource"]> = ["upload", "signOn"];
 export const signOnProviderKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SignOnProviderKind"]> = ["oidc", "google", "entra", "saml"];
 export const inviteProblemReasonValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["InviteProblem"]["reason"]> = ["accountDisabled", "operatorRecovers", "noMail", "mailFailed", "ssoOnly"];
+export const appManifestDisplayValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AppManifest"]["display"]> = ["standalone"];
+export const appManifestIconSizesValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AppManifestIcon"]["sizes"]> = ["192x192", "512x512"];
+export const appManifestIconTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AppManifestIcon"]["type"]> = ["image/png"];
+export const appManifestIconPurposeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AppManifestIcon"]["purpose"]> = ["any", "maskable"];
 export const workspaceLanguageValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkspaceLanguage"]> = ["en", "de", "es"];
 export const whoValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Who"]> = ["everyone", "admins"];
 export const oAuthClientSummarySourceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["OAuthClientSummary"]["source"]> = ["registered", "metadata", "dynamic"];

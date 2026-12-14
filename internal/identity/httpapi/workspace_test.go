@@ -191,7 +191,7 @@ func TestTheLogoIsServedAsAPNGThatRunsNothing(t *testing.T) {
 		t.Errorf("no logo: %d", rec.Code)
 	}
 	var upload bytes.Buffer
-	if err := png.Encode(&upload, image.NewGray(image.Rect(0, 0, 400, 300))); err != nil {
+	if err := png.Encode(&upload, image.NewGray(image.Rect(0, 0, 600, 450))); err != nil {
 		t.Fatal(err)
 	}
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/api/v1/workspace/logo", &upload)
@@ -209,7 +209,7 @@ func TestTheLogoIsServedAsAPNGThatRunsNothing(t *testing.T) {
 		!strings.Contains(h.Get("Content-Security-Policy"), "sandbox") {
 		t.Errorf("logo: %d %v", rec.Code, h)
 	}
-	if cfg, err := png.DecodeConfig(rec.Body); err != nil || cfg.Width != 256 || cfg.Height != 192 {
+	if cfg, err := png.DecodeConfig(rec.Body); err != nil || cfg.Width != 512 || cfg.Height != 384 {
 		t.Errorf("served logo %+v, %v", cfg, err)
 	}
 }

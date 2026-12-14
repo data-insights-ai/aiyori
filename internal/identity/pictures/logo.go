@@ -26,10 +26,11 @@ type Logo struct {
 
 // The bounds of a logo: an upload of at most MaxLogoUpload bytes, decoded
 // as avatars are (decodeImage: at most maxAvatarSide pixels a side, within
-// avatarDecodeMemory) and stored at most logoSide pixels a side.
+// avatarDecodeMemory) and stored at most logoSide pixels a side, enough
+// for the installed app's largest icon (appicons.go).
 const (
 	MaxLogoUpload = 5 << 20
-	logoSide      = 256
+	logoSide      = 512
 )
 
 // SetWorkspaceLogo replaces the logo with the image in r; only admins may.

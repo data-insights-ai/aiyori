@@ -68,6 +68,8 @@ type CoreOperations interface {
 	GetWorkspaceLogo(ctx context.Context, request GetWorkspaceLogoRequestObject) (GetWorkspaceLogoResponseObject, error)
 	SetWorkspaceLogo(ctx context.Context, request SetWorkspaceLogoRequestObject) (SetWorkspaceLogoResponseObject, error)
 	DeleteWorkspaceLogo(ctx context.Context, request DeleteWorkspaceLogoRequestObject) (DeleteWorkspaceLogoResponseObject, error)
+	GetAppManifest(ctx context.Context, request GetAppManifestRequestObject) (GetAppManifestResponseObject, error)
+	GetAppIcon(ctx context.Context, request GetAppIconRequestObject) (GetAppIconResponseObject, error)
 	GetWorkspaceStatistics(ctx context.Context, request GetWorkspaceStatisticsRequestObject) (GetWorkspaceStatisticsResponseObject, error)
 	GetProfile(ctx context.Context, request GetProfileRequestObject) (GetProfileResponseObject, error)
 	UpdateUserProfile(ctx context.Context, request UpdateUserProfileRequestObject) (UpdateUserProfileResponseObject, error)
