@@ -4513,7 +4513,7 @@
       "url": "Adresse des Scanners",
       "urlHint": "Etwa icap://clamav.internal:1344/srv_clamav, oder icaps:// für TLS. Ohne TLS muss der Host zuerst unter Erlaubte Hosts stehen.",
       "maxSize": "Größte geprüfte Datei (MB)",
-      "maxSizeHint": "Von 1 bis 1024 MB. Größere Prüfungen brauchen einen Scanner mit mehr Speicher und Zeit.",
+      "maxSizeHint": "Von 1 bis 1024 MB. Die eigene Grenze des Scanners muss mindestens so groß sein: Ein Scanner, der eine größere Datei überspringt, meldet sie als sauber. Größere Prüfungen brauchen mehr Speicher und Zeit.",
       "overLimit": "Größere Dateien",
       "overLimits": {
         "store": "Speichern, als nicht geprüft gekennzeichnet",

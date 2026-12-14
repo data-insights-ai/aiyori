@@ -115,9 +115,10 @@ var afterSend, afterRead func()
 // exchange sends the file while it reads the answer, as a scanner may
 // answer before it has the whole file (c-icap's SendPercentData), and
 // would otherwise wait for a reader that never comes until the timeout.
-// An answer before the whole file was sent counts only when it names an
-// infection: a 204 or the file handed back then would say nothing of the
-// rest. The answer stops the writer.
+// A clean answer (a 204, or the file handed back unchanged) counts only
+// when the writer wrote the whole file: one cut short says nothing of
+// the rest. An answer that names an infection counts at any point. A
+// writer still busy after the answer stops on the deadline and fails.
 func exchange(conn net.Conn, t target, f files.ScanFile) (files.Verdict, error) {
 	sum := sha256.New()
 	f.Body = io.TeeReader(f.Body, sum)

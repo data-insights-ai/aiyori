@@ -4513,7 +4513,7 @@
       "url": "Dirección del analizador",
       "urlHint": "Por ejemplo icap://clamav.internal:1344/srv_clamav, o icaps:// para TLS. Sin TLS, el host debe figurar antes en Hosts permitidos.",
       "maxSize": "Archivo más grande comprobado (MB)",
-      "maxSizeHint": "De 1 a 1024 MB. Los análisis más grandes necesitan un analizador con más memoria y tiempo.",
+      "maxSizeHint": "De 1 a 1024 MB. El límite propio del analizador debe ser al menos este tamaño: un analizador que omite un archivo más grande lo da por limpio. Los análisis más grandes necesitan más memoria y tiempo.",
       "overLimit": "Archivos más grandes",
       "overLimits": {
         "store": "Guardarlos, marcados como no comprobados",

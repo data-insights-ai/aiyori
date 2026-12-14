@@ -30,7 +30,8 @@ Each change reaches the browsers at once; nobody needs to reload.
    port, `icap://` uses 1344 and `icaps://` 11344.
 4. Set the **Largest file checked** (1 to 1024 MB, default 100 MB) and
    what happens to **Larger files**: stored marked as not checked, or
-   refused at upload.
+   refused at upload. The scanner's own size limits must be at least
+   this large (see [Sizing](#sizing)).
 5. Choose what happens **While the scanner cannot be reached**: hold
    files until they are checked (the default), or release them unchecked
    after a number of minutes, marked as such and recorded in the audit
@@ -57,6 +58,20 @@ example next to it in a container on an internal network. Allow the host
 signatures into memory: give it about 2 GB of RAM, and let `freshclam`
 update them.
 
+Both skip larger files and answer clean for them, so raise their limits
+to at least the **Largest file checked** (here the default 100 MB):
+
+```text
+# c-icap.conf (the module that serves the address you entered)
+srv_clamav.MaxObjectSize 100M
+virus_scan.MaxObjectSize 100M
+
+# clamd.conf
+StreamMaxLength 100M
+MaxScanSize 100M
+MaxFileSize 100M
+```
+
 ## Example: a commercial gateway
 
 Gateways from antivirus vendors speak ICAP too and name their service
@@ -64,9 +79,20 @@ path in their manual, such as `icaps://scanner.example.com/avscan`. Use
 `icaps://` with a certificate a public authority signed when the gateway
 is outside your network. Aiyori sends each file with its name and type,
 which some scanners judge by; a gateway outside your network learns both. ICAP has no standard login, so restrict the
-gateway to your Aiyori host's address.
+gateway to your Aiyori host's address. Gateways have a size limit too,
+above which they pass files unchecked: look it up in the manual and
+apply [Sizing](#sizing).
 
 ## Sizing
+
+Aiyori trusts a 204 (no change) as clean. A scanner answers so too for
+a file above its own size limit, which it did not scan: c-icap's ClamAV
+module by default above 5 MB (`MaxObjectSize`), clamd above 25 MB
+(`StreamMaxLength`) or its `MaxScanSize` and `MaxFileSize`. Set the
+scanner's limits to at least the **Largest file checked**. If the
+scanner cannot go that high, set the **Largest file checked** to the
+scanner's limit instead: larger files are then not checked and marked
+as such, or refused, as **Larger files** says.
 
 The scanner reads each file whole. Scans run two at a time per api
 replica and each may take up to `SCANNING_TIMEOUT`; a larger
