@@ -19,10 +19,16 @@ var ecosystemFiles = map[string][]string{
 	"docker-compose": {"compose.yaml"},
 }
 
-// Dependabot's commits pass the sign-off check by the files they change
-// alone, so dependencyFiles holds every file a configured directory's
-// updates write, and nothing else; a directory added there without its
-// files here would fail each of its updates as unsigned.
+// ecosystemLocks are the files of ecosystemFiles only a package manager
+// writes, whose lines the sign-off check does not read.
+var ecosystemLocks = map[string]bool{"go.sum": true, "pnpm-lock.yaml": true, "package-lock.json": true}
+
+// Dependabot's commits pass the sign-off check only in the files a
+// configured directory's updates write, so dependencyFiles holds every
+// one of them, and nothing else; a directory added there without its
+// files here would fail each of its updates as unsigned. Of those, only
+// the lock files go unread (lockFile); the others pass by their changed
+// lines (versionOnly).
 func TestDependencyFilesAreDependabotsFiles(t *testing.T) {
 	updated := map[string]bool{}
 	for _, u := range dependabotUpdates(t) {
@@ -30,6 +36,9 @@ func TestDependencyFilesAreDependabotsFiles(t *testing.T) {
 			updated[file] = true
 			if !dependencyFile(file) {
 				t.Errorf("%s: %s is missing from dependencyFiles", u.Ecosystem, file)
+			}
+			if lockFile(file) != ecosystemLocks[path.Base(file)] {
+				t.Errorf("%s: %s is read as a lock file %v, want %v", u.Ecosystem, file, lockFile(file), !lockFile(file))
 			}
 		}
 	}
