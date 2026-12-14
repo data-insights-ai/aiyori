@@ -9,7 +9,11 @@
 #    api's image): older than FROM is refused, older than STOP stops the
 #    api and the work role (step 4), which needs the overlay's Job backup
 #    with BACKUP_IDENTITY, the age identity its dump is encrypted to, or
-#    BACKUP_TAKEN=yes.
+#    BACKUP_TAKEN=yes. With or without a version, an overlay whose
+#    sandbox/ leaves the cluster's part (sandbox/cluster) to the platform
+#    is refused while the cluster's record (cluster.sh) is missing or
+#    older than CLUSTER of deploy/kubernetes/upgrade.env; one that holds
+#    that part applies it in step 2.
 # 2. The overlay's sandbox/ (the instance's sandbox namespaces and
 #    OpenSandbox controller, ADR 0021), and waits for the controller.
 # 3. Everything but the Jobs and the api, work and web Deployments, into
@@ -48,28 +52,31 @@ manifests=$(mktemp)
 previous=$(mktemp)
 platform=$(mktemp)
 decrypted=$(mktemp)
-trap 'rm -f "$manifests" "$previous" "$platform" "$decrypted"' EXIT
+sandbox=$(mktemp)
+trap 'rm -f "$manifests" "$previous" "$platform" "$decrypted" "$sandbox"' EXIT
 # shellcheck source=../upgrade.sh
 . "$here/../upgrade.sh"
 case $version in "" | v[0-9]*.[0-9]*.[0-9]*) ;; *) echo "usage: deploy.sh <overlay> [vX.Y.Z]" >&2; exit 2 ;; esac
 # The Jobs of the sequence, each labeled aiyori.io/job with its name.
 jobs="backup migrate rekey audit-verify first-admin restore-check restore"
 
-# The production overlay's example address of the API server (OPERATIONS.md,
-# "The production overlay") would cut the servers and the controller off
-# from it: an overlay must name its cluster's.
+# build <dir> [file]: the rendered manifests, into the file (default
+# $manifests). The production overlay's example address of the API server
+# (OPERATIONS.md, "The production overlay") would cut the servers and the
+# controller off from it: an overlay must name its cluster's.
 build() {
-	go tool -modfile="$here/../../tools/go.mod" kustomize build --load-restrictor LoadRestrictionsNone "$1" >"$manifests"
-	if grep -q 'cidr: 10\.0\.0\.10/32' "$manifests"; then
+	go tool -modfile="$here/../../tools/go.mod" kustomize build --load-restrictor LoadRestrictionsNone "$1" >"${2:-$manifests}"
+	if grep -q 'cidr: 10\.0\.0\.10/32' "${2:-$manifests}"; then
 		echo "$1 keeps the example API server address 10.0.0.10/32: set the cluster's (kubectl get endpoints kubernetes)" >&2
 		exit 1
 	fi
 }
 
-# namespace_of <kind> <name>: the namespace the manifests give the object.
+# namespace_of <kind> <name> [file]: the namespace the manifests (default
+# $manifests) give the object.
 namespace_of() {
 	awk -v k="$1" -v n="$2" '/^---/ { kind = ""; name = "" } /^kind: / { kind = $2 } /^  name: / { name = $2 }
-		/^  namespace: / && kind == k && name == n { print $2; exit }' "$manifests"
+		/^  namespace: / && kind == k && name == n { print $2; exit }' "${3:-$manifests}"
 }
 
 has() { grep -q "^    aiyori.io/job: $1\$" "$manifests"; }
@@ -165,7 +172,7 @@ run_platform_job() {
 # are and says how to watch the restore (restore_left); only the Job's
 # activeDeadlineSeconds ends it.
 restore() {
-	trap 'end_restore; trap - EXIT; rm -f "$manifests" "$previous" "$platform" "$decrypted"; exit 130' INT TERM
+	trap 'end_restore; trap - EXIT; rm -f "$manifests" "$previous" "$platform" "$decrypted" "$sandbox"; exit 130' INT TERM
 	if ! start restore-check || ! stream restore-check; then
 		echo "deploy.sh: the backup does not match its SHA256SUMS, decrypt with BACKUP_IDENTITY or read as a dump; the database is as migrate left it" >&2
 		end_restore
@@ -177,7 +184,7 @@ restore() {
 		end_restore
 		return 1
 	fi
-	trap 'restore_left "deploy.sh was interrupted"; trap - EXIT; rm -f "$manifests" "$previous" "$platform" "$decrypted"; exit 130' INT TERM
+	trap 'restore_left "deploy.sh was interrupted"; trap - EXIT; rm -f "$manifests" "$previous" "$platform" "$decrypted" "$sandbox"; exit 130' INT TERM
 	if has_platform reset && ! run_platform_job reset 30m; then
 		restore_left "the Job reset failed"
 		return 1
@@ -441,13 +448,26 @@ if [ "$plan" = stop ] && has backup; then
 		done
 	done
 fi
+# The cluster's part (sandbox/cluster: OpenSandbox's CRDs, the admission
+# policies) must be at least the release this one's controller and
+# policies were written for. An overlay that holds it applies it in step
+# 2; one that leaves it to the platform needs the platform's cluster.sh to
+# have recorded CLUSTER or later, which this deploy, with the instance's
+# credential, cannot apply itself.
+build "$overlay/sandbox" "$sandbox"
+cluster=$(cluster_setting <"$here/upgrade.env")
+if [ "$cluster" != - ] && ! grep -q '^kind: CustomResourceDefinition$' "$sandbox"; then
+	at=$($kubectl -n aiyori-platform get configmap cluster-release -o 'jsonpath={.data.version}' 2>/dev/null || :)
+	if ! printf '%s\n' "$at" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || older "$at" "$cluster"; then
+		echo "deploy.sh: refused, the cluster's part is at ${at:-no recorded release}, and this release needs $cluster or later: its administrator runs deploy/kubernetes/cluster.sh <cluster overlay> $cluster (or newer) first (deploy/OPERATIONS.md, Many instances on one platform)" >&2
+		exit 1
+	fi
+fi
 recorded '{.binaryData.manifests\.gz}' | base64 -d >"$previous" 2>/dev/null || : >"$previous"
 
-build "$overlay/sandbox"
 # kustomize puts the namespaces first.
-$kubectl apply --server-side -f - <"$manifests"
-$kubectl -n "$(namespace_of Deployment opensandbox-controller)" rollout status deployment/opensandbox-controller --timeout=5m
-build "$overlay"
+$kubectl apply --server-side -f - <"$sandbox"
+$kubectl -n "$(namespace_of Deployment opensandbox-controller "$sandbox")" rollout status deployment/opensandbox-controller --timeout=5m
 
 # shellcheck disable=SC2086 # the Jobs' names
 $kubectl -n "$ns" delete job $jobs --ignore-not-found --wait=true
@@ -460,7 +480,7 @@ backed_up=0
 stopped=0
 migrating=0
 replicas=
-trap 'status=$?; [ "$status" -eq 0 ] || back; rm -f "$manifests" "$previous" "$platform" "$decrypted"' EXIT
+trap 'status=$?; [ "$status" -eq 0 ] || back; rm -f "$manifests" "$previous" "$platform" "$decrypted" "$sandbox"' EXIT
 if [ "$plan" = stop ]; then
 	echo "deploy.sh: $version stops the api and the work role of ${running:-the running release} first (deploy/upgrade.env)"
 	stopped=1

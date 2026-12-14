@@ -20,7 +20,11 @@ agent never starts one on its own.
    `STOP` this version when the release before must stop first (a
    contraction `-- contract:`, a re-wrap it cannot open). The release
    script refuses a new minor whose `FROM` is not the latest release of
-   the minor before, and a contraction that `STOP` does not name.
+   the minor before, and a contraction that `STOP` does not name. A
+   release that changes the cluster's part
+   (`deploy/kubernetes/sandbox/cluster`, such as OpenSandbox's CRDs)
+   sets `CLUSTER` in `deploy/kubernetes/upgrade.env` to this version;
+   the script refuses it otherwise.
 2. **Gate and notes.** Before it, seed the local stack from the last
    release: `git checkout <last tag>`, `make dev-up`, a short `make load`
    (docs/how-to/run-a-load-test.md), then back to `main`. On merged
@@ -63,8 +67,9 @@ agent never starts one on its own.
    when `upgrade.env` says so, backs up, unpacks `deploy/`, starts,
    smoke-tests, verifies the audit chain, and rolls back to the backup by
    itself when a step fails). On Kubernetes:
-   `deploy/kubernetes/deploy.sh <overlay> vX.Y.Z`, the same sequence as
-   Jobs (OPERATIONS.md, "Kubernetes", "Install and upgrade"). A step the
+   `deploy/kubernetes/cluster.sh <cluster overlay> vX.Y.Z` on a shared
+   platform first, then `deploy/kubernetes/deploy.sh <overlay> vX.Y.Z`
+   per instance, the same sequence as Jobs (OPERATIONS.md, "Kubernetes", "Install and upgrade"). A step the
    notes name beyond these is a gap: make it part of the sequence.
 6. **Verify.** The health endpoints report the new version and no alert
    fires (OPERATIONS.md, "Monitoring"). Otherwise "Roll back".

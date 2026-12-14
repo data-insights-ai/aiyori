@@ -1,0 +1,15 @@
+# The cluster's part of a shared platform (ADR 0034), which
+# deploy/kubernetes/cluster.sh applies before any instance's deploy:
+# OpenSandbox's CRDs, the admission policies and the floor of every
+# sandbox namespace, here on gVisor (deploy/OPERATIONS.md, Many instances
+# on one platform). The platform's repository copies it; values marked
+# "example" are its own.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../sandbox/cluster
+patches:
+  # example: the RuntimeClass of the cluster's gVisor or Kata
+  - patch: |-
+      - { op: replace, path: /data/runtimeClassName, value: gvisor }
+    target: { kind: ConfigMap, name: sandbox-floor }

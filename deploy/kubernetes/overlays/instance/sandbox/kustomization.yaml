@@ -2,7 +2,7 @@
 # namespaced part of ../../../sandbox, every aiyori* namespace renamed
 # after the instance's (aiyori-sandbox becomes aiyori-example-sandbox).
 # The cluster's part (sandbox/cluster: CRDs, admission policies) is the
-# platform's, applied once per cluster. Values marked "example" as in
+# platform's, applied by cluster.sh before the instances. Values marked "example" as in
 # ../kustomization.yaml.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization

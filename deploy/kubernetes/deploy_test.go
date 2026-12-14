@@ -19,13 +19,19 @@ import (
 // change what they check.
 const testUpgradeEnv = "FROM=v0.1.35\nSTOP=v0.2.0\n"
 
+// testCluster is the oldest release of the cluster's part the release
+// v0.2.0 the tests deploy runs on, its deploy/kubernetes/upgrade.env.
+const testCluster = "v0.2.0"
+
 // releaseTree lays out the repository's deploy.sh, upgrade.sh, compose/
 // and tools/ under dir with testUpgradeEnv as deploy/upgrade.env, and
-// returns the path of its deploy.sh.
+// testCluster as deploy/kubernetes/upgrade.env, and returns the path of
+// its deploy.sh.
 func releaseTree(t *testing.T, dir string) string {
 	t.Helper()
 	root := filepath.Join(dir, "release")
 	writeTestFile(t, filepath.Join(root, "deploy", "upgrade.env"), testUpgradeEnv)
+	writeTestFile(t, filepath.Join(root, "deploy", "kubernetes", "upgrade.env"), "CLUSTER="+testCluster+"\n")
 	for _, p := range []string{"deploy/kubernetes/deploy.sh", "deploy/upgrade.sh", "deploy/compose", "tools"} {
 		src, err := filepath.Abs(filepath.Join("../..", p))
 		if err != nil {
@@ -75,6 +81,12 @@ type deployRun struct {
 	// (TERM) during the reset; leftoverRestore: a Job restore of an earlier
 	// deploy is still running.
 	restoreNotReady, restoreTimesOut, signalAtReset, leftoverRestore bool
+	// cluster is the release the cluster's record names, testCluster when
+	// empty and none when "-"; clusterPart puts the cluster's part
+	// (sandbox/cluster) into the overlay's sandbox/, as a cluster of one
+	// instance has it.
+	cluster     string
+	clusterPart bool
 }
 
 // gzipped is s gzipped and base64-encoded, as a ConfigMap's binaryData.
@@ -96,6 +108,7 @@ func (d deployRun) fakeKubectl(log, applied string) string {
 	if d.noPlatform {
 		record = "-n aiyori-example get configmap release"
 	}
+	cluster := cmp.Or(d.cluster, testCluster)
 	return `#!/bin/sh
 echo "$*" >>` + log + `
 case "$*" in *" -f -"*) cat >>` + applied + ` ;; esac
@@ -105,6 +118,7 @@ case "$*" in
 "` + record + ` -o jsonpath={.metadata.name}") [ -n "` + d.running + `" ] && echo release ;;
 *"-n aiyori-example get configmap release -o jsonpath={.data.version}") echo "` + d.tenantRunning + `" ;;
 *"-n aiyori-example get configmap release -o jsonpath={.binaryData.manifests\.gz}") echo "` + gzipped(d.tenantPrevious) + `" ;;
+"-n aiyori-platform get configmap cluster-release -o jsonpath={.data.version}") [ "` + cluster + `" != - ] && echo "` + cluster + `" ;;
 *"get configmap"*) exit 1 ;;
 *"get deployment/api -o jsonpath={.spec.template.spec.containers[0].image}") echo "` + d.image + `" ;;
 *"get deployment/"*" -o jsonpath={.spec.replicas}") echo 2 ;;
@@ -140,6 +154,9 @@ func (d deployRun) runApplying(t *testing.T) (calls, out, applied string) {
 	}
 	overlay := filepath.Join(dir, "overlay")
 	writeTestOverlay(t, overlay, d.noBackup, d.noPlatform, d.noRecipient)
+	if d.clusterPart {
+		withClusterPart(t, overlay)
+	}
 	log, appliedFile := filepath.Join(dir, "kubectl.log"), filepath.Join(dir, "applied")
 	kubectl := filepath.Join(dir, "kubectl")
 	writeTestFile(t, kubectl, d.fakeKubectl(log, appliedFile))
@@ -483,4 +500,45 @@ func TestDeployDropsNothingWhenTheRestoreDoesNotStart(t *testing.T) {
 	if strings.Contains(calls, "aiyori.io/job=reset") || !strings.Contains(out, "nothing was dropped") {
 		t.Errorf("reset without a restore ready:\n%s\n%s", out, calls)
 	}
+}
+
+// An instance whose overlay leaves the cluster's part to the platform is
+// refused before anything is applied while the cluster's record is older
+// than CLUSTER or missing, and deploys on a cluster that is newer.
+func TestDeployNeedsTheClusterPartOfItsRelease(t *testing.T) {
+	for _, cluster := range []string{"v0.1.35", "-", "v0.2;x"} {
+		calls, out := deployRun{running: "v0.1.35", cluster: cluster}.run(t)
+		if !strings.Contains(out, "deploy/kubernetes/cluster.sh <cluster overlay> v0.2.0") || strings.Contains(calls, "apply") {
+			t.Errorf("cluster %s: not refused before applying:\n%s\n%s", cluster, out, calls)
+		}
+	}
+	deployRun{running: "v0.3.0", cluster: "v0.3.1", wantOK: true}.run(t)
+}
+
+// A cluster of one instance, whose overlay holds the cluster's part,
+// applies it itself and needs no record.
+func TestDeployAppliesTheClusterPartItHolds(t *testing.T) {
+	calls, _, applied := deployRun{running: "v0.3.0", noPlatform: true, cluster: "-", clusterPart: true, wantOK: true}.runApplying(t)
+	if strings.Contains(calls, "cluster-release") || !strings.Contains(applied, "name: batchsandboxes.sandbox.opensandbox.io") {
+		t.Errorf("read the cluster's record or did not apply the CRDs:\n%s", calls)
+	}
+}
+
+// withClusterPart adds the cluster's part (sandbox/cluster) to the
+// overlay's sandbox/, as a cluster of one instance has it.
+func withClusterPart(t *testing.T, overlay string) {
+	t.Helper()
+	sandbox := filepath.Join(overlay, "sandbox", "kustomization.yaml")
+	b, err := os.ReadFile(sandbox)
+	if err != nil {
+		t.Fatal(err)
+	}
+	part, err := filepath.Abs("sandbox/cluster")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if part, err = filepath.Rel(filepath.Dir(sandbox), part); err != nil {
+		t.Fatal(err)
+	}
+	writeTestFile(t, sandbox, strings.Replace(string(b), "resources: [", "resources: ["+part+", ", 1))
 }

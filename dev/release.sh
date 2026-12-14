@@ -12,7 +12,9 @@
 # breaking) needs a new minor in 0.x, a new major from 1.0
 # (`make api-breaking`, ADR 0033), and a deploy/upgrade.env that does not
 # fit the version: a new minor's FROM is not the latest release of the
-# minor before, or a schema contraction that STOP does not name.
+# minor before, a schema contraction that STOP does not name, or a change
+# of the cluster's part (deploy/kubernetes/sandbox/cluster) that CLUSTER
+# of deploy/kubernetes/upgrade.env does not name.
 # Both run on main, or for a hotfix on hotfix/vX.Y.Z, a branch from the
 # latest release's tag whose version is its next patch.
 # notes refuses anything but a clean branch equal to its origin, then runs
@@ -92,13 +94,18 @@ on_branch() {
 # minor or major (X.Y.0) names the last release, the latest of the minor
 # before (ADR 0033). STOP is no newer than this version, and names it
 # when a migration since the last release contracts the schema
-# (-- contract:), which the release before cannot run on.
+# (-- contract:), which the release before cannot run on. CLUSTER is no
+# newer than this version, and names it when the cluster's part changed
+# since the last release, which the instances' deploy.sh then waits for.
 upgrade_checks() {
-	local settings from stop last contracts
+	local settings from stop last contracts cluster=-
 	# shellcheck source=../deploy/upgrade.sh
 	. "$(dirname "${BASH_SOURCE[0]}")/../deploy/upgrade.sh"
 	settings=$(upgrade_settings <deploy/upgrade.env) || exit 1
 	read -r from stop <<<"$settings"
+	if [ -f deploy/kubernetes/upgrade.env ]; then
+		cluster=$(cluster_setting <deploy/kubernetes/upgrade.env) || exit 1
+	fi
 	last=$(git tag -l 'v*.*.*' --merged HEAD --sort=-v:refname | grep -vxF "$version" | head -n 1 || true)
 	if [ -n "$last" ] && [ "$from" != - ] && older "$last" "$from"; then
 		echo "release: deploy/upgrade.env: FROM $from is newer than the last release $last" >&2
@@ -112,7 +119,15 @@ upgrade_checks() {
 		echo "release: deploy/upgrade.env: STOP $stop is newer than $version" >&2
 		exit 1
 	fi
+	if [ "$cluster" != - ] && older "$version" "$cluster"; then
+		echo "release: deploy/kubernetes/upgrade.env: CLUSTER $cluster is newer than $version" >&2
+		exit 1
+	fi
 	[ -n "$last" ] || return 0
+	if [ -n "$(git diff --name-only "$last" HEAD -- deploy/kubernetes/sandbox/cluster)" ] && [ "$cluster" != "$version" ]; then
+		echo "release: the cluster's part (deploy/kubernetes/sandbox/cluster) changed since $last, so instances need it first: set CLUSTER=$version in deploy/kubernetes/upgrade.env" >&2
+		exit 1
+	fi
 	contracts=$(git diff --name-only --diff-filter=A "$last" HEAD -- '*/migrations/*.sql' | xargs -r grep -l -- '^-- contract:' || true)
 	if [ -n "$contracts" ] && [ "$stop" != "$version" ]; then
 		echo "release: these migrations contract the schema, so the release before must stop: set STOP=$version in deploy/upgrade.env" >&2
