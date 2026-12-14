@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { waitFor } from '@testing-library/react';
+import { Centrifuge, State } from 'centrifuge';
 
 import { http } from '../mocks/http';
 import { mockRealtime } from '../mocks/realtime';
@@ -34,9 +35,31 @@ class FakeWebSocket {
   }
 }
 
+// Each client the tests connected. One left connecting reconnects on its own,
+// later and in other files, through jsdom's WebSocket, which fails: each
+// failed connect counts toward realtime being down (status.ts) in whatever
+// test runs then, as a worker runs file after file on the same modules
+// (vite.config.ts, isolate).
+const clients = vi.spyOn(Centrifuge.prototype, 'connect');
+afterAll(() => {
+  clients.mockRestore();
+});
+/** The test's subscriptions, ended after it. */
+const stops: (() => void)[] = [];
 afterEach(() => {
+  for (const stop of stops.splice(0)) stop();
+  restartRealtime();
+  // Closed and reset before the check, so a failing check leaves no
+  // connection behind for the next file either.
+  const left = (clients.mock.contexts as Centrifuge[]).filter(
+    (c) => c.state !== State.Disconnected,
+  );
+  const states = left.map((c) => c.state);
+  for (const c of left) c.disconnect();
+  clients.mockClear();
   setRealtimeSource(mockRealtime);
   vi.unstubAllGlobals();
+  expect(states, 'clients the test left connected or connecting').toEqual([]);
 });
 
 // The topics of the signed-in frame ask at once, as the page starts: one
@@ -73,7 +96,7 @@ test('signing in again in the same tab connects anew with the new session’s to
   // Signing in: forgotten again, then the signed-in frame follows its topics.
   session = 'ada-2';
   restartRealtime();
-  (await realtimeSource()).subscribe('user:ada', () => undefined);
+  stops.push((await realtimeSource()).subscribe('user:ada', () => undefined));
   await waitFor(() => {
     expect(sockets).toHaveLength(2);
   });
@@ -132,8 +155,10 @@ test('the account’s own topic comes from the server; only a conversation on sc
   const source = await realtimeSource();
   const own: RealtimeEvent[] = [];
   const shown: RealtimeEvent[] = [];
-  source.subscribe('user:ada', (e) => own.push(e));
-  const leave = source.subscribe('channel:c1', (e) => shown.push(e));
+  stops.push(
+    source.subscribe('user:ada', (e) => own.push(e)),
+    source.subscribe('channel:c1', (e) => shown.push(e)),
+  );
   await waitFor(() => {
     expect(wire.commands.some((c) => c.subscribe?.channel === 'channel:c1')).toBe(true);
   });
@@ -174,5 +199,4 @@ test('the account’s own topic comes from the server; only a conversation on sc
   expect(shown).toHaveLength(2);
   // Nothing refetches everything: nothing was missed on a first connection.
   expect([...own, ...shown].some((e) => e.type === 'resync')).toBe(false);
-  leave();
 });
