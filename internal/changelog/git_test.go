@@ -83,11 +83,15 @@ func TestUnreleasedListsEachCommitsFiles(t *testing.T) {
 	gittest.Run(t, dir, "add", ".")
 	gittest.Run(t, dir, "commit", "-q", "-m", "feat: both")
 	gittest.Run(t, dir, "commit", "-q", "--allow-empty", "-m", "chore: nothing")
+	// A rename lists both paths: the file it removes is not hidden.
+	gittest.Run(t, dir, "mv", "README.md", "go.sum")
+	gittest.Run(t, dir, "commit", "-q", "-m", "build(deps): moved")
 	commits, err := changelog.Repository{Dir: dir}.Unreleased(t.Context(), "v0.1.0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(commits) != 2 || !slices.Equal(commits[0].Files, []string{"README.md", "api/core.yaml"}) || commits[1].Files != nil {
+	if len(commits) != 3 || !slices.Equal(commits[0].Files, []string{"README.md", "api/core.yaml"}) || commits[1].Files != nil ||
+		!slices.Equal(commits[2].Files, []string{"README.md", "go.sum"}) {
 		t.Errorf("got %+v", commits)
 	}
 }
