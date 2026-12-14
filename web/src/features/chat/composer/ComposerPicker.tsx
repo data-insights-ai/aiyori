@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { TabPanel, Tabs } from '@data-insights-ai/ui';
 import type { Editor } from '@tiptap/core';
-import { Smile } from 'lucide-react';
+import { FaceSlightlySmiling } from 'lucide-react';
 import { useCallback, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -37,7 +37,7 @@ export function ComposerPicker({
   return (
     <ComposerPanel
       label={label}
-      icon={<Smile aria-hidden />}
+      icon={<FaceSlightlySmiling aria-hidden />}
       className="composer-picker"
       open={open}
       onOpenChange={setOpen}

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { Button, Menu, MenuDivider, MenuItem, MenuSubmenu } from '@data-insights-ai/ui';
-import { MoreHorizontal } from 'lucide-react';
+import { Ellipsis } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -54,7 +54,7 @@ export function MoreActions({
           aria-label={t('chat.message.more')}
           title={t('chat.message.more')}
         >
-          <MoreHorizontal aria-hidden />
+          <Ellipsis aria-hidden />
         </Button>
       )}
     >

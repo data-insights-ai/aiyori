@@ -8,7 +8,7 @@ import {
   NoticeText,
   NoticeTitle,
 } from '@data-insights-ai/ui';
-import { CircleAlert, Languages } from 'lucide-react';
+import { CircleExclamationPoint, Languages } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { useCommandAnswer } from '../queries';
@@ -96,7 +96,7 @@ function TranslationNotice({ messageId, shown }: { messageId: string; shown: Sho
             {streamed.gone && <p>{t('assistants.translation.gone')}</p>}
             {streamed.problem !== undefined && (
               <p className="msg-answer-problem">
-                <CircleAlert aria-hidden size={16} />
+                <CircleExclamationPoint aria-hidden size={16} />
                 {streamed.problem}
               </p>
             )}

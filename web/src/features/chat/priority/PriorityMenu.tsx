@@ -7,7 +7,7 @@ import {
   MenuGroup,
   MenuItem,
 } from '@data-insights-ai/ui';
-import { AlertCircle, X } from 'lucide-react';
+import { CircleExclamationPoint, X } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -48,7 +48,11 @@ export function PriorityMenu({
       onOpenChange={setOpen}
       label={t('chat.priority.label')}
       trigger={(props) => (
-        <ToolButton {...props} label={t('chat.priority.add')} icon={<AlertCircle aria-hidden />} />
+        <ToolButton
+          {...props}
+          label={t('chat.priority.add')}
+          icon={<CircleExclamationPoint aria-hidden />}
+        />
       )}
     >
       <MenuGroup label={t('chat.priority.label')}>
@@ -94,7 +98,7 @@ export function PriorityChosen({
   ];
   return (
     <p className={`att-chip composer-chip is-${value.level}`}>
-      <AlertCircle className="att-chip-icon" aria-hidden />
+      <CircleExclamationPoint className="att-chip-icon" aria-hidden />
       <span>{parts.join(' · ')}</span>
       <Button
         type="button"

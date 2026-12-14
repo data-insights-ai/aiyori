@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { Button } from '@data-insights-ai/ui';
-import { CheckCircle2 } from 'lucide-react';
+import { CircleCheck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { useMe } from '../../identity';
@@ -40,7 +40,7 @@ export function Acknowledgements({ message }: { message: Message }) {
             ack.mutate({ message, on: !mine });
           }}
         >
-          <CheckCircle2 aria-hidden />
+          <CircleCheck aria-hidden />
           {t('chat.priority.acknowledge')}
         </Button>
       ) : null}

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { Badge, Button, Menu, MenuItem, Page } from '@data-insights-ai/ui';
 import { Link } from '@tanstack/react-router';
-import { CheckCheck, ListFilter, MessagesSquare, MoreHorizontal } from 'lucide-react';
+import { CheckCheck, ListFilter, MessagesSquare, Ellipsis } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -218,7 +218,7 @@ function ThreadMenu({ heading, onUnfollow }: { heading: string; onUnfollow: () =
           aria-label={t('threads.menu', { thread: heading })}
           title={t('threads.menuShort')}
         >
-          <MoreHorizontal aria-hidden />
+          <Ellipsis aria-hidden />
         </Button>
       )}
     >

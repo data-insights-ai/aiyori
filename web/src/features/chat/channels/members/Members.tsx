@@ -10,7 +10,7 @@ import {
   StatusPill,
 } from '@data-insights-ai/ui';
 import { Link } from '@tanstack/react-router';
-import { MoreHorizontal, Plus } from 'lucide-react';
+import { Ellipsis, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -271,7 +271,7 @@ function MemberMenu({
           aria-label={label}
           title={label}
         >
-          <MoreHorizontal aria-hidden />
+          <Ellipsis aria-hidden />
         </Button>
       )}
     >

@@ -10,7 +10,7 @@ import {
   Stack,
   Toolbar,
 } from '@data-insights-ai/ui';
-import { Unlink } from 'lucide-react';
+import { LinkBroken } from 'lucide-react';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -68,7 +68,7 @@ export function LinkedGroups({
                     unlink.mutate(l.groupId);
                   }}
                 >
-                  <Unlink aria-hidden />
+                  <LinkBroken aria-hidden />
                 </Button>
               )}
             </EntryEnd>

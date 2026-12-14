@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { Button, Menu } from '@data-insights-ai/ui';
-import { MoreHorizontal } from 'lucide-react';
+import { Ellipsis } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 /** The "…" menu of a sidebar section or conversation, named by label. */
@@ -33,7 +33,7 @@ export function OptionsMenu({
           aria-label={label}
           data-sidebar-focus={focusId}
         >
-          <MoreHorizontal aria-hidden />
+          <Ellipsis aria-hidden />
         </Button>
       )}
     >

@@ -93,13 +93,19 @@ Object.assign(globalThis, {
   IntersectionObserver: ManualIntersectionObserver,
 });
 // Without layout every element is 0px tall. The message feed's frame says it
-// is tall, so the virtualizer renders every row (each measured as 0px).
-Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
-  configurable: true,
-  get(this: HTMLElement) {
-    return this.classList.contains('msg-frame') ? 100_000 : 0;
-  },
-});
+// is tall, so the virtualizer renders every row (each measured as 0px); it
+// reads clientHeight (@tanstack/react-virtual 3.14.21 and later), the feed
+// its own offsetHeight. Its content fills it by a pixel: a feed shorter
+// than its frame loads pages by itself (useLoadShortFeed), and a test
+// brings the ends into view instead (test/intersection.ts).
+const frameSize = { offsetHeight: 100_000, clientHeight: 100_000, scrollHeight: 100_001 };
+for (const [side, size] of Object.entries(frameSize))
+  Object.defineProperty(HTMLElement.prototype, side, {
+    configurable: true,
+    get(this: HTMLElement) {
+      return this.classList.contains('msg-frame') ? size : 0;
+    },
+  });
 // Nor media queries: every test runs at a desk's width.
 Object.assign(window, {
   matchMedia: (media: string) => ({

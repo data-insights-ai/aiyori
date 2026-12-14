@@ -10,7 +10,7 @@ import {
 import { Link } from '@tanstack/react-router';
 import {
   ChevronRight,
-  CircleHelp,
+  CircleQuestionMark,
   ExternalLink,
   LogOut,
   Settings,
@@ -75,7 +75,7 @@ export function YouPage() {
           <Row icon={<ShieldCheck />} label={t('navigation.admin')} link={<Link to="/admin" />} />
         )}
         <Row
-          icon={<CircleHelp />}
+          icon={<CircleQuestionMark />}
           label={t('navigation.help')}
           // The documentation opens in a new tab; the row says so.
           note={t('navigation.newTab')}
