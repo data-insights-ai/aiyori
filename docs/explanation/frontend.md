@@ -226,7 +226,7 @@ exact keys of each event and fails for an event from
 | groups | `group.updated`, `group.member_added`, `group.member_removed` |
 | reminders, scheduled messages, message proposals, drafts | `reminders.changed`, `reminder.due`, `scheduled-messages.changed`, `message-proposals.changed`, `drafts.changed` |
 | encryption groups, keys, devices and welcomes | `encryption.committed`, `encryption.devices_changed`, `encryption.keys_changed`, `encryption.welcomed`, `member.added`, `member.removed` |
-| custom emoji, GIFs, dictation, malware scanning, slash commands | `emoji.changed`, `gifs.changed`, `dictation.changed`, `scanning.changed`, `commands.changed` |
+| custom emoji, GIFs, dictation, malware scanning and, for an admin, how many stored files it still has to check, slash commands | `emoji.changed`, `gifs.changed`, `dictation.changed`, `scanning.changed`, `commands.changed` |
 | webhooks, service accounts' webhooks, deliveries, meeting tools, feeds and imports | `webhooks.changed`, `account_webhook.changed`, `delivery.updated`, `meeting_apps.changed`, `meeting_feeds.changed`, `meeting_import.updated` |
 | a channel's record, an assistant's notes and tasks | `channel-entries.changed`, `assistant-notes.changed`, `assistant-tasks.changed` |
 | confirmations, command answers, skills, proposals, AI keys, event rules, ratings, results, evaluations | `assistant.confirmation.updated`, `command.answer.updated`, `skill.updated`, `skill_proposal.updated`, `ai_key.updated`, `event_rule.updated`, `answer.rated`, `assistant_results.updated`, `evaluation.updated`, `evaluation_set.updated` |

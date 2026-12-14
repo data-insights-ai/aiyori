@@ -91,7 +91,8 @@ func TestAThreatInAStoredFileBlocksIt(t *testing.T) {
 	if _, _, err := h.service.Download(ada, old.ID); !errors.Is(err, chat.ErrForbidden) {
 		t.Errorf("a blocked file downloaded: %v", err)
 	}
-	if events := h.Store.Events(); len(events) != 1 || events[0].Type != chat.AttachmentScanned || events[0].AttachmentID != old.ID {
+	// The file's readers hear of it, and the admin of the progress.
+	if events := h.Store.Events(); len(events) != 2 || events[0].Type != chat.AttachmentScanned || events[0].AttachmentID != old.ID {
 		t.Errorf("events %+v", events)
 	}
 	notices := h.Store.Notices()
@@ -148,5 +149,43 @@ func TestAStoredFileWaitsOutAScannerThatIsDown(t *testing.T) {
 	h.drain()
 	if got := h.attachment(old.ID); got.Scan != chat.ScanClean {
 		t.Errorf("once the scanner is back %+v", got)
+	}
+}
+
+// The admins' open pages hear, at most once a round and only when it
+// changed, that the count of stored files still to check moved; nobody
+// else does.
+func TestTheAdminsSeeTheProgressLive(t *testing.T) {
+	h := newHarness(t)
+	ada, _ := h.Member()
+	_, adminID := h.Member()
+	c := h.Channel(ada, "general", chat.KindPublic)
+	for _, name := range []string{"a.txt", "b.txt"} {
+		h.upload(ada, c.ID, name, name)
+	}
+	sc := scanning(h)
+	sc.set(func(s *scanner) { s.policy.BackfillPerMinute, s.admins = 2, []uuid.UUID{adminID} })
+	h.Store.Events()
+	progress := func() []chat.Event {
+		var out []chat.Event
+		for _, e := range h.Store.Events() {
+			if e.Type == "scanning.changed" {
+				out = append(out, e)
+			}
+		}
+		return out
+	}
+	h.drain()
+	if got := progress(); len(got) != 1 || got[0].Topic != chat.UserTopic(adminID) {
+		t.Fatalf("after a round %+v", got)
+	}
+	h.drain()
+	if got := progress(); len(got) != 0 {
+		t.Errorf("a round that checked nothing told %+v", got)
+	}
+	h.Now = h.Now.Add(30 * time.Second)
+	h.drain()
+	if got := progress(); len(got) != 1 {
+		t.Errorf("the next round told %+v", got)
 	}
 }

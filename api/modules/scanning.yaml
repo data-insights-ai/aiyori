@@ -27,7 +27,9 @@ paths:
         the host, maxSize and overLimit, so people know where files go and
         which are checked; admins also the address and what happens while
         the scanner cannot be reached. Everyone signed in hears
-        scanning.changed on public-channels when the settings change.
+        scanning.changed on public-channels when the settings change, and on
+        an admin's own topic when the count of stored files still to check
+        (backfillWaiting) changed.
       tags: [scanning]
       x-guests: true
       x-permission: signed-in

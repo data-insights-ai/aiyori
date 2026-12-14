@@ -29,6 +29,13 @@ export function resetScanningMock(settings: Partial<ScanningSettings> = {}) {
   state.settings = { ...next, host: hostOf(next.url) };
 }
 
+/** Sets how many stored files wait and tells the admin, as the server's
+ * check of stored files does once a round; tests call it. */
+export function mockBackfillWaiting(n: number, adminId: string) {
+  state.settings = { ...state.settings, backfillWaiting: n };
+  mockRealtime.emit(`user:${adminId}`, { type: 'scanning.changed' });
+}
+
 /** The host name of an address, as the server reports it. */
 function hostOf(raw: string): string {
   try {
