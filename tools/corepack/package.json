@@ -1,0 +1,8 @@
+{
+  "name": "aiyori-corepack",
+  "private": true,
+  "license": "LicenseRef-PolyForm-Internal-Use-1.0.0",
+  "devDependencies": {
+    "corepack": "0.37.0"
+  }
+}

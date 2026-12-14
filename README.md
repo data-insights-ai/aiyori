@@ -41,15 +41,15 @@ In Aiyori, people and AI meet and decide together.
 
 ## Quick start
 
-You need Go 1.27, Node.js 24 with corepack, `make` and the GitHub CLI
-(`gh`); Docker with Compose and buildx for the stack. The design system
-comes from GitHub Packages, which takes a token with `read:packages` even
-for a public package; the first line adds that scope to the GitHub CLI's
-token (CONTRIBUTING.md, Setting up).
+You need Go 1.27, Node.js 26, `make` and the GitHub CLI (`gh`); Docker
+with Compose and buildx for the stack. The design system comes from
+GitHub Packages, which takes a token with `read:packages` even for a
+public package; the first line adds that scope to the GitHub CLI's token
+(CONTRIBUTING.md, Setting up).
 
 ```sh
 gh auth refresh -s read:packages
-NODE_AUTH_TOKEN=$(gh auth token) make setup   # once: toolchain check, dependencies, commit hook
+NODE_AUTH_TOKEN=$(gh auth token) make setup   # once: toolchain check, corepack, dependencies, commit hook
 make dev         # the web app on its mocks, no backend
 make check       # lint and unit tests of what you changed, while you work
 make lint test   # every static check and unit test, no Docker; before a commit
