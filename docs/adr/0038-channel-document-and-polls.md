@@ -43,6 +43,7 @@ Four principles hold for this ADR and for ADR 0037 and ADR 0039:
 | document | a page of blocks that belongs to a conversation |
 | channel document | the one document a channel shows first; every channel has one |
 | block | one part of a document: text, or a live block that shows data kept elsewhere |
+| section | a heading block and the blocks under it, up to the next heading of its level |
 | by | who made a change: a person, or an assistant or workflow, named with its run. Every change of an entry or a document carries it |
 | autonomy | a channel's setting for automation: `act` (default) or `propose` |
 | proposal | a change by automation in a channel set to `propose`: shown, not yet in effect, until a person accepts or rejects it |
@@ -58,6 +59,8 @@ Four principles hold for this ADR and for ADR 0037 and ADR 0039:
   at once. With `propose`, it is a proposal. The channel's owners
   choose; admins set the workspace's default and may hold every channel
   to `propose`.
+  A workflow has the same setting of its own, and `propose` on either
+  wins (ADR 0037).
 - **What makes acting safe is the same everywhere**: the change is
   marked with its `by` ("by assistant Ann's helper", "by workflow
   Standup"), the place shows it (the document's and the record's
