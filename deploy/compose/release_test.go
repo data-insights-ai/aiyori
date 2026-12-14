@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -235,8 +236,12 @@ esac
 `)
 }
 
+// hostEnv is the caller's environment without GH_TOKEN, which a
+// developer's shell often exports for gh: the tests choose the token
+// path themselves, so both paths are covered on every machine.
 func hostEnv(bin string) []string {
-	return append(os.Environ(), "PATH="+bin+":/usr/bin:/bin", "AIYORI_REPOSITORY="+testRepository, "COPYFILE_DISABLE=1")
+	env := slices.DeleteFunc(os.Environ(), func(kv string) bool { return strings.HasPrefix(kv, "GH_TOKEN=") })
+	return append(env, "PATH="+bin+":/usr/bin:/bin", "AIYORI_REPOSITORY="+testRepository, "COPYFILE_DISABLE=1")
 }
 
 // originRepo is a repository whose main holds the commits a and c; v1.0.0
