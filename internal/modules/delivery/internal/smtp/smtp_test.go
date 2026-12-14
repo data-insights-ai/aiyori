@@ -103,6 +103,12 @@ func (c *session) answer(line string) bool {
 		c.say("250 ok")
 	case strings.HasPrefix(cmd, "RCPT TO:<NOBODY@"):
 		c.say("550 5.1.1 no such user")
+	case strings.HasPrefix(cmd, "RCPT TO:<RELAY@"):
+		c.say("550 5.7.1 relaying denied")
+	case strings.HasPrefix(cmd, "RCPT TO:<LOGIN@"):
+		c.say("530 5.7.0 authentication required")
+	case strings.HasPrefix(cmd, "RCPT TO:<GONE@"):
+		c.say("553 mailbox name not allowed")
 	case strings.HasPrefix(cmd, "RCPT TO:<BUSY@"):
 		c.say("451 4.3.0 try again later")
 	case cmd == "QUIT":

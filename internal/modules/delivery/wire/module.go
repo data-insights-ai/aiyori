@@ -182,8 +182,8 @@ func build(core module.Core, s Settings, store delivery.Store) (module.Provides,
 	}
 	if ports.Mail != nil && core.Background != nil {
 		core.Background("digest-sender", func(ctx context.Context) error { return digests.RunDigests(ctx, core.Logger, s.DigestEvery) })
-		sendInviteMails(core)
 	}
+	inviteMails(core, ports.Mail != nil)
 	return p, nil
 }
 
@@ -207,8 +207,10 @@ func MailFirstAdmin(ctx context.Context, public *url.URL, to, link string, until
 }
 
 // hearMail makes the module identity's AccountMail and has it hear the
-// notices and the invitations' links, which go from here with River's
-// retries, so no request waits for the SMTP server.
+// notices and the invitations' links, so no request waits for the SMTP
+// server. The notices' failures are the job's, retried by River; an
+// invitation's failed send is scheduled by identity itself, so that job
+// fails only when the store does.
 func hearMail(core module.Core, service *delivery.Service, p *module.Provides) {
 	mail := accountmail.NewService(service, core.IdentityParts.Notices)
 	p.Ports.AccountMail = mail
@@ -239,12 +241,24 @@ func jobsOf(queue *jobs.Queue, ports delivery.Ports, pushes *push.Service, diges
 	}}
 }
 
-// sendInviteMails sends, every minute in the api, the invitations' mails
-// due again after a failed attempt; a new one goes at once when the module
-// hears it. Each replica may: an invitation is leased.
-func sendInviteMails(core module.Core) {
+// inviteMails sends, every minute in the api, the invitations' mails due
+// again after a failed attempt; a new one goes at once when the module
+// hears it. Each replica may: an invitation is leased. Without mail it
+// fails, once at start, the mails a server with mail left to go, so no
+// invitation shows a mail that never goes; a read never writes them.
+func inviteMails(core module.Core, mailed bool) {
 	invites := core.IdentityParts.Invitations
-	if invites == nil {
+	if invites == nil || core.Background == nil {
+		return
+	}
+	if !mailed {
+		//always-on: it runs once at start and settles identity's invitations, no round of the module's work
+		core.Background("invite-mails-failed", func(ctx context.Context) error {
+			if err := invites.FailQueuedMails(ctx); err != nil { // an error here would stop the api
+				core.Logger.WarnContext(ctx, "fail the queued invitation mails", slog.Any("error", err))
+			}
+			return nil
+		})
 		return
 	}
 	core.Background("invite-mails", func(ctx context.Context) error {

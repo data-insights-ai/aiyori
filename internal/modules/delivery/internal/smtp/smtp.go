@@ -151,8 +151,8 @@ func (m *Mailer) send(ctx context.Context, to string, body []byte) error {
 }
 
 // Sends counts the mails handed to the SMTP server, by result: sent;
-// refused, the server answered 5xx for the recipient (a wrong address,
-// not the server's fault); or failed, the server took no mail (no
+// refused, the server answered that the mailbox does not exist or takes
+// no mail (a wrong address, not the server's fault: refused); or failed, the server took no mail (no
 // connection, TLS, authentication, a temporary refusal).
 // deploy/compose/prometheus's rules alert on failures that last
 // (MailFailing). Every result starts at 0, so the rate of each exists
@@ -160,19 +160,12 @@ func (m *Mailer) send(ctx context.Context, to string, body []byte) error {
 func Sends() *prometheus.CounterVec {
 	sends := promutil.MustRegisterOrGet(prometheus.DefaultRegisterer, prometheus.NewCounterVec(prometheus.CounterOpts{
 		Name: "aiyori_mail_sends_total",
-		Help: "Mails handed to the SMTP server, by result: sent, refused (5xx for the recipient) or failed.",
+		Help: "Mails handed to the SMTP server, by result: sent, refused (the mailbox, 5.1.x or 550/551/553) or failed.",
 	}, []string{"result"}))
 	for _, result := range []string{"sent", "refused", "failed"} {
 		sends.WithLabelValues(result)
 	}
 	return sends
-}
-
-// refused is a permanent answer to RCPT TO (5xx): the address, not the
-// server, is the problem.
-func refused(err error) bool {
-	var answer *textproto.Error
-	return errors.As(err, &answer) && answer.Code >= 500 && answer.Code < 600
 }
 
 // connect opens the connection and has TLS up before it returns.
