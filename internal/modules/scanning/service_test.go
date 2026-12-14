@@ -142,20 +142,18 @@ func TestThePolicyFollowsTheSettings(t *testing.T) {
 	h := newHarness(t, false)
 	h.useICAP(t, scanning.Change{MaxSize: new(int64(10 << 20)), OverLimit: new(scanning.OverLimitRefuse)})
 	policy, err := h.service.ScanPolicy(t.Context())
-	if err != nil || policy != (files.ScanPolicy{On: true, MaxSize: 10 << 20, RefuseLarger: true, BackfillPerMinute: scanning.DefaultBackfillPerMinute}) {
+	if err != nil || policy != (files.ScanPolicy{On: true, MaxSize: 10 << 20, RefuseLarger: true}) {
 		t.Errorf("hold: %+v, %v", policy, err)
 	}
 	if _, err := h.service.Update(h.admin, scanning.Change{BackfillPerMinute: new(0)}); !errors.Is(err, scanning.ErrInvalidInput) {
 		t.Errorf("a pace of none: %v", err)
 	}
-	if _, err := h.service.Update(h.admin, scanning.Change{BackfillPerMinute: new(120)}); err != nil {
-		t.Fatal(err)
-	}
+
 	if _, err := h.service.Update(h.admin, scanning.Change{Unreachable: new(scanning.UnreachableRelease)}); err != nil {
 		t.Fatal(err)
 	}
 	policy, err = h.service.ScanPolicy(t.Context())
-	if err != nil || policy.ReleaseAfter != scanning.DefaultReleaseAfter || policy.BackfillPerMinute != 120 {
+	if err != nil || policy.ReleaseAfter != scanning.DefaultReleaseAfter {
 		t.Errorf("release: %+v, %v", policy, err)
 	}
 }
@@ -193,5 +191,39 @@ func TestAScanGoesToTheScannerUnlessSwitchedOff(t *testing.T) {
 	h.scanner.Err, *h.on = errors.New("connection refused"), true
 	if _, err := h.service.Scan(t.Context(), file("x")); !errors.Is(err, scanning.ErrUnavailable) {
 		t.Errorf("a failing scanner: %v", err)
+	}
+}
+
+// Stored files go to the scanner at the admin's pace, by the clock, and
+// none while scanning is off.
+func TestStoredFilesGoAtTheAdminsPace(t *testing.T) {
+	now := time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)
+	service := scanning.NewService(scanning.Ports{Store: &scanningtest.Store{}, Scanner: &scanningtest.Scanner{}, Now: func() time.Time { return now }})
+	admin := identity.WithPrincipal(t.Context(), identity.Principal{UserID: uuid.NewV7(), Role: identity.RoleAdmin})
+	paced := func() int {
+		n := 0
+		for {
+			ok, err := service.Pace(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !ok {
+				return n
+			}
+			n++
+		}
+	}
+	if n := paced(); n != 0 {
+		t.Errorf("while off: %d", n)
+	}
+	if _, err := service.Update(admin, scanning.Change{Mode: new(scanning.ModeICAP), URL: new(scannerURL), BackfillPerMinute: new(2)}); err != nil {
+		t.Fatal(err)
+	}
+	if n := paced(); n != 2 {
+		t.Errorf("at 2 a minute, at once: %d", n)
+	}
+	now = now.Add(30 * time.Second)
+	if n := paced(); n != 1 {
+		t.Errorf("half a minute later: %d", n)
 	}
 }

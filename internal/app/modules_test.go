@@ -292,3 +292,5 @@ func (noScanner) Scan(context.Context, files.ScanFile) (files.Verdict, error) {
 }
 
 func (noScanner) Admins(context.Context) ([]uuid.UUID, error) { return nil, nil }
+
+func (noScanner) Pace(context.Context) (bool, error) { return false, nil }

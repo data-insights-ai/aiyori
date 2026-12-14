@@ -60,8 +60,9 @@ type scanQueue struct {
 	waiting  prometheus.Gauge
 	oldest   prometheus.Gauge
 	backfill prometheus.Gauge
-	// pace paces the check of stored files (backfill.go).
-	pace *backfillPace
+	// progress is what the admins last heard of the check of stored
+	// files (backfill.go).
+	progress *backfillProgress
 }
 
 func newScanQueue() scanQueue {
@@ -83,7 +84,7 @@ func newScanQueue() scanQueue {
 			Name: "aiyori_attachment_scans_backfill_waiting",
 			Help: "Files stored without a malware scan that wait for their first check, while scanning is on.",
 		})),
-		pace: &backfillPace{told: -1},
+		progress: &backfillProgress{told: -1},
 	}
 }
 

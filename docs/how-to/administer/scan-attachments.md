@@ -80,7 +80,8 @@ small scanner.
 Files stored before scanning was on, while it was off, by a Mattermost
 import or while an earlier release ran after a rollback are checked
 after the new uploads, newest first, at most **Stored files checked per
-minute** (default 60). They stay available while they wait. One with
+minute** (default 60) for the whole workspace, however many api replicas
+run. They stay available while they wait. One with
 malware is blocked as a new upload is, and the admins get a notification
 with how many were blocked. **Stored files still to check** on the
 settings page, `backfillWaiting` in `getScanningSettings` and the metric

@@ -14,7 +14,6 @@ import (
 
 	"github.com/bds421/rho-kit/resilience/v2/retry"
 	"github.com/bds421/rho-kit/runtime/v2/batchworker"
-	"golang.org/x/time/rate"
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat"
@@ -27,7 +26,7 @@ import (
 // after a rollback. They stay ready while they wait, as they were, and a
 // round takes at most backfillBatch of them, one at a time, and only once
 // no new upload waits (DrainScans), so new uploads always go first. The
-// admin's BackfillPerMinute paces them. A try that fails waits
+// scanner paces them for the whole workspace (Scanner.Pace). A try that fails waits
 // backfillRetry: a scanner that is down holds up nobody's work here.
 const backfillBatch = 4
 
@@ -52,29 +51,11 @@ func storedBlockedLine(n int) notify.Line {
 // settings page refetches (getScanningSettings, backfillWaiting).
 const scanningChanged chat.EventType = "scanning.changed"
 
-// backfillPace paces the check of stored files at the admin's rate, with a
-// burst of what accrues between two rounds (ScanInterval), by the
-// kernel's clock.
-type backfillPace struct {
-	mu        sync.Mutex
-	limiter   *rate.Limiter
-	perMinute int
-	// told is how many stored files waited when the admins last heard;
-	// -1 before they first did.
+// backfillProgress is how many stored files waited when the admins last
+// heard; -1 before they first did.
+type backfillProgress struct {
+	mu   sync.Mutex
 	told int
-}
-
-func (p *backfillPace) allow(now time.Time, perMinute int) bool {
-	if perMinute <= 0 {
-		return false
-	}
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if p.limiter == nil || p.perMinute != perMinute {
-		burst := max(1, perMinute*int(ScanInterval/time.Second)/60)
-		p.limiter, p.perMinute = rate.NewLimiter(rate.Limit(float64(perMinute)/60), burst), perMinute
-	}
-	return p.limiter.AllowN(now, 1)
 }
 
 // BackfillWaiting is how many stored files still wait for their first
@@ -96,8 +77,8 @@ func (s *Service) drainBackfill(ctx context.Context) (int, error) {
 		blocked []uuid.UUID
 	)
 	claim := func(ctx context.Context, now, until time.Time) (chat.Attachment, bool, error) {
-		if !s.scans.pace.allow(now, policy.BackfillPerMinute) {
-			return chat.Attachment{}, false, nil
+		if ok, err := s.scanner.Pace(ctx); err != nil || !ok {
+			return chat.Attachment{}, false, err
 		}
 		return s.store.ClaimAttachmentBackfill(ctx, now, until)
 	}
@@ -126,7 +107,7 @@ func (s *Service) drainBackfill(ctx context.Context) (int, error) {
 // refetch it).
 func (s *Service) showProgress(ctx context.Context) error {
 	waiting, err := s.store.AttachmentBackfillWaiting(ctx)
-	if err != nil || !s.scans.pace.changed(waiting) {
+	if err != nil || !s.scans.progress.changed(waiting) {
 		return err
 	}
 	admins, err := s.scanner.Admins(ctx)
@@ -143,7 +124,7 @@ func (s *Service) showProgress(ctx context.Context) error {
 
 // changed records the count of stored files still waiting and says
 // whether it differs from the one the admins last heard of.
-func (p *backfillPace) changed(waiting int) bool {
+func (p *backfillProgress) changed(waiting int) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.told == waiting {

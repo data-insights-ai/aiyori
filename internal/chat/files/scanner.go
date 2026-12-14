@@ -25,6 +25,10 @@ type Scanner interface {
 	// Admins are who hear that the check of stored files blocked some
 	// (SourceStoredFilesBlocked): their uploaders may be long gone.
 	Admins(ctx context.Context) ([]uuid.UUID, error)
+	// Pace says whether one more stored file may go to the scanner now, at
+	// the admin's pace for the whole workspace (the check of stored files,
+	// after the new uploads).
+	Pace(ctx context.Context) (bool, error)
 }
 
 // ScanPolicy is how uploads are scanned.
@@ -43,10 +47,6 @@ type ScanPolicy struct {
 	// so a stalled read cannot outlive the lease (scanLease); zero is
 	// scanLease less a minute.
 	Timeout time.Duration
-	// BackfillPerMinute bounds how many files stored without a scan are
-	// checked a minute, after the new uploads (backfill.go); zero checks
-	// none.
-	BackfillPerMinute int
 }
 
 // ScanFile is one file for the scanner: its bytes and what the scanner

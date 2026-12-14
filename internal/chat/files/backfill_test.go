@@ -47,7 +47,8 @@ func TestStoredFilesAreCheckedAfterTheNewUploads(t *testing.T) {
 	}
 }
 
-// The admin's pace bounds the check of stored files, by the clock.
+// The scanner's pace bounds the check of stored files: one file each time
+// it lets one through.
 func TestTheCheckOfStoredFilesKeepsThePace(t *testing.T) {
 	h := newHarness(t)
 	ada, _ := h.Member()
@@ -56,16 +57,16 @@ func TestTheCheckOfStoredFilesKeepsThePace(t *testing.T) {
 		h.upload(ada, c.ID, name, name)
 	}
 	sc := scanning(h)
-	sc.set(func(s *scanner) { s.policy.BackfillPerMinute = 2 })
+	sc.set(func(s *scanner) { s.paced = 1 })
 	h.drain()
 	h.drain()
 	if len(sc.got) != 1 {
-		t.Fatalf("at 2 a minute, at once: %v", sc.got)
+		t.Fatalf("with one let through: %v", sc.got)
 	}
-	h.Now = h.Now.Add(30 * time.Second)
+	sc.set(func(s *scanner) { s.paced = 1 })
 	h.drain()
 	if len(sc.got) != 2 {
-		t.Errorf("30 seconds later: %v", sc.got)
+		t.Errorf("with the next let through: %v", sc.got)
 	}
 	waiting, err := h.service.BackfillWaiting(ada)
 	if err != nil || waiting != 1 {
@@ -164,7 +165,7 @@ func TestTheAdminsSeeTheProgressLive(t *testing.T) {
 		h.upload(ada, c.ID, name, name)
 	}
 	sc := scanning(h)
-	sc.set(func(s *scanner) { s.policy.BackfillPerMinute, s.admins = 2, []uuid.UUID{adminID} })
+	sc.set(func(s *scanner) { s.paced, s.admins = 1, []uuid.UUID{adminID} })
 	h.Store.Events()
 	progress := func() []chat.Event {
 		var out []chat.Event
@@ -183,7 +184,7 @@ func TestTheAdminsSeeTheProgressLive(t *testing.T) {
 	if got := progress(); len(got) != 0 {
 		t.Errorf("a round that checked nothing told %+v", got)
 	}
-	h.Now = h.Now.Add(30 * time.Second)
+	sc.set(func(s *scanner) { s.paced = 1 })
 	h.drain()
 	if got := progress(); len(got) != 1 {
 		t.Errorf("the next round told %+v", got)
