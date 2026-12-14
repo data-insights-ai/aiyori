@@ -1,4 +1,4 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 // The composer: writing, mentions and commands, formatting, quoting, editing.
 export { Composer } from './ComposerGate';
-export { EditForm } from './edit';
+export { EditForm, EditInView } from './edit';

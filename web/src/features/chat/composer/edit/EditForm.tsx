@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { Button, Toolbar, useKeyboardInset } from '@data-insights-ai/ui';
 import type { Editor } from '@tiptap/core';
-import { type RefObject, useCallback, useEffect, useId, useRef, useState } from 'react';
+import { type RefObject, useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ErrorText } from '../../../../ui/ErrorText';
-import { frameOf, toStart } from '../../../../ui/frames';
+import { frameOf } from '../../../../ui/frames';
 import { MentionField, writingOn } from '../lazyParts';
 import { Markdown } from '../../markdown';
 import { type Message, useEditMessage } from '../..';
+import { EditInView } from './editInView';
 import './edit.css';
 
 /** Edits a message in place, formatted as it shows: Enter saves (in a
@@ -84,13 +85,14 @@ export function EditForm({ message, onDone }: { message: Message; onDone: () => 
 /** The edit starts where the person chose to edit: once the menu or the
  * action sheet that started it has closed and handed the focus back, the
  * editor takes it, the caret at the end of the text, and the message comes
- * into view; a long one from its first line at the top of the
- * conversation, its editor scrolled to its start. When the keyboard comes
- * in on a phone, the feed shows the message from its first line again,
- * once (useShowEdited), its editor at its start, and the editor follows
- * the caret as one types. */
+ * into view (EditInView, the feed scrolls); a long one from its first
+ * line at the top of the conversation, its editor scrolled to its start.
+ * When the keyboard comes in on a phone, the feed shows the message from
+ * its first line again, once, its editor at its start, and the editor
+ * follows the caret as one types. */
 function useStartHere(form: RefObject<HTMLFormElement | null>) {
   const [editor, setEditor] = useState<Editor>();
+  const inView = useContext(EditInView);
   useEffect(() => {
     if (!editor) return;
     const frame = requestAnimationFrame(() => {
@@ -98,13 +100,14 @@ function useStartHere(form: RefObject<HTMLFormElement | null>) {
       const el = form.current;
       if (!el) return;
       // A long message would show its end, where the caret is.
-      if (el.clientHeight > frameOf(el).clientHeight / 2) toStart(el, editor.view.dom);
-      else el.scrollIntoView({ block: 'nearest' });
+      const long = el.clientHeight > frameOf(el).clientHeight / 2;
+      if (long) editor.view.dom.scrollTop = 0;
+      inView(long);
     });
     return () => {
       cancelAnimationFrame(frame);
     };
-  }, [editor, form]);
+  }, [editor, form, inView]);
   const { open } = useKeyboardInset();
   const shown = useRef(false);
   useEffect(() => {
@@ -118,7 +121,7 @@ function useStartHere(form: RefObject<HTMLFormElement | null>) {
     return () => {
       cancelAnimationFrame(frame);
     };
-  }, [open, editor, form]);
+  }, [open, editor]);
   const onEditor = useCallback((e: Editor) => {
     setEditor(e);
   }, []);

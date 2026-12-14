@@ -16,12 +16,35 @@ import {
 import { SystemLine, useShownMessages, useSystemText } from './SystemLine';
 import { dayLabel } from './grouping';
 import { takeEditRequest, useEditRequest } from '../actions';
+import { EditInView } from '../composer';
 import { MessageItem, useMessageNaming } from './MessageItem';
 import { JumpToUnread, NewMessagesLine } from './unread';
 import { type Message, useReadingNewest } from '..';
 import { answerOpen } from '../answers';
 import { useTimeZone } from '../../people';
 import './messages.css';
+
+/** What a feed shows, and around what. */
+type MessageListProps = {
+  label: string;
+  items: Message[];
+  me: string;
+  /** Shown instead of the feed while it has no message. */
+  empty?: { title: string; body?: string };
+  older?: Older;
+  /** Pages after the loaded ones, when they start around a message. */
+  newer?: Newer;
+  target?: string | undefined;
+  busy?: boolean;
+  newLine?: Line | undefined;
+  onOpenThread?: (rootId: string) => void;
+  /** The composer beside it (`composerPlace`), whose up arrow edits here. */
+  composer?: string;
+  /** The conversation whose feed this is, so its alerts know whether its
+   * newest message is in view (readsNewest); none for a thread. */
+  reading?: string;
+  lead?: Lead | undefined;
+};
 
 /**
  * Messages oldest first in their own scroll frame, grouped by author and
@@ -56,26 +79,7 @@ export function MessageList({
   composer,
   reading,
   lead,
-}: {
-  label: string;
-  items: Message[];
-  me: string;
-  /** Shown instead of the feed while it has no message. */
-  empty?: { title: string; body?: string };
-  older?: Older;
-  /** Pages after the loaded ones, when they start around a message. */
-  newer?: Newer;
-  target?: string | undefined;
-  busy?: boolean;
-  newLine?: Line | undefined;
-  onOpenThread?: (rootId: string) => void;
-  /** The composer beside it (`composerPlace`), whose up arrow edits here. */
-  composer?: string;
-  /** The conversation whose feed this is, so its alerts know whether its
-   * newest message is in view (readsNewest); none for a thread. */
-  reading?: string;
-  lead?: Lead | undefined;
-}) {
+}: MessageListProps) {
   const rows = useFeedRows(items, older?.has === true ? undefined : lead);
   const frame = useRef<HTMLDivElement>(null);
   const { feed, place, loading } = useListFeed(frame, rows, { target, older, newer, newLine });
@@ -97,29 +101,31 @@ export function MessageList({
           onScroll={feed.onScroll}
           onKeyDown={feed.onKeyDown}
         >
-          <div className="msg-sizer" style={{ blockSize: virtualizer.getTotalSize() }}>
-            {virtualizer.getVirtualItems().map((item) => {
-              const row = rows[item.index];
-              return row ? (
-                <FeedArticle
-                  key={item.key}
-                  item={item}
-                  row={row}
-                  mine={row.message.authorId === me}
-                  place={place}
-                  targeted={item.index === feed.targetIndex}
-                  unreadFrom={newLine?.before === row.key}
-                  {...(item.index === 0 && older?.has === false && older.beginning
-                    ? { beginning: older.beginning }
-                    : {})}
-                  measure={virtualizer.measureElement}
-                  onFocus={feed.onFocusArticle}
-                  editing={{ on: feed.editing === row.key, set: feed.setEditing }}
-                  {...(onOpenThread && { onOpenThread })}
-                />
-              ) : null;
-            })}
-          </div>
+          <EditInView value={feed.editInView}>
+            <div className="msg-sizer" style={{ blockSize: virtualizer.getTotalSize() }}>
+              {virtualizer.getVirtualItems().map((item) => {
+                const row = rows[item.index];
+                return row ? (
+                  <FeedArticle
+                    key={item.key}
+                    item={item}
+                    row={row}
+                    mine={row.message.authorId === me}
+                    place={place}
+                    targeted={item.index === feed.targetIndex}
+                    unreadFrom={newLine?.before === row.key}
+                    {...(item.index === 0 && older?.has === false && older.beginning
+                      ? { beginning: older.beginning }
+                      : {})}
+                    measure={virtualizer.measureElement}
+                    onFocus={feed.onFocusArticle}
+                    editing={{ on: feed.editing === row.key, set: feed.setEditing }}
+                    {...(onOpenThread && { onOpenThread })}
+                  />
+                ) : null;
+              })}
+            </div>
+          </EditInView>
         </div>
       )}
       <FeedBottom newer={newer} feed={feed} />
