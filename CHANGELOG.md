@@ -18,9 +18,17 @@ first release they are the whole section.
   which a host already uses to verify v0.4.1's signatures; a new host
   installs the pinned binary (deploy/OPERATIONS.md, Deploy a release).
 - The smoke test waits until the address presents a trusted
-  certificate, also after an automatic rollback: behind Traefik a
-  release or rollback no longer fails on Traefik's default certificate
-  in the seconds after the stack starts.
+  certificate, up to `SMOKE_TLS_WAIT` seconds (new; default 60, 300 for
+  `deploy.sh install`), also after an automatic rollback: behind Traefik
+  a release or rollback no longer fails on Traefik's default
+  certificate in the seconds after the stack starts. `SMOKE_TLS_WAIT`
+  and `SMOKE_SCRAPE_WAIT` now take only whole seconds from 0 to 86400
+  without a leading zero (not `2m`, `08` or `-5`, which v0.4.1 took):
+  `install`, `release` and `smoke` refuse another value before they
+  change anything, and `rollback` warns and uses the default. On a
+  v0.4.1 host with such a value, v0.4.2's smoke test refuses it and the
+  release rolls back to v0.4.1 by itself; with whole seconds it
+  upgrades.
 - Kubernetes: a shared platform runs
   `deploy/kubernetes/cluster.sh <cluster overlay> v0.4.2` with the
   cluster administrator's credential before it deploys the instances, as

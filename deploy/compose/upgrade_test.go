@@ -33,6 +33,8 @@ type upgrade struct {
 	// presents an untrusted one once more right after the release failed,
 	// as Traefik does while the stack restarts.
 	previousWaitsNot bool
+	// settings are more of the host's environment.
+	settings []string
 }
 
 func (u upgrade) run(t *testing.T) (root, backup, out string) {
@@ -89,7 +91,7 @@ func (u upgrade) run(t *testing.T) (root, backup, out string) {
 // env is what the upgrade's settings add to the host's environment.
 func (u upgrade) env(t *testing.T) []string {
 	t.Helper()
-	env := []string{"IMAGE_VERSION=" + u.imageVersion}
+	env := append([]string{"IMAGE_VERSION=" + u.imageVersion}, u.settings...)
 	if !u.noIdentity {
 		identity := filepath.Join(t.TempDir(), "identity")
 		writeFile(t, identity, "AGE-SECRET-KEY-TEST")
@@ -329,6 +331,27 @@ func TestDeployRollbackRestoresTheBackupsSecrets(t *testing.T) {
 			if c.down {
 				assertFile(t, filepath.Join(aside[0], "secrets_kek"), "new")
 			}
+		})
+	}
+}
+
+// A release refuses a wait of the smoke test that is not whole seconds
+// before it backs up or unpacks anything: the host runs on as it was.
+func TestDeployReleaseRefusesAnInvalidWaitBeforeItChangesAnything(t *testing.T) {
+	for _, setting := range []string{"SMOKE_TLS_WAIT=1m", "SMOKE_SCRAPE_WAIT=08"} {
+		t.Run(setting, func(t *testing.T) {
+			root, backup, out := upgrade{running: "v0.9.3", upgradeEnv: "FROM=v0.9.0\nSTOP=v1.0.0\n", settings: []string{setting}}.run(t)
+			if !strings.Contains(out, "must be whole seconds from 0 to 86400") {
+				t.Errorf("not refused for its wait:\n%s", out)
+			}
+			if _, err := os.Stat(backup); !os.IsNotExist(err) {
+				t.Errorf("backed up before the refusal: %v", err)
+			}
+			if calls := composeCalls(t, root); calls != "" {
+				t.Errorf("Compose was asked before the refusal:\n%s", calls)
+			}
+			assertFile(t, filepath.Join(root, "deploy", "OLD"), "OLD")
+			assertFile(t, filepath.Join(root, "deploy", "compose", ".state", "release"), "v0.9.3\n")
 		})
 	}
 }
