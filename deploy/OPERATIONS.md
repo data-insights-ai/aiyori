@@ -2062,7 +2062,10 @@ namespace `aiyori-<instance>` alone, for the Jobs `restore-check` and
 which the API server authorizes as `get`, older ones as `create`);
 never in `aiyori-platform` or a sandbox namespace, where exec would
 reach the administrator's Jobs or the scripts' pods. `deploy.sh` checks
-both verbs before it changes anything. With the deployer's account
+both verbs before it changes anything. On a shared platform it also
+reads the cluster's record, `get` on the ConfigMap `cluster-release` in
+`aiyori-platform` alone ("Many instances on one platform"); a credential
+without it is refused with kubectl's error. With the deployer's account
 (here the ServiceAccount `deployer` of `aiyori-platform`):
 
 ```yaml
@@ -2076,6 +2079,19 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata: { name: deployer-restore, namespace: aiyori-<instance> }
 roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: deployer-restore }
+subjects:
+  - { kind: ServiceAccount, name: deployer, namespace: aiyori-platform }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: { name: deployer-cluster-release, namespace: aiyori-platform }
+rules:
+  - { apiGroups: [""], resources: [configmaps], resourceNames: [cluster-release], verbs: [get] }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: { name: deployer-cluster-release, namespace: aiyori-platform }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: deployer-cluster-release }
 subjects:
   - { kind: ServiceAccount, name: deployer, namespace: aiyori-platform }
 ```
@@ -2222,7 +2238,7 @@ namespace `aiyori-<instance>`, its sandbox namespaces
 `aiyori-<instance>-sandbox*`, its CA, keys, Redis and bucket, and its
 database on the shared PostgreSQL cluster.
 
-**Once per cluster**, as its administrators:
+**Per cluster**, as its administrators (step 2 again with each release):
 
 1. the namespace `aiyori-platform` with the Secret `admin-database-url`
    (`admin_database_url`: the administrator's libpq connection string
@@ -2545,6 +2561,7 @@ administrator, rotate those passwords and audit those instances.
 | `patches`, `sandbox/` | the API server's address, as "The production overlay" |
 | the store | a `SecretStore` named `aiyori` in the namespace that reads and writes only this instance's keys; `aiyori/storage_s3_secret_access_key`. Never the administrator's credential |
 | `platform/` | this instance's Jobs `provision` and `reset` in `aiyori-platform`, named after it; their images as the instance's |
+| its deployer | `get` on the ConfigMap `cluster-release` in `aiyori-platform` ("Backup and restore", the deployer's Roles) |
 
 **A release on the platform** is two scripted steps from a checkout of
 its tag, which the platform's GitOps pipeline runs without a person:

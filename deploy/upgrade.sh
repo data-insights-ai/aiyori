@@ -73,3 +73,11 @@ cluster_setting() {
 	done
 	echo "$cluster_value"
 }
+
+# is_version <value> succeeds when the value is one vX.Y.Z and nothing
+# else: grep matches line by line, so a value of several lines (a record
+# someone wrote) would pass it on one good line alone.
+is_version() {
+	case $1 in "" | *[!v0-9.]*) return 1 ;; esac
+	printf '%s\n' "$1" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'
+}

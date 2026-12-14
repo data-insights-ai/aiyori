@@ -400,7 +400,7 @@ if [ -z "$running" ] && [ ! -s "$platform" ]; then
 		sed -n 's/^[^@]*:\(v[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)\(@.*\)\{0,1\}$/\1/p' || :)
 	[ -n "$running" ] || running=${RUNNING:-}
 fi
-if [ -n "$running" ] && ! printf '%s\n' "$running" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+if [ -n "$running" ] && ! is_version "$running"; then
 	echo "deploy.sh: refused, the recorded release is no vX.Y.Z" >&2
 	exit 1
 fi
@@ -457,8 +457,13 @@ fi
 build "$overlay/sandbox" "$sandbox"
 cluster=$(cluster_setting <"$here/upgrade.env")
 if [ "$cluster" != - ] && ! grep -q '^kind: CustomResourceDefinition$' "$sandbox"; then
-	at=$($kubectl -n aiyori-platform get configmap cluster-release -o 'jsonpath={.data.version}' 2>/dev/null || :)
-	if ! printf '%s\n' "$at" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || older "$at" "$cluster"; then
+	# Only a missing record means cluster.sh has not run; a read that fails
+	# (Forbidden: the deployer's Role, OPERATIONS) says so with kubectl's error.
+	at=$($kubectl -n aiyori-platform get configmap cluster-release --ignore-not-found -o 'jsonpath={.data.version}') || {
+		echo "deploy.sh: refused, the ConfigMap cluster-release of aiyori-platform cannot be read (above): this credential needs get on it (deploy/OPERATIONS.md, Backup and restore)" >&2
+		exit 1
+	}
+	if ! is_version "$at" || older "$at" "$cluster"; then
 		echo "deploy.sh: refused, the cluster's part is at ${at:-no recorded release}, and this release needs $cluster or later: its administrator runs deploy/kubernetes/cluster.sh <cluster overlay> $cluster (or newer) first (deploy/OPERATIONS.md, Many instances on one platform)" >&2
 		exit 1
 	fi

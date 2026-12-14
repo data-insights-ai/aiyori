@@ -26,7 +26,9 @@ first release they are the whole section.
   cluster administrator's credential before it deploys the instances, as
   a scripted step of its rollout (deploy/OPERATIONS.md, Many instances on
   one platform). It applies OpenSandbox 1.3.0's CRDs; `deploy.sh` refuses
-  an instance until it ran.
+  an instance until it ran. The instance's deployer needs `get` on the
+  ConfigMap `cluster-release` in `aiyori-platform` (deploy/OPERATIONS.md,
+  Backup and restore).
 
 ### Changed
 

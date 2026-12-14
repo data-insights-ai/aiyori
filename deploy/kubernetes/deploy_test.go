@@ -82,9 +82,9 @@ type deployRun struct {
 	// deploy is still running.
 	restoreNotReady, restoreTimesOut, signalAtReset, leftoverRestore bool
 	// cluster is the release the cluster's record names, testCluster when
-	// empty and none when "-"; clusterPart puts the cluster's part
-	// (sandbox/cluster) into the overlay's sandbox/, as a cluster of one
-	// instance has it.
+	// empty, none when "-" and unreadable when "forbidden"; clusterPart
+	// puts the cluster's part (sandbox/cluster) into the overlay's
+	// sandbox/, as a cluster of one instance has it.
 	cluster     string
 	clusterPart bool
 }
@@ -118,7 +118,8 @@ case "$*" in
 "` + record + ` -o jsonpath={.metadata.name}") [ -n "` + d.running + `" ] && echo release ;;
 *"-n aiyori-example get configmap release -o jsonpath={.data.version}") echo "` + d.tenantRunning + `" ;;
 *"-n aiyori-example get configmap release -o jsonpath={.binaryData.manifests\.gz}") echo "` + gzipped(d.tenantPrevious) + `" ;;
-"-n aiyori-platform get configmap cluster-release -o jsonpath={.data.version}") [ "` + cluster + `" != - ] && echo "` + cluster + `" ;;
+"-n aiyori-platform get configmap cluster-release --ignore-not-found -o jsonpath={.data.version}")
+	case "` + cluster + `" in -) ;; forbidden) echo "` + forbidden + `" >&2; exit 1 ;; *) echo "` + cluster + `" ;; esac ;;
 *"get configmap"*) exit 1 ;;
 *"get deployment/api -o jsonpath={.spec.template.spec.containers[0].image}") echo "` + d.image + `" ;;
 *"get deployment/"*" -o jsonpath={.spec.replicas}") echo 2 ;;
@@ -504,13 +505,20 @@ func TestDeployDropsNothingWhenTheRestoreDoesNotStart(t *testing.T) {
 
 // An instance whose overlay leaves the cluster's part to the platform is
 // refused before anything is applied while the cluster's record is older
-// than CLUSTER or missing, and deploys on a cluster that is newer.
+// than CLUSTER, missing or no version (also one of several lines), and
+// deploys on a cluster that is newer. A record it may not read is refused
+// with kubectl's error, not as a cluster that cluster.sh has to bring up.
 func TestDeployNeedsTheClusterPartOfItsRelease(t *testing.T) {
-	for _, cluster := range []string{"v0.1.35", "-", "v0.2;x"} {
+	for _, cluster := range []string{"v0.1.35", "-", "v0.2;x", "v0.1.35\nv0.3.0"} {
 		calls, out := deployRun{running: "v0.1.35", cluster: cluster}.run(t)
 		if !strings.Contains(out, "deploy/kubernetes/cluster.sh <cluster overlay> v0.2.0") || strings.Contains(calls, "apply") {
 			t.Errorf("cluster %s: not refused before applying:\n%s\n%s", cluster, out, calls)
 		}
+	}
+	calls, out := deployRun{running: "v0.1.35", cluster: "forbidden"}.run(t)
+	if !strings.Contains(out, forbidden) || !strings.Contains(out, "cannot be read") ||
+		strings.Contains(out, "cluster.sh <cluster overlay>") || strings.Contains(calls, "apply") {
+		t.Errorf("an unreadable record not refused as such:\n%s\n%s", out, calls)
 	}
 	deployRun{running: "v0.3.0", cluster: "v0.3.1", wantOK: true}.run(t)
 }
