@@ -38,25 +38,43 @@ var (
 // An index built concurrently in a file without a transaction is dropped
 // first when a failed build (lock_timeout) left it invalid: DROP INDEX
 // CONCURRENTLY IF EXISTS of the index, right followed by its CREATE
-// [UNIQUE] INDEX CONCURRENTLY under the same name. The drop removes only
-// what the file builds, so the release before runs on the result: no
-// contraction. A drop of another index, or one not rebuilt right after,
-// is one.
-var rebuild = regexp.MustCompile(`(?is)\bdrop\s+index\s+concurrently\s+if\s+exists\s+(?:\w+\.)?(\w+)\s*;\s*` +
-	`(create\s+(?:unique\s+)?index\s+concurrently\s+(\w+)\s+on\b)`)
+// [UNIQUE] INDEX CONCURRENTLY under the same name, in the schema of the
+// table it is on. When the file introduces the index, the drop removes
+// only what the file builds and the release before runs on the result: no
+// contraction. A drop of an index an earlier migration created (the
+// release before runs without it meanwhile, and a unique one or an ON
+// CONFLICT target may be what it relies on), of another index, or one not
+// rebuilt right after, is one.
+var rebuild = regexp.MustCompile(`(?is)\bdrop\s+index\s+concurrently\s+if\s+exists\s+(?:(\w+)\.)?(\w+)\s*;\s*` +
+	`(create\s+(?:unique\s+)?index\s+concurrently\s+(\w+)\s+on\s+(?:only\s+)?(?:(\w+)\.)?\w+)`)
 
-// withoutRebuilds is sql without the drops of the indexes it rebuilds,
-// in a file that runs without a transaction.
-func withoutRebuilds(sql string) string {
+// created finds the names of the indexes a migration creates.
+var created = regexp.MustCompile(`(?i)\bcreate\s+(?:unique\s+)?index\s+(?:concurrently\s+)?(?:if\s+not\s+exists\s+)?(\w+)`)
+
+// createdIndexes are the lower-case names of the indexes sql creates.
+func createdIndexes(sql string) []string {
+	var names []string
+	for _, m := range created.FindAllStringSubmatch(sql, -1) {
+		names = append(names, strings.ToLower(m[1]))
+	}
+	return names
+}
+
+// withoutRebuilds is sql without the drops of the indexes it introduces
+// and rebuilds, in a file that runs without a transaction; earlier holds
+// the indexes the set's earlier migrations created.
+func withoutRebuilds(sql string, earlier map[string]bool) string {
 	if !strings.Contains(sql, "-- +goose NO TRANSACTION") {
 		return sql
 	}
 	return rebuild.ReplaceAllStringFunc(sql, func(m string) string {
-		parts := rebuild.FindStringSubmatch(m)
-		if !strings.EqualFold(parts[1], parts[3]) {
+		p := rebuild.FindStringSubmatch(m)
+		dropSchema, dropped, create, name, tableSchema := p[1], p[2], p[3], p[4], p[5]
+		if !strings.EqualFold(dropped, name) || earlier[strings.ToLower(name)] ||
+			dropSchema != "" && !strings.EqualFold(dropSchema, tableSchema) {
 			return m
 		}
-		return parts[2]
+		return create
 	})
 }
 
@@ -85,8 +103,11 @@ func TestMigrationsAreNamedAndExpandOnly(t *testing.T) {
 			t.Errorf("%s: no migrations", set.Table)
 		}
 		versions := map[string]string{}
+		earlier := map[string]bool{} // ReadDir sorts by name: version order
 		for _, entry := range entries {
-			checkMigration(t, set, entry.Name())
+			for _, index := range createdIndexes(checkMigration(t, set, entry.Name(), earlier)) {
+				earlier[index] = true
+			}
 			// Two branches may pick the same number; goose refuses the set then.
 			version, _, _ := strings.Cut(entry.Name(), "_")
 			if other, taken := versions[version]; taken {
@@ -103,11 +124,13 @@ func TestMigrationsAreNamedAndExpandOnly(t *testing.T) {
 	}
 }
 
-func checkMigration(t *testing.T, set migrations.Set, name string) {
+// checkMigration checks the migration name of set, whose earlier ones
+// created the indexes earlier, and returns its SQL.
+func checkMigration(t *testing.T, set migrations.Set, name string, earlier map[string]bool) string {
 	t.Helper()
 	if !fileName.MatchString(name) {
 		t.Errorf("%s: %s is not named NNNNN_what.sql", set.Table, name)
-		return
+		return ""
 	}
 	content, err := fs.ReadFile(set.Dir, name)
 	if err != nil {
@@ -120,9 +143,10 @@ func checkMigration(t *testing.T, set migrations.Set, name string) {
 	if strings.Contains(sql, "-- +goose Down") {
 		t.Errorf("%s: has a Down section; rollbacks keep the schema (expand-only)", name)
 	}
-	if contracting.MatchString(withoutRebuilds(withoutWidenings(sql))) && !contractDeclaration.MatchString(sql) {
+	if contracting.MatchString(withoutRebuilds(withoutWidenings(sql), earlier)) && !contractDeclaration.MatchString(sql) {
 		t.Errorf("%s contracts the schema without a '-- contract: vX.Y.Z <why>' line", name)
 	}
+	return sql
 }
 
 // A change that an older release cannot read through is a contraction,
@@ -170,11 +194,13 @@ func TestVendorMigrationsRunInTheirSchema(t *testing.T) {
 	}
 }
 
-// Rebuilding an index the file builds (drop, then create under its name,
-// concurrently, without a transaction) is no contraction; any other drop
-// of an index is.
+// Rebuilding an index the file introduces (drop, then create under its
+// name in the table's schema, concurrently, without a transaction) is no
+// contraction; any other drop of an index is, a rebuild of one an earlier
+// migration created included.
 func TestOnlyARebuiltIndexIsNoContraction(t *testing.T) {
 	const noTx = "-- +goose NO TRANSACTION\n-- +goose Up\nSET lock_timeout = '5s';\n"
+	earlier := map[string]bool{"kept_unique": true}
 	for sql, want := range map[string]bool{
 		noTx + "DROP INDEX CONCURRENTLY IF EXISTS identity.invites_due;\nCREATE INDEX CONCURRENTLY invites_due ON identity.invites (created_at);": false,
 		noTx + "DROP INDEX CONCURRENTLY IF EXISTS s.i;\nCREATE UNIQUE INDEX CONCURRENTLY i ON s.t (c);":                                           false,
@@ -184,8 +210,12 @@ func TestOnlyARebuiltIndexIsNoContraction(t *testing.T) {
 		noTx + "DROP INDEX s.i;\nCREATE INDEX CONCURRENTLY i ON s.t (c);":                                                                         true,
 		"-- +goose Up\nDROP INDEX CONCURRENTLY IF EXISTS s.i;\nCREATE INDEX CONCURRENTLY i ON s.t (c);":                                           true,
 		noTx + "DROP INDEX CONCURRENTLY IF EXISTS s.i;\nCREATE INDEX CONCURRENTLY i ON s.t (c);\nDROP INDEX s.other;":                             true,
+		// An earlier migration created it (unique): the release before runs without it meanwhile.
+		noTx + "DROP INDEX CONCURRENTLY IF EXISTS s.kept_unique;\nCREATE INDEX CONCURRENTLY kept_unique ON s.t (c);": true,
+		noTx + "DROP INDEX CONCURRENTLY IF EXISTS other.i;\nCREATE INDEX CONCURRENTLY i ON s.t (c);":                 true,
+		noTx + "DROP INDEX CONCURRENTLY IF EXISTS i;\nCREATE INDEX CONCURRENTLY i ON t (c);":                         false,
 	} {
-		if got := contracting.MatchString(withoutRebuilds(sql)); got != want {
+		if got := contracting.MatchString(withoutRebuilds(sql, earlier)); got != want {
 			t.Errorf("%q: contracting = %v, want %v", sql, got, want)
 		}
 	}
