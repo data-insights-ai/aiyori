@@ -148,6 +148,12 @@ type Progress interface {
 	BackfillWaiting(ctx context.Context) (int, error)
 }
 
+// Pacer paces the check of stored files; rho-kit's ratelimit.Limiter
+// implements it.
+type Pacer interface {
+	Allow(ctx context.Context, key string) (allowed bool, retryAfter time.Duration, err error)
+}
+
 // People names the admins, who hear of stored files the scanner blocked;
 // identity answers it.
 type People interface {

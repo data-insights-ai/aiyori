@@ -12,6 +12,8 @@ import (
 	"fmt"
 	"time"
 
+	rlredis "github.com/bds421/rho-kit/data/ratelimit/redis/v2"
+
 	"github.com/data-insights-ai/aiyori/internal/api"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/scanning"
@@ -69,6 +71,13 @@ func build(core module.Core, store scanning.Store, timeout time.Duration) (modul
 	}
 	if core.ChatParts.Files != nil {
 		ports.Progress = core.ChatParts.Files
+	}
+	// The pace counts in Redis, so backfillPerMinute holds for the
+	// workspace, whichever api replica checks the file.
+	if core.Redis != nil {
+		ports.Pacer = func(perMinute int) scanning.Pacer {
+			return rlredis.New(core.Redis, time.Minute, perMinute, rlredis.WithKeyPrefix("aiyori:pace:"))
+		}
 	}
 	service := scanning.NewService(ports)
 	return module.Provides{

@@ -24,6 +24,7 @@ require (
 	github.com/bds421/rho-kit/data/idempotency/pgstore/v2 v2.96.0
 	github.com/bds421/rho-kit/data/lock/redislock/v2 v2.96.0
 	github.com/bds421/rho-kit/data/queue/riverqueue/v2 v2.96.0
+	github.com/bds421/rho-kit/data/ratelimit/redis/v2 v2.96.0
 	github.com/bds421/rho-kit/data/v2 v2.96.0
 	github.com/bds421/rho-kit/httpx/v2 v2.96.0
 	github.com/bds421/rho-kit/infra/outbox/postgres/v2 v2.96.0
@@ -61,7 +62,6 @@ require (
 	golang.org/x/net v0.64.0
 	golang.org/x/oauth2 v0.38.0
 	golang.org/x/text v0.44.0
-	golang.org/x/time v0.16.0
 	golang.org/x/tools v0.53.0
 )
 
@@ -88,7 +88,6 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/ssooidc v1.44.5 // indirect
 	github.com/aws/aws-sdk-go-v2/service/sts v1.53.0 // indirect
 	github.com/aws/smithy-go v1.28.9 // indirect
-	github.com/bds421/rho-kit/data/ratelimit/redis/v2 v2.96.0 // indirect
 	github.com/bds421/rho-kit/infra/storage/sftpbackend/v2 v2.96.0 // indirect
 	github.com/bds421/rho-kit/io/v2 v2.96.0 // indirect
 	github.com/bds421/rho-mclock v0.3.0 // indirect
@@ -212,6 +211,7 @@ require (
 	golang.org/x/mod v0.43.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
+	golang.org/x/time v0.16.0 // indirect
 	google.golang.org/genproto/googleapis/api v0.0.0-20261118221215-c8830f628b3f // indirect
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20261118221215-c8830f628b3f // indirect
 	google.golang.org/grpc v1.85.0 // indirect

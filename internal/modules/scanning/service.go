@@ -10,8 +10,11 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"uuid"
+
+	"github.com/bds421/rho-kit/data/v2/ratelimit/gcra"
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat/files"
@@ -41,6 +44,11 @@ type Ports struct {
 	Progress Progress
 	// People names the admins (files.Scanner.Admins).
 	People People
+	// Pacer builds the pacer of the check of stored files at perMinute: in
+	// the api rho-kit's GCRA in Redis, so the pace holds for the whole
+	// workspace across replicas; nil is rho-kit's in-memory GCRA on Now,
+	// for tests.
+	Pacer func(perMinute int) Pacer
 	// Timeout is SCANNING_TIMEOUT: how long one file's try may take, its
 	// read from storage included (files.ScanPolicy.Timeout).
 	Timeout time.Duration
@@ -54,7 +62,13 @@ const maxURL = 500
 // Service is what the module does; Settings and Update act for the
 // caller in the context (identity.PrincipalFrom), ScanPolicy and Scan for
 // chat's files (files.Scanner).
-type Service struct{ p Ports }
+type Service struct {
+	p Ports
+	// pacers are the pacers of the check of stored files by pace; an
+	// admin changes it rarely.
+	mu     sync.Mutex
+	pacers map[int]Pacer
+}
 
 var _ files.Scanner = (*Service)(nil)
 
@@ -69,7 +83,13 @@ func NewService(p Ports) *Service {
 	if p.On == nil {
 		p.On = func() bool { return true }
 	}
-	return &Service{p: p}
+	if p.Pacer == nil {
+		now := p.Now
+		p.Pacer = func(perMinute int) Pacer {
+			return gcra.New(time.Minute, perMinute, gcra.WithClock(now), gcra.WithoutSweeper())
+		}
+	}
+	return &Service{p: p, pacers: map[int]Pacer{}}
 }
 
 // Settings tells everyone signed in whether uploads are scanned, by which
@@ -243,8 +263,7 @@ func (s *Service) ScanPolicy(ctx context.Context) (files.ScanPolicy, error) {
 	if c.Mode != ModeICAP || s.p.Demo {
 		return files.ScanPolicy{}, nil
 	}
-	policy := files.ScanPolicy{On: true, MaxSize: c.MaxSize, RefuseLarger: c.OverLimit == OverLimitRefuse, Timeout: s.p.Timeout,
-		BackfillPerMinute: c.BackfillPerMinute}
+	policy := files.ScanPolicy{On: true, MaxSize: c.MaxSize, RefuseLarger: c.OverLimit == OverLimitRefuse, Timeout: s.p.Timeout}
 	if c.Unreachable == UnreachableRelease {
 		policy.ReleaseAfter = c.ReleaseAfter
 	}
@@ -286,6 +305,27 @@ func (s *Service) Admins(ctx context.Context) ([]uuid.UUID, error) {
 	}
 	return s.p.People.AdminIDs(ctx)
 }
+
+// Pace implements files.Scanner: whether one more stored file may go to
+// the scanner now, at the admin's pace for the workspace.
+func (s *Service) Pace(ctx context.Context) (bool, error) {
+	c, err := s.config(ctx)
+	if err != nil || c.Mode != ModeICAP || c.BackfillPerMinute < MinBackfillPerMinute {
+		return false, err
+	}
+	s.mu.Lock()
+	p, ok := s.pacers[c.BackfillPerMinute]
+	if !ok {
+		p = s.p.Pacer(c.BackfillPerMinute)
+		s.pacers[c.BackfillPerMinute] = p
+	}
+	s.mu.Unlock()
+	allowed, _, err := p.Allow(ctx, paceKey(c.BackfillPerMinute))
+	return allowed, err
+}
+
+// paceKey is the pace's key: one per pace, so a changed pace starts anew.
+func paceKey(perMinute int) string { return "scanning-backfill:" + strconv.Itoa(perMinute) }
 
 // validPort reports whether an address's port, empty for the default,
 // is a port.
