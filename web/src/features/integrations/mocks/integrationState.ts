@@ -46,6 +46,7 @@ export function addWebhook(
     url?: string;
     triggerWords?: string[];
     allowOverrides?: boolean;
+    bearerTokenSet?: boolean;
     accountId?: string;
     createdBy?: { id: string; role: string };
   } = {},
@@ -61,6 +62,7 @@ export function addWebhook(
     triggerWords: extra.triggerWords ?? [],
     privileged: creator?.role === 'admin',
     allowOverrides: extra.allowOverrides ?? false,
+    bearerTokenSet: extra.bearerTokenSet ?? false,
     createdBy: creator?.id ?? '',
     createdAt: new Date().toISOString(),
     ...(extra.url === undefined ? {} : { url: extra.url }),
@@ -73,6 +75,7 @@ export function addWebhook(
 export function addCommand(
   body: components['schemas']['SlashCommandRequest'],
   accountId = addIntegrationAccount(body.name).id,
+  bearer = false,
 ): SlashCommand {
   const command: SlashCommand = {
     id: integrationId(),
@@ -82,6 +85,7 @@ export function addCommand(
     url: body.url,
     visibility: body.visibility,
     accountId,
+    bearerTokenSet: bearer,
     createdBy: mockAccounts()[0]?.id ?? '',
     createdAt: at,
   };

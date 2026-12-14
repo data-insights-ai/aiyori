@@ -199,11 +199,21 @@ func (s *Service) payload(ctx context.Context, h integrations.Integration, d int
 	return body, m.ThreadRootID, err
 }
 
-// Send POSTs body signed with the integration's secret.
+// Send POSTs body signed with the integration's secret and, when it has
+// one, with its bearer token (integrations.ChangeBearer). Only the
+// request carries the token: the egress client drops it on a redirect to
+// another host, and neither the delivery log nor the audit log holds it.
 func (s *Service) Send(ctx context.Context, h integrations.Integration, body []byte, deliveryID uuid.UUID) (egress.Response, error) {
 	headers, err := egress.Signed(s.SecretOf(h.SecretSalt), body, s.Now, deliveryID.String())
 	if err != nil {
 		return egress.Response{}, err
+	}
+	auth, err := s.Authorization(ctx, h)
+	if err != nil {
+		return egress.Response{}, err
+	}
+	if auth != "" {
+		headers["Authorization"] = auth
 	}
 	return s.deliver(ctx, egress.Request{URL: h.URL, Body: body, Headers: headers, Internal: h.Privileged, Receiver: h.ID.String()})
 }
@@ -225,11 +235,16 @@ func (s *Service) postReply(ctx context.Context, h integrations.Integration, thr
 	return err
 }
 
-// outcome records an attempt (egress.Outcome); a webhook
-// that is gone fails at once.
+// outcome records an attempt (egress.Outcome); a webhook that is gone,
+// or whose bearer token is for another URL, fails at once: a retry would
+// send nothing either.
 func (s *Service) outcome(d integrations.Delivery, status int, err error) integrations.Delivery {
-	if errors.Is(err, integrations.ErrNotFound) {
+	switch {
+	case errors.Is(err, integrations.ErrNotFound):
 		d.Status, d.NextAttemptAt, d.StatusCode, d.Error = egress.DeliveryFailed, nil, status, "the webhook is gone"
+		return d
+	case errors.Is(err, integrations.ErrBearerStale):
+		d.Status, d.NextAttemptAt, d.StatusCode, d.Error = egress.DeliveryFailed, nil, status, "the bearer token was set for another URL; set it again"
 		return d
 	}
 	d.Attempt = egress.Outcome(s.Retry, d.Attempt, d.CreatedAt, status, err, s.Now())

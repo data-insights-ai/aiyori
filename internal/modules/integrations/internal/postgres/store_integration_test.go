@@ -48,6 +48,7 @@ func TestIntegrationFlowsAgainstPostgreSQL(t *testing.T) {
 	sender := &egresstest.Sender{}
 	service, err := integrations.NewService(integrations.Deps{
 		Store: store, Chat: chats, Bodies: chats, Sender: sender, Fetcher: integrationstest.Fetcher{}, Hosts: integrationstest.Hosts{},
+		Sealer:   integrationstest.NewSealer(),
 		Accounts: identitytest.ServiceAccounts{IntegrationAccounts: identitytest.IntegrationAccounts{Created: func(u identity.User) { accounts[u.ID] = true }}},
 		SecretOf: func(salt []byte) string { return egress.SecretOf(bytes.Repeat([]byte{1}, 32), salt) }, PublicURL: "https://chat.example.org",
 	}, integrations.WithClock(func() time.Time { return now }))

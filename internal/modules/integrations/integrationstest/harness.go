@@ -78,6 +78,7 @@ func NewHarness(t testing.TB, opts ...integrations.Option) *Harness {
 	h.Parts = chattest.WithParts(h.Chats, h.ChatData)
 	service, err := integrations.NewService(integrations.Deps{
 		Store: h.Store, Chat: h.Parts, Bodies: h.Chats, Sender: h.Sender, Fetcher: h.Fetcher, Hosts: h.Hosts,
+		Sealer:   NewSealer(),
 		SecretOf: func(salt []byte) string { return egress.SecretOf(testKey, salt) },
 		Accounts: identitytest.ServiceAccounts{
 			IntegrationAccounts: identitytest.IntegrationAccounts{

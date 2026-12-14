@@ -38,6 +38,7 @@ func (h *Handlers) CreateWebhook(ctx context.Context, r api.CreateWebhookRequest
 		in.TriggerWords = *r.Body.TriggerWords
 	}
 	in.Overrides = r.Body.AllowOverrides != nil && *r.Body.AllowOverrides
+	in.BearerToken = r.Body.BearerToken
 	issued, err := h.webhooks.CreateWebhook(ctx, uuid.UUID(r.ChannelId), in)
 	if err != nil {
 		return nil, err
@@ -48,7 +49,7 @@ func (h *Handlers) CreateWebhook(ctx context.Context, r api.CreateWebhookRequest
 // UpdateWebhook implements api.StrictServerInterface.
 func (h *Handlers) UpdateWebhook(ctx context.Context, r api.UpdateWebhookRequestObject) (api.UpdateWebhookResponseObject, error) {
 	i, err := h.webhooks.UpdateWebhook(ctx, uuid.UUID(r.WebhookId), integrations.WebhookChange{
-		URL: r.Body.Url, TriggerWords: r.Body.TriggerWords, Overrides: r.Body.AllowOverrides,
+		URL: r.Body.Url, TriggerWords: r.Body.TriggerWords, Overrides: r.Body.AllowOverrides, BearerToken: r.Body.BearerToken,
 	})
 	if err != nil {
 		return nil, err

@@ -203,7 +203,10 @@ conversation; otherwise read it with `getMessage`. Answer with the
 account's key (`postMessage`); the response body is not read. Check each
 request's `X-Aiyori-Signature` with the secret shown when the webhook was
 made, and deduplicate by `X-Aiyori-Delivery`: a failed delivery is sent
-again, up to 6 times within about half an hour. Messages of service
+again, up to 6 times within about half an hour. A tool that takes a webhook only with
+`Authorization: Bearer <key>` gets its key as the webhook's **Bearer
+token** (`bearerToken`), sent beside the signature; see
+[Connect a Grok Bot](connect-a-grok-bot.md). Messages of service
 accounts and assistants send nothing, so two agents do not answer each
 other forever.
 

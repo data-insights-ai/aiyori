@@ -16,8 +16,12 @@ import type { components } from '../../../api/schema.gen';
 import { ErrorText } from '../../../ui/ErrorText';
 import { SettingsSection } from '../../../ui/page/settings';
 import {
+  BearerTokenFact,
+  BearerTokenField,
+  bearerTokenOf,
   DeliveryLog,
   IssuedSecret,
+  noBearerEdit,
   RotateSecretDialog,
   useAccountWebhook,
   useAccountWebhookDeliveries,
@@ -25,6 +29,7 @@ import {
   useRotateAccountWebhook,
   useSetAccountWebhook,
   type AccountWebhook,
+  type BearerEdit,
 } from '..';
 
 type User = components['schemas']['User'];
@@ -56,6 +61,7 @@ export function AccountWebhookSection({ account, set }: { account: User; set: bo
             <Fact label={t('integrations.account.url')} mono>
               {current?.url ?? t('integrations.account.none')}
             </Fact>
+            {current && <BearerTokenFact set={current.bearerTokenSet} />}
           </FactList>
         </>
       )}
@@ -76,8 +82,8 @@ export function AccountWebhookSection({ account, set }: { account: User; set: bo
   );
 }
 
-/** The URL, read and edited in place; saving the first one creates the
- * webhook. */
+/** The URL and the bearer token, read and edited in place; saving the
+ * first URL creates the webhook. */
 function Target({
   account,
   current,
@@ -90,6 +96,8 @@ function Target({
   const { t } = useTranslation();
   const id = useId();
   const [url, setUrl] = useState(current?.url ?? '');
+  const [bearer, setBearer] = useState<BearerEdit>(noBearerEdit);
+  const set = current?.bearerTokenSet ?? false;
   return (
     <SettingsSection
       title={t('integrations.account.title')}
@@ -100,14 +108,19 @@ function Target({
           <Fact label={t('integrations.account.url')} mono>
             {current?.url ?? t('integrations.account.none')}
           </Fact>
+          {current && <BearerTokenFact set={set} />}
         </FactList>
       }
       onEdit={() => {
         setUrl(current?.url ?? '');
+        setBearer(noBearerEdit);
         save.reset();
       }}
       onSave={(done) => {
-        save.mutate(url, { onSuccess: done });
+        const bearerToken = bearerTokenOf(bearer);
+        save.mutate(bearerToken === undefined ? { url } : { url, bearerToken }, {
+          onSuccess: done,
+        });
       }}
       saving={save.isPending}
     >
@@ -121,6 +134,13 @@ function Target({
         }}
         required
         maxLength={2048}
+      />
+      <BearerTokenField
+        id={id}
+        set={set}
+        urlChanged={url.trim() !== (current?.url ?? '')}
+        value={bearer}
+        onChange={setBearer}
       />
       <ErrorText error={save.error} invalid={t('integrations.webhook.invalid')} />
     </SettingsSection>

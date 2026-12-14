@@ -53,6 +53,7 @@ func command(name string) integrations.Integration {
 	return integrations.Integration{
 		ID: uuid.NewV7(), Kind: integrations.KindCommand, Name: name, AccountID: uuid.NewV7(), URL: "https://cmd.example.org/",
 		Description: "Deploy", ArgumentHint: "<env>", Visibility: module.SlashPublic, SecretSalt: bytes.Repeat([]byte{2}, 16),
+		Bearer:    []byte("first"),
 		CreatedBy: uuid.NewV7(), CreatedAt: now,
 	}
 }
@@ -108,7 +109,7 @@ func kept(t *testing.T, s integrations.Store) {
 	if list, _ := s.Commands(ctx); !slices.Equal(ids(list), []uuid.UUID{build.ID, deploy.ID}) {
 		t.Errorf("the commands, by name: %+v", list)
 	}
-	if got, err := s.CommandByName(ctx, "deploy"); err != nil || got.ID != deploy.ID || got.Visibility != module.SlashPublic || got.ArgumentHint != "<env>" {
+	if got, err := s.CommandByName(ctx, "deploy"); err != nil || got.ID != deploy.ID || got.Visibility != module.SlashPublic || got.ArgumentHint != "<env>" || string(got.Bearer) != "first" {
 		t.Errorf("deploy: %+v, %v", got, err)
 	}
 	if _, err := s.CommandByName(ctx, "nothing"); !errors.Is(err, integrations.ErrNotFound) {
@@ -130,13 +131,14 @@ func changed(t *testing.T, s integrations.Store) {
 	change.Name, change.Kind, change.CreatedBy = "renamed", integrations.KindOutgoing, uuid.NewV7()
 	change.URL, change.TriggerWords, change.Description, change.ArgumentHint = "https://other.example.org/", []string{"go"}, "Other", "<x>"
 	change.Visibility, change.Privileged, change.Overrides = module.SlashPrivate, true, true
+	change.Bearer = []byte("sealed")
 	if err := s.UpdateIntegration(ctx, change); err != nil {
 		t.Fatal(err)
 	}
 	got, err := s.IntegrationByID(ctx, cmd.ID)
 	if err != nil || got.Name != "deploy" || got.Kind != integrations.KindCommand || got.CreatedBy != cmd.CreatedBy || got.URL != change.URL ||
 		!slices.Equal(got.TriggerWords, change.TriggerWords) || got.Description != "Other" || got.ArgumentHint != "<x>" ||
-		got.Visibility != module.SlashPrivate || !got.Privileged || !got.Overrides {
+		got.Visibility != module.SlashPrivate || !got.Privileged || !got.Overrides || string(got.Bearer) != "sealed" {
 		t.Errorf("after the change: %+v, %v", got, err)
 	}
 	salt := bytes.Repeat([]byte{3}, 16)

@@ -47,14 +47,18 @@ func (s *Service) CreateCommand(ctx context.Context, in integrations.NewCommand)
 		return integrations.Issued{}, err
 	}
 	i.ID, i.AccountID, i.CreatedBy, i.CreatedAt, i.Privileged = uuid.NewV7(), account.ID, p.UserID, s.Now(), true
-	issued, err := s.Issue(&i)
+	_, err = s.ChangeBearer(ctx, &i, i.URL, in.BearerToken)
+	var issued integrations.Issued
+	if err == nil {
+		issued, err = s.Issue(&i)
+	}
 	if err == nil {
 		err = s.Insert(ctx, integrations.CommandsEvent(), i)
 	}
 	if err != nil {
 		return integrations.Issued{}, errors.Join(err, s.DropAccount(ctx, i))
 	}
-	s.RecordIntegration(ctx, audit.CommandCreated, i)
+	s.RecordChange(ctx, audit.CommandCreated, i, integrations.BearerOf(i))
 	return issued, nil
 }
 
@@ -123,7 +127,12 @@ func (s *Service) UpdateCommand(ctx context.Context, id uuid.UUID, change integr
 	if err != nil {
 		return integrations.Integration{}, err
 	}
+	old := i.URL
 	if err := applyChange(&i, change); err != nil {
+		return integrations.Integration{}, err
+	}
+	bearer, err := s.ChangeBearer(ctx, &i, old, change.BearerToken)
+	if err != nil {
 		return integrations.Integration{}, err
 	}
 	if err := s.CheckTarget(ctx, "url", i.URL, true); err != nil {
@@ -132,7 +141,7 @@ func (s *Service) UpdateCommand(ctx context.Context, id uuid.UUID, change integr
 	if err := s.Update(ctx, integrations.CommandsEvent(), i); err != nil {
 		return integrations.Integration{}, err
 	}
-	s.RecordIntegration(ctx, audit.CommandUpdated, i)
+	s.RecordChange(ctx, audit.CommandUpdated, i, bearer)
 	return i, nil
 }
 

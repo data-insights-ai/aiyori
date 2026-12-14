@@ -19,6 +19,7 @@ func toIntegration(r gen.IntegrationsIntegration) integrations.Integration {
 		URL: maybe.Value(r.Url), TriggerWords: r.TriggerWords, Description: r.Description, ArgumentHint: r.ArgumentHint,
 		Visibility: module.SlashVisibility(maybe.Value(r.Visibility)), TokenHash: r.TokenHash, SecretSalt: r.SecretSalt,
 		Privileged: r.Privileged, CreatedBy: r.CreatedBy, CreatedAt: r.CreatedAt, Overrides: r.Overrides, PausedAt: r.PausedAt, PauseNotified: r.PausedNotified,
+		Bearer: r.Bearer,
 	}
 }
 
@@ -46,7 +47,7 @@ func (s *Store) InsertIntegration(ctx context.Context, i integrations.Integratio
 		ID: i.ID, Kind: string(i.Kind), Name: i.Name, ChannelID: ptr(i.ChannelID), AccountID: i.AccountID,
 		Url: ptr(i.URL), TriggerWords: words(i.TriggerWords), Description: i.Description, ArgumentHint: i.ArgumentHint,
 		Visibility: ptr(string(i.Visibility)), TokenHash: i.TokenHash, SecretSalt: i.SecretSalt,
-		Privileged: i.Privileged, CreatedBy: i.CreatedBy, CreatedAt: i.CreatedAt, Overrides: i.Overrides,
+		Privileged: i.Privileged, CreatedBy: i.CreatedBy, CreatedAt: i.CreatedAt, Overrides: i.Overrides, Bearer: i.Bearer,
 	}))
 }
 
@@ -87,7 +88,7 @@ func (s *Store) CommandByName(ctx context.Context, name string) (integrations.In
 func (s *Store) UpdateIntegration(ctx context.Context, i integrations.Integration) error {
 	return one(s.q(ctx).UpdateIntegration(ctx, gen.UpdateIntegrationParams{
 		ID: i.ID, Url: ptr(i.URL), TriggerWords: words(i.TriggerWords), Description: i.Description,
-		ArgumentHint: i.ArgumentHint, Visibility: ptr(string(i.Visibility)), Privileged: i.Privileged, Overrides: i.Overrides,
+		ArgumentHint: i.ArgumentHint, Visibility: ptr(string(i.Visibility)), Privileged: i.Privileged, Overrides: i.Overrides, Bearer: i.Bearer,
 	}))
 }
 

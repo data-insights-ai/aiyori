@@ -23,8 +23,10 @@ import { DangerPanel, SideDialog } from '../../../ui/page/dialogs';
 import { SettingsSection } from '../../../ui/page/settings';
 import { ErrorText } from '../../../ui/ErrorText';
 import {
+  BearerTokenFact,
   DeliveryLog,
   IssuedSecret,
+  noBearerEdit,
   RotateSecretDialog,
   webhookSecrets,
   parseWords,
@@ -36,7 +38,7 @@ import {
   type Webhook,
 } from '..';
 import { useMe } from '../../identity';
-import { TargetFields } from './NewWebhookDialog';
+import { bearerOfTarget, TargetFields, type Target as TargetValue } from './NewWebhookDialog';
 
 /** One webhook, opened from its row: what it is, an outgoing one's
  * settings (edited in place) and delivery log, a new secret and deleting it. */
@@ -109,7 +111,11 @@ function Target({ hook }: { hook: Webhook }) {
   const id = useId();
   const update = useUpdateWebhook(hook.channelId);
   const outgoing = hook.kind === 'outgoing';
-  const current = { url: hook.url ?? '', words: hook.triggerWords.join(', ') };
+  const current: TargetValue = {
+    url: hook.url ?? '',
+    words: hook.triggerWords.join(', '),
+    bearer: noBearerEdit,
+  };
   const [value, setValue] = useState(current);
   return (
     <SettingsSection
@@ -124,6 +130,7 @@ function Target({ hook }: { hook: Webhook }) {
             >
               {hook.url ?? '—'}
             </Fact>
+            {hook.url !== undefined && <BearerTokenFact set={hook.bearerTokenSet} />}
             {outgoing && (
               <Fact label={t('integrations.webhook.words')}>
                 {hook.triggerWords.length > 0 ? (
@@ -151,15 +158,21 @@ function Target({ hook }: { hook: Webhook }) {
           {
             webhookId: hook.id,
             change: outgoing
-              ? { url: value.url, triggerWords: parseWords(value.words) }
-              : { url: value.url },
+              ? { url: value.url, triggerWords: parseWords(value.words), ...bearerOfTarget(value) }
+              : { url: value.url, ...bearerOfTarget(value) },
           },
           { onSuccess: done },
         );
       }}
       saving={update.isPending}
     >
-      <TargetFields id={id} kind={hook.kind} value={value} onChange={setValue} />
+      <TargetFields
+        id={id}
+        kind={hook.kind}
+        value={value}
+        onChange={setValue}
+        saved={{ url: hook.url ?? '', bearerTokenSet: hook.bearerTokenSet }}
+      />
       <ErrorText error={update.error} invalid={t('integrations.webhook.invalid')} />
     </SettingsSection>
   );

@@ -27,7 +27,7 @@ func newTool(h *integrationstest.Harness) tool {
 	h.T.Helper()
 	owner, ownerID := h.Member()
 	id := h.ServiceAccount(&ownerID)
-	issued, _, err := h.Webhooks.SetAccountWebhook(owner, id, toolURL)
+	issued, _, err := h.Webhooks.SetAccountWebhook(owner, id, toolURL, nil)
 	if err != nil {
 		h.T.Fatal(err)
 	}
@@ -204,7 +204,7 @@ func TestTheWorkspacesAccountsDeliveryIsToldToTheAdmins(t *testing.T) {
 	h := integrationstest.NewHarness(t)
 	admin, _ := h.Admin()
 	bot := h.ServiceAccount(nil)
-	issued, _, err := h.Webhooks.SetAccountWebhook(admin, bot, toolURL)
+	issued, _, err := h.Webhooks.SetAccountWebhook(admin, bot, toolURL, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

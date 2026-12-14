@@ -143,6 +143,9 @@ paths:
         (403 otherwise; sign in again), so no tool redirects the account's
         messages with a key, and a person's own account's while the
         workspace's serviceAccountCreation lets them create one (403).
+        bearerToken adds `Authorization: Bearer <token>` to each delivery,
+        for a tool that takes a webhook only so; it is set, replaced and
+        removed here under the same rules and never answered.
       tags: [integrations]
       x-permission: admin for the workspace's; the owner for a person's own
       x-api-key: false
@@ -498,6 +501,7 @@ webhooks:
         - $ref: "#/components/parameters/SignatureHeader"
         - $ref: "#/components/parameters/TimestampHeader"
         - $ref: "#/components/parameters/DeliveryHeader"
+        - $ref: "#/components/parameters/AuthorizationHeader"
       requestBody:
         required: true
         content:
@@ -521,6 +525,7 @@ webhooks:
         - $ref: "#/components/parameters/SignatureHeader"
         - $ref: "#/components/parameters/TimestampHeader"
         - $ref: "#/components/parameters/DeliveryHeader"
+        - $ref: "#/components/parameters/AuthorizationHeader"
       requestBody:
         required: true
         content:
@@ -549,6 +554,7 @@ webhooks:
         - $ref: "#/components/parameters/SignatureHeader"
         - $ref: "#/components/parameters/TimestampHeader"
         - $ref: "#/components/parameters/DeliveryHeader"
+        - $ref: "#/components/parameters/AuthorizationHeader"
       requestBody:
         required: true
         content:
@@ -589,6 +595,16 @@ components:
         and refuse a timestamp older than 5 minutes.
       schema:
         type: string
+    AuthorizationHeader:
+      name: Authorization
+      in: header
+      required: false
+      description: >-
+        `Bearer <token>`, only when whoever manages the integration set a
+        bearer token (BearerToken). It never follows a redirect to another
+        host.
+      schema:
+        type: string
     TimestampHeader:
       name: X-Aiyori-Timestamp
       in: header
@@ -610,7 +626,7 @@ components:
       description: >-
         A service account's webhook: where Aiyori sends the messages that
         reach the account (accountReached).
-      required: [id, accountId, url, privileged, createdBy, createdAt]
+      required: [id, accountId, url, privileged, bearerTokenSet, createdBy, createdAt]
       properties:
         id:
           type: string
@@ -624,6 +640,8 @@ components:
         privileged:
           type: boolean
           description: An admin set its URL; only then may it call a listed internal host.
+        bearerTokenSet:
+          $ref: "#/components/schemas/BearerTokenSet"
         createdBy:
           type: string
           format: uuid
@@ -662,6 +680,8 @@ components:
           type: string
           maxLength: 2048
           description: An https URL of a public address; for an admin also a listed internal host.
+        bearerToken:
+          $ref: "#/components/schemas/BearerToken"
     AccountReachedReason:
       type: string
       enum: [direct_message, mention, thread_reply]
@@ -930,7 +950,7 @@ components:
     SlashCommand:
       type: object
       additionalProperties: false
-      required: [id, name, description, argumentHint, url, visibility, accountId, createdBy, createdAt]
+      required: [id, name, description, argumentHint, url, visibility, accountId, bearerTokenSet, createdBy, createdAt]
       properties:
         id:
           type: string
@@ -950,6 +970,8 @@ components:
           type: string
           format: uuid
           description: The integration account that posts public answers.
+        bearerTokenSet:
+          $ref: "#/components/schemas/BearerTokenSet"
         createdBy:
           type: string
           format: uuid
@@ -973,6 +995,8 @@ components:
           maxLength: 2048
         visibility:
           $ref: "#/components/schemas/CommandVisibility"
+        bearerToken:
+          $ref: "#/components/schemas/BearerToken"
     SlashCommandList:
       type: object
       additionalProperties: false
@@ -1036,6 +1060,8 @@ components:
           maxLength: 2048
         visibility:
           $ref: "#/components/schemas/CommandVisibility"
+        bearerToken:
+          $ref: "#/components/schemas/BearerToken"
     TriggerWords:
       type: array
       maxItems: 10
@@ -1046,7 +1072,7 @@ components:
     Webhook:
       type: object
       additionalProperties: false
-      required: [id, kind, channelId, name, accountId, triggerWords, privileged, allowOverrides, createdBy, createdAt]
+      required: [id, kind, channelId, name, accountId, triggerWords, privileged, allowOverrides, bearerTokenSet, createdBy, createdAt]
       properties:
         id:
           type: string
@@ -1076,6 +1102,8 @@ components:
           description: An admin created it or set its URL; only then may it call a listed internal host and mention a whole channel.
         allowOverrides:
           $ref: "#/components/schemas/AllowOverrides"
+        bearerTokenSet:
+          $ref: "#/components/schemas/BearerTokenSet"
         createdBy:
           type: string
           format: uuid
@@ -1090,6 +1118,24 @@ components:
         createdAt:
           type: string
           format: date-time
+    BearerToken:
+      type: string
+      maxLength: 4096
+      writeOnly: true
+      description: >-
+        A token the receiver expects, sent as `Authorization: Bearer <token>`
+        with every request beside the signature headers, for tools that
+        accept a webhook only so (Grok Bot's routines). Stored sealed under
+        SECRETS_KEK and never answered (bearerTokenSet tells whether one is
+        set). Absent keeps it; empty removes it; a leading "Bearer " is
+        dropped; at most 4096 visible ASCII characters without spaces.
+        Bound to the URL: a request that changes the URL of an integration
+        with a token must give it again, or empty to remove it (422
+        otherwise), so a token never follows a URL to another receiver.
+        Set, replaced and removed by who may change the URL.
+    BearerTokenSet:
+      type: boolean
+      description: A bearer token is set and sent with every request (BearerToken); the token itself is never answered.
     AllowOverrides:
       type: boolean
       description: >-
@@ -1206,6 +1252,8 @@ components:
           $ref: "#/components/schemas/TriggerWords"
         allowOverrides:
           $ref: "#/components/schemas/AllowOverrides"
+        bearerToken:
+          $ref: "#/components/schemas/BearerToken"
     WebhookKind:
       type: string
       enum: [incoming, outgoing]
@@ -1294,6 +1342,8 @@ components:
           $ref: "#/components/schemas/TriggerWords"
         allowOverrides:
           $ref: "#/components/schemas/AllowOverrides"
+        bearerToken:
+          $ref: "#/components/schemas/BearerToken"
 x-personal-data:
   serviceAccountWebhooks:
     type: array
@@ -1302,7 +1352,7 @@ x-personal-data:
       $ref: "#/components/schemas/ExportedAccountWebhook"
 x-audit-actions:
   webhook.created: someone created a webhook in a channel.
-  webhook.updated: a webhook's URL, trigger words or allowed overrides changed.
+  webhook.updated: a webhook's URL, trigger words, allowed overrides or bearer token changed (the detail bearer says set or removed, never the token).
   webhook.secret_rotated: a webhook got a new token or signing secret.
   webhook.deleted: a webhook was deleted.
   webhook.paused: a channel owner's webhook paused because its creator's account was disabled or left its channel.

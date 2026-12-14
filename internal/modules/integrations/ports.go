@@ -132,6 +132,13 @@ type Accounts interface {
 	KeyReads(ctx context.Context, accountID, channelID uuid.UUID) (bool, error)
 }
 
+// Sealer seals bearer tokens at rest, each bound to its integration and
+// URL; rho-kit's envelope.Box under SECRETS_KEK answers it.
+type Sealer interface {
+	Seal(ctx context.Context, plain []byte, binding ...string) ([]byte, error)
+	Open(ctx context.Context, sealed []byte, binding ...string) ([]byte, error)
+}
+
 // Sender sends requests outside under the egress rules (ADR 0013); an
 // address the rules refuse fails with an error wrapping egress.ErrBlocked.
 type Sender interface {

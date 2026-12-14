@@ -91,7 +91,7 @@ func toWebhook(i integrations.Integration) api.Webhook {
 	return api.Webhook{
 		Id: types.UUID(i.ID), Kind: api.WebhookKind(i.Kind), ChannelId: types.UUID(i.ChannelID), Name: i.Name,
 		AccountId: types.UUID(i.AccountID), Url: optional(i.URL), TriggerWords: words, Privileged: i.Privileged, AllowOverrides: i.Overrides,
-		CreatedBy: types.UUID(i.CreatedBy), CreatedAt: i.CreatedAt, PausedAt: i.PausedAt,
+		CreatedBy: types.UUID(i.CreatedBy), CreatedAt: i.CreatedAt, PausedAt: i.PausedAt, BearerTokenSet: i.Bearer != nil,
 	}
 }
 
@@ -102,7 +102,7 @@ func toIssuedWebhook(i integrations.Issued) api.IssuedWebhook {
 func toCommand(i integrations.Integration) api.SlashCommand {
 	return api.SlashCommand{
 		Id: types.UUID(i.ID), Name: i.Name, Description: i.Description, ArgumentHint: i.ArgumentHint, Url: i.URL,
-		Visibility: api.CommandVisibility(i.Visibility), AccountId: types.UUID(i.AccountID),
+		Visibility: api.CommandVisibility(i.Visibility), AccountId: types.UUID(i.AccountID), BearerTokenSet: i.Bearer != nil,
 		CreatedBy: types.UUID(i.CreatedBy), CreatedAt: i.CreatedAt,
 	}
 }

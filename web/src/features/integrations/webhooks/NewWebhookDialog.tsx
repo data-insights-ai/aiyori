@@ -5,7 +5,17 @@ import { useTranslation } from 'react-i18next';
 
 import { DoneButton, SideDialog } from '../../../ui/page/dialogs';
 import { ErrorText } from '../../../ui/ErrorText';
-import { IssuedSecret, webhookSecrets, parseWords, useCreateWebhook, type Webhook } from '..';
+import {
+  BearerTokenField,
+  bearerTokenOf,
+  IssuedSecret,
+  noBearerEdit,
+  parseWords,
+  useCreateWebhook,
+  webhookSecrets,
+  type BearerEdit,
+  type Webhook,
+} from '..';
 
 /** Creates a webhook in a side dialog: its kind first, incoming or
  * outgoing, then its name (and an outgoing one's URL and trigger words);
@@ -23,8 +33,7 @@ export function NewWebhookDialog({
   const [step, setStep] = useState(0);
   const [kind, setKind] = useState<Webhook['kind']>('incoming');
   const [name, setName] = useState('');
-  const outgoing = kind === 'outgoing';
-  const [target, setTarget] = useState({ url: '', words: '' });
+  const [target, setTarget] = useState<Target>(emptyTarget);
   const title = t('integrations.webhook.new');
   return (
     <SideDialog title={create.data ? create.data.webhook.name : title} onClose={onClose}>
@@ -53,11 +62,7 @@ export function NewWebhookDialog({
           }}
           onCancel={onClose}
           onSubmit={() => {
-            create.mutate(
-              outgoing
-                ? { kind, name, url: target.url, triggerWords: parseWords(target.words) }
-                : { kind, name, ...(target.url === '' ? {} : { url: target.url }) },
-            );
+            create.mutate(newWebhookBody(kind, name, target));
           }}
         >
           {step === 0 ? (
@@ -121,22 +126,51 @@ function KindChoice({
   );
 }
 
+/** What TargetFields edit. */
+export interface Target {
+  url: string;
+  words: string;
+  bearer: BearerEdit;
+}
+
+export const emptyTarget: Target = { url: '', words: '', bearer: noBearerEdit };
+
+/** The request's bearerToken of a target, only when it changes. */
+export function bearerOfTarget(target: Target): { bearerToken?: string } {
+  const bearerToken = bearerTokenOf(target.bearer);
+  return bearerToken === undefined ? {} : { bearerToken };
+}
+
 /** An outgoing webhook's URL and trigger words, comma separated; an
  * incoming one's optional action URL, where the answers to its buttons
- * and forms go. */
+ * and forms go; and the bearer token of whichever URL it has. */
 export function TargetFields({
   id,
   kind,
   value,
   onChange,
+  saved,
 }: {
   id: string;
   kind: Webhook['kind'];
-  value: { url: string; words: string };
-  onChange: (value: { url: string; words: string }) => void;
+  value: Target;
+  onChange: (value: Target) => void;
+  /** The webhook as stored, when it is changed rather than created. */
+  saved?: { url: string; bearerTokenSet: boolean };
 }) {
   const { t } = useTranslation();
   const outgoing = kind === 'outgoing';
+  const bearer = (outgoing || value.url.trim() !== '') && (
+    <BearerTokenField
+      id={id}
+      set={saved?.bearerTokenSet ?? false}
+      urlChanged={value.url.trim() !== (saved?.url ?? '')}
+      value={value.bearer}
+      onChange={(edit) => {
+        onChange({ ...value, bearer: edit });
+      }}
+    />
+  );
   return (
     <>
       <TextField
@@ -162,6 +196,7 @@ export function TargetFields({
           }}
         />
       )}
+      {bearer}
     </>
   );
 }
@@ -179,4 +214,23 @@ function issued(
       <DoneButton onClose={onClose} />
     </DialogFooter>,
   ];
+}
+
+/** The request that creates the webhook: an outgoing one's URL and
+ * trigger words, an incoming one's action URL if it has one, and the
+ * bearer token of that URL. */
+function newWebhookBody(kind: Webhook['kind'], name: string, target: Target) {
+  if (kind === 'outgoing')
+    return {
+      kind,
+      name,
+      url: target.url,
+      triggerWords: parseWords(target.words),
+      ...bearerOfTarget(target),
+    };
+  return {
+    kind,
+    name,
+    ...(target.url === '' ? {} : { url: target.url, ...bearerOfTarget(target) }),
+  };
 }

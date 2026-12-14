@@ -84,8 +84,10 @@ func (s *Service) AccountWebhook(ctx context.Context, accountID uuid.UUID) (inte
 // SetAccountWebhook creates a service account's webhook, with its secret
 // shown once (created true), or gives the one it has a new URL and keeps
 // its secret. The URL is privileged when an admin sets it, which is only
-// the workspace's account's.
-func (s *Service) SetAccountWebhook(ctx context.Context, accountID uuid.UUID, rawURL string) (integrations.Issued, bool, error) {
+// the workspace's account's. bearer sets, replaces ("" removes) or, nil,
+// keeps its bearer token (integrations.ChangeBearer), under the same
+// rules as the URL.
+func (s *Service) SetAccountWebhook(ctx context.Context, accountID uuid.UUID, rawURL string, bearer *string) (integrations.Issued, bool, error) {
 	m, err := s.manageAccount(ctx, accountID, true)
 	if err != nil {
 		return integrations.Issued{}, false, err
@@ -104,11 +106,16 @@ func (s *Service) SetAccountWebhook(ctx context.Context, accountID uuid.UUID, ra
 	i, err := s.Store.AccountWebhookOf(ctx, accountID)
 	switch {
 	case err == nil:
+		old := i.URL
 		i.URL, i.Privileged = u, privileged
+		changed, err := s.ChangeBearer(ctx, &i, old, bearer)
+		if err != nil {
+			return integrations.Issued{}, false, err
+		}
 		if err := s.Update(ctx, integrations.AccountWebhookEvent(m.account), i); err != nil {
 			return integrations.Issued{}, false, err
 		}
-		s.RecordIntegration(ctx, audit.WebhookUpdated, i)
+		s.RecordChange(ctx, audit.WebhookUpdated, i, changed)
 		return integrations.Issued{Integration: i}, false, nil
 	case !errors.Is(err, integrations.ErrNotFound):
 		return integrations.Issued{}, false, err
@@ -117,6 +124,9 @@ func (s *Service) SetAccountWebhook(ctx context.Context, accountID uuid.UUID, ra
 		ID: uuid.NewV7(), Kind: integrations.KindAccount, Name: webhookName(m.account.DisplayName), AccountID: accountID,
 		URL: u, Privileged: privileged, CreatedBy: m.caller.UserID, CreatedAt: s.Now(),
 	}
+	if _, err := s.ChangeBearer(ctx, &i, u, bearer); err != nil {
+		return integrations.Issued{}, false, err
+	}
 	issued, err := s.Issue(&i)
 	if err != nil {
 		return integrations.Issued{}, false, err
@@ -124,7 +134,7 @@ func (s *Service) SetAccountWebhook(ctx context.Context, accountID uuid.UUID, ra
 	if err := s.Insert(ctx, integrations.AccountWebhookEvent(m.account), i); err != nil {
 		return integrations.Issued{}, false, err
 	}
-	s.RecordIntegration(ctx, audit.WebhookCreated, i)
+	s.RecordChange(ctx, audit.WebhookCreated, i, integrations.BearerOf(i))
 	return issued, true, nil
 }
 

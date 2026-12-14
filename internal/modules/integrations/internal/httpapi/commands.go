@@ -78,7 +78,8 @@ func (h *Handlers) ListSlashCommands(ctx context.Context, _ api.ListSlashCommand
 
 // CreateSlashCommand implements api.StrictServerInterface.
 func (h *Handlers) CreateSlashCommand(ctx context.Context, r api.CreateSlashCommandRequestObject) (api.CreateSlashCommandResponseObject, error) {
-	in := integrations.NewCommand{Name: r.Body.Name, Description: r.Body.Description, URL: r.Body.Url, Visibility: module.SlashVisibility(r.Body.Visibility)}
+	in := integrations.NewCommand{Name: r.Body.Name, Description: r.Body.Description, URL: r.Body.Url,
+		Visibility: module.SlashVisibility(r.Body.Visibility), BearerToken: r.Body.BearerToken}
 	if r.Body.ArgumentHint != nil {
 		in.ArgumentHint = *r.Body.ArgumentHint
 	}
@@ -91,7 +92,7 @@ func (h *Handlers) CreateSlashCommand(ctx context.Context, r api.CreateSlashComm
 
 // UpdateSlashCommand implements api.StrictServerInterface.
 func (h *Handlers) UpdateSlashCommand(ctx context.Context, r api.UpdateSlashCommandRequestObject) (api.UpdateSlashCommandResponseObject, error) {
-	change := integrations.CommandChange{Description: r.Body.Description, ArgumentHint: r.Body.ArgumentHint, URL: r.Body.Url}
+	change := integrations.CommandChange{Description: r.Body.Description, ArgumentHint: r.Body.ArgumentHint, URL: r.Body.Url, BearerToken: r.Body.BearerToken}
 	if r.Body.Visibility != nil {
 		change.Visibility = new(module.SlashVisibility(*r.Body.Visibility))
 	}

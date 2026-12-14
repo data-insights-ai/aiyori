@@ -38,7 +38,7 @@ func hostOf(t *testing.T, raw string) string {
 func send(t *testing.T, c *egress.Client, target string, internal bool) (egress.Response, error) {
 	t.Helper()
 	return c.Send(t.Context(), egress.Request{
-		URL: target, Body: []byte(`{}`), Headers: map[string]string{"X-Aiyori-Signature": "sha256=x"}, Internal: internal,
+		URL: target, Body: []byte(`{}`), Headers: map[string]string{"X-Aiyori-Signature": "sha256=x", "Authorization": "Bearer x"}, Internal: internal,
 	})
 }
 
@@ -99,7 +99,7 @@ func redirectTo(t *testing.T, target string) *httptest.Server {
 func TestARedirectPassesTheGuardAgainAndLosesTheSignature(t *testing.T) {
 	var gotSignature string
 	target := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
-		gotSignature = r.Header.Get("X-Aiyori-Signature")
+		gotSignature = r.Header.Get("X-Aiyori-Signature") + r.Header.Get("Authorization")
 	}))
 	defer target.Close()
 	u, _ := url.Parse(target.URL)
@@ -117,7 +117,7 @@ func TestARedirectPassesTheGuardAgainAndLosesTheSignature(t *testing.T) {
 	// The public client drops it on a redirect to another host too.
 	gotSignature = "unset"
 	other := httptest.NewTLSServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
-		gotSignature = r.Header.Get("X-Aiyori-Signature")
+		gotSignature = r.Header.Get("X-Aiyori-Signature") + r.Header.Get("Authorization")
 	}))
 	defer other.Close()
 	hop := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

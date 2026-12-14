@@ -13,7 +13,7 @@ import (
 )
 
 const accountWebhookOf = `-- name: AccountWebhookOf :one
-SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified FROM integrations.integrations WHERE kind = 'account' AND account_id = $1
+SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer FROM integrations.integrations WHERE kind = 'account' AND account_id = $1
 `
 
 func (q *Queries) AccountWebhookOf(ctx context.Context, accountID uuid.UUID) (IntegrationsIntegration, error) {
@@ -38,12 +38,13 @@ func (q *Queries) AccountWebhookOf(ctx context.Context, accountID uuid.UUID) (In
 		&i.Overrides,
 		&i.PausedAt,
 		&i.PausedNotified,
+		&i.Bearer,
 	)
 	return i, err
 }
 
 const accountWebhooks = `-- name: AccountWebhooks :many
-SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified FROM integrations.integrations WHERE kind = 'account' ORDER BY id
+SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer FROM integrations.integrations WHERE kind = 'account' ORDER BY id
 `
 
 func (q *Queries) AccountWebhooks(ctx context.Context) ([]IntegrationsIntegration, error) {
@@ -74,6 +75,7 @@ func (q *Queries) AccountWebhooks(ctx context.Context) ([]IntegrationsIntegratio
 			&i.Overrides,
 			&i.PausedAt,
 			&i.PausedNotified,
+			&i.Bearer,
 		); err != nil {
 			return nil, err
 		}
@@ -86,7 +88,7 @@ func (q *Queries) AccountWebhooks(ctx context.Context) ([]IntegrationsIntegratio
 }
 
 const commandByName = `-- name: CommandByName :one
-SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified FROM integrations.integrations WHERE kind = 'command' AND name = $1
+SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer FROM integrations.integrations WHERE kind = 'command' AND name = $1
 `
 
 func (q *Queries) CommandByName(ctx context.Context, name string) (IntegrationsIntegration, error) {
@@ -111,12 +113,13 @@ func (q *Queries) CommandByName(ctx context.Context, name string) (IntegrationsI
 		&i.Overrides,
 		&i.PausedAt,
 		&i.PausedNotified,
+		&i.Bearer,
 	)
 	return i, err
 }
 
 const commands = `-- name: Commands :many
-SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified FROM integrations.integrations WHERE kind = 'command' ORDER BY name
+SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer FROM integrations.integrations WHERE kind = 'command' ORDER BY name
 `
 
 func (q *Queries) Commands(ctx context.Context) ([]IntegrationsIntegration, error) {
@@ -147,6 +150,7 @@ func (q *Queries) Commands(ctx context.Context) ([]IntegrationsIntegration, erro
 			&i.Overrides,
 			&i.PausedAt,
 			&i.PausedNotified,
+			&i.Bearer,
 		); err != nil {
 			return nil, err
 		}
@@ -172,8 +176,8 @@ func (q *Queries) DeleteIntegration(ctx context.Context, id uuid.UUID) (int64, e
 
 const insertIntegration = `-- name: InsertIntegration :exec
 INSERT INTO integrations.integrations
-    (id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+    (id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, bearer)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
 `
 
 type InsertIntegrationParams struct {
@@ -193,6 +197,7 @@ type InsertIntegrationParams struct {
 	CreatedBy    uuid.UUID
 	CreatedAt    time.Time
 	Overrides    bool
+	Bearer       []byte
 }
 
 func (q *Queries) InsertIntegration(ctx context.Context, arg InsertIntegrationParams) error {
@@ -213,12 +218,13 @@ func (q *Queries) InsertIntegration(ctx context.Context, arg InsertIntegrationPa
 		arg.CreatedBy,
 		arg.CreatedAt,
 		arg.Overrides,
+		arg.Bearer,
 	)
 	return err
 }
 
 const integrationByID = `-- name: IntegrationByID :one
-SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified FROM integrations.integrations WHERE id = $1
+SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer FROM integrations.integrations WHERE id = $1
 `
 
 func (q *Queries) IntegrationByID(ctx context.Context, id uuid.UUID) (IntegrationsIntegration, error) {
@@ -243,12 +249,13 @@ func (q *Queries) IntegrationByID(ctx context.Context, id uuid.UUID) (Integratio
 		&i.Overrides,
 		&i.PausedAt,
 		&i.PausedNotified,
+		&i.Bearer,
 	)
 	return i, err
 }
 
 const integrationsOfChannel = `-- name: IntegrationsOfChannel :many
-SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified FROM integrations.integrations WHERE channel_id = $1 ORDER BY id
+SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer FROM integrations.integrations WHERE channel_id = $1 ORDER BY id
 `
 
 func (q *Queries) IntegrationsOfChannel(ctx context.Context, channelID *uuid.UUID) ([]IntegrationsIntegration, error) {
@@ -279,6 +286,7 @@ func (q *Queries) IntegrationsOfChannel(ctx context.Context, channelID *uuid.UUI
 			&i.Overrides,
 			&i.PausedAt,
 			&i.PausedNotified,
+			&i.Bearer,
 		); err != nil {
 			return nil, err
 		}
@@ -304,7 +312,7 @@ func (q *Queries) IsIntegrationAccount(ctx context.Context, accountID uuid.UUID)
 }
 
 const outgoingOfChannel = `-- name: OutgoingOfChannel :many
-SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified FROM integrations.integrations WHERE channel_id = $1 AND kind = 'outgoing' ORDER BY id
+SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer FROM integrations.integrations WHERE channel_id = $1 AND kind = 'outgoing' ORDER BY id
 `
 
 func (q *Queries) OutgoingOfChannel(ctx context.Context, channelID *uuid.UUID) ([]IntegrationsIntegration, error) {
@@ -335,6 +343,7 @@ func (q *Queries) OutgoingOfChannel(ctx context.Context, channelID *uuid.UUID) (
 			&i.Overrides,
 			&i.PausedAt,
 			&i.PausedNotified,
+			&i.Bearer,
 		); err != nil {
 			return nil, err
 		}
@@ -393,7 +402,7 @@ func (q *Queries) ResumeWebhook(ctx context.Context, arg ResumeWebhookParams) (i
 
 const updateIntegration = `-- name: UpdateIntegration :execrows
 UPDATE integrations.integrations
-SET url = $2, trigger_words = $3, description = $4, argument_hint = $5, visibility = $6, privileged = $7, overrides = $8
+SET url = $2, trigger_words = $3, description = $4, argument_hint = $5, visibility = $6, privileged = $7, overrides = $8, bearer = $9
 WHERE id = $1
 `
 
@@ -406,6 +415,7 @@ type UpdateIntegrationParams struct {
 	Visibility   *string
 	Privileged   bool
 	Overrides    bool
+	Bearer       []byte
 }
 
 func (q *Queries) UpdateIntegration(ctx context.Context, arg UpdateIntegrationParams) (int64, error) {
@@ -418,6 +428,7 @@ func (q *Queries) UpdateIntegration(ctx context.Context, arg UpdateIntegrationPa
 		arg.Visibility,
 		arg.Privileged,
 		arg.Overrides,
+		arg.Bearer,
 	)
 	if err != nil {
 		return 0, err
@@ -444,7 +455,7 @@ func (q *Queries) UpdateIntegrationSecret(ctx context.Context, arg UpdateIntegra
 }
 
 const webhooksCreatedBy = `-- name: WebhooksCreatedBy :many
-SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified FROM integrations.integrations WHERE created_by = $1 AND kind <> 'command' ORDER BY id
+SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer FROM integrations.integrations WHERE created_by = $1 AND kind <> 'command' ORDER BY id
 `
 
 func (q *Queries) WebhooksCreatedBy(ctx context.Context, createdBy uuid.UUID) ([]IntegrationsIntegration, error) {
@@ -475,6 +486,7 @@ func (q *Queries) WebhooksCreatedBy(ctx context.Context, createdBy uuid.UUID) ([
 			&i.Overrides,
 			&i.PausedAt,
 			&i.PausedNotified,
+			&i.Bearer,
 		); err != nil {
 			return nil, err
 		}
@@ -487,7 +499,7 @@ func (q *Queries) WebhooksCreatedBy(ctx context.Context, createdBy uuid.UUID) ([
 }
 
 const workingWebhooks = `-- name: WorkingWebhooks :many
-SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified FROM integrations.integrations WHERE kind IN ('incoming', 'outgoing') AND paused_at IS NULL AND NOT privileged ORDER BY id
+SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer FROM integrations.integrations WHERE kind IN ('incoming', 'outgoing') AND paused_at IS NULL AND NOT privileged ORDER BY id
 `
 
 // The webhooks that act on their creator's access: unprivileged and not
@@ -520,6 +532,7 @@ func (q *Queries) WorkingWebhooks(ctx context.Context) ([]IntegrationsIntegratio
 			&i.Overrides,
 			&i.PausedAt,
 			&i.PausedNotified,
+			&i.Bearer,
 		); err != nil {
 			return nil, err
 		}

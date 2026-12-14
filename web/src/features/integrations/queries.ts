@@ -175,14 +175,17 @@ function useAccountWebhookMutation<T, R>(accountId: string, run: (input: T) => P
 
 /** Creates the webhook, with its secret shown once, or gives it a new URL. */
 export function useSetAccountWebhook(accountId: string) {
-  return useAccountWebhookMutation(accountId, async (url: string) => {
-    const { data, error, response } = await api.PUT('/service-accounts/{userId}/webhook', {
-      params: { path: { userId: accountId } },
-      body: { url },
-    });
-    if (error) fail(error, response);
-    return data;
-  });
+  return useAccountWebhookMutation(
+    accountId,
+    async (body: { url: string; bearerToken?: string }) => {
+      const { data, error, response } = await api.PUT('/service-accounts/{userId}/webhook', {
+        params: { path: { userId: accountId } },
+        body,
+      });
+      if (error) fail(error, response);
+      return data;
+    },
+  );
 }
 
 export function useRotateAccountWebhook(accountId: string) {

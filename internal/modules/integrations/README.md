@@ -10,7 +10,7 @@ composer (`docs/adr/0013-egress.md` for the way out).
 
 | Path | Holds |
 |---|---|
-| `*.go` | the root: `Service`, the module's core both parts build on (posting as an integration's account, issuing secrets, dropping an account, listing deliveries), the save-time check of a URL against identity's internal hosts (`hosts.go`, `CheckTarget`), the integrations and their deliveries (`integration.go`, `delivery.go`), a person's erasure (`erasure.go`); ports in `ports.go` (`Store`, `Chat`, `BodyReader`, `Accounts`, `Sender`, `Fetcher`, `Hosts`, `Limiter`), `Audit` in `audit.go`, errors and events |
+| `*.go` | the root: `Service`, the module's core both parts build on (posting as an integration's account, issuing secrets, dropping an account, listing deliveries), the save-time check of a URL against identity's internal hosts (`hosts.go`, `CheckTarget`), the integrations and their deliveries (`integration.go`, `delivery.go`), bearer tokens (`bearer.go`), a person's erasure (`erasure.go`); ports in `ports.go` (`Store`, `Chat`, `BodyReader`, `Accounts`, `Sender`, `Sealer`, `Fetcher`, `Hosts`, `Limiter`), `Audit` in `audit.go`, errors and events |
 | `internal/webhooks/` | `Service` on the root: incoming webhooks (`incoming.go`: `VerifyToken`, `Receive`), outgoing ones (`outgoing.go`: `MessagePosted`), their management (`webhooks.go`), service accounts' webhooks (`accounts.go`: who sets them; `reached.go`: which messages reach an account and what its payload carries), the delivery worker that signs, sends and retries (`worker.go`: `Work`, `DeliverDue`, `Send`), the action URLs' answers to buttons and forms (`answers.go`) and the core events it hears (`hears.go`) |
 | `internal/slashcommands/` | `Service` on the root and the webhooks' signed delivery: the menu and runs over the built-in commands, the registered ones and the other modules' (`commands.go`), and the registered commands (`slashcommands.go`) |
 | `internal/postgres/` | `Store` on the schema `integrations`; migrations, sqlc queries, generated `gen/`, `rights.txt` |
@@ -35,7 +35,12 @@ composer (`docs/adr/0013-egress.md` for the way out).
 - Secrets: an incoming webhook's token is stored as SHA-256; signing
   secrets are derived from `INTEGRATION_KEY` (`Core.SecretOf`), so the
   database holds none. Requests are signed with rho-kit's
-  `crypto/signing`.
+  `crypto/signing`. A bearer token a receiver requires (`bearer.go`) is
+  the receiver's, so it is sealed under `SECRETS_KEK` (`Sealer`,
+  `Schema.Sealed`), bound to its integration and URL: a new URL needs it
+  again, and one sealed for another URL is never sent. It is sent as
+  `Authorization: Bearer` beside the signature, set by who may set the
+  URL, and answered only as `bearerTokenSet`.
 - Outgoing deliveries are a queue and a log (`integrations.deliveries`)
   worked by rho-kit's `batchworker`; a delivery may arrive twice, so
   receivers deduplicate by `X-Aiyori-Delivery`. Message text comes from

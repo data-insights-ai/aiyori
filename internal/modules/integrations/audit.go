@@ -33,7 +33,16 @@ func (s *Service) record(ctx context.Context, action audit.Action, target string
 
 // RecordIntegration notes a change to i.
 func (s *Service) RecordIntegration(ctx context.Context, action audit.Action, i Integration) {
+	s.RecordChange(ctx, action, i, BearerKept)
+}
+
+// RecordChange notes a change to i and what it did to its bearer token,
+// which the entry names as set or removed, never the token.
+func (s *Service) RecordChange(ctx context.Context, action audit.Action, i Integration, bearer BearerOutcome) {
 	details := map[string]string{"account": i.AccountID.String()}
+	if bearer != BearerKept {
+		details["bearer"] = string(bearer)
+	}
 	if i.ChannelID != (uuid.UUID{}) {
 		details["channelId"] = i.ChannelID.String()
 	}

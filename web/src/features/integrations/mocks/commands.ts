@@ -6,6 +6,7 @@ import { streamCommandAnswer } from '../../assistant/mocks/commandAnswers';
 import { mockGifsOn } from '../../gifs/mocks/gifs';
 import { mockMeetOn } from '../../meetings/mocks/calls';
 import { http } from '../../../mocks/http';
+import { bearerAfter } from './bearer';
 import { addCommand, integrations, logDelivery, secret } from './integrationState';
 import { mockRealtime } from '../../../mocks/realtime';
 import { deliveryPage, integrable, mayManage } from './webhooks';
@@ -250,15 +251,26 @@ const slashCommandHandlers = [
       return response('default').json(problem(422), { status: 422 });
     if (integrations.commands.some((c) => c.name === body.name))
       return response('default').json(problem(409), { status: 409 });
-    const command = addCommand(body);
+    const bearer = bearerAfter(false, undefined, body.url, body.bearerToken);
+    if (typeof bearer !== 'boolean')
+      return response('default').json(problem(422, bearer.refused), { status: 422 });
+    const command = addCommand(body, undefined, bearer);
     commandsChanged();
     return response(201).json({ command, secret: secret() });
   }),
   http.patch('/slash-commands/{commandId}', async ({ params, request, response }) => {
     const command = findCommand(params.commandId);
     if (!command) return response('default').json(problem(404), { status: 404 });
-    const body = await request.json();
-    Object.assign(command, body);
+    const { bearerToken, ...change } = await request.json();
+    const bearer = bearerAfter(
+      command.bearerTokenSet,
+      command.url,
+      change.url ?? command.url,
+      bearerToken,
+    );
+    if (typeof bearer !== 'boolean')
+      return response('default').json(problem(422, bearer.refused), { status: 422 });
+    Object.assign(command, change, { bearerTokenSet: bearer });
     commandsChanged();
     return response(200).json(command);
   }),
