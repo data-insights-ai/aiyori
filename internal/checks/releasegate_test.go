@@ -1,0 +1,228 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package checks_test
+
+import (
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+)
+
+// releaseGate runs dev/release.sh notes v1.1.0 on main of a releaseRepo
+// whose Makefile stands in for each step of the gate: it writes the
+// target's name to the file CALLS, fails when FAILS holds a file of that
+// name, and writes the coverage profile COVER names. Go, Node and lsof
+// are shims too (GO_VERSION, HELD a port that PID 4242 listens on).
+type releaseGate struct {
+	*releaseRepo
+	fails, calls string
+	path         string
+}
+
+// alwaysRun are the gate's steps that run on every rerun of a commit.
+var alwaysRun = []string{"changelog", "check-generated", "dev-up", "lint"}
+
+func newReleaseGate(t *testing.T) *releaseGate {
+	t.Helper()
+	r := newReleaseRepo(t)
+	bin, dir := t.TempDir(), t.TempDir()
+	for name, script := range map[string]string{
+		"go":   "#!/bin/sh\ncase \"$1\" in env) echo \"${GO_VERSION:-go1.0}\" ;; tool) echo 'total: (statements) 50.0%' ;; esac\n",
+		"node": "#!/bin/sh\necho v1.0.0\n",
+		"lsof": "#!/bin/sh\ncase \"$* \" in *\"TCP:$HELD \"*) [ -n \"$HELD\" ] && echo 4242 ;; *) exit 1 ;; esac\n",
+	} {
+		if err := os.WriteFile(filepath.Join(bin, name), []byte(script), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	g := &releaseGate{releaseRepo: r, fails: filepath.Join(dir, "fails"), calls: filepath.Join(dir, "calls"),
+		path: "PATH=" + bin + string(os.PathListSeparator) + os.Getenv("PATH")}
+	if err := os.Mkdir(g.fails, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	r.write(r.work, ".gitignore", "build/\ndeploy/compose/.state/\n")
+	r.write(r.work, "Makefile", "api-breaking:\n\t@true\n"+
+		"check-generated lint test fuzz test-integration test-e2e test-services-down dev-up changelog:\n"+
+		"\t@echo $@ >>\"$$CALLS\"\n\t@test ! -e \"$$FAILS/$@\"\n\t@if [ -n \"$(COVER)\" ]; then echo 'mode: set' >\"$(COVER)\"; fi\n")
+	r.write(r.work, "deploy/upgrade.env", "FROM=v1.0.0\nSTOP=\n")
+	r.write(r.work, "deploy/compose/compose", "#!/bin/sh\n")
+	if err := os.Chmod(filepath.Join(r.work, "deploy/compose/compose"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	r.write(r.work, "deploy/compose/.state/load.json", "{}\n")
+	r.run(r.work, "git", "add", ".")
+	r.run(r.work, "git", "commit", "-q", "-s", "-m", "build: the gate's stand-ins")
+	r.run(r.work, "git", "push", "-q", "origin", "main")
+	return g
+}
+
+// notes runs the gate with the extra environment and returns the steps it
+// ran, sorted.
+func (g *releaseGate) notes(env ...string) (calls []string, out string, err error) {
+	g.t.Helper()
+	if err := os.Remove(g.calls); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		g.t.Fatal(err)
+	}
+	saved := g.env
+	g.env = append(append(slices.Clone(saved), g.path, "CALLS="+g.calls, "FAILS="+g.fails), env...)
+	out, err = g.try(g.work, "bash", g.script, "notes", "v1.1.0")
+	g.env = saved
+	raw, readErr := os.ReadFile(g.calls)
+	if readErr != nil && !errors.Is(readErr, fs.ErrNotExist) {
+		g.t.Fatal(readErr)
+	}
+	calls = strings.Fields(string(raw))
+	slices.Sort(calls)
+	return calls, out, err
+}
+
+func (g *releaseGate) fail(step string, failing bool) {
+	g.t.Helper()
+	file := filepath.Join(g.fails, step)
+	if !failing {
+		if err := os.Remove(file); err != nil {
+			g.t.Fatal(err)
+		}
+		return
+	}
+	if err := os.WriteFile(file, nil, 0o600); err != nil {
+		g.t.Fatal(err)
+	}
+}
+
+// gated is the commit the gate recorded for v1.1.0, or "".
+func (g *releaseGate) gated() string {
+	raw, err := os.ReadFile(filepath.Join(g.work, "build/release/gated-v1.1.0"))
+	if errors.Is(err, fs.ErrNotExist) {
+		return ""
+	}
+	if err != nil {
+		g.t.Fatal(err)
+	}
+	return strings.TrimSpace(string(raw))
+}
+
+func sortedSteps(steps ...string) []string {
+	steps = slices.Clone(steps)
+	slices.Sort(steps)
+	return steps
+}
+
+var allSteps = sortedSteps(append(slices.Clone(alwaysRun), "test", "fuzz", "test-integration", "test-e2e", "test-services-down")...)
+
+// A rerun of the gate on the commit it passed reuses the passes of the
+// unit, fuzz, integration and e2e suites, which depend on the commit and
+// the toolchain alone, and says so; lint, the migrations against the
+// seed stack and the changelog read state outside the commit and run
+// again.
+func TestTheGateReusesThePassesOfItsCommit(t *testing.T) {
+	g := newReleaseGate(t)
+	calls, out, err := g.notes()
+	if err != nil || !slices.Equal(calls, allSteps) {
+		t.Fatalf("first run: %v, ran %v:\n%s", err, calls, out)
+	}
+	head := g.run(g.work, "git", "rev-parse", "HEAD")
+	if got := g.gated(); got != head {
+		t.Fatalf("gated %q, want %s", got, head)
+	}
+	if err := os.Remove(filepath.Join(g.work, "build/release/gated-v1.1.0")); err != nil {
+		t.Fatal(err)
+	}
+	calls, out, err = g.notes()
+	if err != nil || !slices.Equal(calls, alwaysRun) {
+		t.Fatalf("rerun: %v, ran %v, want %v:\n%s", err, calls, alwaysRun, out)
+	}
+	if !strings.Contains(out, "reused for "+head+": unit at ") || !strings.Contains(out, "e2e at ") {
+		t.Errorf("the rerun does not name what it reused:\n%s", out)
+	}
+	if got := g.gated(); got != head {
+		t.Errorf("gated %q after the rerun, want %s", got, head)
+	}
+}
+
+// After a failure the gate records no gated commit, and its rerun on the
+// same commit runs only the steps without a pass besides those that
+// always run.
+func TestTheGateRerunsOnlyWhatFailed(t *testing.T) {
+	for failing, rerun := range map[string][]string{
+		"test":             {"test", "fuzz", "test-integration", "test-e2e", "test-services-down"},
+		"test-integration": {"test-integration", "test-services-down"},
+		"test-e2e":         {"test-e2e"},
+		"dev-up":           nil,
+	} {
+		t.Run(failing, func(t *testing.T) {
+			g := newReleaseGate(t)
+			g.fail(failing, true)
+			calls, out, err := g.notes()
+			if err == nil || g.gated() != "" || slices.Contains(calls, "changelog") {
+				t.Fatalf("a failing %s: %v, gated %q, ran %v:\n%s", failing, err, g.gated(), calls, out)
+			}
+			g.fail(failing, false)
+			calls, out, err = g.notes()
+			if want := sortedSteps(append(slices.Clone(alwaysRun), rerun...)...); err != nil || !slices.Equal(calls, want) {
+				t.Fatalf("rerun: %v, ran %v, want %v:\n%s", err, calls, want, out)
+			}
+			if g.gated() == "" {
+				t.Error("no gated commit after every step passed")
+			}
+		})
+	}
+}
+
+// Another commit, another Go and FRESH=1 run every step again; a dirty
+// tree runs none.
+func TestTheGateRunsEverythingForAnotherCommit(t *testing.T) {
+	for name, c := range map[string]struct {
+		change func(g *releaseGate)
+		env    []string
+	}{
+		"a new commit": {change: func(g *releaseGate) {
+			g.commit(g.work, "x", "4", "fix: another")
+			g.run(g.work, "git", "push", "-q", "origin", "main")
+		}},
+		"another Go": {env: []string{"GO_VERSION=go2.0"}},
+		"FRESH=1":    {env: []string{"FRESH=1"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			g := newReleaseGate(t)
+			calls, out, err := g.notes()
+			if err != nil {
+				t.Fatalf("first run: %v, ran %v:\n%s", err, calls, out)
+			}
+			if c.change != nil {
+				c.change(g)
+			}
+			calls, out, err = g.notes(c.env...)
+			if err != nil || !slices.Equal(calls, allSteps) || strings.Contains(out, "reused") {
+				t.Errorf("rerun: %v, ran %v, want %v:\n%s", err, calls, allSteps, out)
+			}
+		})
+	}
+	g := newReleaseGate(t)
+	g.write(g.work, "y", "untracked")
+	calls, out, err := g.notes()
+	if err == nil || len(calls) != 0 || !strings.Contains(out, "not clean") {
+		t.Errorf("a dirty tree: %v, ran %v:\n%s", err, calls, out)
+	}
+}
+
+// When a process holds a port the e2e suite serves the app on, the gate
+// names it and does not start the suite, which Playwright would fail only
+// with a generic error; integration runs regardless, so the rerun is e2e
+// alone.
+func TestTheGateNamesWhatHoldsAnE2EPort(t *testing.T) {
+	g := newReleaseGate(t)
+	calls, out, err := g.notes("HELD=5176")
+	if err == nil || g.gated() != "" || !strings.Contains(out, "e2e needs port 5176, which PID 4242 holds") ||
+		slices.Contains(calls, "test-e2e") || !slices.Contains(calls, "test-integration") {
+		t.Fatalf("a held port: %v, gated %q, ran %v:\n%s", err, g.gated(), calls, out)
+	}
+	calls, out, err = g.notes()
+	if want := sortedSteps(append(slices.Clone(alwaysRun), "test-e2e")...); err != nil || !slices.Equal(calls, want) {
+		t.Errorf("rerun: %v, ran %v, want %v:\n%s", err, calls, want, out)
+	}
+}
