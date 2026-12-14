@@ -218,9 +218,10 @@ test('editing a long message shows it from its first line, the caret at its end'
   await expectLongEditShown(page, feed);
 });
 
-// The keyboard stays in from the composer while the edit starts: the field
-// it writes into changes, the keyboard does not come in again.
-test('an edit started with the keyboard in shows the long message from its first line', async ({
+// An edit started while typing in the composer: as on an iPhone, the action
+// sheet takes the keyboard away and the editor brings it back, so the edit
+// starts from a keyboard that comes in again, not one that stayed in.
+test('an edit started while typing in the composer shows the long message from its first line', async ({
   page,
 }) => {
   const composer = await typeInEngineering(page);
