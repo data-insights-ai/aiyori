@@ -688,10 +688,11 @@ services:
     depends_on:
       redis: { condition: service_healthy }
 
-  # The host as its container sees it, without a mount of the host: CPU,
-  # memory and load are the host's in /proc, and its root file system lies
-  # on the disk of Docker's data root, where every volume is; that one file
-  # system is all it reports.
+  # The host as its container sees it: CPU, memory and load are the host's
+  # in /proc, and its root file system lies on the disk of Docker's data
+  # root, where every volume is; that one file system is all it reports.
+  # Its one mount of the host, read-only, is .state/metrics, where
+  # backup.sh records the time of its last complete backup (BackupTooOld).
   node-exporter:
     <<: *hardened
     labels: { aiyori.mounted-files: "${AIYORI_MOUNTS_PROMETHEUS:-}" }
@@ -704,9 +705,11 @@ services:
       - --web.config.file=/etc/node_exporter/web.yml
       - --collector.filesystem.mount-points-exclude=^/.+
       - --collector.filesystem.fs-types-exclude=^$$
+      - --collector.textfile.directory=/run/textfile
     volumes:
       - ./prometheus/web.yml:/etc/node_exporter/web.yml:ro
       - certs-node-exporter:/run/certs:ro
+      - ${AIYORI_STATE:-./.state}/metrics:/run/textfile:ro
     networks: [monitor]
     depends_on:
       certs: { condition: service_completed_successfully }

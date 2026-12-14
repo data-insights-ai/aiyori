@@ -13,8 +13,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // The containers backup.sh and the throwaway PostgreSQL of restore-test.sh
@@ -223,7 +225,7 @@ func backupHost(t *testing.T, prepare func(state string), env ...string) (string
 	bin := t.TempDir()
 	ageShim(t, bin)
 	writeScript(t, filepath.Join(bin, "docker"), `case "$*" in
-*pg_dump*) echo dump ;;
+*pg_dump*) [ -z "${FAIL_DUMP:-}" ] || exit 1; echo dump ;;
 *psql*) cat >/dev/null; echo "public.goose_migrations 7" ;;
 "volume inspect"*) exit 1 ;;
 esac
@@ -276,6 +278,103 @@ func TestAPlaintextBackupLeavesTheSecretsOut(t *testing.T) {
 	matches, err := filepath.Glob(filepath.Join(out, "secrets*"))
 	if err != nil || len(matches) != 0 || !strings.Contains(printed, "the secrets are left out") {
 		t.Errorf("plaintext backup with secrets %v, %v:\n%s", matches, err, printed)
+	}
+}
+
+// recorded reads the metrics backup.sh wrote into state for node-exporter.
+func recorded(t *testing.T, state string) map[string]int64 {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(state, "metrics", "backup.prom"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	metrics := map[string]int64{}
+	for line := range strings.Lines(string(b)) {
+		if strings.HasPrefix(line, "#") {
+			continue
+		}
+		name, value, _ := strings.Cut(strings.TrimSpace(line), " ")
+		n, err := strconv.ParseInt(value, 10, 64)
+		if err != nil {
+			t.Fatalf("backup.prom: %q", line)
+		}
+		metrics[name] = n
+	}
+	return metrics
+}
+
+// A complete backup records its time and the age BackupTooOld allows, in a
+// file node-exporter, another user, may read, and leaves nothing else in
+// the directory: the file appears whole by a rename, never half-written
+// under the name node-exporter reads.
+func TestABackupRecordsItsTime(t *testing.T) {
+	var state string
+	before := time.Now().Unix()
+	_, printed, err := backupHost(t, func(s string) { state = s }, "BACKUP_MAX_AGE_HOURS=50")
+	after := time.Now().Unix()
+	if err != nil {
+		t.Fatalf("backup: %v\n%s", err, printed)
+	}
+	got := recorded(t, state)
+	if at := got["aiyori_backup_last_success_timestamp_seconds"]; at < before || at > after || got["aiyori_backup_max_age_seconds"] != 50*3600 {
+		t.Errorf("recorded %v, want a time in [%d, %d] and 180000", got, before, after)
+	}
+	entries, err := os.ReadDir(filepath.Join(state, "metrics"))
+	if err != nil || len(entries) != 1 {
+		t.Fatalf("the metrics directory holds %v, %v; want backup.prom alone", entries, err)
+	}
+	for path, want := range map[string]os.FileMode{"metrics": 0o755, "metrics/backup.prom": 0o644} {
+		info, err := os.Stat(filepath.Join(state, path))
+		if err != nil || info.Mode().Perm() != want {
+			t.Errorf("%s: %v, %v; want mode %v", path, info, err, want)
+		}
+	}
+}
+
+// Without BACKUP_MAX_AGE_HOURS the alert allows the daily cron's 24 hours
+// and two more; a value that is no whole number of hours is refused before
+// anything is written.
+func TestTheBackupAgeLimit(t *testing.T) {
+	var state string
+	_, printed, err := backupHost(t, func(s string) { state = s }, "BACKUP_MAX_AGE_HOURS=")
+	if err != nil {
+		t.Fatalf("backup: %v\n%s", err, printed)
+	}
+	if got := recorded(t, state)["aiyori_backup_max_age_seconds"]; got != 26*3600 {
+		t.Errorf("max age %d, want 26 hours", got)
+	}
+	for _, value := range []string{"0", "1.5", "-3", "08", "a day"} {
+		out, printed, err := backupHost(t, nil, "BACKUP_MAX_AGE_HOURS="+value)
+		if _, statErr := os.Stat(out); err == nil || statErr == nil || !strings.Contains(printed, "BACKUP_MAX_AGE_HOURS") {
+			t.Errorf("BACKUP_MAX_AGE_HOURS=%s: %v, %v\n%s", value, err, statErr, printed)
+		}
+	}
+}
+
+// A failed backup leaves the last good one's time, so the alert still
+// counts from it.
+func TestAFailedBackupRecordsNothing(t *testing.T) {
+	const last = "aiyori_backup_last_success_timestamp_seconds 1000\naiyori_backup_max_age_seconds 93600\n"
+	var state string
+	_, printed, err := backupHost(t, func(s string) {
+		state = s
+		writeFile(t, filepath.Join(s, "metrics", "backup.prom"), last)
+	}, "FAIL_DUMP=yes")
+	if err == nil {
+		t.Fatalf("a failed dump passed:\n%s", printed)
+	}
+	assertFile(t, filepath.Join(state, "metrics", "backup.prom"), last)
+}
+
+// A complete backup whose time cannot be recorded is still a backup: it
+// passes and says that the alert will fire.
+func TestABackupThatCannotRecordItsTimeSaysSo(t *testing.T) {
+	out, printed, err := backupHost(t, func(s string) { writeFile(t, filepath.Join(s, "metrics"), "not a directory") })
+	if err != nil || !strings.Contains(printed, "BackupTooOld will fire") {
+		t.Errorf("backup: %v\n%s", err, printed)
+	}
+	if _, err := os.Stat(filepath.Join(out, "SHA256SUMS")); err != nil {
+		t.Errorf("no complete backup: %v", err)
 	}
 }
 

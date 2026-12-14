@@ -109,6 +109,10 @@ start() {
 	cpus_fit
 	[ ! -f "$state/secrets/redis_users_acl" ] || acl=$(cksum <"$state/secrets/redis_users_acl")
 	"$here/secrets.sh" "$state"
+	# node-exporter mounts it; made here, it is the operator's, whose
+	# backup.sh writes into it, and not the one Docker would make as root.
+	mkdir -p "$state/metrics"
+	chmod 0755 "$state/metrics"
 	compose up -d --wait postgres
 	compose exec -T postgres psql -q -U postgres -d aiyori -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/init.sql >/dev/null
 	[ "$acl" = "$(cksum <"$state/secrets/redis_users_acl")" ] || compose up -d --force-recreate --wait redis

@@ -59,7 +59,3 @@ Decisions deliberately postponed, with the reason. Open work is in
 - **Firefox and desktop WebKit in the browser tests.** Chromium and the
   phone project cover the app; comes back when a browser-specific bug
   shows up.
-- **Hardened backups** (a timer with an off-host copy, a backup-age
-  alert, a restore test that boots the app). Not yet: the encrypted
-  `backup.sh` before each deploy and the documented cron line cover one
-  server; comes back with the first outside installations.

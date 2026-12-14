@@ -236,3 +236,50 @@ func TestCollectorReceivesOnlyOverMutualTLS(t *testing.T) {
 		t.Errorf("collector mounts %v, want its own certificate", collector.Volumes)
 	}
 }
+
+// BackupTooOld reads what backup.sh records: node-exporter collects the
+// files of .state/metrics, mounted read-only, and the rule compares the
+// two series backup.sh writes there.
+func TestBackupTooOldReadsWhatBackupRecords(t *testing.T) {
+	node := load(t).Services["node-exporter"]
+	if !slices.Contains(node.Volumes, "${AIYORI_STATE:-./.state}/metrics:/run/textfile:ro") ||
+		!slices.Contains(node.Command, "--collector.textfile.directory=/run/textfile") {
+		t.Errorf("node-exporter: volumes %v, command %v; want .state/metrics read-only as its textfile directory", node.Volumes, node.Command)
+	}
+	script, err := os.ReadFile("backup.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile("prometheus/rules.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rules struct {
+		Groups []struct {
+			Rules []struct {
+				Alert string `yaml:"alert"`
+				Expr  string `yaml:"expr"`
+			} `yaml:"rules"`
+		} `yaml:"groups"`
+	}
+	if err := yaml.Unmarshal(raw, &rules); err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, g := range rules.Groups {
+		for _, r := range g.Rules {
+			if r.Alert != "BackupTooOld" {
+				continue
+			}
+			found = true
+			for _, metric := range []string{"aiyori_backup_last_success_timestamp_seconds", "aiyori_backup_max_age_seconds"} {
+				if !strings.Contains(r.Expr, metric+`{job="node-exporter"}`) || !strings.Contains(string(script), `"`+metric+" ") {
+					t.Errorf("BackupTooOld and backup.sh disagree on %s: %s", metric, r.Expr)
+				}
+			}
+		}
+	}
+	if !found {
+		t.Error("no alert BackupTooOld")
+	}
+}

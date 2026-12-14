@@ -45,6 +45,17 @@ first release they are the whole section.
   (the example's two patches); no Role is added by hand. A single
   instance with its own CRDs needs no step.
 
+### Added
+
+- Compose: the alert `BackupTooOld` mails when the last complete
+  `backup.sh` backup, from the daily cron or before a deploy, is older
+  than 26 hours (`BACKUP_MAX_AGE_HOURS` in `.env`). `backup.sh` records
+  each complete backup's time for `node-exporter`, which now mounts
+  `.state/metrics` read-only. The alert counts from the first backup
+  this release's `backup.sh` takes: the next cron run, or the next
+  deploy on a host without one (deploy/OPERATIONS.md, Backup and
+  restore).
+
 ### Changed
 
 - MCP connectors no longer follow a redirect to another origin. A
