@@ -290,8 +290,9 @@ the git tag is signed does not matter to it.
 
 That trust holds only while every change to `main` passes an admin of
 the repository and nobody but an admin can create, move or delete a
-`v*` tag. `main` takes a pull request with a code owner's review and the
-CI checks of Go, the web app and the documentation site; the protection
+`v*` tag. `main` takes a pull request with a code owner's review of its
+last push (a push after an approval needs a new one) and the CI checks
+of Go, the web app and the documentation site; the protection
 is not enforced for admins, so admins (and their agents) push `main`
 directly. Set both once per repository (an owner; the agents do not):
 
@@ -307,7 +308,8 @@ gh api -X PUT repos/data-insights-ai/aiyori/branches/main/protection --input - <
    "Go lint", "Go tests, generated code, licenses", "Web app types, lint, tests, build",
    "Documentation site"]},
  "enforce_admins": false,
- "required_pull_request_reviews": {"require_code_owner_reviews": true, "required_approving_review_count": 1},
+ "required_pull_request_reviews": {"require_code_owner_reviews": true, "required_approving_review_count": 1,
+   "require_last_push_approval": true},
  "restrictions": null, "allow_force_pushes": false, "allow_deletions": false}
 JSON
 ```
