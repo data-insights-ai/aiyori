@@ -39,9 +39,11 @@ ordinary document, each listed, edited, paused and removed where every
 other is. No run reads a template's tables, and removing the templates
 module changes nothing that was applied.
 
-Trust rules, AI keys, connector sign-ins and policies are not part
-kinds: they create access (ADR 0009, ADR 0031), and applying has to
-work with an API key.
+Trust rules and observe mode are never parts: a trust rule needs a
+browser session (ADR 0031), and observe mode spends the channel side's
+money on every message. Both stay a step a person takes by hand. AI
+keys, connector sign-ins and policies are no part kinds either: they
+create access (ADR 0009), and applying has to work with an API key.
 
 ### Definition
 
@@ -292,13 +294,9 @@ Each with the recommendation.
 
 1. **May every member publish a `workspace` template by default?** Yes;
    the gallery shows the author and the policy narrows it.
-2. **Are trust rules or observe mode ever parts?** No: a trust rule
-   needs a browser session (ADR 0031) and observe mode spends the
-   channel side's money on every message; both stay one deliberate step
-   by hand.
-3. **Does removing disable the assistant the template created?** Yes,
+2. **Does removing disable the assistant the template created?** Yes,
    with `keepAssistant` to leave it.
-4. **Does a `document` part overwrite a section that holds text?** No;
+3. **Does a `document` part overwrite a section that holds text?** No;
    it writes empty sections and new documents only.
-5. **May an assistant draft or apply a template for the asker?** Not in
+4. **May an assistant draft or apply a template for the asker?** Not in
    0.5.0; `draftAssistantTemplate` through MCP covers agents.
