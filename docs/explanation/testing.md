@@ -83,6 +83,8 @@ CI runs lint and unit tests on every pull request
 The integration, fuzz and browser suites are slower and run before each
 release on merged `main`, side by side (`make release-notes`,
 `dev/release.sh`), together with the migrations against data seeded by
-the previous release. A release ships only when all of them pass.
+the previous release. A release ships only when all of them pass for
+its commit; a rerun on that commit runs only the suites that have not
+passed yet.
 While you work on a branch, `make check` runs what your change touches,
 and `make e2e SPEC=…` runs one browser spec.

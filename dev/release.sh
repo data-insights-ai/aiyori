@@ -22,8 +22,10 @@
 # every fuzz target a few minutes in all (`make fuzz`), and the heavy
 # suites `make test-integration` and `make test-e2e` side by side, each
 # into its log under build/release/; then the migrations once against
-# the load-test seed (seed_migrations); reports the Go coverage of the
-# unit and integration tests and records the gated commit in
+# the load-test seed (seed_migrations). A rerun on the same commit reuses
+# the passes of unit, fuzz, integration and e2e (passes; FRESH=1 runs
+# them again). Once every step has passed it reports the Go coverage of
+# the unit and integration tests and records the gated commit in
 # build/release/gated-vX.Y.Z. Then
 # `make changelog` writes the section to edit, with its API changes.
 # tag refuses a HEAD other than the gated one, a tag that exists or a
@@ -139,21 +141,108 @@ upgrade_checks() {
 notes() {
 	on_branch
 	[ -z "$(git status --porcelain)" ] || { echo "release: the working tree is not clean" >&2; exit 1; }
-	local logs=build/release pids=() failed=0
+	local logs=build/release passes=build/release/passes key step at reused="" failed="" integration="" e2e=""
 	mkdir -p "$logs"
+	key=$(gate_key)
+	# Only this key's passes stay; FRESH=1 keeps none.
+	if [ -n "${FRESH:-}" ]; then
+		rm -f "$passes"
+	elif [ -f "$passes" ]; then
+		awk -v k="$key" '$3 == k' "$passes" >"$passes.new" && mv "$passes.new" "$passes"
+	fi
+	for step in $reusable; do
+		if at=$(passed "$step"); then reused="$reused${reused:+, }$step at $at"; fi
+	done
+	[ -z "$reused" ] || echo "release: reused for $(git rev-parse HEAD): $reused (FRESH=1 runs them again)"
 	make check-generated lint
-	make test COVER="$logs/coverage-unit.out"
-	make fuzz
-	make test-integration COVER="$logs/coverage-integration.out" >"$logs/integration.log" 2>&1 & pids+=($!)
-	make test-e2e >"$logs/e2e.log" 2>&1 & pids+=($!)
-	for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
-	make --no-print-directory test-services-down >/dev/null 2>&1 || true
-	[ "$failed" = 0 ] || { echo "release: a heavy suite failed; see $logs/integration.log, $logs/e2e.log and build/e2e/junit.xml" >&2; exit 1; }
+	if ! passed unit >/dev/null; then
+		make test COVER="$logs/coverage-unit.out"
+		pass unit
+	fi
+	if ! passed fuzz >/dev/null; then
+		make fuzz
+		pass fuzz
+	fi
+	if ! passed integration >/dev/null; then
+		make test-integration COVER="$logs/coverage-integration.out" >"$logs/integration.log" 2>&1 &
+		integration=$!
+	fi
+	if ! passed e2e >/dev/null; then
+		if e2e_ports_free; then
+			make test-e2e >"$logs/e2e.log" 2>&1 &
+			e2e=$!
+		else
+			failed="e2e (a port it serves on is held)"
+		fi
+	fi
+	if [ -n "$integration" ]; then
+		if wait "$integration"; then pass integration; else failed="${failed:+$failed, }integration ($logs/integration.log)"; fi
+		make --no-print-directory test-services-down >/dev/null 2>&1 || true
+	fi
+	if [ -n "$e2e" ]; then
+		if wait "$e2e"; then
+			pass e2e
+		else
+			failed="${failed:+$failed, }e2e ($logs/e2e.log, build/e2e/junit.xml)"
+			if grep -Eq 'already (in )?used|already in use' "$logs/e2e.log"; then
+				e2e_ports_free && echo "release: e2e's web server found a port in use that is free again" >&2 || true
+			fi
+		fi
+	fi
+	[ -z "$failed" ] || { echo "release: failed: $failed; make release-notes again on this commit runs only what has not passed" >&2; exit 1; }
 	seed_migrations "$logs"
+	for step in $reusable; do
+		passed "$step" >/dev/null || { echo "release: $step has no pass for this commit in $passes" >&2; exit 1; }
+	done
 	coverage "$logs"
 	git rev-parse HEAD >"$logs/gated-$version"
 	make changelog VERSION="$version"
 	echo "release: edit the $version section of CHANGELOG.md, run review-change, then dev/release.sh tag $version"
+}
+
+# The gate's steps whose result is a function of the commit and the
+# toolchain that ran them. Each pass is a line "step time key" in
+# build/release/passes, and a rerun with the same key runs only the
+# steps without one, so a failure from outside the commit (a port another
+# process held, a machine that slept) costs only that suite. The rest
+# runs each time: check-generated and lint read the vulnerability
+# databases and the release tags, the seed stack can change between
+# runs, and the changelog reads the tags. The file is a convenience of
+# the maintainer's machine, as gated-vX.Y.Z is: the release workflow
+# still takes a tag only on a commit CI passed.
+reusable="unit fuzz integration e2e"
+
+# gate_key: HEAD, its tree (notes requires a clean one) and the Go and
+# Node versions that ran the steps; the version to release does not
+# matter, since no step reads it.
+gate_key() {
+	printf '%s:%s:%s:%s\n' "$(git rev-parse HEAD)" "$(git rev-parse 'HEAD^{tree}')" "$(go env GOVERSION)" "$(node --version)"
+}
+
+# passed <step> prints the time of the step's pass under key; unit and
+# integration count only with the coverage profile they wrote.
+passed() {
+	case $1 in unit | integration) [ -s "$logs/coverage-$1.out" ] || return 1 ;; esac
+	[ -f "$passes" ] && awk -v s="$1" -v k="$key" '$1 == s && $3 == k { t = $2 } END { if (t == "") exit 1; print t }' "$passes"
+}
+
+pass() {
+	printf '%s %s %s\n' "$1" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$key" >>"$passes"
+}
+
+# e2e_ports_free: nothing listens on the ports the e2e suite serves the
+# app on (web/playwright.config.ts, which never reuses a server);
+# otherwise it names each one's holder, which Playwright does not.
+e2e_ports_free() {
+	command -v lsof >/dev/null || return 0
+	local port pid free=0
+	for port in "${E2E_PORT:-5174}" "${E2E_PWA_PORT:-5176}" "${E2E_POLICY_PORT:-5177}"; do
+		for pid in $(lsof -nP -t -iTCP:"$port" -sTCP:LISTEN 2>/dev/null || true); do
+			echo "release: e2e needs port $port, which PID $pid holds: $(ps -o command= -p "$pid" 2>/dev/null || true)" >&2
+			free=1
+		done
+	done
+	return "$free"
 }
 
 # seed_migrations runs this commit's migrations once against the load-test

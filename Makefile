@@ -536,8 +536,8 @@ pages-check: ## The built public website in Chromium: axe, light and dark, desk 
 ## Releases (.claude/skills/release)
 
 .PHONY: release-notes release-tag
-release-notes: ## Gate merged main (lint, unit with coverage, fuzzing, integration and e2e side by side), then write the changelog section: make release-notes VERSION=vX.Y.Z
-	dev/release.sh notes $(VERSION)
+release-notes: ## Gate merged main (lint, unit with coverage, fuzzing, integration and e2e side by side; a rerun on the same commit reuses what passed), then write the changelog section: make release-notes VERSION=vX.Y.Z [FRESH=1]
+	FRESH=$(FRESH) dev/release.sh notes $(VERSION)
 
 release-tag: ## After editing the notes: docs, release commit, tag, push, follow the release workflow: make release-tag VERSION=vX.Y.Z
 	dev/release.sh tag $(VERSION)

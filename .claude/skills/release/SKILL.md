@@ -40,7 +40,13 @@ agent never starts one on its own.
    integration tests, then writes the version's section of
    `CHANGELOG.md` from the commits and oasdiff's API changes. A fuzz
    finding is a bug: fix it with its input in `testdata/fuzz` (`fix-bug`).
-   Fix a failure on `main` first.
+   Fix a failure on `main` first. A failure from outside the commit (a
+   port another process holds, which the gate names with its PID) needs
+   only the same command again: on the same commit, Go and Node it
+   reuses the passes of the unit, fuzz, integration and e2e suites
+   (`build/release/passes`) and says which; check-generated, lint (the
+   vulnerability databases, the tags), the migrations and the notes run
+   each time. `FRESH=1` runs everything.
 3. **Edit the notes** into what a person reads: group by area, merge
    commits that are one change, phrase for users and admins, name every
    step a deploy needs (a contraction, a new setting). Leave nothing out
