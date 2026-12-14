@@ -72,8 +72,10 @@ func (r Repository) Unreleased(ctx context.Context, base string) ([]Commit, erro
 		rev = base + "..HEAD"
 	}
 	// Record and unit separators: neither appears in a commit message or a
-	// path. --name-only lists the files after each commit's format.
-	out, err := r.git(ctx, "log", "--no-merges", "--reverse", "--name-only", "--format=%x1e%H%x1f%an <%ae>%x1f%B%x1f", rev)
+	// path. --name-only lists the files after each commit's format;
+	// --no-renames lists a renamed file under both paths, so a rename onto
+	// an allowed path cannot hide the file it removes.
+	out, err := r.git(ctx, "log", "--no-merges", "--no-renames", "--reverse", "--name-only", "--format=%x1e%H%x1f%an <%ae>%x1f%B%x1f", rev)
 	if err != nil {
 		return nil, err
 	}
