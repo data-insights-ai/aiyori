@@ -274,6 +274,7 @@ ready.
 | `BACKUP_RECIPIENTS` | age recipients file `backup.sh` encrypts to (default `.state/backup-recipients.txt`); without one it refuses |
 | `BACKUP_UNENCRYPTED` | `yes`: `backup.sh` writes plaintext and leaves the secrets out; unsafe once a copy leaves the host |
 | `BACKUP_IDENTITY` | age identity file that decrypts a backup: restore, `restore-test.sh`, and a release that stops the one before; keep it off the host otherwise |
+| `BACKUP_MAX_AGE_HOURS` | hours after the last complete `backup.sh` backup until `BackupTooOld` fires (default 26) |
 | `TRAEFIK_NETWORK` | behind Traefik, required: the Docker network web joins |
 | `TRAEFIK_ADDRESS` | behind Traefik, required: Traefik's single IPv4 address |
 | `TRAEFIK_ENTRYPOINT` | behind Traefik: the entrypoint on port 443 (default `websecure`) |

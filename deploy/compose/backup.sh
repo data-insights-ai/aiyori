@@ -16,6 +16,11 @@
 # BACKUP_UNENCRYPTED=yes: then the dump and the archive lie in plaintext,
 # a copy off the host carries every message and account, and the secrets
 # are left out, never written in plaintext.
+#
+# A complete backup records its time in .state/metrics/backup.prom, which
+# node-exporter serves to Prometheus: the alert BackupTooOld fires when
+# the last one is older than BACKUP_MAX_AGE_HOURS (default 26, the daily
+# cron with slack), read from the environment or deploy/compose/.env.
 set -euo pipefail
 
 out=${1:-}
@@ -54,6 +59,11 @@ fi
 # shellcheck source=compose.sh
 . "$here/compose.sh"
 psql_ops() { compose exec -T postgres psql -U postgres -d aiyori -v ON_ERROR_STOP=1 -Atq "$@"; }
+max_age=${BACKUP_MAX_AGE_HOURS:-$(compose_setting BACKUP_MAX_AGE_HOURS)}
+max_age=${max_age:-26}
+case "$max_age" in
+	"" | *[!0-9]* | 0*) echo "backup.sh: BACKUP_MAX_AGE_HOURS is $max_age, want whole hours above 0" >&2; exit 1 ;;
+esac
 
 umask 077
 mkdir -p "$out"
@@ -106,4 +116,23 @@ fi
 # the identity.
 sums=$(cd "$out" && sha256sum -- *)
 printf "%s\n" "$sums" >"$out/SHA256SUMS"
+
+# Only a complete backup gets here. node-exporter (another user) reads the
+# directory read-only and only *.prom files, so the file is written under
+# another name and renamed: it never reads half of it. A backup that cannot
+# record its time is still good; it says so, and BackupTooOld fires.
+record() {
+	local dir=$state/metrics tmp=""
+	mkdir -p "$dir" && chmod 0755 "$dir" &&
+		tmp=$(mktemp "$dir/.backup.prom.XXXXXX") &&
+		printf '%s\n' \
+			"# HELP aiyori_backup_last_success_timestamp_seconds When backup.sh last completed a backup, its checksums written." \
+			"# TYPE aiyori_backup_last_success_timestamp_seconds gauge" \
+			"aiyori_backup_last_success_timestamp_seconds $(date +%s)" \
+			"# HELP aiyori_backup_max_age_seconds How old the last backup may get before BackupTooOld fires (BACKUP_MAX_AGE_HOURS)." \
+			"# TYPE aiyori_backup_max_age_seconds gauge" \
+			"aiyori_backup_max_age_seconds $((max_age * 3600))" >"$tmp" &&
+		chmod 0644 "$tmp" && mv -f "$tmp" "$dir/backup.prom" || { [ -z "$tmp" ] || rm -f "$tmp"; return 1; }
+}
+record || echo "backup.sh: the backup is complete, but its time could not be recorded in $state/metrics; BackupTooOld will fire" >&2
 echo "backup.sh: $out"

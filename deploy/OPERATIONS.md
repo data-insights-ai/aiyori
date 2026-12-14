@@ -727,6 +727,16 @@ in the privacy information.
 15 3 * * * deploy/compose/backup.sh /var/backups/aiyori/$(date +\%F) && rsync -a --delete /var/backups/aiyori/ backup-host:aiyori/ && find /var/backups/aiyori -mindepth 1 -maxdepth 1 -mtime +14 -exec rm -rf {} +
 ```
 
+Each complete backup records its time in `.state/metrics/backup.prom`,
+which `node-exporter` reads; a failed one leaves the last good time.
+`BackupTooOld` (Monitoring) fires when it is older than
+`BACKUP_MAX_AGE_HOURS` (`.env`, default 26: the daily run and two hours
+of slack). A host that backs up less often raises it. Until the first
+record there is nothing to compare and no alert;
+`q 'time() - aiyori_backup_last_success_timestamp_seconds'` (Monitoring)
+shows the age. The copy off the host and its age are the operator's to
+watch.
+
 **Restore test**, monthly and after every change to the backup. It
 restores the database into a throwaway PostgreSQL, compares the migration
 versions and reads the attachments archive and the secrets to their
@@ -1179,7 +1189,7 @@ and keeps 35 days:
 | `api`, `work` | the roles' internal port 9090 | requests, service levels, audit drops; the api also the oldest waiting job per queue, the jobs River discarded in the last hour, the oldest outbox entry and the end of its own certificate and the CA's |
 | `postgres-exporter` | PostgreSQL, as the login `aiyori_monitor` (`pg_monitor`, no table) | connections, sizes, activity |
 | `redis-exporter` | Redis, as the ACL user `redis-exporter` (INFO only), on the network `redis-metrics` | memory, clients, commands |
-| `node-exporter` | the host, from inside its container without a mount of the host | CPU, memory, load; the file system of Docker's data root, where every volume lies |
+| `node-exporter` | the host, from inside its container; its only mount of the host is `.state/metrics`, read-only | CPU, memory, load; the file system of Docker's data root, where every volume lies; the time of the last complete `backup.sh` |
 | `blackbox-exporter` | web on `edge`, asking for `PUBLIC_HOST` | the public certificate's end date |
 
 Alertmanager and each exporter admit only Prometheus's certificate, but
@@ -1357,6 +1367,23 @@ holds the database, the attachments, Prometheus and the logs, is over
 `docker system df -v` and `du -sh /var/lib/docker/volumes/aiyori_*`.
 Remove what is not Aiyori's (old images: `docker image prune`), or grow the
 disk. Backups belong on another disk ("Backup and restore").
+
+#### Backup too old
+
+`BackupTooOld` (`ticket`, 15 minutes): the last complete `backup.sh`
+backup, from cron or before a deploy, is older than
+`BACKUP_MAX_AGE_HOURS` (default 26). Look at the cron job's mail or log
+and run it by hand as the operator who runs Compose:
+
+```sh
+deploy/compose/backup.sh /var/backups/aiyori/$(date +%F-%H%M)   # a new directory: a failed run left today's
+```
+
+It names what stops it (no recipients, a migration during the backup,
+the disk). A backup that ends with "its time could not be recorded" is
+complete; make `deploy/compose/.state/metrics` the operator's again
+(`chown`, mode 0755). The alert ends at the next scrape after a complete
+backup.
 
 #### PostgreSQL
 
@@ -2189,6 +2216,9 @@ Monitoring is the Compose host's ("Monitoring"), with these differences:
 - `DiskAlmostFull` watches the nodes' file systems; the volumes of
   Prometheus and Alertmanager and the external servers' disks are the
   storage provider's to watch.
+- `BackupTooOld` stays silent: no `backup.sh` runs on a cluster, and the
+  Job `backup` before a deploy is a rollback point. The database
+  server's or the provider's backups have their own monitoring.
 
 ```sh
 q() { kubectl -n aiyori exec deploy/prometheus -- promtool query instant http://127.0.0.1:9090 "$1"; }
