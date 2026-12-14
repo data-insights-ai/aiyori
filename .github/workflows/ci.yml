@@ -60,7 +60,14 @@ jobs:
           restore-keys: go-lint-
 
       - name: Lint
-        run: make lint-config lint-commits api-breaking go-lint deadcode k8s-lint actions-lint secrets go-vulns
+        run: make lint-config lint-commits api-breaking go-lint deadcode k8s-lint secrets go-vulns
+
+      # With the workflow's read-only token, in this step alone: pinact
+      # checks that each pinned action commit is its tag's (Makefile).
+      - name: Actions pinned to their tags
+        run: make actions-lint
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
 
       # Only main saves, under a key of its commit, so the next run starts
       # from the newest build and test results (an existing key is never
