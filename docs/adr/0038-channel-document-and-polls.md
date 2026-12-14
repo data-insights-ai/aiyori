@@ -89,10 +89,13 @@ Four principles hold for this ADR and for ADR 0037 and ADR 0039:
   conversation reads it, who may post edits it. People, assistants
   (tools `create_document`, `edit_document`), workflows (a step) and
   templates (a part) create one through the same operation.
-- **Blocks.** A document is an ordered list of blocks with ids. A text
-  block (heading, paragraph, list, table, code, quote, callout) holds
-  Markdown as a message does: the same mention tokens, renderer and
-  sanitizer. A mention in a block notifies as one in a message.
+- **Content.** A document is a Yjs document whose content is the
+  tree Tiptap edits: blocks (heading, paragraph, list, table, code,
+  quote, callout) with text, marks and the same mentions as a message.
+  For the API, search, exports and assistants the server reads that
+  tree and writes it as Markdown, with an allow-list of nodes: what the
+  schema does not know is dropped on reading. A mention in a block
+  notifies as one in a message.
 - **Live blocks are references, never copies.** `entries` (a channel's
   entries by kind and state), `poll` (a poll's question and results),
   `query` (a saved search) and, from 0.6.0, `recent`. The reader's
@@ -100,52 +103,122 @@ Four principles hold for this ADR and for ADR 0037 and ADR 0039:
   reader's own rights; `getDocument` with `format=markdown` writes each
   as a link with that operation's name, for agents. So a document shows
   no one what they may not read, and nothing goes stale.
-- **Editing is operations ordered by the server**, not a CRDT. An edit
-  is a list of operations (insert, move, delete, replace a block) sent
-  with the position it was made at
-  (`applyDocumentOperations`); the server gives each the document's
-  next position, as it does for messages (ADR 0032). Two people in
-  different blocks never conflict. Two in the same block: the later
-  one answers 409 with the block's new text, and the editor (Tiptap,
-  already the composer's) replays its change on top. The editor shows
-  who is in which block, through the same path as typing (ADR 0007).
-  The API, assistants and workflows edit with the same operations.
-- **Realtime.** `document.changed` with the document's id and position
-  on the conversation's topic; clients fetch the operations after
-  their position (`listDocumentChanges`). The browser never polls.
-- **Versions.** The server writes a version when edits pause and every
-  200 operations. `listDocumentVersions` names each with its time and
-  the `by` of what changed since; `restoreDocumentVersion` writes the
-  old content as new operations, so a restore is itself in the
-  history.
+- **Editing is a CRDT: Yjs** ("Collaboration engine" below). The
+  editor is Tiptap, already the composer's, with its collaboration
+  extension. Two people typing in one paragraph merge letter by letter,
+  and edits made offline merge when the device is back.
+- **The server holds the document.** It stores every update with who
+  sent it and when, applies it to its own copy through a Go
+  implementation of Yjs, and so searches, exports and holds documents
+  and lets the API, assistants and workflows edit them: an
+  `editDocument` call names blocks and Markdown, and the server writes
+  the change as a Yjs update of its own, with its `by`. Yjs does not
+  authenticate who wrote what inside an update, so `by` is the sender
+  the server authenticated, kept beside the update.
+- **Realtime.** A client sends its updates with `sendDocumentUpdates`.
+  `document.changed` with the document's id and position goes to the
+  conversation's topic, and clients fetch what they miss by their state
+  vector (`listDocumentUpdates`). The browser never polls and the event
+  carries no content. Who is in a document and where their cursor is
+  (Yjs awareness) goes the way typing does, outside the outbox
+  (ADR 0007).
+- **Versions.** The server keeps a version, the merged state at that
+  point, when edits pause and every 200 updates. `listDocumentVersions`
+  names each with its time and the `by` of what changed since.
+  `restoreDocumentVersion` writes the old content as a new update, so a
+  restore is itself in the history. Undoing one change of an assistant
+  or a workflow puts the blocks it touched back to the version before
+  it.
 - **Comments** are replies in the thread of the document's message,
-  each naming a block. Mentions, notifications, search, retention and
-  holds of comments are chat's, unchanged.
-- **Proposals in a document.** In a `propose` channel, automation's
-  operations are stored as a suggestion on their blocks, which a person
-  who may post accepts or rejects.
+  each anchored to a place in the document by a Yjs relative position,
+  which stays the same place while people edit around it. Mentions,
+  notifications, search, retention and holds of comments are chat's,
+  unchanged.
+- **Proposals in a document.** In a `propose` channel, an update by
+  automation is stored and not applied; the editor shows it as a
+  suggestion, and a person who may post accepts it (it is applied and
+  merges with what changed meanwhile) or rejects it (it is deleted).
 - **Search.** Chat's search defines a narrow port for texts a
   conversation keeps outside messages; `documents` fills it with text
   blocks and titles, `memory` with entries. The search filters by the
   audience's conversations before it asks, and a hit links to the block.
-- **Retention.** A document's operations and versions follow the
-  conversation's period from when each was written. A document whose
+- **Retention.** A document's stored updates and versions follow the
+  conversation's period from when each was written: older ones are
+  merged into one state, which holds the current content and none of
+  the text deleted since (Yjs frees deleted content). A document whose
   last change is older than the period goes as a whole, as its
   message does. The channel document is the exception below.
 - **Legal holds and eDiscovery.** A hold that names the conversation
-  keeps its documents with every version and operation; each removal
+  keeps its documents with every version and update; each removal
   takes the holds lock shared and asks in its transaction (ADR 0023).
   A new slot, `module.Held`, lets the holds module ask every module for
   what it keeps of a held conversation: `documents.jsonl` (versions as
-  Markdown, operations with their `by`) and `record.jsonl` beside the
-  messages, under the signed manifest. This closes the gap ADR 0023
+  Markdown, updates with their `by` and time) and `record.jsonl` beside
+  the messages, under the signed manifest. This closes the gap ADR 0023
   names for the record.
 - **Personal data.** A person's export lists the documents they
-  created and their operations (`documentChanges`); erasure drops the
-  name and keeps the text, as for messages of a channel.
+  created and the updates they sent (`documentChanges`); erasure drops
+  the name and keeps the text, as for messages of a channel.
 - **Not an assistant's workspace file** (ADR 0030): that stays a file
   of one conversation's sandbox. An assistant that wants people to edit
   its result creates a document.
+
+### Collaboration engine
+
+The choice was between Yjs and operations the server orders (insert,
+move, delete or replace a block, each given the document's next
+position; a second writer of one block answers 409 and replays).
+
+| | Yjs | Ordered operations |
+|---|---|---|
+| Two people in one paragraph | merge letter by letter | take turns |
+| Editor | Tiptap's own collaboration extension (`@tiptap/extension-collaboration`, `@tiptap/y-tiptap`, MIT) | a binding of our own from editor steps to operations, whose convergence we would have to prove |
+| Server reads and writes | through a Go implementation of Yjs, a dependency | natively |
+| Who changed what | per update, by the authenticated sender | per block |
+| Undo of one change | the touched blocks, from the version before | exact |
+| Offline edits | merge | are refused or replayed |
+| Encrypted channels | updates commute: devices merge them in any order, a snapshot is one update, and a device that holds more than a snapshot sends the difference | needs the server's order on ciphertext, and a wrong snapshot loses edits |
+| Format | Yjs's, with three independent implementations | ours alone |
+
+Yjs wins on everything people feel while writing and in encrypted
+channels. Its one cost is the dependency in the api, and that cost is
+real but bounded.
+
+**Go implementations**, as found on 2026-12-14; conformance, fuzzing
+and speed are each project's own statements, read from its repository
+and not yet measured by us:
+
+| | Kind | Activity | Formats and types | Tests | Untrusted input |
+|---|---|---|---|---|---|
+| [Deln0r/ygo](https://github.com/Deln0r/ygo) | pure Go, MIT, one dependency in the core (a WebSocket library) | since May 2026, v1.71, about 580 commits, one maintainer, no open issue | updates V1 and V2, y-protocols sync and awareness, Text with formatting, Map, Array, XmlFragment/Element/Text, snapshots, GC, undo, relative positions | 1,022 fixtures from `yjs@13.6.33` in both directions, fixtures from `y-prosemirror` and Hocuspocus's Tiptap transformer, a differential fuzzer against yjs (300 seeds per push, 30,000 nightly) | every count in the decoders bounded by the input's length; decode and apply fuzzed nightly |
+| [reearth/ygo](https://github.com/reearth/ygo) | pure Go, MIT; the one module also requires Redis, SQLite and WebSocket packages | since March 2026, v1.61, about 590 commits, one main author of six, an organization that says it runs it in production; 33 open issues, 7 of them bugs | the same set | fixtures from `yjs@13.6.30`, a differential fuzzer; open: 2 of 1,000 fuzz seeds differ from yjs with GC on ([#444](https://github.com/reearth/ygo/issues/444)), a quadratic step on applying ([#273](https://github.com/reearth/ygo/issues/273)) | documented caps (update size, items per update, pending queue, recursion depth), a security contact |
+| [ttab/goyjs](https://github.com/ttab/goyjs) | [yrs](https://github.com/y-crdt/y-crdt) (Rust, MIT, v0.28) compiled to WebAssembly and run by wazero: no cgo | September 2026, v0.1, one author | what yrs has; reads and batched writes of all types | a Node harness against `yjs` | a panic in yrs is a trap that returns an error |
+| [antst/go-yjs](https://github.com/antst/go-yjs), [skyterra/y-crdt](https://github.com/skyterra/y-crdt) | pure Go, MIT | v0.1, quiet since September 2026; no release, V2 missing | partial | compatibility tests | not stated |
+| [boourns/yjsgo](https://github.com/boourns/yjsgo), yrs through cgo ([caisy-io/ygo](https://github.com/caisy-io/ygo), [dbesio/ygo](https://github.com/dbesio/ygo)) | yjs in V8, or Rust through cgo | proofs of concept, the cgo ones without a license | | | |
+
+Both pure-Go ports are on the Yjs project's own
+[list of ports](https://docs.yjs.dev/ecosystem/ports-to-other-languages).
+Both are months old, move fast and depend on one person; neither has an
+outside audit. Deln0r/ygo measures the B4 editing trace (260,000
+edits) at 0.9 s to apply and 223 KB encoded, the same size as yjs.
+
+- **The engine sits behind a port.** `documents` defines what it needs
+  (apply an update, merge, diff by state vector, read the tree, write
+  blocks, relative positions) and one adapter fills it. Because the
+  format is Yjs's, the adapter can change to the other port or to yrs
+  on wazero without touching stored documents.
+- **Which one is chosen by a spike**, the first step of the documents
+  phase: both pure-Go ports run our own cross-test, in which the web
+  app's real `yjs` and `@tiptap/y-tiptap` and the Go side exchange
+  updates of our schema and compare bytes and content, plus our own
+  fuzz targets on decode and apply. The preference before the spike is
+  Deln0r/ygo for its single dependency and its Tiptap fixtures, with
+  yrs on wazero as the fallback should neither port hold.
+- **Applying is bounded.** An update is limited in size before it is
+  parsed, parsed with a deadline and under `recover`, and a document in
+  size and blocks after it; an update that fails is refused and the
+  stored document untouched. The dependency is pinned, updated by a
+  reviewed diff, and the cross-test and fuzz corpus run in `make test`.
 
 ### The channel document
 
@@ -163,7 +236,7 @@ Four principles hold for this ADR and for ADR 0037 and ADR 0039:
   answers are possible: the current text of a section expires 90 days
   after it was last edited, like a message, so a purpose nobody touched
   disappears; or the current text stays while the channel exists and
-  only its history (older versions and operations) expires after 90
+  only its history (older versions and updates) expires after 90
   days. This ADR takes the second: the document is the channel's
   description, like its name and topic, which retention does not
   touch, and a page that empties itself helps no new member. A person
@@ -259,28 +332,31 @@ Four principles hold for this ADR and for ADR 0037 and ADR 0039:
 ### End-to-end encrypted channels
 
 The server cannot read these (ADR 0006), so each feature is done by the
-members' devices, with the server ordering and bounding ciphertext.
+members' devices, with the server storing and bounding ciphertext.
 
 **Documents, sealed.**
 
-- Every operation is an MLS application message of the channel's group,
-  sealed by the editing device; the title is a block. The server stores
-  it with the document's id in clear and gives it the next position,
-  only in the current epoch, as for sealed messages. Devices apply
-  operations in that order, which is why ordered operations serve here
-  as well as a CRDT would, with one model for both kinds of channel.
+- Every Yjs update is an MLS application message of the channel's
+  group, sealed by the editing device; the title is part of the
+  content. The server stores it with the document's id in clear and a
+  position, only in the current epoch, as for sealed messages, and
+  bounds its size and rate; it applies nothing. Devices merge updates
+  in whatever order they arrive, which is what a CRDT is for.
 - **History across epochs.** A member added in epoch N cannot open
-  operations sealed before it. So at each epoch change the server marks
+  updates sealed before it. So at each epoch change the server marks
   the channel's documents as waiting, and the first device of a member
-  that holds a document's state seals a snapshot of it in the new
-  epoch. The server takes one snapshot per document and epoch, with the
-  position it covers. A new member starts from it; what was before
-  stays closed to them, as messages do ("from when you joined"). The
-  other members' devices compare the snapshot with their own state and
-  warn the channel when they differ, since its author is a member who
-  could have changed it. A person's own new device reads history from
-  their key backup, as for messages.
-- Retention deletes sealed operations a snapshot covers once they are
+  that holds a document seals its whole state, which in Yjs is one
+  update, in the new epoch. The server takes one such snapshot per
+  document and epoch. A new member starts from it; what was before
+  stays closed to them, as messages do ("from when you joined"). A
+  person's own new device reads history from their key backup, as for
+  messages.
+- **A snapshot cannot lose edits.** Its author is a member who could
+  have left something out, by fault or on purpose. Every other device
+  that holds the document compares the snapshot's state vector with its
+  own, sends what the snapshot lacks as a new sealed update, and tells
+  the channel when content it holds was missing.
+- Retention deletes sealed updates a snapshot covers once they are
   older than the period. A hold keeps them and the export contains them
   as ciphertext. Search over them is the device's local index.
 - Live blocks: `poll` works, tallied on the device. `entries`, `query`
@@ -289,19 +365,20 @@ members' devices, with the server ordering and bounding ciphertext.
 
 **An admitted assistant.**
 
-- Members may admit an assistant into an encrypted channel as an MLS
-  member: an owner's device adds the assistant's device by a commit,
-  as it adds a person's. The assistant's device key lives in the work
+- A channel's owners may admit an assistant into an encrypted channel
+  as an MLS member, without a vote of the members: an owner's device
+  adds the assistant's device by a commit, as it adds a person's. The assistant's device key lives in the work
   role, which runs it with ts-mls in its sandbox worker, the library
   the browsers use; the server's own code still parses no MLS.
 - **It is explicit and visible.** Admitting shows what changes: from
   this epoch on, the work role of this server and the assistant's model
   provider read what is written here; earlier epochs stay closed to
-  it. The channel carries a mark while the assistant is a member, a
-  system message names who admitted and who removed it, and removing
-  it is a commit like removing a person. Admins may forbid admitting.
+  it. Every member is told, the channel carries a mark while the
+  assistant is a member, a system message names who admitted and who
+  removed it, and removing it is a commit like removing a person.
+  Admins may forbid admitting.
 - With it, mentions and upkeep work as elsewhere, and the assistant
-  writes sealed operations and messages as a member. The record and
+  writes sealed updates and messages as a member. The record and
   search stay off: they are the api's, which has no key.
 - This changes ADR 0006's promise for the channels that admit one. Its
   threat model gets that case when this phase is built.
@@ -341,9 +418,11 @@ members' devices, with the server ordering and bounding ciphertext.
   signatures would need no issuer, with the same lack of a library.
 - **Libraries.** RFC 9474 in Go: `github.com/cloudflare/circl`
   (`blindsign/blindrsa`); in the browser: `@cloudflare/blindrsa-ts` on
-  WebCrypto. Both follow the RFC's test vectors; neither has a
-  published audit we know of, like ts-mls. The anonymous sealed poll
-  therefore ships only after an outside review of this protocol.
+  WebCrypto. Both are named from their documentation and neither has a
+  published audit we know of, like ts-mls; their state, maintenance
+  and audits are checked again when that phase starts.
+- **Review first.** The anonymous sealed poll and the admitted
+  assistant ship only after an outside review of both designs.
 
 **Phases.**
 
@@ -366,8 +445,8 @@ configuration.
 |---|---|---|
 | options of a poll | 20 | 20 (the form's catalog) |
 | documents per conversation | 200 | `DOCUMENTS_MAX_PER_CONVERSATION` |
-| blocks per document, size of a text block | 2,000, 16 KiB | `DOCUMENTS_MAX_BLOCKS`, `DOCUMENTS_MAX_BLOCK_BYTES` |
-| operations per person and minute | 600 | `DOCUMENTS_MAX_OPERATIONS_PER_MINUTE` |
+| blocks per document, size of a document's state | 2,000, 2 MiB | `DOCUMENTS_MAX_BLOCKS`, `DOCUMENTS_MAX_STATE_BYTES` |
+| size of one update, updates per person and minute | 256 KiB, 600 | `DOCUMENTS_MAX_UPDATE_BYTES`, `DOCUMENTS_MAX_UPDATES_PER_MINUTE` |
 
 The policy also narrows who creates documents and polls (default:
 whoever may post) and the default autonomy.
@@ -391,9 +470,10 @@ nothing; an entry by automation shows as confirmed.
 1. **0.5.0, polls**: the part in chat, all four modes, the dialog,
    `/poll`, `create_poll`, the decision on closing, sealed polls with
    open ballots.
-2. **0.5.0, documents**: the module, operations and versions,
-   comments, live blocks, the channel document, autonomy and the
-   record's `by`, search, retention, `module.Held`.
+2. **0.5.0, documents**: first the spike that picks the Yjs engine;
+   then the module, updates and versions, comments, live blocks, the
+   channel document, autonomy and the record's `by`, search,
+   retention, `module.Held`.
 3. **0.6.0**: upkeep on the workflow engine with `recent`; sealed
    documents.
 4. **After the review**: anonymous sealed polls; an admitted assistant.
@@ -406,8 +486,13 @@ nothing; an entry by automation shows as confirmed.
   and the undo carry the trust the gate carried.
 - `module.Held`, the search port and the channel's autonomy are new
   parts of the core, which ADR 0037 and ADR 0039 use too.
-- Two people typing in one paragraph take turns instead of merging
-  letter by letter.
+- The api gets a Yjs implementation as a dependency that parses what
+  clients send. The ports that exist are young and rest on one person
+  each; the port in `documents`, our own cross-test and fuzzing, and
+  yrs as a third implementation of the same format are what bound that.
+- The web app gets `yjs`, `@tiptap/y-tiptap` and Tiptap's collaboration
+  extensions, all MIT.
+- Undoing one change is as fine as a block, not as a keystroke.
 - An encrypted channel that admits an assistant is readable by the
   work role from then on. That is the members' choice, shown in the
   channel.
@@ -415,13 +500,14 @@ nothing; an entry by automation shows as confirmed.
 
 ## Alternatives
 
-- **A CRDT (Yjs) for documents.** Tiptap supports it and it merges
-  typing in one paragraph. But the server is Go, and we know of no
-  maintained Go implementation of Yjs: the api could neither
-  search, export, hold nor let an assistant or the API edit a document
-  without a second runtime, or it would trust a snapshot each browser
-  claims. A CRDT's gain is merging without a server that orders, and
-  Aiyori always has one, for ciphertext too.
+- **Operations ordered by the server instead of Yjs** (this ADR's
+  second draft, on the wrong belief that Go had no Yjs): see the
+  comparison under "Collaboration engine".
+- **Yjs with the server storing updates it cannot read**, trusting a
+  rendering each browser sends: search, exports and holds would rest
+  on what a client claims.
+- **A Node sidecar (Hocuspocus) or yjs in V8**: a second runtime
+  beside the api, or inside it.
 - **The channel document as sections in `memory`** (this ADR's first
   draft): a second kind of page beside the documents people ask for
   anyway.
@@ -450,22 +536,14 @@ nothing; an entry by automation shows as confirmed.
 
 Each with the recommendation.
 
-1. **Ordered operations or Yjs?** Ordered operations, for the reasons
-   under Alternatives. The price is turn-taking inside one paragraph.
-2. **Does the channel document's current text outlive the retention
-   period?** Yes; only its history expires (see "Does its content
-   expire?").
+1. **Yjs for documents?** Yes, with the Go engine behind a port and
+   chosen by the spike ("Collaboration engine").
+2. **Which Go engine, if the spike finds both ports sound?**
+   Deln0r/ygo, for its single dependency and its Tiptap fixtures;
+   reearth/ygo has an organization behind it and open defects in the
+   engine. Either is one person's work, which the port answers.
 3. **Where does a channel's autonomy live?** In chat's conversation
    settings, since four modules read it; ADR 0037 and ADR 0039 name the
    same setting.
-4. **Is `changeable` the default for votes?** Yes; a sender who wants a
-   binding vote chooses `final`.
-5. **May the key of a changeable anonymous vote exist until closing?**
+4. **May the key of a changeable anonymous vote exist until closing?**
    Yes, said in the poll; who needs more chooses `final`.
-6. **Who reviews the anonymous sealed poll, and when?** An outside
-   review before phase 4, together with the admitted assistant's change
-   of ADR 0006.
-7. **May owners admit an assistant into an encrypted channel without
-   every member's yes?** Owners admit, every member is told and the
-   channel is marked; a member who disagrees leaves. A vote of all
-   members would be a sealed poll and can come with phase 4.
