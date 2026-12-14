@@ -20,7 +20,7 @@ It owns the schema `identity`.
 | `emergency/` | the emergency accounts under SSO only, and what turning SSO only on ends (ADR 0015) |
 | `provisioning/` | accounts an identity provider manages over SCIM (ADR 0020); the scim module speaks the protocol |
 | `signon/` | single sign-on: providers, links, rules, the flow, SAML, back-channel logout; `oidc/` and `saml/` are its flows on rho-kit |
-| `pictures/` | avatars and the workspace logo |
+| `pictures/` | avatars, the workspace logo, its squares in any size (`Logo`) and the installed app's name and icons |
 | `serviceaccounts/` | service accounts (the workspace's and people's own), assistants' accounts, a script run's keys |
 | `people/` | directory, profiles, preferences, the admins' account list |
 | `records/` | export and erasure of an account, the people an import brings |
@@ -93,7 +93,8 @@ in `postgres/` race the pairs that share rows.
 
 One row, `identity.workspace`. Admins change it; everyone signed in
 reads it; its name, logo, language and time zone are public for the
-sign-in page. Each rule is enforced where its action happens:
+sign-in page and the installed app's manifest and icons. Each rule is
+enforced where its action happens:
 
 | Rule | Enforced in |
 |---|---|

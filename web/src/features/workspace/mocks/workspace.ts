@@ -107,6 +107,18 @@ function weeks(): Week[] {
   });
 }
 
+/** The logo's PNG with the headers the server sends with an image of it. */
+function logoResponse(logo: ArrayBuffer, caching: Record<string, string>): Response {
+  return new Response(logo, {
+    headers: {
+      'Content-Type': 'image/png',
+      'X-Content-Type-Options': 'nosniff',
+      'Content-Security-Policy': "default-src 'none'; sandbox",
+      ...caching,
+    },
+  });
+}
+
 export const workspaceHandlers = [
   http.get('/workspace', ({ response }) => response(200).json(publicPart(state.settings))),
   http.get('/workspace/settings', ({ response }) => response(200).json(state.settings)),
@@ -142,16 +154,7 @@ export const workspaceHandlers = [
   http.get('/workspace/logo', ({ response }) => {
     if (!state.logo) return response('default').json(problem(404, ''), { status: 404 });
     // The server re-encodes as PNG; the mock serves what it was given.
-    return response.untyped(
-      new Response(state.logo, {
-        headers: {
-          'Content-Type': 'image/png',
-          'X-Content-Type-Options': 'nosniff',
-          'Content-Security-Policy': "default-src 'none'; sandbox",
-          'Cache-Control': 'public, max-age=86400',
-        },
-      }),
-    );
+    return response.untyped(logoResponse(state.logo, { 'Cache-Control': 'public, max-age=86400' }));
   }),
   http.get('/workspace/app-manifest', ({ response }) => {
     const version = state.settings.logoUpdatedAt;
@@ -187,7 +190,7 @@ export const workspaceHandlers = [
         headers: {
           'Content-Type': 'application/manifest+json',
           'Cache-Control': 'public, no-cache',
-          ETag: `"${String(version ?? 'none')}"`,
+          ETag: `"${version ?? 'none'}"`,
         },
       }),
     );
@@ -196,14 +199,9 @@ export const workspaceHandlers = [
     if (!state.logo) return response('default').json(problem(404, ''), { status: 404 });
     // The server draws each icon from the logo; the mock serves the logo.
     return response.untyped(
-      new Response(state.logo, {
-        headers: {
-          'Content-Type': 'image/png',
-          'X-Content-Type-Options': 'nosniff',
-          'Content-Security-Policy': "default-src 'none'; sandbox",
-          'Cache-Control': 'public, no-cache',
-          ETag: `"${String(state.settings.logoUpdatedAt)}"`,
-        },
+      logoResponse(state.logo, {
+        'Cache-Control': 'public, no-cache',
+        ETag: `"${state.settings.logoUpdatedAt ?? ''}"`,
       }),
     );
   }),

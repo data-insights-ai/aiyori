@@ -74,6 +74,10 @@ type logoSquares struct {
 	mu      sync.Mutex
 	version string
 	files   map[squareKey][]byte
+	// drawing lets one request at a time read and draw the logo, so
+	// requests that all miss (a cold start, a new logo) on this public
+	// path hold one decoded logo, not one each.
+	drawing sync.Mutex
 }
 
 // Logo returns the workspace's logo drawn on a square of side pixels in
@@ -95,6 +99,11 @@ func (s *Service) Logo(ctx context.Context, side int, style LogoStyle) (LogoSqua
 	if w.LogoUpdatedAt == nil {
 		return LogoSquare{}, identity.ErrNotFound
 	}
+	if file, ok := s.squares.get(logoVersion(*w.LogoUpdatedAt), key); ok {
+		return file, nil
+	}
+	s.squares.drawing.Lock()
+	defer s.squares.drawing.Unlock()
 	if file, ok := s.squares.get(logoVersion(*w.LogoUpdatedAt), key); ok {
 		return file, nil
 	}
