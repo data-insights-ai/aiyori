@@ -3,6 +3,7 @@
 package invitations_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"slices"
@@ -56,18 +57,7 @@ func TestAFailedInvitationMailIsShownAndSentAgain(t *testing.T) {
 	if issued, err := h.Invitations.Invites(asAda, mailed); err != nil || issued[0].Err != nil {
 		t.Fatalf("mailed: %+v, %v", issued, err)
 	}
-	for attempt := 1; attempt <= identitytest.InviteMailAttempts; attempt++ {
-		if err := h.Mail.Deliver(); err == nil {
-			t.Fatalf("attempt %d: a failed mail did not fail the job", attempt)
-		}
-		if err := h.Mail.Deliver(); err != nil {
-			t.Fatalf("attempt %d was tried again before its backoff: %v", attempt, err)
-		}
-		h.Advance(invitations.MailPolicy.MaxDelay)
-	}
-	if err := h.Mail.Deliver(); err != nil {
-		t.Fatalf("the spent mail was tried again: %v", err)
-	}
+	spendAttempts(t, h)
 	list, err := h.Invitations.ListInvites(asAda)
 	if err != nil || len(list) != 1 || list[0].MailState != identity.MailFailed || list[0].MailAttempts != identitytest.InviteMailAttempts {
 		t.Fatalf("pending %+v, %v; want the mail failed", list, err)
@@ -133,13 +123,15 @@ func TestEachInvitationMailHasItsOwnSchedule(t *testing.T) {
 	if rows, err := h.Invitations.Invites(asAda, bulk); err != nil || len(rows) != len(bulk) {
 		t.Fatalf("bulk: %+v, %v", rows, err)
 	}
+	tries := 0
+	h.Mail.Sending = func(string) error { tries++; return nil }
 	err := h.Invitations.SendMails(t.Context())
-	if err == nil {
-		t.Fatal("failed mails did not fail the round")
+	if err != nil || tries != len(bulk) {
+		t.Fatalf("round: %v, %d tries", err, tries)
 	}
 	err = h.Invitations.SendMails(t.Context())
-	if err != nil {
-		t.Fatalf("a mail was tried again before its backoff: %v", err)
+	if err != nil || tries != len(bulk) {
+		t.Fatalf("a mail was tried again before its backoff: %v, %d tries", err, tries)
 	}
 	list, err := h.Invitations.ListInvites(asAda)
 	if err != nil || len(list) != len(bulk) {
@@ -202,7 +194,7 @@ func TestAnExpiredInvitationMailFails(t *testing.T) {
 }
 
 // On a server whose mail went away, a mail still to go does not stay
-// "sending": it failed, audited, and the list shows it.
+// "sending": the task at start fails it, audited; listing changes nothing.
 func TestWithoutAMailServerQueuedMailsFail(t *testing.T) {
 	log := &audittest.Recorder{}
 	h := identitytest.NewStack(t, identity.WithAudit(log))
@@ -212,7 +204,16 @@ func TestWithoutAMailServerQueuedMailsFail(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.Service.SetAccountMail(nil)
+	before := len(log.Entries())
 	list, err := h.Invitations.ListInvites(asAda)
+	if err != nil || len(list) != 1 || list[0].MailState != identity.MailSending || len(log.Entries()) != before {
+		t.Fatalf("listing wrote: %+v, %v, audit %v", list, err, log.Actions())
+	}
+	err = h.Invitations.FailQueuedMails(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	list, err = h.Invitations.ListInvites(asAda)
 	if err != nil || len(list) != 1 || list[0].MailState != identity.MailFailed {
 		t.Fatalf("pending %+v, %v; want the mail failed", list, err)
 	}
@@ -298,4 +299,59 @@ func usable(t *testing.T, h *identitytest.Stack, link string) bool {
 		t.Fatal(err)
 	}
 	return err == nil
+}
+
+// The job's deadline never cuts a mail short: a job with less time left
+// than a mail may take leases none, and a job canceled during a send
+// still has the mail go and its outcome stored.
+func TestTheJobsDeadlineDoesNotCutAMail(t *testing.T) {
+	h := identitytest.NewStack(t)
+	asAda := h.As(h.Admin().Token)
+	h.Mail.SendWith(nil)
+	rows, err := h.Invitations.Invites(asAda, []invitations.InviteRequest{{Email: "bob@example.org", Role: identity.RoleMember, Mail: true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	short, cancelShort := context.WithTimeout(t.Context(), invitations.MailTimeout/2)
+	defer cancelShort()
+	err = h.Invitations.SendMails(short)
+	if err != nil || h.Mail.InvitationLink("bob@example.org") != "" {
+		t.Fatalf("a job without the time for a mail leased one: %v", err)
+	}
+	job, cancelJob := context.WithCancel(t.Context())
+	h.Mail.Sending = func(string) error {
+		cancelJob() // the job's time ends while the mail goes
+		return nil
+	}
+	err = h.Invitations.SendMails(job)
+	if err != nil {
+		t.Fatal(err)
+	}
+	i, err := h.Store.InviteByID(t.Context(), rows[0].Issued.Invite.ID)
+	if err != nil || i.MailState != identity.MailSent || i.MailAttempts != 0 {
+		t.Errorf("invitation %+v, %v; want the mail sent, no failed attempt", i, err)
+	}
+}
+
+// spendAttempts runs the job until the failing mail's attempts are spent,
+// each after its backoff and none before it.
+func spendAttempts(t *testing.T, h *identitytest.Stack) {
+	t.Helper()
+	tries := 0
+	h.Mail.Sending = func(string) error { tries++; return nil }
+	defer func() { h.Mail.Sending = nil }()
+	for attempt := 1; attempt <= identitytest.InviteMailAttempts; attempt++ {
+		// A failed send is scheduled, not the job's error: River would run
+		// the whole job again.
+		if err := h.Mail.Deliver(); err != nil || tries != attempt {
+			t.Fatalf("attempt %d: %v after %d tries", attempt, err, tries)
+		}
+		if err := h.Mail.Deliver(); err != nil || tries != attempt {
+			t.Fatalf("attempt %d was tried again before its backoff: %v", attempt, err)
+		}
+		h.Advance(invitations.MailPolicy.MaxDelay)
+	}
+	if err := h.Mail.Deliver(); err != nil || tries != identitytest.InviteMailAttempts {
+		t.Fatalf("the spent mail was tried again: %v, %d tries", err, tries)
+	}
 }

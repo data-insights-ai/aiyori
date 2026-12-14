@@ -246,19 +246,27 @@ func TestEveryResultStartsAtZero(t *testing.T) {
 	}
 }
 
-// A 5xx for the recipient is the address's fault: it is refused (not
-// tried again, not counted as the server failing); a 4xx is the server's
-// and fails.
+// An answer about the mailbox is the address's fault: refused (not
+// tried again, not counted as the server failing). Relaying denied, a
+// login required or a 4xx is the server's: failed.
 func TestARefusedRecipientIsNotAFailingServer(t *testing.T) {
 	s, roots := newServer(t, false, false)
 	m := mailer(t, s, smtp.Implicit, roots)
-	refused, failed := sends(t, "refused"), failures(t)
-	err := m.Send(t.Context(), delivery.Mail{To: "nobody@example.org", Subject: "s", Text: "t"})
-	if !errors.Is(err, delivery.ErrRefused) || sends(t, "refused") != refused+1 || failures(t) != failed {
-		t.Errorf("550: %v, refused %v, failed %v", err, sends(t, "refused")-refused, failures(t)-failed)
-	}
-	err = m.Send(t.Context(), delivery.Mail{To: "busy@example.org", Subject: "s", Text: "t"})
-	if err == nil || errors.Is(err, delivery.ErrRefused) || failures(t) != failed+1 {
-		t.Errorf("451: %v, failed %v", err, failures(t)-failed)
+	for _, c := range []struct {
+		to      string
+		refused bool
+	}{
+		{"nobody@example.org", true}, // 550 5.1.1
+		{"gone@example.org", true},   // 553, no enhanced status
+		{"relay@example.org", false}, // 550 5.7.1
+		{"login@example.org", false}, // 530 5.7.0
+		{"busy@example.org", false},  // 451
+	} {
+		refused, failed := sends(t, "refused"), failures(t)
+		err := m.Send(t.Context(), delivery.Mail{To: c.to, Subject: "s", Text: "t"})
+		gotRefused, gotFailed := sends(t, "refused")-refused, failures(t)-failed
+		if err == nil || errors.Is(err, delivery.ErrRefused) != c.refused || gotRefused+gotFailed != 1 || (gotRefused == 1) != c.refused {
+			t.Errorf("%s: %v, refused %v, failed %v; want refused %v", c.to, err, gotRefused, gotFailed, c.refused)
+		}
 	}
 }

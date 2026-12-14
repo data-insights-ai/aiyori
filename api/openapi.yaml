@@ -161,7 +161,7 @@ paths:
       operationId: listInvites
       summary: List the invitations that can still be accepted.
       description: >-
-        Newest first, at most 500, each with where its mail stands (mailState). An invitation's mail goes after createInvites answered, from a job that tries it 5 times over about a quarter of an hour; one whose mail failed can be sent again with resendInviteMail. The list changes live: invites.changed on each admin's topic.
+        Newest first, at most 500, each with where its mail stands (mailState). An invitation's mail goes after createInvites answered and is tried up to 5 times, each wait drawn at random up to 1, 2, 4 and 8 minutes, so within at most about 15 minutes; an address the mail server refuses is not tried again. One whose mail failed can be sent again with resendInviteMail. The list changes live: invites.changed on each admin's topic.
       tags: [identity]
       x-permission: admin
       responses:

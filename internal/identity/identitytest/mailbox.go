@@ -55,8 +55,11 @@ func NewMailbox() *Mailbox {
 }
 
 // Invitation implements identity.AccountMail.
-func (m *Mailbox) Invitation(_ context.Context, _ uuid.UUID, to, link string, _ time.Time) error {
+func (m *Mailbox) Invitation(ctx context.Context, _ uuid.UUID, to, link string, _ time.Time) error {
 	if err := m.sending(to); err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil { // as a mail server cut off
 		return err
 	}
 	m.mu.Lock()
@@ -78,8 +81,11 @@ func (m *Mailbox) InvitationLink(to string) string {
 }
 
 // Recovery implements identity.AccountMail.
-func (m *Mailbox) Recovery(_ context.Context, userID uuid.UUID, link string, _ time.Time) error {
+func (m *Mailbox) Recovery(ctx context.Context, userID uuid.UUID, link string, _ time.Time) error {
 	if err := m.sending(userID.String()); err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil { // as a mail server cut off
 		return err
 	}
 	m.mu.Lock()

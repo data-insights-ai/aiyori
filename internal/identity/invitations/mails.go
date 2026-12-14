@@ -20,19 +20,25 @@ import (
 // MaxPending is the most pending invitations ListInvites returns.
 const MaxPending = 500
 
-// MailPolicy is how an invitation's mail is tried: 5 attempts, each after
-// the one before failed, 1, 2, 4 and 8 minutes later at most (full
-// jitter), so a mail server down for a quarter of an hour fails it. An
-// error that wraps identity.ErrNoRecipient (the address refused or not
-// allowed) is not tried again.
+// MailPolicy is how an invitation's mail is tried: 5 attempts, each wait
+// drawn at random up to 1, 2, 4 and 8 minutes (full jitter), so all
+// within at most about 15 minutes. An error that wraps
+// identity.ErrNoRecipient (the address refused or not allowed) is not
+// tried again.
 var MailPolicy = retry.Policy{
 	MaxRetries: 4, BaseDelay: time.Minute, MaxDelay: 8 * time.Minute, Factor: 2, FullJitter: true,
 	RetryIf: func(err error) bool { return !errors.Is(err, identity.ErrNoRecipient) },
 }
 
+// MailTimeout is how long one mail may take: the SMTP server's 30 s
+// (the delivery module's) and the look-ups before it. The mail goes on a
+// context of its own, so the deadline of the job that runs SendMails
+// never cuts a send short; a job with less time left leases no more.
+const MailTimeout = 45 * time.Second
+
 // MailLease is how long a worker holds an invitation while its mail goes:
-// past the mail's own timeout, so only a worker that died leaves it to
-// the next.
+// past MailTimeout and the settling, so only a worker that died leaves
+// it to the next.
 const MailLease = 2 * time.Minute
 
 // maxRound is the most mails one SendMails sends, so a round ends.
@@ -50,60 +56,66 @@ const settleTimeout = 10 * time.Second
 // is refused; then the mail failed, which is audited. A mail still to go
 // when its invitation expired fails at once. Each outcome tells the
 // admins' open lists (identity.InvitesChanged). Without a mail server
-// every mail still to go fails. The error joins the sends that failed,
-// for the log; each is scheduled already.
+// every mail still to go fails (FailQueuedMails). The error is the
+// store's only: a failed send is scheduled already and logged by the
+// mailer, so the job that runs it is not tried again for it.
 func (s *Service) SendMails(ctx context.Context) error {
 	mail := s.kernel.AccountMail()
 	if mail == nil {
-		return s.failMails(ctx, "no_mail_server", failAll)
+		return s.FailQueuedMails(ctx)
 	}
 	if err := s.failMails(ctx, "expired", func(ctx context.Context, tx Store) ([]uuid.UUID, error) {
 		return tx.ExpireInviteMails(ctx, s.kernel.Now())
 	}); err != nil {
 		return err
 	}
-	var failed error
 	for range maxRound {
-		if ctx.Err() != nil { // the job's time is up: the rest wait for the next
-			return failed
+		if !timeFor(ctx) { // the rest wait for the next round
+			return nil
 		}
-		sent, sendErr, err := s.sendNext(ctx, mail)
+		sent, err := s.sendNext(ctx, mail)
 		if err != nil || !sent {
-			return errors.Join(failed, err)
+			return err
 		}
-		failed = errors.Join(failed, sendErr)
 	}
-	return failed
+	return nil
+}
+
+// timeFor reports whether ctx leaves time for one more mail.
+func timeFor(ctx context.Context) bool {
+	if ctx.Err() != nil {
+		return false
+	}
+	deadline, ok := ctx.Deadline()
+	return !ok || time.Until(deadline) >= MailTimeout
 }
 
 // sendNext sends the next mail that is due; false when none is.
-func (s *Service) sendNext(ctx context.Context, mail identity.AccountMail) (sent bool, sendErr, err error) {
+func (s *Service) sendNext(ctx context.Context, mail identity.AccountMail) (bool, error) {
 	token, hash, err := identity.NewToken(s.kernel.Random())
 	if err != nil {
-		return false, nil, err
+		return false, err
 	}
 	now := s.kernel.Now()
 	invite, err := s.store.LeaseInviteMail(ctx, now, now.Add(MailLease), hash)
 	if errors.Is(err, identity.ErrNotFound) {
-		return false, nil, nil
+		return false, nil
 	}
 	if err != nil {
-		return false, nil, fmt.Errorf("lease an invitation's mail: %w", err)
+		return false, fmt.Errorf("lease an invitation's mail: %w", err)
 	}
 	link := s.kernel.Settings().PublicURL.JoinPath("join")
 	link.Fragment = token
-	sendErr = s.mailLink(ctx, mail, invite, link.String())
-	// The outcome is stored even when the job's time ran out during the
-	// send, so a mail that went is not sent again after the lease.
-	settleCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), settleTimeout)
-	defer cancel()
-	if err := s.settle(settleCtx, invite, hash, sendErr); err != nil {
-		return false, nil, err
-	}
-	if sendErr != nil {
-		sendErr = fmt.Errorf("invitation %s: %w", invite.ID, sendErr)
-	}
-	return true, sendErr, nil
+	// Neither the send nor storing its outcome ends with the job's
+	// deadline: a mail cut short would count as a failed attempt, and one
+	// that went but was not stored would go again after the lease.
+	detached := context.WithoutCancel(ctx)
+	sendCtx, cancelSend := context.WithTimeout(detached, MailTimeout)
+	sendErr := s.mailLink(sendCtx, mail, invite, link.String())
+	cancelSend()
+	settleCtx, cancelSettle := context.WithTimeout(detached, settleTimeout)
+	defer cancelSettle()
+	return true, s.settle(settleCtx, invite, hash, sendErr)
 }
 
 // settle stores a send's outcome: sent, due again after the backoff, or
@@ -178,18 +190,18 @@ func (s *Service) mailLink(ctx context.Context, mail identity.AccountMail, invit
 	return mail.Invitation(ctx, *invite.CreatedBy, invite.Email, link, invite.ExpiresAt)
 }
 
+// FailQueuedMails fails every mail still to go, audited as
+// no_mail_server: run once at start on a server that sends no mail (any
+// more), so no invitation shows a mail that never goes.
+func (s *Service) FailQueuedMails(ctx context.Context) error {
+	return s.failMails(ctx, "no_mail_server", failAll)
+}
+
 // ListInvites lists the invitations that can still be accepted, newest
-// first, with where each one's mail stands; only admins may. On a server
-// that sends no mail (any more), the mails still to go fail first, so no
-// invitation shows a mail that never goes.
+// first, with where each one's mail stands; only admins may.
 func (s *Service) ListInvites(ctx context.Context) ([]identity.Invite, error) {
 	if _, err := s.kernel.RequireAdmin(ctx); err != nil {
 		return nil, err
-	}
-	if s.kernel.AccountMail() == nil {
-		if err := s.failMails(ctx, "no_mail_server", failAll); err != nil {
-			return nil, err
-		}
 	}
 	return s.store.PendingInvites(ctx, s.kernel.Now(), MaxPending)
 }
