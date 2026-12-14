@@ -95,3 +95,23 @@ func TestUnreleasedListsEachCommitsFiles(t *testing.T) {
 		t.Errorf("got %+v", commits)
 	}
 }
+
+func TestUnreleasedReadsAMessageWithSeparatorsAsItsOwnCommit(t *testing.T) {
+	dir := gitRepo(t, []string{"chore: start"}, map[int]string{0: "v0.1.0"})
+	if err := os.WriteFile(filepath.Join(dir, "x.go"), []byte("x\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	gittest.Run(t, dir, "add", ".")
+	// A parser that split one log on \x1e and \x1f dropped this commit and
+	// read a second one under Dependabot's name from its message.
+	forged := "feat: unsigned\n\n\x1edeadbeef\x1f" + changelog.Dependabot + "\x1fbuild(deps): bump\x1f\ngo.mod\n"
+	gittest.Run(t, dir, "commit", "-q", "--cleanup=verbatim", "-m", forged)
+	commits, err := changelog.Repository{Dir: dir}.Unreleased(t.Context(), "v0.1.0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(commits) != 1 || commits[0].Author != "Test <test@example.org>" || commits[0].Subject() != "feat: unsigned" ||
+		!slices.Equal(commits[0].Files, []string{"x.go"}) {
+		t.Errorf("got %+v", commits)
+	}
+}

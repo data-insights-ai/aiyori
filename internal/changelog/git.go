@@ -66,34 +66,54 @@ func (r Repository) Base(ctx context.Context) (string, error) {
 
 // Unreleased lists the non-merge commits HEAD has and base has not (all
 // of HEAD's when base is ""), oldest first, each with the files it changed.
+//
+// Each commit is read by its own calls instead of one log split on
+// separators: a commit message may hold any separator byte, and a forged
+// one could hide its own commit from the sign-off check or add a commit
+// under another author.
 func (r Repository) Unreleased(ctx context.Context, base string) ([]Commit, error) {
 	rev := "HEAD"
 	if base != "" {
 		rev = base + "..HEAD"
 	}
-	// Record and unit separators: neither appears in a commit message or a
-	// path. --name-only lists the files after each commit's format;
-	// --no-renames lists a renamed file under both paths, so a rename onto
-	// an allowed path cannot hide the file it removes.
-	out, err := r.git(ctx, "log", "--no-merges", "--no-renames", "--reverse", "--name-only", "--format=%x1e%H%x1f%an <%ae>%x1f%B%x1f", rev)
+	hashes, err := r.git(ctx, "rev-list", "--no-merges", "--reverse", rev)
 	if err != nil {
 		return nil, err
 	}
 	var commits []Commit
-	for record := range strings.SplitSeq(out, "\x1e") {
-		parts := strings.SplitN(record, "\x1f", 4)
-		if len(parts) != 4 {
-			continue
-		}
-		c := Commit{Hash: parts[0], Author: parts[1], Text: strings.TrimSpace(parts[2])}
-		for line := range strings.SplitSeq(parts[3], "\n") {
-			if line != "" {
-				c.Files = append(c.Files, line)
-			}
+	for hash := range strings.FieldsSeq(hashes) {
+		c, err := r.commit(ctx, hash)
+		if err != nil {
+			return nil, err
 		}
 		commits = append(commits, c)
 	}
 	return commits, nil
+}
+
+// commit reads one commit. The author is the first line: a commit's
+// header ends at a newline, so no author holds one, and
+// --no-show-signature keeps a log.showSignature setting from printing
+// before it. --no-renames lists a renamed file under both paths, so a
+// rename onto an allowed path cannot hide the file it removes; -z keeps
+// every path as Git stores it.
+func (r Repository) commit(ctx context.Context, hash string) (Commit, error) {
+	show, err := r.git(ctx, "show", "-s", "--no-show-signature", "--format=%an <%ae>%n%B", hash)
+	if err != nil {
+		return Commit{}, err
+	}
+	author, text, _ := strings.Cut(show, "\n")
+	c := Commit{Hash: hash, Author: author, Text: strings.TrimSpace(text)}
+	files, err := r.git(ctx, "diff-tree", "--root", "--no-commit-id", "--name-only", "-r", "--no-renames", "-z", hash)
+	if err != nil {
+		return Commit{}, err
+	}
+	for f := range strings.SplitSeq(files, "\x00") {
+		if f != "" {
+			c.Files = append(c.Files, f)
+		}
+	}
+	return c, nil
 }
 
 // ReleaseBase is Base for the API checks, which must not pass by not
