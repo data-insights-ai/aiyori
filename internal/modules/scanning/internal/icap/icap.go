@@ -104,17 +104,40 @@ func (c *Client) Scan(ctx context.Context, raw string, f files.ScanFile) (files.
 	}
 	stop := context.AfterFunc(ctx, func() { _ = conn.SetDeadline(time.Now()) })
 	defer stop()
+	return exchange(conn, target, f)
+}
+
+// exchange sends the file while it reads the answer, as a scanner may
+// answer before it has the whole file (c-icap's SendPercentData), and
+// would otherwise wait for a reader that never comes until the timeout.
+// An answer before the whole file was sent counts only when it names an
+// infection: a 204 or the file handed back then would say nothing of the
+// rest. The answer stops the writer.
+func exchange(conn net.Conn, t target, f files.ScanFile) (files.Verdict, error) {
 	sum := sha256.New()
 	f.Body = io.TeeReader(f.Body, sum)
-	sent := send(conn, target, f)
-	echo := sentFile{size: f.Size, sum: sum.Sum(nil)}
-	v, err := read(bufio.NewReader(io.LimitReader(conn, maxAnswer+echoFactor*f.Size)), echo)
-	if err != nil && sent != nil {
-		// A scanner that answers before it took the whole file (a refusal)
-		// closes; its answer counts when it could be read.
-		return files.Verdict{}, fmt.Errorf("icap: send the file: %w", sent)
+	sending := make(chan error, 1)
+	go func() { sending <- send(conn, t, f) }()
+	a, err := read(bufio.NewReader(io.LimitReader(conn, maxAnswer+echoFactor*f.Size)))
+	var sent error
+	select {
+	case sent = <-sending:
+	default:
+		_ = conn.SetDeadline(time.Now()) // the writer stops on it
+		<-sending
+		sent = errors.New("the scanner answered before it had the whole file")
 	}
-	return v, err
+	switch {
+	case sent != nil && err == nil && a.verdict.Infected:
+		return a.verdict, nil
+	case sent != nil:
+		return files.Verdict{}, fmt.Errorf("icap: send the file: %w", sent)
+	case err != nil:
+		return files.Verdict{}, err
+	case a.echo != nil && (a.echo.size != f.Size || !bytes.Equal(a.echo.sum, sum.Sum(nil))):
+		return files.Verdict{}, errors.New("icap: the scanner changed the file without naming a threat")
+	}
+	return a.verdict, nil
 }
 
 // target is a parsed scanner address.
@@ -217,40 +240,48 @@ func safeHeader(v string) string {
 	return v
 }
 
-// sentFile is what was sent, to know a body handed back as the file.
-type sentFile struct {
+// fingerprint is a body's length and SHA-256, to know a body handed
+// back as the file that was sent.
+type fingerprint struct {
 	size int64
 	sum  []byte
 }
 
+// answer is the scanner's verdict and, for a 2xx it handed back, the
+// fingerprint of the body, which is clean only as the file sent.
+type answer struct {
+	verdict files.Verdict
+	echo    *fingerprint
+}
+
 // read reads the scanner's answer up to its verdict.
-func read(r *bufio.Reader, sent sentFile) (files.Verdict, error) {
+func read(r *bufio.Reader) (answer, error) {
 	tp := textproto.NewReader(r)
 	for {
 		line, err := tp.ReadLine()
 		if err != nil {
-			return files.Verdict{}, fmt.Errorf("icap: read the answer: %w", err)
+			return answer{}, fmt.Errorf("icap: read the answer: %w", err)
 		}
 		status, err := statusOf(line, "ICAP/1.0 ")
 		if err != nil {
-			return files.Verdict{}, err
+			return answer{}, err
 		}
 		header, err := tp.ReadMIMEHeader()
 		if err != nil {
-			return files.Verdict{}, fmt.Errorf("icap: read the answer's headers: %w", err)
+			return answer{}, fmt.Errorf("icap: read the answer's headers: %w", err)
 		}
 		switch status {
 		case 100:
 			continue // no preview was asked for; a scanner that says so anyway says more
 		case 204:
-			return files.Verdict{}, nil
+			return answer{}, nil
 		case 200:
 			if threat, found := infection(header); found {
-				return files.Verdict{Infected: true, Threat: threat}, nil
+				return answer{verdict: files.Verdict{Infected: true, Threat: threat}}, nil
 			}
-			return encapsulated(r, header.Get("Encapsulated"), sent)
+			return encapsulated(r, header.Get("Encapsulated"))
 		}
-		return files.Verdict{}, fmt.Errorf("icap: status %d", status)
+		return answer{}, fmt.Errorf("icap: status %d", status)
 	}
 }
 
@@ -290,41 +321,39 @@ func infection(h textproto.MIMEHeader) (string, bool) {
 
 // encapsulated judges the HTTP response a 200 carries: one that is no
 // 2xx is the page a scanner puts in a blocked file's place; a 2xx is clean
-// only with the file handed back unchanged (handedBack). An answer
-// without one is no verdict.
-func encapsulated(r *bufio.Reader, header string, sent sentFile) (files.Verdict, error) {
+// only with the file handed back unchanged, which exchange checks by the
+// fingerprint of the body that follows. An answer without one is no
+// verdict.
+func encapsulated(r *bufio.Reader, header string) (answer, error) {
 	start, end, bodyAt, err := responseHeaders(header)
 	if err != nil {
-		return files.Verdict{}, err
+		return answer{}, err
 	}
 	part := make([]byte, end)
 	if _, err := io.ReadFull(r, part); err != nil {
-		return files.Verdict{}, fmt.Errorf("icap: read the encapsulated response: %w", err)
+		return answer{}, fmt.Errorf("icap: read the encapsulated response: %w", err)
 	}
 	line, _, _ := strings.Cut(string(part[start:]), "\r\n")
 	fields := strings.Fields(line)
 	if len(fields) < 2 || !strings.HasPrefix(fields[0], "HTTP/") {
-		return files.Verdict{}, errors.New("icap: the encapsulated response has no status")
+		return answer{}, errors.New("icap: the encapsulated response has no status")
 	}
 	status, err := strconv.Atoi(fields[1])
 	if err != nil {
-		return files.Verdict{}, errors.New("icap: the encapsulated response has no status")
+		return answer{}, errors.New("icap: the encapsulated response has no status")
 	}
 	if status < 200 || status > 299 {
-		return files.Verdict{Infected: true}, nil
+		return answer{verdict: files.Verdict{Infected: true}}, nil
 	}
-	if !bodyAt || !handedBack(r, sent) {
-		return files.Verdict{}, errors.New("icap: the scanner changed the file without naming a threat")
+	if !bodyAt {
+		return answer{}, errors.New("icap: the scanner changed the file without naming a threat")
 	}
-	return files.Verdict{}, nil
-}
-
-// handedBack reads the chunked body that follows and reports whether it
-// is the file that was sent.
-func handedBack(r *bufio.Reader, sent sentFile) bool {
 	sum := sha256.New()
 	n, err := io.Copy(sum, httputil.NewChunkedReader(r))
-	return err == nil && n == sent.size && bytes.Equal(sum.Sum(nil), sent.sum)
+	if err != nil {
+		return answer{}, fmt.Errorf("icap: read the body handed back: %w", err)
+	}
+	return answer{echo: &fingerprint{size: n, sum: sum.Sum(nil)}}, nil
 }
 
 // responseHeaders is where the encapsulated response's headers start and

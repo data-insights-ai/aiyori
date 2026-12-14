@@ -248,3 +248,52 @@ func TestTheDefaultPorts(t *testing.T) {
 		}
 	}
 }
+
+// eager is a fake scanner that answers once it read the request's
+// headers, as c-icap does with SendPercentData, and reads no more of the
+// file until the test ends.
+func eager(t *testing.T, answer string) string {
+	t.Helper()
+	ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan struct{})
+	t.Cleanup(func() {
+		close(done)
+		_ = ln.Close()
+	})
+	go func() {
+		conn, err := ln.Accept()
+		if err != nil {
+			return
+		}
+		defer func() { _ = conn.Close() }()
+		tp := textproto.NewReader(bufio.NewReader(conn))
+		if _, err := tp.ReadLine(); err != nil {
+			return
+		}
+		if _, err := tp.ReadMIMEHeader(); err != nil {
+			return
+		}
+		_, _ = io.WriteString(conn, answer)
+		<-done
+	}()
+	return ln.Addr().String()
+}
+
+// A scanner that answers before it has the whole file neither stalls the
+// scan until the timeout nor passes the file: only a threat it names then
+// counts.
+func TestAnAnswerBeforeTheWholeFile(t *testing.T) {
+	big := strings.Repeat("a", 16<<20)
+	addr := eager(t, "ICAP/1.0 204 No Content\r\n\r\n")
+	if _, err := icap.New(plain, time.Minute).Scan(t.Context(), "icap://"+addr+"/avscan", file(big)); err == nil {
+		t.Error("a 204 before the whole file counted as clean")
+	}
+	addr = eager(t, "ICAP/1.0 200 OK\r\nEncapsulated: null-body=0\r\nX-Infection-Found: Type=0; Resolution=2; Threat=Eicar-Test-Signature;\r\n\r\n")
+	v, err := icap.New(plain, time.Minute).Scan(t.Context(), "icap://"+addr+"/avscan", file(big))
+	if err != nil || !v.Infected || v.Threat != "Eicar-Test-Signature" {
+		t.Errorf("a threat named early: %+v, %v", v, err)
+	}
+}
