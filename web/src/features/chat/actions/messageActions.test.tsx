@@ -148,16 +148,16 @@ test('the up arrow in an empty composer edits the newest own message', async () 
   await userEvent.type(composer, '{ArrowUp}');
   const edit = await screen.findByRole('textbox', { name: 'Edit message' });
   expect(edit).toHaveTextContent('Mine');
-  // The editor has the focus, the caret at the end, and the message is in view.
+  // The editor has the focus, the caret at the end. The feed brings the
+  // message into view through its virtualizer (feed/showEdited.test.tsx):
+  // the form scrolls nothing itself, which the virtualizer would undo.
   await waitFor(() => {
     expect(edit).toHaveFocus();
   });
   const caret = window.getSelection();
   expect(caret?.anchorNode?.textContent).toBe('Mine');
   expect(caret?.anchorOffset).toBe('Mine'.length);
-  expect(scrolled.mock.contexts.some((el) => (el as Element).classList.contains('msg-edit'))).toBe(
-    true,
-  );
+  expect(scrolled.mock.contexts.some((el) => (el as Element).closest('.msg-frame'))).toBe(false);
   scrolled.mockRestore();
 });
 

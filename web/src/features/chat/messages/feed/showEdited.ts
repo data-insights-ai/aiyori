@@ -1,21 +1,49 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { useEffect, useRef } from 'react';
+import { useKeyboardInset } from '@data-insights-ai/ui';
+import { useCallback, useEffect, useRef } from 'react';
 
-/** What the hook needs of the virtualizer. */
+/** What the hooks need of the virtualizer. */
 interface Scroller {
-  scrollToIndex: (index: number, options: { align: 'start' }) => void;
+  scrollToIndex: (index: number, options: { align: 'start' | 'auto' }) => void;
+}
+
+// Only the virtualizer scrolls to the message being edited, never the
+// frame directly. It measures a message a frame after it changes size (the
+// editor coming in, the keyboard shortening it); on iOS it holds that
+// correction until the touch that started the edit has ended, and it keeps
+// the feed's end where it was. A position written to the frame in between
+// is moved again by it: Save and Cancel ended under the keyboard. Its own
+// scroll lands on the message as measured.
+
+/** The feed's part in an edit: the scroll to its message, by the virtualizer
+ * alone, and the function its edit form asks with (EditInView). */
+export function useEdited(scroller: Scroller, key: string | undefined, index: number) {
+  useShowEdited(scroller, key, index, useKeyboardInset().open);
+  return useEditInView(scroller, index);
+}
+
+/**
+ * Brings the message being edited into view when its edit form asks
+ * (EditInView): a long one from its first line, else as little as it takes.
+ * The same function for the whole feed, so the form asks once.
+ */
+export function useEditInView(scroller: Scroller, index: number) {
+  const at = useRef(index);
+  useEffect(() => {
+    at.current = index;
+  }, [index]);
+  return useCallback(
+    (long: boolean) => {
+      if (at.current >= 0) scroller.scrollToIndex(at.current, { align: long ? 'start' : 'auto' });
+    },
+    [scroller],
+  );
 }
 
 /**
  * Shows the message being edited from its first line once the on-screen
  * keyboard comes in for it, once per edit, after the design system's own
- * scroll to the field a frame earlier. The keyboard shortens the editor
- * (styles.css), and the virtualizer measures the shorter message only a
- * frame later; on iOS it then holds that correction until the touch that
- * started the edit has ended, and keeps the feed's end where it was. A
- * position written to the frame in between would be moved again by it,
- * Save and Cancel under the keyboard, so the virtualizer scrolls itself:
- * its scroll lands on the message as measured.
+ * scroll to the field a frame earlier.
  */
 export function useShowEdited(
   scroller: Scroller,
