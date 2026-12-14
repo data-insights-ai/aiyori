@@ -16,7 +16,12 @@ export function bearerAfter(
     if (!newUrl) return false;
     return { refused: 'bearerToken: give the token again for the new URL, or empty to remove it' };
   }
-  const value = token.trim().replace(/^bearer\s+/i, '');
+  const value = token
+    .trim()
+    .replace(/^bearer(\s+|$)/i, '')
+    .trim();
+  if (token.length > 4112) return { refused: 'bearerToken: too long' };
+  if (value === '' && token !== '') return { refused: 'bearerToken: a token, or "" to remove it' };
   if (value === '') return false;
   if (!newUrl) return { refused: 'bearerToken: only with a URL' };
   if (value.length > 4096 || /[^\x21-\x7e]/.test(value))
