@@ -47,7 +47,7 @@ workflow run, and what a run fetched is deleted with the run's data.
 
 `internal/modules/workflows`, schema `workflows`, fragment
 `api/modules/workflows.yaml`, kill switch `workflows`. It imports the
-roots of `assistant`, `memory`, `integrations`, `connectors` and
+roots of `assistant`, `memory`, `documents`, `integrations`, `connectors` and
 `reminders` and none of them imports it; `templates` imports it. What
 those modules tell it comes as events they emit (`Emits`), never as a
 call back. Chat gets one new asking and wake kind, `workflow`.
@@ -68,13 +68,13 @@ read the same catalog.
 |---|---|---|
 | `schedule` | weekdays and times of day in an IANA time zone, a day of the month, or every N minutes. After downtime the missed times fire once, not each | the module's round, by the database's clock |
 | `message` | a person's message in a place: words, RE2 pattern, sender, with a file (an event rule's match today) | `message.posted` |
-| `quiet` | a place was quiet for `quietFor` after at least `minMessages` new messages of people, and at the latest `maxWait` after the first of them: a channel that is never quiet still fires then. The workflow's owner sets the three (defaults 10 minutes, 5 messages, 2 hours; ADR 0038's upkeep) | `message.posted` and the round |
+| `quiet` | a place was quiet for `quietMinutes` after at least `minMessages` new messages of people, and at the latest `maxWaitMinutes` after the first of them: a channel that is never quiet still fires then. The workflow's owner sets the three (defaults 10 minutes, 5 messages, 2 hours; ADR 0038's upkeep) | `message.posted` and the round |
 | `member` | a person joins a place, once per person | `member.added` |
 | `form` | an answer to a standing form or a press of a button the workflow posted | `interaction.answered` |
 | `command` | a person starts it: a slash command the workflow registers, the web app's button or `startWorkflowRun`, with a form for its inputs | `Provides.SlashCommands`, the API |
 | `webhook` | an incoming webhook of kind `workflow` | `integrations` emits `webhook.received`; it keeps the body |
 | `poll` | a poll in a place closed | `poll.closed` (ADR 0038) |
-| `record` | an entry or a document section was confirmed, changed, done, or is overdue by N minutes | `memory` emits `channel-entries.changed`, `channel-document.changed`; the round |
+| `record` | an entry of the record was written, changed, confirmed or done, or is overdue by N minutes; or a document of the place changed | `memory` emits `channel-entries.changed`, `documents` emits `document.changed` (ADR 0038); the round |
 
 **Steps**
 
@@ -84,7 +84,8 @@ read the same catalog.
 | `ask` | posts a form or buttons to named people or a group and waits: first answer or everyone's, with a reminder and a deadline | who answered, the action, the values, or `timedOut` |
 | `poll` | "ask the channel": a `post` with a poll that waits for `poll.closed` | options, counts, winner or tie |
 | `post` | posts a message in a place, a thread of the run, or to a person the trigger names; it may carry buttons, a form or a poll and goes on without waiting | the message |
-| `entry` | writes an entry, a change of one or of a document section (`memory`), or proposes it, by the autonomy that applies | the entry, or the proposal and, if the step waits, confirmed or rejected |
+| `entry` | writes an entry of the record or a change of one (`memory`), in effect or as a proposal by the autonomy that applies | the entry, or the proposal and, if the step waits, accepted or rejected |
+| `document` | creates a document in a place, or edits one: inserts, replaces or removes a block with `documents`' own operations (`applyDocumentOperations`), in effect or as a suggestion by the autonomy that applies | the document, its message and position |
 | `remind` | sets a reminder for a person the trigger or an entry names | |
 | `connector` | calls one tool of a connector with fixed arguments | the tool's result |
 | `call` | sends a signed request to an endpoint registered in `integrations` | status and JSON answer |
@@ -176,12 +177,14 @@ tell the people concerned, and whoever may post in the channel edits or
 undoes them, from the item itself.
 
 - **A setting per channel and per workflow**: `act` (act and notify,
-  the default) or `propose`. A channel's owners set the channel's, a
-  workflow's managers its own; `propose` on either wins. Under
-  `propose` an `entry` step writes a proposal that a person confirms
-  (ADR 0038); a message is posted either way, since it is how a
-  proposal reaches people. The same setting decides for the entries an
-  assistant proposes in that channel.
+  the default) or `propose`. The channel's is a setting of the
+  conversation in chat, which `memory`, `documents`, `assistant` and
+  `workflows` read (ADR 0038): its owners choose, admins set the
+  workspace's default. A workflow's own is set by its managers;
+  `propose` on either wins. Under `propose` an `entry` step writes a
+  proposal and a `document` step a suggestion, which a person accepts;
+  a message is posted either way, since it is how a proposal reaches
+  people.
 - **An approval is needed only for what cannot be undone or leaves
   Aiyori.** ADR 0031's guarded actions (a payment, a permanent
   deletion, sharing to the public or outside the organization,
@@ -329,7 +332,10 @@ Tag `workflow`: scopes `workflow:read`, `workflow:write`,
 `x-channels: true`: a key limited to channels writes and reads only
 workflows whose every place is one of its channels. `listWorkflowKinds`, `listWorkflows`,
 `createWorkflow`, `getWorkflow`, `updateWorkflow`, `deleteWorkflow`,
-`validateWorkflow` (the same body as create; stores nothing; returns
+`validateWorkflow` (the same body as create; stores nothing; a place,
+person or assistant may be an example value marked as one, which is
+checked for its type only, so a shipped template is tested without a
+workspace; returns
 every problem, the places, and who pays each assistant step),
 `listWorkflowVersions`, `resumeWorkflow`, `startWorkflowRun`,
 `listWorkflowRuns`, `getWorkflowRun`, `cancelWorkflowRun`,
@@ -375,11 +381,12 @@ Workflows**, the admins' overview.
 - A template's `workflow` part is this definition with placeholders,
   created through `createWorkflow` as the applier and checked by
   `validateWorkflow`; afterwards it is an ordinary workflow (ADR 0039).
-- The document's upkeep is a built-in workflow (`quiet`, then one
-  `assistant` step of the run kind `upkeep`): `memory` emits the
-  channel's switch, the workflows module keeps the workflow; owners see
-  it in the channel's list with the same switch, run history and cost
-  as their own workflows and cannot edit its steps (ADR 0038). A
+- The channel document's upkeep is a built-in workflow (`quiet`, then
+  one `assistant` step of the run kind `upkeep`). A channel's owners
+  switch it on in the channel's list of workflows by choosing its
+  assistant, set the trigger's three values there, and see the same
+  run history and cost as for their own workflows; its steps are not
+  editable (ADR 0038). A
   built-in definition ships in the binary and counts against no limit.
   There is no interim mechanism: upkeep ships with the `quiet` trigger.
 - A vote is a `poll` step, a named person's yes an `ask` step. Both are
@@ -389,16 +396,16 @@ Workflows**, the admins' overview.
 
 | Release | Holds |
 |---|---|
-| 0.5.0 | the engine: module, definition, versions, run history, policy and limits, autonomy; channel and workspace workflows in every place their owner reaches; triggers `schedule`, `message`, `member`, `command`; steps `assistant`, `post`, `ask`, `poll`, `wait`, `condition`, `entry`, `remind`; the list editor. With polls, the people-edited document and the standup, triage and onboarding templates |
-| 0.6.0 | triggers `quiet`, `webhook`, `form`, `poll`, `record`; steps `call`, `connector`, `repeat`, `parallel`, `start`; a person's workflows; upkeep; the incident and digest templates |
+| 0.5.0 | the engine: module, definition, versions, run history, policy and limits, autonomy; channel and workspace workflows in every place their owner reaches; triggers `schedule`, `message`, `member`, `command`; steps `assistant`, `post`, `ask`, `poll`, `wait`, `condition`, `entry`, `document`, `remind`; the list editor. With polls, documents and the standup, triage and onboarding templates |
+| 0.6.0 | triggers `quiet`, `webhook`, `form`, `poll`, `record`; steps `call`, `connector`, `repeat`, `parallel`, `start`; a person's workflows; upkeep; the incident template and the weekly digest (a `person` workflow: `schedule`, then `assistant` reading the chosen channels as the owner) |
 | 0.7.0 | event rules and recurring tasks become workflows; `propose_workflow` |
 
 ## Consequences
 
 - Chat gets the asking kind `workflow`, an access for a workflow's
-  account acting within its owner's rights, and a mark on messages
-  posted for a person. `memory` and `integrations` emit events modules
-  can hear; `integrations` gets a webhook kind and an endpoint kind for
+  account acting within its owner's rights, a mark on messages posted
+  for a person, and the conversation's autonomy setting. `memory`,
+  `documents` and `integrations` emit events modules can hear; `integrations` gets a webhook kind and an endpoint kind for
   workflows.
 - Entries and document changes a workflow writes count at once unless
   the channel or the workflow says `propose`. A wrong one is undone by
@@ -445,7 +452,7 @@ Workflows**, the admins' overview.
 - **Cron strings**: no time zone, and no form on a phone.
 - **Copying the trigger's text into the run**: a second copy beside
   retention, erasure and holds.
-- **A slot through which every module adds kinds**: only five modules
+- **A slot through which every module adds kinds**: only six modules
   have steps; imports in one direction are checked by the module graph.
 - **Tables or lists for business data**: a system of record by another
   name.
