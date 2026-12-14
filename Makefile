@@ -306,18 +306,24 @@ fuzz: ## Every fuzz target (parsers of outside input), FUZZTIME (20s) each: make
 # A free port of the system's choosing, so a spec runs beside another
 # worktree's; the installable app's build only for pwa.spec.ts.
 FREE_PORT = $(shell node -e "const s=require('net').createServer().listen(0,()=>{console.log(s.address().port);s.close()})")
-e2e: web-install ## One browser spec while you debug it: make e2e SPEC=e2e/chat.spec.ts [PROJECT=phone] [REPEAT=3]
+.PHONY: e2e-browsers
+# The browsers of the Playwright in the lockfile: an update of it needs
+# its own browser builds, which this fetches once and skips after.
+e2e-browsers: web-install ## Install the browsers the pinned Playwright drives (chromium for desktop and phone, webkit for iphone)
+	$(PNPM) exec playwright install chromium webkit
+
+e2e: e2e-browsers ## One browser spec while you debug it: make e2e SPEC=e2e/chat.spec.ts [PROJECT=phone] [REPEAT=3]
 	@test -n "$(SPEC)" || { echo "usage: make e2e SPEC=e2e/<name>.spec.ts [PROJECT=chromium|phone|iphone] [REPEAT=3]" >&2; exit 2; }
 	cd web && E2E_PORT=$(FREE_PORT) E2E_PWA_PORT=$(FREE_PORT) E2E_PWA=$(if $(findstring pwa,$(SPEC)),1,0) \
 		E2E_POLICY_PORT=$(FREE_PORT) E2E_POLICY=$(if $(findstring policy,$(SPEC)),1,0) \
 		corepack pnpm exec playwright test $(patsubst web/%,%,$(SPEC)) $(if $(PROJECT),--project $(PROJECT)) $(if $(REPEAT),--repeat-each $(REPEAT))
 
 .PHONY: test-e2e
-test-e2e: web-install ## Browser tests of the web app on its mocks (heavy: run batched)
+test-e2e: e2e-browsers ## Browser tests of the web app on its mocks (heavy: run batched)
 	$(PNPM) e2e
 
 .PHONY: web-sweep
-web-sweep: web-install ## Screenshots of every screen at four widths, light and dark, in German, on the mocks seeded large, into web/screenshots for looking at (no comparison)
+web-sweep: e2e-browsers ## Screenshots of every screen at four widths, light and dark, in German, on the mocks seeded large, into web/screenshots for looking at (no comparison)
 	$(PNPM) sweep
 
 .PHONY: test-services-up test-services-down
