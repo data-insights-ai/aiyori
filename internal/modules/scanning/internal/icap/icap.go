@@ -9,19 +9,24 @@
 // The verdict: 204 is clean. A 200 that names an infection
 // (X-Infection-Found, X-Virus-ID, X-Violations-Found) is infected, and so
 // is a 200 whose encapsulated response is no 2xx (the block page a gateway
-// puts in the file's place); a 200 that hands the response back unchanged
-// is clean. Any other status is no verdict.
+// puts in the file's place). As the request allows 204, a 200 with a 2xx
+// means the scanner changed something: it is clean only when the body it
+// hands back is the file, byte for byte; otherwise it is no verdict and the
+// file waits (fail closed). Any other status is no verdict.
 package icap
 
 import (
 	"bufio"
+	"bytes"
 	"context"
+	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
 	"fmt"
 	"io"
 	"net"
+	"net/http/httputil"
 	"net/textproto"
 	"net/url"
 	"strconv"
@@ -41,7 +46,10 @@ const (
 // The answer's bounds: what is read of the ICAP and the encapsulated
 // headers. The body that may follow is never read.
 const (
-	maxAnswer     = 64 << 10
+	maxAnswer = 64 << 10
+	// A body handed back may come in chunks of any size: their framing is
+	// allowed up to the file's size again.
+	echoFactor    = 2
 	maxHeaderPart = 32 << 10
 	chunk         = 64 << 10
 )
@@ -96,8 +104,11 @@ func (c *Client) Scan(ctx context.Context, raw string, f files.ScanFile) (files.
 	}
 	stop := context.AfterFunc(ctx, func() { _ = conn.SetDeadline(time.Now()) })
 	defer stop()
+	sum := sha256.New()
+	f.Body = io.TeeReader(f.Body, sum)
 	sent := send(conn, target, f)
-	v, err := read(bufio.NewReader(io.LimitReader(conn, maxAnswer)))
+	echo := sentFile{size: f.Size, sum: sum.Sum(nil)}
+	v, err := read(bufio.NewReader(io.LimitReader(conn, maxAnswer+echoFactor*f.Size)), echo)
 	if err != nil && sent != nil {
 		// A scanner that answers before it took the whole file (a refusal)
 		// closes; its answer counts when it could be read.
@@ -206,8 +217,14 @@ func safeHeader(v string) string {
 	return v
 }
 
+// sentFile is what was sent, to know a body handed back as the file.
+type sentFile struct {
+	size int64
+	sum  []byte
+}
+
 // read reads the scanner's answer up to its verdict.
-func read(r *bufio.Reader) (files.Verdict, error) {
+func read(r *bufio.Reader, sent sentFile) (files.Verdict, error) {
 	tp := textproto.NewReader(r)
 	for {
 		line, err := tp.ReadLine()
@@ -231,7 +248,7 @@ func read(r *bufio.Reader) (files.Verdict, error) {
 			if threat, found := infection(header); found {
 				return files.Verdict{Infected: true, Threat: threat}, nil
 			}
-			return encapsulated(r, header.Get("Encapsulated"))
+			return encapsulated(r, header.Get("Encapsulated"), sent)
 		}
 		return files.Verdict{}, fmt.Errorf("icap: status %d", status)
 	}
@@ -272,10 +289,11 @@ func infection(h textproto.MIMEHeader) (string, bool) {
 }
 
 // encapsulated judges the HTTP response a 200 carries: one that is no
-// 2xx is the page a scanner puts in a blocked file's place; a 2xx is the
-// file handed back unchanged. An answer without one is no verdict.
-func encapsulated(r *bufio.Reader, header string) (files.Verdict, error) {
-	start, end, err := responseHeaders(header)
+// 2xx is the page a scanner puts in a blocked file's place; a 2xx is clean
+// only with the file handed back unchanged (handedBack). An answer
+// without one is no verdict.
+func encapsulated(r *bufio.Reader, header string, sent sentFile) (files.Verdict, error) {
+	start, end, bodyAt, err := responseHeaders(header)
 	if err != nil {
 		return files.Verdict{}, err
 	}
@@ -292,25 +310,39 @@ func encapsulated(r *bufio.Reader, header string) (files.Verdict, error) {
 	if err != nil {
 		return files.Verdict{}, errors.New("icap: the encapsulated response has no status")
 	}
-	return files.Verdict{Infected: status < 200 || status > 299}, nil
+	if status < 200 || status > 299 {
+		return files.Verdict{Infected: true}, nil
+	}
+	if !bodyAt || !handedBack(r, sent) {
+		return files.Verdict{}, errors.New("icap: the scanner changed the file without naming a threat")
+	}
+	return files.Verdict{}, nil
+}
+
+// handedBack reads the chunked body that follows and reports whether it
+// is the file that was sent.
+func handedBack(r *bufio.Reader, sent sentFile) bool {
+	sum := sha256.New()
+	n, err := io.Copy(sum, httputil.NewChunkedReader(r))
+	return err == nil && n == sent.size && bytes.Equal(sum.Sum(nil), sent.sum)
 }
 
 // responseHeaders is where the encapsulated response's headers start and
 // end, by the Encapsulated header (res-hdr=0, res-body=123): the next
-// section after res-hdr ends them.
-func responseHeaders(header string) (start, end int, err error) {
+// section after res-hdr ends them. body says a res-body follows them.
+func responseHeaders(header string) (start, end int, body bool, err error) {
 	offsets := map[string]int{}
 	for part := range strings.SplitSeq(header, ",") {
 		name, value, ok := strings.Cut(strings.TrimSpace(part), "=")
 		n, err := strconv.Atoi(value)
 		if !ok || err != nil || n < 0 {
-			return 0, 0, errors.New("icap: the Encapsulated header is malformed")
+			return 0, 0, false, errors.New("icap: the Encapsulated header is malformed")
 		}
 		offsets[name] = n
 	}
 	start, ok := offsets["res-hdr"]
 	if !ok {
-		return 0, 0, errors.New("icap: a 200 without an encapsulated response")
+		return 0, 0, false, errors.New("icap: a 200 without an encapsulated response")
 	}
 	end = -1
 	for name, n := range offsets {
@@ -319,7 +351,8 @@ func responseHeaders(header string) (start, end int, err error) {
 		}
 	}
 	if end < 0 || end > maxHeaderPart {
-		return 0, 0, errors.New("icap: the encapsulated response has no end")
+		return 0, 0, false, errors.New("icap: the encapsulated response has no end")
 	}
-	return start, end, nil
+	at, body := offsets["res-body"]
+	return start, end, body && at == end, nil
 }

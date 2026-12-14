@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/bds421/rho-kit/observability/v2/promutil"
 	"github.com/bds421/rho-kit/resilience/v2/retry"
@@ -155,18 +156,33 @@ type scanTry struct {
 }
 
 // scan sends a claimed file to the scanner, unless the admin turned
-// scanning off meanwhile.
+// scanning off meanwhile. The whole try, the read from storage included,
+// ends with the policy's timeout, well inside the lease: a read that
+// stalls is closed then, which ends a blocked Read as well.
 func (s *Service) scan(ctx context.Context, att chat.Attachment) scanTry {
 	policy, err := s.scanPolicy(ctx)
 	if err != nil || !policy.On {
 		return scanTry{policy: policy, err: err}
 	}
+	timeout := policy.Timeout
+	if timeout <= 0 || timeout > scanLease-time.Minute {
+		timeout = scanLease - time.Minute
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
 	body, _, err := s.k.Blobs().Get(ctx, att.BlobKey())
 	if err != nil {
 		return scanTry{policy: policy, err: fmt.Errorf("read the file: %w", err)}
 	}
-	defer func() { _ = body.Close() }() // only read
+	var once sync.Once
+	closeBody := func() { once.Do(func() { _ = body.Close() }) } // only read
+	defer closeBody()
+	stop := context.AfterFunc(ctx, closeBody)
+	defer stop()
 	v, err := s.scanner.Scan(ctx, ScanFile{ID: att.ID, Name: att.Name, ContentType: att.ContentType, Size: att.Size, Body: body})
+	if err == nil && ctx.Err() != nil {
+		err = fmt.Errorf("the try took over %s: %w", timeout, ctx.Err())
+	}
 	return scanTry{policy: policy, verdict: v, err: err}
 }
 
@@ -194,7 +210,7 @@ func (s *Service) outcome(att chat.Attachment, t scanTry, lease time.Time) (Scan
 
 // finishScan stores a try's outcome while the lease holds. A file found
 // clean gets its thumbnail first, so the readers its event sends to
-// refetch see it. A file that changed state is told to who may see it;
+// refetch see it; Thumbnail serves it only once the file is ready. A file that changed state is told to who may see it;
 // a blocked one also to its uploader as a notification, and it and a
 // release go to the audit log.
 func (s *Service) finishScan(ctx context.Context, att chat.Attachment, t scanTry, lease time.Time) error {
@@ -286,7 +302,9 @@ func Threat(raw string) string {
 		if len(out) == chat.MaxThreat {
 			break
 		}
-		if r >= 0x20 && r != 0x7f && (r < 0x80 || r >= 0xa0) && r != ' ' && r != ' ' {
+		// Format characters (bidi overrides, zero-width) are printable but
+		// would reorder or hide what people read.
+		if unicode.IsPrint(r) && !unicode.Is(unicode.Cf, r) {
 			out = append(out, r)
 		}
 	}
