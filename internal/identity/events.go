@@ -94,7 +94,7 @@ const NoticeCreated EventType = "account_notice.created"
 
 // InviteMailQueued: a mailed invitation's link is to be sent, for the
 // modules alone (ServerTopic): the delivery module's worker sends the
-// invitations' mails (invitations.SendMails), with retries.
+// invitations' mails that are due (invitations.SendMails).
 const InviteMailQueued EventType = "invite_mail.queued"
 
 // InvitesChanged: an invitation was issued or accepted, or its mail was

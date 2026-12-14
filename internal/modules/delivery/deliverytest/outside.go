@@ -44,6 +44,10 @@ type Outside struct {
 	Workspace delivery.Brand
 	// MailFails makes every mail fail, as an SMTP server that refuses.
 	MailFails bool
+	// Mailing, when set, runs as a mail goes, before it is kept, with the
+	// fake unlocked: a test looks at the store from there, or fails the
+	// mail with its error.
+	Mailing func(delivery.Mail) error
 	// Allowance is how often each key may act (Allow); 0 is unlimited.
 	Allowance int
 	allowed   map[string]int
@@ -187,6 +191,14 @@ func (o *Outside) Brand(context.Context) (delivery.Brand, error) {
 type mailer struct{ o *Outside }
 
 func (m mailer) Send(_ context.Context, mail delivery.Mail) error {
+	m.o.mu.Lock()
+	mailing := m.o.Mailing
+	m.o.mu.Unlock()
+	if mailing != nil {
+		if err := mailing(mail); err != nil {
+			return err
+		}
+	}
 	m.o.mu.Lock()
 	defer m.o.mu.Unlock()
 	if m.o.MailFails {

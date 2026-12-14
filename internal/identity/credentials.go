@@ -198,6 +198,9 @@ type Invite struct {
 	// whose mail went in its request. MailAttempts counts the failed sends.
 	MailState    MailState
 	MailAttempts int
+	// MailNextAt is when the mail is due: the next attempt after a failed
+	// send, or the end of the lease of one under way; nil is now.
+	MailNextAt *time.Time
 }
 
 // MailState is where an invitation's mail stands.

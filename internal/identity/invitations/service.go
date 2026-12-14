@@ -36,12 +36,24 @@ type Store interface {
 	// GuestChannels are the channels of the guest invitation the account
 	// accepted last; identity.ErrNotFound when it accepted none.
 	GuestChannels(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error)
-	// ClaimInviteMails lists the pending invitations whose mail is
-	// sending, oldest first, locked until the transaction ends; those
-	// another transaction holds are left out.
-	ClaimInviteMails(ctx context.Context) ([]identity.Invite, error)
-	// SetInviteMail stores where the invitation's mail stands and the hash
-	// of the token it carries.
+	// LeaseInviteMail leases the oldest invitation whose mail is due at now
+	// until until, with the hash of the token its mail will carry;
+	// identity.ErrNotFound when none is due. Its own statement: no
+	// transaction stays open while the mail goes.
+	LeaseInviteMail(ctx context.Context, now, until time.Time, tokenHash []byte) (identity.Invite, error)
+	// SettleInviteMail stores a leased send's outcome while the invitation
+	// still carries tokenHash; false when a resend or a newer invitation
+	// voided it.
+	SettleInviteMail(ctx context.Context, id uuid.UUID, tokenHash []byte, state identity.MailState, attempts int, next *time.Time) (bool, error)
+	// ExpireInviteMails fails the mails still to go of the invitations
+	// expired at now; FailInviteMails every mail still to go. Both return
+	// the invitations.
+	ExpireInviteMails(ctx context.Context, now time.Time) ([]uuid.UUID, error)
+	FailInviteMails(ctx context.Context) ([]uuid.UUID, error)
+	// LockInvite reads the invitation locked until the transaction ends.
+	LockInvite(ctx context.Context, id uuid.UUID) (identity.Invite, error)
+	// SetInviteMail queues the mail again: state and attempts, due now,
+	// with the hash of a token nobody holds.
 	SetInviteMail(ctx context.Context, id uuid.UUID, state identity.MailState, attempts int, tokenHash []byte) error
 	// PendingInvites lists at most limit invitations that can still be
 	// accepted at now, newest first.

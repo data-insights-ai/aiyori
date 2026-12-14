@@ -33,7 +33,7 @@ func toInvite(i gen.IdentityInvite) identity.Invite {
 		ID: i.ID, Email: i.Email, Role: identity.Role(i.Role), TokenHash: i.TokenHash, CreatedBy: i.CreatedBy,
 		CreatedAt: i.CreatedAt, ExpiresAt: i.ExpiresAt, AcceptedAt: i.AcceptedAt, RevokedAt: i.RevokedAt, AdminOnly: i.AdminOnly,
 		ChannelIDs: i.ChannelIds, GuestUntil: i.GuestUntil, Mailed: i.Mailed,
-		MailState: identity.MailState(maybe.Value(i.MailState)), MailAttempts: int(i.MailAttempts),
+		MailState: identity.MailState(maybe.Value(i.MailState)), MailAttempts: int(i.MailAttempts), MailNextAt: i.MailNextAt,
 	}
 }
 

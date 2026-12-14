@@ -12,6 +12,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"log/slog"
 	"net/url"
 	"time"
 
@@ -181,6 +182,7 @@ func build(core module.Core, s Settings, store delivery.Store) (module.Provides,
 	}
 	if ports.Mail != nil && core.Background != nil {
 		core.Background("digest-sender", func(ctx context.Context) error { return digests.RunDigests(ctx, core.Logger, s.DigestEvery) })
+		sendInviteMails(core)
 	}
 	return p, nil
 }
@@ -213,7 +215,7 @@ func hearMail(core module.Core, service *delivery.Service, p *module.Provides) {
 	p.Hears[module.CoreEvent(identity.NoticeCreated)] = hearNotices(mail)
 	if invites := core.IdentityParts.Invitations; invites != nil {
 		p.Hears[module.CoreEvent(identity.InviteMailQueued)] = func(ctx context.Context, _ []byte) error {
-			return invites.SendMails(ctx, accountmail.MaxAttempts)
+			return invites.SendMails(ctx)
 		}
 	}
 }
@@ -235,4 +237,21 @@ func jobsOf(queue *jobs.Queue, ports delivery.Ports, pushes *push.Service, diges
 			}
 		},
 	}}
+}
+
+// sendInviteMails sends, every minute in the api, the invitations' mails
+// due again after a failed attempt; a new one goes at once when the module
+// hears it. Each replica may: an invitation is leased.
+func sendInviteMails(core module.Core) {
+	invites := core.IdentityParts.Invitations
+	if invites == nil {
+		return
+	}
+	core.Background("invite-mails", func(ctx context.Context) error {
+		return module.Every(ctx, time.Minute, func(ctx context.Context) {
+			if err := invites.SendMails(ctx); err != nil {
+				core.Logger.WarnContext(ctx, "invitation mails", slog.Any("error", err))
+			}
+		})
+	})
 }

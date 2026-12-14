@@ -91,6 +91,7 @@ type IdentityInvite struct {
 	Mailed       bool
 	MailState    *string
 	MailAttempts int32
+	MailNextAt   *time.Time
 }
 
 type IdentityManagedAccount struct {

@@ -12,10 +12,34 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/maybe"
 )
 
-// ClaimInviteMails implements invitations.Store.
-func (s *Store) ClaimInviteMails(ctx context.Context) ([]identity.Invite, error) {
-	rows, err := s.q(ctx).ClaimInviteMails(ctx)
-	return invites(rows), err
+// LeaseInviteMail implements invitations.Store.
+func (s *Store) LeaseInviteMail(ctx context.Context, now, until time.Time, tokenHash []byte) (identity.Invite, error) {
+	i, err := s.q(ctx).LeaseInviteMail(ctx, gen.LeaseInviteMailParams{ExpiresAt: now, MailNextAt: &until, TokenHash: tokenHash})
+	return toInvite(i), notFound(err)
+}
+
+// SettleInviteMail implements invitations.Store.
+func (s *Store) SettleInviteMail(ctx context.Context, id uuid.UUID, tokenHash []byte, state identity.MailState, attempts int, next *time.Time) (bool, error) {
+	n, err := s.q(ctx).SettleInviteMail(ctx, gen.SettleInviteMailParams{
+		ID: id, TokenHash: tokenHash, MailState: maybe.Of(string(state)), MailAttempts: int32(min(attempts, 1<<30)), MailNextAt: next, //nolint:gosec // bounded
+	})
+	return n == 1, err
+}
+
+// ExpireInviteMails implements invitations.Store.
+func (s *Store) ExpireInviteMails(ctx context.Context, now time.Time) ([]uuid.UUID, error) {
+	return s.q(ctx).ExpireInviteMails(ctx, now)
+}
+
+// FailInviteMails implements invitations.Store.
+func (s *Store) FailInviteMails(ctx context.Context) ([]uuid.UUID, error) {
+	return s.q(ctx).FailInviteMails(ctx)
+}
+
+// LockInvite implements invitations.Store.
+func (s *Store) LockInvite(ctx context.Context, id uuid.UUID) (identity.Invite, error) {
+	i, err := s.q(ctx).LockInvite(ctx, id)
+	return toInvite(i), notFound(err)
 }
 
 // SetInviteMail implements invitations.Store.

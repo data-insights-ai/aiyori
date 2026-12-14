@@ -11,11 +11,13 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/api"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/identity/identitytest"
+	"github.com/data-insights-ai/aiyori/internal/identity/invitations"
 )
 
 func TestBulkInvitationsAnswerPerRow(t *testing.T) {
@@ -53,7 +55,7 @@ func TestAnAdminCannotObtainARecoveryLink(t *testing.T) {
 	mail := identitytest.NewMailbox()
 	service.SetAccountMail(mail)
 	mail.SendWith(func(ctx context.Context) error {
-		return admin.invitations.SendMails(ctx, identitytest.InviteMailAttempts)
+		return admin.invitations.SendMails(ctx)
 	})
 	signUp(t, admin, service)
 	bob := &client{t: t, handler: admin.handler, invitations: admin.invitations}
@@ -79,11 +81,12 @@ func TestAnAdminCannotObtainARecoveryLink(t *testing.T) {
 // A refused recovery says why, so the admin knows whether to try again, to
 // enable the account first or to ask the operator.
 func TestARefusedRecoverySaysWhy(t *testing.T) {
-	admin, service := newClient(t)
+	now := time.Now()
+	admin, service := newClient(t, identity.WithClock(func() time.Time { return now }))
 	mail := identitytest.NewMailbox()
 	service.SetAccountMail(mail)
 	mail.SendWith(func(ctx context.Context) error {
-		return admin.invitations.SendMails(ctx, identitytest.InviteMailAttempts)
+		return admin.invitations.SendMails(ctx)
 	})
 	signUp(t, admin, service)
 	bob := &client{t: t, handler: admin.handler, invitations: admin.invitations}
@@ -116,6 +119,7 @@ func TestARefusedRecoverySaysWhy(t *testing.T) {
 	}
 	for range identitytest.InviteMailAttempts {
 		_ = mail.Deliver()
+		now = now.Add(invitations.MailPolicy.MaxDelay) // past the backoff
 	}
 	list := decode[api.InviteList](t, admin.do(http.MethodGet, "/invites", nil))
 	if len(list.Items) != 1 || list.Items[0].MailState == nil || *list.Items[0].MailState != api.InviteMailStateFailed || list.Items[0].Link != nil {
