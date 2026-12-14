@@ -18,9 +18,12 @@ const pwa = process.env.E2E_PWA !== '0';
 const policy = process.env.E2E_POLICY !== '0';
 
 /** Builds the app in mode (mock: on its mocks) into dist-e2e/<name> and
- * serves it on port at; each build empties only its own folder. */
+ * serves it on port at; each build empties only its own folder. The pwa
+ * and policy previews run side by side on purpose, each on its own folder
+ * and port, so they pass --bypass-lock: Vite refuses a second preview of a
+ * project otherwise. */
 const built = (name: string, mode: string, at: string) => ({
-  command: `./node_modules/.bin/vite build --mode ${mode} --outDir dist-e2e/${name} --emptyOutDir --logLevel warn && ./node_modules/.bin/vite preview --outDir dist-e2e/${name} --port ${at} --strictPort`,
+  command: `./node_modules/.bin/vite build --mode ${mode} --outDir dist-e2e/${name} --emptyOutDir --logLevel warn && ./node_modules/.bin/vite preview --outDir dist-e2e/${name} --port ${at} --strictPort --bypass-lock`,
   url: `http://localhost:${at}`,
   reuseExistingServer: false,
   timeout: 180_000,
