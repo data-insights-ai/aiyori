@@ -18,7 +18,7 @@ export function bearerAfter(
   }
   const value = token
     .trim()
-    .replace(/^bearer(\s+|$)/i, '')
+    .replace(/^bearer([ \t]+|$)/i, '')
     .trim();
   if (token.length > 4112) return { refused: 'bearerToken: too long' };
   if (value === '' && token !== '') return { refused: 'bearerToken: a token, or "" to remove it' };
