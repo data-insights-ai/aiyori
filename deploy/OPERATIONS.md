@@ -913,6 +913,32 @@ The api sends web push and a daily email digest over `egress`
   fallback key above (without echo, `install -m 644`), then recreate the
   api. `secrets.sh` creates the file empty and never overwrites it.
 
+**The port.** Many hosters block outgoing ports 25 and 465 (Hetzner
+does for new servers, as do most clouds). Use 587 with
+`SMTP_TLS=starttls`, or the provider's alternative port for implicit
+TLS: Resend, for example, also listens on 2465 (implicit) and 2587
+(STARTTLS). Check from the server before you set it:
+`nc -vz smtp.example.com 587`. A blocked port fails each attempt after
+`SMTP_DIAL_TIMEOUT` (5 s); no request waits for it.
+
+**What is sent and how.** Every mail goes as plain text and HTML in the
+workspace's look: its name and logo (the logo inline, no remote image,
+no tracking), the design system's colours, light and dark. Mail goes in
+the background, never inside a request: an invitation's or a recovery's
+link and a digest's confirmation from a job that tries 5 times over
+about a quarter of an hour, the account notices likewise, the digests
+on their round. An invitation whose mail finally failed shows "Mail not
+delivered" under People → Pending invitations, where an admin sends it
+again; the audit log has `account_mail.failed` for it.
+
+**The sender.** Mail comes from `SMTP_FROM`'s address. Without a name
+in it (`noreply@example.com`), the workspace's name is the sender's
+name ("Data Insights <noreply@example.com>"), and an admin's rename
+shows in the next mail. With one (`Aiyori <noreply@example.com>`), the
+operator's name wins: for a provider that checks the sender's name, or
+a host that wants one name for all its workspaces. Subjects name the
+workspace either way.
+
 A test host with `SMTP_HOST` sets `MAIL_RECIPIENT_ALLOWLIST` in `.env` to
 its operators' own addresses, such as `ops@example.com`
 (comma-separated). The api then refuses mail to any other address. No
@@ -1460,6 +1486,20 @@ quoted text, addresses, identifiers and queries before it logs, and logs
 no one's name. A page of an older release than the server's is the usual
 cause (the update dialog); otherwise it is a bug of the web app. Many
 `refused` and few lines: one failure on every page; the lines name it.
+
+#### Mail failing
+
+`MailFailing` (`ticket`): for 30 minutes sends to the SMTP server failed
+and none went (`aiyori_mail_sends_total`, results `sent` and `failed`),
+for 15 minutes. Invitations, recoveries, notices and digests do not
+arrive; Alertmanager's own mail, through the same server, may not
+either, so look at the alerts after a change of the mail settings. Find
+the cause with `$COMPOSE logs --since 1h api | grep -i mail`:
+`dial tcp …: i/o timeout` is a blocked port (see "Web push and the
+email digest": use 587 or the provider's other port), `auth` a wrong
+`SMTP_USERNAME` or password, `x509` a certificate the server presents
+for another name. Fix `.env`, recreate the api, then send the failed
+invitations again under People → Pending invitations.
 
 ### Traces
 

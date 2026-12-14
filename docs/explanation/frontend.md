@@ -219,6 +219,7 @@ exact keys of each event and fails for an event from
 | the workspace's statistics | `statistics.changed`, `account.created` |
 | the audit log | `audit.recorded` |
 | API keys; connected tools and their requests to read for the person | `api_keys.changed`, `owner_access.changed` |
+| the pending invitations and their mail | `invites.changed` |
 | sign-on providers and provisioning | `sign_on.changed` |
 | the internal hosts | `hosts.changed` |
 | the kill switches | `switches.changed` |

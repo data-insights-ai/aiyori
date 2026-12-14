@@ -31,6 +31,6 @@ func newHarness(t *testing.T, opts ...identity.Option) *harness {
 // accounts a test signs up and their passkeys' notices.
 func changes(h *harness) []identity.Event {
 	return slices.DeleteFunc(h.Store.Events(), func(e identity.Event) bool {
-		return e.Type == identity.AccountCreated || e.Type == identity.NoticeCreated
+		return e.Type == identity.AccountCreated || e.Type == identity.NoticeCreated || e.Type == identity.InvitesChanged
 	})
 }

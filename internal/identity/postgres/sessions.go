@@ -33,6 +33,7 @@ func toInvite(i gen.IdentityInvite) identity.Invite {
 		ID: i.ID, Email: i.Email, Role: identity.Role(i.Role), TokenHash: i.TokenHash, CreatedBy: i.CreatedBy,
 		CreatedAt: i.CreatedAt, ExpiresAt: i.ExpiresAt, AcceptedAt: i.AcceptedAt, RevokedAt: i.RevokedAt, AdminOnly: i.AdminOnly,
 		ChannelIDs: i.ChannelIds, GuestUntil: i.GuestUntil, Mailed: i.Mailed,
+		MailState: identity.MailState(maybe.Value(i.MailState)), MailAttempts: int(i.MailAttempts),
 	}
 }
 
@@ -51,6 +52,7 @@ func (s *Store) InsertInvite(ctx context.Context, i identity.Invite) error {
 		ID: i.ID, Email: i.Email, Role: string(i.Role), TokenHash: i.TokenHash, CreatedBy: i.CreatedBy,
 		CreatedAt: i.CreatedAt, ExpiresAt: i.ExpiresAt, AdminOnly: i.AdminOnly,
 		ChannelIds: append([]uuid.UUID{}, i.ChannelIDs...), GuestUntil: i.GuestUntil, Mailed: i.Mailed,
+		MailState: maybe.Of(string(i.MailState)),
 	})
 	if pg, ok := errors.AsType[*pgconn.PgError](err); ok && pg.Code == "23505" && pg.ConstraintName == "invites_pending" {
 		return identity.ErrPendingInvite

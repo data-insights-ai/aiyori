@@ -12,7 +12,9 @@ import (
 type CoreOperations interface {
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
 	ReportClientError(ctx context.Context, request ReportClientErrorRequestObject) (ReportClientErrorResponseObject, error)
+	ListInvites(ctx context.Context, request ListInvitesRequestObject) (ListInvitesResponseObject, error)
 	CreateInvites(ctx context.Context, request CreateInvitesRequestObject) (CreateInvitesResponseObject, error)
+	ResendInviteMail(ctx context.Context, request ResendInviteMailRequestObject) (ResendInviteMailResponseObject, error)
 	GetInviteOptions(ctx context.Context, request GetInviteOptionsRequestObject) (GetInviteOptionsResponseObject, error)
 	BeginRegistration(ctx context.Context, request BeginRegistrationRequestObject) (BeginRegistrationResponseObject, error)
 	FinishRegistration(ctx context.Context, request FinishRegistrationRequestObject) (FinishRegistrationResponseObject, error)

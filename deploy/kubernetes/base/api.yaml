@@ -102,6 +102,7 @@ spec:
             - { name: SMTP_TLS, valueFrom: { configMapKeyRef: { name: settings, key: SMTP_TLS } } }
             - { name: SMTP_USERNAME, valueFrom: { configMapKeyRef: { name: settings, key: SMTP_USERNAME } } }
             - { name: SMTP_FROM, valueFrom: { configMapKeyRef: { name: settings, key: SMTP_FROM } } }
+            - { name: SMTP_DIAL_TIMEOUT, valueFrom: { configMapKeyRef: { name: settings, key: SMTP_DIAL_TIMEOUT, optional: true } } }
             - { name: SMTP_PASSWORD_FILE, value: /run/secrets/smtp_password }
             - { name: MAIL_RECIPIENT_ALLOWLIST, valueFrom: { configMapKeyRef: { name: settings, key: MAIL_RECIPIENT_ALLOWLIST } } }
             - { name: INTERNAL_HOST, value: 0.0.0.0 }

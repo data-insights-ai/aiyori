@@ -45,10 +45,9 @@ const testPushLimiter = "test-pushes"
 // guard like the integrations' (docs/adr/0013-egress.md): a push service
 // is a public https host, reached by the egress package's web push client
 // with its limits (module.Core.Egress), the SMTP server a public
-// address. A mail has smtpTimeout.
+// address. A mail has smtpTimeout, its connection SMTP_DIAL_TIMEOUT.
 const (
-	smtpTimeout = 30 * time.Second
-	smtpDial    = 10 * time.Second
+	smtpTimeout = smtp.DefaultTimeout
 	defaultSMTP = 465
 	digestRound = time.Minute
 )
@@ -96,11 +95,12 @@ func ReadSettings(env *module.Env) Settings {
 		DigestEvery: env.Duration("DELIVERY_DIGEST_INTERVAL", digestRound),
 	}
 	if host := config.Get("SMTP_HOST", ""); host != "" {
+		dial := env.Duration("SMTP_DIAL_TIMEOUT", smtp.DefaultDialTimeout)
 		mailer, err := smtp.New(smtp.Config{
 			Host: host, Port: env.PositiveInt("SMTP_PORT", defaultSMTP), Mode: smtp.Mode(config.Get("SMTP_TLS", string(smtp.Implicit))),
 			Username: config.Get("SMTP_USERNAME", ""), Password: config.MustGetSecret("SMTP_PASSWORD", ""),
-			From: config.Get("SMTP_FROM", ""), Timeout: smtpTimeout, Allowlist: env.List("MAIL_RECIPIENT_ALLOWLIST"),
-		}, nil, netutil.EgressDialer(netutil.WithEgressDialTimeout(smtpDial)))
+			From: config.Get("SMTP_FROM", ""), Timeout: smtpTimeout, DialTimeout: dial, Allowlist: env.List("MAIL_RECIPIENT_ALLOWLIST"),
+		}, nil, netutil.EgressDialer(netutil.WithEgressDialTimeout(dial)))
 		if err != nil {
 			env.Fail(err)
 		} else {
@@ -134,7 +134,9 @@ func build(core module.Core, s Settings, store delivery.Store) (module.Provides,
 	}
 	ports := delivery.Ports{
 		Store: store, Notify: core.Notifications(), Messages: core.ChatParts.Messages, Presence: core.ChatParts.Presence,
-		Directory: directory.Directory{People: core.IdentityParts.People, Chats: chatsOf(core)}, PublicURL: public,
+		Directory: directory.Directory{
+			People: core.IdentityParts.People, Chats: chatsOf(core), Workspace: core.Identity, Logos: core.IdentityParts.Pictures,
+		}, PublicURL: public,
 		Logger: core.Logger,
 	}
 	limiter, err := core.LimiterOf(testPushLimiter)
@@ -156,7 +158,7 @@ func build(core module.Core, s Settings, store delivery.Store) (module.Provides,
 		ports.Push, ports.Later = pusher.Through(core.Egress.WebPush()), queue
 	}
 	if s.Mailer != nil { // a nil *smtp.Mailer would be a mailer that is set
-		ports.Mail = s.Mailer
+		ports.Mail, ports.Confirmations = s.Mailer, queue
 	}
 	service := delivery.NewService(ports)
 	pushes, digests := push.NewService(service), digest.NewService(service)
@@ -172,15 +174,10 @@ func build(core module.Core, s Settings, store delivery.Store) (module.Provides,
 		for event, hear := range pushes.Hears() {
 			p.Hears[module.CoreEvent(event)] = hear
 		}
-		p.Jobs = []module.Jobs{{
-			Queue: jobs.QueueName, MaxWorkers: 2, Use: queue.Use,
-			Register: func(r *periodic.Registry) { jobs.AddWorker(r, pushes.Delayed) },
-		}}
 	}
+	p.Jobs = jobsOf(queue, ports, pushes, digests)
 	if ports.Mail != nil {
-		mail := accountmail.NewService(service, core.IdentityParts.Notices)
-		p.Ports.AccountMail = mail
-		p.Hears[module.CoreEvent(identity.NoticeCreated)] = hearNotices(mail)
+		hearMail(core, service, &p)
 	}
 	if ports.Mail != nil && core.Background != nil {
 		core.Background("digest-sender", func(ctx context.Context) error { return digests.RunDigests(ctx, core.Logger, s.DigestEvery) })
@@ -205,4 +202,37 @@ func MailFirstAdmin(ctx context.Context, public *url.URL, to, link string, until
 		return errNoMail
 	}
 	return accountmail.FirstAdmin(ctx, s.Mailer, public.Host, to, link, until)
+}
+
+// hearMail makes the module identity's AccountMail and has it hear the
+// notices and the invitations' links, which go from here with River's
+// retries, so no request waits for the SMTP server.
+func hearMail(core module.Core, service *delivery.Service, p *module.Provides) {
+	mail := accountmail.NewService(service, core.IdentityParts.Notices)
+	p.Ports.AccountMail = mail
+	p.Hears[module.CoreEvent(identity.NoticeCreated)] = hearNotices(mail)
+	if invites := core.IdentityParts.Invitations; invites != nil {
+		p.Hears[module.CoreEvent(identity.InviteMailQueued)] = func(ctx context.Context, _ []byte) error {
+			return invites.SendMails(ctx, accountmail.MaxAttempts)
+		}
+	}
+}
+
+// jobsOf are the module's River jobs: delayed pushes with push, digest
+// confirmations with mail; none without either.
+func jobsOf(queue *jobs.Queue, ports delivery.Ports, pushes *push.Service, digests *digest.Service) []module.Jobs {
+	if ports.Push == nil && ports.Mail == nil {
+		return nil
+	}
+	return []module.Jobs{{
+		Queue: jobs.QueueName, MaxWorkers: 2, Use: queue.Use,
+		Register: func(r *periodic.Registry) {
+			if ports.Push != nil {
+				jobs.AddWorker(r, pushes.Delayed)
+			}
+			if ports.Mail != nil {
+				jobs.AddConfirmWorker(r, digests.SendConfirmation)
+			}
+		},
+	}}
 }

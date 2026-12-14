@@ -14,6 +14,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/modules/delivery"
+	"github.com/data-insights-ai/aiyori/internal/modules/delivery/internal/letter"
 
 	"github.com/bds421/rho-kit/security/v2/apikey"
 
@@ -32,10 +33,11 @@ const (
 
 // SetDigest sets the caller's digest: the daily mail at an hour of their
 // time zone (-1 for none) and the mail of the mentions and direct
-// messages they left unread for missed (15 or 60 minutes; 0 for none). While the address of their account is not the one
-// they confirmed, a confirmation link goes to it after the change
-// commits, so no transaction waits for the SMTP server; should the mail
-// fail, the link may go again at once.
+// messages they left unread for missed (15 or 60 minutes; 0 for none).
+// While the address of their account is not the one they confirmed, a
+// confirmation link is queued after the change commits and a job mails
+// it (SendConfirmation), so no request waits for the SMTP server; should
+// the queue refuse it, the link may be asked for again at once.
 func (s *Service) SetDigest(ctx context.Context, hour int, missed time.Duration) error {
 	if err := checkDigest(hour, missed); err != nil {
 		return err
@@ -44,7 +46,7 @@ func (s *Service) SetDigest(ctx context.Context, hour int, missed time.Duration)
 	if err != nil {
 		return err
 	}
-	if s.Mail == nil {
+	if s.Mail == nil || s.Confirmations == nil {
 		return fmt.Errorf("%w: digest: this server sends no mail", delivery.ErrConflict)
 	}
 	c, err := s.Directory.Contact(ctx, me)
@@ -54,18 +56,18 @@ func (s *Service) SetDigest(ctx context.Context, hour int, missed time.Duration)
 	if c.Email == "" {
 		return fmt.Errorf("%w: digest: the account has no address", delivery.ErrConflict)
 	}
-	var link *confirmation
+	queued := false
 	err = s.Change(ctx, func(d *delivery.Choice) error {
 		d.DigestHour, d.MissedEvery = hour, missed
-		link = s.newConfirmation(d, c)
+		queued = s.queueConfirmation(d, c)
 		return nil
 	})
-	if err != nil || link == nil {
+	if err != nil || !queued {
 		return err
 	}
-	if err := s.Mail.Send(ctx, link.mail); err != nil {
+	if err := s.Confirmations.Queue(ctx, me); err != nil {
 		undo := s.Change(ctx, func(d *delivery.Choice) error {
-			if subtle.ConstantTimeCompare(d.TokenHash, link.hash) == 1 {
+			if d.TokenHash == nil {
 				d.TokenSentAt = time.Time{}
 			}
 			return nil
@@ -75,30 +77,69 @@ func (s *Service) SetDigest(ctx context.Context, hour int, missed time.Duration)
 	return nil
 }
 
-// confirmation is a link to mail and the hash of its token.
-type confirmation struct {
-	mail delivery.Mail
-	hash []byte
-}
-
-// newConfirmation stores a new token in d and returns its mail, when the
-// address is not confirmed and no link went to it within resendAfter;
-// nil otherwise.
-func (s *Service) newConfirmation(d *delivery.Choice, c delivery.Contact) *confirmation {
+// queueConfirmation marks a link as due for the address, when it is not
+// confirmed and no link went to it within resendAfter: the address and
+// the time, with no token yet, which voids a link sent before.
+func (s *Service) queueConfirmation(d *delivery.Choice, c delivery.Contact) bool {
 	address, now := delivery.AddressHash(c.Email), s.Now()
 	if subtle.ConstantTimeCompare(d.AddressHash, address) == 1 ||
 		subtle.ConstantTimeCompare(d.TokenAddress, address) == 1 && now.Sub(d.TokenSentAt) < resendAfter {
+		return false
+	}
+	d.TokenHash, d.TokenAddress, d.TokenSentAt = nil, address, now
+	return true
+}
+
+// SendConfirmation mails the person's confirmation link that SetDigest
+// queued, run by the job: the token is made now and stored with the
+// send, which happens inside the transaction, so a send that fails
+// leaves no token and the job's next attempt makes another. Nothing is
+// sent when the link went already, the address changed since, or the
+// person is gone.
+func (s *Service) SendConfirmation(ctx context.Context, userID uuid.UUID) error {
+	if s.Mail == nil {
 		return nil
 	}
-	raw := make([]byte, tokenBytes)
-	_, _ = rand.Read(raw) // crypto/rand never fails
-	token := base64.RawURLEncoding.EncodeToString(raw)
-	sum := apikey.Hash(token)
-	d.TokenHash, d.TokenAddress, d.TokenSentAt = sum[:], address, now
-	link := s.PublicURL + "/settings/notifications#digest=" + token
-	return &confirmation{hash: sum[:], mail: delivery.Mail{
-		To: c.Email, Subject: texts.Say(c.Language, "confirm.subject"), Text: texts.Say(c.Language, "confirm.body", s.Host(), link),
-	}}
+	c, err := s.Directory.Contact(ctx, userID)
+	if errors.Is(err, delivery.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	brand, err := s.Directory.Brand(ctx)
+	if err != nil {
+		return err
+	}
+	as := identity.WithPrincipal(ctx, identity.Principal{UserID: userID, Role: c.Role})
+	return s.Change(as, func(d *delivery.Choice) error {
+		address := delivery.AddressHash(c.Email)
+		if d.TokenHash != nil || subtle.ConstantTimeCompare(d.TokenAddress, address) != 1 || subtle.ConstantTimeCompare(d.AddressHash, address) == 1 {
+			return nil
+		}
+		raw := make([]byte, tokenBytes)
+		_, _ = rand.Read(raw) // crypto/rand never fails
+		token := base64.RawURLEncoding.EncodeToString(raw)
+		sum := apikey.Hash(token)
+		d.TokenHash, d.TokenSentAt = sum[:], s.Now()
+		link := s.PublicURL + "/settings/notifications#digest=" + token
+		return s.Mail.Send(ctx, ConfirmLetter(brand, s.Host(), c.Language, link).Mail(c.Email))
+	})
+}
+
+// ConfirmLetter is the mail of a digest's confirmation link.
+func ConfirmLetter(brand delivery.Brand, host, language, link string) letter.Letter {
+	all := []any{letter.Name(brand.Name), host}
+	return letter.Letter{
+		Language: language, Brand: brand, Host: host,
+		Subject: texts.Say(language, "confirm.subject", all...),
+		Intro:   []string{texts.Say(language, "confirm.intro", all...)},
+		Action: &letter.Action{
+			Lead: texts.Say(language, "confirm.lead"), Label: texts.Say(language, "confirm.action"), URL: link,
+		},
+		Outro:  []string{texts.Say(language, "confirm.outro")},
+		Footer: []string{texts.Say(language, "confirm.why", all...)},
+	}
 }
 
 // EndDigest turns the caller's digest off; a confirmed address stays
@@ -219,8 +260,14 @@ func (s *Service) digestMail(ctx context.Context, d delivery.Choice, st notify.S
 	if err != nil {
 		return delivery.Mail{}, false, err
 	}
-	text := digestText(digestParts{inbox: in, names: names, language: c.Language, base: s.PublicURL, hour: d.DigestHour, zone: st.TimeZone})
-	return delivery.Mail{To: c.Email, Subject: texts.Say(c.Language, "digest.subject"), Text: text}, true, nil
+	brand, err := s.Directory.Brand(ctx)
+	if err != nil {
+		return delivery.Mail{}, false, err
+	}
+	l := DigestLetter(DigestParts{
+		Inbox: in, Names: names, Language: c.Language, Brand: brand, Base: s.PublicURL, Host: s.Host(), Hour: d.DigestHour, Zone: st.TimeZone,
+	})
+	return l.Mail(c.Email), true, nil
 }
 
 // RunDigests sends the digests that are due every interval until ctx

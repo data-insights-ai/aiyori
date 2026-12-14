@@ -1,0 +1,72 @@
+=== aiyori, en
+From: Aiyori
+Subject: A sign-on was refused because an account of Aiyori holds its address
+
+Signing in with "Okta" at chat.example vouched for the address carol@example.org, which an account already holds. The sign-on was refused: an address never joins an account that has or had a way in.
+
+If the account is that person's, invite the address under People: opening the mailed invitation and signing in with this provider links the sign-on to the account. An address nobody confirmed is invited by the operator (aiyori invite). Where the person still has a passkey, they can also link it themselves in their account. If it is not, change its address under People; the sign-on then creates a new account.
+
+-- 
+You get this mail because you are an admin of Aiyori.
+Aiyori · chat.example
+
+=== aiyori, de
+From: Aiyori
+Subject: Eine Anmeldung wurde abgelehnt, weil ein Konto bei Aiyori ihre Adresse hat
+
+Die Anmeldung mit "Okta" unter chat.example hat die Adresse carol@example.org bestätigt, die bereits ein Konto hat. Die Anmeldung wurde abgelehnt: Eine Adresse wird nie mit einem Konto verbunden, das einen Zugang hat oder hatte.
+
+Gehört das Konto dieser Person, laden Sie die Adresse unter Personen ein: Wer die zugesandte Einladung öffnet und sich mit diesem Anbieter anmeldet, verknüpft die Anmeldung mit dem Konto. Eine unbestätigte Adresse lädt der Betreiber ein (aiyori invite). Hat die Person noch einen Passkey, kann sie die Anmeldung auch selbst in ihrem Konto verknüpfen. Gehört es ihr nicht, ändern Sie seine Adresse unter Personen; die Anmeldung legt dann ein neues Konto an.
+
+-- 
+Sie erhalten diese E-Mail, weil Sie Admin von Aiyori sind.
+Aiyori · chat.example
+
+=== aiyori, es
+From: Aiyori
+Subject: Se ha rechazado un inicio de sesión porque una cuenta de Aiyori tiene su dirección
+
+El inicio de sesión con "Okta" en chat.example ha verificado la dirección carol@example.org, que ya tiene una cuenta. Se ha rechazado: una dirección nunca se une a una cuenta que tiene o ha tenido un acceso.
+
+Si la cuenta es de esa persona, invite la dirección en Personas: al abrir la invitación enviada e iniciar sesión con este proveedor, el inicio de sesión se vincula a la cuenta. Una dirección no confirmada la invita el operador (aiyori invite). Si la persona aún tiene una llave de acceso, también puede vincularlo ella misma en su cuenta. Si no lo es, cambie su dirección en Personas; el inicio de sesión creará entonces una cuenta nueva.
+
+-- 
+Recibe este correo porque es administrador de Aiyori.
+Aiyori · chat.example
+
+=== workspace, en
+From: Data Insights
+Subject: A sign-on was refused because an account of Data Insights holds its address
+
+Signing in with "Okta" at chat.example vouched for the address carol@example.org, which an account already holds. The sign-on was refused: an address never joins an account that has or had a way in.
+
+If the account is that person's, invite the address under People: opening the mailed invitation and signing in with this provider links the sign-on to the account. An address nobody confirmed is invited by the operator (aiyori invite). Where the person still has a passkey, they can also link it themselves in their account. If it is not, change its address under People; the sign-on then creates a new account.
+
+-- 
+You get this mail because you are an admin of Data Insights.
+Data Insights · chat.example
+
+=== workspace, de
+From: Data Insights
+Subject: Eine Anmeldung wurde abgelehnt, weil ein Konto bei Data Insights ihre Adresse hat
+
+Die Anmeldung mit "Okta" unter chat.example hat die Adresse carol@example.org bestätigt, die bereits ein Konto hat. Die Anmeldung wurde abgelehnt: Eine Adresse wird nie mit einem Konto verbunden, das einen Zugang hat oder hatte.
+
+Gehört das Konto dieser Person, laden Sie die Adresse unter Personen ein: Wer die zugesandte Einladung öffnet und sich mit diesem Anbieter anmeldet, verknüpft die Anmeldung mit dem Konto. Eine unbestätigte Adresse lädt der Betreiber ein (aiyori invite). Hat die Person noch einen Passkey, kann sie die Anmeldung auch selbst in ihrem Konto verknüpfen. Gehört es ihr nicht, ändern Sie seine Adresse unter Personen; die Anmeldung legt dann ein neues Konto an.
+
+-- 
+Sie erhalten diese E-Mail, weil Sie Admin von Data Insights sind.
+Data Insights · chat.example
+
+=== workspace, es
+From: Data Insights
+Subject: Se ha rechazado un inicio de sesión porque una cuenta de Data Insights tiene su dirección
+
+El inicio de sesión con "Okta" en chat.example ha verificado la dirección carol@example.org, que ya tiene una cuenta. Se ha rechazado: una dirección nunca se une a una cuenta que tiene o ha tenido un acceso.
+
+Si la cuenta es de esa persona, invite la dirección en Personas: al abrir la invitación enviada e iniciar sesión con este proveedor, el inicio de sesión se vincula a la cuenta. Una dirección no confirmada la invita el operador (aiyori invite). Si la persona aún tiene una llave de acceso, también puede vincularlo ella misma en su cuenta. Si no lo es, cambie su dirección en Personas; el inicio de sesión creará entonces una cuenta nueva.
+
+-- 
+Recibe este correo porque es administrador de Data Insights.
+Data Insights · chat.example
+

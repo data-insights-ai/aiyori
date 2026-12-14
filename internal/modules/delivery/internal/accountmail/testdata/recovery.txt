@@ -1,0 +1,90 @@
+=== aiyori, en
+From: Aiyori
+Subject: Get back into your account at Aiyori
+
+An admin of Aiyori at chat.example sent you a link to get back into your account, for when you can no longer sign in the way you did.
+
+Open this link and add a passkey, or sign in with your organization if asked to:
+https://chat.example/join#token
+
+The link works once, until 2026-12-09 10:00 UTC. If you did not ask for it, ignore this mail and tell an admin.
+
+-- 
+You get this mail because an admin of Aiyori sent it to your account's address.
+Aiyori · chat.example
+
+=== aiyori, de
+From: Aiyori
+Subject: Wieder Zugang zu Ihrem Konto bei Aiyori
+
+Ein Admin von Aiyori unter chat.example hat Ihnen einen Link gesendet, mit dem Sie wieder Zugang zu Ihrem Konto erhalten, falls Sie sich nicht mehr wie bisher anmelden können.
+
+Öffnen Sie diesen Link und fügen Sie einen Passkey hinzu, oder melden Sie sich per Single Sign-on an, wenn Sie darum gebeten werden:
+https://chat.example/join#token
+
+Der Link gilt einmal, bis 2026-12-09 10:00 UTC. Wenn Sie ihn nicht angefordert haben, ignorieren Sie diese E-Mail und informieren Sie einen Admin.
+
+-- 
+Sie erhalten diese E-Mail, weil ein Admin von Aiyori sie an die Adresse Ihres Kontos gesendet hat.
+Aiyori · chat.example
+
+=== aiyori, es
+From: Aiyori
+Subject: Recupere el acceso a su cuenta de Aiyori
+
+Un administrador de Aiyori en chat.example le ha enviado un enlace para recuperar el acceso a su cuenta, por si ya no puede iniciar sesión como antes.
+
+Abra este enlace y añada una llave de acceso, o inicie sesión con su organización si se le pide:
+https://chat.example/join#token
+
+El enlace sirve una vez, hasta el 2026-12-09 10:00 UTC. Si no lo ha pedido, ignore este correo e informe a un administrador.
+
+-- 
+Recibe este correo porque un administrador de Aiyori lo ha enviado a la dirección de su cuenta.
+Aiyori · chat.example
+
+=== workspace, en
+From: Data Insights
+Subject: Get back into your account at Data Insights
+
+An admin of Data Insights at chat.example sent you a link to get back into your account, for when you can no longer sign in the way you did.
+
+Open this link and add a passkey, or sign in with your organization if asked to:
+https://chat.example/join#token
+
+The link works once, until 2026-12-09 10:00 UTC. If you did not ask for it, ignore this mail and tell an admin.
+
+-- 
+You get this mail because an admin of Data Insights sent it to your account's address.
+Data Insights · chat.example
+
+=== workspace, de
+From: Data Insights
+Subject: Wieder Zugang zu Ihrem Konto bei Data Insights
+
+Ein Admin von Data Insights unter chat.example hat Ihnen einen Link gesendet, mit dem Sie wieder Zugang zu Ihrem Konto erhalten, falls Sie sich nicht mehr wie bisher anmelden können.
+
+Öffnen Sie diesen Link und fügen Sie einen Passkey hinzu, oder melden Sie sich per Single Sign-on an, wenn Sie darum gebeten werden:
+https://chat.example/join#token
+
+Der Link gilt einmal, bis 2026-12-09 10:00 UTC. Wenn Sie ihn nicht angefordert haben, ignorieren Sie diese E-Mail und informieren Sie einen Admin.
+
+-- 
+Sie erhalten diese E-Mail, weil ein Admin von Data Insights sie an die Adresse Ihres Kontos gesendet hat.
+Data Insights · chat.example
+
+=== workspace, es
+From: Data Insights
+Subject: Recupere el acceso a su cuenta de Data Insights
+
+Un administrador de Data Insights en chat.example le ha enviado un enlace para recuperar el acceso a su cuenta, por si ya no puede iniciar sesión como antes.
+
+Abra este enlace y añada una llave de acceso, o inicie sesión con su organización si se le pide:
+https://chat.example/join#token
+
+El enlace sirve una vez, hasta el 2026-12-09 10:00 UTC. Si no lo ha pedido, ignore este correo e informe a un administrador.
+
+-- 
+Recibe este correo porque un administrador de Data Insights lo ha enviado a la dirección de su cuenta.
+Data Insights · chat.example
+

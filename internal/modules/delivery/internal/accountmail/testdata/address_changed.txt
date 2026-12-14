@@ -1,0 +1,72 @@
+=== aiyori, en
+From: Aiyori
+Subject: The address of your account at Aiyori changed
+
+Your identity provider changed the email address of your account at chat.example; this address no longer belongs to it.
+
+If you did not expect this, tell an admin of Aiyori and your IT department.
+
+-- 
+You get this mail because it concerns your account at Aiyori.
+Aiyori · chat.example
+
+=== aiyori, de
+From: Aiyori
+Subject: Die Adresse Ihres Kontos bei Aiyori wurde geändert
+
+Ihr Identitätsanbieter hat die E-Mail-Adresse Ihres Kontos unter chat.example geändert; diese Adresse gehört nicht mehr dazu.
+
+Wenn Sie das nicht erwartet haben, informieren Sie einen Admin von Aiyori und Ihre IT-Abteilung.
+
+-- 
+Sie erhalten diese E-Mail, weil sie Ihr Konto bei Aiyori betrifft.
+Aiyori · chat.example
+
+=== aiyori, es
+From: Aiyori
+Subject: La dirección de su cuenta de Aiyori ha cambiado
+
+Su proveedor de identidad ha cambiado la dirección de correo de su cuenta en chat.example; esta dirección ya no le pertenece.
+
+Si no lo esperaba, informe a un administrador de Aiyori y a su departamento de TI.
+
+-- 
+Recibe este correo porque se refiere a su cuenta en Aiyori.
+Aiyori · chat.example
+
+=== workspace, en
+From: Data Insights
+Subject: The address of your account at Data Insights changed
+
+Your identity provider changed the email address of your account at chat.example; this address no longer belongs to it.
+
+If you did not expect this, tell an admin of Data Insights and your IT department.
+
+-- 
+You get this mail because it concerns your account at Data Insights.
+Data Insights · chat.example
+
+=== workspace, de
+From: Data Insights
+Subject: Die Adresse Ihres Kontos bei Data Insights wurde geändert
+
+Ihr Identitätsanbieter hat die E-Mail-Adresse Ihres Kontos unter chat.example geändert; diese Adresse gehört nicht mehr dazu.
+
+Wenn Sie das nicht erwartet haben, informieren Sie einen Admin von Data Insights und Ihre IT-Abteilung.
+
+-- 
+Sie erhalten diese E-Mail, weil sie Ihr Konto bei Data Insights betrifft.
+Data Insights · chat.example
+
+=== workspace, es
+From: Data Insights
+Subject: La dirección de su cuenta de Data Insights ha cambiado
+
+Su proveedor de identidad ha cambiado la dirección de correo de su cuenta en chat.example; esta dirección ya no le pertenece.
+
+Si no lo esperaba, informe a un administrador de Data Insights y a su departamento de TI.
+
+-- 
+Recibe este correo porque se refiere a su cuenta en Data Insights.
+Data Insights · chat.example
+

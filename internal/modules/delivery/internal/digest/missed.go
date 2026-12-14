@@ -136,11 +136,15 @@ func (s *Service) sendMissed(ctx context.Context, d delivery.Choice, st notify.S
 	if err != nil {
 		return err
 	}
-	text := digestText(digestParts{
-		inbox: news, names: names, language: c.Language, base: s.PublicURL, zone: st.TimeZone,
-		missed: int(d.MissedEvery / time.Minute),
+	brand, err := s.Directory.Brand(ctx)
+	if err != nil {
+		return err
+	}
+	l := DigestLetter(DigestParts{
+		Inbox: news, Names: names, Language: c.Language, Brand: brand, Base: s.PublicURL, Host: s.Host(), Zone: st.TimeZone,
+		Missed: int(d.MissedEvery / time.Minute),
 	})
-	return s.Mail.Send(ctx, delivery.Mail{To: c.Email, Subject: texts.Say(c.Language, "missed.subject"), Text: text})
+	return s.Mail.Send(ctx, l.Mail(c.Email))
 }
 
 // missedIn is what of the inbox arrived in (since, until]: the direct

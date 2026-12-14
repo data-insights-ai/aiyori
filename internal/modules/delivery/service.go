@@ -89,6 +89,9 @@ type Ports struct {
 	Directory Directory
 	// Later schedules the delayed pushes; nil without push.
 	Later Later
+	// Confirmations queues the mails of digest confirmations; nil without
+	// mail.
+	Confirmations Confirmations
 	// TestPushes bounds the test pushes each person sends; nil is
 	// unlimited.
 	TestPushes Limiter

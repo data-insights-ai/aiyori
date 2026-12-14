@@ -1,0 +1,72 @@
+=== aiyori, en
+From: Aiyori
+Subject: An API key was created for your account at Aiyori
+
+The API key "CI" was created for your account at chat.example. It acts for you within its scopes.
+
+If you did not create it, revoke it in your settings under API keys and tell an admin.
+
+-- 
+You get this mail because it concerns your account at Aiyori.
+Aiyori · chat.example
+
+=== aiyori, de
+From: Aiyori
+Subject: Für Ihr Konto bei Aiyori wurde ein API-Schlüssel erstellt
+
+Der API-Schlüssel "CI" wurde für Ihr Konto unter chat.example erstellt. Er handelt in seinen Bereichen für Sie.
+
+Wenn Sie ihn nicht erstellt haben, widerrufen Sie ihn in Ihren Einstellungen unter API-Schlüssel und informieren Sie einen Admin.
+
+-- 
+Sie erhalten diese E-Mail, weil sie Ihr Konto bei Aiyori betrifft.
+Aiyori · chat.example
+
+=== aiyori, es
+From: Aiyori
+Subject: Se ha creado una clave de API para su cuenta de Aiyori
+
+Se ha creado la clave de API "CI" para su cuenta en chat.example. Actúa en su nombre dentro de sus permisos.
+
+Si no la ha creado usted, revóquela en su configuración, en Claves de API, e informe a un administrador.
+
+-- 
+Recibe este correo porque se refiere a su cuenta en Aiyori.
+Aiyori · chat.example
+
+=== workspace, en
+From: Data Insights
+Subject: An API key was created for your account at Data Insights
+
+The API key "CI" was created for your account at chat.example. It acts for you within its scopes.
+
+If you did not create it, revoke it in your settings under API keys and tell an admin.
+
+-- 
+You get this mail because it concerns your account at Data Insights.
+Data Insights · chat.example
+
+=== workspace, de
+From: Data Insights
+Subject: Für Ihr Konto bei Data Insights wurde ein API-Schlüssel erstellt
+
+Der API-Schlüssel "CI" wurde für Ihr Konto unter chat.example erstellt. Er handelt in seinen Bereichen für Sie.
+
+Wenn Sie ihn nicht erstellt haben, widerrufen Sie ihn in Ihren Einstellungen unter API-Schlüssel und informieren Sie einen Admin.
+
+-- 
+Sie erhalten diese E-Mail, weil sie Ihr Konto bei Data Insights betrifft.
+Data Insights · chat.example
+
+=== workspace, es
+From: Data Insights
+Subject: Se ha creado una clave de API para su cuenta de Data Insights
+
+Se ha creado la clave de API "CI" para su cuenta en chat.example. Actúa en su nombre dentro de sus permisos.
+
+Si no la ha creado usted, revóquela en su configuración, en Claves de API, e informe a un administrador.
+
+-- 
+Recibe este correo porque se refiere a su cuenta en Data Insights.
+Data Insights · chat.example
+

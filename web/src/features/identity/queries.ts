@@ -28,6 +28,8 @@ export const identityKeys = {
   passkeys: ['identity', 'passkeys'] as const,
   users: ['identity', 'users'] as const,
   directory: ['identity', 'directory'] as const,
+  /** The invitations that can still be accepted, for admins (invites.changed). */
+  invites: ['identity', 'invites'] as const,
 };
 
 // The keys of the sub-features' queries live here, beside identity's own, so

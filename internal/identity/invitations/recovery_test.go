@@ -112,16 +112,11 @@ func TestOnlyTheOperatorRecoversWhatAnAdminMayNot(t *testing.T) {
 	}
 }
 
-// Without a mail server nobody but the operator recovers an account, and a
-// mail that fails is the admin's error, with no link either.
-func TestARecoveryNeedsTheMailToGo(t *testing.T) {
+// Without a mail server nobody but the operator recovers an account.
+func TestARecoveryNeedsAMailServer(t *testing.T) {
 	h := identitytest.NewStack(t)
 	asAda := h.As(h.Admin().Token)
 	h.MailedMember(asAda, "bob@example.org", "Bob")
-	h.Mail.Fails = true
-	if issued, err := h.Invitations.Invite(asAda, "bob@example.org", identity.RoleMember); !errors.Is(err, identity.ErrConflict) || issued.Link != "" {
-		t.Errorf("a recovery whose mail failed: %+v, %v; want ErrConflict", issued, err)
-	}
 	h.Service.SetAccountMail(nil)
 	if _, err := h.Invitations.Invite(asAda, "bob@example.org", identity.RoleMember); !errors.Is(err, identity.ErrConflict) {
 		t.Errorf("a recovery without mail: %v, want ErrConflict", err)

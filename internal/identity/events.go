@@ -92,6 +92,16 @@ const OwnerAccessChanged EventType = "owner_access.changed"
 // (ServerTopic): the delivery module's worker sends the person's notices.
 const NoticeCreated EventType = "account_notice.created"
 
+// InviteMailQueued: a mailed invitation's link is to be sent, for the
+// modules alone (ServerTopic): the delivery module's worker sends the
+// invitations' mails (invitations.SendMails), with retries.
+const InviteMailQueued EventType = "invite_mail.queued"
+
+// InvitesChanged: an invitation was issued or accepted, or its mail was
+// sent, failed or queued again. It goes to each admin's topic
+// (EmitToAdmins), whose open list of pending invitations refetches.
+const InvitesChanged EventType = "invites.changed"
+
 // DirectoryTopic is the realtime channel everyone signed in may follow:
 // the directory of names and avatars changed.
 const DirectoryTopic = "directory"
@@ -245,5 +255,5 @@ func (e Event) Payload() ([]byte, error) {
 var Emitted = map[EventType]string{
 	ProfileUpdated: DirectoryTopic, AccountCreated: DirectoryTopic, WorkspaceUpdated: DirectoryTopic,
 	RoleChanged: "user", PreferencesChanged: "user", AccountDisabled: "user", AccountEnabled: "user",
-	SessionEnded: "user", PasskeyRemoved: "user", GuestAdmitted: "user", NoticeCreated: ServerTopic,
+	SessionEnded: "user", PasskeyRemoved: "user", GuestAdmitted: "user", NoticeCreated: ServerTopic, InviteMailQueued: ServerTopic,
 }

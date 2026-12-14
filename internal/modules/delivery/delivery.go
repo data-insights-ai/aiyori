@@ -77,6 +77,14 @@ type Later interface {
 	Schedule(ctx context.Context, at time.Time, payload []byte) error
 }
 
+// Confirmations queues the mail of a person's digest confirmation: a River
+// job sends it, with retries, so no request waits for the SMTP server.
+// The job carries the person's id only; the link's token is made when it
+// is sent.
+type Confirmations interface {
+	Queue(ctx context.Context, userID uuid.UUID) error
+}
+
 // Limiter bounds how often a key may act; rho-kit's keyed rate limiter
 // satisfies it.
 type Limiter interface {
@@ -88,17 +96,39 @@ type unlimited struct{}
 
 func (unlimited) Allow(context.Context, string) (bool, time.Duration, error) { return true, 0, nil }
 
-// Mailer sends a plain text mail through the operator's SMTP server.
+// Mailer sends a mail through the operator's SMTP server.
 type Mailer interface {
 	// Send fails with ErrConflict for an address the server may not mail.
 	Send(ctx context.Context, m Mail) error
 }
 
-// Mail is one message to one address.
+// Mail is one message to one address: its plain text and, when HTML is
+// set, the same as HTML with the images it shows inline (internal/letter
+// writes both).
 type Mail struct {
-	To      string
-	Subject string
-	Text    string
+	To string
+	// FromName is the sender's name beside SMTP_FROM's address: the
+	// workspace's, unless the operator named one in SMTP_FROM.
+	FromName string
+	Subject  string
+	Text     string
+	HTML     string
+	Inline   []Inline
+}
+
+// Inline is an image of a mail's HTML, which shows it as cid:ContentID;
+// never a remote one.
+type Inline struct {
+	ContentID string
+	Type      string
+	Data      []byte
+}
+
+// Brand is how a mail shows the workspace: its name and its logo, a small
+// PNG (pictures.MailLogo); nil without one.
+type Brand struct {
+	Name string
+	Logo []byte
 }
 
 // Directory is what a mail or a push asks identity and chat.
@@ -113,6 +143,8 @@ type Directory interface {
 	// the other people of a direct conversation. One they may not read is
 	// left out.
 	Places(ctx context.Context, userID uuid.UUID, channelIDs []uuid.UUID) (map[uuid.UUID]string, error)
+	// Brand is the workspace's name and mail logo, which every mail shows.
+	Brand(ctx context.Context) (Brand, error)
 }
 
 // Contact is how to reach a person.
@@ -211,7 +243,7 @@ func (t Texts) Say(language, key string, args ...any) string {
 	if !ok {
 		s = t["en"][key]
 	}
-	if len(args) == 0 {
+	if len(args) == 0 || !strings.Contains(s, "%") { // a text without placeholders takes none of a mail's args
 		return s
 	}
 	return fmt.Sprintf(s, args...)

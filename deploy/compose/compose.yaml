@@ -278,6 +278,7 @@ services:
       SMTP_TLS: ${SMTP_TLS:-implicit}
       SMTP_USERNAME: ${SMTP_USERNAME:-}
       SMTP_FROM: ${SMTP_FROM:-}
+      SMTP_DIAL_TIMEOUT: ${SMTP_DIAL_TIMEOUT:-5s}
       SMTP_PASSWORD_FILE: /run/secrets/smtp_password
       # A test host lists the only addresses it may mail (deploy/OPERATIONS.md).
       MAIL_RECIPIENT_ALLOWLIST: ${MAIL_RECIPIENT_ALLOWLIST:-}

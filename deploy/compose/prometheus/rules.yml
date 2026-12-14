@@ -31,6 +31,9 @@
 # inbox did, shows here before anyone writes in. Reports refused over a
 # limit count too: a crash on every page meets the limit first. The api's
 # log has each failure once every 10 minutes (client error).
+# MailFailing fires when the SMTP server took no mail for 30 minutes while
+# sends failed (internal/modules/delivery/internal/smtp, Sends): a
+# blocked port or a refused login, which every invitation then shows.
 groups:
   - name: aiyori-up
     rules:
@@ -242,6 +245,19 @@ groups:
         annotations:
           summary: "Browsers reported over 20 failures of the web app in 15 minutes, refused ones included; the api's log has each as client error."
           runbook_url: https://github.com/data-insights-ai/aiyori/blob/main/deploy/OPERATIONS.md#client-errors
+
+  - name: aiyori-mail
+    rules:
+      - alert: MailFailing
+        expr: |
+          sum(increase(aiyori_mail_sends_total{result="failed"}[30m])) > 0
+          unless
+          sum(increase(aiyori_mail_sends_total{result="sent"}[30m])) > 0
+        for: 15m
+        labels: { severity: ticket }
+        annotations:
+          summary: "The SMTP server took no mail for 30 minutes while sends failed: invitations, recoveries and digests do not arrive."
+          runbook_url: https://github.com/data-insights-ai/aiyori/blob/main/deploy/OPERATIONS.md#mail-failing
 
   - name: aiyori-oauth
     rules:

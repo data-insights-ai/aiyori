@@ -36,6 +36,16 @@ type Store interface {
 	// GuestChannels are the channels of the guest invitation the account
 	// accepted last; identity.ErrNotFound when it accepted none.
 	GuestChannels(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error)
+	// ClaimInviteMails lists the pending invitations whose mail is
+	// sending, oldest first, locked until the transaction ends; those
+	// another transaction holds are left out.
+	ClaimInviteMails(ctx context.Context) ([]identity.Invite, error)
+	// SetInviteMail stores where the invitation's mail stands and the hash
+	// of the token it carries.
+	SetInviteMail(ctx context.Context, id uuid.UUID, state identity.MailState, attempts int, tokenHash []byte) error
+	// PendingInvites lists at most limit invitations that can still be
+	// accepted at now, newest first.
+	PendingInvites(ctx context.Context, now time.Time, limit int) ([]identity.Invite, error)
 }
 
 // Service issues invitations.

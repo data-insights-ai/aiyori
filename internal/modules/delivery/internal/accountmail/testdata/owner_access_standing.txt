@@ -1,0 +1,72 @@
+=== aiyori, en
+From: Aiyori
+Subject: A connected tool may read for you in Aiyori
+
+"Claude" may read with your memberships at chat.example until its grant ends.
+
+If you did not allow this, end it in your settings under API keys and tell an admin.
+
+-- 
+You get this mail because it concerns your account at Aiyori.
+Aiyori · chat.example
+
+=== aiyori, de
+From: Aiyori
+Subject: Ein verbundenes Werkzeug darf bei Aiyori für Sie lesen
+
+"Claude" darf unter chat.example mit Ihren Mitgliedschaften lesen, bis seine Freigabe endet.
+
+Wenn Sie das nicht erlaubt haben, beenden Sie es in Ihren Einstellungen unter API-Schlüssel und informieren Sie einen Admin.
+
+-- 
+Sie erhalten diese E-Mail, weil sie Ihr Konto bei Aiyori betrifft.
+Aiyori · chat.example
+
+=== aiyori, es
+From: Aiyori
+Subject: Una herramienta conectada puede leer en su nombre en Aiyori
+
+"Claude" puede leer con sus membresías en chat.example hasta que termine su concesión.
+
+Si no lo ha permitido usted, termínelo en su configuración, en Claves de API, e informe a un administrador.
+
+-- 
+Recibe este correo porque se refiere a su cuenta en Aiyori.
+Aiyori · chat.example
+
+=== workspace, en
+From: Data Insights
+Subject: A connected tool may read for you in Data Insights
+
+"Claude" may read with your memberships at chat.example until its grant ends.
+
+If you did not allow this, end it in your settings under API keys and tell an admin.
+
+-- 
+You get this mail because it concerns your account at Data Insights.
+Data Insights · chat.example
+
+=== workspace, de
+From: Data Insights
+Subject: Ein verbundenes Werkzeug darf bei Data Insights für Sie lesen
+
+"Claude" darf unter chat.example mit Ihren Mitgliedschaften lesen, bis seine Freigabe endet.
+
+Wenn Sie das nicht erlaubt haben, beenden Sie es in Ihren Einstellungen unter API-Schlüssel und informieren Sie einen Admin.
+
+-- 
+Sie erhalten diese E-Mail, weil sie Ihr Konto bei Data Insights betrifft.
+Data Insights · chat.example
+
+=== workspace, es
+From: Data Insights
+Subject: Una herramienta conectada puede leer en su nombre en Data Insights
+
+"Claude" puede leer con sus membresías en chat.example hasta que termine su concesión.
+
+Si no lo ha permitido usted, termínelo en su configuración, en Claves de API, e informe a un administrador.
+
+-- 
+Recibe este correo porque se refiere a su cuenta en Data Insights.
+Data Insights · chat.example
+

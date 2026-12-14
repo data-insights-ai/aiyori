@@ -158,7 +158,7 @@
       "nameManaged": "{{name}} verwaltet den Namen; ändern Sie ihn dort.",
       "nameTitleManaged": "{{name}} verwaltet Namen und Funktion; ändern Sie sie dort.",
       "inviteCreated": "Einladung erstellt",
-      "inviteMailed": "Per E-Mail an diese Adresse gesendet. Sie sehen diesen Link nicht.",
+      "inviteMailed": "Geht per E-Mail an diese Adresse. Sie sehen diesen Link nicht; unter „Offene Einladungen“ sehen Sie, ob die E-Mail angekommen ist.",
       "inviteIntro": "Eine Adresse pro Zeile, oder eine CSV-Datei mit einer Adresse und einer Rolle pro Zeile. Aiyori sendet jeden Link per E-Mail an seine Adresse; auf einem Server ohne E-Mail-Versand wird er hier angezeigt, damit Sie ihn weitergeben. Ein Link funktioniert einmal, 24 Stunden lang. Eine Adresse, die schon ein Konto hat, erhält per E-Mail einen Link, mit dem sie einen Passkey hinzufügt; Sie sehen ihn nicht.",
       "emails": "E-Mail-Adressen",
       "emailsHint": "Zum Beispiel „ada@example.org“ oder „ada@example.org, admin“. Zeilen ohne Rolle erhalten die Rolle unten.",
@@ -533,6 +533,21 @@
       "deleteTitle": "{{name}} löschen?",
       "deleteBody": "Jede Verbindung dieses Clients endet sofort, und er kann sich nicht mehr verbinden. Wer ihn weiter nutzen möchte, muss ihn nach einer neuen Registrierung erneut verbinden.",
       "cancel": "Abbrechen"
+    },
+    "invites": {
+      "title": "Offene Einladungen",
+      "note": "Einladungen, die noch angenommen werden können, und ob ihre E-Mail den Mailserver erreicht hat.",
+      "eyebrow": "Einladung",
+      "until": "gültig bis {{when}}",
+      "resend": "E-Mail erneut senden",
+      "resendHint": "Beim erneuten Senden entsteht ein neuer Link; der zuvor gesendete funktioniert dann nicht mehr.",
+      "handedHint": "Dieser Link wurde weitergegeben, nicht per E-Mail gesendet. Laden Sie die Adresse erneut ein, um einen neuen zu senden.",
+      "mail": {
+        "sending": "E-Mail wird gesendet",
+        "sent": "E-Mail gesendet",
+        "failed": "E-Mail nicht zugestellt",
+        "handed": "Link weitergegeben"
+      }
     }
   },
   "chat": {
@@ -1843,7 +1858,8 @@
       },
       "invite": {
         "created": "Einladung erstellt",
-        "accepted": "Einladung angenommen"
+        "accepted": "Einladung angenommen",
+        "mail_resent": "Einladungs-E-Mail erneut gesendet"
       },
       "api_key": {
         "created": "API-Schlüssel erstellt",

@@ -27,6 +27,12 @@ func (h *harness) digestPerson(o *deliverytest.Outside, language string, hour in
 	if err := h.service.SetDigest(ctx, hour, 0); err != nil {
 		h.t.Fatal(err)
 	}
+	if len(o.Mailed()) != 0 {
+		h.t.Fatal("the request mailed the link itself")
+	}
+	if err := h.sendConfirmations(o); err != nil {
+		h.t.Fatal(err)
+	}
 	mails := o.Mailed()
 	if len(mails) != 1 || mails[0].To != "person@example.org" {
 		h.t.Fatalf("confirmation: %+v", mails)
@@ -132,11 +138,14 @@ func TestTheDigestGoesOnlyToTheConfirmedAddress(t *testing.T) {
 	if err := h.service.SetDigest(ctx, 9, 0); err != nil {
 		t.Fatal(err)
 	}
+	if err := h.sendConfirmations(o); err != nil {
+		t.Fatal(err)
+	}
 	mails := o.Mailed()
 	if len(mails) != 1 || mails[0].To != "new@example.org" {
 		t.Fatalf("confirmation: %+v", mails)
 	}
-	if err := h.service.SetDigest(ctx, 8, 0); err != nil || len(o.Mailed()) != 0 {
+	if err := h.service.SetDigest(ctx, 8, 0); err != nil || len(o.Confirming()) != 0 {
 		t.Errorf("a second link within ten minutes: %v", err)
 	}
 	if err := h.service.ConfirmDigest(ctx, "wrong"); !errors.Is(err, delivery.ErrInvalidInput) {
@@ -188,17 +197,33 @@ func identityOf(t *testing.T, ctx context.Context) uuid.UUID {
 
 func TestEveryTextIsInEveryLanguage(t *testing.T) { deliverytest.CheckTexts(t, digest.Texts) }
 
-func TestAFailedConfirmationMailMayGoAgainAtOnce(t *testing.T) {
+// The request only queues the link: a mail server that fails makes the
+// job fail, so River tries it again, and the next attempt mails a link
+// that works. A queue that refuses the job lets the link be asked for
+// again at once.
+func TestAFailedConfirmationMailIsTriedAgain(t *testing.T) {
 	h := newHarness(t)
 	o := h.Outside()
 	ctx, me := h.Person()
 	o.Contacts[me] = delivery.Contact{Email: "person@example.org", Language: "en", Role: identity.RoleMember}
-	o.MailFails = true
+	o.QueueFails = true
 	if err := h.service.SetDigest(ctx, 9, 0); err == nil {
-		t.Fatal("a failed mail went unnoticed")
+		t.Fatal("a refused job went unnoticed")
+	}
+	o.QueueFails = false
+	o.MailFails = true
+	if err := h.service.SetDigest(ctx, 9, 0); err != nil {
+		t.Fatalf("the request waited for the mail server: %v", err)
+	}
+	queued := o.Confirming()
+	if len(queued) != 1 || h.service.SendConfirmation(t.Context(), queued[0]) == nil {
+		t.Fatalf("a failed send did not fail the job: %v", queued)
 	}
 	o.MailFails = false
-	if err := h.service.SetDigest(ctx, 9, 0); err != nil {
+	if err := h.service.SendConfirmation(t.Context(), queued[0]); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.service.SendConfirmation(t.Context(), queued[0]); err != nil {
 		t.Fatal(err)
 	}
 	mails := o.Mailed()

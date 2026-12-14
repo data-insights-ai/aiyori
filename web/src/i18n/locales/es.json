@@ -158,7 +158,7 @@
       "nameManaged": "{{name}} gestiona el nombre; cámbielo allí.",
       "nameTitleManaged": "{{name}} gestiona el nombre y el cargo; cámbielos allí.",
       "inviteCreated": "Invitación creada",
-      "inviteMailed": "Enviado por correo a esta dirección. Usted no ve este enlace.",
+      "inviteMailed": "Se envía por correo a esta dirección. Usted no ve este enlace; en «Invitaciones pendientes» verá si el correo llegó.",
       "inviteIntro": "Una dirección por línea, o un archivo CSV con una dirección y un rol por línea. Aiyori envía cada enlace por correo a su dirección; en un servidor que no envía correo, se muestra aquí para que usted lo entregue. Un enlace funciona una vez, durante 24 horas. Una dirección que ya tiene una cuenta recibe por correo un enlace para añadir una llave de acceso; usted no lo ve.",
       "emails": "Direcciones de correo",
       "emailsHint": "Por ejemplo «ada@example.org» o «ada@example.org, admin». Las líneas sin rol reciben el rol de abajo.",
@@ -533,6 +533,21 @@
       "deleteTitle": "¿Eliminar {{name}}?",
       "deleteBody": "Todas las conexiones de esta aplicación terminan de inmediato y ya no podrá conectarse. Quien quiera seguir usándola deberá conectarla de nuevo cuando se vuelva a registrar.",
       "cancel": "Cancelar"
+    },
+    "invites": {
+      "title": "Invitaciones pendientes",
+      "note": "Invitaciones que aún se pueden aceptar y si su correo llegó al servidor de correo.",
+      "eyebrow": "Invitación",
+      "until": "válida hasta {{when}}",
+      "resend": "Enviar el correo de nuevo",
+      "resendHint": "Al enviar el correo de nuevo se crea un enlace nuevo; el enlace enviado antes deja de funcionar.",
+      "handedHint": "Este enlace se entregó, no se envió por correo. Invite de nuevo la dirección para enviar uno nuevo.",
+      "mail": {
+        "sending": "Enviando el correo",
+        "sent": "Correo enviado",
+        "failed": "Correo no entregado",
+        "handed": "Enlace entregado"
+      }
     }
   },
   "chat": {
@@ -1843,7 +1858,8 @@
       },
       "invite": {
         "created": "Invitación creada",
-        "accepted": "Invitación aceptada"
+        "accepted": "Invitación aceptada",
+        "mail_resent": "Correo de invitación enviado de nuevo"
       },
       "api_key": {
         "created": "Clave de API creada",

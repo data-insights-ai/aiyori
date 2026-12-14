@@ -97,6 +97,7 @@ Accounts, passkeys, single sign-on, invitations and sessions.
 - `listDirectory` (GET /api/v1/directory, identity:read): List the enabled accounts by name, or those a search finds.
 - `listEmergencyAccounts` (GET /api/v1/sign-on/emergency-accounts, identity:admin-read): List the admins who keep their passkeys while ssoOnly is on.
 - `listGroups` (GET /api/v1/groups, identity:read): List every group with its members, by handle.
+- `listInvites` (GET /api/v1/invites, identity:admin-read): List the invitations that can still be accepted.
 - `listMyPasskeys` (GET /api/v1/me/passkeys, identity:read): List the caller's passkeys, oldest first.
 - `listMyServiceAccounts` (GET /api/v1/me/service-accounts, identity:read): List the caller's own service accounts.
 - `listMySignOnLinks` (GET /api/v1/me/sign-on-links, identity:read): List the provider accounts the caller signs in with.

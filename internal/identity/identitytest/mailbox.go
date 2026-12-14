@@ -13,13 +13,34 @@ import (
 )
 
 // Mailbox is identity.AccountMail that keeps each account's last recovery
-// link and each address's last invitation link.
+// link and each address's last invitation link. The invitations' links
+// go by a job (invitations.SendMails); the mailbox runs it before it is
+// read, as the delivery module's worker would have by then.
 type Mailbox struct {
 	mu sync.Mutex
 	// Fails makes every mail fail.
 	Fails      bool
 	recoveries map[uuid.UUID]string
 	invited    map[string]string
+	send       func(context.Context) error
+}
+
+// SendWith sets the job that sends the invitations' queued mails.
+func (m *Mailbox) SendWith(send func(context.Context) error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.send = send
+}
+
+// Deliver runs the job once and returns its error, as River would see it.
+func (m *Mailbox) Deliver() error {
+	m.mu.Lock()
+	send := m.send
+	m.mu.Unlock()
+	if send == nil {
+		return nil
+	}
+	return send(context.Background())
 }
 
 var _ identity.AccountMail = (*Mailbox)(nil)
@@ -43,6 +64,7 @@ func (m *Mailbox) Invitation(_ context.Context, _ uuid.UUID, to, link string, _ 
 // InvitationLink is the last invitation link mailed to the address, ""
 // for none.
 func (m *Mailbox) InvitationLink(to string) string {
+	_ = m.Deliver() // a failed mail leaves no link
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.invited[to]
@@ -62,7 +84,12 @@ func (m *Mailbox) Recovery(_ context.Context, userID uuid.UUID, link string, _ t
 // RecoveryLink is the last recovery link mailed to the account, "" for
 // none.
 func (m *Mailbox) RecoveryLink(userID uuid.UUID) string {
+	_ = m.Deliver() // a failed mail leaves no link
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.recoveries[userID]
 }
+
+// InviteMailAttempts is how often the job tries an invitation's mail in a
+// test, as the delivery module's worker does (accountmail.MaxAttempts).
+const InviteMailAttempts = 5

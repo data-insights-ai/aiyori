@@ -197,6 +197,7 @@ const updates: Record<string, QueryKey[]> = {
     ['assistant', 'capabilities'],
   ],
   'hosts.changed': [['workspace', 'hosts']],
+  'invites.changed': [['identity', 'invites']],
   'switches.changed': [['workspace', 'switches']],
   'import.updated': [['imports']],
   'interaction.answered': onTheMessage,
@@ -317,6 +318,7 @@ const updates: Record<string, QueryKey[]> = {
 const without: Record<string, string> = {
   'account_notice.created':
     'for the server: the delivery worker mails the person their account notices',
+  'invite_mail.queued': 'for the server: the delivery worker mails the invitation links',
   'availability.changed': 'for the server: the relay sends the whole state to who watches them',
   'status.changed': 'for the server: the relay sends the whole state to who watches them',
   'typing.started': 'the whole news; chat/presence/typing.ts keeps it',

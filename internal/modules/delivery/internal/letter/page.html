@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="{{.Lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>{{.Subject}}</title>
+<style>
+:root { color-scheme: light dark; supported-color-schemes: light dark; }
+body { margin: 0; padding: 0; }
+a { color: {{.Colors.Link}}; }
+@media (prefers-color-scheme: dark) {
+  .ground { background-color: {{.Colors.DarkGround}} !important; }
+  .card { background-color: {{.Colors.DarkSurface}} !important; border-color: {{.Colors.DarkBorder}} !important; }
+  .ink { color: {{.Colors.DarkInk}} !important; }
+  .muted { color: {{.Colors.DarkMuted}} !important; }
+  .link { color: {{.Colors.DarkLink}} !important; }
+  .button { background-color: {{.Colors.DarkButton}} !important; }
+  .button a { color: {{.Colors.DarkButtonInk}} !important; }
+}
+</style>
+</head>
+<body class="ground" style="margin:0;padding:0;background-color:{{.Colors.Ground}};">
+{{with .Intro}}<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;">{{index . 0}}</div>{{end}}
+<table role="presentation" class="ground" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{{.Colors.Ground}}" style="background-color:{{.Colors.Ground}};">
+<tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+<tr><td style="padding:0 4px 16px 4px;">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+<td bgcolor="#ffffff" style="background-color:#ffffff;border-radius:8px;padding:6px;line-height:0;"><img src="{{.Logo}}" width="{{.LogoWidth}}" height="{{.LogoHeight}}" alt="" style="display:block;border:0;outline:none;"></td>
+<td class="ink" style="padding-left:12px;font-family:{{.Colors.Display}};font-size:18px;font-weight:600;color:{{.Colors.Ink}};">{{.Name}}</td>
+</tr></table>
+</td></tr>
+<tr><td class="card" bgcolor="{{.Colors.Surface}}" style="background-color:{{.Colors.Surface}};border:1px solid {{.Colors.Border}};border-radius:12px;padding:32px 28px;">
+<h1 class="ink" style="margin:0 0 20px 0;font-family:{{.Colors.Display}};font-size:22px;line-height:1.3;font-weight:600;color:{{.Colors.Ink}};">{{.Subject}}</h1>
+{{range .Intro}}<p class="ink" style="margin:0 0 16px 0;font-family:{{$.Colors.Font}};font-size:16px;line-height:1.5;color:{{$.Colors.Ink}};">{{.}}</p>
+{{end}}{{range .Lists}}<h2 class="ink" style="margin:24px 0 8px 0;font-family:{{$.Colors.Display}};font-size:16px;font-weight:600;color:{{$.Colors.Ink}};">{{.Title}}</h2>
+<ul style="margin:0 0 16px 0;padding:0 0 0 20px;">
+{{range .Items}}<li class="ink" style="margin:0 0 6px 0;font-family:{{$.Colors.Font}};font-size:15px;line-height:1.5;color:{{$.Colors.Ink}};">{{if .URL}}<a class="link" href="{{.URL}}" style="color:{{$.Colors.Link}};">{{.Text}}</a>{{else}}{{.Text}}{{end}}</li>
+{{end}}</ul>
+{{end}}{{with .Action}}<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 16px 0;"><tr>
+<td class="button" bgcolor="{{$.Colors.Button}}" style="background-color:{{$.Colors.Button}};border-radius:8px;"><a href="{{.URL}}" style="display:inline-block;padding:14px 28px;font-family:{{$.Colors.Font}};font-size:16px;font-weight:600;line-height:1.2;color:{{$.Colors.ButtonInk}};text-decoration:none;border-radius:8px;">{{.Label}}</a></td>
+</tr></table>
+<p class="muted" style="margin:0 0 16px 0;font-family:{{$.Colors.Font}};font-size:14px;line-height:1.5;color:{{$.Colors.Muted}};">{{$.Fallback}}<br><a class="link" href="{{.URL}}" style="color:{{$.Colors.Link}};word-break:break-all;">{{.URL}}</a></p>
+{{end}}{{range .Outro}}<p class="muted" style="margin:0 0 16px 0;font-family:{{$.Colors.Font}};font-size:14px;line-height:1.5;color:{{$.Colors.Muted}};">{{.}}</p>
+{{end}}</td></tr>
+<tr><td style="padding:16px 4px 0 4px;">
+{{range .Footer}}<p class="muted" style="margin:0 0 8px 0;font-family:{{$.Colors.Font}};font-size:13px;line-height:1.5;color:{{$.Colors.Muted}};">{{.}}</p>
+{{end}}{{with .Manage}}<p class="muted" style="margin:0 0 8px 0;font-family:{{$.Colors.Font}};font-size:13px;line-height:1.5;color:{{$.Colors.Muted}};"><a class="link" href="{{.URL}}" style="color:{{$.Colors.Link}};">{{.Text}}</a></p>
+{{end}}<p class="muted" style="margin:0;font-family:{{$.Colors.Font}};font-size:13px;line-height:1.5;color:{{$.Colors.Muted}};">{{.Name}} · {{.Host}}</p>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>

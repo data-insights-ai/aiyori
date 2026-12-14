@@ -71,7 +71,7 @@ func (h *Harness) build(o *Outside, configured bool) {
 		Logger: slog.New(slog.NewTextHandler(h.Logs, nil)),
 	}
 	if configured {
-		p.Push, p.Mail, p.Later, p.TestPushes = o, o.Mailer(), o, o
+		p.Push, p.Mail, p.Later, p.TestPushes, p.Confirmations = o, o.Mailer(), o, o, o
 	}
 	h.Service = delivery.NewService(p)
 	h.Notify.SetDelivery(h.Service)

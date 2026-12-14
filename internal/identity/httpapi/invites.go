@@ -43,10 +43,8 @@ func (h *Handlers) CreateInvites(ctx context.Context, r api.CreateInvitesRequest
 func toInviteResult(ctx context.Context, res invitations.InviteResult) (api.InviteResult, error) {
 	out := api.InviteResult{Email: res.Email}
 	if res.Err == nil {
-		i := res.Issued.Invite
-		out.Invite = &api.Invite{
-			Id: types.UUID(i.ID), Email: types.Email(i.Email), Role: api.Role(i.Role), ExpiresAt: i.ExpiresAt, Mailed: res.Issued.Mailed,
-		}
+		i := toInvite(res.Issued.Invite)
+		out.Invite = &i
 		if !res.Issued.Mailed {
 			out.Invite.Link = &res.Issued.Link
 		}
@@ -70,6 +68,42 @@ func toInviteResult(ctx context.Context, res invitations.InviteResult) (api.Invi
 	}
 	out.Problem = &problem
 	return out, nil
+}
+
+// toInvite is an invitation without its link, which only its issuing
+// answer carries; an invitation of an earlier release that was mailed
+// went in its request, so its mail was sent.
+func toInvite(i identity.Invite) api.Invite {
+	out := api.Invite{Id: types.UUID(i.ID), Email: types.Email(i.Email), Role: api.Role(i.Role), ExpiresAt: i.ExpiresAt, Mailed: i.Mailed}
+	switch {
+	case i.MailState != "":
+		out.MailState = new(api.InviteMailState(i.MailState))
+	case i.Mailed:
+		out.MailState = new(api.InviteMailStateSent)
+	}
+	return out
+}
+
+// ListInvites implements api.StrictServerInterface.
+func (h *Handlers) ListInvites(ctx context.Context, _ api.ListInvitesRequestObject) (api.ListInvitesResponseObject, error) {
+	list, err := h.parts.Invitations.ListInvites(ctx)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]api.Invite, len(list))
+	for i, invite := range list {
+		items[i] = toInvite(invite)
+	}
+	return api.ListInvites200JSONResponse{Items: items}, nil
+}
+
+// ResendInviteMail implements api.StrictServerInterface.
+func (h *Handlers) ResendInviteMail(ctx context.Context, r api.ResendInviteMailRequestObject) (api.ResendInviteMailResponseObject, error) {
+	invite, err := h.parts.Invitations.ResendMail(ctx, uuid.UUID(r.InviteId))
+	if err != nil {
+		return nil, err
+	}
+	return api.ResendInviteMail200JSONResponse(toInvite(invite)), nil
 }
 
 // SetUserRole implements api.StrictServerInterface.

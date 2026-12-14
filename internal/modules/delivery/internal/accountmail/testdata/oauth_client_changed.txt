@@ -1,0 +1,72 @@
+=== aiyori, en
+From: Aiyori
+Subject: An MCP client was changed in Aiyori
+
+An admin changed the MCP client "Claude" at chat.example: its name or the addresses it returns to.
+
+If no admin meant to, delete it in the workspace administration.
+
+-- 
+You get this mail because you are an admin of Aiyori.
+Aiyori · chat.example
+
+=== aiyori, de
+From: Aiyori
+Subject: Bei Aiyori wurde ein MCP-Client geändert
+
+Ein Admin hat unter chat.example den MCP-Client "Claude" geändert: seinen Namen oder die Adressen, zu denen er zurückkehrt.
+
+Wenn das kein Admin wollte, löschen Sie ihn in der Verwaltung des Arbeitsbereichs.
+
+-- 
+Sie erhalten diese E-Mail, weil Sie Admin von Aiyori sind.
+Aiyori · chat.example
+
+=== aiyori, es
+From: Aiyori
+Subject: Se ha cambiado una aplicación MCP en Aiyori
+
+Un administrador ha cambiado la aplicación MCP "Claude" en chat.example: su nombre o las direcciones a las que vuelve.
+
+Si ningún administrador lo pretendía, elimínela en la administración del espacio de trabajo.
+
+-- 
+Recibe este correo porque es administrador de Aiyori.
+Aiyori · chat.example
+
+=== workspace, en
+From: Data Insights
+Subject: An MCP client was changed in Data Insights
+
+An admin changed the MCP client "Claude" at chat.example: its name or the addresses it returns to.
+
+If no admin meant to, delete it in the workspace administration.
+
+-- 
+You get this mail because you are an admin of Data Insights.
+Data Insights · chat.example
+
+=== workspace, de
+From: Data Insights
+Subject: Bei Data Insights wurde ein MCP-Client geändert
+
+Ein Admin hat unter chat.example den MCP-Client "Claude" geändert: seinen Namen oder die Adressen, zu denen er zurückkehrt.
+
+Wenn das kein Admin wollte, löschen Sie ihn in der Verwaltung des Arbeitsbereichs.
+
+-- 
+Sie erhalten diese E-Mail, weil Sie Admin von Data Insights sind.
+Data Insights · chat.example
+
+=== workspace, es
+From: Data Insights
+Subject: Se ha cambiado una aplicación MCP en Data Insights
+
+Un administrador ha cambiado la aplicación MCP "Claude" en chat.example: su nombre o las direcciones a las que vuelve.
+
+Si ningún administrador lo pretendía, elimínela en la administración del espacio de trabajo.
+
+-- 
+Recibe este correo porque es administrador de Data Insights.
+Data Insights · chat.example
+

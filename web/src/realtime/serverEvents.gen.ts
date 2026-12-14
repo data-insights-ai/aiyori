@@ -59,6 +59,8 @@ export const serverEvents: readonly string[] = [
   'import.updated',
   'interaction.answered',
   'interaction.updated',
+  'invite_mail.queued',
+  'invites.changed',
   'meeting_apps.changed',
   'meeting_feeds.changed',
   'meeting_import.updated',

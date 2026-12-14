@@ -195,7 +195,13 @@ func (s *Service) issueInvite(ctx context.Context, rawEmail string, role identit
 		}
 		invite.Mailed = from.by != nil && (recovered != nil ||
 			from.mail && role != identity.RoleGuest && s.kernel.AccountMail() != nil)
-		return s.insertInvite(ctx, tx, invite, from.admin)
+		if invite.Mailed {
+			invite.MailState = identity.MailSending
+		}
+		if err := s.insertInvite(ctx, tx, invite, from.admin); err != nil {
+			return err
+		}
+		return s.queued(ctx, tx, invite)
 	})
 	if err != nil {
 		return IssuedInvite{}, err
@@ -213,19 +219,19 @@ func (s *Service) issueInvite(ctx context.Context, rawEmail string, role identit
 	if !invite.Mailed {
 		return IssuedInvite{Invite: invite, Link: link.String()}, nil
 	}
-	if err := s.mailLink(ctx, invite, recovered, *from.by, link.String()); err != nil {
-		return IssuedInvite{}, errMailFailed
-	}
 	return IssuedInvite{Invite: invite, Mailed: true}, nil
 }
 
-// mailLink mails a mailed invitation's link: a recovery to the account
-// recovered, a new person's to the address, in the language of by.
-func (s *Service) mailLink(ctx context.Context, invite identity.Invite, recovered *identity.User, by uuid.UUID, link string) error {
-	if recovered != nil {
-		return s.kernel.AccountMail().Recovery(ctx, recovered.ID, link, invite.ExpiresAt)
+// queued tells, in the invitation's transaction, the job that mails its
+// link when it is mailed (InviteMailQueued, SendMails), and the admins'
+// open lists of invitations.
+func (s *Service) queued(ctx context.Context, tx Store, invite identity.Invite) error {
+	if invite.Mailed {
+		if err := tx.Emit(ctx, identity.Event{Type: identity.InviteMailQueued, Topic: identity.ServerTopic}); err != nil {
+			return err
+		}
 	}
-	return s.kernel.AccountMail().Invitation(ctx, by, invite.Email, link, invite.ExpiresAt)
+	return identity.EmitToAdmins(ctx, tx, identity.InvitesChanged)
 }
 
 // invitable checks the address's account and returns it when the

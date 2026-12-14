@@ -22,8 +22,37 @@ import (
 // Directory implements delivery.Directory, acting as the person so they
 // see names of what they may read only.
 type Directory struct {
-	People *people.Service
-	Chats  Chats
+	People    *people.Service
+	Chats     Chats
+	Workspace Workspace
+	Logos     Logos
+}
+
+// Workspace reads the workspace's settings (identity's core).
+type Workspace interface {
+	Workspace(ctx context.Context) (identity.Workspace, error)
+}
+
+// Logos is the workspace's logo for a mail (identity's pictures).
+type Logos interface {
+	MailLogo(ctx context.Context) ([]byte, error)
+}
+
+// Brand implements delivery.Directory: the workspace's name and its logo
+// for a mail, none when it has no logo.
+func (d Directory) Brand(ctx context.Context) (delivery.Brand, error) {
+	w, err := d.Workspace.Workspace(ctx)
+	if err != nil {
+		return delivery.Brand{}, err
+	}
+	if w.LogoUpdatedAt == nil {
+		return delivery.Brand{Name: w.Name}, nil
+	}
+	logo, err := d.Logos.MailLogo(ctx)
+	if errors.Is(err, identity.ErrNotFound) { // removed since the settings were read
+		return delivery.Brand{Name: w.Name}, nil
+	}
+	return delivery.Brand{Name: w.Name, Logo: logo}, err
 }
 
 // Chats is what the directory reads of chat: the channels a person reads

@@ -1,0 +1,156 @@
+=== aiyori, en
+From: Aiyori
+Subject: You have unread mentions and direct messages in Aiyori
+
+You have not read these mentions and direct messages yet:
+
+Channels
+- #general: 3 unread
+  https://chat.example/channels/0193a1b2-0000-7000-8000-000000000001
+
+Direct messages
+- Ben <Berger>: 1 unread
+  https://chat.example/channels/0193a1b2-0000-7000-8000-000000000002
+
+Notifications
+- Mentions and keywords: 1
+- Threads with new replies: 2
+
+Open your inbox:
+https://chat.example/
+
+-- 
+You get this mail when a mention or direct message stays unread for 15 minutes, outside do not disturb.
+Turn it off in your notification settings: https://chat.example/settings/notifications
+Aiyori · chat.example
+
+=== aiyori, de
+From: Aiyori
+Subject: Ungelesene Erwähnungen und Direktnachrichten in Aiyori
+
+Diese Erwähnungen und Direktnachrichten haben Sie noch nicht gelesen:
+
+Kanäle
+- #general: 3 ungelesen
+  https://chat.example/channels/0193a1b2-0000-7000-8000-000000000001
+
+Direktnachrichten
+- Ben <Berger>: 1 ungelesen
+  https://chat.example/channels/0193a1b2-0000-7000-8000-000000000002
+
+Benachrichtigungen
+- Erwähnungen und Stichwörter: 1
+- Threads mit neuen Antworten: 2
+
+Öffnen Sie Ihren Posteingang:
+https://chat.example/
+
+-- 
+Sie erhalten diese E-Mail, wenn eine Erwähnung oder Direktnachricht 15 Minuten ungelesen bleibt, außerhalb von „Nicht stören“.
+In Ihren Benachrichtigungseinstellungen ausschalten: https://chat.example/settings/notifications
+Aiyori · chat.example
+
+=== aiyori, es
+From: Aiyori
+Subject: Tiene menciones y mensajes directos sin leer en Aiyori
+
+Aún no ha leído estas menciones y mensajes directos:
+
+Canales
+- #general: 3 sin leer
+  https://chat.example/channels/0193a1b2-0000-7000-8000-000000000001
+
+Mensajes directos
+- Ben <Berger>: 1 sin leer
+  https://chat.example/channels/0193a1b2-0000-7000-8000-000000000002
+
+Notificaciones
+- Menciones y palabras clave: 1
+- Hilos con respuestas nuevas: 2
+
+Abra su bandeja de entrada:
+https://chat.example/
+
+-- 
+Recibe este correo cuando una mención o un mensaje directo sigue sin leer durante 15 minutos, fuera de «No molestar».
+Desactivarlo en su configuración de notificaciones: https://chat.example/settings/notifications
+Aiyori · chat.example
+
+=== workspace, en
+From: Data Insights
+Subject: You have unread mentions and direct messages in Data Insights
+
+You have not read these mentions and direct messages yet:
+
+Channels
+- #general: 3 unread
+  https://chat.example/channels/0193a1b2-0000-7000-8000-000000000001
+
+Direct messages
+- Ben <Berger>: 1 unread
+  https://chat.example/channels/0193a1b2-0000-7000-8000-000000000002
+
+Notifications
+- Mentions and keywords: 1
+- Threads with new replies: 2
+
+Open your inbox:
+https://chat.example/
+
+-- 
+You get this mail when a mention or direct message stays unread for 15 minutes, outside do not disturb.
+Turn it off in your notification settings: https://chat.example/settings/notifications
+Data Insights · chat.example
+
+=== workspace, de
+From: Data Insights
+Subject: Ungelesene Erwähnungen und Direktnachrichten in Data Insights
+
+Diese Erwähnungen und Direktnachrichten haben Sie noch nicht gelesen:
+
+Kanäle
+- #general: 3 ungelesen
+  https://chat.example/channels/0193a1b2-0000-7000-8000-000000000001
+
+Direktnachrichten
+- Ben <Berger>: 1 ungelesen
+  https://chat.example/channels/0193a1b2-0000-7000-8000-000000000002
+
+Benachrichtigungen
+- Erwähnungen und Stichwörter: 1
+- Threads mit neuen Antworten: 2
+
+Öffnen Sie Ihren Posteingang:
+https://chat.example/
+
+-- 
+Sie erhalten diese E-Mail, wenn eine Erwähnung oder Direktnachricht 15 Minuten ungelesen bleibt, außerhalb von „Nicht stören“.
+In Ihren Benachrichtigungseinstellungen ausschalten: https://chat.example/settings/notifications
+Data Insights · chat.example
+
+=== workspace, es
+From: Data Insights
+Subject: Tiene menciones y mensajes directos sin leer en Data Insights
+
+Aún no ha leído estas menciones y mensajes directos:
+
+Canales
+- #general: 3 sin leer
+  https://chat.example/channels/0193a1b2-0000-7000-8000-000000000001
+
+Mensajes directos
+- Ben <Berger>: 1 sin leer
+  https://chat.example/channels/0193a1b2-0000-7000-8000-000000000002
+
+Notificaciones
+- Menciones y palabras clave: 1
+- Hilos con respuestas nuevas: 2
+
+Abra su bandeja de entrada:
+https://chat.example/
+
+-- 
+Recibe este correo cuando una mención o un mensaje directo sigue sin leer durante 15 minutos, fuera de «No molestar».
+Desactivarlo en su configuración de notificaciones: https://chat.example/settings/notifications
+Data Insights · chat.example
+

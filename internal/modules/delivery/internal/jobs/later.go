@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-// Package jobs runs web push's delayed pushes on River: a notification
-// still unread after the person's push delay goes to all their browsers,
-// even while they use Aiyori on another device. Each is a job scheduled
-// for that moment, which carries ids only; no loop polls for them.
+// Package jobs runs the delivery module's River jobs: web push's delayed
+// pushes, a notification still unread after the person's push delay that
+// goes to all their browsers even while they use Aiyori on another
+// device, and the mails of digest confirmations, which no request waits
+// for. Each job carries ids only; no loop polls for them.
 package jobs
 
 import (

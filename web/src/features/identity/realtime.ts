@@ -27,6 +27,8 @@ const byType: Partial<Record<string, QueryKey[]>> = {
   // A key issued or revoked, one's own or, for admins, a service account's.
   'api_keys.changed': [keyKeys.mine, keyKeys.ofAccounts],
   'sign_on.changed': [signOnKeys.all],
+  // An invitation issued or accepted, or its mail sent, failed or queued again.
+  'invites.changed': [identityKeys.invites],
   // A connected tool asked to read for the person, or a request was
   // decided or ended: the notices, and the keys that show a standing one.
   'owner_access.changed': [connectKeys.ownerAccess, keyKeys.mine, keyKeys.ofAccounts],

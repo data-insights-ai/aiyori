@@ -104,6 +104,27 @@ paths:
         default:
           $ref: "#/components/responses/Problem"
   /invites:
+    get:
+      operationId: listInvites
+      summary: List the invitations that can still be accepted.
+      description: >-
+        Newest first, at most 500, each with where its mail stands
+        (mailState). An invitation's mail goes after createInvites
+        answered, from a job that tries it 5 times over about a quarter of
+        an hour; one whose mail failed can be sent again with
+        resendInviteMail. The list changes live: invites.changed on each
+        admin's topic.
+      tags: [identity]
+      x-permission: admin
+      responses:
+        "200":
+          description: The pending invitations.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InviteList"
+        default:
+          $ref: "#/components/responses/Problem"
     post:
       operationId: createInvites
       summary: Invite people by email address, one or many at once.
@@ -111,7 +132,9 @@ paths:
         Each row gets a one-time link valid for 24 hours, or a problem; rows
         succeed or fail independently, in the order sent. A new person's
         link is returned for the inviter to hand on, or with mail true goes
-        by mail to the address (mailed). Members may invite only when the
+        by mail to the address (mailed): a job sends it after the answer,
+        so the answer never waits for the mail server, and the
+        invitation's mailState says how it went (listInvites). Members may invite only when the
         workspace lets them, only as members and only new addresses, and
         get one generic problem otherwise, so they learn nothing about
         accounts. Inviting an admin or a compliance account needs a browser
@@ -145,6 +168,37 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/InviteResults"
+        default:
+          $ref: "#/components/responses/Problem"
+  /invites/{inviteId}/mail:
+    post:
+      operationId: resendInviteMail
+      summary: Send a mailed invitation's link again.
+      description: >-
+        For an invitation whose mail failed or did not arrive: a job mails
+        a new link, which voids the one before, to the address (mailState
+        sending, then sent or failed). Only for an invitation that can
+        still be accepted and whose link went by mail (404, 409 otherwise),
+        and for an admin's or compliance account from a browser session
+        signed in within the last 10 minutes (403; sign in again). Without
+        a mail server 409. Audited as invite.mail_resent.
+      tags: [identity]
+      x-permission: admin
+      x-api-key: false
+      parameters:
+        - name: inviteId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: The invitation, its mail sending.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Invite"
         default:
           $ref: "#/components/responses/Problem"
   /invites/options:
@@ -5795,7 +5849,7 @@ components:
           description: Whether the entry names the person as who acted or as what it was done to.
     AuditAction:
       type: string
-      description: What happened. session.sign_in_failed is a passkey or single sign-on that did not verify or was refused (details.method sso, details.reason); invite.accepted is an invitation turned into an account or a passkey. account_mail.failed is a notice about an account that its person did not get (target the account; details.mail passkey_added, api_key_created, sign_on_linked, address_changed or sign_on_refused, the mail every admin gets when a provider vouched for an address an account holds and the sign-on was refused; details.reason send_failed after 5 attempts, no_recipient when the account has no address any more, or no_mail_server). sign_on.logged_out is a provider's back-channel logout (details.count, sessions and users; on failure details.reason invalid or replayed). passkey.removed names the passkey and the sessions it ended (details.passkey, details.sessions), its target the person. auditlog.chain_key_rotated is written by the audit log itself when a new chain key seals its first entry. internal_host.allowed and internal_host.removed are an admin's change of the internal hosts (target internal-hosts/<host:port>); integration_host.allowed and integration_host.removed are no longer written; they are the same change, recorded when the integrations module kept the list. switch.changed is an admin's change of a kill switch (target switches/<name>, details.on true or false). oauth.consented is a person letting an MCP client act as their own service account (target the grant, the key it is listed as; details hold the account, client (its client_id, never the name it gives itself), redirectHost, scopes, channels, messageIsYes, added when a later consent added scopes, and created when the account was created on the way). oauth.refused is a person refusing a client at consent (target the client). oauth_client.registered, oauth_client.changed and oauth_client.deleted are an admin's change of a client registered in advance (target oauth-clients/<client_id>). oauth_grant.ended is a grant that stopped working (details.by person, admin, client, client_deleted, refresh_reuse, code_reuse when its code was redeemed twice by its client, account_disabled or expiry). oauth.owner_access_requested is a connected tool asking to read with its owner's memberships (details hold the scopes, channels, the owner's message it answers and the tool's reason). oauth.owner_access_decided is the owner's answer (details.decision request, standing, refused, message when the owner's message was the yes, or ended). oauth.owner_read is a call of a connected tool that read with its owner's memberships (details name the tool's account, the owner, the operation and the handle).
+      description: What happened. session.sign_in_failed is a passkey or single sign-on that did not verify or was refused (details.method sso, details.reason); invite.accepted is an invitation turned into an account or a passkey; invite.mail_resent an admin's sending of a mailed invitation's link again (target invites/<id>). account_mail.failed is a notice about an account that its person did not get (target the account; details.mail passkey_added, api_key_created, sign_on_linked, address_changed or sign_on_refused, the mail every admin gets when a provider vouched for an address an account holds and the sign-on was refused; or invitation, a mailed invitation's link, target invites/<id>; details.reason send_failed after 5 attempts, no_recipient when the account has no address any more, or no_mail_server). sign_on.logged_out is a provider's back-channel logout (details.count, sessions and users; on failure details.reason invalid or replayed). passkey.removed names the passkey and the sessions it ended (details.passkey, details.sessions), its target the person. auditlog.chain_key_rotated is written by the audit log itself when a new chain key seals its first entry. internal_host.allowed and internal_host.removed are an admin's change of the internal hosts (target internal-hosts/<host:port>); integration_host.allowed and integration_host.removed are no longer written; they are the same change, recorded when the integrations module kept the list. switch.changed is an admin's change of a kill switch (target switches/<name>, details.on true or false). oauth.consented is a person letting an MCP client act as their own service account (target the grant, the key it is listed as; details hold the account, client (its client_id, never the name it gives itself), redirectHost, scopes, channels, messageIsYes, added when a later consent added scopes, and created when the account was created on the way). oauth.refused is a person refusing a client at consent (target the client). oauth_client.registered, oauth_client.changed and oauth_client.deleted are an admin's change of a client registered in advance (target oauth-clients/<client_id>). oauth_grant.ended is a grant that stopped working (details.by person, admin, client, client_deleted, refresh_reuse, code_reuse when its code was redeemed twice by its client, account_disabled or expiry). oauth.owner_access_requested is a connected tool asking to read with its owner's memberships (details hold the scopes, channels, the owner's message it answers and the tool's reason). oauth.owner_access_decided is the owner's answer (details.decision request, standing, refused, message when the owner's message was the yes, or ended). oauth.owner_read is a call of a connected tool that read with its owner's memberships (details name the tool's account, the owner, the operation and the handle).
       enum:
         - session.signed_in
         - session.sign_in_failed
@@ -5805,6 +5859,7 @@ components:
         - passkey.removed
         - invite.created
         - invite.accepted
+        - invite.mail_resent
         - api_key.created
         - api_key.revoked
         - oauth.consented
@@ -8715,8 +8770,9 @@ components:
                 this account (aiyori invite): an admin's or compliance
                 account, one a provider manages, or one whose address is not
                 confirmed. noMail (409): the server sends no mail, so only
-                the operator recovers accounts. mailFailed (409): the
-                recovery mail could not be sent now; try again later.
+                the operator recovers accounts. mailFailed (409): no longer
+                returned; the mail goes after the answer, and its outcome is
+                the invitation's mailState.
                 ssoOnly (409): while ssoOnly is on, only guests are invited
                 and members recovered.
     RoleRequest:
@@ -9427,6 +9483,27 @@ components:
         mailed:
           type: boolean
           description: The invitation recovers an existing account, and its link went by mail to the account's address instead of to the caller.
+        mailState:
+          type: string
+          enum: [sending, sent, failed]
+          description: >-
+            Where the mail of a mailed invitation stands: sending (queued,
+            or tried again after a failure), sent (the mail server took
+            it), failed (5 attempts failed; resendInviteMail tries again).
+            Absent when the link was handed over.
+    InviteList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 500
+          items:
+            $ref: "#/components/schemas/Invite"
+        nextCursor:
+          type: string
+          description: Absent after the last page; the pending invitations fit in one.
     InviteOptionsRequest:
       type: object
       additionalProperties: false

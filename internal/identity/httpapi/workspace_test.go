@@ -4,6 +4,7 @@ package httpapi_test
 
 import (
 	"bytes"
+	"context"
 	"image"
 	"image/png"
 	"net/http"
@@ -51,6 +52,9 @@ func TestAnAdminCannotObtainARecoveryLink(t *testing.T) {
 	admin, service := newClient(t)
 	mail := identitytest.NewMailbox()
 	service.SetAccountMail(mail)
+	mail.SendWith(func(ctx context.Context) error {
+		return admin.invitations.SendMails(ctx, identitytest.InviteMailAttempts)
+	})
 	signUp(t, admin, service)
 	bob := &client{t: t, handler: admin.handler, invitations: admin.invitations}
 	mailed := admin.do(http.MethodPost, "/invites", map[string]any{"items": []map[string]any{{"email": "bob@example.org", "role": "member", "mail": true}}})
@@ -78,6 +82,9 @@ func TestARefusedRecoverySaysWhy(t *testing.T) {
 	admin, service := newClient(t)
 	mail := identitytest.NewMailbox()
 	service.SetAccountMail(mail)
+	mail.SendWith(func(ctx context.Context) error {
+		return admin.invitations.SendMails(ctx, identitytest.InviteMailAttempts)
+	})
 	signUp(t, admin, service)
 	bob := &client{t: t, handler: admin.handler, invitations: admin.invitations}
 	admin.do(http.MethodPost, "/invites", map[string]any{"items": []map[string]any{{"email": "bob@example.org", "role": "member", "mail": true}}})
@@ -98,11 +105,32 @@ func TestARefusedRecoverySaysWhy(t *testing.T) {
 		{"email": "dan@example.org", "role": "member"},
 	}})
 	results := decode[api.InviteResults](t, rec)
-	want := []api.InviteProblemReason{api.InviteProblemReasonMailFailed, api.InviteProblemReasonOperatorRecovers, api.InviteProblemReasonAccountDisabled}
-	for i, r := range results.Items {
+	if bob := results.Items[0]; bob.Invite == nil || !bob.Invite.Mailed || bob.Invite.MailState == nil || *bob.Invite.MailState != api.InviteMailStateSending {
+		t.Errorf("bob's recovery %+v, want it queued; the mail server answers later", bob)
+	}
+	want := []api.InviteProblemReason{api.InviteProblemReasonOperatorRecovers, api.InviteProblemReasonAccountDisabled}
+	for i, r := range results.Items[1:] {
 		if r.Problem == nil || r.Problem.Reason == nil || *r.Problem.Reason != want[i] {
 			t.Errorf("%s: %+v, want %s", r.Email, r.Problem, want[i])
 		}
+	}
+	for range identitytest.InviteMailAttempts {
+		_ = mail.Deliver()
+	}
+	list := decode[api.InviteList](t, admin.do(http.MethodGet, "/invites", nil))
+	if len(list.Items) != 1 || list.Items[0].MailState == nil || *list.Items[0].MailState != api.InviteMailStateFailed || list.Items[0].Link != nil {
+		t.Fatalf("pending %+v, want bob's recovery failed and no link", list)
+	}
+	mail.Fails = false
+	again := admin.do(http.MethodPost, "/invites/"+list.Items[0].Id.String()+"/mail", nil)
+	if resent := decode[api.Invite](t, again); again.Code != http.StatusOK || resent.MailState == nil || *resent.MailState != api.InviteMailStateSending {
+		t.Errorf("resend: %d %+v", again.Code, resent)
+	}
+	if err := mail.Deliver(); err != nil {
+		t.Fatal(err)
+	}
+	if list := decode[api.InviteList](t, admin.do(http.MethodGet, "/invites", nil)); *list.Items[0].MailState != api.InviteMailStateSent {
+		t.Errorf("pending %+v, want the mail sent", list)
 	}
 }
 
