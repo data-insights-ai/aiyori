@@ -103,32 +103,29 @@ refuse_root() {
 # upgrade.sh, compose.yaml, .env, the mounted configuration, .state),
 # without a symlink, whose target would escape the check, and every
 # directory above it, since a user who may write any of them gets root's
-# code run or Compose started as they like. Checked when the schedule is
+# code run or Compose started as they like. An entry writable by its
+# group passes only when it is root's and its group is root's: no one
+# but root could have written it. That is how bundles up to 0.4.3
+# unpacked as root (root:root 0664 and 0775), which unpack tightens at
+# the next release. This script never repairs a tree: a loose entry may
+# have been changed already, so it is named, for the operator to check
+# against the release, and refused. Checked when the schedule is
 # installed and again before each root run.
 safe_paths() {
-	local bad
+	local bad gid
 	[[ $here =~ ^/[A-Za-z0-9._/+-]+$ ]] ||
 		{ echo "schedule.sh: $here holds a character cron or systemd would misread; install Aiyori under a plain path" >&2; exit 1; }
 	[ "$(basename "$tree")" = deploy ] ||
 		{ echo "schedule.sh: $here does not lie in a deploy/ tree (deploy/compose/schedule.sh)" >&2; exit 1; }
 	is_root || return 0
-	bad=$(find -P "$tree" \( -type l -o ! -user "$EUID" -o -perm -020 -o -perm -002 \) -print -quit)
-	[ -n "$bad" ] || bad=$(above_alone "$root")
+	gid=$(id -g)
+	bad=$(find -P "$tree" \( -type l -o ! -user "$EUID" -o -perm -002 -o \( -perm -020 ! -group "$gid" \) \) -print | head -n 5) || true
+	if [ -n "$bad" ]; then
+		printf 'schedule.sh: a root schedule would run or read what another user may have changed; check these against the release (deploy/compose/deploy.sh verify, or deploy.sh release with the running release), then make them root:root without write for others:\n%s\n' "$bad" >&2
+		exit 1
+	fi
+	bad=$(above_alone "$root")
 	[ -z "$bad" ] || refuse_root "$bad"
-}
-
-# tighten: as root, the write bit for group and others taken from the
-# entries of deploy/ that are root's. Bundles up to 0.4.3 were built
-# with git's tar.umask 0002, and a root tar keeps their 0664 and 0775;
-# unpack no longer does, but files a later bundle no longer carries
-# stay. An entry that is not root's is left for safe_paths to refuse.
-tighten() {
-	local n
-	is_root || return 0
-	n=$(find -P "$tree" -user "$EUID" ! -type l \( -perm -020 -o -perm -002 \) -print | wc -l | tr -d ' ')
-	[ "$n" != 0 ] || return 0
-	find -P "$tree" -user "$EUID" ! -type l \( -perm -020 -o -perm -002 \) -exec chmod go-w {} +
-	echo "schedule.sh: took the write bit for group and others from $n entries of $tree"
 }
 
 # backup_root [suffix]: BACKUP_ROOT (with suffix, -wal), resolved once to
@@ -679,7 +676,6 @@ systemd_install() {
 install_schedule() {
 	local user
 	mark
-	tighten
 	safe_paths
 	scan
 	backup_root >/dev/null
