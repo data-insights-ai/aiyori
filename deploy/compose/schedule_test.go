@@ -236,47 +236,89 @@ func TestScheduleInstallsSystemdTimersAsRoot(t *testing.T) {
 	}
 }
 
-// As root the schedule takes the write bit for group and others from
-// root's own entries of deploy/, as bundles up to 0.4.3 left them, and
-// then installs; a root run on a tree made writable after that refuses
-// before it backs up.
-func TestScheduleTightensTheTreeAsRoot(t *testing.T) {
-	host, root, bin, env := scheduleHost(t, "0", true)
-	writeFile(t, filepath.Join(host, ".env"), "BACKUP_ROOT="+filepath.Join(t.TempDir(), "backups")+"\n")
-	loosen := map[string]os.FileMode{host: 0o775, filepath.Join(host, ".env"): 0o664, filepath.Join(root, "deploy", "upgrade.sh"): 0o664}
-	for path, mode := range loosen {
-		if err := os.Chmod(path, mode); err != nil {
-			t.Fatal(err)
+// As root the schedule accepts an entry its own group may write when
+// root and root's group own it (how bundles up to 0.4.3 unpacked:
+// root:root 0664 and 0775), since no one else could have written it, and
+// leaves it as it is. An entry others may write, or another group, may
+// have been changed: it is named, refused and not repaired, and a root
+// run refuses too.
+func TestScheduleChecksALooseTreeAsRoot(t *testing.T) {
+	t.Run("root's own group", func(t *testing.T) {
+		host, root, bin, env := scheduleHost(t, "0", true)
+		writeFile(t, filepath.Join(host, ".env"), "BACKUP_ROOT="+filepath.Join(t.TempDir(), "backups")+"\n")
+		chmod(t, host, 0o775)
+		chmod(t, filepath.Join(root, "deploy", "upgrade.sh"), 0o664)
+		out, err := schedule(t, host, env, "install")
+		if err != nil {
+			t.Fatalf("install: %v\n%s", err, out)
 		}
-	}
-	out, err := schedule(t, host, env, "install")
-	if err != nil || !strings.Contains(out, "took the write bit for group and others from 3 entries") {
-		t.Fatalf("install: %v\n%s", err, out)
-	}
-	for path := range loosen {
-		info, err := os.Stat(path)
-		if err != nil || info.Mode().Perm()&0o022 != 0 {
-			t.Errorf("%s: %v, %v; want no write bit for group and others", path, info, err)
+		if _, err := os.Stat(filepath.Join(bin, "units", "aiyori-backup.timer")); err != nil {
+			t.Errorf("no timer: %v", err)
 		}
+		assertMode(t, filepath.Join(root, "deploy", "upgrade.sh"), 0o664)
+	})
+	refused := map[string]func(t *testing.T, path string){
+		"writable for others": func(t *testing.T, path string) { chmod(t, path, 0o666) },
+		"writable for another group": func(t *testing.T, path string) {
+			gid := otherGroup(t)
+			if err := os.Chown(path, -1, gid); err != nil {
+				t.Fatal(err)
+			}
+			chmod(t, path, 0o664)
+		},
 	}
-	if _, err := os.Stat(filepath.Join(bin, "units", "aiyori-backup.timer")); err != nil {
-		t.Errorf("no timer: %v", err)
-	}
-
-	if err := os.Chmod(host, 0o770); err != nil {
-		t.Fatal(err)
-	}
-	out, err = schedule(t, host, env, "run", "backup")
-	if err == nil || !strings.Contains(out, "is not root's alone") {
-		t.Errorf("run backup on a writable tree: %v\n%s", err, out)
+	for name, loosen := range refused {
+		t.Run(name, func(t *testing.T) {
+			host, root, bin, env := scheduleHost(t, "0", true)
+			writeFile(t, filepath.Join(host, ".env"), "BACKUP_ROOT="+filepath.Join(t.TempDir(), "backups")+"\n")
+			upgrade := filepath.Join(root, "deploy", "upgrade.sh")
+			loosen(t, upgrade)
+			before, err := os.Stat(upgrade)
+			if err != nil {
+				t.Fatal(err)
+			}
+			out, err := schedule(t, host, env, "install")
+			if err == nil || !strings.Contains(out, "check these against the release") || !strings.Contains(out, physical(t, upgrade)) {
+				t.Fatalf("install: %v\n%s", err, out)
+			}
+			noUnits(t, bin)
+			assertMode(t, upgrade, before.Mode().Perm())
+			out, err = schedule(t, host, env, "run", "backup")
+			if err == nil || !strings.Contains(out, physical(t, upgrade)) {
+				t.Errorf("run backup: %v\n%s", err, out)
+			}
+		})
 	}
 }
 
-// What root cannot tighten, because it is not its own, is refused: a
-// directory above deploy/ others may write (sticky ones aside), a deploy/
-// reached through a symlink whose real parent others may write, a
-// symlink inside deploy/, and a schedule.sh that does not lie in a
-// deploy/ tree. A refused install leaves the mark that lets BackupTooOld
+func assertMode(t *testing.T, path string, want os.FileMode) {
+	t.Helper()
+	info, err := os.Stat(path)
+	if err != nil || info.Mode().Perm() != want {
+		t.Errorf("%s: %v, %v; want mode %o", path, info, err, want)
+	}
+}
+
+// otherGroup is a group of this user other than its own, to chown to.
+func otherGroup(t *testing.T) int {
+	t.Helper()
+	groups, err := os.Getgroups()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, g := range groups {
+		if g != os.Getegid() {
+			return g
+		}
+	}
+	t.Skip("this user is in no second group")
+	return 0
+}
+
+// Refused as well: a directory above deploy/ others may write (sticky
+// ones aside), a deploy/ reached through a symlink whose real parent
+// others may write, a symlink inside deploy/, and a schedule.sh that does
+// not lie in a deploy/ tree. A refused install leaves the mark that lets BackupTooOld
 // fire, and a refused run does not back up.
 func TestScheduleRefusesAnUnsafeTreeAsRoot(t *testing.T) {
 	cases := map[string]func(t *testing.T, root, host string) (string, string){
@@ -296,7 +338,7 @@ func TestScheduleRefusesAnUnsafeTreeAsRoot(t *testing.T) {
 			if err := os.Symlink(t.TempDir(), filepath.Join(host, "prometheus")); err != nil {
 				t.Fatal(err)
 			}
-			return host, "prometheus is not root's alone"
+			return host, "deploy/compose/prometheus\n"
 		},
 		"a tree not named deploy/": func(t *testing.T, root, _ string) (string, string) {
 			if err := os.Rename(filepath.Join(root, "deploy"), filepath.Join(root, "other")); err != nil {
@@ -490,11 +532,14 @@ func TestScheduledBackupWaitsForARelease(t *testing.T) {
 	absent(t, backups)
 }
 
-// A deploy/ bundle as git archive packs it by default (tar.umask 0002:
-// files 0664, directories 0775), unpacked by a tar that keeps those modes
-// (as root's does; here under umask 0002), lands without a write bit for
-// group and others, and a root schedule accepts it as it is.
-func TestDeployUnpacksABundleARootScheduleAccepts(t *testing.T) {
+// rollBackToABundle rolls a host back to a deploy/ bundle packed as git
+// archive packs it by default (tar.umask 0002: files 0664, directories
+// 0775) and unpacked by a tar that keeps those modes (as root's does;
+// here under umask 0002), after leftover, a file of the host's tree that
+// the bundle does not carry, got the mode given. It returns the host's
+// root, its deploy/compose, its tools and the rollback's output.
+func rollBackToABundle(t *testing.T, leftover os.FileMode) (string, string, string, string) {
+	t.Helper()
 	src := t.TempDir()
 	hostTree(t, filepath.Join(src, "deploy", "compose"), "NEW")
 	git := func(args ...string) {
@@ -508,32 +553,64 @@ func TestDeployUnpacksABundleARootScheduleAccepts(t *testing.T) {
 	writeFile(t, filepath.Join(host, ".env"), "BACKUP_ROOT="+filepath.Join(t.TempDir(), "backups")+"\n")
 	writeFile(t, filepath.Join(backup, "images.env.previous"), imagesEnv("old"))
 	git("archive", "--format=tar.gz", "-o", filepath.Join(backup, "deploy.previous.tar.gz"), "HEAD", "deploy")
+	chmod(t, filepath.Join(root, "deploy", "OLD"), leftover)
 	bin := releaseShims(t, "", nil)
 
 	cmd := exec.CommandContext(t.Context(), "/bin/sh", "-c", `umask 0002 && exec env -u SHELLOPTS "$0" rollback "$1"`, filepath.Join(host, "deploy.sh"), backup)
 	cmd.Env = hostEnv(bin)
-	if out, err := cmd.CombinedOutput(); err != nil {
+	out, err := cmd.CombinedOutput()
+	if err != nil {
 		t.Fatalf("rollback: %v\n%s", err, out)
 	}
 	assertFile(t, filepath.Join(root, "deploy", "NEW"), "NEW")
-	// Only what the bundle holds; .env and .state are the host's.
+	writeScript(t, filepath.Join(bin, "id"), `[ "$1" = -u ] && { echo 0; exit; }
+exec /usr/bin/id "$@"
+`)
+	writeScript(t, filepath.Join(bin, "systemctl"), ":\n")
+	for _, dir := range []string{"systemd-running", "units"} {
+		if err := os.MkdirAll(filepath.Join(bin, dir), 0o750); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return root, host, bin, string(out)
+}
+
+func rootInstall(t *testing.T, host, bin string) (string, error) {
+	t.Helper()
+	return schedule(t, host, append(hostEnv(bin), "AIYORI_SYSTEMD_RUN="+filepath.Join(bin, "systemd-running")), "install")
+}
+
+// unpack takes the group's write bit from the bundle's files and from a
+// leftover that this user and its own group own, as a v0.4.3 host's
+// root:root 0664 files: no one else could have written them. The tree
+// lands without a write bit for group and others, and a root schedule
+// installs on it.
+func TestDeployUnpacksABundleARootScheduleAccepts(t *testing.T) {
+	root, host, bin, _ := rollBackToABundle(t, 0o664)
+	// Only what the bundle and the old tree hold; .env and .state are the
+	// host's own.
 	loose := run(t, root, "find", "deploy", "(", "-name", ".env", "-o", "-name", ".state", ")", "-prune",
 		"-o", "!", "-type", "l", "(", "-perm", "-020", "-o", "-perm", "-002", ")", "-print")
 	if loose != "" {
 		t.Errorf("writable for group or others after unpack:\n%s", loose)
 	}
-	writeScript(t, filepath.Join(bin, "id"), `[ "$1" = -u ] && { echo 0; exit; }
-exec /usr/bin/id "$@"
-`)
-	writeScript(t, filepath.Join(bin, "systemctl"), ":\n")
-	if err := os.MkdirAll(filepath.Join(bin, "systemd-running"), 0o750); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(filepath.Join(bin, "units"), 0o750); err != nil {
-		t.Fatal(err)
-	}
-	out, err := schedule(t, host, append(hostEnv(bin), "AIYORI_SYSTEMD_RUN="+filepath.Join(bin, "systemd-running")), "install")
-	if err != nil {
+	if out, err := rootInstall(t, host, bin); err != nil {
 		t.Fatalf("root install on the unpacked bundle: %v\n%s", err, out)
 	}
+}
+
+// A leftover others may write may have been changed: unpack names it and
+// leaves it as it is, and a root schedule refuses the tree.
+func TestDeployLeavesATamperableLeftoverToTheOperator(t *testing.T) {
+	root, host, bin, out := rollBackToABundle(t, 0o666)
+	leftover := filepath.Join(root, "deploy", "OLD")
+	if !strings.Contains(out, "another user may have changed these") || !strings.Contains(out, "deploy/OLD") {
+		t.Errorf("rollback did not name the leftover:\n%s", out)
+	}
+	assertMode(t, leftover, 0o666)
+	install, err := rootInstall(t, host, bin)
+	if err == nil || !strings.Contains(install, physical(t, leftover)) {
+		t.Fatalf("root install: %v\n%s", err, install)
+	}
+	assertMode(t, leftover, 0o666)
 }

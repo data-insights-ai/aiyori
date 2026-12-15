@@ -34,9 +34,10 @@ first release they are the whole section.
   copy that fails fails the run and fires `BackupCopyFailing` once
   `BACKUP_MAX_AGE_HOURS` passed without one.
 - As root the schedule refuses a `deploy/` or `BACKUP_ROOT` that another
-  user may write, or a directory above them that others may write; it
-  first takes the write bit for group and others from root's own
-  entries, which bundles up to 0.4.3 unpacked as 0664 and 0775
+  user may write, or a directory above them that others may write, and
+  names the entries to check against the release. The root:root 0664
+  and 0775 files that bundles up to 0.4.3 unpacked pass, and
+  `deploy.sh release` takes their group's write bit when it unpacks
   (deploy/OPERATIONS.md, Backup and restore).
 - `BackupTooOld` also fires on a host that has recorded no backup by
   `BACKUP_MAX_AGE_HOURS` after the schedule was installed.

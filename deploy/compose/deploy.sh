@@ -277,10 +277,24 @@ unpack() {
 	[ -z "$(printf '%s\n' "$names" | grep -E '(^|/)\.{1,2}(/|$)')" ] || refuse_archive "$1" "a member with a . or .. step"
 	[ -z "$(printf '%s\n' "$names" | grep -E '^deploy/([^/]+/)*\.state(/|$)|^deploy/compose/\.env')" ] || refuse_archive "$1" "a member in a host's .state or .env"
 	tar -xzf "$1" -C "$root" --no-same-owner
-	# No group or others may write what a root schedule runs (schedule.sh):
-	# bundles up to 0.4.3 hold 0664 and 0775 (git's tar.umask), which a
-	# root tar keeps. Only this user's entries; others are not its to change.
-	find -P "$root/deploy" -user "$(id -u)" ! -type l \( -perm -020 -o -perm -002 \) -exec chmod go-w {} +
+	tighten
+}
+
+# tighten: no group may write what a root schedule runs (schedule.sh).
+# Bundles up to 0.4.3 hold 0664 and 0775 (git's tar.umask), which a root
+# tar keeps, and files a later bundle no longer carries stay. Only an
+# entry of this user and its own group loses the group's write bit: no
+# one else could have written it. Any other loose entry (another owner,
+# another group that may write, write for others) may have been changed
+# and is only named; schedule.sh then refuses the tree until the
+# operator checked and fixed it.
+tighten() {
+	local uid gid loose
+	uid=$(id -u) gid=$(id -g)
+	find -P "$root/deploy" -user "$uid" -group "$gid" ! -type l -perm -020 ! -perm -002 -exec chmod g-w {} +
+	loose=$(find -P "$root/deploy" ! -type l \( \( ! -user "$uid" ! -user 0 \) -o -perm -002 -o \( -perm -020 ! -group "$gid" \) \) -print | head -n 5) || true
+	[ -z "$loose" ] ||
+		printf 'deploy.sh: another user may have changed these; check them against the release before a root schedule runs them:\n%s\n' "$loose" >&2
 }
 
 refuse_archive() {

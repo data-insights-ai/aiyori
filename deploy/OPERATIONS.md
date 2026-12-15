@@ -754,8 +754,12 @@ As root, when it installs and before each run, it refuses a `deploy/`
 with a symlink or with any directory or file that is not root's or
 that group or others may write, or such a directory above it (one with
 the sticky bit aside), since root would run or read what another user
-changes. It takes the write bit for group and others from root's own
-entries first: bundles up to 0.4.3 were packed 0664 and 0775. It checks
+changes. An entry its group may write passes only when it is root:root,
+as bundles up to 0.4.3 unpacked (0664 and 0775); `deploy.sh` takes that
+bit away when it unpacks a release. The schedule never repairs a tree:
+any other loose entry is named and refused; check it against the
+release (`deploy.sh verify`, or `deploy.sh release` with the running
+release) and make it root:root without write for others. It checks
 and names the physical path: a host reached through a symlink is
 checked, and scheduled, where its files really lie. `BACKUP_ROOT` (and
 `BACKUP_ROOT-wal`) is a directory of its own: the daily run removes old
