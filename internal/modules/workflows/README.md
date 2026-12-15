@@ -11,7 +11,7 @@ kinds; the engine that runs them follows.
 | `*.go` | the root: `Service` (`service.go`: `Kinds`, `List`, `Get`, `Validate`, `Create`, `Update`, `Delete`, `Versions`; `personal.go`: a person's data), ports in `ports.go` (`Store`, `Chat`, `Accounts`, `Audit`), types, errors and the realtime event `workflow.changed` |
 | `internal/definition/` | the catalog of trigger and step kinds with their fields and results (`kinds.go`), the check of a definition (`definition.go`, `fields.go`) and the catalog as JSON Schema (`schema.go`) |
 | `internal/postgres/` | `Store` on the schema `workflows`; migrations, the login's rights (`rights.txt`), sqlc queries, generated `gen/` |
-| `internal/httpapi/` | the operations of `api/modules/workflows.yaml` (tag `workflow`) and the module's personal data (`Personal`: `workflows`, `StageActing`) |
+| `internal/httpapi/` | the operations of `api/modules/workflows.yaml` (tag `workflow`) and the module's personal data (`Personal`: `workflows`, `workflowVersions`, `StageActing`) |
 | `workflowstest/` | an in-memory fake of `Store` and its `StoreContract` |
 | `wire/` | the module's composition root; `wire/wiretest` builds it on `workflowstest` |
 

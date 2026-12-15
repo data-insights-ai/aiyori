@@ -28,7 +28,7 @@ GRANT SELECT, INSERT, DELETE, UPDATE (owner_id, name, enabled, version, updated_
 CREATE TABLE workflows.versions (
     workflow_id uuid NOT NULL REFERENCES workflows.workflows (id) ON DELETE CASCADE,
     version     integer NOT NULL CHECK (version >= 1),
-    definition  jsonb NOT NULL CHECK (octet_length(definition::text) <= 262144),
+    definition  jsonb NOT NULL CHECK (octet_length(definition::text) <= 524288),
     created_by  uuid,
     created_at  timestamptz NOT NULL,
     PRIMARY KEY (workflow_id, version)

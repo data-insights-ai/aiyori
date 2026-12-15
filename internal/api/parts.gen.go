@@ -706,7 +706,7 @@ var PersonalFields = map[string][]string{
 	"scheduledmessages": {"scheduledMessages", "messageProposals"},
 	"scim":              {},
 	"shares":            {},
-	"workflows":         {"workflows"},
+	"workflows":         {"workflows", "workflowVersions"},
 }
 
 // Part answers the operations of one fragment of the contract; only the

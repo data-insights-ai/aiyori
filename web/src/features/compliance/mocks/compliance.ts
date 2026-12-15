@@ -73,23 +73,27 @@ const defaultNotificationSettings: Export['notificationSettings'] = {
   scheduleEnabled: false,
 };
 
-function exported(): Export {
+function exportedAccount(at: string): Export['account'] {
   const me = mockAccounts()[0];
+  return {
+    id: me?.id ?? '',
+    email: me?.email ?? '',
+    displayName: me?.displayName ?? '',
+    role: me?.role ?? 'member',
+    createdAt: me?.createdAt ?? at,
+    title: '',
+    pronouns: '',
+    timeZone: '',
+    phone: '',
+    emailVisible: false,
+  };
+}
+
+function exported(): Export {
   const at = new Date().toISOString();
   return {
     exportedAt: at,
-    account: {
-      id: me?.id ?? '',
-      email: me?.email ?? '',
-      displayName: me?.displayName ?? '',
-      role: me?.role ?? 'member',
-      createdAt: me?.createdAt ?? at,
-      title: '',
-      pronouns: '',
-      timeZone: '',
-      phone: '',
-      emailVisible: false,
-    },
+    account: exportedAccount(at),
     preferences: defaultPreferences,
     sessions: [],
     passkeys: [],
@@ -148,6 +152,7 @@ function exported(): Export {
     messageProposals: [],
     reminders: [],
     workflows: [],
+    workflowVersions: [],
     assistantNotes: [],
     channelEntries: [],
     auditEvents: [],

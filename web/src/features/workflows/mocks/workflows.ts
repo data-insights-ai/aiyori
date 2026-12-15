@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import type { components } from '../../../api/schema.gen';
+import { mockAccounts } from '../../identity/mocks/identity';
 import { http } from '../../../mocks/http';
 import { mockRealtime } from '../../../mocks/realtime';
 import { problem } from '../../../mocks/problem';
@@ -23,6 +24,13 @@ const kinds: WorkflowKind[] = [
 
 const state: { workflows: Workflow[] } = { workflows: [] };
 
+// The signed-in person: who creates, writes a version or enables a
+// workflow owns it, as the server makes them.
+function ownedByCaller(): { ownerId?: string } {
+  const id = mockAccounts()[0]?.id;
+  return id ? { ownerId: id } : {};
+}
+
 /** Starts the mock with no workflow, or with those given; tests call it. */
 export function resetWorkflowsMock(workflows: Workflow[] = []) {
   state.workflows = [...workflows];
@@ -35,6 +43,7 @@ function created(body: WorkflowRequest): Workflow {
     scope: body.scope,
     channelId: body.channelId,
     name: body.name,
+    ...ownedByCaller(),
     enabled: body.enabled ?? true,
     version: 1,
     definition: body.definition,
@@ -89,6 +98,7 @@ export const workflowsHandlers = [
       enabled: change.enabled ?? w.enabled,
       definition: change.definition ?? w.definition,
       version: change.definition ? w.version + 1 : w.version,
+      ...(change.definition || (change.enabled === true && !w.enabled) ? ownedByCaller() : {}),
       updatedAt: new Date().toISOString(),
     };
     state.workflows[i] = next;

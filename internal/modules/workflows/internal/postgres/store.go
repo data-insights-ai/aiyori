@@ -189,6 +189,16 @@ func (s *Store) OwnedBy(ctx context.Context, userID uuid.UUID) ([]workflows.Work
 	return out, err
 }
 
+// VersionsBy implements workflows.Store.
+func (s *Store) VersionsBy(ctx context.Context, userID uuid.UUID) ([]workflows.WrittenVersion, error) {
+	rows, err := s.q(ctx).VersionsBy(ctx, &userID)
+	out := make([]workflows.WrittenVersion, len(rows))
+	for i, r := range rows {
+		out[i] = workflows.WrittenVersion{WorkflowID: r.WorkflowID, Number: int(r.Version), CreatedAt: r.CreatedAt}
+	}
+	return out, err
+}
+
 // ErasePerson implements workflows.Store: the pause, the unnaming and
 // each paused channel's event commit together.
 func (s *Store) ErasePerson(ctx context.Context, userID uuid.UUID) ([]workflows.Workflow, error) {
@@ -199,9 +209,12 @@ func (s *Store) ErasePerson(ctx context.Context, userID uuid.UUID) ([]workflows.
 		if err != nil {
 			return err
 		}
-		evs := make([]workflows.Event, len(rows))
-		for i, r := range rows {
-			evs[i] = workflows.Event{ChannelID: r.ChannelID, WorkflowID: r.ID}
+		var evs []workflows.Event
+		for _, r := range rows {
+			if !r.WasEnabled {
+				continue // unnamed, but it did not run: nothing paused, nothing to tell
+			}
+			evs = append(evs, workflows.Event{ChannelID: r.ChannelID, WorkflowID: r.ID})
 			paused = append(paused, workflows.Workflow{ID: r.ID, ChannelID: r.ChannelID, Scope: workflows.ScopeChannel})
 		}
 		if err := q.UnnameVersions(ctx, &userID); err != nil {

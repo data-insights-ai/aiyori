@@ -51,9 +51,19 @@ ORDER BY version DESC
 LIMIT $2;
 
 -- name: PauseOwned :many
-UPDATE workflows.workflows SET owner_id = NULL, enabled = false
-WHERE owner_id = $1
-RETURNING id, channel_id;
+-- Takes the person off every workflow they own and pauses it; was_enabled
+-- tells which ones this paused, so only those are audited as paused.
+WITH owned AS (
+    SELECT o.id, o.enabled FROM workflows.workflows o WHERE o.owner_id = $1 FOR UPDATE
+)
+UPDATE workflows.workflows w SET owner_id = NULL, enabled = false
+FROM owned WHERE w.id = owned.id
+RETURNING w.id, w.channel_id, owned.enabled AS was_enabled;
+
+-- name: VersionsBy :many
+SELECT workflow_id, version, created_at FROM workflows.versions
+WHERE created_by = $1
+ORDER BY created_at, workflow_id, version;
 
 -- name: UnnameVersions :exec
 UPDATE workflows.versions SET created_by = NULL WHERE created_by = $1;

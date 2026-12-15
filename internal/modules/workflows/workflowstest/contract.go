@@ -5,11 +5,13 @@ package workflowstest
 import (
 	"encoding/json/jsontext"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
 )
 
 // StoreContract is what every workflows.Store holds: this package's fake
@@ -28,6 +30,7 @@ func StoreContract(t *testing.T, open func(t *testing.T) workflows.Store) {
 	t.Run("a new version only from the version read, newest first", func(t *testing.T) { versions(t, open(t), newWorkflow, at) })
 	t.Run("erasing the owner pauses and unnames, deleting removes", func(t *testing.T) { erasing(t, open(t), newWorkflow) })
 	t.Run("a change from a state replaced meanwhile is refused", func(t *testing.T) { staleState(t, open(t), newWorkflow) })
+	t.Run("a definition of the largest size is kept", func(t *testing.T) { largest(t, open(t), newWorkflow) })
 }
 
 // maker returns a workflow of a channel and owner, at version 1.
@@ -94,17 +97,34 @@ func erasing(t *testing.T, s workflows.Store, newWorkflow maker) {
 	if err := s.Insert(t.Context(), w, 50, workflows.Event{}); err != nil {
 		t.Fatal(err)
 	}
+	off := newWorkflow(w.ChannelID, owner, "Retro")
+	off.Enabled = false
+	if err := s.Insert(t.Context(), off, 50, workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
 	owned, err := s.OwnedBy(t.Context(), owner)
-	if err != nil || len(owned) != 1 {
+	if err != nil || len(owned) != 2 {
 		t.Fatalf("owned: %+v %v", owned, err)
 	}
+	written, err := s.VersionsBy(t.Context(), owner)
+	if err != nil || len(written) != 2 || written[0].WorkflowID != w.ID || written[0].Number != 1 {
+		t.Fatalf("written: %+v %v", written, err)
+	}
 	paused, err := s.ErasePerson(t.Context(), owner)
-	if err != nil || len(paused) != 1 || paused[0].Enabled || paused[0].OwnerID != (uuid.UUID{}) {
-		t.Fatalf("erased: %+v %v", paused, err)
+	if err != nil || len(paused) != 1 || paused[0].ID != w.ID {
+		t.Fatalf("only the enabled workflow is paused: %+v %v", paused, err)
+	}
+	got, err := s.Workflow(t.Context(), off.ID)
+	if err != nil || got.OwnerID != (uuid.UUID{}) {
+		t.Errorf("the disabled workflow still names the person: %+v %v", got, err)
 	}
 	versions, err := s.Versions(t.Context(), w.ID, 0, 10)
 	if err != nil || versions[0].CreatedBy != (uuid.UUID{}) {
 		t.Errorf("the version still names the person: %+v %v", versions, err)
+	}
+	written, err = s.VersionsBy(t.Context(), owner)
+	if err != nil || len(written) != 0 {
+		t.Errorf("versions written after erasure: %+v %v", written, err)
 	}
 	if err := s.Delete(t.Context(), w.ID, workflows.Event{ChannelID: w.ChannelID, WorkflowID: w.ID}); err != nil {
 		t.Fatal(err)
@@ -136,5 +156,18 @@ func staleState(t *testing.T, s workflows.Store, newWorkflow maker) {
 	got, err := s.Workflow(t.Context(), w.ID)
 	if err != nil || got.Enabled || got.Name != "Standup" {
 		t.Errorf("after the refused change: %+v %v", got, err)
+	}
+}
+
+// largest keeps a definition of definition.MaxBytes made of short items,
+// which a database printing JSON with spaces stores larger than it came.
+func largest(t *testing.T, s workflows.Store, newWorkflow maker) {
+	w := newWorkflow(uuid.NewV7(), uuid.NewV7(), "Large")
+	head, tail := `{"trigger":{"kind":"member"},"steps":[],"pad":[`, `]}`
+	pad := strings.Repeat("1,", (definition.MaxBytes-len(head)-len(tail))/2)
+	w.Definition = []byte(head + strings.TrimSuffix(pad, ",") + tail)
+	err := s.Insert(t.Context(), w, 50, workflows.Event{})
+	if err != nil {
+		t.Errorf("a definition of %d bytes: %v", len(w.Definition), err)
 	}
 }

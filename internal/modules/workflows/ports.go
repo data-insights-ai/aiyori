@@ -36,9 +36,11 @@ type Store interface {
 	Versions(ctx context.Context, id uuid.UUID, before, limit int) ([]Version, error)
 	// OwnedBy returns the workflows a person owns, oldest first.
 	OwnedBy(ctx context.Context, userID uuid.UUID) ([]Workflow, error)
+	// VersionsBy returns the versions a person wrote, oldest first.
+	VersionsBy(ctx context.Context, userID uuid.UUID) ([]WrittenVersion, error)
 	// ErasePerson pauses the workflows the person owns and makes them and
-	// the versions name them no more; it returns the paused ones, with
-	// their events written.
+	// the versions name them no more; it returns the ones it paused, those
+	// that were enabled, with their events written.
 	ErasePerson(ctx context.Context, userID uuid.UUID) ([]Workflow, error)
 }
 
