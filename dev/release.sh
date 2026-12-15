@@ -21,8 +21,9 @@
 # the gate: `make check-generated lint test` (generated code committed),
 # every fuzz target a few minutes in all (`make fuzz`), and the heavy
 # suites `make test-integration` and `make test-e2e` side by side, each
-# into its log under build/release/; then the migrations once against
-# the load-test seed (seed_migrations). A rerun on the same commit reuses
+# into its log under build/release/, integration on this commit's
+# aiyori-postgres image (make postgres-image); then the migrations once
+# against the load-test seed (seed_migrations). A rerun on the same commit reuses
 # the passes of unit, fuzz, integration and e2e (passes; FRESH=1 runs
 # them again). Once every step has passed it reports the Go coverage of
 # the unit and integration tests and records the gated commit in
@@ -152,6 +153,12 @@ notes() {
 	elif [ -f "$passes" ]; then
 		awk -v k="$key" '$3 == k || index($3, k ":") == 1' "$passes" >"$passes.new" && mv "$passes.new" "$passes"
 	fi
+	# The integration tests run on aiyori-postgres:dev, which they do not
+	# build: before the gate it may hold another worktree's image or the
+	# last release's, which the seed stack started from. Building this
+	# commit's first means integration is reused, run and keyed on the image
+	# that dev-up builds again for the seed, not on whatever the tag held.
+	make --no-print-directory postgres-image
 	for step in $reusable; do
 		if at=$(passed "$step"); then reused="$reused${reused:+, }$step at $at"; fi
 	done
@@ -235,8 +242,8 @@ still_gating() {
 
 # step_key <step>: the key a pass of step holds. The integration tests
 # run on the local aiyori-postgres:dev image, which their Compose file
-# does not build, so its ID is part of theirs; without it nothing is
-# reused or kept.
+# does not build (notes builds it), so its ID is part of theirs; without
+# it nothing is reused or kept.
 step_key() {
 	local image
 	case $1 in

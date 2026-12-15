@@ -375,10 +375,13 @@ build: ## Build the binary for linux/$(ARCH)
 		-ldflags "-s -w -X main.version=$(VERSION)" -o build/linux-$(ARCH)/aiyori ./cmd/aiyori
 
 .PHONY: image
-image: build web-build docs-build third-party-licenses ## Build the aiyori, web and postgres images (ARCH=amd64 VERSION=vX.Y.Z for a host)
+image: build web-build docs-build third-party-licenses postgres-image ## Build the aiyori, web and postgres images (ARCH=amd64 VERSION=vX.Y.Z for a host)
 	docker buildx build --load --platform linux/$(ARCH) --build-arg VERSION=$(VERSION) \
 		$(call image_tags,aiyori) -f deploy/Dockerfile .
 	docker buildx build --load --platform linux/$(ARCH) $(call image_tags,aiyori-web) -f deploy/web/Dockerfile .
+
+.PHONY: postgres-image
+postgres-image: ## Build the aiyori-postgres image alone, which the integration tests run on
 	docker buildx build --load --platform linux/$(ARCH) $(call image_tags,aiyori-postgres) deploy/postgres
 
 # image_tags: :dev, which the local stack and the test services run, only
