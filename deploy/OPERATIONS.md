@@ -730,8 +730,9 @@ installs it again after a change to its settings. It runs, from the
   `/var/backups/aiyori`), then `rsync -a --delete` of `BACKUP_ROOT` to
   `BACKUP_COPY_TO` when set (an rsync destination such as
   `backup-host:aiyori/`), then the removal of the backups older than
-  `BACKUP_KEEP_DAYS` (default 14), so erased personal data leaves the
-  backups within that time. An operator who chooses another period
+  `BACKUP_KEEP_DAYS` (default 14), at `WAL_ARCHIVE_TO` too ("A smaller
+  RPO"), so erased personal data leaves the backups within that time.
+  An operator who chooses another period
   states it in the privacy information. A copy that fails still prunes,
   fails the run and is recorded (`BackupCopyFailing`). The copy runs as
   the user the schedule runs as, with that user's SSH key and
@@ -818,8 +819,9 @@ a host that has recorded no backup by `BACKUP_MAX_AGE_HOURS` after that
 fires as well, while a new host stays quiet for that long.
 `q 'time() - aiyori_backup_last_success_timestamp_seconds'` (Monitoring)
 shows the age. `BackupCopyFailing` watches the copy to
-`BACKUP_COPY_TO` (`.state/metrics/backup-copy.prom`); what the copy
-holds on the other side is the operator's to watch.
+`BACKUP_COPY_TO` (`.state/metrics/backup-copy.prom`), `WALArchivePruneFailing`
+the prune of `WAL_ARCHIVE_TO` (`.state/metrics/wal-prune.prom`); what the
+copy holds on the other side is the operator's to watch.
 
 **Restore test**, monthly and after every change to the backup. It
 restores the database into a throwaway PostgreSQL, compares the migration
@@ -850,8 +852,41 @@ volume and moves it to `WAL_ARCHIVE_TO` (through
 `archive_timeout` plus those 5 minutes. Weekly, on Sunday, it takes a
 base backup the segments replay onto (`aiyori-base`) into
 `BACKUP_ROOT/base-<date>.tar.gz.age`, which the daily run copies and
-prunes with the backups; keep the segments since the oldest base backup
-kept. Turn it on once (the restart of `postgres` stops the stack for
+prunes with the backups, and beside it `base-<date>.wal`, the segment
+that was current when the backup began and that time; the two go
+together. The daily run, and the weekly one after its base backup,
+prune `WAL_ARCHIVE_TO` as well, so erased personal data leaves the
+archive with the backups: every file of a segment shipped there
+(`<segment>.age`, also `.partial` and a backup's `.backup` history)
+goes once it is older than `BACKUP_KEEP_DAYS`, except the files of the
+segments a restore needs: from that segment of the oldest base backup
+not older than `BACKUP_KEEP_DAYS` on, shipped since an hour before the
+earliest such backup began. These outlive `BACKUP_KEEP_DAYS` by at most
+that hour and the backup's duration, and hold nothing that backup does
+not. The files of earlier segments go at once, and so do those of later
+names shipped before: after a restore into a new data directory, whose
+segment numbers start again, the old database's segments go as well.
+While a base backup kept has no `base-<date>.wal` (one taken before
+0.4.5), or none is kept, age alone decides. A timeline's `.history`
+file stays (a restore needs it; it holds no data), and so does any file
+that is not a segment's, as the destination may hold others.
+`rsync --list-only` lists the destination and
+`rsync --files-from --delete-missing-args` from an empty directory
+removes exactly the files named (rsync 3.1 or later on both ends, not
+openrsync), so a remote destination needs nothing but rsync, as the
+copy does. A prune that fails fails the run and is recorded
+(`WALArchivePruneFailing`). On a host whose daily backup a hand-made
+crontab line keeps, only the weekly run prunes the archive, so it keeps
+files up to a week longer, and by `BACKUP_KEEP_DAYS` in `.env`, not by
+the days the line keeps: with fewer, segments outlive what the privacy
+information states, with more, the older base backups lose theirs.
+Remove the line and run `deploy/compose/deploy.sh schedule` to have the
+schedule take over, or set `BACKUP_KEEP_DAYS` to the line's days.
+Without `WAL_ARCHIVE_TO` nothing prunes the archive any more: who turns
+WAL archiving off (`archive_mode = off`, then the setting out of
+`.env` and `deploy.sh schedule`) deletes what lies at the destination
+and in `BACKUP_ROOT-wal`.
+Turn it on once (the restart of `postgres` stops the stack for
 seconds), with the destination in `deploy/compose/.env`:
 
 ```sh
@@ -1549,6 +1584,20 @@ with systemd timers, whose SSH key and `known_hosts` must reach the
 destination (`sudo ssh <host>` once to accept its key), otherwise the
 operator. Fix it and run `deploy/compose/schedule.sh run backup` again;
 the alert ends at the next scrape after a copy that succeeds.
+
+#### WAL archive prune failing
+
+`WALArchivePruneFailing` (`ticket`, 15 minutes): the schedule has not
+pruned the WAL archive at `WAL_ARCHIVE_TO` for longer than
+`BACKUP_MAX_AGE_HOURS` and a week ("A smaller RPO"), so it keeps erased
+personal data past `BACKUP_KEEP_DAYS`. The daily run (and the weekly
+base backup) fails and prints why in its output (above): the
+destination could not be listed or its files not deleted. The prune
+needs rsync 3.1 or later on both ends, not openrsync
+(`--delete-missing-args`), and runs as the user the schedule runs as,
+with that user's SSH key, as the copy does. Fix it and run
+`deploy/compose/schedule.sh run backup` again; the alert ends at the
+next scrape after a prune that succeeds.
 
 #### PostgreSQL
 

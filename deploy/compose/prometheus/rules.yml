@@ -203,6 +203,16 @@ groups:
         annotations:
           summary: "The backups were last copied to BACKUP_COPY_TO {{ $value | humanizeDuration }} ago, longer than BACKUP_MAX_AGE_HOURS: the copy off the host fails."
           runbook_url: https://github.com/data-insights-ai/aiyori/blob/main/deploy/OPERATIONS.md#backup-copy-failing
+      # schedule.sh records each prune of WAL_ARCHIVE_TO that succeeded,
+      # daily, or weekly on a host whose daily backup a hand-made line
+      # keeps: a week on top. A host without the WAL archive has no series.
+      - alert: WALArchivePruneFailing
+        expr: time() - aiyori_wal_archive_prune_last_success_timestamp_seconds{job="node-exporter"} > aiyori_backup_max_age_seconds{job="node-exporter"} + 604800
+        for: 15m
+        labels: { severity: ticket }
+        annotations:
+          summary: "The WAL archive at WAL_ARCHIVE_TO was last pruned {{ $value | humanizeDuration }} ago: it keeps erased personal data past BACKUP_KEEP_DAYS."
+          runbook_url: https://github.com/data-insights-ai/aiyori/blob/main/deploy/OPERATIONS.md#wal-archive-prune-failing
 
   - name: aiyori-postgres
     rules:

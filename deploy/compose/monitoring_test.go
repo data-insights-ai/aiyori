@@ -298,16 +298,21 @@ func alertExpr(t *testing.T, name string) string {
 	return ""
 }
 
-// BackupCopyFailing reads the time schedule.sh records for each copy to
-// BACKUP_COPY_TO that succeeded.
-func TestBackupCopyFailingReadsWhatScheduleRecords(t *testing.T) {
-	expr := alertExpr(t, "BackupCopyFailing")
+// BackupCopyFailing and WALArchivePruneFailing read the times schedule.sh
+// records for each copy to BACKUP_COPY_TO and each prune of
+// WAL_ARCHIVE_TO that succeeded.
+func TestScheduleAlertsReadWhatScheduleRecords(t *testing.T) {
 	script, err := os.ReadFile("schedule.sh")
 	if err != nil {
 		t.Fatal(err)
 	}
-	const metric = "aiyori_backup_copy_last_success_timestamp_seconds"
-	if !strings.Contains(expr, metric+`{job="node-exporter"}`) || !strings.Contains(string(script), `"`+metric+" ") {
-		t.Errorf("BackupCopyFailing and schedule.sh disagree on %s: %s", metric, expr)
+	for alert, metric := range map[string]string{
+		"BackupCopyFailing":      "aiyori_backup_copy_last_success_timestamp_seconds",
+		"WALArchivePruneFailing": "aiyori_wal_archive_prune_last_success_timestamp_seconds",
+	} {
+		expr := alertExpr(t, alert)
+		if !strings.Contains(expr, metric+`{job="node-exporter"}`) || !strings.Contains(string(script), `"`+metric+`"`) {
+			t.Errorf("%s and schedule.sh disagree on %s: %s", alert, metric, expr)
+		}
 	}
 }
