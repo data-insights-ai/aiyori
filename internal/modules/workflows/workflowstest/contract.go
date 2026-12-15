@@ -27,6 +27,7 @@ func StoreContract(t *testing.T, open func(t *testing.T) workflows.Store) {
 	t.Run("a name once per channel, and a limit per channel", func(t *testing.T) { namesAndLimit(t, open(t), newWorkflow) })
 	t.Run("a new version only from the version read, newest first", func(t *testing.T) { versions(t, open(t), newWorkflow, at) })
 	t.Run("erasing the owner pauses and unnames, deleting removes", func(t *testing.T) { erasing(t, open(t), newWorkflow) })
+	t.Run("a change from a state replaced meanwhile is refused", func(t *testing.T) { staleState(t, open(t), newWorkflow) })
 }
 
 // maker returns a workflow of a channel and owner, at version 1.
@@ -67,10 +68,10 @@ func versions(t *testing.T, s workflows.Store, newWorkflow maker, at time.Time) 
 	next := w
 	next.Version, next.Name, next.UpdatedAt = 2, "Daily", at.Add(time.Minute)
 	next.Definition = []byte(`{"trigger":{"kind":"member"},"steps":[{"id":"b","kind":"wait","minutes":2}]}`)
-	if err := s.Update(t.Context(), next, 1, true, editor, workflows.Event{}); err != nil {
+	if err := s.Update(t.Context(), next, w, true, editor, workflows.Event{}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Update(t.Context(), next, 1, true, editor, workflows.Event{}); !errors.Is(err, workflows.ErrConflict) {
+	if err := s.Update(t.Context(), next, w, true, editor, workflows.Event{}); !errors.Is(err, workflows.ErrConflict) {
 		t.Errorf("from a stale version: %v", err)
 	}
 	got, err := s.Workflow(t.Context(), w.ID)
@@ -110,5 +111,30 @@ func erasing(t *testing.T, s workflows.Store, newWorkflow maker) {
 	}
 	if _, err := s.Workflow(t.Context(), w.ID); !errors.Is(err, workflows.ErrNotFound) {
 		t.Errorf("after the delete: %v", err)
+	}
+}
+
+// staleState has two changes computed from one read: the first disables
+// the workflow, the second, a rename, would write the read state's
+// enabled back; it is refused although the version did not change.
+func staleState(t *testing.T, s workflows.Store, newWorkflow maker) {
+	w := newWorkflow(uuid.NewV7(), uuid.NewV7(), "Standup")
+	if err := s.Insert(t.Context(), w, 50, workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	disabled := w
+	disabled.Enabled = false
+	if err := s.Update(t.Context(), disabled, w, false, w.OwnerID, workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	renamed := w
+	renamed.Name = "Daily"
+	err := s.Update(t.Context(), renamed, w, false, w.OwnerID, workflows.Event{})
+	if !errors.Is(err, workflows.ErrConflict) {
+		t.Errorf("a change from a stale read: %v", err)
+	}
+	got, err := s.Workflow(t.Context(), w.ID)
+	if err != nil || got.Enabled || got.Name != "Standup" {
+		t.Errorf("after the refused change: %+v %v", got, err)
 	}
 }

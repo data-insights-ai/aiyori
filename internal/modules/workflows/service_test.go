@@ -38,11 +38,14 @@ func newWorld(t *testing.T) world {
 	}
 	c := chats{
 		{w.channel, w.owner}: {Role: chat.RoleOwner}, {w.channel, w.member}: {Role: chat.RoleMember},
-		{w.channel, w.admin}: {}, {w.channel, w.coowner}: {Role: chat.RoleOwner}, {w.other, w.owner}: {Role: chat.RoleMember}, {w.other, w.admin}: {Role: chat.RoleMember},
+		{w.channel, w.admin}: {}, {w.channel, w.coowner}: {Role: chat.RoleOwner},
+		{w.other, w.owner}: {Role: chat.RoleMember}, {w.other, w.admin}: {Role: chat.RoleMember},
 		{w.sealed, w.owner}: {Role: chat.RoleOwner, Encrypted: true},
 	}
 	accounts := accounts{
-		kinds:  map[uuid.UUID]identity.Kind{w.owner: identity.KindPerson, w.coowner: identity.KindPerson, w.member: identity.KindPerson, w.bot: identity.KindAssistant},
+		kinds: map[uuid.UUID]identity.Kind{
+			w.owner: identity.KindPerson, w.coowner: identity.KindPerson, w.member: identity.KindPerson, w.bot: identity.KindAssistant,
+		},
 		active: []uuid.UUID{w.owner, w.member, w.bot},
 	}
 	w.s = workflows.NewService(workflows.Ports{Store: w.store, Chat: c, Accounts: accounts, Audit: w.audit})

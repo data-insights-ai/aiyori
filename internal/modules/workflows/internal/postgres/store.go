@@ -126,8 +126,9 @@ func (s *Store) Insert(ctx context.Context, w workflows.Workflow, limit int, ev 
 }
 
 // Update implements workflows.Store: it locks the workflow and changes it
-// only at the version read, so two editors do not overwrite each other.
-func (s *Store) Update(ctx context.Context, w workflows.Workflow, read int, newVersion bool, by uuid.UUID, ev workflows.Event) error {
+// only from the state read, so two editors, or an editor and an erasure,
+// do not overwrite each other.
+func (s *Store) Update(ctx context.Context, w, read workflows.Workflow, newVersion bool, by uuid.UUID, ev workflows.Event) error {
 	return s.inTx(ctx, func(q *gen.Queries) error {
 		at, err := q.WorkflowForUpdate(ctx, w.ID)
 		switch {
@@ -135,7 +136,7 @@ func (s *Store) Update(ctx context.Context, w workflows.Workflow, read int, newV
 			return workflows.ErrNotFound
 		case err != nil:
 			return err
-		case int(at) != read:
+		case int(at.Version) != read.Version || at.Enabled != read.Enabled || orZero(at.OwnerID) != read.OwnerID || at.Name != read.Name:
 			return fmt.Errorf("%w: version: the workflow changed meanwhile; read it again", workflows.ErrConflict)
 		}
 		err = q.UpdateWorkflow(ctx, gen.UpdateWorkflowParams{

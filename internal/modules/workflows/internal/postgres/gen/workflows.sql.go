@@ -358,12 +358,27 @@ func (q *Queries) Workflow(ctx context.Context, id uuid.UUID) (WorkflowRow, erro
 }
 
 const workflowForUpdate = `-- name: WorkflowForUpdate :one
-SELECT version FROM workflows.workflows WHERE id = $1 FOR UPDATE
+SELECT version, enabled, owner_id, name FROM workflows.workflows WHERE id = $1 FOR UPDATE
 `
 
-func (q *Queries) WorkflowForUpdate(ctx context.Context, id uuid.UUID) (int32, error) {
+type WorkflowForUpdateRow struct {
+	Version int32
+	Enabled bool
+	OwnerID *uuid.UUID
+	Name    string
+}
+
+// Locks the row until the transaction ends and reads every field a
+// change may write, so an update applies only to the state it was
+// computed from.
+func (q *Queries) WorkflowForUpdate(ctx context.Context, id uuid.UUID) (WorkflowForUpdateRow, error) {
 	row := q.db.QueryRow(ctx, workflowForUpdate, id)
-	var version int32
-	err := row.Scan(&version)
-	return version, err
+	var i WorkflowForUpdateRow
+	err := row.Scan(
+		&i.Version,
+		&i.Enabled,
+		&i.OwnerID,
+		&i.Name,
+	)
+	return i, err
 }
