@@ -14489,7 +14489,7 @@ export interface operations {
                 content?: never;
             };
             429: components["responses"]["TooManyRequests"];
-            /** @description The provider's keys were fetched moments ago; retry after Retry-After seconds. */
+            /** @description The provider's current keys could not be had yet: they were fetched moments ago, their fetch failed, or the request ended while it waited for another fetch. Retry after Retry-After seconds; a key set that keeps failing is logged on the Aiyori host. */
             503: {
                 headers: {
                     "Retry-After": number;

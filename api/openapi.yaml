@@ -779,7 +779,8 @@ paths:
                 type: string
                 enum: [no-store]
         "503":
-          description: The provider's keys were fetched moments ago; retry after Retry-After seconds.
+          description: >-
+            The provider's current keys could not be had yet: they were fetched moments ago, their fetch failed, or the request ended while it waited for another fetch. Retry after Retry-After seconds; a key set that keeps failing is logged on the Aiyori host.
           headers:
             Retry-After:
               required: true

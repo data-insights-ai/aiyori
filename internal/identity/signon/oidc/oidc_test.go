@@ -9,12 +9,14 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
 
 	kitoauth "github.com/bds421/rho-kit/auth/oauth2/v2"
 	"github.com/bds421/rho-kit/auth/oauth2/v2/oauth2test"
+	"github.com/bds421/rho-kit/core/v2/redact"
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/identity/signon"
@@ -297,5 +299,38 @@ func TestALogoutWithAnUnfetchedKeyIsRetried(t *testing.T) {
 	busy, ok := errors.AsType[*identity.LogoutKeysBusyError](err)
 	if !ok || busy.RetryAfter != time.Minute {
 		t.Fatalf("a token with an unfetched key: %v", err)
+	}
+}
+
+// failingKeys answers every request but discovery with 404, so the
+// provider's key set cannot be fetched.
+type failingKeys struct{ next http.RoundTripper }
+
+func (f failingKeys) RoundTrip(r *http.Request) (*http.Response, error) {
+	if strings.Contains(r.URL.Path, "/.well-known/") {
+		return f.next.RoundTrip(r)
+	}
+	return &http.Response{StatusCode: http.StatusNotFound, Body: http.NoBody, Header: http.Header{}, Request: r}, nil
+}
+
+// A provider whose key set cannot be fetched gets a retry, and the busy
+// answer carries why, so the service can warn of a key set URL that
+// fails instead of taking it for a key rotation.
+func TestALogoutWhoseKeySetFailsCarriesTheCause(t *testing.T) {
+	iss := oauth2test.NewIssuer(t, "aiyori", "s3cret")
+	client := iss.Client()
+	client.Transport = failingKeys{next: client.Transport}
+	flow, err := oidc.New(kitoauth.NewMemoryStateStore(), client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	provider := signon.SignOnClient{ProviderID: uuid.New(), Issuer: iss.URL(), ClientID: "aiyori"}
+	err = flow.VerifyLogout(t.Context(), provider, iss.LogoutToken(t, map[string]any{"sub": "abc"}), admitAll)
+	busy, ok := errors.AsType[*identity.LogoutKeysBusyError](err)
+	if !ok || busy.RetryAfter <= 0 || busy.Cause == nil {
+		t.Fatalf("a token whose keys cannot be fetched: %v", err)
+	}
+	if msg := redact.SafeMessages(busy.Cause); !strings.Contains(msg, "status 404") {
+		t.Fatalf("the cause %q does not say why", msg)
 	}
 }
