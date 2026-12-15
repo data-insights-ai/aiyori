@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -57,8 +58,9 @@ type SignOnLimits struct {
 // and the assertions they saw in Redis, and their calls through the
 // egress guard, as an admin's integration's are (public https, and the
 // listed internal hosts, ADR 0013); client secrets and service provider
-// keys sealed with SECRETS_KEK.
-func SignOn(kek envelope.KEK, redis goredis.UniversalClient, client *egress.Client, limits SignOnLimits) ([]signon.Option, error) {
+// keys sealed with SECRETS_KEK; what an operator must fix, such as a
+// provider whose keys cannot be fetched, logged to logger.
+func SignOn(kek envelope.KEK, redis goredis.UniversalClient, client *egress.Client, limits SignOnLimits, logger *slog.Logger) ([]signon.Option, error) {
 	states := redisoauth.New(redis, redisoauth.WithPrefix(signOnStatePrefix)).States()
 	flow, err := oidc.New(states, client.Privileged())
 	if err != nil {
@@ -72,6 +74,7 @@ func SignOn(kek envelope.KEK, redis goredis.UniversalClient, client *egress.Clie
 	return []signon.Option{
 		signon.WithFlow(flow, envelope.NewBox(kek, "aiyori/sign-on-client-secret")),
 		signon.WithLogoutLimits(limits.LogoutsPerAddress, limits.LogoutsPerProvider),
+		signon.WithLogger(logger),
 		signon.WithSAML(saml.New(store, store), fetchMetadata(client.Privileged()), limits.ACSPerAddress),
 	}, nil
 }

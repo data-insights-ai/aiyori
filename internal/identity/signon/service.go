@@ -12,6 +12,7 @@ package signon
 
 import (
 	"context"
+	"log/slog"
 	"time"
 	"uuid"
 
@@ -129,6 +130,9 @@ type Service struct {
 	claims GroupClaims
 	// pictures takes Google's picture as the avatar (WithPictures).
 	pictures Pictures
+	// logger hears what an operator must fix, such as a provider whose
+	// keys cannot be fetched (WithLogger); nil logs nothing.
+	logger *slog.Logger
 }
 
 // Option changes how a Service is built.
@@ -138,6 +142,13 @@ type Option func(*Service)
 // secrets; without it no provider can be signed in with.
 func WithFlow(flow Flow, secrets Secrets) Option {
 	return func(s *Service) { s.flow, s.secrets = flow, secrets }
+}
+
+// WithLogger logs what an operator must fix to logger, such as a
+// back-channel logout answered 503 because the provider's keys could not
+// be fetched.
+func WithLogger(logger *slog.Logger) Option {
+	return func(s *Service) { s.logger = logger }
 }
 
 // WithLogoutLimits bounds the back-channel logouts: perAddress per

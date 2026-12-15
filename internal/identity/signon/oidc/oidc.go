@@ -156,7 +156,7 @@ func (f *Flow) VerifyLogout(ctx context.Context, client signon.SignOnClient, tok
 	_, err := f.flow.VerifyLogoutToken(ctx, kitoauth.Config{Issuer: client.Issuer, ClientID: client.ClientID}, token,
 		func(ctx context.Context, t kitoauth.LogoutToken) error { return admit(ctx, logoutOf(t)) })
 	if busy, ok := errors.AsType[*kitoauth.LogoutKeysBusyError](err); ok {
-		return &identity.LogoutKeysBusyError{RetryAfter: busy.RetryAfter}
+		return &identity.LogoutKeysBusyError{RetryAfter: busy.RetryAfter, Cause: errors.Unwrap(busy)}
 	}
 	switch {
 	case errors.Is(err, kitoauth.ErrLogoutTokenInvalid):

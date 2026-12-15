@@ -1851,7 +1851,13 @@ people use:
   its host and port listed under Administration → Internal hosts
   (`allowInternalHost`).
   Register each provider's `redirectUrl` and `backChannelLogoutUrl`
-  (`listSignOnProviders`) at the provider.
+  (`listSignOnProviders`) at the provider. When the provider's keys
+  cannot be fetched (its `jwks_uri` fails, redirects where the egress
+  guard refuses, or is larger than 1 MiB), its back-channel logouts are
+  answered 503 and the api logs the warning "a back-channel logout is
+  answered 503, the provider's keys could not be fetched" with the
+  provider and the cause in `error_message`; until it is fixed, the
+  provider's logouts end no session.
 - **Connectors.** Their authorization servers send the browser back to
   `PUBLIC_URL/connectors/callback` and identify Aiyori by
   `PUBLIC_URL/api/v1/connector-client`.

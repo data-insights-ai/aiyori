@@ -61,14 +61,20 @@ var (
 	ErrSignInAgain = errors.New("identity: this change needs a sign-in within the last 10 minutes; sign in again")
 )
 
-// LogoutKeysBusyError: a logout token needs the provider's keys fetched
-// again sooner than allowed (one fetch a minute, so forged tokens cannot
-// make one each). The provider retries after RetryAfter, as it must after
-// rotating its key.
+// LogoutKeysBusyError: a logout token needs the provider's current keys,
+// which could not be fetched yet: the last fetch was too recent (one a
+// minute, so forged tokens cannot make one each), it failed, or the request
+// ended while it waited for another's fetch. The provider retries after
+// RetryAfter, as it must after rotating its key. Cause is why the keys
+// could not be fetched, redacted (nil when they were fetched moments ago).
 type LogoutKeysBusyError struct {
 	RetryAfter time.Duration
+	Cause      error
 }
 
 func (e *LogoutKeysBusyError) Error() string {
-	return "identity: the provider's keys were fetched moments ago"
+	return "identity: the provider's current keys could not be fetched yet"
 }
+
+// Unwrap returns Cause.
+func (e *LogoutKeysBusyError) Unwrap() error { return e.Cause }

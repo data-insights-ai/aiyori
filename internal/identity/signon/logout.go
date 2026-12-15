@@ -6,10 +6,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strconv"
 	"strings"
 	"uuid"
+
+	"github.com/bds421/rho-kit/core/v2/redact"
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/identity"
@@ -98,6 +101,7 @@ func (s *Service) LogoutByProvider(ctx context.Context, providerID uuid.UUID, to
 				Details: map[string]string{"reason": reason},
 			})
 		}
+		s.logKeysUnfetched(ctx, providerID, err)
 		return err
 	}
 	users := usersOf(ended)
@@ -108,6 +112,23 @@ func (s *Service) LogoutByProvider(ctx context.Context, providerID uuid.UUID, to
 		s.kernel.SessionsEnded(ctx, user)
 	}
 	return nil
+}
+
+// logKeysUnfetched warns when a logout is answered 503 because the
+// provider's keys could not be fetched (a key set URL that fails, a
+// redirect the egress guard refuses, a key set too large), so an operator
+// tells it from a key rotation: one of those keeps every logout of the
+// provider unheard. A busy answer without a cause (the keys were fetched
+// moments ago) is how forged tokens are answered and is not logged. The
+// cause comes redacted with its safe messages; no token content is logged.
+func (s *Service) logKeysUnfetched(ctx context.Context, providerID uuid.UUID, err error) {
+	busy, ok := errors.AsType[*identity.LogoutKeysBusyError](err)
+	if !ok || busy.Cause == nil || s.logger == nil {
+		return
+	}
+	s.logger.WarnContext(ctx, "sign-on: a back-channel logout is answered 503, the provider's keys could not be fetched",
+		slog.String("provider", providerID.String()), slog.Duration("retry_after", busy.RetryAfter),
+		slog.String("error", fmt.Sprintf("%v", busy.Cause)), redact.ErrorMessage(busy.Cause))
 }
 
 // logoutReason names why a token was refused for the audit log, and is
