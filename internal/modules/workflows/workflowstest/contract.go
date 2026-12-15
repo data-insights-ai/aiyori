@@ -110,13 +110,14 @@ func erasing(t *testing.T, s workflows.Store, newWorkflow maker) {
 	if err != nil || len(written) != 2 || written[0].WorkflowID != w.ID || written[0].Number != 1 {
 		t.Fatalf("written: %+v %v", written, err)
 	}
-	paused, err := s.ErasePerson(t.Context(), owner)
+	at := time.Date(2026, 3, 2, 10, 0, 0, 0, time.UTC)
+	paused, err := s.ErasePerson(t.Context(), owner, at)
 	if err != nil || len(paused) != 1 || paused[0].ID != w.ID {
 		t.Fatalf("only the enabled workflow is paused: %+v %v", paused, err)
 	}
 	got, err := s.Workflow(t.Context(), off.ID)
-	if err != nil || got.OwnerID != (uuid.UUID{}) {
-		t.Errorf("the disabled workflow still names the person: %+v %v", got, err)
+	if err != nil || got.OwnerID != (uuid.UUID{}) || !got.UpdatedAt.Equal(at) {
+		t.Errorf("the disabled workflow still names the person, or did not change: %+v %v", got, err)
 	}
 	versions, err := s.Versions(t.Context(), w.ID, 0, 10)
 	if err != nil || versions[0].CreatedBy != (uuid.UUID{}) {

@@ -39,9 +39,10 @@ type Store interface {
 	// VersionsBy returns the versions a person wrote, oldest first.
 	VersionsBy(ctx context.Context, userID uuid.UUID) ([]WrittenVersion, error)
 	// ErasePerson pauses the workflows the person owns and makes them and
-	// the versions name them no more; it returns the ones it paused, those
-	// that were enabled, with their events written.
-	ErasePerson(ctx context.Context, userID uuid.UUID) ([]Workflow, error)
+	// the versions name them no more, as changed at at. Every workflow that
+	// lost its owner gets its event, and it returns the ones it paused,
+	// those that were enabled.
+	ErasePerson(ctx context.Context, userID uuid.UUID, at time.Time) ([]Workflow, error)
 }
 
 // Chat is what the module needs of conversations; *chat.Service is one.

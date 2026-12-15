@@ -52,11 +52,12 @@ LIMIT $2;
 
 -- name: PauseOwned :many
 -- Takes the person off every workflow they own and pauses it; was_enabled
--- tells which ones this paused, so only those are audited as paused.
+-- tells which ones this paused, so only those are audited as paused, while
+-- every one of them changed.
 WITH owned AS (
-    SELECT o.id, o.enabled FROM workflows.workflows o WHERE o.owner_id = $1 FOR UPDATE
+    SELECT o.id, o.enabled FROM workflows.workflows o WHERE o.owner_id = sqlc.arg(owner_id) FOR UPDATE
 )
-UPDATE workflows.workflows w SET owner_id = NULL, enabled = false
+UPDATE workflows.workflows w SET owner_id = NULL, enabled = false, updated_at = sqlc.arg(at)
 FROM owned WHERE w.id = owned.id
 RETURNING w.id, w.channel_id, owned.enabled AS was_enabled;
 

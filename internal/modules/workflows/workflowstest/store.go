@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"slices"
 	"sync"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
@@ -161,7 +162,7 @@ func (s *Store) VersionsBy(_ context.Context, userID uuid.UUID) ([]workflows.Wri
 }
 
 // ErasePerson implements workflows.Store.
-func (s *Store) ErasePerson(_ context.Context, userID uuid.UUID) ([]workflows.Workflow, error) {
+func (s *Store) ErasePerson(_ context.Context, userID uuid.UUID, at time.Time) ([]workflows.Workflow, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var paused []workflows.Workflow
@@ -170,11 +171,11 @@ func (s *Store) ErasePerson(_ context.Context, userID uuid.UUID) ([]workflows.Wo
 			continue
 		}
 		was := w.Enabled
-		w.OwnerID, w.Enabled = uuid.UUID{}, false
+		w.OwnerID, w.Enabled, w.UpdatedAt = uuid.UUID{}, false, at
 		s.workflows[i] = w
+		s.events = append(s.events, workflows.Event{ChannelID: w.ChannelID, WorkflowID: w.ID})
 		if was {
 			paused = append(paused, clone(w))
-			s.events = append(s.events, workflows.Event{ChannelID: w.ChannelID, WorkflowID: w.ID})
 		}
 	}
 	for id, vs := range s.versions {

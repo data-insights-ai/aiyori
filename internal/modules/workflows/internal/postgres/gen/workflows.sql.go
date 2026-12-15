@@ -208,12 +208,17 @@ func (q *Queries) OwnedWorkflows(ctx context.Context, ownerID *uuid.UUID) ([]Own
 
 const pauseOwned = `-- name: PauseOwned :many
 WITH owned AS (
-    SELECT o.id, o.enabled FROM workflows.workflows o WHERE o.owner_id = $1 FOR UPDATE
+    SELECT o.id, o.enabled FROM workflows.workflows o WHERE o.owner_id = $2 FOR UPDATE
 )
-UPDATE workflows.workflows w SET owner_id = NULL, enabled = false
+UPDATE workflows.workflows w SET owner_id = NULL, enabled = false, updated_at = $1
 FROM owned WHERE w.id = owned.id
 RETURNING w.id, w.channel_id, owned.enabled AS was_enabled
 `
+
+type PauseOwnedParams struct {
+	At      time.Time
+	OwnerID *uuid.UUID
+}
 
 type PauseOwnedRow struct {
 	ID         uuid.UUID
@@ -222,9 +227,10 @@ type PauseOwnedRow struct {
 }
 
 // Takes the person off every workflow they own and pauses it; was_enabled
-// tells which ones this paused, so only those are audited as paused.
-func (q *Queries) PauseOwned(ctx context.Context, ownerID *uuid.UUID) ([]PauseOwnedRow, error) {
-	rows, err := q.db.Query(ctx, pauseOwned, ownerID)
+// tells which ones this paused, so only those are audited as paused, while
+// every one of them changed.
+func (q *Queries) PauseOwned(ctx context.Context, arg PauseOwnedParams) ([]PauseOwnedRow, error) {
+	rows, err := q.db.Query(ctx, pauseOwned, arg.At, arg.OwnerID)
 	if err != nil {
 		return nil, err
 	}
