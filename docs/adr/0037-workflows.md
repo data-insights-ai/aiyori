@@ -244,11 +244,12 @@ undoes them, from the item itself.
   a session.
 - **Assistant steps keep ADR 0031 as it is.** The assistant may be
   asked by the owner in that place and the channel's assistants are not
-  off. Nobody waits on the run: it replies, reads, searches and writes
-  entries; another writing tool runs under a trust rule marked "also
-  unattended" (the owner's, or the organization's) and is refused
-  otherwise. What a workflow must write beyond that is a step, which a
-  person wrote and can read.
+  off. Nobody waits on the run: it replies, reads, searches and makes
+  the writes inside the conversation that ADR 0031 lets unattended runs
+  make (entries, and documents by ADR 0038); another writing tool runs
+  under a trust rule marked "also unattended" (the owner's, or the
+  organization's) and is refused otherwise. What a workflow must write
+  beyond that is a step, which a person wrote and can read.
 
 ### Billing
 
