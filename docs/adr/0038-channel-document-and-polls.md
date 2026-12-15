@@ -172,7 +172,9 @@ Four principles hold for this ADR and for ADR 0037 and ADR 0039:
 - **Deleting.** While a document lives, deleting its message is
   refused (409). `deleteDocument` removes the document with its message
   and thread, under the holds lock (ADR 0023). The channel document
-  cannot be deleted, only replaced with `setChannelDocument`.
+  cannot be deleted, only replaced with `setChannelDocument`. Only the
+  document's creator, the channel's owners and admins delete one; no
+  assistant tool or workflow step deletes a document.
 - **Legal holds and eDiscovery** follow ADR 0023: a held document is
   kept with every version and update, each removal takes the holds lock
   shared and asks in its transaction, and the new slot `module.Held`
