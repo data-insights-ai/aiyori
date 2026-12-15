@@ -79,7 +79,9 @@ func TestEveryProblemIsReportedWithItsPath(t *testing.T) {
 		"a label with a reference": {
 			def(member, `{"id":"a","kind":"ask","people":["`+person+`"],"question":"ok?","actions":["{{trigger.member}}"]}`), "/steps/0/actions/0",
 		},
-		"no JSON object": {`[1]`, ""},
+		// A command fires only in the workflow's own channel: it names no place.
+		"a command with a place": {def(`{"kind":"command","place":"`+place+`"}`, wait), "/trigger/place"},
+		"no JSON object":         {`[1]`, ""},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
