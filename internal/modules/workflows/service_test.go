@@ -313,3 +313,31 @@ func TestAKeyLimitedToChannelsSeesNoWorkflowTheCatalogCannotRead(t *testing.T) {
 		t.Errorf("listed %+v, %v", listed, err)
 	}
 }
+
+// Erasing an owner changes each of their workflows, the disabled ones
+// too, which lose their owner: every one is told to the channel.
+func TestErasingTheOwnerTellsEveryWorkflowThatLostThem(t *testing.T) {
+	w := newWorld(t)
+	on, err := w.s.Create(w.as(w.owner), w.request(w.welcome()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := w.request(w.welcome())
+	r.Name, r.Enabled = "Off", new(false)
+	off, err := w.s.Create(w.as(w.owner), r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := len(w.store.Events())
+	if err := w.s.ErasePerson(context.Background(), w.owner); err != nil {
+		t.Fatal(err)
+	}
+	got := w.store.Events()[before:]
+	want := []workflows.Event{{ChannelID: w.channel, WorkflowID: on.ID}, {ChannelID: w.channel, WorkflowID: off.ID}}
+	if !slices.Equal(got, want) {
+		t.Errorf("events %+v, want %+v", got, want)
+	}
+	if n := slices.Index(w.audit.actions(), audit.WorkflowPaused); n < 0 || slices.Index(w.audit.actions()[n+1:], audit.WorkflowPaused) >= 0 {
+		t.Errorf("only the enabled one is audited as paused: %v", w.audit.actions())
+	}
+}

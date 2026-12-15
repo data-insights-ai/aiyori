@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"time"
 	"uuid"
 
 	"github.com/bds421/rho-kit/core/v2/safecast"
@@ -200,21 +201,22 @@ func (s *Store) VersionsBy(ctx context.Context, userID uuid.UUID) ([]workflows.W
 }
 
 // ErasePerson implements workflows.Store: the pause, the unnaming and
-// each paused channel's event commit together.
-func (s *Store) ErasePerson(ctx context.Context, userID uuid.UUID) ([]workflows.Workflow, error) {
+// every changed workflow's event commit together.
+func (s *Store) ErasePerson(ctx context.Context, userID uuid.UUID, at time.Time) ([]workflows.Workflow, error) {
 	var paused []workflows.Workflow
 	err := s.pool.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
-		rows, err := q.PauseOwned(ctx, &userID)
+		rows, err := q.PauseOwned(ctx, gen.PauseOwnedParams{OwnerID: &userID, At: at})
 		if err != nil {
 			return err
 		}
 		var evs []workflows.Event
 		for _, r := range rows {
-			if !r.WasEnabled {
-				continue // unnamed, but it did not run: nothing paused, nothing to tell
-			}
+			// Each lost its owner, which the channel's list shows.
 			evs = append(evs, workflows.Event{ChannelID: r.ChannelID, WorkflowID: r.ID})
+			if !r.WasEnabled {
+				continue // it did not run: nothing paused to audit
+			}
 			paused = append(paused, workflows.Workflow{ID: r.ID, ChannelID: r.ChannelID, Scope: workflows.ScopeChannel})
 		}
 		if err := q.UnnameVersions(ctx, &userID); err != nil {

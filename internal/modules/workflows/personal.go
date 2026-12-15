@@ -30,7 +30,7 @@ func (s *Service) PersonalData(ctx context.Context, userID uuid.UUID) (PersonalD
 // versions they wrote. A workflow without owner acts for nobody until a
 // manager enables it again and becomes its owner (ADR 0037, "Identity").
 func (s *Service) ErasePerson(ctx context.Context, userID uuid.UUID) error {
-	paused, err := s.p.Store.ErasePerson(ctx, userID)
+	paused, err := s.p.Store.ErasePerson(ctx, userID, s.p.Now())
 	if err != nil {
 		return err
 	}
