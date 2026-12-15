@@ -252,11 +252,14 @@ func inviteMails(core module.Core, mailed bool) {
 		return
 	}
 	if !mailed {
-		//always-on: it runs once at start and settles identity's invitations, no round of the module's work
+		//always-on: it settles identity's invitations once at start, no round of the module's work
 		core.Background("invite-mails-failed", func(ctx context.Context) error {
 			if err := invites.FailQueuedMails(ctx); err != nil { // an error here would stop the api
 				core.Logger.WarnContext(ctx, "fail the queued invitation mails", slog.Any("error", err))
 			}
+			// A task that ends lets the service run on without it (the kit's
+			// rule, serve_integration_test.go): this one waits for the end.
+			<-ctx.Done()
 			return nil
 		})
 		return

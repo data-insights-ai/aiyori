@@ -39,6 +39,7 @@ func TestARegistrationWaitsForAClaimOfTheAccount(t *testing.T) {
 		t.Fatal(err)
 	}
 	mail := identitytest.NewMailbox()
+	mail.SendWith(invitations.New(service, store).SendMails) // the job that mails the link
 	service.SetAccountMail(mail)
 	if _, err := invitations.New(service, store).Invite(asAda, "frank@example.org", identity.RoleMember); err != nil {
 		t.Fatal(err)
@@ -112,6 +113,7 @@ func TestAPromotionBeforeTheLockStopsAClaimAndARecovery(t *testing.T) {
 	}
 	mail := identitytest.NewMailbox()
 	f.service.SetAccountMail(mail)
+	mail.SendWith(invitations.New(f.service, f.store).SendMails) // the job that mails the link
 	if _, err := invitations.New(f.service, f.store).Invite(f.asAda, "dave@example.org", identity.RoleMember); err != nil {
 		t.Fatal(err)
 	}
