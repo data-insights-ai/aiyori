@@ -718,23 +718,71 @@ database (`pg_dump`, one consistent snapshot) as `database.dump.age`,
 the attachments volume as `attachments.tar.gz.age`, `.state/secrets/` as
 `secrets.tar.gz.age` (streamed from `tar` into `age`, never in plaintext
 on the disk), the migration versions of the dump (`versions.txt`) and `SHA256SUMS` over these files
-as they lie on the disk, so a copy is checked without the key. Run it
-daily from cron and before every deploy, and copy the directory off the
-host. The default keeps 14 days, so erased personal data leaves the
-backups within 14 days. An operator who chooses another period states it
-in the privacy information.
+as they lie on the disk, so a copy is checked without the key.
+`deploy.sh release` takes one before every deploy.
+
+**The schedule.** `deploy.sh install` and `deploy.sh release` install the
+host's schedule (`deploy/compose/schedule.sh`); `deploy.sh schedule`
+installs it again after a change to its settings. It runs, from the
+`deploy/` it was installed from:
+
+- daily, the backup: `backup.sh` into `BACKUP_ROOT/<date>` (default
+  `/var/backups/aiyori`), then `rsync -a --delete` of `BACKUP_ROOT` to
+  `BACKUP_COPY_TO` when set (an rsync destination such as
+  `backup-host:aiyori/`, reached with the scheduling user's SSH key),
+  then the removal of what is older than `BACKUP_KEEP_DAYS` (default 14),
+  so erased personal data leaves the backups within that time. An
+  operator who chooses another period states it in the privacy
+  information;
+- monthly, on the first, `deploy.sh audit` ("Audit log");
+- with `WAL_ARCHIVE_TO` set, the WAL archive every 5 minutes and its
+  weekly base backup ("A smaller RPO" below).
+
+Where `deploy.sh` runs as root on a host with systemd, these are the
+timers `aiyori-backup`, `aiyori-audit` (and `aiyori-wal`,
+`aiyori-base`) in `/etc/systemd/system`, root's, with `Persistent=true`
+(a run missed while the host was off follows at boot) and up to 30
+minutes of delay per host; their output is in the journal. Otherwise
+they are a block between `# BEGIN aiyori schedule` and
+`# END aiyori schedule` in the crontab of the operator who runs Compose,
+logged to syslog under the tags `aiyori-backup` and so on. As root, it
+refuses a `deploy/` that another user may write, since root would run
+what they change. Each run replaces the schedule, never adds a second;
+a rollback keeps it.
 
 ```sh
-# crontab of the operator who runs Compose, in the directory that holds deploy/
-15 3 * * * deploy/compose/backup.sh /var/backups/aiyori/$(date +\%F) && rsync -a --delete /var/backups/aiyori/ backup-host:aiyori/ && find /var/backups/aiyori -mindepth 1 -maxdepth 1 -mtime +14 -exec rm -rf {} +
+systemctl list-timers 'aiyori-*'        # systemd: the next and the last run
+journalctl -u aiyori-backup              # systemd: the output of the runs
+crontab -l                               # cron: the block
+journalctl -t aiyori-backup              # cron: the output (or grep aiyori-backup /var/log/syslog)
 ```
+
+`BACKUP_TIME` in `deploy/compose/.env` (`HH:MM`, default `03:15`) sets
+the daily time; then run `deploy/compose/deploy.sh schedule`. A backup
+and a deploy never overlap: `deploy.sh install`, `release`, `rollback`,
+`start` and `audit`, `backup.sh`, and the scheduled backup, audit and
+base backup take the lock `.state/lock` (`flock`), and the later one
+waits up to two hours (`AIYORI_LOCK_WAIT` seconds). The WAL run takes
+none: it only moves finished segments.
+
+A line in the crontab that the instructions up to 0.4.3 had the operator
+add (`deploy/compose/backup.sh /var/backups/aiyori/…`, a
+`deploy/compose/deploy.sh audit` and, when the schedule takes the WAL
+archive over, the two WAL lines) is removed when the schedule is
+installed, in the crontab of the user who runs `deploy.sh` and, under
+`sudo`, of the user who called it. Its rsync destination and keep days
+go into `.env` as `BACKUP_COPY_TO`, `BACKUP_KEEP_DAYS` and
+`WAL_ARCHIVE_TO` unless `.env` sets them. A line written differently
+stays; remove it, or the host backs up twice.
 
 Each complete backup records its time in `.state/metrics/backup.prom`,
 which `node-exporter` reads; a failed one leaves the last good time.
 `BackupTooOld` (Monitoring) fires when it is older than
 `BACKUP_MAX_AGE_HOURS` (`.env`, default 26: the daily run and two hours
-of slack). A host that backs up less often raises it. Until the first
-record there is nothing to compare and no alert;
+of slack). A host that backs up less often raises it. The schedule
+records when it was first installed (`.state/metrics/schedule.prom`):
+a host that has recorded no backup by `BACKUP_MAX_AGE_HOURS` after that
+fires as well, while a new host stays quiet for that long.
 `q 'time() - aiyori_backup_last_success_timestamp_seconds'` (Monitoring)
 shows the age. The copy off the host and its age are the operator's to
 watch.
@@ -760,27 +808,27 @@ the operator's notes. A failed test is an incident.
 host that may lose at most minutes archives PostgreSQL's write-ahead log
 as well and keeps a weekly base backup; a restore replays the log up to
 the last archived segment (point-in-time recovery). The archive lies in
-the `postgres` volume; cron encrypts each segment to the backup key and
-moves it off the host; the RPO is
-`archive_timeout` plus the cron interval. Turn it on once (the restart
-of `postgres` stops the stack for seconds):
+the `postgres` volume; every 5 minutes the schedule (`aiyori-wal`)
+reads the segments older than a minute out of it (`cp` may still write
+a newer one), encrypts each to the backup key, removes it from the
+volume and moves it to `WAL_ARCHIVE_TO` (through
+`BACKUP_ROOT-wal`, default `/var/backups/aiyori-wal`); the RPO is
+`archive_timeout` plus those 5 minutes. Weekly, on Sunday, it takes a
+base backup the segments replay onto (`aiyori-base`) into
+`BACKUP_ROOT/base-<date>.tar.gz.age`, which the daily run copies and
+prunes with the backups; keep the segments since the oldest base backup
+kept. Turn it on once (the restart of `postgres` stops the stack for
+seconds), with the destination in `deploy/compose/.env`:
 
 ```sh
+echo 'WAL_ARCHIVE_TO=backup-host:aiyori-wal/' >>deploy/compose/.env
 $COMPOSE exec -T postgres sh -c 'mkdir -p /var/lib/postgresql/wal-archive'
 $COMPOSE exec -T postgres psql -U postgres -c "ALTER SYSTEM SET archive_mode = on" \
   -c "ALTER SYSTEM SET archive_timeout = '60s'" \
   -c "ALTER SYSTEM SET archive_command = 'test ! -f /var/lib/postgresql/wal-archive/%f && cp %p /var/lib/postgresql/wal-archive/%f'"
 $COMPOSE restart postgres
 $COMPOSE exec -T postgres psql -U postgres -Atc "SELECT archived_count, failed_count FROM pg_stat_archiver"
-```
-
-Then, beside the daily `backup.sh`:
-
-```sh
-# every 5 minutes: encrypt the archived segments older than a minute (cp may still write a newer one), then move them off the host
-*/5 * * * * cd /var/lib/docker/volumes/aiyori_postgres/_data/wal-archive && find . -type f -mmin +1 ! -name '*.age' -exec sh -c 'age -R /opt/aiyori/deploy/compose/.state/backup-recipients.txt -o "$1.age" "$1" && rm "$1"' _ {} \; && rsync -a --remove-source-files --include '*.age' --exclude '*' ./ backup-host:aiyori-wal/
-# weekly: a base backup the segments replay onto (keep the segments since the oldest one kept)
-30 3 * * 0 $COMPOSE exec -T postgres pg_basebackup -U postgres -D - -Ft -X none -c fast | gzip | age -R deploy/compose/.state/backup-recipients.txt >/var/backups/aiyori/base-$(date +\%F).tar.gz.age
+deploy/compose/deploy.sh schedule
 ```
 
 `pg_basebackup` connects over the container's socket as `postgres`
@@ -1148,8 +1196,9 @@ is removed. Paths named before the upgrade and after it do not match.
 run takes no anchor. Every later one takes the head the run before
 printed, so entries removed from the end show too. `deploy.sh release`
 and `deploy.sh audit` do this with the head kept in
-`deploy/compose/.state/audit-head` and keep the new one there; run
-`deploy.sh audit` monthly from cron. By hand:
+`deploy/compose/.state/audit-head` and keep the new one there, and the
+host's schedule runs `deploy.sh audit` on the first of each month
+("Backup and restore", The schedule). By hand:
 
 ```sh
 $COMPOSE run --rm --no-deps -T api audit-verify -anchor '<the head the last run printed>'
@@ -1422,24 +1471,37 @@ disk. Backups belong on another disk ("Backup and restore").
 #### Backup too old
 
 `BackupTooOld` (`ticket`, 15 minutes): the last complete `backup.sh`
-backup, from cron or before a deploy, is older than
-`BACKUP_MAX_AGE_HOURS` (default 26). Look at the cron job's mail or log
-and run it by hand as the operator who runs Compose:
+backup, scheduled or before a deploy, is older than
+`BACKUP_MAX_AGE_HOURS` (default 26), or none was recorded in that time
+since the schedule was installed. Look at the schedule and the output
+of its last run ("Backup and restore", The schedule):
 
 ```sh
-deploy/compose/backup.sh /var/backups/aiyori/$(date +%F-%H%M)   # a new directory: a failed run left today's
+systemctl list-timers 'aiyori-*'; journalctl -u aiyori-backup -n 50   # root with systemd
+crontab -l; journalctl -t aiyori-backup -n 50                         # cron
+```
+
+No timer and no block: the schedule did not install, and `deploy.sh`
+said why at the last deploy (a `deploy/` another user may write, no
+`crontab` on the host); fix it and run `deploy/compose/deploy.sh
+schedule`. Otherwise run the backup by hand as the operator who runs
+Compose:
+
+```sh
+deploy/compose/schedule.sh run backup
 ```
 
 It names what stops it (no recipients, a migration during the backup,
-the disk). A backup that ends with "its time could not be recorded" is
-complete; make `deploy/compose/.state/metrics` the operator's again
-(`chown`, mode 0755; `secrets.sh` names such a directory). The alert ends
-at the next scrape after a complete backup.
+the disk, the copy to `BACKUP_COPY_TO`). A backup that ends with "its
+time could not be recorded" is complete; make
+`deploy/compose/.state/metrics` the operator's again (`chown`, mode
+0755; `secrets.sh` names such a directory). The alert ends at the next
+scrape after a complete backup.
 
 A release before 0.4.3 records nothing. After a rollback to one the
-alert fires once the last recorded backup is too old, and a redeploy
-does not end it: its backup is taken by the release it replaces. It ends
-with the next cron run of the redeployed release's `backup.sh`.
+schedule stays and runs that release's `backup.sh`; the alert fires
+once the last recorded backup is too old, and a redeploy of 0.4.3 or
+later ends it with its next scheduled backup.
 
 #### PostgreSQL
 

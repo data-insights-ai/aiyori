@@ -20,7 +20,8 @@
 # A complete backup records its time in .state/metrics/backup.prom, which
 # node-exporter serves to Prometheus: the alert BackupTooOld fires when
 # the last one is older than BACKUP_MAX_AGE_HOURS (default 26, the daily
-# cron with slack), read from the environment or deploy/compose/.env.
+# run of schedule.sh with slack), read from the environment or
+# deploy/compose/.env. It waits while a deploy.sh release runs (host_lock).
 set -euo pipefail
 
 out=${1:-}
@@ -58,6 +59,7 @@ if [ -n "$sealed" ] && { [ -L "$state/secrets" ] || [ -n "$(find "$state/secrets
 fi
 # shellcheck source=compose.sh
 . "$here/compose.sh"
+host_lock backup.sh
 psql_ops() { compose exec -T postgres psql -U postgres -d aiyori -v ON_ERROR_STOP=1 -Atq "$@"; }
 max_age=${BACKUP_MAX_AGE_HOURS:-$(compose_setting BACKUP_MAX_AGE_HOURS)}
 max_age=${max_age:-26}

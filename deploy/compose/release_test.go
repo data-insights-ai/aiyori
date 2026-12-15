@@ -119,6 +119,7 @@ func releaseAndRollBack(t *testing.T, waits []string) {
 	assertFile(t, filepath.Join(host, ".state", "keep"), "secret")
 	assertFile(t, filepath.Join(backup, "images.env.previous"), imagesEnv("old"))
 	startedBy(t, root, "NEW")
+	scheduled(t, bin, host)
 
 	if err := os.Remove(filepath.Join(root, "deploy", "OLD")); err != nil {
 		t.Fatal(err)
@@ -136,6 +137,23 @@ func releaseAndRollBack(t *testing.T, waits []string) {
 	startedBy(t, root, "OLD")
 	assertFile(t, filepath.Join(host, ".env"), "PUBLIC_HOST=chat.example.org\n"+imagesEnv("old"))
 	assertFile(t, filepath.Join(host, ".state", "keep"), "secret")
+	scheduled(t, bin, host)
+}
+
+// scheduled checks that the caller's crontab (the shim's) holds the
+// schedule of the host's deploy/compose once: the daily backup and the
+// monthly audit.
+func scheduled(t *testing.T, bin, host string) {
+	t.Helper()
+	tab, err := os.ReadFile(filepath.Join(bin, "crontabs", "self"))
+	if err != nil {
+		t.Fatalf("no crontab: %v", err)
+	}
+	got := string(tab)
+	if strings.Count(got, "# BEGIN aiyori schedule") != 1 || strings.Count(got, host+"/schedule.sh run backup") != 1 ||
+		strings.Count(got, host+"/schedule.sh run audit") != 1 {
+		t.Errorf("crontab:\n%s\nwant one schedule of %s", got, host)
+	}
 }
 
 // startedBy checks that only the deploy/ of release name ran Compose since
@@ -234,9 +252,21 @@ esac
 	return bin
 }
 
-// hostShims writes releaseShims' docker and sha256sum into bin.
+// hostShims writes releaseShims' docker and sha256sum into bin, and a
+// crontab that keeps each user's table in bin/crontabs (the caller's as
+// "self"), so no test touches the crontab of the person running it.
 func hostShims(t *testing.T, bin string) {
 	t.Helper()
+	writeScript(t, filepath.Join(bin, "crontab"), `d='`+filepath.Join(bin, "crontabs")+`'
+mkdir -p "$d"
+u=self
+[ "$1" != -u ] || { u=$2; shift 2; }
+case $1 in
+-l) [ -f "$d/$u" ] || { echo "no crontab for $u" >&2; exit 1; }; cat "$d/$u" ;;
+-) cat >"$d/$u" ;;
+*) exit 2 ;;
+esac
+`)
 	writeScript(t, filepath.Join(bin, "sha256sum"), `[ -z "$SUMS_FAIL" ]
 `)
 	writeScript(t, filepath.Join(bin, "docker"), `[ -z "$DOCKER_LOG" ] || echo "$*" >>"$DOCKER_LOG"
@@ -259,7 +289,9 @@ esac
 // path themselves, so both paths are covered on every machine.
 func hostEnv(bin string) []string {
 	env := slices.DeleteFunc(os.Environ(), func(kv string) bool { return strings.HasPrefix(kv, "GH_TOKEN=") })
-	return append(env, "PATH="+bin+":/usr/bin:/bin", "AIYORI_REPOSITORY="+testRepository, "COPYFILE_DISABLE=1")
+	// A schedule a test installs never reaches the system's systemd.
+	return append(env, "PATH="+bin+":/usr/bin:/bin", "AIYORI_REPOSITORY="+testRepository, "COPYFILE_DISABLE=1",
+		"AIYORI_SYSTEMD_UNITS="+filepath.Join(bin, "units"), "AIYORI_SYSTEMD_RUN="+filepath.Join(bin, "no-systemd"))
 }
 
 // originRepo is a repository whose main holds the commits a and c; v1.0.0
@@ -300,7 +332,8 @@ func newHost(t *testing.T, name string) (string, string) {
 
 // hostTree is a deploy/ of one release: this deploy.sh, this compose.sh
 // whose compose() writes the release's name to composed-by, a backup.sh
-// and a secrets.sh that only make their directories, and a file naming it.
+// and a secrets.sh that only make their directories, this schedule.sh,
+// and a file naming it.
 func hostTree(t *testing.T, compose, name string) {
 	t.Helper()
 	script, err := os.ReadFile("deploy.sh")
@@ -329,6 +362,11 @@ func hostTree(t *testing.T, compose, name string) {
 	writeScript(t, filepath.Join(compose, "backup.sh"),
 		"[ -z \"${BACKUP_FAILS:-}\" ] && mkdir -p \"$1\" && head -c "+strconv.Itoa(len(testDump))+" /dev/zero >\"$1/database.dump${BACKUP_SEALED:+.age}\"\n")
 	writeScript(t, filepath.Join(compose, "secrets.sh"), "mkdir -p \"$1/secrets\" && touch \"$1/secrets/redis_users_acl\"\n")
+	schedule, err := os.ReadFile("schedule.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeScript(t, filepath.Join(compose, "schedule.sh"), string(schedule))
 	writeFile(t, filepath.Join(compose, "..", name), name)
 }
 

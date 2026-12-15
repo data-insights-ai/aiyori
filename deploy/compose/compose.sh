@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 # Sourced by every script that runs Compose on a host (deploy.sh,
-# backup.sh, restore-test.sh); they set here to deploy/compose. It also
-# reads their backups (backup_read).
+# backup.sh, restore-test.sh, schedule.sh); they set here to
+# deploy/compose. It also reads their backups (backup_read) and keeps
+# them from overlapping (host_lock).
 #
 # compose runs docker compose with the files this host needs: compose.yaml,
 # and traefik.yaml when deploy/compose/.env sets TRAEFIK_NETWORK to a
@@ -141,4 +142,27 @@ restore_secrets() {
 		done
 		echo "restore_secrets: $2/secrets hold those of $1; kept" >&2
 	)
+}
+
+# host_lock <name>: one of deploy.sh's install, release, rollback, start
+# and audit, backup.sh and the scheduled jobs (schedule.sh) at a time on a
+# host, so a daily backup never runs into a release's stop, unpack or
+# rollback. The lock is flock(1) on .state/lock, held by file descriptor
+# 9 until the process ends; the scripts it starts inherit it and
+# AIYORI_LOCKED, so a nested deploy.sh or backup.sh does not wait for its
+# own caller. A second caller waits up to AIYORI_LOCK_WAIT seconds
+# (default 7200) and then fails. A host without flock (macOS, where only
+# `make dev-up` runs) takes no lock.
+host_lock() {
+	[ -z "${AIYORI_LOCKED:-}" ] || return 0
+	command -v flock >/dev/null 2>&1 || return 0
+	host_lock_dir=${state:-${AIYORI_STATE:-$here/.state}}
+	(umask 077 && mkdir -p "$host_lock_dir") && exec 9>>"$host_lock_dir/lock" || return 1
+	if ! flock -n 9; then
+		echo "$1: waiting for another deploy.sh or backup.sh on this host ($host_lock_dir/lock)" >&2
+		flock -w "${AIYORI_LOCK_WAIT:-7200}" 9 ||
+			{ echo "$1: another deploy.sh or backup.sh still runs on this host after ${AIYORI_LOCK_WAIT:-7200}s" >&2; return 1; }
+	fi
+	AIYORI_LOCKED=1
+	export AIYORI_LOCKED
 }

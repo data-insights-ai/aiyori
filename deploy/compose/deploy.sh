@@ -12,6 +12,7 @@
 #   deploy/compose/deploy.sh rollback <backup dir>      # the deploy/, images and, after a stop, database a release replaced
 #   deploy/compose/deploy.sh smoke          # the API and /docs/ through Caddy
 #   deploy/compose/deploy.sh audit          # audit-verify against the head kept last, keeping the new one
+#   deploy/compose/deploy.sh schedule       # install or update the daily backup and monthly audit (schedule.sh)
 #
 # start is what `make dev-up` and a release share: secrets.sh, PostgreSQL
 # first so init.sql finds its extensions, init.sql again for logins a
@@ -44,6 +45,18 @@
 # database, which that release could no longer use. install is release
 # without the backup, for a host that has no secrets yet; with
 # FIRST_ADMIN_EMAIL in .env it invites the first admin.
+#
+# install, release and start (on a host that has run a release) install
+# the host's schedule (schedule.sh): the daily backup, the monthly audit
+# and the WAL archive where it is on. start does it too because a
+# release runs the new start from the release before's script; a host
+# has run a release when .state/release exists, which a developer's
+# `make dev-up` never writes. A schedule that does not install fails
+# nothing: it says so, and BackupTooOld fires (schedule.sh, mark).
+#
+# install, release, rollback, start and audit hold the host's lock
+# (host_lock, compose.sh), so a scheduled backup waits for them and they
+# for it.
 #
 # make exports SHELLOPTS (Makefile); keep this script's nounset away
 # from the tools it starts, whose shell wrappers do not expect it.
@@ -113,6 +126,13 @@ start() {
 	compose exec -T postgres psql -q -U postgres -d aiyori -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/init.sql >/dev/null
 	[ "$acl" = "$(cksum <"$state/secrets/redis_users_acl")" ] || compose up -d --force-recreate --wait redis
 	compose up -d --wait
+	[ ! -f "$state/release" ] || schedule
+}
+
+# schedule: the host's schedule, installed or updated (schedule.sh).
+schedule() {
+	"$here/schedule.sh" install ||
+		echo "deploy.sh: the daily backup is not scheduled; fix what schedule.sh named and run deploy/compose/deploy.sh schedule (deploy/OPERATIONS.md, Backup and restore)" >&2
 }
 
 # check_images <images.env>: the file is data from the network, never
@@ -304,6 +324,7 @@ install() {
 	put "$download" "$tag"
 	"$here/deploy.sh" audit
 	printf '%s\n' "$tag" >"$state/release"
+	schedule
 	admin=$(compose_setting FIRST_ADMIN_EMAIL)
 	if [ -n "$admin" ]; then
 		compose run --rm --no-deps -T api invite -once -role admin -email "$admin"
@@ -321,7 +342,7 @@ release() {
 	local tag=${1:-} settings plan running=""
 	valid_tag "$tag" || { echo "usage: deploy.sh release vX.Y.Z" >&2; exit 2; }
 	# Global, so the traps still see them when the script exits.
-	backup=${BACKUP_DIR:-/var/backups/aiyori/$(date +%F)-before-$tag}
+	backup=${BACKUP_DIR:-$(compose_setting BACKUP_ROOT | grep . || echo /var/backups/aiyori)/$(date +%F)-before-$tag}
 	download=$(mktemp -d)
 	trap 'rm -rf "$download"' EXIT
 
@@ -360,6 +381,7 @@ release() {
 	"$here/deploy.sh" audit
 	printf '%s\n' "$tag" >"$state/release"
 	trap 'rm -rf "$download"' EXIT
+	schedule
 	echo "deployed: $tag; backup in $backup."
 }
 
@@ -626,6 +648,9 @@ main() {
 	rollback) waits default ;;
 	esac
 	case "${1:-}" in
+	install | release | rollback | start | audit) host_lock deploy.sh ;;
+	esac
+	case "${1:-}" in
 	install) install "${2:-}" ;;
 	start) start ;;
 	release) release "${2:-}" ;;
@@ -633,8 +658,9 @@ main() {
 	rollback) rollback "${2:-}" ;;
 	smoke) smoke ;;
 	audit) audit ;;
+	schedule) "$here/schedule.sh" install ;;
 	check-images) check_images "${2:?usage: deploy.sh check-images <images.env>}" ;;
-	*) echo "usage: deploy.sh install vX.Y.Z | start | release vX.Y.Z | verify vX.Y.Z <empty directory> | rollback <backup dir> | smoke | audit | check-images <images.env>" >&2; exit 2 ;;
+	*) echo "usage: deploy.sh install vX.Y.Z | start | release vX.Y.Z | verify vX.Y.Z <empty directory> | rollback <backup dir> | smoke | audit | schedule | check-images <images.env>" >&2; exit 2 ;;
 	esac
 }
 main "$@"; exit

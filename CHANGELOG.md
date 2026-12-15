@@ -11,6 +11,29 @@ first release they are the whole section.
 
 ## [Unreleased]
 
+### Upgrade
+
+- `deploy.sh release` installs the daily backup and the monthly audit
+  schedule: as root on a host with systemd the timers `aiyori-backup`
+  and `aiyori-audit` (`systemctl list-timers 'aiyori-*'`), otherwise a
+  marked block in the crontab of the operator who runs Compose
+  (`crontab -l`). A crontab line added by hand per the old instructions
+  (`deploy/compose/backup.sh /var/backups/aiyori/…`, `deploy.sh audit`,
+  and the WAL lines) is replaced, not doubled, and its rsync destination
+  and keep days move into `deploy/compose/.env` as `BACKUP_COPY_TO`,
+  `BACKUP_KEEP_DAYS` and `WAL_ARCHIVE_TO`. A line written differently
+  stays and must be removed. `BACKUP_TIME` sets the time (default
+  03:15); `deploy.sh schedule` applies a change. As root, a `deploy/`
+  another user may write gets no schedule (deploy/OPERATIONS.md, Backup
+  and restore).
+- `BackupTooOld` also fires on a host that has recorded no backup by
+  `BACKUP_MAX_AGE_HOURS` after the schedule was installed.
+
+### Fixed
+
+- A Compose host backs up daily without a hand-made crontab line, and a
+  daily backup no longer runs into a deploy: both wait for each other.
+
 ## [0.4.3] - 2026-12-15
 
 ### Upgrade

@@ -276,7 +276,12 @@ ready.
 | `BACKUP_RECIPIENTS` | age recipients file `backup.sh` encrypts to (default `.state/backup-recipients.txt`); without one it refuses |
 | `BACKUP_UNENCRYPTED` | `yes`: `backup.sh` writes plaintext and leaves the secrets out; unsafe once a copy leaves the host |
 | `BACKUP_IDENTITY` | age identity file that decrypts a backup: restore, `restore-test.sh`, and a release that stops the one before; keep it off the host otherwise |
-| `BACKUP_MAX_AGE_HOURS` | hours after the last complete `backup.sh` backup until `BackupTooOld` fires (default 26) |
+| `BACKUP_MAX_AGE_HOURS` | hours after the last complete `backup.sh` backup until `BackupTooOld` fires (default 26), or after the schedule came while none was recorded |
+| `BACKUP_TIME` | daily time of the scheduled backup, `HH:MM` (default `03:15`); then `deploy.sh schedule` |
+| `BACKUP_ROOT` | directory of the backups, scheduled and before a release (default `/var/backups/aiyori`) |
+| `BACKUP_KEEP_DAYS` | days the scheduled backup keeps backups in `BACKUP_ROOT` (default 14) |
+| `BACKUP_COPY_TO` | rsync destination each scheduled backup copies `BACKUP_ROOT` to, such as `backup-host:aiyori/` (default none) |
+| `WAL_ARCHIVE_TO` | rsync destination of the WAL archive; set, it schedules the WAL runs and the weekly base backup (default none) |
 | `TRAEFIK_NETWORK` | behind Traefik, required: the Docker network web joins |
 | `TRAEFIK_ADDRESS` | behind Traefik, required: Traefik's single IPv4 address |
 | `TRAEFIK_ENTRYPOINT` | behind Traefik: the entrypoint on port 443 (default `websecure`) |
