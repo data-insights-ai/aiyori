@@ -110,9 +110,12 @@ export async function openDetails(page: Page, tab: string) {
 }
 
 /** Sends what a composer holds: Enter at a desk; on a phone, where Enter
- * adds a line, its Send button. */
+ * adds a line, a tap on its Send button. A tap, as a finger gives it:
+ * a click presses and lifts the mouse in two steps, and the composer's
+ * blur between them may let the keyboard go and move Send away before
+ * the mouse lifts, so the click lands beside it and nothing is sent. */
 export async function send(page: Page, composer: Locator) {
-  if (onPhone(page)) await page.getByRole('button', { name: 'Send', exact: true }).click();
+  if (onPhone(page)) await page.getByRole('button', { name: 'Send', exact: true }).tap();
   else await composer.press('Enter');
 }
 
