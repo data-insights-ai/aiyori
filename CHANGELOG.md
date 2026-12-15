@@ -46,6 +46,17 @@ first release they are the whole section.
   mails of the last 30 minutes failed, at least 3, for 10 minutes; an
   address the server refuses does not count (deploy/OPERATIONS.md,
   Mail failing).
+- Admins can have every uploaded file checked for malware by a scanner
+  they run or buy that speaks ICAP, such as ClamAV behind c-icap
+  (Administration → Malware scanning, or `updateScanningSettings`). A file
+  being checked can be sent but not opened; one with malware is blocked,
+  its uploader notified and the audit log told. Larger files and the
+  behaviour while the scanner is down are the admin's choice (handbook,
+  Scan attachments for malware). `getAttachment` reads a file's state.
+  Files stored before scanning was on, while it was off or by an import
+  are checked afterwards at a pace the admins set, and stay available
+  until then. Files show a new state `blocked`; an older browser tab
+  shows them as unavailable until it reloads.
 
 ### Changed
 
@@ -102,20 +113,6 @@ first release they are the whole section.
   RuntimeClass and its deployers' accounts as the RoleBinding's subjects
   (the example's two patches); no Role is added by hand. A single
   instance with its own CRDs needs no step.
-
-### Added
-
-- Admins can have every uploaded file checked for malware by a scanner
-  they run or buy that speaks ICAP, such as ClamAV behind c-icap
-  (Administration → Malware scanning, or `updateScanningSettings`). A file
-  being checked can be sent but not opened; one with malware is blocked,
-  its uploader notified and the audit log told. Larger files and the
-  behaviour while the scanner is down are the admin's choice (handbook,
-  Scan attachments for malware). `getAttachment` reads a file's state.
-  Files stored before scanning was on, while it was off or by an import
-  are checked afterwards at a pace the admins set, and stay available
-  until then. Files show a new state `blocked`; an older browser tab
-  shows them as unavailable until it reloads.
 
 ### Changed
 

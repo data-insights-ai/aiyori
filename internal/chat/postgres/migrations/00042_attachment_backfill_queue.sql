@@ -1,4 +1,3 @@
--- contract: v0.4.3 the DROP INDEX removes only attachments_unscanned, which this file builds right after: a build that failed leaves it invalid, and no release before v0.4.3 knows it
 -- The files stored without a malware scan (before scanning was on, while
 -- it was off, by an import or by the release before after a rollback),
 -- newest first, which the api checks after the new uploads

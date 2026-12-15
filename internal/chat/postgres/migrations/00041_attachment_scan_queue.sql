@@ -1,4 +1,3 @@
--- contract: v0.4.3 the DROP INDEX removes only attachments_scan_due, which this file builds right after: a build that failed leaves it invalid, and no release before v0.4.3 knows it
 -- The scan queue: the files waiting for the malware scanner, by when they
 -- are due. It holds only those few, built without blocking the release
 -- still serving, so the file runs without a transaction.
