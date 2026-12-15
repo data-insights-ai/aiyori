@@ -399,6 +399,27 @@
 		request_body @receiveChannelShareEvent {
 			max_size 262144
 		}
+		@createWorkflow {
+			path /api/v1/workflows
+			method POST
+		}
+		request_body @createWorkflow {
+			max_size 294912
+		}
+		@validateWorkflow {
+			path /api/v1/workflow-validations
+			method POST
+		}
+		request_body @validateWorkflow {
+			max_size 294912
+		}
+		@updateWorkflow {
+			path /api/v1/workflows/*
+			method PATCH
+		}
+		request_body @updateWorkflow {
+			max_size 294912
+		}
 		# end module limits
 		@other {
 			not path /api/v1/channels/*/messages /api/v1/messages/* /api/v1/channels/*/attachments /api/v1/me/avatar /api/v1/workspace/logo
@@ -522,6 +543,18 @@
 			not {
 				path /api/v1/channel-shares/events
 				method POST
+			}
+			not {
+				path /api/v1/workflows
+				method POST
+			}
+			not {
+				path /api/v1/workflow-validations
+				method POST
+			}
+			not {
+				path /api/v1/workflows/*
+				method PATCH
 			}
 			# end module paths
 		}

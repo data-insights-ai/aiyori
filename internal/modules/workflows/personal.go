@@ -11,13 +11,18 @@ import (
 )
 
 // PersonalData is what the module keeps of a person for their export
-// (docs/adr/0016-retention-and-personal-data.md): the workflows they own.
+// (docs/adr/0016-retention-and-personal-data.md): the workflows they own
+// and the versions they wrote, which erasure unnames.
 func (s *Service) PersonalData(ctx context.Context, userID uuid.UUID) (PersonalData, error) {
 	owned, err := s.p.Store.OwnedBy(ctx, userID)
 	if err != nil {
 		return PersonalData{}, err
 	}
-	return PersonalData{Workflows: owned}, nil
+	written, err := s.p.Store.VersionsBy(ctx, userID)
+	if err != nil {
+		return PersonalData{}, err
+	}
+	return PersonalData{Workflows: owned, Versions: written}, nil
 }
 
 // ErasePerson pauses the workflows a person owns, which are their

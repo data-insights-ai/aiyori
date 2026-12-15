@@ -207,16 +207,22 @@ func (q *Queries) OwnedWorkflows(ctx context.Context, ownerID *uuid.UUID) ([]Own
 }
 
 const pauseOwned = `-- name: PauseOwned :many
-UPDATE workflows.workflows SET owner_id = NULL, enabled = false
-WHERE owner_id = $1
-RETURNING id, channel_id
+WITH owned AS (
+    SELECT o.id, o.enabled FROM workflows.workflows o WHERE o.owner_id = $1 FOR UPDATE
+)
+UPDATE workflows.workflows w SET owner_id = NULL, enabled = false
+FROM owned WHERE w.id = owned.id
+RETURNING w.id, w.channel_id, owned.enabled AS was_enabled
 `
 
 type PauseOwnedRow struct {
-	ID        uuid.UUID
-	ChannelID uuid.UUID
+	ID         uuid.UUID
+	ChannelID  uuid.UUID
+	WasEnabled bool
 }
 
+// Takes the person off every workflow they own and pauses it; was_enabled
+// tells which ones this paused, so only those are audited as paused.
 func (q *Queries) PauseOwned(ctx context.Context, ownerID *uuid.UUID) ([]PauseOwnedRow, error) {
 	rows, err := q.db.Query(ctx, pauseOwned, ownerID)
 	if err != nil {
@@ -226,7 +232,7 @@ func (q *Queries) PauseOwned(ctx context.Context, ownerID *uuid.UUID) ([]PauseOw
 	items := []PauseOwnedRow{}
 	for rows.Next() {
 		var i PauseOwnedRow
-		if err := rows.Scan(&i.ID, &i.ChannelID); err != nil {
+		if err := rows.Scan(&i.ID, &i.ChannelID, &i.WasEnabled); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -309,6 +315,38 @@ func (q *Queries) Versions(ctx context.Context, arg VersionsParams) ([]VersionsR
 			&i.CreatedBy,
 			&i.CreatedAt,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const versionsBy = `-- name: VersionsBy :many
+SELECT workflow_id, version, created_at FROM workflows.versions
+WHERE created_by = $1
+ORDER BY created_at, workflow_id, version
+`
+
+type VersionsByRow struct {
+	WorkflowID uuid.UUID
+	Version    int32
+	CreatedAt  time.Time
+}
+
+func (q *Queries) VersionsBy(ctx context.Context, createdBy *uuid.UUID) ([]VersionsByRow, error) {
+	rows, err := q.db.Query(ctx, versionsBy, createdBy)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []VersionsByRow{}
+	for rows.Next() {
+		var i VersionsByRow
+		if err := rows.Scan(&i.WorkflowID, &i.Version, &i.CreatedAt); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

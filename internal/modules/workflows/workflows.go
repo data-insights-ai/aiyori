@@ -110,7 +110,16 @@ type Kind struct {
 }
 
 // PersonalData is what the module keeps of one person: the workflows they
-// own.
+// own and the versions they wrote, also of others' workflows.
 type PersonalData struct {
 	Workflows []Workflow
+	Versions  []WrittenVersion
+}
+
+// WrittenVersion is a version a person wrote, without its definition,
+// which is the channel's.
+type WrittenVersion struct {
+	WorkflowID uuid.UUID
+	Number     int
+	CreatedAt  time.Time
 }

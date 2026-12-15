@@ -144,15 +144,35 @@ func (s *Store) OwnedBy(_ context.Context, userID uuid.UUID) ([]workflows.Workfl
 	return out, nil
 }
 
+// VersionsBy implements workflows.Store.
+func (s *Store) VersionsBy(_ context.Context, userID uuid.UUID) ([]workflows.WrittenVersion, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []workflows.WrittenVersion
+	for _, w := range s.workflows {
+		for _, v := range s.versions[w.ID] {
+			if v.CreatedBy == userID {
+				out = append(out, workflows.WrittenVersion{WorkflowID: w.ID, Number: v.Number, CreatedAt: v.CreatedAt})
+			}
+		}
+	}
+	slices.SortStableFunc(out, func(a, b workflows.WrittenVersion) int { return a.CreatedAt.Compare(b.CreatedAt) })
+	return out, nil
+}
+
 // ErasePerson implements workflows.Store.
 func (s *Store) ErasePerson(_ context.Context, userID uuid.UUID) ([]workflows.Workflow, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var paused []workflows.Workflow
 	for i, w := range s.workflows {
-		if w.OwnerID == userID {
-			w.OwnerID, w.Enabled = uuid.UUID{}, false
-			s.workflows[i] = w
+		if w.OwnerID != userID {
+			continue
+		}
+		was := w.Enabled
+		w.OwnerID, w.Enabled = uuid.UUID{}, false
+		s.workflows[i] = w
+		if was {
 			paused = append(paused, clone(w))
 			s.events = append(s.events, workflows.Event{ChannelID: w.ChannelID, WorkflowID: w.ID})
 		}

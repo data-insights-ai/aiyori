@@ -62,6 +62,7 @@ paths:
           $ref: "#/components/responses/Problem"
     post:
       operationId: createWorkflow
+      x-body-limit: 294912
       x-idempotent: get getWorkflow
       summary: Create a workflow of a channel the caller manages.
       description: >-
@@ -92,6 +93,7 @@ paths:
   /workflow-validations:
     post:
       operationId: validateWorkflow
+      x-body-limit: 294912
       summary: Check a workflow without storing it.
       description: >-
         The same body as createWorkflow. Returns every problem with the path
@@ -136,6 +138,7 @@ paths:
           $ref: "#/components/responses/Problem"
     patch:
       operationId: updateWorkflow
+      x-body-limit: 294912
       summary: Change, enable or disable a workflow of a channel the caller manages.
       description: >-
         Only the fields sent change. A new definition is a new version; a
@@ -444,11 +447,25 @@ components:
         createdAt:
           type: string
           format: date-time
+    ExportedWorkflowVersion:
+      type: object
+      additionalProperties: false
+      required: [workflowId, version, createdAt]
+      properties:
+        workflowId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          minimum: 1
+        createdAt:
+          type: string
+          format: date-time
 x-audit-actions:
   workflow.created: a workflow was created (target workflows/<id>; details channelId).
   workflow.changed: a workflow got a new version or name (details version).
   workflow.enabled: a workflow was enabled.
-  workflow.paused: a workflow was disabled, by a person or because its owner was deleted.
+  workflow.paused: a workflow was disabled, by a person or because the owner of an enabled workflow was deleted.
   workflow.deleted: a workflow was deleted with its versions.
 x-personal-data:
   workflows:
@@ -456,3 +473,8 @@ x-personal-data:
     description: The workflows the person owns; they are their channels' and stay, paused and without owner, when the account is deleted.
     items:
       $ref: "#/components/schemas/ExportedWorkflow"
+  workflowVersions:
+    type: array
+    description: The workflow versions the person wrote, also of others' workflows, without their definitions, which are their channels'. The versions stay and name the person no more when the account is deleted.
+    items:
+      $ref: "#/components/schemas/ExportedWorkflowVersion"

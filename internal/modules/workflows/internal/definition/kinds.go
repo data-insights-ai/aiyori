@@ -39,7 +39,7 @@ var failureFields = []Field{
 
 // placeField names the place a trigger listens in or a step acts in; the
 // workflow's own channel when absent.
-var placeField = Field{Name: "place", Type: FieldPlace, Doc: "a channel or thread; the workflow's channel when absent"}
+var placeField = Field{Name: "place", Type: FieldPlace, Doc: "a channel; the workflow's channel when absent"}
 
 // Triggers are the trigger kinds of this release (ADR 0037, "Releases").
 var Triggers = []Kind{
