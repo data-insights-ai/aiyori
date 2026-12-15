@@ -17,14 +17,20 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/api"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/runs"
 	"github.com/data-insights-ai/aiyori/internal/paging"
 )
 
 // Handlers answer the workflows fragment's operations (api.WorkflowsOperations).
-type Handlers struct{ service *workflows.Service }
+type Handlers struct {
+	service *workflows.Service
+	runs    *runs.Service
+}
 
-// NewHandlers answers through service.
-func NewHandlers(service *workflows.Service) *Handlers { return &Handlers{service} }
+// NewHandlers answers through service and, for the runs, through runs.
+func NewHandlers(service *workflows.Service, runs *runs.Service) *Handlers {
+	return &Handlers{service: service, runs: runs}
+}
 
 var _ api.WorkflowsOperations = (*Handlers)(nil)
 
@@ -110,6 +116,13 @@ func (h *Handlers) ValidateWorkflow(ctx context.Context, r api.ValidateWorkflowR
 	}
 	for i, p := range v.Payers {
 		out.Payers[i] = api.WorkflowPayer{StepId: p.StepID, Side: api.WorkflowPayerSide(p.Side), ChannelId: types.UUID(p.ChannelID)}
+	}
+	if len(v.Examples) > 0 {
+		examples := make([]api.WorkflowExample, len(v.Examples))
+		for i, e := range v.Examples {
+			examples[i] = api.WorkflowExample{Path: e.Path, Type: api.WorkflowExampleType(e.Type), Label: e.Label}
+		}
+		out.Examples = &examples
 	}
 	return out, nil
 }

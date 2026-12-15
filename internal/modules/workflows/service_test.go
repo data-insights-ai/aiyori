@@ -341,3 +341,21 @@ func TestErasingTheOwnerTellsEveryWorkflowThatLostThem(t *testing.T) {
 		t.Errorf("only the enabled one is audited as paused: %v", w.audit.actions())
 	}
 }
+
+// validateWorkflow takes example values and lists them; a workflow that
+// is stored acts, so createWorkflow refuses them at their paths.
+func TestExampleValuesAreValidatedButNeverStored(t *testing.T) {
+	w := newWorld(t)
+	r := w.request(`{"trigger":{"kind":"member"},"steps":[{"id":"tell","kind":"post","place":{"example":"Team channel"},"text":"{{trigger.member}} joined."}]}`)
+	v, err := w.s.Validate(w.as(w.owner), r)
+	if err != nil || len(v.Problems) != 0 || len(v.Examples) != 1 || v.Examples[0].Path != "/definition/steps/0/place" || v.Examples[0].Type != "place" {
+		t.Fatalf("validated %+v %v", v, err)
+	}
+	_, err = w.s.Create(w.as(w.owner), r)
+	invalid, ok := errors.AsType[*workflows.Invalid](err)
+	if !ok || len(invalid.Problems) != 1 || invalid.Problems[0].Path != "/definition/steps/0/place" {
+		t.Errorf("create: %v", err)
+	}
+}
+
+func (a accounts) DisableIntegrationAccount(context.Context, uuid.UUID) error { return nil }

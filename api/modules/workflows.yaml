@@ -197,10 +197,132 @@ paths:
                 $ref: "#/components/schemas/WorkflowVersionList"
         default:
           $ref: "#/components/responses/Problem"
+  /workflows/{workflowId}/runs:
+    parameters:
+      - $ref: "#/components/parameters/WorkflowId"
+    get:
+      operationId: listWorkflowRuns
+      summary: List a workflow's runs, the newest first.
+      description: >-
+        Every member of the workflow's channel sees each run's trigger,
+        state, steps and times; `data`, the values its trigger and steps
+        gave, only the channel's owners and admins (getWorkflowRun).
+      tags: [workflow]
+      x-permission: signed-in
+      x-channels: true
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page; nextCursor leads to the next.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkflowRunList"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: startWorkflowRun
+      x-idempotent: get getWorkflowRun
+      summary: Start a run of an enabled workflow whose trigger is a command.
+      description: >-
+        The caller starts it in the workflow's own channel, where they may
+        post; the run acts for the workflow's owner, within the owner's
+        rights, as the command's slash command and button do. `text` is
+        the command's input ({{trigger.text}}). 409 for a disabled
+        workflow, one without owner, or one whose trigger is no command;
+        a run past the workflow's runs per hour is returned as skipped.
+      tags: [workflow]
+      x-permission: a member of the workflow's channel who may post there
+      x-channels: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkflowRunRequest"
+      responses:
+        "201":
+          description: The run, running, queued behind the runs at once, or skipped.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkflowRun"
+        default:
+          $ref: "#/components/responses/Problem"
+  /workflow-runs/{workflowRunId}:
+    parameters:
+      - $ref: "#/components/parameters/WorkflowRunId"
+    get:
+      operationId: getWorkflowRun
+      summary: Get a workflow run with its steps.
+      tags: [workflow]
+      x-permission: signed-in
+      x-channels: true
+      responses:
+        "200":
+          description: The run; `data` only for the channel's owners and admins.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkflowRun"
+        default:
+          $ref: "#/components/responses/Problem"
+  /workflow-runs/{workflowRunId}/cancel:
+    parameters:
+      - $ref: "#/components/parameters/WorkflowRunId"
+    post:
+      operationId: cancelWorkflowRun
+      summary: Cancel a workflow run that has not ended.
+      description: >-
+        It stops before its next step; what its steps did stays. 409 for a
+        run that ended.
+      tags: [workflow]
+      x-permission: an owner of the workflow's channel, or an admin
+      x-channels: true
+      responses:
+        "200":
+          description: The canceled run.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkflowRun"
+        default:
+          $ref: "#/components/responses/Problem"
+  /workflow-runs/{workflowRunId}/retry:
+    parameters:
+      - $ref: "#/components/parameters/WorkflowRunId"
+    post:
+      operationId: retryWorkflowRun
+      summary: Go on with a failed workflow run from the step that failed.
+      description: >-
+        The step runs again on the run's version, for the workflow's
+        owner as they are now. 409 for a run that did not fail, or of a
+        workflow that is disabled or has no owner.
+      tags: [workflow]
+      x-permission: an owner of the workflow's channel, or an admin
+      x-channels: true
+      responses:
+        "200":
+          description: The run, running again.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkflowRun"
+        default:
+          $ref: "#/components/responses/Problem"
 components:
   parameters:
     WorkflowId:
       name: workflowId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    WorkflowRunId:
+      name: workflowRunId
       in: path
       required: true
       schema:
@@ -222,7 +344,8 @@ components:
         of the trigger or of an earlier step between double braces
         ({{trigger.author}}, {{steps.<id>.text}}); a field that names a
         place, a person or an assistant takes an id, or a reference to a
-        value of that type the engine produced.
+        value of that type the engine produced, or in validateWorkflow an
+        example value {"example": "<label>"}.
       properties:
         kind:
           type: string
@@ -370,6 +493,29 @@ components:
           description: Who pays each assistant step.
           items:
             $ref: "#/components/schemas/WorkflowPayer"
+        examples:
+          type: array
+          description: >-
+            The example values the definition holds where a place, a person
+            or an assistant goes, written {"example": "<label>"}: checked for
+            their type only, so a shipped template validates without a
+            workspace. createWorkflow and updateWorkflow refuse them; whoever
+            applies the template puts an id there.
+          items:
+            $ref: "#/components/schemas/WorkflowExample"
+    WorkflowExample:
+      type: object
+      additionalProperties: false
+      required: [path, type, label]
+      properties:
+        path:
+          type: string
+          description: The field, as a JSON pointer into the request.
+        type:
+          type: string
+          enum: [place, person, assistant]
+        label:
+          type: string
     WorkflowKind:
       type: object
       additionalProperties: false
@@ -431,6 +577,131 @@ components:
         nextCursor:
           type: string
           description: Absent after the last page.
+    WorkflowRunRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        text:
+          type: string
+          maxLength: 4000
+          description: The command's input, {{trigger.text}} of the run.
+    WorkflowRunState:
+      type: string
+      enum: [queued, running, waiting, succeeded, failed, canceled, skipped]
+      description: >-
+        queued waits behind the workflow's runs at once; waiting waits for
+        a time; skipped was past the runs per hour and never started.
+    WorkflowRunStep:
+      type: object
+      additionalProperties: false
+      required: [path, stepId, kind, state, startedAt]
+      properties:
+        path:
+          type: string
+          description: The step's place in the definition, as a JSON pointer (/steps/1/then/0).
+        stepId:
+          type: string
+        kind:
+          type: string
+        state:
+          type: string
+          enum: [running, succeeded, failed, skipped]
+        error:
+          type: string
+          description: Why the step failed, as a code.
+        startedAt:
+          type: string
+          format: date-time
+        endedAt:
+          type: string
+          format: date-time
+    WorkflowRun:
+      type: object
+      additionalProperties: false
+      required: [id, workflowId, version, channelId, state, trigger, steps, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        workflowId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          minimum: 1
+          description: The version it runs, whatever versions came after it.
+        channelId:
+          type: string
+          format: uuid
+          description: The run's channel, whose side pays.
+        state:
+          $ref: "#/components/schemas/WorkflowRunState"
+        trigger:
+          type: string
+          description: The kind of trigger that started it.
+        startedBy:
+          type: string
+          format: uuid
+          description: Who started a command's run; absent otherwise and once they were deleted.
+        error:
+          type: string
+          description: >-
+            Why it failed or was skipped: stepFailed, ownerLost (the owner
+            was disabled or deleted), placeLost (the owner no longer reaches
+            a place), timedOut, stepUnavailable (a kind this release does not
+            run yet), perHour.
+        waitUntil:
+          type: string
+          format: date-time
+          description: When a waiting run goes on.
+        steps:
+          type: array
+          description: The steps it reached, in the order they started.
+          items:
+            $ref: "#/components/schemas/WorkflowRunStep"
+        data:
+          type: object
+          additionalProperties:
+            type: string
+          description: >-
+            The values its trigger and steps gave, by reference name (ids,
+            and the command's text); only for the channel's owners and
+            admins. A message's text is never kept here.
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        endedAt:
+          type: string
+          format: date-time
+    WorkflowRunList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/WorkflowRun"
+        nextCursor:
+          type: string
+          description: Absent after the last page.
+    ExportedWorkflowRun:
+      type: object
+      additionalProperties: false
+      required: [id, workflowId, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        workflowId:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
     ExportedWorkflow:
       type: object
       additionalProperties: false
@@ -465,9 +736,18 @@ x-audit-actions:
   workflow.created: a workflow was created (target workflows/<id>; details channelId).
   workflow.changed: a workflow got a new version or name (details version).
   workflow.enabled: a workflow was enabled.
-  workflow.paused: a workflow was disabled, by a person or because the owner of an enabled workflow was deleted.
+  workflow.paused: a workflow was disabled, by a person, because the owner of an enabled workflow was deleted, or by its runs (details.reason ownerLost or placeLost when the owner lost the rights a step needs, failures after failed runs in a row).
   workflow.deleted: a workflow was deleted with its versions.
+  workflow_run.started: a workflow run started (target workflow-runs/<id>; details workflowId, trigger, and startedBy for a command); its actor is the person who started a command, none for an event or a time.
+  workflow_run.canceled: a person canceled a workflow run.
+  workflow_run.retried: a person let a failed workflow run go on from the step that failed.
+  workflow_step.acted: a step of a workflow run acted for the workflow's owner, its actor (details workflowId, runId, step, kind, place and the message it posted).
 x-personal-data:
+  workflowRuns:
+    type: array
+    description: The workflow runs the person started with a command; the runs stay and name the person no more when the account is deleted.
+    items:
+      $ref: "#/components/schemas/ExportedWorkflowRun"
   workflows:
     type: array
     description: The workflows the person owns; they are their channels' and stay, paused and without owner, when the account is deleted.

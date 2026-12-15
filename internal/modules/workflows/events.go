@@ -33,3 +33,30 @@ func (e Event) Payload() ([]byte, error) {
 }
 
 func eventOf(w Workflow) Event { return Event{ChannelID: w.ChannelID, WorkflowID: w.ID} }
+
+// EventRunChanged is the realtime event that a workflow run started,
+// moved on or ended. It goes to the topic of the run's channel with ids
+// only; the web app refetches its runs (listWorkflowRuns, getWorkflowRun).
+const EventRunChanged = "workflow_run.changed"
+
+// RunEvent is a run's change for other screens.
+type RunEvent struct {
+	ChannelID  uuid.UUID
+	WorkflowID uuid.UUID
+	RunID      uuid.UUID
+}
+
+// Topic is the run's channel's realtime topic.
+func (e RunEvent) Topic() string { return chat.ChannelTopic(e.ChannelID) }
+
+// Payload is the event as the browser receives it.
+func (e RunEvent) Payload() ([]byte, error) {
+	return json.Marshal(map[string]string{
+		"type": EventRunChanged, "channelId": e.ChannelID.String(), "workflowId": e.WorkflowID.String(), "runId": e.RunID.String(),
+	}, json.Deterministic(true))
+}
+
+// RunEventOf is the event of r's change.
+func RunEventOf(r Run) RunEvent {
+	return RunEvent{ChannelID: r.ChannelID, WorkflowID: r.WorkflowID, RunID: r.ID}
+}

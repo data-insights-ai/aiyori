@@ -2,44 +2,113 @@
 
 // Package wire is the workflows module's composition root
 // (docs/adr/0018-feature-modules.md): it builds the service on its store,
-// the chat service and identity, and returns the operations and the
+// the chat service and identity, the runs on River's queue workflows in
+// the api, the round that wakes waiting runs and fires schedules, and the
+// chat events the triggers hear, and returns the operations and the
 // module's personal data. Only the module list in internal/app imports it.
 package wire
 
 import (
+	"context"
+	"time"
+
+	"github.com/bds421/rho-kit/data/queue/riverqueue/v2/periodic"
+
 	"github.com/data-insights-ai/aiyori/internal/api"
+	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/channels"
+	"github.com/data-insights-ai/aiyori/internal/chat/messages"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/httpapi"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/jobs"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/postgres"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/runs"
 )
 
 // Name is the module's name: its schema, fragment and kill switch.
 const Name = workflows.ModuleName
 
+// roundEvery is how often each api replica wakes the runs whose wait
+// ended and fires the schedules that are due; a schedule's times are
+// minutes, so a run starts within this of its time.
+const roundEvery = 30 * time.Second
+
 // Module is the workflows module on its PostgreSQL store.
 func Module() module.Module {
-	return On(func(core module.Core) workflows.Store { return postgres.NewStore(core.Pool, core.Events) })
+	return On(func(core module.Core, queue *jobs.Queue) workflows.Store {
+		return postgres.NewStore(core.Pool, core.Events, queue)
+	})
 }
 
 // On is the module on the store newStore builds; wiretest passes the
 // in-memory one.
-func On(newStore func(module.Core) workflows.Store) module.Module {
+func On(newStore func(module.Core, *jobs.Queue) workflows.Store) module.Module {
 	return module.Module{
 		Name:   Name,
 		Schema: &module.Schema{Migrations: postgres.Migrations(), Rights: postgres.Rights()},
 		Configure: func(*module.Env) module.Build {
-			return func(core module.Core) (module.Provides, error) { return build(core, newStore(core)), nil }
+			return func(core module.Core) (module.Provides, error) {
+				queue := &jobs.Queue{}
+				return build(core, newStore(core, queue), queue), nil
+			}
 		},
 	}
 }
 
-func build(core module.Core, store workflows.Store) module.Provides {
-	s := workflows.NewService(workflows.Ports{Store: store, Chat: core.Chat, Accounts: core.Identity, Audit: core.Audit})
+func build(core module.Core, store workflows.Store, queue *jobs.Queue) module.Provides {
+	s := workflows.NewService(workflows.Ports{Store: store, Chat: core.Chat, Accounts: core.Accounts(), Audit: core.Audit})
+	r := runs.NewService(runs.Ports{
+		Store: store, Definitions: s, Chat: chats{core.Chat, core.ChatParts.Messages, core.ChatParts.Channels},
+		Accounts: core.Accounts(), Audit: core.Audit, Logger: core.Logger,
+	})
+	if core.Background != nil {
+		core.Background("workflows", module.Round(core.Logger, "workflows round", roundEvery, func(ctx context.Context) (int, error) {
+			return 0, r.Round(ctx)
+		}))
+	}
 	return module.Provides{
-		API:      api.WorkflowsPart{WorkflowsOperations: httpapi.NewHandlers(s)},
+		API:      api.WorkflowsPart{WorkflowsOperations: httpapi.NewHandlers(s, r)},
 		Status:   httpapi.Status,
 		Detail:   httpapi.Detail,
-		Personal: httpapi.Personal(s),
+		Personal: httpapi.Personal(s, r),
+		Jobs: []module.Jobs{{
+			Queue: jobs.QueueName, MaxWorkers: 4, Use: queue.Use,
+			Register: func(reg *periodic.Registry) { jobs.AddWorker(reg, r) },
+		}},
+		Hears: map[module.CoreEvent]module.Hear{
+			module.CoreEvent(chat.MessagePosted): onIDs(func(ctx context.Context, e module.EventIDs) error {
+				return r.MessagePosted(ctx, e.ChannelID, e.MessageID)
+			}),
+			module.CoreEvent(chat.MemberAdded): onIDs(func(ctx context.Context, e module.EventIDs) error {
+				return r.MemberAdded(ctx, e.ChannelID, e.UserID)
+			}),
+		},
 	}
+}
+
+// onIDs hears an event by the ids of its payload.
+func onIDs(hear func(ctx context.Context, e module.EventIDs) error) module.Hear {
+	return func(ctx context.Context, payload []byte) error {
+		ids, err := module.ParseEventIDs(payload)
+		if err != nil {
+			return err
+		}
+		return hear(ctx, ids)
+	}
+}
+
+// chat's core and parts under names of their own, so chats can embed
+// them side by side.
+type (
+	chatCore     = chat.Service
+	messagesPart = messages.Service
+	channelsPart = channels.Service
+)
+
+// chats is chat's core with the parts the runs use: their runs.Chat port.
+type chats struct {
+	*chatCore
+	*messagesPart
+	*channelsPart
 }

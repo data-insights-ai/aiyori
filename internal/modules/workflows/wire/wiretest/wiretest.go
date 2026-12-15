@@ -9,11 +9,12 @@ package wiretest
 import (
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/jobs"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/wire"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/workflowstest"
 )
 
 // Module is the workflows module in memory.
 func Module() module.Module {
-	return wire.On(func(module.Core) workflows.Store { return &workflowstest.Store{} })
+	return wire.On(func(module.Core, *jobs.Queue) workflows.Store { return &workflowstest.Store{} })
 }

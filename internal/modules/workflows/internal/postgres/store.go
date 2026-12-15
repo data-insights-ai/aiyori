@@ -48,11 +48,19 @@ func Migrations() fs.FS {
 type Store struct {
 	pool   *pgxbackend.Pool
 	events *outbox.Writer
+	queue  Queue
 }
 
-// NewStore returns a store on pool that writes events through events.
-func NewStore(pool *pgxbackend.Pool, events *outbox.Writer) *Store {
-	return &Store{pool: pool, events: events}
+// Queue enqueues a run's job in a transaction; internal/jobs implements
+// it.
+type Queue interface {
+	EnqueueTx(ctx context.Context, tx pgx.Tx, runID uuid.UUID) error
+}
+
+// NewStore returns a store on pool that writes events through events and
+// enqueues runs' jobs on queue.
+func NewStore(pool *pgxbackend.Pool, events *outbox.Writer, queue Queue) *Store {
+	return &Store{pool: pool, events: events, queue: queue}
 }
 
 var _ workflows.Store = (*Store)(nil)
@@ -158,14 +166,17 @@ func (s *Store) Update(ctx context.Context, w, read workflows.Workflow, newVersi
 }
 
 // Delete implements workflows.Store; the versions go with the workflow.
-func (s *Store) Delete(ctx context.Context, id uuid.UUID, ev workflows.Event) error {
-	return s.inTx(ctx, func(q *gen.Queries) error {
-		n, err := q.DeleteWorkflow(ctx, id)
-		if err == nil && n == 0 {
+func (s *Store) Delete(ctx context.Context, id uuid.UUID, ev workflows.Event) (uuid.UUID, error) {
+	var account *uuid.UUID
+	err := s.inTx(ctx, func(q *gen.Queries) error {
+		var err error
+		account, err = q.DeleteWorkflow(ctx, id)
+		if errors.Is(err, pgx.ErrNoRows) {
 			return workflows.ErrNotFound
 		}
 		return err
 	}, ev)
+	return orZero(account), err
 }
 
 // Versions implements workflows.Store.
@@ -222,6 +233,9 @@ func (s *Store) ErasePerson(ctx context.Context, userID uuid.UUID, at time.Time)
 		if err := q.UnnameVersions(ctx, &userID); err != nil {
 			return err
 		}
+		if err := q.UnnameRuns(ctx, &userID); err != nil {
+			return err
+		}
 		return s.inTx(ctx, func(*gen.Queries) error { return nil }, evs...)
 	})
 	return paused, err
@@ -231,6 +245,7 @@ func toWorkflow(r gen.WorkflowRow) workflows.Workflow {
 	return workflows.Workflow{
 		ID: r.ID, Scope: workflows.Scope(r.Scope), ChannelID: r.ChannelID, OwnerID: orZero(r.OwnerID), Name: r.Name,
 		Enabled: r.Enabled, Version: int(r.Version), Definition: r.Definition, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
+		AccountID: orZero(r.AccountID),
 	}
 }
 

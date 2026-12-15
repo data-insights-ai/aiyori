@@ -1,0 +1,227 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package runs
+
+import (
+	"context"
+	"errors"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+	"unicode"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/engine"
+)
+
+// MessagePosted starts the runs of the workflows whose message trigger
+// listens in the channel and matches the message. It is the relay's, on
+// chat's message.posted, and may run again: a message starts one run per
+// workflow. Each workflow reads the message as its owner, so it hears
+// only where the owner reads. Only a person's message fires one: a
+// workflow's own posts (its service account), an assistant's answer and
+// an integration's message fire none, so no workflow loops on itself
+// (ADR 0037, "Limits"). An end-to-end encrypted or direct conversation is
+// never a place.
+func (s *Service) MessagePosted(ctx context.Context, channelID, messageID uuid.UUID) error {
+	ws, err := s.p.Store.Triggered(ctx, "message", channelID)
+	if err != nil {
+		return err
+	}
+	var errs []error
+	for _, w := range ws {
+		errs = append(errs, s.heardMessage(ctx, w, channelID, messageID))
+	}
+	return errors.Join(errs...)
+}
+
+func (s *Service) heardMessage(ctx context.Context, w workflows.Workflow, channelID, messageID uuid.UUID) error {
+	owner, ok, err := s.placeOfOwner(ctx, w, channelID)
+	if err != nil || !ok {
+		return err
+	}
+	m, err := s.p.Chat.Message(owner, messageID)
+	if refused(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if m.ChannelID != channelID || m.Deleted() || m.AuthorKind != identity.KindPerson {
+		return nil
+	}
+	prog, err := engine.Parse(w.Definition)
+	if err != nil {
+		return nil
+	}
+	ok, err = s.matches(owner, prog.Trigger(), m)
+	if err != nil || !ok {
+		return err
+	}
+	_, err = s.start(ctx, w, workflows.Started{Trigger: "message", TriggerKey: "message:" + messageID.String(), Data: map[string]string{
+		"trigger.message": messageID.String(), "trigger.author": m.AuthorID.String(), "trigger.place": channelID.String(),
+	}})
+	return err
+}
+
+// matches reports whether a message matches a message trigger: its
+// sender, a file, any of its words, its pattern; each that is set.
+func (s *Service) matches(owner context.Context, trigger map[string]any, m chat.MessageView) (bool, error) {
+	if sender, _ := trigger["senderId"].(string); sender != "" && sender != m.AuthorID.String() {
+		return false, nil
+	}
+	if withFile, _ := trigger["withFile"].(bool); withFile && len(m.Attachments) == 0 {
+		return false, nil
+	}
+	words, _ := trigger["words"].([]any)
+	pattern, _ := trigger["pattern"].(string)
+	if len(words) == 0 && pattern == "" {
+		return true, nil
+	}
+	bodies, err := s.p.Chat.Bodies(owner, m.ChannelID, []uuid.UUID{m.ID})
+	if refused(err) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	text := bodies[m.ID]
+	if len(words) > 0 && !hasWord(text, words) {
+		return false, nil
+	}
+	if pattern != "" {
+		re, err := regexp.Compile(pattern)
+		if err != nil || !re.MatchString(text) {
+			return false, nil
+		}
+	}
+	return true, nil
+}
+
+// hasWord reports whether text holds any of words as a whole word,
+// regardless of case.
+func hasWord(text string, words []any) bool {
+	fields := strings.FieldsFunc(strings.ToLower(text), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+	for _, w := range words {
+		if word, _ := w.(string); word != "" && slices.Contains(fields, strings.ToLower(word)) {
+			return true
+		}
+	}
+	return false
+}
+
+// MemberAdded starts the runs of the workflows whose member trigger
+// listens in the channel, once per workflow and person who joined. Like
+// MessagePosted it is the relay's, on chat's member.added.
+func (s *Service) MemberAdded(ctx context.Context, channelID, userID uuid.UUID) error {
+	if userID == (uuid.UUID{}) {
+		return nil
+	}
+	ws, err := s.p.Store.Triggered(ctx, "member", channelID)
+	if err != nil || len(ws) == 0 {
+		return err
+	}
+	kinds, err := s.p.Accounts.Kinds(ctx, []uuid.UUID{userID})
+	if err != nil || kinds[userID] != identity.KindPerson {
+		return err
+	}
+	var errs []error
+	for _, w := range ws {
+		_, ok, err := s.placeOfOwner(ctx, w, channelID)
+		if err != nil || !ok {
+			errs = append(errs, err)
+			continue
+		}
+		_, err = s.start(ctx, w, workflows.Started{Trigger: "member", TriggerKey: "member:" + userID.String(), Data: map[string]string{
+			"trigger.member": userID.String(), "trigger.place": channelID.String(),
+		}})
+		errs = append(errs, err)
+	}
+	return errors.Join(errs...)
+}
+
+// placeOfOwner is the owner of w acting now, if they read the channel and
+// it may be a place: no direct or end-to-end encrypted conversation.
+func (s *Service) placeOfOwner(ctx context.Context, w workflows.Workflow, channelID uuid.UUID) (context.Context, bool, error) {
+	owner, err := s.owner(ctx, w)
+	if err != nil {
+		return nil, false, nil //nolint:nilerr // an owner who cannot act starts nothing; the next step pauses the workflow
+	}
+	c, err := s.p.Chat.Channel(owner, channelID)
+	if refused(err) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	return owner, c.Kind != chat.KindDirect && !c.Encrypted, nil
+}
+
+// owner is a context that acts as w's owner as they authenticate now,
+// without any key: a workflow is its owner's, not the key's that enabled
+// it (ADR 0037, "Identity").
+func (s *Service) owner(ctx context.Context, w workflows.Workflow) (context.Context, error) {
+	if w.OwnerID == (uuid.UUID{}) {
+		return nil, identity.ErrNotFound
+	}
+	p, err := s.p.Accounts.PrincipalOf(ctx, w.OwnerID, uuid.UUID{})
+	if err != nil {
+		return nil, err
+	}
+	return identity.WithPrincipal(ctx, p), nil
+}
+
+// Round wakes the runs whose wait ended and fires the schedules that are
+// due; every api replica runs it, and each claims different rows.
+func (s *Service) Round(ctx context.Context) error {
+	now := s.p.Now()
+	if _, err := s.p.Store.WakeRuns(ctx, now, maxPerRound); err != nil {
+		return err
+	}
+	for range maxPerRound {
+		fire := func(w workflows.Workflow, due time.Time, current bool) (time.Time, *workflows.Run, error) {
+			return s.fire(ctx, w, due, current, now)
+		}
+		claimed, started, err := s.p.Store.DueSchedule(ctx, now, s.p.Limits, fire)
+		if err != nil || !claimed {
+			return err
+		}
+		if started.ID != (uuid.UUID{}) {
+			s.recordStart(ctx, started)
+		}
+	}
+	return nil
+}
+
+// maxPerRound bounds what one round does of each kind; the next round
+// takes the rest.
+const maxPerRound = 100
+
+// fire is the next time of w's schedule after now and, when the time due
+// is the current version's, the run it starts. After downtime the missed
+// times fire once (ADR 0037, "Triggers"). An owner who cannot act starts
+// nothing.
+func (s *Service) fire(ctx context.Context, w workflows.Workflow, due time.Time, current bool, now time.Time) (time.Time, *workflows.Run, error) {
+	next := now.AddDate(1, 0, 0)
+	prog, err := engine.Parse(w.Definition)
+	if err != nil {
+		return next, nil, nil //nolint:nilerr // a stored definition the engine cannot read fires nothing
+	}
+	if at, ok := engine.NextFire(prog.Trigger(), now); ok {
+		next = at
+	}
+	if !current {
+		return next, nil, nil
+	}
+	if _, err := s.owner(ctx, w); err != nil {
+		return next, nil, nil //nolint:nilerr // as placeOfOwner
+	}
+	r := s.newRun(w, workflows.Started{Trigger: "schedule", TriggerKey: "schedule:" + due.UTC().Format(time.RFC3339), Data: map[string]string{
+		"trigger.time": due.UTC().Format(time.RFC3339),
+	}})
+	return next, &r, nil
+}

@@ -110,6 +110,9 @@ func (s *Service) Validate(ctx context.Context, r Request) (Validation, error) {
 		return Validation{}, err
 	}
 	v.Problems = append(v.Problems, more...)
+	for _, e := range checked.Examples {
+		v.Examples = append(v.Examples, Example{Path: "/definition" + e.Path, Type: string(e.Type), Label: e.Label})
+	}
 	v.Places = places(r.ChannelID, checked)
 	v.Payers = payers(r.ChannelID, checked)
 	return v, nil
@@ -125,7 +128,7 @@ func (s *Service) Create(ctx context.Context, r Request) (Workflow, error) {
 	if err != nil {
 		return Workflow{}, err
 	}
-	if len(v.Problems) > 0 {
+	if v = storable(v); len(v.Problems) > 0 {
 		return Workflow{}, &Invalid{Problems: v.Problems}
 	}
 	now := s.p.Now()
@@ -206,7 +209,7 @@ func (s *Service) changed(ctx context.Context, w Workflow, ch Change, full bool)
 	if err != nil {
 		return Workflow{}, err
 	}
-	if len(v.Problems) > 0 {
+	if v = storable(v); len(v.Problems) > 0 {
 		return Workflow{}, &Invalid{Problems: v.Problems}
 	}
 	return next, nil
@@ -222,10 +225,19 @@ func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
 	if err := manager(p, c); err != nil {
 		return err
 	}
-	if err := s.p.Store.Delete(ctx, id, eventOf(w)); err != nil {
+	account, err := s.p.Store.Delete(ctx, id, eventOf(w))
+	if err != nil {
 		return err
 	}
 	s.record(ctx, p, audit.WorkflowDeleted, w)
+	if account == (uuid.UUID{}) {
+		return nil
+	}
+	// Nothing posts as the account of a deleted workflow any more; its
+	// messages stay, shown as the workflow's.
+	if err := s.p.Accounts.DisableIntegrationAccount(ctx, account); err != nil {
+		return fmt.Errorf("disable the workflow's account: %w", err)
+	}
 	return nil
 }
 
@@ -297,83 +309,6 @@ func reaches(p identity.Principal, w Workflow) bool {
 	return !slices.ContainsFunc(places(w.ChannelID, checked), func(id uuid.UUID) bool { return !p.Reaches(id) })
 }
 
-// checkNamed checks the ids a definition names against the workspace, as
-// the caller: each place a channel they read and not encrypted, each
-// person a person, each assistant an enabled assistant.
-func (s *Service) checkNamed(ctx context.Context, c definition.Checked) ([]Problem, error) {
-	var out []Problem
-	for _, n := range c.Places {
-		ch, err := s.p.Chat.Channel(ctx, n.ID)
-		switch {
-		case errors.Is(err, chat.ErrNotFound) || errors.Is(err, chat.ErrForbidden):
-			out = append(out, Problem{Path: "/definition" + n.Path, Message: "a channel you read"})
-		case err != nil:
-			return nil, err
-		case ch.Encrypted:
-			out = append(out, Problem{Path: "/definition" + n.Path, Message: "a channel that is not end-to-end encrypted"})
-		}
-	}
-	accounts, err := s.checkAccounts(ctx, c)
-	if err != nil {
-		return nil, err
-	}
-	return append(out, accounts...), nil
-}
-
-// checkAccounts checks the people and assistants a definition names.
-func (s *Service) checkAccounts(ctx context.Context, c definition.Checked) ([]Problem, error) {
-	ids := make([]uuid.UUID, 0, len(c.People)+len(c.Assistants))
-	for _, n := range slices.Concat(c.People, c.Assistants) {
-		ids = append(ids, n.ID)
-	}
-	if len(ids) == 0 {
-		return nil, nil
-	}
-	kinds, err := s.p.Accounts.Kinds(ctx, ids)
-	if err != nil {
-		return nil, err
-	}
-	active, err := s.p.Accounts.ActiveOf(ctx, ids)
-	if err != nil {
-		return nil, err
-	}
-	var out []Problem
-	for _, n := range c.People {
-		if kinds[n.ID] != identity.KindPerson {
-			out = append(out, Problem{Path: "/definition" + n.Path, Message: "a person"})
-		}
-	}
-	for _, n := range c.Assistants {
-		if kinds[n.ID] != identity.KindAssistant || !slices.Contains(active, n.ID) {
-			out = append(out, Problem{Path: "/definition" + n.Path, Message: "an enabled assistant"})
-		}
-	}
-	return out, nil
-}
-
-// places are the workflow's channel and the places the definition
-// writes, each once.
-func places(channelID uuid.UUID, c definition.Checked) []uuid.UUID {
-	out := []uuid.UUID{channelID}
-	for _, n := range c.Places {
-		if !slices.Contains(out, n.ID) {
-			out = append(out, n.ID)
-		}
-	}
-	return out
-}
-
-// payers are the run's channel's side for each assistant step, whichever
-// place it acts in (ADR 0037, "Billing"; billing.ResolvePayer decides the
-// same for a channel's workflow).
-func payers(channelID uuid.UUID, c definition.Checked) []Payer {
-	out := make([]Payer, 0, len(c.AssistantSteps))
-	for _, id := range c.AssistantSteps {
-		out = append(out, Payer{StepID: id, Side: SideChannel, ChannelID: channelID})
-	}
-	return out
-}
-
 // record audits a workflow's change by identifiers only, never its texts.
 func (s *Service) record(ctx context.Context, p identity.Principal, action audit.Action, w Workflow) {
 	s.p.Audit.Record(ctx, audit.Entry{
@@ -393,4 +328,48 @@ func (s *Service) recordChange(ctx context.Context, p identity.Principal, before
 	case before.Enabled && !after.Enabled:
 		s.record(ctx, p, audit.WorkflowPaused, after)
 	}
+}
+
+// storable is v with a problem for each example value: a workflow that
+// is stored acts, so every target in it is an id or a reference (ADR
+// 0037: examples are for validateWorkflow).
+func storable(v Validation) Validation {
+	for _, e := range v.Examples {
+		v.Problems = append(v.Problems, Problem{Path: e.Path, Message: "an example value; put the id of a " + e.Type + " here"})
+	}
+	return v
+}
+
+// Access returns a workflow the caller reads, as Get does, and whether
+// they manage it: the checks the runs' operations share.
+func (s *Service) Access(ctx context.Context, id uuid.UUID) (Workflow, identity.Principal, bool, error) {
+	w, p, c, err := s.read(ctx, id)
+	if err != nil {
+		return Workflow{}, identity.Principal{}, false, err
+	}
+	return w, p, manager(p, c) == nil, nil
+}
+
+// Pause disables a workflow for the engine, with no caller: its owner
+// lost the rights a step needs, or its runs failed in a row (ADR 0037,
+// "Identity", "Limits"). The owner stays, so whoever enables it again
+// takes it over; a workflow changed meanwhile is left as it is.
+func (s *Service) Pause(ctx context.Context, w Workflow, reason string) error {
+	if !w.Enabled {
+		return nil
+	}
+	next := w
+	next.Enabled, next.UpdatedAt = false, s.p.Now()
+	err := s.p.Store.Update(ctx, next, w, false, uuid.UUID{}, eventOf(next))
+	if errors.Is(err, ErrConflict) || errors.Is(err, ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	s.p.Audit.Record(ctx, audit.Entry{
+		Action: audit.WorkflowPaused, Target: "workflows/" + w.ID.String(), Outcome: audit.OutcomeSuccess,
+		Details: map[string]string{"channelId": w.ChannelID.String(), "reason": reason},
+	})
+	return nil
 }

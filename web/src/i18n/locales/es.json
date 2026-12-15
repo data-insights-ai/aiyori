@@ -2050,6 +2050,14 @@
         "paused": "Flujo de trabajo pausado",
         "deleted": "Flujo de trabajo eliminado"
       },
+      "workflow_run": {
+        "started": "Ejecución de flujo de trabajo iniciada",
+        "canceled": "Ejecución de flujo de trabajo cancelada",
+        "retried": "Ejecución de flujo de trabajo reintentada"
+      },
+      "workflow_step": {
+        "acted": "Paso de flujo de trabajo ejecutado"
+      },
       "gif_provider": {
         "updated": "Configuración de la búsqueda de GIFs cambiada"
       },

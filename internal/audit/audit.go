@@ -166,13 +166,20 @@ const (
 	EmojiAdded                      Action = "emoji.added"
 	EmojiDeleted                    Action = "emoji.deleted"
 	// A channel's workflow was created, got a new version or name, was
-	// enabled, paused (by a person, or because its owner was erased) or
+	// enabled, paused (by a person, because its owner was erased, or by its
+	// runs: an owner who lost the rights a step needs, failures in a row) or
 	// deleted (docs/adr/0037-workflows.md).
 	WorkflowCreated Action = "workflow.created"
 	WorkflowChanged Action = "workflow.changed"
 	WorkflowEnabled Action = "workflow.enabled"
 	WorkflowPaused  Action = "workflow.paused"
 	WorkflowDeleted Action = "workflow.deleted"
+	// A workflow run started, was canceled or retried by a person, and a
+	// step of a run acted for the workflow's owner.
+	WorkflowRunStarted  Action = "workflow_run.started"
+	WorkflowRunCanceled Action = "workflow_run.canceled"
+	WorkflowRunRetried  Action = "workflow_run.retried"
+	WorkflowStepActed   Action = "workflow_step.acted"
 	// End-to-end encryption (docs/adr/0006-end-to-end-encryption.md): a
 	// person set up or reset their keys, regenerated their recovery code
 	// (a new backup key), added or removed a passkey of the backup or

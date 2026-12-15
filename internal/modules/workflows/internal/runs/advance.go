@@ -1,0 +1,183 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package runs
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"maps"
+	"time"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/engine"
+)
+
+// Advance moves a run one step, for the job workflows.advance. It reads
+// the run's version, rebuilds the workflow's owner as they are now and
+// checks that they still read the run's channel, claims the step (its
+// effect id), acts, and stores where the run goes on; that store enqueues
+// the next job. A job that runs twice finds the step claimed and acts
+// with the same effect id, so chat posts once. An error is returned only
+// for what may pass (the database, a service down), and River retries.
+func (s *Service) Advance(ctx context.Context, runID uuid.UUID) error {
+	r, err := s.p.Store.Run(ctx, runID)
+	if errors.Is(err, workflows.ErrNotFound) {
+		return nil
+	}
+	if err != nil || r.State != workflows.RunRunning {
+		return err
+	}
+	w, err := s.p.Store.Workflow(ctx, r.WorkflowID)
+	if errors.Is(err, workflows.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	now := s.p.Now()
+	if !now.Before(r.Deadline) {
+		return s.end(ctx, w, r, nil, workflows.ErrorTimedOut)
+	}
+	prog, step, err := s.stepOf(ctx, r)
+	if err != nil {
+		return s.end(ctx, w, r, nil, workflows.ErrorVersionGone)
+	}
+	owner, ok, err := s.placeOfOwner(ctx, w, r.ChannelID)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return s.lost(ctx, w, r, nil, workflows.ErrorOwnerLost)
+	}
+	claim, err := s.p.Store.ClaimStep(ctx, r.ID, workflows.StepRun{
+		Path: step.Path, StepID: step.ID, Kind: step.Kind, State: workflows.StepRunning, EffectID: uuid.NewV7(), StartedAt: now,
+	})
+	if errors.Is(err, workflows.ErrConflict) || errors.Is(err, workflows.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	out, err := s.act(ctx, act{owner: owner, w: w, r: r, prog: prog, step: step, claim: claim, now: now})
+	if err != nil {
+		return err
+	}
+	return s.settle(ctx, w, r, prog, step, claim, out)
+}
+
+// stepOf reads the run's version and the step at its position.
+func (s *Service) stepOf(ctx context.Context, r workflows.Run) (engine.Program, engine.Step, error) {
+	def, err := s.p.Store.VersionOf(ctx, r.WorkflowID, r.Version)
+	if err != nil {
+		return engine.Program{}, engine.Step{}, err
+	}
+	prog, err := engine.Parse(def)
+	if err != nil {
+		return engine.Program{}, engine.Step{}, err
+	}
+	step, err := prog.Step(r.Position)
+	return prog, step, err
+}
+
+// outcome is what a step did: the values it gives, where the run goes
+// (next is a path, or "" when it goes on after the step), a wait, or why
+// it failed. lost is a failure because the owner may no longer do it,
+// which pauses the workflow whatever the step says.
+type outcome struct {
+	values    map[string]string
+	into      string
+	waitUntil time.Time
+	failed    string
+	lost      bool
+}
+
+// settle stores what a step did and where the run goes on.
+func (s *Service) settle(ctx context.Context, w workflows.Workflow, r workflows.Run, prog engine.Program,
+	step engine.Step, claim workflows.StepRun, out outcome,
+) error {
+	now := s.p.Now()
+	next := r
+	next.UpdatedAt = now
+	record := claim
+	switch {
+	case out.failed != "":
+		record.State, record.Error, record.EndedAt = workflows.StepFailed, out.failed, now
+		onFailure, _ := step.Fields["onFailure"].(string)
+		switch {
+		case out.lost:
+			return s.lost(ctx, w, r, &record, out.failed)
+		case onFailure == "continue":
+			next.Position = prog.Next(step.Path)
+		case onFailure == "recover":
+			next.Position = prog.Into(step.Path, "recover")
+		default:
+			return s.end(ctx, w, r, &record, workflows.ErrorStepFailed)
+		}
+	case !out.waitUntil.IsZero():
+		next.State, next.WaitUntil = workflows.RunWaiting, out.waitUntil
+		return s.p.Store.MoveRun(ctx, next, r, nil, workflows.RunEventOf(next))
+	default:
+		record.State, record.EndedAt = workflows.StepSucceeded, now
+		next.Data = maps.Clone(r.Data)
+		if next.Data == nil {
+			next.Data = map[string]string{}
+		}
+		maps.Copy(next.Data, out.values)
+		next.Position = out.into
+		if next.Position == "" {
+			next.Position = prog.Next(step.Path)
+		}
+	}
+	next.WaitUntil = time.Time{}
+	if next.Position == "" {
+		next.State, next.EndedAt = workflows.RunSucceeded, now
+	}
+	err := s.p.Store.MoveRun(ctx, next, r, []workflows.StepRun{record}, workflows.RunEventOf(next))
+	if errors.Is(err, workflows.ErrConflict) {
+		return nil
+	}
+	return err
+}
+
+// end fails the run at its position, and pauses the workflow after
+// FailuresBeforePause failed runs in a row (ADR 0037, "Limits").
+func (s *Service) end(ctx context.Context, w workflows.Workflow, r workflows.Run, record *workflows.StepRun, code string) error {
+	if err := s.fail(ctx, r, record, code); err != nil {
+		return err
+	}
+	n, err := s.p.Store.FailedInARow(ctx, w.ID, workflows.FailuresBeforePause)
+	if err != nil || n < workflows.FailuresBeforePause {
+		return err
+	}
+	return s.p.Definitions.Pause(ctx, w, "failures")
+}
+
+// lost fails the run and pauses the workflow: its owner may no longer do
+// what the step needs (ADR 0037, "Identity": a step whose place the owner
+// no longer reaches fails that run and pauses the workflow).
+func (s *Service) lost(ctx context.Context, w workflows.Workflow, r workflows.Run, record *workflows.StepRun, code string) error {
+	if err := s.fail(ctx, r, record, code); err != nil {
+		return err
+	}
+	return s.p.Definitions.Pause(ctx, w, code)
+}
+
+func (s *Service) fail(ctx context.Context, r workflows.Run, record *workflows.StepRun, code string) error {
+	now := s.p.Now()
+	next := r
+	next.State, next.Error, next.WaitUntil, next.UpdatedAt, next.EndedAt = workflows.RunFailed, code, time.Time{}, now, now
+	var steps []workflows.StepRun
+	if record != nil {
+		steps = append(steps, *record)
+	}
+	err := s.p.Store.MoveRun(ctx, next, r, steps, workflows.RunEventOf(next))
+	if errors.Is(err, workflows.ErrConflict) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("fail run: %w", err)
+	}
+	return nil
+}

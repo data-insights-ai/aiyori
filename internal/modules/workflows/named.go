@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package workflows
+
+// What a version names: its places, people and assistants, checked as
+// its writer, and who pays its assistant steps.
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
+)
+
+// checkNamed checks the ids a definition names against the workspace, as
+// the caller: each place a channel they read and not encrypted, each
+// person a person, each assistant an enabled assistant.
+func (s *Service) checkNamed(ctx context.Context, c definition.Checked) ([]Problem, error) {
+	var out []Problem
+	for _, n := range c.Places {
+		ch, err := s.p.Chat.Channel(ctx, n.ID)
+		switch {
+		case errors.Is(err, chat.ErrNotFound) || errors.Is(err, chat.ErrForbidden):
+			out = append(out, Problem{Path: "/definition" + n.Path, Message: "a channel you read"})
+		case err != nil:
+			return nil, err
+		case ch.Encrypted:
+			out = append(out, Problem{Path: "/definition" + n.Path, Message: "a channel that is not end-to-end encrypted"})
+		}
+	}
+	accounts, err := s.checkAccounts(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	return append(out, accounts...), nil
+}
+
+// checkAccounts checks the people and assistants a definition names.
+func (s *Service) checkAccounts(ctx context.Context, c definition.Checked) ([]Problem, error) {
+	ids := make([]uuid.UUID, 0, len(c.People)+len(c.Assistants))
+	for _, n := range slices.Concat(c.People, c.Assistants) {
+		ids = append(ids, n.ID)
+	}
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	kinds, err := s.p.Accounts.Kinds(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	active, err := s.p.Accounts.ActiveOf(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	var out []Problem
+	for _, n := range c.People {
+		if kinds[n.ID] != identity.KindPerson {
+			out = append(out, Problem{Path: "/definition" + n.Path, Message: "a person"})
+		}
+	}
+	for _, n := range c.Assistants {
+		if kinds[n.ID] != identity.KindAssistant || !slices.Contains(active, n.ID) {
+			out = append(out, Problem{Path: "/definition" + n.Path, Message: "an enabled assistant"})
+		}
+	}
+	return out, nil
+}
+
+// places are the workflow's channel and the places the definition
+// writes, each once.
+func places(channelID uuid.UUID, c definition.Checked) []uuid.UUID {
+	out := []uuid.UUID{channelID}
+	for _, n := range c.Places {
+		if !slices.Contains(out, n.ID) {
+			out = append(out, n.ID)
+		}
+	}
+	return out
+}
+
+// payers are the run's channel's side for each assistant step, whichever
+// place it acts in (ADR 0037, "Billing"; billing.ResolvePayer decides the
+// same for a channel's workflow).
+func payers(channelID uuid.UUID, c definition.Checked) []Payer {
+	out := make([]Payer, 0, len(c.AssistantSteps))
+	for _, id := range c.AssistantSteps {
+		out = append(out, Payer{StepID: id, Side: SideChannel, ChannelID: channelID})
+	}
+	return out
+}

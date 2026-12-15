@@ -170,10 +170,15 @@ project channel.
 
 - A channel or workspace workflow acts as **a service account of its
   own**, shown as a workflow, so people see that a workflow wrote and
-  not a colleague. The account is no member of anything: chat checks
-  each step as the owner at that moment and stores the account as the
-  author, an access of chat's own as an assistant has while it answers
-  in a direct conversation of people.
+  not a colleague. Chat checks each step as the owner at that moment
+  (may they post there), and the account then posts as itself, through
+  chat's own checks like an incoming webhook's account: the owner adds
+  it to a place the first time it posts there, which the members see.
+  Decided for this reason: an access of chat's own for an account that
+  is no member would be a second path past chat's membership checks;
+  the account has no key, so its membership lets nobody read or post.
+  The owner's check comes first on every step, so the account never
+  posts where the owner may not.
 - **A person's workflow acts as the person**, wherever they may post,
   and every effect is marked as automation on their behalf ("for Ann,
   by workflow X").
@@ -359,14 +364,15 @@ either: they would carry who talks when out of the channel.
 ### Audit and observability
 
 - Audit, by identifiers only: `workflow.created`, `.changed`,
-  `.enabled`, `.paused`, `.resumed`, `.deleted`, `workflow.run.started`
-  (trigger kind, who or what), `workflow.step.acted` for each post,
+  `.enabled`, `.paused`, `.resumed`, `.deleted`, `workflow_run.started`
+  (trigger kind, who or what), `workflow_run.canceled`, `workflow_run.retried`,
+  `workflow_step.acted` for each post,
   proposal, call and start, `workflow.approval.decided` by the person.
   Assistant runs keep their own entries and name the workflow run.
 - `listWorkflowRuns` and `getWorkflowRun`: trigger, each step's state,
   times, error code, cost, links to its messages. A failed or paused
   workflow notifies its owner (channel: its owners), once per cause and
-  day. `workflow.changed` and `workflow-run.changed` go to the place's
+  day. `workflow.changed` and `workflow_run.changed` go to the place's
   or the person's topic; clients refetch.
 - Metrics: runs by outcome, step duration, waiting runs, queue age;
   alerts for a stuck queue and a failure rate, generated like the
@@ -380,10 +386,12 @@ Tag `workflow`: scopes `workflow:read`, `workflow:write`,
 workflows whose every place is one of its channels. `listWorkflowKinds`, `listWorkflows`,
 `createWorkflow`, `getWorkflow`, `updateWorkflow`, `deleteWorkflow`,
 `validateWorkflow` (the same body as create; stores nothing; a place,
-person or assistant may be an example value marked as one, which is
-checked for its type only, so a shipped template is tested without a
-workspace; returns
-every problem, the places, and who pays each assistant step),
+person or assistant may be an example value marked as one,
+`{"example": "<label>"}`, which is checked for its form only and listed
+with its type, so a shipped template is tested without a workspace;
+`createWorkflow` and `updateWorkflow` refuse it, since a stored workflow
+acts; returns every problem, the places, and who pays each assistant
+step),
 `listWorkflowVersions`, `resumeWorkflow`, `startWorkflowRun`,
 `listWorkflowRuns`, `getWorkflowRun`, `cancelWorkflowRun`,
 `retryWorkflowRun`, the two policy operations. MCP task tools

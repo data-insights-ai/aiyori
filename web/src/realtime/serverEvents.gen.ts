@@ -113,5 +113,6 @@ export const serverEvents: readonly string[] = [
   'typing.started',
   'webhooks.changed',
   'workflow.changed',
+  'workflow_run.changed',
   'workspace.updated',
 ];

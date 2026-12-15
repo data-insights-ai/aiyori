@@ -2050,6 +2050,14 @@
         "paused": "Workflow paused",
         "deleted": "Workflow deleted"
       },
+      "workflow_run": {
+        "started": "Workflow run started",
+        "canceled": "Workflow run canceled",
+        "retried": "Workflow run retried"
+      },
+      "workflow_step": {
+        "acted": "Workflow step acted"
+      },
       "gif_provider": {
         "updated": "GIF search settings changed"
       },
