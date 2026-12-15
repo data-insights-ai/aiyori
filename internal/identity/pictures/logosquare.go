@@ -82,10 +82,10 @@ type logoSquares struct {
 
 // Logo returns the workspace's logo drawn on a square of side pixels in
 // style, for everyone, as the sign-in page shows the logo; it is the one
-// place a size of the logo is made (the installed app's icons, a mail's
-// header). identity.ErrNotFound when the workspace has no logo,
-// identity.ErrInvalidInput for a side outside MinLogoSquare and
-// MaxLogoSquare or an unknown style. A square drawn before is answered
+// place a square of the logo is made (the installed app's icons; a mail
+// keeps the logo's shape, MailLogo). identity.ErrNotFound when the
+// workspace has no logo, identity.ErrInvalidInput for a side outside
+// MinLogoSquare and MaxLogoSquare or an unknown style. A square drawn before is answered
 // from memory: only the workspace's row is read, not the logo.
 func (s *Service) Logo(ctx context.Context, side int, style LogoStyle) (LogoSquare, error) {
 	if side < MinLogoSquare || side > MaxLogoSquare || style < LogoPlain || style > LogoTile {
