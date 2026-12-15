@@ -1,12 +1,5 @@
 # 0039 Assistant templates
 
-## Status
-
-Proposed. Nothing is built. It is decided together with ADR 0037
-(workflows) and ADR 0038 (documents and polls) and uses their words:
-workflow, trigger, step, place, scope, owner, document, section. The
-open questions are at the end.
-
 ## Context
 
 A new workspace has channels and an AI key, and no assistant that does
@@ -93,14 +86,15 @@ broken one fails `make test`.
 
 | Source | Kept | Texts | Changed by |
 |---|---|---|---|
-| shipped | YAML files in the binary (`internal/modules/templates/definitions/`) | English, German, Spanish | a release |
+| shipped | YAML files in the binary, in the module's folder `definitions` | English, German, Spanish | a release |
 | written | `templates.definitions`, scope `person` or `workspace` | at least one language | its author; a workspace's also admins |
 
 - Every member (no guest) writes templates: `createAssistantTemplate`,
   `updateAssistantTemplate` (names the version it changes, 409
   otherwise), `deleteAssistantTemplate`. A `person` template is seen
   only by its author, a `workspace` template by everyone, with its
-  author's name.
+  author's name. By default every member may publish a `workspace`
+  template; the policy narrows it.
 - **Save a setup as a template.** `draftAssistantTemplate` takes an
   assistant and the workflows, skills and documents the caller names
   and may read, and returns a definition without storing it: each
@@ -200,7 +194,8 @@ needs. An updated workflow is a new version of it (ADR 0037).
 
 **Removing** deletes the workflows and skills the template created that
 still exist, takes the assistant out of the channels it was added to
-and disables an assistant the template created. Messages and documents
+and disables an assistant the template created, unless the request
+says `keepAssistant`. Messages and documents
 stay. A channel the template created stays too, with its members and
 guests, since people work in it; it is archived only when the request
 says so (`archiveChannels`), by a caller who may archive it. An
@@ -223,7 +218,8 @@ needs its own operation's scope as well. `listAssistantTemplates`,
 `previewAppliedAssistantTemplateUpdate`,
 `updateAppliedAssistantTemplate`, `removeAppliedAssistantTemplate` and
 the two policy operations. All work with an API key and through MCP;
-assistants get no tool for them in this version.
+assistants get no tool for them in this version: an agent drafts a
+template through `draftAssistantTemplate` over MCP.
 
 Each part's operation writes its own audit entry. On top, by
 identifiers only: `assistant_template.created`, `.changed`, `.deleted`,
@@ -236,8 +232,8 @@ refetch.
 
 ### Module
 
-`internal/modules/templates`, schema `templates`, fragment
-`api/modules/templates.yaml`, kill switch `templates`. It imports the
+A module `templates`: its schema, contract fragment and kill switch
+have its name. It imports the
 roots of `assistant`, `workflows` and `memory` and chat's membership;
 none of them imports it (ADR 0018, ADR 0037).
 
@@ -302,16 +298,3 @@ German and Spanish, at phone width, WCAG 2.2 AA.
 - **A part of the assistant module**: an import cycle with workflows.
 - **Applying in one transaction**: the parts live in four modules and
   identity; undoing in reverse is what their operations allow.
-
-## Open questions
-
-Each with the recommendation.
-
-1. **May every member publish a `workspace` template by default?** Yes;
-   the gallery shows the author and the policy narrows it.
-2. **Does removing disable the assistant the template created?** Yes,
-   with `keepAssistant` to leave it.
-3. **Does a `document` part overwrite a section that holds text?** No;
-   it writes empty sections and new documents only.
-4. **May an assistant draft or apply a template for the asker?** Not in
-   0.5.0; `draftAssistantTemplate` through MCP covers agents.
