@@ -569,12 +569,17 @@ Provisioning of accounts and groups by an identity provider over SCIM 2.0, and i
 
 Workflows: one trigger and a list of steps that act for their owner, within the owner's rights, in the places the owner reaches. The trigger and step kinds are data (listWorkflowKinds), not fields of the contract.
 
+- `cancelWorkflowRun` (POST /api/v1/workflow-runs/{workflowRunId}/cancel, workflow:write): Cancel a workflow run that has not ended.
 - `createWorkflow` (POST /api/v1/workflows, workflow:write): Create a workflow of a channel the caller manages.
 - `deleteWorkflow` (DELETE /api/v1/workflows/{workflowId}, workflow:write): Delete a workflow of a channel the caller manages, with its versions.
 - `getWorkflow` (GET /api/v1/workflows/{workflowId}, workflow:read): Get a workflow of a channel the caller reads.
+- `getWorkflowRun` (GET /api/v1/workflow-runs/{workflowRunId}, workflow:read): Get a workflow run with its steps.
 - `listWorkflowKinds` (GET /api/v1/workflow-kinds, workflow:read): List the trigger and step kinds, each with the JSON Schema of its fields and results.
+- `listWorkflowRuns` (GET /api/v1/workflows/{workflowId}/runs, workflow:read): List a workflow's runs, the newest first.
 - `listWorkflowVersions` (GET /api/v1/workflows/{workflowId}/versions, workflow:read): List a workflow's versions, the newest first.
 - `listWorkflows` (GET /api/v1/workflows, workflow:read): List the workflows of a channel the caller reads, oldest first.
+- `retryWorkflowRun` (POST /api/v1/workflow-runs/{workflowRunId}/retry, workflow:write): Go on with a failed workflow run from the step that failed.
+- `startWorkflowRun` (POST /api/v1/workflows/{workflowId}/runs, workflow:write): Start a run of an enabled workflow whose trigger is a command.
 - `updateWorkflow` (PATCH /api/v1/workflows/{workflowId}, workflow:write): Change, enable or disable a workflow of a channel the caller manages.
 - `validateWorkflow` (POST /api/v1/workflow-validations, workflow:write): Check a workflow without storing it.
 

@@ -672,6 +672,11 @@ type WorkflowsOperations interface {
 	UpdateWorkflow(ctx context.Context, request UpdateWorkflowRequestObject) (UpdateWorkflowResponseObject, error)
 	DeleteWorkflow(ctx context.Context, request DeleteWorkflowRequestObject) (DeleteWorkflowResponseObject, error)
 	ListWorkflowVersions(ctx context.Context, request ListWorkflowVersionsRequestObject) (ListWorkflowVersionsResponseObject, error)
+	ListWorkflowRuns(ctx context.Context, request ListWorkflowRunsRequestObject) (ListWorkflowRunsResponseObject, error)
+	StartWorkflowRun(ctx context.Context, request StartWorkflowRunRequestObject) (StartWorkflowRunResponseObject, error)
+	GetWorkflowRun(ctx context.Context, request GetWorkflowRunRequestObject) (GetWorkflowRunResponseObject, error)
+	CancelWorkflowRun(ctx context.Context, request CancelWorkflowRunRequestObject) (CancelWorkflowRunResponseObject, error)
+	RetryWorkflowRun(ctx context.Context, request RetryWorkflowRunRequestObject) (RetryWorkflowRunResponseObject, error)
 }
 
 // WorkflowsPart answers the operations of api/modules/workflows.yaml.
@@ -706,7 +711,7 @@ var PersonalFields = map[string][]string{
 	"scheduledmessages": {"scheduledMessages", "messageProposals"},
 	"scim":              {},
 	"shares":            {},
-	"workflows":         {"workflows", "workflowVersions"},
+	"workflows":         {"workflowRuns", "workflows", "workflowVersions"},
 }
 
 // Part answers the operations of one fragment of the contract; only the

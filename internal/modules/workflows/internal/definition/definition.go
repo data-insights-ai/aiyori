@@ -36,7 +36,17 @@ type Checked struct {
 	Assistants []Named
 	// AssistantSteps are the ids of the assistant steps, for who pays.
 	AssistantSteps []string
-	Problems       []Problem
+	// Examples are the example values where a target goes.
+	Examples []Example
+	Problems []Problem
+}
+
+// Example is an example value where a place, a person or an assistant
+// goes, with its field and label.
+type Example struct {
+	Path  string
+	Type  FieldType
+	Label string
 }
 
 // Named is an id a definition names and the field it is in.

@@ -6,12 +6,17 @@ import { fail } from '../../api/problem';
 import type { components } from '../../api/schema.gen';
 
 // workflow.changed (realtime.ts) makes a channel's list stale and, with
-// its id, that workflow and its versions.
+// its id, that workflow and its versions; workflow_run.changed a
+// workflow's runs and that run.
 export const workflowKeys = {
   all: ['workflows'] as const,
   kinds: ['workflows', 'kinds'] as const,
   channel: (channelId: string) => ['workflows', 'channel', channelId] as const,
   workflow: (workflowId: string) => ['workflows', 'workflow', workflowId] as const,
+  allRuns: ['workflows', 'runs'] as const,
+  runs: (workflowId: string) => ['workflows', 'runs', workflowId] as const,
+  anyRun: ['workflows', 'run'] as const,
+  run: (runId: string) => ['workflows', 'run', runId] as const,
 };
 
 export type Workflow = components['schemas']['Workflow'];
@@ -41,5 +46,35 @@ export function useWorkflowKinds() {
       return data.items;
     },
     staleTime: Infinity,
+  });
+}
+
+export type WorkflowRun = components['schemas']['WorkflowRun'];
+
+/** A workflow's latest runs, the newest first. */
+export function useWorkflowRuns(workflowId: string) {
+  return useQuery({
+    queryKey: workflowKeys.runs(workflowId),
+    queryFn: async () => {
+      const { data, error, response } = await api.GET('/workflows/{workflowId}/runs', {
+        params: { path: { workflowId } },
+      });
+      if (error) fail(error, response);
+      return data.items;
+    },
+  });
+}
+
+/** One workflow run with its steps. */
+export function useWorkflowRun(runId: string) {
+  return useQuery({
+    queryKey: workflowKeys.run(runId),
+    queryFn: async () => {
+      const { data, error, response } = await api.GET('/workflow-runs/{workflowRunId}', {
+        params: { path: { workflowRunId: runId } },
+      });
+      if (error) fail(error, response);
+      return data;
+    },
   });
 }

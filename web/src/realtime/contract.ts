@@ -55,7 +55,8 @@ export interface RealtimeEvent {
   answerId?: string;
   /** The caller's confirmation that changed (assistant.confirmation.updated). */
   confirmationId?: string;
-  /** The workflow that changed (workflow.changed). */
+  /** The workflow that changed (workflow.changed), or whose run did
+   * (workflow_run.changed). */
   workflowId?: string;
   /** The skill that changed (skill.updated). */
   skillId?: string;
@@ -83,7 +84,8 @@ export interface RealtimeEvent {
   /** The hook that changed (hook.changed), with its scope and owner. */
   hookId?: string;
   scope?: string;
-  /** The run whose usage counts (ai_usage.changed). */
+  /** The run whose usage counts (ai_usage.changed), or the workflow run
+   * that started, moved on or ended (workflow_run.changed). */
   runId?: string;
   /** The file the malware scanner is done with (attachment.scanned). */
   attachmentId?: string;

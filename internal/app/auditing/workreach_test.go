@@ -51,6 +51,9 @@ var apiRecords = map[audit.Action]string{
 	audit.OAuthGrantEnded:       "meetings transcripts (api Background): a disabled account's grants end with it",
 	audit.UserDisabled:          "meetings transcripts (api Background)",
 	audit.WebhookPaused:         "integrations webhook pauses round (api Background)",
+	audit.WorkflowPaused:        "workflows advance queue and round (api)",
+	audit.WorkflowRunStarted:    "workflows triggers, round and advance queue (api)",
+	audit.WorkflowStepActed:     "workflows advance queue (api)",
 }
 
 // TestTheWorkRoleRecordsOnlyItsActions holds WorkActions, which the api

@@ -146,3 +146,29 @@ func TestTheCatalogDescribesEveryKind(t *testing.T) {
 		}
 	}
 }
+
+// A shipped template marks where its applier puts an id: the example is
+// checked for its form only and listed with its type; a malformed one is
+// a problem.
+func TestAnExampleValueStandsWhereAnIdGoes(t *testing.T) {
+	got := definition.Check([]byte(`{"trigger":{"kind":"message","place":{"example":"Support channel"}},"steps":[
+	  {"id":"a","kind":"remind","personId":{"example":"Team lead"},"text":"Look"},
+	  {"id":"b","kind":"assistant","assistantId":{"example":"Helper"},"instruction":"Sum up"}]}`))
+	if len(got.Problems) != 0 || len(got.Examples) != 3 || len(got.Places) != 0 {
+		t.Fatalf("checked %+v", got)
+	}
+	want := []definition.Example{
+		{Path: "/trigger/place", Type: definition.FieldPlace, Label: "Support channel"},
+		{Path: "/steps/0/personId", Type: definition.FieldPerson, Label: "Team lead"},
+		{Path: "/steps/1/assistantId", Type: definition.FieldAssistant, Label: "Helper"},
+	}
+	if !slices.Equal(got.Examples, want) {
+		t.Errorf("examples %+v", got.Examples)
+	}
+	for _, bad := range []string{`{"example":""}`, `{"example":"x","id":"y"}`, `{"example":"{{trigger.author}}"}`, `{"label":"x"}`} {
+		got := definition.Check([]byte(`{"trigger":{"kind":"member"},"steps":[{"id":"a","kind":"remind","personId":` + bad + `,"text":"x"}]}`))
+		if !slices.ContainsFunc(got.Problems, func(p definition.Problem) bool { return p.Path == "/steps/0/personId" }) {
+			t.Errorf("%s: problems %+v", bad, got.Problems)
+		}
+	}
+}

@@ -188,6 +188,10 @@ const updates: Record<string, QueryKey[]> = {
   'evaluation_set.updated': [['assistant', 'evaluation-sets', 'o1']],
   'event_rule.updated': [['assistant', 'event-rules', 'o1']],
   'workflow.changed': [['workflows', 'channel', 'c1']],
+  'workflow_run.changed': [
+    ['workflows', 'runs'],
+    ['workflows', 'run'],
+  ],
   'gifs.changed': [
     ['integrations', 'gif-settings'],
     ['integrations', 'commands'],

@@ -13,7 +13,7 @@ import (
 )
 
 const channelWorkflows = `-- name: ChannelWorkflows :many
-SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition
+SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 WHERE w.channel_id = $1
@@ -31,6 +31,7 @@ type ChannelWorkflowsRow struct {
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
 	Definition []byte
+	AccountID  *uuid.UUID
 }
 
 func (q *Queries) ChannelWorkflows(ctx context.Context, channelID uuid.UUID) ([]ChannelWorkflowsRow, error) {
@@ -53,6 +54,7 @@ func (q *Queries) ChannelWorkflows(ctx context.Context, channelID uuid.UUID) ([]
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.Definition,
+			&i.AccountID,
 		); err != nil {
 			return nil, err
 		}
@@ -75,16 +77,15 @@ func (q *Queries) CountChannelWorkflows(ctx context.Context, channelID uuid.UUID
 	return count, err
 }
 
-const deleteWorkflow = `-- name: DeleteWorkflow :execrows
-DELETE FROM workflows.workflows WHERE id = $1
+const deleteWorkflow = `-- name: DeleteWorkflow :one
+DELETE FROM workflows.workflows WHERE id = $1 RETURNING account_id
 `
 
-func (q *Queries) DeleteWorkflow(ctx context.Context, id uuid.UUID) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteWorkflow, id)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+func (q *Queries) DeleteWorkflow(ctx context.Context, id uuid.UUID) (*uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, deleteWorkflow, id)
+	var account_id *uuid.UUID
+	err := row.Scan(&account_id)
+	return account_id, err
 }
 
 const insertVersion = `-- name: InsertVersion :exec
@@ -155,7 +156,7 @@ func (q *Queries) LockChannelWorkflows(ctx context.Context, channelID uuid.UUID)
 }
 
 const ownedWorkflows = `-- name: OwnedWorkflows :many
-SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition
+SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 WHERE w.owner_id = $1
@@ -173,6 +174,7 @@ type OwnedWorkflowsRow struct {
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
 	Definition []byte
+	AccountID  *uuid.UUID
 }
 
 func (q *Queries) OwnedWorkflows(ctx context.Context, ownerID *uuid.UUID) ([]OwnedWorkflowsRow, error) {
@@ -195,6 +197,7 @@ func (q *Queries) OwnedWorkflows(ctx context.Context, ownerID *uuid.UUID) ([]Own
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.Definition,
+			&i.AccountID,
 		); err != nil {
 			return nil, err
 		}
@@ -364,7 +367,7 @@ func (q *Queries) VersionsBy(ctx context.Context, createdBy *uuid.UUID) ([]Versi
 }
 
 const workflow = `-- name: Workflow :one
-SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition
+SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 WHERE w.id = $1
@@ -381,6 +384,7 @@ type WorkflowRow struct {
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
 	Definition []byte
+	AccountID  *uuid.UUID
 }
 
 func (q *Queries) Workflow(ctx context.Context, id uuid.UUID) (WorkflowRow, error) {
@@ -397,6 +401,7 @@ func (q *Queries) Workflow(ctx context.Context, id uuid.UUID) (WorkflowRow, erro
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Definition,
+		&i.AccountID,
 	)
 	return i, err
 }

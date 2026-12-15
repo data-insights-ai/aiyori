@@ -1,12 +1,12 @@
 -- name: ChannelWorkflows :many
-SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition
+SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 WHERE w.channel_id = $1
 ORDER BY w.created_at, w.id;
 
 -- name: Workflow :one
-SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition
+SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 WHERE w.id = $1;
@@ -18,7 +18,7 @@ WHERE w.id = $1;
 SELECT version, enabled, owner_id, name FROM workflows.workflows WHERE id = $1 FOR UPDATE;
 
 -- name: OwnedWorkflows :many
-SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition
+SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 WHERE w.owner_id = $1
@@ -40,8 +40,8 @@ UPDATE workflows.workflows
 SET owner_id = $2, name = $3, enabled = $4, version = $5, updated_at = $6
 WHERE id = $1;
 
--- name: DeleteWorkflow :execrows
-DELETE FROM workflows.workflows WHERE id = $1;
+-- name: DeleteWorkflow :one
+DELETE FROM workflows.workflows WHERE id = $1 RETURNING account_id;
 
 -- name: Versions :many
 SELECT version, definition, created_by, created_at

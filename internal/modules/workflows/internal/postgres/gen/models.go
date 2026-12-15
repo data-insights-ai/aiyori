@@ -10,6 +10,44 @@ import (
 	"uuid"
 )
 
+type WorkflowsRun struct {
+	ID         uuid.UUID
+	WorkflowID uuid.UUID
+	Version    int32
+	ChannelID  uuid.UUID
+	State      string
+	Trigger    string
+	TriggerKey string
+	StartedBy  *uuid.UUID
+	Depth      int32
+	Data       []byte
+	Position   string
+	WaitUntil  *time.Time
+	Deadline   time.Time
+	Error      *string
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+	EndedAt    *time.Time
+}
+
+type WorkflowsRunStep struct {
+	RunID     uuid.UUID
+	Path      string
+	StepID    string
+	Kind      string
+	State     string
+	EffectID  uuid.UUID
+	Error     *string
+	StartedAt time.Time
+	EndedAt   *time.Time
+}
+
+type WorkflowsSchedule struct {
+	WorkflowID uuid.UUID
+	Version    int32
+	DueAt      time.Time
+}
+
 type WorkflowsVersion struct {
 	WorkflowID uuid.UUID
 	Version    int32
@@ -28,4 +66,5 @@ type WorkflowsWorkflow struct {
 	Version   int32
 	CreatedAt time.Time
 	UpdatedAt time.Time
+	AccountID *uuid.UUID
 }

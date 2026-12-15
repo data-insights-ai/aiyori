@@ -23,6 +23,11 @@ type Store struct {
 	workflows []workflows.Workflow
 	versions  map[uuid.UUID][]workflows.Version
 	events    []workflows.Event
+	runs      []workflows.Run
+	steps     map[uuid.UUID][]workflows.StepRun
+	schedules map[uuid.UUID]schedule
+	enqueued  []uuid.UUID
+	runEvents []workflows.RunEvent
 }
 
 var _ workflows.Store = (*Store)(nil)
@@ -105,17 +110,19 @@ func (s *Store) Update(_ context.Context, w, read workflows.Workflow, newVersion
 }
 
 // Delete implements workflows.Store.
-func (s *Store) Delete(_ context.Context, id uuid.UUID, ev workflows.Event) error {
+func (s *Store) Delete(_ context.Context, id uuid.UUID, ev workflows.Event) (uuid.UUID, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	i := s.index(id)
 	if i < 0 {
-		return workflows.ErrNotFound
+		return uuid.UUID{}, workflows.ErrNotFound
 	}
+	account := s.workflows[i].AccountID
 	s.workflows = slices.Delete(s.workflows, i, i+1)
 	delete(s.versions, id)
+	s.runs = slices.DeleteFunc(s.runs, func(r workflows.Run) bool { return r.WorkflowID == id })
 	s.events = append(s.events, ev)
-	return nil
+	return account, nil
 }
 
 // Versions implements workflows.Store.
@@ -165,6 +172,11 @@ func (s *Store) VersionsBy(_ context.Context, userID uuid.UUID) ([]workflows.Wri
 func (s *Store) ErasePerson(_ context.Context, userID uuid.UUID, at time.Time) ([]workflows.Workflow, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	for i := range s.runs {
+		if s.runs[i].StartedBy == userID {
+			s.runs[i].StartedBy = uuid.UUID{}
+		}
+	}
 	var paused []workflows.Workflow
 	for i, w := range s.workflows {
 		if w.OwnerID != userID {

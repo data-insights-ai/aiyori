@@ -36,7 +36,7 @@ func TestTheErrorsMapToTheirStatus(t *testing.T) {
 
 // The catalog lists the triggers, then the steps, each with its role.
 func TestTheCatalogListsTriggersThenSteps(t *testing.T) {
-	h := NewHandlers(workflows.NewService(workflows.Ports{}))
+	h := NewHandlers(workflows.NewService(workflows.Ports{}), nil)
 	answer, err := h.ListWorkflowKinds(t.Context(), api.ListWorkflowKindsRequestObject{})
 	if err != nil {
 		t.Fatal(err)

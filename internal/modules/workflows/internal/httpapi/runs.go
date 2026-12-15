@@ -1,0 +1,115 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package httpapi
+
+import (
+	"context"
+	"time"
+	"uuid"
+
+	"github.com/oapi-codegen/runtime/types"
+
+	"github.com/data-insights-ai/aiyori/internal/api"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/runs"
+	"github.com/data-insights-ai/aiyori/internal/paging"
+)
+
+// ListWorkflowRuns implements api.WorkflowsOperations. The cursor is the
+// id of the last run of the page before.
+func (h *Handlers) ListWorkflowRuns(ctx context.Context, r api.ListWorkflowRunsRequestObject) (api.ListWorkflowRunsResponseObject, error) {
+	before, err := paging.Cursor(r.Params.Cursor, workflows.ErrInvalidInput)
+	if err != nil {
+		return nil, err
+	}
+	limit := 0
+	if r.Params.Limit != nil {
+		limit = *r.Params.Limit
+	}
+	limit = paging.Limit(limit)
+	list, err := h.runs.List(ctx, uuid.UUID(r.WorkflowId), before, limit)
+	if err != nil {
+		return nil, err
+	}
+	out := api.ListWorkflowRuns200JSONResponse{Items: make([]api.WorkflowRun, len(list))}
+	for i, d := range list {
+		out.Items[i] = toRun(d)
+	}
+	if n := len(list); n == limit {
+		out.NextCursor = new(list[n-1].ID.String())
+	}
+	return out, nil
+}
+
+// StartWorkflowRun implements api.WorkflowsOperations.
+func (h *Handlers) StartWorkflowRun(ctx context.Context, r api.StartWorkflowRunRequestObject) (api.StartWorkflowRunResponseObject, error) {
+	text := ""
+	if r.Body != nil && r.Body.Text != nil {
+		text = *r.Body.Text
+	}
+	d, err := h.runs.Start(ctx, uuid.UUID(r.WorkflowId), text)
+	if err != nil {
+		return nil, err
+	}
+	return api.StartWorkflowRun201JSONResponse(toRun(d)), nil
+}
+
+// GetWorkflowRun implements api.WorkflowsOperations.
+func (h *Handlers) GetWorkflowRun(ctx context.Context, r api.GetWorkflowRunRequestObject) (api.GetWorkflowRunResponseObject, error) {
+	d, err := h.runs.Get(ctx, uuid.UUID(r.WorkflowRunId))
+	if err != nil {
+		return nil, err
+	}
+	return api.GetWorkflowRun200JSONResponse(toRun(d)), nil
+}
+
+// CancelWorkflowRun implements api.WorkflowsOperations.
+func (h *Handlers) CancelWorkflowRun(ctx context.Context, r api.CancelWorkflowRunRequestObject) (api.CancelWorkflowRunResponseObject, error) {
+	d, err := h.runs.Cancel(ctx, uuid.UUID(r.WorkflowRunId))
+	if err != nil {
+		return nil, err
+	}
+	return api.CancelWorkflowRun200JSONResponse(toRun(d)), nil
+}
+
+// RetryWorkflowRun implements api.WorkflowsOperations.
+func (h *Handlers) RetryWorkflowRun(ctx context.Context, r api.RetryWorkflowRunRequestObject) (api.RetryWorkflowRunResponseObject, error) {
+	d, err := h.runs.Retry(ctx, uuid.UUID(r.WorkflowRunId))
+	if err != nil {
+		return nil, err
+	}
+	return api.RetryWorkflowRun200JSONResponse(toRun(d)), nil
+}
+
+func toRun(d runs.Detail) api.WorkflowRun {
+	out := api.WorkflowRun{
+		Id: types.UUID(d.ID), WorkflowId: types.UUID(d.WorkflowID), Version: d.Version, ChannelId: types.UUID(d.ChannelID),
+		State: api.WorkflowRunState(d.State), Trigger: d.Trigger, StartedBy: optionalID(d.StartedBy), Error: optionalText(d.Error),
+		WaitUntil: optionalTime(d.WaitUntil), Steps: make([]api.WorkflowRunStep, len(d.Steps)),
+		CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt, EndedAt: optionalTime(d.EndedAt),
+	}
+	if d.Data != nil {
+		out.Data = new(d.Data)
+	}
+	for i, st := range d.Steps {
+		out.Steps[i] = api.WorkflowRunStep{
+			Path: st.Path, StepId: st.StepID, Kind: st.Kind, State: api.WorkflowRunStepState(st.State), Error: optionalText(st.Error),
+			StartedAt: st.StartedAt, EndedAt: optionalTime(st.EndedAt),
+		}
+	}
+	return out
+}
+
+func optionalText(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return new(s)
+}
+
+func optionalTime(t time.Time) *time.Time {
+	if t.IsZero() {
+		return nil
+	}
+	return new(t)
+}

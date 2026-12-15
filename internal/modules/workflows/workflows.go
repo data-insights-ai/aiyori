@@ -36,7 +36,10 @@ type Workflow struct {
 	ChannelID uuid.UUID
 	// OwnerID is the person it acts for; zero once they were erased, which
 	// pauses it until someone resumes it and becomes its owner.
-	OwnerID    uuid.UUID
+	OwnerID uuid.UUID
+	// AccountID is the service account it posts as, made at its first post;
+	// zero until then.
+	AccountID  uuid.UUID
 	Name       string
 	Enabled    bool
 	Version    int
@@ -100,6 +103,17 @@ type Validation struct {
 	// first.
 	Places []uuid.UUID
 	Payers []Payer
+	// Examples are the example values where an id goes; only Validate
+	// takes them.
+	Examples []Example
+}
+
+// Example is an example value where a place (Type place), a person or an
+// assistant goes, at its path in the request.
+type Example struct {
+	Path  string
+	Type  string
+	Label string
 }
 
 // Kind is a trigger or step kind as JSON Schema of its fields and results.

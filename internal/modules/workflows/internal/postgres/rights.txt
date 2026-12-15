@@ -1,5 +1,11 @@
+columns workflows.run_steps: UPDATE (effect_id, ended_at, error, started_at, state)
+columns workflows.runs: UPDATE (data, ended_at, error, position, started_by, state, updated_at, wait_until)
+columns workflows.schedules: UPDATE (due_at, version)
 columns workflows.versions: UPDATE (created_by)
-columns workflows.workflows: UPDATE (enabled, name, owner_id, updated_at, version)
+columns workflows.workflows: UPDATE (account_id, enabled, name, owner_id, updated_at, version)
 schema workflows: USAGE
+table workflows.run_steps: INSERT, SELECT
+table workflows.runs: INSERT, SELECT
+table workflows.schedules: INSERT, SELECT
 table workflows.versions: INSERT, SELECT
 table workflows.workflows: DELETE, INSERT, SELECT

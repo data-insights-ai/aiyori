@@ -1,0 +1,303 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package runs_test
+
+import (
+	"context"
+	"slices"
+	"sync"
+	"testing"
+	"time"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/audit"
+	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/runs"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/workflowstest"
+)
+
+// world is a channel with an owner, a member and an outsider, a second
+// channel only the owner is in, and the workflows module with its runs on
+// the fakes, at a clock the test moves.
+type world struct {
+	t                         *testing.T
+	store                     *workflowstest.Store
+	defs                      *workflows.Service
+	runs                      *runs.Service
+	chat                      *fakeChat
+	accounts                  *fakeAccounts
+	audit                     *auditLog
+	now                       time.Time
+	owner, member, other, bot uuid.UUID
+	channel, second           uuid.UUID
+}
+
+func newWorld(t *testing.T) *world {
+	t.Helper()
+	w := &world{
+		t: t, store: &workflowstest.Store{}, audit: &auditLog{}, now: time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC),
+		owner: uuid.NewV7(), member: uuid.NewV7(), other: uuid.NewV7(), bot: uuid.NewV7(), channel: uuid.NewV7(), second: uuid.NewV7(),
+	}
+	w.chat = &fakeChat{members: map[uuid.UUID]map[uuid.UUID]chat.Role{
+		w.channel: {w.owner: chat.RoleOwner, w.member: chat.RoleMember},
+		w.second:  {w.owner: chat.RoleMember},
+	}, encrypted: map[uuid.UUID]bool{}, bodies: map[uuid.UUID]string{}, messages: map[uuid.UUID]chat.MessageView{}}
+	w.accounts = &fakeAccounts{kinds: map[uuid.UUID]identity.Kind{
+		w.owner: identity.KindPerson, w.member: identity.KindPerson, w.other: identity.KindPerson, w.bot: identity.KindAssistant,
+	}, disabled: map[uuid.UUID]bool{}}
+	now := func() time.Time { return w.now }
+	w.defs = workflows.NewService(workflows.Ports{Store: w.store, Chat: w.chat, Accounts: w.accounts, Audit: w.audit, Now: now})
+	w.runs = runs.NewService(runs.Ports{
+		Store: w.store, Definitions: w.defs, Chat: w.chat, Accounts: w.accounts, Audit: w.audit, Now: now,
+		Limits: workflows.RunLimits{PerHour: 120, AtOnce: 10},
+	})
+	return w
+}
+
+func (w *world) as(id uuid.UUID) context.Context {
+	return identity.WithPrincipal(context.Background(), identity.Principal{UserID: id, Role: identity.RoleMember})
+}
+
+// create stores an enabled workflow of the channel, owned by the owner.
+func (w *world) create(def string) workflows.Workflow {
+	w.t.Helper()
+	name := "Flow " + uuid.NewV7().String()[24:]
+	wf, err := w.defs.Create(w.as(w.owner), workflows.Request{Scope: workflows.ScopeChannel, ChannelID: w.channel, Name: name, Definition: []byte(def)})
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	return wf
+}
+
+// work runs the enqueued jobs, as River would, until none is left.
+func (w *world) work() {
+	w.t.Helper()
+	for range 100 {
+		ids := w.store.Enqueued()
+		if len(ids) == 0 {
+			return
+		}
+		for _, id := range ids {
+			if err := w.runs.Advance(context.Background(), id); err != nil {
+				w.t.Fatalf("advance %v: %v", id, err)
+			}
+		}
+	}
+	w.t.Fatal("jobs keep coming")
+}
+
+func (w *world) run(id uuid.UUID) runs.Detail {
+	w.t.Helper()
+	d, err := w.runs.Get(w.as(w.owner), id)
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	return d
+}
+
+// fakeChat answers runs.Chat and workflows.Chat from a table of members.
+type fakeChat struct {
+	mu        sync.Mutex
+	members   map[uuid.UUID]map[uuid.UUID]chat.Role
+	encrypted map[uuid.UUID]bool
+	messages  map[uuid.UUID]chat.MessageView
+	bodies    map[uuid.UUID]string
+	posts     []post
+}
+
+type post struct {
+	channel, author, id, root uuid.UUID
+	text                      string
+}
+
+func (c *fakeChat) caller(ctx context.Context) uuid.UUID {
+	p, _ := identity.PrincipalFrom(ctx)
+	return p.UserID
+}
+
+func (c *fakeChat) Channel(ctx context.Context, id uuid.UUID) (chat.ChannelView, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	p, err := identity.PrincipalFrom(ctx)
+	if err != nil {
+		return chat.ChannelView{}, err
+	}
+	role, ok := c.members[id][p.UserID]
+	if !ok || !p.Reaches(id) {
+		return chat.ChannelView{}, chat.ErrNotFound
+	}
+	v := chat.ChannelView{Role: role, Encrypted: c.encrypted[id]}
+	v.ID, v.Kind = id, chat.KindPrivate
+	return v, nil
+}
+
+func (c *fakeChat) Message(ctx context.Context, id uuid.UUID) (chat.MessageView, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	m, ok := c.messages[id]
+	if _, member := c.members[m.ChannelID][c.caller(ctx)]; !ok || !member {
+		return chat.MessageView{}, chat.ErrNotFound
+	}
+	return m, nil
+}
+
+func (c *fakeChat) Bodies(ctx context.Context, channelID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]string, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if _, member := c.members[channelID][c.caller(ctx)]; !member {
+		return nil, chat.ErrNotFound
+	}
+	out := map[uuid.UUID]string{}
+	for _, id := range ids {
+		if text, ok := c.bodies[id]; ok && c.messages[id].ChannelID == channelID {
+			out[id] = text
+		}
+	}
+	return out, nil
+}
+
+func (c *fakeChat) CanPost(ctx context.Context, channelID uuid.UUID, _ chat.NewMessage) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if _, member := c.members[channelID][c.caller(ctx)]; !member {
+		return chat.ErrNotFound
+	}
+	return nil
+}
+
+func (c *fakeChat) Post(ctx context.Context, channelID uuid.UUID, in chat.NewMessage) (chat.MessageView, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	author := c.caller(ctx)
+	if _, member := c.members[channelID][author]; !member {
+		return chat.MessageView{}, chat.ErrNotFound
+	}
+	if m, ok := c.messages[in.ID]; ok {
+		return m, nil
+	}
+	m := chat.MessageView{ID: in.ID, ChannelID: channelID, AuthorID: author, ThreadRootID: in.ThreadRootID, AuthorKind: identity.KindService}
+	c.messages[in.ID] = m
+	c.bodies[in.ID] = in.Markdown
+	c.posts = append(c.posts, post{channel: channelID, author: author, id: in.ID, root: in.ThreadRootID, text: in.Markdown})
+	return m, nil
+}
+
+func (c *fakeChat) AddMember(ctx context.Context, channelID, userID uuid.UUID) (chat.Member, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if _, member := c.members[channelID][c.caller(ctx)]; !member {
+		return chat.Member{}, chat.ErrForbidden
+	}
+	c.members[channelID][userID] = chat.RoleMember
+	return chat.Member{ChannelID: channelID, UserID: userID, Role: chat.RoleMember}, nil
+}
+
+// message is a message of a person, with its text.
+func (c *fakeChat) message(channel, author uuid.UUID, text string, kind identity.Kind) uuid.UUID {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	id := uuid.NewV7()
+	c.messages[id] = chat.MessageView{ID: id, ChannelID: channel, AuthorID: author, AuthorKind: kind}
+	c.bodies[id] = text
+	return id
+}
+
+func (c *fakeChat) leave(channel, person uuid.UUID) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	delete(c.members[channel], person)
+}
+
+func (c *fakeChat) posted() []post {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return slices.Clone(c.posts)
+}
+
+// fakeAccounts answers runs.Accounts and workflows.Accounts.
+type fakeAccounts struct {
+	mu       sync.Mutex
+	kinds    map[uuid.UUID]identity.Kind
+	disabled map[uuid.UUID]bool
+	made     []uuid.UUID
+}
+
+func (a *fakeAccounts) PrincipalOf(_ context.Context, userID, _ uuid.UUID) (identity.Principal, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.disabled[userID] {
+		return identity.Principal{}, identity.ErrNotFound
+	}
+	return identity.Principal{UserID: userID, Role: identity.RoleMember}, nil
+}
+
+func (a *fakeAccounts) Kinds(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]identity.Kind, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	out := map[uuid.UUID]identity.Kind{}
+	for _, id := range ids {
+		if k, ok := a.kinds[id]; ok {
+			out[id] = k
+		}
+	}
+	return out, nil
+}
+
+func (a *fakeAccounts) ActiveOf(_ context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return slices.DeleteFunc(slices.Clone(ids), func(id uuid.UUID) bool { return a.disabled[id] }), nil
+}
+
+func (a *fakeAccounts) CreateIntegrationAccount(context.Context, string) (identity.User, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	id := uuid.NewV7()
+	a.kinds[id] = identity.KindService
+	a.made = append(a.made, id)
+	return identity.User{ID: id, Kind: identity.KindService}, nil
+}
+
+func (a *fakeAccounts) DisableIntegrationAccount(_ context.Context, id uuid.UUID) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.disabled[id] = true
+	return nil
+}
+
+func (a *fakeAccounts) disable(id uuid.UUID) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.disabled[id] = true
+}
+
+type auditLog struct {
+	mu      sync.Mutex
+	entries []audit.Entry
+}
+
+func (l *auditLog) Record(_ context.Context, e audit.Entry) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.entries = append(l.entries, e)
+}
+
+func (l *auditLog) count(action audit.Action) int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	n := 0
+	for _, e := range l.entries {
+		if e.Action == action {
+			n++
+		}
+	}
+	return n
+}
+
+func (a *fakeAccounts) isDisabled(id uuid.UUID) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.disabled[id]
+}

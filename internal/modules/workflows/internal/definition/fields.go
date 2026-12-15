@@ -236,6 +236,10 @@ func (c *checker) reference(path string, v any, scope scope) {
 // target is an id written in the definition, or a whole-value reference
 // to an id of the field's type the engine produced.
 func (c *checker) target(path string, t FieldType, v any, scope scope) {
+	if m, isObject := v.(map[string]any); isObject {
+		c.example(path, t, m)
+		return
+	}
 	s, ok := v.(string)
 	if !ok {
 		c.add(path, "an id or a {{reference}}")
@@ -254,4 +258,17 @@ func (c *checker) target(path string, t FieldType, v any, scope scope) {
 		return
 	}
 	c.out.named(t, id, path)
+}
+
+// example is a target written as {"example": "<label>"}: a shipped
+// template's stand-in for an id its applier gives (ADR 0037, "API and
+// MCP"). It is checked for its form only; the service refuses to store
+// one.
+func (c *checker) example(path string, t FieldType, m map[string]any) {
+	label, ok := m["example"].(string)
+	if len(m) != 1 || !ok || strings.TrimSpace(label) == "" || utf8.RuneCountInString(label) > maxLabelLen || strings.Contains(label, "{{") {
+		c.addf(path, `an id, a {{reference}} or {"example": "<label>"} of 1 to %d characters`, maxLabelLen)
+		return
+	}
+	c.out.Examples = append(c.out.Examples, Example{Path: path, Type: t, Label: label})
 }

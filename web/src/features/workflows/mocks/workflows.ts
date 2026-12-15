@@ -8,6 +8,7 @@ import { problem } from '../../../mocks/problem';
 type Workflow = components['schemas']['Workflow'];
 type WorkflowKind = components['schemas']['WorkflowKind'];
 type WorkflowRequest = components['schemas']['WorkflowRequest'];
+type WorkflowRun = components['schemas']['WorkflowRun'];
 
 // A channel's workflows as the server keeps them, with a small catalog.
 // The mock checks no definition; the server's validateWorkflow does.
@@ -22,7 +23,7 @@ const kinds: WorkflowKind[] = [
   },
 ];
 
-const state: { workflows: Workflow[] } = { workflows: [] };
+const state: { workflows: Workflow[]; runs: WorkflowRun[] } = { workflows: [], runs: [] };
 
 // The signed-in person: who creates, writes a version or enables a
 // workflow owns it, as the server makes them.
@@ -32,8 +33,9 @@ function ownedByCaller(): { ownerId?: string } {
 }
 
 /** Starts the mock with no workflow, or with those given; tests call it. */
-export function resetWorkflowsMock(workflows: Workflow[] = []) {
+export function resetWorkflowsMock(workflows: Workflow[] = [], runs: WorkflowRun[] = []) {
   state.workflows = [...workflows];
+  state.runs = [...runs];
 }
 
 function created(body: WorkflowRequest): Workflow {
@@ -118,5 +120,80 @@ export const workflowsHandlers = [
     return response(200).json({
       items: [{ version: w.version, definition: w.definition, createdAt: w.updatedAt }],
     });
+  }),
+];
+
+// A run started in the mock ends at once: the mock runs no step.
+function runChanged(r: WorkflowRun) {
+  mockRealtime.emit(`channel:${r.channelId}`, {
+    type: 'workflow_run.changed',
+    channelId: r.channelId,
+    workflowId: r.workflowId,
+    runId: r.id,
+  });
+}
+
+function startedRun(w: Workflow, text?: string): WorkflowRun {
+  const now = new Date().toISOString();
+  const caller = mockAccounts()[0]?.id;
+  return {
+    id: crypto.randomUUID(),
+    workflowId: w.id,
+    version: w.version,
+    channelId: w.channelId,
+    state: 'succeeded',
+    trigger: 'command',
+    ...(caller ? { startedBy: caller } : {}),
+    steps: [],
+    ...(text ? { data: { 'trigger.text': text } } : {}),
+    createdAt: now,
+    updatedAt: now,
+    endedAt: now,
+  };
+}
+
+function findRun(id: string) {
+  return state.runs.find((r) => r.id === id);
+}
+
+export const workflowRunsHandlers = [
+  http.get('/workflows/{workflowId}/runs', ({ params, response }) =>
+    response(200).json({
+      items: state.runs.filter((r) => r.workflowId === params.workflowId).reverse(),
+    }),
+  ),
+  http.post('/workflows/{workflowId}/runs', async ({ params, request, response }) => {
+    const w = state.workflows.find((x) => x.id === params.workflowId);
+    if (!w) return response('default').json(problem(404), { status: 404 });
+    if (!w.enabled || w.definition.trigger.kind !== 'command')
+      return response('default').json(problem(409), { status: 409 });
+    const body = await request.json();
+    const r = startedRun(w, body.text);
+    state.runs.push(r);
+    runChanged(r);
+    return response(201).json(r);
+  }),
+  http.get('/workflow-runs/{workflowRunId}', ({ params, response }) => {
+    const r = findRun(params.workflowRunId);
+    return r ? response(200).json(r) : response('default').json(problem(404), { status: 404 });
+  }),
+  http.post('/workflow-runs/{workflowRunId}/cancel', ({ params, response }) => {
+    const r = findRun(params.workflowRunId);
+    if (!r) return response('default').json(problem(404), { status: 404 });
+    if (r.endedAt) return response('default').json(problem(409), { status: 409 });
+    const now = new Date().toISOString();
+    Object.assign(r, { state: 'canceled', updatedAt: now, endedAt: now });
+    runChanged(r);
+    return response(200).json(r);
+  }),
+  http.post('/workflow-runs/{workflowRunId}/retry', ({ params, response }) => {
+    const r = findRun(params.workflowRunId);
+    if (!r) return response('default').json(problem(404), { status: 404 });
+    if (r.state !== 'failed') return response('default').json(problem(409), { status: 409 });
+    Object.assign(r, { state: 'running', updatedAt: new Date().toISOString() });
+    delete r.endedAt;
+    delete r.error;
+    runChanged(r);
+    return response(200).json(r);
   }),
 ];

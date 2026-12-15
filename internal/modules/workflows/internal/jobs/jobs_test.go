@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package jobs
+
+import (
+	"context"
+	"slices"
+	"testing"
+	"uuid"
+
+	"github.com/riverqueue/river"
+	"github.com/riverqueue/river/rivertype"
+)
+
+type advancer struct{ ran []uuid.UUID }
+
+func (a *advancer) Advance(_ context.Context, id uuid.UUID) error {
+	a.ran = append(a.ran, id)
+	return nil
+}
+
+// A run's job names the run only, waits once per run on the module's
+// queue, may be enqueued again while one runs (the run's next step), is
+// retried, and stays short.
+func TestARunsJobWaitsOncePerRunAndIsRetried(t *testing.T) {
+	opts := advanceArgs{}.InsertOpts()
+	if opts.Queue != QueueName || opts.MaxAttempts < 2 || !opts.UniqueOpts.ByArgs || slices.Contains(opts.UniqueOpts.ByState, rivertype.JobStateRunning) {
+		t.Errorf("insert options %+v", opts)
+	}
+	a := &advancer{}
+	id := uuid.NewV7()
+	w := &Worker{runs: a}
+	err := w.Work(t.Context(), &river.Job[advanceArgs]{JobRow: &rivertype.JobRow{}, Args: advanceArgs{RunID: id}})
+	if err != nil || !slices.Equal(a.ran, []uuid.UUID{id}) {
+		t.Errorf("worked %v, %v", a.ran, err)
+	}
+	if w.Timeout(nil) != Timeout {
+		t.Error("timeout")
+	}
+	if err := (&Queue{}).EnqueueTx(t.Context(), nil, id); err == nil {
+		t.Error("a queue without a client took a run")
+	}
+}
