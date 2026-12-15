@@ -11,6 +11,32 @@ first release they are the whole section.
 
 ## [Unreleased]
 
+## [0.4.5] - 2026-12-15
+
+### Upgrade
+
+- A Compose host that runs v0.4.4 upgrades with `deploy.sh release
+  v0.4.5` alone.
+- With `WAL_ARCHIVE_TO` set, the schedule now removes archived WAL
+  segments there; it needs rsync 3.1 or later on both ends (not
+  openrsync).
+
+### Fixed
+
+- Back-channel logout from a single sign-on provider: a logout signed
+  with a key the provider just rotated, or arriving while the
+  provider's keys could not be fetched, is answered 503 with
+  `Retry-After` and heard on the provider's retry, instead of being
+  refused for good while the person's sessions lived on. A provider
+  whose key set fails or times out is logged with the cause, at most
+  once a minute per provider (deploy/OPERATIONS.md, Single sign-on).
+- With `WAL_ARCHIVE_TO` set, the WAL archive grew without end: the
+  daily backup and the weekly base backup now remove what is older than
+  `BACKUP_KEEP_DAYS` and not needed by the oldest base backup kept, so
+  erased personal data leaves it within that time. Other files at the
+  destination stay. A prune that keeps failing raises
+  `WALArchivePruneFailing` (deploy/OPERATIONS.md, A smaller RPO).
+
 ## [0.4.4] - 2026-12-15
 
 ### Upgrade
