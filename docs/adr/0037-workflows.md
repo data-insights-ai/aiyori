@@ -1,11 +1,5 @@
 # 0037 Workflows across channels
 
-## Status
-
-Proposed. Nothing is built. It is decided together with ADR 0038
-(channel document and polls) and ADR 0039 (assistant templates), which
-use its words.
-
 ## Context
 
 Three things start work without a person asking, each with its own
@@ -46,8 +40,8 @@ workflow run, and what a run fetched is deleted with the run's data.
 
 ### Module
 
-`internal/modules/workflows`, schema `workflows`, fragment
-`api/modules/workflows.yaml`, kill switch `workflows`. It imports the
+A module `workflows`: its schema, contract fragment and kill switch
+have its name. It imports the
 roots of `assistant`, `memory`, `documents`, `integrations`, `connectors` and
 `reminders` and none of them imports it; `templates` imports it. What
 those modules tell it comes as events they emit (`Emits`), never as a
