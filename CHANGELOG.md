@@ -11,22 +11,60 @@ first release they are the whole section.
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-15
+
+### Upgrade
+
+- A Compose host that runs v0.4.2 upgrades with `deploy.sh release
+  v0.4.3` alone; the new migrations build their indexes concurrently
+  and need no stop of v0.4.2.
+- The alert `BackupTooOld` counts from the first backup this release's
+  `backup.sh` takes, usually the next daily cron run; a host that backs
+  up less often sets `BACKUP_MAX_AGE_HOURS` in `deploy/compose/.env`.
+  `deploy.sh` creates `.state/metrics`, which `node-exporter` reads; if
+  `secrets.sh` warns that it is not writable, chown it to the operator,
+  or backups are not recorded and the alert fires. After a rollback to
+  v0.4.2, whose `backup.sh` records nothing, the alert fires once the
+  last recorded backup is too old (deploy/OPERATIONS.md, Backup too
+  old).
+- Mail: a connection to the mail server now gives up after
+  `SMTP_DIAL_TIMEOUT` (default 5 s; on Kubernetes an optional key of the
+  config map). Many hosters block ports 25 and 465: use 587 with
+  `SMTP_TLS=starttls` or the provider's other port (deploy/OPERATIONS.md,
+  Web push and the email digest).
+- An installed app's large icons are made from the workspace's logo,
+  which is now stored at up to 512 pixels a side: upload a logo again
+  if it was smaller than that.
+
 ### Added
 
-- Compose: the alert `BackupTooOld` mails when the last complete
-  `backup.sh` backup, from the daily cron or before a deploy, is older
-  than 26 hours (`BACKUP_MAX_AGE_HOURS` in `.env`). `backup.sh` records
-  each complete backup's time for `node-exporter`, which now mounts
-  `.state/metrics` read-only. The alert counts from the first backup
-  this release's `backup.sh` takes: the next cron run, or the next
-  deploy on a host without one (deploy/OPERATIONS.md, Backup and
-  restore).
+- Malware scanning of uploads: admins connect a scanner they run or buy
+  that speaks ICAP, such as ClamAV behind c-icap (Administration →
+  Malware scanning, or `updateScanningSettings`). A file being checked
+  can be sent but not opened; one with malware is blocked, its uploader
+  notified and the audit log told. Larger files and the behaviour while
+  the scanner is down are the admin's choice. Files stored before
+  scanning was on, while it was off or by an import are checked
+  afterwards at a pace the admins set, and stay available until then;
+  the admins see the progress live. A blocked file stays in a legal
+  hold's export as marked evidence. The scanner's own size limits must
+  cover the largest file Aiyori checks, or the scanner reports a larger
+  file as clean unchecked (handbook, Scan attachments for malware).
+  `getAttachment` reads a file's state; files show a new state
+  `blocked`, which an older browser tab shows as unavailable until it
+  reloads.
+- Admins see the pending invitations under People, with whether each
+  one's mail reached the mail server, and send a mail that was not
+  delivered again (new link, the old one stops working). The API has
+  `listInvites` and `resendInviteMail`; an invitation carries
+  `mailState`.
 - Webhooks can send a bearer token: a service account's webhook, a
   channel's webhooks and slash commands take an optional token that
   Aiyori sends as `Authorization: Bearer …` beside its signature, for
   tools such as Grok Bot routines that accept a webhook only so. It is
   stored encrypted, never shown again, and must be entered again when
-  the URL changes. How to connect a Grok Bot:
+  the URL changes; only an admin changes the token of a webhook an
+  admin set up. How to connect a Grok Bot:
   docs/how-to/connect-a-grok-bot.md.
 - The installed app shows the workspace's name and logo instead of
   "Aiyori": on Android and desktop browsers through the web app
@@ -34,29 +72,12 @@ first release they are the whole section.
   icons are made from the logo on the server, for any use and maskable;
   without a logo the app keeps Aiyori's. Chrome, Edge and Android pick
   up a later change at a later start; iOS keeps what it was added with.
-  A logo is now stored at up to 512 pixels a side, so the large icons
-  stay sharp: upload it again if it was smaller than that.
-
-- Admins see the pending invitations under People, with whether each
-  one's mail reached the mail server, and send a mail that was not
-  delivered again (new link, the old one stops working). The API has
-  `listInvites` and `resendInviteMail`; an invitation carries
-  `mailState`.
-- Prometheus alerts with `MailFailing` when more than half of the
-  mails of the last 30 minutes failed, at least 3, for 10 minutes; an
-  address the server refuses does not count (deploy/OPERATIONS.md,
-  Mail failing).
-- Admins can have every uploaded file checked for malware by a scanner
-  they run or buy that speaks ICAP, such as ClamAV behind c-icap
-  (Administration → Malware scanning, or `updateScanningSettings`). A file
-  being checked can be sent but not opened; one with malware is blocked,
-  its uploader notified and the audit log told. Larger files and the
-  behaviour while the scanner is down are the admin's choice (handbook,
-  Scan attachments for malware). `getAttachment` reads a file's state.
-  Files stored before scanning was on, while it was off or by an import
-  are checked afterwards at a pace the admins set, and stay available
-  until then. Files show a new state `blocked`; an older browser tab
-  shows them as unavailable until it reloads.
+- Compose alerts: `BackupTooOld` mails when the last complete
+  `backup.sh` backup is older than 26 hours (`BACKUP_MAX_AGE_HOURS` in
+  `.env`); `MailFailing` when more than half of the mails of the last
+  30 minutes failed, at least 3, for 10 minutes, not counting addresses
+  the server refuses (deploy/OPERATIONS.md, Backup and restore, Mail
+  failing).
 
 ### Changed
 
@@ -75,10 +96,127 @@ first release they are the whole section.
   is not tried again; the invitation shows the mail failed.
   `createInvites` answers `mailState: sending` instead of the problem
   `mailFailed`. The digest's confirmation link goes the same way.
-- A connection to the mail server gives up after `SMTP_DIAL_TIMEOUT`
-  (default 5 s). Many hosters block ports 25 and 465: use 587 with
-  STARTTLS or the provider's other port (deploy/OPERATIONS.md, Web push
-  and the email digest).
+
+### Fixed
+
+- Releasing: the release gate runs the integration tests on the
+  postgres image of the commit it gates, not on whatever image the local
+  tag held, and reruns only the suites that failed. Local image builds
+  carry no provenance attestation with build times, so a rebuild from
+  the build cache keeps its image ID.
+- Migrations: a concurrent index build stopped by a lock wait is
+  rebuilt on the next migrate; the expand-only check accepts such a
+  rebuild only for an index the same migration introduces, in the
+  table's schema.
+
+### API changes
+
+- **Warning:** `GET /audit-events`: added the new `attachment.blocked` enum value to the `items/items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events`: added the new `attachment.released_unscanned` enum value to the `items/items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events`: added the new `invite.mail_resent` enum value to the `items/items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events`: added the new `scanning_settings.updated` enum value to the `items/items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events/export`: added the new `attachment.blocked` enum value to the `items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events/export`: added the new `attachment.released_unscanned` enum value to the `items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events/export`: added the new `invite.mail_resent` enum value to the `items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events/export`: added the new `scanning_settings.updated` enum value to the `items/action` response property for the response status `200`
+- **Warning:** `POST /channels/{channelId}/attachments`: added the new `blocked` enum value to the `state` response property for the response status `201`
+- **Warning:** `GET /channels/{channelId}/files`: added the new `blocked` enum value to the `items/items/attachment/state` response property for the response status `200`
+- **Warning:** `GET /channels/{channelId}/messages`: added the new `blocked` enum value to the `items/items/attachments/items/state` response property for the response status `200`
+- **Warning:** `POST /channels/{channelId}/messages`: added the new `blocked` enum value to the `attachments/items/state` response property for the response status `201`
+- **Warning:** `GET /channels/{channelId}/pins`: added the new `blocked` enum value to the `items/items/message/attachments/items/state` response property for the response status `200`
+- **Warning:** `GET /me/export`: added the new `attachment.blocked` enum value to the `auditEvents/items/action` response property for the response status `200`
+- **Warning:** `GET /me/export`: added the new `attachment.released_unscanned` enum value to the `auditEvents/items/action` response property for the response status `200`
+- **Warning:** `GET /me/export`: added the new `invite.mail_resent` enum value to the `auditEvents/items/action` response property for the response status `200`
+- **Warning:** `GET /me/export`: added the new `scanning_settings.updated` enum value to the `auditEvents/items/action` response property for the response status `200`
+- **Warning:** `POST /message-proposals/{messageProposalId}/send`: added the new `blocked` enum value to the `attachments/items/state` response property for the response status `201`
+- **Warning:** `GET /messages`: added the new `blocked` enum value to the `items/items/attachments/items/state` response property for the response status `200`
+- **Warning:** `GET /messages/{messageId}`: added the new `blocked` enum value to the `attachments/items/state` response property for the response status `200`
+- **Warning:** `PATCH /messages/{messageId}`: added the new `blocked` enum value to the `attachments/items/state` response property for the response status `200`
+- **Warning:** `POST /messages/{messageId}/answers`: added the new `blocked` enum value to the `attachments/items/state` response property for the response status `201`
+- **Warning:** `PATCH /messages/{messageId}/interaction`: added the new `blocked` enum value to the `attachments/items/state` response property for the response status `200`
+- **Warning:** `POST /messages/{messageId}/interaction/answers`: added the new `blocked` enum value to the `attachments/items/state` response property for the response status `200`
+- **Warning:** `POST /messages/{messageId}/quotes`: added the new `blocked` enum value to the `attachments/items/state` response property for the response status `201`
+- **Warning:** `GET /messages/{messageId}/replies`: added the new `blocked` enum value to the `items/items/attachments/items/state` response property for the response status `200`
+- **Warning:** `GET /saved-messages`: added the new `blocked` enum value to the `items/items/message/attachments/items/state` response property for the response status `200`
+- **Warning:** `GET /search/messages`: added the new `blocked` enum value to the `items/items/message/attachments/items/state` response property for the response status `200`
+- **Warning:** `GET /search/workspace`: added the new `blocked` enum value to the `items/items/message/attachments/items/state` response property for the response status `200`
+- **Warning:** `GET /threads`: added the new `blocked` enum value to the `items/items/root/attachments/items/state` response property for the response status `200`
+- **Warning:** `POST /endpoints/integrations/hooks/{webhookId}`: added the new `blocked` enum value to the `attachments/items/state` response property for the response status `201`
+- `GET /attachments/{attachmentId}`: endpoint added
+- `GET /audit-events`: added the new enum value `attachment.blocked` to the `query` request parameter `action`
+- `GET /audit-events`: added the new enum value `attachment.released_unscanned` to the `query` request parameter `action`
+- `GET /audit-events`: added the new enum value `invite.mail_resent` to the `query` request parameter `action`
+- `GET /audit-events`: added the new enum value `scanning_settings.updated` to the `query` request parameter `action`
+- `GET /audit-events/export`: added the new enum value `attachment.blocked` to the `query` request parameter `action`
+- `GET /audit-events/export`: added the new enum value `attachment.released_unscanned` to the `query` request parameter `action`
+- `GET /audit-events/export`: added the new enum value `invite.mail_resent` to the `query` request parameter `action`
+- `GET /audit-events/export`: added the new enum value `scanning_settings.updated` to the `query` request parameter `action`
+- `POST /channels/{channelId}/attachments`: added the optional property `scan` to the response with the `201` status
+- `POST /channels/{channelId}/attachments`: added the optional property `threat` to the response with the `201` status
+- `GET /channels/{channelId}/files`: added the optional property `items/items/attachment/scan` to the response with the `200` status
+- `GET /channels/{channelId}/files`: added the optional property `items/items/attachment/threat` to the response with the `200` status
+- `GET /channels/{channelId}/messages`: added the optional property `items/items/attachments/items/scan` to the response with the `200` status
+- `GET /channels/{channelId}/messages`: added the optional property `items/items/attachments/items/threat` to the response with the `200` status
+- `POST /channels/{channelId}/messages`: added the optional property `attachments/items/scan` to the response with the `201` status
+- `POST /channels/{channelId}/messages`: added the optional property `attachments/items/threat` to the response with the `201` status
+- `GET /channels/{channelId}/pins`: added the optional property `items/items/message/attachments/items/scan` to the response with the `200` status
+- `GET /channels/{channelId}/pins`: added the optional property `items/items/message/attachments/items/threat` to the response with the `200` status
+- `GET /channels/{channelId}/webhooks`: added the required property `items/items/bearerTokenSet` to the response with the `200` status
+- `POST /channels/{channelId}/webhooks`: added the new optional request property `bearerToken`
+- `POST /channels/{channelId}/webhooks`: added the required property `webhook/bearerTokenSet` to the response with the `201` status
+- `GET /invites`: endpoint added
+- `POST /invites`: added the optional property `items/items/invite/mailState` to the response with the `200` status
+- `POST /invites/{inviteId}/mail`: endpoint added
+- `POST /message-proposals/{messageProposalId}/send`: added the optional property `attachments/items/scan` to the response with the `201` status
+- `POST /message-proposals/{messageProposalId}/send`: added the optional property `attachments/items/threat` to the response with the `201` status
+- `GET /messages`: added the optional property `items/items/attachments/items/scan` to the response with the `200` status
+- `GET /messages`: added the optional property `items/items/attachments/items/threat` to the response with the `200` status
+- `GET /messages/{messageId}`: added the optional property `attachments/items/scan` to the response with the `200` status
+- `GET /messages/{messageId}`: added the optional property `attachments/items/threat` to the response with the `200` status
+- `PATCH /messages/{messageId}`: added the optional property `attachments/items/scan` to the response with the `200` status
+- `PATCH /messages/{messageId}`: added the optional property `attachments/items/threat` to the response with the `200` status
+- `POST /messages/{messageId}/answers`: added the optional property `attachments/items/scan` to the response with the `201` status
+- `POST /messages/{messageId}/answers`: added the optional property `attachments/items/threat` to the response with the `201` status
+- `PATCH /messages/{messageId}/interaction`: added the optional property `attachments/items/scan` to the response with the `200` status
+- `PATCH /messages/{messageId}/interaction`: added the optional property `attachments/items/threat` to the response with the `200` status
+- `POST /messages/{messageId}/interaction/answers`: added the optional property `attachments/items/scan` to the response with the `200` status
+- `POST /messages/{messageId}/interaction/answers`: added the optional property `attachments/items/threat` to the response with the `200` status
+- `POST /messages/{messageId}/quotes`: added the optional property `attachments/items/scan` to the response with the `201` status
+- `POST /messages/{messageId}/quotes`: added the optional property `attachments/items/threat` to the response with the `201` status
+- `GET /messages/{messageId}/replies`: added the optional property `items/items/attachments/items/scan` to the response with the `200` status
+- `GET /messages/{messageId}/replies`: added the optional property `items/items/attachments/items/threat` to the response with the `200` status
+- `GET /saved-messages`: added the optional property `items/items/message/attachments/items/scan` to the response with the `200` status
+- `GET /saved-messages`: added the optional property `items/items/message/attachments/items/threat` to the response with the `200` status
+- `GET /scanning-settings`: endpoint added
+- `PATCH /scanning-settings`: endpoint added
+- `GET /search/messages`: added the optional property `items/items/message/attachments/items/scan` to the response with the `200` status
+- `GET /search/messages`: added the optional property `items/items/message/attachments/items/threat` to the response with the `200` status
+- `GET /search/workspace`: added the optional property `items/items/message/attachments/items/scan` to the response with the `200` status
+- `GET /search/workspace`: added the optional property `items/items/message/attachments/items/threat` to the response with the `200` status
+- `GET /service-accounts/{userId}/webhook`: added the required property `bearerTokenSet` to the response with the `200` status
+- `PUT /service-accounts/{userId}/webhook`: added the new optional request property `bearerToken`
+- `PUT /service-accounts/{userId}/webhook`: added the required property `allOf[#/components/schemas/AccountWebhook]/bearerTokenSet` to the response with the `201` status
+- `PUT /service-accounts/{userId}/webhook`: added the required property `bearerTokenSet` to the response with the `200` status
+- `POST /service-accounts/{userId}/webhook/secret`: added the required property `allOf[#/components/schemas/AccountWebhook]/bearerTokenSet` to the response with the `200` status
+- `GET /slash-commands`: added the required property `items/items/bearerTokenSet` to the response with the `200` status
+- `POST /slash-commands`: added the new optional request property `bearerToken`
+- `POST /slash-commands`: added the required property `command/bearerTokenSet` to the response with the `201` status
+- `PATCH /slash-commands/{commandId}`: added the new optional request property `bearerToken`
+- `PATCH /slash-commands/{commandId}`: added the required property `bearerTokenSet` to the response with the `200` status
+- `POST /slash-commands/{commandId}/secret`: added the required property `command/bearerTokenSet` to the response with the `200` status
+- `GET /threads`: added the optional property `items/items/root/attachments/items/scan` to the response with the `200` status
+- `GET /threads`: added the optional property `items/items/root/attachments/items/threat` to the response with the `200` status
+- `PATCH /webhooks/{webhookId}`: added the new optional request property `bearerToken`
+- `PATCH /webhooks/{webhookId}`: added the required property `bearerTokenSet` to the response with the `200` status
+- `POST /webhooks/{webhookId}/resume`: added the required property `bearerTokenSet` to the response with the `200` status
+- `POST /webhooks/{webhookId}/secret`: added the required property `webhook/bearerTokenSet` to the response with the `200` status
+- `GET /workspace/app-icons/{icon}`: endpoint added
+- `GET /workspace/app-manifest`: endpoint added
+- `POST webhook:accountReached`: added the new optional `header` request parameter `Authorization`
+- `POST webhook:messagePosted`: added the new optional `header` request parameter `Authorization`
+- `POST webhook:slashCommand`: added the new optional `header` request parameter `Authorization`
+- `POST /endpoints/integrations/hooks/{webhookId}`: added the optional property `attachments/items/scan` to the response with the `201` status
+- `POST /endpoints/integrations/hooks/{webhookId}`: added the optional property `attachments/items/threat` to the response with the `201` status
 
 ## [0.4.2] - 2026-12-15
 
