@@ -139,6 +139,7 @@ func withKeyedLimiters(b *kitapp.Builder) *kitapp.Builder {
 		With(kitratelimit.Keyed(cores.LogoutAddressLimiter, cores.LogoutAddressRate, cores.LogoutWindow, kitratelimit.WithRedis())).
 		With(kitratelimit.Keyed(cores.LogoutLimiter, cores.LogoutRate, cores.LogoutWindow, kitratelimit.WithRedis())).
 		With(kitratelimit.Keyed(cores.ACSAddressLimiter, cores.ACSAddressRate, cores.LogoutWindow, kitratelimit.WithRedis())).
+		With(kitratelimit.Keyed(cores.LogoutKeyWarningLimiter, cores.LogoutKeyWarningRate, cores.LogoutWindow, kitratelimit.WithRedis())).
 		With(kitratelimit.Keyed(cores.StartPrefixLimiter, cores.StartPrefixRate, time.Minute, kitratelimit.WithRedis())).
 		With(kitratelimit.Keyed(cores.StartBackstopLimiter, cores.StartBackstopRate, time.Minute, kitratelimit.WithRedis())).
 		With(kitratelimit.Keyed(cores.OAuthRegistrationPrefixLimiter, cores.OAuthRegistrationPrefixRate, time.Minute, kitratelimit.WithRedis())).
@@ -274,6 +275,7 @@ func signOnLimits(infra kitapp.Infrastructure) cores.SignOnLimits {
 		LogoutsPerAddress:  kitratelimit.KeyedLimiter(infra, cores.LogoutAddressLimiter),
 		LogoutsPerProvider: kitratelimit.KeyedLimiter(infra, cores.LogoutLimiter),
 		ACSPerAddress:      kitratelimit.KeyedLimiter(infra, cores.ACSAddressLimiter),
+		LogoutKeyWarnings:  kitratelimit.KeyedLimiter(infra, cores.LogoutKeyWarningLimiter),
 	}
 }
 
