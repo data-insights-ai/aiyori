@@ -59,8 +59,12 @@ var Triggers = []Kind{
 	}, Results: map[string]ValueType{"message": ValueMessage, "author": ValuePerson, "place": ValuePlace, "text": ValueText}},
 	{Name: "member", Fields: []Field{placeField},
 		Results: map[string]ValueType{"member": ValuePerson, "place": ValuePlace}},
+	// A command fires only in the workflow's own channel: its trigger.place is
+	// that channel, never where else a person typed it, so a run starts only
+	// where the owner's rights were checked when the version was written, and
+	// a key limited to channels that may start it reaches every place.
 	{Name: "command", Fields: []Field{
-		{Name: "command", Type: FieldCommand, Doc: "a slash command that starts it, without the slash"},
+		{Name: "command", Type: FieldCommand, Doc: "a slash command that starts it in the workflow's channel, without the slash"},
 		{Name: "label", Type: FieldText, Max: 80, Doc: "the label of the web app's button"},
 	}, Results: map[string]ValueType{"person": ValuePerson, "place": ValuePlace, "text": ValueText}},
 }

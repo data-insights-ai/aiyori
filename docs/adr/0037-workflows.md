@@ -66,7 +66,7 @@ read the same catalog.
 | `quiet` | a place was quiet for `quietMinutes` after at least `minMessages` new messages of people, and at the latest `maxWaitMinutes` after the first of them: a channel that is never quiet still fires then. The workflow's owner sets the three (defaults 10 minutes, 5 messages, 2 hours; ADR 0038's upkeep) | `message.posted` and the round |
 | `member` | a person joins a place, once per person | `member.added` |
 | `form` | an answer to a standing form or a press of a button the workflow posted | `interaction.answered` |
-| `command` | a person starts it: a slash command the workflow registers, the web app's button or `startWorkflowRun`, with a form for its inputs | `Provides.SlashCommands`, the API |
+| `command` | a person starts it in the workflow's own channel: a slash command the workflow registers there, the web app's button or `startWorkflowRun`, with a form for its inputs. Its place is always that channel, so a run starts only where the owner's rights were checked, and a key limited to channels starts only a workflow whose every place is one of them | `Provides.SlashCommands`, the API |
 | `webhook` | an incoming webhook of kind `workflow` | `integrations` emits `webhook.received`; it keeps the body |
 | `poll` | a poll in a place closed | `poll.closed` (ADR 0038) |
 | `record` | an entry of the record was written, changed, confirmed or done, or is overdue by N minutes; or a document of the place got an update | `memory` emits `channel-entries.changed`, `documents` emits `document.changed` (ADR 0038); the round |
