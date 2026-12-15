@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -28,5 +29,29 @@ func TestAPipeInARecipeFailsWithAnyOfItsCommands(t *testing.T) {
 	}
 	if run("pipefail-probe") == nil {
 		t.Error("false | true passed: a failing command in a pipe goes unnoticed (Makefile: export SHELLOPTS := pipefail)")
+	}
+}
+
+// The local image builds leave out buildx's provenance attestation: its
+// build times made every rebuild of the same content another image ID,
+// and the release gate keys the integration tests' pass on the postgres
+// image's ID, which dev-up then rebuilt under it (dev/release.sh).
+func TestTheLocalImageBuildsAreReproducible(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "..", "Makefile"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	builds := 0
+	for line := range strings.Lines(string(raw)) {
+		if !strings.Contains(line, "buildx build") {
+			continue
+		}
+		builds++
+		if !strings.Contains(line, "--provenance=false") {
+			t.Errorf("a build with buildx's provenance attestation, whose ID changes on every build: %s", strings.TrimSpace(line))
+		}
+	}
+	if builds == 0 {
+		t.Error("no buildx build in the Makefile: the check reads nothing")
 	}
 }

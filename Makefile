@@ -374,15 +374,23 @@ build: ## Build the binary for linux/$(ARCH)
 	CGO_ENABLED=0 GOOS=linux GOARCH=$(ARCH) go build -trimpath \
 		-ldflags "-s -w -X main.version=$(VERSION)" -o build/linux-$(ARCH)/aiyori ./cmd/aiyori
 
+# image_build: a build into the local store without the provenance
+# attestation buildx adds by default. It carries the build's own times,
+# so every rebuild got another image ID for the same content, and the
+# release gate keys the integration tests' pass on the postgres image's
+# ID (dev/release.sh). Releases get their provenance from the release
+# workflow (ADR 0028), not from this build.
+image_build = docker buildx build --load --provenance=false --platform linux/$(ARCH)
+
 .PHONY: image
 image: build web-build docs-build third-party-licenses postgres-image ## Build the aiyori, web and postgres images (ARCH=amd64 VERSION=vX.Y.Z for a host)
-	docker buildx build --load --platform linux/$(ARCH) --build-arg VERSION=$(VERSION) \
+	$(image_build) --build-arg VERSION=$(VERSION) \
 		$(call image_tags,aiyori) -f deploy/Dockerfile .
-	docker buildx build --load --platform linux/$(ARCH) $(call image_tags,aiyori-web) -f deploy/web/Dockerfile .
+	$(image_build) $(call image_tags,aiyori-web) -f deploy/web/Dockerfile .
 
 .PHONY: postgres-image
 postgres-image: ## Build the aiyori-postgres image alone, which the integration tests run on
-	docker buildx build --load --platform linux/$(ARCH) $(call image_tags,aiyori-postgres) deploy/postgres
+	$(image_build) $(call image_tags,aiyori-postgres) deploy/postgres
 
 # image_tags: :dev, which the local stack and the test services run, only
 # for this machine's architecture; an image for another one (a host's)
