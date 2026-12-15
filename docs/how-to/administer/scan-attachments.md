@@ -62,7 +62,7 @@ Both skip larger files and answer clean for them, so raise their limits
 to at least the **Largest file checked** (here the default 100 MB):
 
 ```text
-# c-icap.conf (the module that serves the address you entered)
+# c-icap.conf: keep only the line of the module you load
 srv_clamav.MaxObjectSize 100M
 virus_scan.MaxObjectSize 100M
 
@@ -70,6 +70,7 @@ virus_scan.MaxObjectSize 100M
 StreamMaxLength 100M
 MaxScanSize 100M
 MaxFileSize 100M
+AlertExceedsMax yes
 ```
 
 ## Example: a commercial gateway
@@ -92,7 +93,11 @@ module by default above 5 MB (`MaxObjectSize`), clamd above 25 MB
 scanner's limits to at least the **Largest file checked**. If the
 scanner cannot go that high, set the **Largest file checked** to the
 scanner's limit instead: larger files are then not checked and marked
-as such, or refused, as **Larger files** says.
+as such, or refused, as **Larger files** says. With `AlertExceedsMax yes`
+clamd reports a file above its own limits as found
+(`Heuristics.Limits.Exceeded`), so a file it skips is blocked instead of
+passed if its limits ever fall below Aiyori's; c-icap's `MaxObjectSize`
+has no such switch.
 
 The scanner reads each file whole. Scans run two at a time per api
 replica and each may take up to `SCANNING_TIMEOUT`; a larger
