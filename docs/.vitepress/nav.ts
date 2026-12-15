@@ -90,7 +90,6 @@ const adrs: [string, string][] = [
   ['0036-encrypted-backups-carry-their-secrets', '0036 Encrypted backups carry their secrets'],
   ['0037-workflows', '0037 Workflows across channels'],
   ['0038-channel-document-and-polls', '0038 Documents, the channel document and polls'],
-  ['0037-assistant-templates', '0037 Assistant templates'],
   ['0039-assistant-templates', '0039 Assistant templates'],
 ];
 
