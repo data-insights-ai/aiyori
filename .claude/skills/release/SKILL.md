@@ -43,7 +43,8 @@ agent never starts one on its own.
    Fix a failure on `main` first. A failure from outside the commit (a
    port another process holds, which the gate names with its PID) needs
    only the same command again: on the same commit, Go and Node (for
-   integration also the same `aiyori-postgres:dev` image) it reuses the
+   integration also the same `aiyori-postgres` image, which the gate
+   builds from the commit before anything else) it reuses the
    passes of the unit, fuzz, integration and e2e suites
    (`build/release/passes`) and says which; a HEAD or working tree that
    changes during the run keeps no pass and gates nothing; check-generated, lint (the

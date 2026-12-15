@@ -18,12 +18,15 @@ import (
 // whose Makefile stands in for each step of the gate: it writes the
 // target's name to the file CALLS, fails when FAILS holds a file of that
 // name, and writes the coverage profile COVER names; with move-<target>
-// in FAILS it commits, with dirty-<target> it leaves an untracked file;
-// it waits for the writer of the FIFO hold-<target> to close it before
-// it starts and writes to the FIFO signal-<target> when it ends, and
-// writes the name of a target that ended to CALLS.done.
+// in FAILS it commits, with dirty-<target> it leaves an untracked file,
+// with image-<target> it makes that file FAILS/image, the ID docker then
+// reports for aiyori-postgres:dev; it waits for the writer of the FIFO
+// hold-<target> to close it before it starts and writes to the FIFO
+// signal-<target> when it ends, and writes the name of a target that
+// ended to CALLS.done.
 // Go, Node, Docker and lsof are shims too (GO_VERSION, IMAGE_ID of
-// aiyori-postgres:dev or none, HELD a port that PID 4242 listens on);
+// aiyori-postgres:dev or none while FAILS/image does not exist, HELD a
+// port that PID 4242 listens on);
 // e2e's ports are 1 to 3, where nothing listens.
 type releaseGate struct {
 	*releaseRepo
@@ -32,17 +35,18 @@ type releaseGate struct {
 }
 
 // alwaysRun are the gate's steps that run on every rerun of a commit.
-var alwaysRun = []string{"changelog", "check-generated", "dev-up", "lint"}
+var alwaysRun = []string{"changelog", "check-generated", "dev-up", "lint", "postgres-image"}
 
 func newReleaseGate(t *testing.T) *releaseGate {
 	t.Helper()
 	r := newReleaseRepo(t)
 	bin, dir := t.TempDir(), t.TempDir()
 	for name, script := range map[string]string{
-		"go":     "#!/bin/sh\ncase \"$1\" in env) echo \"${GO_VERSION:-go1.0}\" ;; tool) echo 'total: (statements) 50.0%' ;; esac\n",
-		"node":   "#!/bin/sh\necho v1.0.0\n",
-		"docker": "#!/bin/sh\ncase \"$IMAGE_ID\" in none) exit 1 ;; \"\") echo sha256:1 ;; *) echo \"$IMAGE_ID\" ;; esac\n",
-		"lsof":   "#!/bin/sh\ncase \"$* \" in *\"TCP:$HELD \"*) [ -n \"$HELD\" ] && echo 4242 ;; *) exit 1 ;; esac\n",
+		"go":   "#!/bin/sh\ncase \"$1\" in env) echo \"${GO_VERSION:-go1.0}\" ;; tool) echo 'total: (statements) 50.0%' ;; esac\n",
+		"node": "#!/bin/sh\necho v1.0.0\n",
+		"docker": "#!/bin/sh\nif [ -e \"$FAILS/image\" ]; then cat \"$FAILS/image\"; exit; fi\n" +
+			"case \"$IMAGE_ID\" in none) exit 1 ;; \"\") echo sha256:1 ;; *) echo \"$IMAGE_ID\" ;; esac\n",
+		"lsof": "#!/bin/sh\ncase \"$* \" in *\"TCP:$HELD \"*) [ -n \"$HELD\" ] && echo 4242 ;; *) exit 1 ;; esac\n",
 	} {
 		if err := os.WriteFile(filepath.Join(bin, name), []byte(script), 0o700); err != nil {
 			t.Fatal(err)
@@ -55,11 +59,12 @@ func newReleaseGate(t *testing.T) *releaseGate {
 	}
 	r.write(r.work, ".gitignore", "build/\ndeploy/compose/.state/\n")
 	r.write(r.work, "Makefile", "api-breaking:\n\t@true\n"+
-		"check-generated lint test fuzz test-integration test-e2e test-services-down dev-up changelog:\n"+
+		"check-generated lint test fuzz test-integration test-e2e test-services-down postgres-image dev-up changelog:\n"+
 		"\t@if [ -e \"$$FAILS/hold-$@\" ]; then cat \"$$FAILS/hold-$@\" >/dev/null; fi\n"+
 		"\t@echo $@ >>\"$$CALLS\"\n\t@test ! -e \"$$FAILS/$@\"\n\t@if [ -n \"$(COVER)\" ]; then echo 'mode: set' >\"$(COVER)\"; fi\n"+
 		"\t@if [ -e \"$$FAILS/move-$@\" ]; then git commit -q --allow-empty -s -m 'fix: meanwhile'; fi\n"+
 		"\t@if [ -e \"$$FAILS/dirty-$@\" ]; then touch stray; fi\n"+
+		"\t@if [ -e \"$$FAILS/image-$@\" ]; then cp \"$$FAILS/image-$@\" \"$$FAILS/image\"; fi\n"+
 		"\t@if [ -e \"$$FAILS/signal-$@\" ]; then echo >\"$$FAILS/signal-$@\"; fi\n\t@echo $@ >>\"$$CALLS.done\"\n")
 	r.write(r.work, "deploy/upgrade.env", "FROM=v1.0.0\nSTOP=\n")
 	r.write(r.work, "deploy/compose/compose", "#!/bin/sh\n")
@@ -291,6 +296,34 @@ func TestTheGateRerunsIntegrationOnAnotherImage(t *testing.T) {
 	calls, out, err = g.notes("IMAGE_ID=none")
 	if err == nil || !slices.Contains(calls, "test-integration") || !strings.Contains(out, "no aiyori-postgres:dev image") {
 		t.Errorf("no image: %v, ran %v:\n%s", err, calls, out)
+	}
+}
+
+// The integration tests run on the aiyori-postgres image this commit
+// builds, not on what aiyori-postgres:dev held before the gate (here the
+// last release's, which the seed stack started from): dev-up builds this
+// commit's again for the seed, and a pass keyed on the other image would
+// be gone by the end of every run.
+func TestTheGateRunsIntegrationOnTheImageOfItsCommit(t *testing.T) {
+	g := newReleaseGate(t)
+	g.write(g.fails, "image", "sha256:last-release\n")
+	g.write(g.fails, "image-postgres-image", "sha256:this-commit\n")
+	g.write(g.fails, "image-dev-up", "sha256:this-commit\n")
+	calls, out, err := g.notes()
+	if err != nil || !slices.Equal(calls, allSteps) {
+		t.Fatalf("first run: %v, ran %v:\n%s", err, calls, out)
+	}
+	passes := g.passes()
+	if !strings.Contains(passes, ":sha256:this-commit\n") || strings.Contains(passes, "last-release") {
+		t.Errorf("integration's pass is not keyed on this commit's image:\n%s", passes)
+	}
+	if err := os.Remove(filepath.Join(g.work, "build/release/gated-v1.1.0")); err != nil {
+		t.Fatal(err)
+	}
+	g.write(g.fails, "image", "sha256:last-release\n")
+	calls, out, err = g.notes()
+	if err != nil || !slices.Equal(calls, alwaysRun) {
+		t.Errorf("rerun: %v, ran %v, want %v:\n%s", err, calls, alwaysRun, out)
 	}
 }
 
