@@ -109,6 +109,9 @@ func principal(t *testing.T, s *identity.Service, token string) context.Context 
 
 func mustFragment(t *testing.T, link string) string {
 	t.Helper()
+	if link == "" {
+		t.Fatal("no link was mailed")
+	}
 	u, err := url.Parse(link)
 	if err != nil {
 		t.Fatal(err)
