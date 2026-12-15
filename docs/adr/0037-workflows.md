@@ -62,7 +62,7 @@ read the same catalog.
 | Kind | Fires on | From |
 |---|---|---|
 | `schedule` | weekdays and times of day in an IANA time zone, a day of the month, or every N minutes. After downtime the missed times fire once, not each | the module's round, by the database's clock |
-| `message` | a person's message in a place: words, RE2 pattern, sender, with a file (the match of an event rule, ADR 0031) | `message.posted` |
+| `message` | a person's message in a place: words, RE2 pattern, sender, with a file (as an event rule matches) | `message.posted` |
 | `quiet` | a place was quiet for `quietMinutes` after at least `minMessages` new messages of people, and at the latest `maxWaitMinutes` after the first of them: a channel that is never quiet still fires then. The workflow's owner sets the three (defaults 10 minutes, 5 messages, 2 hours; ADR 0038's upkeep) | `message.posted` and the round |
 | `member` | a person joins a place, once per person | `member.added` |
 | `form` | an answer to a standing form or a press of a button the workflow posted | `interaction.answered` |
@@ -142,8 +142,8 @@ below. The default policy narrows nothing.
 
 ### A label as a place
 
-A workspace workflow may name "every channel with label X" as its
-place, so one definition serves every customer channel or every
+A workspace workflow's place is always a label: "every channel with
+label X", so every run belongs to one channel and one definition serves every customer channel or every
 project channel.
 
 - **Labels are chat's.** Admins manage the set of labels; a channel's
@@ -237,7 +237,7 @@ undoes them, from the item itself.
   a standing yes for its endpoint the same way. Both are given in a
   browser session: enabled with an API key, a version with such a step
   asks its owner on each run until they confirmed it once in the
-  browser. Decided for
+  browser; for a workspace workflow, the admin who enabled the version. Decided for
   this reason: what spends money or acts permanently without asking
   needs one real sign-in, and a leaked key must not grant itself a
   standing pass that outlives its revocation (ADR 0009, ADR 0031). Nothing else in a workflow needs
@@ -438,7 +438,7 @@ Workflows**, the admins' overview.
 
 | Release | Holds |
 |---|---|
-| 0.5.0 | the engine: module, definition, versions, run history, policy and limits, autonomy; channel and workspace workflows in every place their owner reaches, channel labels and a label as a place; triggers `schedule`, `message`, `member`, `command`; steps `assistant`, `post`, `ask`, `poll`, `wait`, `condition`, `entry`, `document`, `remind`; the list editor. With polls, documents and the standup, triage and onboarding templates |
+| 0.5.0 | the engine: module, definition, versions, run history, policy and limits, autonomy; channel workflows in every place their owner reaches, workspace workflows through a label (channel labels); triggers `schedule`, `message`, `member`, `command`; steps `assistant`, `post`, `ask`, `poll`, `wait`, `condition`, `entry`, `document`, `remind`; the list editor. With polls, documents and the standup, triage and onboarding templates |
 | 0.6.0 | triggers `quiet`, `webhook`, `form`, `poll`, `record`; steps `call`, `connector`, `repeat`, `parallel`, `start`; a person's workflows; upkeep; the incident template and the weekly digest (a `person` workflow: `schedule`, then `assistant` reading the chosen channels as the owner) |
 | 0.7.0 | event rules and recurring tasks become workflows; `propose_workflow` |
 
