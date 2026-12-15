@@ -54,6 +54,29 @@ stopping a channel.
   memory, reactions, link previews, version history. Notifications say
   "New message". Compliance export and legal holds get ciphertext.
 
+### Polls and documents
+
+Members' devices do what the server does elsewhere (ADR 0038).
+
+- **Polls with open ballots** (0.5.0): question and options are sealed
+  in the poll's message; in clear the server gets the poll's id, its
+  modes and `closesAt`. A ballot is a sealed message that names the poll
+  in clear; the server takes one per member (a later one replaces it
+  where votes are changeable) and none after `closesAt`. Devices tally;
+  the server learns who voted and when, never what.
+- **Documents** (0.6.0): every Yjs update is a sealed application
+  message, stored with the document's id and a position in the current
+  epoch; the server applies nothing. After an epoch change the first
+  device of a member that holds a document seals its whole state anew,
+  one snapshot per document and epoch, from which a new member reads,
+  as messages read "from when you joined". Other devices send what a
+  snapshot lacks. Live blocks that need the server's reading are not
+  available.
+- **Anonymous polls** come only after an outside review of their
+  design: ballots carry blind signatures (RFC 9474) instead of the
+  sender's leaf, so neither the server nor a member links a ballot to a
+  person. Until then an encrypted channel has no anonymous poll.
+
 ### Groups on the server
 
 The server keeps per channel the epoch, its GroupInfo, the commits in

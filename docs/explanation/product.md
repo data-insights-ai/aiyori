@@ -116,7 +116,7 @@ from datAInsights GmbH ([ADR 0025](../adr/0025-licensing.md)).
 
 ## Postponed and not planned
 
-- Calls, huddles and polls are postponed to a later major version, as plugins.
+- Calls and huddles are postponed to a later major version, as plugins.
 - Federation with other chat systems is not planned.
 - Apps in the App Store or on Google Play are not planned. Aiyori
   installs from the browser. On iPhone and iPad it must be added to the
