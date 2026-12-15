@@ -37,7 +37,9 @@ Trust rules and observe mode are never parts: a trust rule needs a
 browser session (ADR 0031), and observe mode spends the channel side's
 money on every message. Both stay a step a person takes by hand. AI
 keys, connector sign-ins and policies are no part kinds either: they
-create access (ADR 0009), and applying has to work with an API key.
+create access (ADR 0009), and applying has to work with an API key. A
+guest invitation creates access too: it is part of applying only in an
+admin's browser session (below).
 
 ### Definition
 
@@ -98,8 +100,10 @@ broken one fails `make test`.
 - **Save a setup as a template.** `draftAssistantTemplate` takes an
   assistant and the workflows, skills and documents the caller names
   and may read, and returns a definition without storing it: each
-  channel, person and time becomes a parameter with the current value
-  as its example, and no id of the workspace stays in it. The caller
+  channel, person and time becomes a parameter. A time keeps its
+  current value as its example; a channel, person or address gets a
+  neutral placeholder marked as an example, never the current value,
+  so no id, name or address of the workspace stays in it. The caller
   edits it and creates the template.
 - **Export and import.** `getAssistantTemplate` returns the definition;
   the web app saves it as a file. Importing is `createAssistantTemplate`
@@ -121,26 +125,33 @@ asks for.
   as their place, as they name a `channel` parameter: a channel per
   customer or project with a guest, its assistant and its workflows in
   one step. The applier needs the right to create a channel of that
-  kind and to add each member; a guest is invited by address through
-  the existing guest invitation, limited to that channel, by whoever
-  may invite guests (ADR 0019). The preview lists the channel, its
+  kind and to add each member. Guests are invited by address through
+  the existing guest invitation, limited to that channel (ADR 0019),
+  only when an admin applies in a browser session, and last, after
+  every other part succeeded, since a sent invitation cannot be taken
+  back. Applied by anyone else or with an API key, the channel is
+  created without them, and the preview and the answer list the
+  addresses for an admin to invite. The preview lists the channel, its
   members and each invitation.
 - An admin creates an assistant of the organization; everyone creates
   their own; an existing assistant is used by whoever may add it to the
   place. With an existing assistant the template leaves its
   instructions alone: what the use needs is in the workflow's
   `assistant` step.
-- A `channel` workflow needs a manager of each place, a `person`
-  workflow the workflow policy's permission (ADR 0037).
+- A `channel` workflow needs an owner or admin of the channel it
+  belongs to, a `person` workflow the workflow policy's permission
+  (ADR 0037).
 - A skill is approved by applying when `approveSkill` would let the
   applier approve it by hand: one with scripts by an admin, any other
-  by whoever manages it. Otherwise it is created and waits, as a skill
-  uploaded by hand does.
+  by whoever manages it, with the digest of the files the preview
+  showed, as `approveSkill` takes it. Otherwise it is created and
+  waits, as a skill uploaded by hand does.
 - A document part writes directly, as the applier, where the applier
   may edit: a new document, or a section of the channel's document that
   is empty. A section that holds text is left and the preview says so.
-- A workflow is created enabled. One that ADR 0037 lets only a browser
-  session enable is created disabled when applied with an API key.
+- A workflow is created enabled. Applied with an API key, a version
+  with a `call` or writing `connector` step asks its owner on each run
+  until they confirmed it once in a browser session (ADR 0037).
 
 What applying does is visible where the parts are, attributed to the
 applier in the audit log, and undone by removing the applied template.
@@ -149,9 +160,11 @@ No step waits for an approval of its own.
 `previewAssistantTemplate` takes the same input as applying, writes
 nothing and returns each part as it would be created: the rendered
 texts, who pays each assistant step (from `validateWorkflow`), whether
-a key of the chosen provider is in place, and for a part the applier
-may not create the operation's refusal. Applying is refused while a
-part is refused. A part that fails after others were created undoes
+a key of the chosen provider is in place, each skill's files and
+whether applying approves it, and for a part the applier may not
+create the operation's refusal. Applying names the template version
+and each skill's digest the preview showed, and is refused (409) when
+the template changed since; it is refused while a part is refused. A part that fails after others were created undoes
 those in reverse, and the answer names it.
 
 Billing is unchanged: `billing.ResolvePayer` decides for each run
@@ -190,7 +203,8 @@ state and, where text changes, the text now and the text after:
 
 Nothing updates by itself, on a release or on a change of a written
 template. The update runs as the caller, with the rights applying
-needs. An updated workflow is a new version of it (ADR 0037).
+needs, and names the template version and skill digests its preview
+showed (409 otherwise). An updated workflow is a new version of it (ADR 0037).
 
 **Removing** deletes the workflows and skills the template created that
 still exist, takes the assistant out of the channels it was added to
@@ -204,12 +218,15 @@ leaves what was applied from it in place.
 
 An applied template of a person is their personal data (export field
 `appliedTemplates`, erased with the account); one without an owner
-keeps its row and loses the applier's id.
+keeps its row and loses the applier's id. Erasing an account also takes
+its id out of every applied row's parameter values (ADR 0016).
 
 ### Operations, audit, realtime
 
-Tag `template`, scopes `template:read` and `template:write`; each part
-needs its own operation's scope as well. `listAssistantTemplates`,
+Tag `template`, scopes `template:read` and `template:write`, and
+`template:admin-read` and `template:admin-write` for the policy
+operations and an admin's changes to others' templates (ADR 0009); each
+part needs its own operation's scope as well. `listAssistantTemplates`,
 `getAssistantTemplate`, `validateAssistantTemplate`,
 `draftAssistantTemplate`, `createAssistantTemplate`,
 `updateAssistantTemplate`, `deleteAssistantTemplate`,
@@ -227,15 +244,15 @@ identifiers only: `assistant_template.created`, `.changed`, `.deleted`,
 
 `assistant-template.changed` goes to everyone signed in for a shipped
 or `workspace` template and to the author for a `person` one;
-`applied-template.changed` to the owner, or the admins. Clients
+`applied-assistant-template.changed` to the owner, or the admins. Clients
 refetch.
 
 ### Module
 
 A module `templates`: its schema, contract fragment and kill switch
 have its name. It imports the
-roots of `assistant`, `workflows` and `memory` and chat's membership;
-none of them imports it (ADR 0018, ADR 0037).
+roots of `assistant` (assistants and skills), `workflows` and
+`documents`, and chat's channels and membership; none of them imports it (ADR 0018, ADR 0037).
 
 ### Web app
 
@@ -251,8 +268,8 @@ German and Spanish, at phone width, WCAG 2.2 AA.
 
 | Release | Templates | Needs |
 |---|---|---|
-| 0.5.0 | Daily standup, Support triage, Onboarding buddy; the `channel` part; written templates, save as template, export and import | workflows phase 1 (ADR 0037) |
-| 0.6.0 | Incident companion, Weekly digest | workflows phase 2: `repeat`, `form`, a person's workflows |
+| 0.5.0 | Daily standup, Support triage, Onboarding buddy; the `channel` part; written templates, save as template, export and import | 0.5.0 of ADR 0037 |
+| 0.6.0 | Incident companion, Weekly digest | 0.6.0 of ADR 0037: `repeat`, a person's workflows |
 
 | Template | Workflow | Other parts |
 |---|---|---|
@@ -272,8 +289,10 @@ German and Spanish, at phone width, WCAG 2.2 AA.
   for instructions they paste.
 - An edit to an applied part is kept across template versions, at the
   price of a row and a hash per part.
-- Applying with an API key may leave a workflow disabled or a skill
-  waiting, where doing the same by hand would.
+- Applying with an API key may leave a workflow asking on each run, a
+  skill waiting or guests uninvited, where doing the same by hand
+  would: what creates access or sends data out needs a browser
+  session.
 
 ## Alternatives
 
@@ -296,5 +315,5 @@ German and Spanish, at phone width, WCAG 2.2 AA.
 - **Signed template files or a public catalog**: a trust and hosting
   question of its own; a file is checked as any definition.
 - **A part of the assistant module**: an import cycle with workflows.
-- **Applying in one transaction**: the parts live in four modules and
+- **Applying in one transaction**: the parts live in three modules, chat and
   identity; undoing in reverse is what their operations allow.
