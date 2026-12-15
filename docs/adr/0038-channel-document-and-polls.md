@@ -169,6 +169,10 @@ Four principles hold for this ADR and for ADR 0037 and ADR 0039:
   document whose last change is older than the period goes as a whole,
   with its message and thread. The channel document is the exception
   below (ADR 0016).
+- **Deleting.** While a document lives, deleting its message is
+  refused (409). `deleteDocument` removes the document with its message
+  and thread, under the holds lock (ADR 0023). The channel document
+  cannot be deleted, only replaced with `setChannelDocument`.
 - **Legal holds and eDiscovery** follow ADR 0023: a held document is
   kept with every version and update, each removal takes the holds lock
   shared and asks in its transaction, and the new slot `module.Held`
@@ -256,10 +260,9 @@ edits) at 0.9 s to apply and 223 KB encoded, the same size as yjs.
   Recently (live `recent`). Its message is an ordinary card message,
   so people comment in its thread; a system message could not be
   replied to (ADR 0024). The message is posted with the document, in
-  the name of the owner who first opens it, or of the channel's
-  creator when someone who is no owner opens it first. Owners change the layout like any document and may
-  set another document of the channel in its place
-  (`setChannelDocument`).
+  the name of the person who first opens it, whose action created it.
+  Owners change the layout like any document and may set another
+  document of the channel in its place (`setChannelDocument`).
 - **New members see it first**: a member with no read position in the
   channel opens it on the document. The server keeps no state for it.
 - **Does its content expire?** A channel with a retention period of,
@@ -491,7 +494,10 @@ default autonomy are chat's workspace settings.
 ### API, compatibility and rollback
 
 Every function is an operation, usable with an API key and through MCP
-`call_api`; the MCP task tools `create_document`, `edit_document` and
+`call_api`, among them `getDocument`, `editDocument`,
+`sendDocumentUpdates`, `listDocumentUpdates`, `listDocumentVersions`,
+`restoreDocumentVersion`, `setChannelDocument`, `setDocumentPolicy` and
+`deleteDocument`; the MCP task tools `create_document`, `edit_document` and
 `create_poll` are the assistants' tools declared once. Tag `documents`
 with the scopes `documents:read` and `documents:write`, within a key's
 channels.

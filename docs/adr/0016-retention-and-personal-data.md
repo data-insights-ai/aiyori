@@ -21,8 +21,11 @@ module, so one owner asks the others.
   message. The channel document is the exception: its current content,
   message and comments stay while the channel exists, and only its
   history follows the period; a document that stops being the channel
-  document follows the period again from then. Other data has its own
-  period in the workspace's policy or the configuration; a draft goes once it was not
+  document follows the period again from then. While a document lives,
+  deleting its message is refused; `deleteDocument` removes the
+  document with its message and thread, and the channel document is
+  only replaced, never deleted. Other data has its own period in the
+  workspace's policy or the configuration; a draft goes once it was not
   saved for 90 days (`DRAFT_MAX_AGE`). A connected MCP tool's (ADR 0035)
   grant keeps one refresh-token record until it ends, to catch the reuse
   of any of its refresh tokens; the previous token and its sealed answer
