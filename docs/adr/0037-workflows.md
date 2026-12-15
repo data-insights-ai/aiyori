@@ -188,6 +188,12 @@ project channel.
   its owner. A workspace workflow acts within what admins may do and
   does not pause with a person; a person's workflow is erased with the
   account.
+- **Who writes a version or enables a workflow owns it.** A version is
+  checked against its writer's rights, and the workflow acts with them
+  from then on; renaming or disabling leaves the owner. A manager who is
+  not the owner can stop a workflow but never make it act with rights
+  that are not their own. For a workspace workflow the admin who wrote
+  or enabled the version is the one whose confirmations count.
 
 ### Autonomy
 
