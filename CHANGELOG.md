@@ -11,6 +11,8 @@ first release they are the whole section.
 
 ## [Unreleased]
 
+## [0.4.4] - 2026-12-15
+
 ### Upgrade
 
 - `deploy.sh release` installs the daily backup and the monthly audit
@@ -44,8 +46,14 @@ first release they are the whole section.
 
 ### Fixed
 
-- A Compose host backs up daily without a hand-made crontab line, and a
-  daily backup no longer runs into a deploy: both wait for each other.
+- A Compose host had no daily backup unless the operator added a
+  crontab line by hand; now `deploy.sh` schedules it and the monthly
+  audit check. A daily backup and a deploy no longer run into each
+  other: both wait for the other's lock.
+- Release bundles are packed and unpacked without group write, so a
+  root schedule runs only files root alone can change.
+- A release no longer rolls back when `deploy/` holds a directory the
+  operator cannot read; `deploy.sh` names it instead.
 
 ## [0.4.3] - 2026-12-15
 
