@@ -9,8 +9,8 @@ or what happened last week, and a new member reads back for an hour.
 Longer shared texts (a postmortem, a report, a spec) are today a file
 someone uploads or a message nobody else can edit. Teams also decide by
 asking everyone, which is a message and a count of reactions: no single
-choice, no deadline, no result. Polls were postponed as a plugin
-(`BACKLOG.md`); there is no plugin runtime (ADR 0018).
+choice, no deadline, no result. Polls were postponed as a plugin;
+there is no plugin runtime (ADR 0018).
 
 Four principles hold for this ADR and for ADR 0037 and ADR 0039:
 
@@ -41,7 +41,7 @@ Four principles hold for this ADR and for ADR 0037 and ADR 0039:
 | by | who made a change: a person, or an assistant or workflow, named with its run. Every change of an entry or a document carries it |
 | autonomy | a channel's setting for automation: `act` (default) or `propose` |
 | proposal | a change by automation in a channel set to `propose`: shown, not yet in effect, until a person accepts or rejects it |
-| confirmation | a person's mark on an entry that it is right. It is optional and gates nothing, except in a channel set to `propose`, where accepting a proposal confirms it |
+| confirmation | a person's mark on an entry that it is right (`state: confirmed`). Only a person gives it. An entry by automation in a channel set to `act` is in effect without it; in a channel set to `propose`, accepting a proposal confirms it |
 | approval | a named person's yes or no that lets a run or a workflow go on, for an effect that cannot be undone or leaves Aiyori (ADR 0037) |
 | tool confirmation | the asker's yes to one tool call (ADR 0031) |
 
@@ -51,8 +51,9 @@ Four principles hold for this ADR and for ADR 0037 and ADR 0039:
   which `memory`, `documents`, `assistant` and `workflows` read. With
   `act`, an entry or an edit by an assistant or a workflow is in effect
   at once. With `propose`, it is a proposal. The channel's owners
-  choose; admins set the workspace's default and may hold every channel
-  to `propose`.
+  choose; admins set the workspace's default in chat's workspace
+  settings (`updateWorkspaceSettings`) and may hold every channel to
+  `propose` there.
   A workflow has the same setting of its own, and `propose` on either
   wins (ADR 0037).
 - **What makes acting safe is the same everywhere**: the change is
@@ -61,12 +62,25 @@ Four principles hold for this ADR and for ADR 0037 and ADR 0039:
   history, the channel's event), the previous state is kept, and one
   action undoes it (`restoreDocumentVersion`, reverting or deleting the
   entry). Whoever may post in the channel edits or undoes it.
-- **The record changes accordingly.** An entry by automation is a real
-  entry with its `by`; `state` stays `proposed` only in a `propose`
-  channel. `confirmedBy` becomes the optional mark above. An assistant
-  reads entries with their `by` and whether a person confirmed them, as
-  material. `propose_entries` keeps its name in the API and creates
-  entries or proposals by the channel's setting.
+- **The record keeps its states.** `state` keeps its meaning: an entry
+  is `proposed` until a person confirms it, and only a person makes it
+  `confirmed`. A new field `inEffect` says whether an entry counts: a
+  confirmed entry does, and so does one by automation in an `act`
+  channel, with its `by`, while it is still `proposed`. An assistant
+  reads the entries in effect with their `by` and whether a person
+  confirmed them, as material. `propose_entries` keeps its name and
+  creates entries in effect or proposals by the channel's setting.
+- **Writing tools inside the conversation.** `propose_entries`,
+  `create_document` and `edit_document` change only the conversation's
+  record and documents, marked, shown and undone as above. Under ADR
+  0031 they are reversible writes inside the conversation: they ask
+  nobody, follow the channel's autonomy instead of trust rules, and run
+  in unattended runs (a task, upkeep, a workflow's assistant step).
+- **Foreign input does not act unseen.** In an `act` channel, an edit by
+  a run that read foreign text (ADR 0031's taint) and adds a URL or a
+  mention not found in what it read becomes a proposal. Text written by
+  automation keeps a visible mark ("by assistant Ann's helper") in the
+  rendered document until a person edits it.
 - **Posting, notifying and reminding** inside Aiyori count as
   reversible and visible. Nothing in this ADR needs an approval; ADR
   0037 names the steps that do.
@@ -92,7 +106,8 @@ Four principles hold for this ADR and for ADR 0037 and ADR 0039:
   notifies as one in a message.
 - **Live blocks are references, never copies.** `entries` (a channel's
   entries by kind and state), `poll` (a poll's question and results),
-  `query` (a saved search) and, from 0.6.0, `recent`. The reader's
+  `query` (a `searchWorkspace` call whose parameters the block stores)
+  and, from 0.6.0, `recent`. The reader's
   client resolves a live block through the operation it names, with the
   reader's own rights; `getDocument` with `format=markdown` writes each
   as a link with that operation's name, for agents. So a document shows
@@ -122,16 +137,23 @@ Four principles hold for this ADR and for ADR 0037 and ADR 0039:
   `restoreDocumentVersion` writes the old content as a new update, so a
   restore is itself in the history. Undoing one change of an assistant
   or a workflow puts the blocks it touched back to the version before
-  it.
+  it. When someone else changed one of those blocks since, the undo is
+  refused and names the blocks; the person then restores a version or
+  edits by hand.
 - **Comments** are replies in the thread of the document's message,
   each anchored to a place in the document by a Yjs relative position,
   which stays the same place while people edit around it. Mentions,
-  notifications, search, retention and holds of comments are chat's,
-  unchanged.
-- **Proposals in a document.** In a `propose` channel, an update by
-  automation is stored and not applied; the editor shows it as a
-  suggestion, and a person who may post accepts it (it is applied and
-  merges with what changed meanwhile) or rejects it (it is deleted).
+  notifications, search and holds of comments are chat's; their
+  retention is the document's (below).
+- **Proposals in a document.** A proposal is stored as the
+  `editDocument` request (blocks and Markdown), not as a Yjs update:
+  the updates of one Yjs client follow each other, so a deleted update
+  would block every later one. The editor shows the proposal as a
+  suggestion. A person who may post accepts it, and only then the
+  server writes the update against the current state, with the
+  automation's `by` and the person who accepted; or rejects it, and the
+  request is deleted. A proposal whose blocks are gone is refused on
+  accepting and says which.
 - **Search.** Chat's search defines a narrow port for texts a
   conversation keeps outside messages; `documents` fills it with text
   blocks and titles, `memory` with entries. The search filters by the
@@ -139,17 +161,16 @@ Four principles hold for this ADR and for ADR 0037 and ADR 0039:
 - **Retention.** A document's stored updates and versions follow the
   conversation's period from when each was written: older ones are
   merged into one state, which holds the current content and none of
-  the text deleted since (Yjs frees deleted content). A document whose
-  last change is older than the period goes as a whole, as its
-  message does. The channel document is the exception below.
-- **Legal holds and eDiscovery.** A hold that names the conversation
-  keeps its documents with every version and update; each removal
-  takes the holds lock shared and asks in its transaction (ADR 0023).
-  A new slot, `module.Held`, lets the holds module ask every module for
-  what it keeps of a held conversation: `documents.jsonl` (versions as
-  Markdown, updates with their `by` and time) and `record.jsonl` beside
-  the messages, under the signed manifest. This closes the gap ADR 0023
-  names for the record.
+  the text deleted since (Yjs frees deleted content). The document's
+  message and its comment thread are kept while the document lives. A
+  document whose last change is older than the period goes as a whole,
+  with its message and thread. The channel document is the exception
+  below (ADR 0016).
+- **Legal holds and eDiscovery** follow ADR 0023: a held document is
+  kept with every version and update, each removal takes the holds lock
+  shared and asks in its transaction, and the new slot `module.Held`
+  lets the holds module ask `documents` and `memory` for what they keep
+  of a held conversation (`documents.jsonl`, `record.jsonl`).
 - **Personal data.** A person's export lists the documents they
   created and the updates they sent (`documentChanges`); erasure drops
   the name and keeps the text, as for messages of a channel.
@@ -205,23 +226,33 @@ edits) at 0.9 s to apply and 223 KB encoded, the same size as yjs.
   step of the documents phase: both pure-Go ports run our own
   cross-test, in which the web app's real `yjs` and `@tiptap/y-tiptap`
   and the Go side exchange updates of our schema and compare bytes and
-  content, plus our own fuzz targets on decode and apply. If both hold,
-  Deln0r/ygo is taken for its single dependency and its Tiptap
-  fixtures; if only reearth/ygo holds, that one; if neither, yrs on
-  wazero.
-- **Applying is bounded.** An update is limited in size before it is
-  parsed, parsed with a deadline and under `recover`, and a document in
-  size and blocks after it; an update that fails is refused and the
-  stored document untouched. The dependency is pinned, updated by a
-  reviewed diff, and the cross-test and fuzz corpus run in `make test`.
+  content, plus our own fuzz targets on decode and apply. A port holds
+  when it passes both and meets the bounds below inside the engine. If
+  both hold, Deln0r/ygo is taken for its single dependency and its
+  Tiptap fixtures; if only reearth/ygo holds, that one; if neither, yrs
+  on wazero with its memory capped.
+- **Applying is bounded inside the engine.** A Go deadline does not stop
+  a decoder that never checks it, and `recover` catches neither a stack
+  overflow nor running out of memory. So the spike accepts a port only
+  with caps on recursion depth, items per update and the pending queue,
+  and with cancellation checked inside apply. An update is also limited
+  in size before it is parsed, and a document in size and blocks after
+  it; an update that fails is refused and the stored document
+  untouched. The dependency is pinned, updated by a reviewed diff, and
+  the cross-test and fuzz corpus run in `make test`.
+- **A Yjs client id belongs to one sender.** The server records which
+  sender first used a client id in a document and refuses another
+  sender's update under it, so nobody writes inside the CRDT under
+  someone else's id.
 
 ### The channel document
 
 - **Every channel has one**, created on first use with a default
   layout: Purpose (text), Decisions, Open questions and Action items
   (live `entries` blocks), Links and files (text) and, from 0.6.0,
-  Recently (live `recent`). Owners change the layout like any document
-  and may set another document of the channel in its place
+  Recently (live `recent`). Its message is a system message (ADR 0024)
+  created with it. Owners change the layout like any document and may
+  set another document of the channel in its place
   (`setChannelDocument`).
 - **New members see it first**: a member with no read position in the
   channel opens it on the document. The server keeps no state for it.
@@ -236,7 +267,10 @@ edits) at 0.9 s to apply and 223 KB encoded, the same size as yjs.
   description, like its name and topic, which retention does not
   touch, and a page that empties itself helps no new member. A person
   who writes into it what must expire removes it there, and the removed
-  text then expires with the history.
+  text then expires with the history. Its message and comment thread
+  stay with it. `setChannelDocument` moves this exception to the new
+  channel document; the replaced one follows the period again, counted
+  from then.
 
 ### Upkeep (0.6.0)
 
@@ -285,20 +319,29 @@ edits) at 0.9 s to apply and 223 KB encoded, the same size as yjs.
   the poll, so a client that knows forms but not polls still works.
   `Message.interaction.poll` adds the options with their counts, the
   number of voters and the caller's own choice. Results are live
-  (`interaction.answered`, clients refetch); an anonymous poll shows
-  counts from three ballots on and at closing, so the first votes name
-  nobody.
-- **A changed vote** replaces the earlier one. On a message a legal
-  hold covers, each replaced vote leaves the chat for the hold with
-  its time, as a reaction taken back does (ADR 0023): the hold has the
-  whole sequence, the chat the current vote.
-- **Anonymous.** The poll stores that a person voted, and the choice
-  apart from it. For a `final` vote nothing links the two. For a
-  `changeable` one the choice is filed under a key derived from the
-  person and a secret of the poll, which is deleted when the poll
-  closes; until then someone with the database could link them, and
-  the poll says so. The sender, admins, the API, a person's export and
-  a hold's export never see who chose what.
+  (clients refetch on the event); an anonymous poll shows counts from
+  three ballots on and at closing, so the first votes name nobody.
+- **A changed vote** is `answerInteraction` with `replace: true`,
+  accepted only on a poll whose votes are `changeable`; without it a
+  second answer is 409, as for every form. It replaces the earlier
+  vote. On a message a legal hold covers, each replaced vote leaves the
+  chat for the hold with its time, as a reaction taken back does (ADR
+  0023): the hold has the whole sequence, the chat the current vote.
+- **An open poll's vote** is an answer like any form's:
+  `interaction.answered` to the conversation, the answer to the sender
+  (an assistant's thread, a webhook), audited.
+- **An anonymous poll's vote** goes to no sender, assistant or webhook
+  and emits no `interaction.answered`, only `poll.counted` with the
+  message's id. Its audit entry records that the person voted, never
+  the choice. The poll stores that a person voted, and the choice
+  apart from it. A `final` choice is stored only as an increment of a
+  per-option counter, so no row holds it. A `changeable` choice is
+  filed under a key derived from the person and a secret of the poll
+  until the poll closes; closing adds the choices to the counters and
+  deletes them, their keys and the secret. Until then someone with the
+  database, or a backup of it, could link them, and the poll says so.
+  The sender, admins, the API, a person's export and a hold's export
+  never see who chose what.
 - **Closing.** The sender or a channel owner closes a poll; the api's
   poll round closes it at `closesAt`. At `remindAt` the round notifies,
   once, those who may vote and have not, by each person's notification
@@ -356,27 +399,10 @@ members' devices, with the server storing and bounding ciphertext.
   as ciphertext. Search over them is the device's local index.
 - Live blocks: `poll` works, tallied on the device. `entries`, `query`
   and `recent` need the server's reading and show that they are not
-  available here, unless an assistant was admitted.
-
-**An admitted assistant.**
-
-- A channel's owners may admit an assistant into an encrypted channel
-  as an MLS member, without a vote of the members: an owner's device
-  adds the assistant's device by a commit, as it adds a person's. The assistant's device key lives in the work
-  role, which runs it with ts-mls in its sandbox worker, the library
-  the browsers use; the server's own code still parses no MLS.
-- **It is explicit and visible.** Admitting shows what changes: from
-  this epoch on, the work role of this server and the assistant's model
-  provider read what is written here; earlier epochs stay closed to
-  it. Every member is told, the channel carries a mark while the
-  assistant is a member, a system message names who admitted and who
-  removed it, and removing it is a commit like removing a person.
-  Admins may forbid admitting.
-- With it, mentions and upkeep work as elsewhere, and the assistant
-  writes sealed updates and messages as a member. The record and
-  search stay off: they are the api's, which has no key.
-- This changes ADR 0006's promise for the channels that admit one. Its
-  threat model gets that case when this phase is built.
+  available here.
+- An assistant in an encrypted channel, and so upkeep there, is not
+  decided here; that comes after the outside review and rewrites ADR
+  0006 then.
 
 **Polls, sealed.**
 
@@ -416,8 +442,8 @@ members' devices, with the server storing and bounding ciphertext.
   WebCrypto. Both are named from their documentation and neither has a
   published audit we know of, like ts-mls; their state, maintenance
   and audits are checked again when that phase starts.
-- **Review first.** The anonymous sealed poll and the admitted
-  assistant ship only after an outside review of both designs.
+- **Review first.** The anonymous sealed poll ships only after an
+  outside review of its design.
 
 **Phases.**
 
@@ -425,16 +451,16 @@ members' devices, with the server storing and bounding ciphertext.
 |---|---|
 | 0.5.0 | sealed polls with open ballots, changeable or final |
 | 0.6.0 | sealed documents with snapshots per epoch |
-| after the review | anonymous sealed polls; an admitted assistant and upkeep through it |
+| after the review | anonymous sealed polls |
 
 Until its phase a feature shows in an encrypted channel when it comes,
 not that it is missing for good.
 
 ### Limits
 
-Each is a default an admin changes (`setDocumentPolicy`, chat's
-workspace settings), up to a ceiling from the operator's
-configuration.
+Each is a default an admin changes, up to a ceiling from the operator's
+configuration: a poll's in chat's workspace settings, a document's
+with `setDocumentPolicy`.
 
 | Limit | Default | Ceiling |
 |---|---|---|
@@ -443,8 +469,9 @@ configuration.
 | blocks per document, size of a document's state | 2,000, 2 MiB | `DOCUMENTS_MAX_BLOCKS`, `DOCUMENTS_MAX_STATE_BYTES` |
 | size of one update, updates per person and minute | 256 KiB, 600 | `DOCUMENTS_MAX_UPDATE_BYTES`, `DOCUMENTS_MAX_UPDATES_PER_MINUTE` |
 
-The policy also narrows who creates documents and polls (default:
-whoever may post) and the default autonomy.
+`setDocumentPolicy` also narrows who creates documents (default:
+whoever may post). Who creates polls (the same default) and the
+default autonomy are chat's workspace settings.
 
 ### API, compatibility and rollback
 
@@ -454,11 +481,16 @@ Every function is an operation, usable with an API key and through MCP
 with the scopes `documents:read` and `documents:write`, within a key's
 channels.
 
-All of it is additive (ADR 0033). Migrations expand only: a new schema
-`documents`, new columns and tables in `chat` and `memory`. Rolled back
-to 0.4, the api ignores them: a poll shows as a form whose votes are
-kept and counted again by 0.5; documents are not served and lose
-nothing; an entry by automation shows as confirmed.
+All of it is additive (ADR 0033): new operations, fields, events and
+a request flag; `state` of entries and the 409 of a second answer keep
+their meaning. Migrations expand only: a new schema `documents`, new
+columns and tables in `chat` and `memory`. Rolled back to 0.4, the api
+ignores them: a poll shows as a form whose votes are kept and counted
+again by 0.5; documents are not served and lose nothing; an entry by
+automation shows as a proposal. An anonymous poll is then an ordinary
+form: 0.4 stores each vote as an answer with its voter, which its
+readers and its sender see, so anonymous polls are closed before a
+rollback.
 
 ## Phases
 
@@ -471,14 +503,15 @@ nothing; an entry by automation shows as confirmed.
    retention, `module.Held`.
 3. **0.6.0**: upkeep on the workflow engine with `recent`; sealed
    documents.
-4. **After the review**: anonymous sealed polls; an admitted assistant.
+4. **After the review**: anonymous sealed polls.
 
 ## Consequences
 
 - `BACKLOG.md` and the product page lose polls from what is postponed.
-- The record's confirmation is no gate any more. What an assistant
-  wrote counts until someone undoes it, so the `by` mark, the history
-  and the undo carry the trust the gate carried.
+- In an `act` channel, confirmation no longer decides whether an entry
+  counts; `inEffect` does. What an assistant wrote counts until someone
+  undoes it, so the `by` mark, the history and the undo carry the trust
+  the gate carried.
 - `module.Held`, the search port and the channel's autonomy are new
   parts of the core, which ADR 0037 and ADR 0039 use too.
 - The api gets a Yjs implementation as a dependency that parses what
@@ -487,10 +520,8 @@ nothing; an entry by automation shows as confirmed.
   yrs as a third implementation of the same format are what bound that.
 - The web app gets `yjs`, `@tiptap/y-tiptap` and Tiptap's collaboration
   extensions, all MIT.
-- Undoing one change is as fine as a block, not as a keystroke.
-- An encrypted channel that admits an assistant is readable by the
-  work role from then on. That is the members' choice, shown in the
-  channel.
+- Undoing one change is as fine as a block, not as a keystroke, and
+  refused where someone changed the block since.
 - Anonymous sealed polls wait for a review we must commission.
 
 ## Alternatives
@@ -522,8 +553,6 @@ nothing; an entry by automation shows as confirmed.
 - **Handing old epochs' keys to a new member** for a document's
   history: ADR 0006 rules it out; a snapshot sealed anew is new
   content by a member.
-- **An MLS library in the api for the admitted assistant**: ADR 0006
-  keeps MLS out of the server's own code.
 - **Anonymous sealed polls by trusting the devices** to hide names: the
   server and every member could still read who sent which ballot.
 

@@ -3,9 +3,9 @@
 Decisions deliberately postponed, with the reason. Open work is in
 `tasks/`. Remove an entry when it is decided.
 
-- **Calls, huddles and polls** come as plugins in v2 or v3, outside the core
+- **Calls and huddles** come as plugins in v2 or v3, outside the core
   product: calls through an SFU such as LiveKit or Jitsi with its own TURN
-  service, polls as a small plugin. Import from Slack is not planned;
+  service. Import from Slack is not planned;
   import from Mattermost is built (the `imports` module).
 - **Federation with other chat systems** (Matrix, Slack Connect). Not
   planned: every bridge doubles the permission and retention model.

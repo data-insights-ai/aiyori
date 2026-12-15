@@ -97,6 +97,16 @@ Each failure asks the person; none refuses.
    0037). Runs nobody asked for (observe, event rules) get no writing
    tool.
 
+### Writes inside the conversation
+
+`propose_entries`, `create_document` and `edit_document` change only
+the conversation's own record and documents, marked with their `by`,
+shown in its history and undone in one action (ADR 0038). They are not
+writing tools in the sense above: they ask nobody, follow the channel's
+autonomy instead of these levels, and run in unattended runs where the
+trigger offers them. An edit by a run that read foreign text and adds
+a URL or mention not found in what it read becomes a proposal.
+
 ### Admin caps
 
 `getAssistantTrustPolicy` and `setAssistantTrustPolicy` hold the highest

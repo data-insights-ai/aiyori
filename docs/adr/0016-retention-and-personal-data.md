@@ -15,8 +15,14 @@ module, so one owner asks the others.
   by default; a channel may only shorten it. A thread goes with its
   first message, so no reply is left without its thread. What derives
   from a message (notifications, record entries, summaries) goes with
-  it or before it. Other data has its own period in the
-  workspace's policy or the configuration; a draft goes once it was not
+  it or before it. A document (ADR 0038) keeps its message and the
+  comment thread under it while it lives; its history follows the
+  period, and a document unchanged for longer goes whole with its
+  message. The channel document is the exception: its current content,
+  message and comments stay while the channel exists, and only its
+  history follows the period; a document that stops being the channel
+  document follows the period again from then. Other data has its own
+  period in the workspace's policy or the configuration; a draft goes once it was not
   saved for 90 days (`DRAFT_MAX_AGE`). A connected MCP tool's (ADR 0035)
   grant keeps one refresh-token record until it ends, to catch the reuse
   of any of its refresh tokens; the previous token and its sealed answer
