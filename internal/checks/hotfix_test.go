@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -33,10 +34,18 @@ func newReleaseRepo(t *testing.T) *releaseRepo {
 	if err := os.WriteFile(filepath.Join(bin, "gh"), []byte("#!/bin/sh\n[ \"$1 $2\" != \"run list\" ] || echo 1\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
+	// The tests run inside make (make test, and make test COVER=… in the
+	// release gate), which exports its command-line variables and passes
+	// them on in MAKEFLAGS: COVER made every target of the stand-in
+	// Makefile write the unit coverage profile the gate checks for.
+	env := slices.DeleteFunc(os.Environ(), func(kv string) bool {
+		name, _, _ := strings.Cut(kv, "=")
+		return slices.Contains([]string{"MAKEFLAGS", "MFLAGS", "MAKELEVEL", "MAKEOVERRIDES", "COVER"}, name)
+	})
 	dir := t.TempDir()
 	r := &releaseRepo{t: t, origin: filepath.Join(dir, "origin.git"), work: filepath.Join(dir, "work"),
 		hotfix: filepath.Join(dir, "hotfix"), script: script,
-		env: append(os.Environ(), "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"), "GIT_AUTHOR_NAME=Ada", "GIT_AUTHOR_EMAIL=ada@example.org",
+		env: append(env, "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"), "GIT_AUTHOR_NAME=Ada", "GIT_AUTHOR_EMAIL=ada@example.org",
 			"GIT_COMMITTER_NAME=Ada", "GIT_COMMITTER_EMAIL=ada@example.org", "GIT_CONFIG_GLOBAL=/dev/null", "RELEASE_TRAILERS=")}
 	r.run(dir, "git", "init", "-q", "--bare", "-b", "main", r.origin)
 	r.run(dir, "git", "clone", "-q", r.origin, r.work)
