@@ -289,3 +289,23 @@ func TestAReleaseThatChangesTheClusterPartNamesIt(t *testing.T) {
 		})
 	}
 }
+
+// A feature merged before it is complete holds every release back:
+// dev/release.sh refuses while dev/unfinished.txt names one, and goes on
+// once only its comments are left.
+func TestAReleaseWaitsForAnUnfinishedFeature(t *testing.T) {
+	for left, want := range map[string]string{
+		"# what is not complete\nworkflows: the engine\n": "names features that are not complete:\n  workflows: the engine",
+		"# what is not complete\n\n":                      "is not the commit release-notes gated",
+	} {
+		t.Run(want, func(t *testing.T) {
+			r := newReleaseRepo(t)
+			r.commit(r.work, "dev/unfinished.txt", left, "build: what is not complete")
+			r.run(r.work, "git", "push", "-q", "origin", "main")
+			out, err := r.try(r.work, "bash", r.script, "tag", "v1.0.1")
+			if err == nil || !strings.Contains(out, want) {
+				t.Errorf("want refused with %q, got %v:\n%s", want, err, out)
+			}
+		})
+	}
+}

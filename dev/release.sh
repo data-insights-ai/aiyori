@@ -15,6 +15,8 @@
 # minor before, a schema contraction that STOP does not name, or a change
 # of the cluster's part (deploy/kubernetes/sandbox/cluster) that CLUSTER
 # of deploy/kubernetes/upgrade.env does not name.
+# Both refuse while dev/unfinished.txt names a feature merged before it
+# is complete.
 # Both run on main, or for a hotfix on hotfix/vX.Y.Z, a branch from the
 # latest release's tag whose version is its next patch.
 # notes refuses anything but a clean branch equal to its origin, then runs
@@ -52,11 +54,21 @@ printf '%s\n' "$version" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || { echo "usage
 branch=main
 [ "$(git rev-parse --abbrev-ref HEAD)" != "hotfix/$version" ] || branch=hotfix/$version
 
+# unfinished: dev/unfinished.txt names no feature merged before it is
+# complete, so no release ships one in a half state.
+unfinished() {
+	local left
+	[ -f dev/unfinished.txt ] || return 0
+	left=$(grep -v -e "^#" -e "^[[:space:]]*$" dev/unfinished.txt || true)
+	[ -z "$left" ] || { echo "release: dev/unfinished.txt names features that are not complete:" >&2; printf "  %s\n" "$left" >&2; exit 1; }
+}
+
 # on_branch [tagged]: HEAD is the branch, equal to its origin, and the
 # version is free. With tagged (push), HEAD is the release commit on top
 # of its origin instead, and the version tags it.
 on_branch() {
 	git fetch --quiet origin "$branch" main --tags
+	unfinished
 	[ "$(git rev-parse --abbrev-ref HEAD)" = "$branch" ] || { echo "release: not on main (or on hotfix/$version for a hotfix)" >&2; exit 1; }
 	if [ -z "${1:-}" ]; then
 		[ "$(git rev-parse HEAD)" = "$(git rev-parse "origin/$branch")" ] || { echo "release: $branch differs from origin/$branch" >&2; exit 1; }

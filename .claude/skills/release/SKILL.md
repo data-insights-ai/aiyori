@@ -30,7 +30,9 @@ agent never starts one on its own.
    (docs/how-to/run-a-load-test.md), then back to `main`. On merged
    `main`:
    `make release-notes VERSION=vX.Y.Z`. It refuses anything but a clean
-   `main` equal to `origin/main` and a version that may not ship the API
+   `main` equal to `origin/main`, a feature `dev/unfinished.txt` still names
+   (merged before it is complete; the change that completes it deletes its
+   line), and a version that may not ship the API
    changes since the last tag, runs the gate: `make check-generated`
    (generated code committed), `make lint test`, every fuzz target
    (`make fuzz`), then the integration and e2e suites side by side (logs
