@@ -6,6 +6,7 @@ package scanningtest
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"sync"
 
@@ -30,11 +31,30 @@ func (s *Store) Config(context.Context) (scanning.Config, error) {
 	return *s.config, nil
 }
 
-// Save implements scanning.Store.
+// Save implements scanning.Store. It refuses what the table's checks
+// refuse, so a test cannot save what the database would not.
 func (s *Store) Save(_ context.Context, c scanning.Config) error {
+	if err := fits(c); err != nil {
+		return err
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.config, s.changes = &c, s.changes+1
+	return nil
+}
+
+// fits is the settings table's checks (migration 00001).
+func fits(c scanning.Config) error {
+	switch {
+	case c.Mode != scanning.ModeOff && c.Mode != scanning.ModeICAP,
+		len([]rune(c.URL)) > 500,
+		c.MaxSize < scanning.MinMaxSize || c.MaxSize > scanning.MaxMaxSize,
+		c.OverLimit != scanning.OverLimitStore && c.OverLimit != scanning.OverLimitRefuse,
+		c.Unreachable != scanning.UnreachableHold && c.Unreachable != scanning.UnreachableRelease,
+		c.ReleaseAfter < scanning.MinReleaseAfter || c.ReleaseAfter > scanning.MaxReleaseAfter,
+		c.BackfillPerMinute < scanning.MinBackfillPerMinute || c.BackfillPerMinute > scanning.MaxBackfillPerMinute:
+		return fmt.Errorf("scanningtest: the settings break a check of the table: %+v", c)
+	}
 	return nil
 }
 
