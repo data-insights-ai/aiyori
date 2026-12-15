@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 )
 
 // upgrade is a release v1.0.0 whose bundle holds a deploy/ named NEW with
@@ -39,29 +38,15 @@ type upgrade struct {
 	// backups is BACKUP_ROOT in .env; set, the backup goes where release
 	// puts it by default, BACKUP_ROOT/<date>-before-v1.0.0, not to BACKUP_DIR.
 	backups string
+	// images, set, are the images Docker holds (imageStore).
+	images string
 }
 
 func (u upgrade) run(t *testing.T) (root, backup, out string) {
 	t.Helper()
 	origin, sha := originRepo(t)
 	root, host := newHost(t, "OLD")
-	writeFile(t, filepath.Join(host, ".env"), u.dotenv())
-	if u.previousWaitsNot {
-		script := filepath.Join(host, "deploy.sh")
-		b, err := os.ReadFile(script)
-		if err != nil {
-			t.Fatal(err)
-		}
-		waits := "\ttrusted \"$smoke_url\" \"${smoke_get[@]}\"\n"
-		if !strings.Contains(string(b), waits) {
-			t.Fatalf("deploy.sh has no line %q to leave out", waits)
-		}
-		writeScript(t, script, strings.Replace(string(b), waits, "", 1))
-	}
-	if u.running != "" {
-		writeFile(t, filepath.Join(host, ".state", "release"), u.running+"\n")
-	}
-	writeFile(t, filepath.Join(host, ".state", "audit-head"), "head-before\n")
+	u.before(t, host)
 	src := t.TempDir()
 	hostTree(t, filepath.Join(src, "deploy", "compose"), "NEW")
 	writeFile(t, filepath.Join(src, "deploy", "upgrade.env"), u.upgradeEnv)
@@ -74,10 +59,12 @@ func (u upgrade) run(t *testing.T) (root, backup, out string) {
 	files := releaseFiles("v1.0.0", imagesEnv("new"), certificate("v1.0.0", sha["a"]))
 	files["deploy-v1.0.0.tar.gz"] = string(data)
 	backup = filepath.Join(root, "backup")
-	env := hostEnv(releaseShims(t, origin, map[string]map[string]string{"v1.0.0": files}))
-	if u.backups != "" {
-		backup = filepath.Join(u.backups, time.Now().Format(time.DateOnly)+"-before-v1.0.0")
-	} else {
+	bin := releaseShims(t, origin, map[string]map[string]string{"v1.0.0": files})
+	if u.images != "" {
+		imageStore(t, bin, u.images, "")
+	}
+	env := hostEnv(bin)
+	if u.backups == "" {
 		env = append(env, "BACKUP_DIR="+backup)
 	}
 	cmd := exec.CommandContext(t.Context(), filepath.Join(host, "deploy.sh"), "release", "v1.0.0")
@@ -86,7 +73,49 @@ func (u upgrade) run(t *testing.T) (root, backup, out string) {
 	if (err == nil) != u.wantOK {
 		t.Fatalf("release: %v, want success %v:\n%s", err, u.wantOK, b)
 	}
+	if u.backups != "" {
+		backup = takenBackup(u.backups)
+	}
 	return root, backup, string(b)
+}
+
+// before is the host as the release before left it: its .env, its
+// record of the release and the audit head, and a schedule.sh that knows
+// no prune, as those of 0.4.5 and before.
+func (u upgrade) before(t *testing.T, host string) {
+	t.Helper()
+	writeFile(t, filepath.Join(host, ".env"), u.dotenv())
+	if u.previousWaitsNot {
+		leaveOut(t, filepath.Join(host, "deploy.sh"), "\ttrusted \"$smoke_url\" \"${smoke_get[@]}\"\n")
+	}
+	leaveOut(t, filepath.Join(host, "schedule.sh"), "\"prune \"*) prune_releases \"${2:-}\" ;;\n")
+	if u.running != "" {
+		writeFile(t, filepath.Join(host, ".state", "release"), u.running+"\n")
+	}
+	writeFile(t, filepath.Join(host, ".state", "audit-head"), "head-before\n")
+}
+
+// leaveOut takes line out of the script, which must hold it.
+func leaveOut(t *testing.T, script, line string) {
+	t.Helper()
+	b, err := os.ReadFile(script)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(b), line) {
+		t.Fatalf("%s has no line %q to leave out", script, line)
+	}
+	writeScript(t, script, strings.Replace(string(b), line, "", 1))
+}
+
+// takenBackup is the one backup a release took into backups, by the
+// date deploy.sh gave it; empty unless there is exactly one.
+func takenBackup(backups string) string {
+	found, err := filepath.Glob(filepath.Join(backups, "*-before-v1.0.0"))
+	if err != nil || len(found) != 1 {
+		return ""
+	}
+	return found[0]
 }
 
 // dotenv is the host's .env before the release.

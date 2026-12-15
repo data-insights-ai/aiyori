@@ -418,21 +418,26 @@ so the way back never stops on it. It ends with `deploy.sh audit`:
 `audit-verify` against the head the last run kept in
 `.state/audit-head`, keeping the new one ("Audit log"), and records the
 release. Last it keeps one way back and no more
-(`deploy.sh prune <backup>`): of the backups before a release only the one it just took,
-the rollback point, and of the images of Aiyori's repositories (those
-`.env` and the backup's `images.env.previous` name) only the running
-ones and those that backup's rollback starts, which stay on the host
-because a rollback does not pull or verify them again. Removed is a
+(`deploy.sh prune <backup>`). Of the backups before a release only the
+one it just took stays, the rollback point: removed is every other
 directory directly in `BACKUP_ROOT` named exactly
-`<YYYY-MM-DD>-before-vX.Y.Z`, never a symlink or anything else there;
-the daily backups go by `BACKUP_KEEP_DAYS`. Images go by reference
-(`docker image rm` without `-f`), never by `docker image prune`; one a
-container uses stays, and an image that another repository also names
-keeps that name. A clean-up that fails is named on stderr and fails
-nothing; the next release tries again. A backup taken with `BACKUP_DIR`
-elsewhere is kept as the rollback point, and every such backup in
-`BACKUP_ROOT` goes. `make dev-up` runs the same start
-(`deploy.sh start`).
+`<YYYY-MM-DD>-before-vX.Y.Z`, never a symlink or anything else there
+(the daily backups go by `BACKUP_KEEP_DAYS`). With `BACKUP_COPY_TO`
+set, the daily run's `rsync --delete` then removes them from the copy
+off the host too. A backup taken with `BACKUP_DIR` elsewhere is kept
+as the rollback point, and every such backup in `BACKUP_ROOT` goes. Of
+the images of Aiyori's repositories (those of `.env` and the backup's
+`images.env.previous`) stay the running ones and every one a backup
+before a release left in `BACKUP_ROOT` names in its
+`images.env.previous`: a rollback starts those without pulling or
+verifying them again. Images go by reference (`docker image rm` without
+`-f`), never by `docker image prune`; one a container uses stays, and
+an image that another repository also names keeps that name. The
+repositories are matched across the whole Docker daemon, so it is one
+Aiyori per Docker daemon: a second on the same daemon would lose its
+images to the first one's release. A clean-up that fails is named on stderr and
+fails nothing; the next release tries again. `make dev-up` runs the
+same start (`deploy.sh start`).
 
 **Without the release workflow** (it failed, or Actions cannot run),
 nothing is signed and `deploy.sh release` refuses the version. A
@@ -487,9 +492,11 @@ host's differ (the host's kept in `.state/secrets.replaced-<time>`,
 the stack taken down and started on them), and what happened since the
 backup is lost. The rollback does not verify the images again: they were checked
 when they were deployed, and the release kept them on the host. A
-rollback that passed its smoke test then keeps that backup and the
-images it started, and removes the other backups before a release and
-the failed release's images, as a release does. A failed
+rollback that passed its smoke test removes no backup: which way back
+the release now running keeps, and whether the operator went back
+further on purpose, is not its to decide. Of the images it removes
+those no backup before a release in `BACKUP_ROOT` names and nothing
+runs, which after a failed release are that release's. A failed
 `deploy.sh release` runs it by itself; by hand:
 
 ```sh
@@ -738,7 +745,8 @@ the attachments volume as `attachments.tar.gz.age`, `.state/secrets/` as
 on the disk), the migration versions of the dump (`versions.txt`) and `SHA256SUMS` over these files
 as they lie on the disk, so a copy is checked without the key.
 `deploy.sh release` takes one before every deploy and keeps only the
-newest ("Deploy a release").
+newest ("Deploy a release"); with `BACKUP_COPY_TO` set, the next daily
+copy removes the older ones off the host too (`rsync --delete`).
 
 **The schedule.** `deploy.sh install` and `deploy.sh release` install the
 host's schedule (`deploy/compose/schedule.sh`); `deploy.sh schedule`

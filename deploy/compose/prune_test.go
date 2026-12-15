@@ -6,24 +6,27 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
 
 // releaseBackups fills dir with what a host's BACKUP_ROOT may hold
 // besides the backup a release takes now: older backups before a
-// release, which go, and what only looks like one or is no backup of
-// deploy.sh, which stays: a daily backup, a directory with more to its
-// name, a symlink by a backup's name and what it points at, and a file.
-func releaseBackups(t *testing.T, dir string) (gone, kept []string) {
+// release (the oldest naming the web image v0.9.1 for its rollback), and
+// what only looks like one or is no backup of deploy.sh: a daily backup,
+// a directory with more to its name, a symlink by a backup's name and
+// what it points at, and a file.
+func releaseBackups(t *testing.T, dir string) (older, others []string) {
 	t.Helper()
 	for _, name := range []string{"2026-01-01-before-v0.9.0", "2026-02-01-before-v0.9.2"} {
 		writeFile(t, filepath.Join(dir, name, "SHA256SUMS"), "")
-		gone = append(gone, filepath.Join(dir, name))
+		older = append(older, filepath.Join(dir, name))
 	}
+	writeFile(t, filepath.Join(older[0], "images.env.previous"), "AIYORI_WEB_IMAGE=ghcr.io/o/aiyori-web:v0.9.1\n")
 	for _, name := range []string{"2026-03-01", "2026-03-02-before-v0.9.2.copy", "2026-03-03-before-v0.9.3-rc"} {
 		writeFile(t, filepath.Join(dir, name, "SHA256SUMS"), "")
-		kept = append(kept, filepath.Join(dir, name))
+		others = append(others, filepath.Join(dir, name))
 	}
 	elsewhere := filepath.Join(t.TempDir(), "elsewhere")
 	writeFile(t, filepath.Join(elsewhere, "SHA256SUMS"), "")
@@ -33,32 +36,66 @@ func releaseBackups(t *testing.T, dir string) (gone, kept []string) {
 	}
 	file := filepath.Join(dir, "2026-05-01-before-v0.9.4")
 	writeFile(t, file, "notes")
-	return gone, append(kept, link, filepath.Join(elsewhere, "SHA256SUMS"), file)
+	return older, append(others, link, filepath.Join(elsewhere, "SHA256SUMS"), file)
 }
 
-// A release that passed, and a rollback after one that failed, keep one
-// way back: of the backups before a release only the one this release
-// took (the backup the rollback went to), and nothing else in
-// BACKUP_ROOT goes.
-func TestDeployKeepsOnlyTheBackupBeforeTheRunningRelease(t *testing.T) {
-	for name, u := range map[string]upgrade{
-		"after a release":  {running: "v0.9.3", upgradeEnv: "FROM=v0.9.0\nSTOP=\n", wantOK: true},
-		"after a rollback": {running: "v0.9.3", upgradeEnv: "FROM=v0.9.0\nSTOP=\n", smokeFails: true},
+// hostImages are the images of a host that ran v0.9.0, v0.9.1 (web only
+// here), the release before ("old") and v1.0.0 ("new"), and one of other
+// software.
+var hostImages = strings.Join([]string{
+	"sha256:new ghcr.io/o/aiyori <none> " + sha("1"),
+	"sha256:newweb ghcr.io/o/aiyori-web <none> " + sha("1"),
+	"sha256:newpg ghcr.io/o/aiyori-postgres <none> " + sha("1"),
+	"sha256:old ghcr.io/o/aiyori <none> " + sha("0"),
+	"sha256:oldweb ghcr.io/o/aiyori-web <none> " + sha("0"),
+	"sha256:oldpg ghcr.io/o/aiyori-postgres <none> " + sha("0"),
+	"sha256:web091 ghcr.io/o/aiyori-web v0.9.1 <none>",
+	"sha256:older ghcr.io/o/aiyori v0.9.0 " + sha("2"),
+	"sha256:theirs nginx latest " + sha("5"),
+}, "\n") + "\n"
+
+// A release that passed keeps one way back: of the backups before a
+// release only the one it took, and of the images only the running
+// ones and those that backup's rollback starts. A rollback after a
+// release that failed removes no backup, as the release before's
+// schedule.sh knows no prune and its own way back is not the
+// rollback's to choose: it removes only the failed release's images, and
+// keeps every image a backup left names. Nothing else in BACKUP_ROOT,
+// and no other software's image, goes.
+func TestDeployKeepsOneWayBack(t *testing.T) {
+	for name, c := range map[string]struct {
+		u          upgrade
+		olderStay  bool
+		wantRemove []string
+	}{
+		"after a release": {upgrade{running: "v0.9.3", upgradeEnv: "FROM=v0.9.0\nSTOP=\n", wantOK: true}, false,
+			[]string{"ghcr.io/o/aiyori-web:v0.9.1", "ghcr.io/o/aiyori:v0.9.0", "ghcr.io/o/aiyori@" + sha("2")}},
+		"after a rollback": {upgrade{running: "v0.9.3", upgradeEnv: "FROM=v0.9.0\nSTOP=\n", smokeFails: true}, true,
+			[]string{"ghcr.io/o/aiyori-postgres@" + sha("1"), "ghcr.io/o/aiyori-web@" + sha("1"), "ghcr.io/o/aiyori:v0.9.0",
+				"ghcr.io/o/aiyori@" + sha("1"), "ghcr.io/o/aiyori@" + sha("2")}},
 	} {
 		t.Run(name, func(t *testing.T) {
-			u.backups = physical(t, t.TempDir())
-			gone, kept := releaseBackups(t, u.backups)
-			_, backup, out := u.run(t)
-			if strings.Contains(out, "could be removed") || !strings.Contains(out, "schedule.sh: removed "+gone[0]) {
+			c.u.backups = physical(t, t.TempDir())
+			c.u.images = hostImages
+			rmLog := filepath.Join(t.TempDir(), "rm.log")
+			c.u.settings = []string{"RM_LOG=" + rmLog}
+			older, others := releaseBackups(t, c.u.backups)
+			_, backup, out := c.u.run(t)
+			if strings.Contains(out, "could be removed") {
 				t.Errorf("the clean-up failed:\n%s", out)
 			}
-			for _, path := range gone {
-				absent(t, path)
-			}
-			for _, path := range append(kept, filepath.Join(backup, "images.env.previous")) {
-				if _, err := os.Lstat(path); err != nil {
-					t.Errorf("%s went: %v\n%s", path, err, out)
+			if c.olderStay {
+				others = append(others, older...)
+			} else {
+				for _, path := range older {
+					absent(t, path)
 				}
+			}
+			stay(t, append(others, filepath.Join(backup, "images.env.previous")))
+			removed := strings.Fields(readFile(t, rmLog))
+			slices.Sort(removed)
+			if !slices.Equal(removed, c.wantRemove) {
+				t.Errorf("removed %v, want %v\n%s", removed, c.wantRemove, out)
 			}
 		})
 	}
@@ -67,29 +104,25 @@ func TestDeployKeepsOnlyTheBackupBeforeTheRunningRelease(t *testing.T) {
 // A clean-up that fails (here a BACKUP_ROOT the schedule refuses) is
 // named, and the release stands.
 func TestDeployReleaseStandsWhenTheCleanUpFails(t *testing.T) {
-	root, _, out := upgrade{running: "v0.9.3", upgradeEnv: "FROM=v0.9.0\nSTOP=\n", wantOK: true, backups: "/usr/aiyori",
-		settings: []string{"BACKUP_DIR=" + filepath.Join(t.TempDir(), "backup")}}.run(t)
+	root, _, out := upgrade{running: "v0.9.3", upgradeEnv: "FROM=v0.9.0\nSTOP=\n", wantOK: true,
+		settings: []string{"BACKUP_DIR=" + filepath.Join(t.TempDir(), "backup")}, backups: "/usr/aiyori"}.run(t)
 	if !strings.Contains(out, "v1.0.0 runs, but not everything old could be removed") {
 		t.Errorf("did not name the failed clean-up:\n%s", out)
 	}
 	assertFile(t, filepath.Join(root, "deploy", "compose", ".state", "release"), "v1.0.0\n")
 }
 
-// pruneHost is a host that runs the images "new" with a backup whose
-// rollback starts "old", and a docker whose images are the lines "<id>
-// <repository> <tag> <digest>" of the file images (one line a
-// reference) and whose containers are the lines "<container> <image id>"
-// of the file containers. `image rm` removes the reference from images
-// and logs it to rm.log.
-func pruneHost(t *testing.T, images, containers string) (host, backup, bin string) {
+// imageStore puts a docker into bin whose images are the lines "<id>
+// <repository> <tag> <digest>" of bin/images (one line a reference) and
+// whose containers are the lines "<container> <image id>" of
+// bin/containers; `image rm` takes the reference out of images and logs
+// it to RM_LOG (default bin/rm.log). Anything else goes to the docker
+// bin had (releaseShims').
+func imageStore(t *testing.T, bin, images, containers string) {
 	t.Helper()
-	_, host = newHost(t, "NOW")
-	backups := physical(t, t.TempDir())
-	writeFile(t, filepath.Join(host, ".env"), "PUBLIC_HOST=chat.example.org\nBACKUP_ROOT="+backups+"\n"+imagesEnv("new"))
-	backup = filepath.Join(backups, "2026-06-01-before-v1.0.0")
-	writeFile(t, filepath.Join(backup, "images.env.previous"), imagesEnv("old"))
-	writeFile(t, filepath.Join(backup, "deploy.previous.tar.gz"), "")
-	bin = releaseShims(t, "", nil)
+	if err := os.Rename(filepath.Join(bin, "docker"), filepath.Join(bin, "docker-host")); err != nil {
+		t.Fatal(err)
+	}
 	writeFile(t, filepath.Join(bin, "images"), images)
 	writeFile(t, filepath.Join(bin, "containers"), containers)
 	writeScript(t, filepath.Join(bin, "docker"), `d=$(dirname "$0")
@@ -103,12 +136,27 @@ case "$1 $2" in
 "container inspect") shift 3; for c; do awk -v c="$c" '$1 == c { print $2 }' "$d/containers"; done ;;
 "image ls") awk -v r="$last" '$2 == r' "$d/images" ;;
 "image rm")
-	echo "$last" >>"$d/rm.log"
+	echo "$last" >>"${RM_LOG:-$d/rm.log}"
 	awk -v r="$last" '{ if ($2":"$3 == r) $3 = "<none>"; if ($2"@"$4 == r) $4 = "<none>" } $3 != "<none>" || $4 != "<none>"' "$d/images" >"$d/images.new"
 	mv "$d/images.new" "$d/images" ;;
-*) exit 0 ;;
+*) exec "$d/docker-host" "$@" ;;
 esac
 `)
+}
+
+// pruneHost is a host that runs the images "new" with a backup whose
+// rollback starts "old", and Docker's images and containers as
+// imageStore takes them.
+func pruneHost(t *testing.T, images, containers string) (host, backup, bin string) {
+	t.Helper()
+	_, host = newHost(t, "NOW")
+	backups := physical(t, t.TempDir())
+	writeFile(t, filepath.Join(host, ".env"), "PUBLIC_HOST=chat.example.org\nBACKUP_ROOT="+backups+"\n"+imagesEnv("new"))
+	backup = filepath.Join(backups, "2026-06-01-before-v1.0.0")
+	writeFile(t, filepath.Join(backup, "images.env.previous"), imagesEnv("old"))
+	writeFile(t, filepath.Join(backup, "deploy.previous.tar.gz"), "")
+	bin = releaseShims(t, "", nil)
+	imageStore(t, bin, images, containers)
 	return host, backup, bin
 }
 
@@ -178,4 +226,14 @@ func TestDeployPruneRemovesNothingItCannotPlace(t *testing.T) {
 			t.Errorf("%s went: %v", older, err)
 		}
 	})
+}
+
+// stay checks that every path is still there, a symlink as itself.
+func stay(t *testing.T, paths []string) {
+	t.Helper()
+	for _, path := range paths {
+		if _, err := os.Lstat(path); err != nil {
+			t.Errorf("%s went: %v", path, err)
+		}
+	}
 }
