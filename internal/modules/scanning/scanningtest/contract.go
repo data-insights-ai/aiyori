@@ -25,7 +25,8 @@ func StoreContract(t *testing.T, open func(t *testing.T) scanning.Store) {
 		first.UpdatedBy, first.UpdatedAt = uuid.NewV7(), at
 		second := scanning.Config{Mode: scanning.ModeICAP, URL: "icaps://scanner.example.com/avscan", MaxSize: 50 << 20,
 			OverLimit: scanning.OverLimitRefuse, Unreachable: scanning.UnreachableRelease, ReleaseAfter: 2 * time.Hour,
-			UpdatedBy: uuid.NewV7(), UpdatedAt: at.Add(time.Minute)}
+			BackfillPerMinute: 120,
+			UpdatedBy:         uuid.NewV7(), UpdatedAt: at.Add(time.Minute)}
 		for _, c := range []scanning.Config{first, second} {
 			if err := s.Save(t.Context(), c); err != nil {
 				t.Fatal(err)
