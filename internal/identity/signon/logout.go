@@ -125,11 +125,14 @@ func (s *Service) LogoutByProvider(ctx context.Context, providerID uuid.UUID, to
 // ones too, carries the cause, so it is warned at most once per provider
 // per warnings window (WithLogger); a limiter that fails warns nothing. A
 // busy answer without a cause (the keys were fetched moments ago) is how
-// forged tokens are answered and is not logged. The cause is logged
+// forged tokens are answered and is not logged, nor is one whose request
+// ended while it waited for another call's fetch: the keys may be fine.
+// The cause is logged
 // redacted, with its safe messages; no token content is logged.
 func (s *Service) logKeysUnfetched(ctx context.Context, providerID uuid.UUID, err error) {
 	busy, ok := errors.AsType[*identity.LogoutKeysBusyError](err)
-	if !ok || busy.Cause == nil || s.logger == nil {
+	if !ok || busy.Cause == nil || s.logger == nil ||
+		errors.Is(busy.Cause, context.Canceled) || errors.Is(busy.Cause, context.DeadlineExceeded) {
 		return
 	}
 	if identity.Allow(ctx, s.keyWarnings, keyWarningKey+providerID.String()) != nil {
@@ -142,7 +145,8 @@ func (s *Service) logKeysUnfetched(ctx context.Context, providerID uuid.UUID, er
 
 // logoutReason names why a token was refused for the audit log, and is
 // empty for refusals not audited: before verification (the address limit,
-// keys fetched moments ago) a flood of them would fill the log.
+// keys that could not be fetched or were fetched moments ago) a flood of
+// them would fill the log.
 func logoutReason(err error) string {
 	switch {
 	case errors.Is(err, identity.ErrLogoutInvalid):

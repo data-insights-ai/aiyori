@@ -338,7 +338,8 @@ func TestALogoutWithAnUnfetchedKeyIsForTheProviderToRetry(t *testing.T) {
 // A logout answered 503 because the provider's keys could not be fetched
 // is warned of with why, once per provider and window however many come,
 // so an operator tells a broken key set URL from a key rotation; one
-// answered 503 moments after a fetch, as forged tokens are, is not. The
+// answered 503 moments after a fetch, as forged tokens are, is not, nor
+// one whose request ended while it waited for another fetch. The
 // cause is logged redacted, and no token content.
 func TestALogoutWhoseKeysCouldNotBeFetchedIsWarnedOfOnce(t *testing.T) {
 	var logged bytes.Buffer
@@ -347,7 +348,7 @@ func TestALogoutWhoseKeysCouldNotBeFetchedIsWarnedOfOnce(t *testing.T) {
 	if _, ok := errors.AsType[*identity.LogoutKeysBusyError](err); !ok || logged.Len() != 0 {
 		t.Fatalf("a token moments after a fetch: %v, logged %q", err, logged.String())
 	}
-	for _, token := range []string{"unfetched:sub-1:", "unfetched:sub-2:"} {
+	for _, token := range []string{"waited:sub-1:", "unfetched:sub-1:", "unfetched:sub-2:"} {
 		err = s.signOns.LogoutByProvider(identitytest.From("198.51.100.7"), s.provider.ID, token)
 		if _, ok := errors.AsType[*identity.LogoutKeysBusyError](err); !ok {
 			t.Fatalf("%s, whose keys could not be fetched: %v", token, err)
