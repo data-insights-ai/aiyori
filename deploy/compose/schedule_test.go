@@ -135,7 +135,7 @@ func TestScheduleInstallsSystemdTimersAsRoot(t *testing.T) {
 	assertFile(t, filepath.Join(host, ".env"), "BACKUP_TIME=04:40\nBACKUP_COPY_TO=backup-host:aiyori/\nWAL_ARCHIVE_TO=backup-host:aiyori-wal/\n")
 	for _, job := range []string{"backup", "audit", "wal", "base"} {
 		service := readFile(t, filepath.Join(units, "aiyori-"+job+".service"))
-		if !strings.Contains(service, "\nExecStart="+host+"/schedule.sh run "+job+"\n") {
+		if !strings.Contains(service, "\nExecStart="+physical(t, host)+"/schedule.sh run "+job+"\n") {
 			t.Errorf("aiyori-%s.service:\n%s", job, service)
 		}
 		info, err := os.Stat(filepath.Join(units, "aiyori-"+job+".timer"))
@@ -212,14 +212,54 @@ func TestScheduleRefusesAWritableTreeAsRoot(t *testing.T) {
 	}
 }
 
+// A host reached through a symlink is checked where its files really
+// lie: a root-owned link to a tree under a directory others may write
+// does not pass for the link's own safe parent. And a symlink inside
+// deploy/ is refused, since its target escapes the check.
+func TestScheduleChecksThePhysicalTreeAsRoot(t *testing.T) {
+	t.Run("an install path through a symlink", func(t *testing.T) {
+		host, bin, env := scheduleHost(t, "0", true)
+		root := filepath.Dir(filepath.Dir(host))
+		if err := os.Chmod(filepath.Dir(root), 0o770); err != nil {
+			t.Fatal(err)
+		}
+		link := filepath.Join(t.TempDir(), "aiyori")
+		if err := os.Symlink(root, link); err != nil {
+			t.Fatal(err)
+		}
+		out, err := schedule(t, filepath.Join(link, "deploy", "compose"), env, "install")
+		if err == nil || !strings.Contains(out, physical(t, filepath.Dir(root))+" is not root's alone") {
+			t.Fatalf("install through %s: %v\n%s", link, err, out)
+		}
+		if entries, _ := os.ReadDir(filepath.Join(bin, "units")); len(entries) != 0 {
+			t.Errorf("units written: %v", entries)
+		}
+	})
+	t.Run("a symlink in deploy/", func(t *testing.T) {
+		host, _, env := scheduleHost(t, "0", true)
+		if err := os.Symlink(t.TempDir(), filepath.Join(host, "prometheus")); err != nil {
+			t.Fatal(err)
+		}
+		out, err := schedule(t, host, env, "install")
+		if err == nil || !strings.Contains(out, "prometheus is not root's alone") {
+			t.Fatalf("install: %v\n%s", err, out)
+		}
+	})
+}
+
 // The daily run removes old entries in BACKUP_ROOT, so it must be a
 // directory of its own: a system directory, a home directory, the host's
-// tree or a relative path is refused before anything is backed up or
-// removed.
+// tree (also through a symlink) or a relative path is refused before
+// anything is backed up or removed.
 func TestScheduledBackupRefusesASharedBackupRoot(t *testing.T) {
 	host, _, env := scheduleHost(t, "", false)
+	// A link elsewhere that leads into the host's tree.
+	link := filepath.Join(t.TempDir(), "backups")
+	if err := os.Symlink(filepath.Dir(host), link); err != nil {
+		t.Fatal(err)
+	}
 	for _, dir := range []string{"/", "backups", "/etc", "/etc/aiyori", "/usr/local/backups", "/var/backups", "/var/lib/docker/volumes",
-		"/home/ada", "/root", "/opt", "/var/backups/../../etc", filepath.Dir(host)} {
+		"/home/ada", "/root", "/opt", "/var/backups/../../etc", filepath.Dir(host), link} {
 		writeFile(t, filepath.Join(host, ".env"), "BACKUP_ROOT="+dir+"\n")
 		out, err := schedule(t, host, env, "run", "backup")
 		if err == nil || !strings.Contains(out, "BACKUP_ROOT is") {

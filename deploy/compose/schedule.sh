@@ -35,8 +35,11 @@
 # WAL_ARCHIVE_TO (an rsync destination; set, it turns the WAL jobs on).
 set -euo pipefail
 
-here=$(cd "$(dirname "$0")" && pwd)
-root=$(cd "$here/../.." && pwd)
+# Physical paths, no symlink in them: the ownership check (safe_paths)
+# walks the directories the files really lie in, and the units and the
+# crontab name those.
+here=$(cd -P "$(dirname "$0")" && pwd -P)
+root=$(cd -P "$here/../.." && pwd -P)
 state=${AIYORI_STATE:-$here/.state}
 # shellcheck source=compose.sh
 . "$here/compose.sh"
@@ -63,7 +66,7 @@ setting() {
 # least two steps deep, not a system directory, a home directory or the
 # host's own tree.
 backup_root() {
-	local dir
+	local dir real
 	dir=$(setting BACKUP_ROOT /var/backups/aiyori)
 	dir=${dir%/}
 	if ! [[ $dir =~ ^(/[A-Za-z0-9_][A-Za-z0-9._-]*){2,}$ ]] || [[ /$dir/ == */../* || /$dir/ == */./* ]] ||
@@ -71,14 +74,19 @@ backup_root() {
 		echo "schedule.sh: BACKUP_ROOT is '$dir', want a directory of its own for the backups, such as /var/backups/aiyori" >&2
 		exit 1
 	fi
-	case $dir/ in
-	/usr/* | /etc/* | /bin/* | /sbin/* | /lib*/* | /boot/* | /dev/* | /proc/* | /sys/* | /run/* | \
-		/var/lib/ | /var/log/ | /var/tmp/ | /var/backups/ | /var/cache/ | /var/spool/ | /var/lib/docker/* | \
-		/opt/ | /srv/ | /mnt/ | /media/ | /root/ | "$root"/*)
-		echo "schedule.sh: BACKUP_ROOT is '$dir', a system directory or the host's own tree; want a directory of its own, such as /var/backups/aiyori" >&2
-		exit 1
-		;;
-	esac
+	# As named and, once it exists, where it really lies: a symlink must
+	# not lead the removal elsewhere.
+	real=$(cd -P "$dir" 2>/dev/null && pwd -P) || real=$dir
+	for real in "$dir" "$real"; do
+		case $real/ in
+		/usr/* | /etc/* | /bin/* | /sbin/* | /lib*/* | /boot/* | /dev/* | /proc/* | /sys/* | /run/* | \
+			/var/lib/ | /var/log/ | /var/tmp/ | /var/backups/ | /var/cache/ | /var/spool/ | /var/lib/docker/* | \
+			/opt/ | /srv/ | /mnt/ | /media/ | /root/ | "$root"/*)
+			echo "schedule.sh: BACKUP_ROOT is '$dir', a system directory or the host's own tree; want a directory of its own, such as /var/backups/aiyori" >&2
+			exit 1
+			;;
+		esac
+	done
 	printf '%s\n' "$dir"
 }
 
@@ -169,7 +177,8 @@ run_base() {
 # safe_paths: the schedule's path is a plain path cron and systemd take
 # as one word. As root, everything a root job runs or reads is root's
 # alone: the whole deploy/ tree (the scripts, upgrade.sh, compose.yaml,
-# .env, the mounted configuration, .state) and every directory above it,
+# .env, the mounted configuration, .state), without a symlink, whose
+# target would escape the check, and every directory above it,
 # since a user who may write any of them gets root's code run or Compose
 # started as they like. A directory above may be writable by others only
 # with the sticky bit (/tmp), where no one else can rename it. Checked
@@ -179,10 +188,10 @@ safe_paths() {
 	[[ $here =~ ^/[A-Za-z0-9._/+-]+$ ]] ||
 		{ echo "schedule.sh: $here holds a character cron or systemd would misread; install Aiyori under a plain path" >&2; return 1; }
 	[ "$(id -u)" = 0 ] || return 0
-	bad=$(find "$root/deploy" \( ! -user "$EUID" -o -perm -020 -o -perm -002 \) -print 2>&1 | head -n 1)
+	bad=$(find -P "$root/deploy" \( -type l -o ! -user "$EUID" -o -perm -020 -o -perm -002 \) -print 2>&1 | head -n 1)
 	dir=$root
 	while [ -z "$bad" ]; do
-		if [ -n "$(find -H "$dir" -maxdepth 0 \( \( ! -user 0 ! -user "$EUID" \) -o \( \( -perm -020 -o -perm -002 \) ! -perm -1000 \) \))" ]; then
+		if [ -n "$(find -P "$dir" -maxdepth 0 \( \( ! -user 0 ! -user "$EUID" \) -o \( \( -perm -020 -o -perm -002 \) ! -perm -1000 \) \))" ]; then
 			bad=$dir
 		fi
 		[ "$dir" != / ] || break

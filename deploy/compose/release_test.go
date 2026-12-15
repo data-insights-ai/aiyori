@@ -150,10 +150,21 @@ func scheduled(t *testing.T, bin, host string) {
 		t.Fatalf("no crontab: %v", err)
 	}
 	got := string(tab)
+	// The schedule names the physical path, without a symlink in it.
+	host = physical(t, host)
 	if strings.Count(got, "# BEGIN aiyori schedule") != 1 || strings.Count(got, host+"/schedule.sh run backup") != 1 ||
 		strings.Count(got, host+"/schedule.sh run audit") != 1 {
 		t.Errorf("crontab:\n%s\nwant one schedule of %s", got, host)
 	}
+}
+
+func physical(t *testing.T, path string) string {
+	t.Helper()
+	real, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return real
 }
 
 // startedBy checks that only the deploy/ of release name ran Compose since

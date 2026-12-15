@@ -361,10 +361,12 @@ jobs:
       # bytes for a given git version. The gzip around it may differ
       # between gzip versions, so compare the content, not the file:
       #   gzip -dc deploy-vX.Y.Z.tar.gz | sha256sum
-      #   git archive --format=tar <the tag's commit> deploy | sha256sum
+      #   git -c tar.umask=022 archive --format=tar <the tag's commit> deploy | sha256sum
+      # tar.umask=022: files 0644 and directories 0755, not git's default
+      # 0664 and 0775, so a root schedule (schedule.sh) accepts the tree.
       - name: Sign images.env and the deploy bundle
         run: |
-          git archive --format=tar "$GITHUB_SHA" deploy | gzip -9n >"deploy-$VERSION.tar.gz"
+          git -c tar.umask=022 archive --format=tar "$GITHUB_SHA" deploy | gzip -9n >"deploy-$VERSION.tar.gz"
           cosign sign-blob --yes --bundle images.env.sigstore.json images.env
           cosign sign-blob --yes --bundle "deploy-$VERSION.tar.gz.sigstore.json" "deploy-$VERSION.tar.gz"
 
