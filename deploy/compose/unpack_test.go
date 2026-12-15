@@ -81,3 +81,34 @@ func writeArchive(t *testing.T, path string, members ...tar.Header) {
 		}
 	}
 }
+
+// A directory in deploy/ the operator cannot read (one root left after a
+// sudo run) does not fail the unpack after the release's backup: taking
+// the group's write bit is best effort, its failure named, and the
+// rollback completes.
+func TestDeployUnpacksPastAnUnreadableDirectory(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads every directory")
+	}
+	root, host := newHost(t, "OLD")
+	writeFile(t, filepath.Join(host, ".env"), "PUBLIC_HOST=chat.example.org\n"+imagesEnv("new"))
+	backup := filepath.Join(root, "backup")
+	writeFile(t, filepath.Join(backup, "images.env.previous"), imagesEnv("old"))
+	writeArchive(t, filepath.Join(backup, "deploy.previous.tar.gz"), tar.Header{Name: "deploy/NEW", Typeflag: tar.TypeReg, Mode: 0o664})
+	locked := filepath.Join(root, "deploy", "locked")
+	if err := os.Mkdir(locked, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(locked, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(locked, 0o700) })
+
+	cmd := exec.CommandContext(t.Context(), filepath.Join(host, "deploy.sh"), "rollback", backup)
+	cmd.Env = hostEnv(releaseShims(t, "", nil))
+	out, err := cmd.CombinedOutput()
+	if err != nil || !strings.Contains(string(out), "could not take the group's write bit everywhere") {
+		t.Fatalf("rollback: %v\n%s", err, out)
+	}
+	assertFile(t, filepath.Join(root, "deploy", "NEW"), "deploy/NEW")
+}
