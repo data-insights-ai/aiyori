@@ -273,8 +273,8 @@ ready.
 | `POSTGRES_MEMORY`, `API_MEMORY`, `WORK_MEMORY`, `WEB_MEMORY` | memory limits (default `768m`, `1g`, `1g`, `1536m`) |
 | `API_GOMEMLIMIT`, `WORK_GOMEMLIMIT`, `WEB_GOMEMLIMIT` | Go heap soft limits, 85% of the memory limits (default `870MiB`, `870MiB`, `1305MiB`) |
 | `POSTGRES_CPUS`, `API_CPUS`, `WORK_CPUS`, `WEB_CPUS` | CPU limits (default 4, 4, 2, 2); `deploy.sh start` refuses one above the host's CPUs |
-| `BACKUP_RECIPIENTS` | age recipients file `backup.sh` encrypts to (default `.state/backup-recipients.txt`); without one it refuses |
-| `BACKUP_UNENCRYPTED` | `yes`: `backup.sh` writes plaintext and leaves the secrets out; unsafe once a copy leaves the host |
+| `BACKUP_RECIPIENTS` | age recipients file `backup.sh` encrypts to (default `.state/backup-recipients.txt`), an absolute path; the environment wins over `.env`; without one it refuses |
+| `BACKUP_UNENCRYPTED` | `yes`: `backup.sh` writes plaintext and leaves the secrets out, warning on every run; unsafe once a copy leaves the host; the environment wins over `.env` |
 | `BACKUP_IDENTITY` | age identity file that decrypts a backup: restore, `restore-test.sh`, and a release that stops the one before; keep it off the host otherwise |
 | `BACKUP_MAX_AGE_HOURS` | hours after the last complete `backup.sh` backup until `BackupTooOld` fires (default 26), or after the schedule came while none was recorded |
 | `BACKUP_TIME` | daily time of the scheduled backup, `HH:MM` (default `03:15`); then `deploy.sh schedule` |

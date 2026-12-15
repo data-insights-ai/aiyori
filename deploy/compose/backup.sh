@@ -13,7 +13,8 @@
 #
 # The public keys are the age recipients file BACKUP_RECIPIENTS, by
 # default .state/backup-recipients.txt. Without one it refuses, unless
-# BACKUP_UNENCRYPTED=yes: then the dump and the archive lie in plaintext,
+# BACKUP_UNENCRYPTED=yes (both from the environment or, for the
+# scheduled runs, which have no other, deploy/compose/.env): then the dump and the archive lie in plaintext,
 # a copy off the host carries every message and account, and the secrets
 # are left out, never written in plaintext.
 #
@@ -28,14 +29,18 @@ out=${1:-}
 case "$out" in
 	"" | /) echo "usage: backup.sh <new directory>" >&2; exit 1 ;;
 esac
-if [ -e "$out" ]; then
+if [ -e "$out" ] || [ -L "$out" ]; then
 	echo "backup.sh: $out exists; a backup goes into a new directory" >&2
 	exit 1
 fi
 here=$(cd "$(dirname "$0")" && pwd)
 state=${AIYORI_STATE:-$here/.state}
-recipients=${BACKUP_RECIPIENTS:-$state/backup-recipients.txt}
-if [ "${BACKUP_UNENCRYPTED:-}" = yes ]; then
+# shellcheck source=compose.sh
+. "$here/compose.sh"
+recipients=${BACKUP_RECIPIENTS:-$(compose_setting BACKUP_RECIPIENTS)}
+recipients=${recipients:-$state/backup-recipients.txt}
+unencrypted=${BACKUP_UNENCRYPTED:-$(compose_setting BACKUP_UNENCRYPTED)}
+if [ "$unencrypted" = yes ]; then
 	echo "backup.sh: BACKUP_UNENCRYPTED=yes: the backup is not encrypted" >&2
 	echo "backup.sh: BACKUP_UNENCRYPTED=yes: the secrets are left out of it; keep a copy of $state/secrets apart" >&2
 	sealed=""
@@ -57,8 +62,6 @@ if [ -n "$sealed" ] && { [ -L "$state/secrets" ] || [ -n "$(find "$state/secrets
 	echo "backup.sh: $state/secrets holds more than regular files; a restore would refuse them" >&2
 	exit 1
 fi
-# shellcheck source=compose.sh
-. "$here/compose.sh"
 host_lock backup.sh
 psql_ops() { compose exec -T postgres psql -U postgres -d aiyori -v ON_ERROR_STOP=1 -Atq "$@"; }
 max_age=${BACKUP_MAX_AGE_HOURS:-$(compose_setting BACKUP_MAX_AGE_HOURS)}

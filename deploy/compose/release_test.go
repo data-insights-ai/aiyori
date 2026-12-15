@@ -110,7 +110,9 @@ func releaseAndRollBack(t *testing.T, waits []string) {
 	backup := filepath.Join(root, "backup")
 
 	cmd := exec.CommandContext(t.Context(), filepath.Join(host, "deploy.sh"), "release", "v1.0.0")
-	cmd.Env = append(hostEnv(bin), "BACKUP_DIR="+backup)
+	// With flock (Linux), a nested deploy.sh, backup.sh or schedule.sh that
+	// waited for its own caller's lock would fail at once.
+	cmd.Env = append(hostEnv(bin), "BACKUP_DIR="+backup, "AIYORI_LOCK_WAIT=0")
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("release: %v\n%s", err, out)
 	}
@@ -273,7 +275,8 @@ mkdir -p "$d"
 u=self
 [ "$1" != -u ] || { u=$2; shift 2; }
 case $1 in
--l) [ -f "$d/$u" ] || { echo "no crontab for $u" >&2; exit 1; }; cat "$d/$u" ;;
+-l) [ -z "${CRONTAB_FAIL:-}" ] || { echo "crontab: $CRONTAB_FAIL" >&2; exit 1; }
+	[ -f "$d/$u" ] || { echo "no crontab for $u" >&2; exit 1; }; cat "$d/$u" ;;
 -) cat >"$d/$u" ;;
 *) exit 2 ;;
 esac

@@ -277,6 +277,10 @@ unpack() {
 	[ -z "$(printf '%s\n' "$names" | grep -E '(^|/)\.{1,2}(/|$)')" ] || refuse_archive "$1" "a member with a . or .. step"
 	[ -z "$(printf '%s\n' "$names" | grep -E '^deploy/([^/]+/)*\.state(/|$)|^deploy/compose/\.env')" ] || refuse_archive "$1" "a member in a host's .state or .env"
 	tar -xzf "$1" -C "$root" --no-same-owner
+	# No group or others may write what a root schedule runs (schedule.sh):
+	# bundles up to 0.4.3 hold 0664 and 0775 (git's tar.umask), which a
+	# root tar keeps. Only this user's entries; others are not its to change.
+	find -P "$root/deploy" -user "$(id -u)" ! -type l \( -perm -020 -o -perm -002 \) -exec chmod go-w {} +
 }
 
 refuse_archive() {
@@ -356,7 +360,7 @@ release() {
 	# Its way back restores the backup's database, which only the
 	# identity the operator keeps off the host decrypts: asked for before
 	# anything stops.
-	if [ "$plan" = stop ] && [ "${BACKUP_UNENCRYPTED:-}" != yes ] && [ ! -r "${BACKUP_IDENTITY:-}" ]; then
+	if [ "$plan" = stop ] && [ "${BACKUP_UNENCRYPTED:-$(compose_setting BACKUP_UNENCRYPTED)}" != yes ] && [ ! -r "${BACKUP_IDENTITY:-}" ]; then
 		echo "deploy.sh: $tag stops the release before, and a failure restores the backup's database: run again with BACKUP_IDENTITY naming the age identity file (deploy/OPERATIONS.md, Backup and restore)" >&2
 		exit 1
 	fi

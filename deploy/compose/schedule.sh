@@ -18,10 +18,15 @@
 # between two markers in the crontab of the user who runs it, the
 # operator who runs Compose (output to syslog, tag aiyori-backup). Either
 # names this directory, and a new run replaces it, never adds a second.
-# A crontab line the earlier instructions had the operator add by hand
-# is removed, and the copy destination and keep days it named are taken
-# into deploy/compose/.env, so the host neither backs up twice nor loses
-# its copy off the host.
+#
+# A crontab line the instructions up to 0.4.3 had the operator add by
+# hand is replaced only when it has exactly the documented shape and runs
+# this host's deploy/ (hand_parse); what it named (the copy destination,
+# the days kept, the WAL archive's destination, BACKUP_RECIPIENTS and
+# BACKUP_UNENCRYPTED) goes into deploy/compose/.env first. A line of
+# another shape that backs up this host stays, and the schedule then
+# leaves the daily backup to it and says so: the host never backs up
+# twice and never loses a copy off the host it had.
 #
 # This file stays on a host that rolls back to a release without it
 # (unpack keeps files a release does not carry), so the schedule keeps
@@ -37,9 +42,11 @@ set -euo pipefail
 
 # Physical paths, no symlink in them: the ownership check (safe_paths)
 # walks the directories the files really lie in, and the units and the
-# crontab name those.
+# crontab name those. tree is the deploy/ this script lies in, root the
+# directory that holds it.
 here=$(cd -P "$(dirname "$0")" && pwd -P)
-root=$(cd -P "$here/../.." && pwd -P)
+tree=$(cd -P "$here/.." && pwd -P)
+root=$(dirname "$tree")
 state=${AIYORI_STATE:-$here/.state}
 # shellcheck source=compose.sh
 . "$here/compose.sh"
@@ -61,32 +68,124 @@ setting() {
 	printf '%s\n' "${value:-$2}"
 }
 
-# backup_root: BACKUP_ROOT, a directory of its own for the backups, since
-# the daily run removes old entries in it: an absolute plain path at
-# least two steps deep, not a system directory, a home directory or the
-# host's own tree.
-backup_root() {
-	local dir real
-	dir=$(setting BACKUP_ROOT /var/backups/aiyori)
-	dir=${dir%/}
-	if ! [[ $dir =~ ^(/[A-Za-z0-9_][A-Za-z0-9._-]*){2,}$ ]] || [[ /$dir/ == */../* || /$dir/ == */./* ]] ||
-		[[ $dir =~ ^/(home|Users)/[^/]+$ ]] || [ "$dir" = "${HOME:-/}" ]; then
-		echo "schedule.sh: BACKUP_ROOT is '$dir', want a directory of its own for the backups, such as /var/backups/aiyori" >&2
-		exit 1
+is_root() { [ "$(id -u)" = 0 ]; }
+
+# loose <path> prints path when it is not this user's (or root's, for a
+# directory above) or when group or others may write it; above, a
+# sticky directory (/tmp) may be writable by others, as no one else can
+# rename what lies in it.
+loose() {
+	if [ "${2:-}" = above ]; then
+		find -P "$1" -maxdepth 0 \( \( ! -user 0 ! -user "$EUID" \) -o \( \( -perm -020 -o -perm -002 \) ! -perm -1000 \) \) -print
+	else
+		find -P "$1" -maxdepth 0 \( -type l -o ! -user "$EUID" -o -perm -020 -o -perm -002 \) -print
 	fi
-	# As named and, once it exists, where it really lies: a symlink must
-	# not lead the removal elsewhere.
-	real=$(cd -P "$dir" 2>/dev/null && pwd -P) || real=$dir
-	for real in "$dir" "$real"; do
-		case $real/ in
+}
+
+# above_alone <dir>: no directory from dir up to / is loose.
+above_alone() {
+	local dir=$1
+	while :; do
+		[ -z "$(loose "$dir" above)" ] || { printf '%s\n' "$dir"; return; }
+		[ "$dir" != / ] || return 0
+		dir=$(dirname "$dir")
+	done
+}
+
+refuse_root() {
+	echo "schedule.sh: $1 is not root's alone; a root schedule would run or write what another user can change (chown root, chmod go-w)" >&2
+	exit 1
+}
+
+# safe_paths: the schedule's path is a plain path cron and systemd take
+# as one word, and lies in a deploy/ tree. As root, everything a root job
+# runs or reads is root's alone: the whole deploy/ tree (the scripts,
+# upgrade.sh, compose.yaml, .env, the mounted configuration, .state),
+# without a symlink, whose target would escape the check, and every
+# directory above it, since a user who may write any of them gets root's
+# code run or Compose started as they like. Checked when the schedule is
+# installed and again before each root run.
+safe_paths() {
+	local bad
+	[[ $here =~ ^/[A-Za-z0-9._/+-]+$ ]] ||
+		{ echo "schedule.sh: $here holds a character cron or systemd would misread; install Aiyori under a plain path" >&2; exit 1; }
+	[ "$(basename "$tree")" = deploy ] ||
+		{ echo "schedule.sh: $here does not lie in a deploy/ tree (deploy/compose/schedule.sh)" >&2; exit 1; }
+	is_root || return 0
+	bad=$(find -P "$tree" \( -type l -o ! -user "$EUID" -o -perm -020 -o -perm -002 \) -print -quit)
+	[ -n "$bad" ] || bad=$(above_alone "$root")
+	[ -z "$bad" ] || refuse_root "$bad"
+}
+
+# tighten: as root, the write bit for group and others taken from the
+# entries of deploy/ that are root's. Bundles up to 0.4.3 were built
+# with git's tar.umask 0002, and a root tar keeps their 0664 and 0775;
+# unpack no longer does, but files a later bundle no longer carries
+# stay. An entry that is not root's is left for safe_paths to refuse.
+tighten() {
+	local n
+	is_root || return 0
+	n=$(find -P "$tree" -user "$EUID" ! -type l \( -perm -020 -o -perm -002 \) -print | wc -l | tr -d ' ')
+	[ "$n" != 0 ] || return 0
+	find -P "$tree" -user "$EUID" ! -type l \( -perm -020 -o -perm -002 \) -exec chmod go-w {} +
+	echo "schedule.sh: took the write bit for group and others from $n entries of $tree"
+}
+
+# backup_root [suffix]: BACKUP_ROOT (with suffix, -wal), resolved once to
+# where it really lies and used only so: a directory of its own for the
+# backups, since the daily run removes old entries in it, so an absolute
+# plain path at least two steps deep, not a system directory, a home
+# directory or the host's own tree. As root it and every directory above
+# it are root's alone (as for deploy/), so no one else can swap it for a
+# link between this check and the removal.
+backup_root() {
+	local named dir parent real path
+	named=$(setting BACKUP_ROOT /var/backups/aiyori)
+	named=${named%/}${1:-}
+	[[ $named =~ ^(/[A-Za-z0-9_][A-Za-z0-9._-]*){2,}$ ]] ||
+		{ echo "schedule.sh: BACKUP_ROOT is '$named', want a directory of its own for the backups, such as /var/backups/aiyori" >&2; exit 1; }
+	[ ! -L "$named" ] || { echo "schedule.sh: BACKUP_ROOT $named is a symlink; name the directory itself" >&2; exit 1; }
+	# The nearest directory above that exists and can be entered,
+	# physically, and the rest as named. This runs in $(...), without
+	# errexit: every failure exits by hand.
+	parent=$named
+	until [ -d "$parent" ] && real=$(cd -P "$parent" 2>/dev/null && pwd -P); do
+		[ "$parent" != / ] || { echo "schedule.sh: BACKUP_ROOT $named lies nowhere this user can reach" >&2; exit 1; }
+		parent=$(dirname "$parent")
+	done
+	dir=${real%/}${named#"$parent"}
+	[[ $dir == /* ]] || dir=/$dir
+	# Every rule holds for the path as named and where it really lies;
+	# only the latter is used from here on.
+	for path in "$named" "$dir"; do
+		if [[ /$path/ == */../* || /$path/ == */./* ]] || [[ $path =~ ^(/System/Volumes/Data)?/(home|Users|private/var/root)/[^/]+$ ]] ||
+			[ "$path" = "$(cd -P "${HOME:-/}" 2>/dev/null && pwd -P)" ] || [ "$path" = "${HOME:-/}" ]; then
+			echo "schedule.sh: BACKUP_ROOT is '$named', want a directory of its own for the backups, such as /var/backups/aiyori" >&2
+			exit 1
+		fi
+		case ${path#/private}/ in
 		/usr/* | /etc/* | /bin/* | /sbin/* | /lib*/* | /boot/* | /dev/* | /proc/* | /sys/* | /run/* | \
 			/var/lib/ | /var/log/ | /var/tmp/ | /var/backups/ | /var/cache/ | /var/spool/ | /var/lib/docker/* | \
-			/opt/ | /srv/ | /mnt/ | /media/ | /root/ | "$root"/*)
-			echo "schedule.sh: BACKUP_ROOT is '$dir', a system directory or the host's own tree; want a directory of its own, such as /var/backups/aiyori" >&2
+			/opt/ | /srv/ | /mnt/ | /media/ | /root/ | "$tree"/* | "$root"/)
+			echo "schedule.sh: BACKUP_ROOT is '$named', a system directory or the host's own tree; want a directory of its own, such as /var/backups/aiyori" >&2
+			exit 1
+			;;
+		esac
+		case $path/ in "$tree"/* | "$root"/)
+			echo "schedule.sh: BACKUP_ROOT is '$named', inside the host's own tree; want a directory of its own, such as /var/backups/aiyori" >&2
 			exit 1
 			;;
 		esac
 	done
+	if is_root; then
+		if [ -e "$dir" ] || [ -L "$dir" ]; then
+			[ -z "$(loose "$dir")" ] || refuse_root "$dir"
+		fi
+		parent=$(dirname "$dir")
+		while [ ! -d "$parent" ]; do parent=$(dirname "$parent"); done
+		parent=$(above_alone "$parent")
+		[ -z "$parent" ] || refuse_root "$parent"
+	fi
 	printf '%s\n' "$dir"
 }
 
@@ -102,34 +201,65 @@ keep_days() {
 destination() {
 	local dest
 	dest=$(compose_setting "$1")
-	[ -z "$dest" ] || [[ $dest =~ ^[A-Za-z0-9_.@~/][A-Za-z0-9_.@~/:+-]*$ ]] ||
+	[ -z "$dest" ] || plain "$dest" ||
 		{ echo "schedule.sh: $1 is '$dest', want an rsync destination such as backup-host:aiyori/" >&2; exit 1; }
 	printf '%s\n' "$dest"
 }
 
+plain() { [[ $1 =~ ^[A-Za-z0-9_.@~/][A-Za-z0-9_.@~/:+-]*$ ]]; }
+
+# recipients: as backup.sh reads them, from the environment or .env.
 recipients() {
-	local file=${BACKUP_RECIPIENTS:-$state/backup-recipients.txt}
+	local file=${BACKUP_RECIPIENTS:-$(compose_setting BACKUP_RECIPIENTS)}
+	file=${file:-$state/backup-recipients.txt}
 	[ -s "$file" ] || { echo "schedule.sh: no age recipients in $file (deploy/OPERATIONS.md, Backup and restore)" >&2; exit 1; }
 	printf '%s\n' "$file"
 }
 
+# record_copy <destination> <rsync status>: the time of the last copy off
+# the host that succeeded, for BackupCopyFailing
+# (.state/metrics/backup-copy.prom). A first copy that fails records its
+# own time, so the alert fires when copies keep failing from the start.
+# Without a destination there is nothing to watch, and the file goes.
+record_copy() {
+	local dir=$state/metrics file last="" tmp
+	file=$dir/backup-copy.prom
+	if [ -z "$1" ]; then rm -f "$file"; return; fi
+	[ ! -f "$file" ] || last=$(sed -n 's/^aiyori_backup_copy_last_success_timestamp_seconds \([0-9][0-9]*\)$/\1/p' "$file")
+	[ "$2" != 0 ] || last=""
+	last=${last:-$(date +%s)}
+	mkdir -p "$dir"
+	tmp=$(mktemp "$dir/.backup-copy.prom.XXXXXX")
+	printf '%s\n' \
+		"# HELP aiyori_backup_copy_last_success_timestamp_seconds When schedule.sh last copied the backups to BACKUP_COPY_TO." \
+		"# TYPE aiyori_backup_copy_last_success_timestamp_seconds gauge" \
+		"aiyori_backup_copy_last_success_timestamp_seconds $last" >"$tmp"
+	chmod 0644 "$tmp"
+	mv -f "$tmp" "$file"
+}
+
 # backup: backup.sh into a new directory of the day, then the copy off
-# the host and the end of what is older than BACKUP_KEEP_DAYS, as the
-# crontab line of the earlier instructions did.
+# the host and the end of what is older than BACKUP_KEEP_DAYS. A failed
+# copy still prunes (the days kept are a promise about personal data),
+# is recorded (BackupCopyFailing) and fails the run, so the journal or
+# syslog shows it. rsync and its ssh get no lock descriptor: an ssh
+# master that stays (ControlPersist) would hold the host's lock.
 run_backup() {
-	local base dir copy keep
+	local base dir copy keep copied=0
 	host_lock schedule.sh
 	base=$(backup_root)
 	copy=$(destination BACKUP_COPY_TO)
 	keep=$(keep_days)
 	dir=$base/$(date +%F)
-	[ ! -e "$dir" ] || dir=$dir-$(date +%H%M%S)
+	if [ -e "$dir" ] || [ -L "$dir" ]; then dir=$dir-$(date +%H%M%S); fi
 	"$here/backup.sh" "$dir"
-	[ -z "$copy" ] || rsync -a --delete "$base/" "$copy"
+	[ -z "$copy" ] || rsync -a --delete "$base/" "$copy" 9>&- || copied=$?
 	# Only what the backups put there: a directory of a day (YYYY-MM-DD,
 	# also with a time or before a release) and a base backup.
-	find "$base" -mindepth 1 -maxdepth 1 \( -name '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*' -o -name 'base-*' \) \
+	find -P "$base" -mindepth 1 -maxdepth 1 \( -name '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*' -o -name 'base-*' \) \
 		-mtime "+$keep" -exec rm -rf {} +
+	record_copy "$copy" "$copied"
+	[ "$copied" = 0 ] || { echo "schedule.sh: the backup in $dir is complete, but the copy to $copy failed (rsync status $copied)" >&2; exit 1; }
 }
 
 run_audit() {
@@ -147,7 +277,7 @@ run_wal() {
 	dest=$(destination WAL_ARCHIVE_TO)
 	[ -n "$dest" ] || { echo "schedule.sh: WAL_ARCHIVE_TO is not set in $here/.env" >&2; exit 1; }
 	rcpt=$(recipients)
-	out=$(backup_root)-wal
+	out=$(backup_root -wal)
 	(umask 077 && mkdir -p "$out")
 	for path in $(compose exec -T postgres find /var/lib/postgresql/wal-archive -maxdepth 1 -type f -mmin +1 ! -name '*.age'); do
 		name=${path##*/}
@@ -157,7 +287,7 @@ run_wal() {
 		mv "$out/.$name.part" "$out/$name.age"
 		compose exec -T postgres rm -f "/var/lib/postgresql/wal-archive/$name"
 	done
-	rsync -a --remove-source-files --include '*.age' --exclude '*' "$out/" "$dest"
+	rsync -a --remove-source-files --include '*.age' --exclude '*' "$out/" "$dest" 9>&-
 }
 
 # base: the weekly base backup the archived segments replay onto, into
@@ -172,35 +302,6 @@ run_base() {
 	compose exec -T postgres pg_basebackup -U postgres -D - -Ft -X none -c fast | gzip |
 		age --encrypt --recipients-file "$rcpt" >"$file.part"
 	mv "$file.part" "$file"
-}
-
-# safe_paths: the schedule's path is a plain path cron and systemd take
-# as one word. As root, everything a root job runs or reads is root's
-# alone: the whole deploy/ tree (the scripts, upgrade.sh, compose.yaml,
-# .env, the mounted configuration, .state), without a symlink, whose
-# target would escape the check, and every directory above it,
-# since a user who may write any of them gets root's code run or Compose
-# started as they like. A directory above may be writable by others only
-# with the sticky bit (/tmp), where no one else can rename it. Checked
-# when the schedule is installed and again before each root run.
-safe_paths() {
-	local dir bad
-	[[ $here =~ ^/[A-Za-z0-9._/+-]+$ ]] ||
-		{ echo "schedule.sh: $here holds a character cron or systemd would misread; install Aiyori under a plain path" >&2; return 1; }
-	[ "$(id -u)" = 0 ] || return 0
-	bad=$(find -P "$root/deploy" \( -type l -o ! -user "$EUID" -o -perm -020 -o -perm -002 \) -print 2>&1 | head -n 1)
-	dir=$root
-	while [ -z "$bad" ]; do
-		if [ -n "$(find -P "$dir" -maxdepth 0 \( \( ! -user 0 ! -user "$EUID" \) -o \( \( -perm -020 -o -perm -002 \) ! -perm -1000 \) \))" ]; then
-			bad=$dir
-		fi
-		[ "$dir" != / ] || break
-		dir=$(dirname "$dir")
-	done
-	[ -z "$bad" ] || {
-		echo "schedule.sh: $bad is not root's alone; a root schedule would run what another user can write (chown -R root, chmod -R go-w)" >&2
-		return 1
-	}
 }
 
 # at <minutes after BACKUP_TIME> prints "minute hour" for cron. cron has
@@ -222,36 +323,19 @@ backup_time() {
 	printf '%s\n' "$time"
 }
 
-# cron_block <wal>: the crontab block, output to syslog through logger
-# where the host has it.
+# cron_block: the crontab block, output to syslog through logger where
+# the host has it; without the daily backup when a hand-made line of
+# another shape keeps it (hand_backup).
 cron_block() {
 	local job log
 	printf '%s\n' "$begin"
-	for job in "$(at 0) * * * backup" "$(at 75) 1 * * audit" ${1:+"*/5 * * * * wal"} ${1:+"$(at 45) * * 0 base"}; do
+	for job in ${hand_backup:-"$(at 0) * * * backup"} "$(at 75) 1 * * audit" ${wal:+"*/5 * * * * wal"} ${wal:+"$(at 45) * * 0 base"}; do
+		[ "$job" != kept ] || continue
 		log=""
 		! command -v logger >/dev/null 2>&1 || log=" 2>&1 | logger -t aiyori-${job##* }"
 		printf '%s %s/schedule.sh run %s%s\n' "${job% *}" "$here" "${job##* }" "$log"
 	done
 	printf '%s\n' "$end"
-}
-
-# cron_clean <wal>: a crontab without this schedule's block and without
-# the lines the earlier instructions had the operator add by hand: the
-# daily backup.sh into /var/backups/aiyori with its comment, a deploy.sh
-# audit, and, when this schedule takes over the WAL archive, its two
-# lines and their comments.
-cron_clean() {
-	awk -v begin="$begin" -v end="$end" -v wal="$1" '
-		index($0, "# BEGIN aiyori schedule") == 1 { skip = 1; next }
-		skip { if ($0 == end) skip = 0; next }
-		$0 == "# crontab of the operator who runs Compose, in the directory that holds deploy/" { next }
-		/deploy\/compose\/backup\.sh[ \t]+\/var\/backups\/aiyori\// { next }
-		/^[^#].*deploy\/compose\/deploy\.sh[ \t]+audit/ { next }
-		wal != "" && /^# every 5 minutes: encrypt the archived segments/ { next }
-		wal != "" && /^# weekly: a base backup the segments replay onto/ { next }
-		wal != "" && /wal-archive/ && /age -R/ { next }
-		wal != "" && /pg_basebackup/ { next }
-		{ print }'
 }
 
 # crontab_of <user> <crontab arguments...>: the crontab of user, or of
@@ -262,52 +346,235 @@ crontab_of() {
 	if [ -n "$user" ]; then crontab -u "$user" "$@"; else crontab "$@"; fi
 }
 
-# cron_tables: the crontabs to look at: the caller's and, under sudo, the
-# one of the user who called sudo, where the earlier instructions' line
-# may be.
+# crontab_read <user>: the crontab; none is empty, any other failure
+# stops the install before a crontab is written over.
+crontab_read() {
+	local out err rc=0
+	err=$(mktemp)
+	out=$(crontab_of "$1" -l 2>"$err") || rc=$?
+	if [ "$rc" != 0 ] && ! grep -qi 'no crontab for' "$err"; then
+		cat "$err" >&2
+		rm -f "$err"
+		echo "schedule.sh: could not read the crontab of ${1:-$(id -un)}; it stays as it is" >&2
+		return 1
+	fi
+	rm -f "$err"
+	printf '%s' "$out"
+}
+
+# cron_tables: the crontabs to look at: the caller's (-) and, under sudo,
+# the one of the user who called sudo, where a hand-made line may be.
 cron_tables() {
 	command -v crontab >/dev/null 2>&1 || return 0
 	echo "-"
-	[ "$(id -u)" != 0 ] || [ -z "${SUDO_USER:-}" ] || [ "$SUDO_USER" = root ] || printf '%s\n' "$SUDO_USER"
+	! is_root || [ -z "${SUDO_USER:-}" ] || [ "$SUDO_USER" = root ] || printf '%s\n' "$SUDO_USER"
 }
 
-# cron_write <user> <block>: the crontab cleaned and, when given, with the
-# block at its end; written only when it changes.
-cron_write() {
-	local user=$1 block=$2 current new
-	[ "$user" != - ] || user=""
-	current=$(crontab_of "$user" -l 2>/dev/null) || current=""
-	new=$(printf "%s\n" "$current" | cron_clean "$wal")
-	[ -z "$block" ] || new=${new:+$new$'\n'}$block
-	[ "$new" != "$current" ] || return 0
-	printf '%s\n' "$new" | crontab_of "$user" -
-	echo "schedule.sh: updated the crontab of ${user:-$(id -un)}"
+# home_of <user>: the directory cron starts that user's lines in.
+home_of() {
+	local h=""
+	h=$(getent passwd "${1:-$(id -un)}" 2>/dev/null | cut -d: -f6) || true
+	[ -n "$h" ] || [ -n "$1" ] || h=${HOME:-}
+	printf '%s\n' "$h"
 }
 
-# adopt: the settings the hand-made crontab lines named, taken into .env
-# unless it sets them: the copy destination, the days kept and the WAL
-# archive's destination.
-adopt() {
-	local lines="" user name value
+# ours <dir>: dir is this host's root, physically.
+ours() { [ -n "$1" ] && [ "$(cd -P "$1" 2>/dev/null && pwd -P)" = "$root" ]; }
+
+# The documented lines, word for word (OPERATIONS.md up to 0.4.3).
+IFS= read -r doc_backup <<'EOF'
+deploy/compose/backup.sh /var/backups/aiyori/$(date +\%F)
+EOF
+doc_copy=' && rsync -a --delete /var/backups/aiyori/ '
+doc_prune=' && find /var/backups/aiyori -mindepth 1 -maxdepth 1 -mtime +'
+doc_prune_end=' -exec rm -rf {} +'
+IFS= read -r doc_wal <<'EOF'
+cd /var/lib/docker/volumes/aiyori_postgres/_data/wal-archive && find . -type f -mmin +1 ! -name '*.age' -exec sh -c 'age -R
+EOF
+IFS= read -r doc_wal_mid <<'EOF'
+deploy/compose/.state/backup-recipients.txt -o "$1.age" "$1" && rm "$1"' _ {} \; && rsync -a --remove-source-files --include '*.age' --exclude '*' ./
+EOF
+IFS= read -r doc_base <<'EOF'
+$COMPOSE exec -T postgres pg_basebackup -U postgres -D - -Ft -X none -c fast | gzip | age -R
+EOF
+IFS= read -r doc_base_end <<'EOF'
+deploy/compose/.state/backup-recipients.txt >/var/backups/aiyori/base-$(date +\%F).tar.gz.age
+EOF
+# Each of these ends in a blank before what follows, which a heredoc
+# line cannot keep.
+doc_wal="$doc_wal " doc_wal_mid="$doc_wal_mid " doc_base="$doc_base "
+doc_comments=(
+	"# crontab of the operator who runs Compose, in the directory that holds deploy/"
+	"# every 5 minutes: encrypt the archived segments older than a minute (cp may still write a newer one), then move them off the host"
+	"# weekly: a base backup the segments replay onto (keep the segments since the oldest one kept)"
+)
+
+# hand_parse <user> <line> sets h_kind to backup, audit, wal or base for a
+# documented line of this host's deploy/, to custom for another line
+# that runs this host's backup.sh, and to nothing otherwise; for a
+# documented line also what it named (h_copy, h_keep, h_wal, h_unenc,
+# h_rcpt). Its directory is its absolute path, else its "cd <dir> &&",
+# else the home cron starts it in.
+hand_parse() {
+	local line=$2 cmd cd="" prefix="" rest mid
+	h_kind="" h_copy="" h_keep="" h_wal="" h_unenc="" h_rcpt=""
+	[[ $line =~ ^[[:space:]]*([^[:space:]#]+[[:space:]]+){5}(.*[^[:space:]])[[:space:]]*$ ]] || return 0
+	cmd=${BASH_REMATCH[2]}
+	assignments
+	if [[ $cmd == "$doc_wal"* ]]; then
+		rest=${cmd#"$doc_wal"}
+		mid=${rest%%"$doc_wal_mid"*}
+		h_wal=${rest#*"$doc_wal_mid"}
+		prefix=$mid
+		if [ "$mid" != "$rest" ] && [ "$mid$doc_wal_mid" = "${rest%"$h_wal"}" ] && plain "$h_wal" && [[ $prefix == /* ]] && ours "$prefix"; then
+			h_kind=wal
+		fi
+		return 0
+	fi
+	if [[ $cmd =~ ^cd[[:space:]]+([^[:space:]]+)[[:space:]]+\&\&[[:space:]]+(.*)$ ]]; then
+		cd=${BASH_REMATCH[1]} cmd=${BASH_REMATCH[2]}
+	fi
+	assignments
+	if [[ $cmd == "$doc_base"*"$doc_base_end" ]]; then
+		prefix=${cmd#"$doc_base"}
+		prefix=${prefix%"$doc_base_end"}
+		anchored "$1" "$prefix" "$cd" && h_kind=base
+		return 0
+	fi
+	[[ $cmd =~ ^([^[:space:]]*)(deploy/compose/(backup\.sh|deploy\.sh)[[:space:]].*)$ ]] || return 0
+	prefix=${BASH_REMATCH[1]} rest=${BASH_REMATCH[2]}
+	anchored "$1" "$prefix" "$cd" || return 0
+	if [[ $rest =~ ^deploy/compose/deploy\.sh[[:space:]]+audit$ ]]; then
+		h_kind=audit
+		return 0
+	fi
+	[[ $rest == deploy/compose/backup.sh* ]] || return 0
+	h_kind=custom
+	[[ $rest == "$doc_backup"* ]] || return 0
+	rest=${rest#"$doc_backup"}
+	if [[ $rest == "$doc_copy"* ]]; then
+		rest=${rest#"$doc_copy"}
+		h_copy=${rest%% *}
+		rest=${rest#"$h_copy"}
+		plain "$h_copy" || return 0
+	fi
+	if [[ $rest == "$doc_prune"*"$doc_prune_end" ]]; then
+		h_keep=${rest#"$doc_prune"}
+		h_keep=${h_keep%"$doc_prune_end"}
+		[[ $h_keep =~ ^[1-9][0-9]{0,3}$ ]] || return 0
+		rest=""
+	fi
+	[ -z "$rest" ] || return 0
+	if [ -n "$h_rcpt" ] && [[ $h_rcpt != /* ]]; then h_rcpt=$h_base/$h_rcpt; fi
+	if [ -n "$h_unenc" ] && [ "$h_unenc" != yes ]; then return 0; fi
+	if [ -n "$h_rcpt" ] && ! plain "$h_rcpt"; then return 0; fi
+	h_kind=backup
+}
+
+# assignments: the BACKUP_UNENCRYPTED= and BACKUP_RECIPIENTS= before the
+# command in cmd, taken off it into h_unenc and h_rcpt.
+assignments() {
+	while [[ $cmd =~ ^(BACKUP_UNENCRYPTED|BACKUP_RECIPIENTS)=([^[:space:]]+)[[:space:]]+(.*)$ ]]; do
+		if [ "${BASH_REMATCH[1]}" = BACKUP_UNENCRYPTED ]; then h_unenc=${BASH_REMATCH[2]}; else h_rcpt=${BASH_REMATCH[2]}; fi
+		cmd=${BASH_REMATCH[3]}
+	done
+}
+
+# anchored <user> <prefix> <cd>: the line's deploy/ is this host's; sets
+# h_base to the directory it runs from.
+anchored() {
+	if [ -n "$2" ]; then
+		[[ $2 == /* ]] || return 1
+		h_base=${2%/}
+	elif [ -n "$3" ]; then
+		h_base=$3
+		[[ $h_base == /* ]] || h_base=$(home_of "$1")/$h_base
+	else
+		h_base=$(home_of "$1")
+	fi
+	ours "$h_base"
+}
+
+# scan: every crontab read, what the documented lines named taken into
+# .env unless it sets it, and hand_backup set when another line backs up
+# this host.
+scan() {
+	local user tab line name value
+	hand_backup=""
+	adopt_copy="" adopt_keep="" adopt_wal="" adopt_unenc="" adopt_rcpt=""
 	for user in $(cron_tables); do
 		[ "$user" != - ] || user=""
-		lines="$lines$(crontab_of "$user" -l 2>/dev/null | grep -v '^#' || true)
-"
+		tab=$(crontab_read "$user") || exit 1
+		while IFS= read -r line; do
+			hand_parse "$user" "$line"
+			case $h_kind in
+			backup)
+				adopt_copy=${adopt_copy:-$h_copy} adopt_keep=${adopt_keep:-$h_keep}
+				adopt_unenc=${adopt_unenc:-$h_unenc} adopt_rcpt=${adopt_rcpt:-$h_rcpt}
+				;;
+			wal) adopt_wal=${adopt_wal:-$h_wal} ;;
+			custom)
+				hand_backup=kept
+				echo "schedule.sh: a crontab line of ${user:-$(id -un)} backs up this host in a form the schedule does not know; it stays, and the schedule leaves the daily backup to it. Remove it and run deploy/compose/deploy.sh schedule to have the schedule take over: $line" >&2
+				;;
+			esac
+		done <<<"$tab"
 	done
-	for name in BACKUP_COPY_TO BACKUP_KEEP_DAYS WAL_ARCHIVE_TO; do
-		[ -z "$(compose_setting "$name")" ] || continue
+	for name in BACKUP_COPY_TO BACKUP_KEEP_DAYS WAL_ARCHIVE_TO BACKUP_UNENCRYPTED BACKUP_RECIPIENTS; do
 		case $name in
-		BACKUP_COPY_TO) value=$(printf '%s' "$lines" | sed -n 's#.*deploy/compose/backup\.sh[[:space:]][[:space:]]*/var/backups/aiyori/.*rsync -a --delete /var/backups/aiyori/[[:space:]][[:space:]]*\([^[:space:]]*\).*#\1#p') ;;
-		BACKUP_KEEP_DAYS) value=$(printf '%s' "$lines" | sed -n 's#.*deploy/compose/backup\.sh[[:space:]][[:space:]]*/var/backups/aiyori/.*-mtime +\([0-9][0-9]*\).*#\1#p') ;;
-		WAL_ARCHIVE_TO) value=$(printf '%s' "$lines" | sed -n "s#.*wal-archive.*--exclude '\\*' \\./[[:space:]][[:space:]]*\\([^[:space:]]*\\).*#\\1#p") ;;
+		BACKUP_COPY_TO) value=$adopt_copy ;;
+		BACKUP_KEEP_DAYS) value=$adopt_keep ;;
+		WAL_ARCHIVE_TO) value=$adopt_wal ;;
+		BACKUP_UNENCRYPTED) value=$adopt_unenc ;;
+		BACKUP_RECIPIENTS) value=$adopt_rcpt ;;
 		esac
-		value=$(printf '%s\n' "$value" | head -n 1)
-		[[ $value =~ ^[A-Za-z0-9_.@~/][A-Za-z0-9_.@~/:+-]*$ ]] || continue
+		[ -n "$value" ] && [ -z "$(compose_setting "$name")" ] || continue
 		[ "$name" != BACKUP_KEEP_DAYS ] || [ "$value" != 14 ] || continue
 		[ ! -s "$here/.env" ] || [ -z "$(tail -c 1 "$here/.env")" ] || echo >>"$here/.env"
 		printf '%s=%s\n' "$name" "$value" >>"$here/.env"
 		echo "schedule.sh: $name=$value in $here/.env, from the crontab line the schedule replaces"
 	done
+}
+
+# cron_write <user> <block>: the crontab without this schedule's earlier
+# block and without the documented lines it replaces (the WAL ones only
+# when it runs the WAL archive), each with its documented comment, and
+# with block at its end when given; written only when it changes.
+cron_write() {
+	local user=$1 block=$2 current new="" line held="" skip="" c
+	[ "$user" != - ] || user=""
+	current=$(crontab_read "$user") || exit 1
+	while IFS= read -r line; do
+		if [ -n "$skip" ]; then
+			[ "$line" != "$end" ] || skip=""
+			continue
+		fi
+		if [[ $line == "# BEGIN aiyori schedule"* ]]; then
+			skip=1
+			continue
+		fi
+		for c in "${doc_comments[@]}"; do
+			if [ "$line" = "$c" ]; then
+				[ -z "$held" ] || new=$new$held$'\n'
+				held=$line
+				continue 2
+			fi
+		done
+		hand_parse "$user" "$line"
+		case $h_kind in
+		backup | audit) held=""; continue ;;
+		wal | base) if [ -n "$wal" ]; then held=""; continue; fi ;;
+		esac
+		[ -z "$held" ] || new=$new$held$'\n'
+		held=""
+		new=$new$line$'\n'
+	done <<<"$current"
+	[ -z "$held" ] || new=$new$held$'\n'
+	new=${new%$'\n'}
+	[ -z "$block" ] || new=${new:+$new$'\n'}$block
+	[ "$new" != "$current" ] || return 0
+	printf '%s\n' "$new" | crontab_of "$user" -
+	echo "schedule.sh: updated the crontab of ${user:-$(id -un)}"
 }
 
 # mark: the time this host first had a schedule and the age BackupTooOld
@@ -370,25 +637,34 @@ Persistent=$5
 WantedBy=timers.target"
 }
 
+# drop_timer <job>: a timer the schedule no longer runs, stopped and gone.
+drop_timer() {
+	[ -f "$units/aiyori-$1.timer" ] || return 0
+	systemctl disable --now "aiyori-$1.timer" >/dev/null 2>&1 || true
+	rm -f "$units/aiyori-$1.timer" "$units/aiyori-$1.service"
+	changed=1
+}
+
 systemd_install() {
-	local job time timers=()
+	local time timers=()
 	time=$(backup_time)
 	changed=""
 	umask 022
-	timer backup "daily backup (backup.sh)" "*-*-* $time:00" 30min true
+	if [ -z "$hand_backup" ]; then
+		timer backup "daily backup (backup.sh)" "*-*-* $time:00" 30min true
+		timers+=(aiyori-backup.timer)
+	else
+		drop_timer backup
+	fi
 	timer audit "monthly audit-verify (deploy.sh audit)" "*-*-01 $time:00" 30min true
-	timers=(aiyori-backup.timer aiyori-audit.timer)
+	timers+=(aiyori-audit.timer)
 	if [ -n "$wal" ]; then
 		timer wal "WAL archive to WAL_ARCHIVE_TO" "*:0/5" 0 false
 		timer base "weekly base backup for the WAL archive" "Sun *-*-* $time:00" 30min true
 		timers+=(aiyori-wal.timer aiyori-base.timer)
 	else
-		for job in wal base; do
-			[ -f "$units/aiyori-$job.timer" ] || continue
-			systemctl disable --now "aiyori-$job.timer" >/dev/null 2>&1 || true
-			rm -f "$units/aiyori-$job.timer" "$units/aiyori-$job.service"
-			changed=1
-		done
+		drop_timer wal
+		drop_timer base
 	fi
 	if [ -n "$changed" ]; then
 		systemctl daemon-reload
@@ -403,13 +679,15 @@ systemd_install() {
 install_schedule() {
 	local user
 	mark
+	tighten
 	safe_paths
-	adopt
+	scan
 	backup_root >/dev/null
 	keep_days >/dev/null
 	destination BACKUP_COPY_TO >/dev/null
 	wal=$(destination WAL_ARCHIVE_TO)
-	if [ "$(id -u)" = 0 ] && command -v systemctl >/dev/null 2>&1 && [ -d "$systemd_run" ]; then
+	[ -z "$wal" ] || backup_root -wal >/dev/null
+	if is_root && command -v systemctl >/dev/null 2>&1 && [ -d "$systemd_run" ]; then
 		systemd_install
 		for user in $(cron_tables); do cron_write "$user" ""; done
 		return
@@ -417,7 +695,7 @@ install_schedule() {
 	command -v crontab >/dev/null 2>&1 ||
 		{ echo "schedule.sh: no crontab on this host and no systemd for $(id -un): install cron, or run deploy.sh as root on a host with systemd" >&2; exit 1; }
 	for user in $(cron_tables); do
-		if [ "$user" = - ]; then cron_write - "$(cron_block "$wal")"; else cron_write "$user" ""; fi
+		if [ "$user" = - ]; then cron_write - "$(cron_block)"; else cron_write "$user" ""; fi
 	done
 	echo "schedule.sh: the schedule is in the crontab of $(id -un) (crontab -l)"
 }
