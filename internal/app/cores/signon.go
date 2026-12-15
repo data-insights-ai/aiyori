@@ -46,11 +46,18 @@ const (
 	ACSAddressLimiter    = "sign-on-saml-answers-per-address"
 	ACSAddressRate       = 60
 	LogoutWindow         = time.Minute
+	// A provider whose keys cannot be fetched is warned of once per
+	// LogoutWindow: while it lasts, every logout of it carries the cause.
+	LogoutKeyWarningLimiter = "sign-on-logout-key-warnings"
+	LogoutKeyWarningRate    = 1
 )
 
 // SignOnLimits are the limiters of single sign-on's anonymous calls.
 type SignOnLimits struct {
 	LogoutsPerAddress, LogoutsPerProvider, ACSPerAddress identity.Limiter
+	// LogoutKeyWarnings bounds the warnings of a provider whose keys cannot
+	// be fetched.
+	LogoutKeyWarnings identity.Limiter
 }
 
 // SignOn is identity's single sign-on (ADR 0015): rho-kit's OpenID
@@ -74,7 +81,7 @@ func SignOn(kek envelope.KEK, redis goredis.UniversalClient, client *egress.Clie
 	return []signon.Option{
 		signon.WithFlow(flow, envelope.NewBox(kek, "aiyori/sign-on-client-secret")),
 		signon.WithLogoutLimits(limits.LogoutsPerAddress, limits.LogoutsPerProvider),
-		signon.WithLogger(logger),
+		signon.WithLogger(logger, limits.LogoutKeyWarnings),
 		signon.WithSAML(saml.New(store, store), fetchMetadata(client.Privileged()), limits.ACSPerAddress),
 	}, nil
 }

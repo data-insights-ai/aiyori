@@ -336,30 +336,35 @@ func TestALogoutWithAnUnfetchedKeyIsForTheProviderToRetry(t *testing.T) {
 }
 
 // A logout answered 503 because the provider's keys could not be fetched
-// is logged with why, so an operator tells a broken key set URL from a key
-// rotation; one answered 503 moments after a fetch, as forged tokens are,
-// is not. No token content is logged.
-func TestALogoutWhoseKeysCouldNotBeFetchedIsLogged(t *testing.T) {
+// is warned of with why, once per provider and window however many come,
+// so an operator tells a broken key set URL from a key rotation; one
+// answered 503 moments after a fetch, as forged tokens are, is not. The
+// cause is logged redacted, and no token content.
+func TestALogoutWhoseKeysCouldNotBeFetchedIsWarnedOfOnce(t *testing.T) {
 	var logged bytes.Buffer
-	s := newSignOnHarness(t, signon.WithLogger(slog.New(slog.NewTextHandler(&logged, nil))))
+	s := newSignOnHarness(t, signon.WithLogger(slog.New(slog.NewTextHandler(&logged, nil)), identitytest.NewBudget(1)))
 	err := s.signOns.LogoutByProvider(identitytest.From("198.51.100.7"), s.provider.ID, "rotated:sub-1:")
 	if _, ok := errors.AsType[*identity.LogoutKeysBusyError](err); !ok || logged.Len() != 0 {
 		t.Fatalf("a token moments after a fetch: %v, logged %q", err, logged.String())
 	}
-	err = s.signOns.LogoutByProvider(identitytest.From("198.51.100.7"), s.provider.ID, "unfetched:sub-1:")
-	if _, ok := errors.AsType[*identity.LogoutKeysBusyError](err); !ok {
-		t.Fatalf("a token whose keys could not be fetched: %v", err)
-	}
-	line := logged.String()
-	wants := []string{"level=WARN", "provider=" + s.provider.ID.String(), "retry_after=42s",
-		`error_message="logout key set: fetch the key set: status 404"`}
-	for _, want := range wants {
-		if !strings.Contains(line, want) {
-			t.Errorf("the log %q lacks %s", line, want)
+	for _, token := range []string{"unfetched:sub-1:", "unfetched:sub-2:"} {
+		err = s.signOns.LogoutByProvider(identitytest.From("198.51.100.7"), s.provider.ID, token)
+		if _, ok := errors.AsType[*identity.LogoutKeysBusyError](err); !ok {
+			t.Fatalf("%s, whose keys could not be fetched: %v", token, err)
 		}
 	}
-	if strings.Contains(line, "sub-1") {
-		t.Errorf("the log %q holds the token", line)
+	log := logged.String()
+	if n := strings.Count(log, "level=WARN"); n != 1 {
+		t.Fatalf("%d warnings for two tokens: %q", n, log)
+	}
+	wants := []string{"provider=" + s.provider.ID.String(), "retry_after=42s", `error_message="fetch the key set: status 404"`}
+	for _, want := range wants {
+		if !strings.Contains(log, want) {
+			t.Errorf("the log %q lacks %s", log, want)
+		}
+	}
+	if strings.Contains(log, "sub-1") || strings.Contains(log, "s3cret") || strings.Contains(log, signontest.UnfetchedCauseText) {
+		t.Errorf("the log %q holds the token or the cause's text", log)
 	}
 }
 

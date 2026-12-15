@@ -84,12 +84,16 @@ func (Secrets) Open(_ context.Context, sealed []byte, binding ...string) ([]byte
 // RotatedRetryAfter is when a "rotated:" logout token may come again.
 const RotatedRetryAfter = 42 * time.Second
 
+// UnfetchedCauseText is the unredacted text of an "unfetched:" token's cause.
+const UnfetchedCauseText = "GET https://idp.example.invalid/jwks?key=s3cret: 404"
+
 // VerifyLogout implements signon.Flow as rho-kit does: a token
 // "logout:<sub>:<sid>" verifies for any client (either part may be empty),
 // is used once, and admit runs after it was recorded, its refusal
 // forgetting it; "rotated:..." is signed with a key not yet fetched while
 // the keys were fetched moments ago (RotatedRetryAfter); "unfetched:..."
-// needs keys whose fetch failed (status 404, with RotatedRetryAfter);
+// needs keys whose fetch failed (status 404, with RotatedRetryAfter; the
+// cause is not redacted, its text naming the key set URL with a secret);
 // anything else is invalid.
 func (f *SignOnFlow) VerifyLogout(ctx context.Context, client signon.SignOnClient, token string, admit func(context.Context, signon.SignOnLogout) error) error {
 	f.mu.Lock()
@@ -98,8 +102,8 @@ func (f *SignOnFlow) VerifyLogout(ctx context.Context, client signon.SignOnClien
 		return &identity.LogoutKeysBusyError{RetryAfter: RotatedRetryAfter}
 	}
 	if strings.HasPrefix(token, "unfetched:") {
-		unfetched := redact.Safef("fetch the key set: status %d", 404)
-		return &identity.LogoutKeysBusyError{RetryAfter: RotatedRetryAfter, Cause: redact.WrapError("logout key set", unfetched)}
+		unfetched := redact.WrapSafe("fetch the key set: status 404", errors.New(UnfetchedCauseText))
+		return &identity.LogoutKeysBusyError{RetryAfter: RotatedRetryAfter, Cause: unfetched}
 	}
 	parts := strings.Split(token, ":")
 	if len(parts) != 3 || parts[0] != "logout" || parts[1] == "" && parts[2] == "" {

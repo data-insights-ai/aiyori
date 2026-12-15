@@ -131,8 +131,10 @@ type Service struct {
 	// pictures takes Google's picture as the avatar (WithPictures).
 	pictures Pictures
 	// logger hears what an operator must fix, such as a provider whose
-	// keys cannot be fetched (WithLogger); nil logs nothing.
-	logger *slog.Logger
+	// keys cannot be fetched, keyWarnings bounding those warnings per
+	// provider (WithLogger); a nil logger logs nothing.
+	logger      *slog.Logger
+	keyWarnings identity.Limiter
 }
 
 // Option changes how a Service is built.
@@ -146,9 +148,11 @@ func WithFlow(flow Flow, secrets Secrets) Option {
 
 // WithLogger logs what an operator must fix to logger, such as a
 // back-channel logout answered 503 because the provider's keys could not
-// be fetched.
-func WithLogger(logger *slog.Logger) Option {
-	return func(s *Service) { s.logger = logger }
+// be fetched; keyWarnings bounds those warnings per provider, as every
+// logout of the provider, forged ones too, carries the cause while it
+// lasts (nil: no bound).
+func WithLogger(logger *slog.Logger, keyWarnings identity.Limiter) Option {
+	return func(s *Service) { s.logger, s.keyWarnings = logger, keyWarnings }
 }
 
 // WithLogoutLimits bounds the back-channel logouts: perAddress per
