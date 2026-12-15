@@ -3980,7 +3980,8 @@ paths:
         (channelId, messageId, threadRootId, attachmentId: the malware
         scanner is done with a file of a message), webhooks.changed,
         delivery.updated (webhookId), meeting_feeds.changed,
-        meeting_import.updated (feedId), share.changed, and typing.started
+        meeting_import.updated (feedId), share.changed, workflow.changed
+        (workflowId: listWorkflows, getWorkflow), and typing.started
         (channelId, userId, threadRootId), which is not stored, is the
         whole news (sendTyping) and is not sent in a conversation of 100
         members or more.

@@ -1,0 +1,146 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package definition_test
+
+import (
+	"encoding/json/v2"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
+)
+
+const (
+	place     = "0193f0a0-0000-7000-8000-000000000001"
+	assistant = "0193f0a0-0000-7000-8000-000000000002"
+	person    = "0193f0a0-0000-7000-8000-000000000003"
+)
+
+// standup is a daily question in a channel, summed up by an assistant.
+const standup = `{
+  "trigger": {"kind": "schedule", "times": ["09:00"], "weekdays": ["mon","tue","wed","thu","fri"], "timeZone": "Europe/Vienna"},
+  "steps": [
+    {"id": "ask", "kind": "post", "place": "` + place + `", "text": "What did you do, what is next, what blocks you?"},
+    {"id": "later", "kind": "wait", "minutes": 120},
+    {"id": "sum", "kind": "assistant", "assistantId": "` + assistant + `", "place": "` + place + `",
+     "instruction": "Sum up the answers in the thread of {{steps.ask.message}}.", "thread": "run"}
+  ]
+}`
+
+func TestADefinitionOfTheCatalogHolds(t *testing.T) {
+	got := definition.Check([]byte(standup))
+	if len(got.Problems) != 0 {
+		t.Fatalf("problems: %+v", got.Problems)
+	}
+	if len(got.Places) != 2 || len(got.Assistants) != 1 || got.Assistants[0].Path != "/steps/2/assistantId" {
+		t.Errorf("named: %+v", got)
+	}
+	if len(got.AssistantSteps) != 1 || got.AssistantSteps[0] != "sum" {
+		t.Errorf("assistant steps: %+v", got.AssistantSteps)
+	}
+}
+
+// def is a definition of a trigger and steps.
+func def(trigger string, steps ...string) string {
+	return `{"trigger":` + trigger + `,"steps":[` + strings.Join(steps, ",") + `]}`
+}
+
+const (
+	member = `{"kind":"member"}`
+	wait   = `{"id":"a","kind":"wait","minutes":1}`
+	branch = `{"id":"c","kind":"condition","comparisons":[{"value":"{{trigger.member}}","op":"empty"}],` +
+		`"then":[{"id":"p","kind":"post","text":"x"}]}`
+)
+
+func TestEveryProblemIsReportedWithItsPath(t *testing.T) {
+	cases := map[string]struct{ def, path string }{
+		"an unknown trigger":    {def(`{"kind":"rain"}`, wait), "/trigger/kind"},
+		"an unknown field":      {def(`{"kind":"member","color":1}`, wait), "/trigger/color"},
+		"times and an interval": {def(`{"kind":"schedule","everyMinutes":5,"times":["09:00"]}`, wait), "/trigger"},
+		"an interval below 5":   {def(`{"kind":"schedule","everyMinutes":4}`, wait), "/trigger/everyMinutes"},
+		"times without a zone":  {def(`{"kind":"schedule","times":["09:00"]}`, wait), "/trigger/timeZone"},
+		"no steps":              {def(member), "/steps"},
+		"a step without id":     {def(member, `{"kind":"wait","minutes":1}`), "/steps/0/id"},
+		"two steps with one id": {def(member, wait, wait), "/steps/1/id"},
+		"a missing field":       {def(member, `{"id":"a","kind":"post"}`), "/steps/0/text"},
+		"a later step's value": {
+			def(member, `{"id":"a","kind":"post","text":"{{steps.b.message}}"}`, `{"id":"b","kind":"post","text":"x"}`), "/steps/0/text",
+		},
+		"a value of no trigger": {def(member, `{"id":"a","kind":"post","text":"{{trigger.text}}"}`), "/steps/0/text"},
+		"text as a target": {
+			def(`{"kind":"message"}`, `{"id":"a","kind":"remind","personId":"{{trigger.text}}","text":"x"}`), "/steps/0/personId",
+		},
+		"a reference in a target": {
+			def(`{"kind":"message"}`, `{"id":"a","kind":"post","place":"#{{trigger.place}}","text":"x"}`), "/steps/0/place",
+		},
+		"recover without steps":    {def(member, `{"id":"a","kind":"wait","minutes":1,"onFailure":"recover"}`), "/steps/0/recover"},
+		"a branch's value outside": {def(member, branch, `{"id":"q","kind":"post","text":"{{steps.p.message}}"}`), "/steps/1/text"},
+		"a label with a reference": {
+			def(member, `{"id":"a","kind":"ask","people":["`+person+`"],"question":"ok?","actions":["{{trigger.member}}"]}`), "/steps/0/actions/0",
+		},
+		"no JSON object": {`[1]`, ""},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			got := definition.Check([]byte(c.def))
+			if !slices.ContainsFunc(got.Problems, func(p definition.Problem) bool { return p.Path == c.path }) {
+				t.Errorf("problems %+v, want one at %q", got.Problems, c.path)
+			}
+		})
+	}
+}
+
+func TestATargetTakesAnIdTheEngineProduced(t *testing.T) {
+	def := `{"trigger":{"kind":"message"},"steps":[
+	  {"id":"r","kind":"remind","personId":"{{trigger.author}}","text":"Look at {{trigger.message}}"},
+	  {"id":"p","kind":"post","place":"{{trigger.place}}","text":"Noted."}]}`
+	if got := definition.Check([]byte(def)); len(got.Problems) != 0 {
+		t.Errorf("problems: %+v", got.Problems)
+	}
+}
+
+func TestStepsNestFourLevelsAndAtMostAHundred(t *testing.T) {
+	nest := func(levels int) string {
+		inner := `[{"id":"leaf","kind":"wait","minutes":1}]`
+		for i := range levels - 1 {
+			inner = `[{"id":"c` + strings.Repeat("x", i) + `","kind":"condition","comparisons":[{"value":"{{trigger.member}}","op":"empty"}],"then":` + inner + `}]`
+		}
+		return `{"trigger":{"kind":"member"},"steps":` + inner + `}`
+	}
+	if got := definition.Check([]byte(nest(4))); len(got.Problems) != 0 {
+		t.Errorf("four levels: %+v", got.Problems)
+	}
+	if got := definition.Check([]byte(nest(5))); len(got.Problems) == 0 {
+		t.Error("five levels were taken")
+	}
+	var steps []string
+	for i := range definition.MaxSteps + 1 {
+		steps = append(steps, `{"id":"s`+strings.Repeat("a", i%30)+string(rune('a'+i/30))+`","kind":"wait","minutes":1}`)
+	}
+	big := `{"trigger":{"kind":"member"},"steps":[` + strings.Join(steps, ",") + `]}`
+	got := definition.Check([]byte(big))
+	if !slices.ContainsFunc(got.Problems, func(p definition.Problem) bool { return strings.Contains(p.Message, "at most 100 steps") }) {
+		t.Errorf("101 steps: %+v", got.Problems)
+	}
+}
+
+// The catalog is JSON Schema an editor and an agent read; each kind's
+// required fields are among its properties.
+func TestTheCatalogDescribesEveryKind(t *testing.T) {
+	triggers, steps := definition.Catalog()
+	if len(triggers) != len(definition.Triggers) || len(steps) != len(definition.Steps) {
+		t.Fatalf("catalog: %d triggers, %d steps", len(triggers), len(steps))
+	}
+	for _, k := range append(triggers, steps...) {
+		if _, err := json.Marshal(k.Fields); err != nil {
+			t.Fatalf("%s: %v", k.Kind, err)
+		}
+		props, _ := k.Fields["properties"].(map[string]any)
+		for _, name := range k.Fields["required"].([]string) {
+			if _, ok := props[name]; !ok {
+				t.Errorf("%s requires %s, which it does not describe", k.Kind, name)
+			}
+		}
+	}
+}

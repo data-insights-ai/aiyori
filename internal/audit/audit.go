@@ -165,6 +165,14 @@ const (
 	ConnectorInstallationAppRemoved Action = "connector_installation_app.removed"
 	EmojiAdded                      Action = "emoji.added"
 	EmojiDeleted                    Action = "emoji.deleted"
+	// A channel's workflow was created, got a new version or name, was
+	// enabled, paused (by a person, or because its owner was erased) or
+	// deleted (docs/adr/0037-workflows.md).
+	WorkflowCreated Action = "workflow.created"
+	WorkflowChanged Action = "workflow.changed"
+	WorkflowEnabled Action = "workflow.enabled"
+	WorkflowPaused  Action = "workflow.paused"
+	WorkflowDeleted Action = "workflow.deleted"
 	// End-to-end encryption (docs/adr/0006-end-to-end-encryption.md): a
 	// person set up or reset their keys, regenerated their recovery code
 	// (a new backup key), added or removed a passkey of the backup or

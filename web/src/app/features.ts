@@ -34,6 +34,7 @@ import { reminders } from '../features/reminders/manifest';
 import { search } from '../features/search/manifest';
 import { type FeatureManifest, installFeatures } from '../features/slots';
 import { workspace } from '../features/workspace/manifest';
+import { workflows } from '../features/workflows/manifest';
 
 export const features = [
   identity,
@@ -59,6 +60,7 @@ export const features = [
   compliance,
   holds,
   encryption,
+  workflows,
   workspace,
   imports,
   drafts,

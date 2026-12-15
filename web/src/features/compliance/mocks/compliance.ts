@@ -147,6 +147,7 @@ function exported(): Export {
     scheduledMessages: [],
     messageProposals: [],
     reminders: [],
+    workflows: [],
     assistantNotes: [],
     channelEntries: [],
     auditEvents: [],

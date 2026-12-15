@@ -1,0 +1,114 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package workflowstest
+
+import (
+	"encoding/json/jsontext"
+	"errors"
+	"testing"
+	"time"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+)
+
+// StoreContract is what every workflows.Store holds: this package's fake
+// in its unit test and the postgres store in its integration test, so the
+// fake cannot drift from the real store. open returns an empty store.
+func StoreContract(t *testing.T, open func(t *testing.T) workflows.Store) {
+	at := time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC)
+	newWorkflow := func(channel, owner uuid.UUID, name string) workflows.Workflow {
+		return workflows.Workflow{
+			ID: uuid.NewV7(), Scope: workflows.ScopeChannel, ChannelID: channel, OwnerID: owner, Name: name, Enabled: true,
+			Version: 1, Definition: []byte(`{"trigger":{"kind":"member"},"steps":[{"id":"a","kind":"wait","minutes":1}]}`),
+			CreatedAt: at, UpdatedAt: at,
+		}
+	}
+	t.Run("a name once per channel, and a limit per channel", func(t *testing.T) { namesAndLimit(t, open(t), newWorkflow) })
+	t.Run("a new version only from the version read, newest first", func(t *testing.T) { versions(t, open(t), newWorkflow, at) })
+	t.Run("erasing the owner pauses and unnames, deleting removes", func(t *testing.T) { erasing(t, open(t), newWorkflow) })
+}
+
+// maker returns a workflow of a channel and owner, at version 1.
+type maker func(channel, owner uuid.UUID, name string) workflows.Workflow
+
+func namesAndLimit(t *testing.T, s workflows.Store, newWorkflow maker) {
+	channel, owner := uuid.NewV7(), uuid.NewV7()
+	w := newWorkflow(channel, owner, "Standup")
+	if err := s.Insert(t.Context(), w, 2, workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	err := s.Insert(t.Context(), newWorkflow(channel, owner, "Standup"), 2, workflows.Event{})
+	if !errors.Is(err, workflows.ErrConflict) {
+		t.Errorf("a taken name: %v", err)
+	}
+	if err := s.Insert(t.Context(), newWorkflow(uuid.NewV7(), owner, "Standup"), 2, workflows.Event{}); err != nil {
+		t.Errorf("the name in another channel: %v", err)
+	}
+	if err := s.Insert(t.Context(), newWorkflow(channel, owner, "Triage"), 2, workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	err = s.Insert(t.Context(), newWorkflow(channel, owner, "Third"), 2, workflows.Event{})
+	if !errors.Is(err, workflows.ErrConflict) {
+		t.Errorf("past the limit: %v", err)
+	}
+	got, err := s.Workflows(t.Context(), channel)
+	if err != nil || len(got) != 2 || got[0].ID != w.ID || !jsontext.Value(got[0].Definition).IsValid() {
+		t.Errorf("the channel's workflows: %+v %v", got, err)
+	}
+}
+
+func versions(t *testing.T, s workflows.Store, newWorkflow maker, at time.Time) {
+	w := newWorkflow(uuid.NewV7(), uuid.NewV7(), "Standup")
+	if err := s.Insert(t.Context(), w, 50, workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	editor := uuid.NewV7()
+	next := w
+	next.Version, next.Name, next.UpdatedAt = 2, "Daily", at.Add(time.Minute)
+	next.Definition = []byte(`{"trigger":{"kind":"member"},"steps":[{"id":"b","kind":"wait","minutes":2}]}`)
+	if err := s.Update(t.Context(), next, 1, true, editor, workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Update(t.Context(), next, 1, true, editor, workflows.Event{}); !errors.Is(err, workflows.ErrConflict) {
+		t.Errorf("from a stale version: %v", err)
+	}
+	got, err := s.Workflow(t.Context(), w.ID)
+	if err != nil || got.Version != 2 || got.Name != "Daily" {
+		t.Errorf("after the update: %+v %v", got, err)
+	}
+	versions, err := s.Versions(t.Context(), w.ID, 0, 10)
+	if err != nil || len(versions) != 2 || versions[0].Number != 2 || versions[0].CreatedBy != editor || versions[1].CreatedBy != w.OwnerID {
+		t.Fatalf("versions: %+v %v", versions, err)
+	}
+	older, err := s.Versions(t.Context(), w.ID, 2, 10)
+	if err != nil || len(older) != 1 || older[0].Number != 1 {
+		t.Errorf("before 2: %+v %v", older, err)
+	}
+}
+
+func erasing(t *testing.T, s workflows.Store, newWorkflow maker) {
+	owner := uuid.NewV7()
+	w := newWorkflow(uuid.NewV7(), owner, "Standup")
+	if err := s.Insert(t.Context(), w, 50, workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	owned, err := s.OwnedBy(t.Context(), owner)
+	if err != nil || len(owned) != 1 {
+		t.Fatalf("owned: %+v %v", owned, err)
+	}
+	paused, err := s.ErasePerson(t.Context(), owner)
+	if err != nil || len(paused) != 1 || paused[0].Enabled || paused[0].OwnerID != (uuid.UUID{}) {
+		t.Fatalf("erased: %+v %v", paused, err)
+	}
+	versions, err := s.Versions(t.Context(), w.ID, 0, 10)
+	if err != nil || versions[0].CreatedBy != (uuid.UUID{}) {
+		t.Errorf("the version still names the person: %+v %v", versions, err)
+	}
+	if err := s.Delete(t.Context(), w.ID, workflows.Event{ChannelID: w.ChannelID, WorkflowID: w.ID}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Workflow(t.Context(), w.ID); !errors.Is(err, workflows.ErrNotFound) {
+		t.Errorf("after the delete: %v", err)
+	}
+}

@@ -2043,6 +2043,13 @@
         "added": "Custom emoji added",
         "deleted": "Custom emoji deleted"
       },
+      "workflow": {
+        "created": "Workflow created",
+        "changed": "Workflow changed",
+        "enabled": "Workflow enabled",
+        "paused": "Workflow paused",
+        "deleted": "Workflow deleted"
+      },
       "gif_provider": {
         "updated": "GIF search settings changed"
       },

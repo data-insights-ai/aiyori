@@ -662,6 +662,23 @@ type SharesPart struct{ SharesOperations }
 
 func (SharesPart) fragment() string { return "api/modules/shares.yaml" }
 
+// WorkflowsOperations are the operations of api/modules/workflows.yaml.
+type WorkflowsOperations interface {
+	ListWorkflowKinds(ctx context.Context, request ListWorkflowKindsRequestObject) (ListWorkflowKindsResponseObject, error)
+	ListWorkflows(ctx context.Context, request ListWorkflowsRequestObject) (ListWorkflowsResponseObject, error)
+	CreateWorkflow(ctx context.Context, request CreateWorkflowRequestObject) (CreateWorkflowResponseObject, error)
+	ValidateWorkflow(ctx context.Context, request ValidateWorkflowRequestObject) (ValidateWorkflowResponseObject, error)
+	GetWorkflow(ctx context.Context, request GetWorkflowRequestObject) (GetWorkflowResponseObject, error)
+	UpdateWorkflow(ctx context.Context, request UpdateWorkflowRequestObject) (UpdateWorkflowResponseObject, error)
+	DeleteWorkflow(ctx context.Context, request DeleteWorkflowRequestObject) (DeleteWorkflowResponseObject, error)
+	ListWorkflowVersions(ctx context.Context, request ListWorkflowVersionsRequestObject) (ListWorkflowVersionsResponseObject, error)
+}
+
+// WorkflowsPart answers the operations of api/modules/workflows.yaml.
+type WorkflowsPart struct{ WorkflowsOperations }
+
+func (WorkflowsPart) fragment() string { return "api/modules/workflows.yaml" }
+
 // PersonalFields are the fields each module declares in its fragment's
 // x-personal-data: what its personal-data part writes into the export.
 var PersonalFields = map[string][]string{
@@ -689,6 +706,7 @@ var PersonalFields = map[string][]string{
 	"scheduledmessages": {"scheduledMessages", "messageProposals"},
 	"scim":              {},
 	"shares":            {},
+	"workflows":         {"workflows"},
 }
 
 // Part answers the operations of one fragment of the contract; only the
@@ -720,6 +738,7 @@ type assembled struct {
 	ScheduledmessagesOperations
 	ScimOperations
 	SharesOperations
+	WorkflowsOperations
 }
 
 // Assemble combines one part per fragment into the server; a fragment
@@ -844,6 +863,11 @@ func Assemble(parts ...Part) (StrictServerInterface, error) {
 				errs = append(errs, fmt.Errorf("api: api/modules/shares.yaml needs exactly one part"))
 			}
 			s.SharesOperations = p.SharesOperations
+		case WorkflowsPart:
+			if s.WorkflowsOperations != nil || p.WorkflowsOperations == nil {
+				errs = append(errs, fmt.Errorf("api: api/modules/workflows.yaml needs exactly one part"))
+			}
+			s.WorkflowsOperations = p.WorkflowsOperations
 		}
 	}
 	if s.CoreOperations == nil {
@@ -914,6 +938,9 @@ func Assemble(parts ...Part) (StrictServerInterface, error) {
 	}
 	if s.SharesOperations == nil {
 		errs = append(errs, errors.New("api: no part answers api/modules/shares.yaml"))
+	}
+	if s.WorkflowsOperations == nil {
+		errs = append(errs, errors.New("api: no part answers api/modules/workflows.yaml"))
 	}
 	return s, errors.Join(errs...)
 }

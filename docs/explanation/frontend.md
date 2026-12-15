@@ -229,6 +229,7 @@ exact keys of each event and fails for an event from
 | custom emoji, GIFs, dictation, malware scanning and, for an admin, how many stored files it still has to check, slash commands | `emoji.changed`, `gifs.changed`, `dictation.changed`, `scanning.changed`, `commands.changed` |
 | webhooks, service accounts' webhooks, deliveries, meeting tools, feeds and imports | `webhooks.changed`, `account_webhook.changed`, `delivery.updated`, `meeting_apps.changed`, `meeting_feeds.changed`, `meeting_import.updated` |
 | a channel's record, an assistant's notes and tasks | `channel-entries.changed`, `assistant-notes.changed`, `assistant-tasks.changed` |
+| a channel's workflows | `workflow.changed` |
 | confirmations, command answers, skills, proposals, AI keys, event rules, ratings, results, evaluations | `assistant.confirmation.updated`, `command.answer.updated`, `skill.updated`, `skill_proposal.updated`, `ai_key.updated`, `event_rule.updated`, `answer.rated`, `assistant_results.updated`, `evaluation.updated`, `evaluation_set.updated` |
 | the connectors' catalog, connectors and connections | `connector_server.updated`, `connector.updated`, `connector_connection.updated` |
 | assistants, instructions, AI rules, always-allow caps, billing, usage | `assistants.changed`, `assistant_instructions.changed`, `hook.changed`, `assistant_trust_policy.changed`, `billing.changed`, `ai_usage.changed` |

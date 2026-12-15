@@ -1,0 +1,253 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package workflows_test
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/audit"
+	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/workflowstest"
+)
+
+// world is a channel with an owner and a member, another channel only the
+// owner reads, an encrypted one, and an enabled assistant.
+type world struct {
+	s                         *workflows.Service
+	store                     *workflowstest.Store
+	audit                     *auditLog
+	owner, member, admin, bot uuid.UUID
+	channel, other, sealed    uuid.UUID
+}
+
+func newWorld(t *testing.T) world {
+	t.Helper()
+	w := world{
+		store: &workflowstest.Store{}, audit: &auditLog{},
+		owner: uuid.NewV7(), member: uuid.NewV7(), admin: uuid.NewV7(), bot: uuid.NewV7(),
+		channel: uuid.NewV7(), other: uuid.NewV7(), sealed: uuid.NewV7(),
+	}
+	c := chats{
+		{w.channel, w.owner}: {Role: chat.RoleOwner}, {w.channel, w.member}: {Role: chat.RoleMember},
+		{w.channel, w.admin}: {}, {w.other, w.owner}: {Role: chat.RoleMember}, {w.other, w.admin}: {Role: chat.RoleMember},
+		{w.sealed, w.owner}: {Role: chat.RoleOwner, Encrypted: true},
+	}
+	accounts := accounts{
+		kinds:  map[uuid.UUID]identity.Kind{w.owner: identity.KindPerson, w.member: identity.KindPerson, w.bot: identity.KindAssistant},
+		active: []uuid.UUID{w.owner, w.member, w.bot},
+	}
+	w.s = workflows.NewService(workflows.Ports{Store: w.store, Chat: c, Accounts: accounts, Audit: w.audit})
+	return w
+}
+
+func (w world) as(id uuid.UUID) context.Context {
+	p := identity.Principal{UserID: id, Role: identity.RoleMember}
+	if id == w.admin {
+		p.Role = identity.RoleAdmin
+	}
+	return identity.WithPrincipal(context.Background(), p)
+}
+
+func (w world) request(def string) workflows.Request {
+	return workflows.Request{Scope: workflows.ScopeChannel, ChannelID: w.channel, Name: "Welcome", Definition: []byte(def)}
+}
+
+func (w world) welcome() string {
+	return `{"trigger":{"kind":"member"},"steps":[
+	  {"id":"hi","kind":"assistant","assistantId":"` + w.bot.String() + `","instruction":"Welcome {{trigger.member}}.","thread":"none"},
+	  {"id":"tell","kind":"post","place":"` + w.other.String() + `","text":"{{trigger.member}} joined."}]}`
+}
+
+func TestAChannelOwnerCreatesAWorkflowThatMembersRead(t *testing.T) {
+	w := newWorld(t)
+	created, err := w.s.Create(w.as(w.owner), w.request(w.welcome()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if created.Version != 1 || !created.Enabled || created.OwnerID != w.owner {
+		t.Errorf("created: %+v", created)
+	}
+	list, err := w.s.List(w.as(w.member), w.channel)
+	if err != nil || len(list) != 1 || list[0].Manageable {
+		t.Errorf("a member's list: %+v %v", list, err)
+	}
+	if _, err := w.s.Create(w.as(w.member), w.request(w.welcome())); !errors.Is(err, workflows.ErrForbidden) {
+		t.Errorf("a member created one: %v", err)
+	}
+	if got := w.store.Events(); len(got) != 1 || got[0].ChannelID != w.channel {
+		t.Errorf("events: %+v", got)
+	}
+	if !slices.Contains(w.audit.actions(), audit.WorkflowCreated) {
+		t.Errorf("audit: %v", w.audit.actions())
+	}
+}
+
+func TestAWorkflowNamesOnlyPlacesAndAccountsItsOwnerMayUse(t *testing.T) {
+	w := newWorld(t)
+	cases := map[string]struct{ def, path string }{
+		"a place the owner does not read": {strings.ReplaceAll(w.welcome(), w.other.String(), uuid.NewV7().String()), "/definition/steps/1/place"},
+		"an encrypted place":              {strings.ReplaceAll(w.welcome(), w.other.String(), w.sealed.String()), "/definition/steps/1/place"},
+		"a person as the assistant":       {strings.ReplaceAll(w.welcome(), w.bot.String(), w.member.String()), "/definition/steps/0/assistantId"},
+		"a definition of no kind":         {`{"trigger":{"kind":"rain"},"steps":[{"id":"a","kind":"wait","minutes":1}]}`, "/definition/trigger/kind"},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			_, err := w.s.Create(w.as(w.owner), w.request(c.def))
+			var invalid *workflows.Invalid
+			if !errors.As(err, &invalid) || !errors.Is(err, workflows.ErrInvalidInput) ||
+				!slices.ContainsFunc(invalid.Problems, func(p workflows.Problem) bool { return p.Path == c.path }) {
+				t.Errorf("got %v, want a problem at %s", err, c.path)
+			}
+		})
+	}
+}
+
+func TestValidatingListsThePlacesAndWhoPays(t *testing.T) {
+	w := newWorld(t)
+	got, err := w.s.Validate(w.as(w.member), w.request(w.welcome()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(got.Places, []uuid.UUID{w.channel, w.other}) {
+		t.Errorf("places: %v", got.Places)
+	}
+	if len(got.Problems) != 1 || got.Problems[0].Path != "/definition/steps/1/place" { // the member reads no other channel
+		t.Errorf("problems: %+v", got.Problems)
+	}
+	if len(got.Payers) != 1 || got.Payers[0].ChannelID != w.channel || got.Payers[0].Side != workflows.SideChannel {
+		t.Errorf("payers: %+v", got.Payers)
+	}
+}
+
+func TestAnUpdateIsANewVersionFromTheVersionRead(t *testing.T) {
+	w := newWorld(t)
+	created, err := w.s.Create(w.as(w.owner), w.request(w.welcome()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	def := strings.ReplaceAll(w.welcome(), "joined.", "is new here.")
+	next, err := w.s.Update(w.as(w.admin), created.ID, workflows.Change{Version: 1, Definition: []byte(def), Enabled: new(false)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if next.Version != 2 || next.Enabled {
+		t.Errorf("updated: %+v", next)
+	}
+	if _, err := w.s.Update(w.as(w.owner), created.ID, workflows.Change{Version: 1, Name: new("Hello")}); !errors.Is(err, workflows.ErrConflict) {
+		t.Errorf("a stale version: %v", err)
+	}
+	versions, err := w.s.Versions(w.as(w.member), created.ID, 0, 10)
+	if err != nil || len(versions) != 2 || versions[0].CreatedBy != w.admin {
+		t.Errorf("versions: %+v %v", versions, err)
+	}
+	if got := w.audit.actions(); !slices.Contains(got, audit.WorkflowChanged) || !slices.Contains(got, audit.WorkflowPaused) {
+		t.Errorf("audit: %v", got)
+	}
+}
+
+func TestErasingTheOwnerPausesTheWorkflowUntilSomeoneResumesIt(t *testing.T) {
+	w := newWorld(t)
+	created, err := w.s.Create(w.as(w.owner), w.request(w.welcome()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := w.s.PersonalData(context.Background(), w.owner)
+	if err != nil || len(data.Workflows) != 1 {
+		t.Fatalf("export: %+v %v", data, err)
+	}
+	if err := w.s.ErasePerson(context.Background(), w.owner); err != nil {
+		t.Fatal(err)
+	}
+	paused, err := w.s.Get(w.as(w.admin), created.ID)
+	if err != nil || paused.Enabled || paused.OwnerID != (uuid.UUID{}) {
+		t.Fatalf("after the erasure: %+v %v", paused, err)
+	}
+	resumed, err := w.s.Update(w.as(w.admin), created.ID, workflows.Change{Version: 1, Enabled: new(true)})
+	if err != nil || resumed.OwnerID != w.admin {
+		t.Errorf("resumed: %+v %v", resumed, err)
+	}
+}
+
+func TestAKeyLimitedToChannelsSeesOnlyWorkflowsWithinThem(t *testing.T) {
+	w := newWorld(t)
+	created, err := w.s.Create(w.as(w.owner), w.request(w.welcome()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	limited := identity.WithPrincipal(context.Background(), identity.Principal{
+		UserID: w.owner, Role: identity.RoleMember, KeyID: uuid.NewV7(), Channels: []uuid.UUID{w.channel},
+	})
+	if _, err := w.s.Get(limited, created.ID); !errors.Is(err, workflows.ErrNotFound) {
+		t.Errorf("a workflow that posts elsewhere: %v", err)
+	}
+}
+
+// chats answers Channel for the caller from a table of (channel, person).
+type chats map[[2]uuid.UUID]chat.ChannelView
+
+func (c chats) Channel(ctx context.Context, id uuid.UUID) (chat.ChannelView, error) {
+	p, err := identity.PrincipalFrom(ctx)
+	if err != nil {
+		return chat.ChannelView{}, err
+	}
+	v, ok := c[[2]uuid.UUID{id, p.UserID}]
+	if !ok || !p.Reaches(id) {
+		return chat.ChannelView{}, chat.ErrNotFound
+	}
+	v.ID, v.Kind = id, chat.KindPrivate
+	return v, nil
+}
+
+type accounts struct {
+	kinds  map[uuid.UUID]identity.Kind
+	active []uuid.UUID
+}
+
+func (a accounts) Kinds(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]identity.Kind, error) {
+	out := map[uuid.UUID]identity.Kind{}
+	for _, id := range ids {
+		if k, ok := a.kinds[id]; ok {
+			out[id] = k
+		}
+	}
+	return out, nil
+}
+
+func (a accounts) ActiveOf(_ context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
+	var out []uuid.UUID
+	for _, id := range ids {
+		if slices.Contains(a.active, id) {
+			out = append(out, id)
+		}
+	}
+	return out, nil
+}
+
+type auditLog struct {
+	mu      sync.Mutex
+	entries []audit.Entry
+}
+
+func (a *auditLog) Record(_ context.Context, e audit.Entry) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.entries = append(a.entries, e)
+}
+
+func (a *auditLog) actions() []audit.Action {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	var out []audit.Action
+	for _, e := range a.entries {
+		out = append(out, e.Action)
+	}
+	return out
+}

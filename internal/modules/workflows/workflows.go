@@ -1,0 +1,116 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+// Package workflows is the workflows module (docs/adr/0037-workflows.md,
+// docs/adr/0018-feature-modules.md): a workflow is one trigger and a list
+// of steps that acts for its owner, within the owner's rights. This
+// package is its facade: the workflows of channels, their versions and the
+// catalog of kinds. The definition's check is internal/definition.
+package workflows
+
+import (
+	"time"
+	"uuid"
+)
+
+// ModuleName is the module's name: its schema, fragment and kill switch.
+const ModuleName = "workflows"
+
+// Scope is whose a workflow is.
+type Scope string
+
+// ScopeChannel is a channel's workflow: its owners manage it and its side
+// pays. A person's and the workspace's follow (ADR 0037, "Releases").
+const ScopeChannel Scope = "channel"
+
+// MaxPerChannel is the workflows a channel holds, until the policy makes
+// it a default admins change (ADR 0037, "Limits").
+const MaxPerChannel = 50
+
+// MaxNameLen is the longest name, in characters.
+const MaxNameLen = 80
+
+// Workflow is a workflow at its latest version.
+type Workflow struct {
+	ID        uuid.UUID
+	Scope     Scope
+	ChannelID uuid.UUID
+	// OwnerID is the person it acts for; zero once they were erased, which
+	// pauses it until someone resumes it and becomes its owner.
+	OwnerID    uuid.UUID
+	Name       string
+	Enabled    bool
+	Version    int
+	Definition []byte
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+	// Manageable: the caller may change it; set by the service.
+	Manageable bool
+}
+
+// Version is one version of a workflow's definition. A workflow run
+// finishes on the version it started with.
+type Version struct {
+	Number     int
+	Definition []byte
+	// CreatedBy is who wrote it; zero once they were erased.
+	CreatedBy uuid.UUID
+	CreatedAt time.Time
+}
+
+// Request creates a workflow, or is checked by Validate.
+type Request struct {
+	Scope      Scope
+	ChannelID  uuid.UUID
+	Name       string
+	Enabled    *bool
+	Definition []byte
+}
+
+// Change changes a workflow that is still at Version; only the fields set
+// change, and a new Definition is a new version.
+type Change struct {
+	Version    int
+	Name       *string
+	Enabled    *bool
+	Definition []byte
+}
+
+// Problem is one thing wrong with a request, at its JSON pointer
+// (/definition/steps/2/text).
+type Problem struct {
+	Path    string
+	Message string
+}
+
+// Payer is who pays an assistant step: the channel side of its place
+// (ADR 0005, ADR 0037 "Billing").
+type Payer struct {
+	StepID    string
+	Side      string
+	ChannelID uuid.UUID
+}
+
+// SideChannel is the channel side of a place.
+const SideChannel = "channel"
+
+// Validation is a checked request.
+type Validation struct {
+	Problems []Problem
+	// Places are the channels the definition names, the workflow's own
+	// first.
+	Places []uuid.UUID
+	Payers []Payer
+}
+
+// Kind is a trigger or step kind as JSON Schema of its fields and results.
+type Kind struct {
+	Kind    string
+	Fields  map[string]any
+	Results map[string]any
+}
+
+// PersonalData is what the module keeps of one person: the workflows they
+// own.
+type PersonalData struct {
+	Workflows []Workflow
+}

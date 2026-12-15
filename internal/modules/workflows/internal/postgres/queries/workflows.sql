@@ -1,0 +1,61 @@
+-- name: ChannelWorkflows :many
+SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition
+FROM workflows.workflows w
+JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
+WHERE w.channel_id = $1
+ORDER BY w.created_at, w.id;
+
+-- name: Workflow :one
+SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition
+FROM workflows.workflows w
+JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
+WHERE w.id = $1;
+
+-- name: WorkflowForUpdate :one
+SELECT version FROM workflows.workflows WHERE id = $1 FOR UPDATE;
+
+-- name: OwnedWorkflows :many
+SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition
+FROM workflows.workflows w
+JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
+WHERE w.owner_id = $1
+ORDER BY w.created_at, w.id;
+
+-- name: CountChannelWorkflows :one
+SELECT count(*) FROM workflows.workflows WHERE channel_id = $1;
+
+-- name: InsertWorkflow :exec
+INSERT INTO workflows.workflows (id, scope, channel_id, owner_id, name, enabled, version, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9);
+
+-- name: InsertVersion :exec
+INSERT INTO workflows.versions (workflow_id, version, definition, created_by, created_at)
+VALUES ($1, $2, $3, $4, $5);
+
+-- name: UpdateWorkflow :exec
+UPDATE workflows.workflows
+SET owner_id = $2, name = $3, enabled = $4, version = $5, updated_at = $6
+WHERE id = $1;
+
+-- name: DeleteWorkflow :execrows
+DELETE FROM workflows.workflows WHERE id = $1;
+
+-- name: Versions :many
+SELECT version, definition, created_by, created_at
+FROM workflows.versions
+WHERE workflow_id = $1 AND (sqlc.arg(before)::integer = 0 OR version < sqlc.arg(before)::integer)
+ORDER BY version DESC
+LIMIT $2;
+
+-- name: PauseOwned :many
+UPDATE workflows.workflows SET owner_id = NULL, enabled = false
+WHERE owner_id = $1
+RETURNING id, channel_id;
+
+-- name: UnnameVersions :exec
+UPDATE workflows.versions SET created_by = NULL WHERE created_by = $1;
+
+-- name: LockChannelWorkflows :exec
+-- Serializes adding a channel's workflows until the transaction ends, so
+-- counting and adding is one step on every replica.
+SELECT pg_advisory_xact_lock(hashtextextended('workflows:' || sqlc.arg(channel_id)::uuid::text, 0));
