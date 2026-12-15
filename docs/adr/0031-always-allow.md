@@ -104,8 +104,11 @@ the conversation's own record and documents, marked with their `by`,
 shown in its history and undone in one action (ADR 0038). They are not
 writing tools in the sense above: they ask nobody, follow the channel's
 autonomy instead of these levels, and run in unattended runs where the
-trigger offers them. An edit by a run that read foreign text and adds
-a URL or mention not found in what it read becomes a proposal.
+trigger offers them. An edit that adds a URL or mention appearing only
+in text no person who may edit the document wrote (a webhook's message,
+a message relayed from a shared channel, a file, a tool result, an
+assistant's own earlier output) becomes a proposal that names its
+source.
 
 ### Admin caps
 

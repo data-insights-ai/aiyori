@@ -77,8 +77,11 @@ Four principles hold for this ADR and for ADR 0037 and ADR 0039:
   nobody, follow the channel's autonomy instead of trust rules, and run
   in unattended runs (a task, upkeep, a workflow's assistant step).
 - **Foreign input does not act unseen.** In an `act` channel, an edit by
-  a run that read foreign text (ADR 0031's taint) and adds a URL or a
-  mention not found in what it read becomes a proposal. Text written by
+  automation becomes a proposal when it adds a URL or a mention that
+  appears only in text no person who may edit the document wrote: a
+  webhook's message, a message relayed from a shared channel, a file, a
+  tool result, an assistant's own earlier output. The proposal names
+  where the URL or mention came from. Text written by
   automation keeps a visible mark ("by assistant Ann's helper") in the
   rendered document until a person edits it.
 - **Posting, notifying and reminding** inside Aiyori count as
@@ -250,8 +253,11 @@ edits) at 0.9 s to apply and 223 KB encoded, the same size as yjs.
 - **Every channel has one**, created on first use with a default
   layout: Purpose (text), Decisions, Open questions and Action items
   (live `entries` blocks), Links and files (text) and, from 0.6.0,
-  Recently (live `recent`). Its message is a system message (ADR 0024)
-  created with it. Owners change the layout like any document and may
+  Recently (live `recent`). Its message is an ordinary card message,
+  so people comment in its thread; a system message could not be
+  replied to (ADR 0024). The message is posted with the document, in
+  the name of the owner who first opens it, or of the channel's
+  creator when someone who is no owner opens it first. Owners change the layout like any document and may
   set another document of the channel in its place
   (`setChannelDocument`).
 - **New members see it first**: a member with no read position in the
@@ -304,7 +310,8 @@ edits) at 0.9 s to apply and 223 KB encoded, the same size as yjs.
 - **A poll is a message with a form** (chat's `forms`), in a part
   `polls` of chat, not a module: it is posted in the message's
   transaction and its votes are kept, exported, erased and held as a
-  form's answers are, with no new removal path.
+  form's answers are, with no new removal path except an anonymous
+  poll's closing (below).
 - **The question is the message's text**, so search, notifications
   and the export show it. `postMessage` takes `poll`: 2 to 20 options,
   single or multiple choice, an optional `closesAt` and `remindAt`,
@@ -319,29 +326,37 @@ edits) at 0.9 s to apply and 223 KB encoded, the same size as yjs.
   the poll, so a client that knows forms but not polls still works.
   `Message.interaction.poll` adds the options with their counts, the
   number of voters and the caller's own choice. Results are live
-  (clients refetch on the event); an anonymous poll shows counts from
-  three ballots on and at closing, so the first votes name nobody.
+  (clients refetch on the event). An anonymous poll shows counts from
+  three ballots on, then changes them only when at least two new
+  ballots came in since the last change, and at closing, so no change
+  of a count points to one voter.
 - **A changed vote** is `answerInteraction` with `replace: true`,
   accepted only on a poll whose votes are `changeable`; without it a
   second answer is 409, as for every form. It replaces the earlier
-  vote. On a message a legal hold covers, each replaced vote leaves the
-  chat for the hold with its time, as a reaction taken back does (ADR
-  0023): the hold has the whole sequence, the chat the current vote.
+  vote. On an open poll a legal hold covers, each replaced vote leaves
+  the chat for the hold with its time, as a reaction taken back does
+  (ADR 0023): the hold has the whole sequence, the chat the current
+  vote.
 - **An open poll's vote** is an answer like any form's:
   `interaction.answered` to the conversation, the answer to the sender
   (an assistant's thread, a webhook), audited.
 - **An anonymous poll's vote** goes to no sender, assistant or webhook
   and emits no `interaction.answered`, only `poll.counted` with the
-  message's id. Its audit entry records that the person voted, never
-  the choice. The poll stores that a person voted, and the choice
-  apart from it. A `final` choice is stored only as an increment of a
-  per-option counter, so no row holds it. A `changeable` choice is
-  filed under a key derived from the person and a secret of the poll
-  until the poll closes; closing adds the choices to the counters and
-  deletes them, their keys and the secret. Until then someone with the
-  database, or a backup of it, could link them, and the poll says so.
-  The sender, admins, the API, a person's export and a hold's export
-  never see who chose what.
+  message's id, when the counts change. The poll stores that a person
+  voted, without a time, and the choice apart from it, since times
+  would link the two. The audit writes one entry per voter at closing,
+  that the person voted, never the choice or when. A `final` choice is
+  stored only as an increment of a per-option counter, so no row holds
+  it. A `changeable` choice is filed under a key derived from the
+  person and a secret of the poll until the poll closes; closing adds
+  the choices to the counters and deletes them, their keys and the
+  secret. That deletion is a removal for good: it takes `chat.holds`
+  shared like every other and deletes regardless, because no hold
+  keeps an anonymous choice. A hold keeps an anonymous poll's counts
+  and who voted, without times. Until closing someone with the
+  database, or a backup of it, could link voter and choice, and the
+  poll says so. The sender, admins, the API, a person's export and a
+  hold's export never see who chose what.
 - **Closing.** The sender or a channel owner closes a poll; the api's
   poll round closes it at `closesAt`. At `remindAt` the round notifies,
   once, those who may vote and have not, by each person's notification
