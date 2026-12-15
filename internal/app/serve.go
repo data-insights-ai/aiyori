@@ -177,7 +177,7 @@ func (cfg serveConfig) router(logger *slog.Logger, version string, rt *realtime.
 		}
 		redis, visits := kitredis.Connection(infra).Client(), kitratelimit.KeyedLimiter(infra, settings.DemoVisitLimiter)
 		rt.Subscribes = kitratelimit.KeyedLimiter(infra, realtime.SubscribeLimiter)
-		signOn, err := cores.SignOn(cfg.kek, redis, client, signOnLimits(infra))
+		signOn, err := cores.SignOn(cfg.kek, redis, client, signOnLimits(infra), logger)
 		if err != nil { // the key was checked with the configuration
 			return stopWith(infra, "sign-on", err)
 		}

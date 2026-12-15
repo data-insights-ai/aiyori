@@ -3,8 +3,10 @@
 package signon_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"strconv"
 	"strings"
 	"testing"
@@ -330,6 +332,34 @@ func TestALogoutWithAnUnfetchedKeyIsForTheProviderToRetry(t *testing.T) {
 	}
 	if perProvider.Spent() != 0 || len(s.log.Entries()) != entries {
 		t.Fatalf("it spent %d of the budget and wrote %d entries", perProvider.Spent(), len(s.log.Entries())-entries)
+	}
+}
+
+// A logout answered 503 because the provider's keys could not be fetched
+// is logged with why, so an operator tells a broken key set URL from a key
+// rotation; one answered 503 moments after a fetch, as forged tokens are,
+// is not. No token content is logged.
+func TestALogoutWhoseKeysCouldNotBeFetchedIsLogged(t *testing.T) {
+	var logged bytes.Buffer
+	s := newSignOnHarness(t, signon.WithLogger(slog.New(slog.NewTextHandler(&logged, nil))))
+	err := s.signOns.LogoutByProvider(identitytest.From("198.51.100.7"), s.provider.ID, "rotated:sub-1:")
+	if _, ok := errors.AsType[*identity.LogoutKeysBusyError](err); !ok || logged.Len() != 0 {
+		t.Fatalf("a token moments after a fetch: %v, logged %q", err, logged.String())
+	}
+	err = s.signOns.LogoutByProvider(identitytest.From("198.51.100.7"), s.provider.ID, "unfetched:sub-1:")
+	if _, ok := errors.AsType[*identity.LogoutKeysBusyError](err); !ok {
+		t.Fatalf("a token whose keys could not be fetched: %v", err)
+	}
+	line := logged.String()
+	wants := []string{"level=WARN", "provider=" + s.provider.ID.String(), "retry_after=42s",
+		`error_message="logout key set: fetch the key set: status 404"`}
+	for _, want := range wants {
+		if !strings.Contains(line, want) {
+			t.Errorf("the log %q lacks %s", line, want)
+		}
+	}
+	if strings.Contains(line, "sub-1") {
+		t.Errorf("the log %q holds the token", line)
 	}
 }
 

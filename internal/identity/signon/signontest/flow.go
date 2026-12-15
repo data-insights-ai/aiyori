@@ -12,6 +12,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/bds421/rho-kit/core/v2/redact"
+
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/identity/signon"
 )
@@ -86,13 +88,18 @@ const RotatedRetryAfter = 42 * time.Second
 // "logout:<sub>:<sid>" verifies for any client (either part may be empty),
 // is used once, and admit runs after it was recorded, its refusal
 // forgetting it; "rotated:..." is signed with a key not yet fetched while
-// the keys were fetched moments ago (RotatedRetryAfter); anything else is
-// invalid.
+// the keys were fetched moments ago (RotatedRetryAfter); "unfetched:..."
+// needs keys whose fetch failed (status 404, with RotatedRetryAfter);
+// anything else is invalid.
 func (f *SignOnFlow) VerifyLogout(ctx context.Context, client signon.SignOnClient, token string, admit func(context.Context, signon.SignOnLogout) error) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if strings.HasPrefix(token, "rotated:") {
 		return &identity.LogoutKeysBusyError{RetryAfter: RotatedRetryAfter}
+	}
+	if strings.HasPrefix(token, "unfetched:") {
+		unfetched := redact.Safef("fetch the key set: status %d", 404)
+		return &identity.LogoutKeysBusyError{RetryAfter: RotatedRetryAfter, Cause: redact.WrapError("logout key set", unfetched)}
 	}
 	parts := strings.Split(token, ":")
 	if len(parts) != 3 || parts[0] != "logout" || parts[1] == "" && parts[2] == "" {
