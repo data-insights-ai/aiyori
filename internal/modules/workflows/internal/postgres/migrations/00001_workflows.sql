@@ -34,4 +34,4 @@ CREATE TABLE workflows.versions (
     PRIMARY KEY (workflow_id, version)
 );
 CREATE INDEX versions_created_by ON workflows.versions (created_by) WHERE created_by IS NOT NULL;
-GRANT SELECT, INSERT, DELETE, UPDATE (created_by) ON workflows.versions TO aiyori_app;
+GRANT SELECT, INSERT, UPDATE (created_by) ON workflows.versions TO aiyori_app;
