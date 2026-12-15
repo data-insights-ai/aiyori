@@ -289,10 +289,15 @@ unpack() {
 # and is only named; schedule.sh then refuses the tree until the
 # operator checked and fixed it.
 tighten() {
-	local uid gid loose
+	local uid gid loose err
 	uid=$(id -u) gid=$(id -g)
-	find -P "$root/deploy" -user "$uid" -group "$gid" ! -type l -perm -020 ! -perm -002 -exec chmod g-w {} +
-	loose=$(find -P "$root/deploy" ! -type l \( \( ! -user "$uid" ! -user 0 \) -o -perm -002 -o \( -perm -020 ! -group "$gid" \) \) -print | head -n 5) || true
+	# Best effort: a directory this user cannot read (one root left after a
+	# sudo run on an operator's host) must not fail the release after its
+	# unpack. What stays loose, schedule.sh refuses.
+	if ! err=$(find -P "$root/deploy" -user "$uid" -group "$gid" ! -type l -perm -020 ! -perm -002 -exec chmod g-w {} + 2>&1); then
+		printf 'deploy.sh: could not take the group'\''s write bit everywhere in %s; a root schedule refuses the tree until it is fixed:\n%s\n' "$root/deploy" "$err" >&2
+	fi
+	loose=$(find -P "$root/deploy" ! -type l \( \( ! -user "$uid" ! -user 0 \) -o -perm -002 -o \( -perm -020 ! -group "$gid" \) \) -print 2>/dev/null | head -n 5) || true
 	[ -z "$loose" ] ||
 		printf 'deploy.sh: another user may have changed these; check them against the release before a root schedule runs them:\n%s\n' "$loose" >&2
 }
