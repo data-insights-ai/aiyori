@@ -339,7 +339,7 @@ func TestALogoutWithAnUnfetchedKeyIsForTheProviderToRetry(t *testing.T) {
 // is warned of with why, once per provider and window however many come,
 // so an operator tells a broken key set URL from a key rotation; one
 // answered 503 moments after a fetch, as forged tokens are, is not, nor
-// one whose request ended while it waited for another fetch. The
+// one whose own request ended, as while it waited for another fetch. The
 // cause is logged redacted, and no token content.
 func TestALogoutWhoseKeysCouldNotBeFetchedIsWarnedOfOnce(t *testing.T) {
 	var logged bytes.Buffer
@@ -348,7 +348,13 @@ func TestALogoutWhoseKeysCouldNotBeFetchedIsWarnedOfOnce(t *testing.T) {
 	if _, ok := errors.AsType[*identity.LogoutKeysBusyError](err); !ok || logged.Len() != 0 {
 		t.Fatalf("a token moments after a fetch: %v, logged %q", err, logged.String())
 	}
-	for _, token := range []string{"waited:sub-1:", "unfetched:sub-1:", "unfetched:sub-2:"} {
+	ended, cancel := context.WithCancel(identitytest.From("198.51.100.7"))
+	cancel()
+	err = s.signOns.LogoutByProvider(ended, s.provider.ID, "unfetched:sub-1:")
+	if _, ok := errors.AsType[*identity.LogoutKeysBusyError](err); !ok || logged.Len() != 0 {
+		t.Fatalf("a request that ended: %v, logged %q", err, logged.String())
+	}
+	for _, token := range []string{"unfetched:sub-1:", "unfetched:sub-2:"} {
 		err = s.signOns.LogoutByProvider(identitytest.From("198.51.100.7"), s.provider.ID, token)
 		if _, ok := errors.AsType[*identity.LogoutKeysBusyError](err); !ok {
 			t.Fatalf("%s, whose keys could not be fetched: %v", token, err)
@@ -386,5 +392,19 @@ func TestALogoutThatFailedToEndTheSessionsMayComeAgain(t *testing.T) {
 	}
 	if e := s.lastEntry(); e.Outcome != "" || e.Details["count"] != "1" {
 		t.Fatalf("the retry was audited as %+v", e)
+	}
+}
+
+// A key set that times out is warned of, though its cause is a deadline
+// like that of a request that ended.
+func TestALogoutWhoseKeySetTimesOutIsWarnedOf(t *testing.T) {
+	var logged bytes.Buffer
+	s := newSignOnHarness(t, signon.WithLogger(slog.New(slog.NewTextHandler(&logged, nil)), identitytest.NewBudget(1)))
+	err := s.signOns.LogoutByProvider(identitytest.From("198.51.100.7"), s.provider.ID, "timedout:sub-1:")
+	if _, ok := errors.AsType[*identity.LogoutKeysBusyError](err); !ok {
+		t.Fatalf("a token whose key set timed out: %v", err)
+	}
+	if log := logged.String(); strings.Count(log, "level=WARN") != 1 || !strings.Contains(log, `error_message="fetch the key set: timeout"`) {
+		t.Fatalf("the log %q does not warn of the timeout", log)
 	}
 }

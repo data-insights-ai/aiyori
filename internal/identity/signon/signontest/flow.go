@@ -94,8 +94,9 @@ const UnfetchedCauseText = "GET https://idp.example.invalid/jwks?key=s3cret: 404
 // the keys were fetched moments ago (RotatedRetryAfter); "unfetched:..."
 // needs keys whose fetch failed (status 404, with RotatedRetryAfter; the
 // cause is not redacted, its text naming the key set URL with a secret);
-// "waited:..." ended while it waited for another call's fetch (the cause
-// wraps context.Canceled); anything else is invalid.
+// "timedout:..." needs keys whose fetch timed out (the cause wraps
+// context.DeadlineExceeded, as an http.Client timeout does); anything
+// else is invalid.
 func (f *SignOnFlow) VerifyLogout(ctx context.Context, client signon.SignOnClient, token string, admit func(context.Context, signon.SignOnLogout) error) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -106,9 +107,9 @@ func (f *SignOnFlow) VerifyLogout(ctx context.Context, client signon.SignOnClien
 		unfetched := redact.WrapSafe("fetch the key set: status 404", errors.New(UnfetchedCauseText))
 		return &identity.LogoutKeysBusyError{RetryAfter: RotatedRetryAfter, Cause: unfetched}
 	}
-	if strings.HasPrefix(token, "waited:") {
-		waited := redact.WrapSafe("wait for the key fetch of another call", context.Canceled)
-		return &identity.LogoutKeysBusyError{RetryAfter: RotatedRetryAfter, Cause: waited}
+	if strings.HasPrefix(token, "timedout:") {
+		timedOut := redact.WrapSafe("fetch the key set: timeout", context.DeadlineExceeded)
+		return &identity.LogoutKeysBusyError{RetryAfter: RotatedRetryAfter, Cause: timedOut}
 	}
 	parts := strings.Split(token, ":")
 	if len(parts) != 3 || parts[0] != "logout" || parts[1] == "" && parts[2] == "" {
