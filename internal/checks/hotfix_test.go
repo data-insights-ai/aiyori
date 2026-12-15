@@ -52,7 +52,10 @@ func newReleaseRepo(t *testing.T) *releaseRepo {
 	r.write(r.work, ".gitignore", "build/\n")
 	r.write(r.work, "Makefile", "api-breaking:\n\t@true\n")
 	r.write(r.work, "deploy/upgrade.env", "FROM=\nSTOP=\n")
-	r.run(r.work, "git", "add", ".gitignore", "Makefile", "deploy/upgrade.env")
+	// A release's tag holds the file, with its comments only, as real
+	// tags do: a hotfix from it reads its own, never main's.
+	r.write(r.work, "dev/unfinished.txt", "# what is not complete\n")
+	r.run(r.work, "git", "add", ".gitignore", "Makefile", "deploy/upgrade.env", "dev/unfinished.txt")
 	r.commit(r.work, "x", "1", "feat: one")
 	r.run(r.work, "git", "tag", "-a", "v1.0.0", "-m", "v1.0.0")
 	r.commit(r.work, "x", "2", "fix: the fix")
