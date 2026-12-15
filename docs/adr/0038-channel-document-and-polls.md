@@ -1,11 +1,5 @@
 # 0038 Documents, the channel document and polls
 
-## Status
-
-Proposed. Nothing is built. It is decided together with ADR 0037
-(workflows across channels) and ADR 0039 (assistant templates), which
-use its words. The maintainer decided its open questions; none is left.
-
 ## Context
 
 A channel's state is spread over its messages. The record (decisions,
@@ -79,8 +73,8 @@ Four principles hold for this ADR and for ADR 0037 and ADR 0039:
 
 ### Documents
 
-- **A module `documents`** (schema `documents`, fragment
-  `api/modules/documents.yaml`, switch `documents`): it owns data and
+- **A module `documents`** (its schema, contract fragment and kill switch
+  have its name): it owns data and
   can be switched off. It imports no feature module. `memory` keeps the
   record and nothing of documents.
 - **A document belongs to one conversation** and is created by a
@@ -274,7 +268,7 @@ edits) at 0.9 s to apply and 223 KB encoded, the same size as yjs.
 ### Polls
 
 - **A poll is a message with a form** (chat's `forms`), in a part
-  `internal/chat/polls`, not a module: it is posted in the message's
+  `polls` of chat, not a module: it is posted in the message's
   transaction and its votes are kept, exported, erased and held as a
   form's answers are, with no new removal path.
 - **The question is the message's text**, so search, notifications
