@@ -23,10 +23,12 @@ does not ask, or asks outside its transaction, is no hold.
   no one that a hold exists; deleting the message moves them and its
   answers out of the chat for the hold, like its text, so taking one
   back afterwards and a person's own export answer as for any deleted
-  message. Answers are never taken back; a vote of a poll whose votes
-  are changeable is replaced, and the replaced vote leaves the chat for
-  the hold with its time, as a reaction taken back does. Erasing an
-  account moves its reactions, acknowledgements and answers on held
+  message. Answers are never taken back; a vote of an open poll whose
+  votes are changeable is replaced, and the replaced vote leaves the
+  chat for the hold with its time, as a reaction taken back does. Of an
+  anonymous poll a hold keeps the counts and who voted, never a choice
+  or a time: closing deletes the choices regardless (ADR 0038). Erasing
+  an account moves its reactions, acknowledgements and answers on held
   messages out of the chat for the hold in the same way. Once no hold
   covers the message, the retention sweep deletes what was kept of it
   this way.
@@ -53,8 +55,8 @@ does not ask, or asks outside its transaction, is no hold.
   time) and `record.jsonl` beside the messages, the files, the same
   conversations as RSMF 2.0 (what review platforms import for chat), and
   a manifest of SHA-256 sums signed with Ed25519. It is downloaded once.
-  An anonymous poll is exported with its counts and who voted, never
-  who chose what. An encrypted channel is exported as ciphertext (ADR
+  An anonymous poll is exported with its counts and its voters without
+  times, never who chose what. An encrypted channel is exported as ciphertext (ADR
   0006).
 - **The signing key** is derived from `INTEGRATION_KEY` and never
   stored; its public key is available through the API.
