@@ -327,6 +327,21 @@ func TestTheGateRunsIntegrationOnTheImageOfItsCommit(t *testing.T) {
 	}
 }
 
+// When dev-up's build of the postgres image gets another ID than the
+// gate's own (a build that is not reproducible, or another worktree's
+// meanwhile), integration's pass is gone and nothing is gated; the gate
+// says that the image changed rather than only that the pass is missing.
+func TestTheGateNamesAPostgresImageThatChangedUnderIt(t *testing.T) {
+	g := newReleaseGate(t)
+	g.write(g.fails, "image-postgres-image", "sha256:first-build\n")
+	g.write(g.fails, "image-dev-up", "sha256:second-build\n")
+	calls, out, err := g.notes()
+	if err == nil || g.gated() != "" || slices.Contains(calls, "changelog") ||
+		!strings.Contains(out, "integration passed on aiyori-postgres:dev sha256:first-build, which is sha256:second-build now") {
+		t.Errorf("a rebuilt image: %v, gated %q, ran %v:\n%s", err, g.gated(), calls, out)
+	}
+}
+
 // A pass whose coverage profile is gone counts for nothing: the coverage
 // report needs it, so the suite runs again.
 func TestTheGateRerunsASuiteWhoseCoverageIsGone(t *testing.T) {

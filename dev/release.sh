@@ -203,7 +203,7 @@ notes() {
 	[ -z "$failed" ] || { echo "release: failed: $failed; make release-notes again on this commit runs only what has not passed" >&2; exit 1; }
 	seed_migrations "$logs"
 	for step in $reusable; do
-		passed "$step" >/dev/null || { echo "release: $step has no pass for this commit in $passes" >&2; exit 1; }
+		passed "$step" >/dev/null || { echo "release: $step has no pass for this commit in $passes" >&2; image_moved "$step"; exit 1; }
 	done
 	still_gating
 	coverage "$logs"
@@ -253,6 +253,19 @@ step_key() {
 		;;
 	*) printf '%s\n' "$key" ;;
 	esac
+}
+
+# image_moved <step>: when integration lost its pass because
+# aiyori-postgres:dev holds another image than the one it passed on
+# (dev-up rebuilt it differently, or another worktree built one), says so;
+# the bare "no pass" sent the maintainer looking at the tests.
+image_moved() {
+	local ran now
+	[ "$1" = integration ] && [ -f "$passes" ] || return 0
+	ran=$(awk -v k="$key:" '$1 == "integration" && index($3, k) == 1 { i = substr($3, length(k) + 1) } END { print i }' "$passes")
+	now=$(docker image inspect -f '{{.Id}}' aiyori-postgres:dev 2>/dev/null || true)
+	[ -n "$ran" ] && [ "$ran" != "$now" ] || return 0
+	echo "release: integration passed on aiyori-postgres:dev $ran, which is ${now:-gone} now: a build since replaced it with another ID (another worktree, or a build that is not reproducible)" >&2
 }
 
 # passed <step> prints the time of the step's pass under its key; unit
