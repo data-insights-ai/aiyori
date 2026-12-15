@@ -14,7 +14,7 @@ require (
 	github.com/bds421/rho-kit/app/v2 v2.96.0
 	github.com/bds421/rho-kit/auth/oauth2/redis/v2 v2.96.0
 	github.com/bds421/rho-kit/auth/oauth2/server/v2 v2.96.0
-	github.com/bds421/rho-kit/auth/oauth2/v2 v2.96.1-0.20261214234208-e1d77ae1cc00
+	github.com/bds421/rho-kit/auth/oauth2/v2 v2.96.1-0.20261215002515-a0ad58c20f88
 	github.com/bds421/rho-kit/auth/saml/v2 v2.96.0
 	github.com/bds421/rho-kit/core/v2 v2.96.0
 	github.com/bds421/rho-kit/crypto/envelope/pgcolumn/v2 v2.96.0
