@@ -746,8 +746,13 @@ minutes of delay per host; their output is in the journal. Otherwise
 they are a block between `# BEGIN aiyori schedule` and
 `# END aiyori schedule` in the crontab of the operator who runs Compose,
 logged to syslog under the tags `aiyori-backup` and so on. As root, it
-refuses a `deploy/` that another user may write, since root would run
-what they change. Each run replaces the schedule, never adds a second;
+refuses, when it installs and before each run, a `deploy/` with any
+directory or file that is not root's or that group or others may write,
+or such a directory above it (one with the sticky bit aside), since root
+would run or read what another user changes. `BACKUP_ROOT` is a
+directory of its own: the daily run removes old backups there (entries
+named by a date, and `base-*`), so a system directory, a home directory
+or the host's own tree is refused. Each run replaces the schedule, never adds a second;
 a rollback keeps it.
 
 ```sh

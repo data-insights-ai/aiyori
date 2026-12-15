@@ -58,12 +58,27 @@ setting() {
 	printf '%s\n' "${value:-$2}"
 }
 
+# backup_root: BACKUP_ROOT, a directory of its own for the backups, since
+# the daily run removes old entries in it: an absolute plain path at
+# least two steps deep, not a system directory, a home directory or the
+# host's own tree.
 backup_root() {
 	local dir
 	dir=$(setting BACKUP_ROOT /var/backups/aiyori)
 	dir=${dir%/}
-	[[ $dir =~ ^/[A-Za-z0-9._/-]+$ ]] && [[ $dir != *..* ]] ||
-		{ echo "schedule.sh: BACKUP_ROOT is '$dir', want an absolute path other than /" >&2; exit 1; }
+	if ! [[ $dir =~ ^(/[A-Za-z0-9_][A-Za-z0-9._-]*){2,}$ ]] || [[ /$dir/ == */../* || /$dir/ == */./* ]] ||
+		[[ $dir =~ ^/(home|Users)/[^/]+$ ]] || [ "$dir" = "${HOME:-/}" ]; then
+		echo "schedule.sh: BACKUP_ROOT is '$dir', want a directory of its own for the backups, such as /var/backups/aiyori" >&2
+		exit 1
+	fi
+	case $dir/ in
+	/usr/* | /etc/* | /bin/* | /sbin/* | /lib*/* | /boot/* | /dev/* | /proc/* | /sys/* | /run/* | \
+		/var/lib/ | /var/log/ | /var/tmp/ | /var/backups/ | /var/cache/ | /var/spool/ | /var/lib/docker/* | \
+		/opt/ | /srv/ | /mnt/ | /media/ | /root/ | "$root"/*)
+		echo "schedule.sh: BACKUP_ROOT is '$dir', a system directory or the host's own tree; want a directory of its own, such as /var/backups/aiyori" >&2
+		exit 1
+		;;
+	esac
 	printf '%s\n' "$dir"
 }
 
@@ -103,7 +118,10 @@ run_backup() {
 	[ ! -e "$dir" ] || dir=$dir-$(date +%H%M%S)
 	"$here/backup.sh" "$dir"
 	[ -z "$copy" ] || rsync -a --delete "$base/" "$copy"
-	find "$base" -mindepth 1 -maxdepth 1 -mtime "+$keep" -exec rm -rf {} +
+	# Only what the backups put there: a directory of a day (YYYY-MM-DD,
+	# also with a time or before a release) and a base backup.
+	find "$base" -mindepth 1 -maxdepth 1 \( -name '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*' -o -name 'base-*' \) \
+		-mtime "+$keep" -exec rm -rf {} +
 }
 
 run_audit() {
@@ -148,20 +166,32 @@ run_base() {
 	mv "$file.part" "$file"
 }
 
-# safe_paths: every path the schedule runs is a plain path cron and
-# systemd take as one word, and as root it is root's alone: a timer of
-# root must not run a script another user can change.
+# safe_paths: the schedule's path is a plain path cron and systemd take
+# as one word. As root, everything a root job runs or reads is root's
+# alone: the whole deploy/ tree (the scripts, upgrade.sh, compose.yaml,
+# .env, the mounted configuration, .state) and every directory above it,
+# since a user who may write any of them gets root's code run or Compose
+# started as they like. A directory above may be writable by others only
+# with the sticky bit (/tmp), where no one else can rename it. Checked
+# when the schedule is installed and again before each root run.
 safe_paths() {
-	local f
+	local dir bad
 	[[ $here =~ ^/[A-Za-z0-9._/+-]+$ ]] ||
 		{ echo "schedule.sh: $here holds a character cron or systemd would misread; install Aiyori under a plain path" >&2; return 1; }
 	[ "$(id -u)" = 0 ] || return 0
-	for f in "$root" "$root/deploy" "$here" "$here/schedule.sh" "$here/deploy.sh" "$here/backup.sh" "$here/compose.sh"; do
-		if [ ! -O "$f" ] || [ -n "$(find "$f" -maxdepth 0 \( -perm -020 -o -perm -002 \))" ]; then
-			echo "schedule.sh: $f is not root's alone; a root schedule would run what another user can write (chown root, chmod go-w)" >&2
-			return 1
+	bad=$(find "$root/deploy" \( ! -user "$EUID" -o -perm -020 -o -perm -002 \) -print 2>&1 | head -n 1)
+	dir=$root
+	while [ -z "$bad" ]; do
+		if [ -n "$(find -H "$dir" -maxdepth 0 \( \( ! -user 0 ! -user "$EUID" \) -o \( \( -perm -020 -o -perm -002 \) ! -perm -1000 \) \))" ]; then
+			bad=$dir
 		fi
+		[ "$dir" != / ] || break
+		dir=$(dirname "$dir")
 	done
+	[ -z "$bad" ] || {
+		echo "schedule.sh: $bad is not root's alone; a root schedule would run what another user can write (chown -R root, chmod -R go-w)" >&2
+		return 1
+	}
 }
 
 # at <minutes after BACKUP_TIME> prints "minute hour" for cron. cron has
@@ -389,6 +419,7 @@ case "${1:-} ${2:-}" in
 	# cron starts with a short PATH; docker, age and rsync may lie in
 	# /usr/local/bin.
 	PATH=$PATH:/usr/local/sbin:/usr/local/bin:/usr/sbin:/sbin
+	safe_paths
 	"run_$2"
 	;;
 *) echo "usage: schedule.sh install | run backup|audit|wal|base" >&2; exit 2 ;;

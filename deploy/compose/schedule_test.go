@@ -175,40 +175,74 @@ func TestScheduleInstallsSystemdTimersAsRoot(t *testing.T) {
 	}
 }
 
-// A root timer must not run a script another user can change: as root,
-// a deploy/ others may write gets no schedule, but the mark that lets
-// BackupTooOld fire.
+// A root job must not run or read what another user can change: as root,
+// a deploy/ with any directory or file others may write, or a directory
+// above it they may write, gets no schedule, only the mark that lets
+// BackupTooOld fire; and a root run on such a tree refuses before it
+// backs up.
 func TestScheduleRefusesAWritableTreeAsRoot(t *testing.T) {
-	host, bin, env := scheduleHost(t, "0", true)
-	if err := os.Chmod(host, 0o770); err != nil {
-		t.Fatal(err)
+	for name, writable := range map[string]func(root, host string) (string, os.FileMode){
+		"a directory of deploy/":           func(_, host string) (string, os.FileMode) { return host, 0o770 },
+		"a file read by Compose":           func(_, host string) (string, os.FileMode) { return filepath.Join(host, ".env"), 0o602 },
+		"a file sourced by deploy.sh":      func(_, host string) (string, os.FileMode) { return filepath.Join(host, "..", "upgrade.sh"), 0o620 },
+		"the directory that holds deploy/": func(root, _ string) (string, os.FileMode) { return filepath.Dir(root), 0o770 },
+	} {
+		t.Run(name, func(t *testing.T) {
+			host, bin, env := scheduleHost(t, "0", true)
+			writeFile(t, filepath.Join(host, ".env"), "BACKUP_ROOT="+filepath.Join(t.TempDir(), "backups")+"\n")
+			path, mode := writable(filepath.Dir(filepath.Dir(host)), host)
+			if err := os.Chmod(path, mode); err != nil {
+				t.Fatal(err)
+			}
+			out, err := schedule(t, host, env, "install")
+			if err == nil || !strings.Contains(out, "is not root's alone") {
+				t.Fatalf("install: %v\n%s", err, out)
+			}
+			if entries, _ := os.ReadDir(filepath.Join(bin, "units")); len(entries) != 0 {
+				t.Errorf("units written: %v", entries)
+			}
+			if _, err := os.Stat(filepath.Join(host, ".state", "metrics", "schedule.prom")); err != nil {
+				t.Errorf("no mark: %v", err)
+			}
+			out, err = schedule(t, host, env, "run", "backup")
+			if err == nil || !strings.Contains(out, "is not root's alone") {
+				t.Errorf("run backup: %v\n%s", err, out)
+			}
+		})
 	}
-	out, err := schedule(t, host, env, "install")
-	if err == nil || !strings.Contains(out, "is not root's alone") {
-		t.Fatalf("install: %v\n%s", err, out)
-	}
-	if entries, _ := os.ReadDir(filepath.Join(bin, "units")); len(entries) != 0 {
-		t.Errorf("units written: %v", entries)
-	}
-	if _, err := os.Stat(filepath.Join(host, ".state", "metrics", "schedule.prom")); err != nil {
-		t.Errorf("no mark: %v", err)
+}
+
+// The daily run removes old entries in BACKUP_ROOT, so it must be a
+// directory of its own: a system directory, a home directory, the host's
+// tree or a relative path is refused before anything is backed up or
+// removed.
+func TestScheduledBackupRefusesASharedBackupRoot(t *testing.T) {
+	host, _, env := scheduleHost(t, "", false)
+	for _, dir := range []string{"/", "backups", "/etc", "/etc/aiyori", "/usr/local/backups", "/var/backups", "/var/lib/docker/volumes",
+		"/home/ada", "/root", "/opt", "/var/backups/../../etc", filepath.Dir(host)} {
+		writeFile(t, filepath.Join(host, ".env"), "BACKUP_ROOT="+dir+"\n")
+		out, err := schedule(t, host, env, "run", "backup")
+		if err == nil || !strings.Contains(out, "BACKUP_ROOT is") {
+			t.Errorf("BACKUP_ROOT=%s: %v\n%s", dir, err, out)
+		}
 	}
 }
 
 // The daily run backs up into a new directory of the day, copies the
-// backups to BACKUP_COPY_TO and removes those older than
-// BACKUP_KEEP_DAYS.
+// backups to BACKUP_COPY_TO and removes the backups older than
+// BACKUP_KEEP_DAYS, and nothing else it finds there.
 func TestScheduledBackupCopiesAndPrunes(t *testing.T) {
 	host, bin, env := scheduleHost(t, "", false)
 	backups := filepath.Join(t.TempDir(), "backups")
 	writeFile(t, filepath.Join(host, ".env"), "BACKUP_ROOT="+backups+"\nBACKUP_COPY_TO=backup-host:aiyori/\nBACKUP_KEEP_DAYS=7\n")
 	writeScript(t, filepath.Join(bin, "rsync"), `echo "$*" >>"$(dirname "$0")/rsync.log"
 `)
-	old, recent := filepath.Join(backups, "old"), filepath.Join(backups, "recent")
-	for dir, age := range map[string]time.Duration{old: 9 * 24 * time.Hour, recent: 2 * 24 * time.Hour} {
-		writeFile(t, filepath.Join(dir, "SHA256SUMS"), "")
+	old, base, recent, notes := filepath.Join(backups, "2026-01-01-before-v0.4.2"), filepath.Join(backups, "base-2026-01-04.tar.gz.age"),
+		filepath.Join(backups, "2026-02-01"), filepath.Join(backups, "notes")
+	for path, age := range map[string]time.Duration{old: 9 * 24 * time.Hour, base: 9 * 24 * time.Hour, recent: 2 * 24 * time.Hour, notes: 90 * 24 * time.Hour} {
+		writeFile(t, filepath.Join(path, "SHA256SUMS"), "")
 		at := time.Now().Add(-age)
-		if err := os.Chtimes(dir, at, at); err != nil {
+		if err := os.Chtimes(path, at, at); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -220,11 +254,15 @@ func TestScheduledBackupCopiesAndPrunes(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(backups, time.Now().Format(time.DateOnly), "database.dump")); err != nil {
 		t.Errorf("no backup of the day: %v", err)
 	}
-	if _, err := os.Stat(old); !os.IsNotExist(err) {
-		t.Errorf("a backup older than 7 days stays: %v", err)
+	for _, gone := range []string{old, base} {
+		if _, err := os.Stat(gone); !os.IsNotExist(err) {
+			t.Errorf("a backup older than 7 days stays: %v", err)
+		}
 	}
-	if _, err := os.Stat(recent); err != nil {
-		t.Errorf("a recent backup went: %v", err)
+	for _, kept := range []string{recent, notes} {
+		if _, err := os.Stat(kept); err != nil {
+			t.Errorf("%s went: %v", kept, err)
+		}
 	}
 	assertFile(t, filepath.Join(bin, "rsync.log"), "-a --delete "+backups+"/ backup-host:aiyori/\n")
 }
