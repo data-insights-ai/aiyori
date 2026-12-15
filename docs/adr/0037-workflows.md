@@ -188,12 +188,13 @@ project channel.
   its owner. A workspace workflow acts within what admins may do and
   does not pause with a person; a person's workflow is erased with the
   account.
-- **Who writes a version or enables a workflow owns it.** A version is
-  checked against its writer's rights, and the workflow acts with them
-  from then on; renaming or disabling leaves the owner. A manager who is
-  not the owner can stop a workflow but never make it act with rights
-  that are not their own. For a workspace workflow the admin who wrote
-  or enabled the version is the one whose confirmations count.
+- **Who writes a version or enables a channel's or a person's workflow
+  owns it.** A version is checked against its writer's rights, and the
+  workflow acts with them from then on; renaming or disabling leaves the
+  owner. A manager who is not the owner can stop a workflow but never
+  make it act with rights that are not their own. A workspace workflow
+  keeps no owner; the admin who wrote or enabled the version is the one
+  whose confirmations count.
 
 ### Autonomy
 
@@ -251,8 +252,8 @@ undoes them, from the item itself.
 - **Assistant steps keep ADR 0031 as it is.** The assistant may be
   asked by the owner in that place and the channel's assistants are not
   off. Nobody waits on the run: it replies, reads, searches and makes
-  the writes inside the conversation that ADR 0031 lets unattended runs
-  make (entries, and documents by ADR 0038); another writing tool runs
+  the writes inside the conversation every answer may make without
+  asking (entries, and documents by ADR 0038); another writing tool runs
   under a trust rule marked "also unattended" (the owner's, or the
   organization's) and is refused otherwise. What a workflow must write
   beyond that is a step, which a person wrote and can read.
