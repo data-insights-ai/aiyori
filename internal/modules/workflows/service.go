@@ -282,12 +282,19 @@ func manager(p identity.Principal, c chat.ChannelView) error {
 }
 
 // reaches reports whether a key limited to channels reaches every place
-// of w (ADR 0037, "API and MCP"); any other caller does.
+// of w (ADR 0037, "API and MCP"); any other caller does. A stored
+// definition the catalog no longer reads in full (a kind of a later
+// release, a field it dropped) may name places the check cannot list, so
+// such a key reaches none of it: the check fails closed.
 func reaches(p identity.Principal, w Workflow) bool {
 	if !p.Limited() {
 		return true
 	}
-	return !slices.ContainsFunc(places(w.ChannelID, definition.Check(w.Definition)), func(id uuid.UUID) bool { return !p.Reaches(id) })
+	checked := definition.Check(w.Definition)
+	if len(checked.Problems) > 0 {
+		return false
+	}
+	return !slices.ContainsFunc(places(w.ChannelID, checked), func(id uuid.UUID) bool { return !p.Reaches(id) })
 }
 
 // checkNamed checks the ids a definition names against the workspace, as
