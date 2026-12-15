@@ -84,9 +84,13 @@ loose() {
 
 # above_alone <dir>: no directory from dir up to / is loose.
 above_alone() {
-	local dir=$1
+	local dir=$1 found
 	while :; do
-		[ -z "$(loose "$dir" above)" ] || { printf '%s\n' "$dir"; return; }
+		# A find that fails counts as loose: the gate never passes unchecked.
+		if ! found=$(loose "$dir" above) || [ -n "$found" ]; then
+			printf '%s\n' "$dir"
+			return
+		fi
 		[ "$dir" != / ] || return 0
 		dir=$(dirname "$dir")
 	done
@@ -119,8 +123,12 @@ safe_paths() {
 		{ echo "schedule.sh: $here does not lie in a deploy/ tree (deploy/compose/schedule.sh)" >&2; exit 1; }
 	is_root || return 0
 	gid=$(id -g)
-	bad=$(find -P "$tree" \( -type l -o ! -user "$EUID" -o -perm -002 -o \( -perm -020 ! -group "$gid" \) \) -print | head -n 5) || true
+	# The decision rests on find's status, not on its output alone: a find
+	# that fails refuses. The list of up to five is only for the message.
+	bad=$(find -P "$tree" \( -type l -o ! -user "$EUID" -o -perm -002 -o \( -perm -020 ! -group "$gid" \) \) -print -quit) ||
+		{ echo "schedule.sh: could not check $tree; a root schedule runs only what it checked" >&2; exit 1; }
 	if [ -n "$bad" ]; then
+		bad=$(find -P "$tree" \( -type l -o ! -user "$EUID" -o -perm -002 -o \( -perm -020 ! -group "$gid" \) \) -print 2>/dev/null | head -n 5) || :
 		printf 'schedule.sh: a root schedule would run or read what another user may have changed; check these against the release (deploy/compose/deploy.sh verify, or deploy.sh release with the running release), then make them root:root without write for others:\n%s\n' "$bad" >&2
 		exit 1
 	fi
@@ -136,7 +144,7 @@ safe_paths() {
 # it are root's alone (as for deploy/), so no one else can swap it for a
 # link between this check and the removal.
 backup_root() {
-	local named dir parent real path
+	local named dir parent real path found
 	named=$(setting BACKUP_ROOT /var/backups/aiyori)
 	named=${named%/}${1:-}
 	[[ $named =~ ^(/[A-Za-z0-9_][A-Za-z0-9._-]*){2,}$ ]] ||
@@ -176,7 +184,7 @@ backup_root() {
 	done
 	if is_root; then
 		if [ -e "$dir" ] || [ -L "$dir" ]; then
-			[ -z "$(loose "$dir")" ] || refuse_root "$dir"
+			if ! found=$(loose "$dir") || [ -n "$found" ]; then refuse_root "$dir"; fi
 		fi
 		parent=$(dirname "$dir")
 		while [ ! -d "$parent" ]; do parent=$(dirname "$parent"); done
@@ -249,7 +257,10 @@ run_backup() {
 	keep=$(keep_days)
 	dir=$base/$(date +%F)
 	if [ -e "$dir" ] || [ -L "$dir" ]; then dir=$dir-$(date +%H%M%S); fi
-	"$here/backup.sh" "$dir"
+	# backup.sh of a release before 0.4.4 (after a rollback) reads these
+	# only from the environment; they may stand in .env alone.
+	BACKUP_UNENCRYPTED=${BACKUP_UNENCRYPTED:-$(compose_setting BACKUP_UNENCRYPTED)} \
+		BACKUP_RECIPIENTS=${BACKUP_RECIPIENTS:-$(compose_setting BACKUP_RECIPIENTS)} "$here/backup.sh" "$dir"
 	[ -z "$copy" ] || rsync -a --delete "$base/" "$copy" 9>&- || copied=$?
 	# Only what the backups put there: a directory of a day (YYYY-MM-DD,
 	# also with a time or before a release) and a base backup.
@@ -407,12 +418,44 @@ doc_comments=(
 )
 
 # hand_parse <user> <line> sets h_kind to backup, audit, wal or base for a
-# documented line of this host's deploy/, to custom for another line
-# that runs this host's backup.sh, and to nothing otherwise; for a
+# documented line of this host's deploy/, to custom for any other line
+# that runs backup.sh and not clearly another instance's (elsewhere),
+# and to nothing otherwise; for a
 # documented line also what it named (h_copy, h_keep, h_wal, h_unenc,
 # h_rcpt). Its directory is its absolute path, else its "cd <dir> &&",
 # else the home cron starts it in.
 hand_parse() {
+	documented "$@"
+	[ -z "$h_kind" ] || return 0
+	[[ $2 == *deploy/compose/backup.sh* ]] && ! [[ $2 =~ ^[[:space:]]*# ]] || return 0
+	elsewhere "$1" "$2" || h_kind=custom
+}
+
+# elsewhere <user> <line>: the backup.sh the line runs is clearly another
+# instance's: the directory it names (its path, else its cd, else the
+# home cron starts it in) exists, holds deploy/compose/backup.sh and is
+# not this host's. Any other line that mentions backup.sh, wrapped in
+# nice, flock, timeout or bash -c, or relative as ./deploy/compose/...,
+# counts as this host's: in doubt the line stays and the schedule leaves
+# the daily backup to it, as a second backup would take the day's
+# directory first and stop the line before its copy off the host.
+elsewhere() {
+	local p="" cd="" dir real re_p='(^|[^A-Za-z0-9_./~-])([A-Za-z0-9_./~-]*)deploy/compose/backup\.sh' re_cd='(^|[^A-Za-z0-9_])cd[[:space:]]+([A-Za-z0-9_./~-]+)'
+	if [[ $2 =~ $re_p ]]; then p=${BASH_REMATCH[2]}; fi
+	if [[ $2 =~ $re_cd ]]; then cd=${BASH_REMATCH[2]}; fi
+	if [[ $p == /* ]]; then
+		dir=$p
+	elif [[ $cd == /* ]]; then
+		dir=$cd/$p
+	else
+		dir=$(home_of "$1")/${cd:+$cd/}$p
+	fi
+	real=$(cd -P "$dir" 2>/dev/null && pwd -P) || return 1
+	[ "$real" != "$root" ] && [ -f "$real/deploy/compose/backup.sh" ]
+}
+
+# documented <user> <line>: hand_parse's documented shapes.
+documented() {
 	local line=$2 cmd cd="" prefix="" rest mid
 	h_kind="" h_copy="" h_keep="" h_wal="" h_unenc="" h_rcpt=""
 	[[ $line =~ ^[[:space:]]*([^[:space:]#]+[[:space:]]+){5}(.*[^[:space:]])[[:space:]]*$ ]] || return 0

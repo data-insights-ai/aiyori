@@ -797,9 +797,11 @@ documented comment. This covers the crontab of the user who runs
 the line named goes into `.env` unless `.env` sets it: `BACKUP_COPY_TO`,
 `BACKUP_KEEP_DAYS`, `WAL_ARCHIVE_TO`, `BACKUP_UNENCRYPTED` (an
 operator's own explicit choice; `backup.sh` warns on every run) and
-`BACKUP_RECIPIENTS`. A line of another shape that runs this host's
-`backup.sh` (another rsync, an `ssh -p` option) stays: the schedule
-then leaves the daily backup to it, installs only the rest, and
+`BACKUP_RECIPIENTS`. Any other line that runs `backup.sh` (another
+rsync, an `ssh -p` option, wrapped in `nice`, `flock`, `timeout` or
+`bash -c`, or relative) stays, unless it clearly runs another
+instance's (a directory that holds its own `deploy/compose/backup.sh`):
+the schedule then leaves the daily backup to it, installs only the rest, and
 `deploy.sh` names the line. Remove it and run `deploy.sh schedule` to
 have the schedule take over, with its copy in `BACKUP_COPY_TO`. Lines of
 another host's or another instance's `deploy/` stay as they are. A
