@@ -91,8 +91,10 @@ Each failure asks the person; none refuses.
    fails, it asks.
 5. **Unattended runs** (task, follow-up, schedule) use only level-3
    rules marked "also unattended", where the organization allows it;
-   otherwise the call is refused and a mail stays a draft. Runs nobody
-   asked for (observe, event rules) get no writing tool.
+   otherwise the call is refused and a mail stays a draft. An assistant
+   step of a workflow is such a run: its owner wrote the step (ADR
+   0037). Runs nobody asked for (observe, event rules) get no writing
+   tool.
 
 ### Admin caps
 

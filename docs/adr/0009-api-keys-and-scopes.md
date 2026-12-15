@@ -25,7 +25,10 @@
   key (an assistant's answer, a slash command, a recurring task, a
   scheduled message, ...) keeps the key's id, and each step is checked
   against the key's scopes as an operation would be. A revoked or
-  expired key stops its queued work.
+  expired key stops its queued work. A workflow is no such work: it is
+  its owner's, not the key's that enabled it, and runs on after the key
+  ends; what sends data out or acts permanently runs unattended only
+  after its owner confirmed it in a browser session (ADR 0037).
 - **A key limited to channels** calls only operations marked
   `x-channels: true`, held to its channels, and never acts
   workspace-wide. An unmarked operation is closed to it, so a new one

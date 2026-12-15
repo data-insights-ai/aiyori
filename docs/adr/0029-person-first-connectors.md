@@ -55,7 +55,9 @@ The admin offers a subset of a connector's accesses; the person picks
 at consent and adds more later. Google's Drive writes use `drive`,
 since `drive.file` reaches only files opened in Google's picker. A run
 gets only tools whose access its connection holds; writes only through
-the person's own connection. A writing tool asks to confirm (hook
+the person's own connection. A workflow's `connector` step writes
+through the connections its owner may use, a channel's shared ones
+included, as a standing yes its owner confirmed (ADR 0037). A writing tool asks to confirm (hook
 action `confirm`) unless a trust rule lifts it (ADR 0031); a built-in
 read goes only to the person's own account and needs none.
 

@@ -62,7 +62,7 @@ read the same catalog.
 | Kind | Fires on | From |
 |---|---|---|
 | `schedule` | weekdays and times of day in an IANA time zone, a day of the month, or every N minutes. After downtime the missed times fire once, not each | the module's round, by the database's clock |
-| `message` | a person's message in a place: words, RE2 pattern, sender, with a file (an event rule's match today) | `message.posted` |
+| `message` | a person's message in a place: words, RE2 pattern, sender, with a file (the match of an event rule, ADR 0031) | `message.posted` |
 | `quiet` | a place was quiet for `quietMinutes` after at least `minMessages` new messages of people, and at the latest `maxWaitMinutes` after the first of them: a channel that is never quiet still fires then. The workflow's owner sets the three (defaults 10 minutes, 5 messages, 2 hours; ADR 0038's upkeep) | `message.posted` and the round |
 | `member` | a person joins a place, once per person | `member.added` |
 | `form` | an answer to a standing form or a press of a button the workflow posted | `interaction.answered` |
@@ -128,7 +128,7 @@ widen it.
 
 | Scope | Created and changed by | Belongs to | Seen by |
 |---|---|---|---|
-| `channel` | the channel's owners and admins, as event rules today | the channel: its side pays, it is listed there | the channel's members read name, steps and run states; its managers read run data |
+| `channel` | the channel's owners and admins, as its event rules | the channel: its side pays for its runs, it is listed there | the channel's members read name, steps and run states; its managers read run data |
 | `person` | every account for itself | the person | only the person, admins included (as reminders); what it posts is seen where it is posted |
 | `workspace` | admins | the workspace | admins; each place's members see that it runs there |
 
@@ -211,13 +211,17 @@ undoes them, from the item itself.
   deletion, sharing to the public or outside the organization,
   credentials) in a `connector` step run only directly after an `ask`
   step whose card showed the tool and its input, for that call, once
-  (`callHash`), unless an organization trust rule names the guard.
+  (`callHash`), unless an organization trust rule names the guard. Only
+  the yes of the person whose rights act counts: the workflow's owner,
+  for a workspace workflow an admin. The `ask` goes to them, other
+  answers do not approve, and `workflow.approval.decided` names who did.
 - **`call` and `connector` are open to whoever may create that
   integration or use that connection.** A `call` reaches an endpoint
   registered in `integrations`, which keeps secrets, signing, the
   egress guard (ADR 0013), the delivery log and `X-Aiyori-Delivery`;
   whoever may register the endpoint may call it from a workflow, as an
-  outgoing webhook sends without asking today. A `connector` step uses
+  outgoing webhook sends without asking. A person's workflow calls only
+  endpoints the person registered. A `connector` step uses
   the connections its owner may use: a channel's workflow the channel's
   shared ones and the organization's an admin allowed there, a person's
   workflow the person's own, also when it posts the result in a
@@ -226,12 +230,17 @@ undoes them, from the item itself.
 - **A writing `connector` step is a standing yes** for one tool and
   the targets written in the step, the same as a level-3 trust rule
   marked "also unattended" (ADR 0031), listed with the person's rules
-  and revoked with the workflow. It is given in a browser session:
-  enabled with an API key, such a step asks its owner on each run
-  until they confirmed the version once in the browser. Decided for
+  and revoked with the workflow. It is held to the organization's caps:
+  it is offered and runs only where `setAssistantTrustPolicy` allows
+  level 3 and unattended use for the tool's group, and otherwise asks
+  its owner on each run. A `call` step sends data out of Aiyori and is
+  a standing yes for its endpoint the same way. Both are given in a
+  browser session: enabled with an API key, a version with such a step
+  asks its owner on each run until they confirmed it once in the
+  browser. Decided for
   this reason: what spends money or acts permanently without asking
   needs one real sign-in, and a leaked key must not grant itself a
-  standing pass (ADR 0009, ADR 0031). Nothing else in a workflow needs
+  standing pass that outlives its revocation (ADR 0009, ADR 0031). Nothing else in a workflow needs
   a session.
 - **Assistant steps keep ADR 0031 as it is.** The assistant may be
   asked by the owner in that place and the channel's assistants are not
@@ -243,11 +252,14 @@ undoes them, from the item itself.
 
 ### Billing
 
-`billing.ResolvePayer` stays the only place that decides. An assistant
-step of a channel's or the workspace's workflow is paid by the channel
-side of the step's place, a person's workflow by the personal side; the
-owner is the requester for limits per person.
-Assistant steps count against the channel's hourly cap of event rules.
+`billing.ResolvePayer` stays the only place that decides. The run's
+channel pays: an assistant step of a channel's workflow is paid by
+that channel's side, of a workspace workflow by the side of the
+labelled channel the run belongs to, whichever place the step acts in;
+a person's workflow by the personal side. The owner is the requester
+for limits per person; a workspace workflow has none, and only the
+channel's limits count. Assistant steps count against the run's
+channel's hourly cap of event rules.
 At a cap or a billing refusal the workflow pauses and says why; a
 change of key, limit or policy lifts the pause, as for observing. Each
 assistant run names its workflow run, so **Keys and usage** sums by
@@ -274,15 +286,18 @@ causes it, locks the run and executes the next step.
 - **Retries.** River retries a failed job with backoff. A step that
   failed for good fails the run, unless it says otherwise;
   `retryWorkflowRun` goes on from it. Model calls run in the work role
-  as every answer; connector calls there too; the api needs no new key.
+  as every answer, remote connector calls there too, built-in connector
+  calls in the api as an answer's do (ADR 0029); the api needs no
+  new key.
 - **Branches.** A run has one position per open branch. The job locks
   the run, so branches advance one step at a time while their waits
   overlap; the join is decided under the same lock.
 - **Timeouts.** Every wait has a deadline the step sets: an approval 7
   days and a run 30 days unless set otherwise.
 - **Retention.** Run data (form values, webhook bodies, tool and call
-  results) follows the retention of the channel the run belongs to,
-  for a person's or the workspace's workflow the workspace's default;
+  results) follows the retention of the channel the run belongs to (a
+  labelled workspace workflow's run belongs to its channel); a run of a
+  person's workflow follows the workspace's default;
   an admin sets another period for workflows, a channel's owners one
   within it. States, times and costs stay as an assistant run's do. Form values and a person's own
   workflows are personal data (export, erasure, ADR 0016); a held
@@ -369,7 +384,7 @@ Assistants get `propose_workflow`: it stores a disabled workflow the
 asker reviews and enables.
 
 None needs a browser session; only the standing yes of a writing
-`connector` step does (Autonomy).
+`connector` step or a `call` step does (Autonomy).
 
 Compatibility (ADR 0033): all additive. A client ignores a kind it does
 not know; the catalog, not the contract's enums, lists them.
