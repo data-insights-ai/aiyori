@@ -37,6 +37,38 @@ first release they are the whole section.
   A logo is now stored at up to 512 pixels a side, so the large icons
   stay sharp: upload it again if it was smaller than that.
 
+- Admins see the pending invitations under People, with whether each
+  one's mail reached the mail server, and send a mail that was not
+  delivered again (new link, the old one stops working). The API has
+  `listInvites` and `resendInviteMail`; an invitation carries
+  `mailState`.
+- Prometheus alerts with `MailFailing` when more than half of the
+  mails of the last 30 minutes failed, at least 3, for 10 minutes; an
+  address the server refuses does not count (deploy/OPERATIONS.md,
+  Mail failing).
+
+### Changed
+
+- Every mail Aiyori sends (invitations, recoveries, account notices, the
+  digest, missed mentions, the digest's confirmation) comes in the
+  workspace's look: plain text and HTML with the workspace's name and
+  logo, the design system's colours, light and dark, one button for
+  what to do and the link as text. No remote images, no tracking.
+  Subjects and the sender's name are the workspace's; a name in
+  `SMTP_FROM` still wins. Each mail is in the recipient's language.
+- Inviting by mail no longer waits for the mail server: the link goes
+  in the background, each invitation on its own schedule of up to 5
+  attempts within at most about 15 minutes, so a blocked SMTP port no
+  longer holds the page until the connection times out. An address the
+  server refuses, or an invitation that expired before its mail went,
+  is not tried again; the invitation shows the mail failed.
+  `createInvites` answers `mailState: sending` instead of the problem
+  `mailFailed`. The digest's confirmation link goes the same way.
+- A connection to the mail server gives up after `SMTP_DIAL_TIMEOUT`
+  (default 5 s). Many hosters block ports 25 and 465: use 587 with
+  STARTTLS or the provider's other port (deploy/OPERATIONS.md, Web push
+  and the email digest).
+
 ## [0.4.2] - 2026-12-15
 
 ### Upgrade
