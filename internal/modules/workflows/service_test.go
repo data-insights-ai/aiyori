@@ -284,3 +284,32 @@ func TestWhoWritesAVersionOrEnablesAWorkflowOwnsIt(t *testing.T) {
 		t.Errorf("a new version by the second owner: %+v %v", next, err)
 	}
 }
+
+// A stored definition the catalog no longer reads in full may name places
+// the check cannot list: a key limited to channels does not see it, while
+// one within the channels of a readable definition does.
+func TestAKeyLimitedToChannelsSeesNoWorkflowTheCatalogCannotRead(t *testing.T) {
+	w := newWorld(t)
+	within, err := w.s.Create(w.as(w.owner), w.request(`{"trigger":{"kind":"member"},"steps":[{"id":"hi","kind":"post","text":"Hi {{trigger.member}}."}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	unknown := workflows.Workflow{
+		ID: uuid.NewV7(), Scope: workflows.ScopeChannel, ChannelID: w.channel, OwnerID: w.owner, Name: "Later", Enabled: true, Version: 1,
+		Definition: []byte(`{"trigger":{"kind":"member"},"steps":[{"id":"x","kind":"call","endpoint":"` + w.other.String() + `"}]}`),
+	}
+	if err := w.store.Insert(context.Background(), unknown, workflows.MaxPerChannel, workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	limited := identity.WithPrincipal(context.Background(), identity.Principal{
+		UserID: w.owner, Role: identity.RoleMember, KeyID: uuid.NewV7(), Channels: []uuid.UUID{w.channel},
+	})
+	_, err = w.s.Get(limited, unknown.ID)
+	if !errors.Is(err, workflows.ErrNotFound) {
+		t.Errorf("a definition the catalog cannot read: %v", err)
+	}
+	listed, err := w.s.List(limited, w.channel)
+	if err != nil || len(listed) != 1 || listed[0].ID != within.ID {
+		t.Errorf("listed %+v, %v", listed, err)
+	}
+}
