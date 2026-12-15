@@ -174,17 +174,24 @@ groups:
           runbook_url: https://github.com/data-insights-ai/aiyori/blob/main/deploy/OPERATIONS.md#disk-almost-full
 
   # backup.sh records each complete backup on a Compose host
-  # (.state/metrics, node-exporter's textfile collector). A cluster has no
-  # such series, so the rule stays silent there: its backups are the
-  # database server's or the provider's.
+  # (.state/metrics, node-exporter's textfile collector); schedule.sh
+  # records when the host's daily backup was first scheduled, so a host
+  # that never records a backup fires too, once BACKUP_MAX_AGE_HOURS have
+  # passed since then, and a fresh host stays quiet for that long. A
+  # cluster has none of these series, so the rule stays silent there: its
+  # backups are the database server's or the provider's.
   - name: aiyori-backups
     rules:
       - alert: BackupTooOld
-        expr: time() - aiyori_backup_last_success_timestamp_seconds{job="node-exporter"} > aiyori_backup_max_age_seconds{job="node-exporter"}
+        expr: |
+          time() - aiyori_backup_last_success_timestamp_seconds{job="node-exporter"} > aiyori_backup_max_age_seconds{job="node-exporter"}
+          or
+          (time() - aiyori_backup_scheduled_timestamp_seconds{job="node-exporter"} > aiyori_backup_scheduled_max_age_seconds{job="node-exporter"}
+            unless on(job, instance) aiyori_backup_last_success_timestamp_seconds{job="node-exporter"})
         for: 15m
         labels: { severity: ticket }
         annotations:
-          summary: "The last complete backup.sh backup is {{ $value | humanizeDuration }} old, older than BACKUP_MAX_AGE_HOURS: the daily cron did not run or failed."
+          summary: "No complete backup.sh backup for {{ $value | humanizeDuration }} (since the last one, or since the schedule was installed when none was recorded), longer than BACKUP_MAX_AGE_HOURS: the daily backup did not run or failed."
           runbook_url: https://github.com/data-insights-ai/aiyori/blob/main/deploy/OPERATIONS.md#backup-too-old
 
   - name: aiyori-postgres

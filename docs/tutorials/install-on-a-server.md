@@ -151,8 +151,9 @@ age-keygen -o aiyori-backup.key                                # on your machine
 echo age1... >deploy/compose/.state/backup-recipients.txt      # on the server
 ```
 
-Without it the server takes no backup and refuses upgrades. Then set up
-the daily backup
+Without it the server takes no backup and refuses upgrades. `deploy.sh
+install` scheduled the daily backup; to copy each one off the server, set
+`BACKUP_COPY_TO` in `deploy/compose/.env`
 ([Backup and restore](../how-to/operate-a-compose-host.md#backup-and-restore)).
 
 ## 6. Invite the first admin

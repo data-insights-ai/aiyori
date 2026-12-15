@@ -237,19 +237,41 @@ func TestCollectorReceivesOnlyOverMutualTLS(t *testing.T) {
 	}
 }
 
-// BackupTooOld reads what backup.sh records: node-exporter collects the
-// files of .state/metrics, mounted read-only, and the rule compares the
-// two series backup.sh writes there.
+// BackupTooOld reads what backup.sh and schedule.sh record: node-exporter
+// collects the files of .state/metrics, mounted read-only, and the rule
+// compares the series the two scripts write there.
 func TestBackupTooOldReadsWhatBackupRecords(t *testing.T) {
 	node := load(t).Services["node-exporter"]
 	if !slices.Contains(node.Volumes, "${AIYORI_STATE:-./.state}/metrics:/run/textfile:ro") ||
 		!slices.Contains(node.Command, "--collector.textfile.directory=/run/textfile") {
 		t.Errorf("node-exporter: volumes %v, command %v; want .state/metrics read-only as its textfile directory", node.Volumes, node.Command)
 	}
-	script, err := os.ReadFile("backup.sh")
-	if err != nil {
-		t.Fatal(err)
+	expr := alertExpr(t, "BackupTooOld")
+	// A host that never records a backup fires too, counted from the time
+	// schedule.sh first scheduled one, and only while no backup is
+	// recorded.
+	for script, metrics := range map[string][]string{
+		"backup.sh":   {"aiyori_backup_last_success_timestamp_seconds", "aiyori_backup_max_age_seconds"},
+		"schedule.sh": {"aiyori_backup_scheduled_timestamp_seconds", "aiyori_backup_scheduled_max_age_seconds"},
+	} {
+		written, err := os.ReadFile(script)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, metric := range metrics {
+			if !strings.Contains(expr, metric+`{job="node-exporter"}`) || !strings.Contains(string(written), `"`+metric+" ") {
+				t.Errorf("BackupTooOld and %s disagree on %s: %s", script, metric, expr)
+			}
+		}
 	}
+	if !strings.Contains(expr, `unless on(job, instance) aiyori_backup_last_success_timestamp_seconds{job="node-exporter"}`) {
+		t.Errorf("BackupTooOld fires from the schedule's time even after a backup was recorded: %s", expr)
+	}
+}
+
+// alertExpr is the expression of the alert name in rules.yml.
+func alertExpr(t *testing.T, name string) string {
+	t.Helper()
 	raw, err := os.ReadFile("prometheus/rules.yml")
 	if err != nil {
 		t.Fatal(err)
@@ -265,21 +287,13 @@ func TestBackupTooOldReadsWhatBackupRecords(t *testing.T) {
 	if err := yaml.Unmarshal(raw, &rules); err != nil {
 		t.Fatal(err)
 	}
-	found := false
 	for _, g := range rules.Groups {
 		for _, r := range g.Rules {
-			if r.Alert != "BackupTooOld" {
-				continue
-			}
-			found = true
-			for _, metric := range []string{"aiyori_backup_last_success_timestamp_seconds", "aiyori_backup_max_age_seconds"} {
-				if !strings.Contains(r.Expr, metric+`{job="node-exporter"}`) || !strings.Contains(string(script), `"`+metric+" ") {
-					t.Errorf("BackupTooOld and backup.sh disagree on %s: %s", metric, r.Expr)
-				}
+			if r.Alert == name {
+				return r.Expr
 			}
 		}
 	}
-	if !found {
-		t.Error("no alert BackupTooOld")
-	}
+	t.Fatalf("no alert %s", name)
+	return ""
 }
