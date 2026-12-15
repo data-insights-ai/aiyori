@@ -24,9 +24,12 @@ type Store interface {
 	// counted with the insert.
 	Insert(ctx context.Context, w Workflow, limit int, ev Event) error
 	// Update stores w's name, state, owner and version and, when newVersion,
-	// its definition as version w.Version written by by, if the workflow is
-	// still at read; ErrConflict otherwise, or for a taken name.
-	Update(ctx context.Context, w Workflow, read int, newVersion bool, by uuid.UUID, ev Event) error
+	// its definition as version w.Version written by by, if the workflow's
+	// version, state, owner and name are still those of read, checked under
+	// the row's lock; ErrConflict otherwise, or for a taken name. So a
+	// change computed from a row another change replaced meanwhile (a
+	// disable, an erased owner) is refused, not written over it.
+	Update(ctx context.Context, w, read Workflow, newVersion bool, by uuid.UUID, ev Event) error
 	// Delete removes a workflow with its versions.
 	Delete(ctx context.Context, id uuid.UUID, ev Event) error
 	// Versions returns up to limit versions below before, the newest first.

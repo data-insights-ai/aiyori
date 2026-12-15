@@ -77,14 +77,14 @@ func (s *Store) Insert(_ context.Context, w workflows.Workflow, limit int, ev wo
 }
 
 // Update implements workflows.Store.
-func (s *Store) Update(_ context.Context, w workflows.Workflow, read int, newVersion bool, by uuid.UUID, ev workflows.Event) error {
+func (s *Store) Update(_ context.Context, w, read workflows.Workflow, newVersion bool, by uuid.UUID, ev workflows.Event) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	i := s.index(w.ID)
 	if i < 0 {
 		return workflows.ErrNotFound
 	}
-	if s.workflows[i].Version != read {
+	if at := s.workflows[i]; at.Version != read.Version || at.Enabled != read.Enabled || at.OwnerID != read.OwnerID || at.Name != read.Name {
 		return fmt.Errorf("%w: the workflow changed", workflows.ErrConflict)
 	}
 	for _, o := range s.workflows {

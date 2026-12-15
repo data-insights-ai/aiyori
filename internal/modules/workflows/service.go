@@ -165,7 +165,7 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, ch Change) (Workflow
 		next.Version++
 	}
 	next.UpdatedAt = s.p.Now()
-	if err := s.p.Store.Update(ctx, next, w.Version, newVersion, p.UserID, eventOf(next)); err != nil {
+	if err := s.p.Store.Update(ctx, next, w, newVersion, p.UserID, eventOf(next)); err != nil {
 		return Workflow{}, err
 	}
 	s.recordChange(ctx, p, w, next)
