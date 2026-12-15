@@ -295,8 +295,8 @@ func TestAReleaseThatChangesTheClusterPartNamesIt(t *testing.T) {
 // once only its comments are left.
 func TestAReleaseWaitsForAnUnfinishedFeature(t *testing.T) {
 	for left, want := range map[string]string{
-		"# what is not complete\nworkflows: the engine\n": "names features that are not complete:\n  workflows: the engine",
-		"# what is not complete\n\n":                      "is not the commit release-notes gated",
+		"# what is not complete\nworkflows: the engine\npolls: the steps\n": "names features that are not complete:\n  workflows: the engine\n  polls: the steps",
+		"# what is not complete\n\n":                                        "is not the commit release-notes gated",
 	} {
 		t.Run(want, func(t *testing.T) {
 			r := newReleaseRepo(t)
@@ -307,5 +307,18 @@ func TestAReleaseWaitsForAnUnfinishedFeature(t *testing.T) {
 				t.Errorf("want refused with %q, got %v:\n%s", want, err, out)
 			}
 		})
+	}
+}
+
+// A hotfix starts from a release's tag, whose tree has no unfinished
+// feature: a line main names holds back main's next release, never the
+// hotfix, which goes on to the gate's later checks.
+func TestAnUnfinishedFeatureOnMainHoldsNoHotfixBack(t *testing.T) {
+	r := newReleaseRepo(t)
+	r.commit(r.work, "dev/unfinished.txt", "workflows: the engine\n", "build: what is not complete")
+	r.run(r.work, "git", "push", "-q", "origin", "main")
+	out, err := r.try(r.hotfix, "bash", r.script, "tag", "v1.0.1")
+	if err == nil || strings.Contains(out, "not complete") || !strings.Contains(out, "is not the commit release-notes gated") {
+		t.Errorf("want refused only at the gated commit, got %v:\n%s", err, out)
 	}
 }
