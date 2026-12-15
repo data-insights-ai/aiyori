@@ -25,6 +25,7 @@ type world struct {
 	store                     *workflowstest.Store
 	audit                     *auditLog
 	owner, member, admin, bot uuid.UUID
+	coowner                   uuid.UUID
 	channel, other, sealed    uuid.UUID
 }
 
@@ -32,16 +33,16 @@ func newWorld(t *testing.T) world {
 	t.Helper()
 	w := world{
 		store: &workflowstest.Store{}, audit: &auditLog{},
-		owner: uuid.NewV7(), member: uuid.NewV7(), admin: uuid.NewV7(), bot: uuid.NewV7(),
+		owner: uuid.NewV7(), member: uuid.NewV7(), admin: uuid.NewV7(), bot: uuid.NewV7(), coowner: uuid.NewV7(),
 		channel: uuid.NewV7(), other: uuid.NewV7(), sealed: uuid.NewV7(),
 	}
 	c := chats{
 		{w.channel, w.owner}: {Role: chat.RoleOwner}, {w.channel, w.member}: {Role: chat.RoleMember},
-		{w.channel, w.admin}: {}, {w.other, w.owner}: {Role: chat.RoleMember}, {w.other, w.admin}: {Role: chat.RoleMember},
+		{w.channel, w.admin}: {}, {w.channel, w.coowner}: {Role: chat.RoleOwner}, {w.other, w.owner}: {Role: chat.RoleMember}, {w.other, w.admin}: {Role: chat.RoleMember},
 		{w.sealed, w.owner}: {Role: chat.RoleOwner, Encrypted: true},
 	}
 	accounts := accounts{
-		kinds:  map[uuid.UUID]identity.Kind{w.owner: identity.KindPerson, w.member: identity.KindPerson, w.bot: identity.KindAssistant},
+		kinds:  map[uuid.UUID]identity.Kind{w.owner: identity.KindPerson, w.coowner: identity.KindPerson, w.member: identity.KindPerson, w.bot: identity.KindAssistant},
 		active: []uuid.UUID{w.owner, w.member, w.bot},
 	}
 	w.s = workflows.NewService(workflows.Ports{Store: w.store, Chat: c, Accounts: accounts, Audit: w.audit})
@@ -250,4 +251,33 @@ func (a *auditLog) actions() []audit.Action {
 		out = append(out, e.Action)
 	}
 	return out
+}
+
+// A second owner of the channel who writes a new version owns the
+// workflow from then on, so it never acts with rights its writer lacks:
+// the definition is checked as the writer, who does not read the other
+// channel the first owner's version posts to.
+func TestWhoWritesAVersionOrEnablesAWorkflowOwnsIt(t *testing.T) {
+	w := newWorld(t)
+	created, err := w.s.Create(w.as(w.owner), w.request(w.welcome()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = w.s.Update(w.as(w.coowner), created.ID, workflows.Change{Version: 1, Definition: []byte(w.welcome())})
+	if !errors.Is(err, workflows.ErrInvalidInput) {
+		t.Fatalf("a version naming a place its writer does not read: %v", err)
+	}
+	renamed, err := w.s.Update(w.as(w.coowner), created.ID, workflows.Change{Version: 1, Name: new("Hello"), Enabled: new(false)})
+	if err != nil || renamed.OwnerID != w.owner || renamed.Enabled {
+		t.Fatalf("renaming and disabling keep the owner: %+v %v", renamed, err)
+	}
+	enabled, err := w.s.Update(w.as(w.coowner), created.ID, workflows.Change{Version: 1, Enabled: new(true)})
+	if !errors.Is(err, workflows.ErrInvalidInput) {
+		t.Fatalf("enabling takes the workflow over and is checked as the caller: %+v %v", enabled, err)
+	}
+	local := `{"trigger":{"kind":"member"},"steps":[{"id":"hi","kind":"post","text":"Welcome {{trigger.member}}."}]}`
+	next, err := w.s.Update(w.as(w.coowner), created.ID, workflows.Change{Version: 1, Definition: []byte(local), Enabled: new(true)})
+	if err != nil || next.OwnerID != w.coowner || next.Version != 2 {
+		t.Errorf("a new version by the second owner: %+v %v", next, err)
+	}
 }

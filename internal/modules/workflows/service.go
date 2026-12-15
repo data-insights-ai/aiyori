@@ -153,12 +153,12 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, ch Change) (Workflow
 	if ch.Version != w.Version {
 		return Workflow{}, fmt.Errorf("%w: the workflow is at version %d", ErrConflict, w.Version)
 	}
-	next, err := s.changed(ctx, w, ch)
+	next, err := s.changed(ctx, w, ch, takesOver(w, ch))
 	if err != nil {
 		return Workflow{}, err
 	}
-	if next.Enabled && next.OwnerID == (uuid.UUID{}) {
-		next.OwnerID = p.UserID // who resumes a workflow without owner owns it
+	if takesOver(w, ch) {
+		next.OwnerID = p.UserID
 	}
 	newVersion := ch.Definition != nil
 	if newVersion {
@@ -173,8 +173,19 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, ch Change) (Workflow
 	return next, nil
 }
 
-// changed is w with ch applied and checked.
-func (s *Service) changed(ctx context.Context, w Workflow, ch Change) (Workflow, error) {
+// takesOver reports whether ch makes its caller the workflow's owner:
+// a new definition or enabling it again. The workflow then acts with the
+// caller's rights, against which the definition is checked, never with
+// those of an owner who did not write or enable it (ADR 0037,
+// "Identity"). Renaming and disabling leave the owner.
+func takesOver(w Workflow, ch Change) bool {
+	return ch.Definition != nil || (ch.Enabled != nil && *ch.Enabled && !w.Enabled)
+}
+
+// changed is w with ch applied. What takes the workflow over is checked
+// in full as the caller; a rename only for its name, so a manager can
+// always disable a workflow, also one whose places they do not read.
+func (s *Service) changed(ctx context.Context, w Workflow, ch Change, full bool) (Workflow, error) {
 	next := w
 	if ch.Name != nil {
 		next.Name = strings.TrimSpace(*ch.Name)
@@ -184,6 +195,12 @@ func (s *Service) changed(ctx context.Context, w Workflow, ch Change) (Workflow,
 	}
 	if ch.Definition != nil {
 		next.Definition = ch.Definition
+	}
+	if !full {
+		if n := utf8.RuneCountInString(next.Name); n == 0 || n > MaxNameLen {
+			return Workflow{}, &Invalid{Problems: []Problem{{Path: "/name", Message: fmt.Sprintf("a name of 1 to %d characters", MaxNameLen)}}}
+		}
+		return next, nil
 	}
 	v, err := s.Validate(ctx, Request{Scope: next.Scope, ChannelID: next.ChannelID, Name: next.Name, Definition: next.Definition})
 	if err != nil {

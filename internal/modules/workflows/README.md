@@ -31,6 +31,10 @@ kinds; the engine that runs them follows.
   them.
 - Every new definition is a new version; an update names the version it
   read (409 otherwise). At most 50 workflows per channel.
+- Who writes a new version or enables a workflow becomes its owner, and
+  the version is checked against their rights: a workflow never acts
+  with rights its writer lacks. Renaming and disabling keep the owner
+  and need no access to its places.
 - Erasing the owner pauses the workflow and takes the person's id off it
   and the versions they wrote; who enables it again owns it.
 - Every change sends `workflow.changed` with ids only to the channel's

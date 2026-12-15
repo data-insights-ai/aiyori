@@ -6998,7 +6998,7 @@ export interface paths {
         head?: never;
         /**
          * Change, enable or disable a workflow of a channel the caller manages.
-         * @description Only the fields sent change. A new definition is a new version; a run finishes on the version it started with. 409 when the workflow is no longer at `version`. Disabling starts no new run.
+         * @description Only the fields sent change. A new definition is a new version; a run finishes on the version it started with. 409 when the workflow is no longer at `version`. Disabling starts no new run. Whoever sends a new definition or enables a disabled workflow becomes its owner, and the definition is checked against their rights; renaming and disabling keep the owner.
          */
         patch: operations["updateWorkflow"];
         trace?: never;
