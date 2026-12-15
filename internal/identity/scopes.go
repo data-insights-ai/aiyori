@@ -53,6 +53,8 @@ const (
 	ScopeMemoryWrite                = "memory:write"
 	ScopeScheduleRead               = "schedule:read"
 	ScopeScheduleWrite              = "schedule:write"
+	ScopeWorkflowRead               = "workflow:read"
+	ScopeWorkflowWrite              = "workflow:write"
 	ScopeScimRead                   = "scim:read"
 	ScopeScimWrite                  = "scim:write"
 )
@@ -80,4 +82,6 @@ const (
 	ScopeScanningAdminWrite     = "scanning:admin-write"
 	ScopeScimAdminRead          = "scim:admin-read"
 	ScopeScimAdminWrite         = "scim:admin-write"
+	ScopeWorkflowAdminRead      = "workflow:admin-read"
+	ScopeWorkflowAdminWrite     = "workflow:admin-write"
 )

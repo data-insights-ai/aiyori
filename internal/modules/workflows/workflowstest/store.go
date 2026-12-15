@@ -1,0 +1,184 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+// Package workflowstest holds in-memory fakes of the workflows module's
+// ports, for its tests and the module list's (wire/wiretest).
+package workflowstest
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"slices"
+	"sync"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+)
+
+// Store keeps workflows and their versions in memory and the events it
+// would have written.
+type Store struct {
+	mu        sync.Mutex
+	workflows []workflows.Workflow
+	versions  map[uuid.UUID][]workflows.Version
+	events    []workflows.Event
+}
+
+var _ workflows.Store = (*Store)(nil)
+
+// Workflows implements workflows.Store.
+func (s *Store) Workflows(_ context.Context, channelID uuid.UUID) ([]workflows.Workflow, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []workflows.Workflow
+	for _, w := range s.workflows {
+		if w.ChannelID == channelID {
+			out = append(out, clone(w))
+		}
+	}
+	return out, nil
+}
+
+// Workflow implements workflows.Store.
+func (s *Store) Workflow(_ context.Context, id uuid.UUID) (workflows.Workflow, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	i := s.index(id)
+	if i < 0 {
+		return workflows.Workflow{}, workflows.ErrNotFound
+	}
+	return clone(s.workflows[i]), nil
+}
+
+// Insert implements workflows.Store.
+func (s *Store) Insert(_ context.Context, w workflows.Workflow, limit int, ev workflows.Event) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	count := 0
+	for _, o := range s.workflows {
+		if o.ChannelID == w.ChannelID {
+			count++
+			if o.Name == w.Name {
+				return fmt.Errorf("%w: the name is taken", workflows.ErrConflict)
+			}
+		}
+	}
+	if count >= limit {
+		return fmt.Errorf("%w: the channel holds %d workflows", workflows.ErrConflict, limit)
+	}
+	w.Manageable = false
+	s.workflows = append(s.workflows, clone(w))
+	if s.versions == nil {
+		s.versions = map[uuid.UUID][]workflows.Version{}
+	}
+	s.versions[w.ID] = []workflows.Version{{Number: 1, Definition: bytes.Clone(w.Definition), CreatedBy: w.OwnerID, CreatedAt: w.CreatedAt}}
+	s.events = append(s.events, ev)
+	return nil
+}
+
+// Update implements workflows.Store.
+func (s *Store) Update(_ context.Context, w workflows.Workflow, read int, newVersion bool, by uuid.UUID, ev workflows.Event) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	i := s.index(w.ID)
+	if i < 0 {
+		return workflows.ErrNotFound
+	}
+	if s.workflows[i].Version != read {
+		return fmt.Errorf("%w: the workflow changed", workflows.ErrConflict)
+	}
+	for _, o := range s.workflows {
+		if o.ID != w.ID && o.ChannelID == w.ChannelID && o.Name == w.Name {
+			return fmt.Errorf("%w: the name is taken", workflows.ErrConflict)
+		}
+	}
+	w.Manageable = false
+	s.workflows[i] = clone(w)
+	if newVersion {
+		s.versions[w.ID] = append(s.versions[w.ID], workflows.Version{
+			Number: w.Version, Definition: bytes.Clone(w.Definition), CreatedBy: by, CreatedAt: w.UpdatedAt,
+		})
+	}
+	s.events = append(s.events, ev)
+	return nil
+}
+
+// Delete implements workflows.Store.
+func (s *Store) Delete(_ context.Context, id uuid.UUID, ev workflows.Event) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	i := s.index(id)
+	if i < 0 {
+		return workflows.ErrNotFound
+	}
+	s.workflows = slices.Delete(s.workflows, i, i+1)
+	delete(s.versions, id)
+	s.events = append(s.events, ev)
+	return nil
+}
+
+// Versions implements workflows.Store.
+func (s *Store) Versions(_ context.Context, id uuid.UUID, before, limit int) ([]workflows.Version, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []workflows.Version
+	for _, v := range slices.Backward(s.versions[id]) {
+		if (before == 0 || v.Number < before) && len(out) < limit {
+			v.Definition = bytes.Clone(v.Definition)
+			out = append(out, v)
+		}
+	}
+	return out, nil
+}
+
+// OwnedBy implements workflows.Store.
+func (s *Store) OwnedBy(_ context.Context, userID uuid.UUID) ([]workflows.Workflow, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []workflows.Workflow
+	for _, w := range s.workflows {
+		if w.OwnerID == userID {
+			out = append(out, clone(w))
+		}
+	}
+	return out, nil
+}
+
+// ErasePerson implements workflows.Store.
+func (s *Store) ErasePerson(_ context.Context, userID uuid.UUID) ([]workflows.Workflow, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var paused []workflows.Workflow
+	for i, w := range s.workflows {
+		if w.OwnerID == userID {
+			w.OwnerID, w.Enabled = uuid.UUID{}, false
+			s.workflows[i] = w
+			paused = append(paused, clone(w))
+			s.events = append(s.events, workflows.Event{ChannelID: w.ChannelID, WorkflowID: w.ID})
+		}
+	}
+	for id, vs := range s.versions {
+		for i := range vs {
+			if vs[i].CreatedBy == userID {
+				s.versions[id][i].CreatedBy = uuid.UUID{}
+			}
+		}
+	}
+	return paused, nil
+}
+
+// Events are the events the store would have written, in order.
+func (s *Store) Events() []workflows.Event {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.events)
+}
+
+func (s *Store) index(id uuid.UUID) int {
+	return slices.IndexFunc(s.workflows, func(w workflows.Workflow) bool { return w.ID == id })
+}
+
+func clone(w workflows.Workflow) workflows.Workflow {
+	w.Definition = bytes.Clone(w.Definition)
+	return w
+}

@@ -1,0 +1,5 @@
+columns workflows.versions: UPDATE (created_by)
+columns workflows.workflows: UPDATE (enabled, name, owner_id, updated_at, version)
+schema workflows: USAGE
+table workflows.versions: DELETE, INSERT, SELECT
+table workflows.workflows: DELETE, INSERT, SELECT

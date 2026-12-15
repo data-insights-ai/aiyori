@@ -32,6 +32,7 @@ import (
 	scanning "github.com/data-insights-ai/aiyori/internal/modules/scanning/wire/wiretest"
 	scheduledmessages "github.com/data-insights-ai/aiyori/internal/modules/scheduledmessages/wire/wiretest"
 	shares "github.com/data-insights-ai/aiyori/internal/modules/shares/wire/wiretest"
+	workflows "github.com/data-insights-ai/aiyori/internal/modules/workflows/wire/wiretest"
 )
 
 // inMemory are the modules that keep their data in memory here.
@@ -56,6 +57,7 @@ func inMemory() []module.Module {
 		connectors.Module(),
 		imports.Module(),
 		assistant.Module(),
+		workflows.Module(),
 	}
 }
 

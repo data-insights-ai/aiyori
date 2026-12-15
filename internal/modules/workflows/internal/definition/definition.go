@@ -1,0 +1,279 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+// Package definition is a workflow's definition (ADR 0037, "Definition"):
+// the catalog of trigger and step kinds with their fields and results,
+// and the check of a definition against it. The kinds are data: the
+// contract carries a definition as JSON, and the catalog's JSON Schema is
+// what the web editor and an agent read (listWorkflowKinds).
+package definition
+
+import (
+	"encoding/json/v2"
+	"fmt"
+	"maps"
+	"regexp"
+	"slices"
+	"strconv"
+	"uuid"
+)
+
+// MaxBytes is the largest definition, as JSON.
+const MaxBytes = 256 << 10
+
+// Problem is one thing wrong with a definition, at the JSON pointer of
+// its field below the definition (/steps/2/text).
+type Problem struct {
+	Path    string
+	Message string
+}
+
+// Checked is what a definition names, for the checks that need the
+// workspace: each place must be one the owner reads, each person a
+// person, each assistant an enabled assistant.
+type Checked struct {
+	Places     []Named
+	People     []Named
+	Assistants []Named
+	// AssistantSteps are the ids of the assistant steps, for who pays.
+	AssistantSteps []string
+	Problems       []Problem
+}
+
+// Named is an id a definition names and the field it is in.
+type Named struct {
+	ID   uuid.UUID
+	Path string
+}
+
+// named records an id of a target field.
+func (c *Checked) named(t FieldType, id uuid.UUID, path string) {
+	n := Named{ID: id, Path: path}
+	switch t {
+	case FieldPlace:
+		c.Places = append(c.Places, n)
+	case FieldPerson:
+		c.People = append(c.People, n)
+	case FieldAssistant:
+		c.Assistants = append(c.Assistants, n)
+	}
+}
+
+// Check parses raw and checks it against the catalog. Every problem is
+// reported, not only the first.
+func Check(raw []byte) Checked {
+	c := &checker{}
+	if len(raw) > MaxBytes {
+		c.addf("", "at most %d bytes", MaxBytes)
+		return c.out
+	}
+	var def map[string]any
+	if err := json.Unmarshal(raw, &def); err != nil {
+		c.add("", "a JSON object with trigger and steps")
+		return c.out
+	}
+	for name := range def {
+		if name != "trigger" && name != "steps" {
+			c.add("/"+name, "is no field of a definition")
+		}
+	}
+	trigger := c.trigger(def["trigger"])
+	c.steps("/steps", def["steps"], scope{values: trigger})
+	if c.count > MaxSteps {
+		c.addf("/steps", "at most %d steps, nested ones included", MaxSteps)
+	}
+	return c.out
+}
+
+// checker collects the problems and named ids of one definition.
+type checker struct {
+	out   Checked
+	count int
+	depth int
+	ids   map[string]bool
+}
+
+func (c *checker) add(path, msg string) {
+	c.out.Problems = append(c.out.Problems, Problem{Path: path, Message: msg})
+}
+
+func (c *checker) addf(path, format string, args ...any) { c.add(path, fmt.Sprintf(format, args...)) }
+
+// node is a trigger or step as parsed: its kind and its other fields.
+type node struct {
+	path   string
+	kind   string
+	fields map[string]any
+}
+
+// parse reads a node; false when it is no object with a kind.
+func (c *checker) parse(path string, v any) (node, bool) {
+	m, ok := v.(map[string]any)
+	kind, isText := m["kind"].(string)
+	if !ok || !isText {
+		c.add(path, "an object with a kind")
+		return node{}, false
+	}
+	fields := maps.Clone(m)
+	delete(fields, "kind")
+	return node{path: path, kind: kind, fields: fields}, true
+}
+
+// trigger checks the trigger and returns the values it gives.
+func (c *checker) trigger(v any) map[string]ValueType {
+	n, ok := c.parse("/trigger", v)
+	if !ok {
+		return nil
+	}
+	k, known := kindOf(Triggers, n.kind)
+	if !known {
+		c.add(n.path+"/kind", "a trigger kind of listWorkflowKinds")
+		return nil
+	}
+	c.fields(n, k.Fields, scope{})
+	if k.check != nil {
+		k.check(n, c)
+	}
+	return prefixed("trigger.", k.Results)
+}
+
+// steps checks a list of steps; each sees the values of the steps before
+// it in its list and in the lists around it.
+func (c *checker) steps(path string, v any, outer scope) {
+	items, ok := v.([]any)
+	if !ok || len(items) == 0 {
+		c.add(path, "a list of at least one step")
+		return
+	}
+	if c.depth++; c.depth > MaxDepth {
+		c.addf(path, "steps nest at most %d levels deep", MaxDepth)
+	}
+	defer func() { c.depth-- }()
+	sc := scope{outer: &outer, values: map[string]ValueType{}}
+	for i, item := range items {
+		results := c.step(itemPath(path, i), item, sc)
+		maps.Copy(sc.values, results)
+	}
+}
+
+// step checks one step and returns the values it gives the steps after it.
+func (c *checker) step(path string, v any, sc scope) map[string]ValueType {
+	c.count++
+	n, ok := c.parse(path, v)
+	if !ok {
+		return nil
+	}
+	id := c.stepID(n)
+	k, known := kindOf(Steps, n.kind)
+	if !known {
+		c.add(path+"/kind", "a step kind of listWorkflowKinds")
+		return nil
+	}
+	delete(n.fields, "id")
+	c.fields(n, append(slices.Clone(k.Fields), failureFields...), sc)
+	c.failure(n)
+	if k.check != nil {
+		k.check(n, c)
+	}
+	if k.Name == "assistant" {
+		c.out.AssistantSteps = append(c.out.AssistantSteps, id)
+	}
+	if id == "" {
+		return nil
+	}
+	return prefixed("steps."+id+".", k.Results)
+}
+
+var stepID = regexp.MustCompile(`^[a-z][a-z0-9_]{0,39}$`)
+
+// stepID checks that a step has an id of its own in the definition.
+func (c *checker) stepID(n node) string {
+	id, _ := n.fields["id"].(string)
+	switch {
+	case !stepID.MatchString(id):
+		c.add(n.path+"/id", "a lowercase id of letters, digits and _, starting with a letter")
+		return ""
+	case c.ids[id]:
+		c.addf(n.path+"/id", "%s is the id of another step", id)
+		return ""
+	}
+	if c.ids == nil {
+		c.ids = map[string]bool{}
+	}
+	c.ids[id] = true
+	return id
+}
+
+// fields checks n's fields against the kind's: none unknown, the
+// required ones there, each value of its type.
+func (c *checker) fields(n node, fields []Field, sc scope) {
+	for name := range n.fields {
+		if !slices.ContainsFunc(fields, func(f Field) bool { return f.Name == name }) {
+			c.addf(n.path+"/"+name, "is no field of %s", n.kind)
+		}
+	}
+	for _, f := range fields {
+		v, has := n.fields[f.Name]
+		switch {
+		case has:
+			c.checkValue(n.path+"/"+f.Name, f, v, sc)
+		case f.Required:
+			c.add(n.path+"/"+f.Name, "is needed")
+		}
+	}
+}
+
+// failure checks that recover goes with onFailure recover.
+func (c *checker) failure(n node) {
+	_, steps := n.fields["recover"]
+	if (n.fields["onFailure"] == "recover") != steps {
+		c.add(n.path+"/recover", "goes with onFailure recover, and only with it")
+	}
+}
+
+// scope is the values a step may read: its list's earlier steps' and
+// those around it, and the trigger's.
+type scope struct {
+	outer  *scope
+	values map[string]ValueType
+}
+
+func (s scope) lookup(ref string) (ValueType, bool) {
+	if t, ok := s.values[ref]; ok {
+		return t, true
+	}
+	if s.outer != nil {
+		return s.outer.lookup(ref)
+	}
+	return "", false
+}
+
+var referencePattern = regexp.MustCompile(`\{\{\s*([^{}]*?)\s*\}\}`)
+
+// references are the names between double braces in s.
+func references(s string) []string {
+	var out []string
+	for _, m := range referencePattern.FindAllStringSubmatch(s, -1) {
+		out = append(out, m[1])
+	}
+	return out
+}
+
+// wholeReference is s's reference when s is one reference and nothing
+// else.
+func wholeReference(s string) (string, bool) {
+	m := referencePattern.FindStringSubmatchIndex(s)
+	if m == nil || m[0] != 0 || m[1] != len(s) {
+		return "", false
+	}
+	return s[m[2]:m[3]], true
+}
+
+func prefixed(prefix string, results map[string]ValueType) map[string]ValueType {
+	out := make(map[string]ValueType, len(results))
+	for name, t := range results {
+		out[prefix+name] = t
+	}
+	return out
+}
+
+func itemPath(path string, i int) string { return path + "/" + strconv.Itoa(i) }

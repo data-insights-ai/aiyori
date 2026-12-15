@@ -1,0 +1,40 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package workflows
+
+import "errors"
+
+// The errors of the module; the HTTP adapter maps each to a status.
+var (
+	// ErrNotFound: the workflow does not exist, or the caller may not read
+	// its channel (the two look the same from outside).
+	ErrNotFound = errors.New("workflows: not found")
+	// ErrForbidden: the caller reads the channel but may not manage its
+	// workflows.
+	ErrForbidden = errors.New("workflows: not allowed")
+	// ErrInvalidInput: a field is malformed; Invalid carries every problem
+	// of a definition.
+	ErrInvalidInput = errors.New("workflows: invalid input")
+	// ErrConflict: the name is taken in the channel, the channel holds its
+	// limit of workflows, or the workflow is no longer at the version read.
+	ErrConflict = errors.New("workflows: conflict")
+)
+
+// Invalid is ErrInvalidInput with the problems of a definition, each at
+// its path in the request.
+type Invalid struct{ Problems []Problem }
+
+func (e *Invalid) Error() string {
+	if len(e.Problems) == 0 {
+		return ErrInvalidInput.Error()
+	}
+	p := e.Problems[0]
+	msg := ErrInvalidInput.Error() + ": " + p.Path + ": " + p.Message
+	if n := len(e.Problems) - 1; n > 0 {
+		msg += " (and more; validateWorkflow lists them all)"
+	}
+	return msg
+}
+
+// Is makes errors.Is(err, ErrInvalidInput) hold.
+func (e *Invalid) Is(target error) bool { return target == ErrInvalidInput }

@@ -1,0 +1,372 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package workflows
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+	"unicode/utf8"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/audit"
+	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
+)
+
+// Service is the module's facade.
+type Service struct{ p Ports }
+
+// NewService returns the service on p; Now defaults to time.Now.
+func NewService(p Ports) *Service {
+	if p.Now == nil {
+		p.Now = time.Now
+	}
+	return &Service{p: p}
+}
+
+// Kinds is the catalog of trigger and step kinds.
+func (s *Service) Kinds() (triggers, steps []Kind) {
+	t, st := definition.Catalog()
+	conv := func(in []definition.Schema) []Kind {
+		out := make([]Kind, len(in))
+		for i, k := range in {
+			out[i] = Kind{Kind: k.Kind, Fields: k.Fields, Results: k.Results}
+		}
+		return out
+	}
+	return conv(t), conv(st)
+}
+
+// List returns the workflows of a channel the caller reads. A key
+// limited to channels sees only those whose every place is one of them.
+func (s *Service) List(ctx context.Context, channelID uuid.UUID) ([]Workflow, error) {
+	p, c, err := s.reader(ctx, channelID)
+	if err != nil {
+		return nil, err
+	}
+	all, err := s.p.Store.Workflows(ctx, channelID)
+	if err != nil {
+		return nil, err
+	}
+	out := all[:0]
+	for _, w := range all {
+		if reaches(p, w) {
+			w.Manageable = manager(p, c) == nil
+			out = append(out, w)
+		}
+	}
+	return out, nil
+}
+
+// Get returns a workflow of a channel the caller reads.
+func (s *Service) Get(ctx context.Context, id uuid.UUID) (Workflow, error) {
+	w, p, c, err := s.read(ctx, id)
+	if err != nil {
+		return Workflow{}, err
+	}
+	w.Manageable = manager(p, c) == nil
+	return w, nil
+}
+
+// Versions returns up to limit versions of a workflow the caller reads
+// below before (0: from the newest), the newest first.
+func (s *Service) Versions(ctx context.Context, id uuid.UUID, before, limit int) ([]Version, error) {
+	if _, _, _, err := s.read(ctx, id); err != nil {
+		return nil, err
+	}
+	return s.p.Store.Versions(ctx, id, before, limit)
+}
+
+// Validate checks a request without storing it: every problem, the
+// places and who pays each assistant step. It needs the caller to read
+// the channel, not to manage it.
+func (s *Service) Validate(ctx context.Context, r Request) (Validation, error) {
+	var v Validation
+	if r.Scope != ScopeChannel {
+		v.Problems = append(v.Problems, Problem{Path: "/scope", Message: "channel"})
+	}
+	if n := utf8.RuneCountInString(strings.TrimSpace(r.Name)); n == 0 || n > MaxNameLen {
+		v.Problems = append(v.Problems, Problem{Path: "/name", Message: fmt.Sprintf("a name of 1 to %d characters", MaxNameLen)})
+	}
+	_, c, err := s.reader(ctx, r.ChannelID)
+	switch {
+	case err != nil:
+		return Validation{}, err
+	case c.Kind == chat.KindDirect || c.Encrypted:
+		v.Problems = append(v.Problems, Problem{Path: "/channelId", Message: "a channel that is not direct or end-to-end encrypted"})
+	}
+	checked := definition.Check(r.Definition)
+	for _, pr := range checked.Problems {
+		v.Problems = append(v.Problems, Problem{Path: "/definition" + pr.Path, Message: pr.Message})
+	}
+	more, err := s.checkNamed(ctx, checked)
+	if err != nil {
+		return Validation{}, err
+	}
+	v.Problems = append(v.Problems, more...)
+	v.Places = places(r.ChannelID, checked)
+	v.Payers = payers(r.ChannelID, checked)
+	return v, nil
+}
+
+// Create stores a channel's workflow at version 1, owned by the caller.
+func (s *Service) Create(ctx context.Context, r Request) (Workflow, error) {
+	p, err := s.manages(ctx, r.ChannelID)
+	if err != nil {
+		return Workflow{}, err
+	}
+	v, err := s.Validate(ctx, r)
+	if err != nil {
+		return Workflow{}, err
+	}
+	if len(v.Problems) > 0 {
+		return Workflow{}, &Invalid{Problems: v.Problems}
+	}
+	now := s.p.Now()
+	w := Workflow{
+		ID: uuid.NewV7(), Scope: r.Scope, ChannelID: r.ChannelID, OwnerID: p.UserID, Name: strings.TrimSpace(r.Name),
+		Enabled: r.Enabled == nil || *r.Enabled, Version: 1, Definition: r.Definition, CreatedAt: now, UpdatedAt: now, Manageable: true,
+	}
+	if err := s.p.Store.Insert(ctx, w, MaxPerChannel, eventOf(w)); err != nil {
+		return Workflow{}, err
+	}
+	s.record(ctx, p, audit.WorkflowCreated, w)
+	return w, nil
+}
+
+// Update changes a workflow of a channel the caller manages that is still
+// at ch.Version.
+func (s *Service) Update(ctx context.Context, id uuid.UUID, ch Change) (Workflow, error) {
+	w, p, c, err := s.read(ctx, id)
+	if err != nil {
+		return Workflow{}, err
+	}
+	if err := manager(p, c); err != nil {
+		return Workflow{}, err
+	}
+	if ch.Version != w.Version {
+		return Workflow{}, fmt.Errorf("%w: the workflow is at version %d", ErrConflict, w.Version)
+	}
+	next, err := s.changed(ctx, w, ch)
+	if err != nil {
+		return Workflow{}, err
+	}
+	if next.Enabled && next.OwnerID == (uuid.UUID{}) {
+		next.OwnerID = p.UserID // who resumes a workflow without owner owns it
+	}
+	newVersion := ch.Definition != nil
+	if newVersion {
+		next.Version++
+	}
+	next.UpdatedAt = s.p.Now()
+	if err := s.p.Store.Update(ctx, next, w.Version, newVersion, p.UserID, eventOf(next)); err != nil {
+		return Workflow{}, err
+	}
+	s.recordChange(ctx, p, w, next)
+	next.Manageable = true
+	return next, nil
+}
+
+// changed is w with ch applied and checked.
+func (s *Service) changed(ctx context.Context, w Workflow, ch Change) (Workflow, error) {
+	next := w
+	if ch.Name != nil {
+		next.Name = strings.TrimSpace(*ch.Name)
+	}
+	if ch.Enabled != nil {
+		next.Enabled = *ch.Enabled
+	}
+	if ch.Definition != nil {
+		next.Definition = ch.Definition
+	}
+	v, err := s.Validate(ctx, Request{Scope: next.Scope, ChannelID: next.ChannelID, Name: next.Name, Definition: next.Definition})
+	if err != nil {
+		return Workflow{}, err
+	}
+	if len(v.Problems) > 0 {
+		return Workflow{}, &Invalid{Problems: v.Problems}
+	}
+	return next, nil
+}
+
+// Delete removes a workflow of a channel the caller manages, with its
+// versions.
+func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
+	w, p, c, err := s.read(ctx, id)
+	if err != nil {
+		return err
+	}
+	if err := manager(p, c); err != nil {
+		return err
+	}
+	if err := s.p.Store.Delete(ctx, id, eventOf(w)); err != nil {
+		return err
+	}
+	s.record(ctx, p, audit.WorkflowDeleted, w)
+	return nil
+}
+
+// read is a workflow the caller reads, with the caller and its channel.
+func (s *Service) read(ctx context.Context, id uuid.UUID) (Workflow, identity.Principal, chat.ChannelView, error) {
+	w, err := s.p.Store.Workflow(ctx, id)
+	if err != nil {
+		return Workflow{}, identity.Principal{}, chat.ChannelView{}, err
+	}
+	p, c, err := s.reader(ctx, w.ChannelID)
+	if err != nil {
+		return Workflow{}, identity.Principal{}, chat.ChannelView{}, err
+	}
+	if !reaches(p, w) {
+		return Workflow{}, identity.Principal{}, chat.ChannelView{}, ErrNotFound
+	}
+	return w, p, c, nil
+}
+
+// reader is the caller and the channel they read.
+func (s *Service) reader(ctx context.Context, channelID uuid.UUID) (identity.Principal, chat.ChannelView, error) {
+	p, err := identity.PrincipalFrom(ctx)
+	if err != nil {
+		return identity.Principal{}, chat.ChannelView{}, err
+	}
+	c, err := s.p.Chat.Channel(ctx, channelID)
+	if errors.Is(err, chat.ErrNotFound) || errors.Is(err, chat.ErrForbidden) {
+		return identity.Principal{}, chat.ChannelView{}, ErrNotFound
+	}
+	return p, c, err
+}
+
+// manages checks that the caller manages the channel's workflows.
+func (s *Service) manages(ctx context.Context, channelID uuid.UUID) (identity.Principal, error) {
+	p, c, err := s.reader(ctx, channelID)
+	if err != nil {
+		return identity.Principal{}, err
+	}
+	return p, manager(p, c)
+}
+
+// manager lets a channel's owners and the workspace's admins manage its
+// workflows, as its event rules: the channel side pays their assistant
+// steps. A direct conversation is its people's own, and an encrypted one
+// is never a place (ADR 0037).
+func manager(p identity.Principal, c chat.ChannelView) error {
+	if c.Kind == chat.KindDirect || c.Encrypted {
+		return fmt.Errorf("%w: channelId: a channel that is not direct or end-to-end encrypted", ErrInvalidInput)
+	}
+	if c.Role != chat.RoleOwner && !p.ActsAsAdmin() {
+		return ErrForbidden
+	}
+	return nil
+}
+
+// reaches reports whether a key limited to channels reaches every place
+// of w (ADR 0037, "API and MCP"); any other caller does.
+func reaches(p identity.Principal, w Workflow) bool {
+	if !p.Limited() {
+		return true
+	}
+	return !slices.ContainsFunc(places(w.ChannelID, definition.Check(w.Definition)), func(id uuid.UUID) bool { return !p.Reaches(id) })
+}
+
+// checkNamed checks the ids a definition names against the workspace, as
+// the caller: each place a channel they read and not encrypted, each
+// person a person, each assistant an enabled assistant.
+func (s *Service) checkNamed(ctx context.Context, c definition.Checked) ([]Problem, error) {
+	var out []Problem
+	for _, n := range c.Places {
+		ch, err := s.p.Chat.Channel(ctx, n.ID)
+		switch {
+		case errors.Is(err, chat.ErrNotFound) || errors.Is(err, chat.ErrForbidden):
+			out = append(out, Problem{Path: "/definition" + n.Path, Message: "a channel you read"})
+		case err != nil:
+			return nil, err
+		case ch.Encrypted:
+			out = append(out, Problem{Path: "/definition" + n.Path, Message: "a channel that is not end-to-end encrypted"})
+		}
+	}
+	accounts, err := s.checkAccounts(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	return append(out, accounts...), nil
+}
+
+// checkAccounts checks the people and assistants a definition names.
+func (s *Service) checkAccounts(ctx context.Context, c definition.Checked) ([]Problem, error) {
+	ids := make([]uuid.UUID, 0, len(c.People)+len(c.Assistants))
+	for _, n := range slices.Concat(c.People, c.Assistants) {
+		ids = append(ids, n.ID)
+	}
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	kinds, err := s.p.Accounts.Kinds(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	active, err := s.p.Accounts.ActiveOf(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	var out []Problem
+	for _, n := range c.People {
+		if kinds[n.ID] != identity.KindPerson {
+			out = append(out, Problem{Path: "/definition" + n.Path, Message: "a person"})
+		}
+	}
+	for _, n := range c.Assistants {
+		if kinds[n.ID] != identity.KindAssistant || !slices.Contains(active, n.ID) {
+			out = append(out, Problem{Path: "/definition" + n.Path, Message: "an enabled assistant"})
+		}
+	}
+	return out, nil
+}
+
+// places are the workflow's channel and the places the definition
+// writes, each once.
+func places(channelID uuid.UUID, c definition.Checked) []uuid.UUID {
+	out := []uuid.UUID{channelID}
+	for _, n := range c.Places {
+		if !slices.Contains(out, n.ID) {
+			out = append(out, n.ID)
+		}
+	}
+	return out
+}
+
+// payers are the run's channel's side for each assistant step, whichever
+// place it acts in (ADR 0037, "Billing"; billing.ResolvePayer decides the
+// same for a channel's workflow).
+func payers(channelID uuid.UUID, c definition.Checked) []Payer {
+	out := make([]Payer, 0, len(c.AssistantSteps))
+	for _, id := range c.AssistantSteps {
+		out = append(out, Payer{StepID: id, Side: SideChannel, ChannelID: channelID})
+	}
+	return out
+}
+
+// record audits a workflow's change by identifiers only, never its texts.
+func (s *Service) record(ctx context.Context, p identity.Principal, action audit.Action, w Workflow) {
+	s.p.Audit.Record(ctx, audit.Entry{
+		Action: action, Target: "workflows/" + w.ID.String(), Actor: p.UserID, KeyID: p.KeyID, Outcome: audit.OutcomeSuccess,
+		Details: map[string]string{"channelId": w.ChannelID.String(), "version": strconv.Itoa(w.Version)},
+	})
+}
+
+// recordChange audits a new version or name, and a change of state.
+func (s *Service) recordChange(ctx context.Context, p identity.Principal, before, after Workflow) {
+	if before.Version != after.Version || before.Name != after.Name {
+		s.record(ctx, p, audit.WorkflowChanged, after)
+	}
+	switch {
+	case !before.Enabled && after.Enabled:
+		s.record(ctx, p, audit.WorkflowEnabled, after)
+	case before.Enabled && !after.Enabled:
+		s.record(ctx, p, audit.WorkflowPaused, after)
+	}
+}

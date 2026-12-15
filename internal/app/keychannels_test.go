@@ -128,6 +128,7 @@ func TestAKeyLimitedToAChannelReachesNoOtherThroughAnyOperation(t *testing.T) {
 	bodies := w.bodies()
 	w.withSchedule(t, ids, bodies)
 	w.withMemory(t, ids, bodies)
+	w.withWorkflows(t, ids, bodies)
 	// Open to the key but naming no channel: the listings are checked
 	// below, a new direct conversation is refused.
 	unscoped := map[string]int{
@@ -162,6 +163,7 @@ func TestAKeyLimitedToAChannelReachesNoOtherThroughAnyOperation(t *testing.T) {
 		"SearchHandbook": http.StatusOK,
 	}
 	maps.Copy(unscoped, moreUnscoped)
+	maps.Copy(unscoped, workflowsUnscoped)
 	complianceClosedToLimitedKeys(t, spec)
 	tokenOnly := tokenOnlyOperations(bodies)
 	walked := 0
@@ -401,6 +403,7 @@ func queryOf(operationID string, ids map[string]string) string {
 		"ListAssistantHooks":       "?scope=channel&ownerId=" + ids["{channelId}"],
 		"ListAssistantHookOwners":  "?scope=channel",
 		"ListAssistantEventRules":  "?channelId=" + ids["{channelId}"],
+		"ListWorkflows":            "?channelId=" + ids["{channelId}"],
 		"GetAiUsage":               "?by=channel",
 		"SearchMessages":           "?q=hello",
 		"SearchWorkspace":          "?q=hello",

@@ -1,0 +1,112 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+import type { components } from '../../../api/schema.gen';
+import { http } from '../../../mocks/http';
+import { mockRealtime } from '../../../mocks/realtime';
+import { problem } from '../../../mocks/problem';
+
+type Workflow = components['schemas']['Workflow'];
+type WorkflowKind = components['schemas']['WorkflowKind'];
+type WorkflowRequest = components['schemas']['WorkflowRequest'];
+
+// A channel's workflows as the server keeps them, with a small catalog.
+// The mock checks no definition; the server's validateWorkflow does.
+
+const kinds: WorkflowKind[] = [
+  { kind: 'member', role: 'trigger', fields: { type: 'object', properties: {} }, results: {} },
+  {
+    kind: 'post',
+    role: 'step',
+    fields: { type: 'object', required: ['kind', 'id', 'text'] },
+    results: {},
+  },
+];
+
+const state: { workflows: Workflow[] } = { workflows: [] };
+
+/** Starts the mock with no workflow, or with those given; tests call it. */
+export function resetWorkflowsMock(workflows: Workflow[] = []) {
+  state.workflows = [...workflows];
+}
+
+function created(body: WorkflowRequest): Workflow {
+  const now = new Date().toISOString();
+  return {
+    id: crypto.randomUUID(),
+    scope: body.scope,
+    channelId: body.channelId,
+    name: body.name,
+    enabled: body.enabled ?? true,
+    version: 1,
+    definition: body.definition,
+    manageable: true,
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+function changed(w: Workflow) {
+  mockRealtime.emit(`channel:${w.channelId}`, {
+    type: 'workflow.changed',
+    channelId: w.channelId,
+    workflowId: w.id,
+  });
+}
+
+export const workflowsHandlers = [
+  http.get('/workflow-kinds', ({ response }) => response(200).json({ items: kinds })),
+  http.get('/workflows', ({ query, response }) =>
+    response(200).json({
+      items: state.workflows.filter((w) => w.channelId === query.get('channelId')),
+    }),
+  ),
+  http.post('/workflows', async ({ request, response }) => {
+    const body = await request.json();
+    if (state.workflows.some((w) => w.channelId === body.channelId && w.name === body.name))
+      return response('default').json(problem(409), { status: 409 });
+    const w = created(body);
+    state.workflows.push(w);
+    changed(w);
+    return response(201).json(w);
+  }),
+  http.post('/workflow-validations', async ({ request, response }) => {
+    const body = await request.json();
+    return response(200).json({ valid: true, problems: [], places: [body.channelId], payers: [] });
+  }),
+  http.get('/workflows/{workflowId}', ({ params, response }) => {
+    const w = state.workflows.find((x) => x.id === params.workflowId);
+    return w ? response(200).json(w) : response('default').json(problem(404), { status: 404 });
+  }),
+  http.patch('/workflows/{workflowId}', async ({ params, request, response }) => {
+    const i = state.workflows.findIndex((x) => x.id === params.workflowId);
+    const w = state.workflows[i];
+    if (!w) return response('default').json(problem(404), { status: 404 });
+    const change = await request.json();
+    if (change.version !== w.version)
+      return response('default').json(problem(409), { status: 409 });
+    const next: Workflow = {
+      ...w,
+      name: change.name ?? w.name,
+      enabled: change.enabled ?? w.enabled,
+      definition: change.definition ?? w.definition,
+      version: change.definition ? w.version + 1 : w.version,
+      updatedAt: new Date().toISOString(),
+    };
+    state.workflows[i] = next;
+    changed(next);
+    return response(200).json(next);
+  }),
+  http.delete('/workflows/{workflowId}', ({ params, response }) => {
+    const w = state.workflows.find((x) => x.id === params.workflowId);
+    if (!w) return response('default').json(problem(404), { status: 404 });
+    state.workflows = state.workflows.filter((x) => x.id !== w.id);
+    changed(w);
+    return response(204).empty();
+  }),
+  http.get('/workflows/{workflowId}/versions', ({ params, response }) => {
+    const w = state.workflows.find((x) => x.id === params.workflowId);
+    if (!w) return response('default').json(problem(404), { status: 404 });
+    return response(200).json({
+      items: [{ version: w.version, definition: w.definition, createdAt: w.updatedAt }],
+    });
+  }),
+];

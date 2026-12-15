@@ -565,6 +565,19 @@ Provisioning of accounts and groups by an identity provider over SCIM 2.0, and i
 - `deleteScimConnection` (DELETE /api/v1/scim/connections/{providerId}, scim:admin-write): Remove a provider's provisioning connection.
 - `listScimConnections` (GET /api/v1/scim/connections, scim:admin-read): List every sign-on provider's provisioning connection with its state.
 
+## API: workflow
+
+Workflows: one trigger and a list of steps that act for their owner, within the owner's rights, in the places the owner reaches. The trigger and step kinds are data (listWorkflowKinds), not fields of the contract.
+
+- `createWorkflow` (POST /api/v1/workflows, workflow:write): Create a workflow of a channel the caller manages.
+- `deleteWorkflow` (DELETE /api/v1/workflows/{workflowId}, workflow:write): Delete a workflow of a channel the caller manages, with its versions.
+- `getWorkflow` (GET /api/v1/workflows/{workflowId}, workflow:read): Get a workflow of a channel the caller reads.
+- `listWorkflowKinds` (GET /api/v1/workflow-kinds, workflow:read): List the trigger and step kinds, each with the JSON Schema of its fields and results.
+- `listWorkflowVersions` (GET /api/v1/workflows/{workflowId}/versions, workflow:read): List a workflow's versions, the newest first.
+- `listWorkflows` (GET /api/v1/workflows, workflow:read): List the workflows of a channel the caller reads, oldest first.
+- `updateWorkflow` (PATCH /api/v1/workflows/{workflowId}, workflow:write): Change, enable or disable a workflow of a channel the caller manages.
+- `validateWorkflow` (POST /api/v1/workflow-validations, workflow:write): Check a workflow without storing it.
+
 ## Signed routes
 
 For other tools, without a key: the module verifies the request by its token or signature. MCP and `call_api` do not reach them.

@@ -55,6 +55,8 @@ export interface RealtimeEvent {
   answerId?: string;
   /** The caller's confirmation that changed (assistant.confirmation.updated). */
   confirmationId?: string;
+  /** The workflow that changed (workflow.changed). */
+  workflowId?: string;
   /** The skill that changed (skill.updated). */
   skillId?: string;
   /** The skill proposal that came or went (skill_proposal.updated). */
@@ -120,6 +122,7 @@ const kinds: { [K in keyof RealtimeEvent]-?: 'string' | 'number' | 'list' } = {
   answerId: 'string',
   confirmationId: 'string',
   skillId: 'string',
+  workflowId: 'string',
   proposalId: 'string',
   keyId: 'string',
   serverId: 'string',

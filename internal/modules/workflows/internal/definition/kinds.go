@@ -1,0 +1,168 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package definition
+
+// ValueType is the type of a value a trigger or step gives later steps.
+type ValueType string
+
+// The value types (ADR 0037, "Data between steps"). A place, a person, a
+// message and an entry the engine produces are ids; only they may fill a
+// field that names a target.
+const (
+	ValueText    ValueType = "text"
+	ValueNumber  ValueType = "number"
+	ValueYesNo   ValueType = "yesNo"
+	ValueTime    ValueType = "time"
+	ValuePerson  ValueType = "person"
+	ValuePlace   ValueType = "place"
+	ValueMessage ValueType = "message"
+	ValueEntry   ValueType = "entry"
+	ValueChoice  ValueType = "choice"
+)
+
+// Kind is a trigger or step kind: its fields, the values it gives later
+// steps, and the rules across its fields that one field alone cannot say.
+type Kind struct {
+	Name    string
+	Fields  []Field
+	Results map[string]ValueType
+	check   func(n node, c *checker)
+}
+
+// The steps' shared fields: what happens when a step fails (ADR 0037,
+// "Steps run in order").
+var failureFields = []Field{
+	{Name: "onFailure", Type: FieldChoice, Values: []string{"stop", "continue", "recover"},
+		Doc: "stop the run (the default), go on with the next step, or run the steps under recover"},
+	{Name: "recover", Type: FieldSteps, Doc: "the steps that run when this one failed, with onFailure recover"},
+}
+
+// placeField names the place a trigger listens in or a step acts in; the
+// workflow's own channel when absent.
+var placeField = Field{Name: "place", Type: FieldPlace, Doc: "a channel or thread; the workflow's channel when absent"}
+
+// Triggers are the trigger kinds of this release (ADR 0037, "Releases").
+var Triggers = []Kind{
+	{Name: "schedule", Fields: []Field{
+		{Name: "times", Type: FieldTimes, Doc: "times of day, HH:MM"},
+		{Name: "weekdays", Type: FieldWeekdays, Doc: "the weekdays it fires on; every day when absent"},
+		{Name: "dayOfMonth", Type: FieldNumber, Min: 1, Max: 31, Doc: "the day of the month it fires on, instead of weekdays"},
+		{Name: "timeZone", Type: FieldTimeZone, Doc: "an IANA time zone, needed with times"},
+		{Name: "everyMinutes", Type: FieldNumber, Min: MinIntervalMinutes, Max: 1440, Doc: "fire every N minutes instead of at times"},
+	}, Results: map[string]ValueType{"time": ValueTime}, check: checkSchedule},
+	{Name: "message", Fields: []Field{
+		placeField,
+		{Name: "words", Type: FieldWords, Doc: "whole words, any of which the message must contain"},
+		{Name: "pattern", Type: FieldPattern, Doc: "an RE2 pattern the message must match"},
+		{Name: "senderId", Type: FieldPerson, Doc: "only this person's messages"},
+		{Name: "withFile", Type: FieldBoolean, Doc: "only messages with a file"},
+	}, Results: map[string]ValueType{"message": ValueMessage, "author": ValuePerson, "place": ValuePlace, "text": ValueText}},
+	{Name: "member", Fields: []Field{placeField},
+		Results: map[string]ValueType{"member": ValuePerson, "place": ValuePlace}},
+	{Name: "command", Fields: []Field{
+		{Name: "command", Type: FieldCommand, Doc: "a slash command that starts it, without the slash"},
+		{Name: "label", Type: FieldText, Max: 80, Doc: "the label of the web app's button"},
+	}, Results: map[string]ValueType{"person": ValuePerson, "place": ValuePlace, "text": ValueText}},
+}
+
+// Steps are the step kinds of this release whose owning module exists;
+// poll and document follow with ADR 0038's polls and documents.
+var Steps = []Kind{
+	{Name: "assistant", Fields: []Field{
+		{Name: "assistantId", Type: FieldAssistant, Required: true, Doc: "the assistant that answers"},
+		placeField,
+		{Name: "instruction", Type: FieldText, Required: true, Max: 4000, Doc: "what the assistant is to do; the only text that instructs it"},
+		threadField,
+	}, Results: map[string]ValueType{"message": ValueMessage, "text": ValueText}},
+	{Name: "post", Fields: []Field{
+		placeField,
+		{Name: "text", Type: FieldText, Required: true, Max: 4000, Doc: "the message, in Markdown"},
+		threadField,
+	}, Results: map[string]ValueType{"message": ValueMessage}},
+	{Name: "ask", Fields: []Field{
+		placeField,
+		{Name: "people", Type: FieldPeople, Required: true, Max: MaxAnswerers, Doc: "who is asked"},
+		{Name: "question", Type: FieldText, Required: true, Max: 2000},
+		{Name: "actions", Type: FieldLabels, Required: true, Max: 5, Doc: "the buttons, 1 to 5 labels"},
+		{Name: "mode", Type: FieldChoice, Values: []string{"first", "all"}, Doc: "go on at the first answer (the default) or at everyone's"},
+		{Name: "remindMinutes", Type: FieldNumber, Min: 15, Max: 10080, Doc: "remind who has not answered after N minutes"},
+		{Name: "deadlineMinutes", Type: FieldNumber, Min: 5, Max: 43200, Doc: "stop waiting after N minutes; 7 days when absent"},
+	}, Results: map[string]ValueType{"answeredBy": ValuePerson, "action": ValueChoice, "timedOut": ValueYesNo}},
+	{Name: "wait", Fields: []Field{
+		{Name: "minutes", Type: FieldNumber, Min: 1, Max: 43200, Doc: "wait N minutes"},
+		{Name: "until", Type: FieldTimeOfDay, Doc: "wait until the next HH:MM, instead of minutes"},
+		{Name: "timeZone", Type: FieldTimeZone, Doc: "the time zone of until"},
+	}, check: checkWait},
+	{Name: "condition", Fields: []Field{
+		{Name: "match", Type: FieldChoice, Values: []string{"all", "any"}, Doc: "all comparisons must hold (the default), or any"},
+		{Name: "comparisons", Type: FieldComparisons, Required: true, Max: 10},
+		{Name: "then", Type: FieldSteps, Required: true},
+		{Name: "otherwise", Type: FieldSteps},
+	}},
+	{Name: "entry", Fields: []Field{
+		placeField,
+		{Name: "entryKind", Type: FieldChoice, Required: true, Values: []string{"decision", "question", "actionItem"}},
+		{Name: "text", Type: FieldText, Required: true, Max: 2000},
+		{Name: "ownerId", Type: FieldPerson, Doc: "who an action item or question is for"},
+	}, Results: map[string]ValueType{"entry": ValueEntry}},
+	{Name: "remind", Fields: []Field{
+		{Name: "personId", Type: FieldPerson, Required: true},
+		{Name: "text", Type: FieldText, Required: true, Max: 500},
+		{Name: "inMinutes", Type: FieldNumber, Min: 0, Max: 525600, Doc: "when, from the step on; at once when absent"},
+	}},
+}
+
+// threadField says where a step's message goes.
+var threadField = Field{Name: "thread", Type: FieldChoice, Values: []string{"none", "trigger", "run"},
+	Doc: "none: in the place; trigger: in the thread of the trigger's message; run: in one thread of this run (the default)"}
+
+// The fixed bounds of this release. The policy's limits (ADR 0037,
+// "Limits") narrow them later; these protect the server.
+const (
+	MaxSteps           = 100
+	MaxDepth           = 4
+	MinIntervalMinutes = 5
+	MaxAnswerers       = 50
+)
+
+func kindOf(kinds []Kind, name string) (Kind, bool) {
+	for _, k := range kinds {
+		if k.Name == name {
+			return k, true
+		}
+	}
+	return Kind{}, false
+}
+
+// checkSchedule allows times (on weekdays or a day of the month) or an
+// interval, and needs a time zone with times.
+func checkSchedule(n node, c *checker) {
+	_, times := n.fields["times"]
+	_, every := n.fields["everyMinutes"]
+	_, weekdays := n.fields["weekdays"]
+	_, day := n.fields["dayOfMonth"]
+	_, zone := n.fields["timeZone"]
+	switch {
+	case times == every:
+		c.add(n.path, "either times or everyMinutes")
+	case every && (weekdays || day || zone):
+		c.add(n.path+"/everyMinutes", "stands alone, without weekdays, dayOfMonth or timeZone")
+	case times && !zone:
+		c.add(n.path+"/timeZone", "is needed with times")
+	case weekdays && day:
+		c.add(n.path+"/dayOfMonth", "either weekdays or dayOfMonth")
+	}
+}
+
+// checkWait allows minutes or a time of day with its zone.
+func checkWait(n node, c *checker) {
+	_, minutes := n.fields["minutes"]
+	_, until := n.fields["until"]
+	_, zone := n.fields["timeZone"]
+	switch {
+	case minutes == until:
+		c.add(n.path, "either minutes or until")
+	case until != zone:
+		c.add(n.path+"/timeZone", "goes with until, and only with it")
+	}
+}

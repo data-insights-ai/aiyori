@@ -1,0 +1,241 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+// Package postgres stores the workflows module's workflows and versions in
+// its PostgreSQL schema "workflows", through the queries sqlc generates
+// into gen. Each change's event goes into rho-kit's outbox in the
+// change's transaction.
+package postgres
+
+import (
+	"context"
+	"embed"
+	"errors"
+	"fmt"
+	"io/fs"
+	"uuid"
+
+	"github.com/bds421/rho-kit/core/v2/safecast"
+	pgxbackend "github.com/bds421/rho-kit/infra/sqldb/pgx/v2"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/postgres/gen"
+	"github.com/data-insights-ai/aiyori/internal/outbox"
+)
+
+//go:embed migrations/*.sql
+var migrationFiles embed.FS
+
+//go:embed rights.txt
+var rightsFiles embed.FS
+
+// Rights holds what the api's login may do in the schema
+// (module.Schema.Rights).
+func Rights() fs.FS { return rightsFiles }
+
+// Migrations returns the module's migrations for the migrate role.
+func Migrations() fs.FS {
+	sub, err := fs.Sub(migrationFiles, "migrations")
+	if err != nil {
+		panic("workflows/postgres: " + err.Error()) // only a wrong literal above
+	}
+	return sub
+}
+
+// Store implements workflows.Store.
+type Store struct {
+	pool   *pgxbackend.Pool
+	events *outbox.Writer
+}
+
+// NewStore returns a store on pool that writes events through events.
+func NewStore(pool *pgxbackend.Pool, events *outbox.Writer) *Store {
+	return &Store{pool: pool, events: events}
+}
+
+var _ workflows.Store = (*Store)(nil)
+
+// q is the queries on ctx's transaction, else on the pool.
+func (s *Store) q(ctx context.Context) *gen.Queries { return gen.New(s.pool.Querier(ctx)) }
+
+// inTx runs fn in a transaction that writes evs with it.
+func (s *Store) inTx(ctx context.Context, fn func(q *gen.Queries) error, evs ...workflows.Event) error {
+	return s.pool.InTx(ctx, func(ctx context.Context) error {
+		if err := fn(s.q(ctx)); err != nil {
+			return err
+		}
+		for _, ev := range evs {
+			payload, err := ev.Payload()
+			if err != nil {
+				return fmt.Errorf("encode event: %w", err)
+			}
+			if err := s.events.Write(ctx, outbox.Live(ev.Topic(), workflows.EventChanged, payload)); err != nil {
+				return fmt.Errorf("write event: %w", err)
+			}
+		}
+		return nil
+	})
+}
+
+// Workflows implements workflows.Store.
+func (s *Store) Workflows(ctx context.Context, channelID uuid.UUID) ([]workflows.Workflow, error) {
+	rows, err := s.q(ctx).ChannelWorkflows(ctx, channelID)
+	out := make([]workflows.Workflow, len(rows))
+	for i, r := range rows {
+		out[i] = toWorkflow(gen.WorkflowRow(r))
+	}
+	return out, err
+}
+
+// Workflow implements workflows.Store.
+func (s *Store) Workflow(ctx context.Context, id uuid.UUID) (workflows.Workflow, error) {
+	r, err := s.q(ctx).Workflow(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return workflows.Workflow{}, workflows.ErrNotFound
+	}
+	return toWorkflow(r), err
+}
+
+// Insert implements workflows.Store: it counts the channel's workflows and
+// adds w under the channel's lock, so two at once cannot pass limit.
+func (s *Store) Insert(ctx context.Context, w workflows.Workflow, limit int, ev workflows.Event) error {
+	return s.inTx(ctx, func(q *gen.Queries) error {
+		if err := q.LockChannelWorkflows(ctx, w.ChannelID); err != nil {
+			return err
+		}
+		n, err := q.CountChannelWorkflows(ctx, w.ChannelID)
+		if err != nil {
+			return err
+		}
+		if n >= int64(limit) {
+			return fmt.Errorf("%w: a channel holds at most %d workflows", workflows.ErrConflict, limit)
+		}
+		err = q.InsertWorkflow(ctx, gen.InsertWorkflowParams{
+			ID: w.ID, Scope: string(w.Scope), ChannelID: w.ChannelID, OwnerID: nullable(w.OwnerID), Name: w.Name,
+			Enabled: w.Enabled, Version: safecast.IntToInt32(w.Version), CreatedAt: w.CreatedAt, UpdatedAt: w.UpdatedAt,
+		})
+		if err != nil {
+			return nameTaken(err)
+		}
+		return q.InsertVersion(ctx, gen.InsertVersionParams{
+			WorkflowID: w.ID, Version: safecast.IntToInt32(w.Version), Definition: w.Definition,
+			CreatedBy: nullable(w.OwnerID), CreatedAt: w.CreatedAt,
+		})
+	}, ev)
+}
+
+// Update implements workflows.Store: it locks the workflow and changes it
+// only at the version read, so two editors do not overwrite each other.
+func (s *Store) Update(ctx context.Context, w workflows.Workflow, read int, newVersion bool, by uuid.UUID, ev workflows.Event) error {
+	return s.inTx(ctx, func(q *gen.Queries) error {
+		at, err := q.WorkflowForUpdate(ctx, w.ID)
+		switch {
+		case errors.Is(err, pgx.ErrNoRows):
+			return workflows.ErrNotFound
+		case err != nil:
+			return err
+		case int(at) != read:
+			return fmt.Errorf("%w: version: the workflow changed meanwhile; read it again", workflows.ErrConflict)
+		}
+		err = q.UpdateWorkflow(ctx, gen.UpdateWorkflowParams{
+			ID: w.ID, OwnerID: nullable(w.OwnerID), Name: w.Name, Enabled: w.Enabled,
+			Version: safecast.IntToInt32(w.Version), UpdatedAt: w.UpdatedAt,
+		})
+		if err != nil {
+			return nameTaken(err)
+		}
+		if !newVersion {
+			return nil
+		}
+		return q.InsertVersion(ctx, gen.InsertVersionParams{
+			WorkflowID: w.ID, Version: safecast.IntToInt32(w.Version), Definition: w.Definition,
+			CreatedBy: nullable(by), CreatedAt: w.UpdatedAt,
+		})
+	}, ev)
+}
+
+// Delete implements workflows.Store; the versions go with the workflow.
+func (s *Store) Delete(ctx context.Context, id uuid.UUID, ev workflows.Event) error {
+	return s.inTx(ctx, func(q *gen.Queries) error {
+		n, err := q.DeleteWorkflow(ctx, id)
+		if err == nil && n == 0 {
+			return workflows.ErrNotFound
+		}
+		return err
+	}, ev)
+}
+
+// Versions implements workflows.Store.
+func (s *Store) Versions(ctx context.Context, id uuid.UUID, before, limit int) ([]workflows.Version, error) {
+	rows, err := s.q(ctx).Versions(ctx, gen.VersionsParams{
+		WorkflowID: id, Before: safecast.IntToInt32(before), Limit: safecast.IntToInt32(max(limit, 1)),
+	})
+	out := make([]workflows.Version, len(rows))
+	for i, r := range rows {
+		out[i] = workflows.Version{Number: int(r.Version), Definition: r.Definition, CreatedBy: orZero(r.CreatedBy), CreatedAt: r.CreatedAt}
+	}
+	return out, err
+}
+
+// OwnedBy implements workflows.Store.
+func (s *Store) OwnedBy(ctx context.Context, userID uuid.UUID) ([]workflows.Workflow, error) {
+	rows, err := s.q(ctx).OwnedWorkflows(ctx, &userID)
+	out := make([]workflows.Workflow, len(rows))
+	for i, r := range rows {
+		out[i] = toWorkflow(gen.WorkflowRow(r))
+	}
+	return out, err
+}
+
+// ErasePerson implements workflows.Store: the pause, the unnaming and
+// each paused channel's event commit together.
+func (s *Store) ErasePerson(ctx context.Context, userID uuid.UUID) ([]workflows.Workflow, error) {
+	var paused []workflows.Workflow
+	err := s.pool.InTx(ctx, func(ctx context.Context) error {
+		q := s.q(ctx)
+		rows, err := q.PauseOwned(ctx, &userID)
+		if err != nil {
+			return err
+		}
+		evs := make([]workflows.Event, len(rows))
+		for i, r := range rows {
+			evs[i] = workflows.Event{ChannelID: r.ChannelID, WorkflowID: r.ID}
+			paused = append(paused, workflows.Workflow{ID: r.ID, ChannelID: r.ChannelID, Scope: workflows.ScopeChannel})
+		}
+		if err := q.UnnameVersions(ctx, &userID); err != nil {
+			return err
+		}
+		return s.inTx(ctx, func(*gen.Queries) error { return nil }, evs...)
+	})
+	return paused, err
+}
+
+func toWorkflow(r gen.WorkflowRow) workflows.Workflow {
+	return workflows.Workflow{
+		ID: r.ID, Scope: workflows.Scope(r.Scope), ChannelID: r.ChannelID, OwnerID: orZero(r.OwnerID), Name: r.Name,
+		Enabled: r.Enabled, Version: int(r.Version), Definition: r.Definition, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
+	}
+}
+
+// nameTaken is the unique name of a channel's workflows as a conflict.
+func nameTaken(err error) error {
+	if pg, ok := errors.AsType[*pgconn.PgError](err); ok && pg.Code == "23505" {
+		return fmt.Errorf("%w: name: the channel has a workflow of this name", workflows.ErrConflict)
+	}
+	return err
+}
+
+func nullable(id uuid.UUID) *uuid.UUID {
+	if id == (uuid.UUID{}) {
+		return nil
+	}
+	return &id
+}
+
+func orZero(id *uuid.UUID) uuid.UUID {
+	if id == nil {
+		return uuid.UUID{}
+	}
+	return *id
+}
