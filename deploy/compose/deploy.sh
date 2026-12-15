@@ -10,6 +10,7 @@
 #   deploy/compose/deploy.sh release vX.Y.Z # verify, stop if asked, backup, unpack deploy/, start, smoke test, audit chain
 #   deploy/compose/deploy.sh verify vX.Y.Z <empty dir>  # only the checks; dir/images.checked
 #   deploy/compose/deploy.sh rollback <backup dir>      # the deploy/, images and, after a stop, database a release replaced
+#   deploy/compose/deploy.sh prune <backup dir>         # of the backups before a release only this one, of the images only the running and its rollback's
 #   deploy/compose/deploy.sh smoke          # the API and /docs/ through Caddy
 #   deploy/compose/deploy.sh audit          # audit-verify against the head kept last, keeping the new one
 #   deploy/compose/deploy.sh schedule       # install or update the daily backup and monthly audit (schedule.sh)
@@ -39,12 +40,15 @@
 # after a stop, the mark "stopped"; the bundle's deploy/ over the host's
 # (its .state and .env stay), the checked lines in deploy/compose/.env,
 # start, smoke, and audit-verify against the head the last run kept
-# (.state/audit-head). Then it records the release. A failure after the
-# backup rolls back by itself: rollback puts the deploy/ and the images
-# back and, when the release had stopped the one before, the backup's
-# database, which that release could no longer use. install is release
-# without the backup, for a host that has no secrets yet; with
-# FIRST_ADMIN_EMAIL in .env it invites the first admin.
+# (.state/audit-head). Then it records the release and keeps one way back
+# (prune): its backup, the release's images and those the backup rolls
+# back to; older ones go. A failure after the backup rolls back by
+# itself: rollback puts the deploy/ and the images back and, when the
+# release had stopped the one before, the backup's database, which that
+# release could no longer use, and then keeps that backup and the
+# images it started. install is release without the backup, for a host
+# that has no secrets yet; with FIRST_ADMIN_EMAIL in .env it invites the
+# first admin.
 #
 # install, release and start (on a host that has run a release) install
 # the host's schedule (schedule.sh): the daily backup, the monthly audit
@@ -405,6 +409,10 @@ release() {
 	printf '%s\n' "$tag" >"$state/release"
 	trap 'rm -rf "$download"' EXIT
 	schedule
+	# The release's own script, as for start: a fix to the clean-up applies
+	# from the release that ships it.
+	"$here/deploy.sh" prune "$backup" ||
+		echo "deploy.sh: $tag runs, but not everything old could be removed (above); the next release tries again" >&2
 	echo "deployed: $tag; backup in $backup."
 }
 
@@ -483,7 +491,79 @@ rollback() {
 	# from this script, not the release before's.
 	case $(compose_setting PUBLIC_TLS) in '' | internal) ;; *) serving ;; esac
 	"$here/deploy.sh" smoke
+	# In this script: the release before's may have no prune.
+	prune "$backup" ||
+		echo "deploy.sh: rolled back, but not everything old could be removed (above); the next release tries again" >&2
 	echo "rolled back to the release before $backup"
+}
+
+# prune <backup dir>: once a release or a rollback passed its smoke test,
+# the host keeps one way back and no more: of the backups before a
+# release only this one (schedule.sh prune), the one the release or
+# rollback just went from, and of Aiyori's images only the running ones
+# and those this backup's rollback starts (prune_images). It returns
+# non-zero when something could not be removed; that never fails the
+# release.
+prune() {
+	local failed=0
+	"$here/schedule.sh" prune "$1" || failed=1
+	prune_images "$1" || failed=1
+	return "$failed"
+}
+
+# prune_images <backup dir>: the images of Aiyori's repositories, as
+# .env and the backup's images.env.previous name them, other than the
+# running ones and the backup's. A rollback starts the backup's images
+# without verifying them again (they were verified when deployed) and
+# would pull them from the registry while the host goes back, so they
+# stay on the host. An image a container uses, stopped or not, stays
+# too. Images are removed by reference, never forced and never by a
+# prune: an image that another repository's reference also names (other
+# software on the host) only loses Aiyori's. It runs after ||, where
+# errexit is off: every step that can fail returns by hand.
+prune_images() {
+	local running previous="" keep=" " repos=" " ref repo id containers used list name tag digest failed=0
+	running=$(check_images <(grep -E '^(AIYORI_IMAGE|AIYORI_WEB_IMAGE|AIYORI_POSTGRES_IMAGE)=' "$here/.env")) || return 1
+	if [ -s "$1/images.env.previous" ]; then
+		previous=$(check_images "$1/images.env.previous") || return 1
+	fi
+	for ref in $running; do
+		ref=${ref#*=}
+		id=$(docker image inspect --format '{{.Id}}' -- "$ref") && [ -n "$id" ] ||
+			{ echo "deploy.sh: the running image $ref is not on this host; no image removed" >&2; return 1; }
+		keep="$keep$id "
+	done
+	for ref in $previous; do
+		ref=${ref#*=}
+		# Gone already: nothing on the host to keep.
+		id=$(docker image inspect --format '{{.Id}}' -- "$ref" 2>/dev/null) && keep="$keep$id "
+	done
+	containers=$(docker ps -aq --no-trunc) || return 1
+	if [ -n "$containers" ]; then
+		# shellcheck disable=SC2086 # container IDs, one word each
+		used=$(docker container inspect --format '{{.Image}}' $containers) || return 1
+		keep="$keep$(printf '%s ' $used)"
+	fi
+	for ref in $running $previous; do
+		ref=${ref#*=}
+		repo=${ref%%@*}
+		case ${repo##*/} in *:*) repo=${repo%:*} ;; esac
+		case $repos in *" $repo "*) ;; *) repos="$repos$repo " ;; esac
+	done
+	for repo in $repos; do
+		list=$(docker image ls --no-trunc --format '{{.ID}} {{.Repository}} {{.Tag}} {{.Digest}}' -- "$repo") || return 1
+		while read -r id name tag digest; do
+			[ -n "$id" ] && [ "$name" = "$repo" ] || continue
+			case $keep in *" $id "*) continue ;; esac
+			for ref in "$repo:$tag" "$repo@$digest"; do
+				case $ref in *'<none>') continue ;; esac
+				# The tag's removal may have taken the image already.
+				docker image inspect -- "$ref" >/dev/null 2>&1 || continue
+				if docker image rm -- "$ref" >/dev/null; then echo "deploy.sh: removed the image $ref"; else failed=1; fi
+			done
+		done <<<"$list"
+	done
+	return "$failed"
 }
 
 # restorable <backup dir>: the backup matches its checksums, its dump
@@ -671,7 +751,7 @@ main() {
 	rollback) waits default ;;
 	esac
 	case "${1:-}" in
-	install | release | rollback | start | audit) host_lock deploy.sh ;;
+	install | release | rollback | start | audit | prune) host_lock deploy.sh ;;
 	esac
 	case "${1:-}" in
 	install) install "${2:-}" ;;
@@ -680,10 +760,11 @@ main() {
 	verify) verify "${2:-}" "${3:-}" ;;
 	rollback) rollback "${2:-}" ;;
 	smoke) smoke ;;
+	prune) prune "${2:?usage: deploy.sh prune <backup dir>}" ;;
 	audit) audit ;;
 	schedule) "$here/schedule.sh" install ;;
 	check-images) check_images "${2:?usage: deploy.sh check-images <images.env>}" ;;
-	*) echo "usage: deploy.sh install vX.Y.Z | start | release vX.Y.Z | verify vX.Y.Z <empty directory> | rollback <backup dir> | smoke | audit | schedule | check-images <images.env>" >&2; exit 2 ;;
+	*) echo "usage: deploy.sh install vX.Y.Z | start | release vX.Y.Z | verify vX.Y.Z <empty directory> | rollback <backup dir> | prune <backup dir> | smoke | audit | schedule | check-images <images.env>" >&2; exit 2 ;;
 	esac
 }
 main "$@"; exit

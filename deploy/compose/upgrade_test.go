@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // upgrade is a release v1.0.0 whose bundle holds a deploy/ named NEW with
@@ -35,21 +36,16 @@ type upgrade struct {
 	previousWaitsNot bool
 	// settings are more of the host's environment.
 	settings []string
+	// backups is BACKUP_ROOT in .env; set, the backup goes where release
+	// puts it by default, BACKUP_ROOT/<date>-before-v1.0.0, not to BACKUP_DIR.
+	backups string
 }
 
 func (u upgrade) run(t *testing.T) (root, backup, out string) {
 	t.Helper()
 	origin, sha := originRepo(t)
 	root, host := newHost(t, "OLD")
-	dotenv := "PUBLIC_HOST=chat.example.org\n" + imagesEnv("old")
-	if u.image != "" {
-		dotenv += "AIYORI_IMAGE=" + u.image + "\n"
-	}
-	if u.previousWaitsNot {
-		// Only a public certificate is waited for.
-		dotenv += "PUBLIC_TLS=ops@example.org\n"
-	}
-	writeFile(t, filepath.Join(host, ".env"), dotenv)
+	writeFile(t, filepath.Join(host, ".env"), u.dotenv())
 	if u.previousWaitsNot {
 		script := filepath.Join(host, "deploy.sh")
 		b, err := os.ReadFile(script)
@@ -78,7 +74,12 @@ func (u upgrade) run(t *testing.T) (root, backup, out string) {
 	files := releaseFiles("v1.0.0", imagesEnv("new"), certificate("v1.0.0", sha["a"]))
 	files["deploy-v1.0.0.tar.gz"] = string(data)
 	backup = filepath.Join(root, "backup")
-	env := append(hostEnv(releaseShims(t, origin, map[string]map[string]string{"v1.0.0": files})), "BACKUP_DIR="+backup)
+	env := hostEnv(releaseShims(t, origin, map[string]map[string]string{"v1.0.0": files}))
+	if u.backups != "" {
+		backup = filepath.Join(u.backups, time.Now().Format(time.DateOnly)+"-before-v1.0.0")
+	} else {
+		env = append(env, "BACKUP_DIR="+backup)
+	}
 	cmd := exec.CommandContext(t.Context(), filepath.Join(host, "deploy.sh"), "release", "v1.0.0")
 	cmd.Env = append(env, u.env(t)...)
 	b, err := cmd.CombinedOutput()
@@ -86,6 +87,22 @@ func (u upgrade) run(t *testing.T) (root, backup, out string) {
 		t.Fatalf("release: %v, want success %v:\n%s", err, u.wantOK, b)
 	}
 	return root, backup, string(b)
+}
+
+// dotenv is the host's .env before the release.
+func (u upgrade) dotenv() string {
+	dotenv := "PUBLIC_HOST=chat.example.org\n" + imagesEnv("old")
+	if u.image != "" {
+		dotenv += "AIYORI_IMAGE=" + u.image + "\n"
+	}
+	if u.previousWaitsNot {
+		// Only a public certificate is waited for.
+		dotenv += "PUBLIC_TLS=ops@example.org\n"
+	}
+	if u.backups != "" {
+		dotenv += "BACKUP_ROOT=" + u.backups + "\n"
+	}
+	return dotenv
 }
 
 // env is what the upgrade's settings add to the host's environment.

@@ -11,6 +11,7 @@
 #   deploy/compose/schedule.sh run audit  # deploy.sh audit
 #   deploy/compose/schedule.sh run wal    # archived WAL segments, encrypted, to WAL_ARCHIVE_TO
 #   deploy/compose/schedule.sh run base   # a base backup the segments replay onto
+#   deploy/compose/schedule.sh prune <dir> # deploy.sh: only this one of the backups before a release stays
 #
 # Run as root on a host with systemd, install writes timers and services
 # named aiyori-* into /etc/systemd/system (root's, mode 0644; the journal
@@ -402,6 +403,36 @@ run_backup() {
 	record_copy "$copy" "$copied"
 	[ "$copied" = 0 ] || { echo "schedule.sh: the backup in $dir is complete, but the copy to $copy failed (rsync status $copied)" >&2; exit 1; }
 	[ "$pruned" = 0 ] || exit 1
+}
+
+# prune_releases <backup dir>: of the backups deploy.sh release took
+# before a deploy, only the given one stays, the way back from the
+# release that now runs; deploy.sh runs this once that release or a
+# rollback passed its smoke test. Removed is a directory directly in
+# BACKUP_ROOT (resolved as the daily run resolves it) named exactly as
+# deploy.sh names them, <YYYY-MM-DD>-before-vX.Y.Z, and nothing else: no
+# symlink and nothing it points at, no daily backup (those go by
+# BACKUP_KEEP_DAYS), no other entry. The backup kept must be complete
+# (images.env.previous and deploy.previous.tar.gz), else nothing goes. It
+# needs no safe_paths: deploy.sh runs from this tree already, and the
+# check guards the timers that run it later.
+prune_releases() {
+	local kept base found name path
+	host_lock schedule.sh
+	[ -n "${1:-}" ] && [ -d "$1" ] && [ ! -L "$1" ] && [ -f "$1/images.env.previous" ] && [ -f "$1/deploy.previous.tar.gz" ] ||
+		{ echo "schedule.sh: '${1:-}' is no complete backup of deploy.sh release; no backup removed" >&2; exit 1; }
+	kept=$(cd -P "$1" && pwd -P)
+	base=$(backup_root)
+	[ -d "$base" ] || return 0
+	found=$(find -P "$base" -mindepth 1 -maxdepth 1 -type d -name '*-before-v*' -print)
+	while IFS= read -r path; do
+		name=${path##*/}
+		[[ $name =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}-before-v[0-9]+\.[0-9]+\.[0-9]+$ ]] || continue
+		path=$base/$name
+		[ "$path" != "$kept" ] && [ -d "$path" ] && [ ! -L "$path" ] || continue
+		rm -rf -- "$path"
+		echo "schedule.sh: removed $path; the backup before the running release is $kept"
+	done <<<"$found"
 }
 
 run_audit() {
@@ -900,5 +931,6 @@ case "${1:-} ${2:-}" in
 	safe_paths
 	"run_$2"
 	;;
-*) echo "usage: schedule.sh install | run backup|audit|wal|base" >&2; exit 2 ;;
+"prune "*) prune_releases "${2:-}" ;;
+*) echo "usage: schedule.sh install | run backup|audit|wal|base | prune <backup dir>" >&2; exit 2 ;;
 esac
