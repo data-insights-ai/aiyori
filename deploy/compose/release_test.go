@@ -221,7 +221,7 @@ func withFile(files map[string]string, name, content string) map[string]string {
 // arguments and the CAs it trusts to CURL_LOG; sleep, which returns at
 // once and writes its seconds to SLEEP_LOG; docker, which writes
 // its arguments to DOCKER_LOG, prints CADDY-CA as Caddy's local CA and a
-// head for audit-verify, reads a dump to its end for a restoring
+// head for audit-verify, an image's ID from its digest, reads a dump to its end for a restoring
 // pg_restore and only its start for pg_restore --list, as the real one
 // does from a pipe, and answers Prometheus that every target was
 // scraped and the one TARGET_DOWN names is down; and sha256sum, which
@@ -289,6 +289,7 @@ case "$*" in
 *"exec -T postgres pg_restore --list") head -c 5 >/dev/null ;;
 *"exec -T postgres pg_restore -U "*) cat >/dev/null ;;
 *audit-verify*) echo head-docker ;;
+*"image inspect --format {{.Id}} -- "*) for a; do :; done; echo "sha256:${a##*@sha256:}" ;;
 *"image inspect"*) echo "${IMAGE_VERSION:-}" ;;
 *"network inspect"*) printf "%b" "${NETWORK_MEMBERS:-}" ;;
 *"info --format"*) echo "${DOCKER_CPUS:-}" ;;

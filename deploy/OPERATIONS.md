@@ -417,7 +417,22 @@ before they change anything, and `rollback` warns and uses the default,
 so the way back never stops on it. It ends with `deploy.sh audit`:
 `audit-verify` against the head the last run kept in
 `.state/audit-head`, keeping the new one ("Audit log"), and records the
-release. `make dev-up` runs the same start (`deploy.sh start`).
+release. Last it keeps one way back and no more
+(`deploy.sh prune <backup>`): of the backups before a release only the one it just took,
+the rollback point, and of the images of Aiyori's repositories (those
+`.env` and the backup's `images.env.previous` name) only the running
+ones and those that backup's rollback starts, which stay on the host
+because a rollback does not pull or verify them again. Removed is a
+directory directly in `BACKUP_ROOT` named exactly
+`<YYYY-MM-DD>-before-vX.Y.Z`, never a symlink or anything else there;
+the daily backups go by `BACKUP_KEEP_DAYS`. Images go by reference
+(`docker image rm` without `-f`), never by `docker image prune`; one a
+container uses stays, and an image that another repository also names
+keeps that name. A clean-up that fails is named on stderr and fails
+nothing; the next release tries again. A backup taken with `BACKUP_DIR`
+elsewhere is kept as the rollback point, and every such backup in
+`BACKUP_ROOT` goes. `make dev-up` runs the same start
+(`deploy.sh start`).
 
 **Without the release workflow** (it failed, or Actions cannot run),
 nothing is signed and `deploy.sh release` refuses the version. A
@@ -471,8 +486,11 @@ first, as "Backup and restore" does, with the backup's secrets where the
 host's differ (the host's kept in `.state/secrets.replaced-<time>`,
 the stack taken down and started on them), and what happened since the
 backup is lost. The rollback does not verify the images again: they were checked
-when they were deployed. A failed `deploy.sh release` runs it by itself;
-by hand:
+when they were deployed, and the release kept them on the host. A
+rollback that passed its smoke test then keeps that backup and the
+images it started, and removes the other backups before a release and
+the failed release's images, as a release does. A failed
+`deploy.sh release` runs it by itself; by hand:
 
 ```sh
 deploy/compose/deploy.sh rollback "$BACKUP_DIR"
@@ -719,7 +737,8 @@ the attachments volume as `attachments.tar.gz.age`, `.state/secrets/` as
 `secrets.tar.gz.age` (streamed from `tar` into `age`, never in plaintext
 on the disk), the migration versions of the dump (`versions.txt`) and `SHA256SUMS` over these files
 as they lie on the disk, so a copy is checked without the key.
-`deploy.sh release` takes one before every deploy.
+`deploy.sh release` takes one before every deploy and keeps only the
+newest ("Deploy a release").
 
 **The schedule.** `deploy.sh install` and `deploy.sh release` install the
 host's schedule (`deploy/compose/schedule.sh`); `deploy.sh schedule`
@@ -1534,8 +1553,9 @@ marked as not checked; they are checked again once it is back on
 holds the database, the attachments, Prometheus and the logs, is over
 85 % full. A full one stops PostgreSQL. See what takes the space with
 `docker system df -v` and `du -sh /var/lib/docker/volumes/aiyori_*`.
-Remove what is not Aiyori's (old images: `docker image prune`), or grow the
-disk. Backups belong on another disk ("Backup and restore").
+Each release removes Aiyori's older backups before a release and images
+("Deploy a release"); remove what is not Aiyori's, or grow the disk. Backups belong on
+another disk ("Backup and restore").
 
 #### Backup too old
 
