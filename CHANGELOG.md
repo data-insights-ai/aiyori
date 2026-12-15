@@ -11,6 +11,32 @@ first release they are the whole section.
 
 ## [Unreleased]
 
+### Added
+
+- Compose: the alert `BackupTooOld` mails when the last complete
+  `backup.sh` backup, from the daily cron or before a deploy, is older
+  than 26 hours (`BACKUP_MAX_AGE_HOURS` in `.env`). `backup.sh` records
+  each complete backup's time for `node-exporter`, which now mounts
+  `.state/metrics` read-only. The alert counts from the first backup
+  this release's `backup.sh` takes: the next cron run, or the next
+  deploy on a host without one (deploy/OPERATIONS.md, Backup and
+  restore).
+- Webhooks can send a bearer token: a service account's webhook, a
+  channel's webhooks and slash commands take an optional token that
+  Aiyori sends as `Authorization: Bearer …` beside its signature, for
+  tools such as Grok Bot routines that accept a webhook only so. It is
+  stored encrypted, never shown again, and must be entered again when
+  the URL changes. How to connect a Grok Bot:
+  docs/how-to/connect-a-grok-bot.md.
+- The installed app shows the workspace's name and logo instead of
+  "Aiyori": on Android and desktop browsers through the web app
+  manifest, on an iPhone or iPad as its Home Screen icon and name. The
+  icons are made from the logo on the server, for any use and maskable;
+  without a logo the app keeps Aiyori's. Chrome, Edge and Android pick
+  up a later change at a later start; iOS keeps what it was added with.
+  A logo is now stored at up to 512 pixels a side, so the large icons
+  stay sharp: upload it again if it was smaller than that.
+
 ## [0.4.2] - 2026-12-15
 
 ### Upgrade
@@ -44,38 +70,6 @@ first release they are the whole section.
   RuntimeClass and its deployers' accounts as the RoleBinding's subjects
   (the example's two patches); no Role is added by hand. A single
   instance with its own CRDs needs no step.
-
-### Added
-
-- Compose: the alert `BackupTooOld` mails when the last complete
-  `backup.sh` backup, from the daily cron or before a deploy, is older
-  than 26 hours (`BACKUP_MAX_AGE_HOURS` in `.env`). `backup.sh` records
-  each complete backup's time for `node-exporter`, which now mounts
-  `.state/metrics` read-only. The alert counts from the first backup
-  this release's `backup.sh` takes: the next cron run, or the next
-  deploy on a host without one (deploy/OPERATIONS.md, Backup and
-  restore).
-
-### Added
-
-- Webhooks can send a bearer token: a service account's webhook, a
-  channel's webhooks and slash commands take an optional token that
-  Aiyori sends as `Authorization: Bearer …` beside its signature, for
-  tools such as Grok Bot routines that accept a webhook only so. It is
-  stored encrypted, never shown again, and must be entered again when
-  the URL changes. How to connect a Grok Bot:
-  docs/how-to/connect-a-grok-bot.md.
-
-### Added
-
-- The installed app shows the workspace's name and logo instead of
-  "Aiyori": on Android and desktop browsers through the web app
-  manifest, on an iPhone or iPad as its Home Screen icon and name. The
-  icons are made from the logo on the server, for any use and maskable;
-  without a logo the app keeps Aiyori's. Chrome, Edge and Android pick
-  up a later change at a later start; iOS keeps what it was added with.
-  A logo is now stored at up to 512 pixels a side, so the large icons
-  stay sharp: upload it again if it was smaller than that.
 
 ### Changed
 
