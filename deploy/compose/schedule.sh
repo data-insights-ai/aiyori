@@ -407,15 +407,15 @@ run_backup() {
 
 # prune_releases <backup dir>: of the backups deploy.sh release took
 # before a deploy, only the given one stays, the way back from the
-# release that now runs; deploy.sh runs this once that release or a
-# rollback passed its smoke test. Removed is a directory directly in
-# BACKUP_ROOT (resolved as the daily run resolves it) named exactly as
-# deploy.sh names them, <YYYY-MM-DD>-before-vX.Y.Z, and nothing else: no
-# symlink and nothing it points at, no daily backup (those go by
-# BACKUP_KEEP_DAYS), no other entry. The backup kept must be complete
-# (images.env.previous and deploy.previous.tar.gz), else nothing goes. It
-# needs no safe_paths: deploy.sh runs from this tree already, and the
-# check guards the timers that run it later.
+# release that now runs; deploy.sh runs this once that release passed
+# its smoke test (a rollback removes no backup). Removed is a directory
+# directly in BACKUP_ROOT (resolved as the daily run resolves it)
+# named exactly as deploy.sh names them, <YYYY-MM-DD>-before-vX.Y.Z, and
+# nothing else: no symlink and nothing it points at, no daily backup
+# (those go by BACKUP_KEEP_DAYS), no other entry. The backup kept must be
+# complete (images.env.previous and deploy.previous.tar.gz), else nothing
+# goes. It needs no safe_paths: deploy.sh runs from this tree already,
+# and the check guards the timers that run it later.
 prune_releases() {
 	local kept base found name path
 	host_lock schedule.sh
