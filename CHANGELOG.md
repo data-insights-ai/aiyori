@@ -17,15 +17,27 @@ first release they are the whole section.
   schedule: as root on a host with systemd the timers `aiyori-backup`
   and `aiyori-audit` (`systemctl list-timers 'aiyori-*'`), otherwise a
   marked block in the crontab of the operator who runs Compose
-  (`crontab -l`). A crontab line added by hand per the old instructions
-  (`deploy/compose/backup.sh /var/backups/aiyori/…`, `deploy.sh audit`,
-  and the WAL lines) is replaced, not doubled, and its rsync destination
-  and keep days move into `deploy/compose/.env` as `BACKUP_COPY_TO`,
-  `BACKUP_KEEP_DAYS` and `WAL_ARCHIVE_TO`. A line written differently
-  stays and must be removed. `BACKUP_TIME` sets the time (default
-  03:15); `deploy.sh schedule` applies a change. As root, a `deploy/`
-  another user may write gets no schedule (deploy/OPERATIONS.md, Backup
-  and restore).
+  (`crontab -l`). `BACKUP_TIME` sets the time (default 03:15);
+  `deploy.sh schedule` applies a change.
+- A crontab line added by hand per the old instructions is replaced, not
+  doubled, when it has the documented shape and runs this host's
+  `deploy/`: what it named moves into `deploy/compose/.env`
+  (`BACKUP_COPY_TO`, `BACKUP_KEEP_DAYS`, `WAL_ARCHIVE_TO`, and a
+  `BACKUP_UNENCRYPTED=yes` or `BACKUP_RECIPIENTS` set on the line). A
+  line that backs up this host in another form (another rsync, an
+  `ssh` option) stays, the schedule leaves the daily backup to it, and
+  `deploy.sh` names it: remove it and run `deploy.sh schedule`, with
+  its destination in `BACKUP_COPY_TO`, to have the schedule take over.
+- On a host with systemd timers the copy to `BACKUP_COPY_TO` runs as
+  root, where the hand-made line ran as the operator: root's SSH key and
+  `known_hosts` must reach the destination (`sudo ssh <host>` once). A
+  copy that fails fails the run and fires `BackupCopyFailing` once
+  `BACKUP_MAX_AGE_HOURS` passed without one.
+- As root the schedule refuses a `deploy/` or `BACKUP_ROOT` that another
+  user may write, or a directory above them that others may write; it
+  first takes the write bit for group and others from root's own
+  entries, which bundles up to 0.4.3 unpacked as 0664 and 0775
+  (deploy/OPERATIONS.md, Backup and restore).
 - `BackupTooOld` also fires on a host that has recorded no backup by
   `BACKUP_MAX_AGE_HOURS` after the schedule was installed.
 

@@ -729,11 +729,13 @@ installs it again after a change to its settings. It runs, from the
 - daily, the backup: `backup.sh` into `BACKUP_ROOT/<date>` (default
   `/var/backups/aiyori`), then `rsync -a --delete` of `BACKUP_ROOT` to
   `BACKUP_COPY_TO` when set (an rsync destination such as
-  `backup-host:aiyori/`, reached with the scheduling user's SSH key),
-  then the removal of what is older than `BACKUP_KEEP_DAYS` (default 14),
-  so erased personal data leaves the backups within that time. An
-  operator who chooses another period states it in the privacy
-  information;
+  `backup-host:aiyori/`), then the removal of the backups older than
+  `BACKUP_KEEP_DAYS` (default 14), so erased personal data leaves the
+  backups within that time. An operator who chooses another period
+  states it in the privacy information. A copy that fails still prunes,
+  fails the run and is recorded (`BackupCopyFailing`). The copy runs as
+  the user the schedule runs as, with that user's SSH key and
+  `known_hosts`: root with systemd timers, otherwise the operator;
 - monthly, on the first, `deploy.sh audit` ("Audit log");
 - with `WAL_ARCHIVE_TO` set, the WAL archive every 5 minutes and its
   weekly base backup ("A smaller RPO" below).
@@ -745,17 +747,22 @@ timers `aiyori-backup`, `aiyori-audit` (and `aiyori-wal`,
 minutes of delay per host; their output is in the journal. Otherwise
 they are a block between `# BEGIN aiyori schedule` and
 `# END aiyori schedule` in the crontab of the operator who runs Compose,
-logged to syslog under the tags `aiyori-backup` and so on. As root, it
-refuses, when it installs and before each run, a `deploy/` with a
-symlink or with any directory or file that is not root's or that group
-or others may write, or such a directory above it (one with the sticky
-bit aside), since root would run or read what another user changes. It
-checks and names the physical path: a host reached through a symlink is
-checked, and scheduled, where its files really lie. `BACKUP_ROOT` is a
-directory of its own: the daily run removes old backups there (entries
-named by a date, and `base-*`), so a system directory, a home directory
-or the host's own tree is refused. Each run replaces the schedule, never adds a second;
-a rollback keeps it.
+logged to syslog under the tags `aiyori-backup` and so on. Each run
+replaces the schedule, never adds a second; a rollback keeps it.
+
+As root, when it installs and before each run, it refuses a `deploy/`
+with a symlink or with any directory or file that is not root's or
+that group or others may write, or such a directory above it (one with
+the sticky bit aside), since root would run or read what another user
+changes. It takes the write bit for group and others from root's own
+entries first: bundles up to 0.4.3 were packed 0664 and 0775. It checks
+and names the physical path: a host reached through a symlink is
+checked, and scheduled, where its files really lie. `BACKUP_ROOT` (and
+`BACKUP_ROOT-wal`) is a directory of its own: the daily run removes old
+backups there (entries named by a date, and `base-*`), so a symlink, a
+system directory, a home directory or the host's own tree is refused,
+and as root it and the directories above it are held to the same rule
+as `deploy/`.
 
 ```sh
 systemctl list-timers 'aiyori-*'        # systemd: the next and the last run
@@ -773,14 +780,27 @@ waits up to two hours (`AIYORI_LOCK_WAIT` seconds). The WAL run takes
 none: it only moves finished segments.
 
 A line in the crontab that the instructions up to 0.4.3 had the operator
-add (`deploy/compose/backup.sh /var/backups/aiyori/…`, a
-`deploy/compose/deploy.sh audit` and, when the schedule takes the WAL
-archive over, the two WAL lines) is removed when the schedule is
-installed, in the crontab of the user who runs `deploy.sh` and, under
-`sudo`, of the user who called it. Its rsync destination and keep days
-go into `.env` as `BACKUP_COPY_TO`, `BACKUP_KEEP_DAYS` and
-`WAL_ARCHIVE_TO` unless `.env` sets them. A line written differently
-stays; remove it, or the host backs up twice.
+add is replaced when it has exactly the documented shape and runs this
+host's `deploy/` (by its absolute path, its `cd <dir> &&`, or the home
+directory cron starts it in): the daily
+`deploy/compose/backup.sh /var/backups/aiyori/$(date +\%F)` with its
+documented `rsync -a --delete` and `find … -mtime +N` parts (each
+optional, a `BACKUP_UNENCRYPTED=yes` or `BACKUP_RECIPIENTS=<file>`
+before it allowed), a `deploy/compose/deploy.sh audit`, and, when the
+schedule runs the WAL archive, the two WAL lines; each with its
+documented comment. This covers the crontab of the user who runs
+`deploy.sh` and, under `sudo`, the one of the user who called it. What
+the line named goes into `.env` unless `.env` sets it: `BACKUP_COPY_TO`,
+`BACKUP_KEEP_DAYS`, `WAL_ARCHIVE_TO`, `BACKUP_UNENCRYPTED` (an
+operator's own explicit choice; `backup.sh` warns on every run) and
+`BACKUP_RECIPIENTS`. A line of another shape that runs this host's
+`backup.sh` (another rsync, an `ssh -p` option) stays: the schedule
+then leaves the daily backup to it, installs only the rest, and
+`deploy.sh` names the line. Remove it and run `deploy.sh schedule` to
+have the schedule take over, with its copy in `BACKUP_COPY_TO`. Lines of
+another host's or another instance's `deploy/` stay as they are. A
+crontab that cannot be read stops the install before anything is
+written.
 
 Each complete backup records its time in `.state/metrics/backup.prom`,
 which `node-exporter` reads; a failed one leaves the last good time.
@@ -791,8 +811,9 @@ records when it was first installed (`.state/metrics/schedule.prom`):
 a host that has recorded no backup by `BACKUP_MAX_AGE_HOURS` after that
 fires as well, while a new host stays quiet for that long.
 `q 'time() - aiyori_backup_last_success_timestamp_seconds'` (Monitoring)
-shows the age. The copy off the host and its age are the operator's to
-watch.
+shows the age. `BackupCopyFailing` watches the copy to
+`BACKUP_COPY_TO` (`.state/metrics/backup-copy.prom`); what the copy
+holds on the other side is the operator's to watch.
 
 **Restore test**, monthly and after every change to the backup. It
 restores the database into a throwaway PostgreSQL, compares the migration
@@ -1489,26 +1510,39 @@ crontab -l; journalctl -t aiyori-backup -n 50                         # cron
 ```
 
 No timer and no block: the schedule did not install, and `deploy.sh`
-said why at the last deploy (a `deploy/` another user may write, no
-`crontab` on the host); fix it and run `deploy/compose/deploy.sh
-schedule`. Otherwise run the backup by hand as the operator who runs
-Compose:
+said why at the last deploy (a `deploy/` or `BACKUP_ROOT` another user
+may write, no `crontab` on the host); fix it and run
+`deploy/compose/deploy.sh schedule`. A block or timers without the
+backup: a crontab line of another shape backs this host up, and
+`deploy.sh` named it; that line's own output tells why it failed.
+Otherwise run the backup by hand as the user the schedule runs as:
 
 ```sh
 deploy/compose/schedule.sh run backup
 ```
 
 It names what stops it (no recipients, a migration during the backup,
-the disk, the copy to `BACKUP_COPY_TO`). A backup that ends with "its
-time could not be recorded" is complete; make
-`deploy/compose/.state/metrics` the operator's again (`chown`, mode
-0755; `secrets.sh` names such a directory). The alert ends at the next
-scrape after a complete backup.
+the disk). A backup that ends with "its time could not be recorded" is
+complete; make `deploy/compose/.state/metrics` the operator's again
+(`chown`, mode 0755; `secrets.sh` names such a directory). The alert
+ends at the next scrape after a complete backup.
 
 A release before 0.4.3 records nothing. After a rollback to one the
 schedule stays and runs that release's `backup.sh`; the alert fires
 once the last recorded backup is too old, and a redeploy of 0.4.3 or
 later ends it with its next scheduled backup.
+
+#### Backup copy failing
+
+`BackupCopyFailing` (`ticket`, 15 minutes): the daily run has not
+copied `BACKUP_ROOT` to `BACKUP_COPY_TO` for longer than
+`BACKUP_MAX_AGE_HOURS`; the backups on the host are complete, the copy
+off it is not. The run fails and prints rsync's error in its output
+(above). The copy runs as the user the schedule runs as: root on a host
+with systemd timers, whose SSH key and `known_hosts` must reach the
+destination (`sudo ssh <host>` once to accept its key), otherwise the
+operator. Fix it and run `deploy/compose/schedule.sh run backup` again;
+the alert ends at the next scrape after a copy that succeeds.
 
 #### PostgreSQL
 

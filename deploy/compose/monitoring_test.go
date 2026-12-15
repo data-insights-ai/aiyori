@@ -297,3 +297,17 @@ func alertExpr(t *testing.T, name string) string {
 	t.Fatalf("no alert %s", name)
 	return ""
 }
+
+// BackupCopyFailing reads the time schedule.sh records for each copy to
+// BACKUP_COPY_TO that succeeded.
+func TestBackupCopyFailingReadsWhatScheduleRecords(t *testing.T) {
+	expr := alertExpr(t, "BackupCopyFailing")
+	script, err := os.ReadFile("schedule.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const metric = "aiyori_backup_copy_last_success_timestamp_seconds"
+	if !strings.Contains(expr, metric+`{job="node-exporter"}`) || !strings.Contains(string(script), `"`+metric+" ") {
+		t.Errorf("BackupCopyFailing and schedule.sh disagree on %s: %s", metric, expr)
+	}
+}

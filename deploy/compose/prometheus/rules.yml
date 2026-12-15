@@ -194,6 +194,15 @@ groups:
         annotations:
           summary: "No complete backup.sh backup for {{ $value | humanizeDuration }} (since the last one, or since the schedule was installed when none was recorded), longer than BACKUP_MAX_AGE_HOURS: the daily backup did not run or failed."
           runbook_url: https://github.com/data-insights-ai/aiyori/blob/main/deploy/OPERATIONS.md#backup-too-old
+      # schedule.sh records each copy to BACKUP_COPY_TO that succeeded; a
+      # host without one has no series.
+      - alert: BackupCopyFailing
+        expr: time() - aiyori_backup_copy_last_success_timestamp_seconds{job="node-exporter"} > aiyori_backup_max_age_seconds{job="node-exporter"}
+        for: 15m
+        labels: { severity: ticket }
+        annotations:
+          summary: "The backups were last copied to BACKUP_COPY_TO {{ $value | humanizeDuration }} ago, longer than BACKUP_MAX_AGE_HOURS: the copy off the host fails."
+          runbook_url: https://github.com/data-insights-ai/aiyori/blob/main/deploy/OPERATIONS.md#backup-copy-failing
 
   - name: aiyori-postgres
     rules:
