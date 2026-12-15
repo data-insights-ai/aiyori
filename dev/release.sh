@@ -60,7 +60,7 @@ unfinished() {
 	local left
 	[ -f dev/unfinished.txt ] || return 0
 	left=$(grep -v -e "^#" -e "^[[:space:]]*$" dev/unfinished.txt || true)
-	[ -z "$left" ] || { echo "release: dev/unfinished.txt names features that are not complete:" >&2; printf "  %s\n" "$left" >&2; exit 1; }
+	[ -z "$left" ] || { echo "release: dev/unfinished.txt names features that are not complete:" >&2; sed "s/^/  /" <<<"$left" >&2; exit 1; }
 }
 
 # on_branch [tagged]: HEAD is the branch, equal to its origin, and the
