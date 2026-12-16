@@ -32,14 +32,26 @@ func (s *Service) MessagePosted(ctx context.Context, channelID, messageID uuid.U
 	if err != nil {
 		return err
 	}
+	// Every workflow reads the same message: its author is asked about once.
+	var authorActive *bool
+	active := func(author uuid.UUID) (bool, error) {
+		if authorActive == nil {
+			ok, err := s.active(ctx, author)
+			if err != nil {
+				return false, err
+			}
+			authorActive = &ok
+		}
+		return *authorActive, nil
+	}
 	var errs []error
 	for _, w := range ws {
-		errs = append(errs, s.heardMessage(ctx, w, channelID, messageID))
+		errs = append(errs, s.heardMessage(ctx, w, channelID, messageID, active))
 	}
 	return errors.Join(errs...)
 }
 
-func (s *Service) heardMessage(ctx context.Context, w workflows.Workflow, channelID, messageID uuid.UUID) error {
+func (s *Service) heardMessage(ctx context.Context, w workflows.Workflow, channelID, messageID uuid.UUID, active func(uuid.UUID) (bool, error)) error {
 	owner, ok, err := s.placeOfOwner(ctx, w, channelID)
 	if err != nil || !ok {
 		return err
@@ -54,7 +66,7 @@ func (s *Service) heardMessage(ctx context.Context, w workflows.Workflow, channe
 	if m.ChannelID != channelID || m.Deleted() || m.AuthorKind != identity.KindPerson {
 		return nil
 	}
-	if active, err := s.active(ctx, m.AuthorID); err != nil || !active {
+	if ok, err := active(m.AuthorID); err != nil || !ok {
 		return err
 	}
 	prog, err := engine.Parse(w.Definition)
