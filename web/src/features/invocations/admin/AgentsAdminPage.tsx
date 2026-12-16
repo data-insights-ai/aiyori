@@ -21,7 +21,7 @@ export function AgentsAdminPage() {
   return (
     <Stack gap={24}>
       <p className="hint">{t('invocations.admin.intro')}</p>
-      <Panel title={t('invocations.admin.switchTitle')} heading={2}>
+      <Panel title={t('invocations.admin.switchTitle')} heading={3}>
         <Switch
           id={`${id}-workspace`}
           on={settings.data?.mentionWithoutMembership ?? false}
@@ -35,7 +35,7 @@ export function AgentsAdminPage() {
         />
         <ErrorText error={settings.error ?? change.error} />
       </Panel>
-      <Panel title={t('invocations.admin.logTitle')} heading={2}>
+      <Panel title={t('invocations.admin.logTitle')} heading={3}>
         <InvocationLog label={t('invocations.log.label')} log={log} showAgent />
       </Panel>
     </Stack>
