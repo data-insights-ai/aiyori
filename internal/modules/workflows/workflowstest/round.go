@@ -31,6 +31,37 @@ func (s *Store) WakeRuns(_ context.Context, now time.Time, limit int) (int, erro
 	return n, nil
 }
 
+// WakeStep implements workflows.RunStore.
+func (s *Store) WakeStep(_ context.Context, effectID uuid.UUID, now time.Time) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i, r := range s.runs {
+		open := r.State == workflows.RunWaiting || r.State == workflows.RunRunning
+		if !open || !r.Deadline.After(now) || !s.current(r, effectID) {
+			continue
+		}
+		changed := now
+		if !changed.After(r.UpdatedAt) {
+			changed = r.UpdatedAt.Add(time.Microsecond)
+		}
+		s.runs[i].State, s.runs[i].WaitUntil, s.runs[i].UpdatedAt = workflows.RunRunning, time.Time{}, changed
+		s.enqueued = append(s.enqueued, r.ID)
+		return true, nil
+	}
+	return false, nil
+}
+
+// current reports whether r's step at its position has effectID and is
+// still running.
+func (s *Store) current(r workflows.Run, effectID uuid.UUID) bool {
+	for _, st := range s.steps[r.ID] {
+		if st.Path == r.Position && st.EffectID == effectID && st.State == workflows.StepRunning {
+			return true
+		}
+	}
+	return false
+}
+
 // OverdueRuns implements workflows.RunStore.
 func (s *Store) OverdueRuns(_ context.Context, now time.Time, limit int) ([]workflows.Run, error) {
 	s.mu.Lock()

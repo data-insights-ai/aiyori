@@ -114,6 +114,11 @@ type fakeChat struct {
 	messages  map[uuid.UUID]chat.MessageView
 	bodies    map[uuid.UUID]string
 	posts     []post
+	// asks are the posted messages' buttons, by message.
+	asks map[uuid.UUID]*fakeAsk
+	// listing, when set, runs once right after the sender next read a
+	// message's answers, as an answer may come meanwhile.
+	listing func(messageID uuid.UUID)
 }
 
 type post struct {
@@ -190,6 +195,9 @@ func (c *fakeChat) Post(ctx context.Context, channelID uuid.UUID, in chat.NewMes
 	c.messages[in.ID] = m
 	c.bodies[in.ID] = in.Markdown
 	c.posts = append(c.posts, post{channel: channelID, author: author, id: in.ID, root: in.ThreadRootID, text: in.Markdown})
+	if in.Interaction != nil {
+		c.ask(in.ID, author, *in.Interaction)
+	}
 	return m, nil
 }
 

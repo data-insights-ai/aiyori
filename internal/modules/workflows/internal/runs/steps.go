@@ -39,6 +39,8 @@ func (s *Service) act(ctx context.Context, a act) (outcome, error) {
 		return s.condition(a)
 	case "post":
 		return s.post(ctx, a)
+	case "ask":
+		return s.ask(ctx, a)
 	case "entry":
 		return s.entry(ctx, a)
 	case "remind":
@@ -199,10 +201,16 @@ func (s *Service) place(a act) (uuid.UUID, error) {
 // check lets only such a whole reference stand in a target's field.
 func targetOf(a act, field string) (uuid.UUID, error) {
 	v, _ := a.step.Fields[field].(string)
+	return uuid.Parse(resolved(a, v))
+}
+
+// resolved is a target's value: v itself, or the value of the whole
+// reference v is.
+func resolved(a act, v string) string {
 	if ref, ok := strings.CutPrefix(v, "{{"); ok {
-		v = a.r.Data[strings.TrimSpace(strings.TrimSuffix(ref, "}}"))]
+		return a.r.Data[strings.TrimSpace(strings.TrimSuffix(ref, "}}"))]
 	}
-	return uuid.Parse(v)
+	return v
 }
 
 // thread is the root of the thread a post goes to: none, the trigger's

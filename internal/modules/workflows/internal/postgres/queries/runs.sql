@@ -251,3 +251,17 @@ WHERE ended_at < sqlc.arg(before)::timestamptz AND data <> '{}'::jsonb
                 WHERE d.value = ANY(sqlc.arg(custodian_ids)::text[]))
         ORDER BY r.ended_at
         LIMIT sqlc.arg(max_runs));
+
+-- name: WakeStep :one
+-- Wakes the open run whose current step has the effect: a waiting run
+-- becomes running; a running one gets a later last change, so the job
+-- acting on that step finds its move refused, and the job the store
+-- enqueues acts again. The row's
+-- lock orders it after a move under way, whose outcome it then reads. A
+-- run past its deadline is the round's.
+UPDATE workflows.runs r SET state = 'running', wait_until = NULL,
+    updated_at = greatest(sqlc.arg(now)::timestamptz, r.updated_at + interval '1 microsecond')
+FROM workflows.run_steps s
+WHERE s.effect_id = sqlc.arg(effect_id) AND s.state = 'running' AND r.id = s.run_id AND r.position = s.path
+    AND r.state IN ('waiting', 'running') AND r.deadline > sqlc.arg(now)
+RETURNING r.id;

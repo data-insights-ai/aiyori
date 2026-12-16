@@ -40,6 +40,26 @@ func (s *Store) WakeRuns(ctx context.Context, now time.Time, limit int) (int, er
 	return n, err
 }
 
+// WakeStep implements workflows.RunStore: the run's job is enqueued in the
+// wake's transaction, also beside one at work on it, as River keeps one
+// job waiting per run, not one at work (jobs.advanceArgs).
+func (s *Store) WakeStep(ctx context.Context, effectID uuid.UUID, now time.Time) (bool, error) {
+	var woke bool
+	err := s.pool.InTx(ctx, func(ctx context.Context) error {
+		id, err := s.q(ctx).WakeStep(ctx, gen.WakeStepParams{Now: now, EffectID: effectID})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		tx, _ := pgxbackend.TxFromContext(ctx)
+		woke = true
+		return s.queue.EnqueueTx(ctx, tx, id)
+	})
+	return woke, err
+}
+
 // OverdueRuns implements workflows.RunStore.
 func (s *Store) OverdueRuns(ctx context.Context, now time.Time, limit int) ([]workflows.Run, error) {
 	rows, err := s.q(ctx).OverdueRuns(ctx, gen.OverdueRunsParams{Now: now, MaxRuns: safecast.IntToInt32(limit)})

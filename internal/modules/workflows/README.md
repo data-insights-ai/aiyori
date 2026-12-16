@@ -10,7 +10,7 @@ versions, checks them against the catalog of kinds, and runs them.
 | `*.go` | the root: `Service` (`service.go`: `Kinds`, `List`, `Get`, `Validate`, `Create`, `Update`, `Delete`, `Versions`, and `Access` and `Pause` for the runs; `personal.go`: a person's data), the runs' types and limits (`runs.go`), ports in `ports.go` (`Store` with its `RunStore`, `Chat`, `Accounts`, `Audit`), types, errors and the realtime events `workflow.changed` and `workflow_run.changed` |
 | `internal/definition/` | the catalog of trigger and step kinds with their fields and results (`kinds.go`), the check of a definition (`definition.go`, `fields.go`) and the catalog as JSON Schema (`schema.go`) |
 | `internal/engine/` | a checked definition as a run reads it: paths of steps and which comes next (`program.go`), values between steps and conditions (`values.go`), a schedule's next time and a wait's end (`timing.go`); no state, no calls |
-| `internal/runs/` | `Service` on the root: starting runs (`runs.go`: `Start`, and `List`, `Get`, `Cancel`, `Retry`), the triggers (`triggers.go`: `MessagePosted`, `MemberAdded`, `Round` for waits and schedules), the job's step (`advance.go`: `Advance`) and the steps (`steps.go`, `entry.go`, `remind.go`), the workflow's account (`accounts.go`: `Retire`), with its ports `Definitions`, `Chat`, `Accounts`, `Audit`, `Reminders`, `Record` |
+| `internal/runs/` | `Service` on the root: starting runs (`runs.go`: `Start`, and `List`, `Get`, `Cancel`, `Retry`), the triggers (`triggers.go`: `MessagePosted`, `MemberAdded`, `Round` for waits and schedules; `ask.go`: `Answered`), the job's step (`advance.go`: `Advance`) and the steps (`steps.go`, `ask.go`, `entry.go`, `remind.go`), the workflow's account (`accounts.go`: `Retire`), with its ports `Definitions`, `Chat`, `Accounts`, `Audit`, `Reminders`, `Record` |
 | `internal/jobs/` | the River queue `workflows` in the api, its jobs `workflows.advance` and `workflows.retire_account` |
 | `internal/postgres/` | `Store` on the schema `workflows`; migrations, the login's rights (`rights.txt`), sqlc queries, generated `gen/` |
 | `internal/httpapi/` | the operations of `api/modules/workflows.yaml` (tag `workflow`) and the module's personal data (`Personal`: `workflows`, `workflowVersions`, `workflowRuns`, `StageActing`) |
@@ -27,8 +27,8 @@ versions, checks them against the catalog of kinds, and runs them.
 - The kinds of this release: the triggers `schedule`, `message`,
   `member`, `command`; the steps `assistant`, `post`, `ask`, `wait`,
   `condition`, `entry`, `remind`. The engine runs `post`, `wait`,
-  `condition`, `entry` and `remind` so far; a step of another kind fails
-  its run as `stepUnavailable`. `poll` and `document` follow with ADR 0038's polls
+  `condition`, `ask`, `entry` and `remind` so far; a step of another kind
+  fails its run as `stepUnavailable`. `poll` and `document` follow with ADR 0038's polls
   and documents.
 - A channel's owners and the workspace's admins manage its workflows
   and their runs; its members read them, a run's data only the managers.
@@ -118,6 +118,19 @@ versions, checks them against the catalog of kinds, and runs them.
   person must read the run's channel; anyone else fails the step. The
   step's effect id is the reminder's, so a job that runs again sets it
   once.
+- `ask` posts its question as a `post` does, with a button per action
+  that only the people it names answer, each of whom must read its
+  place, and waits: for the first answer, or with mode `all` for
+  everyone's, until its deadline (7 days unless it says). An answer
+  (chat's `interaction.answered`) wakes the run by the message, which is
+  the step's effect id (`WakeStep`); so does the round at the reminder's
+  time and the deadline. Each time the step reads the answers as the
+  workflow's account, which sent the message; once done it closes the
+  buttons and gives who answered first, the label of their action and
+  whether it timed out. Past `remindMinutes` those who have not answered
+  are reminded of the message, once (`run.reminded.<step>`). An answer
+  that comes while the step acts makes its move to wait fail, and the
+  wake's own job acts again.
 - `entry` posts its text as a `post` does and proposes it to the
   channel's record (the memory module) as an entry linked to that
   message, by the workflow's account for its owner; whoever may post

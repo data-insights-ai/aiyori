@@ -45,6 +45,7 @@ var apiRecords = map[audit.Action]string{
 	audit.GroupMemberAdded:      "groups (api requests)",
 	audit.GroupMemberRemoved:    "groups (api requests)",
 	audit.HoldExportFinished:    "holds export queue (api)",
+	audit.InteractionUpdated:    "workflows advance queue (api): an ask closes its buttons",
 	audit.ImportFinished:        "imports steps queue (api)",
 	audit.MeetingFeedDeleted:    "meetings transcripts (api Background)",
 	audit.MessageProposalSent:   "scheduled messages round (api Background) settles a proposal's lost send",

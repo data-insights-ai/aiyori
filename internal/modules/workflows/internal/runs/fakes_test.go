@@ -5,6 +5,7 @@ package runs_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
 	"time"
 	"uuid"
@@ -31,13 +32,15 @@ func (c *fakeChat) Readable(_ context.Context, userID, channelID uuid.UUID) erro
 // fakeReminders keeps the reminders the steps set, by id, with who set
 // each: a second one of an id is the first.
 type fakeReminders struct {
-	mu  sync.Mutex
-	set map[uuid.UUID]reminders.Reminder
+	mu    sync.Mutex
+	set   map[uuid.UUID]reminders.Reminder
+	calls int
 }
 
 func (f *fakeReminders) RemindFromWorkflow(ctx context.Context, person uuid.UUID, in reminders.NewReminder) (reminders.Reminder, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.calls++
 	p, err := identity.PrincipalFrom(ctx)
 	if err != nil {
 		return reminders.Reminder{}, err
@@ -48,7 +51,7 @@ func (f *fakeReminders) RemindFromWorkflow(ctx context.Context, person uuid.UUID
 	if f.set == nil {
 		f.set = map[uuid.UUID]reminders.Reminder{}
 	}
-	r := reminders.Reminder{ID: in.ID, UserID: person, Text: in.Text, RemindAt: in.RemindAt, SetBy: p.UserID}
+	r := reminders.Reminder{ID: in.ID, UserID: person, MessageID: in.MessageID, Text: in.Text, RemindAt: in.RemindAt, SetBy: p.UserID}
 	f.set[in.ID] = r
 	return r, nil
 }
@@ -154,4 +157,80 @@ func (f *fakeRecord) all() []memory.Entry {
 		out = append(out, e)
 	}
 	return out
+}
+
+// fakeAsk is a message's buttons: who sent it, who may answer, whether
+// each answers or the first, the answers, and whether it is closed.
+type fakeAsk struct {
+	sender    uuid.UUID
+	ui        chat.NewInteraction
+	answers   []chat.InteractionAnswer
+	closed    bool
+}
+
+// ask keeps a posted message's buttons; the caller holds c.mu.
+func (c *fakeChat) ask(id, sender uuid.UUID, ui chat.NewInteraction) {
+	if c.asks == nil {
+		c.asks = map[uuid.UUID]*fakeAsk{}
+	}
+	c.asks[id] = &fakeAsk{sender: sender, ui: ui}
+}
+
+func (c *fakeChat) InteractionAnswers(ctx context.Context, messageID, _ uuid.UUID, _ int) (chat.Page[chat.InteractionAnswer], error) {
+	c.mu.Lock()
+	a, ok := c.asks[messageID]
+	if !ok || a.sender != c.caller(ctx) {
+		c.mu.Unlock()
+		return chat.Page[chat.InteractionAnswer]{}, chat.ErrForbidden
+	}
+	listing := c.listing
+	c.listing = nil
+	page := chat.Page[chat.InteractionAnswer]{Items: slices.Clone(a.answers)}
+	c.mu.Unlock()
+	// An answer that comes now is not in the page the sender read.
+	if listing != nil {
+		listing(messageID)
+	}
+	return page, nil
+}
+
+func (c *fakeChat) UpdateInteraction(ctx context.Context, messageID uuid.UUID, change chat.InteractionChange) (chat.MessageView, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	a, ok := c.asks[messageID]
+	if !ok || a.sender != c.caller(ctx) {
+		return chat.MessageView{}, chat.ErrForbidden
+	}
+	a.closed = a.closed || change.Close
+	return c.messages[messageID], nil
+}
+
+// answer answers a message's buttons as a person, as chat holds it: only
+// one of the people it names, once, while open; the first closes it unless
+// each answers. It returns whether chat took the answer.
+func (c *fakeChat) answer(messageID, person uuid.UUID, action string, at time.Time) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	a, ok := c.asks[messageID]
+	if !ok || a.closed || !slices.Contains(a.ui.People, person) {
+		return false
+	}
+	for _, ans := range a.answers {
+		if ans.UserID == person {
+			return false
+		}
+	}
+	a.answers = append(a.answers, chat.InteractionAnswer{MessageID: messageID, UserID: person, Action: action, AnsweredAt: at})
+	a.closed = !a.ui.PerPerson
+	return true
+}
+
+// askOf is the buttons of a message.
+func (c *fakeChat) askOf(messageID uuid.UUID) fakeAsk {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if a, ok := c.asks[messageID]; ok {
+		return *a
+	}
+	return fakeAsk{}
 }
