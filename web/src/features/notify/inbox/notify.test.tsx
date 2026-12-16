@@ -534,3 +534,51 @@ test('reactions are chosen under Settings → Notifications → Reactions', asyn
     expect(notifyState.settings.reactions).toBe('push');
   });
 });
+
+/** A new reaction to Ada's message, given while her list still shows the
+ * entry it replaces: notify stores it under a new id, unread. */
+function replacedMeanwhile(messageId: string) {
+  const entry = notifyState.notifications.find(
+    (n) => n.source === 'reaction' && n.messageId === messageId,
+  );
+  if (!entry) throw new Error('no entry about reactions');
+  entry.id = crypto.randomUUID();
+}
+
+/** Activity with Bob's reaction to a message of Ada's, whose entry a new
+ * reaction replaced since it was listed. */
+async function showReplaced() {
+  const ada = mockAccounts()[0]?.id ?? '';
+  const mine = addMessage(engineering, ada, 'Shipped the release.');
+  mockReactionFromBob(mine.id, '👍');
+  renderAt('/');
+  const list = await screen.findByRole('list', { name: 'What needs you' });
+  await within(list).findByRole('link', { name: /Bob reacted 👍 to your message/ });
+  replacedMeanwhile(mine.id);
+  return list;
+}
+
+test('Mark all done marks the rest when an entry was replaced meanwhile, and the new one stays', async () => {
+  const list = await showReplaced();
+  await userEvent.click(screen.getByRole('button', { name: 'Mark all done' }));
+  await waitFor(() => {
+    expect(notifyState.notifications.filter((n) => n.source !== 'reaction' && !n.readAt)).toEqual(
+      [],
+    );
+  });
+  expect(
+    await within(list).findByRole('link', { name: /Bob reacted 👍 to your message/ }),
+  ).toBeInTheDocument();
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
+
+test('Mark done on an entry replaced meanwhile shows no error, and the new one stays', async () => {
+  const list = await showReplaced();
+  const title = /Bob reacted 👍 to your message/;
+  await userEvent.click(within(list).getByRole('button', { name: /^Mark done: Bob reacted/ }));
+  await waitFor(() => {
+    expect(notifyState.notifications.find((n) => n.source === 'reaction')?.readAt).toBeUndefined();
+  });
+  expect(await within(list).findByRole('link', { name: title })).toBeInTheDocument();
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
