@@ -38,6 +38,10 @@ type fake struct {
 	Owned      []uuid.UUID
 	// HeldRuns is how many runs Forget says a hold keeps.
 	HeldRuns int
+	// ForgotErased says the sweep forgot the runs of erased accounts,
+	// ErasedRuns how many it says it forgot.
+	ForgotErased bool
+	ErasedRuns   int
 	// Log is the part's log; nil for slog.Default.
 	Log *slog.Logger
 	// What the sweep and the erasure were given.
@@ -69,6 +73,10 @@ func (m *fake) Forget(context.Context, uuid.UUID) (int, error) { return m.HeldRu
 func (m *fake) ForgetBefore(_ context.Context, before time.Time) (int, error) {
 	m.ForgotBefore = before
 	return 0, nil
+}
+func (m *fake) ForgetErased(context.Context) (int, error) {
+	m.ForgotErased = true
+	return m.ErasedRuns, nil
 }
 func (m *fake) PersonalKeys(context.Context, uuid.UUID) ([]personal.AIKey, error) { return m.Keys, nil }
 func (m *fake) ErasePerson(context.Context, uuid.UUID) error                      { return m.call("ai keys") }

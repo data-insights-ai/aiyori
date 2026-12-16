@@ -5,10 +5,12 @@ package sandbox
 import (
 	"context"
 	"iter"
+	"slices"
 	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat/records"
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
 )
 
@@ -30,6 +32,12 @@ type RunHistory interface {
 	// before that still name someone and no hold keeps name nobody, and
 	// returns how many.
 	ForgetRequestersBefore(ctx context.Context, before time.Time, held Holds, limit int) (int, error)
+	// Requesters lists up to limit of the accounts runs still name, by id
+	// after the cursor.
+	Requesters(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error)
+	// ForgetErased makes the runs of erased accounts no hold keeps name
+	// nobody, and returns how many.
+	ForgetErased(ctx context.Context, erased []uuid.UUID, held Holds) (int, error)
 }
 
 // Holds reads what the legal holds in force keep by conversation and
@@ -47,13 +55,21 @@ const runPage = 1000
 // keeps its sums (model, tokens, cost) and the nil id as who asked. Its
 // methods check no caller; the asking module does.
 type RunRecords struct {
-	history RunHistory
-	held    Holds
+	history  RunHistory
+	held     Holds
+	accounts Accounts
 }
 
-// NewRunRecords builds them on the store, keeping what held names.
-func NewRunRecords(history RunHistory, held Holds) *RunRecords {
-	return &RunRecords{history: history, held: held}
+// Accounts tells which accounts are erased; identity's records service
+// is one.
+type Accounts interface {
+	AccountsOf(ctx context.Context, ids []uuid.UUID) ([]identity.User, error)
+}
+
+// NewRunRecords builds them on the store, keeping what held names;
+// accounts tells the sweep which requesters are erased.
+func NewRunRecords(history RunHistory, held Holds, accounts Accounts) *RunRecords {
+	return &RunRecords{history: history, held: held, accounts: accounts}
 }
 
 // RunsBy returns every run a person asked for, newest first, read a page
@@ -97,4 +113,49 @@ func (r *RunRecords) ForgetBefore(ctx context.Context, before time.Time) (int, e
 			return total, err
 		}
 	}
+}
+
+// ForgetErased finishes the erasures a legal hold held back: once no hold
+// keeps them, the runs of erased accounts name nobody. An account is
+// erased when identity no longer knows it or keeps a person's row without
+// an address, the rule the holds module erases released custodians by
+// (holds.Service.gone). It reads the requesters a page at a time and
+// returns how many runs it forgot.
+func (r *RunRecords) ForgetErased(ctx context.Context) (int, error) {
+	total := 0
+	for after := (uuid.UUID{}); ; {
+		page, err := r.history.Requesters(ctx, after, runPage)
+		if err != nil || len(page) == 0 {
+			return total, err
+		}
+		erased, err := r.erased(ctx, page)
+		if err != nil {
+			return total, err
+		}
+		if len(erased) > 0 {
+			n, err := r.history.ForgetErased(ctx, erased, r.held)
+			total += n
+			if err != nil {
+				return total, err
+			}
+		}
+		if len(page) < runPage {
+			return total, nil
+		}
+		after = page[len(page)-1]
+	}
+}
+
+// erased are the accounts of ids that identity no longer knows or keeps
+// without an address.
+func (r *RunRecords) erased(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
+	known, err := r.accounts.AccountsOf(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(slices.Clone(ids), func(id uuid.UUID) bool {
+		return slices.ContainsFunc(known, func(u identity.User) bool {
+			return u.ID == id && (u.Kind != identity.KindPerson || u.Email != "")
+		})
+	}), nil
 }

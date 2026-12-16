@@ -55,7 +55,7 @@ func (s *Store) ForgetRequester(ctx context.Context, requestedBy uuid.UUID, held
 			return err
 		}
 		var err error
-		forgot, err = q.ForgetRequester(ctx, gen.ForgetRequesterParams{RequestedBy: requestedBy, Custodians: h.Custodians, HeldChannels: h.Channels})
+		forgot, err = q.ForgetRequester(ctx, gen.ForgetRequesterParams{RequestedBy: []uuid.UUID{requestedBy}, Custodians: h.Custodians, HeldChannels: h.Channels})
 		if err != nil {
 			return err
 		}
@@ -63,6 +63,24 @@ func (s *Store) ForgetRequester(ctx context.Context, requestedBy uuid.UUID, held
 		return err
 	})
 	return int(forgot), int(kept), err
+}
+
+// Requesters implements sandbox.RunHistory.
+func (s *Store) Requesters(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {
+	return s.q(ctx).Requesters(ctx, gen.RequestersParams{After: after, RowLimit: safecast.IntToInt32(limit)})
+}
+
+// ForgetErased implements sandbox.RunHistory, under the holds lock as
+// ForgetRequester: the answer previews and tool grants of the accounts
+// went with their erasure already.
+func (s *Store) ForgetErased(ctx context.Context, erased []uuid.UUID, held sandbox.Holds) (int, error) {
+	var n int64
+	err := s.inHolds(ctx, held, func(q *gen.Queries, h records.HeldScope) error {
+		var err error
+		n, err = q.ForgetRequester(ctx, gen.ForgetRequesterParams{RequestedBy: erased, Custodians: h.Custodians, HeldChannels: h.Channels})
+		return err
+	})
+	return int(n), err
 }
 
 // ForgetRequestersBefore implements sandbox.RunHistory, under the holds

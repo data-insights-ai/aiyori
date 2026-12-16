@@ -17,7 +17,7 @@ import (
 // core (module.StageData).
 func personalPart(core module.Core, st APIStores, p apiParts, skillsService *skills.Service, files *workfiles.Service) module.Personal {
 	return personal.Part(personal.Ports{
-		Runs:      sandbox.NewRunRecords(st.Runs, heldScopeOf(core)),
+		Runs:      sandbox.NewRunRecords(st.Runs, heldScopeOf(core), core.Accounts()),
 		Feedback:  personal.FeedbackRecords{Records: feedback.NewRecords(st.Feedback), Accounts: core.Accounts()},
 		AIKeys:    personal.BillingKeys{Bills: p.billing},
 		AIRules:   personal.Rules{Hooks: p.rules, Events: p.events},
