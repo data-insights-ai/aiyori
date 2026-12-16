@@ -43,9 +43,11 @@ type Caps = limits.Caps
 // what trigger, from a message of Depth (0 for a person's).
 type Ask struct {
 	Request
-	Trigger            Trigger
-	AskerID, ChannelID uuid.UUID
-	Depth              int
+	Trigger Trigger
+	// AgentID counts a wake no person asked (AskerID nil) against the
+	// agent rather than one key all such wakes would share.
+	AskerID, AgentID, ChannelID uuid.UUID
+	Depth                       int
 }
 
 // Refusal is why an invocation was refused.
@@ -110,7 +112,7 @@ func (s *Service) Admit(ctx context.Context, a Ask) (Admission, error) {
 	if d.Member {
 		return Admission{Member: true, Hops: hops}, nil
 	}
-	retry, err := s.p.Caps.Allow(ctx, string(a.Trigger), a.AskerID, a.ChannelID)
+	retry, err := s.p.Caps.Allow(ctx, string(a.Trigger), a.AskerID, a.AgentID, a.ChannelID)
 	switch {
 	case errors.Is(err, limits.ErrCapped):
 		return Admission{Refused: RefusedCapped, RetryAfter: retry}, nil

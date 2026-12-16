@@ -31,25 +31,60 @@ func (c *counter) Allow(_ context.Context, key string) (bool, time.Duration, err
 // conversation on its own.
 func TestTheCapsHoldPerAskerAndPerChannel(t *testing.T) {
 	ctx := t.Context()
-	asker, other, channel, elsewhere := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	asker, other, agent, channel, elsewhere := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	caps := limits.Caps{PerAsker: &counter{n: 2}, PerChannel: &counter{n: 3}}
 	for range 2 {
-		_, err := caps.Allow(ctx, "mention", asker, channel)
+		_, err := caps.Allow(ctx, "mention", asker, agent, channel)
 		if err != nil {
 			t.Fatal(err)
 		}
 	}
-	retry, err := caps.Allow(ctx, "mention", asker, elsewhere)
+	retry, err := caps.Allow(ctx, "mention", asker, agent, elsewhere)
 	if !errors.Is(err, limits.ErrCapped) || retry != time.Minute {
 		t.Errorf("the asker's third: %v, %v", retry, err)
 	}
-	_, err = caps.Allow(ctx, "mention", other, channel)
+	_, err = caps.Allow(ctx, "mention", other, agent, channel)
 	if err != nil {
 		t.Errorf("another asker's first: %v", err)
 	}
-	_, err = caps.Allow(ctx, "eventRule", uuid.NewV7(), channel)
+	_, err = caps.Allow(ctx, "eventRule", uuid.NewV7(), agent, channel)
 	if !errors.Is(err, limits.ErrCapped) {
 		t.Errorf("the channel's fourth: %v", err)
+	}
+}
+
+// A conversation at its cap takes nothing of the asker's: the channel is
+// checked first, so the asker can still ask elsewhere.
+func TestACappedChannelSparesTheAsker(t *testing.T) {
+	ctx := t.Context()
+	asker, channel, elsewhere := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	caps := limits.Caps{PerAsker: &counter{n: 1}, PerChannel: &counter{n: 0}}
+	_, err := caps.Allow(ctx, "mention", asker, uuid.NewV7(), channel)
+	if !errors.Is(err, limits.ErrCapped) {
+		t.Fatalf("the capped channel: %v", err)
+	}
+	caps.PerChannel = &counter{n: 1}
+	_, err = caps.Allow(ctx, "mention", asker, uuid.NewV7(), elsewhere)
+	if err != nil {
+		t.Errorf("the asker elsewhere: %v", err)
+	}
+}
+
+// A wake no person asked counts against its agent, not against one key
+// all such wakes share.
+func TestAWakeWithoutAPersonCountsForItsAgent(t *testing.T) {
+	ctx := t.Context()
+	one, two := uuid.NewV7(), uuid.NewV7()
+	caps := limits.Caps{PerAsker: &counter{n: 1}, PerChannel: &counter{n: 9}}
+	for _, agent := range []uuid.UUID{one, two} {
+		_, err := caps.Allow(ctx, "eventRule", uuid.UUID{}, agent, uuid.NewV7())
+		if err != nil {
+			t.Errorf("the first wake of %v: %v", agent, err)
+		}
+	}
+	_, err := caps.Allow(ctx, "eventRule", uuid.UUID{}, one, uuid.NewV7())
+	if !errors.Is(err, limits.ErrCapped) {
+		t.Errorf("the second wake of one agent: %v", err)
 	}
 }
 
@@ -58,13 +93,13 @@ func TestTheCapsHoldPerAskerAndPerChannel(t *testing.T) {
 func TestMembershipAndIntegrationsAreNeverCapped(t *testing.T) {
 	caps := limits.Caps{PerAsker: &counter{}, PerChannel: &counter{}}
 	for _, trigger := range []string{"membership", "outgoingWebhook", "command"} {
-		_, err := caps.Allow(t.Context(), trigger, uuid.NewV7(), uuid.NewV7())
+		_, err := caps.Allow(t.Context(), trigger, uuid.NewV7(), uuid.NewV7(), uuid.NewV7())
 		if err != nil || limits.Capped(trigger) {
 			t.Errorf("%s: %v", trigger, err)
 		}
 	}
 	for _, trigger := range []string{"mention", "direct", "observe", "eventRule", "workflow"} {
-		_, err := caps.Allow(t.Context(), trigger, uuid.NewV7(), uuid.NewV7())
+		_, err := caps.Allow(t.Context(), trigger, uuid.NewV7(), uuid.NewV7(), uuid.NewV7())
 		if !errors.Is(err, limits.ErrCapped) {
 			t.Errorf("%s: %v", trigger, err)
 		}
@@ -80,7 +115,7 @@ func (broken) Allow(context.Context, string) (bool, time.Duration, error) {
 
 // A limiter that cannot count refuses, never lets through.
 func TestALimiterErrorRefuses(t *testing.T) {
-	_, err := limits.Caps{PerAsker: &counter{n: 9}, PerChannel: broken{}}.Allow(t.Context(), "mention", uuid.NewV7(), uuid.NewV7())
+	_, err := limits.Caps{PerAsker: &counter{n: 9}, PerChannel: broken{}}.Allow(t.Context(), "mention", uuid.NewV7(), uuid.NewV7(), uuid.NewV7())
 	if err == nil {
 		t.Error("allowed")
 	}

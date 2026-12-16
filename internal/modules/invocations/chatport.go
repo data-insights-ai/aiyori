@@ -118,7 +118,7 @@ func (c Chat) ask(in chat.Invoke) Ask {
 		// What chat says the asker reads; the owner's and a guest's caps come
 		// from the conversation (Service.conversation).
 		AskerReads: Grant{Reach: Reach(in.AskerReads.Reach), Documents: in.AskerReads.Documents},
-		Trigger:    triggerOf(in.Asked), AskerID: in.AskerID, ChannelID: ch.ID, Depth: in.Message.AgentDepth,
+		Trigger:    triggerOf(in.Asked), AskerID: in.AskerID, AgentID: in.AgentID, ChannelID: ch.ID, Depth: in.Message.AgentDepth,
 	}
 }
 

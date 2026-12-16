@@ -59,15 +59,25 @@ type Caps struct {
 }
 
 // Allow counts an invocation by trigger of asker in channel, or refuses
-// it with ErrCapped and how long to wait.
-func (c Caps) Allow(ctx context.Context, trigger string, asker, channel uuid.UUID) (time.Duration, error) {
+// it with ErrCapped and how long to wait. The channel is counted first,
+// so a conversation at its cap takes no token of the asker's. A wake no
+// person asked (asker the nil id) counts against its agent, so such
+// wakes of different agents do not share one key.
+//
+// A token is taken even when the transaction that asked rolls back
+// afterwards: the limiters live outside the database. That errs on the
+// side of refusing, which is the cap's purpose, so it stays.
+func (c Caps) Allow(ctx context.Context, trigger string, asker, agent, channel uuid.UUID) (time.Duration, error) {
 	if !Capped(trigger) {
 		return 0, nil
+	}
+	if asker == (uuid.UUID{}) {
+		asker = agent
 	}
 	for _, step := range []struct {
 		limiter Limiter
 		key     uuid.UUID
-	}{{c.PerAsker, asker}, {c.PerChannel, channel}} {
+	}{{c.PerChannel, channel}, {c.PerAsker, asker}} {
 		if step.limiter == nil {
 			continue
 		}
