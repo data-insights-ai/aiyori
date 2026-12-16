@@ -4,6 +4,7 @@ package runs_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -14,6 +15,8 @@ import (
 	dto "github.com/prometheus/client_model/go"
 
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/runs"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/workflowstest"
 )
 
 // The engine counts the runs it starts and ends and the steps that end,
@@ -121,4 +124,37 @@ func metricName(t *testing.T, c prometheus.Collector) string {
 	_, after, _ := strings.Cut(d, `fqName: "`)
 	name, _, _ := strings.Cut(after, `"`)
 	return name
+}
+
+// failingCounts is a store whose count of the runs not ended fails.
+type failingCounts struct{ *workflowstest.Store }
+
+func (failingCounts) OpenRuns(context.Context) (map[workflows.RunState]int, time.Time, error) {
+	return nil, time.Time{}, errors.New("the database is slow")
+}
+
+// A round whose count of the runs not ended fails still fires the
+// schedules that are due, and counts the failure instead of failing.
+func TestAFailingCountStopsNoRound(t *testing.T) {
+	m := workflows.Measures()
+	failed := value(t, m.MeasureFailures)
+	w := newWorld(t)
+	w.runs = runs.NewService(runs.Ports{
+		Store: failingCounts{w.store}, Definitions: w.defs, Chat: w.chat, Accounts: w.accounts, Audit: w.audit,
+		Now: func() time.Time { return w.now }, Limits: workflows.RunLimits{PerHour: 120, AtOnce: 10},
+	})
+	w.create(`{"trigger":{"kind":"schedule","everyMinutes":15},"steps":[{"id":"tick","kind":"post","thread":"none","text":"{{trigger.time}}"}]}`)
+	for _, after := range []time.Duration{0, 15 * time.Minute} {
+		w.now = w.now.Add(after)
+		if err := w.runs.Round(context.Background()); err != nil {
+			t.Fatalf("the round: %v", err)
+		}
+		w.work()
+	}
+	if posts := w.chat.posted(); len(posts) != 1 {
+		t.Errorf("posts %d; want the schedule fired", len(posts))
+	}
+	if d := value(t, m.MeasureFailures) - failed; d != 2 {
+		t.Errorf("counted %v failures; want 2", d)
+	}
 }

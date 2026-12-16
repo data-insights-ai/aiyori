@@ -4,6 +4,7 @@ package runs
 
 import (
 	"context"
+	"log/slog"
 	"errors"
 	"regexp"
 	"slices"
@@ -208,9 +209,13 @@ func (s *Service) Round(ctx context.Context) error {
 	if _, err := s.p.Store.RequeueIdle(ctx, now.Add(-idleAfter), maxPerRound); err != nil {
 		return err
 	}
-	if err := s.measure(ctx, now); err != nil {
-		return err
-	}
+	err := s.fireDue(ctx, now)
+	s.measure(ctx, now)
+	return err
+}
+
+// fireDue fires the schedules that are due, up to maxPerRound.
+func (s *Service) fireDue(ctx context.Context, now time.Time) error {
 	for range maxPerRound {
 		fire := func(w workflows.Workflow, due time.Time, current bool) (time.Time, *workflows.Run, error) {
 			return s.fire(ctx, w, due, current, now)
@@ -293,11 +298,15 @@ func (s *Service) active(ctx context.Context, person uuid.UUID) (bool, error) {
 	return slices.Contains(ids, person), err
 }
 
-// measure sets the gauges of the runs not ended.
-func (s *Service) measure(ctx context.Context, now time.Time) error {
+// measure sets the gauges of the runs not ended. It comes last and fails
+// no round: a query for metrics must not stop runs and schedules. A
+// failure is logged and counted, and the gauges keep their last values.
+func (s *Service) measure(ctx context.Context, now time.Time) {
 	open, oldest, err := s.p.Store.OpenRuns(ctx)
 	if err != nil {
-		return err
+		s.m.MeasureFailures.Inc()
+		s.p.Logger.LogAttrs(ctx, slog.LevelWarn, "workflows: the runs not ended could not be counted", slog.Any("error", err))
+		return
 	}
 	for _, st := range []workflows.RunState{workflows.RunQueued, workflows.RunRunning, workflows.RunWaiting} {
 		s.m.Open.WithLabelValues(string(st)).Set(float64(open[st]))
@@ -307,5 +316,4 @@ func (s *Service) measure(ctx context.Context, now time.Time) error {
 		idle = now.Sub(oldest).Seconds()
 	}
 	s.m.Idle.Set(idle)
-	return nil
 }
