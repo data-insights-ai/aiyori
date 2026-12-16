@@ -2,7 +2,7 @@
 id: TPL-5
 title: The template policy and its limits
 status: open
-depends: [TPL-4]
+depends: [TPL-4, TPL-10]
 ---
 
 ADR 0039, "Policy and limits": open by default, admins narrow.

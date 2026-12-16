@@ -2,7 +2,7 @@
 id: TPL-8
 title: The Support triage template, from the record
 status: open
-depends: [TPL-1, WF-4]
+depends: [TPL-10, WF-4]
 ---
 
 ADR 0039, "Release plan", in its 0.5.0 form: it answers from the

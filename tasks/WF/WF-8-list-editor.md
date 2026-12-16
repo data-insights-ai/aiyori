@@ -14,7 +14,7 @@ German and Spanish, WCAG 2.2 AA.
 Done when:
 
 - Managers create a workflow and change one from the channel's
-  Workflows, and admins a workspace workflow from the overview; saving
+  Workflows; saving
   is `createWorkflow` or `updateWorkflow` with the version read (409
   shown as a conflict with a reload).
 - Every trigger and step kind of the catalog has its form; a kind the

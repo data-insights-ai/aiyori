@@ -2,12 +2,11 @@
 id: POLL-3
 title: A poll in the web app - voting, results and closing
 status: open
-depends: [POLL-1]
+depends: [POLL-1, POLL-2]
 ---
 
 ADR 0038, "Polls", "Accessibility and phone". The web app shows a poll
-message in all four modes; anonymous mode is shown once POLL-2 is
-merged. Design-system components, texts in English, German and Spanish,
+message in all four modes. Design-system components, texts in English, German and Spanish,
 WCAG 2.2 AA, chat's mocks.
 
 Done when:

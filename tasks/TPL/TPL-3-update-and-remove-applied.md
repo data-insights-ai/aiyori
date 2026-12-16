@@ -2,7 +2,7 @@
 id: TPL-3
 title: Updating and removing an applied template
 status: open
-depends: [TPL-1]
+depends: [TPL-10]
 ---
 
 ADR 0039, "Applied templates". Nothing updates by itself; an update

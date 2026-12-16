@@ -2,7 +2,7 @@
 id: WF-6
 title: Workspace workflows through a label
 status: open
-depends: [WF-2, WF-4, WF-5]
+depends: [WF-2, WF-4, WF-5, WF-8]
 ---
 
 ADR 0037, "Who creates, sees and runs" (scope `workspace`) and "A label
@@ -32,5 +32,11 @@ Done when:
   reach it with the label that brought them; its members see that it
   runs there, its owners see its runs.
 - An encrypted channel is never a place, labelled or not.
+- The web app: a channel's **Workflows** (WF-7) lists the workspace
+  workflows its labels bring, each with the label; the admins' overview
+  lists workspace workflows by label and creates and changes them in
+  the editor (WF-8), whose place field offers labels; texts in
+  English, German and Spanish, component tests on the mocks.
 - Unit tests: two labelled channels, each with its own runs, limits and
   payer; a label taken off mid-run.
+- `dev/unfinished.txt` no longer names workspace workflows.

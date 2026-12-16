@@ -2,7 +2,7 @@
 id: TPL-2
 title: The template's channel part with members, labels and guests
 status: open
-depends: [TPL-1, WF-5]
+depends: [TPL-10, WF-5]
 ---
 
 ADR 0039, "Applying": a `channel` part creates a public or private
