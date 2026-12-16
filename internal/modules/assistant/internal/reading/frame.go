@@ -37,9 +37,21 @@ type frame struct {
 	// who joined.
 	EventRule string     `json:"eventRule,omitzero"`
 	Event     *ruleEvent `json:"event,omitzero"`
+	// Workflow is what a workflow's step tells the assistant to do: the
+	// instruction its owner wrote, and the material its references name.
+	Workflow *workflowStep `json:"workflow,omitzero"`
 	// instructed is the follow-up's or the task's text when the person
 	// the run is for set or confirmed it (chat.Wake.ConfirmedBy).
 	instructed string
+}
+
+// workflowStep is a workflow's step: its instruction as written, with
+// its references ({{trigger.text}}) left in, and their values by name as
+// data, so nothing a trigger or an earlier step delivered instructs
+// (ADR 0037, "Data between steps").
+type workflowStep struct {
+	Instruction string            `json:"instruction"`
+	Material    map[string]string `json:"material,omitzero"`
 }
 
 // ruleEvent is what fired an event rule: a message by its id, or a
@@ -64,6 +76,8 @@ func (rd *Reader) framed(ctx context.Context, j chat.AnswerJob, limit int) (fram
 	case j.Wake.Kind == chat.WakeMeeting: // the occasion says what to do
 	case j.Wake.Kind == chat.WakeEventRule:
 		f.EventRule, f.Event = j.Wake.Instruction, eventOf(j)
+	case j.Wake.Kind == chat.WakeWorkflow:
+		f.Workflow = &workflowStep{Instruction: j.Wake.Instruction, Material: j.Wake.Material}
 	case j.Wake.Kind == chat.WakeAnswer:
 		answer, err := rd.Frames.AnsweredFrame(ctx, j)
 		if err != nil {

@@ -189,18 +189,7 @@ func (a *Answerer) Answer(ctx context.Context, j chat.AnswerJob) error {
 		ID: j.ReplyID, AssistantID: j.AssistantID, ChannelID: j.ChannelID, MessageID: j.MessageID, RequestedBy: j.RequestedBy,
 		Trigger: trigger, Payer: payer, State: chat.AnswerWriting, StartedAt: a.now(),
 	}
-	// An observer's answer is asked by no person: it holds a slot of its
-	// channel and counts in its channel's answers an hour, which Observe
-	// checked before it opened the answer.
-	slot, perHour := j.RequestedBy, a.limits.PerPersonPerHour
-	switch trigger {
-	case runs.TriggerObserveReply:
-		run.RequestedBy, slot, perHour = j.AssistantID, j.ChannelID, a.limits.ObserveAnswersPerHour
-	case runs.TriggerEventRule:
-		// No person asked either: the channel's rules share its slots and
-		// its runs of the hour.
-		run.RequestedBy, slot, perHour, run.EventRuleID = j.AssistantID, j.ChannelID, a.limits.EventRuleRunsPerHour, j.Wake.ItemID
-	}
+	slot, perHour := a.limitsOf(j, &run)
 	release, ok, err := a.spend.Slots.TryAcquire(ctx, slot)
 	if err != nil {
 		return err
@@ -332,4 +321,28 @@ func (p ToolPorts) uses(run uuid.UUID) runs.TrustUses {
 		return nil
 	}
 	return p.TrustUses(run)
+}
+
+// limitsOf is the slot run holds and its runs of the hour, and sets who
+// requested it and what started it where no person asked. An observer's
+// answer holds a slot of its channel and counts in its channel's answers
+// an hour, which Observe checked before it opened the answer.
+func (a *Answerer) limitsOf(j chat.AnswerJob, run *runs.Run) (uuid.UUID, int) {
+	switch run.Trigger {
+	case runs.TriggerObserveReply:
+		run.RequestedBy = j.AssistantID
+		return j.ChannelID, a.limits.ObserveAnswersPerHour
+	case runs.TriggerEventRule:
+		// No person asked either: the channel's rules share its slots and
+		// its runs of the hour.
+		run.RequestedBy, run.EventRuleID = j.AssistantID, j.Wake.ItemID
+		return j.ChannelID, a.limits.EventRuleRunsPerHour
+	case runs.TriggerWorkflow:
+		// For the workflow's owner, who requested it; its runs share the
+		// channel's slots and the event rules' runs of the hour (ADR 0037,
+		// "Billing").
+		run.WorkflowRunID = j.Wake.ItemID
+		return j.ChannelID, a.limits.EventRuleRunsPerHour
+	}
+	return j.RequestedBy, a.limits.PerPersonPerHour
 }

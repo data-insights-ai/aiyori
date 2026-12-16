@@ -210,7 +210,7 @@ const maxAuditPath = 255
 func SkillScopesOf(r runs.Run) runs.SkillScopes {
 	s := runs.SkillScopes{AssistantID: r.AssistantID}
 	switch r.Trigger {
-	case runs.TriggerMention, runs.TriggerObserve, runs.TriggerObserveReply, runs.TriggerEventRule:
+	case runs.TriggerMention, runs.TriggerObserve, runs.TriggerObserveReply, runs.TriggerEventRule, runs.TriggerWorkflow:
 		s.ChannelID = r.ChannelID
 	case runs.TriggerDirect, runs.TriggerCommand, runs.TriggerTask:
 		s.PersonID = r.RequestedBy

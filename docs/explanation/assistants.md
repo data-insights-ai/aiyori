@@ -90,6 +90,7 @@ tool calls.
 | `direct` | the conversation or the reply's thread | reply, tools | personal |
 | `observe`, `observeReply` | the thread or channel up to the message | react, reply | channel |
 | `eventRule` | the channel up to the message | reply, react; nothing that writes or acts later | channel |
+| `workflow` | the channel or the run's thread; the step's instruction, and what it names as material | reply; nothing that writes or acts later | channel |
 | `command` | what the caller reads | a private answer | personal |
 | `followUp`, `task` | the thread it was set in; a task's channel as the owner | reply | as the run that set it; `task` personal |
 | `meeting` | the transcript's thread | reply, `propose_entries` | channel, for the feed's creator |
@@ -97,7 +98,12 @@ tool calls.
 | `embed`, `search` | message texts, a question | vectors | see [Asking the workspace](#asking-the-workspace) |
 
 A trigger from a message is enqueued in the transaction that stores the
-message. Event rules fire from the outbox relay after commit.
+message. Event rules fire from the outbox relay after commit. A
+workflow's assistant step (ADR 0037) opens its answer through
+`WakeAssistant` for the workflow's owner, who requested it and whose
+hour counts it; its runs share the channel's event-rule runs of the
+hour and name their workflow run. The step's instruction is the only
+text that instructs: the values it names come as material.
 
 ## Answering
 
@@ -144,8 +150,8 @@ layer.
 ## Tools
 
 The built-in tools and who is offered them are in `tools.Kit`; the
-workspace and web tools in ADR 0030. Observers and event rules get no
-writing tool; what each command gets is `commands.commandTools`.
+workspace and web tools in ADR 0030. Observers, event rules and
+workflows' steps get no writing tool; what each command gets is `commands.commandTools`.
 
 ### Tools on demand
 

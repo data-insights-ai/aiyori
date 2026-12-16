@@ -9878,10 +9878,10 @@ export interface components {
             /** Format: uuid */
             assistantId: string;
             /**
-             * @description What started the run; an evaluation's runs answer its questions and have no channel, and eventRule is a channel's event rule, which runs its assistant as requester.
+             * @description What started the run; an evaluation's runs answer its questions and have no channel, eventRule is a channel's event rule, which runs its assistant as requester, and workflow a workflow's assistant step, run for the workflow's owner.
              * @enum {string}
              */
-            trigger: "mention" | "direct" | "command" | "observe" | "observeReply" | "followUp" | "task" | "evaluation" | "eventRule" | "meeting";
+            trigger: "mention" | "direct" | "command" | "observe" | "observeReply" | "followUp" | "task" | "evaluation" | "eventRule" | "meeting" | "workflow";
             /**
              * Format: uuid
              * @description Absent for an evaluation's run.
@@ -26323,7 +26323,7 @@ export const commandProblemValues: ReadonlyArray<FlattenedDeepRequired<component
 export const assistantTaskKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantTask"]["kind"]> = ["followUp", "recurring", "connector"];
 export const assistantTaskRepeatValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantTask"]["repeat"]> = ["daily", "weekdays", "weekly"];
 export const assistantTaskRequestRepeatValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantTaskRequest"]["repeat"]> = ["daily", "weekdays", "weekly"];
-export const exportedRunTriggerValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ExportedRun"]["trigger"]> = ["mention", "direct", "command", "observe", "observeReply", "followUp", "task", "evaluation", "eventRule", "meeting"];
+export const exportedRunTriggerValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ExportedRun"]["trigger"]> = ["mention", "direct", "command", "observe", "observeReply", "followUp", "task", "evaluation", "eventRule", "meeting", "workflow"];
 export const exportedAiRuleModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ExportedAiRule"]["mode"]> = ["active", "audit"];
 export const assistantHookScopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantHookScope"]> = ["organization", "channel", "person", "assistant"];
 export const assistantHookActionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantHookAction"]> = ["allow", "deny", "confirm", "trust", "redact", "cap"];

@@ -46,4 +46,9 @@ const (
 	// file or a new member (internal/modules/assistant/internal/rules); no person
 	// asked, the channel side pays, and the runs count per channel.
 	TriggerEventRule Trigger = "eventRule"
+	// TriggerWorkflow: a workflow's assistant step (ADR 0037) runs it for
+	// the workflow's owner with the step's instruction; no person waits on
+	// it, the channel side pays, and its runs share the event rules' runs
+	// of the channel's hour.
+	TriggerWorkflow Trigger = "workflow"
 )

@@ -17,7 +17,9 @@ import (
 // the person it is for, and where it answers. Asked is how the run that
 // set it was asked (a mention or a direct conversation), which keeps its
 // scopes and its payer; a task is the person's own (AskedByDirect); an
-// event rule's run is AskedByEventRule, paid by the channel side.
+// event rule's run is AskedByEventRule, paid by the channel side; a
+// workflow's assistant step AskedByWorkflow, for the workflow's owner
+// (For) and paid by the channel side.
 // MessageID is the message an event rule matched, zero for any other.
 type Request struct {
 	ReplyID      uuid.UUID
@@ -89,8 +91,11 @@ func (s *Service) WakeAssistant(ctx context.Context, r Request) error {
 
 // check refuses a request whose asking does not fit its wake: a
 // follow-up or a task as a mention or in a direct conversation, an event
-// rule as itself.
+// rule and a workflow as themselves; a workflow's for its owner.
 func (r Request) check() error {
+	if r.Wake.Kind == chat.WakeWorkflow || r.Asked == chat.AskedByWorkflow {
+		return r.checkWorkflow()
+	}
 	rule := r.Wake.Kind == chat.WakeEventRule
 	switch {
 	case rule != (r.Asked == chat.AskedByEventRule):
@@ -103,11 +108,28 @@ func (r Request) check() error {
 	return nil
 }
 
+// checkWorkflow refuses a workflow's request that is not asked as one
+// for its owner, or names a message.
+func (r Request) checkWorkflow() error {
+	switch {
+	case r.Wake.Kind != chat.WakeWorkflow || r.Asked != chat.AskedByWorkflow:
+		return fmt.Errorf("%w: a workflow's wake is asked as one, and only it", chat.ErrInvalidInput)
+	case r.For == (uuid.UUID{}) || r.MessageID != (uuid.UUID{}):
+		return fmt.Errorf("%w: a workflow's wake is for its owner and names no message", chat.ErrInvalidInput)
+	}
+	return nil
+}
+
 // Open inserts the queued reply of r in c and enqueues its job.
 func Open(ctx context.Context, tx chat.Store, events *chat.Events, c chat.Channel, r Request, at time.Time) error {
 	requested, key, answer := r.For, r.KeyID, chat.Answer{State: chat.AnswerQueued, For: r.For}
 	if r.Asked == chat.AskedByEventRule {
 		requested, key, answer = r.AssistantID, uuid.UUID{}, chat.Answer{State: chat.AnswerQueued, To: r.MessageID, EventRule: r.Wake.ItemID}
+	}
+	if r.Asked == chat.AskedByWorkflow {
+		// The owner's limits count it, with no key: a workflow acts without
+		// the key that enabled it. Nobody waits on the answer to be told.
+		key, answer = uuid.UUID{}, chat.Answer{State: chat.AnswerQueued}
 	}
 	reply := chat.Message{
 		ID: r.ReplyID, ChannelID: c.ID, AuthorID: r.AssistantID, CreatedAt: at,

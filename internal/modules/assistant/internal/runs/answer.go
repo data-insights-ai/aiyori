@@ -234,8 +234,11 @@ type Run struct {
 	AssistantVersion int
 	// EventRuleID is the event rule that started the run; zero for any other.
 	EventRuleID uuid.UUID
-	StartedAt   time.Time
-	FinishedAt  *time.Time
+	// WorkflowRunID is the workflow run whose step started the run; zero for
+	// any other.
+	WorkflowRunID uuid.UUID
+	StartedAt     time.Time
+	FinishedAt    *time.Time
 }
 
 // Payer is the side a run is billed to (ADR 0005).
@@ -270,7 +273,7 @@ func TriggerOf(j chat.AnswerJob) (Trigger, Payer) {
 }
 
 // wakeTrigger is what started an answer no message asked for: an event
-// rule and a meeting pay on the channel side, a task on the personal one,
+// rule, a workflow and a meeting pay on the channel side, a task on the personal one,
 // and a follow-up as the run that set it.
 func wakeTrigger(j chat.AnswerJob) (Trigger, Payer) {
 	switch {
@@ -280,6 +283,8 @@ func wakeTrigger(j chat.AnswerJob) (Trigger, Payer) {
 		return TriggerTask, PayerPersonal
 	case j.Wake.Kind == chat.WakeMeeting:
 		return TriggerMeeting, PayerChannel
+	case j.Wake.Kind == chat.WakeWorkflow:
+		return TriggerWorkflow, PayerChannel
 	case j.Asked == chat.AskedByDirect:
 		return TriggerFollowUp, PayerPersonal
 	}

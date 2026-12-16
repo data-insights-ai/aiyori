@@ -14,8 +14,7 @@ import (
 
 // wakingSteps: what a step posted wakes its run. A waiting run at that
 // step runs again with its job; a running one moves on in time, so the
-// job at work on it finds its move refused; a run at another step, an
-// ended one, one past its deadline and an unknown effect wake nothing.
+// job at work on it finds its move refused.
 func wakingSteps(t *testing.T, s workflows.Store, enqueued func() []uuid.UUID) {
 	w := enabledWorkflow(t, s, memberDef)
 	r, effect := claimedRun(t, s, w, "member:1")
@@ -25,9 +24,6 @@ func wakingSteps(t *testing.T, s workflows.Store, enqueued func() []uuid.UUID) {
 		t.Fatal(err)
 	}
 	enqueued()
-	if woke, err := s.WakeStep(t.Context(), uuid.NewV7(), runAt.Add(time.Minute)); err != nil || woke {
-		t.Errorf("an unknown effect woke %v, %v", woke, err)
-	}
 	woke, err := s.WakeStep(t.Context(), effect, runAt.Add(time.Minute))
 	got, rerr := s.Run(t.Context(), r.ID)
 	if err != nil || rerr != nil || !woke || got.State != workflows.RunRunning || !got.WaitUntil.IsZero() {
@@ -46,6 +42,15 @@ func wakingSteps(t *testing.T, s workflows.Store, enqueued func() []uuid.UUID) {
 	if err := s.MoveRun(t.Context(), moved, got, nil, workflows.RunEventOf(moved)); !errors.Is(err, workflows.ErrConflict) {
 		t.Errorf("a move from before the wake: %v; want a conflict", err)
 	}
+}
+
+// wakingNothing: a run at another step, an ended one, one past its
+// deadline and an unknown effect wake nothing.
+func wakingNothing(t *testing.T, s workflows.Store) {
+	w := enabledWorkflow(t, s, memberDef)
+	if woke, err := s.WakeStep(t.Context(), uuid.NewV7(), runAt.Add(time.Minute)); err != nil || woke {
+		t.Errorf("an unknown effect woke %v, %v", woke, err)
+	}
 	onward, onwardEffect := claimedRun(t, s, w, "member:3")
 	next := onward
 	next.Position, next.UpdatedAt = "/steps/1", runAt.Add(time.Second)
@@ -61,7 +66,9 @@ func wakingSteps(t *testing.T, s workflows.Store, enqueued func() []uuid.UUID) {
 	}
 	ended := late
 	ended.State, ended.Position, ended.EndedAt, ended.UpdatedAt = workflows.RunSucceeded, "", runAt.Add(time.Minute), runAt.Add(time.Minute)
-	step := workflows.StepRun{Path: "/steps/0", StepID: "a", Kind: "wait", State: workflows.StepSucceeded, EffectID: lateEffect, StartedAt: runAt, EndedAt: runAt.Add(time.Minute)}
+	step := workflows.StepRun{
+		Path: "/steps/0", StepID: "a", Kind: "wait", State: workflows.StepSucceeded, EffectID: lateEffect, StartedAt: runAt, EndedAt: runAt.Add(time.Minute),
+	}
 	if err := s.MoveRun(t.Context(), ended, late, []workflows.StepRun{step}, workflows.RunEventOf(ended)); err != nil {
 		t.Fatal(err)
 	}
