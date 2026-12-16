@@ -62,6 +62,18 @@ func (s *Store) current(r workflows.Run, effectID uuid.UUID) bool {
 	return false
 }
 
+// RunAtStep implements workflows.RunStore.
+func (s *Store) RunAtStep(_ context.Context, effectID uuid.UUID) (workflows.Run, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, r := range s.runs {
+		if (r.State == workflows.RunWaiting || r.State == workflows.RunRunning) && s.current(r, effectID) {
+			return cloneRun(r), nil
+		}
+	}
+	return workflows.Run{}, workflows.ErrNotFound
+}
+
 // OverdueRuns implements workflows.RunStore.
 func (s *Store) OverdueRuns(_ context.Context, now time.Time, limit int) ([]workflows.Run, error) {
 	s.mu.Lock()

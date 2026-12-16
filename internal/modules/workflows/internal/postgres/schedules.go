@@ -60,6 +60,18 @@ func (s *Store) WakeStep(ctx context.Context, effectID uuid.UUID, now time.Time)
 	return woke, err
 }
 
+// RunAtStep implements workflows.RunStore.
+func (s *Store) RunAtStep(ctx context.Context, effectID uuid.UUID) (workflows.Run, error) {
+	r, err := s.q(ctx).RunAtStep(ctx, effectID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return workflows.Run{}, workflows.ErrNotFound
+	}
+	if err != nil {
+		return workflows.Run{}, err
+	}
+	return toRun(r)
+}
+
 // OverdueRuns implements workflows.RunStore.
 func (s *Store) OverdueRuns(ctx context.Context, now time.Time, limit int) ([]workflows.Run, error) {
 	rows, err := s.q(ctx).OverdueRuns(ctx, gen.OverdueRunsParams{Now: now, MaxRuns: safecast.IntToInt32(limit)})

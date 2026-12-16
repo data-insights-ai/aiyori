@@ -71,7 +71,7 @@ func TestAFailedRunWhoseDataExpiredIsNotRetried(t *testing.T) {
 		Now: func() time.Time { return w.now }, Limits: workflows.RunLimits{PerHour: 120, AtOnce: 10},
 		Held: func(context.Context) (records.HeldScope, error) { return records.HeldScope{}, nil },
 	})
-	wf := w.create(fmt.Sprintf(assistantStep, w.bot))
+	wf := w.create(fmt.Sprintf(failingStep, w.other))
 	started, err := w.runs.Start(w.as(w.member), wf.ID, "")
 	if err != nil {
 		t.Fatal(err)

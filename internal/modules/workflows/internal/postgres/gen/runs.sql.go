@@ -624,6 +624,38 @@ func (q *Queries) Run(ctx context.Context, id uuid.UUID) (WorkflowsRun, error) {
 	return i, err
 }
 
+const runAtStep = `-- name: RunAtStep :one
+SELECT r.id, r.workflow_id, r.version, r.channel_id, r.state, r.trigger, r.trigger_key, r.started_by, r.depth, r.data, r.position, r.wait_until, r.deadline, r.error, r.created_at, r.updated_at, r.ended_at FROM workflows.runs r
+JOIN workflows.run_steps s ON s.run_id = r.id AND s.path = r.position
+WHERE s.effect_id = $1 AND s.state = 'running' AND r.state IN ('waiting', 'running')
+`
+
+// The open run whose current step, still running, has the effect.
+func (q *Queries) RunAtStep(ctx context.Context, effectID uuid.UUID) (WorkflowsRun, error) {
+	row := q.db.QueryRow(ctx, runAtStep, effectID)
+	var i WorkflowsRun
+	err := row.Scan(
+		&i.ID,
+		&i.WorkflowID,
+		&i.Version,
+		&i.ChannelID,
+		&i.State,
+		&i.Trigger,
+		&i.TriggerKey,
+		&i.StartedBy,
+		&i.Depth,
+		&i.Data,
+		&i.Position,
+		&i.WaitUntil,
+		&i.Deadline,
+		&i.Error,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.EndedAt,
+	)
+	return i, err
+}
+
 const runByTrigger = `-- name: RunByTrigger :one
 SELECT id, workflow_id, version, channel_id, state, trigger, trigger_key, started_by, depth, data, position, wait_until, deadline, error, created_at, updated_at, ended_at FROM workflows.runs WHERE workflow_id = $1 AND trigger_key = $2
 `

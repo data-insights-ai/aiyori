@@ -18,6 +18,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/wake"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/engine"
@@ -51,6 +52,9 @@ type Chat interface {
 	AddMember(ctx context.Context, channelID, userID uuid.UUID) (chat.Member, error)
 	// DropMember takes an account out of a channel, checking no caller.
 	DropMember(ctx context.Context, channelID, userID uuid.UUID) error
+	// WakeAssistant opens an assistant's answer no message asked for,
+	// checking no caller (chat's wake).
+	WakeAssistant(ctx context.Context, r wake.Request) error
 }
 
 // Accounts rebuilds a workflow's owner as they are now and keeps the

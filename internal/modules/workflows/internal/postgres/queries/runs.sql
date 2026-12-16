@@ -265,3 +265,9 @@ FROM workflows.run_steps s
 WHERE s.effect_id = sqlc.arg(effect_id) AND s.state = 'running' AND r.id = s.run_id AND r.position = s.path
     AND r.state IN ('waiting', 'running') AND r.deadline > sqlc.arg(now)
 RETURNING r.id;
+
+-- name: RunAtStep :one
+-- The open run whose current step, still running, has the effect.
+SELECT r.* FROM workflows.runs r
+JOIN workflows.run_steps s ON s.run_id = r.id AND s.path = r.position
+WHERE s.effect_id = sqlc.arg(effect_id) AND s.state = 'running' AND r.state IN ('waiting', 'running');

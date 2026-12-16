@@ -107,7 +107,7 @@ func TestTheRunsAtOnceHoldThroughCancelAndRetry(t *testing.T) {
 	// the one place taken and queues.
 	w2 := atOnce(t)
 	wf2 := w2.create(fmt.Sprintf(`{"trigger":{"kind":"command","command":"x"},"steps":[{"id":"later","kind":"wait","minutes":60},
-	  {"id":"say","kind":"assistant","assistantId":"%s","instruction":"x"}]}`, w2.bot))
+	  {"id":"say","kind":"ask","people":["%s"],"question":"x","actions":["Yes"]}]}`, w2.other))
 	failed, err := w2.runs.Start(w2.as(w2.member), wf2.ID, "")
 	if err != nil {
 		t.Fatal(err)

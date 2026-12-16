@@ -12,6 +12,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/wake"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/runs"
@@ -119,6 +120,11 @@ type fakeChat struct {
 	// listing, when set, runs once right after the sender next read a
 	// message's answers, as an answer may come meanwhile.
 	listing func(messageID uuid.UUID)
+	// wakes are the assistants' answers the steps opened.
+	wakes []wake.Request
+	// reading, when set, runs once right after the next read of a message,
+	// as an answer may close meanwhile.
+	reading func(messageID uuid.UUID)
 }
 
 type post struct {
@@ -149,10 +155,16 @@ func (c *fakeChat) Channel(ctx context.Context, id uuid.UUID) (chat.ChannelView,
 
 func (c *fakeChat) Message(ctx context.Context, id uuid.UUID) (chat.MessageView, error) {
 	c.mu.Lock()
-	defer c.mu.Unlock()
 	m, ok := c.messages[id]
-	if _, member := c.members[m.ChannelID][c.caller(ctx)]; !ok || !member {
+	_, member := c.members[m.ChannelID][c.caller(ctx)]
+	hook := c.reading
+	c.reading = nil
+	c.mu.Unlock()
+	if !ok || !member {
 		return chat.MessageView{}, chat.ErrNotFound
+	}
+	if hook != nil {
+		hook(id)
 	}
 	return m, nil
 }

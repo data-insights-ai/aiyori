@@ -45,6 +45,8 @@ func (s *Service) act(ctx context.Context, a act) (outcome, error) {
 		return s.entry(ctx, a)
 	case "remind":
 		return s.remind(ctx, a)
+	case "assistant":
+		return s.assistant(ctx, a)
 	}
 	// The other kinds of the catalog run in a later part of this release.
 	return outcome{failed: workflows.ErrorUnavailable}, nil

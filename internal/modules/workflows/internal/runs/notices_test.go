@@ -17,7 +17,7 @@ import (
 // next day is news again.
 func TestTheOwnerHearsOfFailedRunsAndThePauseOncePerDay(t *testing.T) {
 	w := newWorld(t)
-	wf := w.create(fmt.Sprintf(assistantStep, w.bot))
+	wf := w.create(fmt.Sprintf(failingStep, w.other))
 	for range workflows.FailuresBeforePause {
 		w.runOnce(wf.ID)
 	}
