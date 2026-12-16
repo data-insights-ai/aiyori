@@ -10,7 +10,7 @@ versions, checks them against the catalog of kinds, and runs them.
 | `*.go` | the root: `Service` (`service.go`: `Kinds`, `List`, `Get`, `Validate`, `Create`, `Update`, `Delete`, `Versions`, and `Access` and `Pause` for the runs; `personal.go`: a person's data), the runs' types and limits (`runs.go`), ports in `ports.go` (`Store` with its `RunStore`, `Chat`, `Accounts`, `Audit`), types, errors and the realtime events `workflow.changed` and `workflow_run.changed` |
 | `internal/definition/` | the catalog of trigger and step kinds with their fields and results (`kinds.go`), the check of a definition (`definition.go`, `fields.go`) and the catalog as JSON Schema (`schema.go`) |
 | `internal/engine/` | a checked definition as a run reads it: paths of steps and which comes next (`program.go`), values between steps and conditions (`values.go`), a schedule's next time and a wait's end (`timing.go`); no state, no calls |
-| `internal/runs/` | `Service` on the root: starting runs (`runs.go`: `Start`, and `List`, `Get`, `Cancel`, `Retry`), the triggers (`triggers.go`: `MessagePosted`, `MemberAdded`, `Round` for waits and schedules), the job's step (`advance.go`: `Advance`) and the steps (`steps.go`, `remind.go`), the workflow's account (`accounts.go`: `Retire`), with its ports `Definitions`, `Chat`, `Accounts`, `Audit`, `Reminders` |
+| `internal/runs/` | `Service` on the root: starting runs (`runs.go`: `Start`, and `List`, `Get`, `Cancel`, `Retry`), the triggers (`triggers.go`: `MessagePosted`, `MemberAdded`, `Round` for waits and schedules), the job's step (`advance.go`: `Advance`) and the steps (`steps.go`, `entry.go`, `remind.go`), the workflow's account (`accounts.go`: `Retire`), with its ports `Definitions`, `Chat`, `Accounts`, `Audit`, `Reminders`, `Record` |
 | `internal/jobs/` | the River queue `workflows` in the api, its jobs `workflows.advance` and `workflows.retire_account` |
 | `internal/postgres/` | `Store` on the schema `workflows`; migrations, the login's rights (`rights.txt`), sqlc queries, generated `gen/` |
 | `internal/httpapi/` | the operations of `api/modules/workflows.yaml` (tag `workflow`) and the module's personal data (`Personal`: `workflows`, `workflowVersions`, `workflowRuns`, `StageActing`) |
@@ -27,8 +27,8 @@ versions, checks them against the catalog of kinds, and runs them.
 - The kinds of this release: the triggers `schedule`, `message`,
   `member`, `command`; the steps `assistant`, `post`, `ask`, `wait`,
   `condition`, `entry`, `remind`. The engine runs `post`, `wait`,
-  `condition` and `remind` so far; a step of another kind fails its run
-  as `stepUnavailable`. `poll` and `document` follow with ADR 0038's polls
+  `condition`, `entry` and `remind` so far; a step of another kind fails
+  its run as `stepUnavailable`. `poll` and `document` follow with ADR 0038's polls
   and documents.
 - A channel's owners and the workspace's admins manage its workflows
   and their runs; its members read them, a run's data only the managers.
@@ -113,10 +113,18 @@ versions, checks them against the catalog of kinds, and runs them.
   escaped.
 - `remind` sets a reminder for the person the step names (an id in the
   definition, or one the trigger produced) through the reminders module,
-  set by the workflow's account, which the person sees as its setter. The
+  set by the workflow's account, which the person sees as its setter and
+  whose own bound it counts toward (`reminders.MaxPerWorkflow`). The
   person must read the run's channel; anyone else fails the step. The
   step's effect id is the reminder's, so a job that runs again sets it
-  once.- A `message` trigger reads the message as the owner and fires only on
+  once.
+- `entry` posts its text as a `post` does and proposes it to the
+  channel's record (the memory module) as an entry linked to that
+  message, by the workflow's account for its owner; whoever may post
+  there confirms or rejects it. An action item or a question may name
+  its owner, as `remind` names a person. The entry's id derives from the
+  step's effect id, so a job that runs again proposes once.
+- A `message` trigger reads the message as the owner and fires only on
   an active person's message, a `member` trigger only for an active
   person, so a workflow's own posts, assistants and integrations start
   nothing. A direct or end-to-end encrypted conversation is never a

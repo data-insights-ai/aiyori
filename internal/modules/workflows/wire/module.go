@@ -20,6 +20,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/channels"
 	"github.com/data-insights-ai/aiyori/internal/chat/messages"
 	"github.com/data-insights-ai/aiyori/internal/module"
+	"github.com/data-insights-ai/aiyori/internal/modules/memory"
 	"github.com/data-insights-ai/aiyori/internal/modules/reminders"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/httpapi"
@@ -49,8 +50,8 @@ func On(newStore func(module.Core, *jobs.Queue) workflows.Store) module.Module {
 	return module.Module{
 		Name:   Name,
 		Schema: &module.Schema{Migrations: postgres.Migrations(), Rights: postgres.Rights()},
-		// The steps remind people through the reminders module.
-		Needs: []string{reminders.ModuleName},
+		// The steps propose entries to a channel's record and remind people.
+		Needs: []string{memory.ModuleName, reminders.ModuleName},
 		Configure: func(*module.Env) module.Build {
 			return func(core module.Core) (module.Provides, error) {
 				queue := &jobs.Queue{}
@@ -65,10 +66,14 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue) (module.P
 	if !ok || reminding == nil {
 		return module.Provides{}, errors.New("the reminders module offers no service (Module.Needs)")
 	}
+	record, ok := core.Needed[memory.ModuleName].(*memory.Service)
+	if !ok || record == nil {
+		return module.Provides{}, errors.New("the memory module offers no service (Module.Needs)")
+	}
 	s := workflows.NewService(workflows.Ports{Store: store, Chat: core.Chat, Accounts: core.Accounts(), Audit: core.Audit})
 	r := runs.NewService(runs.Ports{
 		Store: store, Definitions: s, Chat: chats{core.Chat, core.ChatParts.Messages, core.ChatParts.Channels},
-		Accounts: core.Accounts(), Audit: core.Audit, Reminders: reminding, Logger: core.Logger, Held: held(core),
+		Accounts: core.Accounts(), Audit: core.Audit, Reminders: reminding, Record: record, Logger: core.Logger, Held: held(core),
 	})
 	if core.Background != nil {
 		core.Background("workflows", module.Round(core.Logger, "workflows round", roundEvery, func(ctx context.Context) (int, error) {

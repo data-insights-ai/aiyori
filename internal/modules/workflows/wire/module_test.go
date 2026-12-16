@@ -9,6 +9,8 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/module/moduletest"
+	"github.com/data-insights-ai/aiyori/internal/modules/memory"
+	"github.com/data-insights-ai/aiyori/internal/modules/memory/memorytest"
 	"github.com/data-insights-ai/aiyori/internal/modules/reminders"
 	"github.com/data-insights-ai/aiyori/internal/modules/reminders/reminderstest"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/wire"
@@ -17,7 +19,10 @@ import (
 // core is a test core that offers the modules the workflows need.
 func core(t *testing.T) module.Core {
 	c := moduletest.Core(t)
-	c.Needed = map[string]any{reminders.ModuleName: reminders.NewService(reminderstest.NewStore(time.Now), nil, nil)}
+	c.Needed = map[string]any{
+		memory.ModuleName:    memory.NewService(memorytest.NewStore(), nil, nil, nil),
+		reminders.ModuleName: reminders.NewService(reminderstest.NewStore(time.Now), nil, nil),
+	}
 	return c
 }
 

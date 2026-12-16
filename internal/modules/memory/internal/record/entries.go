@@ -5,6 +5,7 @@ package record
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -54,7 +55,7 @@ func (s *Service) Propose(ctx context.Context, in memory.Proposal) ([]memory.Ent
 	entries := make([]memory.Entry, len(in.Entries))
 	for i, n := range in.Entries {
 		e := memory.Entry{
-			ID: uuid.NewV7(), ChannelID: in.ChannelID, Kind: n.Kind, State: memory.StateProposed, MessageID: n.MessageID,
+			ID: cmp.Or(n.ID, uuid.NewV7()), ChannelID: in.ChannelID, Kind: n.Kind, State: memory.StateProposed, MessageID: n.MessageID,
 			OwnerID: n.OwnerID, DueAt: n.DueAt, ProposedBy: by, RequestedBy: requested, CreatedAt: now, UpdatedAt: now,
 		}
 		if e.Text, e.MessageAt, err = s.checked(ctx, e, n.Text); err != nil {
@@ -63,24 +64,53 @@ func (s *Service) Propose(ctx context.Context, in memory.Proposal) ([]memory.Ent
 		entries[i] = e
 	}
 	err = s.InTx(ctx, func(ctx context.Context, tx memory.Store, events *memory.Emitter) error {
+		fresh, err := proposedBefore(ctx, tx, in, entries)
+		if err != nil {
+			return err
+		}
 		all, proposed, err := tx.CountEntries(ctx, in.ChannelID)
 		switch {
 		case err != nil:
 			return err
-		case proposed+len(entries) > memory.MaxProposed:
+		case proposed+len(fresh) > memory.MaxProposed:
 			return fmt.Errorf("%w: a channel holds at most %d proposals; confirm or reject some first", memory.ErrConflict, memory.MaxProposed)
-		case all+len(entries) > memory.MaxEntries:
+		case all+len(fresh) > memory.MaxEntries:
 			return fmt.Errorf("%w: a channel keeps at most %d entries", memory.ErrConflict, memory.MaxEntries)
 		}
-		for _, e := range entries {
-			if err := tx.InsertEntry(ctx, e); err != nil {
+		for _, i := range fresh {
+			if err := tx.InsertEntry(ctx, entries[i]); err != nil {
 				return err
 			}
-			events.Add(memory.EntryEvent(e))
+			events.Add(memory.EntryEvent(entries[i]))
 		}
 		return nil
 	})
 	return entries, err
+}
+
+// proposedBefore puts in entries' place those of a fixed id that exist
+// already, as proposed before, and returns the indexes of the others. An
+// entry of that id in another channel is a conflict.
+func proposedBefore(ctx context.Context, tx memory.Store, in memory.Proposal, entries []memory.Entry) ([]int, error) {
+	var fresh []int
+	for i, n := range in.Entries {
+		if n.ID == (uuid.UUID{}) {
+			fresh = append(fresh, i)
+			continue
+		}
+		old, err := tx.Entry(ctx, n.ID)
+		switch {
+		case errors.Is(err, memory.ErrNotFound):
+			fresh = append(fresh, i)
+		case err != nil:
+			return nil, err
+		case old.ChannelID != in.ChannelID:
+			return nil, fmt.Errorf("%w: entries[%d]: the id is taken", memory.ErrConflict, i)
+		default:
+			entries[i] = old
+		}
+	}
+	return fresh, nil
 }
 
 // proposer is who proposes and for whom: the caller, or the assistant

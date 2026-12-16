@@ -39,6 +39,8 @@ func (s *Service) act(ctx context.Context, a act) (outcome, error) {
 		return s.condition(a)
 	case "post":
 		return s.post(ctx, a)
+	case "entry":
+		return s.entry(ctx, a)
 	case "remind":
 		return s.remind(ctx, a)
 	}
@@ -71,42 +73,68 @@ func (s *Service) condition(a act) (outcome, error) {
 }
 
 // post posts the step's text in its place as the workflow's service
-// account, once the owner may post there: the owner's rights at this
-// moment decide, the account only carries the message (ADR 0037,
-// "Identity"). The account joins a place the first time it posts there,
-// added by the owner, as an incoming webhook's account does.
+// account (postStep).
 func (s *Service) post(ctx context.Context, a act) (outcome, error) {
-	place, msg, failed, err := s.message(a)
+	p, failed, err := s.postStep(ctx, a, "text", nil)
+	if err != nil || failed != nil {
+		return deref(failed), err
+	}
+	s.acted(ctx, a, p.place, map[string]string{"messageId": p.m.ID.String()})
+	return outcome{values: p.values}, nil
+}
+
+// posted is a step's message as the workflow's account posted it: its
+// place, the account's context, the message, and the values it gives.
+type posted struct {
+	place  uuid.UUID
+	as     context.Context
+	m      chat.MessageView
+	values map[string]string
+}
+
+// postStep posts the text of a step's field in its place as the
+// workflow's service account, once the owner may post there: the owner's
+// rights at this moment decide, the account only carries the message
+// (ADR 0037, "Identity"). The account joins a place the first time it
+// posts there, added by the owner, as an incoming webhook's account does.
+// with adds to the message what the step carries besides its text (an
+// ask's buttons). The message's id is the step's effect id, so a job that
+// runs twice posts once.
+func (s *Service) postStep(ctx context.Context, a act, field string, with func(*chat.NewMessage)) (posted, *outcome, error) {
+	place, msg, failed, err := s.message(a, field)
 	if failed != nil && failed.lost {
 		// The owner lost the place: the workflow's account leaves it.
 		s.leave(ctx, a.w.AccountID, place)
 	}
 	if err != nil || failed != nil {
-		return deref(failed), err
+		return posted{}, failed, err
 	}
 	as, failed, err := s.account(ctx, a, place)
 	if err != nil || failed != nil {
-		return deref(failed), err
+		return posted{}, failed, err
 	}
 	msg.ID = a.claim.EffectID
+	if with != nil {
+		with(&msg)
+	}
 	m, err := s.p.Chat.Post(as, place, msg)
 	if refused(err) {
-		return outcome{failed: workflows.ErrorStepFailed}, nil
+		return posted{}, &outcome{failed: workflows.ErrorStepFailed}, nil
 	}
 	if err != nil {
-		return outcome{}, err
+		return posted{}, nil, err
 	}
-	s.acted(ctx, a, place, map[string]string{"messageId": m.ID.String()})
 	values := map[string]string{"steps." + a.step.ID + ".message": m.ID.String()}
 	if msg.ThreadRootID == (uuid.UUID{}) && threadMode(a.step) == "run" {
 		values[runThread(place)] = m.ID.String()
 	}
-	return outcome{values: values}, nil
+	return posted{place: place, as: as, m: m, values: values}, nil, nil
 }
 
-// message is the post a step makes and its place, once chat said the
-// owner may post it there; failed when the owner may not.
-func (s *Service) message(a act) (uuid.UUID, chat.NewMessage, *outcome, error) {
+// message is the post a step makes of its field's text and its place,
+// once chat said the owner may post it there; failed when the owner may
+// not.
+func (s *Service) message(a act, field string) (uuid.UUID, chat.NewMessage, *outcome, error) {
 	lost := &outcome{failed: workflows.ErrorPlaceLost, lost: true}
 	place, err := s.place(a)
 	if err != nil {
@@ -119,7 +147,7 @@ func (s *Service) message(a act) (uuid.UUID, chat.NewMessage, *outcome, error) {
 	if err != nil {
 		return place, chat.NewMessage{}, nil, err
 	}
-	text, err := s.fill(a, "text")
+	text, err := s.fill(a, field)
 	if err != nil {
 		return place, chat.NewMessage{}, nil, err
 	}

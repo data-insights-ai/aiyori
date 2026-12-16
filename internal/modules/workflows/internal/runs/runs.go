@@ -76,6 +76,7 @@ type Ports struct {
 	Chat        Chat
 	Accounts    Accounts
 	Reminders   Reminders
+	Record      Record
 	Audit       Audit
 	Logger      *slog.Logger
 	Now         func() time.Time
