@@ -137,3 +137,25 @@ func TestAnAssistantsRemindersAreBounded(t *testing.T) {
 		t.Fatalf("past the bound: %v, want ErrConflict", err)
 	}
 }
+
+// A module that fixed a reminder's id sets it once, however often it
+// asks: a retried job finds the reminder it set.
+func TestAReminderOfAFixedIDIsSetOnce(t *testing.T) {
+	h := reminderstest.NewHarness(t)
+	ada, _ := h.Person()
+	bob, bobID := h.Person()
+	in := reminders.NewReminder{ID: uuid.NewV7(), Text: "send the agenda", RemindAt: h.Now.Add(time.Hour)}
+	first, err := h.Service.RemindOf(ada, bobID, in)
+	if err != nil || first.ID != in.ID {
+		t.Fatalf("first = %+v, %v; want the fixed id", first, err)
+	}
+	in.Text = "again"
+	again, err := h.Service.RemindOf(ada, bobID, in)
+	if err != nil || again.ID != in.ID || again.Text != "send the agenda" {
+		t.Errorf("again = %+v, %v; want the first reminder", again, err)
+	}
+	page, err := h.Service.Reminders(bob, reminders.ReminderQuery{Limit: 10})
+	if err != nil || len(page.Items) != 1 {
+		t.Errorf("Bob's reminders %+v, %v; want one", page.Items, err)
+	}
+}

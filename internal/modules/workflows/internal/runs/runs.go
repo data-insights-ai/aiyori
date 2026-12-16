@@ -40,6 +40,9 @@ type Chat interface {
 	Message(ctx context.Context, id uuid.UUID) (chat.MessageView, error)
 	Bodies(ctx context.Context, channelID uuid.UUID, messageIDs []uuid.UUID) (map[uuid.UUID]string, error)
 	CanPost(ctx context.Context, channelID uuid.UUID, in chat.NewMessage) error
+	// Readable is nil when the person may read the channel, checking no
+	// caller.
+	Readable(ctx context.Context, userID, channelID uuid.UUID) error
 	Post(ctx context.Context, channelID uuid.UUID, in chat.NewMessage) (chat.MessageView, error)
 	AddMember(ctx context.Context, channelID, userID uuid.UUID) (chat.Member, error)
 	// DropMember takes an account out of a channel, checking no caller.
@@ -72,6 +75,7 @@ type Ports struct {
 	Definitions Definitions
 	Chat        Chat
 	Accounts    Accounts
+	Reminders   Reminders
 	Audit       Audit
 	Logger      *slog.Logger
 	Now         func() time.Time

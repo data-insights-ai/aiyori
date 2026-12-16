@@ -27,6 +27,7 @@ type world struct {
 	defs                      *workflows.Service
 	runs                      *runs.Service
 	chat                      *fakeChat
+	reminders                 *fakeReminders
 	accounts                  *fakeAccounts
 	audit                     *auditLog
 	now                       time.Time
@@ -37,7 +38,7 @@ type world struct {
 func newWorld(t *testing.T) *world {
 	t.Helper()
 	w := &world{
-		t: t, store: &workflowstest.Store{}, audit: &auditLog{}, now: time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC),
+		t: t, store: &workflowstest.Store{}, audit: &auditLog{}, reminders: &fakeReminders{}, now: time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC),
 		owner: uuid.NewV7(), member: uuid.NewV7(), other: uuid.NewV7(), bot: uuid.NewV7(), channel: uuid.NewV7(), second: uuid.NewV7(),
 	}
 	w.chat = &fakeChat{members: map[uuid.UUID]map[uuid.UUID]chat.Role{
@@ -50,7 +51,7 @@ func newWorld(t *testing.T) *world {
 	now := func() time.Time { return w.now }
 	w.defs = workflows.NewService(workflows.Ports{Store: w.store, Chat: w.chat, Accounts: w.accounts, Audit: w.audit, Now: now})
 	w.runs = runs.NewService(runs.Ports{
-		Store: w.store, Definitions: w.defs, Chat: w.chat, Accounts: w.accounts, Audit: w.audit, Now: now,
+		Store: w.store, Definitions: w.defs, Chat: w.chat, Accounts: w.accounts, Audit: w.audit, Reminders: w.reminders, Now: now,
 		Limits: workflows.RunLimits{PerHour: 120, AtOnce: 10},
 	})
 	return w

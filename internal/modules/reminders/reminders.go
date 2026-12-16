@@ -45,7 +45,11 @@ type Reminder struct {
 func (r Reminder) Due() bool { return !r.DueAt.IsZero() }
 
 // NewReminder is what a reminder is set with: a message, a text or both.
+// ID, when set, makes setting it idempotent: a module that may set the
+// same reminder twice (a retried job) fixes its id first, and the person's
+// reminder of that id is returned instead of a second one. Zero: a new id.
 type NewReminder struct {
+	ID        uuid.UUID
 	MessageID uuid.UUID
 	Text      string
 	RemindAt  time.Time
@@ -154,6 +158,12 @@ type setter struct {
 // remind stores a reminder for userID, whose message chat checks as the
 // caller in ctx, within the person's bound and an assistant setter's.
 func (s *Service) remind(ctx context.Context, userID uuid.UUID, by setter, in NewReminder) (Reminder, error) {
+	if in.ID != (uuid.UUID{}) {
+		r, err := s.store.Reminder(ctx, userID, in.ID)
+		if !errors.Is(err, ErrNotFound) {
+			return r, err
+		}
+	}
 	text, err := reminderText(in.Text)
 	if err != nil {
 		return Reminder{}, err
@@ -164,7 +174,7 @@ func (s *Service) remind(ctx context.Context, userID uuid.UUID, by setter, in Ne
 	if err := s.when("remindAt", in.RemindAt); err != nil {
 		return Reminder{}, err
 	}
-	r := Reminder{ID: uuid.NewV7(), UserID: userID, Text: text, RemindAt: in.RemindAt, CreatedAt: s.now(), SetBy: by.id, ForItem: by.item}
+	r := Reminder{ID: cmp.Or(in.ID, uuid.NewV7()), UserID: userID, Text: text, RemindAt: in.RemindAt, CreatedAt: s.now(), SetBy: by.id, ForItem: by.item}
 	if in.MessageID != (uuid.UUID{}) {
 		m, err := s.chat.Message(ctx, in.MessageID)
 		if err != nil {
