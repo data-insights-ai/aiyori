@@ -80,6 +80,33 @@ func TestTheChatPortDerivesAnExternalAgent(t *testing.T) {
 	}
 }
 
+// In a public channel, which the mention list once offered every
+// account of, no agent that is no member is asked while the workspace's
+// switch is off, external or hosted: each call is logged refused, with
+// nothing granted.
+func TestThePortAsksNoAgentThatIsNoMemberOfAPublicChannelWhileTheWorkspaceIsOff(t *testing.T) {
+	w, in := external(t, invocations.Nobody, true, chat.KindPublic)
+	port, store := opted(t, w, in, true)
+	store.SetMentionWithoutMembership(false)
+	hosted := asking(in.Channel)
+	for name, call := range map[string]chat.Invoke{"an external agent": in, "a hosted assistant": hosted} {
+		got, err := port.Invoke(t.Context(), call)
+		if err != nil || !got.NotAsked {
+			t.Errorf("%s: %+v, %v", name, got, err)
+		}
+	}
+	for _, logged := range store.Invocations() {
+		if logged.Outcome != invocations.OutcomeRefused || logged.Grant.Reach != invocations.ReachIDs {
+			t.Errorf("logged %+v", logged)
+		}
+	}
+	store.SetMentionWithoutMembership(true)
+	got, err := port.Invoke(t.Context(), in)
+	if err != nil || !got.Admitted() {
+		t.Errorf("the switch on: %+v, %v", got, err)
+	}
+}
+
 // A person's external agent answers only where its owner is a member.
 func TestThePortAsksAPersonsExternalAgentOnlyWhereItsOwnerIs(t *testing.T) {
 	owner := uuid.NewV7()

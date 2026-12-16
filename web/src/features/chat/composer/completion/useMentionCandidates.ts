@@ -33,8 +33,8 @@ const shown = 8;
  * then the groups whose handle or name matches (ADR 0014: they
  * reach their members who may read the channel), then `@channel` and `@here` when the reader may
  * notify the whole channel (`mayNotifyAll`), then, in a public channel,
- * anyone the directory finds but a guest, who reads no public channel it
- * is not in. A guest among the members is marked so. A private channel's
+ * any person the directory finds but a guest, who reads no public channel
+ * it is not in; an agent that is no member only through mentionAgents. A guest among the members is marked so. A private channel's
  * outsiders are left out: they could not read the message, and the server
  * would drop their mention.
  */
@@ -98,20 +98,14 @@ export function useMentionCandidates(channelId: string, query: string | undefine
           ),
           person: p,
         }));
-  const byAgent = new Set(agents.map((c) => c.id));
-  return [
-    ...inChannel,
-    ...askable,
-    ...agents,
-    ...byGroup,
-    ...all,
-    ...outside.filter((c) => !byAgent.has(c.id)),
-  ].slice(0, shown);
+  return [...inChannel, ...askable, ...agents, ...byGroup, ...all, ...outside].slice(0, shown);
 }
 
 /** Of what the directory found beyond the members: in a direct
  * conversation the assistants one may ask there (`addable`; none for a
- * guest, ADR 0019), in a public channel anyone but a guest. */
+ * guest, ADR 0019), in a public channel any person but a guest. An agent
+ * that is no member is offered only as mentionAgents admits it: with the
+ * workspace's switch off no mention of one starts (ADR 0040). */
 function outsiders(
   o: {
     people: readonly Person[];
@@ -128,6 +122,8 @@ function outsiders(
     askable: (o.kind === 'direct' && !o.asGuest ? others : [])
       .filter((p) => p.kind === 'assistant' && p.addable)
       .map(as(t('chat.mention.assistant'))),
-    outside: (o.kind === 'public' ? others : []).map(as(t('chat.mention.notMember'))),
+    outside: (o.kind === 'public' ? others : [])
+      .filter((p) => p.kind === 'person')
+      .map(as(t('chat.mention.notMember'))),
   };
 }
