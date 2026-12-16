@@ -1560,22 +1560,44 @@ marked as not checked; they are checked again once it is back on
 `WorkflowRunsStuck` (`page`): a running workflow run has not moved for
 over an hour (`aiyori_workflow_run_idle_seconds`), though the api's round
 enqueues a run idle for 15 minutes again, so workflows stand still.
-Check `JobsWaiting` and `JobsDiscarded` for the queue `workflows`, then
-`$COMPOSE logs --since 1h api | grep -i workflow`: an error of the
-round or of the step the run is at.
+
+1. Check `ApiDown`, `JobsWaiting` and `JobsDiscarded` for the queue
+   `workflows`: the api runs the workflows' jobs, and a queue that does
+   not move holds every run.
+2. Find the runs and their jobs:
+
+   ```sh
+   $COMPOSE exec postgres psql -U postgres -d aiyori -c "SELECT r.id, r.position, r.updated_at, j.state, j.attempt, j.errors[array_upper(j.errors, 1)]->>'error' AS last_error FROM workflows.runs r LEFT JOIN jobs.river_job j ON j.kind = 'workflows.advance' AND j.args->>'runId' = r.id::text WHERE r.state = 'running' AND r.updated_at < now() - interval '1 hour' ORDER BY r.updated_at LIMIT 20"
+   ```
+
+3. `$COMPOSE logs --since 2h api | grep <run id>` shows what the step
+   did last. A job River discarded (`discarded`) or none at all is
+   enqueued again by the next round once the cause is gone; a job that
+   keeps failing names its error in `last_error`.
+4. A run that cannot go on is ended by a manager of its workflow
+   (`cancelWorkflowRun`); its workflow's later runs are not held by it
+   beyond the runs at once.
 
 `WorkflowRunsFailing` (`ticket`): more than half of the workflow runs of
-the last hour failed, at least 10
-(`aiyori_workflow_runs_ended_total`, state `failed` against
-`succeeded`). The runs' error codes (`listWorkflowRuns`) and the api's
-log name the cause: a step kind a dependency serves (an assistant, a
-connector) that does not answer is the operator's; `ownerLost` or
-`placeLost` is the workflows' owners', who hear of it.
+the last hour failed, at least 10 (`aiyori_workflow_runs_ended_total`,
+state `failed` against `succeeded`). Group them by error code:
+
+```sh
+$COMPOSE exec postgres psql -U postgres -d aiyori -c "SELECT error, count(*) FROM workflows.runs WHERE state = 'failed' AND ended_at > now() - interval '1 hour' GROUP BY error ORDER BY 2 DESC"
+```
+
+`stepFailed` and `stepUnavailable` point to what a step calls (an
+assistant, a connector): `$COMPOSE logs --since 1h api | grep -i
+workflow` names the error. `timedOut` is a run still open after 30 days.
+`ownerLost`, `placeLost` and `accountLost` are the owners' to fix, who
+hear of it; many at once point to a change in accounts or channels.
 
 `WorkflowsPausing` (`ticket`): the engine paused 5 or more workflows in
 an hour (`aiyori_workflow_pauses_total`, by reason). Their owners are
 told. Many at once point to a change around them: accounts disabled,
 people leaving channels, or a failing dependency (reason `failures`).
+`aiyori_workflow_measure_failures_total` counts rounds that could not
+count the runs not ended; the gauges then keep their last values.
 
 #### Disk almost full
 
