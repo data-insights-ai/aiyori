@@ -56,13 +56,16 @@ type Store interface {
 	// PersonalData reads everything of one person. ErasePerson, in a
 	// transaction under LockHolds, deletes their notes and makes the
 	// entries name them no more, but those of a message held keeps or did
-	// not check, and returns how many entries still name them;
-	// NamingMessages are the messages of the entries that name them.
+	// not check, and returns how many entries still name them.
+	// ForgetErased does the same for the names of erased accounts, notes
+	// aside; NamingMessages are the messages of the entries that name any
+	// of people.
 	PersonalData(ctx context.Context, userID uuid.UUID) (PersonalData, error)
 	ErasePerson(ctx context.Context, userID uuid.UUID, held HeldCheck) (int, error)
-	NamingMessages(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error)
+	ForgetErased(ctx context.Context, people []uuid.UUID, held HeldCheck) error
+	NamingMessages(ctx context.Context, people []uuid.UUID) ([]uuid.UUID, error)
 	// NamedPeople lists up to limit of the accounts entries still name, by
-	// id after the cursor.
+	// id after the cursor, for a demo instance's sweep.
 	NamedPeople(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error)
 	// ForgetMessage deletes the proposals linked to a deleted message and
 	// unlinks the confirmed entries, as of at.

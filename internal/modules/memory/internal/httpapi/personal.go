@@ -51,7 +51,7 @@ func Personal(s *memory.Service, log *slog.Logger, people memory.Identity) modul
 				out["entries"] += n
 				errs = append(errs, err)
 			}
-			_, err := s.ForgetErased(ctx, people)
+			err := s.ForgetErased(ctx, people)
 			errs = append(errs, err)
 			return out, errors.Join(errs...)
 		},

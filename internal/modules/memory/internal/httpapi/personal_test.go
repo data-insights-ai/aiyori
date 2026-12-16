@@ -129,16 +129,14 @@ func TestThePersonalPartNamesTheEntriesAHoldKeeps(t *testing.T) {
 	}
 }
 
-// erased is identity knowing the accounts as erased: rows without an
-// address.
+// erased is identity listing the accounts as erased; as identity's
+// records do, it finds none of them by id.
 type erased []uuid.UUID
 
-func (e erased) AccountsOf(_ context.Context, ids []uuid.UUID) ([]identity.User, error) {
-	var out []identity.User
-	for _, id := range ids {
-		if slices.Contains(e, id) {
-			out = append(out, identity.User{ID: id, Kind: identity.KindPerson})
-		}
-	}
-	return out, nil
+func (e erased) ErasedAfter(_ context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {
+	ids := slices.DeleteFunc(slices.Clone(e), func(id uuid.UUID) bool { return id.Compare(after) <= 0 })
+	slices.SortFunc(ids, uuid.UUID.Compare)
+	return ids[:min(limit, len(ids))], nil
 }
+
+func (erased) AccountsOf(context.Context, []uuid.UUID) ([]identity.User, error) { return nil, nil }

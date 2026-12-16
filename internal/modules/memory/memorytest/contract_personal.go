@@ -58,7 +58,7 @@ func insertNotes(t *testing.T, s memory.Store, notes ...memory.Note) {
 func eraseUnheld(t *testing.T, s memory.Store, person uuid.UUID, naming ...memory.Entry) {
 	t.Helper()
 	ctx := t.Context()
-	messages, err := s.NamingMessages(ctx, person)
+	messages, err := s.NamingMessages(ctx, []uuid.UUID{person})
 	want := make([]uuid.UUID, len(naming))
 	for i, e := range naming {
 		want[i] = e.MessageID

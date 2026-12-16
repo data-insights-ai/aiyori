@@ -5,7 +5,6 @@ package memory
 import (
 	"context"
 	"errors"
-	"slices"
 	"time"
 	"uuid"
 
@@ -36,7 +35,7 @@ func (s *Service) AllOf(ctx context.Context, userID uuid.UUID) (PersonalData, er
 func (s *Service) ErasePerson(ctx context.Context, userID uuid.UUID) (int, error) {
 	kept := 0
 	err := s.InTx(ctx, func(ctx context.Context, tx Store, _ *Emitter) error {
-		held, err := s.heldIn(ctx, tx, func(ctx context.Context) ([]uuid.UUID, error) { return tx.NamingMessages(ctx, userID) })
+		held, err := s.heldIn(ctx, tx, func(ctx context.Context) ([]uuid.UUID, error) { return tx.NamingMessages(ctx, []uuid.UUID{userID}) })
 		if err != nil {
 			return err
 		}
@@ -148,51 +147,73 @@ func (s *Service) expireOnce(ctx context.Context, e Expiry) ([]Entry, error) {
 	return expired, err
 }
 
-// Identity tells which accounts are erased; identity's records service is
-// one.
+// Identity tells which accounts are erased: a page of them by id, and
+// which of some ids it knows; identity's records service is one.
 type Identity interface {
+	ErasedAfter(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error)
 	AccountsOf(ctx context.Context, ids []uuid.UUID) ([]identity.User, error)
 }
 
 // errNoIdentity is a sweep that cannot tell which accounts are erased.
 var errNoIdentity = errors.New("memory: no answer on erased accounts (identity's records)")
 
-// namedPage is how many named accounts ForgetErased reads at once.
-const namedPage = 1000
+// sweepPage is how many ids ForgetErased reads and clears at once.
+const sweepPage = 1000
 
 // ForgetErased finishes the erasures a legal hold held back: once no hold
-// keeps their entries, the names of erased accounts go (ErasePerson again).
-// An account is erased when identity no longer knows it or keeps a
-// person's row without an address, the rule the holds module erases
-// released custodians by (holds.Service.gone). It returns how many erased
-// accounts it erased again. It checks no caller; compliance does.
-func (s *Service) ForgetErased(ctx context.Context, people Identity) (int, error) {
-	n := 0
+// keeps their entries, the names of erased accounts go. It reads
+// identity's erased accounts a page at a time and clears their names by
+// id, so a sweep costs what the erasures cost, not what the record does.
+// It checks no caller; compliance does.
+func (s *Service) ForgetErased(ctx context.Context, people Identity) error {
+	if people == nil {
+		return errNoIdentity
+	}
+	err := s.forgetPages(ctx, people.ErasedAfter, func(_ context.Context, ids []uuid.UUID) ([]uuid.UUID, error) { return ids, nil })
+	if err != nil || !s.demo {
+		return err
+	}
+	// Identity deletes an account's row for good only for an erased demo
+	// visitor (identity.forget_demo_visitor); every other erased account
+	// stays in its list. So only a demo instance, whose record is small,
+	// also reads the names on the entries for the ids identity no longer
+	// knows.
+	return s.forgetPages(ctx, s.p.Store.NamedPeople, func(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
+		known, err := people.AccountsOf(ctx, ids)
+		return identity.ErasedAmong(ids, known), err
+	})
+}
+
+// forgetPages reads ids a page at a time from list and clears the names
+// of those erased says are erased accounts, under chat.HoldsLock with the
+// holds read in the transaction (heldIn).
+func (s *Service) forgetPages(
+	ctx context.Context, list func(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error),
+	erased func(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error),
+) error {
 	for after := (uuid.UUID{}); ; {
-		page, err := s.p.Store.NamedPeople(ctx, after, namedPage)
+		page, err := list(ctx, after, s.sweepPage)
 		if err != nil || len(page) == 0 {
-			return n, err
+			return err
 		}
-		if people == nil {
-			return n, errNoIdentity
-		}
-		known, err := people.AccountsOf(ctx, page)
+		gone, err := erased(ctx, page)
 		if err != nil {
-			return n, err
+			return err
 		}
-		for _, id := range page {
-			if slices.ContainsFunc(known, func(u identity.User) bool {
-				return u.ID == id && (u.Kind != identity.KindPerson || u.Email != "")
-			}) {
-				continue
+		if len(gone) > 0 {
+			err = s.InTx(ctx, func(ctx context.Context, tx Store, _ *Emitter) error {
+				held, err := s.heldIn(ctx, tx, func(ctx context.Context) ([]uuid.UUID, error) { return tx.NamingMessages(ctx, gone) })
+				if err != nil {
+					return err
+				}
+				return tx.ForgetErased(ctx, gone, held)
+			})
+			if err != nil {
+				return err
 			}
-			if _, err := s.ErasePerson(ctx, id); err != nil {
-				return n, err
-			}
-			n++
 		}
-		if len(page) < namedPage {
-			return n, nil
+		if len(page) < s.sweepPage {
+			return nil
 		}
 		after = page[len(page)-1]
 	}

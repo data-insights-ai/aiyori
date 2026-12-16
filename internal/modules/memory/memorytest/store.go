@@ -284,29 +284,46 @@ func (s *Store) ErasePerson(_ context.Context, userID uuid.UUID, held memory.Hel
 			delete(s.data().notes, id)
 		}
 	}
-	for id, e := range s.data().entries {
-		free := e.MessageID == (uuid.UUID{}) || slices.Contains(held.Checked, e.MessageID) && !slices.Contains(held.Keep, e.MessageID)
-		if e.OwnerID == userID {
-			e.ReminderID = uuid.UUID{}
-		}
-		for _, field := range []*uuid.UUID{&e.OwnerID, &e.ProposedBy, &e.RequestedBy, &e.ConfirmedBy} {
-			if free && *field == userID {
-				*field = uuid.UUID{}
-			}
-		}
-		s.data().entries[id] = e
-	}
+	s.forgetNames([]uuid.UUID{userID}, held)
 	return len(s.sorted(func(e memory.Entry) bool {
 		return slices.Contains([]uuid.UUID{e.OwnerID, e.ProposedBy, e.RequestedBy, e.ConfirmedBy}, userID)
 	})), nil
 }
 
+// ForgetErased implements memory.Store: in a transaction only.
+func (s *Store) ForgetErased(_ context.Context, people []uuid.UUID, held memory.HeldCheck) error {
+	if !s.m.InTx() {
+		return moduletest.ErrOutsideTx
+	}
+	defer s.lock()()
+	s.forgetNames(people, held)
+	return nil
+}
+
+// forgetNames makes the entries name people no more, but those of a
+// message held keeps or did not check; the caller holds the lock.
+func (s *Store) forgetNames(people []uuid.UUID, held memory.HeldCheck) {
+	for id, e := range s.data().entries {
+		free := e.MessageID == (uuid.UUID{}) || slices.Contains(held.Checked, e.MessageID) && !slices.Contains(held.Keep, e.MessageID)
+		if slices.Contains(people, e.OwnerID) {
+			e.ReminderID = uuid.UUID{}
+		}
+		for _, field := range []*uuid.UUID{&e.OwnerID, &e.ProposedBy, &e.RequestedBy, &e.ConfirmedBy} {
+			if free && slices.Contains(people, *field) {
+				*field = uuid.UUID{}
+			}
+		}
+		s.data().entries[id] = e
+	}
+}
+
 // NamingMessages implements memory.Store.
-func (s *Store) NamingMessages(_ context.Context, userID uuid.UUID) ([]uuid.UUID, error) {
+func (s *Store) NamingMessages(_ context.Context, people []uuid.UUID) ([]uuid.UUID, error) {
 	defer s.lock()()
 	var out []uuid.UUID
 	for _, e := range s.sorted(func(e memory.Entry) bool {
-		return e.MessageID != (uuid.UUID{}) && slices.Contains([]uuid.UUID{e.OwnerID, e.ProposedBy, e.RequestedBy, e.ConfirmedBy}, userID)
+		names := []uuid.UUID{e.OwnerID, e.ProposedBy, e.RequestedBy, e.ConfirmedBy}
+		return e.MessageID != (uuid.UUID{}) && slices.ContainsFunc(names, func(id uuid.UUID) bool { return slices.Contains(people, id) })
 	}) {
 		if !slices.Contains(out, e.MessageID) {
 			out = append(out, e.MessageID)
