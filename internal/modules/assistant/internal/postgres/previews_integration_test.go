@@ -116,7 +116,7 @@ func TestAWakeIsGrantedOnlyWhatTheRunThatSetItHad(t *testing.T) {
 		}
 	}
 	// Retention keeps the grant while a task it set waits.
-	if _, err := api.ForgetRequestersBefore(t.Context(), at.Add(time.Hour), 100); err != nil {
+	if _, err := api.ForgetRequestersBefore(t.Context(), at.Add(time.Hour), noHolds, 100); err != nil {
 		t.Fatal(err)
 	}
 	if g, ok := wake(own); !ok || g.RequestedBy != ada {

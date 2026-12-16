@@ -54,19 +54,55 @@ WHERE owner_id = sqlc.arg(user_id)::uuid OR proposed_by = sqlc.arg(user_id)::uui
    OR requested_by = sqlc.arg(user_id)::uuid OR confirmed_by = sqlc.arg(user_id)::uuid
 ORDER BY id;
 
+-- name: NamingMessages :many
+-- The messages of the entries that name any of the people, for chat to
+-- say which a legal hold keeps before their names go. One branch per
+-- name column, so each reads its own index.
+SELECT message_id::uuid AS message_id FROM memory.entries WHERE owner_id = ANY(sqlc.arg(user_ids)::uuid[]) AND message_id IS NOT NULL
+UNION SELECT message_id FROM memory.entries WHERE proposed_by = ANY(sqlc.arg(user_ids)::uuid[]) AND message_id IS NOT NULL
+UNION SELECT message_id FROM memory.entries WHERE requested_by = ANY(sqlc.arg(user_ids)::uuid[]) AND message_id IS NOT NULL
+UNION SELECT message_id FROM memory.entries WHERE confirmed_by = ANY(sqlc.arg(user_ids)::uuid[]) AND message_id IS NOT NULL;
+
+-- The Forget queries make the entries name deleted accounts no more,
+-- but those of a message a legal hold keeps (keep) or chat was not asked
+-- about (checked), as ExpireEntries: they keep the name (ADR 0023).
+
 -- name: ForgetOwner :exec
 -- A deleted owner's action items keep their text without an owner; their
--- reminders went with the person's.
-UPDATE memory.entries SET owner_id = NULL, reminder_id = NULL WHERE owner_id = sqlc.arg(user_id)::uuid;
+-- reminders went with the person's, so a held item loses its reminder too.
+-- Only a row that changes is written: the hourly sweep meets the held
+-- items again and again.
+UPDATE memory.entries SET reminder_id = NULL,
+    owner_id = CASE WHEN message_id IS NULL OR (message_id = ANY(sqlc.arg(checked)::uuid[]) AND message_id <> ALL(coalesce(sqlc.arg(keep)::uuid[], '{}')))
+        THEN NULL ELSE owner_id END
+WHERE owner_id = ANY(sqlc.arg(user_ids)::uuid[])
+    AND (reminder_id IS NOT NULL OR message_id IS NULL
+        OR (message_id = ANY(sqlc.arg(checked)::uuid[]) AND message_id <> ALL(coalesce(sqlc.arg(keep)::uuid[], '{}'))));
 
 -- name: ForgetProposer :exec
-UPDATE memory.entries SET proposed_by = NULL WHERE proposed_by = sqlc.arg(user_id)::uuid;
+UPDATE memory.entries SET proposed_by = NULL WHERE proposed_by = ANY(sqlc.arg(user_ids)::uuid[])
+    AND (message_id IS NULL OR (message_id = ANY(sqlc.arg(checked)::uuid[]) AND message_id <> ALL(coalesce(sqlc.arg(keep)::uuid[], '{}'))));
 
 -- name: ForgetRequester :exec
-UPDATE memory.entries SET requested_by = NULL WHERE requested_by = sqlc.arg(user_id)::uuid;
+UPDATE memory.entries SET requested_by = NULL WHERE requested_by = ANY(sqlc.arg(user_ids)::uuid[])
+    AND (message_id IS NULL OR (message_id = ANY(sqlc.arg(checked)::uuid[]) AND message_id <> ALL(coalesce(sqlc.arg(keep)::uuid[], '{}'))));
 
 -- name: ForgetConfirmer :exec
-UPDATE memory.entries SET confirmed_by = NULL WHERE confirmed_by = sqlc.arg(user_id)::uuid;
+UPDATE memory.entries SET confirmed_by = NULL WHERE confirmed_by = ANY(sqlc.arg(user_ids)::uuid[])
+    AND (message_id IS NULL OR (message_id = ANY(sqlc.arg(checked)::uuid[]) AND message_id <> ALL(coalesce(sqlc.arg(keep)::uuid[], '{}'))));
+
+-- name: NamedPeople :many
+-- The accounts the entries still name, by id after a cursor, for a demo
+-- instance's sweep, which looks for the visitors identity deleted.
+SELECT DISTINCT person::uuid AS person FROM memory.entries,
+    unnest(ARRAY[owner_id, proposed_by, requested_by, confirmed_by]) AS person
+WHERE person > sqlc.arg(after)::uuid
+ORDER BY person LIMIT sqlc.arg(row_limit)::int;
+
+-- name: CountEntriesNaming :one
+-- The entries that still name a person after their erasure: those a
+-- legal hold keeps, which the erasure names.
+SELECT count(*) FROM memory.entries WHERE sqlc.arg(user_id)::uuid IN (owner_id, proposed_by, requested_by, confirmed_by);
 
 -- name: LockHolds :exec
 -- Shared, around a removal that keeps what legal holds cover (chat.HoldsLock).

@@ -3781,6 +3781,27 @@ func (e PushTestDeviceStatus) Valid() bool {
 	}
 }
 
+// Defines values for ReactionNotices.
+const (
+	ReactionNoticesActivity ReactionNotices = "activity"
+	ReactionNoticesOff      ReactionNotices = "off"
+	ReactionNoticesPush     ReactionNotices = "push"
+)
+
+// Valid indicates whether the value is a known member of the ReactionNotices enum.
+func (e ReactionNotices) Valid() bool {
+	switch e {
+	case ReactionNoticesActivity:
+		return true
+	case ReactionNoticesOff:
+		return true
+	case ReactionNoticesPush:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Role.
 const (
 	RoleAdmin      Role = "admin"
@@ -8302,23 +8323,27 @@ type ExportedNotification struct {
 	MessageId *openapi_types.UUID `json:"messageId,omitempty"`
 	ReadAt    *time.Time          `json:"readAt,omitempty"`
 
-	// Source What a notification is about: mention and keyword of a message; any other is named by the part of Aiyori that asks for it, so the list grows with them. A direct message or a thread reply is no notification: the inbox lists its conversation or thread (directMessages, threads). Today: reminder, a reminder that is due (subject reminder); assistant, an assistant's answer that waits for the person or failed (answer); observerPaused tells the workspace's admins that billing refused the calls of a channel's observer, which pauses observing there (ADR 0005); actionItem tells a person that a confirmed action item of a channel is theirs, and is read once it is done, handed over or removed (subject actionItem); groupJoined and groupLeft tell a person that a group linked to the channel added them or took them out, and groupUnlinked tells a channel's owner that the link they made as the group's manager went with that right (ADR 0014; subject group); skillProposal tells whoever may write a skill (its person, a channel's owners, an assistant's owner, else the admins) that an assistant (actorId) proposed a change to it or a new skill, which they accept or reject (listSkillProposals), of no conversation; it is read once the proposal is decided or its skill deleted (subject skillProposal); attachmentBlocked tells an uploader that the malware scanner blocked their file (subject attachment); storedFilesBlocked tells the admins how many files stored before they were scanned the malware scanner blocked (link /admin/scanning); webhookPaused tells the other owners of a channel that a webhook paused because its creator's account was disabled or left the channel, until one of them resumes it (resumeWebhook), which reads it for everyone it told, owner still or not (subject webhook); workflowPaused tells a workflow's owner that the engine paused it (its runs failed 5 times in a row, or its owner lost access, a place or its account), and workflowRunFailed that a run of it failed, each once per cause and day (subject workflow); when the cause is that the owner can no longer reach the workflow's channel (ownerLost), it is of no conversation and names neither the channel nor the workflow.
+	// Source What a notification is about: mention and keyword of a message; reaction, the one entry about the reactions to the caller's own message (reactions; actorId: the latest reactor who still counts), which a newer reaction replaces by an unread one under a new id, so it comes first, which reading the conversation does not read, and which goes once no reaction is left, the caller leaves the conversation or mutes it, or turns reactions off; any other is named by the part of Aiyori that asks for it, so the list grows with them. A direct message or a thread reply is no notification: the inbox lists its conversation or thread (directMessages, threads). Today: reminder, a reminder that is due (subject reminder); assistant, an assistant's answer that waits for the person or failed (answer); observerPaused tells the workspace's admins that billing refused the calls of a channel's observer, which pauses observing there (ADR 0005); actionItem tells a person that a confirmed action item of a channel is theirs, and is read once it is done, handed over or removed (subject actionItem); groupJoined and groupLeft tell a person that a group linked to the channel added them or took them out, and groupUnlinked tells a channel's owner that the link they made as the group's manager went with that right (ADR 0014; subject group); skillProposal tells whoever may write a skill (its person, a channel's owners, an assistant's owner, else the admins) that an assistant (actorId) proposed a change to it or a new skill, which they accept or reject (listSkillProposals), of no conversation; it is read once the proposal is decided or its skill deleted (subject skillProposal); attachmentBlocked tells an uploader that the malware scanner blocked their file (subject attachment); storedFilesBlocked tells the admins how many files stored before they were scanned the malware scanner blocked (link /admin/scanning); webhookPaused tells the other owners of a channel that a webhook paused because its creator's account was disabled or left the channel, until one of them resumes it (resumeWebhook), which reads it for everyone it told, owner still or not (subject webhook); workflowPaused tells a workflow's owner that the engine paused it (its runs failed 5 times in a row, or its owner lost access, a place or its account), and workflowRunFailed that a run of it failed, each once per cause and day (subject workflow); when the cause is that the owner can no longer reach the workflow's channel (ownerLost), it is of no conversation and names neither the channel nor the workflow.
 	Source NotificationSource `json:"source"`
 }
 
 // ExportedNotificationSettings defines model for ExportedNotificationSettings.
 type ExportedNotificationSettings struct {
-	DoNotDisturbUntil *time.Time `json:"doNotDisturbUntil,omitempty"`
-	Keywords          []string   `json:"keywords"`
+	AssistantReactions bool       `json:"assistantReactions"`
+	DoNotDisturbUntil  *time.Time `json:"doNotDisturbUntil,omitempty"`
+	Keywords           []string   `json:"keywords"`
 
 	// Level all: every message alerts; mentions: mentions, direct messages, thread replies, keywords, reminders and assistants alert; nothing: only reminders alert. Notifications are kept either way.
 	Level NotificationLevel `json:"level"`
 
 	// PushLevel all: every message alerts; mentions: mentions, direct messages, thread replies, keywords, reminders and assistants alert; nothing: only reminders alert. Notifications are kept either way.
-	PushLevel       *NotificationLevel `json:"pushLevel,omitempty"`
-	ScheduleEnabled bool               `json:"scheduleEnabled"`
-	Sound           bool               `json:"sound"`
-	TimeZone        string             `json:"timeZone"`
+	PushLevel *NotificationLevel `json:"pushLevel,omitempty"`
+
+	// Reactions How the person hears of reactions to their own messages: not at all; as one entry per message in Activity (listNotifications, getInbox), unread again with each new reaction but counted toward no badge (the default); or there and by web push, which folds the reactions of a few minutes into one push naming the latest reactor and never the message's text. A muted conversation tells nothing, and no mail lists them. Choosing off, or muting a conversation, deletes the entries there are.
+	Reactions       ReactionNotices `json:"reactions"`
+	ScheduleEnabled bool            `json:"scheduleEnabled"`
+	Sound           bool            `json:"sound"`
+	TimeZone        string          `json:"timeZone"`
 }
 
 // ExportedPasskey defines model for ExportedPasskey.
@@ -9068,6 +9093,9 @@ type Inbox struct {
 
 	// Notifications The other unread notifications, such as due reminders, news of assistants, action items given to the caller that are not done yet (listChannelEntries has them in full) and changes of a membership through a linked group; their source says which.
 	Notifications []Notification `json:"notifications"`
+
+	// Reactions Unread entries about reactions to the caller's own messages (source reaction), one per message; Activity shows them, and no badge counts them.
+	Reactions []Notification `json:"reactions"`
 
 	// Threads Threads the caller follows, or a reply notified them of, with unread replies.
 	Threads []InboxThread `json:"threads"`
@@ -10260,13 +10288,16 @@ type Notification struct {
 	// Priority The priority of the message it is about (MessagePriority), as it was posted; absent for a standard one.
 	Priority *NotificationPriority `json:"priority,omitempty"`
 
+	// Reactions For source reaction: the reactions to the caller's message as they count now: never the caller's own, an assistant's only with assistantReactions, and for a guest only those of people it may see. No message text, so it works in an end-to-end encrypted conversation too.
+	Reactions *NotificationReactions `json:"reactions,omitempty"`
+
 	// ReadAt Absent while unread.
 	ReadAt *time.Time `json:"readAt,omitempty"`
 
 	// SilencedBy Why it did not alert; absent when it did.
 	SilencedBy *NotificationSilencedBy `json:"silencedBy,omitempty"`
 
-	// Source What a notification is about: mention and keyword of a message; any other is named by the part of Aiyori that asks for it, so the list grows with them. A direct message or a thread reply is no notification: the inbox lists its conversation or thread (directMessages, threads). Today: reminder, a reminder that is due (subject reminder); assistant, an assistant's answer that waits for the person or failed (answer); observerPaused tells the workspace's admins that billing refused the calls of a channel's observer, which pauses observing there (ADR 0005); actionItem tells a person that a confirmed action item of a channel is theirs, and is read once it is done, handed over or removed (subject actionItem); groupJoined and groupLeft tell a person that a group linked to the channel added them or took them out, and groupUnlinked tells a channel's owner that the link they made as the group's manager went with that right (ADR 0014; subject group); skillProposal tells whoever may write a skill (its person, a channel's owners, an assistant's owner, else the admins) that an assistant (actorId) proposed a change to it or a new skill, which they accept or reject (listSkillProposals), of no conversation; it is read once the proposal is decided or its skill deleted (subject skillProposal); attachmentBlocked tells an uploader that the malware scanner blocked their file (subject attachment); storedFilesBlocked tells the admins how many files stored before they were scanned the malware scanner blocked (link /admin/scanning); webhookPaused tells the other owners of a channel that a webhook paused because its creator's account was disabled or left the channel, until one of them resumes it (resumeWebhook), which reads it for everyone it told, owner still or not (subject webhook); workflowPaused tells a workflow's owner that the engine paused it (its runs failed 5 times in a row, or its owner lost access, a place or its account), and workflowRunFailed that a run of it failed, each once per cause and day (subject workflow); when the cause is that the owner can no longer reach the workflow's channel (ownerLost), it is of no conversation and names neither the channel nor the workflow.
+	// Source What a notification is about: mention and keyword of a message; reaction, the one entry about the reactions to the caller's own message (reactions; actorId: the latest reactor who still counts), which a newer reaction replaces by an unread one under a new id, so it comes first, which reading the conversation does not read, and which goes once no reaction is left, the caller leaves the conversation or mutes it, or turns reactions off; any other is named by the part of Aiyori that asks for it, so the list grows with them. A direct message or a thread reply is no notification: the inbox lists its conversation or thread (directMessages, threads). Today: reminder, a reminder that is due (subject reminder); assistant, an assistant's answer that waits for the person or failed (answer); observerPaused tells the workspace's admins that billing refused the calls of a channel's observer, which pauses observing there (ADR 0005); actionItem tells a person that a confirmed action item of a channel is theirs, and is read once it is done, handed over or removed (subject actionItem); groupJoined and groupLeft tell a person that a group linked to the channel added them or took them out, and groupUnlinked tells a channel's owner that the link they made as the group's manager went with that right (ADR 0014; subject group); skillProposal tells whoever may write a skill (its person, a channel's owners, an assistant's owner, else the admins) that an assistant (actorId) proposed a change to it or a new skill, which they accept or reject (listSkillProposals), of no conversation; it is read once the proposal is decided or its skill deleted (subject skillProposal); attachmentBlocked tells an uploader that the malware scanner blocked their file (subject attachment); storedFilesBlocked tells the admins how many files stored before they were scanned the malware scanner blocked (link /admin/scanning); webhookPaused tells the other owners of a channel that a webhook paused because its creator's account was disabled or left the channel, until one of them resumes it (resumeWebhook), which reads it for everyone it told, owner still or not (subject webhook); workflowPaused tells a workflow's owner that the engine paused it (its runs failed 5 times in a row, or its owner lost access, a place or its account), and workflowRunFailed that a run of it failed, each once per cause and day (subject workflow); when the cause is that the owner can no longer reach the workflow's channel (ownerLost), it is of no conversation and names neither the channel nor the workflow.
 	Source NotificationSource `json:"source"`
 
 	// Subject What a notification is about beyond a message, by the kind its producer names (group, reminder, actionItem, skillProposal, webhook, workflow) and its id. Reading the message does not read such a notification, and deleting the message does not end it.
@@ -10295,8 +10326,20 @@ type NotificationList struct {
 	// NextCursor Absent after the last page.
 	NextCursor *string `json:"nextCursor,omitempty"`
 
-	// UnreadCount The caller's unread notifications, counted up to 100.
+	// UnreadCount The caller's unread notifications, counted up to 100; reactions (source reaction) are left out, as they count toward no badge.
 	UnreadCount int `json:"unreadCount"`
+}
+
+// NotificationReactions For source reaction: the reactions to the caller's message as they count now: never the caller's own, an assistant's only with assistantReactions, and for a guest only those of people it may see. No message text, so it works in an end-to-end encrypted conversation too.
+type NotificationReactions struct {
+	// Emoji Each emoji once, in the order first given; a custom emoji as its :name:.
+	Emoji []string `json:"emoji"`
+
+	// People How many people reacted, those beyond userIds included.
+	People int `json:"people"`
+
+	// UserIds Who reacted, each once, the latest first, at most 10.
+	UserIds []openapi_types.UUID `json:"userIds"`
 }
 
 // NotificationSchedule The hours notifications alert in. Outside them, and on days not listed, do not disturb is on.
@@ -10309,6 +10352,9 @@ type NotificationSchedule struct {
 type NotificationSettings struct {
 	// AppearOffline The caller appears offline to everyone else (hidePresence, showPresence).
 	AppearOffline bool `json:"appearOffline"`
+
+	// AssistantReactions An assistant's reaction, as from observe mode, counts like a person's; off until the person turns it on.
+	AssistantReactions bool `json:"assistantReactions"`
 
 	// Channels The conversations whose settings differ from the person's.
 	Channels     []ChannelNotificationSettings `json:"channels"`
@@ -10328,6 +10374,9 @@ type NotificationSettings struct {
 	// PushLevel The level web push alerts at; absent when it follows level (Mattermost's and Slack's mobile push setting).
 	PushLevel *NotificationLevel `json:"pushLevel,omitempty"`
 
+	// Reactions How the person hears of reactions to their own messages: not at all; as one entry per message in Activity (listNotifications, getInbox), unread again with each new reaction but counted toward no badge (the default); or there and by web push, which folds the reactions of a few minutes into one push naming the latest reactor and never the message's text. A muted conversation tells nothing, and no mail lists them. Choosing off, or muting a conversation, deletes the entries there are.
+	Reactions ReactionNotices `json:"reactions"`
+
 	// Schedule The hours notifications alert in. Outside them, and on days not listed, do not disturb is on.
 	Schedule NotificationSchedule `json:"schedule"`
 
@@ -10340,6 +10389,9 @@ type NotificationSettings struct {
 
 // NotificationSettingsUpdate defines model for NotificationSettingsUpdate.
 type NotificationSettingsUpdate struct {
+	// AssistantReactions Unchanged when absent.
+	AssistantReactions *bool `json:"assistantReactions,omitempty"`
+
 	// Keywords Words that notify when someone writes them in a conversation of the person's; 1 to 40 characters each, matched as whole words, ignoring case.
 	Keywords []string `json:"keywords"`
 
@@ -10349,6 +10401,9 @@ type NotificationSettingsUpdate struct {
 	// PushLevel Absent to have web push follow level.
 	PushLevel *NotificationLevel `json:"pushLevel,omitempty"`
 
+	// Reactions Unchanged when absent.
+	Reactions *ReactionNotices `json:"reactions,omitempty"`
+
 	// Schedule The hours notifications alert in. Outside them, and on days not listed, do not disturb is on.
 	Schedule NotificationSchedule `json:"schedule"`
 
@@ -10357,7 +10412,7 @@ type NotificationSettingsUpdate struct {
 	TimeZone string `json:"timeZone"`
 }
 
-// NotificationSource What a notification is about: mention and keyword of a message; any other is named by the part of Aiyori that asks for it, so the list grows with them. A direct message or a thread reply is no notification: the inbox lists its conversation or thread (directMessages, threads). Today: reminder, a reminder that is due (subject reminder); assistant, an assistant's answer that waits for the person or failed (answer); observerPaused tells the workspace's admins that billing refused the calls of a channel's observer, which pauses observing there (ADR 0005); actionItem tells a person that a confirmed action item of a channel is theirs, and is read once it is done, handed over or removed (subject actionItem); groupJoined and groupLeft tell a person that a group linked to the channel added them or took them out, and groupUnlinked tells a channel's owner that the link they made as the group's manager went with that right (ADR 0014; subject group); skillProposal tells whoever may write a skill (its person, a channel's owners, an assistant's owner, else the admins) that an assistant (actorId) proposed a change to it or a new skill, which they accept or reject (listSkillProposals), of no conversation; it is read once the proposal is decided or its skill deleted (subject skillProposal); attachmentBlocked tells an uploader that the malware scanner blocked their file (subject attachment); storedFilesBlocked tells the admins how many files stored before they were scanned the malware scanner blocked (link /admin/scanning); webhookPaused tells the other owners of a channel that a webhook paused because its creator's account was disabled or left the channel, until one of them resumes it (resumeWebhook), which reads it for everyone it told, owner still or not (subject webhook); workflowPaused tells a workflow's owner that the engine paused it (its runs failed 5 times in a row, or its owner lost access, a place or its account), and workflowRunFailed that a run of it failed, each once per cause and day (subject workflow); when the cause is that the owner can no longer reach the workflow's channel (ownerLost), it is of no conversation and names neither the channel nor the workflow.
+// NotificationSource What a notification is about: mention and keyword of a message; reaction, the one entry about the reactions to the caller's own message (reactions; actorId: the latest reactor who still counts), which a newer reaction replaces by an unread one under a new id, so it comes first, which reading the conversation does not read, and which goes once no reaction is left, the caller leaves the conversation or mutes it, or turns reactions off; any other is named by the part of Aiyori that asks for it, so the list grows with them. A direct message or a thread reply is no notification: the inbox lists its conversation or thread (directMessages, threads). Today: reminder, a reminder that is due (subject reminder); assistant, an assistant's answer that waits for the person or failed (answer); observerPaused tells the workspace's admins that billing refused the calls of a channel's observer, which pauses observing there (ADR 0005); actionItem tells a person that a confirmed action item of a channel is theirs, and is read once it is done, handed over or removed (subject actionItem); groupJoined and groupLeft tell a person that a group linked to the channel added them or took them out, and groupUnlinked tells a channel's owner that the link they made as the group's manager went with that right (ADR 0014; subject group); skillProposal tells whoever may write a skill (its person, a channel's owners, an assistant's owner, else the admins) that an assistant (actorId) proposed a change to it or a new skill, which they accept or reject (listSkillProposals), of no conversation; it is read once the proposal is decided or its skill deleted (subject skillProposal); attachmentBlocked tells an uploader that the malware scanner blocked their file (subject attachment); storedFilesBlocked tells the admins how many files stored before they were scanned the malware scanner blocked (link /admin/scanning); webhookPaused tells the other owners of a channel that a webhook paused because its creator's account was disabled or left the channel, until one of them resumes it (resumeWebhook), which reads it for everyone it told, owner still or not (subject webhook); workflowPaused tells a workflow's owner that the engine paused it (its runs failed 5 times in a row, or its owner lost access, a place or its account), and workflowRunFailed that a run of it failed, each once per cause and day (subject workflow); when the cause is that the owner can no longer reach the workflow's channel (ownerLost), it is of no conversation and names neither the channel nor the workflow.
 type NotificationSource = string
 
 // NotificationSubject What a notification is about beyond a message, by the kind its producer names (group, reminder, actionItem, skillProposal, webhook, workflow) and its id. Reading the message does not read such a notification, and deleting the message does not end it.
@@ -11063,6 +11118,9 @@ type Reaction struct {
 	// UserIds Who reacted, the first first.
 	UserIds []openapi_types.UUID `json:"userIds"`
 }
+
+// ReactionNotices How the person hears of reactions to their own messages: not at all; as one entry per message in Activity (listNotifications, getInbox), unread again with each new reaction but counted toward no badge (the default); or there and by web push, which folds the reactions of a few minutes into one push naming the latest reactor and never the message's text. A muted conversation tells nothing, and no mail lists them. Choosing off, or muting a conversation, deletes the entries there are.
+type ReactionNotices string
 
 // ReadPosition defines model for ReadPosition.
 type ReadPosition struct {

@@ -14,6 +14,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/channels"
 	"github.com/data-insights-ai/aiyori/internal/chat/reading"
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/notify"
 )
@@ -27,6 +28,8 @@ type Conversations struct {
 	Reading  *reading.Service
 	Accounts interface {
 		PeopleOf(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error)
+		Kinds(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]identity.Kind, error)
+		Guests(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error)
 	}
 }
 
@@ -131,6 +134,56 @@ func (c Conversations) Reachable(ctx context.Context, channelID uuid.UUID, ids [
 func (c Conversations) ReadStates(ctx context.Context, channelID, threadRootID, messageID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
 	read, err := c.Chats.ReadStates(ctx, channelID, threadRootID, messageID, ids)
 	return read, notFound(err)
+}
+
+// Reactions are the reactions to the messages as the chat shows them, each
+// marked when an assistant gave it. A guest learns only of the members of
+// the message's conversation, whom it shares that conversation with and so
+// may see (ADR 0019); whoever left it is left out.
+func (c Conversations) Reactions(ctx context.Context, viewerID uuid.UUID, messages []notify.MessageIn) (map[uuid.UUID][]notify.Reaction, error) {
+	ids := make([]uuid.UUID, len(messages))
+	for i, m := range messages {
+		ids[i] = m.MessageID
+	}
+	all, err := c.Chats.ReactionsTo(ctx, ids)
+	if err != nil || len(all) == 0 {
+		return nil, err
+	}
+	var reactors []uuid.UUID
+	for _, rs := range all {
+		for _, r := range rs {
+			reactors = append(reactors, r.UserID)
+		}
+	}
+	slices.SortFunc(reactors, uuid.UUID.Compare)
+	reactors = slices.Compact(reactors)
+	kinds, err := c.Accounts.Kinds(ctx, reactors)
+	if err != nil {
+		return nil, err
+	}
+	guest, err := c.Accounts.Guests(ctx, []uuid.UUID{viewerID})
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID][]notify.Reaction, len(all))
+	for _, m := range messages {
+		seen := func(uuid.UUID) bool { return true }
+		if len(guest) == 1 {
+			members, err := c.Chats.MembersAmong(ctx, m.ChannelID, reactors)
+			if err != nil {
+				return nil, notFound(err)
+			}
+			seen = func(id uuid.UUID) bool { return slices.Contains(members, id) }
+		}
+		for _, r := range all[m.MessageID] {
+			if seen(r.UserID) {
+				out[m.MessageID] = append(out[m.MessageID], notify.Reaction{
+					UserID: r.UserID, Emoji: r.Emoji, At: r.CreatedAt, Assistant: kinds[r.UserID] == identity.KindAssistant,
+				})
+			}
+		}
+	}
+	return out, nil
 }
 
 func notFound(err error) error {

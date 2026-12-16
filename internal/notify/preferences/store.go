@@ -23,4 +23,7 @@ type Store interface {
 	// SaveChannelSettings stores an override; one that differs in nothing
 	// is removed.
 	SaveChannelSettings(ctx context.Context, userID uuid.UUID, c notify.ChannelSettings) error
+	// DeleteReactionEntries deletes a person's entries about reactions,
+	// those of one conversation or, for a zero id, all, and says how many.
+	DeleteReactionEntries(ctx context.Context, userID, channelID uuid.UUID) (int, error)
 }

@@ -74,9 +74,7 @@ func (s *Service) gone(ctx context.Context, id uuid.UUID) ([]uuid.UUID, error) {
 	if err != nil {
 		return nil, err
 	}
-	return slices.DeleteFunc(slices.Clone(ids), func(person uuid.UUID) bool {
-		return slices.ContainsFunc(accounts, func(u identity.User) bool { return u.ID == person && u.Email != "" })
-	}), nil
+	return identity.ErasedAmong(ids, accounts), nil
 }
 
 // eraseGoneSince erases, after a release committed, the custodians erased

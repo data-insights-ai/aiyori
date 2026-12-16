@@ -17,11 +17,14 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/workfiles"
 )
 
-// Runs is the assistants' record of runs; assistant.RunRecords answers it.
+// Runs is the assistants' record of runs; sandbox.RunRecords answers it.
+// Forget returns how many runs a legal hold keeps naming the person;
+// ForgetErased makes them name nobody once no hold keeps them.
 type Runs interface {
 	RunsBy(ctx context.Context, requestedBy uuid.UUID) iter.Seq2[runs.Run, error]
-	Forget(ctx context.Context, requestedBy uuid.UUID) error
+	Forget(ctx context.Context, requestedBy uuid.UUID) (int, error)
 	ForgetBefore(ctx context.Context, before time.Time) (int, error)
+	ForgetErased(ctx context.Context) (int, error)
 }
 
 // AIKeys is billing's part; this package adapts the billing service.

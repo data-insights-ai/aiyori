@@ -16,6 +16,7 @@ import (
 var recordsCases = cases{
 	{"an erased account's data goes and its assistants become the organization's", erasure},
 	{"an erased account is found by no lookup, changed by nothing, and remembered", erasedStaysErased},
+	{"the erased accounts are listed a page at a time by id", erasedPaged},
 	{"an erased account's own service accounts stay its, disabled, its assistants become the organization's", erasedOwner},
 }
 
@@ -138,4 +139,37 @@ func sameIDs(got, want []uuid.UUID) bool {
 	slices.SortFunc(got, byString)
 	slices.SortFunc(want, byString)
 	return slices.Equal(got, want)
+}
+
+// erasedPaged: three erased accounts and a living person; read with a
+// limit of one, each page holds at most one id, and the pages together are
+// the erased accounts in the order of their ids.
+func erasedPaged(t *testing.T, s Store) {
+	ctx := t.Context()
+	person(t, s, "Ada", 1)
+	var want []uuid.UUID
+	for i, name := range []string{"Bob", "Cy", "Dee"} {
+		u := person(t, s, name, 2+i)
+		if _, err := s.EraseUser(ctx, u.ID, at(10+i)); err != nil {
+			t.Fatal(err)
+		}
+		want = append(want, u.ID)
+	}
+	slices.SortFunc(want, uuid.UUID.Compare)
+
+	var got []uuid.UUID
+	for after := (uuid.UUID{}); len(got) <= len(want); {
+		page := must(s.ErasedIDsAfter(ctx, after, 1))(t)
+		if len(page) > 1 {
+			t.Fatalf("a page of limit 1 holds %v", page)
+		}
+		if len(page) == 0 {
+			break
+		}
+		got = append(got, page...)
+		after = page[0]
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("erased ids page by page %v, want %v", got, want)
+	}
 }

@@ -16,6 +16,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/maybe"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/postgres/gen"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/sandbox"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/workfiles"
 )
 
@@ -23,29 +24,13 @@ import (
 // schema assistant, for the api (ADR 0030).
 type Workspaces struct {
 	pool *pgxbackend.Pool
-	held HeldScope
+	held sandbox.Holds
 }
-
-// HeldScope reads what legal holds keep by conversation and person
-// (chat's records.Service.HeldScope).
-type HeldScope func(ctx context.Context) (records.HeldScope, error)
 
 // NewWorkspaces returns the workspaces on pool, whose removals keep what
 // held names.
-func NewWorkspaces(pool *pgxbackend.Pool, held HeldScope) *Workspaces {
+func NewWorkspaces(pool *pgxbackend.Pool, held sandbox.Holds) *Workspaces {
 	return &Workspaces{pool: pool, held: held}
-}
-
-// heldIn locks the holds in tx (chat.HoldsLock) and reads them, so a hold
-// committed before the removal is seen and one after it waits.
-func (w *Workspaces) heldIn(ctx context.Context, q *gen.Queries) (records.HeldScope, error) {
-	if w.held == nil {
-		return records.HeldScope{}, errNoHolds
-	}
-	if err := q.LockHolds(ctx); err != nil {
-		return records.HeldScope{}, err
-	}
-	return w.held(ctx)
 }
 
 var _ workfiles.Store = (*Workspaces)(nil)
@@ -95,7 +80,7 @@ func (w *Workspaces) Change(ctx context.Context, workspace uuid.UUID, decide fun
 		if err != nil {
 			return err
 		}
-		h, err := w.heldIn(ctx, q)
+		h, err := heldIn(ctx, q, w.held)
 		if err != nil {
 			return err
 		}
@@ -189,7 +174,7 @@ func (w *Workspaces) Expire(ctx context.Context, workspace uuid.UUID, before tim
 		if _, err := q.LockWorkspace(ctx, workspace); err != nil {
 			return err
 		}
-		h, err := w.heldIn(ctx, q)
+		h, err := heldIn(ctx, q, w.held)
 		if err != nil {
 			return err
 		}
@@ -244,7 +229,7 @@ func (w *Workspaces) inHolds(ctx context.Context, remove func(*gen.Queries, reco
 	var blobs []string
 	err := w.pool.InTx(ctx, func(ctx context.Context) error {
 		q := w.q(ctx)
-		h, err := w.heldIn(ctx, q)
+		h, err := heldIn(ctx, q, w.held)
 		if err != nil {
 			return err
 		}
@@ -275,7 +260,7 @@ func (w *Workspaces) ReleaseKept(ctx context.Context) (int, error) {
 	n := int64(0)
 	err := w.pool.InTx(ctx, func(ctx context.Context) error {
 		q := w.q(ctx)
-		h, err := w.heldIn(ctx, q)
+		h, err := heldIn(ctx, q, w.held)
 		if err != nil {
 			return err
 		}

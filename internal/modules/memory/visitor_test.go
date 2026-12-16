@@ -99,7 +99,7 @@ func TestAVisitorsErasureKeepsOthersEntries(t *testing.T) {
 	if err := demo.EraseVisitor(t.Context(), visitorID, nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := demo.ErasePerson(t.Context(), visitorID); err != nil {
+	if _, err := h.Record.ErasePerson(t.Context(), visitorID); err != nil {
 		t.Fatal(err)
 	}
 	page, err := h.Record.Entries(ada, general.ID, memory.Filter{}, uuid.UUID{}, 0)

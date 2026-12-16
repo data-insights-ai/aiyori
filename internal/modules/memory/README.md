@@ -30,5 +30,8 @@ run, as data (`docs/explanation/assistants.md`, "Record and notes").
   the person.
 - Compliance exports, erases and expires entries (`AllOf`,
   `ErasePerson`, `Expire`; `docs/adr/0016-retention-and-personal-data.md`).
+  An erasure leaves the names on the entries of messages a legal hold
+  keeps; the retention sweep erases them once no hold keeps them
+  (`ForgetErased`, ADR 0023).
 
 The module reads no other module's tables.

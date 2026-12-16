@@ -3,12 +3,17 @@
 package httpapi_test
 
 import (
+	"bytes"
 	"context"
+	"log/slog"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat/records"
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/module/moduletest"
 	"github.com/data-insights-ai/aiyori/internal/modules/memory"
@@ -17,8 +22,10 @@ import (
 )
 
 // keeping is the module's part on a store holding a note of person's and
-// an action item they own, written an hour ago in channel.
-func keeping(t *testing.T, person, channel uuid.UUID) module.Personal {
+// an action item they own, written an hour ago in channel; a legal hold
+// keeps its message while *held, the part logs to log, and identity
+// knows person as erased.
+func keeping(t *testing.T, person, channel uuid.UUID, held *bool, log *slog.Logger) module.Personal {
 	t.Helper()
 	store := memorytest.NewStore()
 	at := time.Now().Add(-time.Hour)
@@ -31,8 +38,13 @@ func keeping(t *testing.T, person, channel uuid.UUID) module.Personal {
 		Text: "ship it", MessageID: uuid.NewV7(), MessageAt: at, OwnerID: person, CreatedAt: at, UpdatedAt: at}); err != nil {
 		t.Fatal(err)
 	}
-	noHolds := func(context.Context, []uuid.UUID) ([]uuid.UUID, error) { return nil, nil }
-	return httpapi.Personal(memory.NewService(store, nil, memorytest.Accounts{}, nil, memory.WithHolds(noHolds)))
+	holds := func(_ context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
+		if *held {
+			return ids, nil
+		}
+		return nil, nil
+	}
+	return httpapi.Personal(memory.NewService(store, nil, memorytest.Accounts{}, nil, memory.WithHolds(holds)), log, erased{person})
 }
 
 // A person's export holds their notes and the entries naming them, as the
@@ -40,7 +52,7 @@ func keeping(t *testing.T, person, channel uuid.UUID) module.Personal {
 // and their name, and leaves the entry to its channel.
 func TestThePersonalPartExportsAndErasesNotesAndEntries(t *testing.T) {
 	person := uuid.NewV7()
-	part := keeping(t, person, uuid.NewV7())
+	part := keeping(t, person, uuid.NewV7(), new(bool), slog.Default())
 	if part.Stage != module.StageData {
 		t.Error("notes and entries only record the person: they erase after the core")
 	}
@@ -60,7 +72,7 @@ func TestThePersonalPartExportsAndErasesNotesAndEntries(t *testing.T) {
 // and a demo visitor's traces take the entries of its channels.
 func TestThePersonalPartExpiresAndForgetsAVisitorsEntries(t *testing.T) {
 	person, channel := uuid.NewV7(), uuid.NewV7()
-	part := keeping(t, person, channel)
+	part := keeping(t, person, channel, new(bool), slog.Default())
 	removed, err := part.Retain(t.Context(), module.Retention{Now: time.Now(), Expiries: []records.Expiry{{Before: time.Now().Add(-2 * time.Hour)}}})
 	if err != nil || removed["entries"] != 0 {
 		t.Fatalf("a younger entry expired: %v, %v", removed, err)
@@ -69,7 +81,7 @@ func TestThePersonalPartExpiresAndForgetsAVisitorsEntries(t *testing.T) {
 	if err != nil || removed["entries"] != 1 {
 		t.Fatalf("removed %v, %v", removed, err)
 	}
-	part = keeping(t, person, channel)
+	part = keeping(t, person, channel, new(bool), slog.Default())
 	if err := part.Traces(t.Context(), module.Erasure{Person: person, Visitor: true, Trace: records.VisitorTrace{Created: []uuid.UUID{channel}}}); err != nil {
 		t.Fatal(err)
 	}
@@ -77,3 +89,54 @@ func TestThePersonalPartExpiresAndForgetsAVisitorsEntries(t *testing.T) {
 		t.Errorf("the visitor's channel keeps %+v", got.ChannelEntries)
 	}
 }
+
+// An erasure leaves the person's name on an entry a legal hold keeps and
+// logs how many it kept; the notes go all the same. Once the hold is
+// released, the retention sweep erases the name.
+func TestThePersonalPartNamesTheEntriesAHoldKeeps(t *testing.T) {
+	person, held := uuid.NewV7(), true
+	var logged bytes.Buffer
+	part := keeping(t, person, uuid.NewV7(), &held, slog.New(slog.NewTextHandler(&logged, nil)))
+
+	err := part.Erase(t.Context(), module.Erasure{Person: person})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := moduletest.Export(t, memory.ModuleName, part, person)
+	if len(got.AssistantNotes) != 0 || len(got.ChannelEntries) != 1 {
+		t.Errorf("after the erasure %+v, %+v", got.AssistantNotes, got.ChannelEntries)
+	}
+	if !strings.Contains(logged.String(), "legal hold") || !strings.Contains(logged.String(), "entries=1") {
+		t.Errorf("logged %q", logged.String())
+	}
+
+	_, err = part.Retain(t.Context(), module.Retention{Now: time.Now()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got = moduletest.Export(t, memory.ModuleName, part, person)
+	if len(got.ChannelEntries) != 1 {
+		t.Errorf("the sweep under the hold took the name: %+v", got.ChannelEntries)
+	}
+	held = false
+	_, err = part.Retain(t.Context(), module.Retention{Now: time.Now()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got = moduletest.Export(t, memory.ModuleName, part, person)
+	if len(got.ChannelEntries) != 0 {
+		t.Errorf("the sweep after the release kept the name: %+v", got.ChannelEntries)
+	}
+}
+
+// erased is identity listing the accounts as erased; as identity's
+// records do, it finds none of them by id.
+type erased []uuid.UUID
+
+func (e erased) ErasedAfter(_ context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {
+	ids := slices.DeleteFunc(slices.Clone(e), func(id uuid.UUID) bool { return id.Compare(after) <= 0 })
+	slices.SortFunc(ids, uuid.UUID.Compare)
+	return ids[:min(limit, len(ids))], nil
+}
+
+func (erased) AccountsOf(context.Context, []uuid.UUID) ([]identity.User, error) { return nil, nil }

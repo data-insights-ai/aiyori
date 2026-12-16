@@ -77,6 +77,17 @@ type Conversations interface {
 	// is at or past it and, for an assistant's answer, they marked it read
 	// after it closed.
 	ReadStates(ctx context.Context, channelID, threadRootID, messageID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]bool, error)
+	// Reactions returns the reactions to each of the messages that the
+	// viewer may know of who gave them, oldest first, by message id: a
+	// guest only those of the members of the message's conversation
+	// (ADR 0019). A message that is gone or deleted has none. It checks
+	// no caller.
+	Reactions(ctx context.Context, viewerID uuid.UUID, messages []MessageIn) (map[uuid.UUID][]Reaction, error)
+}
+
+// MessageIn names a message and the conversation it is in.
+type MessageIn struct {
+	ChannelID, MessageID uuid.UUID
 }
 
 // Conversation is one of the caller's conversations with unread messages.

@@ -43,15 +43,17 @@ type NotifyNotification struct {
 }
 
 type NotifySetting struct {
-	UserID          uuid.UUID
-	Level           string
-	Keywords        []string
-	TimeZone        string
-	ScheduleEnabled bool
-	Schedule        []byte
-	DndUntil        *time.Time
-	UpdatedAt       time.Time
-	AppearOffline   bool
-	PushLevel       *string
-	Sound           bool
+	UserID             uuid.UUID
+	Level              string
+	Keywords           []string
+	TimeZone           string
+	ScheduleEnabled    bool
+	Schedule           []byte
+	DndUntil           *time.Time
+	UpdatedAt          time.Time
+	AppearOffline      bool
+	PushLevel          *string
+	Sound              bool
+	Reactions          string
+	AssistantReactions bool
 }

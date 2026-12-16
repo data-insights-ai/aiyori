@@ -69,3 +69,76 @@ type enabled map[uuid.UUID]bool
 func (e enabled) PeopleOf(_ context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
 	return slices.DeleteFunc(slices.Clone(ids), func(id uuid.UUID) bool { return !e[id] }), nil
 }
+
+// Kinds answers identity's Kinds: the ids in the map whose value is false
+// are assistants here, the others people.
+func (e enabled) Kinds(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]identity.Kind, error) {
+	out := map[uuid.UUID]identity.Kind{}
+	for _, id := range ids {
+		if v, ok := e[id]; ok && !v {
+			out[id] = identity.KindAssistant
+		} else {
+			out[id] = identity.KindPerson
+		}
+	}
+	return out, nil
+}
+
+// Guests answers identity's Guests: the zero UUID's entry names none, so a
+// test marks a guest through guests.
+func (enabled) Guests(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
+	g, _ := ctx.Value(guestKey{}).(uuid.UUID)
+	return slices.DeleteFunc(slices.Clone(ids), func(id uuid.UUID) bool { return id != g }), nil
+}
+
+type guestKey struct{}
+
+// The reactions notify's entry is made of name each reactor once with
+// whether an assistant gave it, and a guest learns only of the members of
+// the conversation.
+func TestConversationsTellTheReactionsAsTheViewerMaySeeThem(t *testing.T) {
+	t.Parallel()
+	store := chattest.NewStore()
+	chats := chat.NewService(store, chattest.Accounts{}, membackend.New())
+	rooms := channels.New(chats, store)
+	posts := messages.New(chats, store)
+	ada, bot, left := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	ctx := identity.WithPrincipal(t.Context(), identity.Principal{UserID: ada, Role: identity.RoleMember})
+	c, err := rooms.CreateChannel(ctx, channels.NewChannel{Name: "general", Kind: chat.KindPublic})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := posts.Post(ctx, c.ID, chat.NewMessage{Markdown: "shipped"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = store.InTx(t.Context(), func(ctx context.Context, tx chat.Store) error {
+		for _, r := range []chat.Reaction{{UserID: bot, Emoji: "👀"}, {UserID: left, Emoji: "🎉"}, {UserID: ada, Emoji: "👍"}} {
+			r.MessageID = m.ID
+			if _, err := tx.InsertReaction(ctx, r); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	talk := Conversations{Chats: chats, Channels: rooms, Accounts: enabled{ada: true, bot: false}}
+	in := []notify.MessageIn{{ChannelID: c.ID, MessageID: m.ID}}
+
+	got, err := talk.Reactions(t.Context(), ada, in)
+	if err != nil || len(got[m.ID]) != 3 {
+		t.Fatalf("a member: %+v, %v; want all three", got, err)
+	}
+	for _, r := range got[m.ID] {
+		if r.Assistant != (r.UserID == bot) {
+			t.Errorf("%+v: only the assistant's is an assistant's", r)
+		}
+	}
+	guest := uuid.NewV7()
+	got, err = talk.Reactions(context.WithValue(t.Context(), guestKey{}, guest), guest, in)
+	if err != nil || len(got[m.ID]) != 1 || got[m.ID][0].UserID != ada {
+		t.Errorf("a guest: %+v, %v; want ada's alone, the only member", got, err)
+	}
+}

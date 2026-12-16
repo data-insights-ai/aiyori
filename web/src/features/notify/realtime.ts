@@ -10,6 +10,7 @@ import { notifyKeys } from './queries';
 export function notifyEventKeys(event: RealtimeEvent): QueryKey[] | undefined {
   switch (event.type) {
     case 'notification.created':
+    case 'notification.changed':
     case 'notifications.read':
       return [notifyKeys.list, notifyKeys.inbox];
     case 'message.alerted':

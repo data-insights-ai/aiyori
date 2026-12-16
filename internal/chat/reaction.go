@@ -84,3 +84,10 @@ func (s *Service) withReactions(ctx context.Context, views []MessageView) error 
 	}
 	return nil
 }
+
+// ReactionsTo returns the reactions to those of ids that have any, oldest
+// first, as the chat shows them, for notify's entry about the reactions
+// to a person's message. It checks no caller.
+func (s *Service) ReactionsTo(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID][]Reaction, error) {
+	return s.store.ReactionsOf(ctx, ids)
+}

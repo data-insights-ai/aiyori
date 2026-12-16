@@ -14,7 +14,8 @@ import (
 const appName = "Aiyori"
 
 // texts are what pushes say, per language (German and Spanish formal), of
-// notify's sources: a message, a mention, a keyword. A producer's source
+// notify's sources: a message, a mention, a keyword, reactions to the
+// person's message. A producer's source
 // brings its own (notify.Line). A placeholder is a conversation's name,
 // or in a title the sender's. push.kind.* mark a sender whose name could
 // pass for the app or a priority (marked).
@@ -25,6 +26,7 @@ var texts = delivery.Texts{
 		"push.mention":        "You were mentioned in %s",
 		"push.threadReply":    "New reply in a thread in %s",
 		"push.keyword":        "One of your keywords in %s",
+		"push.reaction":       "Reacted to your message in %s",
 		"push.place":          "a conversation",
 		"push.important":      "Important · %s",
 		"push.urgent":         "Urgent · %s",
@@ -41,6 +43,7 @@ var texts = delivery.Texts{
 		"push.mention":        "Sie wurden in %s erwähnt",
 		"push.threadReply":    "Neue Antwort in einem Thread in %s",
 		"push.keyword":        "Eines Ihrer Stichwörter in %s",
+		"push.reaction":       "Hat auf Ihre Nachricht in %s reagiert",
 		"push.place":          "einer Unterhaltung",
 		"push.important":      "Wichtig · %s",
 		"push.urgent":         "Dringend · %s",
@@ -57,6 +60,7 @@ var texts = delivery.Texts{
 		"push.mention":        "Le han mencionado en %s",
 		"push.threadReply":    "Nueva respuesta en un hilo en %s",
 		"push.keyword":        "Una de sus palabras clave en %s",
+		"push.reaction":       "Ha reaccionado a su mensaje en %s",
 		"push.place":          "una conversación",
 		"push.important":      "Importante · %s",
 		"push.urgent":         "Urgente · %s",

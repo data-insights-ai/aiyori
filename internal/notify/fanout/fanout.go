@@ -36,6 +36,9 @@ func (s *Service) Deliver(ctx context.Context, messageType string, payload []byt
 // notification is kept; whether it alerts follows the recipient's
 // settings at this moment.
 func (s *Service) request(ctx context.Context, r notify.Request) error {
+	if aboutReactions(r) {
+		return s.reactionsChanged(ctx, r)
+	}
 	if err := s.toolReadings(ctx, r); err != nil {
 		return err
 	}

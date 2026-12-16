@@ -23,6 +23,9 @@ func StoreContract(t *testing.T, open func(t *testing.T) memory.Store) {
 	t.Run("follow-ups by their owner's time, confirmed and open only", func(t *testing.T) { followUps(t, open(t)) })
 	t.Run("a note is its person's only, changed in its text", func(t *testing.T) { notesKept(t, open(t)) })
 	t.Run("a person's export and erasure", func(t *testing.T) { personErased(t, open(t)) })
+	t.Run("an erasure leaves the names on entries a hold keeps or it did not check", func(t *testing.T) { heldNamesKept(t, open(t)) })
+	t.Run("the accounts the entries name", func(t *testing.T) { namedPeople(t, open(t)) })
+	t.Run("the sweep clears the names of erased accounts no hold keeps", func(t *testing.T) { erasedForgotten(t, open(t)) })
 	t.Run("a deleted message and a visitor's erasure", func(t *testing.T) { messagesForgotten(t, open(t)) })
 	t.Run("expiry by the message's time, without what a hold keeps", func(t *testing.T) { expired(t, open(t)) })
 	t.Run("events, notices and the holds lock only in a transaction, which keeps nothing when it fails", func(t *testing.T) {
@@ -198,43 +201,6 @@ func followUps(t *testing.T, s memory.Store) {
 	}
 	if got, _ := s.FollowUpsDue(ctx, general, memory.KindQuestion, from, to, 10); !slices.Equal(ids(got), ids([]memory.Entry{question})) {
 		t.Errorf("the questions confirmed in the hour: %v", ids(got))
-	}
-}
-
-func personErased(t *testing.T, s memory.Store) {
-	ctx := t.Context()
-	ada, bob := uuid.NewV7(), uuid.NewV7()
-	owned, proposed, requested, confirmedBy, others := actionItem(uuid.NewV7(), ada, day), newEntry(uuid.NewV7(), day),
-		newEntry(uuid.NewV7(), day), confirmed(newEntry(uuid.NewV7(), day)), actionItem(uuid.NewV7(), bob, day)
-	proposed.ProposedBy, requested.RequestedBy, confirmedBy.ConfirmedBy = ada, ada, ada
-	insert(t, s, others, confirmedBy, requested, proposed, owned)
-	note := memory.Note{ID: uuid.NewV7(), UserID: ada, AssistantID: uuid.NewV7(), Text: "Be brief", CreatedAt: day, UpdatedAt: day}
-	bobs := note
-	bobs.ID, bobs.UserID = uuid.NewV7(), bob
-	for _, n := range []memory.Note{note, bobs} {
-		if err := s.InsertNote(ctx, n); err != nil {
-			t.Fatal(err)
-		}
-	}
-	data, err := s.PersonalData(ctx, ada)
-	if err != nil || len(data.Notes) != 1 || data.Notes[0].ID != note.ID || !slices.Equal(ids(data.Entries), sortedIDs(owned, proposed, requested, confirmedBy)) {
-		t.Errorf("ada's data, entries by id: %+v, %v", data, err)
-	}
-	if err := s.ErasePerson(ctx, ada); err != nil {
-		t.Fatal(err)
-	}
-	if data, _ := s.PersonalData(ctx, ada); len(data.Notes) != 0 || len(data.Entries) != 0 {
-		t.Errorf("ada's data after her erasure: %+v", data)
-	}
-	got, _ := s.Entry(ctx, owned.ID)
-	if got.OwnerID != (uuid.UUID{}) || got.ReminderID != (uuid.UUID{}) || !got.DueAt.Equal(owned.DueAt) || got.Text != owned.Text {
-		t.Errorf("her action item, without its owner and reminder: %+v", got)
-	}
-	if got, _ := s.Entry(ctx, others.ID); got.OwnerID != bob || got.ReminderID != others.ReminderID {
-		t.Errorf("bob's action item: %+v", got)
-	}
-	if data, _ := s.PersonalData(ctx, bob); len(data.Notes) != 1 || len(data.Entries) != 1 {
-		t.Errorf("bob's data after ada's erasure: %+v", data)
 	}
 }
 

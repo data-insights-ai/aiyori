@@ -29,12 +29,14 @@ import (
 type Source string
 
 // notify's sources, of a message. A producer names one per recipient;
-// notify adds keyword matches itself.
+// notify adds keyword matches itself. A reaction is the one entry of a
+// person about the reactions to their own message (reaction.go).
 const (
 	SourceMention     Source = "mention"
 	SourceDirect      Source = "direct"
 	SourceThreadReply Source = "threadReply"
 	SourceKeyword     Source = "keyword"
+	SourceReaction    Source = "reaction"
 )
 
 // sourceName is the form of a source: a short camelCase word, as the
@@ -145,8 +147,12 @@ type Notification struct {
 	// Priority is the priority of the message it is about, as posted.
 	Priority Priority
 	// NewsAt is when an assistant's answer it is about closed
-	// (Request.NewsAt); zero for any other.
+	// (Request.NewsAt), or for reactions when the newest it counts was
+	// given; zero for any other.
 	NewsAt time.Time
+	// Reactions are what an entry of SourceReaction shows, as the person
+	// may see them now; the inbox fills them when it lists one.
+	Reactions Reacted
 }
 
 // Unread reports whether the person has not read it yet.
@@ -155,11 +161,13 @@ func (n Notification) Unread() bool { return n.ReadAt == nil }
 // SeenBy reports whether reading s shows the person what n is about: a
 // message in that conversation (a reply in that thread) up to s.UpTo,
 // and for an assistant's answer, one that had closed when they read it.
-// An answer that waits for the person goes on waiting, and a notification
-// about a subject is about that, not the reading of its message. The
-// adapters' MarkSeen holds the same conditions.
+// An answer that waits for the person goes on waiting, a notification
+// about a subject is about that, not the reading of its message, and the
+// reactions to the person's own message are news of others that reading
+// the conversation does not show. The adapters' MarkSeen holds the same
+// conditions.
 func (n Notification) SeenBy(s Seen) bool {
-	return n.RecipientID == s.UserID && n.ChannelID == s.ChannelID && n.ThreadRootID == s.ThreadRootID &&
+	return n.Source != SourceReaction && n.RecipientID == s.UserID && n.ChannelID == s.ChannelID && n.ThreadRootID == s.ThreadRootID &&
 		n.MessageID != (uuid.UUID{}) && n.MessageID.Compare(s.UpTo) <= 0 && n.Answer != AnswerWaiting &&
 		(n.NewsAt.IsZero() || s.At.IsZero() || !n.NewsAt.After(s.At)) &&
 		n.Subject.IsZero()

@@ -25,6 +25,10 @@ const (
 	MessageAlerted EventType = "message.alerted"
 	// SettingsChanged reaches the person's topic, for their other tabs.
 	SettingsChanged EventType = "notification-settings.changed"
+	// NotificationChanged reaches the recipient's topic: what an entry
+	// shows changed without news, as a reaction taken back, or the entry
+	// went with its last reaction.
+	NotificationChanged EventType = "notification.changed"
 	// AvailabilityChanged: someone's do not disturb turned on or off. It goes
 	// to the modules alone (identity.ServerTopic): the relay queues the
 	// person's state, which their watchers hear (chat's presence).
@@ -84,5 +88,6 @@ func AvailabilityEvent(userID uuid.UUID) Event {
 // of its one canonical copy (a topic's name up to its colon), which a
 // module that hears one gets (module.CoreEvents).
 var Emitted = map[EventType]string{
-	NotificationCreated: "user", NotificationsRead: "user", MessageAlerted: "user", SettingsChanged: "user", AvailabilityChanged: identity.ServerTopic,
+	NotificationCreated: "user", NotificationsRead: "user", NotificationChanged: "user", MessageAlerted: "user", SettingsChanged: "user",
+	AvailabilityChanged: identity.ServerTopic,
 }

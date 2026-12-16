@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { addChannel, addDirect, addMessage, state } from './chatState';
 import { mockAccounts, mockAllAccounts } from '../../identity/mocks/identity';
-import { notifyMe, notifyWorkflowPaused } from '../../notify/mocks/notifyState';
+import { notifyMe, notifyWorkflowPaused, reactedToMine } from '../../notify/mocks/notifyState';
+import { addReaction } from './chatExtraState';
 import { generatedName, sampleTexts } from '../../../mocks/scale';
 
 const minute = 60_000;
@@ -20,7 +21,8 @@ const text = (n: number) => sampleTexts[n % sampleTexts.length] ?? '';
 /** The large seed of the chat mock (scale.ts): #company-wide with 600
  * messages to page back through and 120 mentions, 320 public channels with
  * Ada in every eighth and some unread messages, and 30 direct
- * conversations; and a workflow notice without a channel. */
+ * conversations; a workflow notice without a channel, and reactions to
+ * one of Ada's messages. */
 export function seedLargeChat() {
   const [ada] = mockAccounts();
   if (!ada) return;
@@ -57,6 +59,13 @@ function seedCompany({ me, people, someone, at }: Seed) {
       { channelId: company.id, messageId: m.id, actorId: m.authorId },
       m.createdAt,
     );
+  // Ada's own message with the reactions of three, and her entry about them.
+  const mine = addMessage(company.id, me, text(600), { createdAt: at(600) });
+  for (const [i, emoji] of ['👍', '🎉', '👍'].entries()) {
+    const who = someone(i);
+    addReaction(mine.id, emoji, who);
+    reactedToMine({ channelId: company.id, messageId: mine.id }, who);
+  }
 }
 
 /** The nth public channel, of 3 to 42 members; one Ada is in has six
