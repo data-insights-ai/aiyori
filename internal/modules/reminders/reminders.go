@@ -123,6 +123,27 @@ func (s *Service) RemindOf(ctx context.Context, person uuid.UUID, in NewReminder
 	return s.remind(identity.WithPrincipal(ctx, p), person, by, in)
 }
 
+// RemindFromWorkflow sets a reminder for a person that a workflow's step
+// decided on, as the calling workflow's account, which it names (SetBy).
+// It is the person's, as if they set it, about a message they may read
+// now. It counts toward the person's own MaxReminders and the account's
+// MaxPerWorkflow, never toward the action items' bound (RemindOf), which
+// a workflow must not use up nor get around.
+func (s *Service) RemindFromWorkflow(ctx context.Context, person uuid.UUID, in NewReminder) (Reminder, error) {
+	c, err := caller(ctx)
+	if err != nil {
+		return Reminder{}, err
+	}
+	if c.UserID == person {
+		return Reminder{}, fmt.Errorf("%w: a workflow's account reminds people, not itself", ErrForbidden)
+	}
+	p, err := s.accounts.PrincipalOf(ctx, person, uuid.UUID{})
+	if err != nil {
+		return Reminder{}, fmt.Errorf("%w: the person may not sign in", ErrForbidden)
+	}
+	return s.remind(identity.WithPrincipal(ctx, p), person, setter{id: c.UserID, workflow: true}, in)
+}
+
 // DropReminder removes a person's reminder that another module set with
 // RemindOf, once what it reminds of is settled (an action item done,
 // changed or deleted). It checks no caller; one already done or gone is
@@ -153,6 +174,8 @@ type setter struct {
 	assistant bool
 	// item says a module sets it for an action item (RemindOf).
 	item bool
+	// workflow says a workflow's account sets it (RemindFromWorkflow).
+	workflow bool
 }
 
 // remind stores a reminder for userID, whose message chat checks as the
@@ -319,12 +342,14 @@ func reminderText(raw string) (string, error) {
 }
 
 // within refuses one more reminder past the bound of who sets it: an
-// assistant's (withinBounds), an action item's (MaxItemReminders) or the
-// person's own (MaxReminders).
+// assistant's or a workflow's (setBounds), an action item's
+// (MaxItemReminders) or the person's own (MaxReminders).
 func (by setter) within(ctx context.Context, tx Store, userID uuid.UUID) error {
 	switch {
 	case by.assistant:
-		return assistantBounds(ctx, tx, userID, by.id)
+		return setBounds(ctx, tx, userID, by.id, MaxPerAssistant, "an assistant")
+	case by.workflow:
+		return setBounds(ctx, tx, userID, by.id, MaxPerWorkflow, "a workflow")
 	case by.item:
 		if n, err := tx.CountItemReminders(ctx, userID); err != nil || n >= MaxItemReminders {
 			return cmp.Or(err, fmt.Errorf("%w: at most %d reminders of action items at once", ErrConflict, MaxItemReminders))
@@ -337,14 +362,14 @@ func (by setter) within(ctx context.Context, tx Store, userID uuid.UUID) error {
 	return nil
 }
 
-// assistantBounds holds a reminder an assistant sets to the person's
-// MaxReminders and the assistant's MaxPerAssistant.
-func assistantBounds(ctx context.Context, tx Store, userID, assistantID uuid.UUID) error {
+// setBounds holds a reminder an assistant or a workflow sets to the
+// person's MaxReminders and the setter's own bound, limit.
+func setBounds(ctx context.Context, tx Store, userID, setterID uuid.UUID, limit int, who string) error {
 	if n, err := tx.CountReminders(ctx, userID); err != nil || n >= MaxReminders {
 		return cmp.Or(err, fmt.Errorf("%w: at most %d reminders at once", ErrConflict, MaxReminders))
 	}
-	if n, err := tx.CountRemindersSetBy(ctx, assistantID); err != nil || n >= MaxPerAssistant {
-		return cmp.Or(err, fmt.Errorf("%w: an assistant keeps at most %d pending reminders", ErrConflict, MaxPerAssistant))
+	if n, err := tx.CountRemindersSetBy(ctx, setterID); err != nil || n >= limit {
+		return cmp.Or(err, fmt.Errorf("%w: %s keeps at most %d pending reminders", ErrConflict, who, limit))
 	}
 	return nil
 }

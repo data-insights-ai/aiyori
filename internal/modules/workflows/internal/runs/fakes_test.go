@@ -34,7 +34,7 @@ type fakeReminders struct {
 	set map[uuid.UUID]reminders.Reminder
 }
 
-func (f *fakeReminders) RemindOf(ctx context.Context, person uuid.UUID, in reminders.NewReminder) (reminders.Reminder, error) {
+func (f *fakeReminders) RemindFromWorkflow(ctx context.Context, person uuid.UUID, in reminders.NewReminder) (reminders.Reminder, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	p, err := identity.PrincipalFrom(ctx)
