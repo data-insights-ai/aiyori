@@ -173,3 +173,19 @@ func (k Kernel) AgentDepth(ctx context.Context, kind identity.Kind, m Message) (
 	d, err := k.s.invocations.Depth(ctx, m.AuthorID, kind, m.ChannelID)
 	return max(d, m.AgentDepth), err
 }
+
+// AskerReadsOf is what p reads of the conversation channelID for an
+// invocation's grant (Invoke.AskerReads): as a member (member), the
+// conversation where p may read chat there (a key's chat:read scope and
+// channel limit) and its documents only with documents:read too, else
+// ids; nothing but ids (the zero Grant) for anyone else. A browser
+// session may do both.
+func AskerReadsOf(p identity.Principal, member bool, channelID uuid.UUID) Grant {
+	if !member {
+		return Grant{}
+	}
+	if !p.Allows(identity.ScopeChatRead) || !p.Reaches(channelID) {
+		return Grant{Reach: ReachIDs}
+	}
+	return Grant{Reach: ReachConversation, Documents: p.Allows(identity.ScopeDocumentsRead)}
+}

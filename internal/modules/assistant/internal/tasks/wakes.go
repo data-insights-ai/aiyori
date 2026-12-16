@@ -111,6 +111,8 @@ func (s *Service) openWake(ctx context.Context, t AssistantTask) error {
 	if err != nil {
 		return err
 	}
+	// The owner's key bounds what an assistant that is no member reads.
+	req.Person = owner
 	if t.Kind == KindRecurring {
 		dm, err := s.Chat.OpenDirect(identity.WithPrincipal(ctx, owner), []uuid.UUID{t.AssistantID})
 		if err != nil {

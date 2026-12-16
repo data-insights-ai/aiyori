@@ -31,8 +31,13 @@ type Request struct {
 	// KeyID is the API key the person asked with, which the run keeps
 	// (chat.AnswerJob.KeyID); zero for a browser session.
 	KeyID uuid.UUID
-	Asked chat.Asking
-	Wake  chat.Wake
+	// Person is For as the caller rebuilt them (identity.Service.PrincipalOf
+	// with KeyID): their key's scopes and channel limit bound what an
+	// assistant that is no member reads for them. Unset, a wake with a key
+	// reads ids alone.
+	Person identity.Principal
+	Asked  chat.Asking
+	Wake   chat.Wake
 }
 
 // WakeAssistant opens a queued answer of an assistant where r says and
@@ -185,13 +190,9 @@ func invoke(ctx context.Context, k chat.Kernel, tx chat.Store, c chat.Channel, r
 		return chat.Invoked{}, err
 	}
 	// A wake no person is behind (an event rule's) is asked by no member:
-	// only a member agent answers it. A person's reads the conversation
-	// only as a member, and only by a browser session: the key they asked
-	// with is not at hand to say what it reads, so it reads ids alone, but
-	// in a direct conversation of people, where an assistant that is no
-	// member read it before invocations whatever the key (ADR 0040, ADR
-	// 0033 keeps that). Every wake asks an assistant, never an external
-	// agent.
+	// only a member agent answers it. A person's reads what they read as
+	// the caller its asker rebuilt (Request.Person: their key's scopes and
+	// channel limit), as a message's author does (chat.AskerReadsOf).
 	// A guest asks no agent that is no member (ADR 0019), by a wake as by
 	// a mention.
 	askerMember, askerGuest := false, false
@@ -207,13 +208,7 @@ func invoke(ctx context.Context, k chat.Kernel, tx chat.Store, c chat.Channel, r
 		}
 		askerGuest = len(guests) > 0
 	}
-	var reads chat.Grant
-	switch {
-	case askerMember && (r.KeyID == (uuid.UUID{}) || c.Kind == chat.KindDirect):
-		reads = chat.Grant{Reach: chat.ReachConversation, Documents: true}
-	case askerMember:
-		reads = chat.Grant{Reach: chat.ReachIDs}
-	}
+	reads := chat.AskerReadsOf(r.asker(), askerMember, c.ID)
 	return k.Invoke(ctx, chat.Invoke{
 		AgentID: r.AssistantID, AgentKind: identity.KindAssistant, Member: member, Channel: c, ReplyID: r.ReplyID,
 		Message: chat.Message{ID: r.MessageID, ChannelID: c.ID, ThreadRootID: r.ThreadRootID, AgentDepth: depth},
@@ -301,4 +296,14 @@ func wakeDepth(ctx context.Context, tx chat.Store, r Request) (chat.Wake, error)
 	}
 	wake.AgentDepth = max(wake.AgentDepth, m.AgentDepth)
 	return wake, nil
+}
+
+// asker is the person r is for as its caller rebuilt them (Person); one
+// it did not rebuild is a browser session without a key, and with a key a
+// caller with none of its scopes, which reads ids alone.
+func (r Request) asker() identity.Principal {
+	if r.Person.UserID == r.For && r.Person.KeyID == r.KeyID {
+		return r.Person
+	}
+	return identity.Principal{UserID: r.For, KeyID: r.KeyID}
 }

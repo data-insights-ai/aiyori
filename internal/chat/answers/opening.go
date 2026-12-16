@@ -124,16 +124,9 @@ func (o *opening) invoke(ctx context.Context, id uuid.UUID, kind identity.Kind, 
 }
 
 // askerReads is what the author of o.m reads of the conversation, as
-// the caller who posts it: as a member the conversation, unless their API
-// key may not read chat (ids only); nothing but ids for anyone else.
+// the caller who posts it (chat.AskerReadsOf); nothing but ids for
+// anyone else.
 func (o *opening) askerReads() chat.Grant {
 	p := o.a.Caller
-	switch {
-	case p.UserID != o.m.AuthorID || !o.a.Joined():
-		return chat.Grant{}
-	case !p.Allows(identity.ScopeChatRead):
-		return chat.Grant{Reach: chat.ReachIDs}
-	default:
-		return chat.Grant{Reach: chat.ReachConversation, Documents: true}
-	}
+	return chat.AskerReadsOf(p, p.UserID == o.m.AuthorID && o.a.Joined(), o.a.Channel.ID)
 }

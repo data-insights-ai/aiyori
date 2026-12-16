@@ -5,7 +5,6 @@ package answers_test
 import (
 	"context"
 	"errors"
-	"slices"
 	"testing"
 	"uuid"
 
@@ -368,32 +367,51 @@ func TestARefusedExternalInvocationStillPosts(t *testing.T) {
 // A follow-up of a hosted assistant that is no member of a direct
 // conversation of people reads that conversation up to its wake, as
 // before invocations (ADR 0040: hosted direct conversations stay as they
-// are), whether its person set it in a browser session or with an API key.
-func TestAFollowUpInADirectConversationReadsItAsBefore(t *testing.T) {
-	for _, key := range []uuid.UUID{{}, uuid.NewV7()} {
+// are), set in a browser session or with an API key that may read chat;
+// documents only with documents:read too. A key that may not read chat
+// never read it, and gives ids alone.
+func TestAFollowUpInADirectConversationReadsWhatItsPersonReads(t *testing.T) {
+	key := uuid.NewV7()
+	keyed := func(scopes ...string) identity.Principal {
+		return identity.Principal{UserID: uuid.UUID{}, Role: identity.RoleMember, KeyID: key, Scopes: scopes}
+	}
+	limited := keyed(identity.ScopeChatRead, identity.ScopeDocumentsRead)
+	limited.Channels = []uuid.UUID{uuid.NewV7()}
+	for name, c := range map[string]struct {
+		key    uuid.UUID
+		person identity.Principal
+		want   chat.Grant
+	}{
+		"a browser session":        {want: chat.Grant{Reach: chat.ReachConversation, Documents: true}},
+		"a key that reads all":     {key: key, person: keyed(identity.ScopeChatRead, identity.ScopeDocumentsRead), want: chat.Grant{Reach: chat.ReachConversation, Documents: true}},
+		"a key without documents":  {key: key, person: keyed(identity.ScopeChatRead), want: chat.Grant{Reach: chat.ReachConversation}},
+		"a key that may not read":  {key: key, person: keyed(identity.ScopeChatWrite, identity.ScopeDocumentsRead), want: chat.Grant{Reach: chat.ReachIDs}},
+		"a key nobody rebuilt":     {key: key, want: chat.Grant{Reach: chat.ReachIDs}},
+		"a key for other channels": {key: key, person: limited, want: chat.Grant{Reach: chat.ReachIDs}},
+	} {
 		a := chattest.NewAnswers(t)
 		direct, err := a.Channels.OpenDirect(a.Ada, []uuid.UUID{a.BobID})
 		if err != nil {
 			t.Fatal(err)
 		}
 		m := a.Post(t, a.Ada, direct.ID, "the plan", uuid.UUID{})
+		person := c.person
+		if c.person.KeyID != (uuid.UUID{}) {
+			person.UserID = a.AdaID
+		}
 		err = a.Wakes.WakeAssistant(t.Context(), wake.Request{
-			ReplyID: uuid.NewV7(), AssistantID: a.Other, For: a.AdaID, KeyID: key, ChannelID: direct.ID, Asked: chat.AskedByMention,
+			ReplyID: uuid.NewV7(), AssistantID: a.Other, For: a.AdaID, KeyID: c.key, Person: person, ChannelID: direct.ID, Asked: chat.AskedByMention,
 			Wake: chat.Wake{Kind: chat.WakeFollowUp, ItemID: uuid.NewV7(), Instruction: "Look again."},
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if calls := a.Invocations.Calls; len(calls) != 1 || calls[0].AskerReads.Reach != chat.ReachConversation {
-			t.Errorf("key %v: the port was told %+v", key, calls)
+		if calls := a.Invocations.Calls; len(calls) != 1 || calls[0].AskerReads != c.want {
+			t.Errorf("%s: the port was told %+v, want %+v", name, calls[len(calls)-1].AskerReads, c.want)
 		}
 		_, err = a.Service.Message(a.As(a.Other), m.ID)
-		if err != nil {
-			t.Errorf("key %v: the follow-up reads the conversation: %v", key, err)
-		}
-		page, err := a.History.Messages(a.As(a.Other), direct.ID, uuid.UUID{}, 10)
-		if err != nil || !slices.ContainsFunc(page.Items, func(v chat.MessageView) bool { return v.ID == m.ID }) {
-			t.Errorf("key %v: its history %+v, %v", key, page.Items, err)
+		if reads := c.want.Reach == chat.ReachConversation; (err == nil) != reads {
+			t.Errorf("%s: the follow-up reads the conversation: %v, want %v", name, err, reads)
 		}
 	}
 }

@@ -10,6 +10,8 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/channels"
+	"github.com/data-insights-ai/aiyori/internal/chat/chattest"
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/tasks"
 )
 
@@ -229,5 +231,39 @@ func TestTheAssistantsOwnerSeesAnotherPersonsItemOnlyWhereTheyRead(t *testing.T)
 	}
 	if err := h.Service.CancelAssistantTask(ada, f.ID); err != nil {
 		t.Fatalf("cancel: %v", err)
+	}
+}
+
+// A follow-up set with an API key wakes for its person as that key: an
+// assistant that is no member of the conversation any more reads it only
+// as far as the key may read chat there, its documents not without
+// documents:read.
+func TestAFollowUpWakesAsTheKeyItWasSetWith(t *testing.T) {
+	h := newHarness(t)
+	invoked := &chattest.Invocations{}
+	h.Chats.Chats.SetInvocations(invoked)
+	ada, adaID := h.Person()
+	bot, botID := h.Assistant(uuid.UUID{})
+	general := h.Channel(ada, "general")
+	h.Join(ada, general.ID, botID)
+	keyed, err := identity.PrincipalFrom(h.Key(adaID, identity.ScopeChatRead, identity.ScopeChatWrite))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = h.Service.FollowUp(bot, tasks.NewFollowUp{Depth: 1,
+		For: adaID, KeyID: keyed.KeyID, ChannelID: general.ID, Asked: chat.AskedByMention,
+		Instruction: "Check whether the migration finished.", At: h.Now.Add(time.Hour),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := h.Parts.RemoveMember(ada, general.ID, botID); err != nil {
+		t.Fatal(err)
+	}
+	h.Now = h.Now.Add(2 * time.Hour)
+	h.Run()
+	calls := invoked.Calls
+	if len(calls) != 1 || calls[0].AskerReads != (chat.Grant{Reach: chat.ReachConversation}) {
+		t.Errorf("the port was told %+v", calls)
 	}
 }
