@@ -11,14 +11,31 @@ first release they are the whole section.
 
 ## [Unreleased]
 
-## [0.4.6] - 2026-12-16
+## [0.4.7] - 2026-12-16
 
-A hotfix of v0.4.5.
+A hotfix of v0.4.6, which was tagged but never released: the release
+scan stopped its images, so they were never signed. v0.4.7 holds all of
+v0.4.6 below.
 
 ### Upgrade
 
 - A Compose host that runs v0.4.5 upgrades with `deploy.sh release
-  v0.4.6` alone.
+  v0.4.7` alone; read the v0.4.6 section below as part of this one.
+
+### Security
+
+- The PostgreSQL image carries krb5-libs 1.22.4 (CVE-2026-137717,
+  CVE-2026-144713, CVE-2026-144714 and four lesser ones), and the web
+  image's Caddy is built with golang.org/x/net v0.64.0 (GO-2026-7051) ([27d5c3c](https://github.com/data-insights-ai/aiyori/commit/27d5c3c42982d7a5865d304ddc8677263d1c0a9e)).
+
+## [0.4.6] - 2026-12-16
+
+A hotfix of v0.4.5. Never released: install v0.4.7.
+
+### Upgrade
+
+- With v0.4.7, a Compose host that runs v0.4.5 upgrades with
+  `deploy.sh release v0.4.7` alone.
 - The update itself still runs v0.4.5's release, which removes no old
   backup or image. The first release after v0.4.6 clears them; to free
   the space now, run `deploy/compose/deploy.sh prune <backup dir>` with
