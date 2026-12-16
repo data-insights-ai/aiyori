@@ -22,9 +22,9 @@ Four principles hold for this ADR and for ADR 0037 and ADR 0039:
   narrow; nobody has to widen first.
 - **Limits are defaults** an admin sets, under ceilings the operator
   sets.
-- **Releases.** 0.5.0 brings polls and documents that people,
-  assistants and workflows edit. 0.6.0 brings automatic upkeep on the
-  workflow engine. Nothing stands in for the engine in between.
+- **Releases.** 0.5.0 brings polls. 0.6.0 brings documents that people,
+  assistants and workflows edit, and their automatic upkeep on the
+  workflow engine. Nothing stands in for the engine.
 
 ## Decision
 
@@ -110,7 +110,7 @@ Four principles hold for this ADR and for ADR 0037 and ADR 0039:
 - **Live blocks are references, never copies.** `entries` (a channel's
   entries by kind and state), `poll` (a poll's question and results),
   `query` (a `searchWorkspace` call whose parameters the block stores)
-  and, from 0.6.0, `recent`. The reader's
+  and `recent` (upkeep's digest). The reader's
   client resolves a live block through the operation it names, with the
   reader's own rights; `getDocument` with `format=markdown` writes each
   as a link with that operation's name, for agents. So a document shows
@@ -258,8 +258,8 @@ edits) at 0.9 s to apply and 223 KB encoded, the same size as yjs.
 
 - **Every channel has one**, created on first use with a default
   layout: Purpose (text), Decisions, Open questions and Action items
-  (live `entries` blocks), Links and files (text) and, from 0.6.0,
-  Recently (live `recent`). Its message is an ordinary card message,
+  (live `entries` blocks), Links and files (text) and Recently (live
+  `recent`). Its message is an ordinary card message,
   so people comment in its thread; a system message could not be
   replied to (ADR 0024). The message is posted with the document, in
   the name of the person who first opens it, whose action created it.
@@ -287,7 +287,7 @@ edits) at 0.9 s to apply and 223 KB encoded, the same size as yjs.
 
 - **A built-in workflow** (ADR 0037): the trigger `quiet` and one
   assistant step of the run kind `upkeep`. `documents` and `memory`
-  build no scheduler, and 0.5.0 has no automatic upkeep.
+  build no scheduler.
 - **The run** reads the messages since its last run, the channel
   document and the record, as material. It adds and closes entries
   (`propose_entries`), edits the document's text blocks
@@ -507,10 +507,11 @@ channels.
 All of it is additive (ADR 0033): new operations, fields, events and
 a request flag; `state` of entries and the 409 of a second answer keep
 their meaning. Migrations expand only: a new schema `documents`, new
-columns and tables in `chat` and `memory`. Rolled back to 0.4, the api
-ignores them: a poll shows as a form whose votes are kept and counted
-again by 0.5; documents are not served and lose nothing; an entry by
-automation shows as a proposal. An anonymous poll is then an ordinary
+columns and tables in `chat` and `memory`. The release before
+ignores them. Rolled back from 0.5 to 0.4, a poll shows as a form whose
+votes are kept and counted again by 0.5, and an entry by automation
+shows as a proposal; rolled back from 0.6 to 0.5, documents are not
+served and lose nothing. An anonymous poll is then an ordinary
 form: 0.4 stores each vote as an answer with its voter, which its
 readers and its sender see, so anonymous polls are closed before a
 rollback.
@@ -519,13 +520,15 @@ rollback.
 
 1. **0.5.0, polls**: the part in chat, all four modes, the dialog,
    `/poll`, `create_poll`, the decision on closing, sealed polls with
-   open ballots.
-2. **0.5.0, documents**: first the spike that picks the Yjs engine;
+   open ballots. The channel's autonomy and the record's `by` and
+   `inEffect` come with ADR 0037's 0.5.0, for its `entry` step and
+   the poll's decision.
+2. **0.6.0, documents**: first the spike that picks the Yjs engine;
    then the module, updates and versions, comments, live blocks, the
-   channel document, autonomy and the record's `by`, search,
-   retention, `module.Held`.
-3. **0.6.0**: upkeep on the workflow engine with `recent`; sealed
-   documents.
+   channel document, autonomy in documents (suggestions, foreign
+   input, undo of one change), search, retention, `module.Held`.
+3. **0.6.0, upkeep and sealed documents**: upkeep on the workflow
+   engine with `recent`; sealed documents.
 4. **After the review**: anonymous sealed polls.
 
 ## Consequences

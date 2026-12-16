@@ -488,8 +488,8 @@ Workflows**, the admins' overview.
 
 | Release | Holds |
 |---|---|
-| 0.5.0 | the engine: module, definition, versions, run history, policy and limits, autonomy; channel workflows in every place their owner reaches, workspace workflows through a label (channel labels); triggers `schedule`, `message`, `member`, `command`; steps `assistant`, `post`, `ask`, `poll`, `wait`, `condition`, `entry`, `document`, `remind`; the list editor. With polls, documents and the standup, triage and onboarding templates |
-| 0.6.0 | triggers `quiet`, `webhook`, `form`, `poll`, `record`; steps `call`, `connector`, `repeat`, `parallel`, `start`; a person's workflows; upkeep; the incident template and the weekly digest (a `person` workflow: `schedule`, then `assistant` reading the chosen channels as the owner) |
+| 0.5.0 | the engine: module, definition, versions, run history, policy and limits, autonomy; channel workflows in every place their owner reaches, workspace workflows through a label (channel labels); triggers `schedule`, `message`, `member`, `command`; steps `assistant`, `post`, `ask`, `poll`, `wait`, `condition`, `entry`, `remind`; the list editor. With polls and the standup, triage and onboarding templates |
+| 0.6.0 | triggers `quiet`, `webhook`, `form`, `poll`, `record`; steps `document`, `call`, `connector`, `repeat`, `parallel`, `start`; a person's workflows; upkeep; the incident template and the weekly digest (a `person` workflow: `schedule`, then `assistant` reading the chosen channels as the owner). With ADR 0038's documents |
 | 0.7.0 | event rules and recurring tasks become workflows; `propose_workflow` |
 
 ## Consequences
