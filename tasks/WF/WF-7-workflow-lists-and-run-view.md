@@ -13,9 +13,8 @@ polls (`workflow.changed`, `workflow_run.changed`).
 
 Done when:
 
-- A channel's settings have **Workflows**: the channel's workflows (and,
-  once WF-6 is merged, the workspace workflows its labels bring, with
-  the label), each with its state, owner, pause reason, enable, disable,
+- A channel's settings have **Workflows**: the channel's workflows, each
+  with its state, owner, pause reason, enable, disable,
   delete, resume and start for a `command` trigger. Members read it;
   managers act.
 - A workflow's runs: trigger, each step's state, times, error code,

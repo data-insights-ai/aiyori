@@ -2,7 +2,7 @@
 id: POLL-4
 title: The dialog that creates a poll
 status: open
-depends: [POLL-3]
+depends: [POLL-2, POLL-3]
 ---
 
 ADR 0038, "Where people start one": the composer's "+" opens a dialog,

@@ -2,7 +2,7 @@
 id: TPL-9
 title: The Onboarding buddy template, with the channel's description and record
 status: open
-depends: [TPL-1]
+depends: [TPL-10]
 ---
 
 ADR 0039, "Release plan", in its 0.5.0 form: it welcomes with the

@@ -29,5 +29,14 @@ Done when:
   period for workflows.
 - The change is audited by identifiers, with who changed it and the
   key they used, and sends an event with ids to the channel's topic.
+- The web app: the channel's settings have a **Workflow limits** section
+  where owners see and set each limit and the run-data retention, with
+  the workspace's value shown as the maximum, a value above it marked
+  on its field, and a 409 shown as a conflict with a reload; members
+  see the values read-only. Texts in English, German and Spanish, WCAG
+  2.2 AA, at 320 px, the mocks updated; component tests for an owner
+  and a member.
 - Unit tests: a channel value within, at and above the workspace's; the
   sweep with each of the three periods the shortest.
+- `dev/unfinished.txt` no longer names a channel's owners' own limits
+  and retention.

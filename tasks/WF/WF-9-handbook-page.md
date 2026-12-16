@@ -2,7 +2,7 @@
 id: WF-9
 title: The handbook page on workflows
 status: open
-depends: [WF-1, WF-2, WF-3, WF-4, WF-6, WF-8]
+depends: [WF-1, WF-2, WF-3, WF-6, WF-8, WF-10]
 ---
 
 The handbook has no page on workflows. It says, in English, what a

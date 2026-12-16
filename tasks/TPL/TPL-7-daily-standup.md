@@ -2,7 +2,7 @@
 id: TPL-7
 title: The Daily standup template
 status: open
-depends: [TPL-1]
+depends: [TPL-10]
 ---
 
 ADR 0039, "Release plan". A shipped template: an assistant, its
