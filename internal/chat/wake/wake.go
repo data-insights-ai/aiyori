@@ -187,7 +187,11 @@ func invoke(ctx context.Context, k chat.Kernel, tx chat.Store, c chat.Channel, r
 	// A wake no person is behind (an event rule's) is asked by no member:
 	// only a member agent answers it. A person's reads the conversation
 	// only as a member, and only by a browser session: the key they asked
-	// with is not at hand to say what it reads, so it reads ids alone.
+	// with is not at hand to say what it reads, so it reads ids alone, but
+	// in a direct conversation of people, where an assistant that is no
+	// member read it before invocations whatever the key (ADR 0040, ADR
+	// 0033 keeps that). Every wake asks an assistant, never an external
+	// agent.
 	// A guest asks no agent that is no member (ADR 0019), by a wake as by
 	// a mention.
 	askerMember, askerGuest := false, false
@@ -205,7 +209,7 @@ func invoke(ctx context.Context, k chat.Kernel, tx chat.Store, c chat.Channel, r
 	}
 	var reads chat.Grant
 	switch {
-	case askerMember && r.KeyID == (uuid.UUID{}):
+	case askerMember && (r.KeyID == (uuid.UUID{}) || c.Kind == chat.KindDirect):
 		reads = chat.Grant{Reach: chat.ReachConversation, Documents: true}
 	case askerMember:
 		reads = chat.Grant{Reach: chat.ReachIDs}

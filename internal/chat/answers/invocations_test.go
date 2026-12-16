@@ -5,6 +5,7 @@ package answers_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"uuid"
 
@@ -276,18 +277,15 @@ func TestTheAskersReadsAreToldToThePort(t *testing.T) {
 	}
 }
 
-// A follow-up wakes for the person who set it: as a member they read the
-// conversation, but one asked with an API key reads ids alone, since the
-// key's scopes are not at hand to say more.
+// A follow-up in a channel wakes for the person who set it: as a member
+// they read the conversation, but one asked with an API key reads ids
+// alone, since the key's scopes are not at hand to say more (no assistant
+// that is no member answered in a channel before invocations).
 func TestAFollowUpReadsWhatItsPersonReads(t *testing.T) {
 	a := chattest.NewAnswers(t)
-	direct, err := a.Channels.OpenDirect(a.Ada, []uuid.UUID{a.BobID})
-	if err != nil {
-		t.Fatal(err)
-	}
 	for _, key := range []uuid.UUID{{}, uuid.NewV7()} {
 		err := a.Wakes.WakeAssistant(t.Context(), wake.Request{
-			ReplyID: uuid.NewV7(), AssistantID: a.Other, For: a.AdaID, KeyID: key, ChannelID: direct.ID, Asked: chat.AskedByMention,
+			ReplyID: uuid.NewV7(), AssistantID: a.Other, For: a.AdaID, KeyID: key, ChannelID: a.Design, Asked: chat.AskedByMention,
 			Wake: chat.Wake{Kind: chat.WakeFollowUp, ItemID: uuid.NewV7(), Instruction: "Look again."},
 		})
 		if err != nil {
@@ -364,5 +362,38 @@ func TestARefusedExternalInvocationStillPosts(t *testing.T) {
 	reply, err := a.Service.Message(a.Ada, m.Answers[0])
 	if err != nil || reply.AuthorID != agent || reply.Answer.Open() || reply.Answer.Problem != chat.ProblemAgentUnreachable {
 		t.Errorf("the reply %+v, %v", reply.Message, err)
+	}
+}
+
+// A follow-up of a hosted assistant that is no member of a direct
+// conversation of people reads that conversation up to its wake, as
+// before invocations (ADR 0040: hosted direct conversations stay as they
+// are), whether its person set it in a browser session or with an API key.
+func TestAFollowUpInADirectConversationReadsItAsBefore(t *testing.T) {
+	for _, key := range []uuid.UUID{{}, uuid.NewV7()} {
+		a := chattest.NewAnswers(t)
+		direct, err := a.Channels.OpenDirect(a.Ada, []uuid.UUID{a.BobID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		m := a.Post(t, a.Ada, direct.ID, "the plan", uuid.UUID{})
+		err = a.Wakes.WakeAssistant(t.Context(), wake.Request{
+			ReplyID: uuid.NewV7(), AssistantID: a.Other, For: a.AdaID, KeyID: key, ChannelID: direct.ID, Asked: chat.AskedByMention,
+			Wake: chat.Wake{Kind: chat.WakeFollowUp, ItemID: uuid.NewV7(), Instruction: "Look again."},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if calls := a.Invocations.Calls; len(calls) != 1 || calls[0].AskerReads.Reach != chat.ReachConversation {
+			t.Errorf("key %v: the port was told %+v", key, calls)
+		}
+		_, err = a.Service.Message(a.As(a.Other), m.ID)
+		if err != nil {
+			t.Errorf("key %v: the follow-up reads the conversation: %v", key, err)
+		}
+		page, err := a.History.Messages(a.As(a.Other), direct.ID, uuid.UUID{}, 10)
+		if err != nil || !slices.ContainsFunc(page.Items, func(v chat.MessageView) bool { return v.ID == m.ID }) {
+			t.Errorf("key %v: its history %+v, %v", key, page.Items, err)
+		}
 	}
 }

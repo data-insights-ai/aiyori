@@ -42,16 +42,18 @@ type Invocation struct {
 }
 
 // Reads reports whether the grant reads m: its own reply always, and
-// nothing after the message that asked; up to it, ids read no message,
-// a message grant the message, a thread grant the thread's first message
-// and replies, a conversation grant every message.
+// nothing after the message that asked, or for a wake no message asked
+// (a follow-up) nothing after its reply, which the wake opened. Up to
+// it, ids read no message, a message grant the message, a thread grant
+// the thread's first message and replies (none without a thread), a
+// conversation grant every message.
 func (i Invocation) Reads(m Message) bool {
 	switch {
 	case m.ChannelID != i.ChannelID:
 		return false
 	case m.ID == i.ReplyID:
 		return true
-	case m.ID.Compare(i.MessageID) > 0:
+	case m.ID.Compare(cmp.Or(i.MessageID, i.ReplyID)) > 0:
 		return false
 	}
 	switch i.Grant.Reach {
@@ -59,7 +61,7 @@ func (i Invocation) Reads(m Message) bool {
 		return m.ID == i.MessageID
 	case ReachThread:
 		root := cmp.Or(i.ThreadRootID, i.MessageID)
-		return m.ID == root || m.ThreadRootID == root
+		return root != (uuid.UUID{}) && (m.ID == root || m.ThreadRootID == root)
 	case ReachConversation:
 		return true
 	default:
