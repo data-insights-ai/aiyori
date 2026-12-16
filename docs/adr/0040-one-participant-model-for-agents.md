@@ -146,7 +146,8 @@ access stays as it is.
     or edited; the conversation's policy or the workspace's or
     conversation's switch turns off; the agent is disabled or one of its
     keys or grants is revoked; the agent's owner changes, or, for a
-    person's external agent, the owner loses the conversation.
+    person's external agent, the owner loses the conversation; the module
+    `integrations` is switched off.
 - **The envelope** has a schema of its own, `InvocationEnvelope`, sent as
   a new webhook `accountInvoked` of the contract beside
   `accountReached`, with `type: invocation` and a `version`. It carries
@@ -271,8 +272,18 @@ data), and its README names them.
 that keeps them without it. This is simpler than a switch: one switch
 would have to decide for three modules what a hosted run, a webhook
 delivery and a mention mean without a log, a grant or a cap. To stop
-agents, an admin switches off `assistant` or `integrations` as today. A
-build that leaves all three modules out still fails closed: chat's
+agents, an admin uses the switches there are:
+
+- **The workspace switch for mention without membership** stops every
+  external agent at once: it ends every open handle, and no new
+  invocation without membership starts.
+- **`integrations` switched off** ends every external agent's open
+  handles, and while it is off `chat.Invocations` refuses new external
+  invocations.
+- **`assistant` switched off** stops hosted runs as today, and while it
+  is off `chat.Invocations` refuses new hosted invocations.
+
+A build that leaves all three modules out still fails closed: chat's
 default `chat.Invocations` refuses every mention without membership, so
 no agent reads a conversation it is not in.
 

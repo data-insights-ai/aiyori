@@ -50,6 +50,11 @@ Done when:
   names `invocations` beside `holds` and `encryption` as having none.
 - The handle ends after 15 minutes and on every event ADR 0040 lists,
   each with a unit test.
+- Switching off `integrations` ends every external agent's open handles
+  and, while it is off, `chat.Invocations` refuses new external
+  invocations; switching off `assistant` makes it refuse new hosted
+  ones; turning off the workspace switch for mention without membership
+  ends every open handle of an external agent at once.
 - Message depth follows ADR 0040; past `chat.MaxAgentDepth` an
   invocation is refused for every runtime.
 - `AGENT_INVOCATIONS_PER_ASKER_PER_HOUR`,
