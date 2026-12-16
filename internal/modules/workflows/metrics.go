@@ -28,6 +28,9 @@ type Metrics struct {
 	// Idle is how long the oldest running run went unmoved, as the last
 	// round saw it; the round enqueues such a run again after 15 minutes.
 	Idle prometheus.Gauge
+	// MeasureFailures counts rounds that could not count the runs not
+	// ended; Open and Idle then keep their last values.
+	MeasureFailures prometheus.Counter
 }
 
 // Measures returns the engine's metrics, registered once.
@@ -55,6 +58,9 @@ func Measures() Metrics {
 		}, []string{"state"})),
 		Idle: promutil.MustRegisterOrGet(reg, prometheus.NewGauge(prometheus.GaugeOpts{
 			Name: "aiyori_workflow_run_idle_seconds", Help: "How long the oldest running workflow run went unmoved; 0 when none runs.",
+		})),
+		MeasureFailures: promutil.MustRegisterOrGet(reg, prometheus.NewCounter(prometheus.CounterOpts{
+			Name: "aiyori_workflow_measure_failures_total", Help: "Rounds that could not count the workflow runs not ended; the gauges keep their last values.",
 		})),
 	}
 	for _, st := range []RunState{RunSucceeded, RunFailed, RunCanceled, RunSkipped} {
