@@ -69,25 +69,7 @@ func (s *Service) ofOwnedAgents(ctx context.Context, person uuid.UUID) ([]Invoca
 	if err != nil {
 		return nil, err
 	}
-	reads := map[uuid.UUID]bool{}
-	for i, inv := range all {
-		if inv.AskerID != person {
-			all[i].AskerID = Nobody
-		}
-		in, asked := reads[inv.ChannelID]
-		if !asked && s.p.Members != nil {
-			members, err := s.p.Members.MembersAmong(ctx, inv.ChannelID, []uuid.UUID{person})
-			if err != nil {
-				return nil, err
-			}
-			in = len(members) > 0
-			reads[inv.ChannelID] = in
-		}
-		if !in {
-			all[i].ChannelID, all[i].MessageID, all[i].ReplyID = uuid.UUID{}, uuid.UUID{}, uuid.UUID{}
-		}
-	}
-	return all, nil
+	return s.asOwnerSees(ctx, person, all)
 }
 
 // ErasePerson removes the person from the module in one transaction under

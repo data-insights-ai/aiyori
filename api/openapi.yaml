@@ -97,6 +97,12 @@ tags:
   - name: holds
     description: Legal holds, which keep what a matter covers from retention, erasure and deletion, and their signed exports; only a compliance account uses them.
     x-scope-group: administration
+  - name: agent
+    description: >-
+      Agents asked where they are no member (ADR 0040): the workspace's switch, a conversation's switch, a channel's grants and the yeses of a direct or group conversation, the notice of where an outside agent sends to, its owner's envelope opt-in, and the invocation log.
+    x-scope-group: integrations
+    # Admins turn the workspace's switch and read every invocation.
+    x-admin-rights: [read, write]
   - name: meetings
     description: Video calls a person starts from a conversation (/meet), with the Google account they connected (Settings → Connectors).
     x-scope-group: conversations
@@ -9980,6 +9986,335 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /agent-settings:
+    get:
+      operationId: getAgentSettings
+      summary: Whether the workspace lets agents be mentioned where they are no member.
+      tags: [agent]
+      x-permission: signed-in
+      responses:
+        "200":
+          description: The workspace's switch.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentSettings"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: updateAgentSettings
+      summary: Turn mention without membership on or off for the workspace.
+      description: >-
+        Off by default. Off ends at once every outside agent's read handle and closes its open calls as stopped; no new call without membership starts until it is on again.
+      tags: [agent]
+      x-permission: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgentSettings"
+      responses:
+        "200":
+          description: The workspace's switch now.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentSettings"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /agent-invocations:
+    get:
+      operationId: listAgentInvocations
+      summary: List every agent's invocations, newest first, by ids.
+      tags: [agent]
+      x-permission: admin
+      parameters:
+        - name: agentId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: channelId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page; nextCursor leads to older invocations.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentInvocationList"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /agents/{agentId}/invocations:
+    parameters:
+      - $ref: "#/components/parameters/AgentId"
+    get:
+      operationId: listMyAgentInvocations
+      summary: List the invocations of an agent the caller owns, newest first.
+      description: >-
+        Who else asked is left out, and so are the conversation, the message and the reply where the caller is no member. 404 for an agent the caller does not own.
+      tags: [agent]
+      x-permission: owner
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page; nextCursor leads to older invocations.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentInvocationList"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /agents/{agentId}/notice:
+    parameters:
+      - $ref: "#/components/parameters/AgentId"
+    get:
+      operationId: getAgentNotice
+      summary: Where an outside agent sends what it reads, and whether the caller must be told before asking it.
+      tags: [agent]
+      x-permission: signed-in
+      responses:
+        "200":
+          description: The notice; due on the first use and again once the host changed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentNotice"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: acknowledgeAgentNotice
+      summary: Record that the caller was told the host an outside agent sends to.
+      description: >-
+        409 when the agent sends to another host now: the notice shown was not the current one. 404 for an agent that is no outside agent.
+      tags: [agent]
+      x-permission: signed-in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgentNoticeAcknowledgement"
+      responses:
+        "200":
+          description: The notice, no longer due.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentNotice"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /agents/{agentId}/envelope:
+    parameters:
+      - $ref: "#/components/parameters/AgentId"
+    get:
+      operationId: getAgentEnvelope
+      summary: The owner's opt-in of a service account to the invocation envelope.
+      description: 404 without one, and for an account the caller does not own.
+      tags: [agent]
+      x-permission: admin for the organization's, the owner for a person's
+      responses:
+        "200":
+          description: The opt-in.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentEnvelope"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: optInToAgentEnvelope
+      summary: Opt a service account in to the invocation envelope (accountInvoked).
+      description: >-
+        With its webhook the account becomes an outside agent (runtime external) that can be mentioned where it is no member. Only from a browser session, as it gives access; the version must be the envelope's current one (422 otherwise).
+      tags: [agent]
+      x-permission: admin for the organization's, the owner for a person's
+      x-api-key: false
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgentEnvelopeInput"
+      responses:
+        "200":
+          description: The opt-in.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentEnvelope"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: optOutOfAgentEnvelope
+      summary: Withdraw a service account's opt-in to the invocation envelope.
+      description: >-
+        Its runtime becomes none: its open calls where it is no member close as agentUnreachable and their read handles end at once.
+      tags: [agent]
+      x-permission: admin for the organization's, the owner for a person's
+      responses:
+        "204":
+          description: Opted out.
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /channels/{channelId}/agent-access:
+    parameters:
+      - $ref: "#/components/parameters/ChannelId"
+    get:
+      operationId: getChannelAgentAccess
+      summary: What a conversation allows agents that are no member there.
+      description: >-
+        The workspace's and the conversation's switches, a channel's grants per agent, and the yeses its people gave in a direct or group conversation. 409 for an end-to-end encrypted conversation, which admits no agent that is no member.
+      tags: [agent]
+      x-permission: whoever reads the channel
+      x-channels: true
+      responses:
+        "200":
+          description: The conversation's rules.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChannelAgentAccess"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /channels/{channelId}/agent-switch:
+    parameters:
+      - $ref: "#/components/parameters/ChannelId"
+    put:
+      operationId: updateChannelAgentSwitch
+      summary: Turn mention without membership off in a conversation, or back to the workspace's switch.
+      description: >-
+        For a channel's owners and admins, and the people of a direct or group conversation. Off ends the read handles of outside agents there at once and closes their calls.
+      tags: [agent]
+      x-permission: channel owner or admin
+      x-channels: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChannelAgentSwitch"
+      responses:
+        "200":
+          description: The conversation's rules now.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChannelAgentAccess"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /channels/{channelId}/agent-policies/{agentId}:
+    parameters:
+      - $ref: "#/components/parameters/ChannelId"
+      - $ref: "#/components/parameters/AgentId"
+    put:
+      operationId: setChannelAgentPolicy
+      summary: Set what an agent that is no member of a channel reads there.
+      description: >-
+        For the channel's owners and admins; a direct or group conversation decides by its people's yeses (409). The agent's open read handles there end, so its next call reads by the new grant. The grant never reaches beyond what the asker reads.
+      tags: [agent]
+      x-permission: channel owner or admin
+      x-channels: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgentPolicyInput"
+      responses:
+        "200":
+          description: The channel's grant for the agent.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentPolicy"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deleteChannelAgentPolicy
+      summary: Return an agent to the default grant in a channel.
+      description: The agent's open read handles there end. 404 without a grant.
+      tags: [agent]
+      x-permission: channel owner or admin
+      x-channels: true
+      responses:
+        "204":
+          description: Removed.
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /channels/{channelId}/agent-consents/{agentId}:
+    parameters:
+      - $ref: "#/components/parameters/ChannelId"
+      - $ref: "#/components/parameters/AgentId"
+    put:
+      operationId: giveAgentConsent
+      summary: Say yes to an outside agent reading a direct or group conversation.
+      description: >-
+        The caller's yes, once; the agent reads more than the asking message only once every person there said yes. 409 in a channel, which decides by its owners' grant.
+      tags: [agent]
+      x-permission: the person of the direct conversation
+      x-channels: true
+      responses:
+        "200":
+          description: The caller's yes.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentConsent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: withdrawAgentConsent
+      summary: Withdraw the caller's yes to an agent in a direct or group conversation.
+      description: The agent's open read handles there end at once. 404 without a yes.
+      tags: [agent]
+      x-permission: the person of the direct conversation
+      x-channels: true
+      responses:
+        "204":
+          description: Withdrawn.
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /meeting-apps:
     get:
       operationId: listMeetingApps
@@ -11935,6 +12270,13 @@ components:
         type: string
     WebhookId:
       name: webhookId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    AgentId:
+      name: agentId
       in: path
       required: true
       schema:
@@ -22870,6 +23212,137 @@ components:
           $ref: "#/components/schemas/AllowOverrides"
         bearerToken:
           $ref: "#/components/schemas/BearerToken"
+    AgentSettings:
+      type: object
+      additionalProperties: false
+      required: [mentionWithoutMembership]
+      properties:
+        mentionWithoutMembership:
+          type: boolean
+          description: Agents may be mentioned where they are no member; off by default.
+    AgentInvocationList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExportedInvocation"
+        nextCursor:
+          type: string
+    AgentNotice:
+      type: object
+      additionalProperties: false
+      required: [agentId, host, due]
+      properties:
+        agentId:
+          type: string
+          format: uuid
+        host:
+          type: string
+          description: The host the agent's webhook sends to; empty for an agent that is no outside agent.
+        shownHost:
+          type: string
+          description: The host the caller was last told; absent before the first notice.
+        due:
+          type: boolean
+          description: The caller must be told before asking the agent.
+    AgentNoticeAcknowledgement:
+      type: object
+      additionalProperties: false
+      required: [host]
+      properties:
+        host:
+          type: string
+          minLength: 1
+          maxLength: 255
+    AgentEnvelope:
+      type: object
+      additionalProperties: false
+      required: [agentId, version, optedInAt]
+      properties:
+        agentId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+        optedInAt:
+          type: string
+          format: date-time
+    AgentEnvelopeInput:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version:
+          type: integer
+          minimum: 1
+    ChannelAgentSwitch:
+      type: object
+      additionalProperties: false
+      required: [off]
+      properties:
+        off:
+          type: boolean
+    ChannelAgentAccess:
+      type: object
+      additionalProperties: false
+      required: [mentionWithoutMembership, switchedOff, policies, consents]
+      properties:
+        mentionWithoutMembership:
+          type: boolean
+          description: The workspace's switch.
+        switchedOff:
+          type: boolean
+          description: The conversation turned mention without membership off.
+        policies:
+          type: array
+          items:
+            $ref: "#/components/schemas/AgentPolicy"
+        consents:
+          type: array
+          items:
+            $ref: "#/components/schemas/AgentConsent"
+    AgentPolicyInput:
+      type: object
+      additionalProperties: false
+      required: [grant]
+      properties:
+        grant:
+          $ref: "#/components/schemas/InvocationGrant"
+        documents:
+          type: boolean
+          default: false
+    AgentPolicy:
+      type: object
+      additionalProperties: false
+      required: [agentId, grant, documents, setAt]
+      properties:
+        agentId:
+          type: string
+          format: uuid
+        grant:
+          $ref: "#/components/schemas/InvocationGrant"
+        documents:
+          type: boolean
+        setAt:
+          type: string
+          format: date-time
+    AgentConsent:
+      type: object
+      additionalProperties: false
+      required: [agentId, memberId, saidAt]
+      properties:
+        agentId:
+          type: string
+          format: uuid
+        memberId:
+          type: string
+          format: uuid
+        saidAt:
+          type: string
+          format: date-time
     InvocationGrant:
       type: string
       description: How much of the conversation an invocation may read; documents adds what it reaches of ADR 0038's documents.

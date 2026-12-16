@@ -1,0 +1,266 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package invocations
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/identity"
+)
+
+// What the operations refuse.
+var (
+	ErrForbidden    = fmt.Errorf("invocations: %w", identity.ErrForbidden)
+	ErrInvalidInput = errors.New("invocations: invalid input")
+	ErrConflict     = errors.New("invocations: conflict")
+)
+
+// Channels give a conversation the caller reads (chat's Channel): its
+// kind, whether it is encrypted, and the caller's role there.
+type Channels interface {
+	Channel(ctx context.Context, id uuid.UUID) (chat.ChannelView, error)
+}
+
+// Conversation is what a conversation allows agents that are no member
+// there (ADR 0040, "Consent"): whether the workspace's switch is on and
+// the conversation turned it off, the channel owners' grants per agent,
+// and the yeses its members gave, those a hold keeps after an erasure
+// left out.
+type Conversation struct {
+	Workspace, SwitchedOff bool
+	Policies               []Policy
+	Consents               []Consent
+}
+
+// MentionWithoutMembership says whether the workspace lets agents be
+// mentioned where they are no member; everyone signed in may ask.
+func (s *Service) MentionWithoutMembership(ctx context.Context) (bool, error) {
+	if _, err := identity.PrincipalFrom(ctx); err != nil {
+		return false, err
+	}
+	return s.p.Store.Workspace(ctx)
+}
+
+// SetMentionWithoutMembership turns the workspace's switch on or off, for
+// an admin. Off ends every open handle of an external agent at once and
+// closes its call (ADR 0040, "Ownership").
+func (s *Service) SetMentionWithoutMembership(ctx context.Context, on bool) (bool, error) {
+	p, err := identity.PrincipalFrom(ctx)
+	if err != nil {
+		return false, err
+	}
+	if !p.ActsAsAdmin() {
+		return false, ErrForbidden
+	}
+	err = s.p.Store.InTx(ctx, func(ctx context.Context, tx Store) error {
+		return tx.SetWorkspace(ctx, on, s.p.Now())
+	})
+	if err != nil || on {
+		return on, err
+	}
+	_, err = s.End(ctx, HandleEvent{Reason: EndWorkspaceOff})
+	return false, err
+}
+
+// ConversationOf is what the conversation the caller reads allows agents
+// that are no member there.
+func (s *Service) ConversationOf(ctx context.Context, channel uuid.UUID) (Conversation, error) {
+	if _, err := s.channel(ctx, channel); err != nil {
+		return Conversation{}, err
+	}
+	return s.conversationOf(ctx, channel)
+}
+
+func (s *Service) conversationOf(ctx context.Context, channel uuid.UUID) (Conversation, error) {
+	var c Conversation
+	var err error
+	st := s.p.Store
+	if c.Workspace, err = st.Workspace(ctx); err != nil {
+		return Conversation{}, err
+	}
+	if c.SwitchedOff, err = st.SwitchedOff(ctx, channel); err != nil {
+		return Conversation{}, err
+	}
+	if c.Policies, err = st.PoliciesIn(ctx, channel); err != nil {
+		return Conversation{}, err
+	}
+	consents, err := st.ConsentsIn(ctx, channel)
+	c.Consents = slices.DeleteFunc(consents, func(c Consent) bool { return !c.Counts() })
+	return c, err
+}
+
+// SwitchConversation turns mention without membership off in a
+// conversation, or back to what the workspace says: in a channel for its
+// owners and admins, in a direct or group conversation for its people.
+// Off ends the open handles there at once and closes their calls.
+func (s *Service) SwitchConversation(ctx context.Context, channel uuid.UUID, off bool) (Conversation, error) {
+	v, err := s.channel(ctx, channel)
+	if err != nil {
+		return Conversation{}, err
+	}
+	p, _ := identity.PrincipalFrom(ctx)
+	if !mayDecide(p, v) {
+		return Conversation{}, ErrForbidden
+	}
+	if off {
+		err = s.p.Store.TurnOff(ctx, Switch{ChannelID: channel, OffBy: p.UserID, OffAt: s.p.Now()})
+		if err == nil {
+			_, err = s.End(ctx, HandleEvent{Reason: EndConversationOff, Channel: channel})
+		}
+	} else {
+		_, err = s.p.Store.TurnOn(ctx, channel)
+	}
+	if err != nil {
+		return Conversation{}, err
+	}
+	return s.conversationOf(ctx, channel)
+}
+
+// SetPolicy sets the grant an agent that is no member reads by in a
+// channel, for its owners and admins (ADR 0040, "In a channel"). It ends
+// the agent's open handles there, which were given under the grant
+// before.
+func (s *Service) SetPolicy(ctx context.Context, channel, agent uuid.UUID, g Grant) (Policy, error) {
+	if !slices.Contains([]Reach{ReachIDs, ReachMessage, ReachThread, ReachConversation}, g.Reach) {
+		return Policy{}, fmt.Errorf("%w: grant: one of ids, message, thread, conversation", ErrInvalidInput)
+	}
+	p, err := s.channelOwner(ctx, channel)
+	if err != nil {
+		return Policy{}, err
+	}
+	policy := Policy{ChannelID: channel, AgentID: agent, Grant: g, SetBy: p.UserID, SetAt: s.p.Now()}
+	if err := s.p.Store.PutPolicy(ctx, policy); err != nil {
+		return Policy{}, err
+	}
+	_, err = s.End(ctx, HandleEvent{Reason: EndPolicyOff, Agent: agent, Channel: channel})
+	return policy, err
+}
+
+// RemovePolicy returns an agent to the default grant in a channel, for
+// its owners and admins, and ends its open handles there.
+func (s *Service) RemovePolicy(ctx context.Context, channel, agent uuid.UUID) error {
+	if _, err := s.channelOwner(ctx, channel); err != nil {
+		return err
+	}
+	removed, err := s.p.Store.RemovePolicy(ctx, channel, agent)
+	switch {
+	case err != nil:
+		return err
+	case !removed:
+		return ErrNotFound
+	}
+	_, err = s.End(ctx, HandleEvent{Reason: EndPolicyOff, Agent: agent, Channel: channel})
+	return err
+}
+
+// Consent is the caller's yes to an agent in a direct or group
+// conversation they are a person of (ADR 0040, "In a direct or group
+// conversation"); a second yes keeps the first.
+func (s *Service) Consent(ctx context.Context, channel, agent uuid.UUID) (Consent, error) {
+	p, err := s.direct(ctx, channel)
+	if err != nil {
+		return Consent{}, err
+	}
+	c := Consent{ChannelID: channel, AgentID: agent, MemberID: p.UserID, SaidAt: s.p.Now()}
+	if err := s.p.Store.GiveYes(ctx, c); err != nil {
+		return Consent{}, err
+	}
+	conv, err := s.conversationOf(ctx, channel)
+	if i := slices.IndexFunc(conv.Consents, func(o Consent) bool { return o.AgentID == agent && o.MemberID == p.UserID }); i >= 0 {
+		c = conv.Consents[i]
+	}
+	return c, err
+}
+
+// WithdrawConsent withdraws the caller's yes to an agent there, which ends
+// the agent's open handles in the conversation at once.
+func (s *Service) WithdrawConsent(ctx context.Context, channel, agent uuid.UUID) error {
+	p, err := s.direct(ctx, channel)
+	if err != nil {
+		return err
+	}
+	withdrawn, err := s.p.Store.Withdraw(ctx, channel, agent, p.UserID)
+	switch {
+	case err != nil:
+		return err
+	case !withdrawn:
+		return ErrNotFound
+	}
+	_, err = s.End(ctx, HandleEvent{Reason: EndConsentWithdrawn, Agent: agent, Channel: channel})
+	return err
+}
+
+// channel is the conversation the caller reads; ErrConflict for an
+// encrypted one, which admits no agent that is no member.
+func (s *Service) channel(ctx context.Context, id uuid.UUID) (chat.ChannelView, error) {
+	if s.p.Channels == nil {
+		return chat.ChannelView{}, errors.New("invocations: built without chat's channels")
+	}
+	v, err := s.p.Channels.Channel(ctx, id)
+	if err != nil {
+		return chat.ChannelView{}, err
+	}
+	if v.Encrypted {
+		return chat.ChannelView{}, fmt.Errorf("%w: an encrypted conversation admits no agent that is no member", ErrConflict)
+	}
+	return v, nil
+}
+
+// channelOwner is the caller, an owner of the channel or an admin there;
+// a direct or group conversation has no policy.
+func (s *Service) channelOwner(ctx context.Context, channel uuid.UUID) (identity.Principal, error) {
+	v, err := s.channel(ctx, channel)
+	if err != nil {
+		return identity.Principal{}, err
+	}
+	p, _ := identity.PrincipalFrom(ctx)
+	switch {
+	case v.Kind == chat.KindDirect:
+		return identity.Principal{}, fmt.Errorf("%w: a direct or group conversation decides by its members' yeses", ErrConflict)
+	case !mayDecide(p, v):
+		return identity.Principal{}, ErrForbidden
+	}
+	return p, nil
+}
+
+// direct is the caller, a person of the direct or group conversation; a
+// channel decides by its policy.
+func (s *Service) direct(ctx context.Context, channel uuid.UUID) (identity.Principal, error) {
+	v, err := s.channel(ctx, channel)
+	if err != nil {
+		return identity.Principal{}, err
+	}
+	p, _ := identity.PrincipalFrom(ctx)
+	switch {
+	case v.Kind != chat.KindDirect:
+		return identity.Principal{}, fmt.Errorf("%w: a channel decides by its owners' policy", ErrConflict)
+	case !slices.Contains(v.DirectMembers(), p.UserID):
+		return identity.Principal{}, ErrForbidden
+	case s.p.People == nil:
+		return identity.Principal{}, errors.New("invocations: built without identity's people")
+	}
+	// Only a person says yes: an agent in the conversation decides
+	// nothing for the people there.
+	people, err := s.p.People.PeopleOf(ctx, []uuid.UUID{p.UserID})
+	if err != nil {
+		return identity.Principal{}, err
+	}
+	if len(people) == 0 {
+		return identity.Principal{}, ErrForbidden
+	}
+	return p, nil
+}
+
+// mayDecide reports whether p turns a conversation's switch: a channel's
+// owner or an admin there, a person of a direct or group conversation.
+func mayDecide(p identity.Principal, v chat.ChannelView) bool {
+	if v.Kind == chat.KindDirect {
+		return slices.Contains(v.DirectMembers(), p.UserID)
+	}
+	return v.Role == chat.RoleOwner || p.ActsAsAdminIn(v.ID)
+}

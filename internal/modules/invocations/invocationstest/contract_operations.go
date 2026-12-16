@@ -1,0 +1,168 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package invocationstest
+
+import (
+	"context"
+	"slices"
+	"testing"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/chat/records"
+	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
+)
+
+// operating: the operations' writes are idempotent and read back: the
+// workspace's switch, a conversation's switch with its first switcher, a
+// policy replaced and removed, a yes kept once and withdrawn but not one a
+// hold keeps erased, a notice and an opt-in replaced, an opt-out.
+func operating(t *testing.T, s invocations.Store) {
+	channel, agent, ada, bob := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	switching(t, s, channel, ada, bob)
+	policing(t, s, channel, agent, ada, bob)
+	consenting(t, s, channel, agent, ada, bob)
+	noticing(t, s, agent, ada, bob)
+	opting(t, s, agent, ada, bob)
+}
+
+func switching(t *testing.T, s invocations.Store, channel, ada, bob uuid.UUID) {
+	ctx := t.Context()
+	must(t, s.SetWorkspace(ctx, true, at(1)))
+	on, err := s.Workspace(ctx)
+	must(t, err)
+	must(t, s.SetWorkspace(ctx, false, at(2)))
+	off, err := s.Workspace(ctx)
+	must(t, err)
+	if !on || off {
+		t.Errorf("the workspace's switch read %v, then %v", on, off)
+	}
+	must(t, s.TurnOff(ctx, invocations.Switch{ChannelID: channel, OffBy: ada, OffAt: at(1)}))
+	must(t, s.TurnOff(ctx, invocations.Switch{ChannelID: channel, OffBy: bob, OffAt: at(2)}))
+	switched, err := s.SwitchesOffBy(ctx, ada)
+	must(t, err)
+	isOff, err := s.SwitchedOff(ctx, channel)
+	must(t, err)
+	if !isOff || len(switched) != 1 {
+		t.Errorf("off %v, ada's switches %+v", isOff, switched)
+	}
+	turned, err := s.TurnOn(ctx, channel)
+	must(t, err)
+	again, err := s.TurnOn(ctx, channel)
+	must(t, err)
+	isOff, err = s.SwitchedOff(ctx, channel)
+	must(t, err)
+	if !turned || again || isOff {
+		t.Errorf("turned on %v, again %v, off %v", turned, again, isOff)
+	}
+}
+
+func policing(t *testing.T, s invocations.Store, channel, agent, ada, bob uuid.UUID) {
+	ctx := t.Context()
+	thread := invocations.Grant{Reach: invocations.ReachThread, Documents: true}
+	ids := invocations.Grant{Reach: invocations.ReachIDs}
+	must(t, s.PutPolicy(ctx, invocations.Policy{ChannelID: channel, AgentID: agent, Grant: ids, SetBy: ada, SetAt: at(1)}))
+	must(t, s.PutPolicy(ctx, invocations.Policy{ChannelID: channel, AgentID: agent, Grant: thread, SetBy: bob, SetAt: at(2)}))
+	policies, err := s.PoliciesIn(ctx, channel)
+	must(t, err)
+	if len(policies) != 1 || policies[0].Grant != thread || policies[0].SetBy != bob || !policies[0].SetAt.Equal(at(2)) {
+		t.Errorf("policies %+v", policies)
+	}
+	removed, err := s.RemovePolicy(ctx, channel, agent)
+	must(t, err)
+	twice, err := s.RemovePolicy(ctx, channel, agent)
+	must(t, err)
+	if !removed || twice {
+		t.Errorf("removed %v, twice %v", removed, twice)
+	}
+}
+
+func consenting(t *testing.T, s invocations.Store, channel, agent, ada, bob uuid.UUID) {
+	ctx := t.Context()
+	must(t, s.GiveYes(ctx, invocations.Consent{ChannelID: channel, AgentID: agent, MemberID: ada, SaidAt: at(1)}))
+	must(t, s.GiveYes(ctx, invocations.Consent{ChannelID: channel, AgentID: agent, MemberID: ada, SaidAt: at(2)}))
+	must(t, s.GiveYes(ctx, invocations.Consent{ChannelID: channel, AgentID: agent, MemberID: bob, SaidAt: at(3)}))
+	must(t, s.InTx(ctx, func(ctx context.Context, tx invocations.Store) error {
+		must(t, tx.LockHolds(ctx))
+		return tx.EraseConsents(ctx, []uuid.UUID{bob}, records.HeldScope{Channels: []uuid.UUID{channel}, Custodians: []uuid.UUID{}}, at(4))
+	}))
+	consents, err := s.ConsentsIn(ctx, channel)
+	must(t, err)
+	if len(consents) != 2 || !consents[0].SaidAt.Equal(at(1)) || consents[1].ErasedAt.IsZero() {
+		t.Errorf("consents %+v", consents)
+	}
+	withdrawn, err := s.Withdraw(ctx, channel, agent, ada)
+	must(t, err)
+	erased, err := s.Withdraw(ctx, channel, agent, bob)
+	must(t, err)
+	if !withdrawn || erased {
+		t.Errorf("ada withdrew %v, bob's kept yes withdrawn %v", withdrawn, erased)
+	}
+}
+
+func noticing(t *testing.T, s invocations.Store, agent, ada, bob uuid.UUID) {
+	ctx := t.Context()
+	must(t, s.PutNotice(ctx, invocations.Notice{PersonID: ada, AgentID: agent, Host: "agent.example", ShownAt: at(1)}))
+	must(t, s.PutNotice(ctx, invocations.Notice{PersonID: ada, AgentID: agent, Host: "new.example", ShownAt: at(2)}))
+	n, ok, err := s.NoticeOf(ctx, ada, agent)
+	must(t, err)
+	_, none, err := s.NoticeOf(ctx, bob, agent)
+	must(t, err)
+	if !ok || none || n.Host != "new.example" || !n.ShownAt.Equal(at(2)) {
+		t.Errorf("notice %+v, %v; bob's %v", n, ok, none)
+	}
+}
+
+func opting(t *testing.T, s invocations.Store, agent, ada, bob uuid.UUID) {
+	ctx := t.Context()
+	must(t, s.PutOptIn(ctx, invocations.Envelope{AgentID: agent, Version: 1, OptedInBy: ada, OptedInAt: at(1)}))
+	must(t, s.PutOptIn(ctx, invocations.Envelope{AgentID: agent, Version: 2, OptedInBy: bob, OptedInAt: at(2)}))
+	e, ok, err := s.EnvelopeOf(ctx, agent)
+	must(t, err)
+	if !ok || e.Version != 2 || e.OptedInBy != bob {
+		t.Errorf("opt-in %+v, %v", e, ok)
+	}
+	out, err := s.OptOut(ctx, agent)
+	must(t, err)
+	_, ok, err = s.EnvelopeOf(ctx, agent)
+	must(t, err)
+	outAgain, err := s.OptOut(ctx, agent)
+	must(t, err)
+	if !out || ok || outAgain {
+		t.Errorf("opted out %v, still in %v, twice %v", out, ok, outAgain)
+	}
+}
+
+// logging: the log reads newest first, a page after another, by agents
+// and by conversation.
+func logging(t *testing.T, s invocations.Store) {
+	ctx := t.Context()
+	channel, other, agent, another := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	first, second, third := invocation(agent, uuid.NewV7(), channel, 1), invocation(another, uuid.NewV7(), channel, 2), invocation(agent, uuid.NewV7(), other, 3)
+	for _, i := range []invocations.Invocation{first, second, third} {
+		must(t, s.OpenInvocation(ctx, i))
+	}
+	ids := func(all []invocations.Invocation) []uuid.UUID {
+		out := make([]uuid.UUID, len(all))
+		for i, inv := range all {
+			out[i] = inv.ID
+		}
+		return out
+	}
+	both := invocations.LogFilter{Agents: []uuid.UUID{agent, another}}
+	page, err := s.Log(ctx, both, uuid.UUID{}, 2)
+	must(t, err)
+	next, err := s.Log(ctx, both, page[len(page)-1].ID, 2)
+	must(t, err)
+	if !slices.Equal(ids(page), []uuid.UUID{third.ID, second.ID}) || !slices.Equal(ids(next), []uuid.UUID{first.ID}) {
+		t.Errorf("pages %v, %v", ids(page), ids(next))
+	}
+	byAgent, err := s.Log(ctx, invocations.LogFilter{Agents: []uuid.UUID{agent}}, uuid.UUID{}, 10)
+	must(t, err)
+	byChannel, err := s.Log(ctx, invocations.LogFilter{Channel: channel}, uuid.UUID{}, 10)
+	must(t, err)
+	none, err := s.Log(ctx, invocations.LogFilter{Agents: []uuid.UUID{}}, uuid.UUID{}, 10)
+	must(t, err)
+	if !slices.Equal(ids(byAgent), []uuid.UUID{third.ID, first.ID}) || !slices.Equal(ids(byChannel), []uuid.UUID{second.ID, first.ID}) || len(none) != 0 {
+		t.Errorf("by agent %v, by channel %v, of no agent %v", ids(byAgent), ids(byChannel), ids(none))
+	}
+}

@@ -1,0 +1,171 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+import type { components } from '../../../api/schema.gen';
+import { http } from '../../../mocks/http';
+import { problem } from '../../../mocks/problem';
+import { mockAccounts } from '../../identity/mocks/identity';
+
+type Policy = components['schemas']['AgentPolicy'];
+type Consent = components['schemas']['AgentConsent'];
+type Envelope = components['schemas']['AgentEnvelope'];
+type Invocation = components['schemas']['ExportedInvocation'];
+
+// What agents that are no member may do, as the server keeps it: the
+// workspace's switch (off by default), each conversation's switch, a
+// channel's grants and the yeses of a direct conversation, the hosts each
+// person was told, the owners' opt-ins and the log. The mock does not
+// check who owns a channel or an agent; an admin is the first account.
+
+/** The host every outside agent of the mock sends to. */
+export const mockAgentHost = 'agent.example';
+
+const state = {
+  workspace: false,
+  off: new Set<string>(),
+  policies: new Map<string, Policy[]>(),
+  consents: new Map<string, Consent[]>(),
+  notices: new Map<string, string>(),
+  envelopes: new Map<string, Envelope>(),
+  log: [] as Invocation[],
+};
+
+/** Starts the mock with the workspace's switch off and nothing kept. */
+export function resetInvocationsMock() {
+  state.workspace = false;
+  state.off.clear();
+  state.policies.clear();
+  state.consents.clear();
+  state.notices.clear();
+  state.envelopes.clear();
+  state.log = [];
+}
+resetInvocationsMock();
+
+/** Logs an invocation, as a mention of an agent would. */
+export function mockInvocation(invocation: Invocation) {
+  state.log.unshift(invocation);
+}
+
+const me = () => mockAccounts()[0];
+const admin = () => me()?.role === 'admin';
+const forbidden = () => problem(403);
+
+const access = (channelId: string): components['schemas']['ChannelAgentAccess'] => ({
+  mentionWithoutMembership: state.workspace,
+  switchedOff: state.off.has(channelId),
+  policies: state.policies.get(channelId) ?? [],
+  consents: state.consents.get(channelId) ?? [],
+});
+
+const page = (items: Invocation[]) => ({ items });
+
+export const invocationsHandlers = [
+  http.get('/agent-settings', ({ response }) =>
+    response(200).json({ mentionWithoutMembership: state.workspace }),
+  ),
+  http.put('/agent-settings', async ({ request, response }) => {
+    if (!admin()) return response('default').json(forbidden(), { status: 403 });
+    state.workspace = (await request.json()).mentionWithoutMembership;
+    return response(200).json({ mentionWithoutMembership: state.workspace });
+  }),
+  http.get('/agent-invocations', ({ query, response }) => {
+    if (!admin()) return response('default').json(forbidden(), { status: 403 });
+    const agent = query.get('agentId');
+    const channel = query.get('channelId');
+    return response(200).json(
+      page(
+        state.log.filter(
+          (i) => (!agent || i.agentId === agent) && (!channel || i.channelId === channel),
+        ),
+      ),
+    );
+  }),
+  http.get('/agents/{agentId}/invocations', ({ params, response }) =>
+    response(200).json(page(state.log.filter((i) => i.agentId === params.agentId))),
+  ),
+  http.get('/agents/{agentId}/notice', ({ params, response }) => {
+    const shown = state.notices.get(params.agentId);
+    return response(200).json({
+      agentId: params.agentId,
+      host: mockAgentHost,
+      due: shown !== mockAgentHost,
+      ...(shown ? { shownHost: shown } : {}),
+    });
+  }),
+  http.put('/agents/{agentId}/notice', async ({ params, request, response }) => {
+    const { host } = await request.json();
+    if (host !== mockAgentHost)
+      return response('default').json(problem(409, 'host: the agent sends to another host now'), {
+        status: 409,
+      });
+    state.notices.set(params.agentId, host);
+    return response(200).json({ agentId: params.agentId, host, shownHost: host, due: false });
+  }),
+  http.get('/agents/{agentId}/envelope', ({ params, response }) => {
+    const e = state.envelopes.get(params.agentId);
+    if (!e) return response('default').json(problem(404), { status: 404 });
+    return response(200).json(e);
+  }),
+  http.put('/agents/{agentId}/envelope', async ({ params, request, response }) => {
+    const { version } = await request.json();
+    if (version !== 1)
+      return response('default').json(problem(422, "version: 1 is the envelope's version"), {
+        status: 422,
+      });
+    const e = { agentId: params.agentId, version, optedInAt: new Date().toISOString() };
+    state.envelopes.set(params.agentId, e);
+    return response(200).json(e);
+  }),
+  http.delete('/agents/{agentId}/envelope', ({ params, response }) => {
+    if (!state.envelopes.delete(params.agentId))
+      return response('default').json(problem(404), { status: 404 });
+    return response(204).empty();
+  }),
+  http.get('/channels/{channelId}/agent-access', ({ params, response }) =>
+    response(200).json(access(params.channelId)),
+  ),
+  http.put('/channels/{channelId}/agent-switch', async ({ params, request, response }) => {
+    if ((await request.json()).off) state.off.add(params.channelId);
+    else state.off.delete(params.channelId);
+    return response(200).json(access(params.channelId));
+  }),
+  http.put(
+    '/channels/{channelId}/agent-policies/{agentId}',
+    async ({ params, request, response }) => {
+      const body = await request.json();
+      const policy = {
+        agentId: params.agentId,
+        grant: body.grant,
+        documents: body.documents,
+        setAt: new Date().toISOString(),
+      };
+      const others = (state.policies.get(params.channelId) ?? []).filter(
+        (p) => p.agentId !== params.agentId,
+      );
+      state.policies.set(params.channelId, [...others, policy]);
+      return response(200).json(policy);
+    },
+  ),
+  http.delete('/channels/{channelId}/agent-policies/{agentId}', ({ params, response }) => {
+    const all = state.policies.get(params.channelId) ?? [];
+    const kept = all.filter((p) => p.agentId !== params.agentId);
+    if (kept.length === all.length) return response('default').json(problem(404), { status: 404 });
+    state.policies.set(params.channelId, kept);
+    return response(204).empty();
+  }),
+  http.put('/channels/{channelId}/agent-consents/{agentId}', ({ params, response }) => {
+    const memberId = me()?.id ?? '';
+    const all = state.consents.get(params.channelId) ?? [];
+    const had = all.find((c) => c.agentId === params.agentId && c.memberId === memberId);
+    const yes = had ?? { agentId: params.agentId, memberId, saidAt: new Date().toISOString() };
+    if (!had) state.consents.set(params.channelId, [...all, yes]);
+    return response(200).json(yes);
+  }),
+  http.delete('/channels/{channelId}/agent-consents/{agentId}', ({ params, response }) => {
+    const memberId = me()?.id ?? '';
+    const all = state.consents.get(params.channelId) ?? [];
+    const kept = all.filter((c) => !(c.agentId === params.agentId && c.memberId === memberId));
+    if (kept.length === all.length) return response('default').json(problem(404), { status: 404 });
+    state.consents.set(params.channelId, kept);
+    return response(204).empty();
+  }),
+];

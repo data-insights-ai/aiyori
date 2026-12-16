@@ -33,6 +33,8 @@ func StoreContract(t *testing.T, open func(t *testing.T) invocations.Store) {
 	t.Run("a conversation's rules read back", func(t *testing.T) { rules(t, open(t)) })
 	t.Run("an envelope's invocation and handle read back", func(t *testing.T) { enveloping(t, open(t)) })
 	t.Run("lapsed and unreachable calls close", func(t *testing.T) { lapsing(t, open(t)) })
+	t.Run("the operations' writes are idempotent and read back", func(t *testing.T) { operating(t, open(t)) })
+	t.Run("the log reads newest first by page, agent and conversation", func(t *testing.T) { logging(t, open(t)) })
 	t.Run("a failed transaction keeps nothing", func(t *testing.T) { rollback(t, open(t)) })
 }
 

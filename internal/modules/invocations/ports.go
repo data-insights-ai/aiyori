@@ -68,6 +68,31 @@ type Store interface {
 	// AddCost adds a hosted run's cost to the invocation of its reply.
 	AddCost(ctx context.Context, reply uuid.UUID, cost float64) error
 
+	// The operations' writes, each idempotent: Workspace is the
+	// workspace's switch, off without a row; TurnOff keeps the first
+	// switcher of a conversation already off; PutPolicy, PutNotice and
+	// PutOptIn replace the row of their key; GiveYes keeps the first yes;
+	// Withdraw never removes a yes a hold keeps erased. The removals say
+	// whether there was a row.
+	Workspace(ctx context.Context) (bool, error)
+	SetWorkspace(ctx context.Context, on bool, at time.Time) error
+	SwitchedOff(ctx context.Context, channel uuid.UUID) (bool, error)
+	TurnOff(ctx context.Context, s Switch) error
+	TurnOn(ctx context.Context, channel uuid.UUID) (bool, error)
+	PutPolicy(ctx context.Context, p Policy) error
+	RemovePolicy(ctx context.Context, channel, agent uuid.UUID) (bool, error)
+	PoliciesIn(ctx context.Context, channel uuid.UUID) ([]Policy, error)
+	GiveYes(ctx context.Context, c Consent) error
+	Withdraw(ctx context.Context, channel, agent, member uuid.UUID) (bool, error)
+	ConsentsIn(ctx context.Context, channel uuid.UUID) ([]Consent, error)
+	NoticeOf(ctx context.Context, person, agent uuid.UUID) (Notice, bool, error)
+	PutNotice(ctx context.Context, n Notice) error
+	PutOptIn(ctx context.Context, e Envelope) error
+	OptOut(ctx context.Context, agent uuid.UUID) (bool, error)
+	// Log lists invocations newest first, after the invocation after (the
+	// nil id from the newest), at most limit.
+	Log(ctx context.Context, f LogFilter, after uuid.UUID, limit int) ([]Invocation, error)
+
 	// AskedBy lists the person's invocations, oldest first.
 	AskedBy(ctx context.Context, person uuid.UUID) ([]Invocation, error)
 	// InvocationsOf lists the agents' invocations, oldest first.
@@ -147,6 +172,13 @@ type Webhooks interface {
 	WebhookOf(ctx context.Context, account uuid.UUID) (host string, integration bool, err error)
 }
 
+// LogFilter narrows the log: to the agents of Agents unless it is nil,
+// and to one conversation unless Channel is the nil id.
+type LogFilter struct {
+	Agents  []uuid.UUID
+	Channel uuid.UUID
+}
+
 // Ports are what the service needs.
 type Ports struct {
 	Store   Store
@@ -155,6 +187,8 @@ type Ports struct {
 	Members Members
 	People  People
 	Agents  Agents
+	// Channels give the operations the conversation the caller reads.
+	Channels Channels
 	// Webhooks are set late, by integrations (UseWebhooks).
 	Webhooks Webhooks
 	// Erasures tell the retention sweep which accounts are erased

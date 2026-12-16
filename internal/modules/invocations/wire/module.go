@@ -12,9 +12,11 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/api"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
+	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/httpapi"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/limits"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/personal"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/postgres"
@@ -119,6 +121,8 @@ func build(core module.Core, store Store, retention time.Duration) (module.Provi
 		core.Background("invocation-integrations-off", integrationsOff(core, svc))
 	}
 	return module.Provides{
+		API:    api.InvocationsPart{InvocationsOperations: httpapi.NewHandlers(svc)},
+		Status: httpapi.Status, Detail: httpapi.Detail,
 		Hears:    hears(svc),
 		Personal: personal.Part(svc, retention),
 		Ports:    module.Ports{Invocations: invocations.NewChat(svc, core.On)},
@@ -180,7 +184,7 @@ func capsOf(core module.Core) (invocations.Caps, error) {
 // test's) leaves them out, and an invocation without membership fails.
 func conversations(core module.Core, p *invocations.Ports) {
 	if core.Chat != nil {
-		p.Members = core.Chat
+		p.Members, p.Channels = core.Chat, core.Chat
 	}
 	if core.Identity != nil {
 		p.People = core.Identity

@@ -6204,6 +6204,217 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/agent-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether the workspace lets agents be mentioned where they are no member. */
+        get: operations["getAgentSettings"];
+        /**
+         * Turn mention without membership on or off for the workspace.
+         * @description Off by default. Off ends at once every outside agent's read handle and closes its open calls as stopped; no new call without membership starts until it is on again.
+         */
+        put: operations["updateAgentSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agent-invocations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List every agent's invocations, newest first, by ids. */
+        get: operations["listAgentInvocations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agents/{agentId}/invocations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agentId: components["parameters"]["AgentId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the invocations of an agent the caller owns, newest first.
+         * @description Who else asked is left out, and so are the conversation, the message and the reply where the caller is no member. 404 for an agent the caller does not own.
+         */
+        get: operations["listMyAgentInvocations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agents/{agentId}/notice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agentId: components["parameters"]["AgentId"];
+            };
+            cookie?: never;
+        };
+        /** Where an outside agent sends what it reads, and whether the caller must be told before asking it. */
+        get: operations["getAgentNotice"];
+        /**
+         * Record that the caller was told the host an outside agent sends to.
+         * @description 409 when the agent sends to another host now: the notice shown was not the current one. 404 for an agent that is no outside agent.
+         */
+        put: operations["acknowledgeAgentNotice"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agents/{agentId}/envelope": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agentId: components["parameters"]["AgentId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The owner's opt-in of a service account to the invocation envelope.
+         * @description 404 without one, and for an account the caller does not own.
+         */
+        get: operations["getAgentEnvelope"];
+        /**
+         * Opt a service account in to the invocation envelope (accountInvoked).
+         * @description With its webhook the account becomes an outside agent (runtime external) that can be mentioned where it is no member. Only from a browser session, as it gives access; the version must be the envelope's current one (422 otherwise).
+         */
+        put: operations["optInToAgentEnvelope"];
+        post?: never;
+        /**
+         * Withdraw a service account's opt-in to the invocation envelope.
+         * @description Its runtime becomes none: its open calls where it is no member close as agentUnreachable and their read handles end at once.
+         */
+        delete: operations["optOutOfAgentEnvelope"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/channels/{channelId}/agent-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * What a conversation allows agents that are no member there.
+         * @description The workspace's and the conversation's switches, a channel's grants per agent, and the yeses its people gave in a direct or group conversation. 409 for an end-to-end encrypted conversation, which admits no agent that is no member.
+         */
+        get: operations["getChannelAgentAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/channels/{channelId}/agent-switch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Turn mention without membership off in a conversation, or back to the workspace's switch.
+         * @description For a channel's owners and admins, and the people of a direct or group conversation. Off ends the read handles of outside agents there at once and closes their calls.
+         */
+        put: operations["updateChannelAgentSwitch"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/channels/{channelId}/agent-policies/{agentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+                agentId: components["parameters"]["AgentId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set what an agent that is no member of a channel reads there.
+         * @description For the channel's owners and admins; a direct or group conversation decides by its people's yeses (409). The agent's open read handles there end, so its next call reads by the new grant. The grant never reaches beyond what the asker reads.
+         */
+        put: operations["setChannelAgentPolicy"];
+        post?: never;
+        /**
+         * Return an agent to the default grant in a channel.
+         * @description The agent's open read handles there end. 404 without a grant.
+         */
+        delete: operations["deleteChannelAgentPolicy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/channels/{channelId}/agent-consents/{agentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+                agentId: components["parameters"]["AgentId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Say yes to an outside agent reading a direct or group conversation.
+         * @description The caller's yes, once; the agent reads more than the asking message only once every person there said yes. 409 in a channel, which decides by its owners' grant.
+         */
+        put: operations["giveAgentConsent"];
+        post?: never;
+        /**
+         * Withdraw the caller's yes to an agent in a direct or group conversation.
+         * @description The agent's open read handles there end at once. 404 without a yes.
+         */
+        delete: operations["withdrawAgentConsent"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/meeting-apps": {
         parameters: {
             query?: never;
@@ -13179,6 +13390,69 @@ export interface components {
             allowOverrides?: components["schemas"]["AllowOverrides"];
             bearerToken?: components["schemas"]["BearerToken"];
         };
+        AgentSettings: {
+            /** @description Agents may be mentioned where they are no member; off by default. */
+            mentionWithoutMembership: boolean;
+        };
+        AgentInvocationList: {
+            items: components["schemas"]["ExportedInvocation"][];
+            nextCursor?: string;
+        };
+        AgentNotice: {
+            /** Format: uuid */
+            agentId: string;
+            /** @description The host the agent's webhook sends to; empty for an agent that is no outside agent. */
+            host: string;
+            /** @description The host the caller was last told; absent before the first notice. */
+            shownHost?: string;
+            /** @description The caller must be told before asking the agent. */
+            due: boolean;
+        };
+        AgentNoticeAcknowledgement: {
+            host: string;
+        };
+        AgentEnvelope: {
+            /** Format: uuid */
+            agentId: string;
+            version: number;
+            /** Format: date-time */
+            optedInAt: string;
+        };
+        AgentEnvelopeInput: {
+            version: number;
+        };
+        ChannelAgentSwitch: {
+            off: boolean;
+        };
+        ChannelAgentAccess: {
+            /** @description The workspace's switch. */
+            mentionWithoutMembership: boolean;
+            /** @description The conversation turned mention without membership off. */
+            switchedOff: boolean;
+            policies: components["schemas"]["AgentPolicy"][];
+            consents: components["schemas"]["AgentConsent"][];
+        };
+        AgentPolicyInput: {
+            grant: components["schemas"]["InvocationGrant"];
+            /** @default false */
+            documents: boolean;
+        };
+        AgentPolicy: {
+            /** Format: uuid */
+            agentId: string;
+            grant: components["schemas"]["InvocationGrant"];
+            documents: boolean;
+            /** Format: date-time */
+            setAt: string;
+        };
+        AgentConsent: {
+            /** Format: uuid */
+            agentId: string;
+            /** Format: uuid */
+            memberId: string;
+            /** Format: date-time */
+            saidAt: string;
+        };
         /**
          * @description How much of the conversation an invocation may read; documents adds what it reaches of ADR 0038's documents.
          * @enum {string}
@@ -14536,6 +14810,7 @@ export interface components {
         /** @description Unix seconds when the request was signed. */
         TimestampHeader: string;
         WebhookId: string;
+        AgentId: string;
         MeetingTool: components["schemas"]["MeetingAppTool"];
         MeetingCallTool: components["schemas"]["MeetingCallToolName"];
         FeedId: string;
@@ -24746,6 +25021,388 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Webhook"];
                 };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getAgentSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The workspace's switch. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentSettings"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateAgentSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentSettings"];
+            };
+        };
+        responses: {
+            /** @description The workspace's switch now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentSettings"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listAgentInvocations: {
+        parameters: {
+            query?: {
+                agentId?: string;
+                channelId?: string;
+                /** @description The nextCursor of the previous page; absent for the first. It is opaque: where a list is sorted by more than its id, it carries the last item's place in that order, and a cursor made for another order or list is refused with 422. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page; nextCursor leads to older invocations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentInvocationList"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listMyAgentInvocations: {
+        parameters: {
+            query?: {
+                /** @description The nextCursor of the previous page; absent for the first. It is opaque: where a list is sorted by more than its id, it carries the last item's place in that order, and a cursor made for another order or list is refused with 422. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                agentId: components["parameters"]["AgentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page; nextCursor leads to older invocations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentInvocationList"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getAgentNotice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agentId: components["parameters"]["AgentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The notice; due on the first use and again once the host changed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentNotice"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    acknowledgeAgentNotice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agentId: components["parameters"]["AgentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentNoticeAcknowledgement"];
+            };
+        };
+        responses: {
+            /** @description The notice, no longer due. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentNotice"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getAgentEnvelope: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agentId: components["parameters"]["AgentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The opt-in. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentEnvelope"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    optInToAgentEnvelope: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agentId: components["parameters"]["AgentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentEnvelopeInput"];
+            };
+        };
+        responses: {
+            /** @description The opt-in. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentEnvelope"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    optOutOfAgentEnvelope: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agentId: components["parameters"]["AgentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Opted out. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getChannelAgentAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The conversation's rules. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelAgentAccess"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateChannelAgentSwitch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChannelAgentSwitch"];
+            };
+        };
+        responses: {
+            /** @description The conversation's rules now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelAgentAccess"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    setChannelAgentPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+                agentId: components["parameters"]["AgentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentPolicyInput"];
+            };
+        };
+        responses: {
+            /** @description The channel's grant for the agent. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentPolicy"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteChannelAgentPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+                agentId: components["parameters"]["AgentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    giveAgentConsent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+                agentId: components["parameters"]["AgentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's yes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentConsent"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    withdrawAgentConsent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+                agentId: components["parameters"]["AgentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Withdrawn. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             429: components["responses"]["TooManyRequests"];
             default: components["responses"]["Problem"];

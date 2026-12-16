@@ -41,8 +41,8 @@ func Part(s *invocations.Service, retention time.Duration) module.Personal {
 }
 
 func write(w module.ExportWriter, p invocations.Personal) {
-	w.Items("agentInvocations", module.All(p.Asked, invocation))
-	w.Items("ownedAgentInvocations", module.All(p.OfAgents, invocation))
+	w.Items("agentInvocations", module.All(p.Asked, Invocation))
+	w.Items("ownedAgentInvocations", module.All(p.OfAgents, Invocation))
 	w.Items("agentConsents", module.All(p.Consents, consent))
 	w.Items("agentPolicies", module.All(p.Policies, policy))
 	w.Items("agentSwitches", module.All(p.Switches, switchOff))
@@ -50,7 +50,8 @@ func write(w module.ExportWriter, p invocations.Personal) {
 	w.Items("agentEnvelopeOptIns", module.All(p.Envelopes, envelope))
 }
 
-func invocation(i invocations.Invocation) api.ExportedInvocation {
+// Invocation is an invocation as the export and the log show it.
+func Invocation(i invocations.Invocation) api.ExportedInvocation {
 	out := api.ExportedInvocation{
 		Id: types.UUID(i.ID), AgentId: types.UUID(i.AgentID), AskerId: optionalID(i.AskerID), ChannelId: optionalID(i.ChannelID),
 		MessageId: optionalID(i.MessageID), ReplyId: optionalID(i.ReplyID),
