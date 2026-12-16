@@ -113,16 +113,25 @@ id, whose text the run reads as the owner when it starts.
 
 ## Answering
 
-Chat opens a reply in state `queued` for each asked assistant (at most
-three per message; an assistant's message asks none) and enqueues
-`assistant.answer`. The job reads through chat (`Messages`, `Replies`),
+Chat asks the invocations module (`chat.Invocations`, ADR 0040) about
+each asked assistant in the message's transaction, which logs the call
+and admits it, then opens a reply in state `queued` (at most three per
+message; an assistant's message asks none) and enqueues
+`assistant.answer`. A refused call still posts the message; its reply
+closes at once with the problem (`agentUnreachable` for a module
+switched off or a chain past `chat.MaxAgentDepth`, `rateLimited` past a
+cap). The job reads through chat (`Messages`, `Replies`),
 has billing resolve and check the key, then streams rounds of model
 calls and tool calls into the reply. Every write checks again that the
-assistant is enabled and a member; in a direct conversation of people it
-is not a member and writes under `chat.Access.Answering` while its
-answer is open. The answer closes `done` or `failed` with a
-`chat.AnswerProblem`; the run goes to `assistant.runs` with usage and
-cost, the audit gets `assistant.answered`. Stopping or taking over
+assistant is enabled and a member, or, where it is no member (a direct
+conversation of people, or a channel once the workspace allows mention
+without membership), that its reply is its open invocation's
+(`chat.Access.Invocations`): it reads only that invocation's grant, the
+conversation or the thread up to the message, and writes only that
+reply. In such a channel it is paid by the channel side and offered the
+channel's connectors only. The answer closes `done` or `failed` with a
+`chat.AnswerProblem`, which closes its invocation; the run goes to
+`assistant.runs` with usage and cost, the audit gets `assistant.answered`. Stopping or taking over
 enqueues `assistant.stop`, which ends the model call and sandbox runs. A
 sweep closes answers left open past `AI_STALE_ANSWER_AFTER`. Slots and
 rate limits: `AI_MAX_RUNS`, `AI_MAX_RUNS_PER_PERSON` (Redis leases),

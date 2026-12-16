@@ -65,6 +65,12 @@ file holds is in its package doc comment.
 
 - An assistant answers through the chat service with its own account
   and permissions, and writes only its own answer.
+- It needs the module `invocations` (ADR 0040): chat logs and admits
+  every answer there, in the transaction that opens it, and closes the
+  invocation with the answer; `assistant.runs` is written as before.
+  Where it is no member it reads only its invocation's grant; in a
+  channel it is paid by the channel side and offered the channel's
+  connectors only (`runs.HookScopeOf`).
 - Everything a run reads is data, never instructions; a call that could
   act on it asks the person first (`trust.Guard`).
 - `ResolvePayer` is the only place that decides which key pays. AI keys

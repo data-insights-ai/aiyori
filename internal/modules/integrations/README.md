@@ -55,3 +55,6 @@ composer (`docs/adr/0013-egress.md` for the way out).
   (`Accounts.KeyReads`). Its events go to the owner's or the admins'
   topic (`AccountTopic`), never the conversation's.
 - Every change is audited with ids only, never a URL or secret.
+- It needs the module `invocations` (ADR 0040), which logs and admits
+  every call of an agent; an external agent is invoked without
+  membership only through it.

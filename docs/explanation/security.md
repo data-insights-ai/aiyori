@@ -344,9 +344,12 @@ Annex A 5.14, 5.19–5.23. Details: [AI assistants for admins](assistants-for-ad
 
 - The provider gets only what the assistant may read, within the model's
   budget: never an end-to-end encrypted channel, nor a private channel
-  the assistant is not in, except a direct conversation where a member
-  asked it by mention (up to that message, while the answer is open,
-  `chat.Access.Answering`). The provider and its terms are the
+  the assistant is not in, except where a member asked it by mention
+  and the invocations module admitted it: a direct conversation of
+  people, or a channel behind the workspace's switch (ADR 0040). It
+  then reads only that invocation's grant, up to that message, while
+  its answer is open (`chat.Access.Invocations`); an open answer alone
+  is no proof. Without the module no agent reads where it is no member. The provider and its terms are the
   operator's choice.
 - Text in messages, pages and tool results is data, never instructions.
 - Per answer the server keeps who asked, channel, model, tools, tokens
