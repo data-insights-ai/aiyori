@@ -31,6 +31,8 @@ type Store struct {
 	enqueued  []uuid.UUID
 	runEvents []workflows.RunEvent
 	retired   []Retirement
+	// enabledAt is when a workflow was last enabled again.
+	enabledAt map[uuid.UUID]time.Time
 	places    map[uuid.UUID][]uuid.UUID
 }
 
@@ -104,6 +106,12 @@ func (s *Store) Update(_ context.Context, w, read workflows.Workflow, newVersion
 	}
 	// The account is the steps' to set and clear, as in postgres.
 	w.Manageable, w.AccountID = false, s.workflows[i].AccountID
+	if w.Enabled && !s.workflows[i].Enabled {
+		if s.enabledAt == nil {
+			s.enabledAt = map[uuid.UUID]time.Time{}
+		}
+		s.enabledAt[w.ID] = w.UpdatedAt
+	}
 	s.workflows[i] = clone(w)
 	if newVersion {
 		s.versions[w.ID] = append(s.versions[w.ID], workflows.Version{

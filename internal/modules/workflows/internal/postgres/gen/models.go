@@ -72,4 +72,5 @@ type WorkflowsWorkflow struct {
 	CreatedAt time.Time
 	UpdatedAt time.Time
 	AccountID *uuid.UUID
+	EnabledAt *time.Time
 }

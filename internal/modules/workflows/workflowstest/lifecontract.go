@@ -8,6 +8,7 @@ package workflowstest
 
 import (
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 	"testing"
@@ -255,5 +256,50 @@ func openRuns(t *testing.T, s workflows.Store) {
 	open, oldest, err = s.OpenRuns(t.Context())
 	if err != nil || open[workflows.RunRunning] != 1 || open[workflows.RunQueued] != 0 || oldest.Before(done.UpdatedAt) {
 		t.Errorf("after the first ended: open %v, oldest %v, %v; want the queued one running", open, oldest, err)
+	}
+}
+
+// failuresSinceEnabled: the failed runs in a row count only runs that
+// started since the workflow was last enabled, so one paused after
+// failures and enabled again counts its next failure as the first.
+func failuresSinceEnabled(t *testing.T, s workflows.Store) {
+	w := enabledWorkflow(t, s, memberDef)
+	l := workflows.RunLimits{PerHour: 50, AtOnce: 50}
+	fail := func(key string, at time.Time) {
+		t.Helper()
+		r, _, err := s.InsertRun(t.Context(), newRun(w, key, at), l)
+		if err != nil {
+			t.Fatal(err)
+		}
+		failed := r
+		failed.State, failed.Error, failed.EndedAt, failed.UpdatedAt = workflows.RunFailed, workflows.ErrorStepFailed, at.Add(time.Second), at.Add(time.Second)
+		if err := s.MoveRun(t.Context(), failed, r, nil, workflows.RunEventOf(failed)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := range 3 {
+		fail(fmt.Sprintf("member:%d", i), runAt.Add(time.Duration(i)*time.Minute))
+	}
+	paused := w
+	paused.Enabled, paused.UpdatedAt = false, runAt.Add(time.Hour)
+	if err := s.Update(t.Context(), paused, w, false, uuid.UUID{}, workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	renamed := paused
+	renamed.Name, renamed.UpdatedAt = "Renamed", runAt.Add(90*time.Minute)
+	if err := s.Update(t.Context(), renamed, paused, false, uuid.UUID{}, workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	enabled := renamed
+	enabled.Enabled, enabled.UpdatedAt = true, runAt.Add(2*time.Hour)
+	if err := s.Update(t.Context(), enabled, renamed, false, uuid.UUID{}, workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := s.FailedInARow(t.Context(), w.ID, 5); err != nil || n != 0 {
+		t.Errorf("right after enabling: %d %v", n, err)
+	}
+	fail("member:later", runAt.Add(3*time.Hour))
+	if n, err := s.FailedInARow(t.Context(), w.ID, 5); err != nil || n != 1 {
+		t.Errorf("the first failure since enabling counts %d, %v; want 1", n, err)
 	}
 }
