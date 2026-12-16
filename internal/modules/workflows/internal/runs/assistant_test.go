@@ -35,6 +35,10 @@ func (c *fakeChat) CancelAnswer(_ context.Context, replyID, runID, _ uuid.UUID) 
 	defer c.mu.Unlock()
 	m, ok := c.messages[replyID]
 	switch {
+	case c.cancelFails != nil:
+		err := c.cancelFails
+		c.cancelFails = nil
+		return chat.Message{}, err
 	case !ok:
 		return chat.Message{}, chat.ErrNotFound
 	case m.Answer.WorkflowRun != runID:

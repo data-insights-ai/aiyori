@@ -126,6 +126,8 @@ type fakeChat struct {
 	wakes []wake.Request
 	// canceled are the answers the steps canceled.
 	canceled []uuid.UUID
+	// cancelFails is what the next CancelAnswer fails with.
+	cancelFails error
 	// kinds and modes are the channels' kinds (private when absent) and
 	// assistant modes.
 	kinds map[uuid.UUID]chat.Kind

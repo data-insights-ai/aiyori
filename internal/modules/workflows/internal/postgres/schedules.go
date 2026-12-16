@@ -258,9 +258,31 @@ func (s *Store) AbandonedSteps(ctx context.Context, kind string, limit int) ([]w
 	return out, nil
 }
 
-// EndStep implements workflows.RunStore.
-func (s *Store) EndStep(ctx context.Context, runID uuid.UUID, st workflows.StepRun) error {
-	return s.q(ctx).EndStep(ctx, gen.EndStepParams{
-		State: string(st.State), Error: textPtr(st.Error), EndedAt: timePtr(st.EndedAt), RunID: runID, Path: st.Path,
+// SettleAbandoned implements workflows.RunStore.
+func (s *Store) SettleAbandoned(ctx context.Context, ab workflows.Abandoned, end workflows.StepRun, cancel func(ctx context.Context) error) (bool, error) {
+	settled := false
+	err := s.pool.InTx(ctx, func(ctx context.Context) error {
+		q := s.q(ctx)
+		if err := q.LockWorkflowRuns(ctx, ab.WorkflowID); err != nil {
+			return err
+		}
+		r, err := q.RunForUpdate(ctx, ab.RunID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil || !workflows.RunState(r.State).Ended() {
+			return err
+		}
+		// The step ends first, only while it still runs with ab's effect; a
+		// failing cancel rolls that back.
+		n, err := q.EndStep(ctx, gen.EndStepParams{
+			State: string(end.State), Error: textPtr(end.Error), EndedAt: timePtr(end.EndedAt), RunID: ab.RunID, Path: ab.Step.Path,
+			EffectID: ab.Step.EffectID,
+		})
+		if settled = n == 1; err != nil || !settled {
+			return err
+		}
+		return cancel(ctx)
 	})
+	return settled && err == nil, err
 }

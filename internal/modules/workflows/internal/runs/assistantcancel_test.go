@@ -4,6 +4,7 @@ package runs_test
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"testing"
 	"time"
@@ -90,6 +91,12 @@ func TestAnAnswerNothingWaitsForIsCanceled(t *testing.T) {
 			w.wakeStep(reply)
 		}, workflows.RunFailed, workflows.ErrorAssistantLost},
 		"a person canceled the run": {func(w *world, _ workflows.Workflow, run, _ uuid.UUID) {
+			if _, err := w.runs.Cancel(w.as(w.owner), run); err != nil {
+				w.t.Fatal(err)
+			}
+		}, workflows.RunCanceled, ""},
+		"a person canceled the run while chat failed, and the round": {func(w *world, _ workflows.Workflow, run, _ uuid.UUID) {
+			w.chat.cancelFails = errors.New("chat is down")
 			if _, err := w.runs.Cancel(w.as(w.owner), run); err != nil {
 				w.t.Fatal(err)
 			}

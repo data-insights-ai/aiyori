@@ -281,7 +281,8 @@ WHERE s.state = 'running' AND s.kind = sqlc.arg(kind) AND r.state IN ('succeeded
 ORDER BY s.started_at
 LIMIT sqlc.arg(max_steps);
 
--- name: EndStep :exec
--- A step of a run that ended, which nothing waits for any more.
+-- name: EndStep :execrows
+-- A step of a run that ended, which nothing waits for any more: still
+-- running, with the effect the sweep found.
 UPDATE workflows.run_steps SET state = sqlc.arg(state), error = sqlc.narg(error), ended_at = sqlc.arg(ended_at)
-WHERE run_id = sqlc.arg(run_id) AND path = sqlc.arg(path) AND state = 'running';
+WHERE run_id = sqlc.arg(run_id) AND path = sqlc.arg(path) AND state = 'running' AND effect_id = sqlc.arg(effect_id);

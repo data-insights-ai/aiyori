@@ -240,14 +240,24 @@ func (s *Store) AbandonedSteps(_ context.Context, kind string, limit int) ([]wor
 	return out, nil
 }
 
-// EndStep implements workflows.RunStore.
-func (s *Store) EndStep(_ context.Context, runID uuid.UUID, st workflows.StepRun) error {
+// SettleAbandoned implements workflows.RunStore: the store's lock is the
+// workflow's and the run's, which a retry takes too.
+func (s *Store) SettleAbandoned(ctx context.Context, ab workflows.Abandoned, end workflows.StepRun, cancel func(ctx context.Context) error) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for i, old := range s.steps[runID] {
-		if old.Path == st.Path && old.State == workflows.StepRunning {
-			s.steps[runID][i] = st
-		}
+	i := s.runIndex(ab.RunID)
+	if i < 0 || !s.runs[i].State.Ended() {
+		return false, nil
 	}
-	return nil
+	for j, old := range s.steps[ab.RunID] {
+		if old.Path != ab.Step.Path || old.State != workflows.StepRunning || old.EffectID != ab.Step.EffectID {
+			continue
+		}
+		if err := cancel(ctx); err != nil {
+			return false, err
+		}
+		s.steps[ab.RunID][j] = end
+		return true, nil
+	}
+	return false, nil
 }
