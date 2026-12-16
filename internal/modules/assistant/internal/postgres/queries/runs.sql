@@ -95,17 +95,29 @@ DELETE FROM assistant.run_tool_grants g WHERE g.created_at < $1
 
 -- name: ForgetRequester :execrows
 -- A deleted account's runs keep their sums for billing but no longer name
--- it: the nil id stands for nobody.
+-- it: the nil id stands for nobody. A run a legal hold keeps, in a held
+-- channel or of a custodian, keeps who asked (ADR 0023); the caller holds
+-- chat.HoldsLock shared and read the holds in its transaction.
 UPDATE assistant.runs SET requested_by = '00000000-0000-0000-0000-000000000000'
-WHERE requested_by = $1;
+WHERE requested_by = sqlc.arg(requested_by)::uuid
+    AND NOT (requested_by = ANY(sqlc.arg(custodians)::uuid[]))
+    AND NOT coalesce(channel_id = ANY(sqlc.arg(held_channels)::uuid[]), false);
+
+-- name: CountRunsOfRequester :one
+-- The runs that still name a person after their erasure: those a legal
+-- hold keeps, which the erasure names.
+SELECT count(*) FROM assistant.runs WHERE requested_by = $1;
 
 -- name: ForgetRequestersBefore :execrows
 -- One batch of runs past their retention: they keep their sums and lose
--- who asked.
+-- who asked, but those a legal hold keeps (ForgetRequester), which
+-- fill no batch.
 UPDATE assistant.runs SET requested_by = '00000000-0000-0000-0000-000000000000'
 WHERE id IN (
     SELECT r.id FROM assistant.runs r
     WHERE r.started_at < sqlc.arg(before)::timestamptz AND r.requested_by <> '00000000-0000-0000-0000-000000000000'
+        AND NOT (r.requested_by = ANY(sqlc.arg(custodians)::uuid[]))
+        AND NOT coalesce(r.channel_id = ANY(sqlc.arg(held_channels)::uuid[]), false)
     LIMIT sqlc.arg(batch)::bigint);
 
 -- name: OpenEvaluationRuns :many

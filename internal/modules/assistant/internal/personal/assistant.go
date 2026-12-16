@@ -7,6 +7,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 	"uuid"
 
@@ -30,6 +31,9 @@ type Ports struct {
 	Summaries  Summaries
 	Tasks      Tasks
 	Workspaces Workspaces
+	// Log records what an erasure keeps for a legal hold; nil logs to
+	// slog.Default.
+	Log *slog.Logger
 	// RunRetention is how long a run and a rating name who asked or rated,
 	// and a finished evaluation is kept (ASSISTANT_RUN_RETENTION).
 	RunRetention time.Duration
@@ -43,6 +47,9 @@ type Ports struct {
 func Part(p Ports) module.Personal {
 	if p.Now == nil {
 		p.Now = time.Now
+	}
+	if p.Log == nil {
+		p.Log = slog.Default()
 	}
 	return module.Personal{
 		Prepare: func(ctx context.Context, person uuid.UUID) ([]byte, error) {
@@ -83,7 +90,7 @@ func (p Ports) erase(ctx context.Context, e module.Erasure) error {
 		what string
 		run  func() error
 	}{
-		{"runs", func() error { return p.Runs.Forget(ctx, person) }},
+		{"runs", func() error { return p.forgetRuns(ctx, person) }},
 		{"ratings of answers", func() error { return p.Feedback.EraseRatings(ctx, person) }},
 		{"assistants' evaluations and older versions", func() error { return p.Feedback.EraseAssistantFeedback(ctx, owned) }},
 		{"AI keys and limit", func() error { return p.AIKeys.ErasePerson(ctx, person) }},
@@ -103,6 +110,17 @@ func (p Ports) erase(ctx context.Context, e module.Erasure) error {
 		}
 	}
 	return nil
+}
+
+// forgetRuns makes the person's runs name nobody and names those a
+// legal hold keeps naming them (GDPR Art. 17(3)(e), ADR 0023); they go
+// with the retention once no hold keeps them.
+func (p Ports) forgetRuns(ctx context.Context, person uuid.UUID) error {
+	kept, err := p.Runs.Forget(ctx, person)
+	if err == nil && kept > 0 {
+		p.Log.InfoContext(ctx, "erasure keeps the runs a legal hold covers naming who asked", slog.String("person", person.String()), slog.Int("runs", kept))
+	}
+	return err
 }
 
 // retain makes runs and ratings past the run retention name nobody,

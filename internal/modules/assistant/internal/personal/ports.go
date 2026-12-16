@@ -17,10 +17,11 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/workfiles"
 )
 
-// Runs is the assistants' record of runs; assistant.RunRecords answers it.
+// Runs is the assistants' record of runs; sandbox.RunRecords answers it.
+// Forget returns how many runs a legal hold keeps naming the person.
 type Runs interface {
 	RunsBy(ctx context.Context, requestedBy uuid.UUID) iter.Seq2[runs.Run, error]
-	Forget(ctx context.Context, requestedBy uuid.UUID) error
+	Forget(ctx context.Context, requestedBy uuid.UUID) (int, error)
 	ForgetBefore(ctx context.Context, before time.Time) (int, error)
 }
 
