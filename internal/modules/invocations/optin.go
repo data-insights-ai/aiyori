@@ -51,25 +51,21 @@ func (s *Service) OptIn(ctx context.Context, agent uuid.UUID, version int) (Enve
 
 // OptOut withdraws the agent's opt-in, for its owner, also with a key:
 // its runtime turns none, so its open calls without membership close as
-// agentUnreachable and their handles end (Unreachable).
+// agentUnreachable and their handles end, in the opt-out's transaction.
+// Without an opt-in it still ends them, so a retry ends what a failure
+// left open, and tells no one.
 func (s *Service) OptOut(ctx context.Context, agent uuid.UUID) error {
 	if _, err := s.ownerOf(ctx, agent); err != nil {
 		return err
 	}
-	err := s.p.Store.InTx(ctx, func(ctx context.Context, tx Store) error {
+	_, err := s.revoke(ctx, HandleEvent{Reason: EndRuntimeNone, Agent: agent}, func(ctx context.Context, tx Store) error {
 		out, err := tx.OptOut(ctx, agent)
-		switch {
-		case err != nil:
+		if err != nil || !out {
 			return err
-		case !out:
-			return ErrNotFound
 		}
 		return tx.RuntimeChanged(ctx, agent)
 	})
-	if err != nil {
-		return err
-	}
-	return s.Unreachable(ctx, agent)
+	return err
 }
 
 // ownerOf is the caller when they own the service account agent: its

@@ -100,24 +100,7 @@ func (s *Service) Read(ctx context.Context, token string, call HandleCall) (Invo
 // agent can no longer be reached (its runtime none, integrations off),
 // as stopped for every other event.
 func (s *Service) End(ctx context.Context, e HandleEvent) (int, error) {
-	scope, err := e.Scope()
-	if err != nil {
-		return 0, err
-	}
-	outcome := OutcomeStopped
-	if e.Reason == EndRuntimeNone || e.Reason == EndIntegrationsOff {
-		outcome = OutcomeAgentUnreachable
-	}
-	n := 0
-	err = s.p.Store.InTx(ctx, func(ctx context.Context, tx Store) error {
-		now := s.p.Now()
-		if n, err = tx.EndHandles(ctx, scope, e.Reason, now); err != nil {
-			return err
-		}
-		_, err := tx.CloseOpenExternal(ctx, scope, outcome, now)
-		return err
-	})
-	return n, err
+	return s.revoke(ctx, e, nil)
 }
 
 // Close closes an open invocation with outcome and ends its read handle

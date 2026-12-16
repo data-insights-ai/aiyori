@@ -61,7 +61,7 @@ func TestEveryChangeOfAConversationsRulesTellsItsReaders(t *testing.T) {
 		t.Errorf("events %v, want %v", got, want)
 	}
 	err := o.s.RemovePolicy(owner, o.channel, o.agent)
-	if !errors.Is(err, invocations.ErrNotFound) {
+	if err != nil {
 		t.Fatalf("no grant to remove: %v", err)
 	}
 	_, err = o.s.SwitchConversation(as(t, o.member, false), o.channel, true)
@@ -70,7 +70,7 @@ func TestEveryChangeOfAConversationsRulesTellsItsReaders(t *testing.T) {
 	}
 	after := o.store.Changed()
 	if len(after) != len(want) {
-		t.Errorf("refused changes told %v", after[len(want):])
+		t.Errorf("refused and empty changes told %v", after[len(want):])
 	}
 }
 

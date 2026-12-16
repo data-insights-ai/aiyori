@@ -6309,7 +6309,7 @@ export interface paths {
         post?: never;
         /**
          * Withdraw a service account's opt-in to the invocation envelope.
-         * @description Its runtime becomes none: its open calls where it is no member close as agentUnreachable and their read handles end at once.
+         * @description Its runtime becomes none: its open calls where it is no member close as agentUnreachable and their read handles end at once, in the same transaction. Without an opt-in it still ends them (204), so a retry ends what is open.
          */
         delete: operations["optOutOfAgentEnvelope"];
         options?: never;
@@ -6380,7 +6380,7 @@ export interface paths {
         post?: never;
         /**
          * Return an agent to the default grant in a channel.
-         * @description The agent's open read handles there end. 404 without a grant.
+         * @description The agent's open read handles there end, in the same transaction. Without a grant it still ends them (204), so a retry ends what is open.
          */
         delete: operations["deleteChannelAgentPolicy"];
         options?: never;
@@ -6407,7 +6407,7 @@ export interface paths {
         post?: never;
         /**
          * Withdraw the caller's yes to an agent in a direct or group conversation.
-         * @description The agent's open read handles there end at once. 404 without a yes.
+         * @description The agent's open read handles there end at once, in the same transaction. Without a yes it still ends them (204), so a retry ends what is open.
          */
         delete: operations["withdrawAgentConsent"];
         options?: never;

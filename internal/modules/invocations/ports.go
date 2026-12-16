@@ -18,6 +18,9 @@ type Store interface {
 	// LockHolds takes chat.HoldsLock shared until the transaction ends,
 	// so a hold committed before is seen and one after waits.
 	LockHolds(ctx context.Context) error
+	// LockRules takes the advisory locks of the rules l names until the
+	// transaction ends (RuleLock), and refuses outside one.
+	LockRules(ctx context.Context, l RuleLock) error
 
 	OpenInvocation(ctx context.Context, i Invocation) error
 	// CloseInvocation closes an open invocation with outcome at at; false

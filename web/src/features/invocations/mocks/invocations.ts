@@ -152,9 +152,9 @@ export const invocationsHandlers = [
     return response(200).json(e);
   }),
   http.delete('/agents/{agentId}/envelope', ({ params, response }) => {
-    if (!state.envelopes.delete(params.agentId))
-      return response('default').json(problem(404), { status: 404 });
-    mockRuntimeChanged(params.agentId);
+    // As the server: without an opt-in it still ends what is open, and
+    // tells no one.
+    if (state.envelopes.delete(params.agentId)) mockRuntimeChanged(params.agentId);
     return response(204).empty();
   }),
   http.get('/channels/{channelId}/agent-access', ({ params, response }) => {
@@ -198,7 +198,7 @@ export const invocationsHandlers = [
   http.delete('/channels/{channelId}/agent-policies/{agentId}', ({ params, response }) => {
     const all = state.policies.get(params.channelId) ?? [];
     const kept = all.filter((p) => p.agentId !== params.agentId);
-    if (kept.length === all.length) return response('default').json(problem(404), { status: 404 });
+    if (kept.length === all.length) return response(204).empty();
     state.policies.set(params.channelId, kept);
     changed(params.channelId);
     grantLine(params.channelId, params.agentId, '');
@@ -219,7 +219,7 @@ export const invocationsHandlers = [
     const memberId = me()?.id ?? '';
     const all = state.consents.get(params.channelId) ?? [];
     const kept = all.filter((c) => !(c.agentId === params.agentId && c.memberId === memberId));
-    if (kept.length === all.length) return response('default').json(problem(404), { status: 404 });
+    if (kept.length === all.length) return response(204).empty();
     state.consents.set(params.channelId, kept);
     changed(params.channelId);
     return response(204).empty();

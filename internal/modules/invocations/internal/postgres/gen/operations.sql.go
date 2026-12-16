@@ -65,6 +65,28 @@ func (q *Queries) GiveYes(ctx context.Context, arg GiveYesParams) error {
 	return err
 }
 
+const lockRulesExclusive = `-- name: LockRulesExclusive :exec
+SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))
+`
+
+// One of the rules' advisory locks, exclusive, as a revocation changes
+// them and ends the handles they gave.
+func (q *Queries) LockRulesExclusive(ctx context.Context, key string) error {
+	_, err := q.db.Exec(ctx, lockRulesExclusive, key)
+	return err
+}
+
+const lockRulesShared = `-- name: LockRulesShared :exec
+SELECT pg_advisory_xact_lock_shared(hashtextextended($1::text, 0))
+`
+
+// One of the rules' advisory locks (invocations.RuleLock), shared, as an
+// invocation reads the rules.
+func (q *Queries) LockRulesShared(ctx context.Context, key string) error {
+	_, err := q.db.Exec(ctx, lockRulesShared, key)
+	return err
+}
+
 const log = `-- name: Log :many
 SELECT id, agent_id, asker_id, channel_id, message_id, reply_id, trigger, hops, grant_reach, grant_documents, runtime, host, outcome, cost_usd, created_at, closed_at, member, thread_root_id FROM invocations.invocations i
 WHERE (NOT $1::boolean OR i.agent_id = ANY($2::uuid[]))

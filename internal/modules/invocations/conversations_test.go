@@ -212,8 +212,45 @@ func TestAChannelsOwnerSetsAnAgentsPolicy(t *testing.T) {
 	}
 	o.ended(t, again, invocations.EndPolicyOff)
 	err = o.s.RemovePolicy(as(t, o.owner, false), o.channel, o.agent)
-	if !errors.Is(err, invocations.ErrNotFound) {
+	if err != nil {
 		t.Errorf("removed twice: %v", err)
+	}
+}
+
+// A revocation repeated, as a retry after a failure, ends what is still
+// open instead of refusing: each run ends the handle a call got in
+// between, and the first run's change stays as it was.
+func TestARevocationRepeatedStillEndsTheHandles(t *testing.T) {
+	o := operations(t)
+	_, err := o.s.SetMentionWithoutMembership(as(t, o.admin, true), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name    string
+		channel uuid.UUID
+		reason  invocations.EndReason
+		revoke  func() error
+	}{
+		{"a grant removed", o.channel, invocations.EndPolicyOff, func() error { return o.s.RemovePolicy(as(t, o.owner, false), o.channel, o.agent) }},
+		{"a yes withdrawn", o.direct, invocations.EndConsentWithdrawn, func() error { return o.s.WithdrawConsent(as(t, o.ada, false), o.direct, o.agent) }},
+		{"the conversation off", o.channel, invocations.EndConversationOff, func() error {
+			_, err := o.s.SwitchConversation(as(t, o.owner, false), o.channel, true)
+			return err
+		}},
+		{"the workspace off", o.channel, invocations.EndWorkspaceOff, func() error {
+			_, err := o.s.SetMentionWithoutMembership(as(t, o.admin, true), false)
+			return err
+		}},
+	} {
+		for run := range 2 {
+			inv := o.openIn(t, o.agent, c.channel)
+			err := c.revoke()
+			if err != nil {
+				t.Fatalf("%s, run %d: %v", c.name, run+1, err)
+			}
+			o.ended(t, inv, c.reason)
+		}
 	}
 }
 
@@ -256,7 +293,7 @@ func TestAPersonSaysYesAndWithdrawsIt(t *testing.T) {
 	}
 	o.ended(t, inv, invocations.EndConsentWithdrawn)
 	err = o.s.WithdrawConsent(as(t, o.ada, false), o.direct, o.agent)
-	if !errors.Is(err, invocations.ErrNotFound) {
+	if err != nil {
 		t.Errorf("withdrawn twice: %v", err)
 	}
 }

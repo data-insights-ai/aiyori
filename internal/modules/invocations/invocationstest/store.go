@@ -32,6 +32,8 @@ type data struct {
 	// runtimes are the agents of each agent_runtime.changed written
 	// (RuntimesChanged).
 	runtimes []uuid.UUID
+	// locks are the rules' locks taken (Locks).
+	locks []invocations.RuleLock
 }
 
 func (d data) clone() data {
@@ -39,7 +41,7 @@ func (d data) clone() data {
 		invocations: slices.Clone(d.invocations), policies: slices.Clone(d.policies), consents: slices.Clone(d.consents),
 		switches: slices.Clone(d.switches), notices: slices.Clone(d.notices), envelopes: slices.Clone(d.envelopes),
 		handles: slices.Clone(d.handles), workspace: d.workspace, changed: slices.Clone(d.changed),
-		runtimes: slices.Clone(d.runtimes),
+		runtimes: slices.Clone(d.runtimes), locks: slices.Clone(d.locks),
 	}
 }
 
@@ -66,6 +68,22 @@ func (s *Store) LockHolds(context.Context) error {
 		return moduletest.ErrOutsideTx
 	}
 	return nil
+}
+
+// LockRules implements invocations.Store: transactions run one at a
+// time, so it waits for nothing. It records l (Locks); unlike the
+// database it takes it outside a transaction too, where the chat port's
+// tests ask it without chat's.
+func (s *Store) LockRules(_ context.Context, l invocations.RuleLock) error {
+	defer s.lock()()
+	s.data().locks = append(s.data().locks, l)
+	return nil
+}
+
+// Locks are the rules' locks taken, in order.
+func (s *Store) Locks() []invocations.RuleLock {
+	defer s.lock()()
+	return slices.Clone(s.data().locks)
 }
 
 // OpenInvocation implements invocations.Store.

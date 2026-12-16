@@ -46,17 +46,11 @@ func (c Chat) Invoke(ctx context.Context, in chat.Invoke) (chat.Invoked, error) 
 	ask := c.ask(in)
 	var host string
 	if !in.Member {
-		d, err := c.s.Describe(ctx, in.AgentID, in.AgentKind)
-		if err != nil {
-			return chat.Invoked{}, err
-		}
-		if d.Runtime == RuntimeNone {
-			// No call: not asked and not logged, as before.
-			return chat.Invoked{NotAsked: true}, nil
-		}
-		ask.Runtime, host = d.Runtime, d.Host
-		if err := c.s.conversation(ctx, in.Channel.ID, in.AgentID, in.Members, d, &ask); err != nil {
-			return chat.Invoked{}, err
+		var none bool
+		var err error
+		if host, none, err = c.outside(ctx, in, &ask); err != nil || none {
+			// None is no call: not asked and not logged, as before.
+			return chat.Invoked{NotAsked: none}, err
 		}
 	}
 	adm, err := c.s.Admit(ctx, ask)
@@ -94,6 +88,24 @@ func (c Chat) Invoke(ctx context.Context, in chat.Invoke) (chat.Invoked, error) 
 		}
 	}
 	return out, nil
+}
+
+// outside fills in ask what an agent that is no member is asked by: its
+// runtime and the conversation's rules, read behind their shared lock so
+// a revocation under way commits first and one after waits for this
+// call's handle and ends it (RuleLock). It gives the host an external
+// agent sends to, and none for an agent of runtime none.
+func (c Chat) outside(ctx context.Context, in chat.Invoke, ask *Ask) (string, bool, error) {
+	lock := RuleLock{Channel: in.Channel.ID, Agent: in.AgentID}
+	if err := c.s.p.Store.LockRules(ctx, lock); err != nil {
+		return "", false, fmt.Errorf("lock the conversation's rules: %w", err)
+	}
+	d, err := c.s.Describe(ctx, in.AgentID, in.AgentKind)
+	if err != nil || d.Runtime == RuntimeNone {
+		return "", err == nil, err
+	}
+	ask.Runtime = d.Runtime
+	return d.Host, false, c.s.conversation(ctx, in.Channel.ID, in.AgentID, in.Members, d, ask)
 }
 
 // ask is what Admit decides on for in, but the conversation's rules.

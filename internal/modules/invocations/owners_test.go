@@ -101,8 +101,30 @@ func TestTheOwnerOptsTheirAgentInAndOut(t *testing.T) {
 		t.Errorf("its handle: %v", err)
 	}
 	o.shows(t, map[uuid.UUID]identity.Runtime{o.mine: identity.RuntimeNone})
-	if err := o.s.OptOut(key, o.mine); !errors.Is(err, invocations.ErrNotFound) {
+}
+
+// Out again, as a retry after a failure, still ends what is open, and
+// tells no one, as the runtime did not change.
+func TestAnOptOutRepeatedStillEndsTheHandles(t *testing.T) {
+	o := ownership(t)
+	owner := as(t, o.person, false)
+	_, err := o.s.OptIn(owner, o.mine, invocations.EnvelopeVersion)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := o.s.OptOut(owner, o.mine); err != nil {
+		t.Fatal(err)
+	}
+	again, token := o.externalOf(t, o.mine)
+	told := len(o.store.RuntimesChanged())
+	if err := o.s.OptOut(owner, o.mine); err != nil {
 		t.Errorf("out twice: %v", err)
+	}
+	if err := o.read(t, again, token); !errors.Is(err, invocations.ErrHandleEnded) {
+		t.Errorf("a handle after the first opt-out: %v", err)
+	}
+	if got := o.store.RuntimesChanged(); len(got) != told {
+		t.Errorf("out twice told %v; the runtime did not change", got[told:])
 	}
 }
 

@@ -60,16 +60,16 @@ func (s *Service) SetMentionWithoutMembership(ctx context.Context, on bool) (boo
 	if err := s.person(ctx, p); err != nil {
 		return false, err
 	}
-	err = s.p.Store.InTx(ctx, func(ctx context.Context, tx Store) error {
+	change := func(ctx context.Context, tx Store) error {
 		if err := tx.SetWorkspace(ctx, on, s.p.Now()); err != nil {
 			return err
 		}
 		return tx.SettingsChanged(ctx)
-	})
-	if err != nil || on {
-		return on, err
 	}
-	_, err = s.End(ctx, HandleEvent{Reason: EndWorkspaceOff})
+	if on {
+		return true, s.p.Store.InTx(ctx, change)
+	}
+	_, err = s.revoke(ctx, HandleEvent{Reason: EndWorkspaceOff}, change)
 	return false, err
 }
 
@@ -117,15 +117,17 @@ func (s *Service) SwitchConversation(ctx context.Context, channel uuid.UUID, off
 	if err != nil {
 		return Conversation{}, err
 	}
-	err = s.changing(ctx, channel, func(ctx context.Context, tx Store) error {
+	change := told(channel, func(ctx context.Context, tx Store) error {
 		if off {
 			return tx.TurnOff(ctx, Switch{ChannelID: channel, OffBy: p.UserID, OffAt: s.p.Now()})
 		}
 		_, err := tx.TurnOn(ctx, channel)
 		return err
 	})
-	if err == nil && off {
-		_, err = s.End(ctx, HandleEvent{Reason: EndConversationOff, Channel: channel})
+	if off {
+		_, err = s.revoke(ctx, HandleEvent{Reason: EndConversationOff, Channel: channel}, change)
+	} else {
+		err = s.p.Store.InTx(ctx, change)
 	}
 	if err != nil {
 		return Conversation{}, err
@@ -136,12 +138,18 @@ func (s *Service) SwitchConversation(ctx context.Context, channel uuid.UUID, off
 // changing runs change in a transaction that tells the conversation's
 // readers its rules for agents changed (EventAccessChanged).
 func (s *Service) changing(ctx context.Context, channel uuid.UUID, change func(context.Context, Store) error) error {
-	return s.p.Store.InTx(ctx, func(ctx context.Context, tx Store) error {
+	return s.p.Store.InTx(ctx, told(channel, change))
+}
+
+// told is change, then EventAccessChanged of the conversation, in its
+// transaction.
+func told(channel uuid.UUID, change func(context.Context, Store) error) func(context.Context, Store) error {
+	return func(ctx context.Context, tx Store) error {
 		if err := change(ctx, tx); err != nil {
 			return err
 		}
 		return tx.AccessChanged(ctx, channel)
-	})
+	}
 }
 
 // line records a channel's grant for an agent in its history; grant is
@@ -166,33 +174,30 @@ func (s *Service) SetPolicy(ctx context.Context, channel, agent uuid.UUID, g Gra
 		return Policy{}, err
 	}
 	policy := Policy{ChannelID: channel, AgentID: agent, Grant: g, SetBy: p.UserID, SetAt: s.p.Now()}
-	err = s.changing(ctx, channel, func(ctx context.Context, tx Store) error { return tx.PutPolicy(ctx, policy) })
-	if err != nil {
-		return Policy{}, err
-	}
-	if _, err := s.End(ctx, HandleEvent{Reason: EndPolicyOff, Agent: agent, Channel: channel}); err != nil {
+	put := told(channel, func(ctx context.Context, tx Store) error { return tx.PutPolicy(ctx, policy) })
+	if _, err := s.revoke(ctx, HandleEvent{Reason: EndPolicyOff, Agent: agent, Channel: channel}, put); err != nil {
 		return Policy{}, err
 	}
 	return policy, s.line(ctx, channel, agent, g.Name())
 }
 
 // RemovePolicy returns an agent to the default grant in a channel, for
-// its owners and admins, and ends its open handles there.
+// its owners and admins, and ends its open handles there. Without a grant
+// it still ends them, so a retry ends what a failure left open, and tells
+// no one.
 func (s *Service) RemovePolicy(ctx context.Context, channel, agent uuid.UUID) error {
 	if _, err := s.channelOwner(ctx, channel); err != nil {
 		return err
 	}
-	err := s.changing(ctx, channel, func(ctx context.Context, tx Store) error {
-		removed, err := tx.RemovePolicy(ctx, channel, agent)
-		if err == nil && !removed {
-			return ErrNotFound
+	removed := false
+	_, err := s.revoke(ctx, HandleEvent{Reason: EndPolicyOff, Agent: agent, Channel: channel}, func(ctx context.Context, tx Store) error {
+		var err error
+		if removed, err = tx.RemovePolicy(ctx, channel, agent); err != nil || !removed {
+			return err
 		}
-		return err
+		return tx.AccessChanged(ctx, channel)
 	})
-	if err != nil {
-		return err
-	}
-	if _, err := s.End(ctx, HandleEvent{Reason: EndPolicyOff, Agent: agent, Channel: channel}); err != nil {
+	if err != nil || !removed {
 		return err
 	}
 	return s.line(ctx, channel, agent, "")
@@ -218,23 +223,21 @@ func (s *Service) Consent(ctx context.Context, channel, agent uuid.UUID) (Consen
 }
 
 // WithdrawConsent withdraws the caller's yes to an agent there, which ends
-// the agent's open handles in the conversation at once.
+// the agent's open handles in the conversation at once. Without a yes it
+// still ends them, so a retry ends what a failure left open, and tells no
+// one.
 func (s *Service) WithdrawConsent(ctx context.Context, channel, agent uuid.UUID) error {
 	p, err := s.direct(ctx, channel)
 	if err != nil {
 		return err
 	}
-	err = s.changing(ctx, channel, func(ctx context.Context, tx Store) error {
+	_, err = s.revoke(ctx, HandleEvent{Reason: EndConsentWithdrawn, Agent: agent, Channel: channel}, func(ctx context.Context, tx Store) error {
 		withdrawn, err := tx.Withdraw(ctx, channel, agent, p.UserID)
-		if err == nil && !withdrawn {
-			return ErrNotFound
+		if err != nil || !withdrawn {
+			return err
 		}
-		return err
+		return tx.AccessChanged(ctx, channel)
 	})
-	if err != nil {
-		return err
-	}
-	_, err = s.End(ctx, HandleEvent{Reason: EndConsentWithdrawn, Agent: agent, Channel: channel})
 	return err
 }
 
