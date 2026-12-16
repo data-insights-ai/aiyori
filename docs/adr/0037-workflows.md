@@ -247,10 +247,9 @@ undoes them, from the item itself.
   `propose` on either wins. Under `propose` an `entry` step writes a
   proposal and a `document` step a suggestion, which a person accepts;
   a message is posted either way, since it is how a proposal reaches
-  people. Under `act` too, an entry or a document change that carries a
-  URL or a mention found only in foreign input (a trigger's webhook body
-  or message, a form's answer, a tool result) is a proposal (ADR 0038,
-  "Foreign input does not act unseen").
+  people. Under `act` too, an entry or a document change from foreign
+  input is a proposal, as ADR 0038 defines it ("Foreign input does not
+  act unseen").
 - **An approval is needed only for what cannot be undone or leaves
   Aiyori.** ADR 0031's guarded actions (a payment, a permanent
   deletion, sharing to the public or outside the organization,
@@ -324,9 +323,10 @@ causes it, locks the run and executes the next step.
   starts one run per workflow and event (outbox entry, due time,
   delivery id, `Idempotency-Key`).
 - **Waiting holds no process.** A step that waits (an answer, an
-  approval, a poll, a delivery, a child, a time) stores what it waits
-  for and its deadline and ends the job. The event (`answer.updated`,
-  `interaction.answered`, `poll.closed`, the delivery settled, a due
+  approval, a poll, an `entry` step's proposal, a delivery, a child, a
+  time) stores what it waits for and its deadline and ends the job. The
+  event (`answer.updated`, `interaction.answered`, `poll.closed`, the
+  proposal accepted or rejected, the delivery settled, a due
   row claimed with `SKIP LOCKED`) enqueues the next job. Restarts,
   deploys and a switched-off module only delay.
 - **Retries.** River retries a failed job with backoff. A step that
