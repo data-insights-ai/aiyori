@@ -7,6 +7,7 @@ package postgres
 import (
 	"context"
 	"errors"
+	"slices"
 	"uuid"
 
 	pgxbackend "github.com/bds421/rho-kit/infra/sqldb/pgx/v2"
@@ -47,6 +48,17 @@ func (s *Store) JoinPlace(ctx context.Context, workflowID, accountID, channelID 
 // LeavePlace implements workflows.RunStore.
 func (s *Store) LeavePlace(ctx context.Context, accountID, channelID uuid.UUID) error {
 	return s.q(ctx).DeleteAccountPlace(ctx, gen.DeleteAccountPlaceParams{AccountID: accountID, ChannelID: channelID})
+}
+
+// StoresAccount implements workflows.RunStore.
+func (s *Store) StoresAccount(ctx context.Context, accountID uuid.UUID) (bool, error) {
+	var stores bool
+	err := s.pool.InTx(ctx, func(ctx context.Context) error {
+		held, err := s.q(ctx).AccountHoldersForShare(ctx, &accountID)
+		stores = slices.ContainsFunc(held, func(id *uuid.UUID) bool { return orZero(id) == accountID })
+		return err
+	})
+	return stores, err
 }
 
 // AccountPlaces implements workflows.RunStore.

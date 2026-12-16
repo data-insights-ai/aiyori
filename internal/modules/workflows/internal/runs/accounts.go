@@ -72,7 +72,7 @@ func (s *Service) account(ctx context.Context, a act, place uuid.UUID) (context.
 
 // makeAccount makes the workflow's service account, by its owner, and
 // keeps the first a workflow got when two jobs made one at once. An
-// account made for a workflow deleted meanwhile is disabled at once:
+// account made for a workflow deleted meanwhile goes to retirement:
 // ErrNotFound.
 func (s *Service) makeAccount(ctx context.Context, a act) (uuid.UUID, error) {
 	made, err := s.p.Accounts.CreateWorkflowAccount(a.owner, accountName(a.w.Name))
@@ -82,47 +82,53 @@ func (s *Service) makeAccount(ctx context.Context, a act) (uuid.UUID, error) {
 	id, err := s.p.Store.SetAccount(ctx, a.w.ID, made.ID)
 	if err != nil && !errors.Is(err, workflows.ErrNotFound) {
 		// The answer may be lost after the write committed: the workflow
-		// then uses this account, and disabling it would stop its runs.
-		w, rerr := s.p.Store.Workflow(ctx, a.w.ID)
-		switch {
-		case rerr == nil && w.AccountID == made.ID:
+		// then uses this account.
+		if w, rerr := s.p.Store.Workflow(ctx, a.w.ID); rerr == nil && w.AccountID == made.ID {
 			return made.ID, nil
-		case rerr != nil && !errors.Is(rerr, workflows.ErrNotFound):
-			// Unknown whether it is stored: it stays enabled, with no key
-			// and no place, and River retries the step.
-			return uuid.UUID{}, errors.Join(err, rerr)
 		}
 	}
 	if err == nil && id == made.ID {
 		return id, nil
 	}
-	// The workflow went meanwhile, the store failed, or another job made
-	// one first: this account is never used.
-	if derr := s.p.Accounts.DisableIntegrationAccount(a.owner, made.ID); derr != nil {
-		return uuid.UUID{}, s.handOver(ctx, made.ID, derr)
-	}
+	// The workflow went meanwhile, another job made one first, or whether
+	// this one is stored is unknown: a write may still be committing. The
+	// retirement job decides, as it disables only an account no workflow
+	// has, and River retries it until done.
+	s.retireLater(ctx, made.ID)
 	return id, err
 }
 
 // handOver gives an account the step could not retire to the job that
-// retires deleted workflows' accounts, which River retries until done,
-// and returns why, so River retries the step too: a retried step whose
-// run went with its workflow finds nothing left to do, the job does.
+// retires it, which River retries until done, and returns why, so River
+// retries the step too: a retried step whose run went with its workflow
+// finds nothing left to do, the job does.
 func (s *Service) handOver(ctx context.Context, accountID uuid.UUID, cause error) error {
-	err := fmt.Errorf("retire the workflow's account %s: %w", accountID, cause)
-	if qerr := s.p.Store.RetireAccount(ctx, accountID); qerr != nil {
-		return errors.Join(err, qerr)
+	s.retireLater(ctx, accountID)
+	return fmt.Errorf("retire the workflow's account %s: %w", accountID, cause)
+}
+
+// retireLater hands an account to the job that retires it. When even
+// that fails, an operator has to disable it: the log names it.
+func (s *Service) retireLater(ctx context.Context, accountID uuid.UUID) {
+	if err := s.p.Store.RetireAccount(ctx, accountID); err != nil {
+		s.p.Logger.LogAttrs(ctx, slog.LevelError, "workflows: an unused account is not retired; disable it",
+			slog.String("account", accountID.String()), slog.Any("error", err))
 	}
-	return err
 }
 
 // accountName is how a workflow's account is shown: as a workflow.
 func accountName(name string) string { return "Workflow: " + name }
 
-// Retire retires the account of a deleted workflow, for the job the
-// delete enqueued: it leaves every place it joined and is disabled. Each
-// attempt does what is left, so River retries it until it is done.
+// Retire retires an account no workflow has any more, for the job a
+// delete or a step enqueued: it leaves every place it joined and is
+// disabled. An account a workflow has stays as it is: a step hands over
+// one whose storing it could not confirm. Each attempt does what is
+// left, so River retries it until it is done.
 func (s *Service) Retire(ctx context.Context, accountID uuid.UUID) error {
+	stored, err := s.p.Store.StoresAccount(ctx, accountID)
+	if err != nil || stored {
+		return err
+	}
 	places, err := s.p.Store.AccountPlaces(ctx, accountID)
 	if err != nil {
 		return err

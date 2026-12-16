@@ -210,3 +210,26 @@ func retrying(t *testing.T, s workflows.Store) {
 		t.Errorf("a retry of a version that is no longer the workflow's: %v", err)
 	}
 }
+
+func storedAccounts(t *testing.T, s workflows.Store) {
+	w := enabledWorkflow(t, s, memberDef)
+	account := uuid.NewV7()
+	if _, err := s.SetAccount(t.Context(), w.ID, account); err != nil {
+		t.Fatal(err)
+	}
+	stored, err := s.StoresAccount(t.Context(), account)
+	if err != nil || !stored {
+		t.Errorf("the workflow's account stored: %v %v", stored, err)
+	}
+	stored, err = s.StoresAccount(t.Context(), uuid.NewV7())
+	if err != nil || stored {
+		t.Errorf("another account stored: %v %v", stored, err)
+	}
+	if err := s.Delete(t.Context(), w.ID, workflows.Event{ChannelID: w.ChannelID, WorkflowID: w.ID}); err != nil {
+		t.Fatal(err)
+	}
+	stored, err = s.StoresAccount(t.Context(), account)
+	if err != nil || stored {
+		t.Errorf("a deleted workflow's account stored: %v %v", stored, err)
+	}
+}

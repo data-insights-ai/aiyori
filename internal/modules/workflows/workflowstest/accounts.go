@@ -55,6 +55,13 @@ func (s *Store) AccountPlaces(_ context.Context, accountID uuid.UUID) ([]uuid.UU
 	return slices.Clone(s.places[accountID]), nil
 }
 
+// StoresAccount implements workflows.RunStore.
+func (s *Store) StoresAccount(_ context.Context, accountID uuid.UUID) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.ContainsFunc(s.workflows, func(w workflows.Workflow) bool { return w.AccountID == accountID }), nil
+}
+
 // RetireAccount implements workflows.RunStore.
 func (s *Store) RetireAccount(_ context.Context, accountID uuid.UUID) error {
 	s.mu.Lock()

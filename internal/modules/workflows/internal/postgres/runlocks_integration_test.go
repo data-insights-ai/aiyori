@@ -296,3 +296,36 @@ func TestAnErasureWaitsForAMoveOfTheRunsItChanges(t *testing.T) {
 		t.Errorf("after the erasure: %d runs name the person, %v", len(got), err)
 	}
 }
+
+// The retirement's check waits for a workflow's account being stored: an
+// account whose storing commits meanwhile is seen as the workflow's, and
+// one whose storing rolls back as no workflow's.
+func TestStoresAccountWaitsForTheAccountBeingStored(t *testing.T) {
+	for name, commits := range map[string]bool{"committed": true, "rolled back": false} {
+		t.Run(name, func(t *testing.T) {
+			pool, store := open(t)
+			w := storedWorkflow(t, store, definition)
+			account := uuid.NewV7()
+			other := hold(t, pool)
+			if _, err := other.Exec(t.Context(), "UPDATE workflows.workflows SET account_id = $2 WHERE id = $1", w.ID, account); err != nil {
+				t.Fatal(err)
+			}
+			var stored bool
+			var err error
+			var done sync.WaitGroup
+			done.Go(func() { stored, err = store.StoresAccount(context.Background(), account) })
+			testdb.AwaitLockWait(t, pool, 1)
+			end := other.Commit
+			if !commits {
+				end = other.Rollback
+			}
+			if err := end(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			done.Wait()
+			if err != nil || stored != commits {
+				t.Errorf("stored %v %v; want %v", stored, err, commits)
+			}
+		})
+	}
+}

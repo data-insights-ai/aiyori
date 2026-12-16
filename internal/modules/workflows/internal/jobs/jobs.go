@@ -66,8 +66,8 @@ func (q *Queue) EnqueueTx(ctx context.Context, tx pgx.Tx, runID uuid.UUID) error
 	return nil
 }
 
-// RetireTx inserts in tx the job that retires a deleted workflow's
-// account.
+// RetireTx inserts in tx the job that retires a workflow account no
+// workflow has.
 func (q *Queue) RetireTx(ctx context.Context, tx pgx.Tx, accountID uuid.UUID) error {
 	if q == nil || q.client == nil {
 		return errors.New("workflows/jobs: the queue has no client yet")
@@ -78,8 +78,8 @@ func (q *Queue) RetireTx(ctx context.Context, tx pgx.Tx, accountID uuid.UUID) er
 	return nil
 }
 
-// RetireKind is the River kind of the job that retires a deleted
-// workflow's service account.
+// RetireKind is the River kind of the job that retires a workflow
+// service account no workflow has.
 const RetireKind = "workflows.retire_account"
 
 // retireArgs names the account, nothing else.
@@ -117,7 +117,7 @@ func (w *Worker) Work(ctx context.Context, job *river.Job[advanceArgs]) error {
 // Timeout implements river.Worker.
 func (w *Worker) Timeout(*river.Job[advanceArgs]) time.Duration { return Timeout }
 
-// RetireWorker retires deleted workflows' accounts.
+// RetireWorker retires workflow accounts no workflow has.
 type RetireWorker struct {
 	river.WorkerDefaults[retireArgs]
 	runs Runs

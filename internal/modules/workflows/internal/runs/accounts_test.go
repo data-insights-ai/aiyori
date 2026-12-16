@@ -97,10 +97,9 @@ func TestAnAccountMadeWhileItsWorkflowWentIsDisabled(t *testing.T) {
 	}
 }
 
-// An account the step cannot disable is not left behind: the step fails
-// with the error, so River retries it, and the account goes to the job
-// that retires deleted workflows' accounts.
-func TestAnAccountTheStepCannotDisableGoesToTheRetirement(t *testing.T) {
+// An account the retirement cannot disable yet is not left behind: the
+// job fails with the error, so River retries it until it is done.
+func TestAnAccountTheRetirementCannotDisableYetIsRetriedUntilDone(t *testing.T) {
 	w := newWorld(t)
 	wf := w.create(commandPost)
 	started, err := w.runs.Start(w.as(w.member), wf.ID, "")
@@ -115,24 +114,48 @@ func TestAnAccountTheStepCannotDisableGoesToTheRetirement(t *testing.T) {
 		}
 	}
 	w.store.Enqueued()
-	err = w.runs.Advance(context.Background(), started.ID)
-	if !errors.Is(err, down) || errors.Is(err, workflows.ErrNotFound) {
-		t.Errorf("the step: %v; want the disable's error for River to retry", err)
+	if err := w.runs.Advance(context.Background(), started.ID); err != nil {
+		t.Fatal(err)
 	}
-	if got := w.store.Retired(); !slices.Contains(got, w.accounts.made[0]) {
-		t.Errorf("retired %v; want the account the step made", got)
+	made := w.accounts.made[0]
+	if got := w.store.Retired(); !slices.Contains(got, made) {
+		t.Fatalf("retired %v; want the account the step made", got)
+	}
+	if err := w.runs.Retire(context.Background(), made); !errors.Is(err, down) {
+		t.Errorf("the job: %v; want the disable's error for River to retry", err)
+	}
+	w.accounts.disableFails = nil
+	if err := w.runs.Retire(context.Background(), made); err != nil || !w.accounts.isDisabled(made) {
+		t.Errorf("the retry: %v, disabled %v", err, w.accounts.isDisabled(made))
+	}
+}
+
+// The retirement keeps an account a workflow has: a step hands over one
+// whose storing it could not confirm, and the write may have committed.
+func TestTheRetirementKeepsAnAccountAWorkflowHas(t *testing.T) {
+	w := newWorld(t)
+	wf := w.create(commandPost)
+	account := uuid.NewV7()
+	if _, err := w.store.SetAccount(context.Background(), wf.ID, account); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.runs.Retire(context.Background(), account); err != nil || w.accounts.isDisabled(account) {
+		t.Errorf("retire: %v, disabled %v; want it kept", err, w.accounts.isDisabled(account))
 	}
 }
 
 // lostAnswer is a store whose SetAccount fails after, or instead of,
-// storing the account, as when the connection drops around the commit.
+// storing the account, as when the connection drops around the commit;
+// with readFails, reading the workflow after that fails too.
 type lostAnswer struct {
 	*workflowstest.Store
-	stores bool
-	err    error
+	stores, readFails bool
+	err               error
+	set               *bool
 }
 
 func (s lostAnswer) SetAccount(ctx context.Context, workflowID, accountID uuid.UUID) (uuid.UUID, error) {
+	*s.set = true
 	if s.stores {
 		if _, err := s.Store.SetAccount(ctx, workflowID, accountID); err != nil {
 			return uuid.UUID{}, err
@@ -141,39 +164,64 @@ func (s lostAnswer) SetAccount(ctx context.Context, workflowID, accountID uuid.U
 	return uuid.UUID{}, s.err
 }
 
+func (s lostAnswer) Workflow(ctx context.Context, id uuid.UUID) (workflows.Workflow, error) {
+	if *s.set && s.readFails {
+		return workflows.Workflow{}, s.err
+	}
+	return s.Store.Workflow(ctx, id)
+}
+
 // When setting the account fails, the step re-reads the workflow: an
-// account stored before the answer was lost is the workflow's and stays
-// enabled; one not stored is disabled, and the retry makes another.
-func TestAnAccountWhoseStoringFailedIsDisabledOnlyWhenNotStored(t *testing.T) {
-	for name, stores := range map[string]bool{"stored, the answer lost": true, "not stored": false} {
+// account stored before the answer was lost is the workflow's and is
+// used. One not stored, or whose storing the step cannot confirm, goes
+// to the retirement, which disables it only when no workflow has it, and
+// the step fails for River to retry it.
+func TestAnAccountWhoseStoringFailedIsRetiredOnlyWhenNotStored(t *testing.T) {
+	for name, c := range map[string]lostAnswer{
+		"stored, the answer lost":       {stores: true},
+		"not stored":                    {},
+		"stored, the re-read fails":     {stores: true, readFails: true},
+		"not stored, the re-read fails": {readFails: true},
+	} {
 		t.Run(name, func(t *testing.T) {
 			w := newWorld(t)
-			lost := errors.New("connection lost")
-			w.runs = runs.NewService(runs.Ports{
-				Store: lostAnswer{Store: w.store, stores: stores, err: lost}, Definitions: w.defs, Chat: w.chat,
-				Accounts: w.accounts, Audit: w.audit, Now: func() time.Time { return w.now },
-				Limits: workflows.RunLimits{PerHour: 120, AtOnce: 10},
-			})
-			wf := w.create(commandPost)
-			started, err := w.runs.Start(w.as(w.member), wf.ID, "")
-			if err != nil {
-				t.Fatal(err)
-			}
-			w.store.Enqueued()
-			err = w.runs.Advance(context.Background(), started.ID)
-			got, rerr := w.store.Workflow(context.Background(), wf.ID)
-			if rerr != nil || len(w.accounts.made) != 1 {
-				t.Fatalf("made %v, %v", w.accounts.made, rerr)
-			}
+			err := w.stepLosingTheAnswer(c)
 			made := w.accounts.made[0]
-			switch {
-			case stores && (err != nil || got.AccountID != made || w.accounts.isDisabled(made) || len(w.chat.posted()) != 1):
-				t.Errorf("the step: %v, stored %v, disabled %v, posted %d; want the stored account to post",
-					err, got.AccountID, w.accounts.isDisabled(made), len(w.chat.posted()))
-			case !stores && (!errors.Is(err, lost) || got.AccountID != (uuid.UUID{}) || !w.accounts.isDisabled(made)):
-				t.Errorf("the step: %v, stored %v, disabled %v; want the error and the account disabled",
-					err, got.AccountID, w.accounts.isDisabled(made))
+			confirmed := c.stores && !c.readFails
+			retired := w.store.Retired()
+			if confirmed != (err == nil) || confirmed == slices.Contains(retired, made) {
+				t.Fatalf("the step: %v, retired %v; want the account used only when confirmed, else handed over", err, retired)
+			}
+			for _, id := range retired {
+				if err := w.runs.Retire(context.Background(), id); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if w.accounts.isDisabled(made) == c.stores {
+				t.Errorf("disabled %v; want it disabled only when no workflow has it", w.accounts.isDisabled(made))
 			}
 		})
 	}
+}
+
+// stepLosingTheAnswer runs a workflow's first step on a store like c,
+// failing with connection lost, and returns the step's error.
+func (w *world) stepLosingTheAnswer(c lostAnswer) error {
+	w.t.Helper()
+	c.Store, c.err, c.set = w.store, errors.New("connection lost"), new(false)
+	w.runs = runs.NewService(runs.Ports{
+		Store: c, Definitions: w.defs, Chat: w.chat, Accounts: w.accounts, Audit: w.audit,
+		Now: func() time.Time { return w.now }, Limits: workflows.RunLimits{PerHour: 120, AtOnce: 10},
+	})
+	wf := w.create(commandPost)
+	started, err := w.runs.Start(w.as(w.member), wf.ID, "")
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	w.store.Enqueued()
+	err = w.runs.Advance(context.Background(), started.ID)
+	if len(w.accounts.made) != 1 {
+		w.t.Fatalf("made %v", w.accounts.made)
+	}
+	return err
 }
