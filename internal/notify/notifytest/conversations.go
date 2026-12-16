@@ -28,12 +28,16 @@ type Conversations struct {
 	AfterReadStates func()
 	// Listed counts the calls of Members, a conversation's whole member list.
 	Listed int
+	// ReactionsTo are the reactions to messages, oldest first, by message.
+	ReactionsTo map[uuid.UUID][]notify.Reaction
+	// Guests see only the reactions of the conversation's members.
+	Guests map[uuid.UUID]bool
 }
 
 // NewConversations returns empty answers.
 func NewConversations() *Conversations {
 	return &Conversations{MembersOf: map[uuid.UUID][]uuid.UUID{}, Texts: map[uuid.UUID]string{}, Disabled: map[uuid.UUID]bool{}, Public: map[uuid.UUID]bool{},
-		ReadTo: map[uuid.UUID]map[uuid.UUID]uuid.UUID{}}
+		ReadTo: map[uuid.UUID]map[uuid.UUID]uuid.UUID{}, ReactionsTo: map[uuid.UUID][]notify.Reaction{}, Guests: map[uuid.UUID]bool{}}
 }
 
 // Members implements notify.Conversations.
@@ -103,6 +107,20 @@ func (c *Conversations) Reachable(_ context.Context, channelID uuid.UUID, ids []
 		member := channelID == (uuid.UUID{}) || slices.Contains(c.MembersOf[channelID], id)
 		if member && !c.Disabled[id] {
 			out = append(out, id)
+		}
+	}
+	return out, nil
+}
+
+// Reactions implements notify.Conversations from ReactionsTo: a guest
+// sees those of the conversation's members only.
+func (c *Conversations) Reactions(_ context.Context, viewerID uuid.UUID, messages []notify.MessageIn) (map[uuid.UUID][]notify.Reaction, error) {
+	out := map[uuid.UUID][]notify.Reaction{}
+	for _, m := range messages {
+		for _, r := range c.ReactionsTo[m.MessageID] {
+			if !c.Guests[viewerID] || slices.Contains(c.MembersOf[m.ChannelID], r.UserID) {
+				out[m.MessageID] = append(out[m.MessageID], r)
+			}
 		}
 	}
 	return out, nil

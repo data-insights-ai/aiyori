@@ -111,7 +111,8 @@ export function useAlerts(me: string) {
   const settings = useNotificationSettings();
   const receivesPush = (slot('pushReceivers')[0] ?? noPush)(settings.data?.push ?? false);
   const onNotification = (n: Item) => {
-    if (n.readAt || n.silencedBy) return;
+    // Reactions show in Activity and, where chosen, come by push alone.
+    if (n.readAt || n.silencedBy || n.source === 'reaction') return;
     const { title, detail } = describe(n);
     alertOf({
       key: n.id,

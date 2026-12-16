@@ -28,4 +28,12 @@ type Store interface {
 	// MarkGone marks read the unread notifications g names and returns
 	// their recipients, each once.
 	MarkGone(ctx context.Context, g notify.Gone, at time.Time) ([]uuid.UUID, error)
+	// RequestNotification is the recipient's notification of a request;
+	// ErrNotFound when there is none.
+	RequestNotification(ctx context.Context, recipientID, requestID uuid.UUID) (notify.Notification, error)
+	// Renew makes n's stored notification news again: unread, with n's
+	// actor, time, news time and silence.
+	Renew(ctx context.Context, n notify.Notification) error
+	// DeleteNotification deletes one notification.
+	DeleteNotification(ctx context.Context, id uuid.UUID) error
 }

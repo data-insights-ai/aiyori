@@ -122,7 +122,7 @@ func (s *Service) held(ctx context.Context, p push) (string, error) {
 
 // unread tells whether the person has read neither the notification nor
 // the message a push tells of, in its conversation or, for a reply, in
-// its thread.
+// its thread; of reactions, the entry alone.
 func (s *Service) unread(ctx context.Context, p push) (bool, error) {
 	if p.NotificationID != (uuid.UUID{}) {
 		n, err := s.Notify.Notification(ctx, p.NotificationID)
@@ -133,7 +133,9 @@ func (s *Service) unread(ctx context.Context, p push) (bool, error) {
 			return false, err
 		}
 	}
-	if p.MessageID == (uuid.UUID{}) {
+	if p.MessageID == (uuid.UUID{}) || p.Source == notify.SourceReaction {
+		// The reactions are to the person's own message: their entry alone
+		// says whether they saw them.
 		return true, nil
 	}
 	unread, err := s.Messages.Unread(ctx, p.RecipientID, p.ChannelID, p.ThreadRootID, p.MessageID)

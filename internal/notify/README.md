@@ -33,8 +33,8 @@ of its change (topic `outbox.Notify`); the relay hands it to
 (`Request.ID`, or `DerivedID`). It carries identifiers and the
 producer's fixed texts, never what a person wrote.
 
-notify's own sources are `mention`, `direct`, `threadReply` and
-`keyword`. Any other `notify.Source` is defined next to the producer's
+notify's own sources are `mention`, `direct`, `threadReply`,
+`keyword` and `reaction`. Any other `notify.Source` is defined next to the producer's
 code, and its request says what notify needs, so notify and the delivery
 module name no producer:
 
@@ -56,3 +56,11 @@ module name no producer:
   unread count.
 - A direct message and a thread reply keep no notification
   (`Source.Kept`): chat's read positions say what is unread.
+- The reactions to a person's own message are one notification
+  (`reaction`, request id `ReactionRequestID`), which fanout keeps in
+  line with chat's reactions at delivery (`Conversations.Reactions`):
+  a newer reaction renews it unread, the last one taken back deletes
+  it. Their own and, unless chosen, an assistant's never count; a
+  muted conversation or the choice `off` makes no news. Reading the
+  conversation does not read it, no badge counts it (`UnreadCount`,
+  the inbox's `Reactions`), and it pushes only with the choice `push`.

@@ -25,6 +25,9 @@ type Inbox struct {
 	// sources: due reminders, news of assistants, action items, changes
 	// of a membership.
 	Notifications []notify.Notification
+	// Reactions are the unread entries about the reactions to the
+	// person's own messages, one per message; no badge counts them.
+	Reactions []notify.Notification
 }
 
 // ThreadActivity is a thread the person follows with unread replies.
@@ -50,6 +53,9 @@ func (s *Service) Inbox(ctx context.Context) (Inbox, error) {
 	if err != nil {
 		return Inbox{}, err
 	}
+	if unread, err = s.withReactions(ctx, me, unread); err != nil {
+		return Inbox{}, err
+	}
 	threads, err := s.kernel.Conversations().UnreadThreads(ctx, inboxDepth)
 	if err != nil {
 		return Inbox{}, err
@@ -65,7 +71,7 @@ func (s *Service) Inbox(ctx context.Context) (Inbox, error) {
 // sort files the followed threads and the unread notifications, newest
 // first, under their part.
 func (in *Inbox) sort(unread []notify.Notification, followed []notify.Thread) {
-	in.Mentions, in.Notifications = []notify.Notification{}, []notify.Notification{}
+	in.Mentions, in.Notifications, in.Reactions = []notify.Notification{}, []notify.Notification{}, []notify.Notification{}
 	in.Threads = make([]ThreadActivity, 0, len(followed))
 	for _, t := range followed {
 		in.Threads = append(in.Threads, ThreadActivity{ChannelID: t.ChannelID, ThreadRootID: t.RootID, Unread: t.Unread, LastReplyAt: t.LastReplyAt})
@@ -74,6 +80,8 @@ func (in *Inbox) sort(unread []notify.Notification, followed []notify.Thread) {
 		switch n.Source {
 		case notify.SourceMention, notify.SourceKeyword:
 			in.Mentions = append(in.Mentions, n)
+		case notify.SourceReaction:
+			in.Reactions = append(in.Reactions, n)
 		default:
 			in.Notifications = append(in.Notifications, n)
 		}

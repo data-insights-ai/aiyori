@@ -64,12 +64,16 @@ type Settings struct {
 	PushLevel Level
 	// Sound: desktop alerts play the browser's sound.
 	Sound bool
+	// Reactions is how they hear of reactions to their own messages.
+	Reactions Reactions
+	// AssistantReactions: an assistant's reaction counts as a person's.
+	AssistantReactions bool
 }
 
 // DefaultSettings are a person's settings until they change one: alerts
 // for what concerns them, no keywords, no schedule.
 func DefaultSettings(userID uuid.UUID) Settings {
-	return Settings{UserID: userID, Level: LevelMentions, Keywords: []string{}, TimeZone: "UTC", Sound: true}
+	return Settings{UserID: userID, Level: LevelMentions, Keywords: []string{}, TimeZone: "UTC", Sound: true, Reactions: ReactionsActivity}
 }
 
 // Location is the person's time zone; one that no longer loads reads as UTC.

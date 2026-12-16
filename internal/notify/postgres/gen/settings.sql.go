@@ -13,23 +13,25 @@ import (
 )
 
 const addDefaultSettings = `-- name: AddDefaultSettings :exec
-INSERT INTO notify.settings (user_id, level, keywords, time_zone, schedule_enabled, schedule, dnd_until, appear_offline, updated_at, push_level, sound)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+INSERT INTO notify.settings (user_id, level, keywords, time_zone, schedule_enabled, schedule, dnd_until, appear_offline, updated_at, push_level, sound, reactions, assistant_reactions)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 ON CONFLICT (user_id) DO NOTHING
 `
 
 type AddDefaultSettingsParams struct {
-	UserID          uuid.UUID
-	Level           string
-	Keywords        []string
-	TimeZone        string
-	ScheduleEnabled bool
-	Schedule        []byte
-	DndUntil        *time.Time
-	AppearOffline   bool
-	UpdatedAt       time.Time
-	PushLevel       *string
-	Sound           bool
+	UserID             uuid.UUID
+	Level              string
+	Keywords           []string
+	TimeZone           string
+	ScheduleEnabled    bool
+	Schedule           []byte
+	DndUntil           *time.Time
+	AppearOffline      bool
+	UpdatedAt          time.Time
+	PushLevel          *string
+	Sound              bool
+	Reactions          string
+	AssistantReactions bool
 }
 
 // A person's row before their first change, so the change can lock it.
@@ -46,6 +48,8 @@ func (q *Queries) AddDefaultSettings(ctx context.Context, arg AddDefaultSettings
 		arg.UpdatedAt,
 		arg.PushLevel,
 		arg.Sound,
+		arg.Reactions,
+		arg.AssistantReactions,
 	)
 	return err
 }
@@ -163,7 +167,7 @@ func (q *Queries) KeywordHolders(ctx context.Context, most int32) (int64, error)
 }
 
 const keywordSettings = `-- name: KeywordSettings :many
-SELECT user_id, level, keywords, time_zone, schedule_enabled, schedule, dnd_until, updated_at, appear_offline, push_level, sound FROM notify.settings WHERE keywords <> '{}' ORDER BY user_id
+SELECT user_id, level, keywords, time_zone, schedule_enabled, schedule, dnd_until, updated_at, appear_offline, push_level, sound, reactions, assistant_reactions FROM notify.settings WHERE keywords <> '{}' ORDER BY user_id
 `
 
 // The settings of everyone who has keywords, by settings_keywords: few
@@ -189,6 +193,8 @@ func (q *Queries) KeywordSettings(ctx context.Context) ([]NotifySetting, error) 
 			&i.AppearOffline,
 			&i.PushLevel,
 			&i.Sound,
+			&i.Reactions,
+			&i.AssistantReactions,
 		); err != nil {
 			return nil, err
 		}
@@ -284,27 +290,30 @@ func (q *Queries) SaveChannelSettings(ctx context.Context, arg SaveChannelSettin
 }
 
 const saveSettings = `-- name: SaveSettings :exec
-INSERT INTO notify.settings (user_id, level, keywords, time_zone, schedule_enabled, schedule, dnd_until, appear_offline, updated_at, push_level, sound)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+INSERT INTO notify.settings (user_id, level, keywords, time_zone, schedule_enabled, schedule, dnd_until, appear_offline, updated_at, push_level, sound, reactions, assistant_reactions)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 ON CONFLICT (user_id) DO UPDATE SET
     level = excluded.level, keywords = excluded.keywords, time_zone = excluded.time_zone,
     schedule_enabled = excluded.schedule_enabled, schedule = excluded.schedule,
     dnd_until = excluded.dnd_until, appear_offline = excluded.appear_offline, updated_at = excluded.updated_at,
-    push_level = excluded.push_level, sound = excluded.sound
+    push_level = excluded.push_level, sound = excluded.sound, reactions = excluded.reactions,
+    assistant_reactions = excluded.assistant_reactions
 `
 
 type SaveSettingsParams struct {
-	UserID          uuid.UUID
-	Level           string
-	Keywords        []string
-	TimeZone        string
-	ScheduleEnabled bool
-	Schedule        []byte
-	DndUntil        *time.Time
-	AppearOffline   bool
-	UpdatedAt       time.Time
-	PushLevel       *string
-	Sound           bool
+	UserID             uuid.UUID
+	Level              string
+	Keywords           []string
+	TimeZone           string
+	ScheduleEnabled    bool
+	Schedule           []byte
+	DndUntil           *time.Time
+	AppearOffline      bool
+	UpdatedAt          time.Time
+	PushLevel          *string
+	Sound              bool
+	Reactions          string
+	AssistantReactions bool
 }
 
 func (q *Queries) SaveSettings(ctx context.Context, arg SaveSettingsParams) error {
@@ -320,12 +329,14 @@ func (q *Queries) SaveSettings(ctx context.Context, arg SaveSettingsParams) erro
 		arg.UpdatedAt,
 		arg.PushLevel,
 		arg.Sound,
+		arg.Reactions,
+		arg.AssistantReactions,
 	)
 	return err
 }
 
 const settingsChangingBetween = `-- name: SettingsChangingBetween :many
-SELECT user_id, level, keywords, time_zone, schedule_enabled, schedule, dnd_until, updated_at, appear_offline, push_level, sound FROM notify.settings
+SELECT user_id, level, keywords, time_zone, schedule_enabled, schedule, dnd_until, updated_at, appear_offline, push_level, sound, reactions, assistant_reactions FROM notify.settings
 WHERE schedule_enabled OR (dnd_until > $1::timestamptz AND dnd_until <= $2::timestamptz)
 `
 
@@ -357,6 +368,8 @@ func (q *Queries) SettingsChangingBetween(ctx context.Context, arg SettingsChang
 			&i.AppearOffline,
 			&i.PushLevel,
 			&i.Sound,
+			&i.Reactions,
+			&i.AssistantReactions,
 		); err != nil {
 			return nil, err
 		}
@@ -369,7 +382,7 @@ func (q *Queries) SettingsChangingBetween(ctx context.Context, arg SettingsChang
 }
 
 const settingsForUpdate = `-- name: SettingsForUpdate :one
-SELECT user_id, level, keywords, time_zone, schedule_enabled, schedule, dnd_until, updated_at, appear_offline, push_level, sound FROM notify.settings WHERE user_id = $1 FOR UPDATE
+SELECT user_id, level, keywords, time_zone, schedule_enabled, schedule, dnd_until, updated_at, appear_offline, push_level, sound, reactions, assistant_reactions FROM notify.settings WHERE user_id = $1 FOR UPDATE
 `
 
 func (q *Queries) SettingsForUpdate(ctx context.Context, userID uuid.UUID) (NotifySetting, error) {
@@ -387,12 +400,14 @@ func (q *Queries) SettingsForUpdate(ctx context.Context, userID uuid.UUID) (Noti
 		&i.AppearOffline,
 		&i.PushLevel,
 		&i.Sound,
+		&i.Reactions,
+		&i.AssistantReactions,
 	)
 	return i, err
 }
 
 const settingsOf = `-- name: SettingsOf :many
-SELECT user_id, level, keywords, time_zone, schedule_enabled, schedule, dnd_until, updated_at, appear_offline, push_level, sound FROM notify.settings WHERE user_id = ANY($1::uuid[])
+SELECT user_id, level, keywords, time_zone, schedule_enabled, schedule, dnd_until, updated_at, appear_offline, push_level, sound, reactions, assistant_reactions FROM notify.settings WHERE user_id = ANY($1::uuid[])
 `
 
 func (q *Queries) SettingsOf(ctx context.Context, userIds []uuid.UUID) ([]NotifySetting, error) {
@@ -416,6 +431,8 @@ func (q *Queries) SettingsOf(ctx context.Context, userIds []uuid.UUID) ([]Notify
 			&i.AppearOffline,
 			&i.PushLevel,
 			&i.Sound,
+			&i.Reactions,
+			&i.AssistantReactions,
 		); err != nil {
 			return nil, err
 		}

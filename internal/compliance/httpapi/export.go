@@ -157,6 +157,7 @@ func preferences(e compliance.Export) api.Preferences {
 func notificationSettings(p notifyprefs.Preferences) api.ExportedNotificationSettings {
 	out := api.ExportedNotificationSettings{
 		Level: api.NotificationLevel(p.Level), Sound: p.Sound, Keywords: p.Keywords, TimeZone: p.TimeZone, ScheduleEnabled: p.Schedule.Enabled,
+		Reactions: api.ReactionNotices(p.Reactions), AssistantReactions: p.AssistantReactions,
 	}
 	if p.PushLevel != "" {
 		out.PushLevel = new(api.NotificationLevel(p.PushLevel))

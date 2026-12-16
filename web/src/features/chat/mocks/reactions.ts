@@ -6,6 +6,7 @@ import { mockAccounts } from '../../identity/mocks/identity';
 import { mockRealtime } from '../../../mocks/realtime';
 import { problem } from '../../../mocks/problem';
 import { postingRefusal } from './channelSettings';
+import { reactedToMine } from '../../notify/mocks/notifyState';
 
 // Reactions and acknowledgements in the chat mock, as the server answers
 // them; the events go out as the server's would.
@@ -30,11 +31,16 @@ export function emitMessageEvent(type: string, messageId: string, userId: string
   );
 }
 
-/** Someone else reacts: the reaction and its realtime event. */
+/** Someone else reacts: the reaction and its realtime event, and to the
+ * caller's own message notify's entry about it. */
 export function mockReactionFromBob(messageId: string, emoji: string) {
   const bob = mockAccounts()[1];
   if (!bob || !addReaction(messageId, emoji, bob.id)) return;
   emitMessageEvent('reaction.added', messageId, bob.id);
+  const m = findMessage(messageId);
+  if (m?.authorId !== me()) return;
+  const thread = m.threadRootId ? { threadRootId: m.threadRootId } : {};
+  reactedToMine({ channelId: m.channelId, messageId, ...thread }, bob.id);
 }
 
 export const reactionHandlers = [

@@ -2472,7 +2472,8 @@
       "workflowPaused": "Ein Workflow, der Ihnen gehört, wurde pausiert",
       "workflowRunFailed": "Ein Lauf eines Workflows, der Ihnen gehört, ist fehlgeschlagen",
       "attachmentBlocked": "Der Malware-Scanner hat eine von Ihnen hochgeladene Datei gesperrt",
-      "storedFilesBlocked": "Der Malware-Scanner hat Dateien gesperrt, die vor ihrer Prüfung gespeichert wurden"
+      "storedFilesBlocked": "Der Malware-Scanner hat Dateien gesperrt, die vor ihrer Prüfung gespeichert wurden",
+      "reaction": "{{name}} hat auf Ihre Nachricht reagiert"
     },
     "bell": {
       "toDo": "zu erledigen",
@@ -2668,7 +2669,24 @@
     },
     "skillsPlace": "Skills",
     "scanningPlace": "Malware-Prüfung",
-    "workflowsPlace": "Workflows"
+    "workflowsPlace": "Workflows",
+    "reacted": {
+      "one": "{{first}} hat mit {{emoji}} auf Ihre Nachricht reagiert",
+      "two": "{{first}} und {{second}} haben mit {{emoji}} auf Ihre Nachricht reagiert",
+      "more_one": "{{first}}, {{second}} und {{count}} weitere Person haben mit {{emoji}} auf Ihre Nachricht reagiert",
+      "more_other": "{{first}}, {{second}} und {{count}} weitere Personen haben mit {{emoji}} auf Ihre Nachricht reagiert"
+    },
+    "reactions": {
+      "title": "Reaktionen",
+      "off": "Aus",
+      "offHint": "Reaktionen auf Ihre Nachrichten melden Ihnen nichts.",
+      "activity": "Nur Aktivität",
+      "activityHint": "Ein Eintrag je Nachricht in der Aktivität, der in keinem Zähler mitzählt.",
+      "push": "Aktivität und Push",
+      "pushHint": "Wie „Nur Aktivität“ und dazu ein Push, der die Reaktionen einiger Minuten zusammenfasst, ohne den Text der Nachricht.",
+      "assistants": "Reaktionen von Assistenten",
+      "assistantsHint": "Reaktionen von Assistenten, etwa im Beobachtungsmodus, zählen wie die einer Person."
+    }
   },
   "inbox": {
     "title": "Aktivität",
@@ -2689,7 +2707,8 @@
       "direct": "Direkt",
       "threads": "Threads",
       "later": "Erinnerungen und Aufgaben",
-      "channels": "Kanäle"
+      "channels": "Kanäle",
+      "reactions": "Reaktionen"
     },
     "kinds": {
       "mention": "Erwähnung",
@@ -2699,7 +2718,8 @@
       "assistant": "Assistent",
       "actionItem": "Aufgabe",
       "channel": "Kanal",
-      "membership": "Kanalmitgliedschaft"
+      "membership": "Kanalmitgliedschaft",
+      "reaction": "Reaktion"
     }
   },
   "billing": {

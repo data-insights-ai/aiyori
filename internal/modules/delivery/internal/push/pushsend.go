@@ -37,10 +37,13 @@ type push struct {
 	// ActorID is who sent the message, whom the push names; zero for a
 	// notice nobody sent.
 	ActorID uuid.UUID
+	// Fold is what a push of reactions tells of: the reactions to one
+	// message within one fold window (foldReactions); zero for any other.
+	Fold uuid.UUID
 }
 
 // about is what the push tells of, which goes to a person once.
-func (p push) about() uuid.UUID { return cmp.Or(p.MessageID, p.NotificationID) }
+func (p push) about() uuid.UUID { return cmp.Or(p.Fold, p.MessageID, p.NotificationID) }
 
 // notification is a direct message's or a thread reply's push as the
 // notification notify keeps of neither, for notify.PushHeld.
@@ -131,6 +134,9 @@ func (s *Service) NotificationCreated(ctx context.Context, payload []byte) error
 	if hold, err := s.Notify.PushHeld(ctx, n); err != nil || hold != "" {
 		s.droppedIf(ctx, err == nil, p, string(hold))
 		return err
+	}
+	if n.Source == notify.SourceReaction {
+		return s.foldReactions(ctx, p)
 	}
 	return s.send(ctx, []push{p})
 }

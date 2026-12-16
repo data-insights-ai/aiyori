@@ -42,7 +42,8 @@ func sameSettings(a, b notify.Settings) bool {
 	}
 	return a.UserID == b.UserID && a.Level == b.Level && slices.Equal(a.Keywords, b.Keywords) && a.TimeZone == b.TimeZone &&
 		a.Schedule.Enabled == b.Schedule.Enabled && days(a.Schedule) == days(b.Schedule) && a.DNDUntil.Equal(b.DNDUntil) &&
-		a.AppearOffline == b.AppearOffline && a.PushLevel == b.PushLevel && a.Sound == b.Sound
+		a.AppearOffline == b.AppearOffline && a.PushLevel == b.PushLevel && a.Sound == b.Sound && a.Reactions == b.Reactions &&
+		a.AssistantReactions == b.AssistantReactions
 }
 
 func userIDs(sts []notify.Settings) []uuid.UUID {
@@ -59,6 +60,7 @@ func settingsKept(t *testing.T, s Stores) {
 	full := settingsOf(first, notify.LevelAll, "größe")
 	full.TimeZone, full.Schedule, full.DNDUntil = "Europe/Vienna", Workdays(540, 1020), now
 	full.AppearOffline, full.PushLevel, full.Sound = true, notify.LevelNothing, false
+	full.Reactions, full.AssistantReactions = notify.ReactionsPush, true
 	saveSettings(t, s, settingsOf(second, notify.LevelMentions, "deploy", "release notes"), settingsOf(none, notify.LevelAll), full)
 	got, err := s.SettingsOf(ctx, []uuid.UUID{first, uuid.NewV7()})
 	if err != nil || len(got) != 1 || !sameSettings(got[first], full) {

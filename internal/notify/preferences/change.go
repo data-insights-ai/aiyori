@@ -12,7 +12,8 @@ import (
 )
 
 // SettingsChange replaces a person's level, push level (empty to follow
-// the level), desktop sound, keywords, time zone and schedule.
+// the level), desktop sound, keywords, time zone and schedule, and how
+// they hear of reactions when that is given.
 type SettingsChange struct {
 	Level     notify.Level
 	PushLevel notify.Level
@@ -20,6 +21,9 @@ type SettingsChange struct {
 	Keywords  []string
 	TimeZone  string
 	Schedule  notify.Schedule
+	// Reactions and AssistantReactions change when set.
+	Reactions          *notify.Reactions
+	AssistantReactions *bool
 }
 
 // check validates the change and returns it with its keywords trimmed,
@@ -27,6 +31,9 @@ type SettingsChange struct {
 func (c SettingsChange) check() (SettingsChange, error) {
 	if !c.Level.Valid() || c.PushLevel != "" && !c.PushLevel.Valid() {
 		return c, fmt.Errorf("%w: level, pushLevel: all, mentions or nothing", notify.ErrInvalidInput)
+	}
+	if c.Reactions != nil && !c.Reactions.Valid() {
+		return c, fmt.Errorf("%w: reactions: off, activity or push", notify.ErrInvalidInput)
 	}
 	keywords, err := normalizeKeywords(c.Keywords)
 	if err != nil {

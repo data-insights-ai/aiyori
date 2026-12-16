@@ -212,7 +212,7 @@ exact keys of each event and fails for an event from
 | a channel's linked groups | `group_links.changed` |
 | presence, status, do not disturb | `presence.states` |
 | the sidebar's sections | `sidebar.changed` |
-| the bell, the inbox, notification settings | `notification.created`, `notifications.read`, `message.alerted`, `notification-settings.changed`, `thread.read` |
+| the bell, the inbox, notification settings | `notification.created`, `notification.changed`, `notifications.read`, `message.alerted`, `notification-settings.changed`, `thread.read` |
 | names, avatars, the directory, people, assistants | `profile.updated`, `account.created` |
 | who one is; preferences; devices and passkeys | `role.changed`, `preferences.changed`, `passkey.removed`, `session.ended` |
 | the workspace's name, logo and settings | `workspace.updated` |

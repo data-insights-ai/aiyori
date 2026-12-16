@@ -2472,7 +2472,8 @@
       "workflowPaused": "A workflow you own paused",
       "workflowRunFailed": "A run of a workflow you own failed",
       "attachmentBlocked": "The malware scanner blocked a file you uploaded",
-      "storedFilesBlocked": "The malware scanner blocked files stored before they were checked"
+      "storedFilesBlocked": "The malware scanner blocked files stored before they were checked",
+      "reaction": "{{name}} reacted to your message"
     },
     "bell": {
       "toDo": "to do",
@@ -2668,7 +2669,24 @@
     },
     "skillsPlace": "Skills",
     "scanningPlace": "Malware scanning",
-    "workflowsPlace": "Workflows"
+    "workflowsPlace": "Workflows",
+    "reacted": {
+      "one": "{{first}} reacted {{emoji}} to your message",
+      "two": "{{first}} and {{second}} reacted {{emoji}} to your message",
+      "more_one": "{{first}}, {{second}} and {{count}} other reacted {{emoji}} to your message",
+      "more_other": "{{first}}, {{second}} and {{count}} others reacted {{emoji}} to your message"
+    },
+    "reactions": {
+      "title": "Reactions",
+      "off": "Off",
+      "offHint": "Reactions to your messages tell you nothing.",
+      "activity": "Activity only",
+      "activityHint": "One entry per message in Activity, which counts toward no badge.",
+      "push": "Activity and push",
+      "pushHint": "As Activity only, and a push that gathers the reactions of a few minutes, without the message’s text.",
+      "assistants": "Reactions from assistants",
+      "assistantsHint": "Count reactions from assistants, for example in observe mode, like a person’s."
+    }
   },
   "inbox": {
     "title": "Activity",
@@ -2689,7 +2707,8 @@
       "direct": "Direct",
       "threads": "Threads",
       "later": "Reminders and tasks",
-      "channels": "Channels"
+      "channels": "Channels",
+      "reactions": "Reactions"
     },
     "kinds": {
       "mention": "Mention",
@@ -2699,7 +2718,8 @@
       "assistant": "Assistant",
       "actionItem": "Action item",
       "channel": "Channel",
-      "membership": "Channel membership"
+      "membership": "Channel membership",
+      "reaction": "Reaction"
     }
   },
   "billing": {
