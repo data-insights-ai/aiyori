@@ -105,6 +105,9 @@ type RunStore interface {
 	// its move refused, and the new job acts with what woke the run. False
 	// when no open run's current step has that effect.
 	WakeStep(ctx context.Context, effectID uuid.UUID, now time.Time) (bool, error)
+	// RunAtStep returns the open run whose current step, still running,
+	// has effectID; ErrNotFound when there is none.
+	RunAtStep(ctx context.Context, effectID uuid.UUID) (Run, error)
 	// OverdueRuns returns up to limit runs not ended whose deadline passed
 	// at now, in any state.
 	OverdueRuns(ctx context.Context, now time.Time, limit int) ([]Run, error)

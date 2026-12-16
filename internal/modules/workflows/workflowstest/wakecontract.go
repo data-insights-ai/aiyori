@@ -23,6 +23,9 @@ func wakingSteps(t *testing.T, s workflows.Store, enqueued func() []uuid.UUID) {
 	if err := s.MoveRun(t.Context(), waiting, r, nil, workflows.RunEventOf(waiting)); err != nil {
 		t.Fatal(err)
 	}
+	if at, err := s.RunAtStep(t.Context(), effect); err != nil || at.ID != r.ID {
+		t.Errorf("the run at the waiting step: %+v, %v", at, err)
+	}
 	enqueued()
 	woke, err := s.WakeStep(t.Context(), effect, runAt.Add(time.Minute))
 	got, rerr := s.Run(t.Context(), r.ID)
@@ -31,6 +34,9 @@ func wakingSteps(t *testing.T, s workflows.Store, enqueued func() []uuid.UUID) {
 	}
 	if ids := enqueued(); !slices.Equal(ids, []uuid.UUID{r.ID}) {
 		t.Errorf("enqueued %v; want the woken run", ids)
+	}
+	if at, err := s.RunAtStep(t.Context(), effect); err != nil || at.ID != r.ID {
+		t.Errorf("the run at the running step: %+v, %v", at, err)
 	}
 	// Running: woken again at the same moment, it still moves on in time,
 	// so a move from what the job read is refused.
@@ -45,7 +51,8 @@ func wakingSteps(t *testing.T, s workflows.Store, enqueued func() []uuid.UUID) {
 }
 
 // wakingNothing: a run at another step, an ended one, one past its
-// deadline and an unknown effect wake nothing.
+// deadline and an unknown effect wake nothing, and RunAtStep finds no
+// such run but the one past its deadline, which the round ends.
 func wakingNothing(t *testing.T, s workflows.Store) {
 	w := enabledWorkflow(t, s, memberDef)
 	if woke, err := s.WakeStep(t.Context(), uuid.NewV7(), runAt.Add(time.Minute)); err != nil || woke {
@@ -59,6 +66,9 @@ func wakingNothing(t *testing.T, s workflows.Store) {
 	}
 	if woke, err := s.WakeStep(t.Context(), onwardEffect, runAt.Add(time.Minute)); err != nil || woke {
 		t.Errorf("a run at another step woke %v, %v", woke, err)
+	}
+	if _, err := s.RunAtStep(t.Context(), onwardEffect); !errors.Is(err, workflows.ErrNotFound) {
+		t.Errorf("a run at another step: %v; want ErrNotFound", err)
 	}
 	late, lateEffect := claimedRun(t, s, w, "member:2")
 	if woke, err := s.WakeStep(t.Context(), lateEffect, late.Deadline); err != nil || woke {
@@ -74,6 +84,9 @@ func wakingNothing(t *testing.T, s workflows.Store) {
 	}
 	if woke, err := s.WakeStep(t.Context(), lateEffect, runAt.Add(2*time.Minute)); err != nil || woke {
 		t.Errorf("an ended run woke %v, %v", woke, err)
+	}
+	if _, err := s.RunAtStep(t.Context(), lateEffect); !errors.Is(err, workflows.ErrNotFound) {
+		t.Errorf("an ended run: %v; want ErrNotFound", err)
 	}
 }
 

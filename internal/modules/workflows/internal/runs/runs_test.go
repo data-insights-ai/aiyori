@@ -16,7 +16,9 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
 
-const assistantStep = `{"trigger":{"kind":"command","command":"y"},"steps":[{"id":"say","kind":"assistant","assistantId":"%s","instruction":"x"}]}`
+// failingStep is a workflow whose step fails: it asks someone (other)
+// outside its place.
+const failingStep = `{"trigger":{"kind":"command","command":"y"},"steps":[{"id":"say","kind":"ask","people":["%s"],"question":"x","actions":["Yes"]}]}`
 
 const commandPost = `{"trigger":{"kind":"command","command":"hello"},"steps":[
   {"id":"say","kind":"post","text":"{{trigger.person}} said: {{trigger.text}}"},
@@ -263,15 +265,15 @@ func TestAManagerCancelsAndRetriesARun(t *testing.T) {
 		t.Errorf("cancel an ended run: %v", err)
 	}
 	w2 := newWorld(t)
-	wf2 := w2.create(fmt.Sprintf(assistantStep, w2.bot))
+	wf2 := w2.create(fmt.Sprintf(failingStep, w2.other))
 	run2, err := w2.runs.Start(w2.as(w2.member), wf2.ID, "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	w2.work()
 	failed := w2.run(run2.ID)
-	if failed.State != workflows.RunFailed || failed.Error != workflows.ErrorStepFailed || failed.Steps[0].Error != workflows.ErrorUnavailable {
-		t.Fatalf("a kind that does not run yet: %+v", failed)
+	if failed.State != workflows.RunFailed || failed.Error != workflows.ErrorStepFailed || failed.Steps[0].Error != workflows.ErrorStepFailed {
+		t.Fatalf("a step that failed: %+v", failed)
 	}
 	if _, err := w2.runs.Retry(w2.as(w2.member), run2.ID); !errors.Is(err, workflows.ErrForbidden) {
 		t.Errorf("a member retries: %v", err)
@@ -285,7 +287,7 @@ func TestAManagerCancelsAndRetriesARun(t *testing.T) {
 // Failed runs in a row pause the workflow.
 func TestFailedRunsInARowPauseTheWorkflow(t *testing.T) {
 	w := newWorld(t)
-	wf := w.create(fmt.Sprintf(assistantStep, w.bot))
+	wf := w.create(fmt.Sprintf(failingStep, w.other))
 	for i := range workflows.FailuresBeforePause {
 		if _, err := w.runs.Start(w.as(w.member), wf.ID, ""); err != nil {
 			t.Fatalf("run %d: %v", i, err)
@@ -346,7 +348,7 @@ func TestAnEventOfAPersonNoLongerActiveStartsNoRun(t *testing.T) {
 // FailuresBeforePause new failures, not on its first.
 func TestAWorkflowEnabledAgainCountsItsFailuresAnew(t *testing.T) {
 	w := newWorld(t)
-	wf := w.create(fmt.Sprintf(assistantStep, w.bot))
+	wf := w.create(fmt.Sprintf(failingStep, w.other))
 	for range workflows.FailuresBeforePause {
 		w.runOnce(wf.ID)
 	}

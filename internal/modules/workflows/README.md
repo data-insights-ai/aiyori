@@ -10,7 +10,7 @@ versions, checks them against the catalog of kinds, and runs them.
 | `*.go` | the root: `Service` (`service.go`: `Kinds`, `List`, `Get`, `Validate`, `Create`, `Update`, `Delete`, `Versions`, and `Access` and `Pause` for the runs; `personal.go`: a person's data), the runs' types and limits (`runs.go`), ports in `ports.go` (`Store` with its `RunStore`, `Chat`, `Accounts`, `Audit`), types, errors and the realtime events `workflow.changed` and `workflow_run.changed` |
 | `internal/definition/` | the catalog of trigger and step kinds with their fields and results (`kinds.go`), the check of a definition (`definition.go`, `fields.go`) and the catalog as JSON Schema (`schema.go`) |
 | `internal/engine/` | a checked definition as a run reads it: paths of steps and which comes next (`program.go`), values between steps and conditions (`values.go`), a schedule's next time and a wait's end (`timing.go`); no state, no calls |
-| `internal/runs/` | `Service` on the root: starting runs (`runs.go`: `Start`, and `List`, `Get`, `Cancel`, `Retry`), the triggers (`triggers.go`: `MessagePosted`, `MemberAdded`, `Round` for waits and schedules; `ask.go`: `Answered`), the job's step (`advance.go`: `Advance`) and the steps (`steps.go`, `ask.go`, `entry.go`, `remind.go`), the workflow's account (`accounts.go`: `Retire`), with its ports `Definitions`, `Chat`, `Accounts`, `Audit`, `Reminders`, `Record` |
+| `internal/runs/` | `Service` on the root: starting runs (`runs.go`: `Start`, and `List`, `Get`, `Cancel`, `Retry`), the triggers (`triggers.go`: `MessagePosted`, `MemberAdded`, `Round` for waits and schedules; `ask.go`: `Answered`; `assistant.go`: `AnswerChanged`), the job's step (`advance.go`: `Advance`) and the steps (`steps.go`, `assistant.go`, `ask.go`, `entry.go`, `remind.go`), the workflow's account (`accounts.go`: `Retire`), with its ports `Definitions`, `Chat`, `Accounts`, `Audit`, `Reminders`, `Record` |
 | `internal/jobs/` | the River queue `workflows` in the api, its jobs `workflows.advance` and `workflows.retire_account` |
 | `internal/postgres/` | `Store` on the schema `workflows`; migrations, the login's rights (`rights.txt`), sqlc queries, generated `gen/` |
 | `internal/httpapi/` | the operations of `api/modules/workflows.yaml` (tag `workflow`) and the module's personal data (`Personal`: `workflows`, `workflowVersions`, `workflowRuns`, `StageActing`) |
@@ -26,9 +26,9 @@ versions, checks them against the catalog of kinds, and runs them.
   for its form only; storing refuses it.
 - The kinds of this release: the triggers `schedule`, `message`,
   `member`, `command`; the steps `assistant`, `post`, `ask`, `wait`,
-  `condition`, `entry`, `remind`. The engine runs `post`, `wait`,
-  `condition`, `ask`, `entry` and `remind` so far; a step of another kind
-  fails its run as `stepUnavailable`. `poll` and `document` follow with ADR 0038's polls
+  `condition`, `entry`, `remind`, and the engine runs each; a step of a
+  kind this release does not know (a newer version's) fails its run as
+  `stepUnavailable`. `poll` and `document` follow with ADR 0038's polls
   and documents.
 - A channel's owners and the workspace's admins manage its workflows
   and their runs; its members read them, a run's data only the managers.
@@ -131,6 +131,19 @@ versions, checks them against the catalog of kinds, and runs them.
   are reminded of the message, once (`run.reminded.<step>`). An answer
   that comes while the step acts makes its move to wait fail, and the
   wake's own job acts again.
+- `assistant` runs its assistant in its place through chat's wake
+  (`WakeAssistant`, asked as `workflow`), once the owner may post there:
+  for the owner, who requested it, paid by the channel side, counted in
+  the owner's hour and the channel's event-rule runs of the hour; the
+  run names its workflow run. Only the step's instruction instructs; the
+  values it names go along as material, read as the owner. The
+  assistant gets no tool that writes or acts later, as for an event
+  rule. The answer's id is the step's effect id; the step waits until
+  it closes (chat's `answer.updated`, which wakes the run only once the
+  answer closed: `RunAtStep` finds the run, the owner reads the
+  answer), at most an hour, and gives the message, whose text a later
+  step reads through chat. An answer that closed with a problem fails
+  the step.
 - `entry` posts its text as a `post` does and proposes it to the
   channel's record (the memory module) as an entry linked to that
   message, by the workflow's account for its owner; whoever may post

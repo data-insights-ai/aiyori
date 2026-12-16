@@ -2,4 +2,4 @@
 # while a line below is left (dev/release.sh, unfinished): a release never
 # ships a feature in a half state. A line names the feature, what it still
 # lacks and where it is decided; the change that completes it deletes it.
-workflows: the steps assistant, ask, entry and remind, policy and limits (with a retention period of their own for workflows), autonomy, workspace workflows with labels, the editor and the handbook page (ADR 0037, 0.5.0)
+workflows: policy and limits (with a retention period of their own for workflows), autonomy, workspace workflows with labels, the editor and the handbook page (ADR 0037, 0.5.0)

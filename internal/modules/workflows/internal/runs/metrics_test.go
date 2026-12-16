@@ -45,7 +45,7 @@ func TestTheEngineCountsFailuresAndPauses(t *testing.T) {
 	m := workflows.Measures()
 	failed, paused := value(t, m.Ended.WithLabelValues("failed")), value(t, m.Pauses.WithLabelValues(workflows.PauseFailures))
 	w := newWorld(t)
-	wf := w.create(fmt.Sprintf(assistantStep, w.bot))
+	wf := w.create(fmt.Sprintf(failingStep, w.other))
 	for range workflows.FailuresBeforePause {
 		w.runOnce(wf.ID)
 	}
