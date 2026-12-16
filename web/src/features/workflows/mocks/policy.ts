@@ -4,7 +4,7 @@ import { http } from '../../../mocks/http';
 import { problem } from '../../../mocks/problem';
 
 type Policy = components['schemas']['WorkflowPolicy'];
-type Limits = components['schemas']['WorkflowLimits'];
+type Limits = Required<components['schemas']['WorkflowLimits']>;
 
 // The workspace's policy for workflows in memory: the defaults until a
 // change, which must name the version it read. The mock's caller is an
@@ -16,6 +16,10 @@ const defaultLimits: Limits = {
   runsAtOnce: 10,
   failuresBeforePause: 5,
   runDepth: 3,
+  stepsPerDefinition: 100,
+  branchesPerParallel: 5,
+  minIntervalMinutes: 5,
+  dataPerRun: 1 << 20,
 };
 
 const ceilings: Limits = {
@@ -24,7 +28,33 @@ const ceilings: Limits = {
   runsAtOnce: 50,
   failuresBeforePause: 20,
   runDepth: 5,
+  stepsPerDefinition: 500,
+  branchesPerParallel: 20,
+  minIntervalMinutes: 1,
+  dataPerRun: 8 << 20,
 };
+
+const lowest: Limits = {
+  workflowsPerChannel: 1,
+  runsPerHour: 1,
+  runsAtOnce: 1,
+  failuresBeforePause: 1,
+  runDepth: 0,
+  stepsPerDefinition: 1,
+  branchesPerParallel: 2,
+  minIntervalMinutes: 1,
+  dataPerRun: 1024,
+};
+
+const keys = Object.keys(ceilings) as (keyof Limits)[];
+
+// The shortest interval's ceiling is a floor: no policy goes below it.
+const within = (l: Limits) =>
+  keys.every((k) =>
+    k === 'minIntervalMinutes'
+      ? l[k] >= ceilings[k] && l[k] <= 1440
+      : l[k] >= lowest[k] && l[k] <= ceilings[k],
+  );
 
 const defaults = (): Policy => ({
   version: 0,
@@ -41,20 +71,18 @@ export function resetWorkflowPolicyMock() {
   policy = defaults();
 }
 
-const within = (l: Limits) =>
-  (Object.keys(ceilings) as (keyof Limits)[]).every(
-    (k) => l[k] >= (k === 'runDepth' ? 0 : 1) && l[k] <= ceilings[k],
-  );
-
 export const workflowPolicyHandlers = [
   http.get('/workflow-policy', ({ response }) => response(200).json(policy)),
   http.put('/workflow-policy', async ({ request, response }) => {
     const body = await request.json();
     if (body.version !== policy.version)
       return response('default').json(problem(409), { status: 409 });
-    if (!within(body.limits)) return response('default').json(problem(422), { status: 422 });
+    // A change without the definition limits keeps the stored ones.
+    const limits: Limits = { ...(policy.limits as Limits), ...body.limits };
+    if (!within(limits)) return response('default').json(problem(422), { status: 422 });
     policy = {
       ...body,
+      limits,
       version: policy.version + 1,
       ceilings,
       updatedAt: new Date().toISOString(),
@@ -67,11 +95,18 @@ export const workflowPolicyHandlers = [
  * gives it: who may create, the step kinds and the limits, never the
  * ceilings or who set it. */
 export function mockAllowance(): components['schemas']['WorkflowAllowance'] {
+  const stored = policy.limits as Limits;
   return {
     creators: policy.creators,
-    limits: (Object.keys(ceilings) as (keyof Limits)[]).reduce(
-      (out, k) => ({ ...out, [k]: Math.min(policy.limits[k], ceilings[k]) }),
-      { ...policy.limits },
+    limits: keys.reduce(
+      (out, k) => ({
+        ...out,
+        [k]:
+          k === 'minIntervalMinutes'
+            ? Math.max(stored[k], ceilings[k])
+            : Math.min(stored[k], ceilings[k]),
+      }),
+      { ...stored },
     ),
     ...(policy.stepKinds ? { stepKinds: [...policy.stepKinds] } : {}),
   };

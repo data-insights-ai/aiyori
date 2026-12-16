@@ -7123,12 +7123,12 @@ export interface paths {
         };
         /**
          * Get the workspace's policy for workflows, with the operator's ceilings.
-         * @description Who may create channel workflows, which step kinds they may use, the limits on workflows and their runs, and how long run data is kept (ADR 0037, "Limits"); admins alone read it, with who set it and the ceilings. Until an admin sets one, the defaults, which narrow nothing. A limit counts as at most its ceiling (`WORKFLOWS_MAX_*`), whatever the policy says. Whoever writes a workflow reads what applies to it in validateWorkflow's `allowed`.
+         * @description Who may create channel workflows, which step kinds they may use, the limits on workflows and their runs, and how long run data is kept (ADR 0037, "Limits"); admins alone read it, with who set it and the ceilings. Until an admin sets one, the defaults, which narrow nothing. A limit counts as at most its ceiling (`WORKFLOWS_MAX_*`), the shortest interval as at least its floor (`WORKFLOWS_MIN_INTERVAL_MINUTES`), whatever the policy says. Whoever writes a workflow reads what applies to it in validateWorkflow's `allowed`.
          */
         get: operations["getWorkflowPolicy"];
         /**
          * Replace the workspace's policy for workflows.
-         * @description 409 when the policy is no longer at `version`; 422 for a limit above its ceiling or a step kind the catalog does not know. It applies from the next check: creating or writing a version (creators, step kinds, workflows per channel), starting a run (runs per hour and at once, depth), a failed run (failures before a pause), a step (step kinds) and the compliance sweep (retention). A step of a kind the policy no longer allows fails its run and pauses the workflow as `stepNotAllowed`.
+         * @description 409 when the policy is no longer at `version`; 422 for a limit above its ceiling (the shortest interval below its floor) or a step kind the catalog does not know. It applies from the next check: creating or writing a version (creators, step kinds, workflows per channel, steps per definition, the shortest interval), starting a run (runs per hour and at once, depth), a failed run (failures before a pause), a step (step kinds, data per run) and the compliance sweep (retention). A step of a kind the policy no longer allows fails its run and pauses the workflow as `stepNotAllowed`.
          */
         put: operations["setWorkflowPolicy"];
         post?: never;
@@ -13884,6 +13884,14 @@ export interface components {
             failuresBeforePause: number;
             /** @description How deep what runs cause may go; past it nothing fires (3 by default). */
             runDepth: number;
+            /** @description Steps a definition holds, nested ones included (100 by default). Always in an answer; absent in a change, the stored value stays. */
+            stepsPerDefinition?: number;
+            /** @description Branches of a parallel step (5 by default), checked once that kind comes. Always in an answer; absent in a change, the stored value stays. */
+            branchesPerParallel?: number;
+            /** @description The shortest interval of a schedule, in minutes (5 by default): its everyMinutes, and the gap between its times of day. In the ceilings it is the floor (`WORKFLOWS_MIN_INTERVAL_MINUTES`) no policy goes below. Always in an answer; absent in a change, the stored value stays. */
+            minIntervalMinutes?: number;
+            /** @description Bytes of a run's data, the names and values its trigger and steps gave (1 MiB by default); a run that would pass it fails as `dataLimit`. Always in an answer; absent in a change, the stored value stays. */
+            dataPerRun?: number;
         };
         WorkflowPolicyChange: {
             /** @description The version as read; 0 while no admin set one. */
@@ -14095,7 +14103,7 @@ export interface components {
              * @description Who started a command's run; absent otherwise and once they were deleted.
              */
             startedBy?: string;
-            /** @description Why it failed or was skipped: stepFailed, ownerLost (the owner was disabled or deleted), placeLost (the owner no longer reaches a place), accountLost (the workflow's own account was disabled), assistantLost (an assistant step's assistant may not answer in its place: assistants are off there, or it is no member), assistantLimit (a cap, the hour's runs or billing refused an assistant step), ownerChanged (another person took the workflow over with a newer version), timedOut (still open 30 days after it started, in any state), versionGone, stepUnavailable (a kind this release does not run yet), stepNotAllowed (a kind the workspace's policy no longer allows), perHour (past the policy's runs per hour). */
+            /** @description Why it failed or was skipped: stepFailed, ownerLost (the owner was disabled or deleted), placeLost (the owner no longer reaches a place), accountLost (the workflow's own account was disabled), assistantLost (an assistant step's assistant may not answer in its place: assistants are off there, or it is no member), assistantLimit (a cap, the hour's runs or billing refused an assistant step), ownerChanged (another person took the workflow over with a newer version), timedOut (still open 30 days after it started, in any state), versionGone, stepUnavailable (a kind this release does not run yet), stepNotAllowed (a kind the workspace's policy no longer allows), dataLimit (its data would pass the policy's data per run; the step whose results would pass it fails with the same code), perHour (past the policy's runs per hour). */
             error?: string;
             /**
              * Format: date-time

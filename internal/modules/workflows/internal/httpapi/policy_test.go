@@ -5,6 +5,7 @@ package httpapi
 import (
 	"context"
 	"net/http"
+	"reflect"
 	"testing"
 	"uuid"
 
@@ -23,7 +24,10 @@ func policyHandlers() (*Handlers, context.Context) {
 	return NewHandlers(s, nil), admin
 }
 
-var defaultLimits = api.WorkflowLimits{WorkflowsPerChannel: 50, RunsPerHour: 120, RunsAtOnce: 10, FailuresBeforePause: 5, RunDepth: 3}
+var defaultLimits = api.WorkflowLimits{
+	WorkflowsPerChannel: 50, RunsPerHour: 120, RunsAtOnce: 10, FailuresBeforePause: 5, RunDepth: 3,
+	StepsPerDefinition: new(100), BranchesPerParallel: new(5), MinIntervalMinutes: new(5), DataPerRun: new(1 << 20),
+}
 
 func change(version int, kinds *[]string, limits api.WorkflowLimits) api.SetWorkflowPolicyRequestObject {
 	return api.SetWorkflowPolicyRequestObject{Body: &api.WorkflowPolicyChange{
@@ -45,7 +49,7 @@ func TestThePolicysStepKindsKeepAbsentApartFromNone(t *testing.T) {
 		t.Errorf("every kind: %+v", every)
 	}
 	ceilings := toLimits(workflows.DefaultCeilings)
-	if every.Ceilings != ceilings {
+	if !reflect.DeepEqual(every.Ceilings, ceilings) {
 		t.Errorf("ceilings %+v; want %+v", every.Ceilings, ceilings)
 	}
 	answer, err = h.SetWorkflowPolicy(admin, change(1, &[]string{}, defaultLimits))
@@ -59,7 +63,7 @@ func TestThePolicysStepKindsKeepAbsentApartFromNone(t *testing.T) {
 	}
 	apitest.Answer(t, read)
 	none := read.(api.GetWorkflowPolicy200JSONResponse)
-	if none.StepKinds == nil || len(*none.StepKinds) != 0 || none.Version != 2 || none.Ceilings != ceilings {
+	if none.StepKinds == nil || len(*none.StepKinds) != 0 || none.Version != 2 || !reflect.DeepEqual(none.Ceilings, ceilings) {
 		t.Errorf("no kind: %+v", none)
 	}
 }
@@ -91,11 +95,35 @@ func TestAPolicyChangeMapsItsRefusals(t *testing.T) {
 func TestTheAllowanceKeepsAbsentApartFromNone(t *testing.T) {
 	every := toAllowance(workflows.Allowance{Limits: workflows.DefaultLimits})
 	none := toAllowance(workflows.Allowance{StepKinds: []string{}, Limits: workflows.DefaultLimits})
-	if every.StepKinds != nil || none.StepKinds == nil || len(*none.StepKinds) != 0 || every.Limits != defaultLimits {
+	if every.StepKinds != nil || none.StepKinds == nil || len(*none.StepKinds) != 0 || !reflect.DeepEqual(every.Limits, defaultLimits) {
 		t.Errorf("every %+v, none %+v", every, none)
 	}
 	admins := toAllowance(workflows.Allowance{Creators: workflows.CreatorsAdmins, Limits: workflows.DefaultLimits})
 	if admins.Creators != api.WorkflowCreatorsAdmins {
 		t.Errorf("creators %q; want admins", admins.Creators)
+	}
+}
+
+// A change without the definition limits (a client of the release
+// before) keeps what is stored, and every answer carries them.
+func TestAPolicyChangeWithoutTheDefinitionLimitsKeepsThem(t *testing.T) {
+	h, admin := policyHandlers()
+	set := defaultLimits
+	set.StepsPerDefinition, set.MinIntervalMinutes = new(40), new(15)
+	_, err := h.SetWorkflowPolicy(admin, change(0, nil, set))
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := api.WorkflowLimits{WorkflowsPerChannel: 50, RunsPerHour: 60, RunsAtOnce: 10, FailuresBeforePause: 5, RunDepth: 3}
+	answer, err := h.SetWorkflowPolicy(admin, change(1, nil, old))
+	if err != nil {
+		t.Fatal(err)
+	}
+	apitest.Answer(t, answer)
+	want := set
+	want.RunsPerHour = 60
+	got := answer.(api.SetWorkflowPolicy200JSONResponse).Limits
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("limits %+v; want %+v", got, want)
 	}
 }

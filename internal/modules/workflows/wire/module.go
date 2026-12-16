@@ -156,13 +156,22 @@ func held(core module.Core) workflows.Holds {
 
 // loadCeilings reads the operator's ceilings on the policy's limits
 // (ADR 0037, "Limits"): they protect the server, and no policy passes them.
+// The shortest interval's is a floor no policy goes below.
 func loadCeilings(env *module.Env) workflows.Limits {
 	d := workflows.DefaultCeilings
-	return workflows.Limits{
+	c := workflows.Limits{
 		WorkflowsPerChannel: env.PositiveInt("WORKFLOWS_MAX_PER_CHANNEL", d.WorkflowsPerChannel),
 		RunsPerHour:         env.PositiveInt("WORKFLOWS_MAX_RUNS_PER_HOUR", d.RunsPerHour),
 		RunsAtOnce:          env.PositiveInt("WORKFLOWS_MAX_RUNS_AT_ONCE", d.RunsAtOnce),
 		FailuresBeforePause: env.PositiveInt("WORKFLOWS_MAX_FAILURES_BEFORE_PAUSE", d.FailuresBeforePause),
 		RunDepth:            env.PositiveInt("WORKFLOWS_MAX_RUN_DEPTH", d.RunDepth),
+		StepsPerDefinition:  env.PositiveInt("WORKFLOWS_MAX_STEPS", d.StepsPerDefinition),
+		BranchesPerParallel: env.PositiveInt("WORKFLOWS_MAX_BRANCHES", d.BranchesPerParallel),
+		MinIntervalMinutes:  env.PositiveInt("WORKFLOWS_MIN_INTERVAL_MINUTES", d.MinIntervalMinutes),
+		DataPerRun:          env.PositiveInt("WORKFLOWS_MAX_DATA_PER_RUN", d.DataPerRun),
 	}
+	if err := c.CheckCeilings(); err != nil {
+		env.Fail(err)
+	}
+	return c
 }

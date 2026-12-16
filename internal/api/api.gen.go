@@ -12384,8 +12384,17 @@ type WorkflowKindList struct {
 
 // WorkflowLimits defines model for WorkflowLimits.
 type WorkflowLimits struct {
+	// BranchesPerParallel Branches of a parallel step (5 by default), checked once that kind comes. Always in an answer; absent in a change, the stored value stays.
+	BranchesPerParallel *int `json:"branchesPerParallel,omitempty"`
+
+	// DataPerRun Bytes of a run's data, the names and values its trigger and steps gave (1 MiB by default); a run that would pass it fails as `dataLimit`. Always in an answer; absent in a change, the stored value stays.
+	DataPerRun *int `json:"dataPerRun,omitempty"`
+
 	// FailuresBeforePause Failed runs in a row that pause a workflow (5 by default).
 	FailuresBeforePause int `json:"failuresBeforePause"`
+
+	// MinIntervalMinutes The shortest interval of a schedule, in minutes (5 by default): its everyMinutes, and the gap between its times of day. In the ceilings it is the floor (`WORKFLOWS_MIN_INTERVAL_MINUTES`) no policy goes below. Always in an answer; absent in a change, the stored value stays.
+	MinIntervalMinutes *int `json:"minIntervalMinutes,omitempty"`
 
 	// RunDepth How deep what runs cause may go; past it nothing fires (3 by default).
 	RunDepth int `json:"runDepth"`
@@ -12395,6 +12404,9 @@ type WorkflowLimits struct {
 
 	// RunsPerHour Runs of one workflow started in an hour; later ones are skipped and shown (120 by default).
 	RunsPerHour int `json:"runsPerHour"`
+
+	// StepsPerDefinition Steps a definition holds, nested ones included (100 by default). Always in an answer; absent in a change, the stored value stays.
+	StepsPerDefinition *int `json:"stepsPerDefinition,omitempty"`
 
 	// WorkflowsPerChannel Workflows a channel holds (50 by default).
 	WorkflowsPerChannel int `json:"workflowsPerChannel"`
@@ -12495,7 +12507,7 @@ type WorkflowRun struct {
 	Data    *map[string]string `json:"data,omitempty"`
 	EndedAt *time.Time         `json:"endedAt,omitempty"`
 
-	// Error Why it failed or was skipped: stepFailed, ownerLost (the owner was disabled or deleted), placeLost (the owner no longer reaches a place), accountLost (the workflow's own account was disabled), assistantLost (an assistant step's assistant may not answer in its place: assistants are off there, or it is no member), assistantLimit (a cap, the hour's runs or billing refused an assistant step), ownerChanged (another person took the workflow over with a newer version), timedOut (still open 30 days after it started, in any state), versionGone, stepUnavailable (a kind this release does not run yet), stepNotAllowed (a kind the workspace's policy no longer allows), perHour (past the policy's runs per hour).
+	// Error Why it failed or was skipped: stepFailed, ownerLost (the owner was disabled or deleted), placeLost (the owner no longer reaches a place), accountLost (the workflow's own account was disabled), assistantLost (an assistant step's assistant may not answer in its place: assistants are off there, or it is no member), assistantLimit (a cap, the hour's runs or billing refused an assistant step), ownerChanged (another person took the workflow over with a newer version), timedOut (still open 30 days after it started, in any state), versionGone, stepUnavailable (a kind this release does not run yet), stepNotAllowed (a kind the workspace's policy no longer allows), dataLimit (its data would pass the policy's data per run; the step whose results would pass it fails with the same code), perHour (past the policy's runs per hour).
 	Error *string            `json:"error,omitempty"`
 	Id    openapi_types.UUID `json:"id"`
 

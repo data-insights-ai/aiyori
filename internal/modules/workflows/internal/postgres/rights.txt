@@ -1,4 +1,4 @@
-columns workflows.policy: UPDATE (creators, failures_before_pause, retention_days, run_depth, runs_at_once, runs_per_hour, step_kinds, updated_at, updated_by, version, workflows_per_channel)
+columns workflows.policy: UPDATE (branches_per_parallel, creators, data_per_run, failures_before_pause, min_interval_minutes, retention_days, run_depth, runs_at_once, runs_per_hour, step_kinds, steps_per_definition, updated_at, updated_by, version, workflows_per_channel)
 columns workflows.run_steps: UPDATE (effect_id, ended_at, error, started_at, state)
 columns workflows.runs: UPDATE (data, ended_at, error, position, started_by, state, updated_at, wait_until)
 columns workflows.schedules: UPDATE (due_at, version)

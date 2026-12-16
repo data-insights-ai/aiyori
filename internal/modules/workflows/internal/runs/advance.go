@@ -54,7 +54,8 @@ func (s *Service) Advance(ctx context.Context, runID uuid.UUID) error {
 		s.leave(ctx, w.AccountID, r.ChannelID)
 		return s.lost(ctx, w, r, nil, workflows.ErrorOwnerLost)
 	}
-	if stop, err := s.disallowed(ctx, w, r, step.Kind); stop {
+	pol, stop, err := s.beyondPolicy(ctx, w, r, step.Kind)
+	if stop {
 		return err
 	}
 	claim, err := s.p.Store.ClaimStep(ctx, r.ID, workflows.StepRun{
@@ -70,7 +71,7 @@ func (s *Service) Advance(ctx context.Context, runID uuid.UUID) error {
 	if err != nil {
 		return err
 	}
-	return s.settle(ctx, w, r, prog, step, claim, out)
+	return s.settle(ctx, w, r, prog, step, claim, out, pol.Limits.DataPerRun)
 }
 
 // stepOf reads the run's version and the step at its position.
@@ -101,14 +102,24 @@ type outcome struct {
 	acted *audit.Entry
 }
 
-// settle stores what a step did and where the run goes on.
+// settle stores what a step did and where the run goes on. Results that
+// would take the run's data past dataLimit fail the step and its run,
+// whatever the step says, and are not kept; what the step did is audited.
 func (s *Service) settle(ctx context.Context, w workflows.Workflow, r workflows.Run, prog engine.Program,
-	step engine.Step, claim workflows.StepRun, out outcome,
+	step engine.Step, claim workflows.StepRun, out outcome, dataLimit int,
 ) error {
 	now := s.p.Now()
 	next := r
 	next.UpdatedAt = now
 	record := claim
+	if out.failed == "" && workflows.DataSize(withValues(r.Data, out.values)) > dataLimit {
+		record.State, record.Error, record.EndedAt = workflows.StepFailed, workflows.ErrorDataLimit, now
+		var acted []audit.Entry
+		if out.acted != nil {
+			acted = append(acted, *out.acted)
+		}
+		return s.end(ctx, w, r, &record, workflows.ErrorDataLimit, acted...)
+	}
 	switch {
 	case out.failed != "":
 		record.State, record.Error, record.EndedAt = workflows.StepFailed, out.failed, now
@@ -168,9 +179,10 @@ func settled(err error) error {
 }
 
 // end fails the run at its position, and pauses the workflow after
-// the policy's failed runs in a row (ADR 0037, "Limits").
-func (s *Service) end(ctx context.Context, w workflows.Workflow, r workflows.Run, record *workflows.StepRun, code string) error {
-	if err := s.fail(ctx, w, r, record, code); err != nil {
+// the policy's failed runs in a row (ADR 0037, "Limits"). acted is the
+// audit entry of what the step did before it failed.
+func (s *Service) end(ctx context.Context, w workflows.Workflow, r workflows.Run, record *workflows.StepRun, code string, acted ...audit.Entry) error {
+	if err := s.fail(ctx, w, r, record, code, acted...); err != nil {
 		return err
 	}
 	pol, err := s.p.Definitions.Effective(ctx)
@@ -196,7 +208,7 @@ func (s *Service) lost(ctx context.Context, w workflows.Workflow, r workflows.Ru
 
 // fail ends the run as failed with code and tells the workflow's owner,
 // once per code and day.
-func (s *Service) fail(ctx context.Context, w workflows.Workflow, r workflows.Run, record *workflows.StepRun, code string) error {
+func (s *Service) fail(ctx context.Context, w workflows.Workflow, r workflows.Run, record *workflows.StepRun, code string, acted ...audit.Entry) error {
 	now := s.p.Now()
 	next := r
 	next.State, next.Error, next.WaitUntil, next.UpdatedAt, next.EndedAt = workflows.RunFailed, code, time.Time{}, now, now
@@ -206,6 +218,7 @@ func (s *Service) fail(ctx context.Context, w workflows.Workflow, r workflows.Ru
 	}
 	ev := workflows.RunEventOf(next)
 	ev.Notices = workflows.RunFailedNotice(w, code, now)
+	ev.Acted = acted
 	if err := settled(s.move(ctx, next, r, steps, ev)); err != nil {
 		return fmt.Errorf("fail run: %w", err)
 	}
@@ -233,16 +246,21 @@ func (s *Service) move(ctx context.Context, next, from workflows.Run, steps []wo
 	return nil
 }
 
-// disallowed fails the run and pauses the workflow when the policy no
-// longer allows the step's kind: it acts no more, whatever the step
-// says, until a manager changes the workflow. stop says Advance ends.
-func (s *Service) disallowed(ctx context.Context, w workflows.Workflow, r workflows.Run, kind string) (stop bool, err error) {
+// beyondPolicy is the policy as it applies, and stops the run before its
+// step acts when the policy no longer allows it: a step kind it leaves
+// out fails the run and pauses the workflow until a manager changes it;
+// data past its limit (the trigger's values, or data kept before an admin
+// lowered it) fails the run, so no step acts on more than it allows.
+// stop says Advance ends, with err.
+func (s *Service) beyondPolicy(ctx context.Context, w workflows.Workflow, r workflows.Run, kind string) (workflows.Policy, bool, error) {
 	pol, err := s.p.Definitions.Effective(ctx)
-	if err != nil {
-		return true, err
+	switch {
+	case err != nil:
+		return pol, true, err
+	case !pol.Allows(kind):
+		return pol, true, s.lost(ctx, w, r, nil, workflows.ErrorNotAllowed)
+	case workflows.DataSize(r.Data) > pol.Limits.DataPerRun:
+		return pol, true, s.end(ctx, w, r, nil, workflows.ErrorDataLimit)
 	}
-	if pol.Allows(kind) {
-		return false, nil
-	}
-	return true, s.lost(ctx, w, r, nil, workflows.ErrorNotAllowed)
+	return pol, false, nil
 }

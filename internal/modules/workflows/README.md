@@ -8,7 +8,7 @@ versions, checks them against the catalog of kinds, and runs them.
 | Path | Holds |
 |---|---|
 | `*.go` | the root: `Service` (`service.go`: `Kinds`, `List`, `Get`, `Validate`, `Create`, `Update`, `Delete`, `Versions`, and `Access` and `Pause` for the runs; `personal.go`: a person's data; `policy.go`: `Policy`, `SetPolicy` and `Effective`, the workspace's policy and its limits), the runs' types (`runs.go`), ports in `ports.go` (`Store` with its `RunStore`, `Chat`, `Accounts`, `Audit`), types, errors and the realtime events `workflow.changed` and `workflow_run.changed` |
-| `internal/definition/` | the catalog of trigger and step kinds with their fields and results (`kinds.go`), the check of a definition (`definition.go`, `fields.go`) and the catalog as JSON Schema (`schema.go`) |
+| `internal/definition/` | the catalog of trigger and step kinds with their fields and results (`kinds.go`), the check of a definition (`definition.go`, `fields.go`, a schedule's shortest interval in `interval.go`) and the catalog as JSON Schema (`schema.go`) |
 | `internal/engine/` | a checked definition as a run reads it: paths of steps and which comes next (`program.go`), values between steps and conditions (`values.go`), a schedule's next time and a wait's end (`timing.go`); no state, no calls |
 | `internal/runs/` | `Service` on the root: starting runs (`runs.go`: `Start`, and `List`, `Get`, `Cancel`, `Retry`), the triggers (`triggers.go`: `MessagePosted`, `MemberAdded`, `Round` for waits and schedules; `ask.go`: `Answered`; `assistant.go`: `AnswerChanged`), the job's step (`advance.go`: `Advance`) and the steps (`steps.go`, `assistant.go`, `ask.go`, `entry.go`, `remind.go`), the workflow's account (`accounts.go`: `Retire`), with its ports `Definitions`, `Chat`, `Accounts`, `Audit`, `Reminders`, `Record` |
 | `internal/jobs/` | the River queue `workflows` in the api, its jobs `workflows.advance` and `workflows.retire_account` |
@@ -48,10 +48,22 @@ versions, checks them against the catalog of kinds, and runs them.
   use, and a step of a kind no longer allowed fails its run and pauses
   the workflow as `stepNotAllowed`. Its limits are the workflows per
   channel, the runs of one workflow per hour and at once, the failed
-  runs in a row before a pause and the depth of what runs cause; each
-  counts as at most the operator's ceiling (`WORKFLOWS_MAX_*`,
-  `Effective`). Until an admin sets one the defaults hold (50, 120, 10,
-  5, 3), which narrow nothing.
+  runs in a row before a pause, the depth of what runs cause, the steps
+  per definition (nested ones included), the branches per `parallel`
+  (held until that kind comes in 0.6.0), the shortest interval of a
+  `schedule` (its `everyMinutes`, and the gap between its times, over
+  midnight when it fires on two days in a row) and the bytes of data per
+  run (`DataSize`: names and values); each counts as at most the
+  operator's ceiling (`WORKFLOWS_MAX_*`, `Effective`), the interval as
+  at least its floor (`WORKFLOWS_MIN_INTERVAL_MINUTES`). Until an admin
+  sets one the defaults hold (50, 120, 10, 5, 3, 100, 5, 5 minutes,
+  1 MiB), which narrow nothing. More steps or a shorter interval is a
+  problem on the field in `validateWorkflow`, which `createWorkflow` and
+  `updateWorkflow` refuse. A change that leaves the last four out (a
+  client of the release before) keeps the stored values. A run whose
+  data would pass its limit fails as `dataLimit`: before its first step
+  when the trigger's values do, else at the step whose results would,
+  which fails with that code and whose results are not kept.
 - Who writes a new version or enables a workflow becomes its owner, and
   the version is checked against their rights: a workflow never acts
   with rights its writer lacks. Renaming and disabling keep the owner

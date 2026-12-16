@@ -145,6 +145,10 @@ const (
 	// ErrorNotAllowed: a step of a kind the workspace's policy no longer
 	// allows; the workflow pauses.
 	ErrorNotAllowed = "stepNotAllowed"
+	// ErrorDataLimit: the run's data would pass the policy's data per run;
+	// the step whose results would pass it fails with it, or none when
+	// the trigger's values already do.
+	ErrorDataLimit = "dataLimit"
 )
 
 // PersonKeys are the values of a run's data that name or quote a person:

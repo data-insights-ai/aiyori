@@ -1,3 +1,6 @@
+| `WORKFLOWS_MAX_STEPS`, `WORKFLOWS_MAX_BRANCHES` | ceilings of the steps a workflow definition holds, nested ones included (default `500`, at most `1000`), and of the branches of a parallel step (default `20`, at least `2`; checked once that step kind comes in 0.6.0) |
+| `WORKFLOWS_MIN_INTERVAL_MINUTES` | floor of the policy's shortest interval of a schedule, in minutes (default `1`, at most `1440`); a policy value below it counts as the floor |
+| `WORKFLOWS_MAX_DATA_PER_RUN` | ceiling of a workflow run's data in bytes, the names and values its trigger and steps gave (default `8388608`, 8 MiB; `1024` to `1073741824`); a run that would pass the policy's value fails as `dataLimit` |
 # Configuration
 
 Every role reads environment variables. `NAME_FILE` names a file that
@@ -75,6 +78,9 @@ holds the value of `NAME`. `secrets.sh` creates what this page marks
 | `IMPORT_ARCHIVE_DAYS` | days an unfinished import's archive is kept (default `7`) |
 | `WORKFLOWS_MAX_PER_CHANNEL`, `WORKFLOWS_MAX_RUNS_PER_HOUR`, `WORKFLOWS_MAX_RUNS_AT_ONCE` | ceilings of the workflows policy's workflows per channel (default `200`), runs of one workflow per hour (default `1000`) and at once (default `50`); a policy value above one counts as the ceiling |
 | `WORKFLOWS_MAX_FAILURES_BEFORE_PAUSE`, `WORKFLOWS_MAX_RUN_DEPTH` | ceilings of the failed runs in a row before a workflow pauses (default `20`) and of how deep what runs cause may go (default `5`) |
+| `WORKFLOWS_MAX_STEPS`, `WORKFLOWS_MAX_BRANCHES` | ceilings of the steps a workflow definition holds, nested ones included (default `500`, at most `1000`), and of the branches of a parallel step (default `20`, at least `2`; checked once that step kind comes in 0.6.0) |
+| `WORKFLOWS_MIN_INTERVAL_MINUTES` | floor of the policy's shortest interval of a schedule, in minutes (default `1`, at most `1440`); a policy value below it counts as the floor |
+| `WORKFLOWS_MAX_DATA_PER_RUN` | ceiling of a workflow run's data in bytes, the names and values its trigger and steps gave (default `8388608`, 8 MiB; `1024` to `1073741824`); a run that would pass the policy's value fails as `dataLimit` |
 | `ALLOWED_PEERS` | comma-separated SPIFFE IDs that may call the public port |
 | `TRUSTED_PROXIES` | comma-separated networks whose `X-Forwarded-For` is believed |
 | `PUBLIC_URL` | https origin people open (`https://chat.example.org`) |

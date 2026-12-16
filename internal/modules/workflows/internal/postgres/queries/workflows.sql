@@ -84,8 +84,9 @@ SELECT * FROM workflows.policy;
 -- The first policy an admin sets, from the defaults (version 0); of two
 -- at once the second finds the row and stores nothing.
 INSERT INTO workflows.policy (id, version, creators, step_kinds, workflows_per_channel, runs_per_hour, runs_at_once,
-    failures_before_pause, run_depth, retention_days, updated_by, updated_at)
-VALUES (true, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+    failures_before_pause, run_depth, steps_per_definition, branches_per_parallel, min_interval_minutes, data_per_run,
+    retention_days, updated_by, updated_at)
+VALUES (true, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
 ON CONFLICT (id) DO NOTHING;
 
 -- name: UpdatePolicy :execrows
@@ -95,7 +96,9 @@ ON CONFLICT (id) DO NOTHING;
 UPDATE workflows.policy SET version = sqlc.arg(version), creators = sqlc.arg(creators), step_kinds = sqlc.narg(step_kinds),
     workflows_per_channel = sqlc.arg(workflows_per_channel), runs_per_hour = sqlc.arg(runs_per_hour),
     runs_at_once = sqlc.arg(runs_at_once), failures_before_pause = sqlc.arg(failures_before_pause),
-    run_depth = sqlc.arg(run_depth), retention_days = sqlc.arg(retention_days), updated_by = sqlc.narg(updated_by),
+    run_depth = sqlc.arg(run_depth), steps_per_definition = sqlc.arg(steps_per_definition),
+    branches_per_parallel = sqlc.arg(branches_per_parallel), min_interval_minutes = sqlc.arg(min_interval_minutes),
+    data_per_run = sqlc.arg(data_per_run), retention_days = sqlc.arg(retention_days), updated_by = sqlc.narg(updated_by),
     updated_at = sqlc.arg(updated_at)
 WHERE version = sqlc.arg(from_version);
 
