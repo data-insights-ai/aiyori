@@ -80,7 +80,8 @@ func TestAdmitRefusesWhatTheGrantRulesRefuse(t *testing.T) {
 }
 
 // An admitted invocation counts against the caps; a refused one does
-// not, and a delivery to a member or an integration's firing never.
+// not, and a member's call, a delivery to a member or an integration's
+// firing never.
 func TestAdmitCountsAgainstTheCaps(t *testing.T) {
 	s := admitting(invocations.Caps{PerAsker: once{}, PerChannel: once{}})
 	ask := mention(invocations.RuntimeExternal, 0)
@@ -99,7 +100,7 @@ func TestAdmitCountsAgainstTheCaps(t *testing.T) {
 		t.Errorf("the second: %+v, %v", got, err)
 	}
 	for _, trigger := range []invocations.Trigger{
-		invocations.TriggerMembership, invocations.TriggerOutgoingWebhook, invocations.TriggerCommand,
+		invocations.TriggerMembership, invocations.TriggerOutgoingWebhook, invocations.TriggerCommand, invocations.TriggerMention,
 	} {
 		member := ask
 		member.AgentMember, member.Trigger = true, trigger

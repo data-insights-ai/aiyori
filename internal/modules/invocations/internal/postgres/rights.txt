@@ -11,4 +11,5 @@ table invocations.handles: INSERT, SELECT
 table invocations.invocations: INSERT, SELECT
 table invocations.notices: DELETE, INSERT, SELECT
 table invocations.policies: INSERT, SELECT
+table invocations.settings: SELECT
 table invocations.switches: INSERT, SELECT

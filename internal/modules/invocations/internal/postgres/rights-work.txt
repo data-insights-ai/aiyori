@@ -1,0 +1,8 @@
+columns invocations.handles: UPDATE (end_reason, ended_at)
+columns invocations.invocations: UPDATE (closed_at, outcome)
+schema invocations: USAGE
+table invocations.handles: SELECT
+table invocations.invocations: INSERT, SELECT
+table invocations.policies: SELECT
+table invocations.settings: SELECT
+table invocations.switches: SELECT

@@ -23,7 +23,7 @@ func (s *Service) AttachToAnswer(ctx context.Context, replyID uuid.UUID, in chat
 	if err := s.k.MayWrite(ctx, replyID); err != nil {
 		return chat.Attachment{}, err
 	}
-	m, a, err := s.k.Message(ctx, replyID)
+	m, a, err := s.k.ReadMessage(ctx, replyID)
 	if err != nil {
 		return chat.Attachment{}, err
 	}

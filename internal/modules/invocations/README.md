@@ -10,8 +10,8 @@ consent.
 
 | Path | Holds |
 |---|---|
-| `*.go` | the rows (`Invocation`, `Grant`, `Handle`, `Policy`, `Consent`, `Switch`, `Notice`, `Envelope`) and their values; `Service`: `Admit` (depth, grant, caps), `Issue`, `Read`, `End`, `Close` and `MessageDepth`, `PersonalData`, `ErasePerson`, `ForgetAskersBefore`; the ports `Store`, `Holds`, `Owners`, `Members`, `Caps` |
-| `internal/postgres/` | the schema `invocations` (`invocations`, `handles`, `policies`, `consents`, `switches`, `settings`, `notices`, `envelopes`), `Store`, and the api's rights |
+| `*.go` | the rows (`Invocation`, `Grant`, `Handle`, `Policy`, `Consent`, `Switch`, `Notice`, `Envelope`, `Rules`) and their values; `Service`: `Admit` (depth, grant, caps; a member uncapped), `Issue`, `Read`, `End`, `Close`, `CloseReply` and `MessageDepth`, `PersonalData`, `ErasePerson`, `ForgetAskersBefore`; the ports `Store`, `Holds`, `Owners`, `Members`, `Caps`; `Chat` (`chatport.go`), chat's port `chat.Invocations` |
+| `internal/postgres/` | the schema `invocations` (`invocations`, `handles`, `policies`, `consents`, `switches`, `settings`, `notices`, `envelopes`), `Store`, and the api's and the work role's rights |
 | `internal/grants/` | `Grant`, `Reach` and `Admit`: whether an agent that is no member may answer, and what it reads (runtime, owner, switches, the channel's policy, every member's yes, the caps of who reads) |
 | `internal/depth/` | a message's depth and an invocation's hops, refused past `chat.MaxAgentDepth` |
 | `internal/handles/` | the read handle: `Issue` (a random token, stored by its hash, 15 minutes), `Check` (only with a live credential of its agent, never with `Aiyori-Owner-Access`, never past its end or the reply's close) and the events that end handles with their scopes |
@@ -19,7 +19,7 @@ consent.
 | `internal/runtime/` | `Of`: an agent's runtime, derived from its account (hosted, external or none) |
 | `internal/personal/` | `Part`: the export of every person column (fragment `api/modules/invocations.yaml`, `x-personal-data`), the erasure and the retention of the askers (`AGENT_INVOCATION_RETENTION`) |
 | `invocationstest/` | the in-memory store, `Holds`, `Owners` and the `StoreContract` |
-| `wire/` | `Module()`: the build on chat's holds and memberships and identity's owners of agents |
+| `wire/` | `Module()`: the build on chat's holds and memberships and identity's owners of agents; `chat.Invocations` in the api and the work role |
 
 - A person column becomes the nil id (or its row goes) as ADR 0040's
   table says; erasure and the retention sweep take `chat.HoldsLock`
@@ -30,3 +30,17 @@ consent.
   askers' ids, and names the conversation, message and reply only where
   the owner is a member (ADR 0040: an owner sees the log only where they
   read).
+- Chat asks `Chat.Invoke` about every agent a message or a wake asks, in
+  that transaction: a member is logged and answers as before; one that
+  is no member only as `Admit` says, a hosted assistant in a direct
+  conversation of people as today (the conversation), in a channel
+  behind the workspace's and the conversation's switches with the
+  thread. A module switched off or a chain past `chat.MaxAgentDepth`
+  closes the reply as `agentUnreachable`, a cap as `rateLimited`; every
+  other refusal (switches, guest, encrypted, policy) does not ask the
+  agent, as a mention of one that is no member did before. Runtime
+  `none` is no call and is not logged. Closing an answer closes its
+  invocation (`CloseReply`) and ends its handle.
+- An external agent's runtime needs its webhook (integrations), which
+  the port does not know yet: until it does, every service account is
+  `none` to it.

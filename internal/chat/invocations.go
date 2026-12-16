@@ -1,0 +1,169 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package chat
+
+import (
+	"cmp"
+	"context"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/identity"
+)
+
+// Reach is how much of a conversation an invocation's grant reads
+// (ADR 0040, "The context grant").
+type Reach string
+
+// The reaches, from the least.
+const (
+	ReachIDs          Reach = "ids"
+	ReachMessage      Reach = "message"
+	ReachThread       Reach = "thread"
+	ReachConversation Reach = "conversation"
+)
+
+// Grant is what one invocation may read: its reach, and the documents of
+// what it reaches when Documents is set.
+type Grant struct {
+	Reach     Reach
+	Documents bool
+}
+
+// Invocation is an open call of an agent that is no member of the
+// conversation (ADR 0040), as chat checks it: who asked it by which
+// message, the reply it writes and what its grant reads.
+type Invocation struct {
+	ID, AgentID, ChannelID uuid.UUID
+	// MessageID is the message that asked; ThreadRootID its thread's
+	// first message, zero for a message in the conversation.
+	MessageID, ThreadRootID uuid.UUID
+	ReplyID                 uuid.UUID
+	Grant                   Grant
+}
+
+// Reads reports whether the grant reads m: its own reply always, and
+// nothing after the message that asked; up to it, ids read no message,
+// a message grant the message, a thread grant the thread's first message
+// and replies, a conversation grant every message.
+func (i Invocation) Reads(m Message) bool {
+	switch {
+	case m.ChannelID != i.ChannelID:
+		return false
+	case m.ID == i.ReplyID:
+		return true
+	case m.ID.Compare(i.MessageID) > 0:
+		return false
+	}
+	switch i.Grant.Reach {
+	case ReachMessage:
+		return m.ID == i.MessageID
+	case ReachThread:
+		root := cmp.Or(i.ThreadRootID, i.MessageID)
+		return m.ID == root || m.ThreadRootID == root
+	case ReachConversation:
+		return true
+	default:
+		return false
+	}
+}
+
+// Invoke is one agent a message (or a wake) asks: as a member, or
+// without membership, which only the invocations module admits.
+type Invoke struct {
+	AgentID   uuid.UUID
+	AgentKind identity.Kind
+	// Member: the agent is a member of the conversation and is reached as
+	// today; the call is logged.
+	Member  bool
+	Channel Channel
+	// Message is the message that asked; zero for a wake without one.
+	Message Message
+	ReplyID uuid.UUID
+	// AskerID is who asked; AskerGuest and AskerMember what they are here.
+	AskerID                 uuid.UUID
+	AskerGuest, AskerMember bool
+	Asked                   Asking
+}
+
+// Invoked is the port's answer to Invoke: admitted, with the Invocation
+// chat checks the agent's reads and writes by (Grant zero for a member);
+// refused with the Problem the reply closes with at once; or not asked at
+// all (NotAsked), as today for an agent that is no member.
+type Invoked struct {
+	Invocation Invocation
+	Problem    AnswerProblem
+	NotAsked   bool
+}
+
+// Admitted reports whether the agent answers.
+func (i Invoked) Admitted() bool { return i.Problem == "" && !i.NotAsked }
+
+// Invocations is the log and the grants of agents' calls (the invocations
+// module, ADR 0040). Chat calls Invoke in the transaction that stores the
+// message or opens the answer (ctx carries it), Closed in the one that
+// closes the answer, Open where an agent that is no member reads or
+// writes, and Depth for a message an agent posts.
+type Invocations interface {
+	// Invoke decides and logs one agent a message or a wake asks.
+	Invoke(ctx context.Context, in Invoke) (Invoked, error)
+	// Open lists the agent's open invocations in the channel.
+	Open(ctx context.Context, agentID, channelID uuid.UUID) ([]Invocation, error)
+	// Closed closes the invocation whose reply is replyID with how its
+	// answer closed; nothing for a reply of none.
+	Closed(ctx context.Context, replyID uuid.UUID, a Answer) error
+	// Depth is the depth of a message author, of kind, posts in the
+	// channel: 0 for a person's.
+	Depth(ctx context.Context, author uuid.UUID, kind identity.Kind, channelID uuid.UUID) (int, error)
+}
+
+// NoInvocations, the default, is chat without the invocations module, which fails
+// closed: a member answers, unlogged, and every agent that is no member
+// is not asked, so no agent reads a conversation it is not in (ADR 0040,
+// "Ownership"); a hosted assistant mentioned in a direct conversation of
+// people does not answer either.
+type NoInvocations struct{}
+
+// Invoke implements Invocations: a member answers, unlogged; no other.
+func (NoInvocations) Invoke(_ context.Context, in Invoke) (Invoked, error) {
+	return Invoked{NotAsked: !in.Member}, nil
+}
+
+// Open implements Invocations: no agent reads where it is no member.
+func (NoInvocations) Open(context.Context, uuid.UUID, uuid.UUID) ([]Invocation, error) {
+	return nil, nil
+}
+
+// Closed implements Invocations: nothing was logged.
+func (NoInvocations) Closed(context.Context, uuid.UUID, Answer) error { return nil }
+
+// Depth implements Invocations: a message keeps what it declared.
+func (NoInvocations) Depth(context.Context, uuid.UUID, identity.Kind, uuid.UUID) (int, error) {
+	return 0, nil
+}
+
+// SetInvocations lets agents answer where they are no member, as the
+// invocations module decides; every role that builds chat sets it before
+// it serves (internal/app).
+func (s *Service) SetInvocations(i Invocations) { s.invocations = i }
+
+// Invoke asks the port about one agent (Invocations.Invoke).
+func (k Kernel) Invoke(ctx context.Context, in Invoke) (Invoked, error) {
+	return k.s.invocations.Invoke(ctx, in)
+}
+
+// AnswerClosed closes the invocation of the reply (Invocations.Closed),
+// in the transaction that closes its answer.
+func (k Kernel) AnswerClosed(ctx context.Context, replyID uuid.UUID, a Answer) error {
+	return k.s.invocations.Closed(ctx, replyID, a)
+}
+
+// AgentDepth is the depth of m, posted by an author of kind: what it
+// declares, and for an agent at least what its open invocations there
+// give (ADR 0040, "Hops and loops").
+func (k Kernel) AgentDepth(ctx context.Context, kind identity.Kind, m Message) (int, error) {
+	if kind == identity.KindPerson {
+		return m.AgentDepth, nil
+	}
+	d, err := k.s.invocations.Depth(ctx, m.AuthorID, kind, m.ChannelID)
+	return max(d, m.AgentDepth), err
+}

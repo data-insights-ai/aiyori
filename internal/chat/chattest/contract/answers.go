@@ -154,18 +154,6 @@ func openAnswers(t *testing.T, s Store) {
 	if got := must(s.OpenAnswersBefore(ctx, at(8), 1))(t); len(got) != 1 || got[0].ReplyID != queued.ID {
 		t.Errorf("the oldest one: %+v", got)
 	}
-	if in, err := s.AnswersIn(ctx, c.ID, bot); err != nil || !in {
-		t.Errorf("the assistant answers ada in the conversation: %v, %v", in, err)
-	}
-	if in, err := s.AnswersIn(ctx, c.ID, uuid.NewV7()); err != nil || in {
-		t.Errorf("another answers there: %v, %v", in, err)
-	}
-	if err := s.DeleteMember(ctx, c.ID, ada); err != nil {
-		t.Fatal(err)
-	}
-	if in, err := s.AnswersIn(ctx, c.ID, bot); err != nil || in {
-		t.Errorf("answering someone who left: %v, %v", in, err)
-	}
 }
 
 func jobsInTx(t *testing.T, s Store) {

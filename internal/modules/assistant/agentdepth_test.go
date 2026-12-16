@@ -52,20 +52,22 @@ func (*scopes) TaskResult(context.Context, runs.RunScope, uuid.UUID, string) (co
 
 func (*scopes) CancelTask(context.Context, runs.RunScope, uuid.UUID, string) error { return nil }
 
-// A run an outside agent asked at the deepest (the hops its message
-// declared) sets a follow-up; the run
-// it wakes, and the follow-up that run sets, stay at the deepest, so the
-// chain of agents cannot go on through the schedule.
+// A run an outside agent asked deep in a chain (the hops its message
+// declared, one short of the deepest: a message at the deepest asks no
+// agent, ADR 0040) sets a follow-up; the run it wakes, and the follow-up
+// that run sets, stay as deep, so the chain of agents cannot go on
+// through the schedule.
 func TestADeepChainDoesNotGoOnThroughAFollowUp(t *testing.T) {
 	l := newLater(t)
 	seen := &scopes{}
 	l.conns = seen
 	mine := l.create(l.ada, assistant.OwnerMe, "Mine")
+	deep := runs.MaxAgentDepth - 1
 	direct, err := l.chats.OpenDirect(l.ada, []uuid.UUID{mine.ID})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := l.chats.Post(l.ada, direct.ID, chat.NewMessage{Markdown: "ask the travel agent again tomorrow", AgentDepth: runs.MaxAgentDepth}); err != nil {
+	if _, err := l.chats.Post(l.ada, direct.ID, chat.NewMessage{Markdown: "ask the travel agent again tomorrow", AgentDepth: deep}); err != nil {
 		t.Fatal(err)
 	}
 	follow := func(id string) runs.ToolCall {
@@ -74,16 +76,16 @@ func TestADeepChainDoesNotGoOnThroughAFollowUp(t *testing.T) {
 		}}
 	}
 	l.answerWith(l.chatStore.Jobs()[0], follow("c0"))
-	if got := seen.last().AgentDepth; got != runs.MaxAgentDepth {
+	if got := seen.last().AgentDepth; got != deep {
 		t.Fatalf("the asked run's depth %d", got)
 	}
 	for range 2 {
 		woken := l.due(l.now.Add(time.Hour))
-		if len(woken) != 1 || woken[0].Wake.AgentDepth != runs.MaxAgentDepth {
+		if len(woken) != 1 || woken[0].Wake.AgentDepth != deep {
 			t.Fatalf("woken %+v", woken)
 		}
 		l.answerWith(woken[0], follow("again"))
-		if got := seen.last().AgentDepth; got != runs.MaxAgentDepth {
+		if got := seen.last().AgentDepth; got != deep {
 			t.Fatalf("the woken run's depth %d", got)
 		}
 	}

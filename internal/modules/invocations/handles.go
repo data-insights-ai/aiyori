@@ -130,3 +130,20 @@ func (s *Service) MessageDepth(ctx context.Context, author uuid.UUID, byAgent bo
 	hops, err := s.p.Store.OpenHops(ctx, author, channel)
 	return depth.OfMessage(true, hops), err
 }
+
+// CloseReply closes the open invocation whose reply is replyID with
+// outcome and ends its read handle, in ctx's transaction (the answer's):
+// nothing for a reply of none.
+func (s *Service) CloseReply(ctx context.Context, replyID uuid.UUID, outcome Outcome) error {
+	now := s.p.Now()
+	id, ok, err := s.p.Store.CloseInvocationOfReply(ctx, replyID, outcome, now)
+	if err != nil || !ok {
+		return err
+	}
+	reason := EndReplyClosed
+	if outcome == OutcomeStopped {
+		reason = EndReplyStopped
+	}
+	_, err = s.p.Store.EndHandles(ctx, HandleScope{Invocation: id}, reason, now)
+	return err
+}

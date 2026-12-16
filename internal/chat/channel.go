@@ -212,9 +212,11 @@ func NewDirect(key string, by uuid.UUID, at time.Time) Channel {
 	}
 }
 
-// Channel returns one channel the caller may read.
+// Channel returns one channel the caller may read, or where it answers
+// as an agent that is no member (its invocation, ADR 0040): what it is
+// and who is in it are the ids every grant reads.
 func (s *Service) Channel(ctx context.Context, id uuid.UUID) (ChannelView, error) {
-	a, err := s.accessTo(ctx, id)
+	a, err := s.access(ctx, id)
 	if err != nil {
 		return ChannelView{}, err
 	}
@@ -239,9 +241,10 @@ func (a Access) View() ChannelView {
 	return v
 }
 
-// Members lists the members of a channel the caller may read.
+// Members lists the members of a channel the caller may read, or where
+// it answers as an agent that is no member (Channel).
 func (s *Service) Members(ctx context.Context, channelID uuid.UUID) ([]Member, error) {
-	if _, err := s.accessTo(ctx, channelID); err != nil {
+	if _, err := s.access(ctx, channelID); err != nil {
 		return nil, err
 	}
 	return s.store.MembersOfChannel(ctx, channelID)

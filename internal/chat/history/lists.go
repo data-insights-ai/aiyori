@@ -14,7 +14,7 @@ import (
 // (the zero UUID for the newest), each with its thread. Replies are left
 // out unless they were also sent to the channel.
 func (s *Service) Messages(ctx context.Context, channelID, before uuid.UUID, limit int) (chat.Page[chat.MessageView], error) {
-	a, err := s.k.AccessTo(ctx, channelID)
+	a, err := s.k.ReadAccess(ctx, channelID)
 	if err != nil {
 		return chat.Page[chat.MessageView]{}, err
 	}
@@ -26,7 +26,7 @@ func (s *Service) Messages(ctx context.Context, channelID, before uuid.UUID, lim
 	if err != nil {
 		return chat.Page[chat.MessageView]{}, err
 	}
-	return s.k.Page(ctx, a.Channel, messages, limit)
+	return s.k.Page(ctx, a.Channel, a.Within(messages), limit)
 }
 
 // History lists every version of a message, oldest first; none for a
@@ -49,7 +49,7 @@ func (s *Service) History(ctx context.Context, messageID uuid.UUID) ([]chat.Vers
 // than before (the zero UUID for the newest). Whoever reads the channel
 // reads its threads.
 func (s *Service) Replies(ctx context.Context, rootID, before uuid.UUID, limit int) (chat.Page[chat.MessageView], error) {
-	c, err := s.thread(ctx, rootID)
+	a, err := s.thread(ctx, rootID)
 	if err != nil {
 		return chat.Page[chat.MessageView]{}, err
 	}
@@ -61,5 +61,5 @@ func (s *Service) Replies(ctx context.Context, rootID, before uuid.UUID, limit i
 	if err != nil {
 		return chat.Page[chat.MessageView]{}, err
 	}
-	return s.k.Page(ctx, c, replies, limit)
+	return s.k.Page(ctx, a.Channel, a.Within(replies), limit)
 }

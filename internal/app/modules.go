@@ -194,6 +194,9 @@ var corePorts = []corePort{
 		}
 	}},
 	{"Scanner", func(p module.Ports) bool { return p.Scanner != nil }, func(s coreServices, p module.Ports) { s.chatParts.Files.SetScanner(p.Scanner) }},
+	{"Invocations", func(p module.Ports) bool { return p.Invocations != nil }, func(s coreServices, p module.Ports) {
+		s.chat.SetInvocations(p.Invocations)
+	}},
 }
 
 // wireCorePorts hands the core services what the modules implement of

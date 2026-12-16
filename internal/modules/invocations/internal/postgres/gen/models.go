@@ -51,6 +51,8 @@ type InvocationsInvocation struct {
 	CostUsd        pgtype.Numeric
 	CreatedAt      time.Time
 	ClosedAt       *time.Time
+	Member         bool
+	ThreadRootID   *uuid.UUID
 }
 
 type InvocationsNotice struct {

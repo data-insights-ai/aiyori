@@ -3,12 +3,10 @@
 package answers
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"slices"
-	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
@@ -37,6 +35,15 @@ type Asked struct {
 	Ask      []uuid.UUID
 	NotAsked []chat.NotAsked
 	By       chat.Asking
+	// Visiting are those of Ask that are no members of the conversation:
+	// only the invocations port admits them (Open, ADR 0040). One it does
+	// not is told to the author as its notice, where there is one (nil
+	// for an assistant the author may not see), as today's notMember.
+	Visiting map[uuid.UUID]*chat.NotAsked
+	// External are the enabled service accounts it names that are no
+	// members: the port decides whether they are invoked as external
+	// agents; they never get an answer chat opens for them.
+	External []uuid.UUID
 }
 
 // ToAnswer is which assistants a new message asks: of those its text
@@ -75,11 +82,13 @@ func (s Asker) ToAnswer(ctx context.Context, a chat.Access, author identity.Kind
 	if err != nil {
 		return Asked{}, fmt.Errorf("look up mentioned accounts: %w", err)
 	}
-	assistants := slices.DeleteFunc(slices.Clone(ids), func(id uuid.UUID) bool { return kinds[id] != identity.KindAssistant })
-	if len(assistants) == 0 {
+	agents := slices.DeleteFunc(slices.Clone(ids), func(id uuid.UUID) bool {
+		return kinds[id] != identity.KindAssistant && kinds[id] != identity.KindService
+	})
+	if len(agents) == 0 {
 		return Asked{}, nil
 	}
-	enabled, err := s.k.Accounts().ActiveOf(ctx, assistants)
+	enabled, err := s.k.Accounts().ActiveOf(ctx, agents)
 	if err != nil {
 		return Asked{}, fmt.Errorf("check assistants: %w", err)
 	}
@@ -87,7 +96,13 @@ func (s Asker) ToAnswer(ctx context.Context, a chat.Access, author identity.Kind
 	if direct != (uuid.UUID{}) {
 		out.By = chat.AskedByDirect
 	}
-	for _, id := range assistants {
+	for _, id := range agents {
+		if kinds[id] == identity.KindService {
+			if err := s.external(ctx, a, id, slices.Contains(enabled, id), &out); err != nil {
+				return Asked{}, err
+			}
+			continue
+		}
 		if err := s.sort(ctx, a, id, slices.Contains(enabled, id), &out); err != nil {
 			return Asked{}, err
 		}
@@ -119,10 +134,16 @@ func (s Asker) enabledNotice(ctx context.Context, a chat.Access, id uuid.UUID, m
 		out.NotAsked = append(out.NotAsked, chat.NotAsked{AssistantID: id, Reason: chat.NotAskedLimit})
 		return nil
 	}
+	out.NotAsked = append(out.NotAsked, notMember(a, id))
+	return nil
+}
+
+// notMember is the notice that the assistant id is no member of a's
+// channel, and whether the author may add it there.
+func notMember(a chat.Access, id uuid.UUID) chat.NotAsked {
 	// AddMember allows no direct conversation or archived channel.
 	here := a.Channel.Kind != chat.KindDirect && !a.Channel.Archived() && (a.Joined() || a.Admin())
-	out.NotAsked = append(out.NotAsked, chat.NotAsked{AssistantID: id, Reason: chat.NotAskedNotMember, Addable: here})
-	return nil
+	return chat.NotAsked{AssistantID: id, Reason: chat.NotAskedNotMember, Addable: here}
 }
 
 // addable is whether the caller may bring the account into a
@@ -195,12 +216,18 @@ func (s Asker) Ask(ctx context.Context, messageID, assistantID uuid.UUID) (chat.
 		return chat.MessageView{}, errNotNamed
 	}
 	var replies []chat.Message
+	var notAsked []chat.NotAsked
 	err = s.k.InTx(ctx, func(ctx context.Context, tx chat.Store, events *chat.Events) error {
-		replies, err = Open(ctx, tx, events, m, asked, s.k.Now())
+		replies, notAsked, err = Open(ctx, s.k, tx, events, a, m, asked, s.k.Now())
 		return err
 	})
-	if err != nil {
+	switch {
+	case err != nil:
 		return chat.MessageView{}, err
+	case len(notAsked) > 0:
+		return chat.MessageView{}, fmt.Errorf("%w: assistantId: %s", chat.ErrConflict, notAsked[0].Reason)
+	case len(replies) == 0:
+		return chat.MessageView{}, errNotNamed
 	}
 	return chat.MessageView{Message: replies[0], AuthorKind: identity.KindAssistant}, nil
 }
@@ -247,6 +274,7 @@ func (s Asker) directAssistant(ctx context.Context, a chat.Access, author identi
 func (asked Asked) only(id uuid.UUID) Asked {
 	asked.Ask = slices.DeleteFunc(asked.Ask, func(x uuid.UUID) bool { return x != id })
 	asked.NotAsked = slices.DeleteFunc(asked.NotAsked, func(n chat.NotAsked) bool { return n.AssistantID != id })
+	asked.External = nil
 	return asked
 }
 
@@ -258,39 +286,6 @@ func (s Asker) withDirect(ctx context.Context, a chat.Access, author identity.Ki
 		return ids, direct, err
 	}
 	return append([]uuid.UUID{direct}, ids...), direct, nil
-}
-
-// Open opens a queued reply of each assistant asked asks and
-// enqueues its job, in the transaction of m or of Asked again (Ask), at
-// the time at; it returns the replies. A mention is answered in the thread
-// of m; a direct conversation with the assistant is answered where m is,
-// in the conversation or in m's thread, as a person answers there.
-func Open(ctx context.Context, tx chat.Store, events *chat.Events, m chat.Message, asked Asked, at time.Time) ([]chat.Message, error) {
-	root := cmp.Or(m.ThreadRootID, m.ID)
-	if asked.By == chat.AskedByDirect {
-		root = m.ThreadRootID
-	}
-	replies := make([]chat.Message, 0, len(asked.Ask))
-	keyID := askerKey(ctx, m.AuthorID)
-	for _, id := range asked.Ask {
-		reply := chat.Message{
-			ID: uuid.NewV7(), ChannelID: m.ChannelID, AuthorID: id, CreatedAt: at,
-			ThreadRootID: root, Answer: chat.Answer{State: chat.AnswerQueued, For: m.AuthorID, To: m.ID},
-		}
-		if err := tx.InsertMessage(ctx, reply); err != nil {
-			return nil, err
-		}
-		events.Add(chat.MessageEvent(chat.MessagePosted, reply))
-		job := chat.AnswerJob{
-			ReplyID: reply.ID, MessageID: m.ID, ChannelID: m.ChannelID, ThreadRootID: reply.ThreadRootID,
-			AssistantID: id, RequestedBy: m.AuthorID, KeyID: keyID, Asked: asked.By, AgentDepth: m.AgentDepth,
-		}
-		if err := tx.EnqueueAnswer(ctx, job); err != nil {
-			return nil, fmt.Errorf("enqueue answer: %w", err)
-		}
-		replies = append(replies, reply)
-	}
-	return replies, nil
 }
 
 // askerKey is the API key the caller asks with when they wrote the
@@ -359,11 +354,14 @@ func (s Asker) ObserveAnswer(ctx context.Context, messageID uuid.UUID) (chat.Mes
 	asked := Asked{Ask: []uuid.UUID{a.Caller.UserID}, By: chat.AskedByObserver}
 	var replies []chat.Message
 	err = s.k.InTx(ctx, func(ctx context.Context, tx chat.Store, events *chat.Events) error {
-		replies, err = Open(ctx, tx, events, m, asked, s.k.Now())
+		replies, _, err = Open(ctx, s.k, tx, events, a, m, asked, s.k.Now())
 		return err
 	})
 	if err != nil {
 		return chat.MessageView{}, err
+	}
+	if len(replies) == 0 {
+		return chat.MessageView{}, chat.ErrForbidden
 	}
 	return chat.MessageView{Message: replies[0], AuthorKind: identity.KindAssistant}, nil
 }

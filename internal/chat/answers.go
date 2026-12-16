@@ -174,10 +174,10 @@ type AnswerJob struct {
 }
 
 // mayWrite checks that the caller is enabled and may still write in the
-// reply's channel: as a member, or as an assistant answering in a direct
-// conversation while its answer is open (Access.Answering).
+// reply's channel: as a member, or as an agent that is no member into its
+// open invocation's reply alone (Access.Writes, ADR 0040).
 func (s *Service) mayWrite(ctx context.Context, replyID uuid.UUID) error {
-	_, a, err := s.message(ctx, replyID)
+	_, a, err := s.readMessage(ctx, replyID)
 	if err != nil {
 		return err
 	}
@@ -185,7 +185,7 @@ func (s *Service) mayWrite(ctx context.Context, replyID uuid.UUID) error {
 	if err != nil {
 		return fmt.Errorf("look up the author: %w", err)
 	}
-	if !a.Joined() && !a.Answering || len(active) == 0 {
+	if !a.Writes(replyID) || len(active) == 0 {
 		return ErrForbidden
 	}
 	if err := Writable(a.Channel); err != nil {

@@ -5,11 +5,11 @@ SELECT pg_advisory_xact_lock_shared(hashtextextended('chat.holds', 0));
 
 -- name: OpenInvocation :exec
 INSERT INTO invocations.invocations (id, agent_id, asker_id, channel_id, message_id, reply_id, trigger, hops,
-    grant_reach, grant_documents, runtime, host, outcome, cost_usd, created_at, closed_at)
+    grant_reach, grant_documents, runtime, host, outcome, cost_usd, created_at, closed_at, member, thread_root_id)
 VALUES (sqlc.arg(id), sqlc.arg(agent_id), sqlc.arg(asker_id), sqlc.arg(channel_id), sqlc.narg(message_id),
     sqlc.narg(reply_id), sqlc.arg(trigger), sqlc.arg(hops), sqlc.arg(grant_reach), sqlc.arg(grant_documents),
     sqlc.arg(runtime), sqlc.arg(host), sqlc.narg(outcome), sqlc.narg(cost_usd)::float8, sqlc.arg(created_at),
-    sqlc.narg(closed_at));
+    sqlc.narg(closed_at), sqlc.arg(member), sqlc.narg(thread_root_id));
 
 -- name: AskedBy :many
 SELECT * FROM invocations.invocations WHERE asker_id = sqlc.arg(person) ORDER BY created_at, id;
@@ -126,3 +126,26 @@ WHERE h.invocation_id = i.id AND h.ended_at IS NULL
         AND (sqlc.narg(agent)::uuid IS NULL OR i.agent_id = sqlc.narg(agent)::uuid)
         AND (sqlc.narg(channel)::uuid IS NULL OR i.channel_id = sqlc.narg(channel)::uuid)
         AND (sqlc.narg(asker)::uuid IS NULL OR i.asker_id = sqlc.narg(asker)::uuid)));
+
+-- name: OpenWithoutMembership :many
+-- The agent's open invocations in the channel where it is no member,
+-- which chat reads its grants by.
+SELECT * FROM invocations.invocations
+WHERE agent_id = sqlc.arg(agent) AND channel_id = sqlc.arg(channel) AND closed_at IS NULL AND NOT member
+ORDER BY created_at, id;
+
+-- name: CloseInvocationOfReply :one
+UPDATE invocations.invocations SET outcome = sqlc.arg(outcome), closed_at = sqlc.arg(at)::timestamptz
+WHERE reply_id = sqlc.arg(reply) AND closed_at IS NULL
+RETURNING id;
+
+-- name: MentionWithoutMembership :one
+-- The workspace's switch; off without its row.
+SELECT COALESCE((SELECT mention_without_membership FROM invocations.settings), false)::boolean;
+
+-- name: SwitchedOff :one
+SELECT EXISTS (SELECT 1 FROM invocations.switches WHERE channel_id = sqlc.arg(channel));
+
+-- name: PolicyOf :many
+SELECT grant_reach, grant_documents FROM invocations.policies
+WHERE channel_id = sqlc.arg(channel) AND agent_id = sqlc.arg(agent);

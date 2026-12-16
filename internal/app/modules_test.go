@@ -61,6 +61,7 @@ var fakePorts = map[string]func(*module.Ports){
 	"AccountMail":      func(p *module.Ports) { p.AccountMail = noMail{} },
 	"AuditRuns":        func(p *module.Ports) { p.AuditRuns = noRuns{} },
 	"Scanner":          func(p *module.Ports) { p.Scanner = noScanner{} },
+	"Invocations":      func(p *module.Ports) { p.Invocations = chat.NoInvocations{} },
 }
 
 // noRuns knows no run.

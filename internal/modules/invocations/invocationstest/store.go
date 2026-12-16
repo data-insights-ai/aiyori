@@ -25,13 +25,15 @@ type data struct {
 	notices     []invocations.Notice
 	envelopes   []invocations.Envelope
 	handles     []invocations.Handle
+	// workspace is the workspace's switch for mention without membership.
+	workspace bool
 }
 
 func (d data) clone() data {
 	return data{
 		invocations: slices.Clone(d.invocations), policies: slices.Clone(d.policies), consents: slices.Clone(d.consents),
 		switches: slices.Clone(d.switches), notices: slices.Clone(d.notices), envelopes: slices.Clone(d.envelopes),
-		handles: slices.Clone(d.handles),
+		handles: slices.Clone(d.handles), workspace: d.workspace,
 	}
 }
 

@@ -25,11 +25,11 @@ import (
 //go:embed migrations/*.sql
 var migrationFiles embed.FS
 
-//go:embed rights.txt
+//go:embed rights.txt rights-work.txt
 var rightsFiles embed.FS
 
-// Rights holds what the api's login may do in the schema
-// (module.Schema.Rights).
+// Rights holds what the api's login (rights.txt) and the work role's
+// (rights-work.txt) may do in the schema (module.Schema.Rights).
 func Rights() fs.FS { return rightsFiles }
 
 // Migrations returns the module's migrations for the migrate role.
@@ -70,6 +70,7 @@ func (s *Store) OpenInvocation(ctx context.Context, i invocations.Invocation) er
 		MessageID: nullID(i.MessageID), ReplyID: nullID(i.ReplyID), Trigger: string(i.Trigger), Hops: safecast.IntToInt32(i.Hops),
 		GrantReach: string(i.Grant.Reach), GrantDocuments: i.Grant.Documents, Runtime: string(i.Runtime), Host: i.Host,
 		Outcome: nullText(string(i.Outcome)), CreatedAt: i.CreatedAt, ClosedAt: nullTime(i.ClosedAt),
+		Member: i.Member, ThreadRootID: nullID(i.ThreadRootID),
 	}
 	if i.Cost != nil {
 		p.CostUsd = pgtype.Float8{Float64: *i.Cost, Valid: true}
@@ -95,6 +96,7 @@ func invocation(r gen.InvocationsInvocation) invocations.Invocation {
 		MessageID: idOf(r.MessageID), ReplyID: idOf(r.ReplyID), Trigger: invocations.Trigger(r.Trigger), Hops: int(r.Hops),
 		Grant:   invocations.Grant{Reach: invocations.Reach(r.GrantReach), Documents: r.GrantDocuments},
 		Runtime: invocations.Runtime(r.Runtime), Host: r.Host, CreatedAt: r.CreatedAt, ClosedAt: timeOf(r.ClosedAt),
+		Member: r.Member, ThreadRootID: idOf(r.ThreadRootID),
 	}
 	if r.Outcome != nil {
 		i.Outcome = invocations.Outcome(*r.Outcome)
@@ -315,4 +317,37 @@ func (s *Store) EndHandles(ctx context.Context, scope invocations.HandleScope, r
 		Channel: nullID(scope.Channel), Asker: nullID(scope.Asker),
 	})
 	return int(n), err
+}
+
+// OpenWithoutMembership implements invocations.Store.
+func (s *Store) OpenWithoutMembership(ctx context.Context, agent, channel uuid.UUID) ([]invocations.Invocation, error) {
+	rows, err := s.q(ctx).OpenWithoutMembership(ctx, gen.OpenWithoutMembershipParams{Agent: agent, Channel: channel})
+	return all(rows, invocation), err
+}
+
+// CloseInvocationOfReply implements invocations.Store.
+func (s *Store) CloseInvocationOfReply(ctx context.Context, reply uuid.UUID, outcome invocations.Outcome, at time.Time) (uuid.UUID, bool, error) {
+	id, err := s.q(ctx).CloseInvocationOfReply(ctx, gen.CloseInvocationOfReplyParams{Reply: &reply, Outcome: nullText(string(outcome)), At: at})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return uuid.UUID{}, false, nil
+	}
+	return id, err == nil, err
+}
+
+// Rules implements invocations.Store.
+func (s *Store) Rules(ctx context.Context, channel, agent uuid.UUID) (invocations.Rules, error) {
+	q := s.q(ctx)
+	var r invocations.Rules
+	var err error
+	if r.Workspace, err = q.MentionWithoutMembership(ctx); err != nil {
+		return r, err
+	}
+	if r.SwitchedOff, err = q.SwitchedOff(ctx, channel); err != nil {
+		return r, err
+	}
+	rows, err := q.PolicyOf(ctx, gen.PolicyOfParams{Channel: channel, Agent: agent})
+	if len(rows) > 0 {
+		r.Policy = &invocations.Grant{Reach: invocations.Reach(rows[0].GrantReach), Documents: rows[0].GrantDocuments}
+	}
+	return r, err
 }

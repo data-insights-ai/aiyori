@@ -53,6 +53,14 @@ func On(store Store) module.Module {
 			limits.Declared(env)
 			return func(core module.Core) (module.Provides, error) { return build(core, store, retention) }
 		},
+		// The work role opens and closes answers too (wakes, observers, a
+		// run's close), and reads as the agent: chat asks the port there.
+		Work: func(*module.Env) module.WorkBuild {
+			return func(core module.Core) (module.Work, error) {
+				svc := invocations.NewService(invocations.Ports{Store: store(core)})
+				return module.Work{Ports: module.Ports{Invocations: invocations.NewChat(svc, core.On)}}, nil
+			}
+		},
 	}
 }
 
@@ -80,7 +88,11 @@ func build(core module.Core, store Store, retention time.Duration) (module.Provi
 	if core.ChatParts.Records != nil {
 		ports.Holds = core.ChatParts.Records.HeldScope
 	}
-	return module.Provides{Personal: personal.Part(invocations.NewService(ports), retention)}, nil
+	svc := invocations.NewService(ports)
+	return module.Provides{
+		Personal: personal.Part(svc, retention),
+		Ports:    module.Ports{Invocations: invocations.NewChat(svc, core.On)},
+	}, nil
 }
 
 // owners is identity as the module asks it: a person's own service

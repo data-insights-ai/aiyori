@@ -240,15 +240,31 @@ func (s *Service) withFileLimit(ctx context.Context, a Access) (Access, error) {
 	return a, err
 }
 
-// message loads a message and the caller's access to its channel.
+// message loads a message and the caller's access to its channel, which
+// must read every message there or this one by a conversation grant
+// (accessTo, Access.Reads).
 func (s *Service) message(ctx context.Context, id uuid.UUID) (Message, Access, error) {
+	return s.messageBy(ctx, id, s.accessTo)
+}
+
+// readMessage is message for a caller that reads it by any grant of its
+// invocations (access): only the reads of a message and of a thread, and
+// the writing of a reply, take it.
+func (s *Service) readMessage(ctx context.Context, id uuid.UUID) (Message, Access, error) {
+	return s.messageBy(ctx, id, s.access)
+}
+
+func (s *Service) messageBy(ctx context.Context, id uuid.UUID, access func(context.Context, uuid.UUID) (Access, error)) (Message, Access, error) {
 	m, err := s.store.MessageByID(ctx, id)
 	if err != nil {
 		return Message{}, Access{}, err
 	}
-	a, err := s.accessTo(ctx, m.ChannelID)
+	a, err := access(ctx, m.ChannelID)
 	if err != nil {
 		return Message{}, Access{}, err
+	}
+	if !a.Reads(m) {
+		return Message{}, Access{}, ErrNotFound
 	}
 	return m, a, nil
 }

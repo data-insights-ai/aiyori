@@ -24,6 +24,15 @@ type Store interface {
 	CloseInvocation(ctx context.Context, id uuid.UUID, outcome Outcome, at time.Time) (bool, error)
 	// OpenHops are the hops of the agent's open invocations in channel.
 	OpenHops(ctx context.Context, agent, channel uuid.UUID) ([]int, error)
+	// OpenWithoutMembership are the agent's open invocations in channel
+	// that are not a member's, oldest first.
+	OpenWithoutMembership(ctx context.Context, agent, channel uuid.UUID) ([]Invocation, error)
+	// CloseInvocationOfReply closes the open invocation whose reply is
+	// reply with outcome at at and returns its id; false when there is none.
+	CloseInvocationOfReply(ctx context.Context, reply uuid.UUID, outcome Outcome, at time.Time) (uuid.UUID, bool, error)
+	// Rules are the workspace's switch, the channel's and its policy for
+	// the agent.
+	Rules(ctx context.Context, channel, agent uuid.UUID) (Rules, error)
 	IssueHandle(ctx context.Context, h Handle) error
 	// HandleByHash is the handle of the token hash and its invocation;
 	// ErrNotFound for none.
@@ -96,4 +105,13 @@ type Ports struct {
 	Random io.Reader
 	// Now is the clock; nil reads time.Now.
 	Now func() time.Time
+}
+
+// Rules are what a conversation allows an agent that is no member:
+// whether the workspace's switch for mention without membership is on
+// (off by default), whether the conversation turned it off, and the
+// channel owners' grant for the agent (nil for none).
+type Rules struct {
+	Workspace, SwitchedOff bool
+	Policy                 *Grant
 }

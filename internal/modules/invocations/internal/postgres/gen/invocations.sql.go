@@ -14,7 +14,7 @@ import (
 )
 
 const askedBy = `-- name: AskedBy :many
-SELECT id, agent_id, asker_id, channel_id, message_id, reply_id, trigger, hops, grant_reach, grant_documents, runtime, host, outcome, cost_usd, created_at, closed_at FROM invocations.invocations WHERE asker_id = $1 ORDER BY created_at, id
+SELECT id, agent_id, asker_id, channel_id, message_id, reply_id, trigger, hops, grant_reach, grant_documents, runtime, host, outcome, cost_usd, created_at, closed_at, member, thread_root_id FROM invocations.invocations WHERE asker_id = $1 ORDER BY created_at, id
 `
 
 func (q *Queries) AskedBy(ctx context.Context, person uuid.UUID) ([]InvocationsInvocation, error) {
@@ -43,6 +43,8 @@ func (q *Queries) AskedBy(ctx context.Context, person uuid.UUID) ([]InvocationsI
 			&i.CostUsd,
 			&i.CreatedAt,
 			&i.ClosedAt,
+			&i.Member,
+			&i.ThreadRootID,
 		); err != nil {
 			return nil, err
 		}
@@ -71,6 +73,25 @@ func (q *Queries) CloseInvocation(ctx context.Context, arg CloseInvocationParams
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const closeInvocationOfReply = `-- name: CloseInvocationOfReply :one
+UPDATE invocations.invocations SET outcome = $1, closed_at = $2::timestamptz
+WHERE reply_id = $3 AND closed_at IS NULL
+RETURNING id
+`
+
+type CloseInvocationOfReplyParams struct {
+	Outcome *string
+	At      time.Time
+	Reply   *uuid.UUID
+}
+
+func (q *Queries) CloseInvocationOfReply(ctx context.Context, arg CloseInvocationOfReplyParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, closeInvocationOfReply, arg.Outcome, arg.At, arg.Reply)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
 }
 
 const consentsOf = `-- name: ConsentsOf :many
@@ -299,7 +320,7 @@ func (q *Queries) ForgetSwitcher(ctx context.Context, arg ForgetSwitcherParams) 
 }
 
 const handleByHash = `-- name: HandleByHash :one
-SELECT h.invocation_id, h.token_hash, h.expires_at, h.ended_at, h.end_reason, i.id, i.agent_id, i.asker_id, i.channel_id, i.message_id, i.reply_id, i.trigger, i.hops, i.grant_reach, i.grant_documents, i.runtime, i.host, i.outcome, i.cost_usd, i.created_at, i.closed_at FROM invocations.handles h
+SELECT h.invocation_id, h.token_hash, h.expires_at, h.ended_at, h.end_reason, i.id, i.agent_id, i.asker_id, i.channel_id, i.message_id, i.reply_id, i.trigger, i.hops, i.grant_reach, i.grant_documents, i.runtime, i.host, i.outcome, i.cost_usd, i.created_at, i.closed_at, i.member, i.thread_root_id FROM invocations.handles h
 JOIN invocations.invocations i ON i.id = h.invocation_id
 WHERE h.token_hash = $1
 `
@@ -334,12 +355,14 @@ func (q *Queries) HandleByHash(ctx context.Context, hash []byte) (HandleByHashRo
 		&i.InvocationsInvocation.CostUsd,
 		&i.InvocationsInvocation.CreatedAt,
 		&i.InvocationsInvocation.ClosedAt,
+		&i.InvocationsInvocation.Member,
+		&i.InvocationsInvocation.ThreadRootID,
 	)
 	return i, err
 }
 
 const invocationsOf = `-- name: InvocationsOf :many
-SELECT id, agent_id, asker_id, channel_id, message_id, reply_id, trigger, hops, grant_reach, grant_documents, runtime, host, outcome, cost_usd, created_at, closed_at FROM invocations.invocations WHERE agent_id = ANY($1::uuid[]) ORDER BY created_at, id
+SELECT id, agent_id, asker_id, channel_id, message_id, reply_id, trigger, hops, grant_reach, grant_documents, runtime, host, outcome, cost_usd, created_at, closed_at, member, thread_root_id FROM invocations.invocations WHERE agent_id = ANY($1::uuid[]) ORDER BY created_at, id
 `
 
 func (q *Queries) InvocationsOf(ctx context.Context, agents []uuid.UUID) ([]InvocationsInvocation, error) {
@@ -368,6 +391,8 @@ func (q *Queries) InvocationsOf(ctx context.Context, agents []uuid.UUID) ([]Invo
 			&i.CostUsd,
 			&i.CreatedAt,
 			&i.ClosedAt,
+			&i.Member,
+			&i.ThreadRootID,
 		); err != nil {
 			return nil, err
 		}
@@ -428,6 +453,18 @@ SELECT pg_advisory_xact_lock_shared(hashtextextended('chat.holds', 0))
 func (q *Queries) LockHolds(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, lockHolds)
 	return err
+}
+
+const mentionWithoutMembership = `-- name: MentionWithoutMembership :one
+SELECT COALESCE((SELECT mention_without_membership FROM invocations.settings), false)::boolean
+`
+
+// The workspace's switch; off without its row.
+func (q *Queries) MentionWithoutMembership(ctx context.Context) (bool, error) {
+	row := q.db.QueryRow(ctx, mentionWithoutMembership)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const noticesOf = `-- name: NoticesOf :many
@@ -491,11 +528,11 @@ func (q *Queries) OpenHops(ctx context.Context, arg OpenHopsParams) ([]int32, er
 
 const openInvocation = `-- name: OpenInvocation :exec
 INSERT INTO invocations.invocations (id, agent_id, asker_id, channel_id, message_id, reply_id, trigger, hops,
-    grant_reach, grant_documents, runtime, host, outcome, cost_usd, created_at, closed_at)
+    grant_reach, grant_documents, runtime, host, outcome, cost_usd, created_at, closed_at, member, thread_root_id)
 VALUES ($1, $2, $3, $4, $5,
     $6, $7, $8, $9, $10,
     $11, $12, $13, $14::float8, $15,
-    $16)
+    $16, $17, $18)
 `
 
 type OpenInvocationParams struct {
@@ -515,6 +552,8 @@ type OpenInvocationParams struct {
 	CostUsd        pgtype.Float8
 	CreatedAt      time.Time
 	ClosedAt       *time.Time
+	Member         bool
+	ThreadRootID   *uuid.UUID
 }
 
 func (q *Queries) OpenInvocation(ctx context.Context, arg OpenInvocationParams) error {
@@ -535,8 +574,62 @@ func (q *Queries) OpenInvocation(ctx context.Context, arg OpenInvocationParams) 
 		arg.CostUsd,
 		arg.CreatedAt,
 		arg.ClosedAt,
+		arg.Member,
+		arg.ThreadRootID,
 	)
 	return err
+}
+
+const openWithoutMembership = `-- name: OpenWithoutMembership :many
+SELECT id, agent_id, asker_id, channel_id, message_id, reply_id, trigger, hops, grant_reach, grant_documents, runtime, host, outcome, cost_usd, created_at, closed_at, member, thread_root_id FROM invocations.invocations
+WHERE agent_id = $1 AND channel_id = $2 AND closed_at IS NULL AND NOT member
+ORDER BY created_at, id
+`
+
+type OpenWithoutMembershipParams struct {
+	Agent   uuid.UUID
+	Channel uuid.UUID
+}
+
+// The agent's open invocations in the channel where it is no member,
+// which chat reads its grants by.
+func (q *Queries) OpenWithoutMembership(ctx context.Context, arg OpenWithoutMembershipParams) ([]InvocationsInvocation, error) {
+	rows, err := q.db.Query(ctx, openWithoutMembership, arg.Agent, arg.Channel)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []InvocationsInvocation{}
+	for rows.Next() {
+		var i InvocationsInvocation
+		if err := rows.Scan(
+			&i.ID,
+			&i.AgentID,
+			&i.AskerID,
+			&i.ChannelID,
+			&i.MessageID,
+			&i.ReplyID,
+			&i.Trigger,
+			&i.Hops,
+			&i.GrantReach,
+			&i.GrantDocuments,
+			&i.Runtime,
+			&i.Host,
+			&i.Outcome,
+			&i.CostUsd,
+			&i.CreatedAt,
+			&i.ClosedAt,
+			&i.Member,
+			&i.ThreadRootID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const optIn = `-- name: OptIn :exec
@@ -581,6 +674,41 @@ func (q *Queries) PoliciesSetBy(ctx context.Context, person uuid.UUID) ([]Invoca
 			&i.SetBy,
 			&i.SetAt,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const policyOf = `-- name: PolicyOf :many
+SELECT grant_reach, grant_documents FROM invocations.policies
+WHERE channel_id = $1 AND agent_id = $2
+`
+
+type PolicyOfParams struct {
+	Channel uuid.UUID
+	Agent   uuid.UUID
+}
+
+type PolicyOfRow struct {
+	GrantReach     string
+	GrantDocuments bool
+}
+
+func (q *Queries) PolicyOf(ctx context.Context, arg PolicyOfParams) ([]PolicyOfRow, error) {
+	rows, err := q.db.Query(ctx, policyOf, arg.Channel, arg.Agent)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PolicyOfRow{}
+	for rows.Next() {
+		var i PolicyOfRow
+		if err := rows.Scan(&i.GrantReach, &i.GrantDocuments); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -672,6 +800,17 @@ type SwitchOffParams struct {
 func (q *Queries) SwitchOff(ctx context.Context, arg SwitchOffParams) error {
 	_, err := q.db.Exec(ctx, switchOff, arg.ChannelID, arg.OffBy, arg.OffAt)
 	return err
+}
+
+const switchedOff = `-- name: SwitchedOff :one
+SELECT EXISTS (SELECT 1 FROM invocations.switches WHERE channel_id = $1)
+`
+
+func (q *Queries) SwitchedOff(ctx context.Context, channel uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, switchedOff, channel)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const switchesOffBy = `-- name: SwitchesOffBy :many

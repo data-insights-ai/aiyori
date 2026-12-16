@@ -59,9 +59,6 @@ type Store interface {
 	ChannelPosters(ctx context.Context, channelID uuid.UUID) ([]Poster, error)
 
 	Member(ctx context.Context, channelID, userID uuid.UUID) (Member, error)
-	// AnswersIn reports whether authorID has an open answer in the
-	// channel for someone who is still its member (Access.Answering).
-	AnswersIn(ctx context.Context, channelID, authorID uuid.UUID) (bool, error)
 	// HideConversation closes the conversation in the member's sidebar
 	// at at; ShowConversation shows it again, false when it was shown.
 	HideConversation(ctx context.Context, channelID, userID uuid.UUID, at time.Time) error

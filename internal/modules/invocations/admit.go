@@ -13,6 +13,9 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/limits"
 )
 
+// Kind is a conversation's kind as Admit tells them apart.
+type Kind = grants.Kind
+
 // Conversation kinds as Admit tells them apart.
 const (
 	KindChannel = grants.Channel
@@ -91,9 +94,10 @@ func (a Admission) Admitted() bool { return a.Refused == "" }
 
 // Admit decides one invocation (ADR 0040): past chat.MaxAgentDepth it is
 // refused for every runtime; without membership grants.Admit decides it
-// and its grant; an admitted one counts against the caps unless its
-// trigger is a delivery to a member or an integration's firing. It writes
-// nothing; a limiter that fails is an error.
+// and its grant; an admitted one counts against the caps unless the agent
+// is a member, which is reached as today (its hosted runs keep their own
+// limits), or its trigger is a delivery to a member or an integration's
+// firing. It writes nothing; a limiter that fails is an error.
 func (s *Service) Admit(ctx context.Context, a Ask) (Admission, error) {
 	hops, err := depth.Next(a.Depth)
 	if err != nil {
@@ -102,6 +106,9 @@ func (s *Service) Admit(ctx context.Context, a Ask) (Admission, error) {
 	d := grants.Admit(a.Request)
 	if !d.Admitted() {
 		return Admission{Refused: Refusal(d.Refused)}, nil
+	}
+	if d.Member {
+		return Admission{Member: true, Hops: hops}, nil
 	}
 	retry, err := s.p.Caps.Allow(ctx, string(a.Trigger), a.AskerID, a.ChannelID)
 	switch {

@@ -89,18 +89,21 @@ const (
 var Nobody = uuid.UUID{}
 
 // Invocation is one call of an agent. MessageID and ReplyID are zero when
-// it has none; Cost is nil where Aiyori cannot know it.
+// it has none, ThreadRootID when the message is in no thread; Cost is nil
+// where Aiyori cannot know it. Member: the agent was a member there and
+// reads as one, not by the Grant.
 type Invocation struct {
-	ID, AgentID, AskerID, ChannelID uuid.UUID
-	MessageID, ReplyID              uuid.UUID
-	Trigger                         Trigger
-	Hops                            int
-	Grant                           Grant
-	Runtime                         Runtime
-	Host                            string
-	Outcome                         Outcome
-	Cost                            *float64
-	CreatedAt, ClosedAt             time.Time
+	ID, AgentID, AskerID, ChannelID  uuid.UUID
+	MessageID, ReplyID, ThreadRootID uuid.UUID
+	Member                           bool
+	Trigger                          Trigger
+	Hops                             int
+	Grant                            Grant
+	Runtime                          Runtime
+	Host                             string
+	Outcome                          Outcome
+	Cost                             *float64
+	CreatedAt, ClosedAt              time.Time
 }
 
 // Handle is the read handle of an external invocation, by its token's

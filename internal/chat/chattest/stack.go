@@ -51,7 +51,10 @@ type Stack struct {
 	Audit    *audittest.Recorder
 	// Holds are the legal holds in force, which the core reads (SetHolds).
 	Holds *HeldNow
-	Now   time.Time
+	// Invocations are the invocations module's fake, which the core asks
+	// (SetInvocations).
+	Invocations *Invocations
+	Now         time.Time
 }
 
 // HeldNow is a chat.Holds whose holds a test sets.
@@ -71,6 +74,8 @@ func NewStack(t *testing.T, opts ...chat.Option) *Stack {
 		append([]chat.Option{chat.WithClock(clock), chat.WithAudit(s.Audit)}, opts...)...)
 	s.Holds = &HeldNow{}
 	s.Service.SetHolds(s.Holds)
+	s.Invocations = &Invocations{}
+	s.Service.SetInvocations(s.Invocations)
 	s.Files = files.New(s.Service, s.Store)
 	s.Channels = channels.New(s.Service, s.Store)
 	s.History = history.New(s.Service, s.Store)

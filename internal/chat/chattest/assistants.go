@@ -18,6 +18,8 @@ type AssistantAccounts struct {
 	Accounts
 	Assistants map[uuid.UUID]bool
 	Owners     map[uuid.UUID]uuid.UUID
+	// Services are service accounts: agents that are external or none.
+	Services map[uuid.UUID]bool
 }
 
 // manages: the caller owns the assistant, or is an admin.
@@ -48,6 +50,9 @@ func (a AssistantAccounts) Kinds(ctx context.Context, ids []uuid.UUID) (map[uuid
 	for id := range kinds {
 		if a.Assistants[id] {
 			kinds[id] = identity.KindAssistant
+		}
+		if a.Services[id] {
+			kinds[id] = identity.KindService
 		}
 	}
 	return kinds, err

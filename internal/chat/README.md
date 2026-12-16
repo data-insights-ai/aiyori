@@ -47,8 +47,10 @@ Each part is a package on the kernel; a part with tables has its own `Store`.
 - Out: `Store`, `Accounts` (the identity service; chat never reads the
   `identity` schema), `BlobStore`, `Workspace`, `Audit`.
 - Core ports that modules fill: `Groups`, `Previews`, `EmojiNames`,
-  `Holds`, `EncryptionPolicy`, `Epochs`, `AnswerQueue` (assistant).
-  Without the module the port knows nothing, and an answer is refused.
+  `Holds`, `EncryptionPolicy`, `Epochs`, `AnswerQueue` (assistant),
+  `Invocations` (invocations, `invocations.go`). Without the module the
+  port knows nothing, and an answer is refused; without `Invocations`
+  (`NoInvocations`) no agent that is no member is asked or reads.
 - In: the modules call `Parts`; they read message text only through
   `Service.Bodies`.
 
@@ -76,7 +78,19 @@ Each part is a package on the kernel; a part with tables has its own `Store`.
 - **Mentions** are tokens in the Markdown, counted only where CommonMark
   reads them as text; `mentions/testdata/mention-tokens.json` holds the
   cases the web app runs too.
-- **Assistants.** A message that names an assistant member opens its
-  answer and enqueues an `AnswerJob` in the message's transaction. The
-  assistant alone writes its open answer.
+- **Assistants and other agents.** A message that names an agent asks
+  `Invocations.Invoke` in its transaction for each (ADR 0040): a member
+  answers as before, one that is no member only where the module admits
+  it. An admitted assistant gets its answer and `AnswerJob`; a refused
+  agent a reply closed at once with the problem, the message posting all
+  the same; an admitted external agent no reply chat opens. Closing an
+  answer closes its invocation. The assistant alone writes its open
+  answer.
+- **Agents that are no member** read and write only by their open
+  invocations (`Access.Invocations`), never by an open answer: a
+  conversation grant reads as a member (`CanRead`), a narrower one only
+  single messages and the lists of `history` (`Access.Reads`,
+  `Kernel.ReadMessage`, `Kernel.ReadAccess`), each up to the message
+  that asked, and writes only its reply (`Access.Writes`). A message an
+  agent posts is at least one deep (`Kernel.AgentDepth`).
 - What notify is asked to tell: `notices/` and `internal/notify/README.md`.

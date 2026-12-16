@@ -68,4 +68,9 @@ type Ports struct {
 	// Scanner checks uploads for malware (scanning module); without it
 	// every upload is ready once stored.
 	Scanner files.Scanner
+	// Invocations admits and logs every agent a message asks, and what an
+	// agent that is no member reads and writes (invocations module, in the
+	// api and the work role, ADR 0040); without it no agent that is no
+	// member answers.
+	Invocations chat.Invocations
 }
