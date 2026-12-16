@@ -6,10 +6,11 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ActivityList, MarkAllDone, useActivityItems } from './ActivityList';
+import { badged } from './inboxItems';
 import './inbox.css';
 
 /** The bell in the desk's bar: Activity in a panel. Its badge counts the
- * items Activity lists, its panel lists them as the page's All filter
+ * items Activity lists but reactions (badged), its panel lists them as the page's All filter
  * does, each opening its place or marked done, and "Mark all done" does
  * them all; one query feeds the three, so they never differ. */
 export function NotificationBell({ me }: { me: string }) {
@@ -26,7 +27,7 @@ export function NotificationBell({ me }: { me: string }) {
           variant="ghost"
           iconOnly
           aria-label={t('inbox.title')}
-          badge={activity.items.length}
+          badge={activity.items.filter(badged).length}
           badgeUnit={t('notify.bell.toDo')}
           aria-expanded={open}
           aria-controls="activity"

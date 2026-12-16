@@ -57,6 +57,12 @@ func (s *Service) UpdateSettings(ctx context.Context, change SettingsChange) (Pr
 	return s.change(ctx, func(st *notify.Settings) {
 		st.Level, st.PushLevel, st.Sound = change.Level, change.PushLevel, change.Sound
 		st.Keywords, st.TimeZone, st.Schedule = change.Keywords, change.TimeZone, change.Schedule
+		if change.Reactions != nil {
+			st.Reactions = *change.Reactions
+		}
+		if change.AssistantReactions != nil {
+			st.AssistantReactions = *change.AssistantReactions
+		}
 	})
 }
 

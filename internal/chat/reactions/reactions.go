@@ -9,6 +9,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/notices"
 )
 
 // React adds the caller's emoji to a message or reply, where they may post;
@@ -53,7 +54,7 @@ func (s *Service) React(ctx context.Context, messageID uuid.UUID, emoji string) 
 			return err
 		}
 		events.Add(reactionEvent(chat.ReactionAdded, m, a.Caller.UserID))
-		return nil
+		return notices.ReactionsChanged(ctx, tx, m, a.Caller.UserID)
 	})
 }
 
@@ -91,7 +92,7 @@ func (s *Service) Unreact(ctx context.Context, messageID uuid.UUID, emoji string
 			return err
 		}
 		events.Add(reactionEvent(chat.ReactionRemoved, m, a.Caller.UserID))
-		return nil
+		return notices.ReactionsChanged(ctx, tx, m, a.Caller.UserID)
 	})
 }
 

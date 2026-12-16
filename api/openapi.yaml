@@ -12023,7 +12023,7 @@ components:
       type: string
       pattern: "^[a-z][A-Za-z]{0,39}$"
       maxLength: 40
-      description: "What a notification is about: mention and keyword of a message; any other is named by the part of Aiyori that asks for it, so the list grows with them. A direct message or a thread reply is no notification: the inbox lists its conversation or thread (directMessages, threads). Today: reminder, a reminder that is due (subject reminder); assistant, an assistant's answer that waits for the person or failed (answer); observerPaused tells the workspace's admins that billing refused the calls of a channel's observer, which pauses observing there (ADR 0005); actionItem tells a person that a confirmed action item of a channel is theirs, and is read once it is done, handed over or removed (subject actionItem); groupJoined and groupLeft tell a person that a group linked to the channel added them or took them out, and groupUnlinked tells a channel's owner that the link they made as the group's manager went with that right (ADR 0014; subject group); skillProposal tells whoever may write a skill (its person, a channel's owners, an assistant's owner, else the admins) that an assistant (actorId) proposed a change to it or a new skill, which they accept or reject (listSkillProposals), of no conversation; it is read once the proposal is decided or its skill deleted (subject skillProposal); attachmentBlocked tells an uploader that the malware scanner blocked their file (subject attachment); storedFilesBlocked tells the admins how many files stored before they were scanned the malware scanner blocked (link /admin/scanning); webhookPaused tells the other owners of a channel that a webhook paused because its creator's account was disabled or left the channel, until one of them resumes it (resumeWebhook), which reads it for everyone it told, owner still or not (subject webhook); workflowPaused tells a workflow's owner that the engine paused it (its runs failed 5 times in a row, or its owner lost access, a place or its account), and workflowRunFailed that a run of it failed, each once per cause and day (subject workflow); when the cause is that the owner can no longer reach the workflow's channel (ownerLost), it is of no conversation and names neither the channel nor the workflow."
+      description: "What a notification is about: mention and keyword of a message; reaction, the one entry about the reactions to the caller's own message (reactions), which a newer reaction makes unread again (createdAt, actorId: the latest reactor), which reading the conversation does not read, and which goes once no reaction is left; any other is named by the part of Aiyori that asks for it, so the list grows with them. A direct message or a thread reply is no notification: the inbox lists its conversation or thread (directMessages, threads). Today: reminder, a reminder that is due (subject reminder); assistant, an assistant's answer that waits for the person or failed (answer); observerPaused tells the workspace's admins that billing refused the calls of a channel's observer, which pauses observing there (ADR 0005); actionItem tells a person that a confirmed action item of a channel is theirs, and is read once it is done, handed over or removed (subject actionItem); groupJoined and groupLeft tell a person that a group linked to the channel added them or took them out, and groupUnlinked tells a channel's owner that the link they made as the group's manager went with that right (ADR 0014; subject group); skillProposal tells whoever may write a skill (its person, a channel's owners, an assistant's owner, else the admins) that an assistant (actorId) proposed a change to it or a new skill, which they accept or reject (listSkillProposals), of no conversation; it is read once the proposal is decided or its skill deleted (subject skillProposal); attachmentBlocked tells an uploader that the malware scanner blocked their file (subject attachment); storedFilesBlocked tells the admins how many files stored before they were scanned the malware scanner blocked (link /admin/scanning); webhookPaused tells the other owners of a channel that a webhook paused because its creator's account was disabled or left the channel, until one of them resumes it (resumeWebhook), which reads it for everyone it told, owner still or not (subject webhook); workflowPaused tells a workflow's owner that the engine paused it (its runs failed 5 times in a row, or its owner lost access, a place or its account), and workflowRunFailed that a run of it failed, each once per cause and day (subject workflow); when the cause is that the owner can no longer reach the workflow's channel (ownerLost), it is of no conversation and names neither the channel nor the workflow."
     NotificationSubject:
       type: object
       additionalProperties: false
@@ -12082,6 +12082,33 @@ components:
           type: string
           enum: [important, urgent]
           description: The priority of the message it is about (MessagePriority), as it was posted; absent for a standard one.
+        reactions:
+          $ref: "#/components/schemas/NotificationReactions"
+    NotificationReactions:
+      type: object
+      additionalProperties: false
+      required: [emoji, userIds, people]
+      description: >-
+        For source reaction: the reactions to the caller's message as they count now: never the caller's own, an assistant's only with assistantReactions, and for a guest only those of people it may see. No message text, so it works in an end-to-end encrypted conversation too.
+      properties:
+        emoji:
+          type: array
+          maxItems: 50
+          description: Each emoji once, in the order first given; a custom emoji as its :name:.
+          items:
+            type: string
+            maxLength: 64
+        userIds:
+          type: array
+          maxItems: 10
+          description: Who reacted, each once, the latest first, at most 10.
+          items:
+            type: string
+            format: uuid
+        people:
+          type: integer
+          minimum: 1
+          description: How many people reacted, those beyond userIds included.
     NotificationList:
       type: object
       additionalProperties: false
@@ -12098,7 +12125,7 @@ components:
           type: integer
           minimum: 0
           maximum: 100
-          description: The caller's unread notifications, counted up to 100.
+          description: The caller's unread notifications, counted up to 100; reactions (source reaction) are left out, as they count toward no badge.
     NotificationsReadRequest:
       type: object
       additionalProperties: false
@@ -12113,7 +12140,7 @@ components:
     Inbox:
       type: object
       additionalProperties: false
-      required: [channels, directMessages, mentions, threads, notifications]
+      required: [channels, directMessages, mentions, threads, notifications, reactions]
       properties:
         channels:
           type: array
@@ -12138,6 +12165,11 @@ components:
         notifications:
           type: array
           description: The other unread notifications, such as due reminders, news of assistants, action items given to the caller that are not done yet (listChannelEntries has them in full) and changes of a membership through a linked group; their source says which.
+          items:
+            $ref: "#/components/schemas/Notification"
+        reactions:
+          type: array
+          description: Unread entries about reactions to the caller's own messages (source reaction), one per message; Activity shows them, and no badge counts them.
           items:
             $ref: "#/components/schemas/Notification"
     InboxConversation:
@@ -12229,7 +12261,7 @@ components:
     NotificationSettings:
       type: object
       additionalProperties: false
-      required: [level, sound, keywords, timeZone, schedule, doNotDisturb, appearOffline, push, pushDelay, digest, channels]
+      required: [level, sound, keywords, timeZone, schedule, doNotDisturb, appearOffline, push, pushDelay, digest, channels, reactions, assistantReactions]
       properties:
         level:
           $ref: "#/components/schemas/NotificationLevel"
@@ -12260,11 +12292,21 @@ components:
           $ref: "#/components/schemas/PushDelay"
         digest:
           $ref: "#/components/schemas/DigestStatus"
+        reactions:
+          $ref: "#/components/schemas/ReactionNotices"
+        assistantReactions:
+          type: boolean
+          description: An assistant's reaction, as from observe mode, counts like a person's; off until the person turns it on.
         channels:
           type: array
           description: The conversations whose settings differ from the person's.
           items:
             $ref: "#/components/schemas/ChannelNotificationSettings"
+    ReactionNotices:
+      type: string
+      enum: ["off", activity, push]
+      description: >-
+        How the person hears of reactions to their own messages: not at all; as one entry per message in Activity (listNotifications, getInbox), unread again with each new reaction but counted toward no badge (the default); or there and by web push, which folds the reactions of a few minutes into one push naming the latest reactor and never the message's text. A muted conversation tells nothing, and no mail lists them.
     DigestStatus:
       type: object
       additionalProperties: false
@@ -12305,6 +12347,12 @@ components:
         sound:
           type: boolean
           description: Desktop alerts play the browser's sound; on when absent.
+        reactions:
+          $ref: "#/components/schemas/ReactionNotices"
+          description: Unchanged when absent.
+        assistantReactions:
+          type: boolean
+          description: Unchanged when absent.
         keywords:
           type: array
           maxItems: 20
@@ -12781,7 +12829,7 @@ components:
     ExportedNotificationSettings:
       type: object
       additionalProperties: false
-      required: [level, sound, keywords, timeZone, scheduleEnabled]
+      required: [level, sound, keywords, timeZone, scheduleEnabled, reactions, assistantReactions]
       properties:
         level:
           $ref: "#/components/schemas/NotificationLevel"
@@ -12800,6 +12848,10 @@ components:
         doNotDisturbUntil:
           type: string
           format: date-time
+        reactions:
+          $ref: "#/components/schemas/ReactionNotices"
+        assistantReactions:
+          type: boolean
     ExportedMessage:
       type: object
       additionalProperties: false

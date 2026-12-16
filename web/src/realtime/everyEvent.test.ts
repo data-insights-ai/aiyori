@@ -256,6 +256,10 @@ const updates: Record<string, QueryKey[]> = {
     ['notify', 'notifications'],
     ['notify', 'inbox'],
   ],
+  'notification.changed': [
+    ['notify', 'notifications'],
+    ['notify', 'inbox'],
+  ],
   'notifications.read': [
     ['notify', 'notifications'],
     ['notify', 'inbox'],

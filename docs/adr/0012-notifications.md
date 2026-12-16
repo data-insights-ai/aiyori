@@ -20,6 +20,11 @@
   positions already hold what is unread, and a second record drifts.
   The inbox and the bell list them from chat; notify still decides who
   is alerted.
+- The reactions to a person's own message are one notification per
+  message that follows chat's reactions: a new reaction makes it
+  unread again, the last one taken back removes it. It shows in
+  Activity but counts toward no badge, and pushes only when the person
+  chose so, folded over a few minutes.
 - Every other notification is kept, with why it did not alert. Do not
   disturb holds back alerts, not the inbox. Push and the email digest
   carry no message text (ADR 0006).

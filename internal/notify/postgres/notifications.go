@@ -148,3 +148,31 @@ func (s *Store) MarkSeen(ctx context.Context, seen notify.Seen, at time.Time) (i
 	})
 	return int(rows), err
 }
+
+// RequestNotification implements fanout.Store.
+func (s *Store) RequestNotification(ctx context.Context, recipientID, requestID uuid.UUID) (notify.Notification, error) {
+	r, err := s.q(ctx).RequestNotification(ctx, gen.RequestNotificationParams{RecipientID: recipientID, RequestID: requestID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return notify.Notification{}, notify.ErrNotFound
+	}
+	if err != nil {
+		return notify.Notification{}, err
+	}
+	return toNotification(r)
+}
+
+// Renew implements fanout.Store.
+func (s *Store) Renew(ctx context.Context, n notify.Notification) error {
+	rows, err := s.q(ctx).RenewNotification(ctx, gen.RenewNotificationParams{
+		ID: n.ID, ActorID: nullable(n.ActorID), CreatedAt: n.CreatedAt, NewsAt: optionalTime(n.NewsAt), SilencedBy: text(n.Silenced),
+	})
+	if err == nil && rows == 0 {
+		return notify.ErrNotFound
+	}
+	return err
+}
+
+// DeleteNotification implements fanout.Store.
+func (s *Store) DeleteNotification(ctx context.Context, id uuid.UUID) error {
+	return s.q(ctx).DeleteNotification(ctx, id)
+}

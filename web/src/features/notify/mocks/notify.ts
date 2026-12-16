@@ -5,7 +5,7 @@ import { unreadFollowedThreads } from '../../chat/mocks/threads';
 import { mockStateChanged } from '../../chat/mocks/organizing';
 import { http } from '../../../mocks/http';
 import { mockRealtime } from '../../../mocks/realtime';
-import { notifyState, unreadConversations, viewSettings } from './notifyState';
+import { notifyState, reactionsShown, unreadConversations, viewSettings } from './notifyState';
 import { problem } from '../../../mocks/problem';
 import { mockAccounts } from '../../identity/mocks/identity';
 
@@ -14,7 +14,14 @@ type InboxThread = components['schemas']['InboxThread'];
 // The notify mock: notifications, the inbox, settings, do not disturb and
 // availability, answered from notifyState.ts.
 
-const newestFirst = () => [...notifyState.notifications].reverse();
+/** As the server: an entry about reactions shows them as they count now,
+ * and goes with the last. */
+const newestFirst = () =>
+  [...notifyState.notifications].reverse().flatMap((n) => {
+    if (n.source !== 'reaction') return [n];
+    const reactions = reactionsShown(n.messageId ?? '');
+    return reactions ? [{ ...n, reactions }] : [];
+  });
 const unread = () => newestFirst().filter((n) => !n.readAt);
 
 /** As the server: the followed threads with unread replies, newest first. */
@@ -44,7 +51,7 @@ const listHandlers = [
     const items = query.get('unread') === 'true' ? unread() : newestFirst();
     return response(200).json({
       items: items.slice(0, 50),
-      unreadCount: Math.min(unread().length, 100),
+      unreadCount: Math.min(unread().filter((n) => n.source !== 'reaction').length, 100),
     });
   }),
   http.post('/notifications/{notificationId}/read', ({ params, response }) => {
@@ -72,7 +79,10 @@ const listHandlers = [
       directMessages: unreadConversations(true),
       mentions: items.filter((n) => n.source === 'mention' || n.source === 'keyword'),
       threads: threadsOf(),
-      notifications: items.filter((n) => n.source !== 'mention' && n.source !== 'keyword'),
+      notifications: items.filter(
+        (n) => n.source !== 'mention' && n.source !== 'keyword' && n.source !== 'reaction',
+      ),
+      reactions: items.filter((n) => n.source === 'reaction'),
     });
   }),
 ];
@@ -84,7 +94,13 @@ const settingsHandlers = [
     const keywords = [...new Set(body.keywords.map((k) => k.trim().toLowerCase()).filter(Boolean))];
     // A replacement: an absent push level follows the level, an absent sound is on.
     delete notifyState.settings.pushLevel;
-    Object.assign(notifyState.settings, { ...body, keywords, sound: body.sound ?? true });
+    Object.assign(notifyState.settings, {
+      ...body,
+      keywords,
+      sound: body.sound ?? true,
+      reactions: body.reactions ?? notifyState.settings.reactions,
+      assistantReactions: body.assistantReactions ?? notifyState.settings.assistantReactions,
+    });
     changed();
     return response(200).json(viewSettings());
   }),

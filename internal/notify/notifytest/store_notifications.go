@@ -47,7 +47,9 @@ func (s *Store) Notifications(_ context.Context, recipientID, before uuid.UUID, 
 // UnreadCount implements notify.Store.
 func (s *Store) UnreadCount(_ context.Context, recipientID uuid.UUID) (int, error) {
 	defer s.lock()()
-	return min(100, len(s.matching(func(n notify.Notification) bool { return n.RecipientID == recipientID && n.Unread() }))), nil
+	return min(100, len(s.matching(func(n notify.Notification) bool {
+		return n.RecipientID == recipientID && n.Unread() && n.Source != notify.SourceReaction
+	}))), nil
 }
 
 // MarkRead implements notify.Store.
@@ -176,5 +178,35 @@ func (s *Store) EraseRecipient(_ context.Context, userID uuid.UUID) error {
 			delete(s.data.channels, key)
 		}
 	}
+	return nil
+}
+
+// RequestNotification implements fanout.Store.
+func (s *Store) RequestNotification(_ context.Context, recipientID, requestID uuid.UUID) (notify.Notification, error) {
+	defer s.lock()()
+	for _, n := range s.data.notifications {
+		if n.RecipientID == recipientID && n.RequestID == requestID {
+			return n, nil
+		}
+	}
+	return notify.Notification{}, notify.ErrNotFound
+}
+
+// Renew implements fanout.Store.
+func (s *Store) Renew(_ context.Context, n notify.Notification) error {
+	defer s.lock()()
+	stored, ok := s.data.notifications[n.ID]
+	if !ok {
+		return notify.ErrNotFound
+	}
+	stored.ReadAt, stored.ActorID, stored.CreatedAt, stored.NewsAt, stored.Silenced = nil, n.ActorID, n.CreatedAt, n.NewsAt, n.Silenced
+	s.data.notifications[n.ID] = stored
+	return nil
+}
+
+// DeleteNotification implements fanout.Store.
+func (s *Store) DeleteNotification(_ context.Context, id uuid.UUID) error {
+	defer s.lock()()
+	delete(s.data.notifications, id)
 	return nil
 }

@@ -11,6 +11,7 @@ import {
   ListChecks,
   MessageCircle,
   MessagesSquare,
+  SmilePlus,
   Users,
 } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
@@ -33,6 +34,7 @@ const icons: Record<Kind, ReactNode> = {
   actionItem: <ListChecks />,
   channel: <Hash />,
   membership: <Users />,
+  reaction: <SmilePlus />,
 };
 
 /** Activity as the page and the bell's panel show it: its items, newest

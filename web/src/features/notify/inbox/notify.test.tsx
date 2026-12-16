@@ -7,7 +7,8 @@ import { userEvent } from '@testing-library/user-event';
 import { mockReleaseHelper } from '../../assistant/mocks/assistants';
 import { mockMessageFromBob } from '../../chat/mocks/fromBob';
 import { mockGroups } from '../../groups/mocks/groups';
-import { state as chatState } from '../../chat/mocks/chatState';
+import { addMessage, state as chatState } from '../../chat/mocks/chatState';
+import { mockReactionFromBob } from '../../chat/mocks/reactions';
 import { mockAccounts, resetIdentityMock } from '../../identity/mocks/identity';
 import { mockAway } from '../mocks/notify';
 import { notifyMe, notifyState } from '../mocks/notifyState';
@@ -504,3 +505,32 @@ test.each([
     expect(within(row).getByText(/^Workflows\b/)).toBeInTheDocument();
   },
 );
+
+test('a reaction to my message shows in Activity once per message, and no badge counts it', async () => {
+  const ada = mockAccounts()[0]?.id ?? '';
+  const mine = addMessage(engineering, ada, 'Shipped the release.');
+  mockReactionFromBob(mine.id, '👍');
+  mockReactionFromBob(mine.id, '🎉');
+  renderAt('/');
+  await userEvent.click(await screen.findByRole('tab', { name: /^Reactions 1$/ }));
+  const list = screen.getByRole('list', { name: 'What needs you' });
+  expect(
+    await within(list).findByRole('link', { name: /Bob reacted 👍 🎉 to your message/ }),
+  ).toBeInTheDocument();
+  const all = screen.getByRole('tab', { name: /^All \d+$/ });
+  const count = Number(/\d+$/.exec(all.textContent)?.[0]);
+  expect(screen.getByText(`Activity badge: ${String(count - 1)}`)).toBeInTheDocument();
+});
+
+test('reactions are chosen under Settings → Notifications → Reactions', async () => {
+  renderAt('/settings/notifications');
+  const section = (await screen.findByRole('heading', { name: 'Reactions' })).closest('section');
+  if (!section) throw new Error('no Reactions section');
+  expect(within(section).getByText('Activity only')).toBeInTheDocument();
+  await userEvent.click(within(section).getByRole('button', { name: /Edit/ }));
+  await userEvent.click(within(section).getByRole('radio', { name: /Activity and push/ }));
+  await userEvent.click(within(section).getByRole('button', { name: /Save/ }));
+  await waitFor(() => {
+    expect(notifyState.settings.reactions).toBe('push');
+  });
+});
