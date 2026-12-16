@@ -99,6 +99,14 @@ func erasedStaysErased(t *testing.T, s Store) {
 	if got := must(s.ErasedIDs(ctx))(t); !slices.Equal(got, []uuid.UUID{bob.ID}) {
 		t.Errorf("erased ids %v", got)
 	}
+	page := must(s.ErasedIDsAfter(ctx, uuid.UUID{}, 1))(t)
+	if !slices.Equal(page, []uuid.UUID{bob.ID}) {
+		t.Errorf("the first page of erased ids %v", page)
+	}
+	page = must(s.ErasedIDsAfter(ctx, bob.ID, 1))(t)
+	if len(page) != 0 {
+		t.Errorf("erased ids after bob %v", page)
+	}
 	_, err = s.EraseUser(ctx, bob.ID, at(4))
 	notFound(t, "an account erased twice", err)
 	_, err = s.EraseUser(ctx, assistant(t, s, "Bot", ada.ID, nil, 5).ID, at(5))
