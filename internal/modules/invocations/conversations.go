@@ -57,6 +57,9 @@ func (s *Service) SetMentionWithoutMembership(ctx context.Context, on bool) (boo
 	if !p.ActsAsAdmin() {
 		return false, ErrForbidden
 	}
+	if err := s.person(ctx, p); err != nil {
+		return false, err
+	}
 	err = s.p.Store.InTx(ctx, func(ctx context.Context, tx Store) error {
 		return tx.SetWorkspace(ctx, on, s.p.Now())
 	})
@@ -103,9 +106,13 @@ func (s *Service) SwitchConversation(ctx context.Context, channel uuid.UUID, off
 	if err != nil {
 		return Conversation{}, err
 	}
-	p, _ := identity.PrincipalFrom(ctx)
-	if !mayDecide(p, v) {
-		return Conversation{}, ErrForbidden
+	decide := s.channelOwner
+	if v.Kind == chat.KindDirect {
+		decide = s.direct
+	}
+	p, err := decide(ctx, channel)
+	if err != nil {
+		return Conversation{}, err
 	}
 	if off {
 		err = s.p.Store.TurnOff(ctx, Switch{ChannelID: channel, OffBy: p.UserID, OffAt: s.p.Now()})
@@ -225,7 +232,7 @@ func (s *Service) channelOwner(ctx context.Context, channel uuid.UUID) (identity
 	case !mayDecide(p, v):
 		return identity.Principal{}, ErrForbidden
 	}
-	return p, nil
+	return p, s.person(ctx, p)
 }
 
 // direct is the caller, a person of the direct or group conversation; a
@@ -241,26 +248,30 @@ func (s *Service) direct(ctx context.Context, channel uuid.UUID) (identity.Princ
 		return identity.Principal{}, fmt.Errorf("%w: a channel decides by its owners' policy", ErrConflict)
 	case !slices.Contains(v.DirectMembers(), p.UserID):
 		return identity.Principal{}, ErrForbidden
-	case s.p.People == nil:
-		return identity.Principal{}, errors.New("invocations: built without identity's people")
 	}
-	// Only a person says yes: an agent in the conversation decides
-	// nothing for the people there.
-	people, err := s.p.People.PeopleOf(ctx, []uuid.UUID{p.UserID})
-	if err != nil {
-		return identity.Principal{}, err
-	}
-	if len(people) == 0 {
-		return identity.Principal{}, ErrForbidden
-	}
-	return p, nil
+	return p, s.person(ctx, p)
 }
 
-// mayDecide reports whether p turns a conversation's switch: a channel's
-// owner or an admin there, a person of a direct or group conversation.
-func mayDecide(p identity.Principal, v chat.ChannelView) bool {
-	if v.Kind == chat.KindDirect {
-		return slices.Contains(v.DirectMembers(), p.UserID)
+// person refuses p unless it is a person. Only people decide what agents
+// that are no member read: an agent in a conversation, one that owns a
+// channel it created, or a service account with the admin role decides
+// nothing for the people there, or it could let other agents in.
+func (s *Service) person(ctx context.Context, p identity.Principal) error {
+	if s.p.People == nil {
+		return errors.New("invocations: built without identity's people")
 	}
+	people, err := s.p.People.PeopleOf(ctx, []uuid.UUID{p.UserID})
+	if err != nil {
+		return err
+	}
+	if len(people) == 0 {
+		return ErrForbidden
+	}
+	return nil
+}
+
+// mayDecide reports whether p decides for a channel: its owner or an
+// admin there (a person, which person checks).
+func mayDecide(p identity.Principal, v chat.ChannelView) bool {
 	return v.Role == chat.RoleOwner || p.ActsAsAdminIn(v.ID)
 }

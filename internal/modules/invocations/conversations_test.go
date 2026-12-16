@@ -16,22 +16,25 @@ import (
 )
 
 // operating is a world for the operations: a channel with an owner and a
-// member, a direct conversation of two people and a service account, an
-// encrypted channel, and an admin who is in none.
+// member, a direct conversation of two people and a service account (bot),
+// a channel bot created and owns, an encrypted channel, and an admin who
+// is in none.
 type operating struct {
 	handled
 	channels                          *invocationstest.Channels
 	owner, member, admin, ada, bob    uuid.UUID
 	bot                               uuid.UUID
 	channel, direct, encrypted, agent uuid.UUID
+	botsChannel                       uuid.UUID
 }
 
 func operations(t *testing.T) operating {
 	t.Helper()
 	o := operating{handled: handling(t), channels: invocationstest.NewChannels()}
-	for _, id := range []*uuid.UUID{&o.owner, &o.member, &o.admin, &o.ada, &o.bob, &o.bot, &o.channel, &o.direct, &o.encrypted, &o.agent} {
+	for _, id := range []*uuid.UUID{&o.owner, &o.member, &o.admin, &o.ada, &o.bob, &o.bot, &o.channel, &o.direct, &o.encrypted, &o.agent, &o.botsChannel} {
 		*id = uuid.NewV7()
 	}
+	o.channels.Add(chat.Channel{ID: o.botsChannel, Kind: chat.KindPublic}, map[uuid.UUID]chat.Role{o.bot: chat.RoleOwner, o.member: chat.RoleMember})
 	// Public, so the admin who is no member reads it, as chat lets them.
 	o.channels.Add(chat.Channel{ID: o.channel, Kind: chat.KindPublic}, map[uuid.UUID]chat.Role{o.owner: chat.RoleOwner, o.member: chat.RoleMember})
 	_, key := chat.DirectKey([]uuid.UUID{o.ada, o.bob, o.bot})
@@ -93,13 +96,18 @@ func (o operating) open(t *testing.T, inv invocations.Invocation) {
 	}
 }
 
-// Only an admin turns the workspace's switch; everyone signed in reads
-// it; off ends every external agent's handle at once and closes its call.
+// Only an admin who is a person turns the workspace's switch, never a
+// service account with the admin role; everyone signed in reads it; off
+// ends every external agent's handle at once and closes its call.
 func TestTheWorkspaceSwitchIsAnAdminsAndOffEndsEveryHandle(t *testing.T) {
 	o := operations(t)
 	_, err := o.s.SetMentionWithoutMembership(as(t, o.member, false), true)
 	if !errors.Is(err, invocations.ErrForbidden) {
 		t.Errorf("a member turned it on: %v", err)
+	}
+	_, err = o.s.SetMentionWithoutMembership(as(t, o.bot, true), true)
+	if !errors.Is(err, invocations.ErrForbidden) {
+		t.Errorf("an admin service account turned it on: %v", err)
 	}
 	on, err := o.s.SetMentionWithoutMembership(as(t, o.admin, true), true)
 	if err != nil || !on {
@@ -128,7 +136,8 @@ func TestAConversationsSwitchIsItsOwnersAndOffEndsItsHandles(t *testing.T) {
 		want    error
 	}{
 		"a member of the channel":       {as(t, o.member, false), o.channel, invocations.ErrForbidden},
-		"an agent of the direct one":    {as(t, o.bot, false), o.direct, nil},
+		"an agent of the direct one":    {as(t, o.bot, false), o.direct, invocations.ErrForbidden},
+		"an agent owning a channel":     {as(t, o.bot, false), o.botsChannel, invocations.ErrForbidden},
 		"an encrypted channel's owner":  {as(t, o.owner, false), o.encrypted, invocations.ErrConflict},
 		"someone outside the channel":   {as(t, o.bob, false), o.channel, invocations.ErrForbidden},
 		"someone outside the encrypted": {as(t, o.bob, false), o.encrypted, chat.ErrNotFound},
@@ -162,14 +171,19 @@ func TestAConversationsSwitchIsItsOwnersAndOffEndsItsHandles(t *testing.T) {
 }
 
 // A channel's owner sets and removes an agent's grant there, which ends
-// that agent's handles there; a member may not, a direct conversation
-// has none, and a grant is one of the four.
+// that agent's handles there; a member may not, nor an agent that owns
+// the channel, a direct conversation has none, and a grant is one of the
+// four.
 func TestAChannelsOwnerSetsAnAgentsPolicy(t *testing.T) {
 	o := operations(t)
 	thread := invocations.Grant{Reach: invocations.ReachThread, Documents: true}
 	_, err := o.s.SetPolicy(as(t, o.member, false), o.channel, o.agent, thread)
 	if !errors.Is(err, invocations.ErrForbidden) {
 		t.Errorf("a member: %v", err)
+	}
+	_, err = o.s.SetPolicy(as(t, o.bot, false), o.botsChannel, o.agent, thread)
+	if !errors.Is(err, invocations.ErrForbidden) {
+		t.Errorf("an agent owning the channel: %v", err)
 	}
 	_, err = o.s.SetPolicy(as(t, o.ada, false), o.direct, o.agent, thread)
 	if !errors.Is(err, invocations.ErrConflict) {

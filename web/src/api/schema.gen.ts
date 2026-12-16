@@ -6215,7 +6215,7 @@ export interface paths {
         get: operations["getAgentSettings"];
         /**
          * Turn mention without membership on or off for the workspace.
-         * @description Off by default. Off ends at once every outside agent's read handle and closes its open calls as stopped; no new call without membership starts until it is on again.
+         * @description Off by default; for an admin who is a person, never a service account with the admin role (403). Off ends at once every outside agent's read handle and closes its open calls as stopped; no new call without membership starts until it is on again.
          */
         put: operations["updateAgentSettings"];
         post?: never;
@@ -6351,7 +6351,7 @@ export interface paths {
         get?: never;
         /**
          * Turn mention without membership off in a conversation, or back to the workspace's switch.
-         * @description For a channel's owners and admins, and the people of a direct or group conversation. Off ends the read handles of outside agents there at once and closes their calls.
+         * @description For a channel's owners and admins, and the people of a direct or group conversation; never for a service account, even one that owns the channel or is in the conversation (403). Off ends the read handles of outside agents there at once and closes their calls.
          */
         put: operations["updateChannelAgentSwitch"];
         post?: never;
@@ -6374,7 +6374,7 @@ export interface paths {
         get?: never;
         /**
          * Set what an agent that is no member of a channel reads there.
-         * @description For the channel's owners and admins; a direct or group conversation decides by its people's yeses (409). The agent's open read handles there end, so its next call reads by the new grant. The grant never reaches beyond what the asker reads.
+         * @description For the channel's owners and admins who are people, never a service account that owns it (403); a direct or group conversation decides by its people's yeses (409). The agent's open read handles there end, so its next call reads by the new grant. The grant never reaches beyond what the asker reads.
          */
         put: operations["setChannelAgentPolicy"];
         post?: never;
