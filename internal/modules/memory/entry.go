@@ -65,8 +65,12 @@ type Entry struct {
 // Closed reports whether the entry is settled.
 func (e Entry) Closed() bool { return !e.ClosedAt.IsZero() }
 
-// NewEntry is one entry of a proposal.
+// NewEntry is one entry of a proposal. ID, when set, makes proposing it
+// idempotent: a module that may propose the same entry twice (a retried
+// job) fixes its id first, and the entry of that id is returned instead of
+// a second one. Zero: a new id.
 type NewEntry struct {
+	ID        uuid.UUID
 	Kind      Kind
 	Text      string
 	MessageID uuid.UUID

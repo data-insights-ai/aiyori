@@ -11,6 +11,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/modules/memory"
 	"github.com/data-insights-ai/aiyori/internal/modules/reminders"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/runs"
@@ -65,7 +66,7 @@ func (f *fakeReminders) all() []reminders.Reminder {
 // onStore runs the world's workflows on store from now on.
 func (w *world) onStore(store workflows.Store) {
 	w.runs = runs.NewService(runs.Ports{
-		Store: store, Definitions: w.defs, Chat: w.chat, Accounts: w.accounts, Audit: w.audit, Reminders: w.reminders,
+		Store: store, Definitions: w.defs, Chat: w.chat, Accounts: w.accounts, Audit: w.audit, Reminders: w.reminders, Record: w.record,
 		Now: func() time.Time { return w.now }, Limits: workflows.RunLimits{PerHour: 120, AtOnce: 10},
 	})
 }
@@ -106,4 +107,51 @@ func (w *world) workAgain() {
 		}
 	}
 	w.t.Fatal("jobs keep coming")
+}
+
+// fakeRecord keeps the entries the steps propose, by id: a second one of
+// an id is the first. Only a member of the channel proposes, and a
+// decision names no owner, as the memory module holds.
+type fakeRecord struct {
+	chat    *fakeChat
+	mu      sync.Mutex
+	entries map[uuid.UUID]memory.Entry
+}
+
+func (f *fakeRecord) Propose(ctx context.Context, in memory.Proposal) ([]memory.Entry, error) {
+	if _, err := f.chat.Channel(ctx, in.ChannelID); err != nil {
+		return nil, err
+	}
+	p, _ := identity.PrincipalFrom(ctx)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.entries == nil {
+		f.entries = map[uuid.UUID]memory.Entry{}
+	}
+	out := make([]memory.Entry, 0, len(in.Entries))
+	for _, n := range in.Entries {
+		if n.Kind == memory.KindDecision && n.OwnerID != (uuid.UUID{}) {
+			return nil, memory.ErrInvalidInput
+		}
+		e, ok := f.entries[n.ID]
+		if !ok {
+			e = memory.Entry{
+				ID: n.ID, ChannelID: in.ChannelID, Kind: n.Kind, State: memory.StateProposed, Text: n.Text, MessageID: n.MessageID,
+				OwnerID: n.OwnerID, ProposedBy: p.UserID, RequestedBy: in.For,
+			}
+			f.entries[n.ID] = e
+		}
+		out = append(out, e)
+	}
+	return out, nil
+}
+
+func (f *fakeRecord) all() []memory.Entry {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	out := make([]memory.Entry, 0, len(f.entries))
+	for _, e := range f.entries {
+		out = append(out, e)
+	}
+	return out
 }

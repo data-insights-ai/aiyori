@@ -28,6 +28,7 @@ type world struct {
 	runs                      *runs.Service
 	chat                      *fakeChat
 	reminders                 *fakeReminders
+	record                    *fakeRecord
 	accounts                  *fakeAccounts
 	audit                     *auditLog
 	now                       time.Time
@@ -45,13 +46,14 @@ func newWorld(t *testing.T) *world {
 		w.channel: {w.owner: chat.RoleOwner, w.member: chat.RoleMember},
 		w.second:  {w.owner: chat.RoleMember},
 	}, encrypted: map[uuid.UUID]bool{}, bodies: map[uuid.UUID]string{}, messages: map[uuid.UUID]chat.MessageView{}}
+	w.record = &fakeRecord{chat: w.chat}
 	w.accounts = &fakeAccounts{kinds: map[uuid.UUID]identity.Kind{
 		w.owner: identity.KindPerson, w.member: identity.KindPerson, w.other: identity.KindPerson, w.bot: identity.KindAssistant,
 	}, disabled: map[uuid.UUID]bool{}}
 	now := func() time.Time { return w.now }
 	w.defs = workflows.NewService(workflows.Ports{Store: w.store, Chat: w.chat, Accounts: w.accounts, Audit: w.audit, Now: now})
 	w.runs = runs.NewService(runs.Ports{
-		Store: w.store, Definitions: w.defs, Chat: w.chat, Accounts: w.accounts, Audit: w.audit, Reminders: w.reminders, Now: now,
+		Store: w.store, Definitions: w.defs, Chat: w.chat, Accounts: w.accounts, Audit: w.audit, Reminders: w.reminders, Record: w.record, Now: now,
 		Limits: workflows.RunLimits{PerHour: 120, AtOnce: 10},
 	})
 	return w

@@ -9,7 +9,7 @@ run, as data (`docs/explanation/assistants.md`, "Record and notes").
 
 | Path | Holds |
 |---|---|
-| `*.go` | the root: `Service` (`memory.go`), the facade the assistant module calls (`facade.go`: `Propose` and `Remembered`, which the record answers through the port `Record`, `FollowUpsDue`, `NotesFor`), the entries' and notes' types (`entry.go`, `note.go`), ports in `ports.go` (`Store`, `Chat`, `Accounts`, `Reminders`), errors, events, compliance in `personal.go` and `visitor.go` |
+| `*.go` | the root: `Service` (`memory.go`), the facade the assistant and workflows modules call (`facade.go`: `Propose` and `Remembered`, which the record answers through the port `Record`, `FollowUpsDue`, `NotesFor`), the entries' and notes' types (`entry.go`, `note.go`), ports in `ports.go` (`Store`, `Chat`, `Accounts`, `Reminders`), errors, events, compliance in `personal.go` and `visitor.go` |
 | `internal/record/` | the channels' record on the root: proposing and listing (`entries.go`), confirming, editing and removing (`changes.go`), an action item's owner (`actionitems.go`) and what a run reads (`remembered.go`) |
 | `internal/notes/` | a person's notes for their own assistants on the root (`notes.go`) |
 | `internal/postgres/` | `Store` on the schema `memory`; migrations, its logins' rights (`rights.txt`, `rights-work.txt`), sqlc queries, generated `gen/` |
@@ -19,7 +19,9 @@ run, as data (`docs/explanation/assistants.md`, "Record and notes").
 
 - Only a person who may post in the channel confirms, edits or removes
   an entry; an assistant only proposes.
-- End-to-end encrypted channels keep no record (ADR 0006).
+- A workflow's account proposes entries from the messages it posts. A
+  module that may propose twice (a retried job) fixes the entry's id
+  first (`NewEntry.ID`) and gets the entry it proposed.- End-to-end encrypted channels keep no record (ADR 0006).
 - An action item's owner is notified and reminded in the change's
   transaction (`notify.Request`, `reminders.Service.RemindOf`).
 - Every change sends an event with identifiers only:
