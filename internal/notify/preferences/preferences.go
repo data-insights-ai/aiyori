@@ -99,6 +99,12 @@ func (s *Service) change(ctx context.Context, edit func(*notify.Settings)) (Pref
 		if err := tx.SaveSettings(ctx, st, s.kernel.Now()); err != nil {
 			return err
 		}
+		// Off ends the entries about reactions there are, as it ends new ones.
+		if st.Reactions == notify.ReactionsOff && before.Reactions != notify.ReactionsOff {
+			if _, err := tx.DeleteReactionEntries(ctx, me, uuid.UUID{}); err != nil {
+				return err
+			}
+		}
 		if err := tx.Emit(ctx, notify.UserEvent(notify.SettingsChanged, me)); err != nil {
 			return err
 		}
@@ -114,7 +120,8 @@ func (s *Service) change(ctx context.Context, edit func(*notify.Settings)) (Pref
 }
 
 // SetChannel stores the caller's override for a conversation they may
-// read: a level of its own (empty to follow theirs) and mute.
+// read: a level of its own (empty to follow theirs) and mute, which ends
+// its entries about reactions.
 func (s *Service) SetChannel(ctx context.Context, c notify.ChannelSettings) (notify.ChannelSettings, error) {
 	me, err := notify.Caller(ctx)
 	if err != nil {
@@ -129,6 +136,13 @@ func (s *Service) SetChannel(ctx context.Context, c notify.ChannelSettings) (not
 	err = notify.InTxAs(ctx, s.kernel, func(ctx context.Context, tx Store) error {
 		if err := tx.SaveChannelSettings(ctx, me, c); err != nil {
 			return err
+		}
+		// A muted conversation tells nothing of reactions, also not by the
+		// entries it had.
+		if c.Muted {
+			if _, err := tx.DeleteReactionEntries(ctx, me, c.ChannelID); err != nil {
+				return err
+			}
 		}
 		return tx.Emit(ctx, notify.UserEvent(notify.SettingsChanged, me))
 	})

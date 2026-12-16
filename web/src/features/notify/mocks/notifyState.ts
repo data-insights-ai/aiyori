@@ -198,6 +198,14 @@ export function reactionsShown(messageId: string): Notification['reactions'] {
   };
 }
 
+/** Off, or a muted conversation, ends the caller's entries about
+ * reactions there, as the server does. */
+export function endReactionEntries(channelId?: string) {
+  notifyState.notifications = notifyState.notifications.filter(
+    (n) => n.source !== 'reaction' || (channelId !== undefined && n.channelId !== channelId),
+  );
+}
+
 /** Someone else reacted to the caller's message: notify's one entry about
  * it, new or unread again with the latest reactor, as the server keeps it;
  * nothing while reactions are off or the conversation is muted. */
@@ -214,7 +222,8 @@ export function reactedToMine(
   );
   notifyState.notifications = notifyState.notifications.filter((n) => n !== before);
   const n: Notification = {
-    id: before?.id ?? id(),
+    // A new id, as the server orders the entry by when it became news.
+    id: id(),
     source: 'reaction',
     createdAt: new Date().toISOString(),
     ...where,

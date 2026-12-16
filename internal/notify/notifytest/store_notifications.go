@@ -9,6 +9,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/module/moduletest"
 	"github.com/data-insights-ai/aiyori/internal/notify"
 )
 
@@ -192,16 +193,46 @@ func (s *Store) RequestNotification(_ context.Context, recipientID, requestID uu
 	return notify.Notification{}, notify.ErrNotFound
 }
 
-// Renew implements fanout.Store.
-func (s *Store) Renew(_ context.Context, n notify.Notification) error {
-	defer s.lock()()
-	stored, ok := s.data.notifications[n.ID]
-	if !ok {
-		return notify.ErrNotFound
+// LockRequest implements fanout.Store: every transaction of the fake
+// runs alone, so there is nothing to lock.
+func (s *Store) LockRequest(context.Context, uuid.UUID) error {
+	if !s.inTx {
+		return moduletest.ErrOutsideTx
 	}
-	stored.ReadAt, stored.ActorID, stored.CreatedAt, stored.NewsAt, stored.Silenced = nil, n.ActorID, n.CreatedAt, n.NewsAt, n.Silenced
-	s.data.notifications[n.ID] = stored
 	return nil
+}
+
+// SetActor implements fanout.Store.
+func (s *Store) SetActor(_ context.Context, id, actorID uuid.UUID) error {
+	defer s.lock()()
+	if n, ok := s.data.notifications[id]; ok {
+		n.ActorID = actorID
+		s.data.notifications[id] = n
+	}
+	return nil
+}
+
+// UnreadOf implements inbox.Store.
+func (s *Store) UnreadOf(_ context.Context, recipientID uuid.UUID, reactions bool, limit int) ([]notify.Notification, error) {
+	defer s.lock()()
+	out := s.matching(func(n notify.Notification) bool {
+		return n.RecipientID == recipientID && n.Unread() && (n.Source == notify.SourceReaction) == reactions
+	})
+	slices.SortFunc(out, func(a, b notify.Notification) int { return b.ID.Compare(a.ID) })
+	return out[:min(limit, len(out))], nil
+}
+
+// DeleteReactionEntries implements preferences.Store.
+func (s *Store) DeleteReactionEntries(_ context.Context, userID, channelID uuid.UUID) (int, error) {
+	defer s.lock()()
+	deleted := 0
+	for id, n := range s.data.notifications {
+		if n.RecipientID == userID && n.Source == notify.SourceReaction && matches(channelID, n.ChannelID) {
+			delete(s.data.notifications, id)
+			deleted++
+		}
+	}
+	return deleted, nil
 }
 
 // DeleteNotification implements fanout.Store.

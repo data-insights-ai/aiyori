@@ -112,12 +112,28 @@ DELETE FROM notify.notifications WHERE recipient_id = $1;
 -- name: RequestNotification :one
 SELECT * FROM notify.notifications WHERE recipient_id = $1 AND request_id = $2;
 
--- name: RenewNotification :execrows
--- New reactions make the entry about a message news again (fanout).
-UPDATE notify.notifications
-SET read_at = NULL, actor_id = sqlc.arg(actor_id), created_at = sqlc.arg(created_at), news_at = sqlc.arg(news_at),
-    silenced_by = sqlc.narg(silenced_by)
-WHERE id = sqlc.arg(id);
+-- name: LockRequest :exec
+-- Deliveries of one request at once, as two replicas may make them,
+-- take turns until the transaction ends (fanout.reactionsChanged).
+SELECT pg_advisory_xact_lock(hashtextextended('notify.request:' || sqlc.arg(request_id)::uuid::text, 0));
+
+-- name: SetNotificationActor :exec
+-- An entry about reactions names the latest reactor who still counts.
+UPDATE notify.notifications SET actor_id = sqlc.arg(actor_id) WHERE id = sqlc.arg(id);
+
+-- name: UnreadOf :many
+-- The recipient's unread notifications, newest first: the entries about
+-- reactions alone, or all others, each with its own limit.
+SELECT * FROM notify.notifications
+WHERE recipient_id = $1 AND read_at IS NULL AND (source = 'reaction') = sqlc.arg(reactions)::boolean
+ORDER BY id DESC
+LIMIT $2;
+
+-- name: DeleteReactionEntries :execrows
+-- A person's entries about reactions, of one conversation or all.
+DELETE FROM notify.notifications
+WHERE recipient_id = $1 AND source = 'reaction'
+    AND (sqlc.narg(channel_id)::uuid IS NULL OR channel_id = sqlc.narg(channel_id));
 
 -- name: DeleteNotification :exec
 DELETE FROM notify.notifications WHERE id = $1;

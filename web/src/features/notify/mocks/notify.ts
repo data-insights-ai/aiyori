@@ -5,7 +5,13 @@ import { unreadFollowedThreads } from '../../chat/mocks/threads';
 import { mockStateChanged } from '../../chat/mocks/organizing';
 import { http } from '../../../mocks/http';
 import { mockRealtime } from '../../../mocks/realtime';
-import { notifyState, reactionsShown, unreadConversations, viewSettings } from './notifyState';
+import {
+  endReactionEntries,
+  notifyState,
+  reactionsShown,
+  unreadConversations,
+  viewSettings,
+} from './notifyState';
 import { problem } from '../../../mocks/problem';
 import { mockAccounts } from '../../identity/mocks/identity';
 
@@ -101,6 +107,7 @@ const settingsHandlers = [
       reactions: body.reactions ?? notifyState.settings.reactions,
       assistantReactions: body.assistantReactions ?? notifyState.settings.assistantReactions,
     });
+    if (notifyState.settings.reactions === 'off') endReactionEntries();
     changed();
     return response(200).json(viewSettings());
   }),
@@ -138,6 +145,7 @@ const settingsHandlers = [
     const others = notifyState.settings.channels.filter((c) => c.channelId !== params.channelId);
     const any = body.level ?? body.pushLevel ?? (body.muted || saved.ignoreBroadcasts);
     notifyState.settings.channels = any ? [...others, saved] : others;
+    if (body.muted) endReactionEntries(params.channelId);
     changed();
     return response(200).json(saved);
   }),

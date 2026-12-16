@@ -31,9 +31,11 @@ type Store interface {
 	// RequestNotification is the recipient's notification of a request;
 	// ErrNotFound when there is none.
 	RequestNotification(ctx context.Context, recipientID, requestID uuid.UUID) (notify.Notification, error)
-	// Renew makes n's stored notification news again: unread, with n's
-	// actor, time, news time and silence.
-	Renew(ctx context.Context, n notify.Notification) error
+	// LockRequest holds the notifications of a request against other
+	// deliveries of it until the transaction ends; only inside InTx.
+	LockRequest(ctx context.Context, requestID uuid.UUID) error
+	// SetActor names who a notification is from now.
+	SetActor(ctx context.Context, id, actorID uuid.UUID) error
 	// DeleteNotification deletes one notification.
 	DeleteNotification(ctx context.Context, id uuid.UUID) error
 }

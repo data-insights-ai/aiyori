@@ -44,7 +44,8 @@ func StoreContract(t *testing.T, open func(t *testing.T) Stores) {
 	t.Run("seen up to a message, but not waiting answers, news or tasks", func(t *testing.T) { seen(t, open(t)) })
 	t.Run("gone by message, request or conversation, each recipient once", func(t *testing.T) { goneMarked(t, open(t)) })
 	t.Run("pruned by age, by conversation, and erased by person", func(t *testing.T) { pruned(t, open(t)) })
-	t.Run("reactions: one entry renewed and deleted, read by no reading, counted by no badge", func(t *testing.T) { reactionEntries(t, open(t)) })
+	t.Run("reactions: listed apart, read by no reading, counted by no badge", func(t *testing.T) { reactionsListed(t, open(t)) })
+	t.Run("reactions: a new actor, found by request, deleted by conversation", func(t *testing.T) { reactionsChanged(t, open(t)) })
 	t.Run("events only in a transaction, which keeps nothing when it fails", func(t *testing.T) { transactions(t, open(t)) })
 }
 
@@ -323,40 +324,73 @@ func transactions(t *testing.T, s Stores) {
 	}
 }
 
-func reactionEntries(t *testing.T, s Stores) {
+// reactionEntry is an unread entry of recipient about reactions in channel.
+func reactionEntry(recipient, channel uuid.UUID) notify.Notification {
+	n := note(recipient, channel, notify.SourceReaction)
+	n.RequestID, n.ActorID, n.NewsAt = notify.ReactionRequestID(n.MessageID, recipient), uuid.NewV7(), now
+	return n
+}
+
+func reactionsListed(t *testing.T, s Stores) {
 	ctx := t.Context()
-	ada, channel := uuid.NewV7(), uuid.NewV7()
-	entry := note(ada, channel, notify.SourceReaction)
-	entry.RequestID, entry.ActorID, entry.NewsAt = notify.ReactionRequestID(entry.MessageID, ada), uuid.NewV7(), now
-	insertNotes(t, s, entry)
-	if n, err := s.UnreadCount(ctx, ada); err != nil || n != 0 {
-		t.Errorf("counted: %d, %v", n, err)
+	ada, channel, other, thread := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	entry := func(channel uuid.UUID) notify.Notification { return reactionEntry(ada, channel) }
+	inChannel, inThread, elsewhere, mention := entry(channel), entry(channel), entry(other), note(ada, channel, notify.SourceMention)
+	inThread.ThreadRootID = thread
+	insertNotes(t, s, inChannel, inThread, elsewhere, mention)
+	if n, err := s.UnreadCount(ctx, ada); err != nil || n != 1 {
+		t.Errorf("counted: %d, %v; want the mention alone", n, err)
 	}
-	if n, err := s.MarkSeen(ctx, notify.Seen{UserID: ada, ChannelID: channel, UpTo: uuid.Max()}, now); err != nil || n != 0 {
-		t.Errorf("read by reading the conversation: %d, %v", n, err)
+	if list, err := s.UnreadOf(ctx, ada, true, 10); err != nil || !slices.Equal(noteIDs(list), []uuid.UUID{elsewhere.ID, inThread.ID, inChannel.ID}) {
+		t.Errorf("the unread reactions, newest first: %+v, %v", list, err)
 	}
-	if err := s.MarkRead(ctx, ada, entry.ID, now); err != nil {
-		t.Fatal(err)
+	if list, err := s.UnreadOf(ctx, ada, false, 10); err != nil || !slices.Equal(noteIDs(list), []uuid.UUID{mention.ID}) {
+		t.Errorf("the others: %+v, %v", list, err)
 	}
-	renewed := entry
-	renewed.ActorID, renewed.CreatedAt, renewed.NewsAt, renewed.Silenced = uuid.NewV7(), now.Add(time.Hour), now.Add(time.Minute), notify.SilencedByDND
+	if list, _ := s.UnreadOf(ctx, ada, true, 1); !slices.Equal(noteIDs(list), []uuid.UUID{elsewhere.ID}) {
+		t.Errorf("their own limit: %+v", list)
+	}
+	if n, err := s.MarkSeen(ctx, notify.Seen{UserID: ada, ChannelID: channel, UpTo: uuid.Max()}, now); err != nil || n != 1 {
+		t.Errorf("reading the conversation: %d, %v; want the mention alone", n, err)
+	}
+	if n, err := s.MarkSeen(ctx, notify.Seen{UserID: ada, ChannelID: channel, ThreadRootID: thread, UpTo: uuid.Max()}, now); err != nil || n != 0 {
+		t.Errorf("reading the thread: %d, %v; want none", n, err)
+	}
+}
+
+func reactionsChanged(t *testing.T, s Stores) {
+	ctx := t.Context()
+	ada, channel, other := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	inChannel, inThread, elsewhere, mention := reactionEntry(ada, channel), reactionEntry(ada, channel), reactionEntry(ada, other),
+		note(ada, channel, notify.SourceMention)
+	insertNotes(t, s, inChannel, inThread, elsewhere, mention)
+	newest := uuid.NewV7()
 	err := s.InTx(ctx, func(ctx context.Context, tx notify.Store) error {
-		return tx.(fanout.Store).Renew(ctx, renewed)
+		own := tx.(fanout.Store)
+		if err := own.LockRequest(ctx, inChannel.RequestID); err != nil {
+			return err
+		}
+		return own.SetActor(ctx, inChannel.ID, newest)
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := s.RequestNotification(ctx, ada, entry.RequestID)
-	if err != nil || !sameNotification(got, renewed) {
-		t.Errorf("renewed: %+v, %v; want %+v", got, err, renewed)
+	if got, err := s.RequestNotification(ctx, ada, inChannel.RequestID); err != nil || got.ActorID != newest || !got.Unread() {
+		t.Errorf("a new actor: %+v, %v", got, err)
 	}
-	if _, err := s.RequestNotification(ctx, uuid.NewV7(), entry.RequestID); !errors.Is(err, notify.ErrNotFound) {
+	if _, err := s.RequestNotification(ctx, uuid.NewV7(), inChannel.RequestID); !errors.Is(err, notify.ErrNotFound) {
 		t.Errorf("another's: %v", err)
 	}
-	if err := s.DeleteNotification(ctx, entry.ID); err != nil {
+	if n, err := s.DeleteReactionEntries(ctx, ada, other); err != nil || n != 1 {
+		t.Errorf("of one conversation: %d, %v", n, err)
+	}
+	if n, err := s.DeleteReactionEntries(ctx, ada, uuid.UUID{}); err != nil || n != 2 {
+		t.Errorf("all: %d, %v", n, err)
+	}
+	if err := s.DeleteNotification(ctx, mention.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Notification(ctx, entry.ID); !errors.Is(err, notify.ErrNotFound) {
+	if _, err := s.Notification(ctx, mention.ID); !errors.Is(err, notify.ErrNotFound) {
 		t.Errorf("deleted: %v", err)
 	}
 }

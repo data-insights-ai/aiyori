@@ -18,6 +18,10 @@ type Store interface {
 	// Notifications lists a recipient's notifications older than the
 	// cursor id, newest first.
 	Notifications(ctx context.Context, recipientID, before uuid.UUID, unreadOnly bool, limit int) ([]notify.Notification, error)
+	// UnreadOf lists a recipient's unread notifications, newest first:
+	// with reactions their entries about reactions alone, without them all
+	// others, so neither crowds out the other.
+	UnreadOf(ctx context.Context, recipientID uuid.UUID, reactions bool, limit int) ([]notify.Notification, error)
 	// UnreadCount counts a recipient's unread notifications up to 100.
 	UnreadCount(ctx context.Context, recipientID uuid.UUID) (int, error)
 	// MarkRead marks one notification of the recipient read; ErrNotFound
