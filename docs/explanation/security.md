@@ -179,22 +179,9 @@ Annex A 5.15, 5.17, 8.5. Details: [ADR 0009](../adr/0009-api-keys-and-scopes.md)
   no channel its owner is not, and it leaves a channel with its owner; a group conversation
   with it may leave its owner out, as a direct one does. It acts only
   with its own key, member role and memberships: nothing a teammate
-  triggers through it runs with its owner's rights.
-- **Agents (ADR 0040).** Every non-human account becomes an agent with a
-  runtime: `hosted` (an assistant), `external` (a service account with a
-  webhook) or `none` (a workflow's or an incoming webhook's account,
-  never invoked). Its first step lets an external agent be mentioned
-  where it is no member, off by default per workspace with a switch
-  per conversation: it then gets an invocation envelope with a read handle
-  bound to that invocation, and reads only its context grant (the
-  asker's message unless the channel's owners, or every member of a
-  direct or group conversation, allow more), never an encrypted
-  conversation and never beyond what a guest there reads. What it
-  received is beyond retention, erasure and legal hold; taint,
-  confirmations and held answers do not apply to it. Each invocation is
-  logged without text for the owner and admins, capped per asker,
-  channel and hour, and limited to three hops. Until that step ships,
-  the rules above hold.
+  triggers through it runs with its owner's rights. ADR 0040 decides how
+  agents will be mentioned where they are no member; until it is built,
+  these rules hold.
 - **A message a person's service account proposes** (`proposeMessage`)
   is kept for its owner alone (`users.owner_id` when it proposed), who
   sends it as the account, with an edit, or discards it; the account may
@@ -353,8 +340,7 @@ Annex A 5.14, 5.19–5.23. Details: [AI assistants for admins](assistants-for-ad
 [ADR 0005](../adr/0005-assistants-and-billing.md),
 [ADR 0010](../adr/0010-agent-capabilities.md),
 [ADR 0030](../adr/0030-assistant-workspace.md),
-[ADR 0031](../adr/0031-always-allow.md),
-[ADR 0040](../adr/0040-one-participant-model-for-agents.md).
+[ADR 0031](../adr/0031-always-allow.md).
 
 - The provider gets only what the assistant may read, within the model's
   budget: never an end-to-end encrypted channel, nor a private channel

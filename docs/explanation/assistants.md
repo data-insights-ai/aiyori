@@ -9,12 +9,13 @@ skills, hooks, sandbox, MCP, A2A),
 [ADR 0029](../adr/0029-person-first-connectors.md) (the person's
 connectors, tools on demand),
 [ADR 0030](../adr/0030-assistant-workspace.md) (workspace, commands,
-web) and [ADR 0031](../adr/0031-always-allow.md) (trust rules) and
-[ADR 0040](../adr/0040-one-participant-model-for-agents.md) (agents,
-invocations, context grants, runtimes). The
+web) and [ADR 0031](../adr/0031-always-allow.md) (trust rules). The
 module's packages and the path of one tool call are in
 `internal/modules/assistant/README.md`; variables in
 [Configuration](../reference/configuration.md).
+[ADR 0040](../adr/0040-one-participant-model-for-agents.md) decides one
+participant model for every non-human account; until it is built, this
+page holds.
 
 ## Rules no tool checks
 
@@ -44,11 +45,8 @@ module's packages and the path of one tool call are in
 
 ## Parts
 
-An assistant is an agent with runtime `hosted` (ADR 0040): a user of
-kind `assistant` owned by the organization or one person. Only hosted
-agents have taint, confirmations, trust rules and held answers; an
-external agent (a service account) gets none of them, and its settings
-show none. Identity holds the account; the `assistant` module holds
+An assistant is a user of kind `assistant` owned by the organization or
+one person. Identity holds the account; the `assistant` module holds
 provider, model, instructions and settings.
 
 | Part | Code |
@@ -122,10 +120,7 @@ has billing resolve and check the key, then streams rounds of model
 calls and tool calls into the reply. Every write checks again that the
 assistant is enabled and a member; in a direct conversation of people it
 is not a member and writes under `chat.Access.Answering` while its
-answer is open. ADR 0040 makes that mention without membership the rule
-for every invocable agent, external ones within their context grant,
-and makes each run one invocation in a log shared by every runtime;
-until its first step ships, both hold for assistants only. The answer closes `done` or `failed` with a
+answer is open. The answer closes `done` or `failed` with a
 `chat.AnswerProblem`; the run goes to `assistant.runs` with usage and
 cost, the audit gets `assistant.answered`. Stopping or taking over
 enqueues `assistant.stop`, which ends the model call and sandbox runs. A
