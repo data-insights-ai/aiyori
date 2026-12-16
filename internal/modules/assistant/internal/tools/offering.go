@@ -117,3 +117,21 @@ func pastAsk(targets []string, j chat.AnswerJob) bool {
 	}
 	return false
 }
+
+// offers says the run may be offered t, named name: the chain offers it,
+// and a run nobody asked for gets no writing tool but what Unattended
+// lets a workflow's step call. The loaders and
+// call_tool pass by the chain: they reach only tools it offers, and the
+// call of a tool through call_tool passes the rules as that tool, so a
+// rule that allows only some tools leaves those reachable.
+func offers(chain runs.Chain, asked chat.Asking, name string, t Tool) bool {
+	return (Loads(name) || name == CallTool || chain.Offers(name)) && (!t.Writes || !asked.Unasked() || Unattended(chain, asked, name))
+}
+
+// Unattended says a run nobody asked for may still call the writing tool
+// name: a workflow's assistant step, for its owner, under a trust rule
+// marked "also unattended" (ADR 0037, "Autonomy"). An observer's answer
+// and an event rule's run never write.
+func Unattended(chain runs.Chain, asked chat.Asking, name string) bool {
+	return asked == chat.AskedByWorkflow && chain.Unattended(name)
+}

@@ -48,11 +48,17 @@ const ModuleToolRules = `
 // none, or no longer (a key revoked, a grant ended).
 var ErrNotGranted = errors.New("the api grants the run no module's tool")
 
-// PlaceOf is where an answer asked by asked is: a mention's or a direct
-// message's; "" for an answer that offers no module's tool.
+// PlaceOf is where an answer asked by asked is: a mention's, a workflow
+// step's or a direct message's; "" for an answer that offers no
+// module's tool.
 func PlaceOf(asked chat.Asking) runs.GrantPlace {
 	switch asked {
 	case chat.AskedByMention:
+		return runs.PlaceMentions
+	case chat.AskedByWorkflow:
+		// A workflow's step answers where others read, for its owner, who
+		// waits on nothing: its writes run only under trust rules marked
+		// "also unattended" (ADR 0037, "Autonomy").
 		return runs.PlaceMentions
 	case chat.AskedByDirect:
 		return runs.PlaceAnswers

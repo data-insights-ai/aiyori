@@ -103,9 +103,12 @@ It waits for the yes of the person who asked before it:
 A person may give a lasting yes within the levels the organization
 allows ([ADR 0031](../adr/0031-always-allow.md)).
 
-A run nobody waits on (observe mode, an event rule, a slash command, a
-due follow-up) refuses such a call. Observe mode and event rules get no
-writing tool.
+A run nobody waits on (observe mode, an event rule, a workflow's
+assistant step, a slash command, a due follow-up) refuses such a call.
+Observe mode and event rules get no writing tool. A workflow's assistant
+step gets one only where a rule for named recipients or sites marked
+"also unattended" lets it run, the workflow owner's while the
+organization allows such rules, or the organization's own.
 
 **Rules** allow, deny or require a yes for a tool or a target, and hide
 or cut text in tool results. Admins set the organization's, which apply

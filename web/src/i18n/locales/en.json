@@ -4233,7 +4233,7 @@
       "tool": "Always allow “{{tool}}”",
       "all": "Always allow every tool that sends something out"
     },
-    "unattended": "Also in scheduled tasks and follow-ups",
+    "unattended": "Also in scheduled tasks, follow-ups and workflows",
     "allWarning": "Acts without asking you",
     "allWarningBody": "For 30 days it sends mail, opens pages and calls connectors without asking you first. A check still stops calls to addresses you did not name after it read something; passwords, payments, public sharing and permanent deletion still ask. You can revoke the rule under Settings → AI → Rules.",
     "reason": {
@@ -4293,7 +4293,7 @@
       "ratesOf": "{{calls}} calls and {{external}} outside recipients an hour",
       "callsPerHour": "Calls per hour",
       "externalPerHour": "Outside recipients per hour",
-      "unattended": "Rules for recipients hold in scheduled tasks",
+      "unattended": "Rules for recipients hold in scheduled tasks and workflows",
       "unattendedHint": "Only rules for named recipients and sites, and only those the person marked so.",
       "invalid": "Please check the limits: 1 to 1000 an hour, domains as names such as example.com."
     },

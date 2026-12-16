@@ -87,15 +87,6 @@ var loadSpec = runs.ToolSpec{
 // OnDemand says the run loads t before it calls it.
 func (t Tool) OnDemand() bool { return t.From.Name != "" && !t.Loaded }
 
-// offers says the run may be offered t, named name: the chain offers it,
-// and a run nobody asked for gets no writing tool. The loaders and
-// call_tool pass by the chain: they reach only tools it offers, and the
-// call of a tool through call_tool passes the rules as that tool, so a
-// rule that allows only some tools leaves those reachable.
-func offers(chain runs.Chain, asked chat.Asking, name string, t Tool) bool {
-	return (Loads(name) || name == CallTool || chain.Offers(name)) && (!t.Writes || !asked.Unasked())
-}
-
 // loadable says set holds name as a tool the run may load.
 func loadable(chain runs.Chain, asked chat.Asking, set map[string]Tool, name string) bool {
 	t, ok := set[name]

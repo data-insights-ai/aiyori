@@ -161,6 +161,9 @@ type Chain interface {
 	// Levels are the trust levels a person may choose for call within the
 	// organization's caps (ADR 0031).
 	Levels(call HookCall) []Level
+	// Unattended reports whether a trust rule may let tool run in a run
+	// nobody waits on (a level-target rule marked "also unattended").
+	Unattended(tool string) bool
 	// Current is the chain under the trust policy as stored now (ADR 0031).
 	Current(ctx context.Context) (Chain, error)
 }
@@ -337,27 +340,13 @@ type Confirmations interface {
 	Prune(ctx context.Context, before, decidedBefore time.Time) error
 }
 
-// passAll is the chain of an Answerer without hooks (tests).
-type passAll struct{}
-
-func (passAll) Offers(string) bool                                    { return true }
-func (passAll) Request(HookCall) Verdict                              { return Verdict{Outcome: OutcomePass} }
-func (passAll) Response(_ HookCall, t []string) ([]string, []Applied) { return t, nil }
-func (passAll) Gate(string) Gate                                      { return Gate{} }
-func (passAll) Levels(HookCall) []Level                               { return nil }
-func (p passAll) Current(context.Context) (Chain, error)              { return p, nil }
-
-// NoHooks runs no hook: every call passes (a run built without Hooks).
-type NoHooks struct{}
-
-// Chain implements Hooks with a chain that lets every call pass.
-func (NoHooks) Chain(context.Context, RunScope) (Chain, error) { return passAll{}, nil }
-
 // HookScopeOf is what the hooks of j's run are bound to: a mention is the
 // channel side's, a direct conversation the person's (ADR 0010).
 func HookScopeOf(j chat.AnswerJob) RunScope {
 	s := RunScope{AssistantID: j.AssistantID}
-	if !j.Asked.Unasked() {
+	// A workflow's step runs for its owner, whose trust rules marked "also
+	// unattended" hold there (ADR 0037, "Autonomy").
+	if !j.Asked.Unasked() || j.Asked == chat.AskedByWorkflow {
 		s.AskerID = j.RequestedBy
 	}
 	if j.Asked == chat.AskedByDirect {

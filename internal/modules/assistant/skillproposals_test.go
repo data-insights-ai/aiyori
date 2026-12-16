@@ -104,3 +104,18 @@ func TestACommandProposesOnlyWithAKeyThatWritesSkills(t *testing.T) {
 		t.Errorf("offered %+v, then %+v", calls[0].Tools, calls[len(calls)-1].Tools)
 	}
 }
+
+// A workflow's step proposes no skill, even with a skill of its channel:
+// what it read nobody asked it to learn from.
+func TestAWorkflowsStepProposesNoSkill(t *testing.T) {
+	a := newAnswers(t)
+	a.withProposals()
+	a.withSkill(a.ada, skills.ScopeChannel, a.general, "release-notes", "Answer as a haiku.")
+	j := a.flowRun(step{place: a.general, billed: a.general, instruction: "Write the notes."})
+	if err := a.answerer().Answer(t.Context(), j); err != nil {
+		t.Fatal(err)
+	}
+	if calls := a.writer.Calls(); len(calls) == 0 || offers(calls[0], "propose_skill") {
+		t.Errorf("a workflow's step was offered propose_skill: %d calls", len(calls))
+	}
+}

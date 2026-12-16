@@ -93,7 +93,7 @@ tool calls.
 | `direct` | the conversation or the reply's thread | reply, tools | personal |
 | `observe`, `observeReply` | the thread or channel up to the message | react, reply | channel |
 | `eventRule` | the channel up to the message | reply, react; nothing that writes or acts later | channel |
-| `workflow` | the channel or the run's thread; the step's instruction, and what it names as material | reply; nothing that writes or acts later | channel |
+| `workflow` | the channel or the run's thread; the step's instruction, and what it names as material | reply, propose entries; a write under a trust rule marked "also unattended", the owner's or the organization's; nothing that acts later | channel |
 | `command` | what the caller reads | a private answer | personal |
 | `followUp`, `task` | the thread it was set in; a task's channel as the owner | reply | as the run that set it; `task` personal |
 | `meeting` | the transcript's thread | reply, `propose_entries` | channel, for the feed's creator |
@@ -156,10 +156,17 @@ layer.
 ## Tools
 
 The built-in tools and who is offered them are in `tools.Kit`; the
-workspace and web tools in ADR 0030. Observers, event rules and
-workflows' steps get no writing tool; for workflows' steps, the entries
-and the trust rules marked "also unattended" that ADR 0037 allows are
-not offered yet; what each command gets is `commands.commandTools`.
+workspace and web tools in ADR 0030. Observers and event rules get
+no writing tool. A workflow's step proposes entries and is offered a
+writing tool only where a trust rule marked "also unattended" names it
+(`tools.Unattended`, `Chain.Unattended`): the owner's, held to the
+organization's caps, or the organization's. A call runs only when such
+a rule holds for each of its destinations under the organization's
+policy as it is at that write (`Chain.Current`); any other is refused,
+as nobody is asked, and nothing acts later. The step runs
+with the owner's grant, without a key (`jobs.grantOf`), so the owner's
+own accounts' tools act as the owner. What each command gets is
+`commands.commandTools`.
 
 ### Tools on demand
 

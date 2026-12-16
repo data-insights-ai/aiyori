@@ -151,6 +151,34 @@ func TestAPersonsAnswerGrantsTheToolsOfAnswers(t *testing.T) {
 	}
 }
 
+// A workflow's step gets its owner's grant without a key, unattended, in
+// a place others read; only with the workflow's wake, asked as a
+// workflow.
+func TestAWorkflowsStepGetsItsOwnersGrant(t *testing.T) {
+	key, person, assistantID, ownTask := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	q := &AnswerQueue{Grants: wakeGrants{ownTask: {RequestedBy: person, AssistantID: assistantID, Woken: true}}}
+	grantOf := func(j chat.AnswerJob) (runs.ToolGrant, bool) {
+		g, ok, err := q.grantOf(t.Context(), nil, j)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return g, ok
+	}
+	step := chat.AnswerJob{RequestedBy: person, AssistantID: assistantID, KeyID: key, Asked: chat.AskedByWorkflow, Wake: &chat.Wake{Kind: chat.WakeWorkflow}}
+	if g, ok := grantOf(step); !ok || g.RequestedBy != person || g.KeyID != (uuid.UUID{}) || !g.Woken || !g.PersonSet || g.Place != runs.PlaceMentions {
+		t.Errorf("a workflow's step: %+v %v", g, ok)
+	}
+	for _, j := range []chat.AnswerJob{
+		{RequestedBy: person, Asked: chat.AskedByWorkflow},
+		{RequestedBy: person, Asked: chat.AskedByWorkflow, Wake: &chat.Wake{Kind: chat.WakeTask, ItemID: ownTask}},
+		{RequestedBy: person, Asked: chat.AskedByMention, Wake: &chat.Wake{Kind: chat.WakeWorkflow}},
+	} {
+		if g, ok := grantOf(j); ok {
+			t.Errorf("%s with %+v is granted %+v", j.Asked, j.Wake, g)
+		}
+	}
+}
+
 type observer struct {
 	err error
 	got []chat.ObserveJob

@@ -10123,7 +10123,7 @@ export interface components {
              * @description For trust of level conversation, the conversation.
              */
             channelId?: string;
-            /** @description For trust of level target, it holds in runs nobody waits on too (tasks, follow-ups), while the organization allows it. */
+            /** @description For trust of level target, it holds in runs nobody waits on too (tasks, follow-ups, a workflow's assistant step of its owner), while the organization allows it. */
             unattended?: boolean;
             /** @description For the organization's trust, the guarded actions it lets its tools take without asking. */
             guards?: components["schemas"]["AssistantGuard"][];
@@ -10345,7 +10345,7 @@ export interface components {
             ruleDays: number;
             callsPerHour: number;
             externalPerHour: number;
-            /** @description A person's rule for a target may hold in runs nobody waits on (tasks, follow-ups). */
+            /** @description A person's rule for a target may hold in runs nobody waits on (tasks, follow-ups, workflows' assistant steps). */
             unattended: boolean;
         };
         AssistantConfirmationList: {

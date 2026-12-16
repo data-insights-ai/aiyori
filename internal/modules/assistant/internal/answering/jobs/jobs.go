@@ -124,12 +124,22 @@ func (q *AnswerQueue) EnqueueTx(ctx context.Context, tx pgx.Tx, j chat.AnswerJob
 // key the person asked with may use them, when a person asked (a mention,
 // a direct message) or set a follow-up or a task through a run that had
 // such a grant (Granter.WakeGrantTx), where that grant says (wakePlace);
-// none for any other answer.
+// for a workflow's step, its owner's without a key, unattended; none for
+// any other answer.
 func (q *AnswerQueue) grantOf(ctx context.Context, tx pgx.Tx, j chat.AnswerJob) (runs.ToolGrant, bool, error) {
 	place := tools.PlaceOf(j.Asked)
 	switch {
 	case place == "":
 		return runs.ToolGrant{}, false, nil
+	case j.Asked == chat.AskedByWorkflow:
+		// The workflows module asked in the api for the workflow's owner, as
+		// they are now (no key): a woken run nobody waits on.
+		if j.Wake == nil || j.Wake.Kind != chat.WakeWorkflow {
+			return runs.ToolGrant{}, false, nil
+		}
+		return runs.ToolGrant{
+			RequestedBy: j.RequestedBy, AssistantID: j.AssistantID, ChannelID: j.ChannelID, Place: place, Woken: true, PersonSet: true,
+		}, true, nil
 	case j.Wake == nil:
 		return runs.ToolGrant{
 			RequestedBy: j.RequestedBy, AssistantID: j.AssistantID, ChannelID: j.ChannelID,
