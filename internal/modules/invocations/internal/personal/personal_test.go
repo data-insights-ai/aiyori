@@ -3,6 +3,7 @@
 package personal_test
 
 import (
+	"errors"
 	"slices"
 	"testing"
 	"time"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/api"
 	"github.com/data-insights-ai/aiyori/internal/chat/records"
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/module/moduletest"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
@@ -29,6 +31,7 @@ const retention = 30 * 24 * time.Hour
 type world struct {
 	store                    *invocationstest.Store
 	holds                    *invocationstest.Holds
+	erasures                 *invocationstest.Erasures
 	part                     module.Personal
 	person, other, owner     uuid.UUID
 	agent, owned, held, free uuid.UUID
@@ -37,15 +40,15 @@ type world struct {
 func newWorld(t *testing.T) *world {
 	t.Helper()
 	w := &world{
-		store: invocationstest.NewStore(), holds: &invocationstest.Holds{},
+		store: invocationstest.NewStore(), holds: &invocationstest.Holds{}, erasures: &invocationstest.Erasures{},
 		person: uuid.NewV7(), other: uuid.NewV7(), owner: uuid.NewV7(),
 		agent: uuid.NewV7(), owned: uuid.NewV7(), held: uuid.NewV7(), free: uuid.NewV7(),
 	}
 	w.holds.Scope.Channels = []uuid.UUID{w.held}
 	service := invocations.NewService(invocations.Ports{
 		Store: w.store, Holds: w.holds.Held, Owners: invocationstest.Owners{w.owner: {w.owned}},
-		Members: invocationstest.Members{w.held: {w.owner}},
-		Now:     func() time.Time { return now },
+		Members: invocationstest.Members{w.held: {w.owner}}, Erasures: w.erasures,
+		Now: func() time.Time { return now },
 	})
 	w.part = personal.Part(service, retention)
 	ctx := t.Context()
@@ -300,5 +303,93 @@ func TestTheOwnersExportNamesOnlyConversationsTheyRead(t *testing.T) {
 	asked := w.export(t, w.other)
 	if len(asked.AgentInvocations) != 2 || slices.ContainsFunc(asked.AgentInvocations, func(i api.ExportedInvocation) bool { return i.ChannelId == nil }) {
 		t.Errorf("the asker's own export keeps the conversation: %+v", asked.AgentInvocations)
+	}
+}
+
+// retain runs the retention sweep and fails the test on an error.
+func (w *world) retain(t *testing.T) {
+	t.Helper()
+	_, err := w.part.Retain(t.Context(), module.Retention{Now: now})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// What a hold kept of a person erased meanwhile stays while it holds and
+// goes at the first retention sweep after its release, column by column:
+// the asker, the yes kept marked erased, the policy's setter and the
+// switch's; another member keeps theirs.
+func TestTheRetentionForgetsWhatAReleasedHoldKeptOfTheErased(t *testing.T) {
+	w := newWorld(t)
+	w.erase(t, w.person)
+	w.erasures.Erased = []uuid.UUID{w.person}
+	w.retain(t)
+	held := w.export(t, w.person)
+	if len(held.AgentInvocations) != 1 || len(held.AgentConsents) != 1 || len(held.AgentPolicies) != 1 || len(held.AgentSwitches) != 1 {
+		t.Fatalf("under the hold the sweep kept %+v", held)
+	}
+
+	w.holds.Scope = records.HeldScope{}
+	w.retain(t)
+	got := w.export(t, w.person)
+	if len(got.AgentInvocations) != 0 {
+		t.Errorf("the invocation still names the erased asker: %+v", got.AgentInvocations)
+	}
+	if len(got.AgentConsents) != 0 {
+		t.Errorf("the yes kept marked erased stays: %+v", got.AgentConsents)
+	}
+	if len(got.AgentPolicies) != 0 {
+		t.Errorf("the policy still names its erased setter: %+v", got.AgentPolicies)
+	}
+	if len(got.AgentSwitches) != 0 {
+		t.Errorf("the switch still names who turned it off: %+v", got.AgentSwitches)
+	}
+	others := w.export(t, w.other)
+	if len(others.AgentConsents) != 2 || len(others.AgentInvocations) != 1 {
+		t.Errorf("a living member lost theirs: %+v", others)
+	}
+}
+
+// A demo instance deletes an erased visitor's account for good: its sweep
+// also finds the ids identity no longer knows, but not a living person's;
+// elsewhere it reads identity's list alone.
+func TestADemoSweepForgetsTheVisitorsIdentityDeleted(t *testing.T) {
+	for _, demo := range []bool{false, true} {
+		store := invocationstest.NewStore()
+		visitor, ada, channel := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+		for _, asker := range []uuid.UUID{visitor, ada} {
+			err := store.OpenInvocation(t.Context(), ask(uuid.NewV7(), asker, channel, now))
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		erasures := &invocationstest.Erasures{Known: []identity.User{{ID: ada, Kind: identity.KindPerson, Email: "ada@example.org"}}}
+		service := invocations.NewService(invocations.Ports{
+			Store: store, Holds: (&invocationstest.Holds{}).Held, Owners: invocationstest.Owners{}, Erasures: erasures, Demo: demo, ErasedPage: 1,
+		})
+		_, err := personal.Part(service, retention).Retain(t.Context(), module.Retention{Now: now})
+		if err != nil {
+			t.Fatal(err)
+		}
+		visitors, err := store.AskedBy(t.Context(), visitor)
+		if err != nil || len(visitors) != map[bool]int{false: 1, true: 0}[demo] {
+			t.Errorf("demo %v: the visitor's invocations %+v, %v", demo, visitors, err)
+		}
+		adas, err := store.AskedBy(t.Context(), ada)
+		if err != nil || len(adas) != 1 {
+			t.Errorf("demo %v: a living person's invocations %+v, %v", demo, adas, err)
+		}
+	}
+}
+
+// Without identity's answer on erased accounts the sweep fails rather
+// than keep what a released hold kept unnoticed.
+func TestTheSweepRefusesWithoutIdentity(t *testing.T) {
+	part := personal.Part(invocations.NewService(invocations.Ports{
+		Store: invocationstest.NewStore(), Holds: (&invocationstest.Holds{}).Held, Owners: invocationstest.Owners{},
+	}), retention)
+	_, err := part.Retain(t.Context(), module.Retention{Now: now})
+	if !errors.Is(err, identity.ErrNoErasures) {
+		t.Errorf("swept without identity: %v", err)
 	}
 }

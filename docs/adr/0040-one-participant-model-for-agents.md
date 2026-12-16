@@ -252,7 +252,11 @@ hops, outcome and cost where known, never text.
   were, for the hold; it deletes notices and nils the other columns only
   outside held conversations. A consent kept for a hold is marked erased
   (`erased_at`): it counts for the hold only, never as a yes, so the
-  grant drops back as if it were deleted.
+  grant drops back as if it were deleted. Once the hold is released, the
+  first retention sweep finishes the erasure as runs and memory do
+  (`identity.ErasedSweep` over identity's erased accounts): the kept
+  askers, setters and switchers become the nil id and the kept consents
+  are deleted.
 
 ### Ownership
 

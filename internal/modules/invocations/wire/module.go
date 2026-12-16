@@ -88,6 +88,10 @@ func build(core module.Core, store Store, retention time.Duration) (module.Provi
 	if core.ChatParts.Records != nil {
 		ports.Holds = core.ChatParts.Records.HeldScope
 	}
+	if core.IdentityParts.Records != nil {
+		ports.Erasures = core.IdentityParts.Records
+	}
+	ports.Demo = core.Identity != nil && core.Identity.Demo()
 	svc := invocations.NewService(ports)
 	return module.Provides{
 		Personal: personal.Part(svc, retention),

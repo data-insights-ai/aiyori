@@ -126,18 +126,18 @@ func (q *Queries) ConsentsOf(ctx context.Context, person uuid.UUID) ([]Invocatio
 
 const deleteConsents = `-- name: DeleteConsents :exec
 DELETE FROM invocations.consents
-WHERE member_id = $1 AND NOT member_id = ANY($2::uuid[])
+WHERE member_id = ANY($1::uuid[]) AND NOT member_id = ANY($2::uuid[])
     AND NOT channel_id = ANY($3::uuid[])
 `
 
 type DeleteConsentsParams struct {
-	Person       uuid.UUID
+	People       []uuid.UUID
 	Custodians   []uuid.UUID
 	HeldChannels []uuid.UUID
 }
 
 func (q *Queries) DeleteConsents(ctx context.Context, arg DeleteConsentsParams) error {
-	_, err := q.db.Exec(ctx, deleteConsents, arg.Person, arg.Custodians, arg.HeldChannels)
+	_, err := q.db.Exec(ctx, deleteConsents, arg.People, arg.Custodians, arg.HeldChannels)
 	return err
 }
 
@@ -221,24 +221,24 @@ func (q *Queries) EnvelopesOptedInBy(ctx context.Context, person uuid.UUID) ([]I
 	return items, nil
 }
 
-const forgetAsker = `-- name: ForgetAsker :exec
+const forgetAskers = `-- name: ForgetAskers :exec
 UPDATE invocations.invocations SET asker_id = '00000000-0000-0000-0000-000000000000'
-WHERE asker_id = $1 AND NOT asker_id = ANY($2::uuid[])
+WHERE asker_id = ANY($1::uuid[]) AND NOT asker_id = ANY($2::uuid[])
     AND NOT channel_id = ANY($3::uuid[])
 `
 
-type ForgetAskerParams struct {
-	Person       uuid.UUID
+type ForgetAskersParams struct {
+	People       []uuid.UUID
 	Custodians   []uuid.UUID
 	HeldChannels []uuid.UUID
 }
 
-// An erased asker's invocations keep agent, conversation, trigger,
+// Erased askers' invocations keep agent, conversation, trigger,
 // outcome and cost and name nobody; a held conversation, or a hold naming
 // the asker as custodian, keeps them (ADR 0023). The caller holds
 // chat.HoldsLock shared and read the holds in its transaction.
-func (q *Queries) ForgetAsker(ctx context.Context, arg ForgetAskerParams) error {
-	_, err := q.db.Exec(ctx, forgetAsker, arg.Person, arg.Custodians, arg.HeldChannels)
+func (q *Queries) ForgetAskers(ctx context.Context, arg ForgetAskersParams) error {
+	_, err := q.db.Exec(ctx, forgetAskers, arg.People, arg.Custodians, arg.HeldChannels)
 	return err
 }
 
@@ -261,7 +261,7 @@ type ForgetAskersBeforeParams struct {
 }
 
 // One batch of invocations past their retention, but those a hold keeps
-// (ForgetAsker), which fill no batch.
+// (ForgetAskers), which fill no batch.
 func (q *Queries) ForgetAskersBefore(ctx context.Context, arg ForgetAskersBeforeParams) (int64, error) {
 	result, err := q.db.Exec(ctx, forgetAskersBefore,
 		arg.Before,
@@ -285,37 +285,37 @@ func (q *Queries) ForgetOptIns(ctx context.Context, person uuid.UUID) error {
 	return err
 }
 
-const forgetPolicySetter = `-- name: ForgetPolicySetter :exec
+const forgetPolicySetters = `-- name: ForgetPolicySetters :exec
 UPDATE invocations.policies SET set_by = '00000000-0000-0000-0000-000000000000'
-WHERE set_by = $1 AND NOT set_by = ANY($2::uuid[])
+WHERE set_by = ANY($1::uuid[]) AND NOT set_by = ANY($2::uuid[])
     AND NOT channel_id = ANY($3::uuid[])
 `
 
-type ForgetPolicySetterParams struct {
-	Person       uuid.UUID
+type ForgetPolicySettersParams struct {
+	People       []uuid.UUID
 	Custodians   []uuid.UUID
 	HeldChannels []uuid.UUID
 }
 
-func (q *Queries) ForgetPolicySetter(ctx context.Context, arg ForgetPolicySetterParams) error {
-	_, err := q.db.Exec(ctx, forgetPolicySetter, arg.Person, arg.Custodians, arg.HeldChannels)
+func (q *Queries) ForgetPolicySetters(ctx context.Context, arg ForgetPolicySettersParams) error {
+	_, err := q.db.Exec(ctx, forgetPolicySetters, arg.People, arg.Custodians, arg.HeldChannels)
 	return err
 }
 
-const forgetSwitcher = `-- name: ForgetSwitcher :exec
+const forgetSwitchers = `-- name: ForgetSwitchers :exec
 UPDATE invocations.switches SET off_by = '00000000-0000-0000-0000-000000000000'
-WHERE off_by = $1 AND NOT off_by = ANY($2::uuid[])
+WHERE off_by = ANY($1::uuid[]) AND NOT off_by = ANY($2::uuid[])
     AND NOT channel_id = ANY($3::uuid[])
 `
 
-type ForgetSwitcherParams struct {
-	Person       uuid.UUID
+type ForgetSwitchersParams struct {
+	People       []uuid.UUID
 	Custodians   []uuid.UUID
 	HeldChannels []uuid.UUID
 }
 
-func (q *Queries) ForgetSwitcher(ctx context.Context, arg ForgetSwitcherParams) error {
-	_, err := q.db.Exec(ctx, forgetSwitcher, arg.Person, arg.Custodians, arg.HeldChannels)
+func (q *Queries) ForgetSwitchers(ctx context.Context, arg ForgetSwitchersParams) error {
+	_, err := q.db.Exec(ctx, forgetSwitchers, arg.People, arg.Custodians, arg.HeldChannels)
 	return err
 }
 
@@ -421,13 +421,13 @@ func (q *Queries) IssueHandle(ctx context.Context, arg IssueHandleParams) error 
 
 const keepErasedConsents = `-- name: KeepErasedConsents :exec
 UPDATE invocations.consents SET erased_at = $1
-WHERE member_id = $2 AND erased_at IS NULL
+WHERE member_id = ANY($2::uuid[]) AND erased_at IS NULL
     AND (member_id = ANY($3::uuid[]) OR channel_id = ANY($4::uuid[]))
 `
 
 type KeepErasedConsentsParams struct {
 	At           *time.Time
-	Person       uuid.UUID
+	People       []uuid.UUID
 	Custodians   []uuid.UUID
 	HeldChannels []uuid.UUID
 }
@@ -437,7 +437,7 @@ type KeepErasedConsentsParams struct {
 func (q *Queries) KeepErasedConsents(ctx context.Context, arg KeepErasedConsentsParams) error {
 	_, err := q.db.Exec(ctx, keepErasedConsents,
 		arg.At,
-		arg.Person,
+		arg.People,
 		arg.Custodians,
 		arg.HeldChannels,
 	)
@@ -465,6 +465,46 @@ func (q *Queries) MentionWithoutMembership(ctx context.Context) (bool, error) {
 	var column_1 bool
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const namedPeople = `-- name: NamedPeople :many
+SELECT id::uuid FROM (
+    SELECT asker_id AS id FROM invocations.invocations
+    UNION SELECT member_id FROM invocations.consents
+    UNION SELECT set_by FROM invocations.policies
+    UNION SELECT off_by FROM invocations.switches
+) named
+WHERE id > $1::uuid
+ORDER BY id
+LIMIT $2::bigint
+`
+
+type NamedPeopleParams struct {
+	After uuid.UUID
+	Page  int64
+}
+
+// The people the person columns a hold may keep still name, by id after
+// the cursor: a demo instance's sweep looks among them for the visitors
+// identity deleted (identity.ErasedSweep).
+func (q *Queries) NamedPeople(ctx context.Context, arg NamedPeopleParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, namedPeople, arg.After, arg.Page)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const noticesOf = `-- name: NoticesOf :many

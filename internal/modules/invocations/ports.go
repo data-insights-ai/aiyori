@@ -9,6 +9,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat/records"
+	"github.com/data-insights-ai/aiyori/internal/identity"
 )
 
 // Store keeps the module's schema. InTx runs fn in one transaction.
@@ -56,15 +57,18 @@ type Store interface {
 	NoticesOf(ctx context.Context, person uuid.UUID) ([]Notice, error)
 	EnvelopesOptedInBy(ctx context.Context, person uuid.UUID) ([]Envelope, error)
 
-	// ForgetAsker, ForgetPolicySetter and ForgetSwitcher put Nobody in
-	// place of the person, except where held keeps it: a held conversation,
-	// or anywhere for a custodian.
-	ForgetAsker(ctx context.Context, person uuid.UUID, held records.HeldScope) error
-	ForgetPolicySetter(ctx context.Context, person uuid.UUID, held records.HeldScope) error
-	ForgetSwitcher(ctx context.Context, person uuid.UUID, held records.HeldScope) error
-	// EraseConsents deletes the person's yeses, except where held keeps
-	// them, which it marks erased at at.
-	EraseConsents(ctx context.Context, person uuid.UUID, held records.HeldScope, at time.Time) error
+	// ForgetAskers, ForgetPolicySetters and ForgetSwitchers put Nobody in
+	// place of the people, except where held keeps them: a held
+	// conversation, or anywhere for a custodian.
+	ForgetAskers(ctx context.Context, people []uuid.UUID, held records.HeldScope) error
+	ForgetPolicySetters(ctx context.Context, people []uuid.UUID, held records.HeldScope) error
+	ForgetSwitchers(ctx context.Context, people []uuid.UUID, held records.HeldScope) error
+	// EraseConsents deletes the people's yeses, except where held keeps
+	// them, which it marks erased at at unless they are already.
+	EraseConsents(ctx context.Context, people []uuid.UUID, held records.HeldScope, at time.Time) error
+	// NamedPeople lists, by id after the cursor, the people the columns
+	// above still name, for a demo instance's sweep (identity.ErasedSweep).
+	NamedPeople(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error)
 	// ForgetOptIns puts Nobody in place of the person who opted in; the
 	// opt-in stays the agent's.
 	ForgetOptIns(ctx context.Context, person uuid.UUID) error
@@ -99,6 +103,15 @@ type Ports struct {
 	Holds   Holds
 	Owners  Owners
 	Members Members
+	// Erasures tell the retention sweep which accounts are erased
+	// (identity's records); without them ForgetErased refuses.
+	Erasures identity.Erasures
+	// Demo: identity deletes erased demo visitors for good, so the sweep
+	// also looks for the ids it no longer knows (identity.ErasedSweep).
+	Demo bool
+	// ErasedPage is how many erased accounts ForgetErased forgets in one
+	// transaction; 0 is identity.ErasedPage.
+	ErasedPage int
 	// Caps count invocations against the caps; nil limiters cap nothing.
 	Caps Caps
 	// Random makes read handles' tokens; nil reads crypto/rand.

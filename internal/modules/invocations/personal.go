@@ -9,6 +9,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat/records"
+	"github.com/data-insights-ai/aiyori/internal/identity"
 )
 
 // Personal is what the module keeps of one person (ADR 0040, "The
@@ -98,24 +99,54 @@ func (s *Service) ofOwnedAgents(ctx context.Context, person uuid.UUID) ([]Invoca
 // which identity hands on. It checks no caller.
 func (s *Service) ErasePerson(ctx context.Context, person uuid.UUID) error {
 	return s.underHolds(ctx, func(ctx context.Context, tx Store, held records.HeldScope) error {
-		steps := []struct {
-			what string
-			run  func() error
-		}{
-			{"invocations", func() error { return tx.ForgetAsker(ctx, person, held) }},
-			{"consents", func() error { return tx.EraseConsents(ctx, person, held, s.p.Now()) }},
-			{"policies", func() error { return tx.ForgetPolicySetter(ctx, person, held) }},
-			{"switches", func() error { return tx.ForgetSwitcher(ctx, person, held) }},
-			{"notices", func() error { return tx.DeleteNotices(ctx, person) }},
-			{"envelope opt-ins", func() error { return tx.ForgetOptIns(ctx, person) }},
+		if err := s.forgetUnheld(ctx, tx, []uuid.UUID{person}, held); err != nil {
+			return err
 		}
-		for _, step := range steps {
-			if err := step.run(); err != nil {
-				return fmt.Errorf("%s: %w", step.what, err)
-			}
+		if err := tx.DeleteNotices(ctx, person); err != nil {
+			return fmt.Errorf("notices: %w", err)
+		}
+		if err := tx.ForgetOptIns(ctx, person); err != nil {
+			return fmt.Errorf("envelope opt-ins: %w", err)
 		}
 		return nil
 	})
+}
+
+// forgetUnheld forgets of people what no hold in held keeps: their
+// invocations, policies and switches name nobody, their yeses go, and a
+// yes a hold keeps is marked erased. It runs for an erasure and again,
+// once a hold is released, for the people erased meanwhile (ForgetErased).
+func (s *Service) forgetUnheld(ctx context.Context, tx Store, people []uuid.UUID, held records.HeldScope) error {
+	steps := []struct {
+		what string
+		run  func() error
+	}{
+		{"invocations", func() error { return tx.ForgetAskers(ctx, people, held) }},
+		{"consents", func() error { return tx.EraseConsents(ctx, people, held, s.p.Now()) }},
+		{"policies", func() error { return tx.ForgetPolicySetters(ctx, people, held) }},
+		{"switches", func() error { return tx.ForgetSwitchers(ctx, people, held) }},
+	}
+	for _, step := range steps {
+		if err := step.run(); err != nil {
+			return fmt.Errorf("%s: %w", step.what, err)
+		}
+	}
+	return nil
+}
+
+// ForgetErased finishes the erasures a legal hold held back: once no hold
+// keeps them, what the module kept of erased accounts goes as their
+// erasure would have let it (forgetUnheld), a page of identity's erased
+// accounts (identity.ErasedSweep) per transaction under the holds' lock.
+// It checks no caller; compliance's retention does.
+func (s *Service) ForgetErased(ctx context.Context) error {
+	sweep := identity.ErasedSweep{Erasures: s.p.Erasures, Named: s.p.Store.NamedPeople, Demo: s.p.Demo, Page: s.p.ErasedPage}
+	_, err := sweep.Forget(ctx, func(ctx context.Context, gone []uuid.UUID) (int, error) {
+		return 0, s.underHolds(ctx, func(ctx context.Context, tx Store, held records.HeldScope) error {
+			return s.forgetUnheld(ctx, tx, gone, held)
+		})
+	})
+	return err
 }
 
 // sweepBatch bounds one transaction of the retention sweep, so it never

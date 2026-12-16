@@ -8,6 +8,7 @@ package personal
 
 import (
 	"context"
+	"errors"
 	"time"
 	"uuid"
 
@@ -19,7 +20,8 @@ import (
 )
 
 // Part is the module's personal data. Retention is how long an invocation
-// names who asked (AGENT_INVOCATION_RETENTION). It erases after chat
+// names who asked (AGENT_INVOCATION_RETENTION); the retention sweep also
+// finishes the erasures a released hold held back (ForgetErased). It erases after chat
 // (StageData): nothing here acts in the person's name.
 func Part(s *invocations.Service, retention time.Duration) module.Personal {
 	return module.Personal{
@@ -31,7 +33,9 @@ func Part(s *invocations.Service, retention time.Duration) module.Personal {
 		},
 		Retain: func(ctx context.Context, r module.Retention) (module.Removed, error) {
 			n, err := s.ForgetAskersBefore(ctx, r.Now.Add(-retention))
-			return module.Removed{"invocationAskers": n}, err
+			// What a hold kept of a person erased meanwhile goes once no
+			// hold keeps it (ADR 0023).
+			return module.Removed{"invocationAskers": n}, errors.Join(err, s.ForgetErased(ctx))
 		},
 	}
 }

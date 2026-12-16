@@ -17,18 +17,18 @@ SELECT * FROM invocations.invocations WHERE asker_id = sqlc.arg(person) ORDER BY
 -- name: InvocationsOf :many
 SELECT * FROM invocations.invocations WHERE agent_id = ANY(sqlc.arg(agents)::uuid[]) ORDER BY created_at, id;
 
--- name: ForgetAsker :exec
--- An erased asker's invocations keep agent, conversation, trigger,
+-- name: ForgetAskers :exec
+-- Erased askers' invocations keep agent, conversation, trigger,
 -- outcome and cost and name nobody; a held conversation, or a hold naming
 -- the asker as custodian, keeps them (ADR 0023). The caller holds
 -- chat.HoldsLock shared and read the holds in its transaction.
 UPDATE invocations.invocations SET asker_id = '00000000-0000-0000-0000-000000000000'
-WHERE asker_id = sqlc.arg(person) AND NOT asker_id = ANY(sqlc.arg(custodians)::uuid[])
+WHERE asker_id = ANY(sqlc.arg(people)::uuid[]) AND NOT asker_id = ANY(sqlc.arg(custodians)::uuid[])
     AND NOT channel_id = ANY(sqlc.arg(held_channels)::uuid[]);
 
 -- name: ForgetAskersBefore :execrows
 -- One batch of invocations past their retention, but those a hold keeps
--- (ForgetAsker), which fill no batch.
+-- (ForgetAskers), which fill no batch.
 UPDATE invocations.invocations SET asker_id = '00000000-0000-0000-0000-000000000000'
 WHERE id IN (
     SELECT i.id FROM invocations.invocations i
@@ -38,6 +38,20 @@ WHERE id IN (
       AND NOT i.channel_id = ANY(sqlc.arg(held_channels)::uuid[])
     LIMIT sqlc.arg(batch)::bigint);
 
+-- name: NamedPeople :many
+-- The people the person columns a hold may keep still name, by id after
+-- the cursor: a demo instance's sweep looks among them for the visitors
+-- identity deleted (identity.ErasedSweep).
+SELECT id::uuid FROM (
+    SELECT asker_id AS id FROM invocations.invocations
+    UNION SELECT member_id FROM invocations.consents
+    UNION SELECT set_by FROM invocations.policies
+    UNION SELECT off_by FROM invocations.switches
+) named
+WHERE id > sqlc.arg(after)::uuid
+ORDER BY id
+LIMIT sqlc.arg(page)::bigint;
+
 -- name: SetPolicy :exec
 INSERT INTO invocations.policies (channel_id, agent_id, grant_reach, grant_documents, set_by, set_at)
 VALUES ($1, $2, $3, $4, $5, $6);
@@ -45,9 +59,9 @@ VALUES ($1, $2, $3, $4, $5, $6);
 -- name: PoliciesSetBy :many
 SELECT * FROM invocations.policies WHERE set_by = sqlc.arg(person) ORDER BY set_at, channel_id, agent_id;
 
--- name: ForgetPolicySetter :exec
+-- name: ForgetPolicySetters :exec
 UPDATE invocations.policies SET set_by = '00000000-0000-0000-0000-000000000000'
-WHERE set_by = sqlc.arg(person) AND NOT set_by = ANY(sqlc.arg(custodians)::uuid[])
+WHERE set_by = ANY(sqlc.arg(people)::uuid[]) AND NOT set_by = ANY(sqlc.arg(custodians)::uuid[])
     AND NOT channel_id = ANY(sqlc.arg(held_channels)::uuid[]);
 
 -- name: SayYes :exec
@@ -58,14 +72,14 @@ SELECT * FROM invocations.consents WHERE member_id = sqlc.arg(person) ORDER BY s
 
 -- name: DeleteConsents :exec
 DELETE FROM invocations.consents
-WHERE member_id = sqlc.arg(person) AND NOT member_id = ANY(sqlc.arg(custodians)::uuid[])
+WHERE member_id = ANY(sqlc.arg(people)::uuid[]) AND NOT member_id = ANY(sqlc.arg(custodians)::uuid[])
     AND NOT channel_id = ANY(sqlc.arg(held_channels)::uuid[]);
 
 -- name: KeepErasedConsents :exec
 -- A hold keeps an erased member's yes, in a held conversation or of a
 -- custodian, marked so that it no longer counts as one.
 UPDATE invocations.consents SET erased_at = sqlc.arg(at)
-WHERE member_id = sqlc.arg(person) AND erased_at IS NULL
+WHERE member_id = ANY(sqlc.arg(people)::uuid[]) AND erased_at IS NULL
     AND (member_id = ANY(sqlc.arg(custodians)::uuid[]) OR channel_id = ANY(sqlc.arg(held_channels)::uuid[]));
 
 -- name: SwitchOff :exec
@@ -74,9 +88,9 @@ INSERT INTO invocations.switches (channel_id, off_by, off_at) VALUES ($1, $2, $3
 -- name: SwitchesOffBy :many
 SELECT * FROM invocations.switches WHERE off_by = sqlc.arg(person) ORDER BY off_at, channel_id;
 
--- name: ForgetSwitcher :exec
+-- name: ForgetSwitchers :exec
 UPDATE invocations.switches SET off_by = '00000000-0000-0000-0000-000000000000'
-WHERE off_by = sqlc.arg(person) AND NOT off_by = ANY(sqlc.arg(custodians)::uuid[])
+WHERE off_by = ANY(sqlc.arg(people)::uuid[]) AND NOT off_by = ANY(sqlc.arg(custodians)::uuid[])
     AND NOT channel_id = ANY(sqlc.arg(held_channels)::uuid[]);
 
 -- name: ShowNotice :exec

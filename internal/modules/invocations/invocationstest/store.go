@@ -178,33 +178,33 @@ func (s *Store) EnvelopesOptedInBy(_ context.Context, person uuid.UUID) ([]invoc
 	return sorted(s.data().envelopes, func(e invocations.Envelope) bool { return e.OptedInBy == person }, orderEnvelope), nil
 }
 
-// ForgetAsker implements invocations.Store.
-func (s *Store) ForgetAsker(_ context.Context, person uuid.UUID, held records.HeldScope) error {
+// ForgetAskers implements invocations.Store.
+func (s *Store) ForgetAskers(_ context.Context, people []uuid.UUID, held records.HeldScope) error {
 	defer s.lock()()
 	for i, inv := range s.data().invocations {
-		if inv.AskerID == person && !keeps(held, inv.AskerID, inv.ChannelID) {
+		if slices.Contains(people, inv.AskerID) && !keeps(held, inv.AskerID, inv.ChannelID) {
 			s.data().invocations[i].AskerID = invocations.Nobody
 		}
 	}
 	return nil
 }
 
-// ForgetPolicySetter implements invocations.Store.
-func (s *Store) ForgetPolicySetter(_ context.Context, person uuid.UUID, held records.HeldScope) error {
+// ForgetPolicySetters implements invocations.Store.
+func (s *Store) ForgetPolicySetters(_ context.Context, people []uuid.UUID, held records.HeldScope) error {
 	defer s.lock()()
 	for i, p := range s.data().policies {
-		if p.SetBy == person && !keeps(held, p.SetBy, p.ChannelID) {
+		if slices.Contains(people, p.SetBy) && !keeps(held, p.SetBy, p.ChannelID) {
 			s.data().policies[i].SetBy = invocations.Nobody
 		}
 	}
 	return nil
 }
 
-// ForgetSwitcher implements invocations.Store.
-func (s *Store) ForgetSwitcher(_ context.Context, person uuid.UUID, held records.HeldScope) error {
+// ForgetSwitchers implements invocations.Store.
+func (s *Store) ForgetSwitchers(_ context.Context, people []uuid.UUID, held records.HeldScope) error {
 	defer s.lock()()
 	for i, sw := range s.data().switches {
-		if sw.OffBy == person && !keeps(held, sw.OffBy, sw.ChannelID) {
+		if slices.Contains(people, sw.OffBy) && !keeps(held, sw.OffBy, sw.ChannelID) {
 			s.data().switches[i].OffBy = invocations.Nobody
 		}
 	}
@@ -212,14 +212,14 @@ func (s *Store) ForgetSwitcher(_ context.Context, person uuid.UUID, held records
 }
 
 // EraseConsents implements invocations.Store.
-func (s *Store) EraseConsents(_ context.Context, person uuid.UUID, held records.HeldScope, at time.Time) error {
+func (s *Store) EraseConsents(_ context.Context, people []uuid.UUID, held records.HeldScope, at time.Time) error {
 	defer s.lock()()
 	d := s.data()
 	d.consents = slices.DeleteFunc(d.consents, func(c invocations.Consent) bool {
-		return c.MemberID == person && !keeps(held, c.MemberID, c.ChannelID)
+		return slices.Contains(people, c.MemberID) && !keeps(held, c.MemberID, c.ChannelID)
 	})
 	for i, c := range d.consents {
-		if c.MemberID == person && c.ErasedAt.IsZero() {
+		if slices.Contains(people, c.MemberID) && c.ErasedAt.IsZero() {
 			d.consents[i].ErasedAt = at
 		}
 	}
@@ -303,4 +303,26 @@ func orderEnvelope(a, b invocations.Envelope) int {
 // conversation is held, or a hold names the person as custodian.
 func keeps(held records.HeldScope, person, channel uuid.UUID) bool {
 	return slices.Contains(held.Channels, channel) || slices.Contains(held.Custodians, person)
+}
+
+// NamedPeople implements invocations.Store.
+func (s *Store) NamedPeople(_ context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {
+	defer s.lock()()
+	d := s.data()
+	var named []uuid.UUID
+	for _, i := range d.invocations {
+		named = append(named, i.AskerID)
+	}
+	for _, c := range d.consents {
+		named = append(named, c.MemberID)
+	}
+	for _, p := range d.policies {
+		named = append(named, p.SetBy)
+	}
+	for _, sw := range d.switches {
+		named = append(named, sw.OffBy)
+	}
+	slices.SortFunc(named, uuid.UUID.Compare)
+	named = slices.Compact(slices.DeleteFunc(named, func(id uuid.UUID) bool { return id.Compare(after) <= 0 }))
+	return named[:min(limit, len(named))], nil
 }

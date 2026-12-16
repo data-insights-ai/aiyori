@@ -23,6 +23,8 @@ func StoreContract(t *testing.T, open func(t *testing.T) invocations.Store) {
 	t.Run("a second row of one key is refused", func(t *testing.T) { duplicates(t, open(t)) })
 	t.Run("forgetting keeps held conversations", func(t *testing.T) { forgetting(t, open(t)) })
 	t.Run("forgetting keeps a custodian's rows", func(t *testing.T) { custodian(t, open(t)) })
+	t.Run("a released hold lets several people go at once", func(t *testing.T) { releasing(t, open(t)) })
+	t.Run("the people the held columns name read back by id", func(t *testing.T) { naming(t, open(t)) })
 	t.Run("the sweep forgets in batches outside holds", func(t *testing.T) { sweeping(t, open(t)) })
 	t.Run("an invocation closes once and its open hops read back", func(t *testing.T) { closing(t, open(t)) })
 	t.Run("a handle reads back by its hash, one per invocation", func(t *testing.T) { issuing(t, open(t)) })
@@ -168,10 +170,10 @@ func forgetting(t *testing.T, s invocations.Store) {
 	err := s.InTx(ctx, func(ctx context.Context, tx invocations.Store) error {
 		return errors.Join(
 			tx.LockHolds(ctx),
-			tx.ForgetAsker(ctx, d.person, held),
-			tx.ForgetPolicySetter(ctx, d.person, held),
-			tx.ForgetSwitcher(ctx, d.person, held),
-			tx.EraseConsents(ctx, d.person, held, at(30)),
+			tx.ForgetAskers(ctx, []uuid.UUID{d.person}, held),
+			tx.ForgetPolicySetters(ctx, []uuid.UUID{d.person}, held),
+			tx.ForgetSwitchers(ctx, []uuid.UUID{d.person}, held),
+			tx.EraseConsents(ctx, []uuid.UUID{d.person}, held, at(30)),
 			tx.ForgetOptIns(ctx, d.person),
 			tx.DeleteNotices(ctx, d.person),
 		)
@@ -214,7 +216,7 @@ func forgetting(t *testing.T, s invocations.Store) {
 		t.Errorf("the opt-in stays the agent's: %+v, %v", envelopes, err)
 	}
 	again := s.InTx(ctx, func(ctx context.Context, tx invocations.Store) error {
-		return tx.EraseConsents(ctx, d.person, held, at(40))
+		return tx.EraseConsents(ctx, []uuid.UUID{d.person}, held, at(40))
 	})
 	must(t, again)
 	consents, err = s.ConsentsOf(ctx, d.person)
@@ -285,10 +287,10 @@ func custodian(t *testing.T, s invocations.Store) {
 	err := s.InTx(ctx, func(ctx context.Context, tx invocations.Store) error {
 		return errors.Join(
 			tx.LockHolds(ctx),
-			tx.ForgetAsker(ctx, d.person, held),
-			tx.ForgetPolicySetter(ctx, d.person, held),
-			tx.ForgetSwitcher(ctx, d.person, held),
-			tx.EraseConsents(ctx, d.person, held, at(30)),
+			tx.ForgetAskers(ctx, []uuid.UUID{d.person}, held),
+			tx.ForgetPolicySetters(ctx, []uuid.UUID{d.person}, held),
+			tx.ForgetSwitchers(ctx, []uuid.UUID{d.person}, held),
+			tx.EraseConsents(ctx, []uuid.UUID{d.person}, held, at(30)),
 		)
 	})
 	must(t, err)
@@ -307,5 +309,73 @@ func custodian(t *testing.T, s invocations.Store) {
 	switches, err := s.SwitchesOffBy(ctx, d.person)
 	if err != nil || len(switches) != 2 {
 		t.Errorf("switches %+v, %v", switches, err)
+	}
+}
+
+// releasing forgets, once the hold is released, what it kept of two
+// erased people at once: their invocations, policies and switches name
+// nobody and their yeses go, the one marked erased too.
+func releasing(t *testing.T, s invocations.Store) {
+	ctx := t.Context()
+	d := seed(t, s)
+	forget := func(held records.HeldScope, people ...uuid.UUID) {
+		t.Helper()
+		err := s.InTx(ctx, func(ctx context.Context, tx invocations.Store) error {
+			return errors.Join(
+				tx.LockHolds(ctx),
+				tx.ForgetAskers(ctx, people, held),
+				tx.ForgetPolicySetters(ctx, people, held),
+				tx.ForgetSwitchers(ctx, people, held),
+				tx.EraseConsents(ctx, people, held, at(30)),
+			)
+		})
+		must(t, err)
+	}
+	forget(records.HeldScope{Channels: []uuid.UUID{d.held}, Custodians: []uuid.UUID{}}, d.person)
+	forget(records.HeldScope{Channels: []uuid.UUID{}, Custodians: []uuid.UUID{}}, d.person, d.other)
+	for _, person := range []uuid.UUID{d.person, d.other} {
+		asked, err := s.AskedBy(ctx, person)
+		if err != nil || len(asked) != 0 {
+			t.Errorf("asked %+v, %v", asked, err)
+		}
+		consents, err := s.ConsentsOf(ctx, person)
+		if err != nil || len(consents) != 0 {
+			t.Errorf("consents %+v, %v", consents, err)
+		}
+	}
+	policies, err := s.PoliciesSetBy(ctx, d.person)
+	if err != nil || len(policies) != 0 {
+		t.Errorf("policies %+v, %v", policies, err)
+	}
+	switches, err := s.SwitchesOffBy(ctx, d.person)
+	if err != nil || len(switches) != 0 {
+		t.Errorf("switches %+v, %v", switches, err)
+	}
+	forgotten, err := s.AskedBy(ctx, invocations.Nobody)
+	if err != nil || len(forgotten) != 4 {
+		t.Errorf("the invocations stay, naming nobody: %+v, %v", forgotten, err)
+	}
+}
+
+// naming lists the people the asker, yes, policy and switch columns name,
+// by id after the cursor a page at a time, never Nobody.
+func naming(t *testing.T, s invocations.Store) {
+	ctx := t.Context()
+	d := seed(t, s)
+	setter, switcher := uuid.NewV7(), uuid.NewV7()
+	policy := invocations.Policy{ChannelID: uuid.NewV7(), AgentID: d.agent, Grant: invocations.Grant{Reach: invocations.ReachIDs}, SetBy: setter, SetAt: at(1)}
+	must(t, s.SetPolicy(ctx, policy))
+	must(t, s.SwitchOff(ctx, invocations.Switch{ChannelID: uuid.NewV7(), OffBy: switcher, OffAt: at(1)}))
+	must(t, s.OpenInvocation(ctx, invocation(d.agent, invocations.Nobody, d.free, 5)))
+	want := []uuid.UUID{d.person, d.other, setter, switcher}
+	slices.SortFunc(want, uuid.UUID.Compare)
+
+	first, err := s.NamedPeople(ctx, uuid.UUID{}, 3)
+	if err != nil || !slices.Equal(first, want[:3]) {
+		t.Fatalf("the first page %v, %v; want %v", first, err, want[:3])
+	}
+	rest, err := s.NamedPeople(ctx, first[len(first)-1], 3)
+	if err != nil || !slices.Equal(rest, want[3:]) {
+		t.Errorf("the rest %v, %v; want %v", rest, err, want[3:])
 	}
 }
