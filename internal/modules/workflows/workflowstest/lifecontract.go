@@ -305,8 +305,17 @@ func failuresSinceEnabled(t *testing.T, s workflows.Store) {
 	if n, err := s.FailedInARow(t.Context(), w.ID, 5); err != nil || n != 1 {
 		t.Errorf("the first failure since enabling counts %d, %v; want 1", n, err)
 	}
+	failAgain(t, s, first, l)
+	if n, err := s.FailedInARow(t.Context(), w.ID, 5); err != nil || n != 2 {
+		t.Errorf("with a run from before retried and failed again: %d, %v; want 2", n, err)
+	}
+}
+
+// failAgain retries the failed run first after the enabling and fails it again.
+func failAgain(t *testing.T, s workflows.Store, first workflows.Run, l workflows.RunLimits) {
+	t.Helper()
 	retried := first
-	retried.Error, retried.EndedAt, retried.UpdatedAt = "", time.Time{}, runAt.Add(4 * time.Hour)
+	retried.Error, retried.EndedAt, retried.UpdatedAt = "", time.Time{}, runAt.Add(4*time.Hour)
 	retried, err := s.RetryRun(t.Context(), retried, first, l)
 	if err != nil {
 		t.Fatal(err)
@@ -315,8 +324,5 @@ func failuresSinceEnabled(t *testing.T, s workflows.Store) {
 	again.State, again.Error, again.EndedAt, again.UpdatedAt = workflows.RunFailed, workflows.ErrorStepFailed, runAt.Add(5*time.Hour), runAt.Add(5*time.Hour)
 	if err := s.MoveRun(t.Context(), again, retried, nil, workflows.RunEventOf(again)); err != nil {
 		t.Fatal(err)
-	}
-	if n, err := s.FailedInARow(t.Context(), w.ID, 5); err != nil || n != 2 {
-		t.Errorf("with a run from before retried and failed again: %d, %v; want 2", n, err)
 	}
 }
