@@ -254,6 +254,6 @@ func (e Event) Payload() ([]byte, error) {
 // module that hears one gets that copy only (module.CoreEvents).
 var Emitted = map[EventType]string{
 	ProfileUpdated: DirectoryTopic, AccountCreated: DirectoryTopic, WorkspaceUpdated: DirectoryTopic,
-	RoleChanged: "user", PreferencesChanged: "user", AccountDisabled: "user", AccountEnabled: "user",
+	RoleChanged: "user", PreferencesChanged: "user", AccountDisabled: "user", AccountEnabled: "user", APIKeysChanged: "user",
 	SessionEnded: "user", PasskeyRemoved: "user", GuestAdmitted: "user", NoticeCreated: ServerTopic, InviteMailQueued: ServerTopic,
 }

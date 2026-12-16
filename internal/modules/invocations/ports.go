@@ -45,9 +45,10 @@ type Store interface {
 	// OpenExternalOf are the open invocations without membership of
 	// external agents that the message asked, oldest first.
 	OpenExternalOf(ctx context.Context, message uuid.UUID) ([]Invocation, error)
-	// CloseOpenExternal closes the open invocations without membership of
-	// the external agent, or of every one for the nil id, with outcome.
-	CloseOpenExternal(ctx context.Context, agent uuid.UUID, outcome Outcome, at time.Time) ([]uuid.UUID, error)
+	// CloseOpenExternal closes with outcome the open invocations without
+	// membership of external agents in scope, as EndHandles scopes their
+	// handles; an empty scope closes none.
+	CloseOpenExternal(ctx context.Context, scope HandleScope, outcome Outcome, at time.Time) ([]uuid.UUID, error)
 	// CloseLapsed closes as timedOut the open external invocations whose
 	// handle ended or expired by at.
 	CloseLapsed(ctx context.Context, at time.Time) ([]uuid.UUID, error)

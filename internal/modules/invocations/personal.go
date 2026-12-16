@@ -96,8 +96,12 @@ func (s *Service) ofOwnedAgents(ctx context.Context, person uuid.UUID) ([]Invoca
 // where a hold keeps them (a held conversation, or a hold naming them as
 // custodian) they stay as they were, a yes marked erased so it no longer
 // counts. It may run again. Their agents' invocations follow the agent,
-// which identity hands on. It checks no caller.
+// which identity hands on. The handles of the calls they asked end first,
+// while those calls still name them. It checks no caller.
 func (s *Service) ErasePerson(ctx context.Context, person uuid.UUID) error {
+	if _, err := s.End(ctx, HandleEvent{Reason: EndAskerErased, Asker: person}); err != nil {
+		return err
+	}
 	return s.underHolds(ctx, func(ctx context.Context, tx Store, held records.HeldScope) error {
 		if err := s.forgetUnheld(ctx, tx, []uuid.UUID{person}, held); err != nil {
 			return err

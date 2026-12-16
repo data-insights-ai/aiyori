@@ -143,25 +143,39 @@ func (q *Queries) CloseLapsed(ctx context.Context, at time.Time) ([]uuid.UUID, e
 const closeOpenExternal = `-- name: CloseOpenExternal :many
 UPDATE invocations.invocations SET outcome = $1, closed_at = $2::timestamptz
 WHERE closed_at IS NULL AND runtime = 'external' AND NOT member
-    AND ($3::boolean OR agent_id = $4::uuid)
+    AND ($3::boolean OR (
+        ($4::uuid IS NULL OR id = $4::uuid)
+        AND ($5::uuid IS NULL OR message_id = $5::uuid)
+        AND ($6::uuid IS NULL OR agent_id = $6::uuid)
+        AND ($7::uuid IS NULL OR channel_id = $7::uuid)
+        AND ($8::uuid IS NULL OR asker_id = $8::uuid)))
 RETURNING id
 `
 
 type CloseOpenExternalParams struct {
-	Outcome *string
-	At      time.Time
-	Every   bool
-	Agent   *uuid.UUID
+	Outcome    *string
+	At         time.Time
+	Every      bool
+	Invocation *uuid.UUID
+	Message    *uuid.UUID
+	Agent      *uuid.UUID
+	Channel    *uuid.UUID
+	Asker      *uuid.UUID
 }
 
-// Closes the open calls without membership of one external agent, or of
-// every one, with outcome.
+// Closes with outcome the open calls without membership of external
+// agents that match every id given, or every one, as EndHandles scopes
+// their handles; the store never passes an empty scope.
 func (q *Queries) CloseOpenExternal(ctx context.Context, arg CloseOpenExternalParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, closeOpenExternal,
 		arg.Outcome,
 		arg.At,
 		arg.Every,
+		arg.Invocation,
+		arg.Message,
 		arg.Agent,
+		arg.Channel,
+		arg.Asker,
 	)
 	if err != nil {
 		return nil, err

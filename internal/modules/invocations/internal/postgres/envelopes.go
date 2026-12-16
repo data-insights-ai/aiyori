@@ -57,10 +57,15 @@ func (s *Store) OpenExternalOf(ctx context.Context, message uuid.UUID) ([]invoca
 }
 
 // CloseOpenExternal implements invocations.Store.
-func (s *Store) CloseOpenExternal(ctx context.Context, agent uuid.UUID, outcome invocations.Outcome, at time.Time) ([]uuid.UUID, error) {
+func (s *Store) CloseOpenExternal(ctx context.Context, scope invocations.HandleScope, outcome invocations.Outcome, at time.Time) ([]uuid.UUID, error) {
+	if scope.Empty() {
+		return nil, nil
+	}
 	o := string(outcome)
 	return s.q(ctx).CloseOpenExternal(ctx, gen.CloseOpenExternalParams{
-		Outcome: &o, At: at, Every: agent == (uuid.UUID{}), Agent: nullID(agent),
+		Outcome: &o, At: at, Every: scope.Every,
+		Invocation: nullID(scope.Invocation), Message: nullID(scope.Message), Agent: nullID(scope.Agent),
+		Channel: nullID(scope.Channel), Asker: nullID(scope.Asker),
 	})
 }
 

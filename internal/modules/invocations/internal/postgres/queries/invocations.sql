@@ -198,11 +198,17 @@ UPDATE invocations.handles SET token_hash = sqlc.arg(hash)
 WHERE invocation_id = sqlc.arg(invocation) AND ended_at IS NULL;
 
 -- name: CloseOpenExternal :many
--- Closes the open calls without membership of one external agent, or of
--- every one, with outcome.
+-- Closes with outcome the open calls without membership of external
+-- agents that match every id given, or every one, as EndHandles scopes
+-- their handles; the store never passes an empty scope.
 UPDATE invocations.invocations SET outcome = sqlc.arg(outcome), closed_at = sqlc.arg(at)::timestamptz
 WHERE closed_at IS NULL AND runtime = 'external' AND NOT member
-    AND (sqlc.arg(every)::boolean OR agent_id = sqlc.narg(agent)::uuid)
+    AND (sqlc.arg(every)::boolean OR (
+        (sqlc.narg(invocation)::uuid IS NULL OR id = sqlc.narg(invocation)::uuid)
+        AND (sqlc.narg(message)::uuid IS NULL OR message_id = sqlc.narg(message)::uuid)
+        AND (sqlc.narg(agent)::uuid IS NULL OR agent_id = sqlc.narg(agent)::uuid)
+        AND (sqlc.narg(channel)::uuid IS NULL OR channel_id = sqlc.narg(channel)::uuid)
+        AND (sqlc.narg(asker)::uuid IS NULL OR asker_id = sqlc.narg(asker)::uuid)))
 RETURNING id;
 
 -- name: CloseLapsed :many

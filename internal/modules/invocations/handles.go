@@ -93,13 +93,31 @@ func (s *Service) Read(ctx context.Context, token string, call HandleCall) (Invo
 	return inv, nil
 }
 
-// End ends at once the read handles the event scopes, and says how many.
+// End ends at once the read handles the event scopes and closes their
+// calls in one transaction, and says how many handles it ended. A call
+// closes even before its envelope went out, so no envelope goes after
+// the event (Hand refuses a closed call): as agentUnreachable when the
+// agent can no longer be reached (its runtime none, integrations off),
+// as stopped for every other event.
 func (s *Service) End(ctx context.Context, e HandleEvent) (int, error) {
 	scope, err := e.Scope()
 	if err != nil {
 		return 0, err
 	}
-	return s.p.Store.EndHandles(ctx, scope, e.Reason, s.p.Now())
+	outcome := OutcomeStopped
+	if e.Reason == EndRuntimeNone || e.Reason == EndIntegrationsOff {
+		outcome = OutcomeAgentUnreachable
+	}
+	n := 0
+	err = s.p.Store.InTx(ctx, func(ctx context.Context, tx Store) error {
+		now := s.p.Now()
+		if n, err = tx.EndHandles(ctx, scope, e.Reason, now); err != nil {
+			return err
+		}
+		_, err := tx.CloseOpenExternal(ctx, scope, outcome, now)
+		return err
+	})
+	return n, err
 }
 
 // Close closes an open invocation with outcome and ends its read handle

@@ -62,12 +62,15 @@ func (s *Store) OpenExternalOf(_ context.Context, message uuid.UUID) ([]invocati
 }
 
 // CloseOpenExternal implements invocations.Store.
-func (s *Store) CloseOpenExternal(_ context.Context, agent uuid.UUID, outcome invocations.Outcome, at time.Time) ([]uuid.UUID, error) {
+func (s *Store) CloseOpenExternal(_ context.Context, scope invocations.HandleScope, outcome invocations.Outcome, at time.Time) ([]uuid.UUID, error) {
 	defer s.lock()()
+	if scope.Empty() {
+		return nil, nil
+	}
 	d := s.data()
 	var closed []uuid.UUID
 	for i, inv := range d.invocations {
-		if inv.Outcome == "" && inv.Runtime == invocations.RuntimeExternal && !inv.Member && (agent == (uuid.UUID{}) || inv.AgentID == agent) {
+		if inv.Outcome == "" && inv.Runtime == invocations.RuntimeExternal && !inv.Member && within(scope, inv) {
 			d.invocations[i].Outcome, d.invocations[i].ClosedAt = outcome, at
 			closed = append(closed, inv.ID)
 		}

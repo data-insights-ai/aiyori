@@ -99,14 +99,8 @@ func (s *Service) Unreachable(ctx context.Context, agent uuid.UUID) error {
 	if agent == (uuid.UUID{}) {
 		return errors.New("invocations: no agent to close the calls of")
 	}
-	return s.p.Store.InTx(ctx, func(ctx context.Context, tx Store) error {
-		now := s.p.Now()
-		if _, err := tx.EndHandles(ctx, HandleScope{Agent: agent}, EndRuntimeNone, now); err != nil {
-			return err
-		}
-		_, err := tx.CloseOpenExternal(ctx, agent, OutcomeAgentUnreachable, now)
-		return err
-	})
+	_, err := s.End(ctx, HandleEvent{Reason: EndRuntimeNone, Agent: agent})
+	return err
 }
 
 // Sweep ends every external agent's handles while integrations is

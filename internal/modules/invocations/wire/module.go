@@ -115,8 +115,11 @@ func build(core module.Core, store Store, retention time.Duration) (module.Provi
 		// the same idempotent update.
 		core.Background("invocation-lapses", module.Round(core.Logger, "invocation lapses round", lapseEvery,
 			func(ctx context.Context) (int, error) { return 0, svc.Sweep(ctx, core.On(integrationsName)) }))
+		//always-on: it watches another module's switch, and this module has none.
+		core.Background("invocation-integrations-off", integrationsOff(core, svc))
 	}
 	return module.Provides{
+		Hears:    hears(svc),
 		Personal: personal.Part(svc, retention),
 		Ports:    module.Ports{Invocations: invocations.NewChat(svc, core.On)},
 		// Integrations hands over its webhooks (Service.UseWebhooks).

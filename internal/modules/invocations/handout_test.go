@@ -56,8 +56,9 @@ func TestTheReadHandleStartsWithTheCall(t *testing.T) {
 }
 
 // Every event that ends handles, coming before the envelope went out,
-// ends the call's handle: no envelope hands one out, and the call closes
-// as timedOut.
+// ends the call's handle and closes the call at once: no envelope hands
+// one out, and the call closes as agentUnreachable when the agent can no
+// longer be reached, as stopped otherwise.
 func TestAnEndingBeforeTheEnvelopeEndsTheCall(t *testing.T) {
 	for _, reason := range []invocations.EndReason{
 		invocations.EndRuntimeNone, invocations.EndIntegrationsOff, invocations.EndWorkspaceOff, invocations.EndAgentDisabled,
@@ -75,11 +76,12 @@ func TestAnEndingBeforeTheEnvelopeEndsTheCall(t *testing.T) {
 			if handed, _, err := s.Hand(t.Context(), inv.ID); err == nil || handed.Token != "" {
 				t.Errorf("handed out %+v, %v", handed, err)
 			}
-			if err := s.Lapse(t.Context()); err != nil {
-				t.Fatal(err)
+			want := invocations.OutcomeStopped
+			if reason == invocations.EndRuntimeNone || reason == invocations.EndIntegrationsOff {
+				want = invocations.OutcomeAgentUnreachable
 			}
 			got, _ := store.Invocation(t.Context(), inv.ID)
-			if got.Outcome != invocations.OutcomeTimedOut {
+			if got.Outcome != want {
 				t.Errorf("closed as %q", got.Outcome)
 			}
 		})
@@ -104,7 +106,7 @@ func TestAnAgentThatTurnsNoneIsUnreachable(t *testing.T) {
 }
 
 // While integrations is switched off the sweep ends every external
-// handle and the open call fails as timedOut; switched on, a live call
+// handle and the open call closes as agentUnreachable; switched on, a live call
 // stays open. A call without a handle never gets one from an envelope.
 func TestTheSweepEndsHandlesWhileIntegrationsIsOff(t *testing.T) {
 	s, store, inv, _ := invokedExternal(t)
@@ -119,7 +121,7 @@ func TestTheSweepEndsHandlesWhileIntegrationsIsOff(t *testing.T) {
 	}
 	got, _ := store.Invocation(t.Context(), inv.ID)
 	h, _, _ := store.HandleOf(t.Context(), inv.ID)
-	if got.Outcome != invocations.OutcomeTimedOut || h.EndReason != invocations.EndIntegrationsOff {
+	if got.Outcome != invocations.OutcomeAgentUnreachable || h.EndReason != invocations.EndIntegrationsOff {
 		t.Errorf("integrations off: %q, handle %+v", got.Outcome, h)
 	}
 	bare := inv

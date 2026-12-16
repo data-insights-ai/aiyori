@@ -194,6 +194,14 @@ func endsItsHandles(t *testing.T, reason invocations.EndReason, of func(invocati
 	if all != errors.Is(err, invocations.ErrHandleEnded) || (!all && err != nil) {
 		t.Errorf("another invocation's handle: %v", err)
 	}
+	got, err := h.store.Invocation(t.Context(), inv.ID)
+	if err != nil || got.Outcome == "" || got.ClosedAt.IsZero() {
+		t.Errorf("its call stays open: %+v, %v", got, err)
+	}
+	got, err = h.store.Invocation(t.Context(), other.ID)
+	if err != nil || all == (got.Outcome == "") {
+		t.Errorf("another call is %q", got.Outcome)
+	}
 }
 
 // The scopes of the events.

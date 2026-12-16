@@ -42,7 +42,12 @@ func lapsing(t *testing.T, s invocations.Store) {
 			t.Errorf("lapsed %v (%q), want %v: %+v", slices.Contains(closed, want.i.ID), got.Outcome, want.closed, want.i)
 		}
 	}
-	gone, err := s.CloseOpenExternal(ctx, agent, invocations.OutcomeAgentUnreachable, at(21))
+	none, err := s.CloseOpenExternal(ctx, invocations.HandleScope{}, invocations.OutcomeAgentUnreachable, at(21))
+	must(t, err)
+	if len(none) != 0 {
+		t.Errorf("an empty scope closed %v", none)
+	}
+	gone, err := s.CloseOpenExternal(ctx, invocations.HandleScope{Agent: agent}, invocations.OutcomeAgentUnreachable, at(21))
 	must(t, err)
 	if !slices.Equal(gone, []uuid.UUID{live.ID}) {
 		t.Errorf("the agent's open external calls closed %v, want %v", gone, live.ID)
@@ -50,7 +55,7 @@ func lapsing(t *testing.T, s invocations.Store) {
 	if got, _ := s.Invocation(ctx, bare.ID); got.Outcome != "" {
 		t.Errorf("another agent's call closed as %q", got.Outcome)
 	}
-	every, err := s.CloseOpenExternal(ctx, uuid.UUID{}, invocations.OutcomeAgentUnreachable, at(22))
+	every, err := s.CloseOpenExternal(ctx, invocations.HandleScope{Every: true}, invocations.OutcomeAgentUnreachable, at(22))
 	must(t, err)
 	if !slices.Contains(every, bare.ID) || slices.Contains(every, member.ID) || slices.Contains(every, hosted.ID) {
 		t.Errorf("every agent's open external calls closed %v", every)
