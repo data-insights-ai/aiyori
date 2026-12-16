@@ -279,9 +279,21 @@ agents, an admin uses the switches there are:
   invocation without membership starts.
 - **`integrations` switched off** ends every external agent's open
   handles, and while it is off `chat.Invocations` refuses new external
-  invocations.
+  invocations without membership.
 - **`assistant` switched off** stops hosted runs as today, and while it
-  is off `chat.Invocations` refuses new hosted invocations.
+  is off `chat.Invocations` refuses new hosted invocations in channels
+  the assistant is not in.
+
+Only invocations without membership that ADR 0040 adds are refused:
+an external agent's (grant and handle) and a hosted agent's in a channel
+it is not in (grant). Deliveries to a member (`accountReached`),
+mentions of a hosted assistant that is a member, and a hosted
+assistant's answer in a direct conversation of people keep today's
+behaviour of a switched-off module (deploy/OPERATIONS.md, Kill switches): they
+wait in its paused queue and run once it is on. A refused invocation
+never refuses the message: the message posts, and the invocation's
+reply closes at once with a problem the asker sees, `agentUnreachable`
+for an external agent and the existing `disabled` for a hosted one.
 
 A build that leaves all three modules out still fails closed: chat's
 default `chat.Invocations` refuses every mention without membership, so

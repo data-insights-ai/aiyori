@@ -52,8 +52,14 @@ Done when:
   each with a unit test.
 - Switching off `integrations` ends every external agent's open handles
   and, while it is off, `chat.Invocations` refuses new external
-  invocations; switching off `assistant` makes it refuse new hosted
-  ones; turning off the workspace switch for mention without membership
+  invocations without membership; switching off `assistant` makes it
+  refuse new hosted ones in channels the assistant is not in. Member
+  deliveries (`accountReached`), mentions of member assistants and
+  hosted answers in direct conversations of people wait in the paused
+  queue and run once the module is on, as today. A refused
+  invocation still posts the message, and its reply closes with
+  `agentUnreachable` (external) or `disabled` (hosted), which the asker
+  sees; turning off the workspace switch for mention without membership
   ends every open handle of an external agent at once.
 - Message depth follows ADR 0040; past `chat.MaxAgentDepth` an
   invocation is refused for every runtime.
