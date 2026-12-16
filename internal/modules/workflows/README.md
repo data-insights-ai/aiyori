@@ -63,7 +63,9 @@ versions, checks them against the catalog of kinds, and runs them.
   client of the release before) keeps the stored values. A run whose
   data would pass its limit fails as `dataLimit`: before its first step
   when the trigger's values do, else at the step whose results would,
-  which fails with that code and whose results are not kept.
+  which fails with that code and whose results are not kept; a retry
+  claims that step with its effect id (`StepRun.Acted`), so what it did
+  is not done again.
 - Who writes a new version or enables a workflow becomes its owner, and
   the version is checked against their rights: a workflow never acts
   with rights its writer lacks. Renaming and disabling keep the owner

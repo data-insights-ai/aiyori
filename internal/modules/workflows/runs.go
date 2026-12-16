@@ -60,6 +60,12 @@ type Run struct {
 	EndedAt   time.Time
 }
 
+// Acted reports whether st failed after its step acted: its results
+// would have passed the data per run. A retry claims such a step again
+// with st's effect id, so what it did (a post, an answer) is not done
+// twice; any other failed step gets a new attempt with a new id.
+func (st StepRun) Acted() bool { return st.State == StepFailed && st.Error == ErrorDataLimit }
+
 // StepState is how far a step of a run got.
 type StepState string
 
