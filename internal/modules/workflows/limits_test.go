@@ -58,6 +58,9 @@ func TestThePolicyBoundsStepsAndScheduleIntervals(t *testing.T) {
 		{"times 9 minutes apart over midnight", waits(`{"kind":"schedule","times":["00:04","23:55"],"timeZone":"Europe/Vienna"}`, 1),
 			[]string{"/definition/trigger/times"}},
 		{"over midnight on days apart", waits(`{"kind":"schedule","times":["00:04","23:55"],"weekdays":["mon","wed"],"timeZone":"Europe/Vienna"}`, 1), nil},
+		{"over midnight on sunday and monday", waits(`{"kind":"schedule","times":["00:04","23:55"],"weekdays":["sun","mon"],"timeZone":"Europe/Vienna"}`, 1),
+			[]string{"/definition/trigger/times"}},
+		{"over midnight on a day of the month", waits(`{"kind":"schedule","times":["00:04","23:55"],"dayOfMonth":1,"timeZone":"Europe/Vienna"}`, 1), nil},
 	} {
 		v, err := w.s.Validate(w.as(w.owner), w.request(c.def))
 		if err != nil {
@@ -169,5 +172,18 @@ func TestTheCeilingsStayWithinTheRelease(t *testing.T) {
 		if err == nil {
 			t.Errorf("%s: taken", name)
 		}
+	}
+}
+
+// The same time twice is a problem of its own, not an interval too short.
+func TestAScheduleNamesEachTimeOnce(t *testing.T) {
+	w := newWorld(t)
+	v, err := w.s.Validate(w.as(w.owner), w.request(waits(`{"kind":"schedule","times":["09:00","09:00"],"timeZone":"Europe/Vienna"}`, 1)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []workflows.Problem{{Path: "/definition/trigger/times/1", Message: "the same time twice"}}
+	if !slices.Equal(v.Problems, want) {
+		t.Errorf("problems %+v; want %+v", v.Problems, want)
 	}
 }

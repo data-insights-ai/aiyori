@@ -38,7 +38,10 @@ func scheduleInterval(n node) (Interval, bool) {
 	if len(clocks) == 0 {
 		return Interval{}, false
 	}
+	// The same time twice is a problem of its own (checkSchedule), not an
+	// interval of none.
 	slices.Sort(clocks)
+	clocks = slices.Compact(clocks)
 	shortest := minutesPerDay
 	for i := 1; i < len(clocks); i++ {
 		shortest = min(shortest, clocks[i]-clocks[i-1])
