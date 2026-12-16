@@ -2,7 +2,10 @@
 
 package workflows
 
-import "errors"
+import (
+	"errors"
+	"fmt"
+)
 
 // The errors of the module; the HTTP adapter maps each to a status.
 var (
@@ -19,6 +22,9 @@ var (
 	// limit of workflows, the workflow is no longer at the version read, or
 	// it is enabled while an admin has disabled its account.
 	ErrConflict = errors.New("workflows: conflict")
+	// ErrDataExpired is ErrConflict for a failed run whose data its
+	// channel's retention emptied: retried, its steps would read nothing.
+	ErrDataExpired = fmt.Errorf("%w: the run's data went with its channel's retention; start a new run", ErrConflict)
 )
 
 // Invalid is ErrInvalidInput with the problems of a definition, each at

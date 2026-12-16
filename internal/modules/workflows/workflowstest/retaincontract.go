@@ -4,6 +4,7 @@ package workflowstest
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 	"uuid"
@@ -75,4 +76,29 @@ func dataOf(t *testing.T, s workflows.Store, r workflows.Run) map[string]string 
 		t.Fatal(err)
 	}
 	return got.Data
+}
+
+// retryingExpired: a failed run whose data expired is not retried, also
+// when the sweep empties it between the retry's read and its move.
+func retryingExpired(t *testing.T, s workflows.Store) {
+	w := enabledWorkflow(t, s, memberDef)
+	l := workflows.RunLimits{PerHour: 10, AtOnce: 10}
+	r, _, err := s.InsertRun(t.Context(), newRun(w, "member:1", runAt), l)
+	if err != nil {
+		t.Fatal(err)
+	}
+	failed := r
+	failed.State, failed.Error, failed.EndedAt, failed.UpdatedAt = workflows.RunFailed, workflows.ErrorStepFailed, runAt.Add(time.Minute), runAt.Add(time.Minute)
+	if err := s.MoveRun(t.Context(), failed, r, nil, workflows.RunEventOf(failed)); err != nil {
+		t.Fatal(err)
+	}
+	none := func(context.Context) (records.HeldScope, error) { return records.HeldScope{}, nil }
+	if n, err := s.ExpireRunData(t.Context(), records.Expiry{Before: runAt.Add(time.Hour)}, none, 10); err != nil || n != 1 {
+		t.Fatalf("expire: %d %v", n, err)
+	}
+	next := failed
+	next.Error, next.UpdatedAt, next.EndedAt = "", runAt.Add(2*time.Hour), time.Time{}
+	if _, err := s.RetryRun(t.Context(), next, failed, l); !errors.Is(err, workflows.ErrDataExpired) {
+		t.Errorf("retry of a run read before its data expired: %v", err)
+	}
 }

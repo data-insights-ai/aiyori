@@ -315,6 +315,8 @@ func (s *Service) Retry(ctx context.Context, runID uuid.UUID) (Detail, error) {
 	case r.State != workflows.RunFailed || r.Error == workflows.ErrorTimedOut || r.Error == workflows.ErrorVersionGone ||
 		r.Error == workflows.ErrorOwnerChanged || r.Position == "":
 		return Detail{}, fmt.Errorf("%w: only a failed run goes on", workflows.ErrConflict)
+	case len(r.Data) == 0:
+		return Detail{}, workflows.ErrDataExpired
 	}
 	w, err := s.p.Store.Workflow(ctx, r.WorkflowID)
 	if err != nil {

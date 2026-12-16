@@ -186,6 +186,8 @@ func (s *Store) ExpireRunData(ctx context.Context, e records.Expiry, held workfl
 		if err != nil {
 			return err
 		}
+		// A nil list would reach PostgreSQL as NULL, which keeps every run.
+		h.Channels, h.Custodians = nonNil(h.Channels), nonNil(h.Custodians)
 		custodians := make([]string, len(h.Custodians))
 		for i, c := range h.Custodians {
 			custodians[i] = c.String()
@@ -197,4 +199,11 @@ func (s *Store) ExpireRunData(ctx context.Context, e records.Expiry, held workfl
 		return err
 	})
 	return int(n), err
+}
+
+func nonNil(ids []uuid.UUID) []uuid.UUID {
+	if ids == nil {
+		return []uuid.UUID{}
+	}
+	return ids
 }

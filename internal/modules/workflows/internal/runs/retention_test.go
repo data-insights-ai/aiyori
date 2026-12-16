@@ -5,6 +5,7 @@ package runs_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 	"uuid"
@@ -58,5 +59,33 @@ func TestTheSweepStopsWhenTheHoldsCannotBeRead(t *testing.T) {
 	_, err := w.runs.Retain(context.Background(), module.Retention{Expiries: []records.Expiry{{Before: w.now, Channel: uuid.NewV7()}}})
 	if !errors.Is(err, down) {
 		t.Errorf("the sweep: %v; want the holds' error", err)
+	}
+}
+
+// A failed run whose data the sweep emptied is not retried: its steps
+// would read nothing. The problem says to start a new run.
+func TestAFailedRunWhoseDataExpiredIsNotRetried(t *testing.T) {
+	w := newWorld(t)
+	w.runs = runs.NewService(runs.Ports{
+		Store: w.store, Definitions: w.defs, Chat: w.chat, Accounts: w.accounts, Audit: w.audit,
+		Now: func() time.Time { return w.now }, Limits: workflows.RunLimits{PerHour: 120, AtOnce: 10},
+		Held: func(context.Context) (records.HeldScope, error) { return records.HeldScope{}, nil },
+	})
+	wf := w.create(fmt.Sprintf(assistantStep, w.bot))
+	started, err := w.runs.Start(w.as(w.member), wf.ID, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.work()
+	if d := w.run(started.ID); d.State != workflows.RunFailed {
+		t.Fatalf("the run: %s", d.State)
+	}
+	sweep := module.Retention{Expiries: []records.Expiry{{Before: w.now.Add(time.Hour)}}}
+	if _, err := w.runs.Retain(context.Background(), sweep); err != nil {
+		t.Fatal(err)
+	}
+	_, err = w.runs.Retry(w.as(w.owner), started.ID)
+	if !errors.Is(err, workflows.ErrDataExpired) || !errors.Is(err, workflows.ErrConflict) {
+		t.Errorf("retry: %v; want the data expired, a conflict", err)
 	}
 }

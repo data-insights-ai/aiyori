@@ -223,6 +223,9 @@ func (s *Store) RetryRun(_ context.Context, next, from workflows.Run, l workflow
 	if err != nil {
 		return workflows.Run{}, err
 	}
+	if len(s.runs[i].Data) == 0 {
+		return workflows.Run{}, workflows.ErrDataExpired
+	}
 	w := s.index(from.WorkflowID)
 	if w < 0 {
 		return workflows.Run{}, workflows.ErrNotFound

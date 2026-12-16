@@ -7105,7 +7105,7 @@ export interface paths {
         put?: never;
         /**
          * Go on with a failed workflow run from the step that failed.
-         * @description The step runs again on the run's version, for the workflow's owner as they are now; queued while the workflow's runs at once are full. 409 for a run that did not fail, that timed out, of a version that is no longer the workflow's, or of a workflow that is disabled or has no owner.
+         * @description The step runs again on the run's version, for the workflow's owner as they are now; queued while the workflow's runs at once are full. 409 for a run that did not fail, that timed out, of a version that is no longer the workflow's, of a workflow that is disabled or has no owner, or whose data its channel's retention emptied: such a run is started anew, not retried.
          */
         post: operations["retryWorkflowRun"];
         delete?: never;
