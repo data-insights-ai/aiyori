@@ -69,3 +69,54 @@ func TestAGuestSeesOnlyReactorsItMaySee(t *testing.T) {
 		t.Errorf("shown = %+v, want bob's 👍 alone", shown)
 	}
 }
+
+// An entry whose conversation the person left, turned off or muted shows
+// no reactor, should it outlive the change that deletes it.
+func TestAnEntryThePersonMayNoLongerSeeIsLeftOut(t *testing.T) {
+	h := notifytest.NewHarness(t)
+	ada, adaID := h.Person()
+	_, bobID := h.Person()
+	left, muted, kept := h.Channel(bobID), h.Channel(adaID, bobID), h.Channel(adaID, bobID)
+	if err := h.Store.SaveChannelSettings(t.Context(), adaID, notify.ChannelSettings{ChannelID: muted, Muted: true}); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []uuid.UUID{left, muted, kept} {
+		message := uuid.NewV7()
+		h.Conversations.ReactionsTo[message] = []notify.Reaction{{UserID: bobID, Emoji: "👍", At: h.Now}}
+		reacted(t, h, adaID, c, message)
+	}
+	got := h.List(ada).Items
+	if len(got) != 1 || got[0].ChannelID != kept {
+		t.Errorf("entries = %+v, want the one of the conversation ada still hears of", got)
+	}
+	st := notify.DefaultSettings(adaID)
+	st.Reactions = notify.ReactionsOff
+	if err := h.Store.SaveSettings(t.Context(), st, h.Now); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.List(ada).Items; len(got) != 0 {
+		t.Errorf("entries with reactions off = %+v, want none", got)
+	}
+}
+
+// Entries about reactions have a depth of their own in the inbox, so
+// many of them crowd out no mention.
+func TestManyReactionsCrowdOutNoMention(t *testing.T) {
+	h := notifytest.NewHarness(t)
+	ada, adaID := h.Person()
+	_, bobID := h.Person()
+	c := h.Channel(adaID, bobID)
+	h.Deliver(h.Message(c, bobID, notify.Recipient{UserID: adaID, Source: notify.SourceMention}))
+	for range 250 {
+		message := uuid.NewV7()
+		h.Conversations.ReactionsTo[message] = []notify.Reaction{{UserID: bobID, Emoji: "👍", At: h.Now}}
+		reacted(t, h, adaID, c, message)
+	}
+	in, err := h.Inbox.Inbox(ada)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(in.Mentions) != 1 || len(in.Reactions) != 200 {
+		t.Errorf("inbox: %d mentions, %d reactions; want the mention and 200 reactions", len(in.Mentions), len(in.Reactions))
+	}
+}

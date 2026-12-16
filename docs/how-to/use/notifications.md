@@ -86,16 +86,18 @@ shows **Muted** beside its name.
 
 When someone reacts to a message of yours, Activity shows one entry for
 that message, such as "Anna, Ben and 2 others reacted 👍 🎉 to your
-message", with the conversation. A new reaction updates the entry and
-makes it unread again; a reaction taken back leaves it, and the entry
-goes when no reaction is left. Reading the conversation does not mark
+message", with the conversation. A new reaction updates the entry,
+makes it unread again and moves it to the top; a reaction taken back
+leaves it, and the entry goes when no reaction is left or you leave the
+conversation. Reading the conversation does not mark
 it done. Reactions count toward no badge: neither the bell's number nor
 the unread counts of your conversations. Your own reactions never
 count, nor do reactions in a muted conversation. No email lists them.
 
 Under **Reactions**, choose:
 
-- **Off**: reactions tell you nothing.
+- **Off**: reactions tell you nothing. Choosing it removes the entries
+  there are; so does muting a conversation for its entries.
 - **Activity only** (the default): the entry in Activity.
 - **Activity and push**: the entry, and a push that gathers the
   reactions of a few minutes and names who reacted last, never the

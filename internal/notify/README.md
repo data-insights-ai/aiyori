@@ -58,9 +58,14 @@ module name no producer:
   (`Source.Kept`): chat's read positions say what is unread.
 - The reactions to a person's own message are one notification
   (`reaction`, request id `ReactionRequestID`), which fanout keeps in
-  line with chat's reactions at delivery (`Conversations.Reactions`):
-  a newer reaction renews it unread, the last one taken back deletes
-  it. Their own and, unless chosen, an assistant's never count; a
-  muted conversation or the choice `off` makes no news. Reading the
+  line with chat's reactions at delivery (`Conversations.Reactions`),
+  under a lock on the request id so deliveries of one message take
+  turns: a newer reaction replaces it by an unread one under a new id,
+  so it comes first; one taken back names the latest who still counts;
+  the last one taken back, or the author leaving, deletes it. Their own
+  and, unless chosen, an assistant's never count. The choice `off` and
+  muting the conversation delete the entries there are and make no
+  news; the inbox reads them with a depth of their own and leaves out
+  any the person may no longer see. Reading the
   conversation does not read it, no badge counts it (`UnreadCount`,
   the inbox's `Reactions`), and it pushes only with the choice `push`.

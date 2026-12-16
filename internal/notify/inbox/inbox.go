@@ -43,19 +43,26 @@ type ThreadActivity struct {
 // the threads they follow with unread replies, and their unread
 // notifications, mentions apart. Direct messages and thread replies have no
 // notification (Source.Kept): their conversations and threads stand for
-// them. The web app's bell counts what this lists.
+// them. The web app's bell counts what this lists but the reactions.
 func (s *Service) Inbox(ctx context.Context) (Inbox, error) {
 	me, err := notify.Caller(ctx)
 	if err != nil {
 		return Inbox{}, err
 	}
-	unread, err := s.store.Notifications(ctx, me, uuid.Max(), true, inboxDepth)
+	unread, err := s.store.UnreadOf(ctx, me, false, inboxDepth)
 	if err != nil {
 		return Inbox{}, err
 	}
-	if unread, err = s.withReactions(ctx, me, unread); err != nil {
+	// The entries about reactions have a depth of their own, so many of
+	// them crowd out no mention.
+	reactions, err := s.store.UnreadOf(ctx, me, true, inboxDepth)
+	if err != nil {
 		return Inbox{}, err
 	}
+	if reactions, err = s.withReactions(ctx, me, reactions); err != nil {
+		return Inbox{}, err
+	}
+	unread = append(unread, reactions...)
 	threads, err := s.kernel.Conversations().UnreadThreads(ctx, inboxDepth)
 	if err != nil {
 		return Inbox{}, err

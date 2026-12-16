@@ -86,14 +86,17 @@ func TestReactionsToOnesMessageAreOneEntryThatNewReactionsMakeUnreadAgain(t *tes
 	if err := r.h.Inbox.MarkRead(r.ada, got[0].ID); err != nil {
 		t.Fatal(err)
 	}
+	// A mention after it, then a new reaction: the entry comes back unread,
+	// above the mention, as the news it is.
+	r.h.Deliver(r.h.Message(r.channel, r.bob, notify.Recipient{UserID: r.adaID, Source: notify.SourceMention}))
 	r.h.Store.Events()
 	r.react(r.bob, "❤️", false)
 	again := r.entries()
-	if len(again) != 1 || again[0].ID != got[0].ID || !again[0].Unread() || again[0].ActorID != r.bob {
-		t.Errorf("after a new reaction: %+v, want the same entry unread, naming bob", again)
+	if len(again) != 2 || again[0].RequestID != got[0].RequestID || !again[0].Unread() || again[0].ActorID != r.bob {
+		t.Errorf("after a new reaction: %+v, want the entry unread on top, naming bob", again)
 	}
 	events := r.h.Store.Events()
-	if len(events) != 1 || events[0].Type != notify.NotificationCreated || events[0].NotificationID != got[0].ID {
+	if len(events) != 1 || events[0].Type != notify.NotificationCreated || events[0].NotificationID != again[0].ID {
 		t.Errorf("events = %+v, want notification.created of the entry, which web push hears", events)
 	}
 }
@@ -156,5 +159,50 @@ func TestReadingTheConversationLeavesTheEntryUnread(t *testing.T) {
 	r.h.Deliver(notify.Seen{UserID: r.adaID, ChannelID: r.channel, UpTo: uuid.Max()})
 	if got := r.entries(); len(got) != 1 || !got[0].Unread() {
 		t.Errorf("entries = %+v, want the entry unread: reading shows no reaction", got)
+	}
+}
+
+func TestATakenBackReactionLeavesTheLatestWhoStillCountsNamed(t *testing.T) {
+	r := newReactions(t)
+	r.react(r.bob, "👍", false)
+	r.react(r.cyd, "🎉", false)
+	r.unreact(r.cyd)
+	if all := r.h.Store.All(); len(all) != 1 || all[0].ActorID != r.bob {
+		t.Errorf("stored = %+v, want the entry naming bob", all)
+	}
+}
+
+// An author who left the conversation, or was removed from it, learns of
+// no reactor after: the next change deletes the entry.
+func TestAnAuthorWhoLeftLosesTheEntry(t *testing.T) {
+	r := newReactions(t)
+	r.react(r.bob, "👍", false)
+	r.h.Conversations.MembersOf[r.channel] = []uuid.UUID{r.bob, r.cyd}
+	r.h.Deliver(notify.Gone{UserID: r.adaID, ChannelID: r.channel})
+	r.react(r.cyd, "🎉", false)
+	if all := r.h.Store.All(); len(all) != 0 {
+		t.Errorf("stored = %+v, want the entry gone", all)
+	}
+}
+
+// Off and mute end the entries there are, and a reaction after tells
+// nothing, not even that the list changed.
+func TestOffAndMuteEndTheEntriesThereAre(t *testing.T) {
+	for _, quiet := range []string{"off", "mute"} {
+		r := newReactions(t)
+		r.react(r.bob, "👍", false)
+		if quiet == "off" {
+			r.h.Update(r.ada, preferences.SettingsChange{Level: notify.LevelMentions, TimeZone: "UTC", Reactions: new(notify.ReactionsOff)})
+		} else if _, err := r.h.Preferences.SetChannel(r.ada, notify.ChannelSettings{ChannelID: r.channel, Muted: true}); err != nil {
+			t.Fatal(err)
+		}
+		if all := r.h.Store.All(); len(all) != 0 {
+			t.Errorf("%s: stored = %+v, want the entry gone", quiet, all)
+		}
+		r.h.Store.Events()
+		r.react(r.cyd, "🎉", false)
+		if all, events := r.h.Store.All(), r.h.Store.Events(); len(all) != 0 || len(events) != 0 {
+			t.Errorf("%s: stored %+v, events %+v; want nothing", quiet, all, events)
+		}
 	}
 }
