@@ -3,6 +3,7 @@
 package assistant_test
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -182,5 +183,29 @@ func TestAWorkflowsStepCountsInItsOwnersHour(t *testing.T) {
 	j := a.flowRun(step{place: a.general, billed: a.general, instruction: "Sum up."})
 	if calls := a.answerWith(j); len(calls) != 0 || a.reply(j).Answer.Problem != chat.ProblemRateLimited {
 		t.Errorf("a step past its owner's hour: %+v, %d calls", a.reply(j).Answer, len(calls))
+	}
+}
+
+// A step holds a slot of the channel that pays it, not of the one it
+// answers in: with the paying channel's slots taken it waits, with the
+// place's taken it runs.
+func TestAWorkflowsStepHoldsTheSlotOfThePayingChannel(t *testing.T) {
+	a := newAnswers(t)
+	other := a.otherChannel()
+	a.slots = runs.NewSlots(4, 1, nil)
+	release, ok, err := a.slots.TryAcquire(t.Context(), a.general)
+	if err != nil || !ok {
+		t.Fatalf("no slot: %v", err)
+	}
+	j := a.flowRun(step{place: other, billed: a.general, instruction: "Sum up."})
+	if err := a.answerer().Answer(t.Context(), j); !errors.Is(err, runs.ErrBusy) {
+		t.Errorf("a step while its paying channel's slots are taken: %v", err)
+	}
+	release()
+	if _, ok, err := a.slots.TryAcquire(t.Context(), other); err != nil || !ok {
+		t.Fatalf("no slot: %v", err)
+	}
+	if calls := a.answerWith(j); len(calls) != 1 {
+		t.Errorf("a step while only its place's slots are taken: %d calls", len(calls))
 	}
 }
