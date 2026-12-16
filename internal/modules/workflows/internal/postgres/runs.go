@@ -261,8 +261,12 @@ func holdsPlace(st workflows.RunState) bool {
 func (s *Store) RetryRun(ctx context.Context, next, from workflows.Run, l workflows.RunLimits) (workflows.Run, error) {
 	err := s.pool.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
-		if _, err := lockedRun(ctx, q, from); err != nil {
+		r, err := lockedRun(ctx, q, from)
+		if err != nil {
 			return err
+		}
+		if expired(r.Data) {
+			return workflows.ErrDataExpired
 		}
 		w, err := q.WorkflowState(ctx, from.WorkflowID)
 		switch {
@@ -403,4 +407,10 @@ func orEmpty(s *string) string {
 		return ""
 	}
 	return *s
+}
+
+// expired reports whether a run's data is empty, as retention leaves it
+// (ExpireRunData); a run always starts with its trigger's values.
+func expired(data []byte) bool {
+	return len(data) == 0 || string(data) == "{}"
 }

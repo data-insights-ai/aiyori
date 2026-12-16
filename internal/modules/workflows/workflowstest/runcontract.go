@@ -27,6 +27,7 @@ func RunStoreContract(t *testing.T, open func(t *testing.T) (workflows.Store, fu
 	t.Run("open runs are counted by state", func(t *testing.T) { s, _ := open(t); openRuns(t, s) })
 	t.Run("failures in a row count from the last enabling", func(t *testing.T) { s, _ := open(t); failuresSinceEnabled(t, s) })
 	t.Run("ended runs' data expires, but what holds keep", func(t *testing.T) { s, _ := open(t); expiringData(t, s) })
+	t.Run("a run whose data expired is not retried", func(t *testing.T) { s, _ := open(t); retryingExpired(t, s) })
 	t.Run("a new owner ends the other versions' runs", func(t *testing.T) { s, q := open(t); newOwner(t, s, q) })
 	t.Run("the round finds overdue and idle runs", func(t *testing.T) { s, q := open(t); overdue(t, s, q) })
 	t.Run("a retry keeps the limits and the version", func(t *testing.T) { s, _ := open(t); retrying(t, s) })

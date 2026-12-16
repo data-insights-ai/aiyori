@@ -122,6 +122,8 @@ versions, checks them against the catalog of kinds, and runs them.
   times and steps stay. A legal hold on the channel, or on a custodian
   who started the run or whom its data names, keeps the data; without
   chat's reading of the holds nothing expires.
+  A failed run whose data went is not retried (`ErrDataExpired`), also
+  when the sweep empties it during the retry.
 
 `Accounts` is answered by identity and `Chat` by the chat service and
 its messages and channels parts; the module reads no other schema.
