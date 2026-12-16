@@ -57,7 +57,6 @@ func newWorld(t *testing.T) *world {
 	w.defs = workflows.NewService(workflows.Ports{Store: w.store, Chat: w.chat, Accounts: w.accounts, Audit: w.audit, Now: now})
 	w.runs = runs.NewService(runs.Ports{
 		Store: w.store, Definitions: w.defs, Chat: w.chat, Accounts: w.accounts, Audit: w.audit, Reminders: w.reminders, Record: w.record, Now: now,
-		Limits: workflows.RunLimits{PerHour: 120, AtOnce: 10},
 	})
 	return w
 }

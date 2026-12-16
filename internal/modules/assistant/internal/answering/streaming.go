@@ -39,7 +39,7 @@ func (a *Answerer) stream(
 		return a.stopped(ctx, j, err, runs.Usage{})
 	}
 	rounds := &Rounds{
-		Writer: a.turn.Writer, Limits: a.limits, Now: a.now, Log: a.turn.Audit, Chain: chain, Tools: tools,
+		Writer: a.turn.Writer, Limits: a.limits, Now: a.now, Log: a.turn.Audit, Logger: a.log, Chain: chain, Tools: tools,
 		Run: run, Target: "messages/" + j.ReplyID.String(), asked: j.Asked, canAsk: a.waits.Confirmations != nil && j.Wake == nil,
 		Store: func(ctx context.Context, text string) error {
 			// An answer held for its person streams no text; it ends as a

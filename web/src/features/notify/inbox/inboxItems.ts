@@ -26,7 +26,8 @@ export type Kind =
   | 'assistant'
   | 'actionItem'
   | 'channel'
-  | 'membership';
+  | 'membership'
+  | 'reaction';
 
 /** The kind of a notification besides a mention, by its source: a reminder,
  * an action item, a change of a membership through a linked group, and news
@@ -89,6 +90,7 @@ export function useInboxItems(me: string): (inbox: Inbox) => Item[] {
     [
       ...inbox.mentions.map(fromNotification('mention')),
       ...inbox.notifications.map((n) => fromNotification(kindOf(n))(n)),
+      ...inbox.reactions.map(fromNotification('reaction')),
       ...unread.map(fromConversation),
       ...threads.map((th: FollowedThread): Item => {
         const { channelId, id: threadRootId } = th.root;
@@ -119,7 +121,8 @@ async function newest(done: { channelId: string; threadRootId?: string }) {
 }
 
 /** Marks items done: a notification read; a conversation or a thread read
- * up to its newest message, and its notifications with it. */
+ * up to its newest message, and its notifications with it. A notification
+ * that is gone counts as done; the inbox is fetched again at the end. */
 export function useMarkDone() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -129,7 +132,9 @@ export function useMarkDone() {
           const { error, response } = await api.POST('/notifications/{notificationId}/read', {
             params: { path: { notificationId: done.notification } },
           });
-          if (error) fail(error, response);
+          // Gone already: a new reaction replaced its entry under a new id,
+          // unread, which the refetch below shows; the rest go on.
+          if (error && response.status !== 404) fail(error, response);
           continue;
         }
         const id = await newest(done);
@@ -158,12 +163,16 @@ export function useMarkDone() {
   });
 }
 
-/** How many items Activity lists under All: the count its tab shows, from
- * the same list as the page, so the two never differ. */
+/** Whether an item counts toward a badge: everything Activity lists but
+ * the reactions to the person's messages, which only show there. */
+export const badged = (item: Item) => item.kind !== 'reaction';
+
+/** How many items of Activity a badge counts (badged), from the same list
+ * as the page, so the two never differ. */
 export function useActivityCount(me: string): number {
   const inbox = useInbox();
   const itemsOf = useInboxItems(me);
-  return inbox.data ? itemsOf(inbox.data).length : 0;
+  return inbox.data ? itemsOf(inbox.data).filter(badged).length : 0;
 }
 
 /** An unread conversation's count: a direct conversation's alone, as a

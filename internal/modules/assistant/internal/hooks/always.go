@@ -153,6 +153,17 @@ func (p Policy) widens(old Policy) bool {
 		moreDomains || old.InternalMailOnly && !p.InternalMailOnly
 }
 
+// policied is a copy of c under the organization's trust policy as stored
+// now, at this time; the copy rereads it too (Chain.Current).
+func (s *Service) policied(ctx context.Context, c *Chain) (*Chain, error) {
+	policy, err := s.store.Policy(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := *c
+	return out.Under(policy, s.now()), nil
+}
+
 // Policy returns the organization's trust policy; everyone signed in
 // reads it, which the card and the list of rules explain.
 func (s *Service) Policy(ctx context.Context) (Policy, error) {

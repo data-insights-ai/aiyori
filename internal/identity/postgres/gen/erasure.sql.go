@@ -124,6 +124,38 @@ func (q *Queries) ErasedUserIDs(ctx context.Context) ([]uuid.UUID, error) {
 	return items, nil
 }
 
+const erasedUserIDsAfter = `-- name: ErasedUserIDsAfter :many
+SELECT id FROM identity.users WHERE deleted_at IS NOT NULL AND id > $1::uuid
+ORDER BY id LIMIT $2::int
+`
+
+type ErasedUserIDsAfterParams struct {
+	After    uuid.UUID
+	RowLimit int32
+}
+
+// A page of the deleted accounts by id after a cursor, for the modules
+// that finish an erasure a legal hold held back.
+func (q *Queries) ErasedUserIDsAfter(ctx context.Context, arg ErasedUserIDsAfterParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, erasedUserIDsAfter, arg.After, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const releaseOwnedAccounts = `-- name: ReleaseOwnedAccounts :many
 UPDATE identity.users
 SET owner_id = CASE WHEN kind = 'assistant' THEN NULL ELSE owner_id END,

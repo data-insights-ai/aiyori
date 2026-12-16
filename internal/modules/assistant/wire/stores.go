@@ -112,11 +112,10 @@ func postgresStores(core module.Core) APIStores {
 	plain := postgres.NewStore(core.Pool)
 	inputs := postgres.NewScriptInputs(core.Pool)
 	var heldAmong postgres.HeldAmong
-	var heldScope postgres.HeldScope
 	if core.ChatParts.Records != nil {
-		heldAmong, heldScope = core.ChatParts.Records.HeldAmong, core.ChatParts.Records.HeldScope
+		heldAmong = core.ChatParts.Records.HeldAmong
 	}
-	workspaces := postgres.NewWorkspaces(core.Pool, heldScope)
+	workspaces := postgres.NewWorkspaces(core.Pool, heldScopeOf(core))
 	return APIStores{
 		Assistants: postgres.NewStore(core.Pool, tell), Runs: plain, Grants: plain, Settings: plain, Previews: plain,
 		Skills: postgres.NewSkills(core.Pool, tell), Proposals: postgres.NewSkillProposals(core.Pool, tell),
@@ -128,4 +127,14 @@ func postgresStores(core module.Core) APIStores {
 		Tasks: postgres.NewTasks(core.Pool, core.Events), Summaries: postgres.NewSummaries(core.Pool, heldAmong),
 		Workspaces: workspaces, Commands: workspaces, Inputs: inputs, Outputs: postgres.NewRunOutputs(core.Pool),
 	}
+}
+
+// heldScopeOf is what legal holds keep by conversation and person, read
+// by the removals that keep it (workspaces, runs); nil without chat's
+// records, and those removals then refuse.
+func heldScopeOf(core module.Core) sandbox.Holds {
+	if core.ChatParts.Records == nil {
+		return nil
+	}
+	return core.ChatParts.Records.HeldScope
 }

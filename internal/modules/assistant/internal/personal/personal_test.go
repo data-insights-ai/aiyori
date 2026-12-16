@@ -3,8 +3,11 @@
 package personal_test
 
 import (
+	"bytes"
 	"errors"
+	"log/slog"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -58,10 +61,14 @@ func TestThePartErasesWhatTheAssistantsKeep(t *testing.T) {
 // The sweep hands the part the messages' expiries, and the runs, ratings
 // and evaluations their own period.
 func TestThePartAppliesRetention(t *testing.T) {
-	f := &fake{}
+	f := &fake{ErasedRuns: 2}
 	before := now.Add(-60 * 24 * time.Hour)
-	if _, err := f.part(clock).Retain(t.Context(), module.Retention{Now: now, Expiries: []records.Expiry{{Before: before}}}); err != nil {
+	removed, err := f.part(clock).Retain(t.Context(), module.Retention{Now: now, Expiries: []records.Expiry{{Before: before}}})
+	if err != nil {
 		t.Fatal(err)
+	}
+	if !f.ForgotErased || removed["runs"] != 2 {
+		t.Errorf("the runs of erased accounts a released hold kept: %v, %v", f.ForgotErased, removed)
 	}
 	cut := now.Add(-3650 * 24 * time.Hour)
 	if !f.ForgotBefore.Equal(cut) || !f.RatersForgotBefore.Equal(cut) || !f.EvaluationsExpiredBefore.Equal(cut) || !f.StartsExpiredAt.Equal(now) {
@@ -188,5 +195,17 @@ func summariesExported(t *testing.T, got api.PersonalDataExport) {
 	t.Helper()
 	if len(got.AiSummaries) != 1 || got.AiSummaries[0].Text != "The locker code is 4711." || got.AiSummaries[0].Messages != 1 {
 		t.Errorf("summaries %+v", got.AiSummaries)
+	}
+}
+
+// An erasure names the runs a legal hold keeps naming the person, as
+// chat's does its messages (GDPR Art. 17(3)(e)).
+func TestTheErasureNamesTheRunsAHoldKeeps(t *testing.T) {
+	var logged bytes.Buffer
+	f := &fake{HeldRuns: 2, Log: slog.New(slog.NewTextHandler(&logged, nil))}
+	person := uuid.NewV7()
+	err := f.part(clock).Erase(t.Context(), module.Erasure{Person: person})
+	if err != nil || !strings.Contains(logged.String(), "legal hold") || !strings.Contains(logged.String(), "runs=2") {
+		t.Errorf("erase: %v, logged %q", err, logged.String())
 	}
 }

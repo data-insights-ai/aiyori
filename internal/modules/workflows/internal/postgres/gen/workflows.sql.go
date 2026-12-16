@@ -88,6 +88,49 @@ func (q *Queries) DeleteWorkflow(ctx context.Context, id uuid.UUID) (*uuid.UUID,
 	return account_id, err
 }
 
+const insertPolicy = `-- name: InsertPolicy :execrows
+INSERT INTO workflows.policy (id, version, creators, step_kinds, workflows_per_channel, runs_per_hour, runs_at_once,
+    failures_before_pause, run_depth, retention_days, updated_by, updated_at)
+VALUES (true, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+ON CONFLICT (id) DO NOTHING
+`
+
+type InsertPolicyParams struct {
+	Version             int32
+	Creators            string
+	StepKinds           []string
+	WorkflowsPerChannel int32
+	RunsPerHour         int32
+	RunsAtOnce          int32
+	FailuresBeforePause int32
+	RunDepth            int32
+	RetentionDays       int32
+	UpdatedBy           *uuid.UUID
+	UpdatedAt           time.Time
+}
+
+// The first policy an admin sets, from the defaults (version 0); of two
+// at once the second finds the row and stores nothing.
+func (q *Queries) InsertPolicy(ctx context.Context, arg InsertPolicyParams) (int64, error) {
+	result, err := q.db.Exec(ctx, insertPolicy,
+		arg.Version,
+		arg.Creators,
+		arg.StepKinds,
+		arg.WorkflowsPerChannel,
+		arg.RunsPerHour,
+		arg.RunsAtOnce,
+		arg.FailuresBeforePause,
+		arg.RunDepth,
+		arg.RetentionDays,
+		arg.UpdatedBy,
+		arg.UpdatedAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const insertVersion = `-- name: InsertVersion :exec
 INSERT INTO workflows.versions (workflow_id, version, definition, created_by, created_at)
 VALUES ($1, $2, $3, $4, $5)
@@ -252,6 +295,54 @@ func (q *Queries) PauseOwned(ctx context.Context, arg PauseOwnedParams) ([]Pause
 	return items, nil
 }
 
+const policy = `-- name: Policy :many
+SELECT id, version, creators, step_kinds, workflows_per_channel, runs_per_hour, runs_at_once, failures_before_pause, run_depth, retention_days, updated_by, updated_at FROM workflows.policy
+`
+
+// The workspace's policy: no row while the defaults hold.
+func (q *Queries) Policy(ctx context.Context) ([]WorkflowsPolicy, error) {
+	rows, err := q.db.Query(ctx, policy)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []WorkflowsPolicy{}
+	for rows.Next() {
+		var i WorkflowsPolicy
+		if err := rows.Scan(
+			&i.ID,
+			&i.Version,
+			&i.Creators,
+			&i.StepKinds,
+			&i.WorkflowsPerChannel,
+			&i.RunsPerHour,
+			&i.RunsAtOnce,
+			&i.FailuresBeforePause,
+			&i.RunDepth,
+			&i.RetentionDays,
+			&i.UpdatedBy,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const unnamePolicy = `-- name: UnnamePolicy :exec
+UPDATE workflows.policy SET updated_by = NULL WHERE updated_by = $1
+`
+
+// An erased admin is no longer named as who set the policy.
+func (q *Queries) UnnamePolicy(ctx context.Context, updatedBy *uuid.UUID) error {
+	_, err := q.db.Exec(ctx, unnamePolicy, updatedBy)
+	return err
+}
+
 const unnameVersions = `-- name: UnnameVersions :exec
 UPDATE workflows.versions SET created_by = NULL WHERE created_by = $1
 `
@@ -259,6 +350,54 @@ UPDATE workflows.versions SET created_by = NULL WHERE created_by = $1
 func (q *Queries) UnnameVersions(ctx context.Context, createdBy *uuid.UUID) error {
 	_, err := q.db.Exec(ctx, unnameVersions, createdBy)
 	return err
+}
+
+const updatePolicy = `-- name: UpdatePolicy :execrows
+UPDATE workflows.policy SET version = $1, creators = $2, step_kinds = $3,
+    workflows_per_channel = $4, runs_per_hour = $5,
+    runs_at_once = $6, failures_before_pause = $7,
+    run_depth = $8, retention_days = $9, updated_by = $10,
+    updated_at = $11
+WHERE version = $12
+`
+
+type UpdatePolicyParams struct {
+	Version             int32
+	Creators            string
+	StepKinds           []string
+	WorkflowsPerChannel int32
+	RunsPerHour         int32
+	RunsAtOnce          int32
+	FailuresBeforePause int32
+	RunDepth            int32
+	RetentionDays       int32
+	UpdatedBy           *uuid.UUID
+	UpdatedAt           time.Time
+	FromVersion         int32
+}
+
+// A later policy, only while the stored one is still at from_version:
+// under the row's lock, so of two changes of one version the second
+// finds none.
+func (q *Queries) UpdatePolicy(ctx context.Context, arg UpdatePolicyParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updatePolicy,
+		arg.Version,
+		arg.Creators,
+		arg.StepKinds,
+		arg.WorkflowsPerChannel,
+		arg.RunsPerHour,
+		arg.RunsAtOnce,
+		arg.FailuresBeforePause,
+		arg.RunDepth,
+		arg.RetentionDays,
+		arg.UpdatedBy,
+		arg.UpdatedAt,
+		arg.FromVersion,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const updateWorkflow = `-- name: UpdateWorkflow :exec

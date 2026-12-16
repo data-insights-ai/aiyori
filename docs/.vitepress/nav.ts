@@ -91,6 +91,7 @@ const adrs: [string, string][] = [
   ['0037-workflows', '0037 Workflows across channels'],
   ['0038-channel-document-and-polls', '0038 Documents, the channel document and polls'],
   ['0039-assistant-templates', '0039 Assistant templates'],
+  ['0040-one-participant-model-for-agents', '0040 One participant model for agents'],
 ];
 
 /** The English sidebar of the pages for operators, agent developers and

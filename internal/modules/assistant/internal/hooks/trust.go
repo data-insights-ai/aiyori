@@ -277,10 +277,13 @@ func (c *Chain) covered(call runs.HookCall, h Hook) bool {
 }
 
 // allowlisted says an active, living target rule allows d for call's
-// tool: the person's own within the caps, or the organization's.
+// tool: the person's own within the caps, or the organization's, and in a
+// run nobody waits on only one that holds there, so a rule that holds
+// cannot carry one that does not to a second destination.
 func (c *Chain) allowlisted(call runs.HookCall, d runs.Destination) bool {
 	return slices.ContainsFunc(c.hooks, func(h Hook) bool {
 		return h.Action == ActionTrust && h.Mode == ModeActive && h.Trust.Level == runs.LevelTarget && c.alive(h) &&
+			c.unattendedOK(h, call) &&
 			matches(h.Tools, call.Tool) && slices.ContainsFunc(h.Targets, func(p string) bool { return matchOne(p, d.Target()) }) &&
 			(h.Scope != ScopePerson || c.withinCaps(h, call))
 	})

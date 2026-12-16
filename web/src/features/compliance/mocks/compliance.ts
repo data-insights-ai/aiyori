@@ -71,6 +71,8 @@ const defaultNotificationSettings: Export['notificationSettings'] = {
   keywords: [],
   timeZone: 'UTC',
   scheduleEnabled: false,
+  reactions: 'activity',
+  assistantReactions: false,
 };
 
 function exportedAccount(at: string): Export['account'] {

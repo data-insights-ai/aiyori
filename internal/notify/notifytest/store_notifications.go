@@ -9,6 +9,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/module/moduletest"
 	"github.com/data-insights-ai/aiyori/internal/notify"
 )
 
@@ -47,7 +48,9 @@ func (s *Store) Notifications(_ context.Context, recipientID, before uuid.UUID, 
 // UnreadCount implements notify.Store.
 func (s *Store) UnreadCount(_ context.Context, recipientID uuid.UUID) (int, error) {
 	defer s.lock()()
-	return min(100, len(s.matching(func(n notify.Notification) bool { return n.RecipientID == recipientID && n.Unread() }))), nil
+	return min(100, len(s.matching(func(n notify.Notification) bool {
+		return n.RecipientID == recipientID && n.Unread() && n.Source != notify.SourceReaction
+	}))), nil
 }
 
 // MarkRead implements notify.Store.
@@ -176,5 +179,65 @@ func (s *Store) EraseRecipient(_ context.Context, userID uuid.UUID) error {
 			delete(s.data.channels, key)
 		}
 	}
+	return nil
+}
+
+// RequestNotification implements fanout.Store.
+func (s *Store) RequestNotification(_ context.Context, recipientID, requestID uuid.UUID) (notify.Notification, error) {
+	defer s.lock()()
+	for _, n := range s.data.notifications {
+		if n.RecipientID == recipientID && n.RequestID == requestID {
+			return n, nil
+		}
+	}
+	return notify.Notification{}, notify.ErrNotFound
+}
+
+// LockRequest implements fanout.Store: every transaction of the fake
+// runs alone, so there is nothing to lock.
+func (s *Store) LockRequest(context.Context, uuid.UUID) error {
+	if !s.inTx {
+		return moduletest.ErrOutsideTx
+	}
+	return nil
+}
+
+// SetActor implements fanout.Store.
+func (s *Store) SetActor(_ context.Context, id, actorID uuid.UUID) error {
+	defer s.lock()()
+	if n, ok := s.data.notifications[id]; ok {
+		n.ActorID = actorID
+		s.data.notifications[id] = n
+	}
+	return nil
+}
+
+// UnreadOf implements inbox.Store.
+func (s *Store) UnreadOf(_ context.Context, recipientID uuid.UUID, reactions bool, limit int) ([]notify.Notification, error) {
+	defer s.lock()()
+	out := s.matching(func(n notify.Notification) bool {
+		return n.RecipientID == recipientID && n.Unread() && (n.Source == notify.SourceReaction) == reactions
+	})
+	slices.SortFunc(out, func(a, b notify.Notification) int { return b.ID.Compare(a.ID) })
+	return out[:min(limit, len(out))], nil
+}
+
+// DeleteReactionEntries implements preferences.Store.
+func (s *Store) DeleteReactionEntries(_ context.Context, userID, channelID uuid.UUID) (int, error) {
+	defer s.lock()()
+	deleted := 0
+	for id, n := range s.data.notifications {
+		if n.RecipientID == userID && n.Source == notify.SourceReaction && matches(channelID, n.ChannelID) {
+			delete(s.data.notifications, id)
+			deleted++
+		}
+	}
+	return deleted, nil
+}
+
+// DeleteNotification implements fanout.Store.
+func (s *Store) DeleteNotification(_ context.Context, id uuid.UUID) error {
+	defer s.lock()()
+	delete(s.data.notifications, id)
 	return nil
 }

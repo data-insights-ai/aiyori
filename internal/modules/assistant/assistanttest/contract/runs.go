@@ -10,6 +10,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/records"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/commands"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/feedback"
@@ -33,6 +34,8 @@ var runsCases = cases{
 	{"a workflow's step shares the channel's hour with the event rules", workflowRuns},
 	{"open command and evaluation runs are listed oldest first", openRuns},
 	{"a person's runs are listed newest first and forgotten", runHistory},
+	{"a run a legal hold keeps names who asked through erasure and retention", heldRunHistory},
+	{"the runs of erased accounts name nobody once no hold keeps them", erasedRequesters},
 }
 
 // run is a writing run of trigger that ada asked bot for at minute, not
@@ -195,8 +198,9 @@ func runHistory(t *testing.T, s Stores) {
 	if got := runIDs(must(s.Runs.RunsByRequester(ctx, ada, third.ID, 1))(t)); !slices.Equal(got, []uuid.UUID{second.ID}) {
 		t.Errorf("one older than the third: %v", got)
 	}
-	if n := must(s.Runs.ForgetRequester(ctx, ada))(t); n != 3 {
-		t.Errorf("ada's runs forgotten: %d", n)
+	n, kept := must2(s.Runs.ForgetRequester(ctx, ada, noHolds))(t)
+	if n != 3 || kept != 0 {
+		t.Errorf("ada's runs forgotten: %d, kept %d", n, kept)
 	}
 	if got := must(s.Runs.RunsByRequester(ctx, ada, uuid.Max(), 10))(t); len(got) != 0 {
 		t.Errorf("ada's runs after: %v", runIDs(got))
@@ -204,7 +208,7 @@ func runHistory(t *testing.T, s Stores) {
 	if got := must(s.Runs.Run(ctx, first.ID))(t); got.RequestedBy != (uuid.UUID{}) {
 		t.Errorf("a forgotten run names nobody: %+v", got)
 	}
-	if n := must(s.Runs.ForgetRequestersBefore(ctx, at(10), 10))(t); n != 1 {
+	if n := must(s.Runs.ForgetRequestersBefore(ctx, at(10), noHolds, 10))(t); n != 1 {
 		t.Errorf("forgotten before minute 10: %d", n)
 	}
 	if got := must(s.Runs.Run(ctx, old.ID))(t); got.RequestedBy != (uuid.UUID{}) {
@@ -221,4 +225,91 @@ func runIDs(rs []runs.Run) []uuid.UUID {
 		out[i] = r.ID
 	}
 	return out
+}
+
+// noHolds is a sandbox.Holds with no hold in force.
+func noHolds(context.Context) (records.HeldScope, error) {
+	return records.HeldScope{Channels: []uuid.UUID{}, Custodians: []uuid.UUID{}}, nil
+}
+
+// heldRunHistory: the runs in a held channel and those of a custodian keep
+// who asked through the erasure, which counts them as kept, and through
+// retention; a run of no channel (an evaluation's) no channel holds.
+func heldRunHistory(t *testing.T, s Stores) {
+	ctx, ada, custodian, bot, channel := t.Context(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	inHeld := run(ada, bot, runs.TriggerMention, 1)
+	inHeld.ChannelID = channel
+	start(t, s, inHeld)
+	elsewhere := start(t, s, run(ada, bot, runs.TriggerMention, 1))
+	evaluation := start(t, s, run(ada, bot, runs.TriggerEvaluation, 1))
+	ofCustodian := start(t, s, run(custodian, bot, runs.TriggerMention, 1))
+	unheld := start(t, s, run(uuid.NewV7(), bot, runs.TriggerMention, 1))
+	held := func(context.Context) (records.HeldScope, error) {
+		return records.HeldScope{Channels: []uuid.UUID{channel}, Custodians: []uuid.UUID{custodian}}, nil
+	}
+
+	n, kept := must2(s.Runs.ForgetRequester(ctx, ada, held))(t)
+	if n != 2 || kept != 1 {
+		t.Errorf("ada's runs forgotten %d, kept %d; want 2 and the held channel's", n, kept)
+	}
+	n, kept = must2(s.Runs.ForgetRequester(ctx, custodian, held))(t)
+	if n != 0 || kept != 1 {
+		t.Errorf("the custodian's runs forgotten %d, kept %d", n, kept)
+	}
+	n = must(s.Runs.ForgetRequestersBefore(ctx, at(10), held, 10))(t)
+	if n != 1 {
+		t.Errorf("forgotten before minute 10: %d; want only the unheld run", n)
+	}
+	for _, want := range []runs.Run{inHeld, ofCustodian} {
+		got := must(s.Runs.Run(ctx, want.ID))(t)
+		if got.RequestedBy != want.RequestedBy {
+			t.Errorf("a held run names %v, want %v", got.RequestedBy, want.RequestedBy)
+		}
+	}
+	for _, id := range []uuid.UUID{elsewhere.ID, evaluation.ID, unheld.ID} {
+		got := must(s.Runs.Run(ctx, id))(t)
+		if got.RequestedBy != (uuid.UUID{}) {
+			t.Errorf("an unheld run names %v", got.RequestedBy)
+		}
+	}
+	n = must(s.Runs.ForgetRequestersBefore(ctx, at(10), noHolds, 10))(t)
+	if n != 2 {
+		t.Errorf("forgotten once released: %d", n)
+	}
+}
+
+// erasedRequesters: the requesters are listed by id after a cursor; the
+// runs of erased accounts a hold keeps keep who asked until it is
+// released, then name nobody.
+func erasedRequesters(t *testing.T, s Stores) {
+	ctx, ada, bob, bot, channel := t.Context(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	inHeld := run(ada, bot, runs.TriggerMention, 1)
+	inHeld.ChannelID = channel
+	start(t, s, inHeld)
+	start(t, s, run(bob, bot, runs.TriggerMention, 1))
+	want := []uuid.UUID{ada, bob}
+	slices.SortFunc(want, uuid.UUID.Compare)
+	got := must(s.Runs.Requesters(ctx, uuid.UUID{}, 10))(t)
+	if !slices.Equal(got, want) {
+		t.Errorf("requesters %v, want %v", got, want)
+	}
+	got = must(s.Runs.Requesters(ctx, want[0], 10))(t)
+	if !slices.Equal(got, want[1:]) {
+		t.Errorf("requesters after the first %v", got)
+	}
+	held := func(context.Context) (records.HeldScope, error) {
+		return records.HeldScope{Channels: []uuid.UUID{channel}, Custodians: []uuid.UUID{}}, nil
+	}
+	n := must(s.Runs.ForgetErased(ctx, []uuid.UUID{ada}, held))(t)
+	if n != 0 {
+		t.Errorf("forgot %d runs a hold keeps", n)
+	}
+	n = must(s.Runs.ForgetErased(ctx, []uuid.UUID{ada}, noHolds))(t)
+	if n != 1 {
+		t.Errorf("forgot %d once released, want ada's run", n)
+	}
+	got = must(s.Runs.Requesters(ctx, uuid.UUID{}, 10))(t)
+	if !slices.Equal(got, []uuid.UUID{bob}) {
+		t.Errorf("requesters after the sweep %v", got)
+	}
 }

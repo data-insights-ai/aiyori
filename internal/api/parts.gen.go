@@ -677,6 +677,8 @@ type WorkflowsOperations interface {
 	GetWorkflowRun(ctx context.Context, request GetWorkflowRunRequestObject) (GetWorkflowRunResponseObject, error)
 	CancelWorkflowRun(ctx context.Context, request CancelWorkflowRunRequestObject) (CancelWorkflowRunResponseObject, error)
 	RetryWorkflowRun(ctx context.Context, request RetryWorkflowRunRequestObject) (RetryWorkflowRunResponseObject, error)
+	GetWorkflowPolicy(ctx context.Context, request GetWorkflowPolicyRequestObject) (GetWorkflowPolicyResponseObject, error)
+	SetWorkflowPolicy(ctx context.Context, request SetWorkflowPolicyRequestObject) (SetWorkflowPolicyResponseObject, error)
 }
 
 // WorkflowsPart answers the operations of api/modules/workflows.yaml.

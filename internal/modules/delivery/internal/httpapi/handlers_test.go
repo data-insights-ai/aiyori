@@ -46,7 +46,7 @@ func browser(t *testing.T) api.PushSubscriptionCreate {
 func settings() api.NotificationSettings {
 	return api.NotificationSettings{
 		Level: api.NotificationLevelAll, Keywords: []string{}, TimeZone: "UTC", PushDelay: api.PushDelayImmediately,
-		Schedule: api.NotificationSchedule{Days: []api.ScheduleDay{}}, Channels: []api.ChannelNotificationSettings{},
+		Schedule: api.NotificationSchedule{Days: []api.ScheduleDay{}}, Channels: []api.ChannelNotificationSettings{}, Reactions: api.ReactionNoticesActivity,
 	}
 }
 

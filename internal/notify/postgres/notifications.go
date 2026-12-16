@@ -148,3 +148,51 @@ func (s *Store) MarkSeen(ctx context.Context, seen notify.Seen, at time.Time) (i
 	})
 	return int(rows), err
 }
+
+// RequestNotification implements fanout.Store.
+func (s *Store) RequestNotification(ctx context.Context, recipientID, requestID uuid.UUID) (notify.Notification, error) {
+	r, err := s.q(ctx).RequestNotification(ctx, gen.RequestNotificationParams{RecipientID: recipientID, RequestID: requestID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return notify.Notification{}, notify.ErrNotFound
+	}
+	if err != nil {
+		return notify.Notification{}, err
+	}
+	return toNotification(r)
+}
+
+// LockRequest implements fanout.Store.
+func (s *Store) LockRequest(ctx context.Context, requestID uuid.UUID) error {
+	return s.q(ctx).LockRequest(ctx, requestID)
+}
+
+// SetActor implements fanout.Store.
+func (s *Store) SetActor(ctx context.Context, id, actorID uuid.UUID) error {
+	return s.q(ctx).SetNotificationActor(ctx, gen.SetNotificationActorParams{ID: id, ActorID: nullable(actorID)})
+}
+
+// UnreadOf implements inbox.Store.
+func (s *Store) UnreadOf(ctx context.Context, recipientID uuid.UUID, reactions bool, limit int) ([]notify.Notification, error) {
+	rows, err := s.q(ctx).UnreadOf(ctx, gen.UnreadOfParams{RecipientID: recipientID, Reactions: reactions, Limit: safecast.IntToInt32(min(limit, 1000))})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]notify.Notification, len(rows))
+	for i, r := range rows {
+		if out[i], err = toNotification(r); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+// DeleteReactionEntries implements preferences.Store.
+func (s *Store) DeleteReactionEntries(ctx context.Context, userID, channelID uuid.UUID) (int, error) {
+	n, err := s.q(ctx).DeleteReactionEntries(ctx, gen.DeleteReactionEntriesParams{RecipientID: userID, ChannelID: nullable(channelID)})
+	return int(n), err
+}
+
+// DeleteNotification implements fanout.Store.
+func (s *Store) DeleteNotification(ctx context.Context, id uuid.UUID) error {
+	return s.q(ctx).DeleteNotification(ctx, id)
+}

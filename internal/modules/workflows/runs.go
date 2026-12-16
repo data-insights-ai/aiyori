@@ -91,20 +91,8 @@ type RunLimits struct {
 	AtOnce  int
 }
 
-// The limits of this release, until the policy makes them defaults
-// admins change (ADR 0037, "Limits").
-const (
-	RunsPerHour = 120
-	RunsAtOnce  = 10
-	// MaxRunDepth is how deep what runs cause may go: a run a run caused
-	// is one deeper, and past this nothing fires.
-	MaxRunDepth = 3
-	// FailuresBeforePause are the failed runs in a row that pause a
-	// workflow.
-	FailuresBeforePause = 5
-	// RunTimeout ends a run that is still open after it.
-	RunTimeout = 30 * 24 * time.Hour
-)
+// RunTimeout ends a run that is still open after it.
+const RunTimeout = 30 * 24 * time.Hour
 
 // Started is what a trigger hands a new run.
 type Started struct {
@@ -154,6 +142,9 @@ const (
 	// or billing refused: a spending limit, no key that pays, or too many
 	// runs of the hour.
 	ErrorAssistantLimit = "assistantLimit"
+	// ErrorNotAllowed: a step of a kind the workspace's policy no longer
+	// allows; the workflow pauses.
+	ErrorNotAllowed = "stepNotAllowed"
 )
 
 // PersonKeys are the values of a run's data that name or quote a person:

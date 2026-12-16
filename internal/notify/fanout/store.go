@@ -28,4 +28,14 @@ type Store interface {
 	// MarkGone marks read the unread notifications g names and returns
 	// their recipients, each once.
 	MarkGone(ctx context.Context, g notify.Gone, at time.Time) ([]uuid.UUID, error)
+	// RequestNotification is the recipient's notification of a request;
+	// ErrNotFound when there is none.
+	RequestNotification(ctx context.Context, recipientID, requestID uuid.UUID) (notify.Notification, error)
+	// LockRequest holds the notifications of a request against other
+	// deliveries of it until the transaction ends; only inside InTx.
+	LockRequest(ctx context.Context, requestID uuid.UUID) error
+	// SetActor names who a notification is from now.
+	SetActor(ctx context.Context, id, actorID uuid.UUID) error
+	// DeleteNotification deletes one notification.
+	DeleteNotification(ctx context.Context, id uuid.UUID) error
 }

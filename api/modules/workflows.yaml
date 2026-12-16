@@ -53,7 +53,7 @@ paths:
             format: uuid
       responses:
         "200":
-          description: The channel's workflows; nextCursor is absent, since a channel holds at most 50.
+          description: The channel's workflows; nextCursor is absent, since a channel holds at most the policy's workflowsPerChannel (getWorkflowPolicy).
           content:
             application/json:
               schema:
@@ -70,10 +70,13 @@ paths:
         places the owner reaches. Refused (422 with every problem, as
         validateWorkflow lists them) for a definition that does not hold,
         a place the caller does not read or that is end-to-end encrypted,
-        and a direct conversation as the workflow's channel. A name taken
-        in the channel, or a channel at its limit of workflows, is 409.
+        and a direct conversation as the workflow's channel. A step of a
+        kind the workspace's policy does not allow is a problem too. A
+        name taken in the channel, or a channel at the policy's limit of
+        workflows, is 409; 403 for a channel's owner when the policy lets
+        admins alone create workflows.
       tags: [workflow]
-      x-permission: an owner of the channel, or an admin
+      x-permission: an owner of the channel, or an admin (validateWorkflow's allowed.creators says which)
       x-channels: true
       requestBody:
         required: true
@@ -148,7 +151,9 @@ paths:
         again first. Disabling starts no new run. Whoever
         sends a new definition or enables a disabled workflow becomes its
         owner, and the definition is checked against their rights;
-        renaming and disabling keep the owner.
+        renaming and disabling keep the owner. Sending a definition or enabling
+        is 403 for a channel's owner when the policy lets admins alone
+        create workflows.
       tags: [workflow]
       x-permission: an owner of the channel, or an admin
       x-channels: true
@@ -324,6 +329,58 @@ paths:
                 $ref: "#/components/schemas/WorkflowRun"
         default:
           $ref: "#/components/responses/Problem"
+  /workflow-policy:
+    get:
+      operationId: getWorkflowPolicy
+      summary: Get the workspace's policy for workflows, with the operator's ceilings.
+      description: >-
+        Who may create channel workflows, which step kinds they may use,
+        the limits on workflows and their runs, and how long run data is
+        kept (ADR 0037, "Limits"); admins alone read it, with who set it
+        and the ceilings. Until an admin sets one, the defaults, which
+        narrow nothing. A limit counts as at most its ceiling
+        (`WORKFLOWS_MAX_*`), whatever the policy says. Whoever writes a
+        workflow reads what applies to it in validateWorkflow's `allowed`.
+      tags: [workflow]
+      x-permission: admin
+      responses:
+        "200":
+          description: The policy.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkflowPolicy"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: setWorkflowPolicy
+      summary: Replace the workspace's policy for workflows.
+      description: >-
+        409 when the policy is no longer at `version`; 422 for a limit
+        above its ceiling or a step kind the catalog does not know. It
+        applies from the next check: creating or writing a version
+        (creators, step kinds, workflows per channel), starting a run
+        (runs per hour and at once, depth), a failed run (failures
+        before a pause), a step (step kinds) and the compliance sweep
+        (retention). A step of a kind the policy no longer allows fails
+        its run and pauses the workflow as `stepNotAllowed`.
+      tags: [workflow]
+      x-permission: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkflowPolicyChange"
+      responses:
+        "200":
+          description: The policy now.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkflowPolicy"
+        default:
+          $ref: "#/components/responses/Problem"
 components:
   parameters:
     WorkflowId:
@@ -341,6 +398,102 @@ components:
         type: string
         format: uuid
   schemas:
+    WorkflowCreators:
+      type: string
+      enum: [managers, admins]
+      description: >-
+        Who may create a channel's workflow, write a version of one or
+        enable it: `managers`, the channel's owners and the workspace's
+        admins (the default), or `admins` alone. Renaming, disabling and
+        deleting stay with the managers.
+    WorkflowLimits:
+      type: object
+      additionalProperties: false
+      required: [workflowsPerChannel, runsPerHour, runsAtOnce, failuresBeforePause, runDepth]
+      properties:
+        workflowsPerChannel:
+          type: integer
+          minimum: 1
+          maximum: 100000
+          description: Workflows a channel holds (50 by default).
+        runsPerHour:
+          type: integer
+          minimum: 1
+          maximum: 100000
+          description: Runs of one workflow started in an hour; later ones are skipped and shown (120 by default).
+        runsAtOnce:
+          type: integer
+          minimum: 1
+          maximum: 100000
+          description: Open runs of one workflow; later ones queue (10 by default).
+        failuresBeforePause:
+          type: integer
+          minimum: 1
+          maximum: 100000
+          description: Failed runs in a row that pause a workflow (5 by default).
+        runDepth:
+          type: integer
+          minimum: 0
+          maximum: 100000
+          description: How deep what runs cause may go; past it nothing fires (3 by default).
+    WorkflowPolicyChange:
+      type: object
+      additionalProperties: false
+      required: [version, creators, limits, retentionDays]
+      properties:
+        version:
+          type: integer
+          minimum: 0
+          description: The version as read; 0 while no admin set one.
+        creators:
+          $ref: "#/components/schemas/WorkflowCreators"
+        stepKinds:
+          type: array
+          maxItems: 100
+          items:
+            type: string
+            maxLength: 64
+          description: The step kinds workflows may use (listWorkflowKinds); absent, every kind.
+        limits:
+          $ref: "#/components/schemas/WorkflowLimits"
+        retentionDays:
+          type: integer
+          minimum: 0
+          maximum: 36500
+          description: >-
+            Days after its end a run's data is kept, when shorter than its
+            channel's retention; 0 follows the channel's alone.
+    WorkflowPolicy:
+      type: object
+      additionalProperties: false
+      required: [version, creators, limits, retentionDays, ceilings]
+      properties:
+        version:
+          type: integer
+          minimum: 0
+          description: Sent back with a change; 0 while no admin set one.
+        creators:
+          $ref: "#/components/schemas/WorkflowCreators"
+        stepKinds:
+          type: array
+          items:
+            type: string
+          description: The step kinds workflows may use; absent, every kind.
+        limits:
+          $ref: "#/components/schemas/WorkflowLimits"
+        retentionDays:
+          type: integer
+          minimum: 0
+          description: Days after its end a run's data is kept at most; 0 follows the channel's retention alone.
+        ceilings:
+          $ref: "#/components/schemas/WorkflowLimits"
+        updatedBy:
+          type: string
+          format: uuid
+          description: The admin who set it last; absent for the defaults or once they were erased.
+        updatedAt:
+          type: string
+          format: date-time
     WorkflowScope:
       type: string
       enum: [channel]
@@ -486,7 +639,7 @@ components:
     WorkflowValidation:
       type: object
       additionalProperties: false
-      required: [valid, problems, places, payers]
+      required: [valid, problems, places, payers, allowed]
       properties:
         valid:
           type: boolean
@@ -515,6 +668,25 @@ components:
             applies the template puts an id there.
           items:
             $ref: "#/components/schemas/WorkflowExample"
+        allowed:
+          $ref: "#/components/schemas/WorkflowAllowance"
+    WorkflowAllowance:
+      type: object
+      additionalProperties: false
+      required: [creators, limits]
+      description: >-
+        What the workspace's policy allows whoever writes a workflow, as it
+        applies now (getWorkflowPolicy is the admins').
+      properties:
+        stepKinds:
+          type: array
+          items:
+            type: string
+          description: The step kinds a definition may use; absent, every kind.
+        creators:
+          $ref: "#/components/schemas/WorkflowCreators"
+        limits:
+          $ref: "#/components/schemas/WorkflowLimits"
     WorkflowExample:
       type: object
       additionalProperties: false
@@ -668,7 +840,8 @@ components:
             ownerChanged (another person took the workflow over with a newer
             version), timedOut (still open 30 days after it started, in any
             state), versionGone, stepUnavailable (a kind this release does
-            not run yet), perHour.
+            not run yet), stepNotAllowed (a kind the workspace's policy no
+            longer allows), perHour (past the policy's runs per hour).
         waitUntil:
           type: string
           format: date-time
@@ -767,12 +940,13 @@ x-audit-actions:
   workflow.created: a workflow was created (target workflows/<id>; details channelId).
   workflow.changed: a workflow got a new version or name (details version).
   workflow.enabled: a workflow was enabled.
-  workflow.paused: a workflow was disabled, by a person, because the owner of an enabled workflow was deleted, or by its runs (details.reason ownerLost or placeLost when the owner lost the rights a step needs, accountLost when an admin disabled its account, assistantLost or assistantLimit when an assistant step may not answer or a limit or billing refused it, failures after failed runs in a row).
+  workflow.paused: a workflow was disabled, by a person, because the owner of an enabled workflow was deleted, or by its runs (details.reason ownerLost or placeLost when the owner lost the rights a step needs, accountLost when an admin disabled its account, assistantLost or assistantLimit when an assistant step may not answer or a limit or billing refused it, stepNotAllowed when the workspace's policy no longer allows a step's kind, failures after failed runs in a row).
   workflow.deleted: a workflow was deleted with its versions.
   workflow_run.started: a workflow run started (target workflow-runs/<id>; details workflowId, trigger, and startedBy for a command); its actor is the person who started a command, none for an event or a time.
   workflow_run.canceled: a person canceled a workflow run.
   workflow_run.retried: a person let a failed workflow run go on from the step that failed.
   workflow_step.acted: a step of a workflow run acted for the workflow's owner, its actor (details workflowId, runId, step, kind, place and the message it posted).
+  workflow_policy.updated: an admin changed the workspace's policy for workflows (target workflow-policy; details version, creators, stepKinds, the limits and retentionDays).
 x-personal-data:
   workflowRuns:
     type: array

@@ -19,8 +19,10 @@ ORDER BY id DESC
 LIMIT $3;
 
 -- name: UnreadCount :one
+-- Reactions to the person's messages show in Activity but count toward
+-- no badge.
 SELECT count(*)::integer FROM (
-    SELECT 1 FROM notify.notifications WHERE recipient_id = $1 AND read_at IS NULL LIMIT 100) unread;
+    SELECT 1 FROM notify.notifications WHERE recipient_id = $1 AND read_at IS NULL AND source <> 'reaction' LIMIT 100) unread;
 
 -- name: MarkNotificationRead :execrows
 UPDATE notify.notifications SET read_at = coalesce(read_at, sqlc.arg(at)::timestamptz)
@@ -48,12 +50,13 @@ WHERE recipient_id = $1 AND read_at IS NULL
 -- their thread. An answer that waits for the person stays unread until
 -- it goes on, and an answer that closed after the reading (news_at)
 -- is news. One about a subject is about that, not the reading of its
--- message (notify.Notification.SeenBy).
+-- message, nor are the reactions to the person's own message
+-- (notify.Notification.SeenBy).
 UPDATE notify.notifications SET read_at = sqlc.arg(at)::timestamptz
 WHERE recipient_id = $1 AND channel_id = sqlc.arg(channel_id)::uuid AND read_at IS NULL
     AND message_id <= sqlc.arg(up_to)::uuid AND thread_root_id IS NULL AND answer IS DISTINCT FROM 'waiting'
     AND (news_at IS NULL OR news_at <= sqlc.arg(seen_at)::timestamptz)
-    AND subject_kind IS NULL;
+    AND subject_kind IS NULL AND source <> 'reaction';
 
 -- name: MarkThreadSeen :execrows
 -- A thread read up to a reply: the notifications about its replies up to
@@ -62,7 +65,7 @@ UPDATE notify.notifications SET read_at = sqlc.arg(at)::timestamptz
 WHERE recipient_id = $1 AND thread_root_id = sqlc.arg(thread_root_id)::uuid AND read_at IS NULL
     AND message_id <= sqlc.arg(up_to)::uuid AND answer IS DISTINCT FROM 'waiting'
     AND (news_at IS NULL OR news_at <= sqlc.arg(seen_at)::timestamptz)
-    AND subject_kind IS NULL;
+    AND subject_kind IS NULL AND source <> 'reaction';
 
 -- name: MarkMessageGone :many
 -- A deleted message ends the notifications about it, but not one about a
@@ -105,3 +108,32 @@ DELETE FROM notify.notifications WHERE id IN (
 
 -- name: DeleteNotificationsOf :exec
 DELETE FROM notify.notifications WHERE recipient_id = $1;
+
+-- name: RequestNotification :one
+SELECT * FROM notify.notifications WHERE recipient_id = $1 AND request_id = $2;
+
+-- name: LockRequest :exec
+-- Deliveries of one request at once, as two replicas may make them,
+-- take turns until the transaction ends (fanout.reactionsChanged).
+SELECT pg_advisory_xact_lock(hashtextextended('notify.request:' || sqlc.arg(request_id)::uuid::text, 0));
+
+-- name: SetNotificationActor :exec
+-- An entry about reactions names the latest reactor who still counts.
+UPDATE notify.notifications SET actor_id = sqlc.arg(actor_id) WHERE id = sqlc.arg(id);
+
+-- name: UnreadOf :many
+-- The recipient's unread notifications, newest first: the entries about
+-- reactions alone, or all others, each with its own limit.
+SELECT * FROM notify.notifications
+WHERE recipient_id = $1 AND read_at IS NULL AND (source = 'reaction') = sqlc.arg(reactions)::boolean
+ORDER BY id DESC
+LIMIT $2;
+
+-- name: DeleteReactionEntries :execrows
+-- A person's entries about reactions, of one conversation or all.
+DELETE FROM notify.notifications
+WHERE recipient_id = $1 AND source = 'reaction'
+    AND (sqlc.narg(channel_id)::uuid IS NULL OR channel_id = sqlc.narg(channel_id));
+
+-- name: DeleteNotification :exec
+DELETE FROM notify.notifications WHERE id = $1;

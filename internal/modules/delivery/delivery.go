@@ -246,6 +246,9 @@ const (
 	// PushMaxAge is how long a push may wait: one older is no news any
 	// more, as after the api was down.
 	PushMaxAge = 15 * time.Minute
+	// ReactionFold is the window whose new reactions to one message go as
+	// one push.
+	ReactionFold = 3 * time.Minute
 )
 
 // DefaultPushDelay is a person's push delay until they choose another

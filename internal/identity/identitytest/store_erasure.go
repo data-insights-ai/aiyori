@@ -64,6 +64,14 @@ func (s *Store) ErasedIDs(context.Context) ([]uuid.UUID, error) {
 	return slices.SortedFunc(maps.Keys(s.data.erased), uuid.UUID.Compare), nil
 }
 
+// ErasedIDsAfter implements identity.Store.
+func (s *Store) ErasedIDsAfter(_ context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {
+	defer s.lock()()
+	ids := slices.SortedFunc(maps.Keys(s.data.erased), uuid.UUID.Compare)
+	ids = slices.DeleteFunc(ids, func(id uuid.UUID) bool { return id.Compare(after) <= 0 })
+	return ids[:min(limit, len(ids))], nil
+}
+
 // dropDataOf removes what EraseUser deletes of u; the caller holds the lock.
 func (s *Store) dropDataOf(u identity.User) {
 	id := u.ID

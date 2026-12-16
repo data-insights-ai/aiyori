@@ -42,6 +42,11 @@ func (s *Service) Notifications(ctx context.Context, before uuid.UUID, unreadOnl
 	if len(items) > limit {
 		page = notify.Page[notify.Notification]{Items: items[:limit], Next: items[limit-1].ID}
 	}
+	// The cursor follows what is stored; an entry about reactions that no
+	// longer counts leaves only a shorter page.
+	if page.Items, err = s.withReactions(ctx, me, page.Items); err != nil {
+		return List{}, err
+	}
 	return List{Page: page, Unread: unread}, nil
 }
 

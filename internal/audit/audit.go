@@ -180,6 +180,8 @@ const (
 	WorkflowRunCanceled Action = "workflow_run.canceled"
 	WorkflowRunRetried  Action = "workflow_run.retried"
 	WorkflowStepActed   Action = "workflow_step.acted"
+	// An admin changed the workspace's policy for workflows.
+	WorkflowPolicyUpdated Action = "workflow_policy.updated"
 	// End-to-end encryption (docs/adr/0006-end-to-end-encryption.md): a
 	// person set up or reset their keys, regenerated their recovery code
 	// (a new backup key), added or removed a passkey of the backup or

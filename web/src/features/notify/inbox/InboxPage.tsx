@@ -23,6 +23,7 @@ const filters = {
   threads: ['thread'],
   later: ['reminder', 'actionItem', 'assistant'],
   channels: ['channel', 'membership'],
+  reactions: ['reaction'],
 } satisfies Record<string, Kind[] | undefined>;
 type Filter = keyof typeof filters;
 

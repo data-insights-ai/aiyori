@@ -3,7 +3,6 @@
 package workflows
 
 import (
-	"fmt"
 	"time"
 	"uuid"
 
@@ -22,18 +21,18 @@ const (
 	SourceWorkflowRunFailed notify.Source = "workflowRunFailed"
 	// SubjectWorkflow is the subject kind of both: the workflow.
 	SubjectWorkflow = "workflow"
-	// PauseFailures is why a workflow paused after FailuresBeforePause
-	// failed runs in a row; the others are the error codes ownerLost,
-	// placeLost, accountLost, assistantLost and assistantLimit.
+	// PauseFailures is why a workflow paused after the policy's failed
+	// runs in a row; the others are the error codes ownerLost, placeLost,
+	// accountLost, assistantLost, assistantLimit and stepNotAllowed.
 	PauseFailures = "failures"
 )
 
 // pausedLines are the push texts of a pause by its reason.
 var pausedLines = map[string]notify.Line{
 	PauseFailures: {
-		"en": fmt.Sprintf("A workflow paused in {place} after %d failed runs in a row", FailuresBeforePause),
-		"de": fmt.Sprintf("Ein Workflow wurde in {place} nach %d fehlgeschlagenen Läufen in Folge pausiert", FailuresBeforePause),
-		"es": fmt.Sprintf("Un flujo de trabajo se pausó en {place} tras %d ejecuciones fallidas seguidas", FailuresBeforePause),
+		"en": "A workflow paused in {place} after too many failed runs in a row",
+		"de": "Ein Workflow wurde in {place} nach zu vielen fehlgeschlagenen Läufen in Folge pausiert",
+		"es": "Un flujo de trabajo se pausó en {place} tras demasiadas ejecuciones fallidas seguidas",
 	},
 	ErrorOwnerLost: {"en": "A workflow you own paused: you can no longer reach its channel",
 		"de": "Ein Workflow, der Ihnen gehört, wurde pausiert: Sie erreichen seinen Kanal nicht mehr",
@@ -50,6 +49,9 @@ var pausedLines = map[string]notify.Line{
 	ErrorAssistantLimit: {"en": "A workflow paused in {place}: a limit or billing stopped its assistant",
 		"de": "Ein Workflow wurde in {place} pausiert: Ein Limit oder die Abrechnung hat seinen Assistenten gestoppt",
 		"es": "Un flujo de trabajo se pausó en {place}: un límite o la facturación detuvo a su asistente"},
+	ErrorNotAllowed: {"en": "A workflow paused in {place}: the workspace's policy no longer allows one of its steps",
+		"de": "Ein Workflow wurde in {place} pausiert: Die Richtlinie des Arbeitsbereichs erlaubt einen seiner Schritte nicht mehr",
+		"es": "Un flujo de trabajo se pausó en {place}: la política del espacio de trabajo ya no permite uno de sus pasos"},
 }
 
 var failedLine = notify.Line{

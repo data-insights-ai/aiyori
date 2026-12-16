@@ -88,6 +88,9 @@ func toNotification(n notify.Notification) api.Notification {
 	if n.Priority != "" {
 		out.Priority = new(api.NotificationPriority(n.Priority))
 	}
+	if n.Source == notify.SourceReaction && len(n.Reactions.People) > 0 {
+		out.Reactions = toReactions(n.Reactions)
+	}
 	return out
 }
 
@@ -97,4 +100,16 @@ func toNotifications(in []notify.Notification) []api.Notification {
 		out[i] = toNotification(n)
 	}
 	return out
+}
+
+// shownReactors bounds the reactors an entry names; the rest it counts.
+const shownReactors = 10
+
+func toReactions(r notify.Reacted) *api.NotificationReactions {
+	people := r.People[:min(len(r.People), shownReactors)]
+	ids := make([]types.UUID, len(people))
+	for i, id := range people {
+		ids[i] = types.UUID(id)
+	}
+	return &api.NotificationReactions{Emoji: r.Emoji, UserIds: ids, People: len(r.People)}
 }

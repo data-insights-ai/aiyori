@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 
 import { useKnownGroups, useMyChannels, useTitle } from '../chat';
@@ -61,10 +62,12 @@ export function useDescribe(me: string) {
     return g ? `@${g.handle}` : t('notify.someGroup');
   };
   return (n: Notification) => {
-    const title = t(`notify.source.${sourceOf(n)}`, {
-      name: n.actorId ? name(n.actorId) : '',
-      group: group(n.subject?.kind === 'group' ? n.subject.id : undefined),
-    });
+    const title = n.reactions
+      ? reactedTitle(n.reactions, name, t)
+      : t(`notify.source.${sourceOf(n)}`, {
+          name: n.actorId ? name(n.actorId) : '',
+          group: group(n.subject?.kind === 'group' ? n.subject.id : undefined),
+        });
     return {
       // An important or urgent message says so first, as its push does.
       title: n.priority ? t(`notify.priority.${n.priority}`, { title }) : title,
@@ -79,4 +82,18 @@ export function useDescribe(me: string) {
 function sourceOf(n: Notification): string {
   if (n.source === 'actionItem' && !n.actorId) return 'actionItemOwn';
   return n.source === 'assistant' && n.answer === 'waiting' ? 'assistantWaiting' : n.source;
+}
+
+/** "Anna, Ben and 2 others reacted 👍 🎉 to your message": the latest two
+ * reactors by name, the rest counted, and every emoji. */
+function reactedTitle(
+  r: NonNullable<Notification['reactions']>,
+  name: (id: string) => string,
+  t: TFunction,
+) {
+  const [first, second] = r.userIds.map(name);
+  const emoji = r.emoji.join(' ');
+  if (r.people > 2) return t('notify.reacted.more', { first, second, emoji, count: r.people - 2 });
+  if (second) return t('notify.reacted.two', { first, second, emoji });
+  return t('notify.reacted.one', { first, emoji });
 }

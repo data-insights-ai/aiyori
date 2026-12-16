@@ -12,6 +12,15 @@ import (
 	"uuid"
 )
 
+const deleteNotification = `-- name: DeleteNotification :exec
+DELETE FROM notify.notifications WHERE id = $1
+`
+
+func (q *Queries) DeleteNotification(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteNotification, id)
+	return err
+}
+
 const deleteNotificationsOf = `-- name: DeleteNotificationsOf :exec
 DELETE FROM notify.notifications WHERE recipient_id = $1
 `
@@ -19,6 +28,26 @@ DELETE FROM notify.notifications WHERE recipient_id = $1
 func (q *Queries) DeleteNotificationsOf(ctx context.Context, recipientID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, deleteNotificationsOf, recipientID)
 	return err
+}
+
+const deleteReactionEntries = `-- name: DeleteReactionEntries :execrows
+DELETE FROM notify.notifications
+WHERE recipient_id = $1 AND source = 'reaction'
+    AND ($2::uuid IS NULL OR channel_id = $2)
+`
+
+type DeleteReactionEntriesParams struct {
+	RecipientID uuid.UUID
+	ChannelID   *uuid.UUID
+}
+
+// A person's entries about reactions, of one conversation or all.
+func (q *Queries) DeleteReactionEntries(ctx context.Context, arg DeleteReactionEntriesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteReactionEntries, arg.RecipientID, arg.ChannelID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const hasUnread = `-- name: HasUnread :one
@@ -103,6 +132,17 @@ func (q *Queries) InsertNotification(ctx context.Context, arg InsertNotification
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const lockRequest = `-- name: LockRequest :exec
+SELECT pg_advisory_xact_lock(hashtextextended('notify.request:' || $1::uuid::text, 0))
+`
+
+// Deliveries of one request at once, as two replicas may make them,
+// take turns until the transaction ends (fanout.reactionsChanged).
+func (q *Queries) LockRequest(ctx context.Context, requestID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, lockRequest, requestID)
+	return err
 }
 
 const markConversationGone = `-- name: MarkConversationGone :many
@@ -263,7 +303,7 @@ UPDATE notify.notifications SET read_at = $2::timestamptz
 WHERE recipient_id = $1 AND channel_id = $3::uuid AND read_at IS NULL
     AND message_id <= $4::uuid AND thread_root_id IS NULL AND answer IS DISTINCT FROM 'waiting'
     AND (news_at IS NULL OR news_at <= $5::timestamptz)
-    AND subject_kind IS NULL
+    AND subject_kind IS NULL AND source <> 'reaction'
 `
 
 type MarkSeenParams struct {
@@ -279,7 +319,8 @@ type MarkSeenParams struct {
 // their thread. An answer that waits for the person stays unread until
 // it goes on, and an answer that closed after the reading (news_at)
 // is news. One about a subject is about that, not the reading of its
-// message (notify.Notification.SeenBy).
+// message, nor are the reactions to the person's own message
+// (notify.Notification.SeenBy).
 func (q *Queries) MarkSeen(ctx context.Context, arg MarkSeenParams) (int64, error) {
 	result, err := q.db.Exec(ctx, markSeen,
 		arg.RecipientID,
@@ -299,7 +340,7 @@ UPDATE notify.notifications SET read_at = $2::timestamptz
 WHERE recipient_id = $1 AND thread_root_id = $3::uuid AND read_at IS NULL
     AND message_id <= $4::uuid AND answer IS DISTINCT FROM 'waiting'
     AND (news_at IS NULL OR news_at <= $5::timestamptz)
-    AND subject_kind IS NULL
+    AND subject_kind IS NULL AND source <> 'reaction'
 `
 
 type MarkThreadSeenParams struct {
@@ -464,14 +505,124 @@ func (q *Queries) PruneChannel(ctx context.Context, arg PruneChannelParams) (int
 	return result.RowsAffected(), nil
 }
 
-const unreadCount = `-- name: UnreadCount :one
-SELECT count(*)::integer FROM (
-    SELECT 1 FROM notify.notifications WHERE recipient_id = $1 AND read_at IS NULL LIMIT 100) unread
+const requestNotification = `-- name: RequestNotification :one
+SELECT id, recipient_id, request_id, source, channel_id, message_id, thread_root_id, actor_id, created_at, read_at, silenced_by, answer, priority, news_at, subject_kind, subject_id, line, asked, link, removed FROM notify.notifications WHERE recipient_id = $1 AND request_id = $2
 `
 
+type RequestNotificationParams struct {
+	RecipientID uuid.UUID
+	RequestID   uuid.UUID
+}
+
+func (q *Queries) RequestNotification(ctx context.Context, arg RequestNotificationParams) (NotifyNotification, error) {
+	row := q.db.QueryRow(ctx, requestNotification, arg.RecipientID, arg.RequestID)
+	var i NotifyNotification
+	err := row.Scan(
+		&i.ID,
+		&i.RecipientID,
+		&i.RequestID,
+		&i.Source,
+		&i.ChannelID,
+		&i.MessageID,
+		&i.ThreadRootID,
+		&i.ActorID,
+		&i.CreatedAt,
+		&i.ReadAt,
+		&i.SilencedBy,
+		&i.Answer,
+		&i.Priority,
+		&i.NewsAt,
+		&i.SubjectKind,
+		&i.SubjectID,
+		&i.Line,
+		&i.Asked,
+		&i.Link,
+		&i.Removed,
+	)
+	return i, err
+}
+
+const setNotificationActor = `-- name: SetNotificationActor :exec
+UPDATE notify.notifications SET actor_id = $1 WHERE id = $2
+`
+
+type SetNotificationActorParams struct {
+	ActorID *uuid.UUID
+	ID      uuid.UUID
+}
+
+// An entry about reactions names the latest reactor who still counts.
+func (q *Queries) SetNotificationActor(ctx context.Context, arg SetNotificationActorParams) error {
+	_, err := q.db.Exec(ctx, setNotificationActor, arg.ActorID, arg.ID)
+	return err
+}
+
+const unreadCount = `-- name: UnreadCount :one
+SELECT count(*)::integer FROM (
+    SELECT 1 FROM notify.notifications WHERE recipient_id = $1 AND read_at IS NULL AND source <> 'reaction' LIMIT 100) unread
+`
+
+// Reactions to the person's messages show in Activity but count toward
+// no badge.
 func (q *Queries) UnreadCount(ctx context.Context, recipientID uuid.UUID) (int32, error) {
 	row := q.db.QueryRow(ctx, unreadCount, recipientID)
 	var column_1 int32
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const unreadOf = `-- name: UnreadOf :many
+SELECT id, recipient_id, request_id, source, channel_id, message_id, thread_root_id, actor_id, created_at, read_at, silenced_by, answer, priority, news_at, subject_kind, subject_id, line, asked, link, removed FROM notify.notifications
+WHERE recipient_id = $1 AND read_at IS NULL AND (source = 'reaction') = $3::boolean
+ORDER BY id DESC
+LIMIT $2
+`
+
+type UnreadOfParams struct {
+	RecipientID uuid.UUID
+	Limit       int32
+	Reactions   bool
+}
+
+// The recipient's unread notifications, newest first: the entries about
+// reactions alone, or all others, each with its own limit.
+func (q *Queries) UnreadOf(ctx context.Context, arg UnreadOfParams) ([]NotifyNotification, error) {
+	rows, err := q.db.Query(ctx, unreadOf, arg.RecipientID, arg.Limit, arg.Reactions)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []NotifyNotification{}
+	for rows.Next() {
+		var i NotifyNotification
+		if err := rows.Scan(
+			&i.ID,
+			&i.RecipientID,
+			&i.RequestID,
+			&i.Source,
+			&i.ChannelID,
+			&i.MessageID,
+			&i.ThreadRootID,
+			&i.ActorID,
+			&i.CreatedAt,
+			&i.ReadAt,
+			&i.SilencedBy,
+			&i.Answer,
+			&i.Priority,
+			&i.NewsAt,
+			&i.SubjectKind,
+			&i.SubjectID,
+			&i.Line,
+			&i.Asked,
+			&i.Link,
+			&i.Removed,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

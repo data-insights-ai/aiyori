@@ -73,6 +73,8 @@ holds the value of `NAME`. `secrets.sh` creates what this page marks
 | `IMPORT_MAX_ARCHIVE_MB` | largest Mattermost export uploaded over HTTP, in MiB (default `2048`, at most `8192`); web reads it too |
 | `IMPORT_MAX_ENTRIES`, `IMPORT_MAX_LINES` | most files in an export (default `100000`) and JSONL lines (default `5000000`) |
 | `IMPORT_ARCHIVE_DAYS` | days an unfinished import's archive is kept (default `7`) |
+| `WORKFLOWS_MAX_PER_CHANNEL`, `WORKFLOWS_MAX_RUNS_PER_HOUR`, `WORKFLOWS_MAX_RUNS_AT_ONCE` | ceilings of the workflows policy's workflows per channel (default `200`), runs of one workflow per hour (default `1000`) and at once (default `50`); a policy value above one counts as the ceiling |
+| `WORKFLOWS_MAX_FAILURES_BEFORE_PAUSE`, `WORKFLOWS_MAX_RUN_DEPTH` | ceilings of the failed runs in a row before a workflow pauses (default `20`) and of how deep what runs cause may go (default `5`) |
 | `ALLOWED_PEERS` | comma-separated SPIFFE IDs that may call the public port |
 | `TRUSTED_PROXIES` | comma-separated networks whose `X-Forwarded-For` is believed |
 | `PUBLIC_URL` | https origin people open (`https://chat.example.org`) |

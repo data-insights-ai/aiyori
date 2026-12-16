@@ -27,6 +27,9 @@ type Service struct {
 
 // NewService returns the service on p; Now defaults to time.Now.
 func NewService(p Ports) *Service {
+	if p.Ceilings == (Limits{}) {
+		p.Ceilings = DefaultCeilings
+	}
 	if p.Now == nil {
 		p.Now = time.Now
 	}
@@ -130,6 +133,12 @@ func (s *Service) Validate(ctx context.Context, r Request) (Validation, error) {
 		return Validation{}, err
 	}
 	v.Problems = append(v.Problems, more...)
+	pol, err := s.Effective(ctx)
+	if err != nil {
+		return Validation{}, err
+	}
+	v.Problems = append(v.Problems, notAllowed(pol, checked)...)
+	v.Allowed = Allowance{Creators: pol.Creators, StepKinds: slices.Clone(pol.StepKinds), Limits: pol.Limits}
 	for _, e := range checked.Examples {
 		v.Examples = append(v.Examples, Example{Path: "/definition" + e.Path, Type: string(e.Type), Label: e.Label})
 	}
@@ -141,6 +150,10 @@ func (s *Service) Validate(ctx context.Context, r Request) (Validation, error) {
 // Create stores a channel's workflow at version 1, owned by the caller.
 func (s *Service) Create(ctx context.Context, r Request) (Workflow, error) {
 	p, err := s.manages(ctx, r.ChannelID)
+	if err != nil {
+		return Workflow{}, err
+	}
+	pol, err := s.mayWrite(ctx, p)
 	if err != nil {
 		return Workflow{}, err
 	}
@@ -156,7 +169,7 @@ func (s *Service) Create(ctx context.Context, r Request) (Workflow, error) {
 		ID: uuid.NewV7(), Scope: r.Scope, ChannelID: r.ChannelID, OwnerID: p.UserID, Name: strings.TrimSpace(r.Name),
 		Enabled: r.Enabled == nil || *r.Enabled, Version: 1, Definition: r.Definition, CreatedAt: now, UpdatedAt: now, Manageable: true,
 	}
-	if err := s.p.Store.Insert(ctx, w, MaxPerChannel, eventOf(w)); err != nil {
+	if err := s.p.Store.Insert(ctx, w, pol.Limits.WorkflowsPerChannel, eventOf(w)); err != nil {
 		return Workflow{}, err
 	}
 	s.record(ctx, p, audit.WorkflowCreated, w)
@@ -175,6 +188,11 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, ch Change) (Workflow
 	}
 	if ch.Version != w.Version {
 		return Workflow{}, fmt.Errorf("%w: the workflow is at version %d", ErrConflict, w.Version)
+	}
+	if takesOver(w, ch) {
+		if _, err := s.mayWrite(ctx, p); err != nil {
+			return Workflow{}, err
+		}
 	}
 	next, err := s.changed(ctx, w, ch, takesOver(w, ch))
 	if err != nil {
