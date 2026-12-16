@@ -34,6 +34,7 @@ func RunStoreContract(t *testing.T, open func(t *testing.T) (workflows.Store, fu
 	t.Run("what a step posted wakes its run", func(t *testing.T) { s, q := open(t); wakingSteps(t, s, q) })
 	t.Run("what no open step posted wakes nothing", func(t *testing.T) { s, _ := open(t); wakingNothing(t, s) })
 	t.Run("a step of a run that ended is found until it ends", func(t *testing.T) { s, _ := open(t); abandonedSteps(t, s) })
+	t.Run("a step of a run retried after it was found stays", func(t *testing.T) { s, _ := open(t); retriedBetween(t, s) })
 }
 
 var runAt = time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC)

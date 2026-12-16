@@ -302,29 +302,35 @@ func (q *Queries) EndOtherVersions(ctx context.Context, arg EndOtherVersionsPara
 	return items, nil
 }
 
-const endStep = `-- name: EndStep :exec
+const endStep = `-- name: EndStep :execrows
 UPDATE workflows.run_steps SET state = $1, error = $2, ended_at = $3
-WHERE run_id = $4 AND path = $5 AND state = 'running'
+WHERE run_id = $4 AND path = $5 AND state = 'running' AND effect_id = $6
 `
 
 type EndStepParams struct {
-	State   string
-	Error   *string
-	EndedAt *time.Time
-	RunID   uuid.UUID
-	Path    string
+	State    string
+	Error    *string
+	EndedAt  *time.Time
+	RunID    uuid.UUID
+	Path     string
+	EffectID uuid.UUID
 }
 
-// A step of a run that ended, which nothing waits for any more.
-func (q *Queries) EndStep(ctx context.Context, arg EndStepParams) error {
-	_, err := q.db.Exec(ctx, endStep,
+// A step of a run that ended, which nothing waits for any more: still
+// running, with the effect the sweep found.
+func (q *Queries) EndStep(ctx context.Context, arg EndStepParams) (int64, error) {
+	result, err := q.db.Exec(ctx, endStep,
 		arg.State,
 		arg.Error,
 		arg.EndedAt,
 		arg.RunID,
 		arg.Path,
+		arg.EffectID,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const eraseRunsOf = `-- name: EraseRunsOf :exec
