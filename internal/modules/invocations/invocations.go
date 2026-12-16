@@ -12,6 +12,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/grants"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/runtime"
 )
 
@@ -34,22 +35,19 @@ const (
 )
 
 // Reach is how much of the conversation a grant reads.
-type Reach string
+type Reach = grants.Reach
 
 // The reaches, from the least.
 const (
-	ReachIDs          Reach = "ids"
-	ReachMessage      Reach = "message"
-	ReachThread       Reach = "thread"
-	ReachConversation Reach = "conversation"
+	ReachIDs          = grants.IDs
+	ReachMessage      = grants.Message
+	ReachThread       = grants.Thread
+	ReachConversation = grants.Conversation
 )
 
 // Grant is what one invocation may read: its reach, and the documents
 // (ADR 0038) of what it reaches when Documents is set.
-type Grant struct {
-	Reach     Reach
-	Documents bool
-}
+type Grant = grants.Grant
 
 // Runtime is how an agent answers (ADR 0040, "The runtime"), derived by
 // RuntimeOf.
