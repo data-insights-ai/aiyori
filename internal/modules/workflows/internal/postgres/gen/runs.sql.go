@@ -446,7 +446,7 @@ func (q *Queries) InsertRunStep(ctx context.Context, arg InsertRunStepParams) er
 const lastEnded = `-- name: LastEnded :many
 SELECT r.state FROM workflows.runs r JOIN workflows.workflows w ON w.id = r.workflow_id
 WHERE r.workflow_id = $1 AND r.ended_at IS NOT NULL AND r.state <> 'skipped'
-    AND (w.enabled_at IS NULL OR r.created_at >= w.enabled_at)
+    AND (w.enabled_at IS NULL OR r.ended_at > w.enabled_at)
 ORDER BY r.ended_at DESC, r.id DESC LIMIT $2
 `
 
@@ -455,8 +455,8 @@ type LastEndedParams struct {
 	Limit      int32
 }
 
-// The last runs that ended, of those that started since the workflow was
-// last enabled.
+// The last runs that ended, of those that ended since the workflow was
+// last enabled: a run from before that was retried since counts.
 func (q *Queries) LastEnded(ctx context.Context, arg LastEndedParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, lastEnded, arg.WorkflowID, arg.Limit)
 	if err != nil {
