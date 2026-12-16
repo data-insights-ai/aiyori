@@ -24,7 +24,8 @@ func (w *world) policy(change func(*workflows.Policy)) {
 	change(&p)
 	from := p.Version
 	p.Version++
-	if err := w.store.SetPolicy(context.Background(), p, from); err != nil {
+	err = w.store.SetPolicy(context.Background(), p, from)
+	if err != nil {
 		w.t.Fatal(err)
 	}
 }
@@ -34,7 +35,8 @@ func TestThePolicysRunsPerHourHold(t *testing.T) {
 	w := newWorld(t)
 	w.policy(func(p *workflows.Policy) { p.Limits.RunsPerHour = 1 })
 	wf := w.create(commandPost)
-	if _, err := w.runs.Start(w.as(w.member), wf.ID, "first"); err != nil {
+	_, err := w.runs.Start(w.as(w.member), wf.ID, "first")
+	if err != nil {
 		t.Fatal(err)
 	}
 	second, err := w.runs.Start(w.as(w.member), wf.ID, "second")
@@ -53,13 +55,15 @@ func TestThePolicysFailuresPauseTheWorkflow(t *testing.T) {
 		if err != nil || !got.Enabled {
 			t.Fatalf("before run %d: %+v %v", i, got, err)
 		}
-		if _, err := w.runs.Start(w.as(w.member), wf.ID, ""); err != nil {
+		_, err = w.runs.Start(w.as(w.member), wf.ID, "")
+		if err != nil {
 			t.Fatal(err)
 		}
 		w.now = w.now.Add(time.Second)
 		w.work()
 	}
-	if got, err := w.defs.Get(w.as(w.owner), wf.ID); err != nil || got.Enabled {
+	got, err := w.defs.Get(w.as(w.owner), wf.ID)
+	if err != nil || got.Enabled {
 		t.Errorf("after two failed runs: %+v %v", got, err)
 	}
 }
@@ -75,13 +79,15 @@ func TestAStepThePolicyNoLongerAllowsPausesTheWorkflow(t *testing.T) {
 		t.Fatal(err)
 	}
 	w.work()
-	if d := w.run(started.ID); d.State != workflows.RunFailed || d.Error != workflows.ErrorNotAllowed {
+	d := w.run(started.ID)
+	if d.State != workflows.RunFailed || d.Error != workflows.ErrorNotAllowed {
 		t.Errorf("run %s %s; want failed as stepNotAllowed", d.State, d.Error)
 	}
 	if len(w.chat.posted()) != 0 {
 		t.Errorf("posted %v", w.chat.posted())
 	}
-	if got, err := w.defs.Get(w.as(w.owner), wf.ID); err != nil || got.Enabled {
+	got, err := w.defs.Get(w.as(w.owner), wf.ID)
+	if err != nil || got.Enabled {
 		t.Errorf("the workflow %+v, %v; want it paused", got, err)
 	}
 }
@@ -107,7 +113,8 @@ func TestThePolicysRetentionEmptiesRunData(t *testing.T) {
 		t.Fatalf("without a period: removed %v, %v", removed, err)
 	}
 	w.policy(func(p *workflows.Policy) { p.RetentionDays = 3 })
-	if removed, err := w.runs.Retain(context.Background(), sweep); err != nil || removed["workflowRunData"] != 0 {
+	removed, err = w.runs.Retain(context.Background(), sweep)
+	if err != nil || removed["workflowRunData"] != 0 {
 		t.Fatalf("within 3 days: removed %v, %v", removed, err)
 	}
 	w.policy(func(p *workflows.Policy) { p.RetentionDays = 1 })
