@@ -121,7 +121,8 @@ async function newest(done: { channelId: string; threadRootId?: string }) {
 }
 
 /** Marks items done: a notification read; a conversation or a thread read
- * up to its newest message, and its notifications with it. */
+ * up to its newest message, and its notifications with it. A notification
+ * that is gone counts as done; the inbox is fetched again at the end. */
 export function useMarkDone() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -131,7 +132,9 @@ export function useMarkDone() {
           const { error, response } = await api.POST('/notifications/{notificationId}/read', {
             params: { path: { notificationId: done.notification } },
           });
-          if (error) fail(error, response);
+          // Gone already: a new reaction replaced its entry under a new id,
+          // unread, which the refetch below shows; the rest go on.
+          if (error && response.status !== 404) fail(error, response);
           continue;
         }
         const id = await newest(done);
