@@ -312,13 +312,31 @@ func TestAWriterThatTellsLateSentTheFile(t *testing.T) {
 }
 
 // A file that cannot be read to its end stops the exchange at once, not
-// after the timeout, and gives no verdict.
+// after the timeout, and gives no verdict. Its failure is the error
+// whether the writer reports it before or after the reader stops.
 func TestAFileThatFailsMidwayStopsTheExchange(t *testing.T) {
-	addr := scanner(t, "ICAP/1.0 204 No Content\r\n\r\n", make(chan request, 1), nil)
-	f := file("abc")
-	f.Body = io.MultiReader(strings.NewReader("ab"), iotest.ErrReader(errors.New("storage went away")))
-	_, err := icap.New(plain, time.Hour).Scan(t.Context(), "icap://"+addr+"/avscan", f)
-	if err == nil || !strings.Contains(err.Error(), "storage went away") {
-		t.Errorf("a file read halfway: %v", err)
+	for _, tc := range []struct {
+		name  string
+		hooks func() (send, read func())
+	}{
+		{"the writer tells first", func() (func(), func()) {
+			sent := make(chan struct{})
+			return func() { close(sent) }, func() { <-sent }
+		}},
+		{"the reader stops first", func() (func(), func()) {
+			read := make(chan struct{})
+			return func() { <-read }, func() { close(read) }
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Cleanup(icap.SetHooks(tc.hooks()))
+			addr := scanner(t, "ICAP/1.0 204 No Content\r\n\r\n", make(chan request, 1), nil)
+			f := file("abc")
+			f.Body = io.MultiReader(strings.NewReader("ab"), iotest.ErrReader(errors.New("storage went away")))
+			_, err := icap.New(plain, time.Hour).Scan(t.Context(), "icap://"+addr+"/avscan", f)
+			if err == nil || !strings.Contains(err.Error(), "storage went away") {
+				t.Errorf("a file read halfway: %v", err)
+			}
+		})
 	}
 }
