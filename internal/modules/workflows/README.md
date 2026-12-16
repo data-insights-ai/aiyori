@@ -55,8 +55,9 @@ versions, checks them against the catalog of kinds, and runs them.
   workflow's lock a run is skipped past 120 runs in an hour, queued past
   10 open ones, and running otherwise.
 - The workflow's lock (`LockWorkflowRuns`) is taken first by everything
-  that changes how many of its runs are open: a start, a move, an end, a
-  retry, a schedule's firing and a new owner. Only a running or waiting
+  that changes its runs: a start, a move, an end, a retry, a schedule's
+  firing, a new owner, a delete and an erasure (each workflow's in the
+  order of their ids), before any row. Only a running or waiting
   run that ends starts the oldest queued one; a retry queues like a
   start.
 - The job `workflows.advance` does one step and is enqueued in the

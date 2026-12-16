@@ -59,7 +59,10 @@ func (s *Service) account(ctx context.Context, a act, place uuid.UUID) (context.
 	}
 	err = s.p.Store.JoinPlace(ctx, a.w.ID, id, place)
 	if errors.Is(err, workflows.ErrNotFound) {
-		return nil, &outcome{failed: workflows.ErrorStepFailed}, s.retire(ctx, id, []uuid.UUID{place})
+		if err := s.retire(ctx, id, []uuid.UUID{place}); err != nil {
+			return nil, nil, s.handOver(ctx, id, err)
+		}
+		return nil, &outcome{failed: workflows.ErrorStepFailed}, nil
 	}
 	if err != nil {
 		return nil, nil, err
@@ -77,18 +80,27 @@ func (s *Service) makeAccount(ctx context.Context, a act) (uuid.UUID, error) {
 		return uuid.UUID{}, fmt.Errorf("create the workflow's account: %w", err)
 	}
 	id, err := s.p.Store.SetAccount(ctx, a.w.ID, made.ID)
-	switch {
-	case errors.Is(err, workflows.ErrNotFound):
-		return uuid.UUID{}, errors.Join(err, s.p.Accounts.DisableIntegrationAccount(a.owner, made.ID))
-	case err != nil || id == made.ID:
-		return id, err
+	if err == nil && id == made.ID {
+		return id, nil
 	}
-	// Another job made one first: this one is never used.
-	if err := s.p.Accounts.DisableIntegrationAccount(a.owner, made.ID); err != nil {
-		s.p.Logger.LogAttrs(ctx, slog.LevelWarn, "workflows: disable a spare account",
-			slog.String("account", made.ID.String()), slog.Any("error", err))
+	// The workflow went meanwhile, the store failed, or another job made
+	// one first: this account is never used.
+	if derr := s.p.Accounts.DisableIntegrationAccount(a.owner, made.ID); derr != nil {
+		return uuid.UUID{}, s.handOver(ctx, made.ID, derr)
 	}
-	return id, nil
+	return id, err
+}
+
+// handOver gives an account the step could not retire to the job that
+// retires deleted workflows' accounts, which River retries until done,
+// and returns why, so River retries the step too: a retried step whose
+// run went with its workflow finds nothing left to do, the job does.
+func (s *Service) handOver(ctx context.Context, accountID uuid.UUID, cause error) error {
+	err := fmt.Errorf("retire the workflow's account %s: %w", accountID, cause)
+	if qerr := s.p.Store.RetireAccount(ctx, accountID); qerr != nil {
+		return errors.Join(err, qerr)
+	}
+	return err
 }
 
 // accountName is how a workflow's account is shown: as a workflow.

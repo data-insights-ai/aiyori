@@ -249,6 +249,8 @@ type fakeAccounts struct {
 	// created runs after an account was made, as another request would
 	// meanwhile.
 	created func()
+	// disableFails, when set, is what disabling an account returns.
+	disableFails error
 }
 
 func (a *fakeAccounts) PrincipalOf(_ context.Context, userID, _ uuid.UUID) (identity.Principal, error) {
@@ -294,6 +296,9 @@ func (a *fakeAccounts) CreateWorkflowAccount(context.Context, string) (identity.
 func (a *fakeAccounts) DisableIntegrationAccount(_ context.Context, id uuid.UUID) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if a.disableFails != nil {
+		return a.disableFails
+	}
 	a.disabled[id] = true
 	return nil
 }

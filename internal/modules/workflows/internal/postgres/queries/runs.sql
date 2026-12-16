@@ -13,10 +13,11 @@ WHERE w.enabled AND w.owner_id IS NOT NULL
 ORDER BY w.created_at, w.id;
 
 -- name: LockWorkflowRuns :exec
--- Serializes what changes how many of a workflow's runs are open, on
--- every replica, until the transaction ends: starting, moving, ending
--- and retrying a run, firing its schedule and changing its owner. Each
--- takes it before any row lock, so the order is the same everywhere.
+-- Serializes what changes a workflow's runs, on every replica, until the
+-- transaction ends: starting, moving, ending and retrying a run, firing
+-- its schedule, changing its owner, deleting it and erasing a person
+-- (several in the order of their ids). Each takes it before any row
+-- lock, so the order is the same everywhere.
 SELECT pg_advisory_xact_lock(hashtextextended('workflow-runs:' || sqlc.arg(workflow_id)::uuid::text, 0));
 
 -- name: RunByTrigger :one
@@ -95,6 +96,7 @@ RETURNING *;
 WITH old AS (
     SELECT o.id, o.state FROM workflows.runs o
     WHERE o.workflow_id = sqlc.arg(workflow_id) AND o.version <> sqlc.arg(version) AND o.ended_at IS NULL
+    ORDER BY o.id
     FOR UPDATE
 )
 UPDATE workflows.runs r
@@ -200,3 +202,15 @@ DELETE FROM workflows.account_places WHERE account_id = $1 AND channel_id = $2;
 
 -- name: AccountPlaces :many
 SELECT channel_id FROM workflows.account_places WHERE account_id = $1 ORDER BY channel_id;
+
+-- name: WorkflowsOfPerson :many
+-- The workflows an erasure of a person changes: those they own and those
+-- with a run that names them, in the order their locks are taken.
+SELECT w.id FROM workflows.workflows w WHERE w.owner_id = sqlc.arg(user_id)::uuid
+UNION
+SELECT r.workflow_id FROM workflows.runs r
+WHERE r.started_by = sqlc.arg(user_id)::uuid
+   OR r.data @> jsonb_build_object('trigger.person', sqlc.arg(user_id)::uuid::text)
+   OR r.data @> jsonb_build_object('trigger.author', sqlc.arg(user_id)::uuid::text)
+   OR r.data @> jsonb_build_object('trigger.member', sqlc.arg(user_id)::uuid::text)
+ORDER BY 1;
