@@ -30,6 +30,9 @@ const (
 	// MaxPerAssistant is how many pending reminders one assistant may
 	// have set (RemindFor).
 	MaxPerAssistant = 1000
+	// MaxPerWorkflow is how many pending reminders one workflow's account
+	// may have set (RemindFromWorkflow).
+	MaxPerWorkflow = 1000
 	// MaxAhead is how far ahead a reminder may be set.
 	MaxAhead = 366 * 24 * time.Hour
 	// maxReminderText bounds a reminder's text, in characters.

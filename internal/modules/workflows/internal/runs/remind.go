@@ -15,9 +15,10 @@ import (
 // Reminders sets a person's reminders that another module decided on;
 // the reminders module answers it.
 type Reminders interface {
-	// RemindOf sets a reminder for person as the caller, who is named as
-	// its setter; in.ID makes it idempotent.
-	RemindOf(ctx context.Context, person uuid.UUID, in reminders.NewReminder) (reminders.Reminder, error)
+	// RemindFromWorkflow sets a reminder for person as the calling
+	// workflow's account, named as its setter and held to its own bound;
+	// in.ID makes it idempotent.
+	RemindFromWorkflow(ctx context.Context, person uuid.UUID, in reminders.NewReminder) (reminders.Reminder, error)
 }
 
 // remind sets a reminder for the person the step names, set by the
@@ -53,7 +54,7 @@ func (s *Service) remind(ctx context.Context, a act) (outcome, error) {
 		at = soon
 	}
 	in := reminders.NewReminder{ID: a.claim.EffectID, Text: text, RemindAt: at}
-	_, err = s.p.Reminders.RemindOf(as, person, in)
+	_, err = s.p.Reminders.RemindFromWorkflow(as, person, in)
 	if errors.Is(err, reminders.ErrInvalidInput) || errors.Is(err, reminders.ErrForbidden) || errors.Is(err, reminders.ErrConflict) {
 		return outcome{failed: workflows.ErrorStepFailed}, nil
 	}
