@@ -13,16 +13,17 @@
 # vulnerability is raised to at least the fixed release; drop a floor
 # once a Caddy release carries it. Caddy 2.11.9 ships
 # github.com/klauspost/compress v1.20.1 (COMPRESS: GHSA-fpmh-frq8-7rj8)
-# and golang.org/x/net v0.60.0 (XNET: GO-2026-6860, GO-2026-6866). The
-# build tags are the official image's. XCADDY_SETCAP=0: the builder would
-# give the binary cap_net_bind_service as effective, which the kernel
-# refuses to run under cap_drop ALL with no-new-privileges, as Compose and
-# Kubernetes run it; Caddy binds only 8443 and needs no capability.
+# and golang.org/x/net v0.60.0 (XNET: GO-2026-6860, GO-2026-6866,
+# GO-2026-7051). The build tags are the official image's. XCADDY_SETCAP=0:
+# the builder would give the binary cap_net_bind_service as effective,
+# which the kernel refuses to run under cap_drop ALL with
+# no-new-privileges, as Compose and Kubernetes run it; Caddy binds only
+# 8443 and needs no capability.
 FROM --platform=$BUILDPLATFORM caddy:2.11.9-builder-alpine@sha256:9b3b78b3c3217d80a9c3b1ed0bef225f88a08b13b6ab49d2acb9c25236ce2d8b AS caddy
 ARG TARGETARCH
 ARG CADDY=v2.11.9
 ARG COMPRESS=v1.20.2
-ARG XNET=v0.62.0
+ARG XNET=v0.64.0
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=$TARGETARCH XCADDY_SETCAP=0 \
     XCADDY_GO_BUILD_FLAGS="-trimpath -ldflags=-s -tags=nobadger,nomysql,nopgx" \
     xcaddy build ${CADDY} --with github.com/klauspost/compress@${COMPRESS} \
