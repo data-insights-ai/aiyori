@@ -429,6 +429,11 @@ every mention without membership.
   `AGENT_INVOCATIONS_PER_CHANNEL_PER_HOUR` cap every runtime, counted
   in the api for a mention and in the work role for a wake; a hosted
   run keeps `AI_RUNS_PER_PERSON_PER_HOUR` and the keys' budgets too.
+  A mention of an assistant in a direct conversation it is no member of
+  is such an invocation, so it counts against the asker's 30 per hour
+  as well. The conversation is counted first, so a mention it refuses
+  takes nothing of the asker's; a wake no person asked counts against
+  its agent.
 - **Refusals.** A refused call posts the message all the same; its reply
   closes as `agentUnreachable` (a module switched off, a chain too deep,
   an outside agent that cannot be reached) or `rateLimited`. The other
