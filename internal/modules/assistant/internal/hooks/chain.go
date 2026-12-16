@@ -4,6 +4,7 @@ package hooks
 
 import (
 	"cmp"
+	"context"
 	"regexp"
 	"slices"
 	"strings"
@@ -41,6 +42,18 @@ type Chain struct {
 	// decides, against which rules end.
 	policy Policy
 	now    time.Time
+	// reread is c under the policy as stored now (Current); nil for a
+	// chain no store made, which keeps its own.
+	reread func(ctx context.Context, c *Chain) (*Chain, error)
+}
+
+// Current implements assistant.Chain: c under the organization's policy as
+// stored now, at this time, or c itself when no store made it.
+func (c *Chain) Current(ctx context.Context) (runs.Chain, error) {
+	if c.reread == nil {
+		return c, nil
+	}
+	return c.reread(ctx, c)
 }
 
 // NewChain orders hooks into a chain under the default policy, at the time

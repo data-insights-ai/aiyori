@@ -244,7 +244,7 @@ func (w *CommandWorker) stream(ctx context.Context, r runs.Run, p prepared, answ
 	runCtx, cancel := context.WithTimeout(ctx, w.limits.RunTimeout)
 	defer cancel()
 	rs := &answering.Rounds{
-		Writer: w.writer, Limits: w.limits, Now: w.now, Log: w.audit, Chain: p.chain, Tools: p.tools,
+		Writer: w.writer, Limits: w.limits, Now: w.now, Log: w.audit, Logger: w.log, Chain: p.chain, Tools: p.tools,
 		Run: r, Target: "channels/" + r.ChannelID.String(),
 		Store: func(ctx context.Context, text string) error {
 			answer.Markdown = shown(p, text)
