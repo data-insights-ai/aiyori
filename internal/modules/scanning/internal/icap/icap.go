@@ -108,9 +108,24 @@ func (c *Client) Scan(ctx context.Context, raw string, f files.ScanFile) (files.
 // errEarlyAnswer: the scanner answered before it had the whole file.
 var errEarlyAnswer = errors.New("the scanner answered before it had the whole file")
 
-// afterSend and afterRead run in tests where the writer has finished and
-// where the reader has its answer, to order the two.
-var afterSend, afterRead func()
+// errReadFile: the file could not be read to its end. It is the writer's
+// own failure and wins over an answer that came meanwhile.
+var errReadFile = errors.New("read the file")
+
+// hooks run in tests to order the writer and the reader: sent when the
+// writer has finished but not told, told once its report is on the
+// channel, read when the reader has its answer, and waiting when
+// writerResult has found no report and waits for one.
+type exchangeHooks struct{ sent, told, read, waiting func() }
+
+var hooks exchangeHooks
+
+// run calls a hook that a test set.
+func run(hook func()) {
+	if hook != nil {
+		hook()
+	}
+}
 
 // exchange sends the file while it reads the answer, as a scanner may
 // answer before it has the whole file (c-icap's SendPercentData), and
@@ -122,6 +137,8 @@ var afterSend, afterRead func()
 func exchange(conn net.Conn, t target, f files.ScanFile) (files.Verdict, error) {
 	sum := sha256.New()
 	f.Body = io.TeeReader(f.Body, sum)
+	// One copy for the exchange: its writer may outlive it.
+	h := hooks
 	sending := make(chan error, 1)
 	go func() {
 		err := send(conn, t, f)
@@ -129,26 +146,13 @@ func exchange(conn net.Conn, t target, f files.ScanFile) (files.Verdict, error) 
 			// The reader stops at once: no answer comes for a file not sent.
 			_ = conn.SetDeadline(time.Now())
 		}
-		if afterSend != nil {
-			afterSend()
-		}
+		run(h.sent)
 		sending <- err
+		run(h.told)
 	}()
 	a, err := read(bufio.NewReader(io.LimitReader(conn, maxAnswer+echoFactor*f.Size)))
-	if afterRead != nil {
-		afterRead()
-	}
-	var sent error
-	select {
-	case sent = <-sending:
-	default:
-		// The writer may be done and not have told yet; one still writing
-		// stops on the deadline and fails.
-		_ = conn.SetDeadline(time.Now())
-		if sent = <-sending; sent != nil {
-			sent = errEarlyAnswer
-		}
-	}
+	run(h.read)
+	sent := writerResult(conn, sending, h.waiting)
 	switch {
 	case sent != nil && err == nil && a.verdict.Infected:
 		return a.verdict, nil
@@ -160,6 +164,25 @@ func exchange(conn net.Conn, t target, f files.ScanFile) (files.Verdict, error) 
 		return files.Verdict{}, errors.New("icap: the scanner changed the file without naming a threat")
 	}
 	return a.verdict, nil
+}
+
+// writerResult is how the writer ended once the reader has stopped. The
+// writer may be done and not have told yet; one still writing stops on
+// the deadline and fails. A file it could not read is its own failure,
+// whichever of the two reported first.
+func writerResult(conn net.Conn, sending <-chan error, waiting func()) error {
+	select {
+	case sent := <-sending:
+		return sent
+	default:
+	}
+	run(waiting)
+	_ = conn.SetDeadline(time.Now())
+	sent := <-sending
+	if sent != nil && !errors.Is(sent, errReadFile) {
+		return errEarlyAnswer
+	}
+	return sent
 }
 
 // target is a parsed scanner address.
@@ -245,7 +268,7 @@ func send(w io.Writer, t target, f files.ScanFile) error {
 			break
 		}
 		if err != nil {
-			return fmt.Errorf("read the file: %w", err)
+			return fmt.Errorf("%w: %w", errReadFile, err)
 		}
 	}
 	if _, err := bw.WriteString("0\r\n\r\n"); err != nil {

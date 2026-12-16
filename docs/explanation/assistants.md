@@ -13,6 +13,9 @@ web) and [ADR 0031](../adr/0031-always-allow.md) (trust rules). The
 module's packages and the path of one tool call are in
 `internal/modules/assistant/README.md`; variables in
 [Configuration](../reference/configuration.md).
+[ADR 0040](../adr/0040-one-participant-model-for-agents.md) decides one
+participant model for every non-human account; until it is built, this
+page holds.
 
 ## Rules no tool checks
 

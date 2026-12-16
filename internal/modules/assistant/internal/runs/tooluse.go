@@ -164,6 +164,8 @@ type Chain interface {
 	// Unattended reports whether a trust rule may let tool run in a run
 	// nobody waits on (a level-target rule marked "also unattended").
 	Unattended(tool string) bool
+	// Current is the chain under the trust policy as stored now (ADR 0031).
+	Current(ctx context.Context) (Chain, error)
 }
 
 // HookCall is a tool call as hooks see it: the tool, what it acts on,

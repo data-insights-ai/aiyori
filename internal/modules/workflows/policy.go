@@ -63,6 +63,15 @@ func (l Limits) Within(c Limits) Limits {
 // Runs are the limits a new run is held to.
 func (l Limits) Runs() RunLimits { return RunLimits{PerHour: l.RunsPerHour, AtOnce: l.RunsAtOnce} }
 
+// Allowance is what a policy allows whoever writes a workflow: who may
+// create, write and enable one, the step kinds (nil, every kind) and the
+// limits, as they apply.
+type Allowance struct {
+	Creators  Creators
+	StepKinds []string
+	Limits    Limits
+}
+
 // Policy is the workspace's policy for workflows (ADR 0037, "Who
 // creates, sees and runs"): the default narrows nothing.
 type Policy struct {
@@ -139,10 +148,16 @@ func (p Policy) check(c Limits) []Problem {
 // Ceilings are the operator's ceilings on every limit.
 func (s *Service) Ceilings() Limits { return s.p.Ceilings }
 
-// Policy is the workspace's policy as stored, for everyone signed in.
+// Policy is the workspace's policy as stored, for admins alone (ADR
+// 0037): whoever writes a workflow reads what applies in Validate's
+// Allowed, without who set it or the ceilings.
 func (s *Service) Policy(ctx context.Context) (Policy, error) {
-	if _, err := identity.PrincipalFrom(ctx); err != nil {
+	p, err := identity.PrincipalFrom(ctx)
+	if err != nil {
 		return Policy{}, err
+	}
+	if !p.ActsAsAdmin() {
+		return Policy{}, ErrForbidden
 	}
 	return s.p.Store.Policy(ctx)
 }
@@ -177,7 +192,7 @@ func (s *Service) SetPolicy(ctx context.Context, in Policy) (Policy, error) {
 		kinds = strings.Join(in.StepKinds, ",")
 	}
 	s.p.Audit.Record(ctx, audit.Entry{
-		Action: audit.WorkflowPolicyUpdated, Target: "workflow-policy", Actor: p.UserID, Outcome: audit.OutcomeSuccess,
+		Action: audit.WorkflowPolicyUpdated, Target: "workflow-policy", Actor: p.UserID, KeyID: p.KeyID, Outcome: audit.OutcomeSuccess,
 		Details: map[string]string{
 			"version": strconv.Itoa(in.Version), "creators": string(in.Creators), "stepKinds": kinds,
 			"workflowsPerChannel": strconv.Itoa(in.Limits.WorkflowsPerChannel), "runsPerHour": strconv.Itoa(in.Limits.RunsPerHour),
@@ -201,17 +216,13 @@ func (s *Service) mayWrite(ctx context.Context, p identity.Principal) (Policy, e
 	return pol, nil
 }
 
-// notAllowed lists the steps of a kind the policy does not allow.
-func (s *Service) notAllowed(ctx context.Context, checked definition.Checked) ([]Problem, error) {
-	pol, err := s.Effective(ctx)
-	if err != nil {
-		return nil, err
-	}
+// notAllowed lists the steps of a kind pol does not allow.
+func notAllowed(pol Policy, checked definition.Checked) []Problem {
 	var out []Problem
 	for _, k := range checked.StepKinds {
 		if !pol.Allows(k.Kind) {
 			out = append(out, Problem{Path: "/definition" + k.Path, Message: "a step kind the workspace's policy allows"})
 		}
 	}
-	return out, nil
+	return out
 }

@@ -32,13 +32,14 @@ SELECT count(*) FROM (
 ) s;
 
 -- name: SaveSettings :exec
-INSERT INTO notify.settings (user_id, level, keywords, time_zone, schedule_enabled, schedule, dnd_until, appear_offline, updated_at, push_level, sound)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+INSERT INTO notify.settings (user_id, level, keywords, time_zone, schedule_enabled, schedule, dnd_until, appear_offline, updated_at, push_level, sound, reactions, assistant_reactions)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 ON CONFLICT (user_id) DO UPDATE SET
     level = excluded.level, keywords = excluded.keywords, time_zone = excluded.time_zone,
     schedule_enabled = excluded.schedule_enabled, schedule = excluded.schedule,
     dnd_until = excluded.dnd_until, appear_offline = excluded.appear_offline, updated_at = excluded.updated_at,
-    push_level = excluded.push_level, sound = excluded.sound;
+    push_level = excluded.push_level, sound = excluded.sound, reactions = excluded.reactions,
+    assistant_reactions = excluded.assistant_reactions;
 
 -- name: SettingsChangingBetween :many
 -- Who may have turned do not disturb on or off in (since, until]: everyone
@@ -64,8 +65,8 @@ DELETE FROM notify.channel_settings WHERE user_id = $1 AND channel_id = $2;
 
 -- name: AddDefaultSettings :exec
 -- A person's row before their first change, so the change can lock it.
-INSERT INTO notify.settings (user_id, level, keywords, time_zone, schedule_enabled, schedule, dnd_until, appear_offline, updated_at, push_level, sound)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+INSERT INTO notify.settings (user_id, level, keywords, time_zone, schedule_enabled, schedule, dnd_until, appear_offline, updated_at, push_level, sound, reactions, assistant_reactions)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 ON CONFLICT (user_id) DO NOTHING;
 
 -- name: SettingsForUpdate :one

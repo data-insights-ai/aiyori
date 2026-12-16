@@ -2475,7 +2475,8 @@
       "workflowPaused": "Un flujo de trabajo suyo se pausó",
       "workflowRunFailed": "Una ejecución de un flujo de trabajo suyo falló",
       "attachmentBlocked": "El analizador de malware bloqueó un archivo que usted subió",
-      "storedFilesBlocked": "El analizador de malware bloqueó archivos guardados antes de comprobarlos"
+      "storedFilesBlocked": "El analizador de malware bloqueó archivos guardados antes de comprobarlos",
+      "reaction": "{{name}} ha reaccionado a su mensaje"
     },
     "bell": {
       "toDo": "pendientes",
@@ -2671,7 +2672,24 @@
     },
     "skillsPlace": "Habilidades",
     "scanningPlace": "Análisis de malware",
-    "workflowsPlace": "Flujos de trabajo"
+    "workflowsPlace": "Flujos de trabajo",
+    "reacted": {
+      "one": "{{first}} ha reaccionado con {{emoji}} a su mensaje",
+      "two": "{{first}} y {{second}} han reaccionado con {{emoji}} a su mensaje",
+      "more_one": "{{first}}, {{second}} y {{count}} persona más han reaccionado con {{emoji}} a su mensaje",
+      "more_other": "{{first}}, {{second}} y {{count}} personas más han reaccionado con {{emoji}} a su mensaje"
+    },
+    "reactions": {
+      "title": "Reacciones",
+      "off": "Desactivadas",
+      "offHint": "Las reacciones a sus mensajes no le avisan de nada.",
+      "activity": "Solo actividad",
+      "activityHint": "Una entrada por mensaje en Actividad, que no cuenta en ningún indicador.",
+      "push": "Actividad y push",
+      "pushHint": "Como «Solo actividad», y además un push que reúne las reacciones de unos minutos, sin el texto del mensaje.",
+      "assistants": "Reacciones de asistentes",
+      "assistantsHint": "Las reacciones de asistentes, por ejemplo en modo de observación, cuentan como las de una persona."
+    }
   },
   "inbox": {
     "title": "Actividad",
@@ -2692,7 +2710,8 @@
       "direct": "Directos",
       "threads": "Hilos",
       "later": "Recordatorios y tareas",
-      "channels": "Canales"
+      "channels": "Canales",
+      "reactions": "Reacciones"
     },
     "kinds": {
       "mention": "Mención",
@@ -2702,7 +2721,8 @@
       "assistant": "Asistente",
       "actionItem": "Tarea",
       "channel": "Canal",
-      "membership": "Pertenencia a un canal"
+      "membership": "Pertenencia a un canal",
+      "reaction": "Reacción"
     }
   },
   "billing": {

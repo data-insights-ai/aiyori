@@ -83,6 +83,7 @@ export const serverEvents: readonly string[] = [
   'messages.expired',
   'messages.imported',
   'notification-settings.changed',
+  'notification.changed',
   'notification.created',
   'notifications.read',
   'owner_access.changed',

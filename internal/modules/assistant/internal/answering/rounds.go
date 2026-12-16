@@ -5,6 +5,7 @@ package answering
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"slices"
 	"strings"
 	"time"
@@ -30,6 +31,9 @@ type Rounds struct {
 	Limits runs.Limits
 	Now    func() time.Time
 	Log    assistant.Audit
+	// Logger takes what fails beside the run, as a policy read; nil for
+	// the default (assistant.LogOr).
+	Logger *slog.Logger
 	Chain  runs.Chain
 	Tools  map[string]tools.Tool
 	// Run names who acted for whom, for the audit; target is what the

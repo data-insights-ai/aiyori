@@ -38,7 +38,10 @@ versions, checks them against the catalog of kinds, and runs them.
 - Every new definition is a new version; an update names the version it
   read (409 otherwise). A channel holds the policy's workflows at most.
 - The workspace's policy (`getWorkflowPolicy`, `setWorkflowPolicy`;
-  admins set it, from the version they read, 409 otherwise) narrows:
+  admins alone read it and set it, from the version they read, 409
+  otherwise; whoever writes a workflow gets what applies to them from
+  `validateWorkflow`'s `allowed`: creators, step kinds and limits, never
+  the ceilings or who set it) narrows:
   with `creators` `admins` only admins create a workflow, write a
   version or enable one, while a channel's owners still rename, disable
   and delete theirs; `stepKinds` lists the step kinds a definition may

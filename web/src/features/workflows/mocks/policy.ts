@@ -62,3 +62,17 @@ export const workflowPolicyHandlers = [
     return response(200).json(policy);
   }),
 ];
+
+/** What the policy allows whoever writes a workflow, as validateWorkflow
+ * gives it: who may create, the step kinds and the limits, never the
+ * ceilings or who set it. */
+export function mockAllowance(): components['schemas']['WorkflowAllowance'] {
+  return {
+    creators: policy.creators,
+    limits: (Object.keys(ceilings) as (keyof Limits)[]).reduce(
+      (out, k) => ({ ...out, [k]: Math.min(policy.limits[k], ceilings[k]) }),
+      { ...policy.limits },
+    ),
+    ...(policy.stepKinds ? { stepKinds: [...policy.stepKinds] } : {}),
+  };
+}

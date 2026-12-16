@@ -7123,7 +7123,7 @@ export interface paths {
         };
         /**
          * Get the workspace's policy for workflows, with the operator's ceilings.
-         * @description Who may create channel workflows, which step kinds they may use, the limits on workflows and their runs, and how long run data is kept (ADR 0037, "Limits"). Everyone signed in reads it, so an editor can say what is allowed; until an admin sets one, the defaults, which narrow nothing. A limit counts as at most its ceiling (`WORKFLOWS_MAX_*`), whatever the policy says.
+         * @description Who may create channel workflows, which step kinds they may use, the limits on workflows and their runs, and how long run data is kept (ADR 0037, "Limits"); admins alone read it, with who set it and the ceilings. Until an admin sets one, the defaults, which narrow nothing. A limit counts as at most its ceiling (`WORKFLOWS_MAX_*`), whatever the policy says. Whoever writes a workflow reads what applies to it in validateWorkflow's `allowed`.
          */
         get: operations["getWorkflowPolicy"];
         /**
@@ -7208,7 +7208,7 @@ export interface components {
          * @enum {string}
          */
         NotificationLevel: "all" | "mentions" | "nothing";
-        /** @description What a notification is about: mention and keyword of a message; any other is named by the part of Aiyori that asks for it, so the list grows with them. A direct message or a thread reply is no notification: the inbox lists its conversation or thread (directMessages, threads). Today: reminder, a reminder that is due (subject reminder); assistant, an assistant's answer that waits for the person or failed (answer); observerPaused tells the workspace's admins that billing refused the calls of a channel's observer, which pauses observing there (ADR 0005); actionItem tells a person that a confirmed action item of a channel is theirs, and is read once it is done, handed over or removed (subject actionItem); groupJoined and groupLeft tell a person that a group linked to the channel added them or took them out, and groupUnlinked tells a channel's owner that the link they made as the group's manager went with that right (ADR 0014; subject group); skillProposal tells whoever may write a skill (its person, a channel's owners, an assistant's owner, else the admins) that an assistant (actorId) proposed a change to it or a new skill, which they accept or reject (listSkillProposals), of no conversation; it is read once the proposal is decided or its skill deleted (subject skillProposal); attachmentBlocked tells an uploader that the malware scanner blocked their file (subject attachment); storedFilesBlocked tells the admins how many files stored before they were scanned the malware scanner blocked (link /admin/scanning); webhookPaused tells the other owners of a channel that a webhook paused because its creator's account was disabled or left the channel, until one of them resumes it (resumeWebhook), which reads it for everyone it told, owner still or not (subject webhook); workflowPaused tells a workflow's owner that the engine paused it (its runs failed 5 times in a row, or its owner lost access, a place or its account), and workflowRunFailed that a run of it failed, each once per cause and day (subject workflow); when the cause is that the owner can no longer reach the workflow's channel (ownerLost), it is of no conversation and names neither the channel nor the workflow. */
+        /** @description What a notification is about: mention and keyword of a message; reaction, the one entry about the reactions to the caller's own message (reactions; actorId: the latest reactor who still counts), which a newer reaction replaces by an unread one under a new id, so it comes first, which reading the conversation does not read, and which goes once no reaction is left, the caller leaves the conversation or mutes it, or turns reactions off; any other is named by the part of Aiyori that asks for it, so the list grows with them. A direct message or a thread reply is no notification: the inbox lists its conversation or thread (directMessages, threads). Today: reminder, a reminder that is due (subject reminder); assistant, an assistant's answer that waits for the person or failed (answer); observerPaused tells the workspace's admins that billing refused the calls of a channel's observer, which pauses observing there (ADR 0005); actionItem tells a person that a confirmed action item of a channel is theirs, and is read once it is done, handed over or removed (subject actionItem); groupJoined and groupLeft tell a person that a group linked to the channel added them or took them out, and groupUnlinked tells a channel's owner that the link they made as the group's manager went with that right (ADR 0014; subject group); skillProposal tells whoever may write a skill (its person, a channel's owners, an assistant's owner, else the admins) that an assistant (actorId) proposed a change to it or a new skill, which they accept or reject (listSkillProposals), of no conversation; it is read once the proposal is decided or its skill deleted (subject skillProposal); attachmentBlocked tells an uploader that the malware scanner blocked their file (subject attachment); storedFilesBlocked tells the admins how many files stored before they were scanned the malware scanner blocked (link /admin/scanning); webhookPaused tells the other owners of a channel that a webhook paused because its creator's account was disabled or left the channel, until one of them resumes it (resumeWebhook), which reads it for everyone it told, owner still or not (subject webhook); workflowPaused tells a workflow's owner that the engine paused it (its runs failed 5 times in a row, or its owner lost access, a place or its account), and workflowRunFailed that a run of it failed, each once per cause and day (subject workflow); when the cause is that the owner can no longer reach the workflow's channel (ownerLost), it is of no conversation and names neither the channel nor the workflow. */
         NotificationSource: string;
         /** @description What a notification is about beyond a message, by the kind its producer names (group, reminder, actionItem, skillProposal, webhook, workflow) and its id. Reading the message does not read such a notification, and deleting the message does not end it. */
         NotificationSubject: {
@@ -7257,12 +7257,22 @@ export interface components {
              * @enum {string}
              */
             priority?: "important" | "urgent";
+            reactions?: components["schemas"]["NotificationReactions"];
+        };
+        /** @description For source reaction: the reactions to the caller's message as they count now: never the caller's own, an assistant's only with assistantReactions, and for a guest only those of people it may see. No message text, so it works in an end-to-end encrypted conversation too. */
+        NotificationReactions: {
+            /** @description Each emoji once, in the order first given; a custom emoji as its :name:. */
+            emoji: string[];
+            /** @description Who reacted, each once, the latest first, at most 10. */
+            userIds: string[];
+            /** @description How many people reacted, those beyond userIds included. */
+            people: number;
         };
         NotificationList: {
             items: components["schemas"]["Notification"][];
             /** @description Absent after the last page. */
             nextCursor?: string;
-            /** @description The caller's unread notifications, counted up to 100. */
+            /** @description The caller's unread notifications, counted up to 100; reactions (source reaction) are left out, as they count toward no badge. */
             unreadCount: number;
         };
         /** @description Without fields every notification is marked read. */
@@ -7283,6 +7293,8 @@ export interface components {
             threads: components["schemas"]["InboxThread"][];
             /** @description The other unread notifications, such as due reminders, news of assistants, action items given to the caller that are not done yet (listChannelEntries has them in full) and changes of a membership through a linked group; their source says which. */
             notifications: components["schemas"]["Notification"][];
+            /** @description Unread entries about reactions to the caller's own messages (source reaction), one per message; Activity shows them, and no badge counts them. */
+            reactions: components["schemas"]["Notification"][];
         };
         InboxConversation: {
             /** Format: uuid */
@@ -7357,9 +7369,17 @@ export interface components {
             push: boolean;
             pushDelay: components["schemas"]["PushDelay"];
             digest: components["schemas"]["DigestStatus"];
+            reactions: components["schemas"]["ReactionNotices"];
+            /** @description An assistant's reaction, as from observe mode, counts like a person's; off until the person turns it on. */
+            assistantReactions: boolean;
             /** @description The conversations whose settings differ from the person's. */
             channels: components["schemas"]["ChannelNotificationSettings"][];
         };
+        /**
+         * @description How the person hears of reactions to their own messages: not at all; as one entry per message in Activity (listNotifications, getInbox), unread again with each new reaction but counted toward no badge (the default); or there and by web push, which folds the reactions of a few minutes into one push naming the latest reactor and never the message's text. A muted conversation tells nothing, and no mail lists them. Choosing off, or muting a conversation, deletes the entries there are.
+         * @enum {string}
+         */
+        ReactionNotices: "off" | "activity" | "push";
         DigestStatus: {
             enabled: boolean;
             /** @description The hour of the caller's time zone it goes at; absent when off. */
@@ -7384,6 +7404,10 @@ export interface components {
             pushLevel?: components["schemas"]["NotificationLevel"];
             /** @description Desktop alerts play the browser's sound; on when absent. */
             sound?: boolean;
+            /** @description Unchanged when absent. */
+            reactions?: components["schemas"]["ReactionNotices"];
+            /** @description Unchanged when absent. */
+            assistantReactions?: boolean;
             /** @description Words that notify when someone writes them in a conversation of the person's; 1 to 40 characters each, matched as whole words, ignoring case. */
             keywords: string[];
             timeZone: string;
@@ -7598,6 +7622,8 @@ export interface components {
             scheduleEnabled: boolean;
             /** Format: date-time */
             doNotDisturbUntil?: string;
+            reactions: components["schemas"]["ReactionNotices"];
+            assistantReactions: boolean;
         };
         ExportedMessage: {
             system?: components["schemas"]["SystemEvent"];
@@ -13972,6 +13998,14 @@ export interface components {
             payers: components["schemas"]["WorkflowPayer"][];
             /** @description The example values the definition holds where a place, a person or an assistant goes, written {"example": "<label>"}: checked for their type only, so a shipped template validates without a workspace. createWorkflow and updateWorkflow refuse them; whoever applies the template puts an id there. */
             examples?: components["schemas"]["WorkflowExample"][];
+            allowed: components["schemas"]["WorkflowAllowance"];
+        };
+        /** @description What the workspace's policy allows whoever writes a workflow, as it applies now (getWorkflowPolicy is the admins'). */
+        WorkflowAllowance: {
+            /** @description The step kinds a definition may use; absent, every kind. */
+            stepKinds?: string[];
+            creators: components["schemas"]["WorkflowCreators"];
+            limits: components["schemas"]["WorkflowLimits"];
         };
         WorkflowExample: {
             /** @description The field, as a JSON pointer into the request. */
@@ -26381,6 +26415,7 @@ export const notificationAnswerValues: ReadonlyArray<FlattenedDeepRequired<compo
 export const notificationPriorityValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Notification"]["priority"]> = ["important", "urgent"];
 export const weekdayValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Weekday"]> = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 export const doNotDisturbStatusReasonValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DoNotDisturbStatus"]["reason"]> = ["manual", "schedule"];
+export const reactionNoticesValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ReactionNotices"]> = ["off", "activity", "push"];
 export const pushDelayValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PushDelay"]> = ["immediately", "twoMinutes", "fiveMinutes"];
 export const missedMailValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["MissedMail"]> = ["off", "fifteenMinutes", "hourly"];
 export const heldForErasureItemValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["HeldForErasure"]["item"]> = ["messages", "files", "reactions", "custodian"];

@@ -25,12 +25,13 @@ import {
   useUpdateSettings,
 } from '..';
 import { ScheduleFields } from './ScheduleFields';
+import { ReactionsSection } from './ReactionsSection';
 import { PushFacts, PushFields } from './PushFields';
 import { PartBoundary } from '../../../ui/PartBoundary';
 
 /** /settings/notifications: do not disturb, appearing offline, the level,
- * keywords, schedule, browser alerts, web push, the email digest and the
- * overrides per conversation. */
+ * keywords, schedule, reactions, browser alerts, web push, the email digest
+ * and the overrides per conversation. */
 export function SettingsPage() {
   const { t } = useTranslation();
   const me = useMe().data?.id ?? '';
@@ -43,6 +44,7 @@ export function SettingsPage() {
           <DndPanel settings={settings.data} />
           <PresencePanel settings={settings.data} />
           <SettingsForm settings={settings.data} />
+          <ReactionsSection settings={settings.data} />
           {slot('notificationSettings').map((Part, i) => (
             <PartBoundary key={i}>
               <Part settings={settings.data} />

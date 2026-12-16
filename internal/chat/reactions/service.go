@@ -14,6 +14,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/notify"
 )
 
 // Store is what reactions change in chat's database; chat's postgres
@@ -35,6 +36,9 @@ type Store interface {
 	// WithholdReaction removes one person's reaction from the chat and
 	// keeps it for the legal holds, withdrawn at at; false when there was none.
 	WithholdReaction(ctx context.Context, messageID uuid.UUID, emoji string, userID uuid.UUID, at time.Time) (bool, error)
+	// Notify writes what notify is asked for into the outbox
+	// (notices.ReactionsChanged).
+	Notify(ctx context.Context, m notify.Message) error
 	// ReactionEmoji lists the different emoji on one message.
 	ReactionEmoji(ctx context.Context, messageID uuid.UUID) ([]string, error)
 }

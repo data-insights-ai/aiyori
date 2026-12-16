@@ -2,6 +2,8 @@
 import type { components } from '../../../api/schema.gen';
 import { id, inChannel, me, state as chat, viewChannel } from '../../chat/mocks/chatState';
 import { mockRealtime } from '../../../mocks/realtime';
+import { extraState } from '../../chat/mocks/chatExtraState';
+import { mockKind } from '../../identity/mocks/identity';
 
 type Notification = components['schemas']['Notification'];
 type Settings = components['schemas']['NotificationSettings'];
@@ -37,6 +39,8 @@ function defaults(): Settings {
     pushDelay: 'twoMinutes',
     digest: { enabled: false, confirmed: false },
     channels: [],
+    reactions: 'activity',
+    assistantReactions: false,
   };
 }
 
@@ -114,7 +118,8 @@ export function gone(notificationId: string) {
 }
 
 /** Reading a conversation reads its notifications about messages shown
- * there, but for an answer that waits for the person. */
+ * there, but for an answer that waits for the person and the reactions to
+ * the caller's messages. */
 export function seen(channelId: string, upTo: string, threadRootId?: string) {
   const now = new Date().toISOString();
   let read = false;
@@ -122,7 +127,13 @@ export function seen(channelId: string, upTo: string, threadRootId?: string) {
     const shown = threadRootId
       ? n.threadRootId === threadRootId
       : n.channelId === channelId && !n.threadRootId;
-    if (shown && !n.readAt && n.answer !== 'waiting' && (n.messageId ?? '') <= upTo) {
+    if (
+      shown &&
+      !n.readAt &&
+      n.source !== 'reaction' &&
+      n.answer !== 'waiting' &&
+      (n.messageId ?? '') <= upTo
+    ) {
       n.readAt = now;
       read = true;
     }
@@ -167,4 +178,58 @@ export function withIgnored(c: components['schemas']['Channel']) {
  * channel: notify sends that notice without a channel, so it names none. */
 export function notifyWorkflowPaused(createdAt: string): Notification {
   return notifyMe('workflowPaused', { subject: { kind: 'workflow', id: id() } }, createdAt);
+}
+
+/** The reactions an entry about the caller's message shows, as notify
+ * counts them: not the caller's own, an assistant's only when chosen;
+ * undefined when none is left. */
+export function reactionsShown(messageId: string): Notification['reactions'] {
+  const counted = (extraState.reactions.get(messageId) ?? []).filter(
+    (r) =>
+      r.userId !== me() &&
+      (notifyState.settings.assistantReactions || mockKind(r.userId) !== 'assistant'),
+  );
+  if (counted.length === 0) return undefined;
+  const people = [...new Set(counted.map((r) => r.userId).reverse())];
+  return {
+    emoji: [...new Set(counted.map((r) => r.emoji))],
+    userIds: people.slice(0, 10),
+    people: people.length,
+  };
+}
+
+/** Off, or a muted conversation, ends the caller's entries about
+ * reactions there, as the server does. */
+export function endReactionEntries(channelId?: string) {
+  notifyState.notifications = notifyState.notifications.filter(
+    (n) => n.source !== 'reaction' || (channelId !== undefined && n.channelId !== channelId),
+  );
+}
+
+/** Someone else reacted to the caller's message: notify's one entry about
+ * it, new or unread again with the latest reactor, as the server keeps it;
+ * nothing while reactions are off or the conversation is muted. */
+export function reactedToMine(
+  where: { channelId: string; messageId: string; threadRootId?: string },
+  actorId: string,
+) {
+  const muted = notifyState.settings.channels.some(
+    (c) => c.channelId === where.channelId && c.muted,
+  );
+  if (notifyState.settings.reactions === 'off' || muted) return;
+  const before = notifyState.notifications.find(
+    (n) => n.source === 'reaction' && n.messageId === where.messageId,
+  );
+  notifyState.notifications = notifyState.notifications.filter((n) => n !== before);
+  const n: Notification = {
+    // A new id, as the server orders the entry by when it became news.
+    id: id(),
+    source: 'reaction',
+    createdAt: new Date().toISOString(),
+    ...where,
+    actorId,
+    ...(dndActive() ? { silencedBy: 'doNotDisturb' as const } : {}),
+  };
+  notifyState.notifications.push(n);
+  mockRealtime.emit(`user:${me()}`, { type: 'notification.created', notificationId: n.id });
 }

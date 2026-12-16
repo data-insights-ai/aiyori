@@ -30,6 +30,8 @@ type Store interface {
 	Erased(ctx context.Context, id uuid.UUID) (bool, error)
 	// ErasedIDs lists the accounts EraseUser ended.
 	ErasedIDs(ctx context.Context) ([]uuid.UUID, error)
+	// ErasedIDsAfter lists up to limit of them by id after the cursor.
+	ErasedIDsAfter(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error)
 }
 
 // Service exports, erases and imports accounts.

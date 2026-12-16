@@ -76,7 +76,7 @@ paths:
         workflows, is 409; 403 for a channel's owner when the policy lets
         admins alone create workflows.
       tags: [workflow]
-      x-permission: an owner of the channel, or an admin (getWorkflowPolicy)
+      x-permission: an owner of the channel, or an admin (validateWorkflow's allowed.creators says which)
       x-channels: true
       requestBody:
         required: true
@@ -336,12 +336,13 @@ paths:
       description: >-
         Who may create channel workflows, which step kinds they may use,
         the limits on workflows and their runs, and how long run data is
-        kept (ADR 0037, "Limits"). Everyone signed in reads it, so an
-        editor can say what is allowed; until an admin sets one, the
-        defaults, which narrow nothing. A limit counts as at most its
-        ceiling (`WORKFLOWS_MAX_*`), whatever the policy says.
+        kept (ADR 0037, "Limits"); admins alone read it, with who set it
+        and the ceilings. Until an admin sets one, the defaults, which
+        narrow nothing. A limit counts as at most its ceiling
+        (`WORKFLOWS_MAX_*`), whatever the policy says. Whoever writes a
+        workflow reads what applies to it in validateWorkflow's `allowed`.
       tags: [workflow]
-      x-permission: signed-in
+      x-permission: admin
       responses:
         "200":
           description: The policy.
@@ -638,7 +639,7 @@ components:
     WorkflowValidation:
       type: object
       additionalProperties: false
-      required: [valid, problems, places, payers]
+      required: [valid, problems, places, payers, allowed]
       properties:
         valid:
           type: boolean
@@ -667,6 +668,25 @@ components:
             applies the template puts an id there.
           items:
             $ref: "#/components/schemas/WorkflowExample"
+        allowed:
+          $ref: "#/components/schemas/WorkflowAllowance"
+    WorkflowAllowance:
+      type: object
+      additionalProperties: false
+      required: [creators, limits]
+      description: >-
+        What the workspace's policy allows whoever writes a workflow, as it
+        applies now (getWorkflowPolicy is the admins').
+      properties:
+        stepKinds:
+          type: array
+          items:
+            type: string
+          description: The step kinds a definition may use; absent, every kind.
+        creators:
+          $ref: "#/components/schemas/WorkflowCreators"
+        limits:
+          $ref: "#/components/schemas/WorkflowLimits"
     WorkflowExample:
       type: object
       additionalProperties: false

@@ -39,7 +39,8 @@ func TestAnItemOfAGoneOwnerIsSettled(t *testing.T) {
 	text := "Write the release notes"
 	for name, gone := range map[string]func(h *memorytest.Harness, ada context.Context, bobID, channelID uuid.UUID) error{
 		"erased owner": func(h *memorytest.Harness, _ context.Context, bobID, _ uuid.UUID) error {
-			return h.Record.ErasePerson(t.Context(), bobID)
+			_, err := h.Record.ErasePerson(t.Context(), bobID)
+			return err
 		},
 		"owner left": func(h *memorytest.Harness, ada context.Context, bobID, channelID uuid.UUID) error {
 			return h.ChatParts.RemoveMember(ada, channelID, bobID)

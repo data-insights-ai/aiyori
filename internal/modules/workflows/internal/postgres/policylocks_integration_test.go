@@ -34,16 +34,17 @@ func TestTwoPolicyChangesOfOneVersionKeepTheFirst(t *testing.T) {
 			p.UpdatedBy, p.UpdatedAt = uuid.NewV7(), time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC)
 			if c.prepare {
 				p.Version = 1
-				if err := store.SetPolicy(t.Context(), p, 0); err != nil {
+				err := store.SetPolicy(t.Context(), p, 0)
+				if err != nil {
 					t.Fatal(err)
 				}
 			}
 			other := hold(t, pool)
-			if _, err := other.Exec(t.Context(), c.held); err != nil {
+			_, err := other.Exec(t.Context(), c.held)
+			if err != nil {
 				t.Fatal(err)
 			}
 			p.Version, p.RetentionDays = c.from+1, 9
-			var err error
 			waitFor(t, pool, other, func() { err = store.SetPolicy(context.Background(), p, c.from) })
 			if !errors.Is(err, workflows.ErrConflict) {
 				t.Errorf("the second change: %v; want a conflict", err)

@@ -3,6 +3,7 @@
 package postgres
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/v2"
 	"errors"
@@ -54,6 +55,7 @@ func toSettings(r gen.NotifySetting) (notify.Settings, error) {
 	st := notify.Settings{
 		UserID: r.UserID, Level: notify.Level(r.Level), Keywords: r.Keywords, TimeZone: r.TimeZone, Schedule: schedule,
 		AppearOffline: r.AppearOffline, PushLevel: notify.Level(maybe.Value(r.PushLevel)), Sound: r.Sound,
+		Reactions: notify.Reactions(r.Reactions), AssistantReactions: r.AssistantReactions,
 	}
 	if r.DndUntil != nil {
 		st.DNDUntil = *r.DndUntil
@@ -165,7 +167,8 @@ func settingsParams(st notify.Settings, at time.Time) (gen.SaveSettingsParams, e
 	return gen.SaveSettingsParams{
 		UserID: st.UserID, Level: string(st.Level), Keywords: st.Keywords, TimeZone: st.TimeZone,
 		ScheduleEnabled: st.Schedule.Enabled, Schedule: schedule, DndUntil: until, AppearOffline: st.AppearOffline, UpdatedAt: at,
-		PushLevel: text(st.PushLevel), Sound: st.Sound,
+		PushLevel: text(st.PushLevel), Sound: st.Sound, Reactions: string(cmp.Or(st.Reactions, notify.ReactionsActivity)),
+		AssistantReactions: st.AssistantReactions,
 	}, nil
 }
 

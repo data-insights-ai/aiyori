@@ -70,7 +70,7 @@ func (h *Handlers) GetInbox(ctx context.Context, _ api.GetInboxRequestObject) (a
 	}
 	return api.GetInbox200JSONResponse{
 		Channels: toConversations(in.Channels), DirectMessages: toConversations(in.Direct), Threads: threads,
-		Mentions: toNotifications(in.Mentions), Notifications: toNotifications(in.Notifications),
+		Mentions: toNotifications(in.Mentions), Notifications: toNotifications(in.Notifications), Reactions: toNotifications(in.Reactions),
 	}, nil
 }
 

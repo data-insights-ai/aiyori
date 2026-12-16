@@ -4,6 +4,7 @@ import { mockAccounts } from '../../identity/mocks/identity';
 import { http } from '../../../mocks/http';
 import { mockRealtime } from '../../../mocks/realtime';
 import { problem } from '../../../mocks/problem';
+import { mockAllowance } from './policy';
 
 type Workflow = components['schemas']['Workflow'];
 type WorkflowKind = components['schemas']['WorkflowKind'];
@@ -81,7 +82,13 @@ export const workflowsHandlers = [
   }),
   http.post('/workflow-validations', async ({ request, response }) => {
     const body = await request.json();
-    return response(200).json({ valid: true, problems: [], places: [body.channelId], payers: [] });
+    return response(200).json({
+      valid: true,
+      problems: [],
+      places: [body.channelId],
+      payers: [],
+      allowed: mockAllowance(),
+    });
   }),
   http.get('/workflows/{workflowId}', ({ params, response }) => {
     const w = state.workflows.find((x) => x.id === params.workflowId);

@@ -156,9 +156,6 @@ func (s *Summaries) keepingHeld(
 // and none of the second.
 type checked struct{ ids, keep []uuid.UUID }
 
-// errNoHolds is a removal without chat's answer on holds.
-var errNoHolds = errors.New("assistant/postgres: no answer on legal holds")
-
 func summaryOf(r gen.AssistantSummary) summaries.Summary {
 	out := summaries.Summary{
 		AssistantID: r.AssistantID, ChannelID: r.ChannelID, ThreadRootID: r.ThreadRootID,

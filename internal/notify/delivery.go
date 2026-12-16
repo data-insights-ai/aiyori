@@ -222,7 +222,8 @@ func (s *Service) PushHeld(ctx context.Context, n Notification) (Hold, error) {
 // was in do not disturb when it arrived: no push then either. A direct
 // message or a thread reply has no notification to record that, so the
 // time it became news (CreatedAt) decides: one that waited for the push
-// delay goes not, though do not disturb ended meanwhile.
+// delay goes not, though do not disturb ended meanwhile. Reactions push only
+// where the person chose so (ReactionsPush), whatever their push level.
 func heldBy(st Settings, c ChannelSettings, n Notification, now time.Time) Hold {
 	switch {
 	case c.Muted && !n.Asked:
@@ -230,6 +231,10 @@ func heldBy(st Settings, c ChannelSettings, n Notification, now time.Time) Hold 
 	case st.QuietAt(now, st.Location()) != "",
 		(n.Silenced == SilencedByLevel || !n.Source.Kept()) && st.QuietAt(n.CreatedAt, st.Location()) != "":
 		return HoldDND
+	case n.Source == SourceReaction:
+		if st.Reactions != ReactionsPush {
+			return HoldLevel
+		}
 	case st.PushLevelIn(c) == LevelNothing && !n.Asked:
 		return HoldLevel
 	}

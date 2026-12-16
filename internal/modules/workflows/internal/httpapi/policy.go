@@ -63,3 +63,13 @@ func fromLimits(l api.WorkflowLimits) workflows.Limits {
 		FailuresBeforePause: l.FailuresBeforePause, RunDepth: l.RunDepth,
 	}
 }
+
+// toAllowance is what a policy allows whoever writes a workflow, in
+// validateWorkflow: no ceilings, and not who set it.
+func toAllowance(a workflows.Allowance) api.WorkflowAllowance {
+	out := api.WorkflowAllowance{Creators: api.WorkflowCreators(a.Creators), Limits: toLimits(a.Limits)}
+	if a.StepKinds != nil {
+		out.StepKinds = new(slices.Clone(a.StepKinds))
+	}
+	return out
+}
