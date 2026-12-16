@@ -122,6 +122,26 @@ func TestAGrantsPageOfFilesCarriesNoLaterFileInItsCursor(t *testing.T) {
 	}
 }
 
+// Many files it does not read cost one query: the store leaves them out,
+// so a page is never refilled behind them.
+func TestManyFilesAGrantDoesNotReadCostOneQuery(t *testing.T) {
+	g := grantedConversation(t)
+	for range 5 {
+		g.side(t)
+	}
+	before := g.s.Store.FileQueries()
+	page, err := g.s.Files.Files(g.agent, g.channel, files.FileQuery{Limit: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := g.s.Store.FileQueries() - before; n != 1 {
+		t.Errorf("%d queries for a page", n)
+	}
+	if len(page.Items) != 1 || page.Items[0].ID != g.fileBefore.ID || page.Next != "" {
+		t.Errorf("page %+v, next %q: want the earlier file alone", page.Items, page.Next)
+	}
+}
+
 // It downloads the earlier file, never the later one.
 func TestAGrantDownloadsNoAttachmentAfterTheAskingMessage(t *testing.T) {
 	g := grantedConversation(t)

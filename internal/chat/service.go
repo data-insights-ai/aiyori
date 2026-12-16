@@ -153,6 +153,16 @@ func (a Access) Writes(replyID uuid.UUID) bool {
 	return a.Joined() || slices.ContainsFunc(a.Invocations, func(i Invocation) bool { return i.ReplyID == replyID })
 }
 
+// Bounds is what the caller reads for a store's query to filter by: nil
+// for one who reads the whole channel, else its invocations' grants.
+func (a Access) Bounds() *ReadBounds {
+	if a.readsAll() {
+		return nil
+	}
+	b := bounds(a.Invocations)
+	return &b
+}
+
 // Within keeps of messages those the caller reads (Reads).
 func (a Access) Within(messages []Message) []Message {
 	if a.readsAll() {

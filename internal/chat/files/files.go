@@ -71,6 +71,9 @@ type FileListing struct {
 	Sort  FileSort
 	After *FileKey
 	Limit int
+	// Within keeps only files of messages the bounds read; nil keeps
+	// every file (chat.Access.Bounds).
+	Within *chat.ReadBounds
 }
 
 // FilePage is one page of a channel's files and the cursor of the next,
@@ -83,9 +86,10 @@ type FilePage struct {
 // Files lists the files attached to a channel's messages that are not
 // deleted, searched by name, of one kind, sorted, a page at a time:
 // whoever reads the channel may, as they download them. An agent that is
-// no member gets the files of messages its grant reads, in full pages,
-// and its cursor comes from the last of those: one made from a file it
-// does not read would carry that file's name, size and id.
+// no member gets the files of messages its grant reads: the store's one
+// query leaves the others out (FileListing.Within), so its page is full
+// and its cursor comes from a file it reads, never carrying the name,
+// size or id of one it does not.
 func (s *Service) Files(ctx context.Context, channelID uuid.UUID, q FileQuery) (FilePage, error) {
 	a, err := s.k.ReadAccess(ctx, channelID)
 	if err != nil {
@@ -96,54 +100,17 @@ func (s *Service) Files(ctx context.Context, channelID uuid.UUID, q FileQuery) (
 		return FilePage{}, err
 	}
 	limit := paging.Limit(q.Limit)
-	l.Limit = limit + 1
-	var kept []chat.Attachment
-	for {
-		files, err := s.store.FilesOfChannel(ctx, channelID, l)
-		if err != nil {
-			return FilePage{}, err
-		}
-		got := len(files)
-		if got > 0 {
-			last := files[got-1]
-			l.After = &FileKey{Name: last.Name, Size: last.Size, ID: last.ID}
-		}
-		if !a.CanRead() {
-			if files, err = s.readable(ctx, a, files); err != nil {
-				return FilePage{}, err
-			}
-		}
-		kept = append(kept, files...)
-		// Done with a page and one more to tell there is a next, or when
-		// the store has no more.
-		if len(kept) > limit || got < l.Limit {
-			break
-		}
-	}
-	if len(kept) <= limit {
-		return FilePage{Items: kept}, nil
-	}
-	last := kept[limit-1]
-	next := chat.EncodeKey(string(l.Sort)+"/"+string(l.Kind), last.Name, strconv.FormatInt(last.Size, 10), last.ID.String())
-	return FilePage{Items: kept[:limit], Next: next}, nil
-}
-
-// readable keeps of files those whose message the caller reads
-// (Access.Reads).
-func (s *Service) readable(ctx context.Context, a chat.Access, files []chat.Attachment) ([]chat.Attachment, error) {
-	ids := make([]uuid.UUID, len(files))
-	for i, f := range files {
-		ids[i] = f.MessageID
-	}
-	messages, err := s.store.MessagesByID(ctx, ids)
+	l.Limit, l.Within = limit+1, a.Bounds()
+	files, err := s.store.FilesOfChannel(ctx, channelID, l)
 	if err != nil {
-		return nil, err
+		return FilePage{}, err
 	}
-	reads := make(map[uuid.UUID]bool, len(messages))
-	for _, m := range messages {
-		reads[m.ID] = a.Reads(m)
+	if len(files) <= limit {
+		return FilePage{Items: files}, nil
 	}
-	return slices.DeleteFunc(files, func(f chat.Attachment) bool { return !reads[f.MessageID] }), nil
+	last := files[limit-1]
+	next := chat.EncodeKey(string(l.Sort)+"/"+string(l.Kind), last.Name, strconv.FormatInt(last.Size, 10), last.ID.String())
+	return FilePage{Items: files[:limit], Next: next}, nil
 }
 
 // fileListing checks a query and reads its cursor, which must have been

@@ -261,11 +261,11 @@ func (s *Service) attachment(ctx context.Context, id uuid.UUID) (chat.Attachment
 		// An agent that is no member: only a file of a message its
 		// grant reads, and so never one posted after the message that
 		// asked it.
-		readable, err := s.readable(ctx, a, []chat.Attachment{att})
+		m, err := s.store.MessageByID(ctx, att.MessageID)
 		if err != nil {
 			return chat.Attachment{}, chat.Access{}, err
 		}
-		if len(readable) == 0 {
+		if !a.Reads(m) {
 			return chat.Attachment{}, chat.Access{}, chat.ErrNotFound
 		}
 	}

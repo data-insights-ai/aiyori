@@ -71,6 +71,56 @@ func (i Invocation) Reads(m Message) bool {
 	}
 }
 
+// ReadBounds is what a caller's invocations read in one channel, as a
+// store's query filters by it (Access.Bounds): the messages read alone
+// (replies, message grants), threads up to a message, and the whole
+// conversation up to a message, zero for none. A message is read when
+// any of them reads it, as by Invocation.Reads.
+type ReadBounds struct {
+	Messages []uuid.UUID
+	Threads  []ThreadBound
+	UpTo     uuid.UUID
+}
+
+// ThreadBound is a thread, by its first message, read up to and with
+// UpTo.
+type ThreadBound struct{ Root, UpTo uuid.UUID }
+
+// Reads reports whether b reads m, as the stores' queries filter.
+func (b ReadBounds) Reads(m Message) bool {
+	switch {
+	case slices.Contains(b.Messages, m.ID):
+		return true
+	case b.UpTo != (uuid.UUID{}) && m.ID.Compare(b.UpTo) <= 0:
+		return true
+	}
+	return slices.ContainsFunc(b.Threads, func(t ThreadBound) bool {
+		return (m.ID == t.Root || m.ThreadRootID == t.Root) && m.ID.Compare(t.UpTo) <= 0
+	})
+}
+
+// bounds are what the invocations read, by the rules of Invocation.Reads.
+func bounds(invocations []Invocation) ReadBounds {
+	var b ReadBounds
+	for _, i := range invocations {
+		b.Messages = append(b.Messages, i.ReplyID)
+		upTo := cmp.Or(i.MessageID, i.ReplyID)
+		switch i.Grant.Reach {
+		case ReachMessage:
+			b.Messages = append(b.Messages, i.MessageID)
+		case ReachThread:
+			if root := cmp.Or(i.ThreadRootID, i.MessageID); root != (uuid.UUID{}) {
+				b.Threads = append(b.Threads, ThreadBound{Root: root, UpTo: upTo})
+			}
+		case ReachConversation:
+			if upTo.Compare(b.UpTo) > 0 {
+				b.UpTo = upTo
+			}
+		}
+	}
+	return b
+}
+
 // Invoke is one agent a message (or a wake) asks: as a member, or
 // without membership, which only the invocations module admits.
 type Invoke struct {

@@ -24,13 +24,15 @@ import (
 )
 
 type data struct {
-	channels map[uuid.UUID]chat.Channel
-	members  map[[2]uuid.UUID]chat.Member
-	messages map[uuid.UUID]chat.Message
-	versions map[uuid.UUID][]chat.Version
-	reads    map[[2]uuid.UUID]uuid.UUID // a member's read position
-	readAt   map[[2]uuid.UUID]time.Time // when they last marked it
-	files    map[uuid.UUID]chat.Attachment
+	// fileQueries counts FilesOfChannel, for a test of what a page costs.
+	fileQueries int
+	channels    map[uuid.UUID]chat.Channel
+	members     map[[2]uuid.UUID]chat.Member
+	messages    map[uuid.UUID]chat.Message
+	versions    map[uuid.UUID][]chat.Version
+	reads       map[[2]uuid.UUID]uuid.UUID // a member's read position
+	readAt      map[[2]uuid.UUID]time.Time // when they last marked it
+	files       map[uuid.UUID]chat.Attachment
 	// scanDue is when a pending scan is due, or its lease.
 	scanDue    map[uuid.UUID]time.Time
 	mentions   map[[2]uuid.UUID]uuid.UUID   // message and person to channel
