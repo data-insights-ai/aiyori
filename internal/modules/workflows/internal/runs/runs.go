@@ -53,6 +53,8 @@ type Accounts interface {
 	// error when it is disabled.
 	PrincipalOf(ctx context.Context, userID, keyID uuid.UUID) (identity.Principal, error)
 	Kinds(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]identity.Kind, error)
+	// ActiveOf returns those of ids whose accounts are enabled.
+	ActiveOf(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error)
 	// CreateWorkflowAccount makes a service account that never holds a
 	// key, by the caller, which only the module acts as.
 	CreateWorkflowAccount(ctx context.Context, displayName string) (identity.User, error)

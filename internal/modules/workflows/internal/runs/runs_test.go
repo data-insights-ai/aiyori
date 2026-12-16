@@ -311,3 +311,33 @@ func TestAKeyLimitedToChannelsStartsOnlyWorkflowsWithinThem(t *testing.T) {
 		t.Errorf("a workflow beyond the key's channels: %v", err)
 	}
 }
+
+// An event the relay delivers after its person was disabled or erased
+// starts no run: no run keeps the id of a person no longer active.
+func TestAnEventOfAPersonNoLongerActiveStartsNoRun(t *testing.T) {
+	for name, c := range map[string]struct {
+		def  string
+		fire func(w *world) error
+	}{
+		"a message": {`{"trigger":{"kind":"message","words":["help"]},"steps":[{"id":"echo","kind":"post","thread":"trigger","text":"{{trigger.text}}"}]}`,
+			func(w *world) error {
+				return w.runs.MessagePosted(context.Background(), w.channel, w.chat.message(w.channel, w.member, "I need help", identity.KindPerson))
+			}},
+		"a member": {`{"trigger":{"kind":"member"},"steps":[{"id":"hi","kind":"post","thread":"none","text":"Welcome {{trigger.member}}"}]}`,
+			func(w *world) error { return w.runs.MemberAdded(context.Background(), w.channel, w.member) }},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t)
+			wf := w.create(c.def)
+			w.accounts.disable(w.member)
+			if err := c.fire(w); err != nil {
+				t.Fatal(err)
+			}
+			w.work()
+			list, _, err := w.runs.List(w.as(w.owner), wf.ID, uuid.UUID{}, 10)
+			if err != nil || len(list) != 0 {
+				t.Errorf("runs %+v %v", list, err)
+			}
+		})
+	}
+}

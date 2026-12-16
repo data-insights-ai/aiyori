@@ -54,6 +54,9 @@ func (s *Service) heardMessage(ctx context.Context, w workflows.Workflow, channe
 	if m.ChannelID != channelID || m.Deleted() || m.AuthorKind != identity.KindPerson {
 		return nil
 	}
+	if active, err := s.active(ctx, m.AuthorID); err != nil || !active {
+		return err
+	}
 	prog, err := engine.Parse(w.Definition)
 	if err != nil {
 		return nil
@@ -127,6 +130,9 @@ func (s *Service) MemberAdded(ctx context.Context, channelID, userID uuid.UUID) 
 	}
 	kinds, err := s.p.Accounts.Kinds(ctx, []uuid.UUID{userID})
 	if err != nil || kinds[userID] != identity.KindPerson {
+		return err
+	}
+	if active, err := s.active(ctx, userID); err != nil || !active {
 		return err
 	}
 	var errs []error
@@ -262,4 +268,12 @@ func (s *Service) fire(ctx context.Context, w workflows.Workflow, due time.Time,
 		"trigger.time": due.UTC().Format(time.RFC3339),
 	}})
 	return next, &r, nil
+}
+
+// active reports whether a person's account is enabled. An event the
+// relay delivers late may name a person disabled or erased meanwhile: it
+// starts no run, so no run keeps the id erasure took off the others.
+func (s *Service) active(ctx context.Context, person uuid.UUID) (bool, error) {
+	ids, err := s.p.Accounts.ActiveOf(ctx, []uuid.UUID{person})
+	return slices.Contains(ids, person), err
 }
