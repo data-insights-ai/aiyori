@@ -163,7 +163,7 @@ func (ts *toolset) withHandbook(ctx context.Context, j chat.AnswerJob, asker ide
 // for, as what an observer or an event rule read nobody asked it to learn
 // from; nil for any other.
 func (ts *toolset) proposing(j chat.AnswerJob) runs.SkillProposals {
-	if tools.PlaceOf(j.Asked) == "" {
+	if tools.PlaceOf(j.Asked) == "" || j.Asked.Unasked() {
 		return nil
 	}
 	return ts.kit.SkillProposals

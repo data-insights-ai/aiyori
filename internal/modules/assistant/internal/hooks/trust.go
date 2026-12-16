@@ -381,3 +381,17 @@ func judged(call runs.HookCall, level runs.Level, anyNew bool) bool {
 	}
 	return level.Judged() && (call.Opaque || call.Tainted && call.Outbound && anyNew)
 }
+
+// Unattended implements assistant.Chain: a trust rule may let tool run
+// in a run nobody waits on, as a workflow's assistant step is (ADR 0037,
+// "Autonomy"): an organization's rule, or the asker's while the
+// organization lets such rules hold, of level target and marked "also
+// unattended". Whether it covers a call's destinations, and the caps,
+// the request phase decides.
+func (c *Chain) Unattended(tool string) bool {
+	call := runs.HookCall{Tool: tool, Unattended: true}
+	return slices.ContainsFunc(c.hooks, func(h Hook) bool {
+		return h.Action == ActionTrust && h.Mode == ModeActive && (h.Scope == ScopeOrganization || h.Scope == ScopePerson) &&
+			c.alive(h) && c.unattendedOK(h, call) && matches(h.Tools, tool)
+	})
+}

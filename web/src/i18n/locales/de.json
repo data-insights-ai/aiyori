@@ -4213,7 +4213,7 @@
       "tool": "„{{tool}}“ immer erlauben",
       "all": "Jedes Werkzeug, das etwas nach außen sendet, immer erlauben"
     },
-    "unattended": "Auch in geplanten Aufgaben und Nachfassungen",
+    "unattended": "Auch in geplanten Aufgaben, Nachfassungen und Workflows",
     "allWarning": "Handelt, ohne Sie zu fragen",
     "allWarningBody": "30 Tage lang sendet er Mails, öffnet Seiten und ruft Konnektoren auf, ohne Sie vorher zu fragen. Eine Prüfung stoppt weiterhin Aufrufe an Adressen, die Sie nicht genannt haben, nachdem er etwas gelesen hat; Passwörter, Zahlungen, öffentliches Teilen und endgültiges Löschen fragen weiterhin. Sie können die Regel unter Einstellungen → KI → Regeln widerrufen.",
     "reason": {
@@ -4273,7 +4273,7 @@
       "ratesOf": "{{calls}} Aufrufe und {{external}} externe Empfänger pro Stunde",
       "callsPerHour": "Aufrufe pro Stunde",
       "externalPerHour": "Externe Empfänger pro Stunde",
-      "unattended": "Regeln für Empfänger gelten in geplanten Aufgaben",
+      "unattended": "Regeln für Empfänger gelten in geplanten Aufgaben und Workflows",
       "unattendedHint": "Nur Regeln für genannte Empfänger und Seiten, und nur die, die die Person so markiert hat.",
       "invalid": "Bitte prüfen Sie die Limits: 1 bis 1000 pro Stunde, Domains als Namen wie example.com."
     },

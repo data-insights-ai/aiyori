@@ -161,6 +161,9 @@ type Chain interface {
 	// Levels are the trust levels a person may choose for call within the
 	// organization's caps (ADR 0031).
 	Levels(call HookCall) []Level
+	// Unattended reports whether a trust rule may let tool run in a run
+	// nobody waits on (a level-target rule marked "also unattended").
+	Unattended(tool string) bool
 }
 
 // HookCall is a tool call as hooks see it: the tool, what it acts on,
@@ -339,7 +342,9 @@ type Confirmations interface {
 // channel side's, a direct conversation the person's (ADR 0010).
 func HookScopeOf(j chat.AnswerJob) RunScope {
 	s := RunScope{AssistantID: j.AssistantID}
-	if !j.Asked.Unasked() {
+	// A workflow's step runs for its owner, whose trust rules marked "also
+	// unattended" hold there (ADR 0037, "Autonomy").
+	if !j.Asked.Unasked() || j.Asked == chat.AskedByWorkflow {
 		s.AskerID = j.RequestedBy
 	}
 	if j.Asked == chat.AskedByDirect {

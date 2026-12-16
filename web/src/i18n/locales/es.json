@@ -4213,7 +4213,7 @@
       "tool": "Permitir siempre «{{tool}}»",
       "all": "Permitir siempre toda herramienta que envíe algo hacia fuera"
     },
-    "unattended": "También en tareas programadas y seguimientos",
+    "unattended": "También en tareas programadas, seguimientos y flujos de trabajo",
     "allWarning": "Actúa sin preguntarle",
     "allWarningBody": "Durante 30 días envía correos, abre páginas y llama a conectores sin preguntarle antes. Una comprobación sigue deteniendo llamadas a direcciones que usted no nombró después de que leyera algo; las contraseñas, los pagos, compartir públicamente y la eliminación definitiva siguen preguntando. Puede revocar la regla en Ajustes → IA → Reglas.",
     "reason": {
@@ -4273,7 +4273,7 @@
       "ratesOf": "{{calls}} llamadas y {{external}} destinatarios externos por hora",
       "callsPerHour": "Llamadas por hora",
       "externalPerHour": "Destinatarios externos por hora",
-      "unattended": "Las reglas para destinatarios valen en tareas programadas",
+      "unattended": "Las reglas para destinatarios valen en tareas programadas y flujos de trabajo",
       "unattendedHint": "Solo reglas para destinatarios y sitios nombrados, y solo las que la persona marcó así.",
       "invalid": "Compruebe los límites: de 1 a 1000 por hora, dominios como nombres, por ejemplo example.com."
     },

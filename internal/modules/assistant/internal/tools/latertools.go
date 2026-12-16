@@ -284,8 +284,13 @@ func (a *Kit) TimeZoneOf(ctx context.Context, person uuid.UUID) string {
 
 // WithLater adds the tools that act later to tools, and their rules to
 // c's system prompt; a recurring task only in the person's own run with
-// their own assistant.
+// their own assistant. A run nobody asked for gets none: an observer's
+// answer, an event rule's and a workflow's step act now or not at all,
+// whatever trust rule a person marked "also unattended".
 func (a *Kit) WithLater(ctx context.Context, j chat.AnswerJob, c runs.Call, tools map[string]Tool) runs.Call {
+	if j.Asked.Unasked() {
+		return c
+	}
 	owned := false
 	if runs.HookScopeOf(j).PersonID != (uuid.UUID{}) {
 		account, err := a.Accounts.AssistantAccount(ctx, j.AssistantID)

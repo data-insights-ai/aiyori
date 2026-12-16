@@ -5469,7 +5469,7 @@ type AssistantHookRequest struct {
 	// Tools The tools it is about (react, read_thread); a trailing * matches a prefix; left out, every tool.
 	Tools *[]string `json:"tools,omitempty"`
 
-	// Unattended For trust of level target, it holds in runs nobody waits on too (tasks, follow-ups), while the organization allows it.
+	// Unattended For trust of level target, it holds in runs nobody waits on too (tasks, follow-ups, a workflow's assistant step of its owner), while the organization allows it.
 	Unattended *bool `json:"unattended,omitempty"`
 }
 
@@ -5669,7 +5669,7 @@ type AssistantTrustPolicy struct {
 	// RuleDays How many days a personal rule holds; 0 for no end.
 	RuleDays int `json:"ruleDays"`
 
-	// Unattended A person's rule for a target may hold in runs nobody waits on (tasks, follow-ups).
+	// Unattended A person's rule for a target may hold in runs nobody waits on (tasks, follow-ups, workflows' assistant steps).
 	Unattended bool `json:"unattended"`
 }
 

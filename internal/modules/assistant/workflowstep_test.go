@@ -81,7 +81,7 @@ func TestAWorkflowsStepRunsTheAssistantWithItsInstructionAndMaterial(t *testing.
 	}
 	calls := l.answerWith(j, runs.ToolCall{ID: "c1", Name: "create_reminder", Input: map[string]any{"at": "2026-11-27T10:00:00Z", "text": "x"}})
 	first := calls[0]
-	for _, tool := range []string{"create_reminder", "schedule_followup", "schedule_task", "react"} {
+	for _, tool := range []string{"create_reminder", "schedule_followup", "schedule_task", "react", "propose_skill"} {
 		if offersTool(first, tool) {
 			t.Errorf("a workflow's run was offered %s", tool)
 		}

@@ -156,10 +156,12 @@ versions, checks them against the catalog of kinds, and runs them.
   (`BilledChannelID`); it names its workflow run. Only the step's
   instruction instructs; the values it names go along as material, a
   message by its id (`Wake.Messages`), whose text the assistant's run
-  reads as the owner when it starts. The assistant gets no tool that
-  writes or acts later, as for an event rule: the entries and the trust
-  rules marked "also unattended" that ADR 0037 allows are not offered
-  yet. The answer's id is the step's effect id; the step waits until it
+  reads as the owner when it starts. Nobody waits on it: it proposes
+  entries, and writes beyond its answer only where a trust rule marked
+  "also unattended" lets it, the owner's (while the organization allows
+  such rules) or the organization's, with the owner's grant and no key;
+  a call no such rule lifts is refused, and nothing acts later. What it
+  reads of the owner's own accounts holds its answer for the owner. The answer's id is the step's effect id; the step waits until it
   closes (chat's `answer.updated`, which wakes the run only once the
   answer closed: `RunAtStep` finds the run, the owner reads the
   answer), at most an hour, and gives the message, whose text a later

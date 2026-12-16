@@ -12,6 +12,7 @@ func (passAll) Request(HookCall) Verdict                              { return V
 func (passAll) Response(_ HookCall, t []string) ([]string, []Applied) { return t, nil }
 func (passAll) Gate(string) Gate                                      { return Gate{} }
 func (passAll) Levels(HookCall) []Level                               { return nil }
+func (passAll) Unattended(string) bool                                { return false }
 
 // NoHooks runs no hook: every call passes (a run built without Hooks).
 type NoHooks struct{}

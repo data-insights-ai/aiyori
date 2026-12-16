@@ -17344,7 +17344,7 @@ components:
           description: For trust of level conversation, the conversation.
         unattended:
           type: boolean
-          description: For trust of level target, it holds in runs nobody waits on too (tasks, follow-ups), while the organization allows it.
+          description: For trust of level target, it holds in runs nobody waits on too (tasks, follow-ups, a workflow's assistant step of its owner), while the organization allows it.
         guards:
           type: array
           maxItems: 5
@@ -17750,7 +17750,7 @@ components:
           maximum: 1000
         unattended:
           type: boolean
-          description: A person's rule for a target may hold in runs nobody waits on (tasks, follow-ups).
+          description: A person's rule for a target may hold in runs nobody waits on (tasks, follow-ups, workflows' assistant steps).
     AssistantConfirmationList:
       type: object
       additionalProperties: false
