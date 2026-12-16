@@ -7,13 +7,15 @@ import { useNames } from '../people/directory';
 
 /** Where a notification leads: its conversation, with the thread open for
  * a reply; a skill proposal, to the proposals that wait for the person;
- * stored files the malware scanner blocked, to its settings; a reminder of
- * a text, which is in none, to the reminders. */
+ * stored files the malware scanner blocked, to its settings; a workflow's
+ * notice of no conversation, to the activity; a reminder of a text, which
+ * is in none, to the reminders. */
 export function placeOf(
   n: Pick<Notification, 'channelId' | 'threadRootId'> & { source?: Notification['source'] },
 ) {
   if (n.source === 'skillProposal') return { to: '/settings/ai/skill-proposals' as const };
   if (n.source === 'storedFilesBlocked') return { to: '/admin/scanning' as const };
+  if (n.channelId === undefined && isWorkflowNotice(n.source)) return { to: '/activity' as const };
   if (n.channelId === undefined) return { to: '/reminders' as const };
   return {
     to: '/channels/$channelId' as const,
@@ -26,7 +28,14 @@ export function placeOf(
 function placeName(n: Notification, t: (key: string) => string) {
   if (n.source === 'skillProposal') return t('notify.skillsPlace');
   if (n.source === 'storedFilesBlocked') return t('notify.scanningPlace');
+  if (isWorkflowNotice(n.source)) return t('notify.workflowsPlace');
   return t('notify.reminderText');
+}
+
+/** A workflow's notice to its owner: of no conversation once the owner can
+ * no longer reach the workflow's channel, which it then does not name. */
+function isWorkflowNotice(source: Notification['source'] | undefined) {
+  return source === 'workflowPaused' || source === 'workflowRunFailed';
 }
 
 /** The name of a conversation by id, as the sidebar shows it. */
