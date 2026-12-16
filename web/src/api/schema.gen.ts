@@ -13884,14 +13884,14 @@ export interface components {
             failuresBeforePause: number;
             /** @description How deep what runs cause may go; past it nothing fires (3 by default). */
             runDepth: number;
-            /** @description Steps a definition holds, nested ones included (100 by default). Always in an answer; absent in a change, the stored value stays. */
-            stepsPerDefinition?: number;
-            /** @description Branches of a parallel step (5 by default), checked once that kind comes. Always in an answer; absent in a change, the stored value stays. */
-            branchesPerParallel?: number;
-            /** @description The shortest interval of a schedule, in minutes (5 by default): its everyMinutes, and the gap between its times of day. In the ceilings it is the floor (`WORKFLOWS_MIN_INTERVAL_MINUTES`) no policy goes below. Always in an answer; absent in a change, the stored value stays. */
-            minIntervalMinutes?: number;
-            /** @description Bytes of a run's data, the names and values its trigger and steps gave (1 MiB by default); a run that would pass it fails as `dataLimit`. Always in an answer; absent in a change, the stored value stays. */
-            dataPerRun?: number;
+            /** @description Steps a definition holds, nested ones included (100 by default). */
+            stepsPerDefinition: number;
+            /** @description Branches of a parallel step (5 by default), checked once that kind comes. */
+            branchesPerParallel: number;
+            /** @description The shortest interval of a schedule, in minutes (5 by default): its everyMinutes, and the gap between its times of day. In the ceilings it is the floor (`WORKFLOWS_MIN_INTERVAL_MINUTES`) no policy goes below. */
+            minIntervalMinutes: number;
+            /** @description Bytes of a run's data, the names and values its trigger and steps gave (1 MiB by default); a run that would pass it fails as `dataLimit`. */
+            dataPerRun: number;
         };
         WorkflowPolicyChange: {
             /** @description The version as read; 0 while no admin set one. */

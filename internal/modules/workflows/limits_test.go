@@ -133,22 +133,27 @@ func TestTheDefinitionLimitsStayWithinTheCeilings(t *testing.T) {
 	}
 }
 
-// A change that leaves the new limits out (a client of the release
-// before) keeps what the policy holds.
-func TestAPolicyChangeWithoutTheDefinitionLimitsKeepsThem(t *testing.T) {
+// Every limit is part of a change: one left at 0 is refused like any
+// value below its bound, never filled in from the stored policy.
+func TestAPolicyChangeNamesEveryDefinitionLimit(t *testing.T) {
 	w := newWorld(t)
-	w.setPolicy(t, func(p *workflows.Policy) { p.Limits.StepsPerDefinition, p.Limits.DataPerRun = 7, 2048 })
-	read, err := w.s.Policy(w.as(w.admin))
-	if err != nil {
-		t.Fatal(err)
+	c := workflows.DefaultCeilings
+	c.MinIntervalMinutes = 3
+	s := workflows.NewService(workflows.Ports{Store: w.store, Audit: w.audit, Ceilings: c})
+	p := workflows.DefaultPolicy()
+	p.Limits.StepsPerDefinition, p.Limits.BranchesPerParallel, p.Limits.MinIntervalMinutes, p.Limits.DataPerRun = 0, 0, 0, 0
+	_, err := s.SetPolicy(w.as(w.admin), p)
+	var invalid *workflows.Invalid
+	if !errors.As(err, &invalid) {
+		t.Fatalf("set: %v", err)
 	}
-	read.Limits.StepsPerDefinition, read.Limits.BranchesPerParallel, read.Limits.MinIntervalMinutes, read.Limits.DataPerRun = 0, 0, 0, 0
-	read.Limits.RunsPerHour = 60
-	got, err := w.s.SetPolicy(w.as(w.admin), read)
-	want := workflows.DefaultLimits
-	want.StepsPerDefinition, want.DataPerRun, want.RunsPerHour = 7, 2048, 60
-	if err != nil || got.Limits != want {
-		t.Errorf("set %+v, %v; want %+v", got.Limits, err, want)
+	var paths []string
+	for _, pr := range invalid.Problems {
+		paths = append(paths, pr.Path)
+	}
+	want := []string{"/limits/stepsPerDefinition", "/limits/branchesPerParallel", "/limits/minIntervalMinutes", "/limits/dataPerRun"}
+	if !slices.Equal(paths, want) {
+		t.Errorf("problems at %v; want %v", paths, want)
 	}
 }
 

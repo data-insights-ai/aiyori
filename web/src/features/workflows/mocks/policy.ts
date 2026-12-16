@@ -4,7 +4,7 @@ import { http } from '../../../mocks/http';
 import { problem } from '../../../mocks/problem';
 
 type Policy = components['schemas']['WorkflowPolicy'];
-type Limits = Required<components['schemas']['WorkflowLimits']>;
+type Limits = components['schemas']['WorkflowLimits'];
 
 // The workspace's policy for workflows in memory: the defaults until a
 // change, which must name the version it read. The mock's caller is an
@@ -77,12 +77,9 @@ export const workflowPolicyHandlers = [
     const body = await request.json();
     if (body.version !== policy.version)
       return response('default').json(problem(409), { status: 409 });
-    // A change without the definition limits keeps the stored ones.
-    const limits: Limits = { ...(policy.limits as Limits), ...body.limits };
-    if (!within(limits)) return response('default').json(problem(422), { status: 422 });
+    if (!within(body.limits)) return response('default').json(problem(422), { status: 422 });
     policy = {
       ...body,
-      limits,
       version: policy.version + 1,
       ceilings,
       updatedAt: new Date().toISOString(),
@@ -95,7 +92,7 @@ export const workflowPolicyHandlers = [
  * gives it: who may create, the step kinds and the limits, never the
  * ceilings or who set it. */
 export function mockAllowance(): components['schemas']['WorkflowAllowance'] {
-  const stored = policy.limits as Limits;
+  const stored = policy.limits;
   return {
     creators: policy.creators,
     limits: keys.reduce(

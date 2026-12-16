@@ -54,27 +54,18 @@ func toLimits(l workflows.Limits) api.WorkflowLimits {
 	return api.WorkflowLimits{
 		WorkflowsPerChannel: l.WorkflowsPerChannel, RunsPerHour: l.RunsPerHour, RunsAtOnce: l.RunsAtOnce,
 		FailuresBeforePause: l.FailuresBeforePause, RunDepth: l.RunDepth,
-		StepsPerDefinition: new(l.StepsPerDefinition), BranchesPerParallel: new(l.BranchesPerParallel),
-		MinIntervalMinutes: new(l.MinIntervalMinutes), DataPerRun: new(l.DataPerRun),
+		StepsPerDefinition: l.StepsPerDefinition, BranchesPerParallel: l.BranchesPerParallel,
+		MinIntervalMinutes: l.MinIntervalMinutes, DataPerRun: l.DataPerRun,
 	}
 }
 
-// fromLimits leaves a definition limit the change does not name at 0,
-// which keeps the stored value (a client of the release before).
 func fromLimits(l api.WorkflowLimits) workflows.Limits {
 	return workflows.Limits{
 		WorkflowsPerChannel: l.WorkflowsPerChannel, RunsPerHour: l.RunsPerHour, RunsAtOnce: l.RunsAtOnce,
 		FailuresBeforePause: l.FailuresBeforePause, RunDepth: l.RunDepth,
-		StepsPerDefinition: orZero(l.StepsPerDefinition), BranchesPerParallel: orZero(l.BranchesPerParallel),
-		MinIntervalMinutes: orZero(l.MinIntervalMinutes), DataPerRun: orZero(l.DataPerRun),
+		StepsPerDefinition: l.StepsPerDefinition, BranchesPerParallel: l.BranchesPerParallel,
+		MinIntervalMinutes: l.MinIntervalMinutes, DataPerRun: l.DataPerRun,
 	}
-}
-
-func orZero(v *int) int {
-	if v == nil {
-		return 0
-	}
-	return *v
 }
 
 // toAllowance is what a policy allows whoever writes a workflow, in

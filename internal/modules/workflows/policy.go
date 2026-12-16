@@ -112,20 +112,6 @@ func (c Limits) CheckCeilings() error {
 	return errors.Join(errs...)
 }
 
-// orStored is l with each definition limit it leaves out (0: a client of
-// the release before, which knows none of them) as stored holds it.
-func (l Limits) orStored(stored Limits) Limits {
-	for _, f := range []struct{ v, s *int }{
-		{&l.StepsPerDefinition, &stored.StepsPerDefinition}, {&l.BranchesPerParallel, &stored.BranchesPerParallel},
-		{&l.MinIntervalMinutes, &stored.MinIntervalMinutes}, {&l.DataPerRun, &stored.DataPerRun},
-	} {
-		if *f.v == 0 {
-			*f.v = *f.s
-		}
-	}
-	return l
-}
-
 // DataSize is the bytes of a run's data as DataPerRun counts them: its
 // names and values.
 func DataSize(data map[string]string) int {
@@ -263,11 +249,6 @@ func (s *Service) SetPolicy(ctx context.Context, in Policy) (Policy, error) {
 	if !p.ActsAsAdmin() {
 		return Policy{}, ErrForbidden
 	}
-	stored, err := s.p.Store.Policy(ctx)
-	if err != nil {
-		return Policy{}, err
-	}
-	in.Limits = in.Limits.orStored(stored.Limits)
 	if problems := in.check(s.p.Ceilings); len(problems) > 0 {
 		return Policy{}, &Invalid{Problems: problems}
 	}

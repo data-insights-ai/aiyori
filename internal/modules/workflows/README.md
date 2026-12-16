@@ -59,8 +59,7 @@ versions, checks them against the catalog of kinds, and runs them.
   sets one the defaults hold (50, 120, 10, 5, 3, 100, 5, 5 minutes,
   1 MiB), which narrow nothing. More steps or a shorter interval is a
   problem on the field in `validateWorkflow`, which `createWorkflow` and
-  `updateWorkflow` refuse. A change that leaves the last four out (a
-  client of the release before) keeps the stored values. A run whose
+  `updateWorkflow` refuse. A run whose
   data would pass its limit fails as `dataLimit`: before its first step
   when the trigger's values do, else at the step whose results would,
   which fails with that code and whose results are not kept; a retry

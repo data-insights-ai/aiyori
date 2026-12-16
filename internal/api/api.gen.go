@@ -12384,17 +12384,17 @@ type WorkflowKindList struct {
 
 // WorkflowLimits defines model for WorkflowLimits.
 type WorkflowLimits struct {
-	// BranchesPerParallel Branches of a parallel step (5 by default), checked once that kind comes. Always in an answer; absent in a change, the stored value stays.
-	BranchesPerParallel *int `json:"branchesPerParallel,omitempty"`
+	// BranchesPerParallel Branches of a parallel step (5 by default), checked once that kind comes.
+	BranchesPerParallel int `json:"branchesPerParallel"`
 
-	// DataPerRun Bytes of a run's data, the names and values its trigger and steps gave (1 MiB by default); a run that would pass it fails as `dataLimit`. Always in an answer; absent in a change, the stored value stays.
-	DataPerRun *int `json:"dataPerRun,omitempty"`
+	// DataPerRun Bytes of a run's data, the names and values its trigger and steps gave (1 MiB by default); a run that would pass it fails as `dataLimit`.
+	DataPerRun int `json:"dataPerRun"`
 
 	// FailuresBeforePause Failed runs in a row that pause a workflow (5 by default).
 	FailuresBeforePause int `json:"failuresBeforePause"`
 
-	// MinIntervalMinutes The shortest interval of a schedule, in minutes (5 by default): its everyMinutes, and the gap between its times of day. In the ceilings it is the floor (`WORKFLOWS_MIN_INTERVAL_MINUTES`) no policy goes below. Always in an answer; absent in a change, the stored value stays.
-	MinIntervalMinutes *int `json:"minIntervalMinutes,omitempty"`
+	// MinIntervalMinutes The shortest interval of a schedule, in minutes (5 by default): its everyMinutes, and the gap between its times of day. In the ceilings it is the floor (`WORKFLOWS_MIN_INTERVAL_MINUTES`) no policy goes below.
+	MinIntervalMinutes int `json:"minIntervalMinutes"`
 
 	// RunDepth How deep what runs cause may go; past it nothing fires (3 by default).
 	RunDepth int `json:"runDepth"`
@@ -12405,8 +12405,8 @@ type WorkflowLimits struct {
 	// RunsPerHour Runs of one workflow started in an hour; later ones are skipped and shown (120 by default).
 	RunsPerHour int `json:"runsPerHour"`
 
-	// StepsPerDefinition Steps a definition holds, nested ones included (100 by default). Always in an answer; absent in a change, the stored value stays.
-	StepsPerDefinition *int `json:"stepsPerDefinition,omitempty"`
+	// StepsPerDefinition Steps a definition holds, nested ones included (100 by default).
+	StepsPerDefinition int `json:"stepsPerDefinition"`
 
 	// WorkflowsPerChannel Workflows a channel holds (50 by default).
 	WorkflowsPerChannel int `json:"workflowsPerChannel"`
