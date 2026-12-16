@@ -7,6 +7,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/bds421/rho-kit/core/v2/safecast"
+
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/identity/postgres/gen"
 	"github.com/data-insights-ai/aiyori/internal/identity/records"
@@ -45,4 +47,9 @@ func (s *Store) Erased(ctx context.Context, id uuid.UUID) (bool, error) {
 // ErasedIDs implements identity.Store.
 func (s *Store) ErasedIDs(ctx context.Context) ([]uuid.UUID, error) {
 	return s.q(ctx).ErasedUserIDs(ctx)
+}
+
+// ErasedIDsAfter implements identity.Store.
+func (s *Store) ErasedIDsAfter(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {
+	return s.q(ctx).ErasedUserIDsAfter(ctx, gen.ErasedUserIDsAfterParams{After: after, RowLimit: safecast.IntToInt32(limit)})
 }

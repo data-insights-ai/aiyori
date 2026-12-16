@@ -60,19 +60,25 @@ const runPage = 1000
 type RunRecords struct {
 	history  RunHistory
 	held     Holds
-	accounts Accounts
+	identity Identity
+	// demo scans the requesters for accounts identity deleted (ForgetErased).
+	demo bool
+	// page is how many ids the sweep reads and clears at once.
+	page int
 }
 
-// Accounts tells which accounts are erased; identity's records service
-// is one.
-type Accounts interface {
+// Identity tells which accounts are erased: a page of them by id, and
+// which of some ids it knows; identity's records service is one.
+type Identity interface {
+	ErasedAfter(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error)
 	AccountsOf(ctx context.Context, ids []uuid.UUID) ([]identity.User, error)
 }
 
-// NewRunRecords builds them on the store, keeping what held names;
-// accounts tells the sweep which requesters are erased.
-func NewRunRecords(history RunHistory, held Holds, accounts Accounts) *RunRecords {
-	return &RunRecords{history: history, held: held, accounts: accounts}
+// NewRunRecords builds them on the store, keeping what held names; people
+// tells the sweep which accounts are erased, and demo says identity
+// deletes the accounts of erased demo visitors.
+func NewRunRecords(history RunHistory, held Holds, people Identity, demo bool) *RunRecords {
+	return &RunRecords{history: history, held: held, identity: people, demo: demo, page: runPage}
 }
 
 // RunsBy returns every run a person asked for, newest first, read a page
@@ -119,31 +125,50 @@ func (r *RunRecords) ForgetBefore(ctx context.Context, before time.Time) (int, e
 }
 
 // ForgetErased finishes the erasures a legal hold held back: once no hold
-// keeps them, the runs of erased accounts (identity.ErasedAmong) name
-// nobody. It reads the requesters a page at a time and
-// returns how many runs it forgot.
+// keeps them, the runs of erased accounts name nobody. It reads identity's
+// erased accounts a page at a time and clears their runs by id, so a
+// sweep costs what the erasures cost, not what the runs do, and returns
+// how many runs it forgot.
 func (r *RunRecords) ForgetErased(ctx context.Context) (int, error) {
+	if r.identity == nil {
+		return 0, errNoIdentity
+	}
+	n, err := r.forgetPages(ctx, r.identity.ErasedAfter, func(_ context.Context, ids []uuid.UUID) ([]uuid.UUID, error) { return ids, nil })
+	if err != nil || !r.demo {
+		return n, err
+	}
+	// Identity deletes an account's row for good only for an erased demo
+	// visitor (identity.forget_demo_visitor); every other erased account
+	// stays in its list. So only a demo instance, whose runs are few, also
+	// reads the requesters for the ids identity no longer knows.
+	m, err := r.forgetPages(ctx, r.history.Requesters, r.erased)
+	return n + m, err
+}
+
+// forgetPages reads ids a page at a time from list, and forgets the runs
+// of those erased says are erased accounts.
+func (r *RunRecords) forgetPages(
+	ctx context.Context, list func(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error),
+	erased func(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error),
+) (int, error) {
 	total := 0
 	for after := (uuid.UUID{}); ; {
-		page, err := r.history.Requesters(ctx, after, runPage)
+		page, err := list(ctx, after, r.page)
 		if err != nil || len(page) == 0 {
 			return total, err
 		}
-		if r.accounts == nil {
-			return total, errNoIdentity
-		}
-		erased, err := r.erased(ctx, page)
+		gone, err := erased(ctx, page)
 		if err != nil {
 			return total, err
 		}
-		if len(erased) > 0 {
-			n, err := r.history.ForgetErased(ctx, erased, r.held)
+		if len(gone) > 0 {
+			n, err := r.history.ForgetErased(ctx, gone, r.held)
 			total += n
 			if err != nil {
 				return total, err
 			}
 		}
-		if len(page) < runPage {
+		if len(page) < r.page {
 			return total, nil
 		}
 		after = page[len(page)-1]
@@ -152,7 +177,7 @@ func (r *RunRecords) ForgetErased(ctx context.Context) (int, error) {
 
 // erased are the erased accounts of ids (identity.ErasedAmong).
 func (r *RunRecords) erased(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
-	known, err := r.accounts.AccountsOf(ctx, ids)
+	known, err := r.identity.AccountsOf(ctx, ids)
 	if err != nil {
 		return nil, err
 	}

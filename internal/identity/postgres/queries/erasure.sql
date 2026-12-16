@@ -5,6 +5,12 @@ SELECT (deleted_at IS NOT NULL)::boolean AS erased FROM identity.users WHERE id 
 -- The deleted accounts, so clients name their messages a removed account.
 SELECT id FROM identity.users WHERE deleted_at IS NOT NULL ORDER BY id;
 
+-- name: ErasedUserIDsAfter :many
+-- A page of the deleted accounts by id after a cursor, for the modules
+-- that finish an erasure a legal hold held back.
+SELECT id FROM identity.users WHERE deleted_at IS NOT NULL AND id > sqlc.arg(after)::uuid
+ORDER BY id LIMIT sqlc.arg(row_limit)::int;
+
 -- name: DeletePasskeysOf :exec
 DELETE FROM identity.passkeys WHERE user_id = $1;
 

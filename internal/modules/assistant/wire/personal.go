@@ -17,7 +17,7 @@ import (
 // core (module.StageData).
 func personalPart(core module.Core, st APIStores, p apiParts, skillsService *skills.Service, files *workfiles.Service) module.Personal {
 	return personal.Part(personal.Ports{
-		Runs:      sandbox.NewRunRecords(st.Runs, heldScopeOf(core), identityOf(core)),
+		Runs:      sandbox.NewRunRecords(st.Runs, heldScopeOf(core), identityOf(core), core.Identity != nil && core.Identity.Demo()),
 		Feedback:  personal.FeedbackRecords{Records: feedback.NewRecords(st.Feedback), Accounts: core.Accounts()},
 		AIKeys:    personal.BillingKeys{Bills: p.billing},
 		AIRules:   personal.Rules{Hooks: p.rules, Events: p.events},
@@ -29,7 +29,7 @@ func personalPart(core module.Core, st APIStores, p apiParts, skillsService *ski
 // identityOf is identity's records service, which tells the retention
 // sweep which accounts are erased; nil without it, and the sweep then
 // fails rather than keep the names of erased accounts unnoticed.
-func identityOf(core module.Core) sandbox.Accounts {
+func identityOf(core module.Core) sandbox.Identity {
 	if core.IdentityParts.Records == nil {
 		return nil
 	}

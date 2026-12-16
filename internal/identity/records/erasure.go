@@ -164,3 +164,10 @@ func endErased(ctx context.Context, tx Store, userID uuid.UUID, released []uuid.
 	}
 	return tx.Emit(ctx, identity.ProfileEvent(userID))
 }
+
+// ErasedAfter lists up to limit erased accounts by id after the cursor,
+// for a module that finishes an erasure a legal hold held back once the
+// hold is released. It checks no caller.
+func (s *Service) ErasedAfter(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {
+	return s.store.ErasedIDsAfter(ctx, after, limit)
+}
