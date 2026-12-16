@@ -94,7 +94,8 @@ func TestIntegrationsOffRefusesExternalAgents(t *testing.T) {
 	for _, kind := range []grants.Kind{grants.Channel, grants.Direct} {
 		r := with(asked(runtime.External, kind), func(r *grants.Request) { r.IntegrationsOff = true })
 		refused(t, r, grants.ReasonModuleOff)
-		if !grants.Admit(r).Refused.Unreachable() {
+		got := grants.Admit(r)
+		if !got.Refused.Unreachable() {
 			t.Errorf("%s: not unreachable", kind)
 		}
 	}
@@ -123,7 +124,8 @@ func TestTheSwitchesHoldMentionWithoutMembership(t *testing.T) {
 		refused(t, with(r, func(r *grants.Request) { r.Workspace = false }), grants.ReasonWorkspaceOff)
 		refused(t, with(r, func(r *grants.Request) { r.SwitchedOff = true }), grants.ReasonConversationOff)
 	}
-	if grants.Admit(grants.Request{Runtime: runtime.External, Kind: grants.Channel, AskerMember: true}).Admitted() {
+	got := grants.Admit(grants.Request{Runtime: runtime.External, Kind: grants.Channel, AskerMember: true})
+	if got.Admitted() {
 		t.Error("admitted with the workspace's switch at its default")
 	}
 }
@@ -197,7 +199,8 @@ func TestAHostedAgentInAChannelItIsNotIn(t *testing.T) {
 	refused(t, with(r, func(r *grants.Request) { r.AssistantsOff = true }), grants.ReasonAssistantsOff)
 	off := with(r, func(r *grants.Request) { r.AssistantOff = true })
 	refused(t, off, grants.ReasonModuleOff)
-	if !grants.Admit(off).Refused.Unreachable() {
+	got := grants.Admit(off)
+	if !got.Refused.Unreachable() {
 		t.Error("the assistant module off is not unreachable")
 	}
 	admitted(t, with(asked(runtime.External, grants.Channel), func(r *grants.Request) { r.AssistantOff, r.AssistantsOff = true, true }),

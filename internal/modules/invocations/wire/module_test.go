@@ -43,3 +43,29 @@ func TestABadRetentionFails(t *testing.T) {
 		t.Error("accepted")
 	}
 }
+
+// The caps are the module's keyed limiters, sized by their settings; a
+// bad one stops the start, and a core whose api registered no such
+// limiter refuses the build.
+func TestTheCapsAreTheModulesLimiters(t *testing.T) {
+	m := wire.Module()
+	names := map[string]int{}
+	for _, l := range m.Limits {
+		names[l.Name] = l.Count
+	}
+	if names["agent-invocations-per-asker"] != 30 || names["agent-invocations-per-channel"] != 60 {
+		t.Errorf("limits %+v", m.Limits)
+	}
+	t.Setenv("AGENT_INVOCATIONS_PER_ASKER_PER_HOUR", "many")
+	env := &module.Env{}
+	m.Configure(env)
+	if env.Err() == nil {
+		t.Error("a bad cap is accepted")
+	}
+	core := moduletest.Core(t)
+	core.Limiter = func(string) module.Limiter { return nil }
+	_, err := wire.Module().Configure(&module.Env{})(core)
+	if err == nil {
+		t.Error("built without its limiters")
+	}
+}

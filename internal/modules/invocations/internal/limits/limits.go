@@ -1,0 +1,81 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+// Package limits caps how often agents are invoked (ADR 0040, "Cost"):
+// Aiyori does not see what an external agent spends, so every runtime is
+// capped per asker and per conversation, but deliveries to a member and an
+// integration's firings, which behave as before.
+package limits
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"time"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/module"
+)
+
+// The settings, their defaults and the core's keyed limiters they size.
+const (
+	PerAskerSetting   = "AGENT_INVOCATIONS_PER_ASKER_PER_HOUR"
+	PerChannelSetting = "AGENT_INVOCATIONS_PER_CHANNEL_PER_HOUR"
+	PerAskerDefault   = 30
+	PerChannelDefault = 60
+	PerAskerLimiter   = "agent-invocations-per-asker"
+	PerChannelLimiter = "agent-invocations-per-channel"
+)
+
+// ErrCapped refuses an invocation past a cap.
+var ErrCapped = errors.New("invocations: too many agent invocations this hour")
+
+// Declared are the module's keyed limiters (module.Module.Limits), sized
+// by the settings env reads.
+func Declared(env *module.Env) []module.Limit {
+	return []module.Limit{
+		{Name: PerAskerLimiter, Count: env.PositiveInt(PerAskerSetting, PerAskerDefault), Window: time.Hour},
+		{Name: PerChannelLimiter, Count: env.PositiveInt(PerChannelSetting, PerChannelDefault), Window: time.Hour},
+	}
+}
+
+// uncapped are the triggers that behave as before: a delivery to a member
+// (trigger membership) and an integration's firing.
+var uncapped = []string{"membership", "outgoingWebhook", "command"}
+
+// Capped reports whether an invocation by trigger counts against the caps.
+func Capped(trigger string) bool { return !slices.Contains(uncapped, trigger) }
+
+// Limiter is the core's keyed limiter (module.Limiter).
+type Limiter interface {
+	Allow(ctx context.Context, key string) (allowed bool, retryAfter time.Duration, err error)
+}
+
+// Caps are the two limiters; a nil one, of a core without limiters (a
+// test's), caps nothing.
+type Caps struct {
+	PerAsker, PerChannel Limiter
+}
+
+// Allow counts an invocation by trigger of asker in channel, or refuses
+// it with ErrCapped and how long to wait.
+func (c Caps) Allow(ctx context.Context, trigger string, asker, channel uuid.UUID) (time.Duration, error) {
+	if !Capped(trigger) {
+		return 0, nil
+	}
+	for _, step := range []struct {
+		limiter Limiter
+		key     uuid.UUID
+	}{{c.PerAsker, asker}, {c.PerChannel, channel}} {
+		if step.limiter == nil {
+			continue
+		}
+		ok, retry, err := step.limiter.Allow(ctx, step.key.String())
+		if err != nil {
+			return 0, err
+		}
+		if !ok {
+			return retry, ErrCapped
+		}
+	}
+	return 0, nil
+}

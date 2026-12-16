@@ -77,6 +77,8 @@ type Ports struct {
 	Holds   Holds
 	Owners  Owners
 	Members Members
+	// Caps count invocations against the caps; nil limiters cap nothing.
+	Caps Caps
 	// Now is the clock; nil reads time.Now.
 	Now func() time.Time
 }

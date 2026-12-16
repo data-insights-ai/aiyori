@@ -50,6 +50,8 @@ holds the value of `NAME`. `secrets.sh` creates what this page marks
 | `DRAFT_MAX_AGE` | how long a draft is kept after it was last saved (default `2160h`, 90 days) |
 | `ASSISTANT_RUN_RETENTION` | how long a run keeps who asked for it (default `87672h`) |
 | `AGENT_INVOCATION_RETENTION` | how long an agent invocation keeps who asked for it, outside conversations under a legal hold (default: `ASSISTANT_RUN_RETENTION`) |
+| `AGENT_INVOCATIONS_PER_ASKER_PER_HOUR` | agent invocations one person asks for per hour, every runtime; deliveries to a member and an integration's firings do not count (default `30`) |
+| `AGENT_INVOCATIONS_PER_CHANNEL_PER_HOUR` | agent invocations per conversation per hour, counted as above (default `60`) |
 | `SAML_METADATA_INTERVAL` | how often SAML metadata URLs are fetched (default `24h`) |
 | `NOTIFY_AVAILABILITY_INTERVAL` | how often automatic do-not-disturb changes are announced (default `1m`) |
 | `VAPID_PRIVATE_KEY` | PKCS #8 PEM P-256 key that signs web push (created); empty turns web push off |

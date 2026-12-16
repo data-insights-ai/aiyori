@@ -15,6 +15,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
+	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/limits"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/personal"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/postgres"
 )
@@ -41,11 +42,15 @@ func On(store Store) module.Module {
 		// or logged, and stopping it would decide that for three modules
 		// at once (ADR 0040, "Ownership").
 		AlwaysOn: true,
-		Schema:   &module.Schema{Migrations: postgres.Migrations(), Rights: postgres.Rights()},
+		// The caps of every runtime (ADR 0040, "Cost"), sized before the
+		// settings are read with the module's: Configure reports a bad one.
+		Limits: limits.Declared(&module.Env{}),
+		Schema: &module.Schema{Migrations: postgres.Migrations(), Rights: postgres.Rights()},
 		Configure: func(env *module.Env) module.Build {
 			// Unset, it follows ASSISTANT_RUN_RETENTION, which the core
 			// hands the build.
 			retention := env.Duration("AGENT_INVOCATION_RETENTION", 0)
+			limits.Declared(env)
 			return func(core module.Core) (module.Provides, error) { return build(core, store, retention) }
 		},
 	}
@@ -64,7 +69,11 @@ func build(core module.Core, store Store, retention time.Duration) (module.Provi
 	if core.Identity != nil && core.IdentityParts.ServiceAccounts != nil {
 		o = owners{core.Identity, core.IdentityParts.ServiceAccounts}
 	}
-	ports := invocations.Ports{Store: store(core), Owners: o}
+	caps, err := capsOf(core)
+	if err != nil {
+		return module.Provides{}, err
+	}
+	ports := invocations.Ports{Store: store(core), Owners: o, Caps: caps}
 	if core.Chat != nil {
 		ports.Members = core.Chat
 	}
@@ -100,4 +109,23 @@ func (o owners) AgentsOwnedBy(ctx context.Context, person uuid.UUID) ([]uuid.UUI
 		}
 	}
 	return out, err
+}
+
+// capsOf are the core's limiters of the caps; none in a core without
+// limiters (a test's).
+func capsOf(core module.Core) (invocations.Caps, error) {
+	var caps invocations.Caps
+	for _, c := range []struct {
+		name string
+		to   *limits.Limiter
+	}{{limits.PerAskerLimiter, &caps.PerAsker}, {limits.PerChannelLimiter, &caps.PerChannel}} {
+		l, err := core.LimiterOf(c.name)
+		if err != nil {
+			return invocations.Caps{}, err
+		}
+		if l != nil { // a nil module.Limiter would be a limiter that is set
+			*c.to = l
+		}
+	}
+	return caps, nil
 }

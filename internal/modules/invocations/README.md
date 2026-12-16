@@ -10,9 +10,11 @@ consent.
 
 | Path | Holds |
 |---|---|
-| `*.go` | the rows (`Invocation`, `Grant`, `Handle`, `Policy`, `Consent`, `Switch`, `Notice`, `Envelope`) and their values; `Service`: `PersonalData`, `ErasePerson`, `ForgetAskersBefore`; the ports `Store`, `Holds`, `Owners`, `Members` |
+| `*.go` | the rows (`Invocation`, `Grant`, `Handle`, `Policy`, `Consent`, `Switch`, `Notice`, `Envelope`) and their values; `Service`: `Admit` (depth, grant, caps), `PersonalData`, `ErasePerson`, `ForgetAskersBefore`; the ports `Store`, `Holds`, `Owners`, `Members`, `Caps` |
 | `internal/postgres/` | the schema `invocations` (`invocations`, `handles`, `policies`, `consents`, `switches`, `settings`, `notices`, `envelopes`), `Store`, and the api's rights |
 | `internal/grants/` | `Grant`, `Reach` and `Admit`: whether an agent that is no member may answer, and what it reads (runtime, owner, switches, the channel's policy, every member's yes, the caps of who reads) |
+| `internal/depth/` | a message's depth and an invocation's hops, refused past `chat.MaxAgentDepth` |
+| `internal/limits/` | the caps per asker and per conversation (`AGENT_INVOCATIONS_PER_ASKER_PER_HOUR`, `AGENT_INVOCATIONS_PER_CHANNEL_PER_HOUR`) on the core's keyed limiters; deliveries to a member and integrations' firings are not capped |
 | `internal/runtime/` | `Of`: an agent's runtime, derived from its account (hosted, external or none) |
 | `internal/personal/` | `Part`: the export of every person column (fragment `api/modules/invocations.yaml`, `x-personal-data`), the erasure and the retention of the askers (`AGENT_INVOCATION_RETENTION`) |
 | `invocationstest/` | the in-memory store, `Holds`, `Owners` and the `StoreContract` |
