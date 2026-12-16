@@ -5,6 +5,7 @@ package answering
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"strings"
 	"uuid"
 
@@ -99,6 +100,7 @@ func (a *Answerer) finish(ctx context.Context, run runs.Run, out RunOutcome) err
 	if err := a.turn.Runs.FinishRun(ctx, stored); err != nil {
 		return errors.Join(closeErr, err)
 	}
+	a.spent(ctx, run.ID, out.Usage.CostUSD)
 	// The run holds the cost now; a job that runs again adds its own call.
 	if out.charge != nil {
 		a.spend.Billing.Settle(ctx, *out.charge, out.Usage.CostUSD)
@@ -159,4 +161,16 @@ func (a *Answerer) interrupted(ctx context.Context, run runs.Run, out RunOutcome
 		a.spend.Billing.Settle(ctx, *out.charge, out.Usage.CostUSD)
 	}
 	return errors.Join(runs.ErrInterrupted, err)
+}
+
+// spent adds the call's cost to the invocation of the reply: the log
+// shows what the run cost (ADR 0040). The run and its bill hold the cost
+// already, so a failure here is logged and costs the answer nothing.
+func (a *Answerer) spent(ctx context.Context, replyID uuid.UUID, cost float64) {
+	if a.spend.Spent == nil {
+		return
+	}
+	if err := a.spend.Spent(ctx, replyID, cost); err != nil {
+		a.log.LogAttrs(ctx, slog.LevelWarn, "log the run's cost on its invocation", slog.Any("error", err))
+	}
 }

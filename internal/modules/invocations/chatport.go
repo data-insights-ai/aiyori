@@ -43,12 +43,20 @@ var _ chat.Invocations = Chat{}
 // runtime none goes unlogged, being no call.
 func (c Chat) Invoke(ctx context.Context, in chat.Invoke) (chat.Invoked, error) {
 	ask := c.ask(in)
+	var host string
 	if !in.Member {
-		rules, err := c.s.p.Store.Rules(ctx, in.Channel.ID, in.AgentID)
+		d, err := c.s.Describe(ctx, in.AgentID, in.AgentKind)
 		if err != nil {
-			return chat.Invoked{}, fmt.Errorf("read the conversation's rules: %w", err)
+			return chat.Invoked{}, err
 		}
-		ask.Workspace, ask.SwitchedOff, ask.Policy = rules.Workspace, rules.SwitchedOff, rules.Policy
+		if d.Runtime == RuntimeNone {
+			// No call: not asked and not logged, as before.
+			return chat.Invoked{NotAsked: true}, nil
+		}
+		ask.Runtime, host = d.Runtime, d.Host
+		if err := c.s.conversation(ctx, in.Channel.ID, in.AgentID, in.Members, d, &ask); err != nil {
+			return chat.Invoked{}, err
+		}
 	}
 	adm, err := c.s.Admit(ctx, ask)
 	if err != nil {
@@ -59,6 +67,7 @@ func (c Chat) Invoke(ctx context.Context, in chat.Invoke) (chat.Invoked, error) 
 		ID: uuid.NewV7(), AgentID: in.AgentID, AskerID: in.AskerID, ChannelID: in.Channel.ID,
 		MessageID: in.Message.ID, ThreadRootID: in.Message.ThreadRootID, ReplyID: in.ReplyID,
 		Trigger: ask.Trigger, Hops: adm.Hops, Grant: adm.Grant, Runtime: ask.Runtime, Member: adm.Member, CreatedAt: now,
+		Host: host,
 	}
 	out := chat.Invoked{Invocation: chatInvocation(inv)}
 	switch {
@@ -84,8 +93,8 @@ func (c Chat) ask(in chat.Invoke) Ask {
 		Runtime: RuntimeOf(Account{Kind: in.AgentKind}), AgentMember: in.Member, Kind: kindOf(ch), Encrypted: ch.Encrypted,
 		AskerGuest: in.AskerGuest, AskerMember: in.AskerMember, AssistantsOff: ch.AssistantMode == chat.AssistantOff,
 		AssistantOff: !c.on(assistantModule), IntegrationsOff: !c.on(integrationsModule),
-		// What chat says the asker reads; a person's external agent's and a
-		// guest's caps come with the external path.
+		// What chat says the asker reads; the owner's and a guest's caps come
+		// from the conversation (Service.conversation).
 		AskerReads: Grant{Reach: Reach(in.AskerReads.Reach), Documents: in.AskerReads.Documents},
 		Trigger:    triggerOf(in.Asked), AskerID: in.AskerID, ChannelID: ch.ID, Depth: in.Message.AgentDepth,
 	}

@@ -15,10 +15,25 @@ import (
 )
 
 // porting is the module's chat port on an in-memory store, with the
-// modules switched off that off names.
+// modules switched off that off names, in conversations without members.
 func porting(caps invocations.Caps, off ...string) (invocations.Chat, *invocationstest.Store) {
+	return portingIn(&world{}, caps, off...)
+}
+
+// world is what identity and integrations say of the agents and the
+// people.
+type world struct {
+	people   invocationstest.People
+	agents   invocationstest.Agents
+	webhooks invocationstest.Webhooks
+}
+
+// portingIn is porting in w.
+func portingIn(w *world, caps invocations.Caps, off ...string) (invocations.Chat, *invocationstest.Store) {
 	store := invocationstest.NewStore()
-	s := invocations.NewService(invocations.Ports{Store: store, Caps: caps})
+	s := invocations.NewService(invocations.Ports{
+		Store: store, Caps: caps, People: w.people, Agents: w.agents, Webhooks: w.webhooks,
+	})
 	return invocations.NewChat(s, func(name string) bool { return !slices.Contains(off, name) }), store
 }
 

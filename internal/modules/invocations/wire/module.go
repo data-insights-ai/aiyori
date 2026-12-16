@@ -63,8 +63,11 @@ func On(store Store) module.Module {
 				if err != nil {
 					return module.Work{}, err
 				}
-				svc := invocations.NewService(invocations.Ports{Store: store(core), Caps: caps})
-				return module.Work{Ports: module.Ports{Invocations: invocations.NewChat(svc, core.On)}}, nil
+				ports := invocations.Ports{Store: store(core), Caps: caps}
+				conversations(core, &ports)
+				svc := invocations.NewService(ports)
+				// The assistant's work adds a run's cost (Service.Spent).
+				return module.Work{Ports: module.Ports{Invocations: invocations.NewChat(svc, core.On)}, Offers: svc}, nil
 			}
 		},
 	}
@@ -88,9 +91,7 @@ func build(core module.Core, store Store, retention time.Duration) (module.Provi
 		return module.Provides{}, err
 	}
 	ports := invocations.Ports{Store: store(core), Owners: o, Caps: caps}
-	if core.Chat != nil {
-		ports.Members = core.Chat
-	}
+	conversations(core, &ports)
 	if core.ChatParts.Records != nil {
 		ports.Holds = core.ChatParts.Records.HeldScope
 	}
@@ -102,6 +103,8 @@ func build(core module.Core, store Store, retention time.Duration) (module.Provi
 	return module.Provides{
 		Personal: personal.Part(svc, retention),
 		Ports:    module.Ports{Invocations: invocations.NewChat(svc, core.On)},
+		// Integrations hands over its webhooks (Service.UseWebhooks).
+		Offers: svc,
 	}, nil
 }
 
@@ -150,4 +153,44 @@ func capsOf(core module.Core) (invocations.Caps, error) {
 		}
 	}
 	return caps, nil
+}
+
+// conversations are what the service asks of a conversation and an agent
+// that is no member there: chat's members, identity's people and service
+// accounts, in the api and the work role alike. A core without them (a
+// test's) leaves them out, and an invocation without membership fails.
+func conversations(core module.Core, p *invocations.Ports) {
+	if core.Chat != nil {
+		p.Members = core.Chat
+	}
+	if core.Identity != nil {
+		p.People = core.Identity
+	}
+	if core.IdentityParts.ServiceAccounts != nil {
+		p.Agents = agents{core.IdentityParts.ServiceAccounts}
+	}
+}
+
+// agents is identity's service accounts as the module asks them.
+type agents struct {
+	accounts interface {
+		ServiceAccount(ctx context.Context, id uuid.UUID) (identity.User, error)
+	}
+}
+
+// Agent implements invocations.Agents: a workflow's account, which
+// identity does not give as a service account, is keyless and so none.
+func (a agents) Agent(ctx context.Context, id uuid.UUID) (invocations.Agent, error) {
+	u, err := a.accounts.ServiceAccount(ctx, id)
+	switch {
+	case errors.Is(err, identity.ErrNotFound):
+		return invocations.Agent{Kind: identity.KindService, Keyless: true}, nil
+	case err != nil:
+		return invocations.Agent{}, err
+	}
+	out := invocations.Agent{Kind: u.Kind, Provisioning: u.Provisions != nil, Owner: invocations.Nobody}
+	if u.OwnerID != nil {
+		out.Owner = *u.OwnerID
+	}
+	return out, nil
 }

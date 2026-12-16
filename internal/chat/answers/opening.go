@@ -106,9 +106,14 @@ func (o *opening) invoke(ctx context.Context, id uuid.UUID, kind identity.Kind, 
 	// observer, a member, before it reads the asker; chat.Invoke stays
 	// true all the same.
 	asking := o.a.Caller.UserID == o.m.AuthorID
+	members, err := chat.MembersFor(ctx, o.tx, o.m.ChannelID, member)
+	if err != nil {
+		return reply, chat.Invoked{}, err
+	}
 	in, err := o.k.Invoke(ctx, chat.Invoke{
 		AgentID: id, AgentKind: kind, Member: member, Channel: o.a.Channel, Message: o.m, ReplyID: reply.ID,
 		AskerID: o.m.AuthorID, AskerGuest: asking && o.a.Caller.Guest(), AskerMember: asking && o.a.Joined(), AskerReads: o.askerReads(), Asked: o.by,
+		Members: members,
 	})
 	if err != nil || in.NotAsked || in.Admitted() && kind != identity.KindAssistant {
 		return reply, in, err

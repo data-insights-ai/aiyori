@@ -13,6 +13,22 @@ import (
 	"uuid"
 )
 
+const addCost = `-- name: AddCost :exec
+UPDATE invocations.invocations SET cost_usd = COALESCE(cost_usd, 0) + $1::float8
+WHERE reply_id = $2
+`
+
+type AddCostParams struct {
+	Cost  float64
+	Reply *uuid.UUID
+}
+
+// A hosted run's cost adds up over its attempts, open or closed.
+func (q *Queries) AddCost(ctx context.Context, arg AddCostParams) error {
+	_, err := q.db.Exec(ctx, addCost, arg.Cost, arg.Reply)
+	return err
+}
+
 const askedBy = `-- name: AskedBy :many
 SELECT id, agent_id, asker_id, channel_id, message_id, reply_id, trigger, hops, grant_reach, grant_documents, runtime, host, outcome, cost_usd, created_at, closed_at, member, thread_root_id FROM invocations.invocations WHERE asker_id = $1 ORDER BY created_at, id
 `
@@ -190,6 +206,35 @@ func (q *Queries) EndHandles(ctx context.Context, arg EndHandlesParams) (int64, 
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const envelopeOf = `-- name: EnvelopeOf :many
+SELECT agent_id, version, opted_in_by, opted_in_at FROM invocations.envelopes WHERE agent_id = $1
+`
+
+func (q *Queries) EnvelopeOf(ctx context.Context, agent uuid.UUID) ([]InvocationsEnvelope, error) {
+	rows, err := q.db.Query(ctx, envelopeOf, agent)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []InvocationsEnvelope{}
+	for rows.Next() {
+		var i InvocationsEnvelope
+		if err := rows.Scan(
+			&i.AgentID,
+			&i.Version,
+			&i.OptedInBy,
+			&i.OptedInAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const envelopesOptedInBy = `-- name: EnvelopesOptedInBy :many
@@ -867,6 +912,43 @@ func (q *Queries) SwitchesOffBy(ctx context.Context, person uuid.UUID) ([]Invoca
 	for rows.Next() {
 		var i InvocationsSwitch
 		if err := rows.Scan(&i.ChannelID, &i.OffBy, &i.OffAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const yesesTo = `-- name: YesesTo :many
+SELECT member_id, (erased_at IS NOT NULL)::boolean AS erased FROM invocations.consents
+WHERE channel_id = $1 AND agent_id = $2
+`
+
+type YesesToParams struct {
+	Channel uuid.UUID
+	Agent   uuid.UUID
+}
+
+type YesesToRow struct {
+	MemberID uuid.UUID
+	Erased   bool
+}
+
+// Every yes to the agent in the conversation; one a hold keeps after its
+// member's erasure is marked, and counts as none.
+func (q *Queries) YesesTo(ctx context.Context, arg YesesToParams) ([]YesesToRow, error) {
+	rows, err := q.db.Query(ctx, yesesTo, arg.Channel, arg.Agent)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []YesesToRow{}
+	for rows.Next() {
+		var i YesesToRow
+		if err := rows.Scan(&i.MemberID, &i.Erased); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

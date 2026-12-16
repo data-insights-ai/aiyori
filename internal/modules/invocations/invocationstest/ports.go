@@ -10,6 +10,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/chat/records"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
 )
 
 // ErrDuplicate is the fake's refusal of a second row of the same key, as
@@ -77,4 +78,39 @@ func (e *Erasures) AccountsOf(_ context.Context, ids []uuid.UUID) ([]identity.Us
 		}
 	}
 	return out, nil
+}
+
+// People is identity's answer on accounts: everyone is a person but the
+// Agents, and the Guesting are guests.
+type People struct {
+	Agents, Guesting []uuid.UUID
+}
+
+// PeopleOf implements invocations.People.
+func (p People) PeopleOf(_ context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
+	return slices.DeleteFunc(slices.Clone(ids), func(id uuid.UUID) bool { return slices.Contains(p.Agents, id) }), nil
+}
+
+// Guests implements invocations.People.
+func (p People) Guests(_ context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
+	return slices.DeleteFunc(slices.Clone(ids), func(id uuid.UUID) bool { return !slices.Contains(p.Guesting, id) }), nil
+}
+
+// Agents is identity's service accounts by id; one it lacks is the zero
+// Agent, which is none.
+type Agents map[uuid.UUID]invocations.Agent
+
+// Agent implements invocations.Agents.
+func (a Agents) Agent(_ context.Context, id uuid.UUID) (invocations.Agent, error) { return a[id], nil }
+
+// Webhooks are integrations' account webhooks: the host each account's
+// sends to, and the accounts that are integrations'.
+type Webhooks struct {
+	Hosts        map[uuid.UUID]string
+	Integrations []uuid.UUID
+}
+
+// WebhookOf implements invocations.Webhooks.
+func (w Webhooks) WebhookOf(_ context.Context, account uuid.UUID) (string, bool, error) {
+	return w.Hosts[account], slices.Contains(w.Integrations, account), nil
 }

@@ -1,6 +1,8 @@
 columns invocations.handles: UPDATE (end_reason, ended_at)
-columns invocations.invocations: UPDATE (closed_at, outcome)
+columns invocations.invocations: UPDATE (closed_at, cost_usd, outcome)
 schema invocations: USAGE
+table invocations.consents: SELECT
+table invocations.envelopes: SELECT
 table invocations.handles: SELECT
 table invocations.invocations: INSERT, SELECT
 table invocations.policies: SELECT

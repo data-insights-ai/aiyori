@@ -353,10 +353,30 @@ func (s *Store) Rules(ctx context.Context, channel, agent uuid.UUID) (invocation
 	if len(rows) > 0 {
 		r.Policy = &invocations.Grant{Reach: invocations.Reach(rows[0].GrantReach), Documents: rows[0].GrantDocuments}
 	}
+	if err != nil {
+		return r, err
+	}
+	yeses, err := q.YesesTo(ctx, gen.YesesToParams{Channel: channel, Agent: agent})
+	r.Yeses = all(yeses, func(y gen.YesesToRow) invocations.Yes { return invocations.Yes{Member: y.MemberID, Erased: y.Erased} })
 	return r, err
 }
 
 // NamedPeople implements invocations.Store.
 func (s *Store) NamedPeople(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {
 	return s.q(ctx).NamedPeople(ctx, gen.NamedPeopleParams{After: after, Page: int64(limit)})
+}
+
+// EnvelopeOf implements invocations.Store.
+func (s *Store) EnvelopeOf(ctx context.Context, agent uuid.UUID) (invocations.Envelope, bool, error) {
+	rows, err := s.q(ctx).EnvelopeOf(ctx, agent)
+	if err != nil || len(rows) == 0 {
+		return invocations.Envelope{}, false, err
+	}
+	r := rows[0]
+	return invocations.Envelope{AgentID: r.AgentID, Version: int(r.Version), OptedInBy: r.OptedInBy, OptedInAt: r.OptedInAt}, true, nil
+}
+
+// AddCost implements invocations.Store.
+func (s *Store) AddCost(ctx context.Context, reply uuid.UUID, cost float64) error {
+	return s.q(ctx).AddCost(ctx, gen.AddCostParams{Reply: &reply, Cost: cost})
 }

@@ -57,7 +57,7 @@ func (a *rig) answererWith(chats runs.Conversations, confirmations runs.Confirma
 			Workspace: a.files, Command: a.command, Fetcher: a.fetcher, Searcher: a.searcher, Search: a.search, Questions: a.questions, Handbook: a.handbook,
 			On: a.on,
 		},
-		Spend: answering.SpendPorts{Billing: a.billing, Slots: a.slots},
+		Spend: answering.SpendPorts{Billing: a.billing, Slots: a.slots, Spent: a.logged.Spent},
 		Waits: answering.WaitPorts{Confirmations: confirmations, SandboxRuns: a.scripts, Sandbox: a.sandbox, Stops: a.stops, Held: a.previews},
 		Now:   func() time.Time { return a.now },
 	}, a.limits)
@@ -208,4 +208,23 @@ func TestAPersonStartsSoManyRunsAnHour(t *testing.T) {
 	if got := a.reply(k); got.Answer.State != chat.AnswerDone {
 		t.Errorf("an hour later %+v", got.Answer)
 	}
+}
+
+// The log shows what a run cost: each paid call adds its cost to the
+// invocation of the answer.
+func TestTheInvocationLogsWhatARunCost(t *testing.T) {
+	a := newAnswers(t)
+	j := a.ask(mention(a.helper.ID)+" hi", uuid.UUID{})
+	if err := a.answerer().Answer(t.Context(), j); err != nil {
+		t.Fatal(err)
+	}
+	for _, inv := range a.invocations.Invocations() {
+		if inv.ReplyID == j.ReplyID {
+			if inv.Cost == nil || *inv.Cost != 0.0004 {
+				t.Errorf("the invocation's cost %v", inv.Cost)
+			}
+			return
+		}
+	}
+	t.Errorf("no invocation of the answer in %+v", a.invocations.Invocations())
 }

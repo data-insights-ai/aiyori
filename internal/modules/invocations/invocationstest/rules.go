@@ -48,6 +48,11 @@ func (s *Store) Rules(_ context.Context, channel, agent uuid.UUID) (invocations.
 			r.Policy = &p.Grant
 		}
 	}
+	for _, c := range d.consents {
+		if c.ChannelID == channel && c.AgentID == agent {
+			r.Yeses = append(r.Yeses, invocations.YesOf(c))
+		}
+	}
 	return r, nil
 }
 
@@ -62,4 +67,30 @@ func (s *Store) SetMentionWithoutMembership(on bool) {
 func (s *Store) Invocations() []invocations.Invocation {
 	defer s.lock()()
 	return slices.Clone(s.data().invocations)
+}
+
+// EnvelopeOf implements invocations.Store.
+func (s *Store) EnvelopeOf(_ context.Context, agent uuid.UUID) (invocations.Envelope, bool, error) {
+	defer s.lock()()
+	for _, e := range s.data().envelopes {
+		if e.AgentID == agent {
+			return e, true, nil
+		}
+	}
+	return invocations.Envelope{}, false, nil
+}
+
+// AddCost implements invocations.Store.
+func (s *Store) AddCost(_ context.Context, reply uuid.UUID, cost float64) error {
+	defer s.lock()()
+	for i, inv := range s.data().invocations {
+		if inv.ReplyID == reply && reply != (uuid.UUID{}) {
+			sum := cost
+			if inv.Cost != nil {
+				sum += *inv.Cost
+			}
+			s.data().invocations[i].Cost = &sum
+		}
+	}
+	return nil
 }

@@ -209,10 +209,14 @@ func invoke(ctx context.Context, k chat.Kernel, tx chat.Store, c chat.Channel, r
 		askerGuest = len(guests) > 0
 	}
 	reads := chat.AskerReadsOf(r.asker(), askerMember, c.ID)
+	members, err := chat.MembersFor(ctx, tx, c.ID, member)
+	if err != nil {
+		return chat.Invoked{}, err
+	}
 	return k.Invoke(ctx, chat.Invoke{
 		AgentID: r.AssistantID, AgentKind: identity.KindAssistant, Member: member, Channel: c, ReplyID: r.ReplyID,
 		Message: chat.Message{ID: r.MessageID, ChannelID: c.ID, ThreadRootID: r.ThreadRootID, AgentDepth: depth},
-		AskerID: requested, AskerGuest: askerGuest, AskerMember: askerMember, AskerReads: reads, Asked: r.Asked,
+		AskerID: requested, AskerGuest: askerGuest, AskerMember: askerMember, AskerReads: reads, Asked: r.Asked, Members: members,
 	})
 }
 

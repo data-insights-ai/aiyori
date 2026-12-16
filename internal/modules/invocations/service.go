@@ -3,9 +3,11 @@
 package invocations
 
 import (
+	"context"
 	"crypto/rand"
 	"errors"
 	"time"
+	"uuid"
 )
 
 // ErrNoHolds: the service was built without the Holds port, so it cannot
@@ -26,4 +28,14 @@ func NewService(p Ports) *Service {
 		p.Random = rand.Reader
 	}
 	return &Service{p: p}
+}
+
+// Spent adds what a hosted run cost to the invocation of its reply, open
+// or closed: each attempt of a run is paid, so its costs add up. A reply
+// of none changes nothing.
+func (s *Service) Spent(ctx context.Context, replyID uuid.UUID, cost float64) error {
+	if cost <= 0 {
+		return nil
+	}
+	return s.p.Store.AddCost(ctx, replyID, cost)
 }

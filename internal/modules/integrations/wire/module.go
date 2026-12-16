@@ -93,6 +93,12 @@ func builder(newStore func(module.Core) integrations.Store) module.Build {
 		if err != nil {
 			return module.Provides{}, err
 		}
+		// Invocations derives an agent's runtime from its webhook (ADR 0040).
+		inv, ok := core.Needed[invocations.ModuleName].(*invocations.Service)
+		if !ok {
+			return module.Provides{}, errors.New("integrations need the invocations module's service")
+		}
+		inv.UseWebhooks(service)
 		creators := creatorsOf(core)
 		hooks := webhooks.NewService(service, creators, core.ChatParts.Changes)
 		commands := slashcommands.NewService(service, hooks)

@@ -1,4 +1,4 @@
-# invocations
+| `wire/` | `Module()`: the build on chat's holds and memberships and identity's people, service accounts, owners of agents and erased accounts; `chat.Invocations` in the api and the work role, and the service as both roles' offer (integrations' webhooks, the assistant's costs) || `invocationstest/` | the in-memory store, `Holds`, `Owners`, `Members`, `People`, `Agents`, `Webhooks`, `Erasures`, the `StoreContract` and the work role's `WorkContract` |# invocations
 
 The one log of every call of an agent, hosted, external or none, and
 what an agent may read where it is no member (ADR 0040): invocations,
@@ -10,7 +10,7 @@ consent.
 
 | Path | Holds |
 |---|---|
-| `*.go` | the rows (`Invocation`, `Grant`, `Handle`, `Policy`, `Consent`, `Switch`, `Notice`, `Envelope`, `Rules`) and their values; `Service`: `Admit` (depth, grant, caps; a member uncapped), `Issue`, `Read`, `End`, `Close`, `CloseReply` and `MessageDepth`, `PersonalData`, `ErasePerson`, `ForgetAskersBefore`, `ForgetErased`; the ports `Store`, `Holds`, `Owners`, `Members`, `Caps`; `Chat` (`chatport.go`), chat's port `chat.Invocations` |
+| `*.go` | the rows (`Invocation`, `Grant`, `Handle`, `Policy`, `Consent`, `Switch`, `Notice`, `Envelope`, `Rules`) and their values; `Service`: `Admit` (depth, grant, caps; a member uncapped), `Describe` (an agent's runtime, owner and host, `agents.go`), `Issue`, `Read`, `End`, `Close`, `CloseReply`, `Spent` (a hosted run's cost) and `MessageDepth`, `PersonalData`, `ErasePerson`, `ForgetAskersBefore`, `ForgetErased`; the ports `Store`, `Holds`, `Owners`, `Members`, `People`, `Agents`, `Webhooks` (integrations', handed over late by `UseWebhooks`), `Caps`; `Chat` (`chatport.go`), chat's port `chat.Invocations` |
 | `internal/postgres/` | the schema `invocations` (`invocations`, `handles`, `policies`, `consents`, `switches`, `settings`, `notices`, `envelopes`), `Store`, and the api's and the work role's rights |
 | `internal/grants/` | `Grant`, `Reach` and `Admit`: whether an agent that is no member may answer, and what it reads (runtime, owner, switches, the channel's policy, every member's yes, the caps of who reads) |
 | `internal/depth/` | a message's depth and an invocation's hops, refused past `chat.MaxAgentDepth` |
@@ -45,6 +45,15 @@ consent.
   agent, as a mention of one that is no member did before. Runtime
   `none` is no call and is not logged. Closing an answer closes its
   invocation (`CloseReply`) and ends its handle.
-- An external agent's runtime needs its webhook (integrations), which
-  the port does not know yet: until it does, every service account is
-  `none` to it.
+- An external agent's runtime is derived from its account (identity: a
+  workflow's keyless account is none), its webhook and whether it is an
+  integration's (integrations, `Webhooks`) and its owner's opt-in to
+  `EnvelopeVersion` (`envelopes`); without integrations every service
+  account is `none`. Without membership the grant never reaches beyond
+  what a member reads where a guest is one, among the members chat read
+  in the message's transaction (`chat.Invoke.Members`); a person's external agent
+  is asked only where its owner is a member; in a direct or group
+  conversation it reads more than the message only with every person's
+  yes there (an erased member's kept yes is none).
+- A hosted run adds its cost to its invocation (`Spent`), in the work
+  role.

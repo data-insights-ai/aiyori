@@ -46,6 +46,7 @@ type rig struct {
 	chatStore *chattest.Store
 	// invocations is the invocations module's log of the answers.
 	invocations *invocationstest.Store
+	logged      *invocations.Service
 	chats       chatParts
 	runs        *assistanttest.Runs
 	writer      *assistanttest.Writer
@@ -106,7 +107,8 @@ func newAnswers(t *testing.T) *rig {
 	core := chat.NewService(a.chatStore, h.identities, membackend.New())
 	// The module the assistant needs logs and admits every answer.
 	a.invocations = invocationstest.NewStore()
-	core.SetInvocations(invocations.NewChat(invocations.NewService(invocations.Ports{Store: a.invocations}), func(string) bool { return true }))
+	a.logged = invocations.NewService(invocations.Ports{Store: a.invocations, People: h.identities.Core()})
+	core.SetInvocations(invocations.NewChat(a.logged, func(string) bool { return true }))
 	uploads := chatfiles.New(core, a.chatStore)
 	a.chats = chatParts{
 		core, search.New(core, a.chatStore), reactions.New(core, a.chatStore), uploads, chatanswers.New(core, a.chatStore, uploads),

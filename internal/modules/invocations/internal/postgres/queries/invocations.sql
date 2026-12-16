@@ -163,3 +163,17 @@ SELECT EXISTS (SELECT 1 FROM invocations.switches WHERE channel_id = sqlc.arg(ch
 -- name: PolicyOf :many
 SELECT grant_reach, grant_documents FROM invocations.policies
 WHERE channel_id = sqlc.arg(channel) AND agent_id = sqlc.arg(agent);
+
+-- name: YesesTo :many
+-- Every yes to the agent in the conversation; one a hold keeps after its
+-- member's erasure is marked, and counts as none.
+SELECT member_id, (erased_at IS NOT NULL)::boolean AS erased FROM invocations.consents
+WHERE channel_id = sqlc.arg(channel) AND agent_id = sqlc.arg(agent);
+
+-- name: EnvelopeOf :many
+SELECT * FROM invocations.envelopes WHERE agent_id = sqlc.arg(agent);
+
+-- name: AddCost :exec
+-- A hosted run's cost adds up over its attempts, open or closed.
+UPDATE invocations.invocations SET cost_usd = COALESCE(cost_usd, 0) + sqlc.arg(cost)::float8
+WHERE reply_id = sqlc.arg(reply);

@@ -12,3 +12,10 @@ import (
 func TestTheFakeHoldsTheStoreContract(t *testing.T) {
 	invocationstest.StoreContract(t, func(*testing.T) invocations.Store { return invocationstest.NewStore() })
 }
+
+func TestTheFakeHoldsTheWorkContract(t *testing.T) {
+	invocationstest.WorkContract(t, func(*testing.T) (invocations.Store, invocations.Store) {
+		s := invocationstest.NewStore()
+		return s, s
+	})
+}

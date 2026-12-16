@@ -21,3 +21,12 @@ func TestTheStoreHoldsTheStoreContract(t *testing.T) {
 		return postgres.NewStore(pool)
 	})
 }
+
+// The work role's store holds what it does as the work login, on what the
+// api's wrote.
+func TestTheWorkStoreHoldsTheWorkContract(t *testing.T) {
+	invocationstest.WorkContract(t, func(t *testing.T) (invocations.Store, invocations.Store) {
+		pool, name := testdb.New(t)
+		return postgres.NewStore(pool), postgres.NewStore(testdb.Pool(t, name, "aiyori_work"))
+	})
+}

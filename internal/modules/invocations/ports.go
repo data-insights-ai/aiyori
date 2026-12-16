@@ -31,8 +31,8 @@ type Store interface {
 	// CloseInvocationOfReply closes the open invocation whose reply is
 	// reply with outcome at at and returns its id; false when there is none.
 	CloseInvocationOfReply(ctx context.Context, reply uuid.UUID, outcome Outcome, at time.Time) (uuid.UUID, bool, error)
-	// Rules are the workspace's switch, the channel's and its policy for
-	// the agent.
+	// Rules are the workspace's switch, the channel's, its policy for
+	// the agent and the yeses to it there.
 	Rules(ctx context.Context, channel, agent uuid.UUID) (Rules, error)
 	IssueHandle(ctx context.Context, h Handle) error
 	// HandleByHash is the handle of the token hash and its invocation;
@@ -46,6 +46,10 @@ type Store interface {
 	SwitchOff(ctx context.Context, s Switch) error
 	ShowNotice(ctx context.Context, n Notice) error
 	OptIn(ctx context.Context, e Envelope) error
+	// EnvelopeOf is the agent's envelope opt-in; false for none.
+	EnvelopeOf(ctx context.Context, agent uuid.UUID) (Envelope, bool, error)
+	// AddCost adds a hosted run's cost to the invocation of its reply.
+	AddCost(ctx context.Context, reply uuid.UUID, cost float64) error
 
 	// AskedBy lists the person's invocations, oldest first.
 	AskedBy(ctx context.Context, person uuid.UUID) ([]Invocation, error)
@@ -97,12 +101,45 @@ type Members interface {
 	MembersAmong(ctx context.Context, channelID uuid.UUID, ids []uuid.UUID) ([]uuid.UUID, error)
 }
 
+// People tells which accounts are people and which guests (identity).
+type People interface {
+	PeopleOf(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error)
+	Guests(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error)
+}
+
+// Agents tell what a service account's runtime is derived from and who
+// owns it (identity): the zero Agent and no error for an account that
+// is none of them.
+type Agents interface {
+	Agent(ctx context.Context, id uuid.UUID) (Agent, error)
+}
+
+// Agent is a service account as Agents give it: its account without
+// what other modules know (Webhook, OptedIn), and its owner, Nobody for
+// the organization's.
+type Agent struct {
+	Account
+	Owner uuid.UUID
+}
+
+// Webhooks tell an account's webhook (integrations): the host it sends
+// to, empty without one, and whether the account is an integration's.
+// Integrations needs this module, so it hands them over once it is built
+// (Service.UseWebhooks); without them every service account is none.
+type Webhooks interface {
+	WebhookOf(ctx context.Context, account uuid.UUID) (host string, integration bool, err error)
+}
+
 // Ports are what the service needs.
 type Ports struct {
 	Store   Store
 	Holds   Holds
 	Owners  Owners
 	Members Members
+	People  People
+	Agents  Agents
+	// Webhooks are set late, by integrations (UseWebhooks).
+	Webhooks Webhooks
 	// Erasures tell the retention sweep which accounts are erased
 	// (identity's records); without them ForgetErased refuses.
 	Erasures identity.Erasures
@@ -122,9 +159,12 @@ type Ports struct {
 
 // Rules are what a conversation allows an agent that is no member:
 // whether the workspace's switch for mention without membership is on
-// (off by default), whether the conversation turned it off, and the
-// channel owners' grant for the agent (nil for none).
+// (off by default), whether the conversation turned it off, the channel
+// owners' grant for the agent (nil for none) and the yeses to it.
 type Rules struct {
 	Workspace, SwitchedOff bool
 	Policy                 *Grant
+	// Yeses are the members' consents to the agent there, of a direct or
+	// group conversation.
+	Yeses []Yes
 }

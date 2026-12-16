@@ -5,6 +5,7 @@ package chat
 import (
 	"cmp"
 	"context"
+	"fmt"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
@@ -89,6 +90,10 @@ type Invoke struct {
 	AskerGuest, AskerMember bool
 	AskerReads              Grant
 	Asked                   Asking
+	// Members are the conversation's members as the transaction reads
+	// them, for an agent that is no member (MembersFor): who must say yes,
+	// whether a guest or the agent's owner is among them. Nil for a member.
+	Members []uuid.UUID
 }
 
 // Invoked is the port's answer to Invoke: admitted, with the Invocation
@@ -188,4 +193,23 @@ func AskerReadsOf(p identity.Principal, member bool, channelID uuid.UUID) Grant 
 		return Grant{Reach: ReachIDs}
 	}
 	return Grant{Reach: ReachConversation, Documents: p.Allows(identity.ScopeDocumentsRead)}
+}
+
+// MembersFor is the conversation's members as tx reads them, for an
+// agent that is no member there (Invoke.Members); none for a member,
+// which reads as one. They are read in the message's transaction, so the
+// port decides on the members the message was posted among.
+func MembersFor(ctx context.Context, tx Store, channelID uuid.UUID, member bool) ([]uuid.UUID, error) {
+	if member {
+		return nil, nil
+	}
+	members, err := tx.MembersOfChannel(ctx, channelID)
+	if err != nil {
+		return nil, fmt.Errorf("read the members: %w", err)
+	}
+	ids := make([]uuid.UUID, len(members))
+	for i, m := range members {
+		ids[i] = m.UserID
+	}
+	return ids, nil
 }

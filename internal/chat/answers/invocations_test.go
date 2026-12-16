@@ -5,6 +5,7 @@ package answers_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"uuid"
 
@@ -144,6 +145,11 @@ func TestAnExternalInvocationOpensNoAnswer(t *testing.T) {
 	}
 	if n := len(a.Invocations.Calls); n != 1 || a.Invocations.Calls[0].AgentKind != identity.KindService || a.Invocations.Calls[0].Member {
 		t.Fatalf("calls %+v", a.Invocations.Calls)
+	}
+	// The port decides on the members the message was posted among.
+	members, err := a.Service.MemberIDs(t.Context(), a.Design)
+	if err != nil || len(members) == 0 || !slices.Equal(a.Invocations.Calls[0].Members, members) {
+		t.Errorf("members told %v, want %v (%v)", a.Invocations.Calls[0].Members, members, err)
 	}
 	page, err := a.History.Messages(a.Ada, a.Design, uuid.UUID{}, 50)
 	if err != nil {
