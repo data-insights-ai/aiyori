@@ -20,7 +20,7 @@ import (
 // the operations it needs and listed to a key that may call them;
 // describe_api and call_api reach every other operation.
 func taskTools(o *ops, logger *slog.Logger, modules []module.MCPTool) []httpapi.TaskTool {
-	return slices.Concat(readingTools(o, logger), writingTools(o, logger), workspaceTools(o, logger), moduleTools(o, logger, modules))
+	return slices.Concat(readingTools(o, logger), writingTools(o, logger), workspaceTools(o, logger), workflowTools(o, logger), moduleTools(o, logger, modules))
 }
 
 // read are the hints of a tool that changes nothing.
