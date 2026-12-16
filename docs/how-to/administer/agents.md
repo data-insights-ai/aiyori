@@ -1,0 +1,74 @@
+# Agents
+
+Agents are the accounts that are not people: assistants, people's and
+the organization's service accounts, integrations and workflows. Members
+can ask an agent in a conversation it is not in ("mention without
+membership") only where you allow it. How people use it:
+[Agents](../use/agents.md).
+
+## Turn mention without membership on or off
+
+**Administration → Agents**, **People may ask agents where they are no
+member** (or `updateAgentSettings`). It is off by default.
+
+While it is on:
+
+- an **outside agent** (a service account with a webhook whose owner
+  opted in) can be asked in any conversation that allows it; a person's
+  only where that person is a member. It reads the asking message, or
+  more where a channel's owners or everyone in a direct conversation
+  allowed it.
+- an **assistant** that is no member of a channel can be asked there and
+  reads the thread. The channel side pays, and it uses only the
+  connectors allowed for that channel. A channel with assistants off
+  admits none.
+
+Each conversation can still turn it off for itself. An agent never reads
+more than the person who asks, never an end-to-end encrypted
+conversation, and a guest cannot ask an agent that is no member.
+
+Turning it off ends every open call of an outside agent at once, and no
+new call of an agent that is no member starts. Assistants in direct
+messages answer as before: they need no switch.
+
+Before you turn it on, know that members can then send what they read to
+hosts that agents' owners chose. Aiyori shows each person that host
+before their first call, and keeps the log below, but it cannot delete
+what an outside agent received.
+
+## Read the log
+
+**Administration → Agents**, **Invocations** (or `listAgentInvocations`)
+lists every call of every agent, newest first: the agent, who asked, the
+conversation, how it was asked (mention, direct message, as a member, a
+workflow), how many agents' messages led to it, what it read, the host,
+how it ended and, for assistants, the cost. It never holds message text.
+Over the API, `listAgentInvocations` filters by agent or conversation.
+
+Who asked is kept for `AGENT_INVOCATION_RETENTION` (by default as long
+as assistant runs), then forgotten, except in conversations under a
+legal hold.
+
+## Limits
+
+Your operator sets how often agents may be asked per hour, per person
+(`AGENT_INVOCATIONS_PER_ASKER_PER_HOUR`, default 30) and per conversation
+(`AGENT_INVOCATIONS_PER_CHANNEL_PER_HOUR`, default 60), for every kind of
+agent. Messages to a service account that is a member are not counted.
+A chain of agents asking each other stops after 3.
+
+## Stop agents in an emergency
+
+The agents' log cannot be switched off. Instead:
+
+- turn off mention without membership, above: every outside agent stops
+  at once;
+- switch off **integrations** under **Administration → Kill switches**:
+  outside agents stop as well, and so do webhooks and slash commands;
+- switch off **assistant** there: assistants stop answering.
+
+Messages still post; a call that was refused shows **Unreachable** to
+the person who asked. Details for operators:
+[Agents](../../../deploy/OPERATIONS.md#agents) and
+[Kill switches](../../../deploy/OPERATIONS.md#kill-switches) in the
+operations guide.

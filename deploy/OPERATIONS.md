@@ -1042,6 +1042,46 @@ $COMPOSE up -d --force-recreate work
 The key is typed without echo and lands neither in the shell history nor
 in the process list (`printf` is a builtin). An empty file means no key.
 
+## Agents
+
+Every call of an agent (an assistant, a service account's webhook, a
+mention of an agent that is no member) is an invocation of the module
+`invocations` (ADR 0040), logged by ids in the schema `invocations`.
+Mention without membership is off until an admin turns it on under
+Administration → Agents; an outside agent also needs a webhook and its
+owner's opt-in.
+
+| Variable | Role | Default | Does |
+|---|---|---|---|
+| `AGENT_INVOCATIONS_PER_ASKER_PER_HOUR` | api, work | `30` | invocations one person asks for per hour, every runtime |
+| `AGENT_INVOCATIONS_PER_CHANNEL_PER_HOUR` | api, work | `60` | invocations per conversation per hour |
+| `AGENT_INVOCATION_RETENTION` | api | `ASSISTANT_RUN_RETENTION` | how long an invocation keeps who asked; the retention sweep then sets the asker to the nil id, except in a conversation under a legal hold |
+
+Deliveries to a member (`accountReached`) and an integration's firings
+are not capped. Set the caps alike on api and work: both count in the
+same Redis keys, the api for a message's mention and the work role for a
+follow-up or other wake. The work role's Redis login (`redis_users_acl`,
+written by `secrets.sh`, and the ExternalSecret on Kubernetes) reaches
+exactly `ratelimit:keyed:agent-invocations-per-asker:*` and
+`ratelimit:keyed:agent-invocations-per-channel:*` beside its own keys,
+and no other limiter's. `deploy.sh release` writes the new ACL and
+recreates Redis when it changed; a cluster gets it from its release.
+
+`invocations` has no kill switch ("Kill switches"). To stop agents:
+
+- turn off mention without membership (Administration → Agents, or
+  `updateAgentSettings`): every outside agent's open read handle ends at
+  once and no new invocation without membership starts;
+- switch off `integrations`: every outside agent's open handles end, and
+  no new external invocation without membership starts while it is off;
+- switch off `assistant`: hosted runs stop as before, and no assistant
+  is asked in a channel it is not in.
+
+A refused invocation never refuses the message: it posts, and the reply
+closes with `agentUnreachable`. Deliveries to members, mentions of
+member assistants and assistants in direct conversations wait in the
+paused queue as before.
+
 ## Web push and the email digest
 
 The api sends web push and a daily email digest over `egress`
@@ -1827,7 +1867,7 @@ process, without a restart:
    `switch.changed`. `holds`, `encryption` and `invocations` have no switch:
    stopping them would lose a legal hold, lock members out of end-to-end
    encrypted conversations or leave agent calls without their log and
-   grant.
+   grant; "Agents" says how to stop agents instead.
 2. Without a working admin account, or to keep a switch off through
    restarts whatever admins set: `SWITCHED_OFF=integrations,assistant.runs`.
    api and work each read their own environment, so set it on both, and
