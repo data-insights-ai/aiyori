@@ -165,7 +165,6 @@ func TestAnAskOfSomeoneOutsideThePlaceFails(t *testing.T) {
 	}
 }
 
-
 // With mode all the run goes on once everyone answered, with the first
 // answer, whoever chat lists first.
 func TestAnAskOfEveryoneGoesOnWithTheFirstAnswer(t *testing.T) {

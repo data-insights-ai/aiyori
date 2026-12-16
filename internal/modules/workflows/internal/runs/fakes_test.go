@@ -162,10 +162,10 @@ func (f *fakeRecord) all() []memory.Entry {
 // fakeAsk is a message's buttons: who sent it, who may answer, whether
 // each answers or the first, the answers, and whether it is closed.
 type fakeAsk struct {
-	sender    uuid.UUID
-	ui        chat.NewInteraction
-	answers   []chat.InteractionAnswer
-	closed    bool
+	sender  uuid.UUID
+	ui      chat.NewInteraction
+	answers []chat.InteractionAnswer
+	closed  bool
 }
 
 // ask keeps a posted message's buttons; the caller holds c.mu.
