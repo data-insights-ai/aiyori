@@ -268,3 +268,16 @@ func (a *auditLog) of(action audit.Action) []audit.Entry {
 	}
 	return out
 }
+
+func TestAWriterLearnsWhoMayCreateFromValidate(t *testing.T) {
+	w := newWorld(t)
+	v, err := w.s.Validate(w.as(w.owner), w.request(w.welcome()))
+	if err != nil || v.Allowed.Creators != workflows.CreatorsManagers {
+		t.Fatalf("by default %q, %v; want managers", v.Allowed.Creators, err)
+	}
+	w.setPolicy(t, func(p *workflows.Policy) { p.Creators = workflows.CreatorsAdmins })
+	v, err = w.s.Validate(w.as(w.owner), w.request(w.welcome()))
+	if err != nil || v.Allowed.Creators != workflows.CreatorsAdmins {
+		t.Errorf("after the admins narrowed it %q, %v; want admins", v.Allowed.Creators, err)
+	}
+}

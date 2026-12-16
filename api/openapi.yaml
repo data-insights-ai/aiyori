@@ -11231,7 +11231,7 @@ paths:
       description: >-
         The caller becomes its owner: it may do what the owner may, in the places the owner reaches. Refused (422 with every problem, as validateWorkflow lists them) for a definition that does not hold, a place the caller does not read or that is end-to-end encrypted, and a direct conversation as the workflow's channel. A step of a kind the workspace's policy does not allow is a problem too. A name taken in the channel, or a channel at the policy's limit of workflows, is 409; 403 for a channel's owner when the policy lets admins alone create workflows.
       tags: [workflow]
-      x-permission: an owner of the channel, or an admin (getWorkflowPolicy)
+      x-permission: an owner of the channel, or an admin (validateWorkflow's allowed.creators says which)
       x-channels: true
       requestBody:
         required: true
@@ -24198,7 +24198,7 @@ components:
     WorkflowAllowance:
       type: object
       additionalProperties: false
-      required: [limits]
+      required: [creators, limits]
       description: >-
         What the workspace's policy allows whoever writes a workflow, as it applies now (getWorkflowPolicy is the admins').
       properties:
@@ -24207,6 +24207,8 @@ components:
           items:
             type: string
           description: The step kinds a definition may use; absent, every kind.
+        creators:
+          $ref: "#/components/schemas/WorkflowCreators"
         limits:
           $ref: "#/components/schemas/WorkflowLimits"
     WorkflowExample:

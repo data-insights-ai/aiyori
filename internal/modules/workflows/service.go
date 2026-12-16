@@ -138,7 +138,7 @@ func (s *Service) Validate(ctx context.Context, r Request) (Validation, error) {
 		return Validation{}, err
 	}
 	v.Problems = append(v.Problems, notAllowed(pol, checked)...)
-	v.Allowed = Allowance{StepKinds: slices.Clone(pol.StepKinds), Limits: pol.Limits}
+	v.Allowed = Allowance{Creators: pol.Creators, StepKinds: slices.Clone(pol.StepKinds), Limits: pol.Limits}
 	for _, e := range checked.Examples {
 		v.Examples = append(v.Examples, Example{Path: "/definition" + e.Path, Type: string(e.Type), Label: e.Label})
 	}
