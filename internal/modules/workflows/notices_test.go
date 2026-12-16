@@ -3,7 +3,6 @@
 package workflows_test
 
 import (
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -36,14 +35,5 @@ func TestAnOwnerWhoLostTheChannelHearsOfThePauseAndTheFailure(t *testing.T) {
 	h.Deliver(workflows.PausedNotice(w, workflows.ErrorPlaceLost, at)[0])
 	if l := h.List(owner); len(l.Items) != 2 {
 		t.Errorf("a notice in a channel the owner cannot read reached them: %d", len(l.Items))
-	}
-}
-
-// The pause's text counts the failures that cause it.
-func TestThePausesTextCountsTheFailures(t *testing.T) {
-	w := workflows.Workflow{ID: uuid.NewV7(), ChannelID: uuid.NewV7(), OwnerID: uuid.NewV7()}
-	n := workflows.PausedNotice(w, workflows.PauseFailures, time.Now())
-	if want := "after " + strconv.Itoa(workflows.FailuresBeforePause) + " failed runs"; !strings.Contains(n[0].Line["en"], want) {
-		t.Errorf("text %q", n[0].Line["en"])
 	}
 }

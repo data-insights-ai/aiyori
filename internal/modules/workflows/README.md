@@ -7,7 +7,7 @@ versions, checks them against the catalog of kinds, and runs them.
 
 | Path | Holds |
 |---|---|
-| `*.go` | the root: `Service` (`service.go`: `Kinds`, `List`, `Get`, `Validate`, `Create`, `Update`, `Delete`, `Versions`, and `Access` and `Pause` for the runs; `personal.go`: a person's data), the runs' types and limits (`runs.go`), ports in `ports.go` (`Store` with its `RunStore`, `Chat`, `Accounts`, `Audit`), types, errors and the realtime events `workflow.changed` and `workflow_run.changed` |
+| `*.go` | the root: `Service` (`service.go`: `Kinds`, `List`, `Get`, `Validate`, `Create`, `Update`, `Delete`, `Versions`, and `Access` and `Pause` for the runs; `personal.go`: a person's data; `policy.go`: `Policy`, `SetPolicy` and `Effective`, the workspace's policy and its limits), the runs' types (`runs.go`), ports in `ports.go` (`Store` with its `RunStore`, `Chat`, `Accounts`, `Audit`), types, errors and the realtime events `workflow.changed` and `workflow_run.changed` |
 | `internal/definition/` | the catalog of trigger and step kinds with their fields and results (`kinds.go`), the check of a definition (`definition.go`, `fields.go`) and the catalog as JSON Schema (`schema.go`) |
 | `internal/engine/` | a checked definition as a run reads it: paths of steps and which comes next (`program.go`), values between steps and conditions (`values.go`), a schedule's next time and a wait's end (`timing.go`); no state, no calls |
 | `internal/runs/` | `Service` on the root: starting runs (`runs.go`: `Start`, and `List`, `Get`, `Cancel`, `Retry`), the triggers (`triggers.go`: `MessagePosted`, `MemberAdded`, `Round` for waits and schedules; `ask.go`: `Answered`; `assistant.go`: `AnswerChanged`), the job's step (`advance.go`: `Advance`) and the steps (`steps.go`, `assistant.go`, `ask.go`, `entry.go`, `remind.go`), the workflow's account (`accounts.go`: `Retire`), with its ports `Definitions`, `Chat`, `Accounts`, `Audit`, `Reminders`, `Record` |
@@ -36,7 +36,19 @@ versions, checks them against the catalog of kinds, and runs them.
   assistant it names is an enabled assistant. A key limited to channels
   sees and starts only workflows whose every place is one of them.
 - Every new definition is a new version; an update names the version it
-  read (409 otherwise). At most 50 workflows per channel.
+  read (409 otherwise). A channel holds the policy's workflows at most.
+- The workspace's policy (`getWorkflowPolicy`, `setWorkflowPolicy`;
+  admins set it, from the version they read, 409 otherwise) narrows:
+  with `creators` `admins` only admins create a workflow, write a
+  version or enable one, while a channel's owners still rename, disable
+  and delete theirs; `stepKinds` lists the step kinds a definition may
+  use, and a step of a kind no longer allowed fails its run and pauses
+  the workflow as `stepNotAllowed`. Its limits are the workflows per
+  channel, the runs of one workflow per hour and at once, the failed
+  runs in a row before a pause and the depth of what runs cause; each
+  counts as at most the operator's ceiling (`WORKFLOWS_MAX_*`,
+  `Effective`). Until an admin sets one the defaults hold (50, 120, 10,
+  5, 3), which narrow nothing.
 - Who writes a new version or enables a workflow becomes its owner, and
   the version is checked against their rights: a workflow never acts
   with rights its writer lacks. Renaming and disabling keep the owner
@@ -52,8 +64,8 @@ versions, checks them against the catalog of kinds, and runs them.
 - A run is a row on the version it started with and a row per step it
   reached. A trigger starts one run per workflow and event: the message,
   the member, the schedule's time, the request (`trigger_key`). Under the
-  workflow's lock a run is skipped past 120 runs in an hour, queued past
-  10 open ones, and running otherwise.
+  workflow's lock a run is skipped past the policy's runs in an hour,
+  queued past its runs at once, and running otherwise.
 - The workflow's lock (`LockWorkflowRuns`) is taken first by everything
   that changes its runs: a start, a move, an end, a retry, a schedule's
   firing, a new owner, a delete and an erasure (each workflow's in the
@@ -69,7 +81,7 @@ versions, checks them against the catalog of kinds, and runs them.
   chat is idempotent on the id.
 - A step the owner may no longer do (a place they left, a disabled
   account) fails the run and pauses the workflow; any other failure
-  follows the step's `onFailure`. Five failed runs in a row pause it,
+  follows the step's `onFailure`. The policy's failed runs in a row pause it,
   counted from the runs that ended since it was last enabled.
   The owner hears of a pause (notify source `workflowPaused`, with the
   reason in the push text) and of a failed run (`workflowRunFailed`),
@@ -180,7 +192,8 @@ versions, checks them against the catalog of kinds, and runs them.
   their id and every trigger value that names or quotes them
   (`workflows.PersonKeys`) off those runs.
 - The compliance sweep empties the data of runs that ended before their
-  channel's retention (the workspace's, or the channel's own), a batch
+  channel's retention (the workspace's, or the channel's own), or before
+  the policy's `retentionDays` when that is shorter, a batch
   at a time (`runs.Retain`, index `runs_expiring`); the run, its state,
   times and steps stay. A legal hold on the channel, or on a custodian
   who started the run or whom its data names, keeps the data; without

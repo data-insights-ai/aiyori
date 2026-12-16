@@ -25,8 +25,13 @@ func atOnce(t *testing.T) *world {
 	w := newWorld(t)
 	w.runs = runs.NewService(runs.Ports{
 		Store: w.store, Definitions: w.defs, Chat: w.chat, Accounts: w.accounts, Audit: w.audit,
-		Now: func() time.Time { return w.now }, Limits: workflows.RunLimits{PerHour: 120, AtOnce: 1},
+		Now: func() time.Time { return w.now },
 	})
+	one := workflows.DefaultPolicy()
+	one.Limits.RunsAtOnce = 1
+	if err := w.store.SetPolicy(context.Background(), one, 0); err != nil {
+		t.Fatal(err)
+	}
 	return w
 }
 

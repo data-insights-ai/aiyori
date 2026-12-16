@@ -216,11 +216,15 @@ func (s *Service) Round(ctx context.Context) error {
 
 // fireDue fires the schedules that are due, up to maxPerRound.
 func (s *Service) fireDue(ctx context.Context, now time.Time) error {
+	pol, err := s.p.Definitions.Effective(ctx)
+	if err != nil {
+		return err
+	}
 	for range maxPerRound {
 		fire := func(w workflows.Workflow, due time.Time, current bool) (time.Time, *workflows.Run, error) {
 			return s.fire(ctx, w, due, current, now)
 		}
-		claimed, started, err := s.p.Store.DueSchedule(ctx, now, s.p.Limits, fire)
+		claimed, started, err := s.p.Store.DueSchedule(ctx, now, pol.Limits.Runs(), fire)
 		if err != nil || !claimed {
 			return err
 		}

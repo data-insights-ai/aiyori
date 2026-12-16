@@ -298,7 +298,7 @@ func TestAKeyLimitedToChannelsSeesNoWorkflowTheCatalogCannotRead(t *testing.T) {
 		ID: uuid.NewV7(), Scope: workflows.ScopeChannel, ChannelID: w.channel, OwnerID: w.owner, Name: "Later", Enabled: true, Version: 1,
 		Definition: []byte(`{"trigger":{"kind":"member"},"steps":[{"id":"x","kind":"call","endpoint":"` + w.other.String() + `"}]}`),
 	}
-	if err := w.store.Insert(context.Background(), unknown, workflows.MaxPerChannel, workflows.Event{}); err != nil {
+	if err := w.store.Insert(context.Background(), unknown, workflows.DefaultLimits.WorkflowsPerChannel, workflows.Event{}); err != nil {
 		t.Fatal(err)
 	}
 	limited := identity.WithPrincipal(context.Background(), identity.Principal{

@@ -15,6 +15,21 @@ type WorkflowsAccountPlace struct {
 	ChannelID uuid.UUID
 }
 
+type WorkflowsPolicy struct {
+	ID                  bool
+	Version             int32
+	Creators            string
+	StepKinds           []string
+	WorkflowsPerChannel int32
+	RunsPerHour         int32
+	RunsAtOnce          int32
+	FailuresBeforePause int32
+	RunDepth            int32
+	RetentionDays       int32
+	UpdatedBy           *uuid.UUID
+	UpdatedAt           time.Time
+}
+
 type WorkflowsRun struct {
 	ID         uuid.UUID
 	WorkflowID uuid.UUID

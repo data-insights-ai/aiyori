@@ -31,6 +31,7 @@ func StoreContract(t *testing.T, open func(t *testing.T) workflows.Store) {
 	t.Run("erasing the owner pauses and unnames, deleting removes", func(t *testing.T) { erasing(t, open(t), newWorkflow) })
 	t.Run("a change from a state replaced meanwhile is refused", func(t *testing.T) { staleState(t, open(t), newWorkflow) })
 	t.Run("a definition of the largest size is kept", func(t *testing.T) { largest(t, open(t), newWorkflow) })
+	t.Run("a policy only from the version stored", func(t *testing.T) { policy(t, open(t)) })
 }
 
 // maker returns a workflow of a channel and owner, at version 1.

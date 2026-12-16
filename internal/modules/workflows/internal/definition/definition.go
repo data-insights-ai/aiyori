@@ -36,6 +36,8 @@ type Checked struct {
 	Assistants []Named
 	// AssistantSteps are the ids of the assistant steps, for who pays.
 	AssistantSteps []string
+	// StepKinds are the steps' kinds with their fields, for the policy.
+	StepKinds []StepKind
 	// Examples are the example values where a target goes.
 	Examples []Example
 	Problems []Problem
@@ -47,6 +49,12 @@ type Example struct {
 	Path  string
 	Type  FieldType
 	Label string
+}
+
+// StepKind is a step's kind and its field.
+type StepKind struct {
+	Path string
+	Kind string
 }
 
 // Named is an id a definition names and the field it is in.
@@ -178,6 +186,7 @@ func (c *checker) step(path string, v any, sc scope) map[string]ValueType {
 		c.add(path+"/kind", "a step kind of listWorkflowKinds")
 		return nil
 	}
+	c.out.StepKinds = append(c.out.StepKinds, StepKind{Path: path + "/kind", Kind: k.Name})
 	delete(n.fields, "id")
 	c.fields(n, append(slices.Clone(k.Fields), failureFields...), sc)
 	c.failure(n)

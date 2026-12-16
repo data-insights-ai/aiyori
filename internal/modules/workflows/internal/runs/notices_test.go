@@ -18,7 +18,7 @@ import (
 func TestTheOwnerHearsOfFailedRunsAndThePauseOncePerDay(t *testing.T) {
 	w := newWorld(t)
 	wf := w.create(fmt.Sprintf(failingStep, w.other))
-	for range workflows.FailuresBeforePause {
+	for range workflows.DefaultLimits.FailuresBeforePause {
 		w.runOnce(wf.ID)
 	}
 	failed, paused := w.noticesFrom(workflows.SourceWorkflowRunFailed), w.noticesFrom(workflows.SourceWorkflowPaused)
@@ -27,7 +27,7 @@ func TestTheOwnerHearsOfFailedRunsAndThePauseOncePerDay(t *testing.T) {
 	}
 	w.checkNotice(failed[0], wf, workflows.SourceWorkflowRunFailed)
 	w.checkNotice(paused[0], wf, workflows.SourceWorkflowPaused)
-	if paused[0].Line["en"] != "A workflow paused in {place} after 5 failed runs in a row" {
+	if paused[0].Line["en"] != "A workflow paused in {place} after too many failed runs in a row" {
 		t.Errorf("the pause's text: %q", paused[0].Line["en"])
 	}
 	if err := w.setEnabled(wf.ID, true); err != nil {

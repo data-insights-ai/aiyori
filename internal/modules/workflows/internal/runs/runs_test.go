@@ -288,7 +288,7 @@ func TestAManagerCancelsAndRetriesARun(t *testing.T) {
 func TestFailedRunsInARowPauseTheWorkflow(t *testing.T) {
 	w := newWorld(t)
 	wf := w.create(fmt.Sprintf(failingStep, w.other))
-	for i := range workflows.FailuresBeforePause {
+	for i := range workflows.DefaultLimits.FailuresBeforePause {
 		if _, err := w.runs.Start(w.as(w.member), wf.ID, ""); err != nil {
 			t.Fatalf("run %d: %v", i, err)
 		}
@@ -297,7 +297,7 @@ func TestFailedRunsInARowPauseTheWorkflow(t *testing.T) {
 	}
 	got, err := w.defs.Get(w.as(w.owner), wf.ID)
 	if err != nil || got.Enabled {
-		t.Errorf("after %d failed runs: %+v %v", workflows.FailuresBeforePause, got, err)
+		t.Errorf("after %d failed runs: %+v %v", workflows.DefaultLimits.FailuresBeforePause, got, err)
 	}
 }
 
@@ -349,17 +349,17 @@ func TestAnEventOfAPersonNoLongerActiveStartsNoRun(t *testing.T) {
 func TestAWorkflowEnabledAgainCountsItsFailuresAnew(t *testing.T) {
 	w := newWorld(t)
 	wf := w.create(fmt.Sprintf(failingStep, w.other))
-	for range workflows.FailuresBeforePause {
+	for range workflows.DefaultLimits.FailuresBeforePause {
 		w.runOnce(wf.ID)
 	}
 	if err := w.setEnabled(wf.ID, true); err != nil {
 		t.Fatal(err)
 	}
-	for i := range workflows.FailuresBeforePause {
+	for i := range workflows.DefaultLimits.FailuresBeforePause {
 		w.now = w.now.Add(time.Second)
 		w.runOnce(wf.ID)
 		got, err := w.defs.Get(w.as(w.owner), wf.ID)
-		if paused := err == nil && !got.Enabled; paused != (i == workflows.FailuresBeforePause-1) {
+		if paused := err == nil && !got.Enabled; paused != (i == workflows.DefaultLimits.FailuresBeforePause-1) {
 			t.Fatalf("after %d new failures: enabled %v, %v", i+1, got.Enabled, err)
 		}
 	}

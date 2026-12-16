@@ -75,3 +75,30 @@ UPDATE workflows.versions SET created_by = NULL WHERE created_by = $1;
 -- Serializes adding a channel's workflows until the transaction ends, so
 -- counting and adding is one step on every replica.
 SELECT pg_advisory_xact_lock(hashtextextended('workflows:' || sqlc.arg(channel_id)::uuid::text, 0));
+
+-- name: Policy :many
+-- The workspace's policy: no row while the defaults hold.
+SELECT * FROM workflows.policy;
+
+-- name: InsertPolicy :execrows
+-- The first policy an admin sets, from the defaults (version 0); of two
+-- at once the second finds the row and stores nothing.
+INSERT INTO workflows.policy (id, version, creators, step_kinds, workflows_per_channel, runs_per_hour, runs_at_once,
+    failures_before_pause, run_depth, retention_days, updated_by, updated_at)
+VALUES (true, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+ON CONFLICT (id) DO NOTHING;
+
+-- name: UpdatePolicy :execrows
+-- A later policy, only while the stored one is still at from_version:
+-- under the row's lock, so of two changes of one version the second
+-- finds none.
+UPDATE workflows.policy SET version = sqlc.arg(version), creators = sqlc.arg(creators), step_kinds = sqlc.narg(step_kinds),
+    workflows_per_channel = sqlc.arg(workflows_per_channel), runs_per_hour = sqlc.arg(runs_per_hour),
+    runs_at_once = sqlc.arg(runs_at_once), failures_before_pause = sqlc.arg(failures_before_pause),
+    run_depth = sqlc.arg(run_depth), retention_days = sqlc.arg(retention_days), updated_by = sqlc.narg(updated_by),
+    updated_at = sqlc.arg(updated_at)
+WHERE version = sqlc.arg(from_version);
+
+-- name: UnnamePolicy :exec
+-- An erased admin is no longer named as who set the policy.
+UPDATE workflows.policy SET updated_by = NULL WHERE updated_by = $1;

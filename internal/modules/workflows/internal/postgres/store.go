@@ -301,6 +301,9 @@ func (s *Store) ErasePerson(ctx context.Context, userID uuid.UUID, at time.Time)
 		if err := q.UnnameVersions(ctx, &userID); err != nil {
 			return err
 		}
+		if err := q.UnnamePolicy(ctx, &userID); err != nil {
+			return err
+		}
 		if err := q.EraseRunsOf(ctx, gen.EraseRunsOfParams{UserID: userID, At: at}); err != nil {
 			return err
 		}

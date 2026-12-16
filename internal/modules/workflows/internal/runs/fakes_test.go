@@ -70,7 +70,7 @@ func (f *fakeReminders) all() []reminders.Reminder {
 func (w *world) onStore(store workflows.Store) {
 	w.runs = runs.NewService(runs.Ports{
 		Store: store, Definitions: w.defs, Chat: w.chat, Accounts: w.accounts, Audit: w.audit, Reminders: w.reminders, Record: w.record,
-		Now: func() time.Time { return w.now }, Limits: workflows.RunLimits{PerHour: 120, AtOnce: 10},
+		Now: func() time.Time { return w.now },
 	})
 }
 
