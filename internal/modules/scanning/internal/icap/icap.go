@@ -108,6 +108,10 @@ func (c *Client) Scan(ctx context.Context, raw string, f files.ScanFile) (files.
 // errEarlyAnswer: the scanner answered before it had the whole file.
 var errEarlyAnswer = errors.New("the scanner answered before it had the whole file")
 
+// errReadFile: the file could not be read to its end. It is the writer's
+// own failure and wins over an answer that came meanwhile.
+var errReadFile = errors.New("read the file")
+
 // afterSend and afterRead run in tests where the writer has finished and
 // where the reader has its answer, to order the two.
 var afterSend, afterRead func()
@@ -138,17 +142,7 @@ func exchange(conn net.Conn, t target, f files.ScanFile) (files.Verdict, error) 
 	if afterRead != nil {
 		afterRead()
 	}
-	var sent error
-	select {
-	case sent = <-sending:
-	default:
-		// The writer may be done and not have told yet; one still writing
-		// stops on the deadline and fails.
-		_ = conn.SetDeadline(time.Now())
-		if sent = <-sending; sent != nil {
-			sent = errEarlyAnswer
-		}
-	}
+	sent := writerResult(conn, sending)
 	switch {
 	case sent != nil && err == nil && a.verdict.Infected:
 		return a.verdict, nil
@@ -160,6 +154,24 @@ func exchange(conn net.Conn, t target, f files.ScanFile) (files.Verdict, error) 
 		return files.Verdict{}, errors.New("icap: the scanner changed the file without naming a threat")
 	}
 	return a.verdict, nil
+}
+
+// writerResult is how the writer ended once the reader has stopped. The
+// writer may be done and not have told yet; one still writing stops on
+// the deadline and fails. A file it could not read is its own failure,
+// whichever of the two reported first.
+func writerResult(conn net.Conn, sending <-chan error) error {
+	select {
+	case sent := <-sending:
+		return sent
+	default:
+	}
+	_ = conn.SetDeadline(time.Now())
+	sent := <-sending
+	if sent != nil && !errors.Is(sent, errReadFile) {
+		return errEarlyAnswer
+	}
+	return sent
 }
 
 // target is a parsed scanner address.
@@ -245,7 +257,7 @@ func send(w io.Writer, t target, f files.ScanFile) error {
 			break
 		}
 		if err != nil {
-			return fmt.Errorf("read the file: %w", err)
+			return fmt.Errorf("%w: %w", errReadFile, err)
 		}
 	}
 	if _, err := bw.WriteString("0\r\n\r\n"); err != nil {
