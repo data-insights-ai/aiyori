@@ -101,6 +101,27 @@ func TestAGrantReadsNoFileAfterTheAskingMessage(t *testing.T) {
 	}
 }
 
+// A page of one file is the earlier file, full, and ends there: its
+// cursor never comes from a file the grant does not read, so it tells
+// nothing of the later file's name, size or id.
+func TestAGrantsPageOfFilesCarriesNoLaterFileInItsCursor(t *testing.T) {
+	g := grantedConversation(t)
+	page, err := g.s.Files.Files(g.agent, g.channel, files.FileQuery{Limit: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page.Items) != 1 || page.Items[0].ID != g.fileBefore.ID {
+		t.Errorf("page %+v, want the earlier file", page.Items)
+	}
+	if page.Next == "" {
+		return
+	}
+	parts, err := chat.DecodeKey(page.Next, 4)
+	if err != nil || parts[3] == g.fileAfter.ID.String() || parts[1] == g.fileAfter.Name && parts[3] != g.fileBefore.ID.String() {
+		t.Errorf("the cursor %v (%v) tells of the later file", parts, err)
+	}
+}
+
 // It downloads the earlier file, never the later one.
 func TestAGrantDownloadsNoAttachmentAfterTheAskingMessage(t *testing.T) {
 	g := grantedConversation(t)
