@@ -80,11 +80,10 @@ func (d Directory) Language(ctx context.Context, userID uuid.UUID) (string, erro
 // Places implements delivery.Directory: a channel is "#name", a direct
 // conversation the names of its other people.
 func (d Directory) Places(ctx context.Context, userID uuid.UUID, channelIDs []uuid.UUID) (map[uuid.UUID]string, error) {
-	u, _, err := d.People.Recipient(ctx, userID)
+	as, err := d.as(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
-	as := identity.WithPrincipal(ctx, identity.Principal{UserID: userID, Role: u.Role})
 	out := make(map[uuid.UUID]string, len(channelIDs))
 	for part := range slices.Chunk(channelIDs, channels.MaxChannelLookup) {
 		views, err := d.Chats.Channels(as, part)
@@ -121,4 +120,37 @@ func (d Directory) name(as context.Context, me uuid.UUID, v chat.ChannelView) (s
 		names[i] = p.DisplayName
 	}
 	return strings.Join(names, ", "), nil
+}
+
+// Actors implements delivery.Directory: the names the person sees in the
+// directory (people.Service.DirectoryEntries), which keeps a disabled
+// account for its old messages; a push names nobody for it.
+func (d Directory) Actors(ctx context.Context, userID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]string, error) {
+	as, err := d.as(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID]string, len(ids))
+	for part := range slices.Chunk(ids, people.MaxDirectoryEntries) {
+		entries, err := d.People.DirectoryEntries(as, part)
+		if err != nil {
+			return nil, err
+		}
+		for _, p := range entries {
+			if !p.Disabled {
+				out[p.ID] = p.DisplayName
+			}
+		}
+	}
+	return out, nil
+}
+
+// as acts as the person, an enabled account, so they see names of what
+// they may read only.
+func (d Directory) as(ctx context.Context, userID uuid.UUID) (context.Context, error) {
+	u, _, err := d.People.Recipient(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	return identity.WithPrincipal(ctx, identity.Principal{UserID: userID, Role: u.Role}), nil
 }

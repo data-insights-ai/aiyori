@@ -25,6 +25,11 @@ type Outside struct {
 	Languages map[uuid.UUID]string
 	// Names name conversations for everyone.
 	Names map[uuid.UUID]string
+	// Accounts are the names of the accounts everyone sees (Actors); any
+	// other is disabled, erased or unseen.
+	Accounts map[uuid.UUID]string
+	// Authors are who wrote messages.
+	Authors map[uuid.UUID]uuid.UUID
 	// PostedTimes are when messages became news (posted, an answer closed); another is gone.
 	PostedTimes map[uuid.UUID]time.Time
 	// Priorities are the priorities messages were posted with.
@@ -75,6 +80,7 @@ type Pushed struct {
 func NewOutside() *Outside {
 	return &Outside{
 		Contacts: map[uuid.UUID]delivery.Contact{}, Languages: map[uuid.UUID]string{}, Names: map[uuid.UUID]string{},
+		Accounts: map[uuid.UUID]string{}, Authors: map[uuid.UUID]uuid.UUID{},
 		PostedTimes: map[uuid.UUID]time.Time{}, Priorities: map[uuid.UUID]notify.Priority{}, Gone: map[string]bool{},
 		Failing: map[string]bool{}, Read: map[[2]uuid.UUID]bool{}, allowed: map[string]int{},
 	}
@@ -98,14 +104,14 @@ func (o *Outside) Send(_ context.Context, sub delivery.Subscription, payload []b
 }
 
 // Posted implements delivery.Messages.
-func (o *Outside) Posted(_ context.Context, id uuid.UUID) (time.Time, notify.Priority, error) {
+func (o *Outside) Posted(_ context.Context, id uuid.UUID) (chat.News, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	at, ok := o.PostedTimes[id]
 	if !ok {
-		return time.Time{}, "", chat.ErrNotFound
+		return chat.News{}, chat.ErrNotFound
 	}
-	return at, o.Priorities[id], nil
+	return chat.News{At: at, Priority: o.Priorities[id], AuthorID: o.Authors[id]}, nil
 }
 
 // Unread implements delivery.Messages: unread unless in Read.
@@ -174,6 +180,19 @@ func (o *Outside) Places(_ context.Context, _ uuid.UUID, ids []uuid.UUID) (map[u
 	out := map[uuid.UUID]string{}
 	for _, id := range ids {
 		if name, ok := o.Names[id]; ok {
+			out[id] = name
+		}
+	}
+	return out, nil
+}
+
+// Actors implements delivery.Directory: those of Accounts.
+func (o *Outside) Actors(_ context.Context, _ uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]string, error) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	out := map[uuid.UUID]string{}
+	for _, id := range ids {
+		if name, ok := o.Accounts[id]; ok {
 			out[id] = name
 		}
 	}

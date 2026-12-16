@@ -58,6 +58,7 @@ func TestADirectMessagePushesToAClosedTabWithoutItsText(t *testing.T) {
 	_, ben := h.Person()
 	dm := h.Channel(anna, ben)
 	o.Names[dm] = "Ben Berger"
+	o.Accounts[ben] = "Ben Berger"
 	r := h.Message(dm, ben, notify.Recipient{UserID: anna, Source: notify.SourceDirect})
 	h.Conversations.Texts[r.MessageID] = "the secret plan"
 	h.Deliver(r)
@@ -66,7 +67,7 @@ func TestADirectMessagePushesToAClosedTabWithoutItsText(t *testing.T) {
 	if len(pushed) != 1 || pushed[0].Endpoint != endpoint {
 		t.Fatalf("pushed %+v", pushed)
 	}
-	want := fmt.Sprintf(`{"title":"Aiyori","body":"Neue Nachricht von Ben Berger","url":"/messages/%s","tag":"%s"}`, r.MessageID, dm)
+	want := fmt.Sprintf(`{"title":"Ben Berger","body":"Direktnachricht","url":"/messages/%s","tag":"%s"}`, r.MessageID, dm)
 	if pushed[0].Payload != want || strings.Contains(pushed[0].Payload, "secret") {
 		t.Errorf("payload %s\nwant %s", pushed[0].Payload, want)
 	}
@@ -87,6 +88,61 @@ func TestAnUrgentMessageSaysSo(t *testing.T) {
 	pushed := o.Pushed()
 	if len(pushed) != 1 || !strings.HasPrefix(pushed[0].Payload, `{"title":"Urgent · Aiyori"`) {
 		t.Errorf("pushed %+v, want one push titled urgent", pushed)
+	}
+}
+
+// A push's title names who sent it, as the recipient sees them, after an
+// urgent message's priority; its line keeps the place and the reason. In
+// a direct conversation of two the line names them no second time. The
+// device shows the app's name already, so the title never repeats it while
+// someone sent the message.
+func TestAPushNamesItsSender(t *testing.T) {
+	h := newHarness(t)
+	o := h.Outside()
+	annaCtx, anna, _ := h.pushPerson(o, "es")
+	_, ben := h.Person()
+	general, dm := h.Channel(anna, ben), h.Channel(anna, ben)
+	o.Names[general], o.Names[dm] = "#general", "Ben Berger"
+	o.Accounts[ben] = "Ben Berger"
+
+	urgent := h.Message(general, ben, notify.Recipient{UserID: anna, Source: notify.SourceMention})
+	urgent.Priority = notify.PriorityUrgent
+	h.Deliver(urgent)
+	h.Deliver(h.Message(dm, ben, notify.Recipient{UserID: anna, Source: notify.SourceMention}))
+	h.SendPushes()
+	h.Update(annaCtx, preferences.SettingsChange{Level: notify.LevelAll, Keywords: []string{}, TimeZone: "UTC"})
+	h.posted(o, general, uuid.NewV7(), ben)
+
+	pushed := o.Pushed()
+	want := []string{
+		`{"title":"Urgente · Ben Berger","body":"Le han mencionado en #general"`,
+		`{"title":"Ben Berger","body":"Le han mencionado en un mensaje directo"`,
+		`{"title":"Ben Berger","body":"Nuevo mensaje en #general"`,
+	}
+	if len(pushed) != len(want) {
+		t.Fatalf("pushed %+v", pushed)
+	}
+	for i, p := range pushed {
+		if !strings.HasPrefix(p.Payload, want[i]) {
+			t.Errorf("push %d: %s\nwant %s…", i, p.Payload, want[i])
+		}
+	}
+}
+
+// A sender the recipient may not see (a disabled or erased account) is
+// named by nobody: the title is the app's, as for a notice nobody sent.
+func TestAPushFromNobodyTheRecipientSeesNamesTheApp(t *testing.T) {
+	h := newHarness(t)
+	o := h.Outside()
+	_, anna, _ := h.pushPerson(o, "en")
+	_, gone := h.Person()
+	dm := h.Channel(anna, gone)
+	o.Names[dm] = "Former colleague"
+	h.Deliver(h.Message(dm, gone, notify.Recipient{UserID: anna, Source: notify.SourceDirect}))
+	h.SendPushes()
+	pushed := o.Pushed()
+	if len(pushed) != 1 || !strings.HasPrefix(pushed[0].Payload, `{"title":"Aiyori","body":"New message from Former colleague"`) {
+		t.Errorf("pushed %+v, want the app's title and the conversation", pushed)
 	}
 }
 
@@ -309,7 +365,7 @@ func TestNoPushToWhoLeftTheConversationWhileItWaited(t *testing.T) {
 // posted runs the module's job of a message chat posted now.
 func (h *harness) posted(o *deliverytest.Outside, channelID, messageID, authorID uuid.UUID) {
 	h.t.Helper()
-	o.PostedTimes[messageID] = h.Now
+	o.PostedTimes[messageID], o.Authors[messageID] = h.Now, authorID
 	payload := fmt.Sprintf(`{"type":"message.posted","channelId":"%s","messageId":"%s","userId":"%s"}`, channelID, messageID, authorID)
 	if err := h.service.MessagePosted(h.t.Context(), []byte(payload)); err != nil {
 		h.t.Fatal(err)

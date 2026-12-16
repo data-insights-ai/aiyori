@@ -72,6 +72,38 @@ func TestTheDirectoryNamesPlacesAsThePersonSeesThem(t *testing.T) {
 	}
 }
 
+// A push names who sent it as the person sees them: a person, an
+// assistant or a service account; a disabled account, an erased one
+// (gone) and one the person may not see are named by nobody.
+func TestTheDirectoryNamesSendersAsThePersonSeesThem(t *testing.T) {
+	accounts := identitytest.NewStore()
+	ada := member("ada@example.org", "Ada")
+	bob := member("bob@example.org", "Bob Berger")
+	helper := identity.User{ID: uuid.NewV7(), Kind: identity.KindAssistant, DisplayName: "Helper", Role: identity.RoleMember,
+		OwnerID: &bob.ID, CreatedAt: time.Now()}
+	carl := member("carl@example.org", "Carl")
+	carl.Disabled = true
+	for _, u := range []identity.User{ada, bob, helper, carl} {
+		if err := accounts.InsertUser(t.Context(), u); err != nil {
+			t.Fatal(err)
+		}
+	}
+	core, err := identity.NewService(accounts, identitytest.NewCeremonies(), &identitytest.Authenticator{},
+		identity.Settings{PublicURL: &url.URL{Scheme: "https", Host: "chat.example"}, Limits: identitytest.Limits})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := directory.Directory{People: idpeople.New(core, accounts)}
+	erased := uuid.NewV7()
+	names, err := d.Actors(t.Context(), ada.ID, []uuid.UUID{bob.ID, helper.ID, carl.ID, erased})
+	if err != nil || len(names) != 2 || names[bob.ID] != "Bob Berger" || names[helper.ID] != "Helper" {
+		t.Errorf("ada sees %v, %v; want Bob and his assistant only", names, err)
+	}
+	if _, err := d.Actors(t.Context(), erased, []uuid.UUID{bob.ID}); err == nil {
+		t.Error("an account that is gone named someone")
+	}
+}
+
 // member is a person of the workspace, a member, with email and name.
 func member(email, name string) identity.User {
 	return identity.User{

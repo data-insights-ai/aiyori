@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
@@ -65,15 +64,15 @@ func (s *Service) PostedBy(ctx context.Context, userID, channelID, id uuid.UUID)
 	return true, nil
 }
 
-// Posted is when a message became news and its priority as posted:
-// when it was posted, or for an assistant's answer, posted empty when it
-// opened, when it closed; ErrNotFound when it is gone. It checks no
-// caller: web push asks it to drop a push that waited too long and to
-// title an urgent one, and an answer that took longer than that still
-// pushes when it closes.
-func (s *Service) Posted(ctx context.Context, id uuid.UUID) (time.Time, notify.Priority, error) {
+// Posted is when a message became news, its priority as posted and its
+// author: news when it was posted, or for an assistant's answer, posted
+// empty when it opened, when it closed; ErrNotFound when it is gone. It
+// checks no caller: web push asks it to drop a push that waited too long
+// and to title one with its priority and sender, and an answer that took
+// longer than that still pushes when it closes.
+func (s *Service) Posted(ctx context.Context, id uuid.UUID) (chat.News, error) {
 	m, err := s.store.MessageByID(ctx, id)
-	return cmp.Or(m.Answer.ClosedAt, m.CreatedAt), notify.Priority(m.Priority.Level), err
+	return chat.News{At: cmp.Or(m.Answer.ClosedAt, m.CreatedAt), Priority: notify.Priority(m.Priority.Level), AuthorID: m.AuthorID}, err
 }
 
 // Unread tells whether a member has not read the message yet, in its

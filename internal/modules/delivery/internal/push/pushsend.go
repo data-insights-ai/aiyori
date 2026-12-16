@@ -34,6 +34,9 @@ type push struct {
 	CreatedAt      time.Time
 	// Priority is the priority of the message a notification is about.
 	Priority notify.Priority
+	// ActorID is who sent the message, whom the push names; zero for a
+	// notice nobody sent.
+	ActorID uuid.UUID
 }
 
 // about is what the push tells of, which goes to a person once.
@@ -43,7 +46,7 @@ func (p push) about() uuid.UUID { return cmp.Or(p.MessageID, p.NotificationID) }
 // notification notify keeps of neither, for notify.PushHeld.
 func (p push) notification() notify.Notification {
 	return notify.Notification{RecipientID: p.RecipientID, Source: p.Source, ChannelID: p.ChannelID, MessageID: p.MessageID,
-		ThreadRootID: p.ThreadRootID, CreatedAt: p.CreatedAt, Priority: p.Priority}
+		ThreadRootID: p.ThreadRootID, ActorID: p.ActorID, CreatedAt: p.CreatedAt, Priority: p.Priority}
 }
 
 // Hears are the core's events the module reacts to
@@ -78,7 +81,7 @@ func (s *Service) MessageAlerted(ctx context.Context, payload []byte) error {
 	if s.Push == nil {
 		return nil
 	}
-	posted, priority, err := s.Messages.Posted(ctx, m.MessageID)
+	news, err := s.Messages.Posted(ctx, m.MessageID)
 	if errors.Is(err, chat.ErrNotFound) {
 		return nil
 	}
@@ -86,7 +89,7 @@ func (s *Service) MessageAlerted(ctx context.Context, payload []byte) error {
 		return err
 	}
 	p := push{RecipientID: m.UserID, Source: notify.SourceDirect, ChannelID: m.ChannelID, MessageID: m.MessageID, ThreadRootID: m.ThreadRootID,
-		CreatedAt: posted, Priority: priority}
+		CreatedAt: news.At, Priority: news.Priority, ActorID: news.AuthorID}
 	if m.ThreadRootID != (uuid.UUID{}) {
 		p.Source = notify.SourceThreadReply
 	}
@@ -119,7 +122,7 @@ func (s *Service) NotificationCreated(ctx context.Context, payload []byte) error
 	}
 	p := push{
 		RecipientID: n.RecipientID, NotificationID: n.ID, Source: n.Source, ChannelID: n.ChannelID,
-		MessageID: n.MessageID, ThreadRootID: n.ThreadRootID, CreatedAt: n.CreatedAt, Priority: n.Priority,
+		MessageID: n.MessageID, ThreadRootID: n.ThreadRootID, CreatedAt: n.CreatedAt, Priority: n.Priority, ActorID: n.ActorID,
 	}
 	if !n.Unread() {
 		s.droppedIf(ctx, true, p, reasonRead)
@@ -149,8 +152,8 @@ func (s *Service) MessagePosted(ctx context.Context, payload []byte) error {
 	if s.Push == nil {
 		return nil
 	}
-	posted, _, err := s.Messages.Posted(ctx, m.MessageID)
-	if errors.Is(err, chat.ErrNotFound) || err == nil && s.Now().Sub(posted) > delivery.PushMaxAge {
+	news, err := s.Messages.Posted(ctx, m.MessageID)
+	if errors.Is(err, chat.ErrNotFound) || err == nil && s.Now().Sub(news.At) > delivery.PushMaxAge {
 		return nil
 	}
 	if err != nil {
@@ -162,7 +165,8 @@ func (s *Service) MessagePosted(ctx context.Context, payload []byte) error {
 	}
 	pushes := make([]push, len(wanted))
 	for i, id := range wanted {
-		pushes[i] = push{RecipientID: id, Source: SourceMessage, ChannelID: m.ChannelID, MessageID: m.MessageID, ThreadRootID: m.ThreadRootID, CreatedAt: posted}
+		pushes[i] = push{RecipientID: id, Source: SourceMessage, ChannelID: m.ChannelID, MessageID: m.MessageID, ThreadRootID: m.ThreadRootID, CreatedAt: news.At,
+			ActorID: m.AuthorID}
 	}
 	return s.send(ctx, pushes)
 }
@@ -301,11 +305,12 @@ func (s *Service) forget(ctx context.Context, sub delivery.Subscription) error {
 	})
 }
 
-// pushPayload is what the service worker shows: a title, which names an
-// important or urgent message's priority, a line naming
-// the conversation and why, never message text (ADR 0006), the page to
-// open and a tag that folds pushes of one conversation into one alert.
-// It is encrypted for the browser, so the push service reads none of it.
+// pushPayload is what the service worker shows: a title naming who sent
+// it, as the person sees them, after an important or urgent message's
+// priority; a line naming the conversation and why, never message text
+// (ADR 0006); the page to open and a tag that folds pushes of one
+// conversation into one alert. It is encrypted for the browser, so the
+// push service reads none of it.
 func (s *Service) pushPayload(ctx context.Context, p push, n notify.Notification) ([]byte, error) {
 	c, err := s.Directory.Contact(ctx, p.RecipientID)
 	if err != nil {
@@ -319,12 +324,20 @@ func (s *Service) pushPayload(ctx context.Context, p push, n notify.Notification
 		}
 		place = names[p.ChannelID]
 	}
+	sender := ""
+	if n.ActorID != (uuid.UUID{}) {
+		names, err := s.Directory.Actors(ctx, p.RecipientID, []uuid.UUID{n.ActorID})
+		if err != nil {
+			return nil, err
+		}
+		sender = names[n.ActorID]
+	}
 	return json.Marshal(struct {
 		Title string `json:"title"`
 		Body  string `json:"body"`
 		URL   string `json:"url"`
 		Tag   string `json:"tag"`
-	}{pushTitle(c.Language, p.Priority), pushLine(c.Language, n, place), pushPath(p, n.Link), pushTag(p)})
+	}{pushTitle(c.Language, p.Priority, sender), pushLine(c.Language, n, place, sender), pushPath(p, n.Link), pushTag(p)})
 }
 
 func pushPath(p push, link string) string {

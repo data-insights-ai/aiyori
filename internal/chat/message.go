@@ -12,6 +12,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/chat/rich"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/notify"
 )
 
 // MaxMarkdown bounds a message's text, in characters.
@@ -358,4 +359,12 @@ func (noPresence) Online(context.Context, []uuid.UUID) ([]uuid.UUID, bool, error
 type Persona struct {
 	Name  string `json:"name"`
 	Emoji string `json:"emoji,omitzero"`
+}
+
+// News is what web push asks of a new message: when it became news, its
+// priority as posted and its author, whom the push names.
+type News struct {
+	At       time.Time
+	Priority notify.Priority
+	AuthorID uuid.UUID
 }
