@@ -192,3 +192,18 @@ func TestAScheduleNamesEachTimeOnce(t *testing.T) {
 		t.Errorf("problems %+v; want %+v", v.Problems, want)
 	}
 }
+
+// Times that are no text are problems of their fields; they are neither
+// compared nor counted as an interval, so no value makes the check fail.
+func TestScheduleTimesThatAreNoTextAreProblems(t *testing.T) {
+	w := newWorld(t)
+	for _, times := range []string{`[{},{}]`, `[[1],[1]]`, `[{},"09:00",{}]`} {
+		v, err := w.s.Validate(w.as(w.owner), w.request(waits(`{"kind":"schedule","times":`+times+`,"timeZone":"Europe/Vienna"}`, 1)))
+		if err != nil {
+			t.Fatalf("%s: %v", times, err)
+		}
+		if len(v.Problems) == 0 || !strings.HasPrefix(v.Problems[0].Path, "/definition/trigger/times/") {
+			t.Errorf("%s: problems %+v; want the times' fields", times, v.Problems)
+		}
+	}
+}

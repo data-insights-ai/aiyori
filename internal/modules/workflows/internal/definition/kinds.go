@@ -2,8 +2,6 @@
 
 package definition
 
-import "slices"
-
 // ValueType is the type of a value a trigger or step gives later steps.
 type ValueType string
 
@@ -163,11 +161,19 @@ func checkSchedule(n node, c *checker) {
 	case weekdays && day:
 		c.add(n.path+"/dayOfMonth", "either weekdays or dayOfMonth")
 	}
+	// Only valid times are compared: any other item is a problem of its
+	// field already, and an object or a list cannot be compared at all.
 	items, _ := n.fields["times"].([]any)
+	seen := map[string]bool{}
 	for i, it := range items {
-		if slices.Contains(items[:i], it) {
+		s, ok := it.(string)
+		if !ok || !timeOfDay.MatchString(s) {
+			continue
+		}
+		if seen[s] {
 			c.add(itemPath(n.path+"/times", i), "the same time twice")
 		}
+		seen[s] = true
 	}
 	if iv, ok := scheduleInterval(n); ok {
 		c.out.Interval = iv
