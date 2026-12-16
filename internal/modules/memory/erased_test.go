@@ -150,3 +150,23 @@ func TestTheSweepRefusesWithoutIdentity(t *testing.T) {
 		t.Error("a sweep without identity")
 	}
 }
+
+// Without an answer on holds the erasure and the sweep fail and leave a
+// name on an entry of a message, which a hold might keep.
+func TestTheErasureAndTheSweepFailClosedWithoutHolds(t *testing.T) {
+	h := memorytest.NewHarness(t)
+	ids, entries, _ := named(t, h, 1)
+	unwired := memory.NewService(h.Store, h.ChatParts, h.Accounts, h.Reminders)
+
+	_, err := unwired.ErasePerson(t.Context(), ids[0])
+	if err == nil {
+		t.Error("an erasure without an answer on holds")
+	}
+	err = unwired.ForgetErased(t.Context(), people{erased: ids})
+	if err == nil {
+		t.Error("a sweep without an answer on holds")
+	}
+	if got := proposer(t, h, entries[0]); got != ids[0] {
+		t.Errorf("the entry names %v after both, want %v", got, ids[0])
+	}
+}

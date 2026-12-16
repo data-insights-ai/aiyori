@@ -138,3 +138,44 @@ func namedPeople(t *testing.T, s memory.Store) {
 		t.Errorf("one after the first %v, %v", got, err)
 	}
 }
+
+// erasedForgotten: the sweep's ForgetErased clears the names of several
+// erased people at once, in a transaction only, but on the entries of a
+// message held keeps or did not check, and leaves their notes and others'
+// names alone.
+func erasedForgotten(t *testing.T, s memory.Store) {
+	ctx := t.Context()
+	ada, bob, cy := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	adas, bobs, held, unchecked, cys := newEntry(uuid.NewV7(), day), newEntry(uuid.NewV7(), day), newEntry(uuid.NewV7(), day),
+		newEntry(uuid.NewV7(), day), newEntry(uuid.NewV7(), day)
+	adas.ProposedBy, bobs.RequestedBy, held.ProposedBy, unchecked.ProposedBy, cys.ProposedBy = ada, bob, ada, bob, cy
+	insert(t, s, adas, bobs, held, unchecked, cys)
+	note := memory.Note{ID: uuid.NewV7(), UserID: ada, AssistantID: uuid.NewV7(), Text: "Be brief", CreatedAt: day, UpdatedAt: day}
+	insertNotes(t, s, note)
+	check := memory.HeldCheck{Checked: []uuid.UUID{adas.MessageID, bobs.MessageID, held.MessageID}, Keep: []uuid.UUID{held.MessageID}}
+
+	err := s.ForgetErased(ctx, []uuid.UUID{ada, bob}, check)
+	if err == nil {
+		t.Error("ForgetErased outside a transaction")
+	}
+	err = s.InTx(ctx, func(ctx context.Context, tx memory.Store) error {
+		return tx.ForgetErased(ctx, []uuid.UUID{ada, bob}, check)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for e, want := range map[uuid.UUID]uuid.UUID{adas.ID: {}, held.ID: ada, unchecked.ID: bob, cys.ID: cy} {
+		got, err := s.Entry(ctx, e)
+		if err != nil || got.ProposedBy != want {
+			t.Errorf("entry %v proposed by %v, %v; want %v", e, got.ProposedBy, err, want)
+		}
+	}
+	got, err := s.Entry(ctx, bobs.ID)
+	if err != nil || got.RequestedBy != (uuid.UUID{}) {
+		t.Errorf("bob's request after the sweep: %+v, %v", got, err)
+	}
+	data, err := s.PersonalData(ctx, ada)
+	if err != nil || len(data.Notes) != 1 {
+		t.Errorf("ada's notes after the sweep %+v, %v", data.Notes, err)
+	}
+}

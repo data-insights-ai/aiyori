@@ -25,6 +25,7 @@ func StoreContract(t *testing.T, open func(t *testing.T) memory.Store) {
 	t.Run("a person's export and erasure", func(t *testing.T) { personErased(t, open(t)) })
 	t.Run("an erasure leaves the names on entries a hold keeps or it did not check", func(t *testing.T) { heldNamesKept(t, open(t)) })
 	t.Run("the accounts the entries name", func(t *testing.T) { namedPeople(t, open(t)) })
+	t.Run("the sweep clears the names of erased accounts no hold keeps", func(t *testing.T) { erasedForgotten(t, open(t)) })
 	t.Run("a deleted message and a visitor's erasure", func(t *testing.T) { messagesForgotten(t, open(t)) })
 	t.Run("expiry by the message's time, without what a hold keeps", func(t *testing.T) { expired(t, open(t)) })
 	t.Run("events, notices and the holds lock only in a transaction, which keeps nothing when it fails", func(t *testing.T) {
