@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { addChannel, addDirect, addMessage, state } from './chatState';
 import { mockAccounts, mockAllAccounts } from '../../identity/mocks/identity';
-import { notifyMe } from '../../notify/mocks/notifyState';
+import { notifyMe, notifyWorkflowPaused } from '../../notify/mocks/notifyState';
 import { generatedName, sampleTexts } from '../../../mocks/scale';
 
 const minute = 60_000;
@@ -20,7 +20,7 @@ const text = (n: number) => sampleTexts[n % sampleTexts.length] ?? '';
 /** The large seed of the chat mock (scale.ts): #company-wide with 600
  * messages to page back through and 120 mentions, 320 public channels with
  * Ada in every eighth and some unread messages, and 30 direct
- * conversations. */
+ * conversations; and a workflow notice without a channel. */
 export function seedLargeChat() {
   const [ada] = mockAccounts();
   if (!ada) return;
@@ -35,6 +35,7 @@ export function seedLargeChat() {
     at: (n) => new Date(start + n * 7 * minute).toISOString(),
   };
   seedCompany(seed);
+  notifyWorkflowPaused(new Date().toISOString());
   for (let n = 0; n < 320; n += 1) seedChannel(seed, n);
   for (let n = 0; n < 30; n += 1) {
     const direct = addDirect([ada.id, seed.someone(n * 7)]);

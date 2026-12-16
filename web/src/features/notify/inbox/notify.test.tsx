@@ -487,3 +487,20 @@ test('a linked group that took the person out names the group, under Channels', 
     await within(list).findByRole('link', { name: /You left with @backend/ }),
   ).toBeInTheDocument();
 });
+
+test.each([
+  ['workflowPaused', /A workflow you own paused/],
+  ['workflowRunFailed', /A run of a workflow you own failed/],
+] as const)(
+  'a %s notice without a channel names Workflows and leads to the activity',
+  async (source, title) => {
+    notifyMe(source, { subject: { kind: 'workflow', id: crypto.randomUUID() } });
+    renderAt('/');
+    const list = await screen.findByRole('list', { name: 'What needs you' });
+    const [link] = await within(list).findAllByRole('link', { name: title });
+    expect(link).toHaveAttribute('href', '/activity');
+    const row = link?.closest('li');
+    if (!row) throw new Error('no row');
+    expect(within(row).getByText(/^Workflows\b/)).toBeInTheDocument();
+  },
+);

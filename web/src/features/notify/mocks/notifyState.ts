@@ -162,3 +162,9 @@ export function withIgnored(c: components['schemas']['Channel']) {
   );
   return ignored && c.broadcastCount !== undefined ? { ...c, broadcastCount: 0 } : c;
 }
+
+/** A workflow of the caller's paused because they can no longer reach its
+ * channel: notify sends that notice without a channel, so it names none. */
+export function notifyWorkflowPaused(createdAt: string): Notification {
+  return notifyMe('workflowPaused', { subject: { kind: 'workflow', id: id() } }, createdAt);
+}
