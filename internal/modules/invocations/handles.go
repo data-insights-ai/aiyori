@@ -62,12 +62,13 @@ var (
 )
 
 // Issue makes the read handle of an open external invocation, stored by
-// its hash, and returns its token for the envelope, once.
+// its hash, and returns its token, once. It ends HandleLifetime after the
+// call started, whenever it is issued.
 func (s *Service) Issue(ctx context.Context, inv Invocation) (string, Handle, error) {
 	if inv.Runtime != RuntimeExternal || inv.Outcome != "" {
 		return "", Handle{}, ErrNotExternal
 	}
-	token, h, err := handles.Issue(s.p.Random, inv.ID, s.p.Now())
+	token, h, err := handles.Issue(s.p.Random, inv.ID, inv.CreatedAt)
 	if err != nil {
 		return "", Handle{}, err
 	}

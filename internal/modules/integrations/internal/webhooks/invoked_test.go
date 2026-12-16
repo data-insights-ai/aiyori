@@ -3,6 +3,7 @@
 package webhooks_test
 
 import (
+	"context"
 	"testing"
 	"time"
 	"uuid"
@@ -52,21 +53,27 @@ func TestAMembersDeliveryIsLoggedAsItsInvocation(t *testing.T) {
 
 // askExternal opens the invocation of grok, no member of a channel,
 // asked by a message there, as chat would have.
-func askExternal(t *testing.T, h *integrationstest.Harness, store *invocationstest.Store, agent uuid.UUID) (invocations.Invocation, uuid.UUID) {
+func askExternal(
+	t *testing.T, h *integrationstest.Harness, inv *invocations.Service, store *invocationstest.Store, agent uuid.UUID,
+) (invocations.Invocation, context.Context) {
 	t.Helper()
 	alice, aliceID := h.Member()
 	c := h.Channel(alice, "plans-"+uuid.NewV7().String()[28:], "public")
 	m := h.Post(alice, c.ID, "what do you think, @grok?")
-	inv := invocations.Invocation{
+	asked := invocations.Invocation{
 		ID: uuid.NewV7(), AgentID: agent, AskerID: aliceID, ChannelID: c.ID, MessageID: m.ID, ReplyID: uuid.NewV7(),
 		Trigger: invocations.TriggerMention, Hops: 1, Grant: invocations.Grant{Reach: invocations.ReachThread},
 		Runtime: invocations.RuntimeExternal, Host: "tool.example.org", CreatedAt: h.Now,
 	}
-	if err := store.OpenInvocation(t.Context(), inv); err != nil {
+	if err := store.OpenInvocation(t.Context(), asked); err != nil {
+		t.Fatal(err)
+	}
+	// The chat port gives the call its handle as it opens.
+	if _, _, err := inv.Issue(t.Context(), asked); err != nil {
 		t.Fatal(err)
 	}
 	h.Posted(m)
-	return inv, m.ID
+	return asked, alice
 }
 
 // An external agent that a message asked where it is no member gets its
@@ -75,7 +82,7 @@ func askExternal(t *testing.T, h *integrationstest.Harness, store *invocationste
 func TestAnExternalAgentGetsItsEnvelope(t *testing.T) {
 	h, inv, store := invoking(t)
 	grok := newTool(h)
-	asked, _ := askExternal(t, h, store, grok.id)
+	asked, _ := askExternal(t, h, inv, store, grok.id)
 	payload := sent(h, grok.secret)
 	if payload["type"] != "invocation" || payload["version"] != float64(invocations.EnvelopeVersion) ||
 		payload["invocationId"] != asked.ID.String() || payload["replyId"] != asked.ReplyID.String() ||
@@ -102,7 +109,7 @@ func TestAnEnvelopeThatNeverArrivesEndsTheCall(t *testing.T) {
 	h, inv, store := invoking(t)
 	grok := newTool(h)
 	h.Sender.Answer = func(egress.Request) (egress.Response, error) { return egress.Response{Status: 410}, nil }
-	asked, _ := askExternal(t, h, store, grok.id)
+	asked, _ := askExternal(t, h, inv, store, grok.id)
 	h.DeliverDue()
 	got, _ := store.Invocation(t.Context(), asked.ID)
 	handle, _, _ := store.HandleOf(t.Context(), asked.ID)
@@ -110,7 +117,7 @@ func TestAnEnvelopeThatNeverArrivesEndsTheCall(t *testing.T) {
 		t.Errorf("refused for good: %q, handle %+v", got.Outcome, handle)
 	}
 	h.Sender.Answer = nil
-	closed, _ := askExternal(t, h, store, grok.id)
+	closed, _ := askExternal(t, h, inv, store, grok.id)
 	if err := inv.Close(t.Context(), closed.ID, invocations.OutcomeAnswered); err != nil {
 		t.Fatal(err)
 	}
@@ -144,4 +151,43 @@ func deliveryOf(t *testing.T, h *integrationstest.Harness, id uuid.UUID) integra
 	}
 	t.Fatalf("no delivery of %s", id)
 	return integrations.Delivery{}
+}
+
+// Before its envelope goes out, an agent disabled or a message deleted
+// sends nothing, and the call does not stay open for an answer; removing
+// the agent's webhook makes it unreachable at once, its handle ended.
+func TestAnEnvelopeChecksTheCallAgainBeforeItGoes(t *testing.T) {
+	for name, change := range map[string]func(h *integrationstest.Harness, asker context.Context, grok tool, asked invocations.Invocation) error{
+		"the agent disabled": func(h *integrationstest.Harness, _ context.Context, grok tool, _ invocations.Invocation) error {
+			a := h.ServiceAccounts[grok.id]
+			a.Disabled = true
+			h.ServiceAccounts[grok.id] = a
+			return nil
+		},
+		"the message deleted": func(h *integrationstest.Harness, asker context.Context, _ tool, asked invocations.Invocation) error {
+			return h.Parts.Delete(asker, asked.MessageID)
+		},
+		"the webhook removed": func(h *integrationstest.Harness, _ context.Context, grok tool, _ invocations.Invocation) error {
+			return h.Webhooks.DeleteAccountWebhook(grok.owner, grok.id)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h, inv, store := invoking(t)
+			grok := newTool(h)
+			asked, asker := askExternal(t, h, inv, store, grok.id)
+			if err := change(h, asker, grok, asked); err != nil {
+				t.Fatal(err)
+			}
+			before := len(h.Sender.Requests())
+			h.DeliverDue()
+			if sent := h.Sender.Requests()[before:]; len(sent) != 0 {
+				t.Errorf("an envelope went out: %+v", sent)
+			}
+			got, _ := store.Invocation(t.Context(), asked.ID)
+			handle, _, _ := store.HandleOf(t.Context(), asked.ID)
+			if got.Outcome == "" || handle.EndedAt.IsZero() {
+				t.Errorf("the call stays open: %q, handle %+v", got.Outcome, handle)
+			}
+		})
+	}
 }

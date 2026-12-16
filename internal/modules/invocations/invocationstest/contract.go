@@ -32,6 +32,7 @@ func StoreContract(t *testing.T, open func(t *testing.T) invocations.Store) {
 	t.Run("chat reads the open calls without membership and closes them by reply", func(t *testing.T) { chatting(t, open(t)) })
 	t.Run("a conversation's rules read back", func(t *testing.T) { rules(t, open(t)) })
 	t.Run("an envelope's invocation and handle read back", func(t *testing.T) { enveloping(t, open(t)) })
+	t.Run("lapsed and unreachable calls close", func(t *testing.T) { lapsing(t, open(t)) })
 	t.Run("a failed transaction keeps nothing", func(t *testing.T) { rollback(t, open(t)) })
 }
 

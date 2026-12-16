@@ -84,6 +84,15 @@ func (c Chat) Invoke(ctx context.Context, in chat.Invoke) (chat.Invoked, error) 
 	if err := c.s.p.Store.OpenInvocation(ctx, inv); err != nil {
 		return chat.Invoked{}, fmt.Errorf("log the invocation: %w", err)
 	}
+	// An external call gets its read handle as it opens, in the message's
+	// transaction, so every event that ends handles reaches it even
+	// before its first envelope; the envelope hands out a new token of
+	// it (Hand), never a handle of its own.
+	if out.Admitted() && inv.Runtime == RuntimeExternal && !inv.Member {
+		if _, _, err := c.s.Issue(ctx, inv); err != nil {
+			return chat.Invoked{}, err
+		}
+	}
 	return out, nil
 }
 

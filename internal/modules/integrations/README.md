@@ -58,7 +58,9 @@ composer (`docs/adr/0013-egress.md` for the way out).
   is logged with trigger membership, uncapped; an external agent that a
   message asked where it is no member gets its envelope
   (`accountInvoked`) instead, ids and a read handle with a new token
-  each attempt, never text. A delivery that ends for good closes its
+  each attempt, never text, once the agent is still enabled and the
+  message still there (`stillAsked`). Removing the webhook closes the
+  agent's open calls as agentUnreachable (`Invocations.Unreachable`). A delivery that ends for good closes its
   invocation; an envelope that never arrives as agentUnreachable.
 - Every change is audited with ids only, never a URL or secret.
 - It needs the module `invocations` (ADR 0040), which logs and admits

@@ -49,11 +49,13 @@ type Handed struct {
 	ExpiresAt time.Time
 }
 
-// Hand gives the envelope of the invocation id its read handle: a new one
-// for the first envelope, a new token for the same handle, which keeps
-// its expiry, for a retried one. False for a member's delivery, which
-// sends today's payload; ErrNotExternal once the invocation closed or
-// for any other, ErrHandleEnded once its handle ended.
+// Hand gives the envelope of the invocation id a new token of its read
+// handle, which the call got when it opened (Chat.Invoke) and which keeps
+// the end it got then: every event that ends handles reached it even
+// before the first envelope. False for a member's delivery, which sends
+// today's payload; ErrNotExternal once the invocation closed, for any
+// other or for one without a handle; ErrHandleEnded once its handle
+// ended, ErrHandleExpired past its end.
 func (s *Service) Hand(ctx context.Context, id uuid.UUID) (Handed, bool, error) {
 	inv, err := s.p.Store.Invocation(ctx, id)
 	switch {
@@ -61,19 +63,21 @@ func (s *Service) Hand(ctx context.Context, id uuid.UUID) (Handed, bool, error) 
 		return Handed{}, false, err
 	case inv.Member:
 		return Handed{}, false, nil
-	}
-	h, ok, err := s.p.Store.HandleOf(ctx, id)
-	if err != nil {
-		return Handed{}, false, err
-	}
-	if !ok {
-		token, issued, err := s.Issue(ctx, inv)
-		return Handed{Invocation: inv, Token: token, ExpiresAt: issued.ExpiresAt}, true, err
-	}
-	if inv.Runtime != RuntimeExternal || inv.Outcome != "" {
+	case inv.Runtime != RuntimeExternal || inv.Outcome != "":
 		return Handed{}, false, ErrNotExternal
 	}
-	token, fresh, err := handles.Issue(s.p.Random, id, s.p.Now())
+	h, ok, err := s.p.Store.HandleOf(ctx, id)
+	switch {
+	case err != nil:
+		return Handed{}, false, err
+	case !ok:
+		return Handed{}, false, ErrNotExternal
+	case !h.EndedAt.IsZero():
+		return Handed{}, false, ErrHandleEnded
+	case !h.ExpiresAt.After(s.p.Now()):
+		return Handed{}, false, ErrHandleExpired
+	}
+	token, fresh, err := handles.Issue(s.p.Random, id, inv.CreatedAt)
 	if err != nil {
 		return Handed{}, false, err
 	}
@@ -85,6 +89,43 @@ func (s *Service) Hand(ctx context.Context, id uuid.UUID) (Handed, bool, error) 
 		return Handed{}, false, ErrHandleEnded
 	}
 	return Handed{Invocation: inv, Token: token, ExpiresAt: h.ExpiresAt}, true, nil
+}
+
+// Unreachable closes the open calls without membership of an external
+// agent whose runtime turned none (its webhook removed, its owner's
+// opt-out) as agentUnreachable and ends their handles, in one
+// transaction.
+func (s *Service) Unreachable(ctx context.Context, agent uuid.UUID) error {
+	if agent == (uuid.UUID{}) {
+		return errors.New("invocations: no agent to close the calls of")
+	}
+	return s.p.Store.InTx(ctx, func(ctx context.Context, tx Store) error {
+		now := s.p.Now()
+		if _, err := tx.EndHandles(ctx, HandleScope{Agent: agent}, EndRuntimeNone, now); err != nil {
+			return err
+		}
+		_, err := tx.CloseOpenExternal(ctx, agent, OutcomeAgentUnreachable, now)
+		return err
+	})
+}
+
+// Sweep ends every external agent's handles while integrations is
+// switched off, and closes as timedOut each external call still open
+// whose handle ended or expired (ADR 0040).
+func (s *Service) Sweep(ctx context.Context, integrationsOn bool) error {
+	if !integrationsOn {
+		if _, err := s.End(ctx, HandleEvent{Reason: EndIntegrationsOff}); err != nil {
+			return err
+		}
+	}
+	return s.Lapse(ctx)
+}
+
+// Lapse closes as timedOut each external call still open whose handle
+// ended or expired.
+func (s *Service) Lapse(ctx context.Context) error {
+	_, err := s.p.Store.CloseLapsed(ctx, s.p.Now())
+	return err
 }
 
 // Delivered closes the invocation id once its delivery ended for good:

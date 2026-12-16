@@ -10,6 +10,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/egress"
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
 )
@@ -121,6 +122,15 @@ func (s *Service) attemptEnvelope(ctx context.Context, h integrations.Integratio
 	case !ok:
 		return d, false
 	}
+	// The token just minted never leaves when the call may no longer
+	// reach the agent: the skip closes the call and ends its handle.
+	live, err := s.stillAsked(ctx, h, handed.Invocation)
+	if err != nil {
+		return s.outcome(d, 0, err), true
+	}
+	if !live {
+		return skipped(d), true
+	}
 	body, err := json.Marshal(envelope{
 		Type: "invocation", Version: invocations.EnvelopeVersion, DeliveryID: d.ID, WebhookID: h.ID, AccountID: h.AccountID,
 		InvocationID: handed.ID, ChannelID: handed.ChannelID, MessageID: handed.MessageID, ThreadRootID: handed.ThreadRootID,
@@ -140,4 +150,27 @@ func (s *Service) invocationEnded(ctx context.Context, d integrations.Delivery) 
 		return nil
 	}
 	return s.Invocations.Delivered(ctx, d.InvocationID, d.Status == egress.DeliveryDelivered)
+}
+
+// stillAsked reports whether inv may still reach h's account, checked
+// again at each attempt as a member's delivery is (readable): the account
+// is there and enabled, and the message that asked is not deleted and
+// still in its conversation for the asker. A call that may not is skipped
+// and so closes with its handle (invocationEnded).
+func (s *Service) stillAsked(ctx context.Context, h integrations.Integration, inv invocations.Invocation) (bool, error) {
+	account, err := s.Accounts.ServiceAccount(ctx, h.AccountID)
+	if errors.Is(err, identity.ErrNotFound) {
+		return false, nil
+	}
+	if err != nil || account.Disabled {
+		return false, err
+	}
+	m, err := s.Chat.Message(integrations.AsAccount(ctx, inv.AskerID), inv.MessageID)
+	if integrations.NotFound(err) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return !m.Deleted() && m.ChannelID == inv.ChannelID, nil
 }

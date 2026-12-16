@@ -187,6 +187,11 @@ func (s *Service) DeleteAccountWebhook(ctx context.Context, accountID uuid.UUID)
 	if err := s.Delete(ctx, integrations.AccountWebhookEvent(m.account), i.ID); err != nil {
 		return err
 	}
+	// Without its webhook the agent's runtime is none: its open calls
+	// where it is no member close as agentUnreachable (ADR 0040).
+	if err := s.Invocations.Unreachable(ctx, accountID); err != nil {
+		return err
+	}
 	s.RecordIntegration(ctx, audit.WebhookDeleted, i)
 	return nil
 }

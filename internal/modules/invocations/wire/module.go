@@ -23,6 +23,14 @@ import (
 // Name is the module's name: its schema and fragment.
 const Name = invocations.ModuleName
 
+// lapseEvery is how often open external calls are checked for a handle
+// that ended or expired; a minute past its end at most.
+const lapseEvery = time.Minute
+
+// integrationsName is the module whose switch ends every external
+// agent's handles.
+const integrationsName = "integrations"
+
 // Store builds the module's store on the core; wiretest passes an
 // in-memory one.
 type Store func(core module.Core) invocations.Store
@@ -100,6 +108,14 @@ func build(core module.Core, store Store, retention time.Duration) (module.Provi
 	}
 	ports.Demo = core.Identity != nil && core.Identity.Demo()
 	svc := invocations.NewService(ports)
+	if core.Background != nil {
+		// The handles' ends: an external reply still open when its handle
+		// ended or expired fails as timedOut, and every handle ends while
+		// integrations is switched off (ADR 0040). Each replica's round is
+		// the same idempotent update.
+		core.Background("invocation-lapses", module.Round(core.Logger, "invocation lapses round", lapseEvery,
+			func(ctx context.Context) (int, error) { return 0, svc.Sweep(ctx, core.On(integrationsName)) }))
+	}
 	return module.Provides{
 		Personal: personal.Part(svc, retention),
 		Ports:    module.Ports{Invocations: invocations.NewChat(svc, core.On)},

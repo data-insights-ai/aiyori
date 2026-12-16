@@ -26,6 +26,10 @@ func enveloped(t *testing.T) (*invocations.Service, *invocationstest.Store, invo
 	if err := store.OpenInvocation(t.Context(), inv); err != nil {
 		t.Fatal(err)
 	}
+	// As the chat port does when the call opens.
+	if _, _, err := s.Issue(t.Context(), inv); err != nil {
+		t.Fatal(err)
+	}
 	return s, store, inv
 }
 

@@ -421,3 +421,16 @@ func (s *Store) OpenExternalOf(ctx context.Context, message uuid.UUID) ([]invoca
 	rows, err := s.q(ctx).OpenExternalOf(ctx, &message)
 	return all(rows, invocation), err
 }
+
+// CloseOpenExternal implements invocations.Store.
+func (s *Store) CloseOpenExternal(ctx context.Context, agent uuid.UUID, outcome invocations.Outcome, at time.Time) ([]uuid.UUID, error) {
+	o := string(outcome)
+	return s.q(ctx).CloseOpenExternal(ctx, gen.CloseOpenExternalParams{
+		Outcome: &o, At: at, Every: agent == (uuid.UUID{}), Agent: nullID(agent),
+	})
+}
+
+// CloseLapsed implements invocations.Store.
+func (s *Store) CloseLapsed(ctx context.Context, at time.Time) ([]uuid.UUID, error) {
+	return s.q(ctx).CloseLapsed(ctx, at)
+}

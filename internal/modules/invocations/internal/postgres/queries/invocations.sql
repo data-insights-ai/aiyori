@@ -196,3 +196,20 @@ SELECT * FROM invocations.handles WHERE invocation_id = sqlc.arg(invocation);
 -- and one that ended takes none.
 UPDATE invocations.handles SET token_hash = sqlc.arg(hash)
 WHERE invocation_id = sqlc.arg(invocation) AND ended_at IS NULL;
+
+-- name: CloseOpenExternal :many
+-- Closes the open calls without membership of one external agent, or of
+-- every one, with outcome.
+UPDATE invocations.invocations SET outcome = sqlc.arg(outcome), closed_at = sqlc.arg(at)::timestamptz
+WHERE closed_at IS NULL AND runtime = 'external' AND NOT member
+    AND (sqlc.arg(every)::boolean OR agent_id = sqlc.narg(agent)::uuid)
+RETURNING id;
+
+-- name: CloseLapsed :many
+-- An external reply still open when its handle ended or expired fails as
+-- timedOut (ADR 0040).
+UPDATE invocations.invocations i SET outcome = 'timedOut', closed_at = sqlc.arg(at)::timestamptz
+FROM invocations.handles h
+WHERE h.invocation_id = i.id AND i.closed_at IS NULL AND i.runtime = 'external' AND NOT i.member
+    AND (h.ended_at IS NOT NULL OR h.expires_at <= sqlc.arg(at)::timestamptz)
+RETURNING i.id;

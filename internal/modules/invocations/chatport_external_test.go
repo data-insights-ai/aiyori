@@ -178,7 +178,8 @@ func TestAnExternalAgentReadsOnlyWithItsHandle(t *testing.T) {
 	if err != nil || !got.Admitted() {
 		t.Fatalf("invoked %+v, %v", got, err)
 	}
-	token, _, err := invocations.NewService(invocations.Ports{Store: store}).Issue(t.Context(), store.Invocations()[0])
+	handed, _, err := invocations.NewService(invocations.Ports{Store: store}).Hand(t.Context(), store.Invocations()[0].ID)
+	token := handed.Token
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -45,6 +45,12 @@ type Store interface {
 	// OpenExternalOf are the open invocations without membership of
 	// external agents that the message asked, oldest first.
 	OpenExternalOf(ctx context.Context, message uuid.UUID) ([]Invocation, error)
+	// CloseOpenExternal closes the open invocations without membership of
+	// the external agent, or of every one for the nil id, with outcome.
+	CloseOpenExternal(ctx context.Context, agent uuid.UUID, outcome Outcome, at time.Time) ([]uuid.UUID, error)
+	// CloseLapsed closes as timedOut the open external invocations whose
+	// handle ended or expired by at.
+	CloseLapsed(ctx context.Context, at time.Time) ([]uuid.UUID, error)
 	// HandleByHash is the handle of the token hash and its invocation;
 	// ErrNotFound for none.
 	HandleByHash(ctx context.Context, hash []byte) (Handle, Invocation, error)

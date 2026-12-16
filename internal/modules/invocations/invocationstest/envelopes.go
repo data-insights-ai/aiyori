@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"slices"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
@@ -58,4 +59,36 @@ func (s *Store) OpenExternalOf(_ context.Context, message uuid.UUID) ([]invocati
 	}
 	slices.SortStableFunc(out, func(a, b invocations.Invocation) int { return a.CreatedAt.Compare(b.CreatedAt) })
 	return out, nil
+}
+
+// CloseOpenExternal implements invocations.Store.
+func (s *Store) CloseOpenExternal(_ context.Context, agent uuid.UUID, outcome invocations.Outcome, at time.Time) ([]uuid.UUID, error) {
+	defer s.lock()()
+	d := s.data()
+	var closed []uuid.UUID
+	for i, inv := range d.invocations {
+		if inv.Outcome == "" && inv.Runtime == invocations.RuntimeExternal && !inv.Member && (agent == (uuid.UUID{}) || inv.AgentID == agent) {
+			d.invocations[i].Outcome, d.invocations[i].ClosedAt = outcome, at
+			closed = append(closed, inv.ID)
+		}
+	}
+	return closed, nil
+}
+
+// CloseLapsed implements invocations.Store.
+func (s *Store) CloseLapsed(_ context.Context, at time.Time) ([]uuid.UUID, error) {
+	defer s.lock()()
+	d := s.data()
+	var closed []uuid.UUID
+	for i, inv := range d.invocations {
+		if inv.Outcome != "" || inv.Runtime != invocations.RuntimeExternal || inv.Member {
+			continue
+		}
+		h := slices.IndexFunc(d.handles, func(h invocations.Handle) bool { return h.InvocationID == inv.ID })
+		if h >= 0 && (!d.handles[h].EndedAt.IsZero() || !d.handles[h].ExpiresAt.After(at)) {
+			d.invocations[i].Outcome, d.invocations[i].ClosedAt = invocations.OutcomeTimedOut, at
+			closed = append(closed, inv.ID)
+		}
+	}
+	return closed, nil
 }

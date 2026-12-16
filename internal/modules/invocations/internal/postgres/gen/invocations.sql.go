@@ -110,6 +110,77 @@ func (q *Queries) CloseInvocationOfReply(ctx context.Context, arg CloseInvocatio
 	return id, err
 }
 
+const closeLapsed = `-- name: CloseLapsed :many
+UPDATE invocations.invocations i SET outcome = 'timedOut', closed_at = $1::timestamptz
+FROM invocations.handles h
+WHERE h.invocation_id = i.id AND i.closed_at IS NULL AND i.runtime = 'external' AND NOT i.member
+    AND (h.ended_at IS NOT NULL OR h.expires_at <= $1::timestamptz)
+RETURNING i.id
+`
+
+// An external reply still open when its handle ended or expired fails as
+// timedOut (ADR 0040).
+func (q *Queries) CloseLapsed(ctx context.Context, at time.Time) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, closeLapsed, at)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const closeOpenExternal = `-- name: CloseOpenExternal :many
+UPDATE invocations.invocations SET outcome = $1, closed_at = $2::timestamptz
+WHERE closed_at IS NULL AND runtime = 'external' AND NOT member
+    AND ($3::boolean OR agent_id = $4::uuid)
+RETURNING id
+`
+
+type CloseOpenExternalParams struct {
+	Outcome *string
+	At      time.Time
+	Every   bool
+	Agent   *uuid.UUID
+}
+
+// Closes the open calls without membership of one external agent, or of
+// every one, with outcome.
+func (q *Queries) CloseOpenExternal(ctx context.Context, arg CloseOpenExternalParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, closeOpenExternal,
+		arg.Outcome,
+		arg.At,
+		arg.Every,
+		arg.Agent,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const consentsOf = `-- name: ConsentsOf :many
 SELECT channel_id, agent_id, member_id, said_at, erased_at FROM invocations.consents WHERE member_id = $1 ORDER BY said_at, channel_id, agent_id
 `

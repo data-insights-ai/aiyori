@@ -45,6 +45,7 @@ type Invocations interface {
 	ExternalOf(ctx context.Context, message uuid.UUID) ([]invocations.Invocation, error)
 	Hand(ctx context.Context, id uuid.UUID) (invocations.Handed, bool, error)
 	Delivered(ctx context.Context, id uuid.UUID, delivered bool) error
+	Unreachable(ctx context.Context, agent uuid.UUID) error
 }
 
 // WithInvocations logs deliveries to agents and sends envelopes through
@@ -67,3 +68,5 @@ func (noInvocations) Hand(context.Context, uuid.UUID) (invocations.Handed, bool,
 }
 
 func (noInvocations) Delivered(context.Context, uuid.UUID, bool) error { return nil }
+
+func (noInvocations) Unreachable(context.Context, uuid.UUID) error { return nil }
