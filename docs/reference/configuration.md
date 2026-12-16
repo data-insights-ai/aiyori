@@ -1,6 +1,3 @@
-| `WORKFLOWS_MAX_STEPS`, `WORKFLOWS_MAX_BRANCHES` | ceilings of the steps a workflow definition holds, nested ones included (default `500`, at most `1000`), and of the branches of a parallel step (default `20`, at least `2`; checked once that step kind comes in 0.6.0) |
-| `WORKFLOWS_MIN_INTERVAL_MINUTES` | floor of the policy's shortest interval of a schedule, in minutes (default `1`, at most `1440`); a policy value below it counts as the floor |
-| `WORKFLOWS_MAX_DATA_PER_RUN` | ceiling of a workflow run's data in bytes, the names and values its trigger and steps gave (default `8388608`, 8 MiB; `1024` to `1073741824`); a run that would pass the policy's value fails as `dataLimit` |
 # Configuration
 
 Every role reads environment variables. `NAME_FILE` names a file that
