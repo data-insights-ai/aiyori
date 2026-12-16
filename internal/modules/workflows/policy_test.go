@@ -269,6 +269,8 @@ func (a *auditLog) of(action audit.Action) []audit.Entry {
 	return out
 }
 
+// A writer learns from validateWorkflow whether only admins create, without
+// reading the policy itself.
 func TestAWriterLearnsWhoMayCreateFromValidate(t *testing.T) {
 	w := newWorld(t)
 	v, err := w.s.Validate(w.as(w.owner), w.request(w.welcome()))
