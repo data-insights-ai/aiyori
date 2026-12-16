@@ -9,6 +9,7 @@ import (
 	"errors"
 	"uuid"
 
+	pgxbackend "github.com/bds421/rho-kit/infra/sqldb/pgx/v2"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
@@ -51,4 +52,12 @@ func (s *Store) LeavePlace(ctx context.Context, accountID, channelID uuid.UUID) 
 // AccountPlaces implements workflows.RunStore.
 func (s *Store) AccountPlaces(ctx context.Context, accountID uuid.UUID) ([]uuid.UUID, error) {
 	return s.q(ctx).AccountPlaces(ctx, accountID)
+}
+
+// RetireAccount implements workflows.RunStore.
+func (s *Store) RetireAccount(ctx context.Context, accountID uuid.UUID) error {
+	return s.pool.InTx(ctx, func(ctx context.Context) error {
+		tx, _ := pgxbackend.TxFromContext(ctx)
+		return s.queue.RetireTx(ctx, tx, accountID)
+	})
 }

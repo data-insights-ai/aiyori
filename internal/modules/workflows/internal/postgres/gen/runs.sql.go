@@ -188,6 +188,7 @@ const endOtherVersions = `-- name: EndOtherVersions :many
 WITH old AS (
     SELECT o.id, o.state FROM workflows.runs o
     WHERE o.workflow_id = $3 AND o.version <> $4 AND o.ended_at IS NULL
+    ORDER BY o.id
     FOR UPDATE
 )
 UPDATE workflows.runs r
@@ -431,10 +432,11 @@ const lockWorkflowRuns = `-- name: LockWorkflowRuns :exec
 SELECT pg_advisory_xact_lock(hashtextextended('workflow-runs:' || $1::uuid::text, 0))
 `
 
-// Serializes what changes how many of a workflow's runs are open, on
-// every replica, until the transaction ends: starting, moving, ending
-// and retrying a run, firing its schedule and changing its owner. Each
-// takes it before any row lock, so the order is the same everywhere.
+// Serializes what changes a workflow's runs, on every replica, until the
+// transaction ends: starting, moving, ending and retrying a run, firing
+// its schedule, changing its owner, deleting it and erasing a person
+// (several in the order of their ids). Each takes it before any row
+// lock, so the order is the same everywhere.
 func (q *Queries) LockWorkflowRuns(ctx context.Context, workflowID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, lockWorkflowRuns, workflowID)
 	return err
@@ -1023,4 +1025,37 @@ func (q *Queries) WorkflowState(ctx context.Context, id uuid.UUID) (WorkflowStat
 	var i WorkflowStateRow
 	err := row.Scan(&i.Version, &i.Enabled, &i.OwnerID)
 	return i, err
+}
+
+const workflowsOfPerson = `-- name: WorkflowsOfPerson :many
+SELECT w.id FROM workflows.workflows w WHERE w.owner_id = $1::uuid
+UNION
+SELECT r.workflow_id FROM workflows.runs r
+WHERE r.started_by = $1::uuid
+   OR r.data @> jsonb_build_object('trigger.person', $1::uuid::text)
+   OR r.data @> jsonb_build_object('trigger.author', $1::uuid::text)
+   OR r.data @> jsonb_build_object('trigger.member', $1::uuid::text)
+ORDER BY 1
+`
+
+// The workflows an erasure of a person changes: those they own and those
+// with a run that names them, in the order their locks are taken.
+func (q *Queries) WorkflowsOfPerson(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, workflowsOfPerson, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

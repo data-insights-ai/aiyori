@@ -4,6 +4,8 @@ package runs_test
 
 import (
 	"context"
+	"errors"
+	"slices"
 	"testing"
 
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
@@ -88,5 +90,32 @@ func TestAnAccountMadeWhileItsWorkflowWentIsDisabled(t *testing.T) {
 	}
 	if n := len(w.chat.posted()); n != 0 {
 		t.Errorf("posted %d", n)
+	}
+}
+
+// An account the step cannot disable is not left behind: the step fails
+// with the error, so River retries it, and the account goes to the job
+// that retires deleted workflows' accounts.
+func TestAnAccountTheStepCannotDisableGoesToTheRetirement(t *testing.T) {
+	w := newWorld(t)
+	wf := w.create(commandPost)
+	started, err := w.runs.Start(w.as(w.member), wf.ID, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	down := errors.New("identity is down")
+	w.accounts.disableFails = down
+	w.accounts.created = func() {
+		if err := w.defs.Delete(w.as(w.owner), wf.ID); err != nil {
+			t.Error(err)
+		}
+	}
+	w.store.Enqueued()
+	err = w.runs.Advance(context.Background(), started.ID)
+	if !errors.Is(err, down) || errors.Is(err, workflows.ErrNotFound) {
+		t.Errorf("the step: %v; want the disable's error for River to retry", err)
+	}
+	if got := w.store.Retired(); !slices.Contains(got, w.accounts.made[0]) {
+		t.Errorf("retired %v; want the account the step made", got)
 	}
 }

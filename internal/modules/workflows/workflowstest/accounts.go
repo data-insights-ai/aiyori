@@ -54,3 +54,11 @@ func (s *Store) AccountPlaces(_ context.Context, accountID uuid.UUID) ([]uuid.UU
 	defer s.mu.Unlock()
 	return slices.Clone(s.places[accountID]), nil
 }
+
+// RetireAccount implements workflows.RunStore.
+func (s *Store) RetireAccount(_ context.Context, accountID uuid.UUID) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.retired = append(s.retired, accountID)
+	return nil
+}

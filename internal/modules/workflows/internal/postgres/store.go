@@ -210,8 +210,14 @@ func (s *Store) endOtherVersions(ctx context.Context, q *gen.Queries, w workflow
 
 // Delete implements workflows.Store; the versions and runs go with the
 // workflow, and its account's retirement is enqueued with the delete.
+// It takes the workflow's runs lock before the row and the cascade lock
+// anything, as a move of its runs does, so the two never wait on each
+// other's rows.
 func (s *Store) Delete(ctx context.Context, id uuid.UUID, ev workflows.Event) error {
 	return s.pool.InTx(ctx, func(ctx context.Context) error {
+		if err := s.q(ctx).LockWorkflowRuns(ctx, id); err != nil {
+			return err
+		}
 		return s.inTx(ctx, func(q *gen.Queries) error {
 			account, err := q.DeleteWorkflow(ctx, id)
 			switch {
@@ -259,11 +265,22 @@ func (s *Store) VersionsBy(ctx context.Context, userID uuid.UUID) ([]workflows.W
 }
 
 // ErasePerson implements workflows.Store: the pause, the unnaming and
-// every changed workflow's event commit together.
+// every changed workflow's event commit together. It first takes the
+// runs lock of every workflow it changes, in the order of their ids, as
+// a move of their runs takes it before any row.
 func (s *Store) ErasePerson(ctx context.Context, userID uuid.UUID, at time.Time) ([]workflows.Workflow, error) {
 	var paused []workflows.Workflow
 	err := s.pool.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
+		ids, err := q.WorkflowsOfPerson(ctx, userID)
+		if err != nil {
+			return err
+		}
+		for _, id := range ids {
+			if err := q.LockWorkflowRuns(ctx, id); err != nil {
+				return err
+			}
+		}
 		rows, err := q.PauseOwned(ctx, gen.PauseOwnedParams{OwnerID: &userID, At: at})
 		if err != nil {
 			return err

@@ -234,3 +234,65 @@ func TestADeleteRetiresTheAccountWithIt(t *testing.T) {
 		t.Errorf("retired %v", got)
 	}
 }
+
+// moveBeside holds a move of w's runs midway (its lock and a run's row),
+// runs op beside it, and once op waits, has the move start a run of w,
+// which checks w's row, then commits. Taken in another order, op and the
+// move would each wait for the other.
+func moveBeside(t *testing.T, pool *pgxbackend.Pool, w workflows.Workflow, run uuid.UUID, op func() error) {
+	t.Helper()
+	move := hold(t, pool)
+	lockRuns(t, move, w.ID)
+	if _, err := move.Exec(t.Context(), "UPDATE workflows.runs SET position = '/steps/1' WHERE id = $1", run); err != nil {
+		t.Fatal(err)
+	}
+	var done sync.WaitGroup
+	var opErr error
+	done.Go(func() { opErr = op() })
+	testdb.AwaitLockWait(t, pool, 1)
+	addRun(t, move, w, "member:queued", "queued")
+	if err := move.Commit(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	done.Wait()
+	if opErr != nil {
+		t.Fatalf("beside a move: %v", opErr)
+	}
+}
+
+// A delete waits for a move of the workflow's runs before it locks the
+// workflow or cascades to its runs.
+func TestADeleteWaitsForAMoveOfItsRuns(t *testing.T) {
+	pool, store := open(t)
+	w := storedWorkflow(t, store, definition)
+	r, _, err := store.InsertRun(t.Context(), runOf(w, "member:1"), workflows.RunLimits{PerHour: 10, AtOnce: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	moveBeside(t, pool, w, r.ID, func() error {
+		return store.Delete(context.Background(), w.ID, workflows.Event{ChannelID: w.ChannelID, WorkflowID: w.ID})
+	})
+	if _, err := store.Workflow(t.Context(), w.ID); !errors.Is(err, workflows.ErrNotFound) {
+		t.Errorf("after the delete: %v", err)
+	}
+}
+
+// An erasure waits for a move of the runs of every workflow it changes
+// before it locks their rows.
+func TestAnErasureWaitsForAMoveOfTheRunsItChanges(t *testing.T) {
+	pool, store := open(t)
+	w := storedWorkflow(t, store, definition)
+	run := runOf(w, "member:1")
+	run.Data = map[string]string{"trigger.member": w.OwnerID.String()}
+	r, _, err := store.InsertRun(t.Context(), run, workflows.RunLimits{PerHour: 10, AtOnce: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	moveBeside(t, pool, w, r.ID, func() error {
+		_, err := store.ErasePerson(context.Background(), w.OwnerID, runsAt.Add(time.Hour))
+		return err
+	})
+	if got, err := store.RunsOf(t.Context(), w.OwnerID); err != nil || len(got) != 0 {
+		t.Errorf("after the erasure: %d runs name the person, %v", len(got), err)
+	}
+}
