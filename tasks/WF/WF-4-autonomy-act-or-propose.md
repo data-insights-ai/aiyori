@@ -29,11 +29,14 @@ Done when:
   proposal by the autonomy that applies (the channel's, and the
   workflow's for a step), and the step's result says which. A message
   is posted either way.
-- An entry by automation that carries a URL or a mention found only in
-  foreign input (a webhook's body or message, a relayed message, a
-  file, a form's answer, a tool result, an assistant's earlier output)
-  is a proposal in an `act` channel too, and names where the URL or
-  mention came from (ADR 0038, "Foreign input does not act unseen").
+- An entry by automation from foreign input is a proposal in an `act`
+  channel too, and names where the URL or mention came from (ADR 0038,
+  "Foreign input does not act unseen"): its URLs and mentions are
+  compared with the material of the run that wrote it (the trigger's
+  payload, the messages it read, tool results, files, relayed text),
+  URLs after normalising (scheme and host in lower case, no fragment,
+  no trailing slash), and an action item's owner chosen by automation
+  counts as a mention.
 - An `entry` step that is set to wait waits, without a process, until
   its proposal is accepted or rejected (or its deadline), and its result
   is `accepted` or `rejected`; an entry in effect does not wait. Memory
@@ -50,5 +53,12 @@ Done when:
   - in an `act` channel, an entry from a webhook-triggered run whose
     text carries the webhook body's URL is a proposal naming the
     webhook, and the same entry without the URL is in effect;
+  - `propose_entries` with a URL from a tool result is a proposal;
+  - the same URL, also in a member's message the run read (differing
+    only in the host's case, a fragment or a trailing slash), is in
+    effect;
+  - a mention taken from a file is a proposal;
+  - an action item whose owner is taken only from a webhook's body is a
+    proposal;
   - a waiting `entry` step resumes on accept, on reject and at its
     deadline.
