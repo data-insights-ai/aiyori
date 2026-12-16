@@ -84,6 +84,9 @@ func (s *Store) inTx(ctx context.Context, fn func(q *gen.Queries) error, evs ...
 			if err := s.events.Write(ctx, outbox.Live(ev.Topic(), workflows.EventChanged, payload)); err != nil {
 				return fmt.Errorf("write event: %w", err)
 			}
+			if err := s.notify(ctx, ev.Notices); err != nil {
+				return err
+			}
 		}
 		return nil
 	})

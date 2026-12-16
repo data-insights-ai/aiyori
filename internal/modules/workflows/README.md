@@ -70,6 +70,9 @@ versions, checks them against the catalog of kinds, and runs them.
 - A step the owner may no longer do (a place they left, a disabled
   account) fails the run and pauses the workflow; any other failure
   follows the step's `onFailure`. Five failed runs in a row pause it.
+  The owner hears of a pause (notify source `workflowPaused`, with the
+  reason in the push text) and of a failed run (`workflowRunFailed`),
+  each once per cause and day, in the transaction of the change.
 - A new owner (another person writes a version or enables it) fails the
   open runs of every other version as `ownerChanged`, in the update's
   transaction; such a run is not retried, nor any run of a version that
