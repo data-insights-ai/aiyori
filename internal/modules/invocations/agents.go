@@ -65,6 +65,20 @@ func (s *Service) Describe(ctx context.Context, id uuid.UUID, kind identity.Kind
 	return d, nil
 }
 
+// ServiceRuntimes implements identity.Runtimes: the runtime of each
+// service account of ids, as Describe derives it, for identity to show.
+func (s *Service) ServiceRuntimes(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]identity.Runtime, error) {
+	out := make(map[uuid.UUID]identity.Runtime, len(ids))
+	for _, id := range ids {
+		d, err := s.Describe(ctx, id, identity.KindService)
+		if err != nil {
+			return nil, err
+		}
+		out[id] = identity.Runtime(d.Runtime)
+	}
+	return out, nil
+}
+
 // conversation fills in what ask needs of the conversation channel for an
 // agent described by d that is no member there: the switches, the
 // channel's policy and the yeses to it; the people in it, whether a

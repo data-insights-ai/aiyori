@@ -4,6 +4,8 @@ package invocations_test
 
 import (
 	"errors"
+	"maps"
+	"slices"
 	"testing"
 	"time"
 	"uuid"
@@ -85,6 +87,7 @@ func TestTheOwnerOptsTheirAgentInAndOut(t *testing.T) {
 	if err != nil || d.Runtime != invocations.RuntimeExternal {
 		t.Errorf("opted in: %+v, %v", d, err)
 	}
+	o.shows(t, map[uuid.UUID]identity.Runtime{o.mine: identity.RuntimeExternal, o.ours: identity.RuntimeExternal})
 	inv, token := o.externalOf(t, o.mine)
 	err = o.s.OptOut(key, o.mine)
 	if err != nil {
@@ -97,12 +100,19 @@ func TestTheOwnerOptsTheirAgentInAndOut(t *testing.T) {
 	if err := o.read(t, inv, token); !errors.Is(err, invocations.ErrHandleEnded) {
 		t.Errorf("its handle: %v", err)
 	}
-	d, err = o.s.Describe(t.Context(), o.mine, identity.KindService)
-	if err != nil || d.Runtime != invocations.RuntimeNone {
-		t.Errorf("opted out: %+v, %v", d, err)
-	}
+	o.shows(t, map[uuid.UUID]identity.Runtime{o.mine: identity.RuntimeNone})
 	if err := o.s.OptOut(key, o.mine); !errors.Is(err, invocations.ErrNotFound) {
 		t.Errorf("out twice: %v", err)
+	}
+}
+
+// shows checks the runtimes identity shows of the agents in want, as the
+// module derives them for it.
+func (o owned) shows(t *testing.T, want map[uuid.UUID]identity.Runtime) {
+	t.Helper()
+	got, err := o.s.ServiceRuntimes(t.Context(), slices.Collect(maps.Keys(want)))
+	if err != nil || !maps.Equal(got, want) {
+		t.Errorf("identity shows %v, %v; want %v", got, err, want)
 	}
 }
 

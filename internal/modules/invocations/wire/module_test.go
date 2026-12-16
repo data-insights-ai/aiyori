@@ -25,6 +25,10 @@ func TestTheModuleIsAlwaysOnWithItsPersonalData(t *testing.T) {
 	if err != nil || !m.AlwaysOn || m.Schema == nil || !p.Personal.Keeps() || p.Personal.Retain == nil {
 		t.Fatalf("module %+v provides %+v, %v", m, p, err)
 	}
+	// identity shows the runtime the module derives (ADR 0040).
+	if p.Ports.Invocations == nil || p.Ports.Runtimes == nil {
+		t.Errorf("ports %+v", p.Ports)
+	}
 	core := moduletest.Core(t)
 	core.RunRetention = 0
 	_, err = m.Configure(&module.Env{})(core)

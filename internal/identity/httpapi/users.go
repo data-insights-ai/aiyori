@@ -20,7 +20,11 @@ func (h *Handlers) GetMe(ctx context.Context, _ api.GetMeRequestObject) (api.Get
 	if err != nil {
 		return nil, err
 	}
-	return api.GetMe200JSONResponse(toUser(me)), nil
+	out, err := h.user(ctx, me)
+	if err != nil {
+		return nil, err
+	}
+	return api.GetMe200JSONResponse(out), nil
 }
 
 // ListUsers implements api.StrictServerInterface.
@@ -39,9 +43,9 @@ func (h *Handlers) ListUsers(ctx context.Context, r api.ListUsersRequestObject) 
 	if err != nil {
 		return nil, err
 	}
-	items := make([]api.User, len(page.Items))
-	for i, u := range page.Items {
-		items[i] = toUser(u)
+	items, err := h.users(ctx, page.Items...)
+	if err != nil {
+		return nil, err
 	}
 	out := api.ListUsers200JSONResponse{Items: items}
 	if page.Next != "" {
@@ -56,7 +60,11 @@ func (h *Handlers) DisableUser(ctx context.Context, r api.DisableUserRequestObje
 	if err != nil {
 		return nil, err
 	}
-	return api.DisableUser200JSONResponse(toUser(u)), nil
+	out, err := h.user(ctx, u)
+	if err != nil {
+		return nil, err
+	}
+	return api.DisableUser200JSONResponse(out), nil
 }
 
 // EnableUser implements api.StrictServerInterface.
@@ -65,7 +73,37 @@ func (h *Handlers) EnableUser(ctx context.Context, r api.EnableUserRequestObject
 	if err != nil {
 		return nil, err
 	}
-	return api.EnableUser200JSONResponse(toUser(u)), nil
+	out, err := h.user(ctx, u)
+	if err != nil {
+		return nil, err
+	}
+	return api.EnableUser200JSONResponse(out), nil
+}
+
+// users are us as the API shows them, each agent with its runtime, which
+// identity derives with the invocations module (ADR 0040).
+func (h *Handlers) users(ctx context.Context, us ...identity.User) ([]api.User, error) {
+	runtimes, err := h.service.RuntimesOf(ctx, us)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]api.User, len(us))
+	for i, u := range us {
+		out[i] = toUser(u)
+		if r, ok := runtimes[u.ID]; ok {
+			out[i].Runtime = new(api.UserRuntime(r))
+		}
+	}
+	return out, nil
+}
+
+// user is u as the API shows it (users).
+func (h *Handlers) user(ctx context.Context, u identity.User) (api.User, error) {
+	out, err := h.users(ctx, u)
+	if err != nil {
+		return api.User{}, err
+	}
+	return out[0], nil
 }
 
 func toUser(u identity.User) api.User {

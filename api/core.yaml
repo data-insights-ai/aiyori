@@ -8195,6 +8195,20 @@ components:
           type: string
           format: uuid
           description: The person an assistant or a personal service account belongs to; absent for the organization's and for other kinds.
+        runtime:
+          type: string
+          enum: [hosted, external, none]
+          readOnly: true
+          description: >-
+            Where an agent's work runs (ADR 0040), derived and never set: an
+            assistant is hosted; a person's or the organization's service
+            account is external once it has a webhook and its owner opted in
+            to the invocation envelope (optInToAgentEnvelope), and can then
+            be mentioned where it is no member; every other service account,
+            an integration's, a workflow's and a provisioning connection's
+            among them, is none whatever keys it holds. It changes only when
+            the webhook is set or removed or the owner opts in or out.
+            Absent for a person.
         role:
           $ref: "#/components/schemas/Role"
         createdAt:

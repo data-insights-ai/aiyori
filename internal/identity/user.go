@@ -6,6 +6,7 @@
 package identity
 
 import (
+	"context"
 	"fmt"
 	"net/mail"
 	"strings"
@@ -223,4 +224,22 @@ var DefaultPreferences = Preferences{
 type Manager struct {
 	Provider string
 	Title    bool
+}
+
+// Runtime is where an agent's work runs (ADR 0040, "The runtime"): never
+// set by hand, derived from what the account is.
+type Runtime string
+
+// The runtimes.
+const (
+	RuntimeHosted   Runtime = "hosted"
+	RuntimeExternal Runtime = "external"
+	RuntimeNone     Runtime = "none"
+)
+
+// Runtimes derive the runtimes of service accounts (the invocations
+// module): external with a webhook and its owner's envelope opt-in, none
+// otherwise.
+type Runtimes interface {
+	ServiceRuntimes(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]Runtime, error)
 }

@@ -4279,6 +4279,27 @@ func (e TimeFormat) Valid() bool {
 	}
 }
 
+// Defines values for UserRuntime.
+const (
+	UserRuntimeExternal UserRuntime = "external"
+	UserRuntimeHosted   UserRuntime = "hosted"
+	UserRuntimeNone     UserRuntime = "none"
+)
+
+// Valid indicates whether the value is a known member of the UserRuntime enum.
+func (e UserRuntime) Valid() bool {
+	switch e {
+	case UserRuntimeExternal:
+		return true
+	case UserRuntimeHosted:
+		return true
+	case UserRuntimeNone:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WebhookKind.
 const (
 	WebhookKindIncoming WebhookKind = "incoming"
@@ -12473,12 +12494,18 @@ type User struct {
 	// Role A guest is a person from outside the organization who reads and writes only in the channels it was invited to and reaches only the operations marked x-guests (ADR 0019). Compliance is a member who also places, changes and releases legal holds and exports what they keep (the holds operations, ADR 0023); an admin is never one by being admin.
 	Role Role `json:"role"`
 
+	// Runtime Where an agent's work runs (ADR 0040), derived and never set: an assistant is hosted; a person's or the organization's service account is external once it has a webhook and its owner opted in to the invocation envelope (optInToAgentEnvelope), and can then be mentioned where it is no member; every other service account, an integration's, a workflow's and a provisioning connection's among them, is none whatever keys it holds. It changes only when the webhook is set or removed or the owner opts in or out. Absent for a person.
+	Runtime *UserRuntime `json:"runtime,omitempty"`
+
 	// ScimConnection The provisioning (SCIM) connection a service account calls for (ADR 0020); only in listUsers. Its key is the connection's, from createScimConnection and rotateScimToken; the service accounts' key operations answer 409 for it.
 	ScimConnection *ScimConnectionRef `json:"scimConnection,omitempty"`
 
 	// TitleManaged The identity provider maps the title too, which then changes there only; with managedBy.
 	TitleManaged *bool `json:"titleManaged,omitempty"`
 }
+
+// UserRuntime Where an agent's work runs (ADR 0040), derived and never set: an assistant is hosted; a person's or the organization's service account is external once it has a webhook and its owner opted in to the invocation envelope (optInToAgentEnvelope), and can then be mentioned where it is no member; every other service account, an integration's, a workflow's and a provisioning connection's among them, is none whatever keys it holds. It changes only when the webhook is set or removed or the owner opts in or out. Absent for a person.
+type UserRuntime string
 
 // UserList defines model for UserList.
 type UserList struct {

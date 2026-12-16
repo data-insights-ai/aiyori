@@ -125,7 +125,7 @@ func build(core module.Core, store Store, retention time.Duration) (module.Provi
 		Status: httpapi.Status, Detail: httpapi.Detail,
 		Hears:    hears(svc),
 		Personal: personal.Part(svc, retention),
-		Ports:    module.Ports{Invocations: invocations.NewChat(svc, core.On)},
+		Ports:    module.Ports{Invocations: invocations.NewChat(svc, core.On), Runtimes: svc},
 		// Integrations hands over its webhooks (Service.UseWebhooks).
 		Offers: svc,
 	}, nil

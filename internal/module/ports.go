@@ -73,4 +73,7 @@ type Ports struct {
 	// api and the work role, ADR 0040); without it no agent that is no
 	// member answers.
 	Invocations chat.Invocations
+	// Runtimes derive the runtime identity shows of a service account
+	// (invocations module, ADR 0040); without it every one shows none.
+	Runtimes identity.Runtimes
 }

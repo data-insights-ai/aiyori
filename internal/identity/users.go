@@ -9,6 +9,36 @@ import (
 	"uuid"
 )
 
+// RuntimesOf is the runtime of each of users that is an agent: an
+// assistant is hosted, a service account what the invocations module
+// derives (Runtimes), none without it; a person has none and is left out.
+func (s *Service) RuntimesOf(ctx context.Context, users []User) (map[uuid.UUID]Runtime, error) {
+	out := map[uuid.UUID]Runtime{}
+	var services []uuid.UUID
+	for _, u := range users {
+		switch u.Kind {
+		case KindAssistant:
+			out[u.ID] = RuntimeHosted
+		case KindService:
+			out[u.ID] = RuntimeNone
+			services = append(services, u.ID)
+		}
+	}
+	if s.runtimes == nil || len(services) == 0 {
+		return out, nil
+	}
+	derived, err := s.runtimes.ServiceRuntimes(ctx, services)
+	if err != nil {
+		return nil, fmt.Errorf("derive the runtimes: %w", err)
+	}
+	for _, id := range services {
+		if r, ok := derived[id]; ok {
+			out[id] = r
+		}
+	}
+	return out, nil
+}
+
 // Me returns the caller's account.
 func (s *Service) Me(ctx context.Context) (User, error) {
 	p, err := PrincipalFrom(ctx)

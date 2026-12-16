@@ -197,6 +197,11 @@ var corePorts = []corePort{
 	{"Invocations", func(p module.Ports) bool { return p.Invocations != nil }, func(s coreServices, p module.Ports) {
 		s.chat.SetInvocations(p.Invocations)
 	}},
+	{"Runtimes", func(p module.Ports) bool { return p.Runtimes != nil }, func(s coreServices, p module.Ports) {
+		if s.identity != nil {
+			s.identity.SetRuntimes(p.Runtimes)
+		}
+	}},
 }
 
 // wireCorePorts hands the core services what the modules implement of

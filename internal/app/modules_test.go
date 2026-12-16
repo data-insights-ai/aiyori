@@ -62,6 +62,14 @@ var fakePorts = map[string]func(*module.Ports){
 	"AuditRuns":        func(p *module.Ports) { p.AuditRuns = noRuns{} },
 	"Scanner":          func(p *module.Ports) { p.Scanner = noScanner{} },
 	"Invocations":      func(p *module.Ports) { p.Invocations = chat.NoInvocations{} },
+	"Runtimes":         func(p *module.Ports) { p.Runtimes = noRuntimes{} },
+}
+
+// noRuntimes derives none.
+type noRuntimes struct{}
+
+func (noRuntimes) ServiceRuntimes(context.Context, []uuid.UUID) (map[uuid.UUID]identity.Runtime, error) {
+	return nil, nil
 }
 
 // noRuns knows no run.
@@ -205,6 +213,32 @@ func TestModulesPortsReachTheCore(t *testing.T) {
 	if err := wireCorePorts(services(chats, parts), []module.Built{with, twice}); err == nil {
 		t.Error("two modules implemented one port")
 	}
+}
+
+// The runtimes a module derives reach identity, which shows them on its
+// users (ADR 0040).
+func TestTheRuntimesReachIdentity(t *testing.T) {
+	t.Parallel()
+	w := newKeyWorld(t)
+	agent := uuid.NewV7()
+	chats, parts := cores.Chat(chattest.NewStore(), chattest.Accounts{}, membackend.New(), cores.ChatOptions{})
+	s := services(chats, parts)
+	s.identity = w.app.identities
+	with := module.Built{Name: "a", Ports: module.Ports{Runtimes: external{agent}}}
+	if err := wireCorePorts(s, []module.Built{with}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := w.app.identities.RuntimesOf(t.Context(), []identity.User{{ID: agent, Kind: identity.KindService}})
+	if err != nil || got[agent] != identity.RuntimeExternal {
+		t.Errorf("identity shows %v, %v", got, err)
+	}
+}
+
+// external derives one account external.
+type external struct{ id uuid.UUID }
+
+func (e external) ServiceRuntimes(context.Context, []uuid.UUID) (map[uuid.UUID]identity.Runtime, error) {
+	return map[uuid.UUID]identity.Runtime{e.id: identity.RuntimeExternal}, nil
 }
 
 // Every role that builds chat wires its core ports and checks them before
