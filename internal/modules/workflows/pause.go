@@ -30,6 +30,7 @@ func (s *Service) Pause(ctx context.Context, w Workflow, reason string) error {
 	if err != nil {
 		return err
 	}
+	s.m.Pauses.WithLabelValues(reason).Inc()
 	s.p.Audit.Record(ctx, audit.Entry{
 		Action: audit.WorkflowPaused, Target: "workflows/" + w.ID.String(), Outcome: audit.OutcomeSuccess,
 		Details: map[string]string{"channelId": w.ChannelID.String(), "reason": reason},

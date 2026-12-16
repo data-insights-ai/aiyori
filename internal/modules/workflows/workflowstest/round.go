@@ -121,3 +121,21 @@ func scheduled(w workflows.Workflow) bool {
 	}
 	return w.Enabled && w.OwnerID != (uuid.UUID{}) && json.Unmarshal(w.Definition, &def) == nil && def.Trigger.Kind == "schedule"
 }
+
+// OpenRuns implements workflows.RunStore.
+func (s *Store) OpenRuns(context.Context) (map[workflows.RunState]int, time.Time, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	open := map[workflows.RunState]int{}
+	var oldest time.Time
+	for _, r := range s.runs {
+		if r.State.Ended() {
+			continue
+		}
+		open[r.State]++
+		if r.State == workflows.RunRunning && (oldest.IsZero() || r.UpdatedAt.Before(oldest)) {
+			oldest = r.UpdatedAt
+		}
+	}
+	return open, oldest, nil
+}

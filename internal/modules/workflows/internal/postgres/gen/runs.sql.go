@@ -442,6 +442,49 @@ func (q *Queries) LockWorkflowRuns(ctx context.Context, workflowID uuid.UUID) er
 	return err
 }
 
+const oldestRunning = `-- name: OldestRunning :one
+SELECT coalesce(min(updated_at), '0001-01-01 00:00:00+00')::timestamptz AS oldest FROM workflows.runs WHERE state = 'running'
+`
+
+// When the running run that moved longest ago last moved (runs_running);
+// the zero time when none runs.
+func (q *Queries) OldestRunning(ctx context.Context) (time.Time, error) {
+	row := q.db.QueryRow(ctx, oldestRunning)
+	var oldest time.Time
+	err := row.Scan(&oldest)
+	return oldest, err
+}
+
+const openRunCounts = `-- name: OpenRunCounts :many
+SELECT state, count(*)::integer AS runs FROM workflows.runs WHERE ended_at IS NULL GROUP BY state
+`
+
+type OpenRunCountsRow struct {
+	State string
+	Runs  int32
+}
+
+// The runs not ended, by state, for the engine's metrics.
+func (q *Queries) OpenRunCounts(ctx context.Context) ([]OpenRunCountsRow, error) {
+	rows, err := q.db.Query(ctx, openRunCounts)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []OpenRunCountsRow{}
+	for rows.Next() {
+		var i OpenRunCountsRow
+		if err := rows.Scan(&i.State, &i.Runs); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const overdueRuns = `-- name: OverdueRuns :many
 SELECT id, workflow_id, version, channel_id, state, trigger, trigger_key, started_by, depth, data, position, wait_until, deadline, error, created_at, updated_at, ended_at FROM workflows.runs
 WHERE ended_at IS NULL AND deadline <= $1

@@ -214,3 +214,12 @@ WHERE r.started_by = sqlc.arg(user_id)::uuid
    OR r.data @> jsonb_build_object('trigger.author', sqlc.arg(user_id)::uuid::text)
    OR r.data @> jsonb_build_object('trigger.member', sqlc.arg(user_id)::uuid::text)
 ORDER BY 1;
+
+-- name: OpenRunCounts :many
+-- The runs not ended, by state, for the engine's metrics.
+SELECT state, count(*)::integer AS runs FROM workflows.runs WHERE ended_at IS NULL GROUP BY state;
+
+-- name: OldestRunning :one
+-- When the running run that moved longest ago last moved (runs_running);
+-- the zero time when none runs.
+SELECT coalesce(min(updated_at), '0001-01-01 00:00:00+00')::timestamptz AS oldest FROM workflows.runs WHERE state = 'running';

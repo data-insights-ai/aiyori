@@ -154,3 +154,21 @@ func (s *Store) dueSchedule(ctx context.Context, id uuid.UUID, now time.Time, l 
 	})
 	return claimed, started, err
 }
+
+// OpenRuns implements workflows.RunStore.
+func (s *Store) OpenRuns(ctx context.Context) (map[workflows.RunState]int, time.Time, error) {
+	q := s.q(ctx)
+	rows, err := q.OpenRunCounts(ctx)
+	if err != nil {
+		return nil, time.Time{}, err
+	}
+	open := make(map[workflows.RunState]int, len(rows))
+	for _, r := range rows {
+		open[workflows.RunState(r.State)] = int(r.Runs)
+	}
+	oldest, err := q.OldestRunning(ctx)
+	if err != nil {
+		return nil, time.Time{}, err
+	}
+	return open, oldest, nil
+}
