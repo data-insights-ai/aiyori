@@ -260,12 +260,13 @@ func openRuns(t *testing.T, s workflows.Store) {
 }
 
 // failuresSinceEnabled: the failed runs in a row count only runs that
-// started since the workflow was last enabled, so one paused after
-// failures and enabled again counts its next failure as the first.
+// ended since the workflow was last enabled, so one paused after failures
+// and enabled again counts its next failure as the first; a run from
+// before, retried since and failed again, counts too.
 func failuresSinceEnabled(t *testing.T, s workflows.Store) {
 	w := enabledWorkflow(t, s, memberDef)
 	l := workflows.RunLimits{PerHour: 50, AtOnce: 50}
-	fail := func(key string, at time.Time) {
+	fail := func(key string, at time.Time) workflows.Run {
 		t.Helper()
 		r, _, err := s.InsertRun(t.Context(), newRun(w, key, at), l)
 		if err != nil {
@@ -276,8 +277,10 @@ func failuresSinceEnabled(t *testing.T, s workflows.Store) {
 		if err := s.MoveRun(t.Context(), failed, r, nil, workflows.RunEventOf(failed)); err != nil {
 			t.Fatal(err)
 		}
+		return failed
 	}
-	for i := range 3 {
+	first := fail("member:0", runAt)
+	for i := 1; i < 3; i++ {
 		fail(fmt.Sprintf("member:%d", i), runAt.Add(time.Duration(i)*time.Minute))
 	}
 	paused := w
@@ -301,5 +304,19 @@ func failuresSinceEnabled(t *testing.T, s workflows.Store) {
 	fail("member:later", runAt.Add(3*time.Hour))
 	if n, err := s.FailedInARow(t.Context(), w.ID, 5); err != nil || n != 1 {
 		t.Errorf("the first failure since enabling counts %d, %v; want 1", n, err)
+	}
+	retried := first
+	retried.Error, retried.EndedAt, retried.UpdatedAt = "", time.Time{}, runAt.Add(4 * time.Hour)
+	retried, err := s.RetryRun(t.Context(), retried, first, l)
+	if err != nil {
+		t.Fatal(err)
+	}
+	again := retried
+	again.State, again.Error, again.EndedAt, again.UpdatedAt = workflows.RunFailed, workflows.ErrorStepFailed, runAt.Add(5*time.Hour), runAt.Add(5*time.Hour)
+	if err := s.MoveRun(t.Context(), again, retried, nil, workflows.RunEventOf(again)); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := s.FailedInARow(t.Context(), w.ID, 5); err != nil || n != 2 {
+		t.Errorf("with a run from before retried and failed again: %d, %v; want 2", n, err)
 	}
 }

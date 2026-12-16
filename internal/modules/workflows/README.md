@@ -70,7 +70,7 @@ versions, checks them against the catalog of kinds, and runs them.
 - A step the owner may no longer do (a place they left, a disabled
   account) fails the run and pauses the workflow; any other failure
   follows the step's `onFailure`. Five failed runs in a row pause it,
-  counted from the runs that started since it was last enabled.
+  counted from the runs that ended since it was last enabled.
   The owner hears of a pause (notify source `workflowPaused`, with the
   reason in the push text) and of a failed run (`workflowRunFailed`),
   each once per cause and day, in the transaction of the change. When

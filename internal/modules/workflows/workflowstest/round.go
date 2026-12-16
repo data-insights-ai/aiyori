@@ -64,7 +64,7 @@ func (s *Store) FailedInARow(_ context.Context, workflowID uuid.UUID, n int) (in
 	defer s.mu.Unlock()
 	var ended []workflows.Run
 	for _, r := range s.runs {
-		if r.WorkflowID == workflowID && r.State.Ended() && r.State != workflows.RunSkipped && !r.CreatedAt.Before(s.enabledAt[workflowID]) {
+		if r.WorkflowID == workflowID && r.State.Ended() && r.State != workflows.RunSkipped && r.EndedAt.After(s.enabledAt[workflowID]) {
 			ended = append(ended, r)
 		}
 	}
