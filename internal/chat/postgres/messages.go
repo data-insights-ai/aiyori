@@ -26,7 +26,7 @@ func (s *Store) InsertMessage(ctx context.Context, m chat.Message) error {
 		OriginID: nullable(m.Origin.ID), OriginAuthorID: nullable(m.Origin.AuthorID), OriginAuthorName: originName(m.Origin),
 		OriginChangedAt: originChangedAt(m.Origin), EditedAt: m.EditedAt, Imported: m.Imported, System: toJSON(m.System), Persona: toJSON(m.Persona),
 		Cards: cardsJSON(m.Cards), Priority: ptr(string(m.Priority.Level)), RequestAck: m.Priority.RequestAck,
-		NoPreviews: m.NoPreviews,
+		NoPreviews: m.NoPreviews, AnswerWorkflowRun: nullable(m.Answer.WorkflowRun),
 	}))
 }
 

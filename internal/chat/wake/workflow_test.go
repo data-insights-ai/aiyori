@@ -62,9 +62,9 @@ func TestAWorkflowsWakeOpensAnAnswerForItsOwner(t *testing.T) {
 }
 
 // A workflow's answer that its step stopped waiting for is canceled by
-// the module, for the workflow's owner, and stopped where it runs; an
-// answer for a person is not the module's to cancel, and a closed one
-// stays as it is.
+// the module for its run, by the workflow's owner, and stopped where it
+// runs; another run's answer and a person's are not the module's to
+// cancel, and a closed one stays as it is.
 func TestAWorkflowsAnswerIsCanceledByItsModule(t *testing.T) {
 	a := chattest.NewAnswers(t)
 	req := wake.Request{
@@ -74,22 +74,26 @@ func TestAWorkflowsAnswerIsCanceledByItsModule(t *testing.T) {
 	if err := a.Wakes.WakeAssistant(t.Context(), req); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.Writing.CancelAnswer(t.Context(), req.ReplyID, a.AdaID); err != nil {
-		t.Fatalf("cancel: %v", err)
+	if _, err := a.Writing.CancelAnswer(t.Context(), req.ReplyID, uuid.NewV7(), a.AdaID); !errors.Is(err, chat.ErrForbidden) {
+		t.Fatalf("another run's cancel: %v", err)
+	}
+	canceled, err := a.Writing.CancelAnswer(t.Context(), req.ReplyID, req.Wake.ItemID, a.AdaID)
+	if err != nil || canceled.AuthorID != a.Bot || canceled.ChannelID != a.General {
+		t.Fatalf("cancel: %+v, %v", canceled, err)
 	}
 	reply, err := a.Service.Message(a.Ada, req.ReplyID)
-	if err != nil || reply.Answer.State != chat.AnswerFailed || reply.Answer.Problem != chat.ProblemCanceled {
+	if err != nil || reply.Answer.State != chat.AnswerFailed || reply.Answer.Problem != chat.ProblemCanceled || reply.Answer.WorkflowRun != req.Wake.ItemID {
 		t.Fatalf("reply %+v (%v)", reply.Answer, err)
 	}
 	if stops := a.Store.Stops(); len(stops) != 1 || stops[0].ReplyID != req.ReplyID {
 		t.Errorf("stops %+v", stops)
 	}
-	if err := a.Writing.CancelAnswer(t.Context(), req.ReplyID, a.AdaID); !errors.Is(err, chat.ErrAnswerClosed) {
+	if _, err := a.Writing.CancelAnswer(t.Context(), req.ReplyID, req.Wake.ItemID, a.AdaID); !errors.Is(err, chat.ErrAnswerClosed) {
 		t.Errorf("a closed answer: %v", err)
 	}
 	a.Post(t, a.Ada, a.General, chattest.Mention(a.Bot)+" hi", uuid.UUID{})
 	asked := a.Store.Jobs()
-	if err := a.Writing.CancelAnswer(t.Context(), asked[len(asked)-1].ReplyID, a.AdaID); !errors.Is(err, chat.ErrForbidden) {
+	if _, err := a.Writing.CancelAnswer(t.Context(), asked[len(asked)-1].ReplyID, uuid.UUID{}, a.AdaID); !errors.Is(err, chat.ErrForbidden) {
 		t.Errorf("a person's answer: %v", err)
 	}
 }

@@ -134,15 +134,17 @@ func cut(s string, n int) string {
 	return string([]rune(s)[:n])
 }
 
-// CancelAnswer ends an open answer no person asked for as canceled, by
-// whom the caller names, checking no caller: the module that opened it
-// through a wake and stopped waiting for it (a workflow's assistant step
-// past its deadline, for the workflow's owner) cancels it, so it does not
-// run later. It enqueues the work role's StopJob in the same transaction
-// and tells readers, as StopAnswer does; nobody waits to be told. An
-// answer for a person is ErrForbidden, a closed one ErrAnswerClosed.
-func (s *Service) CancelAnswer(ctx context.Context, replyID, by uuid.UUID) error {
-	return chat.InTxAs(ctx, s.k, func(ctx context.Context, tx Store, events *chat.Events) error {
+// CancelAnswer ends the open answer that workflow run runID's assistant
+// step opened (Answer.WorkflowRun) as canceled, by whom the caller names,
+// checking no caller: the workflows module cancels it once nothing waits
+// for it, so it does not run later. It enqueues the work role's StopJob
+// in the same transaction and tells readers, as StopAnswer does; nobody
+// waits to be told, and the caller audits it. Any other answer, of a
+// person, a rule or another run, is ErrForbidden, a closed one
+// ErrAnswerClosed. It returns the answer as it was, for the audit.
+func (s *Service) CancelAnswer(ctx context.Context, replyID, runID, by uuid.UUID) (chat.Message, error) {
+	var canceled chat.Message
+	err := chat.InTxAs(ctx, s.k, func(ctx context.Context, tx Store, events *chat.Events) error {
 		reply, err := tx.MessageForUpdate(ctx, replyID)
 		if err != nil {
 			return err
@@ -150,12 +152,13 @@ func (s *Service) CancelAnswer(ctx context.Context, replyID, by uuid.UUID) error
 		switch {
 		case reply.Answer.State == "" || reply.Deleted():
 			return chat.ErrNotFound
-		case reply.Answer.For != (uuid.UUID{}):
+		case runID == (uuid.UUID{}) || reply.Answer.WorkflowRun != runID:
 			return chat.ErrForbidden
 		case !reply.Answer.Open():
 			return chat.ErrAnswerClosed
 		}
 		at := s.k.Now()
+		canceled = reply
 		if err := tx.StopAnswer(ctx, replyID, chat.ProblemCanceled, by, at); err != nil {
 			return err
 		}
@@ -169,4 +172,5 @@ func (s *Service) CancelAnswer(ctx context.Context, replyID, by uuid.UUID) error
 		}
 		return nil
 	})
+	return canceled, err
 }

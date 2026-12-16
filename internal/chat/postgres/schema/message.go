@@ -73,6 +73,9 @@ func answer(m gen.ChatMessage) chat.Answer {
 	if m.AnswerEventRule != nil {
 		a.EventRule = *m.AnswerEventRule
 	}
+	if m.AnswerWorkflowRun != nil {
+		a.WorkflowRun = *m.AnswerWorkflowRun
+	}
 	if m.AnswerHeldFor != nil {
 		a.HeldFor = *m.AnswerHeldFor
 	}

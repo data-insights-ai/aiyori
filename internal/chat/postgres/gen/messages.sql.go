@@ -94,38 +94,40 @@ func (q *Queries) HoldAnswer(ctx context.Context, arg HoldAnswerParams) error {
 const insertMessage = `-- name: InsertMessage :exec
 INSERT INTO chat.messages (id, channel_id, author_id, created_at, thread_root_id, also_in_channel, answer_state, answer_problem, answer_for, answer_to, answer_event_rule,
     quote_of, quote_author_id, quote_created_at, agent_depth, origin_id, origin_author_id, origin_author_name, origin_changed_at, edited_at, imported, system, persona, cards,
-    priority, request_ack, no_previews)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27)
+    priority, request_ack, no_previews, answer_workflow_run)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27,
+    $28::uuid)
 `
 
 type InsertMessageParams struct {
-	ID               uuid.UUID
-	ChannelID        uuid.UUID
-	AuthorID         uuid.UUID
-	CreatedAt        time.Time
-	ThreadRootID     *uuid.UUID
-	AlsoInChannel    bool
-	AnswerState      *string
-	AnswerProblem    *string
-	AnswerFor        *uuid.UUID
-	AnswerTo         *uuid.UUID
-	AnswerEventRule  *uuid.UUID
-	QuoteOf          *uuid.UUID
-	QuoteAuthorID    *uuid.UUID
-	QuoteCreatedAt   *time.Time
-	AgentDepth       int16
-	OriginID         *uuid.UUID
-	OriginAuthorID   *uuid.UUID
-	OriginAuthorName *string
-	OriginChangedAt  *time.Time
-	EditedAt         *time.Time
-	Imported         bool
-	System           []byte
-	Persona          []byte
-	Cards            []byte
-	Priority         *string
-	RequestAck       bool
-	NoPreviews       bool
+	ID                uuid.UUID
+	ChannelID         uuid.UUID
+	AuthorID          uuid.UUID
+	CreatedAt         time.Time
+	ThreadRootID      *uuid.UUID
+	AlsoInChannel     bool
+	AnswerState       *string
+	AnswerProblem     *string
+	AnswerFor         *uuid.UUID
+	AnswerTo          *uuid.UUID
+	AnswerEventRule   *uuid.UUID
+	QuoteOf           *uuid.UUID
+	QuoteAuthorID     *uuid.UUID
+	QuoteCreatedAt    *time.Time
+	AgentDepth        int16
+	OriginID          *uuid.UUID
+	OriginAuthorID    *uuid.UUID
+	OriginAuthorName  *string
+	OriginChangedAt   *time.Time
+	EditedAt          *time.Time
+	Imported          bool
+	System            []byte
+	Persona           []byte
+	Cards             []byte
+	Priority          *string
+	RequestAck        bool
+	NoPreviews        bool
+	AnswerWorkflowRun *uuid.UUID
 }
 
 func (q *Queries) InsertMessage(ctx context.Context, arg InsertMessageParams) error {
@@ -157,6 +159,7 @@ func (q *Queries) InsertMessage(ctx context.Context, arg InsertMessageParams) er
 		arg.Priority,
 		arg.RequestAck,
 		arg.NoPreviews,
+		arg.AnswerWorkflowRun,
 	)
 	return err
 }
@@ -252,7 +255,7 @@ func (q *Queries) MarkEdited(ctx context.Context, arg MarkEditedParams) error {
 }
 
 const messageByID = `-- name: MessageByID :one
-SELECT id, channel_id, author_id, created_at, edited_at, deleted_at, thread_root_id, also_in_channel, answer_state, answer_problem, answer_for, answer_to, quote_of, quote_author_id, quote_created_at, answer_waiting_for, answer_place, answer_steps, answer_closed_at, answer_stopped_by, answer_event_rule, agent_depth, origin_id, origin_author_id, origin_author_name, origin_changed_at, imported, priority, request_ack, system, persona, cards, last_reply_id, answer_held_for, seq, no_previews FROM chat.messages WHERE id = $1
+SELECT id, channel_id, author_id, created_at, edited_at, deleted_at, thread_root_id, also_in_channel, answer_state, answer_problem, answer_for, answer_to, quote_of, quote_author_id, quote_created_at, answer_waiting_for, answer_place, answer_steps, answer_closed_at, answer_stopped_by, answer_event_rule, agent_depth, origin_id, origin_author_id, origin_author_name, origin_changed_at, imported, priority, request_ack, system, persona, cards, last_reply_id, answer_held_for, seq, no_previews, answer_workflow_run FROM chat.messages WHERE id = $1
 `
 
 func (q *Queries) MessageByID(ctx context.Context, id uuid.UUID) (ChatMessage, error) {
@@ -295,12 +298,13 @@ func (q *Queries) MessageByID(ctx context.Context, id uuid.UUID) (ChatMessage, e
 		&i.AnswerHeldFor,
 		&i.Seq,
 		&i.NoPreviews,
+		&i.AnswerWorkflowRun,
 	)
 	return i, err
 }
 
 const messageByOrigin = `-- name: MessageByOrigin :one
-SELECT id, channel_id, author_id, created_at, edited_at, deleted_at, thread_root_id, also_in_channel, answer_state, answer_problem, answer_for, answer_to, quote_of, quote_author_id, quote_created_at, answer_waiting_for, answer_place, answer_steps, answer_closed_at, answer_stopped_by, answer_event_rule, agent_depth, origin_id, origin_author_id, origin_author_name, origin_changed_at, imported, priority, request_ack, system, persona, cards, last_reply_id, answer_held_for, seq, no_previews FROM chat.messages WHERE channel_id = $1 AND origin_id = $2
+SELECT id, channel_id, author_id, created_at, edited_at, deleted_at, thread_root_id, also_in_channel, answer_state, answer_problem, answer_for, answer_to, quote_of, quote_author_id, quote_created_at, answer_waiting_for, answer_place, answer_steps, answer_closed_at, answer_stopped_by, answer_event_rule, agent_depth, origin_id, origin_author_id, origin_author_name, origin_changed_at, imported, priority, request_ack, system, persona, cards, last_reply_id, answer_held_for, seq, no_previews, answer_workflow_run FROM chat.messages WHERE channel_id = $1 AND origin_id = $2
 `
 
 type MessageByOriginParams struct {
@@ -348,12 +352,13 @@ func (q *Queries) MessageByOrigin(ctx context.Context, arg MessageByOriginParams
 		&i.AnswerHeldFor,
 		&i.Seq,
 		&i.NoPreviews,
+		&i.AnswerWorkflowRun,
 	)
 	return i, err
 }
 
 const messageForUpdate = `-- name: MessageForUpdate :one
-SELECT id, channel_id, author_id, created_at, edited_at, deleted_at, thread_root_id, also_in_channel, answer_state, answer_problem, answer_for, answer_to, quote_of, quote_author_id, quote_created_at, answer_waiting_for, answer_place, answer_steps, answer_closed_at, answer_stopped_by, answer_event_rule, agent_depth, origin_id, origin_author_id, origin_author_name, origin_changed_at, imported, priority, request_ack, system, persona, cards, last_reply_id, answer_held_for, seq, no_previews FROM chat.messages WHERE id = $1 FOR UPDATE
+SELECT id, channel_id, author_id, created_at, edited_at, deleted_at, thread_root_id, also_in_channel, answer_state, answer_problem, answer_for, answer_to, quote_of, quote_author_id, quote_created_at, answer_waiting_for, answer_place, answer_steps, answer_closed_at, answer_stopped_by, answer_event_rule, agent_depth, origin_id, origin_author_id, origin_author_name, origin_changed_at, imported, priority, request_ack, system, persona, cards, last_reply_id, answer_held_for, seq, no_previews, answer_workflow_run FROM chat.messages WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) MessageForUpdate(ctx context.Context, id uuid.UUID) (ChatMessage, error) {
@@ -396,6 +401,7 @@ func (q *Queries) MessageForUpdate(ctx context.Context, id uuid.UUID) (ChatMessa
 		&i.AnswerHeldFor,
 		&i.Seq,
 		&i.NoPreviews,
+		&i.AnswerWorkflowRun,
 	)
 	return i, err
 }
@@ -433,7 +439,7 @@ func (q *Queries) MessageStates(ctx context.Context, ids []uuid.UUID) ([]Message
 }
 
 const messagesByID = `-- name: MessagesByID :many
-SELECT id, channel_id, author_id, created_at, edited_at, deleted_at, thread_root_id, also_in_channel, answer_state, answer_problem, answer_for, answer_to, quote_of, quote_author_id, quote_created_at, answer_waiting_for, answer_place, answer_steps, answer_closed_at, answer_stopped_by, answer_event_rule, agent_depth, origin_id, origin_author_id, origin_author_name, origin_changed_at, imported, priority, request_ack, system, persona, cards, last_reply_id, answer_held_for, seq, no_previews FROM chat.messages WHERE id = ANY($1::uuid[])
+SELECT id, channel_id, author_id, created_at, edited_at, deleted_at, thread_root_id, also_in_channel, answer_state, answer_problem, answer_for, answer_to, quote_of, quote_author_id, quote_created_at, answer_waiting_for, answer_place, answer_steps, answer_closed_at, answer_stopped_by, answer_event_rule, agent_depth, origin_id, origin_author_id, origin_author_name, origin_changed_at, imported, priority, request_ack, system, persona, cards, last_reply_id, answer_held_for, seq, no_previews, answer_workflow_run FROM chat.messages WHERE id = ANY($1::uuid[])
 `
 
 func (q *Queries) MessagesByID(ctx context.Context, ids []uuid.UUID) ([]ChatMessage, error) {
@@ -482,6 +488,7 @@ func (q *Queries) MessagesByID(ctx context.Context, ids []uuid.UUID) ([]ChatMess
 			&i.AnswerHeldFor,
 			&i.Seq,
 			&i.NoPreviews,
+			&i.AnswerWorkflowRun,
 		); err != nil {
 			return nil, err
 		}
@@ -494,7 +501,7 @@ func (q *Queries) MessagesByID(ctx context.Context, ids []uuid.UUID) ([]ChatMess
 }
 
 const messagesOfChannel = `-- name: MessagesOfChannel :many
-SELECT id, channel_id, author_id, created_at, edited_at, deleted_at, thread_root_id, also_in_channel, answer_state, answer_problem, answer_for, answer_to, quote_of, quote_author_id, quote_created_at, answer_waiting_for, answer_place, answer_steps, answer_closed_at, answer_stopped_by, answer_event_rule, agent_depth, origin_id, origin_author_id, origin_author_name, origin_changed_at, imported, priority, request_ack, system, persona, cards, last_reply_id, answer_held_for, seq, no_previews FROM chat.messages
+SELECT id, channel_id, author_id, created_at, edited_at, deleted_at, thread_root_id, also_in_channel, answer_state, answer_problem, answer_for, answer_to, quote_of, quote_author_id, quote_created_at, answer_waiting_for, answer_place, answer_steps, answer_closed_at, answer_stopped_by, answer_event_rule, agent_depth, origin_id, origin_author_id, origin_author_name, origin_changed_at, imported, priority, request_ack, system, persona, cards, last_reply_id, answer_held_for, seq, no_previews, answer_workflow_run FROM chat.messages
 WHERE channel_id = $1 AND id < $2 AND (thread_root_id IS NULL OR also_in_channel)
 ORDER BY id DESC LIMIT $3
 `
@@ -553,6 +560,7 @@ func (q *Queries) MessagesOfChannel(ctx context.Context, arg MessagesOfChannelPa
 			&i.AnswerHeldFor,
 			&i.Seq,
 			&i.NoPreviews,
+			&i.AnswerWorkflowRun,
 		); err != nil {
 			return nil, err
 		}
@@ -565,7 +573,7 @@ func (q *Queries) MessagesOfChannel(ctx context.Context, arg MessagesOfChannelPa
 }
 
 const messagesOfChannelAfter = `-- name: MessagesOfChannelAfter :many
-SELECT id, channel_id, author_id, created_at, edited_at, deleted_at, thread_root_id, also_in_channel, answer_state, answer_problem, answer_for, answer_to, quote_of, quote_author_id, quote_created_at, answer_waiting_for, answer_place, answer_steps, answer_closed_at, answer_stopped_by, answer_event_rule, agent_depth, origin_id, origin_author_id, origin_author_name, origin_changed_at, imported, priority, request_ack, system, persona, cards, last_reply_id, answer_held_for, seq, no_previews FROM chat.messages
+SELECT id, channel_id, author_id, created_at, edited_at, deleted_at, thread_root_id, also_in_channel, answer_state, answer_problem, answer_for, answer_to, quote_of, quote_author_id, quote_created_at, answer_waiting_for, answer_place, answer_steps, answer_closed_at, answer_stopped_by, answer_event_rule, agent_depth, origin_id, origin_author_id, origin_author_name, origin_changed_at, imported, priority, request_ack, system, persona, cards, last_reply_id, answer_held_for, seq, no_previews, answer_workflow_run FROM chat.messages
 WHERE channel_id = $1 AND id > $2 AND (thread_root_id IS NULL OR also_in_channel)
 ORDER BY id LIMIT $3
 `
@@ -623,6 +631,7 @@ func (q *Queries) MessagesOfChannelAfter(ctx context.Context, arg MessagesOfChan
 			&i.AnswerHeldFor,
 			&i.Seq,
 			&i.NoPreviews,
+			&i.AnswerWorkflowRun,
 		); err != nil {
 			return nil, err
 		}
@@ -725,7 +734,7 @@ func (q *Queries) PutFirstVersion(ctx context.Context, arg PutFirstVersionParams
 }
 
 const repliesOf = `-- name: RepliesOf :many
-SELECT id, channel_id, author_id, created_at, edited_at, deleted_at, thread_root_id, also_in_channel, answer_state, answer_problem, answer_for, answer_to, quote_of, quote_author_id, quote_created_at, answer_waiting_for, answer_place, answer_steps, answer_closed_at, answer_stopped_by, answer_event_rule, agent_depth, origin_id, origin_author_id, origin_author_name, origin_changed_at, imported, priority, request_ack, system, persona, cards, last_reply_id, answer_held_for, seq, no_previews FROM chat.messages WHERE thread_root_id = $1 AND id < $2 ORDER BY id DESC LIMIT $3
+SELECT id, channel_id, author_id, created_at, edited_at, deleted_at, thread_root_id, also_in_channel, answer_state, answer_problem, answer_for, answer_to, quote_of, quote_author_id, quote_created_at, answer_waiting_for, answer_place, answer_steps, answer_closed_at, answer_stopped_by, answer_event_rule, agent_depth, origin_id, origin_author_id, origin_author_name, origin_changed_at, imported, priority, request_ack, system, persona, cards, last_reply_id, answer_held_for, seq, no_previews, answer_workflow_run FROM chat.messages WHERE thread_root_id = $1 AND id < $2 ORDER BY id DESC LIMIT $3
 `
 
 type RepliesOfParams struct {
@@ -781,6 +790,7 @@ func (q *Queries) RepliesOf(ctx context.Context, arg RepliesOfParams) ([]ChatMes
 			&i.AnswerHeldFor,
 			&i.Seq,
 			&i.NoPreviews,
+			&i.AnswerWorkflowRun,
 		); err != nil {
 			return nil, err
 		}
@@ -793,7 +803,7 @@ func (q *Queries) RepliesOf(ctx context.Context, arg RepliesOfParams) ([]ChatMes
 }
 
 const repliesOfAfter = `-- name: RepliesOfAfter :many
-SELECT id, channel_id, author_id, created_at, edited_at, deleted_at, thread_root_id, also_in_channel, answer_state, answer_problem, answer_for, answer_to, quote_of, quote_author_id, quote_created_at, answer_waiting_for, answer_place, answer_steps, answer_closed_at, answer_stopped_by, answer_event_rule, agent_depth, origin_id, origin_author_id, origin_author_name, origin_changed_at, imported, priority, request_ack, system, persona, cards, last_reply_id, answer_held_for, seq, no_previews FROM chat.messages WHERE thread_root_id = $1 AND id > $2 ORDER BY id LIMIT $3
+SELECT id, channel_id, author_id, created_at, edited_at, deleted_at, thread_root_id, also_in_channel, answer_state, answer_problem, answer_for, answer_to, quote_of, quote_author_id, quote_created_at, answer_waiting_for, answer_place, answer_steps, answer_closed_at, answer_stopped_by, answer_event_rule, agent_depth, origin_id, origin_author_id, origin_author_name, origin_changed_at, imported, priority, request_ack, system, persona, cards, last_reply_id, answer_held_for, seq, no_previews, answer_workflow_run FROM chat.messages WHERE thread_root_id = $1 AND id > $2 ORDER BY id LIMIT $3
 `
 
 type RepliesOfAfterParams struct {
@@ -849,6 +859,7 @@ func (q *Queries) RepliesOfAfter(ctx context.Context, arg RepliesOfAfterParams) 
 			&i.AnswerHeldFor,
 			&i.Seq,
 			&i.NoPreviews,
+			&i.AnswerWorkflowRun,
 		); err != nil {
 			return nil, err
 		}

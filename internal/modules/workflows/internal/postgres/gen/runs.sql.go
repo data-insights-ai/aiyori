@@ -13,6 +13,63 @@ import (
 	"uuid"
 )
 
+const abandonedSteps = `-- name: AbandonedSteps :many
+SELECT s.run_id, s.path, s.step_id, s.kind, s.effect_id, s.started_at, r.workflow_id, r.state AS run_state, r.error AS run_error
+FROM workflows.run_steps s JOIN workflows.runs r ON r.id = s.run_id
+WHERE s.state = 'running' AND s.kind = $1 AND r.state IN ('succeeded', 'failed', 'canceled', 'skipped')
+ORDER BY s.started_at
+LIMIT $2
+`
+
+type AbandonedStepsParams struct {
+	Kind     string
+	MaxSteps int32
+}
+
+type AbandonedStepsRow struct {
+	RunID      uuid.UUID
+	Path       string
+	StepID     string
+	Kind       string
+	EffectID   uuid.UUID
+	StartedAt  time.Time
+	WorkflowID uuid.UUID
+	RunState   string
+	RunError   *string
+}
+
+// Steps of a kind still running in a run that ended: what they asked for
+// waits on nothing any more.
+func (q *Queries) AbandonedSteps(ctx context.Context, arg AbandonedStepsParams) ([]AbandonedStepsRow, error) {
+	rows, err := q.db.Query(ctx, abandonedSteps, arg.Kind, arg.MaxSteps)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AbandonedStepsRow{}
+	for rows.Next() {
+		var i AbandonedStepsRow
+		if err := rows.Scan(
+			&i.RunID,
+			&i.Path,
+			&i.StepID,
+			&i.Kind,
+			&i.EffectID,
+			&i.StartedAt,
+			&i.WorkflowID,
+			&i.RunState,
+			&i.RunError,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const accountOfForShare = `-- name: AccountOfForShare :one
 SELECT account_id FROM workflows.workflows WHERE id = $1 FOR SHARE
 `
@@ -243,6 +300,31 @@ func (q *Queries) EndOtherVersions(ctx context.Context, arg EndOtherVersionsPara
 		return nil, err
 	}
 	return items, nil
+}
+
+const endStep = `-- name: EndStep :exec
+UPDATE workflows.run_steps SET state = $1, error = $2, ended_at = $3
+WHERE run_id = $4 AND path = $5 AND state = 'running'
+`
+
+type EndStepParams struct {
+	State   string
+	Error   *string
+	EndedAt *time.Time
+	RunID   uuid.UUID
+	Path    string
+}
+
+// A step of a run that ended, which nothing waits for any more.
+func (q *Queries) EndStep(ctx context.Context, arg EndStepParams) error {
+	_, err := q.db.Exec(ctx, endStep,
+		arg.State,
+		arg.Error,
+		arg.EndedAt,
+		arg.RunID,
+		arg.Path,
+	)
+	return err
 }
 
 const eraseRunsOf = `-- name: EraseRunsOf :exec

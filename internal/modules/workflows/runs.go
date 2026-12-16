@@ -160,3 +160,11 @@ const (
 // who asked for a command and what they wrote, who wrote a message, who
 // joined. Erasing the person removes them; RunsOf finds the runs by them.
 var PersonKeys = []string{"trigger.person", "trigger.text", "trigger.author", "trigger.member"}
+
+// Abandoned is a step still running in a run that ended.
+type Abandoned struct {
+	RunID, WorkflowID uuid.UUID
+	RunState          RunState
+	RunError          string
+	Step              StepRun
+}

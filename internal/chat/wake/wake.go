@@ -130,7 +130,7 @@ func Open(ctx context.Context, tx chat.Store, events *chat.Events, c chat.Channe
 	if r.Asked == chat.AskedByWorkflow {
 		// The owner's limits count it, with no key: a workflow acts without
 		// the key that enabled it. Nobody waits on the answer to be told.
-		key, answer = uuid.UUID{}, chat.Answer{State: chat.AnswerQueued}
+		key, answer = uuid.UUID{}, chat.Answer{State: chat.AnswerQueued, WorkflowRun: r.Wake.ItemID}
 	}
 	reply := chat.Message{
 		ID: r.ReplyID, ChannelID: c.ID, AuthorID: r.AssistantID, CreatedAt: at,

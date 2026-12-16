@@ -134,8 +134,9 @@ versions, checks them against the catalog of kinds, and runs them.
 - `assistant` runs its assistant in its place through chat's wake
   (`WakeAssistant`, asked as `workflow`), once the owner may post there
   (`ownerPosts`, as every step that acts in a place) and the assistant
-  answers there (a member, with the channel's assistants on; read as
-  the assistant, as an event rule is), else the run fails as `placeLost`
+  answers there (an active account, a member, with the channel's
+  assistants on; read as the assistant as identity rebuilds it,
+  `PrincipalOf`), else the run fails as `placeLost`
   or `assistantLost` and the workflow pauses. The run is for the owner,
   who requested it: it starts within the owner's own runs of the hour
   (`AI_RUNS_PER_PERSON_PER_HOUR`) and within the event-rule runs of the hour of the
@@ -149,12 +150,17 @@ versions, checks them against the catalog of kinds, and runs them.
   yet. The answer's id is the step's effect id; the step waits until it
   closes (chat's `answer.updated`, which wakes the run only once the
   answer closed: `RunAtStep` finds the run, the owner reads the
-  answer), at most an hour, after which it cancels the answer
-  (`CancelAnswer`) and fails as `timedOut`; it gives the message, whose
-  text a later step reads through chat. An answer a cap, the hour's
-  runs or billing refused pauses the workflow as `assistantLimit`, one
-  the assistant may no longer give as `assistantLost`, whatever the
-  step's `onFailure`; another problem fails the step.
+  answer), at most an hour, and gives the message, whose text a later
+  step reads through chat. An answer a cap, the hour's runs or billing
+  refused pauses the workflow as `assistantLimit`, one the assistant may
+  no longer give as `assistantLost`, whatever the step's `onFailure`;
+  another problem fails the step. Whenever the step or its run ends
+  other than by the answer closing (the owner lost the place, the
+  assistant may no longer answer there, a timeout, a cancel, a new
+  owner), the answer is canceled for its run (chat's `CancelAnswer`,
+  audited as `assistant.answer_stopped` by the owner): by the failing
+  step itself, or by the round for a run another path ended
+  (`AbandonedSteps`, which then ends the step with its run).
 - `entry` posts its text as a `post` does and proposes it to the
   channel's record (the memory module) as an entry linked to that
   message, by the workflow's account for its owner; whoever may post

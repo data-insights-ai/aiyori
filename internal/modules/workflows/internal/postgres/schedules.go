@@ -239,3 +239,28 @@ func nonNil(ids []uuid.UUID) []uuid.UUID {
 	}
 	return ids
 }
+
+// AbandonedSteps implements workflows.RunStore.
+func (s *Store) AbandonedSteps(ctx context.Context, kind string, limit int) ([]workflows.Abandoned, error) {
+	rows, err := s.q(ctx).AbandonedSteps(ctx, gen.AbandonedStepsParams{Kind: kind, MaxSteps: safecast.IntToInt32(limit)})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]workflows.Abandoned, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, workflows.Abandoned{
+			RunID: r.RunID, WorkflowID: r.WorkflowID, RunState: workflows.RunState(r.RunState), RunError: orEmpty(r.RunError),
+			Step: workflows.StepRun{
+				Path: r.Path, StepID: r.StepID, Kind: r.Kind, State: workflows.StepRunning, EffectID: r.EffectID, StartedAt: r.StartedAt,
+			},
+		})
+	}
+	return out, nil
+}
+
+// EndStep implements workflows.RunStore.
+func (s *Store) EndStep(ctx context.Context, runID uuid.UUID, st workflows.StepRun) error {
+	return s.q(ctx).EndStep(ctx, gen.EndStepParams{
+		State: string(st.State), Error: textPtr(st.Error), EndedAt: timePtr(st.EndedAt), RunID: runID, Path: st.Path,
+	})
+}

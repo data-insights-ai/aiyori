@@ -108,6 +108,12 @@ type RunStore interface {
 	// RunAtStep returns the open run whose current step, still running,
 	// has effectID; ErrNotFound when there is none.
 	RunAtStep(ctx context.Context, effectID uuid.UUID) (Run, error)
+	// AbandonedSteps returns up to limit steps of kind still running in runs
+	// that ended, oldest first: a cancel, a timeout or a new owner ended
+	// the run while the step waited.
+	AbandonedSteps(ctx context.Context, kind string, limit int) ([]Abandoned, error)
+	// EndStep ends such a step as st says, if it still runs.
+	EndStep(ctx context.Context, runID uuid.UUID, st StepRun) error
 	// OverdueRuns returns up to limit runs not ended whose deadline passed
 	// at now, in any state.
 	OverdueRuns(ctx context.Context, now time.Time, limit int) ([]Run, error)

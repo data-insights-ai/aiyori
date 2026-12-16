@@ -238,7 +238,7 @@ WITH page AS (
     ORDER BY t.last_reply_id DESC
     LIMIT $7
 )
-SELECT m.id, m.channel_id, m.author_id, m.created_at, m.edited_at, m.deleted_at, m.thread_root_id, m.also_in_channel, m.answer_state, m.answer_problem, m.answer_for, m.answer_to, m.quote_of, m.quote_author_id, m.quote_created_at, m.answer_waiting_for, m.answer_place, m.answer_steps, m.answer_closed_at, m.answer_stopped_by, m.answer_event_rule, m.agent_depth, m.origin_id, m.origin_author_id, m.origin_author_name, m.origin_changed_at, m.imported, m.priority, m.request_ack, m.system, m.persona, m.cards, m.last_reply_id, m.answer_held_for, m.seq, m.no_previews, p.last_reply_id::uuid AS last_reply_id, lr.created_at AS last_reply_at,
+SELECT m.id, m.channel_id, m.author_id, m.created_at, m.edited_at, m.deleted_at, m.thread_root_id, m.also_in_channel, m.answer_state, m.answer_problem, m.answer_for, m.answer_to, m.quote_of, m.quote_author_id, m.quote_created_at, m.answer_waiting_for, m.answer_place, m.answer_steps, m.answer_closed_at, m.answer_stopped_by, m.answer_event_rule, m.agent_depth, m.origin_id, m.origin_author_id, m.origin_author_name, m.origin_changed_at, m.imported, m.priority, m.request_ack, m.system, m.persona, m.cards, m.last_reply_id, m.answer_held_for, m.seq, m.no_previews, m.answer_workflow_run, p.last_reply_id::uuid AS last_reply_id, lr.created_at AS last_reply_at,
     coalesce((SELECT h.seq FROM chat.thread_heads h WHERE h.root_id = p.root_id), 0)::bigint AS thread_seq,
     (SELECT count(*) FROM (
         SELECT 1 FROM chat.messages r
@@ -342,6 +342,7 @@ func (q *Queries) ThreadsOfUser(ctx context.Context, arg ThreadsOfUserParams) ([
 			&i.ChatMessage.AnswerHeldFor,
 			&i.ChatMessage.Seq,
 			&i.ChatMessage.NoPreviews,
+			&i.ChatMessage.AnswerWorkflowRun,
 			&i.LastReplyID,
 			&i.LastReplyAt,
 			&i.ThreadSeq,

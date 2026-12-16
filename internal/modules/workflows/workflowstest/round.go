@@ -221,3 +221,33 @@ func expires(r workflows.Run, e records.Expiry, h records.HeldScope) bool {
 	}
 	return true
 }
+
+// AbandonedSteps implements workflows.RunStore.
+func (s *Store) AbandonedSteps(_ context.Context, kind string, limit int) ([]workflows.Abandoned, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []workflows.Abandoned
+	for _, r := range s.runs {
+		if !r.State.Ended() {
+			continue
+		}
+		for _, st := range s.steps[r.ID] {
+			if st.State == workflows.StepRunning && st.Kind == kind && len(out) < limit {
+				out = append(out, workflows.Abandoned{RunID: r.ID, WorkflowID: r.WorkflowID, RunState: r.State, RunError: r.Error, Step: st})
+			}
+		}
+	}
+	return out, nil
+}
+
+// EndStep implements workflows.RunStore.
+func (s *Store) EndStep(_ context.Context, runID uuid.UUID, st workflows.StepRun) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i, old := range s.steps[runID] {
+		if old.Path == st.Path && old.State == workflows.StepRunning {
+			s.steps[runID][i] = st
+		}
+	}
+	return nil
+}

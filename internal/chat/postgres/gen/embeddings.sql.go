@@ -202,7 +202,7 @@ func (q *Queries) SaveEmbedding(ctx context.Context, arg SaveEmbeddingParams) (b
 
 const workspaceText = `-- name: WorkspaceText :many
 
-SELECT m.id, m.channel_id, m.author_id, m.created_at, m.edited_at, m.deleted_at, m.thread_root_id, m.also_in_channel, m.answer_state, m.answer_problem, m.answer_for, m.answer_to, m.quote_of, m.quote_author_id, m.quote_created_at, m.answer_waiting_for, m.answer_place, m.answer_steps, m.answer_closed_at, m.answer_stopped_by, m.answer_event_rule, m.agent_depth, m.origin_id, m.origin_author_id, m.origin_author_name, m.origin_changed_at, m.imported, m.priority, m.request_ack, m.system, m.persona, m.cards, m.last_reply_id, m.answer_held_for, m.seq, m.no_previews,
+SELECT m.id, m.channel_id, m.author_id, m.created_at, m.edited_at, m.deleted_at, m.thread_root_id, m.also_in_channel, m.answer_state, m.answer_problem, m.answer_for, m.answer_to, m.quote_of, m.quote_author_id, m.quote_created_at, m.answer_waiting_for, m.answer_place, m.answer_steps, m.answer_closed_at, m.answer_stopped_by, m.answer_event_rule, m.agent_depth, m.origin_id, m.origin_author_id, m.origin_author_name, m.origin_changed_at, m.imported, m.priority, m.request_ack, m.system, m.persona, m.cards, m.last_reply_id, m.answer_held_for, m.seq, m.no_previews, m.answer_workflow_run,
        ts_rank(s.document, to_tsquery('chat.search'::regconfig, $1::text))::real AS rank
 FROM chat.message_search s
 JOIN chat.messages m ON m.id = s.message_id
@@ -314,6 +314,7 @@ func (q *Queries) WorkspaceText(ctx context.Context, arg WorkspaceTextParams) ([
 			&i.ChatMessage.AnswerHeldFor,
 			&i.ChatMessage.Seq,
 			&i.ChatMessage.NoPreviews,
+			&i.ChatMessage.AnswerWorkflowRun,
 			&i.Rank,
 		); err != nil {
 			return nil, err
@@ -327,7 +328,7 @@ func (q *Queries) WorkspaceText(ctx context.Context, arg WorkspaceTextParams) ([
 }
 
 const workspaceVectors = `-- name: WorkspaceVectors :many
-SELECT m.id, m.channel_id, m.author_id, m.created_at, m.edited_at, m.deleted_at, m.thread_root_id, m.also_in_channel, m.answer_state, m.answer_problem, m.answer_for, m.answer_to, m.quote_of, m.quote_author_id, m.quote_created_at, m.answer_waiting_for, m.answer_place, m.answer_steps, m.answer_closed_at, m.answer_stopped_by, m.answer_event_rule, m.agent_depth, m.origin_id, m.origin_author_id, m.origin_author_name, m.origin_changed_at, m.imported, m.priority, m.request_ack, m.system, m.persona, m.cards, m.last_reply_id, m.answer_held_for, m.seq, m.no_previews,
+SELECT m.id, m.channel_id, m.author_id, m.created_at, m.edited_at, m.deleted_at, m.thread_root_id, m.also_in_channel, m.answer_state, m.answer_problem, m.answer_for, m.answer_to, m.quote_of, m.quote_author_id, m.quote_created_at, m.answer_waiting_for, m.answer_place, m.answer_steps, m.answer_closed_at, m.answer_stopped_by, m.answer_event_rule, m.agent_depth, m.origin_id, m.origin_author_id, m.origin_author_name, m.origin_changed_at, m.imported, m.priority, m.request_ack, m.system, m.persona, m.cards, m.last_reply_id, m.answer_held_for, m.seq, m.no_previews, m.answer_workflow_run,
        (e.embedding OPERATOR(pgvector.<=>) $1::text::pgvector.vector)::real AS distance
 FROM chat.message_embeddings e
 JOIN chat.messages m ON m.id = e.message_id
@@ -434,6 +435,7 @@ func (q *Queries) WorkspaceVectors(ctx context.Context, arg WorkspaceVectorsPara
 			&i.ChatMessage.AnswerHeldFor,
 			&i.ChatMessage.Seq,
 			&i.ChatMessage.NoPreviews,
+			&i.ChatMessage.AnswerWorkflowRun,
 			&i.Distance,
 		); err != nil {
 			return nil, err
