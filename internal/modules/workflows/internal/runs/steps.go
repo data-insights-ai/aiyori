@@ -5,6 +5,7 @@ package runs
 import (
 	"cmp"
 	"context"
+	"maps"
 	"strings"
 	"time"
 	"uuid"
@@ -38,6 +39,8 @@ func (s *Service) act(ctx context.Context, a act) (outcome, error) {
 		return s.condition(a)
 	case "post":
 		return s.post(ctx, a)
+	case "remind":
+		return s.remind(ctx, a)
 	}
 	// The other kinds of the catalog run in a later part of this release.
 	return outcome{failed: workflows.ErrorUnavailable}, nil
@@ -93,7 +96,7 @@ func (s *Service) post(ctx context.Context, a act) (outcome, error) {
 	if err != nil {
 		return outcome{}, err
 	}
-	s.acted(ctx, a, place, m.ID)
+	s.acted(ctx, a, place, map[string]string{"messageId": m.ID.String()})
 	values := map[string]string{"steps." + a.step.ID + ".message": m.ID.String()}
 	if msg.ThreadRootID == (uuid.UUID{}) && threadMode(a.step) == "run" {
 		values[runThread(place)] = m.ID.String()
@@ -141,24 +144,33 @@ func deref(o *outcome) outcome {
 	return *o
 }
 
-// acted audits a step's effect for the workflow's owner, by ids only.
-func (s *Service) acted(ctx context.Context, a act, place, messageID uuid.UUID) {
+// acted audits a step's effect for the workflow's owner, by ids only:
+// the step's place and what it made (effect).
+func (s *Service) acted(ctx context.Context, a act, place uuid.UUID, effect map[string]string) {
+	details := map[string]string{
+		"workflowId": a.w.ID.String(), "runId": a.r.ID.String(), "step": a.step.ID, "kind": a.step.Kind, "place": place.String(),
+	}
+	maps.Copy(details, effect)
 	s.p.Audit.Record(ctx, audit.Entry{
-		Action: audit.WorkflowStepActed, Target: target(a.r), Actor: a.w.OwnerID, Outcome: audit.OutcomeSuccess,
-		Details: map[string]string{
-			"workflowId": a.w.ID.String(), "runId": a.r.ID.String(), "step": a.step.ID, "kind": a.step.Kind,
-			"place": place.String(), "messageId": messageID.String(),
-		},
+		Action: audit.WorkflowStepActed, Target: target(a.r), Actor: a.w.OwnerID, Outcome: audit.OutcomeSuccess, Details: details,
 	})
 }
 
 // place is the step's place: an id written in the definition, a place the
 // engine produced ({{trigger.place}}), or the run's channel.
 func (s *Service) place(a act) (uuid.UUID, error) {
-	v, _ := a.step.Fields["place"].(string)
-	if v == "" {
+	if v, _ := a.step.Fields["place"].(string); v == "" {
 		return a.r.ChannelID, nil
 	}
+	return targetOf(a, "place")
+}
+
+// targetOf is the id a step's field names: one written in the definition,
+// or one the engine produced and the run holds ({{trigger.author}}). Data
+// never names a target (ADR 0037, "Data between steps"): the definition's
+// check lets only such a whole reference stand in a target's field.
+func targetOf(a act, field string) (uuid.UUID, error) {
+	v, _ := a.step.Fields[field].(string)
 	if ref, ok := strings.CutPrefix(v, "{{"); ok {
 		v = a.r.Data[strings.TrimSpace(strings.TrimSuffix(ref, "}}"))]
 	}

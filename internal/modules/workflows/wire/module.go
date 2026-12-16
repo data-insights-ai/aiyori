@@ -10,6 +10,7 @@ package wire
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/bds421/rho-kit/data/queue/riverqueue/v2/periodic"
@@ -19,6 +20,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/channels"
 	"github.com/data-insights-ai/aiyori/internal/chat/messages"
 	"github.com/data-insights-ai/aiyori/internal/module"
+	"github.com/data-insights-ai/aiyori/internal/modules/reminders"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/httpapi"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/jobs"
@@ -47,20 +49,26 @@ func On(newStore func(module.Core, *jobs.Queue) workflows.Store) module.Module {
 	return module.Module{
 		Name:   Name,
 		Schema: &module.Schema{Migrations: postgres.Migrations(), Rights: postgres.Rights()},
+		// The steps remind people through the reminders module.
+		Needs: []string{reminders.ModuleName},
 		Configure: func(*module.Env) module.Build {
 			return func(core module.Core) (module.Provides, error) {
 				queue := &jobs.Queue{}
-				return build(core, newStore(core, queue), queue), nil
+				return build(core, newStore(core, queue), queue)
 			}
 		},
 	}
 }
 
-func build(core module.Core, store workflows.Store, queue *jobs.Queue) module.Provides {
+func build(core module.Core, store workflows.Store, queue *jobs.Queue) (module.Provides, error) {
+	reminding, ok := core.Needed[reminders.ModuleName].(*reminders.Service)
+	if !ok || reminding == nil {
+		return module.Provides{}, errors.New("the reminders module offers no service (Module.Needs)")
+	}
 	s := workflows.NewService(workflows.Ports{Store: store, Chat: core.Chat, Accounts: core.Accounts(), Audit: core.Audit})
 	r := runs.NewService(runs.Ports{
 		Store: store, Definitions: s, Chat: chats{core.Chat, core.ChatParts.Messages, core.ChatParts.Channels},
-		Accounts: core.Accounts(), Audit: core.Audit, Logger: core.Logger, Held: held(core),
+		Accounts: core.Accounts(), Audit: core.Audit, Reminders: reminding, Logger: core.Logger, Held: held(core),
 	})
 	if core.Background != nil {
 		core.Background("workflows", module.Round(core.Logger, "workflows round", roundEvery, func(ctx context.Context) (int, error) {
@@ -84,7 +92,7 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue) module.Pr
 				return r.MemberAdded(ctx, e.ChannelID, e.UserID)
 			}),
 		},
-	}
+	}, nil
 }
 
 // onIDs hears an event by the ids of its payload.
