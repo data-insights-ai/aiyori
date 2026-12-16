@@ -268,14 +268,14 @@ German and Spanish, at phone width, WCAG 2.2 AA.
 
 | Release | Templates | Needs |
 |---|---|---|
-| 0.5.0 | Daily standup, Support triage, Onboarding buddy; the `channel` part; written templates, save as template, export and import | 0.5.0 of ADR 0037 |
-| 0.6.0 | Incident companion, Weekly digest | 0.6.0 of ADR 0037: `repeat`, a person's workflows |
+| 0.5.0 | Daily standup, Support triage and Onboarding buddy without documents; the `channel` part; written templates, save as template, export and import | 0.5.0 of ADR 0037 |
+| 0.6.0 | the `document` part; Support triage and Onboarding buddy with the channel's document; Incident companion, Weekly digest | 0.6.0 of ADR 0037: `repeat`, a person's workflows; ADR 0038's documents |
 
 | Template | Workflow | Other parts |
 |---|---|---|
 | Daily standup | `schedule` on the chosen weekdays and time: `post` the questions in the channel, `wait` until the chosen time, `assistant` summarizes that thread's answers and blockers | assistant, membership |
-| Support triage | `message` in the channel: `assistant` classifies, names who takes it and suggests an answer from the record and the document; optional `entry` for an action item | assistant, membership |
-| Onboarding buddy | `member`: `assistant` welcomes the person with the channel's document and record and answers in that thread | assistant, membership, `document`: the channel's purpose, when its section is empty |
+| Support triage | `message` in the channel: `assistant` classifies, names who takes it and suggests an answer from the record; optional `entry` for an action item. From 0.6.0 the answer draws on the channel's document too | assistant, membership |
+| Onboarding buddy | `member`: `assistant` welcomes the person with the channel's description and record and answers in that thread. From 0.6.0 it welcomes with the channel's document too | assistant, membership; from 0.6.0 `document`: the channel's purpose, when its section is empty |
 | Incident companion | `command` or `message` with the chosen words: `assistant` writes the timeline from the thread; `repeat` with a status update until a button ends it; `assistant` drafts the postmortem | assistant, membership, skill `postmortem` (the outline of `docs/reference/postmortem-template.md`), `document`: the postmortem |
 | Weekly digest | a `person` workflow, `schedule` weekly: `assistant` reads the chosen channels as the owner and tells them decisions, action items and risks | the person's own assistant |
 
