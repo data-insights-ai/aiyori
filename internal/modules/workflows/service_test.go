@@ -334,7 +334,8 @@ func TestErasingTheOwnerTellsEveryWorkflowThatLostThem(t *testing.T) {
 	}
 	got := w.store.Events()[before:]
 	want := []workflows.Event{{ChannelID: w.channel, WorkflowID: on.ID}, {ChannelID: w.channel, WorkflowID: off.ID}}
-	if !slices.Equal(got, want) {
+	same := func(a, b workflows.Event) bool { return a.ChannelID == b.ChannelID && a.WorkflowID == b.WorkflowID }
+	if !slices.EqualFunc(got, want, same) {
 		t.Errorf("events %+v, want %+v", got, want)
 	}
 	if n := slices.Index(w.audit.actions(), audit.WorkflowPaused); n < 0 || slices.Index(w.audit.actions()[n+1:], audit.WorkflowPaused) >= 0 {

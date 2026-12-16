@@ -15,6 +15,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+	"github.com/data-insights-ai/aiyori/internal/notify"
 )
 
 // Store keeps workflows and their versions in memory and the events it
@@ -262,4 +263,25 @@ func (s *Store) index(id uuid.UUID) int {
 func clone(w workflows.Workflow) workflows.Workflow {
 	w.Definition = bytes.Clone(w.Definition)
 	return w
+}
+
+// Notices are the notices the store would have written with its events,
+// once per request id, as notify delivers them.
+func (s *Store) Notices() []notify.Request {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var all []notify.Request
+	for _, ev := range s.events {
+		all = append(all, ev.Notices...)
+	}
+	for _, ev := range s.runEvents {
+		all = append(all, ev.Notices...)
+	}
+	var out []notify.Request
+	for _, n := range all {
+		if !slices.ContainsFunc(out, func(o notify.Request) bool { return o.ID == n.ID }) {
+			out = append(out, n)
+		}
+	}
+	return out
 }

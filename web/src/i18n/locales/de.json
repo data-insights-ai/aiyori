@@ -2469,6 +2469,8 @@
       "groupUnlinked": "Ihre Verknüpfung mit {{group}} wurde gelöst: Sie verwalten die Gruppe nicht mehr",
       "skillProposal": "{{name}} schlägt Ihnen einen Skill zur Prüfung vor",
       "webhookPaused": "Ein Webhook pausiert: Die Person, die ihn erstellt hat, hat keinen Zugang mehr. Setzen Sie ihn in den Kanaleinstellungen fort.",
+      "workflowPaused": "Ein Workflow wurde pausiert. Aktivieren Sie ihn in den Workflows des Kanals wieder.",
+      "workflowRunFailed": "Ein Workflow-Lauf ist fehlgeschlagen",
       "attachmentBlocked": "Der Malware-Scanner hat eine von Ihnen hochgeladene Datei gesperrt",
       "storedFilesBlocked": "Der Malware-Scanner hat Dateien gesperrt, die vor ihrer Prüfung gespeichert wurden"
     },

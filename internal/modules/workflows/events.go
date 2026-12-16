@@ -7,6 +7,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/notify"
 )
 
 // EventChanged is the realtime event that a channel's workflows changed:
@@ -19,6 +20,8 @@ const EventChanged = "workflow.changed"
 type Event struct {
 	ChannelID  uuid.UUID
 	WorkflowID uuid.UUID
+	// Notices go out with the change, in its transaction (notices.go).
+	Notices []notify.Request
 }
 
 // Topic is the channel's realtime topic.
@@ -44,6 +47,8 @@ type RunEvent struct {
 	ChannelID  uuid.UUID
 	WorkflowID uuid.UUID
 	RunID      uuid.UUID
+	// Notices go out with the change, in its transaction (notices.go).
+	Notices []notify.Request
 }
 
 // Topic is the run's channel's realtime topic.

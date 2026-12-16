@@ -16,6 +16,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/postgres/gen"
+	"github.com/data-insights-ai/aiyori/internal/notify"
 	"github.com/data-insights-ai/aiyori/internal/outbox"
 )
 
@@ -109,6 +110,16 @@ func (s *Store) writeRunEvent(ctx context.Context, ev workflows.RunEvent) error 
 	}
 	if err := s.events.Write(ctx, outbox.Live(ev.Topic(), workflows.EventRunChanged, payload)); err != nil {
 		return fmt.Errorf("write event: %w", err)
+	}
+	return s.notify(ctx, ev.Notices)
+}
+
+// notify writes the notices a change makes in its transaction.
+func (s *Store) notify(ctx context.Context, notices []notify.Request) error {
+	for _, n := range notices {
+		if err := s.events.Notify(ctx, n); err != nil {
+			return fmt.Errorf("write notice: %w", err)
+		}
 	}
 	return nil
 }

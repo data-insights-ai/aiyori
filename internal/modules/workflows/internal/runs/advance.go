@@ -152,27 +152,29 @@ func settled(err error) error {
 // end fails the run at its position, and pauses the workflow after
 // FailuresBeforePause failed runs in a row (ADR 0037, "Limits").
 func (s *Service) end(ctx context.Context, w workflows.Workflow, r workflows.Run, record *workflows.StepRun, code string) error {
-	if err := s.fail(ctx, r, record, code); err != nil {
+	if err := s.fail(ctx, w, r, record, code); err != nil {
 		return err
 	}
 	n, err := s.p.Store.FailedInARow(ctx, w.ID, workflows.FailuresBeforePause)
 	if err != nil || n < workflows.FailuresBeforePause {
 		return err
 	}
-	return s.p.Definitions.Pause(ctx, w, "failures")
+	return s.p.Definitions.Pause(ctx, w, workflows.PauseFailures)
 }
 
 // lost fails the run and pauses the workflow: its owner may no longer do
 // what the step needs (ADR 0037, "Identity": a step whose place the owner
 // no longer reaches fails that run and pauses the workflow).
 func (s *Service) lost(ctx context.Context, w workflows.Workflow, r workflows.Run, record *workflows.StepRun, code string) error {
-	if err := s.fail(ctx, r, record, code); err != nil {
+	if err := s.fail(ctx, w, r, record, code); err != nil {
 		return err
 	}
 	return s.p.Definitions.Pause(ctx, w, code)
 }
 
-func (s *Service) fail(ctx context.Context, r workflows.Run, record *workflows.StepRun, code string) error {
+// fail ends the run as failed with code and tells the workflow's owner,
+// once per code and day.
+func (s *Service) fail(ctx context.Context, w workflows.Workflow, r workflows.Run, record *workflows.StepRun, code string) error {
 	now := s.p.Now()
 	next := r
 	next.State, next.Error, next.WaitUntil, next.UpdatedAt, next.EndedAt = workflows.RunFailed, code, time.Time{}, now, now
@@ -180,7 +182,9 @@ func (s *Service) fail(ctx context.Context, r workflows.Run, record *workflows.S
 	if record != nil {
 		steps = append(steps, *record)
 	}
-	if err := settled(s.p.Store.MoveRun(ctx, next, r, steps, workflows.RunEventOf(next))); err != nil {
+	ev := workflows.RunEventOf(next)
+	ev.Notices = workflows.RunFailedNotice(w, code, now)
+	if err := settled(s.p.Store.MoveRun(ctx, next, r, steps, ev)); err != nil {
 		return fmt.Errorf("fail run: %w", err)
 	}
 	return nil
