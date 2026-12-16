@@ -122,14 +122,17 @@ type RunStore interface {
 	// holding the workflow so its deletion waits; ErrNotFound when the
 	// workflow is gone or has another account.
 	JoinPlace(ctx context.Context, workflowID, accountID, channelID uuid.UUID) error
-	// RetireAccount enqueues the job that retires a workflow account
-	// (as Delete does), for one a step made but could not confirm as the
-	// workflow's or could not retire itself.
-	RetireAccount(ctx context.Context, accountID uuid.UUID) error
-	// StoresAccount reports whether a workflow has accountID as its
-	// account. It waits for a change of a workflow without one that is
-	// under way, so an account whose storing has not yet committed is seen.
-	StoresAccount(ctx context.Context, accountID uuid.UUID) (bool, error)
+	// RetireAccount enqueues the job that retires accountID unless
+	// workflowID has it (as Delete does), for one a step made but could
+	// not confirm as the workflow's or could not retire itself.
+	RetireAccount(ctx context.Context, accountID, workflowID uuid.UUID) error
+	// HasAccount reports whether the workflow has accountID as its
+	// account; false when it is gone. It holds the workflow's row while
+	// it reads, so a change of the account under way is waited for.
+	HasAccount(ctx context.Context, workflowID, accountID uuid.UUID) (bool, error)
+	// ClearAccount takes accountID from the workflow if it still has it
+	// and enqueues its retirement, so the next step makes a new one.
+	ClearAccount(ctx context.Context, workflowID, accountID uuid.UUID) error
 	// LeavePlace forgets that an account is in channelID.
 	LeavePlace(ctx context.Context, accountID, channelID uuid.UUID) error
 	// AccountPlaces returns the places an account joined.

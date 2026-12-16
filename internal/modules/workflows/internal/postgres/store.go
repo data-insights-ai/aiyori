@@ -52,11 +52,11 @@ type Store struct {
 }
 
 // Queue enqueues the module's jobs in a transaction: a run's next step,
-// and the retirement of a deleted workflow's account; internal/jobs
+// and the retirement of a workflow's account; internal/jobs
 // implements it.
 type Queue interface {
 	EnqueueTx(ctx context.Context, tx pgx.Tx, runID uuid.UUID) error
-	RetireTx(ctx context.Context, tx pgx.Tx, accountID uuid.UUID) error
+	RetireTx(ctx context.Context, tx pgx.Tx, accountID, workflowID uuid.UUID) error
 }
 
 // NewStore returns a store on pool that writes events through events and
@@ -227,7 +227,7 @@ func (s *Store) Delete(ctx context.Context, id uuid.UUID, ev workflows.Event) er
 				return err
 			}
 			tx, _ := pgxbackend.TxFromContext(ctx)
-			return s.queue.RetireTx(ctx, tx, *account)
+			return s.queue.RetireTx(ctx, tx, *account, id)
 		}, ev)
 	})
 }

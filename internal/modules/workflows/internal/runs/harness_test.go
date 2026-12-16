@@ -85,9 +85,9 @@ func (w *world) work() {
 				w.t.Fatalf("advance %v: %v", id, err)
 			}
 		}
-		for _, id := range retired {
-			if err := w.runs.Retire(context.Background(), id); err != nil {
-				w.t.Fatalf("retire %v: %v", id, err)
+		for _, r := range retired {
+			if err := w.runs.Retire(context.Background(), r.AccountID, r.WorkflowID); err != nil {
+				w.t.Fatalf("retire %v: %v", r, err)
 			}
 		}
 	}

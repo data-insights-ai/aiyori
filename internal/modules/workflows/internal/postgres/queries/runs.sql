@@ -215,10 +215,5 @@ WHERE r.started_by = sqlc.arg(user_id)::uuid
    OR r.data @> jsonb_build_object('trigger.member', sqlc.arg(user_id)::uuid::text)
 ORDER BY 1;
 
--- name: AccountHoldersForShare :many
--- The workflows that have the account, or have none: a row whose account
--- a transaction is setting is waited for, then checked again as it
--- committed, so an account being stored is never taken for unused.
-SELECT account_id FROM workflows.workflows
-WHERE account_id = $1 OR account_id IS NULL
-FOR SHARE;
+-- name: ClearAccount :execrows
+UPDATE workflows.workflows SET account_id = NULL WHERE id = $1 AND account_id = sqlc.arg(account_id);

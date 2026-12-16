@@ -217,19 +217,29 @@ func storedAccounts(t *testing.T, s workflows.Store) {
 	if _, err := s.SetAccount(t.Context(), w.ID, account); err != nil {
 		t.Fatal(err)
 	}
-	stored, err := s.StoresAccount(t.Context(), account)
-	if err != nil || !stored {
-		t.Errorf("the workflow's account stored: %v %v", stored, err)
+	has := func(workflowID, accountID uuid.UUID, want bool, what string) {
+		t.Helper()
+		got, err := s.HasAccount(t.Context(), workflowID, accountID)
+		if err != nil || got != want {
+			t.Errorf("%s: %v %v; want %v", what, got, err, want)
+		}
 	}
-	stored, err = s.StoresAccount(t.Context(), uuid.NewV7())
-	if err != nil || stored {
-		t.Errorf("another account stored: %v %v", stored, err)
+	has(w.ID, account, true, "the workflow's account")
+	has(w.ID, uuid.NewV7(), false, "another account")
+	has(uuid.NewV7(), account, false, "another workflow")
+	if err := s.ClearAccount(t.Context(), w.ID, uuid.NewV7()); err != nil {
+		t.Fatal(err)
+	}
+	has(w.ID, account, true, "after clearing another account")
+	if err := s.ClearAccount(t.Context(), w.ID, account); err != nil {
+		t.Fatal(err)
+	}
+	has(w.ID, account, false, "after clearing it")
+	if got, err := s.SetAccount(t.Context(), w.ID, uuid.NewV7()); err != nil || got == account {
+		t.Errorf("a new account after clearing: %v %v", got, err)
 	}
 	if err := s.Delete(t.Context(), w.ID, workflows.Event{ChannelID: w.ChannelID, WorkflowID: w.ID}); err != nil {
 		t.Fatal(err)
 	}
-	stored, err = s.StoresAccount(t.Context(), account)
-	if err != nil || stored {
-		t.Errorf("a deleted workflow's account stored: %v %v", stored, err)
-	}
+	has(w.ID, account, false, "a deleted workflow")
 }

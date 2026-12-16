@@ -15,7 +15,7 @@ import (
 type Queue struct {
 	mu      sync.Mutex
 	ids     []uuid.UUID
-	retired []uuid.UUID
+	retired []Retirement
 }
 
 // EnqueueTx records runID.
@@ -35,20 +35,35 @@ func (q *Queue) Enqueued() []uuid.UUID {
 	return out
 }
 
-// RetireTx records accountID.
-func (q *Queue) RetireTx(_ context.Context, _ pgx.Tx, accountID uuid.UUID) error {
+// RetireTx records the retirement.
+func (q *Queue) RetireTx(_ context.Context, _ pgx.Tx, accountID, workflowID uuid.UUID) error {
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	q.retired = append(q.retired, accountID)
+	q.retired = append(q.retired, Retirement{AccountID: accountID, WorkflowID: workflowID})
 	return nil
 }
 
 // Retired returns the accounts whose retirement was enqueued since it
 // was last asked.
-func (q *Queue) Retired() []uuid.UUID {
+func (q *Queue) Retired() []Retirement {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	out := q.retired
 	q.retired = nil
+	return out
+}
+
+// Retirement is an enqueued retirement: the account, and the workflow
+// that keeps it when it has it.
+type Retirement struct {
+	AccountID, WorkflowID uuid.UUID
+}
+
+// Accounts are the accounts of rs.
+func Accounts(rs []Retirement) []uuid.UUID {
+	out := make([]uuid.UUID, len(rs))
+	for i, r := range rs {
+		out[i] = r.AccountID
+	}
 	return out
 }

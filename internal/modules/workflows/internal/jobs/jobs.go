@@ -66,25 +66,35 @@ func (q *Queue) EnqueueTx(ctx context.Context, tx pgx.Tx, runID uuid.UUID) error
 	return nil
 }
 
-// RetireTx inserts in tx the job that retires a workflow account no
-// workflow has.
-func (q *Queue) RetireTx(ctx context.Context, tx pgx.Tx, accountID uuid.UUID) error {
+// RetireDelay is how long a retirement waits: a step that could not
+// confirm its account stored may have a write still queued behind
+// another, and the job's check of the workflow's row should come after.
+const RetireDelay = time.Minute
+
+// RetireTx inserts in tx the job that retires accountID unless
+// workflowID has it, RetireDelay from now.
+func (q *Queue) RetireTx(ctx context.Context, tx pgx.Tx, accountID, workflowID uuid.UUID) error {
 	if q == nil || q.client == nil {
 		return errors.New("workflows/jobs: the queue has no client yet")
 	}
-	if _, err := q.client.InsertTx(ctx, tx, retireArgs{AccountID: accountID}, nil); err != nil {
+	args := retireArgs{AccountID: accountID, WorkflowID: workflowID}
+	opts := args.InsertOpts()
+	opts.ScheduledAt = time.Now().Add(RetireDelay)
+	if _, err := q.client.InsertTx(ctx, tx, args, &opts); err != nil {
 		return fmt.Errorf("insert workflow account job: %w", err)
 	}
 	return nil
 }
 
 // RetireKind is the River kind of the job that retires a workflow
-// service account no workflow has.
+// service account its workflow does not have.
 const RetireKind = "workflows.retire_account"
 
-// retireArgs names the account, nothing else.
+// retireArgs names the account and the workflow it was made for,
+// nothing else.
 type retireArgs struct {
-	AccountID uuid.UUID `json:"accountId" river:"unique"`
+	AccountID  uuid.UUID `json:"accountId" river:"unique"`
+	WorkflowID uuid.UUID `json:"workflowId" river:"unique"`
 }
 
 // Kind implements river.JobArgs.
@@ -100,7 +110,7 @@ func (retireArgs) InsertOpts() river.InsertOpts {
 // Runs is what the workers need of the runs.
 type Runs interface {
 	Advance(ctx context.Context, runID uuid.UUID) error
-	Retire(ctx context.Context, accountID uuid.UUID) error
+	Retire(ctx context.Context, accountID, workflowID uuid.UUID) error
 }
 
 // Worker advances runs.
@@ -117,7 +127,7 @@ func (w *Worker) Work(ctx context.Context, job *river.Job[advanceArgs]) error {
 // Timeout implements river.Worker.
 func (w *Worker) Timeout(*river.Job[advanceArgs]) time.Duration { return Timeout }
 
-// RetireWorker retires workflow accounts no workflow has.
+// RetireWorker retires workflow accounts their workflows do not have.
 type RetireWorker struct {
 	river.WorkerDefaults[retireArgs]
 	runs Runs
@@ -125,14 +135,13 @@ type RetireWorker struct {
 
 // Work implements river.Worker.
 func (w *RetireWorker) Work(ctx context.Context, job *river.Job[retireArgs]) error {
-	return w.runs.Retire(ctx, job.Args.AccountID)
+	return w.runs.Retire(ctx, job.Args.AccountID, job.Args.WorkflowID)
 }
 
 // Timeout implements river.Worker.
 func (w *RetireWorker) Timeout(*river.Job[retireArgs]) time.Duration { return Timeout }
 
-// AddWorker registers the workers of runs and of deleted workflows'
-// accounts.
+// AddWorker registers the workers of runs and of retired accounts.
 func AddWorker(registry *periodic.Registry, runs Runs) {
 	periodic.AddWorker(registry, &Worker{runs: runs})
 	periodic.AddWorker(registry, &RetireWorker{runs: runs})

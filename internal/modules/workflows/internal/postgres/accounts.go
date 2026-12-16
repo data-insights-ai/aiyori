@@ -7,7 +7,6 @@ package postgres
 import (
 	"context"
 	"errors"
-	"slices"
 	"uuid"
 
 	pgxbackend "github.com/bds421/rho-kit/infra/sqldb/pgx/v2"
@@ -50,15 +49,25 @@ func (s *Store) LeavePlace(ctx context.Context, accountID, channelID uuid.UUID) 
 	return s.q(ctx).DeleteAccountPlace(ctx, gen.DeleteAccountPlaceParams{AccountID: accountID, ChannelID: channelID})
 }
 
-// StoresAccount implements workflows.RunStore.
-func (s *Store) StoresAccount(ctx context.Context, accountID uuid.UUID) (bool, error) {
-	var stores bool
-	err := s.pool.InTx(ctx, func(ctx context.Context) error {
-		held, err := s.q(ctx).AccountHoldersForShare(ctx, &accountID)
-		stores = slices.ContainsFunc(held, func(id *uuid.UUID) bool { return orZero(id) == accountID })
-		return err
+// HasAccount implements workflows.RunStore.
+func (s *Store) HasAccount(ctx context.Context, workflowID, accountID uuid.UUID) (bool, error) {
+	has, err := s.q(ctx).AccountOfForShare(ctx, workflowID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	return err == nil && orZero(has) == accountID, err
+}
+
+// ClearAccount implements workflows.RunStore.
+func (s *Store) ClearAccount(ctx context.Context, workflowID, accountID uuid.UUID) error {
+	return s.pool.InTx(ctx, func(ctx context.Context) error {
+		n, err := s.q(ctx).ClearAccount(ctx, gen.ClearAccountParams{ID: workflowID, AccountID: &accountID})
+		if err != nil || n == 0 {
+			return err
+		}
+		tx, _ := pgxbackend.TxFromContext(ctx)
+		return s.queue.RetireTx(ctx, tx, accountID, workflowID)
 	})
-	return stores, err
 }
 
 // AccountPlaces implements workflows.RunStore.
@@ -67,9 +76,9 @@ func (s *Store) AccountPlaces(ctx context.Context, accountID uuid.UUID) ([]uuid.
 }
 
 // RetireAccount implements workflows.RunStore.
-func (s *Store) RetireAccount(ctx context.Context, accountID uuid.UUID) error {
+func (s *Store) RetireAccount(ctx context.Context, accountID, workflowID uuid.UUID) error {
 	return s.pool.InTx(ctx, func(ctx context.Context) error {
 		tx, _ := pgxbackend.TxFromContext(ctx)
-		return s.queue.RetireTx(ctx, tx, accountID)
+		return s.queue.RetireTx(ctx, tx, accountID, workflowID)
 	})
 }

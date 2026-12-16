@@ -118,29 +118,34 @@ func TestAnAccountTheRetirementCannotDisableYetIsRetriedUntilDone(t *testing.T) 
 		t.Fatal(err)
 	}
 	made := w.accounts.made[0]
-	if got := w.store.Retired(); !slices.Contains(got, made) {
+	if got := w.store.Retired(); !slices.Contains(got, workflowstest.Retirement{AccountID: made, WorkflowID: wf.ID}) {
 		t.Fatalf("retired %v; want the account the step made", got)
 	}
-	if err := w.runs.Retire(context.Background(), made); !errors.Is(err, down) {
+	if err := w.runs.Retire(context.Background(), made, wf.ID); !errors.Is(err, down) {
 		t.Errorf("the job: %v; want the disable's error for River to retry", err)
 	}
 	w.accounts.disableFails = nil
-	if err := w.runs.Retire(context.Background(), made); err != nil || !w.accounts.isDisabled(made) {
+	if err := w.runs.Retire(context.Background(), made, wf.ID); err != nil || !w.accounts.isDisabled(made) {
 		t.Errorf("the retry: %v, disabled %v", err, w.accounts.isDisabled(made))
 	}
 }
 
-// The retirement keeps an account a workflow has: a step hands over one
-// whose storing it could not confirm, and the write may have committed.
-func TestTheRetirementKeepsAnAccountAWorkflowHas(t *testing.T) {
+// The retirement keeps an account its workflow has: a step hands over
+// one whose storing it could not confirm, and the write may have
+// committed. Another workflow's account it retires.
+func TestTheRetirementKeepsAnAccountItsWorkflowHas(t *testing.T) {
 	w := newWorld(t)
 	wf := w.create(commandPost)
+	other := w.create(commandPost)
 	account := uuid.NewV7()
 	if _, err := w.store.SetAccount(context.Background(), wf.ID, account); err != nil {
 		t.Fatal(err)
 	}
-	if err := w.runs.Retire(context.Background(), account); err != nil || w.accounts.isDisabled(account) {
+	if err := w.runs.Retire(context.Background(), account, wf.ID); err != nil || w.accounts.isDisabled(account) {
 		t.Errorf("retire: %v, disabled %v; want it kept", err, w.accounts.isDisabled(account))
+	}
+	if err := w.runs.Retire(context.Background(), account, other.ID); err != nil || !w.accounts.isDisabled(account) {
+		t.Errorf("retire for another workflow: %v, disabled %v; want it disabled", err, w.accounts.isDisabled(account))
 	}
 }
 
@@ -189,11 +194,11 @@ func TestAnAccountWhoseStoringFailedIsRetiredOnlyWhenNotStored(t *testing.T) {
 			made := w.accounts.made[0]
 			confirmed := c.stores && !c.readFails
 			retired := w.store.Retired()
-			if confirmed != (err == nil) || confirmed == slices.Contains(retired, made) {
+			if confirmed != (err == nil) || confirmed == slices.Contains(workflowstest.Accounts(retired), made) {
 				t.Fatalf("the step: %v, retired %v; want the account used only when confirmed, else handed over", err, retired)
 			}
-			for _, id := range retired {
-				if err := w.runs.Retire(context.Background(), id); err != nil {
+			for _, r := range retired {
+				if err := w.runs.Retire(context.Background(), r.AccountID, r.WorkflowID); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -224,4 +229,66 @@ func (w *world) stepLosingTheAnswer(c lostAnswer) error {
 		w.t.Fatalf("made %v", w.accounts.made)
 	}
 	return err
+}
+
+// A workflow whose account was disabled gets a new one: the step that
+// finds it disabled takes it from the workflow, and so does enabling the
+// workflow again when it was disabled while the workflow was paused. A
+// retirement that disabled an account whose storing was still under way
+// is recovered so.
+func TestAWorkflowWhoseAccountWasDisabledGetsANewOneWhenEnabledAgain(t *testing.T) {
+	for name, stepFindsIt := range map[string]bool{"found by a step": true, "disabled while paused": false} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t)
+			wf := w.create(commandPost)
+			old := w.postOnce(wf.ID)
+			if !stepFindsIt {
+				w.setEnabled(wf.ID, false)
+			}
+			w.accounts.disable(old)
+			if stepFindsIt {
+				w.now = w.now.Add(1)
+				if _, err := w.runs.Start(w.as(w.member), wf.ID, ""); err != nil {
+					t.Fatal(err)
+				}
+				w.work()
+				if got, err := w.store.Workflow(context.Background(), wf.ID); err != nil || got.AccountID != (uuid.UUID{}) {
+					t.Errorf("the paused workflow's account: %v %v; want none", got.AccountID, err)
+				}
+			}
+			w.setEnabled(wf.ID, true)
+			w.now = w.now.Add(1)
+			if got := w.postOnce(wf.ID); got == old || w.accounts.isDisabled(got) {
+				t.Errorf("posted as %v; want a new account, not %v", got, old)
+			}
+		})
+	}
+}
+
+// postOnce runs the command workflow once and returns its posts' author.
+func (w *world) postOnce(workflowID uuid.UUID) uuid.UUID {
+	w.t.Helper()
+	before := len(w.chat.posted())
+	started, err := w.runs.Start(w.as(w.member), workflowID, "")
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	w.work()
+	posts := w.chat.posted()
+	if d := w.run(started.ID); d.State != workflows.RunSucceeded || len(posts) == before {
+		w.t.Fatalf("the run: %s %s", d.State, d.Error)
+	}
+	return posts[len(posts)-1].author
+}
+
+// setEnabled enables or pauses the workflow as its owner.
+func (w *world) setEnabled(workflowID uuid.UUID, enabled bool) {
+	w.t.Helper()
+	got, err := w.defs.Get(w.as(w.owner), workflowID)
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	if _, err := w.defs.Update(w.as(w.owner), workflowID, workflows.Change{Version: got.Version, Enabled: &enabled}); err != nil {
+		w.t.Fatal(err)
+	}
 }
