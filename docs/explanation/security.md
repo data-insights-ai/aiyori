@@ -179,7 +179,9 @@ Annex A 5.15, 5.17, 8.5. Details: [ADR 0009](../adr/0009-api-keys-and-scopes.md)
   no channel its owner is not, and it leaves a channel with its owner; a group conversation
   with it may leave its owner out, as a direct one does. It acts only
   with its own key, member role and memberships: nothing a teammate
-  triggers through it runs with its owner's rights.
+  triggers through it runs with its owner's rights. ADR 0040 decides how
+  agents will be mentioned where they are no member; until it is built,
+  these rules hold.
 - **A message a person's service account proposes** (`proposeMessage`)
   is kept for its owner alone (`users.owner_id` when it proposed), who
   sends it as the account, with an edit, or discards it; the account may
