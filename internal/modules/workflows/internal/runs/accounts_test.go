@@ -231,40 +231,6 @@ func (w *world) stepLosingTheAnswer(c lostAnswer) error {
 	return err
 }
 
-// A workflow whose account was disabled gets a new one: the step that
-// finds it disabled takes it from the workflow, and so does enabling the
-// workflow again when it was disabled while the workflow was paused. A
-// retirement that disabled an account whose storing was still under way
-// is recovered so.
-func TestAWorkflowWhoseAccountWasDisabledGetsANewOneWhenEnabledAgain(t *testing.T) {
-	for name, stepFindsIt := range map[string]bool{"found by a step": true, "disabled while paused": false} {
-		t.Run(name, func(t *testing.T) {
-			w := newWorld(t)
-			wf := w.create(commandPost)
-			old := w.postOnce(wf.ID)
-			if !stepFindsIt {
-				w.setEnabled(wf.ID, false)
-			}
-			w.accounts.disable(old)
-			if stepFindsIt {
-				w.now = w.now.Add(1)
-				if _, err := w.runs.Start(w.as(w.member), wf.ID, ""); err != nil {
-					t.Fatal(err)
-				}
-				w.work()
-				if got, err := w.store.Workflow(context.Background(), wf.ID); err != nil || got.AccountID != (uuid.UUID{}) {
-					t.Errorf("the paused workflow's account: %v %v; want none", got.AccountID, err)
-				}
-			}
-			w.setEnabled(wf.ID, true)
-			w.now = w.now.Add(1)
-			if got := w.postOnce(wf.ID); got == old || w.accounts.isDisabled(got) {
-				t.Errorf("posted as %v; want a new account, not %v", got, old)
-			}
-		})
-	}
-}
-
 // postOnce runs the command workflow once and returns its posts' author.
 func (w *world) postOnce(workflowID uuid.UUID) uuid.UUID {
 	w.t.Helper()
@@ -281,14 +247,59 @@ func (w *world) postOnce(workflowID uuid.UUID) uuid.UUID {
 	return posts[len(posts)-1].author
 }
 
-// setEnabled enables or pauses the workflow as its owner.
-func (w *world) setEnabled(workflowID uuid.UUID, enabled bool) {
+// setEnabled enables or pauses the workflow as its owner, and
+// returns why it could not.
+func (w *world) setEnabled(workflowID uuid.UUID, enabled bool) error {
 	w.t.Helper()
 	got, err := w.defs.Get(w.as(w.owner), workflowID)
 	if err != nil {
 		w.t.Fatal(err)
 	}
-	if _, err := w.defs.Update(w.as(w.owner), workflowID, workflows.Change{Version: got.Version, Enabled: &enabled}); err != nil {
+	_, err = w.defs.Update(w.as(w.owner), workflowID, workflows.Change{Version: got.Version, Enabled: &enabled})
+	return err
+}
+
+// An admin's disabling of a workflow's account holds: a step that finds
+// it disabled pauses the workflow, and enabling the workflow is refused,
+// also when the account was disabled while it was paused, until an admin
+// enables the account again. No new account gets around it.
+func TestAWorkflowWhoseAccountIsDisabledStaysPausedUntilTheAccountIsEnabled(t *testing.T) {
+	for name, stepFindsIt := range map[string]bool{"found by a step": true, "disabled while paused": false} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t)
+			wf := w.create(commandPost)
+			account := w.postOnce(wf.ID)
+			w.disableAccount(wf.ID, account, stepFindsIt)
+			if err := w.setEnabled(wf.ID, true); !errors.Is(err, workflows.ErrConflict) {
+				t.Errorf("enabling with the account disabled: %v; want a conflict", err)
+			}
+			w.accounts.enable(account)
+			if err := w.setEnabled(wf.ID, true); err != nil {
+				t.Fatal(err)
+			}
+			w.now = w.now.Add(1)
+			if got := w.postOnce(wf.ID); got != account || len(w.accounts.made) != 1 {
+				t.Errorf("posted as %v, made %v; want the same account", got, w.accounts.made)
+			}
+		})
+	}
+}
+
+// disableAccount disables the workflow's account as an admin would:
+// while the workflow is paused, or before a run whose step finds it so.
+func (w *world) disableAccount(workflowID, account uuid.UUID, stepFindsIt bool) {
+	w.t.Helper()
+	if !stepFindsIt {
+		if err := w.setEnabled(workflowID, false); err != nil {
+			w.t.Fatal(err)
+		}
+		w.accounts.disable(account)
+		return
+	}
+	w.accounts.disable(account)
+	w.now = w.now.Add(1)
+	if _, err := w.runs.Start(w.as(w.member), workflowID, ""); err != nil {
 		w.t.Fatal(err)
 	}
+	w.work()
 }

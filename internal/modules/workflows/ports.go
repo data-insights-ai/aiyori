@@ -130,9 +130,6 @@ type RunStore interface {
 	// account; false when it is gone. It holds the workflow's row while
 	// it reads, so a change of the account under way is waited for.
 	HasAccount(ctx context.Context, workflowID, accountID uuid.UUID) (bool, error)
-	// ClearAccount takes accountID from the workflow if it still has it
-	// and enqueues its retirement, so the next step makes a new one.
-	ClearAccount(ctx context.Context, workflowID, accountID uuid.UUID) error
 	// LeavePlace forgets that an account is in channelID.
 	LeavePlace(ctx context.Context, accountID, channelID uuid.UUID) error
 	// AccountPlaces returns the places an account joined.

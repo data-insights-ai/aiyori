@@ -186,7 +186,7 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, ch Change) (Workflow
 	}
 	next.UpdatedAt = s.p.Now()
 	if ch.Enabled != nil && *ch.Enabled && !w.Enabled {
-		if err := s.dropDisabledAccount(ctx, w); err != nil {
+		if err := s.usableAccount(ctx, w); err != nil {
 			return Workflow{}, err
 		}
 	}

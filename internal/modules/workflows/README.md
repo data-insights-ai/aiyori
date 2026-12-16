@@ -94,10 +94,11 @@ versions, checks them against the catalog of kinds, and runs them.
   a minute later takes it out of every place and disables it. A step
   hands the job every account it made but could not confirm as the
   workflow's; the job, holding the workflow's row, leaves an account the
-  workflow has alone. A step that finds the account disabled, and
-  enabling the workflow again, take a disabled account from the
-  workflow, so its next post makes a new one. A person in a text becomes
-  a mention; a text value has its mentions escaped.
+  workflow has alone. A step that finds the account disabled fails
+  and pauses the workflow, and enabling the workflow is refused until an
+  admin enables the account again: no new account gets around that. A
+  person in a text becomes a mention; a text value has its mentions
+  escaped.
 - A `message` trigger reads the message as the owner and fires only on
   an active person's message, a `member` trigger only for an active
   person, so a workflow's own posts, assistants and integrations start

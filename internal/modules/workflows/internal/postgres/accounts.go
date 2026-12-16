@@ -58,18 +58,6 @@ func (s *Store) HasAccount(ctx context.Context, workflowID, accountID uuid.UUID)
 	return err == nil && orZero(has) == accountID, err
 }
 
-// ClearAccount implements workflows.RunStore.
-func (s *Store) ClearAccount(ctx context.Context, workflowID, accountID uuid.UUID) error {
-	return s.pool.InTx(ctx, func(ctx context.Context) error {
-		n, err := s.q(ctx).ClearAccount(ctx, gen.ClearAccountParams{ID: workflowID, AccountID: &accountID})
-		if err != nil || n == 0 {
-			return err
-		}
-		tx, _ := pgxbackend.TxFromContext(ctx)
-		return s.queue.RetireTx(ctx, tx, accountID, workflowID)
-	})
-}
-
 // AccountPlaces implements workflows.RunStore.
 func (s *Store) AccountPlaces(ctx context.Context, accountID uuid.UUID) ([]uuid.UUID, error) {
 	return s.q(ctx).AccountPlaces(ctx, accountID)

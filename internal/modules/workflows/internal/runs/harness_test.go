@@ -309,6 +309,12 @@ func (a *fakeAccounts) disable(id uuid.UUID) {
 	a.disabled[id] = true
 }
 
+func (a *fakeAccounts) enable(id uuid.UUID) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	delete(a.disabled, id)
+}
+
 type auditLog struct {
 	mu      sync.Mutex
 	entries []audit.Entry

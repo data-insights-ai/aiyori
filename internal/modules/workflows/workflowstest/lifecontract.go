@@ -227,17 +227,6 @@ func storedAccounts(t *testing.T, s workflows.Store) {
 	has(w.ID, account, true, "the workflow's account")
 	has(w.ID, uuid.NewV7(), false, "another account")
 	has(uuid.NewV7(), account, false, "another workflow")
-	if err := s.ClearAccount(t.Context(), w.ID, uuid.NewV7()); err != nil {
-		t.Fatal(err)
-	}
-	has(w.ID, account, true, "after clearing another account")
-	if err := s.ClearAccount(t.Context(), w.ID, account); err != nil {
-		t.Fatal(err)
-	}
-	has(w.ID, account, false, "after clearing it")
-	if got, err := s.SetAccount(t.Context(), w.ID, uuid.NewV7()); err != nil || got == account {
-		t.Errorf("a new account after clearing: %v %v", got, err)
-	}
 	if err := s.Delete(t.Context(), w.ID, workflows.Event{ChannelID: w.ChannelID, WorkflowID: w.ID}); err != nil {
 		t.Fatal(err)
 	}

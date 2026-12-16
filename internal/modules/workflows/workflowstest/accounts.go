@@ -63,17 +63,6 @@ func (s *Store) HasAccount(_ context.Context, workflowID, accountID uuid.UUID) (
 	return i >= 0 && s.workflows[i].AccountID == accountID, nil
 }
 
-// ClearAccount implements workflows.RunStore.
-func (s *Store) ClearAccount(_ context.Context, workflowID, accountID uuid.UUID) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if i := s.index(workflowID); i >= 0 && s.workflows[i].AccountID == accountID {
-		s.workflows[i].AccountID = uuid.UUID{}
-		s.retired = append(s.retired, Retirement{AccountID: accountID, WorkflowID: workflowID})
-	}
-	return nil
-}
-
 // RetireAccount implements workflows.RunStore.
 func (s *Store) RetireAccount(_ context.Context, accountID, workflowID uuid.UUID) error {
 	s.mu.Lock()

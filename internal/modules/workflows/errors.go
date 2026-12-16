@@ -16,7 +16,8 @@ var (
 	// of a definition.
 	ErrInvalidInput = errors.New("workflows: invalid input")
 	// ErrConflict: the name is taken in the channel, the channel holds its
-	// limit of workflows, or the workflow is no longer at the version read.
+	// limit of workflows, the workflow is no longer at the version read, or
+	// it is enabled while an admin has disabled its account.
 	ErrConflict = errors.New("workflows: conflict")
 )
 

@@ -214,6 +214,3 @@ WHERE r.started_by = sqlc.arg(user_id)::uuid
    OR r.data @> jsonb_build_object('trigger.author', sqlc.arg(user_id)::uuid::text)
    OR r.data @> jsonb_build_object('trigger.member', sqlc.arg(user_id)::uuid::text)
 ORDER BY 1;
-
--- name: ClearAccount :execrows
-UPDATE workflows.workflows SET account_id = NULL WHERE id = $1 AND account_id = sqlc.arg(account_id);

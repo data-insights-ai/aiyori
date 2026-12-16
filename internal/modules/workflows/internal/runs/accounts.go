@@ -23,8 +23,9 @@ import (
 // adds it where it is not, which chat checks as the owner adding anyone,
 // and the place is recorded so the account leaves it with the workflow.
 // A disabled account fails the step as accountLost and pauses the
-// workflow, which no longer has it: enabled again, it makes a new one; a workflow deleted meanwhile fails it and retires the account
-// here, since its own retirement may have run before the account joined.
+// workflow until an admin enables the account again; a workflow deleted
+// meanwhile fails it and retires the account here, since its own
+// retirement may have run before the account joined.
 func (s *Service) account(ctx context.Context, a act, place uuid.UUID) (context.Context, *outcome, error) {
 	id := a.w.AccountID
 	if id == (uuid.UUID{}) {
@@ -37,7 +38,7 @@ func (s *Service) account(ctx context.Context, a act, place uuid.UUID) (context.
 			return nil, nil, err
 		}
 	}
-	p, out, err := s.principal(ctx, a.w.ID, id)
+	p, out, err := s.principal(ctx, id)
 	if out != nil || err != nil {
 		return nil, out, err
 	}
@@ -68,15 +69,12 @@ func (s *Service) account(ctx context.Context, a act, place uuid.UUID) (context.
 }
 
 // principal is the workflow's account as identity authenticates it now.
-// A disabled one the workflow no longer has, so a new one is made once
-// the workflow is enabled again; the step fails as accountLost.
-func (s *Service) principal(ctx context.Context, workflowID, accountID uuid.UUID) (identity.Principal, *outcome, error) {
+// A disabled one fails the step as accountLost, which pauses the
+// workflow until an admin enables the account again.
+func (s *Service) principal(ctx context.Context, accountID uuid.UUID) (identity.Principal, *outcome, error) {
 	p, err := s.p.Accounts.PrincipalOf(ctx, accountID, uuid.UUID{})
 	if !refused(err) {
 		return p, nil, err
-	}
-	if err := s.p.Store.ClearAccount(ctx, workflowID, accountID); err != nil {
-		return identity.Principal{}, nil, err
 	}
 	return identity.Principal{}, &outcome{failed: workflows.ErrorAccountLost, lost: true}, nil
 }

@@ -173,7 +173,10 @@ project channel.
   not a colleague. Chat checks each step as the owner at that moment
   (may they post there), and the account then posts as itself, as
   identity authenticates it at that moment (a disabled account posts
-  nothing: the run fails as `accountLost` and the workflow pauses),
+  nothing: the run fails as `accountLost` and the workflow pauses;
+  enabling the workflow is refused with 409 until an admin enables the
+  account again, since a new account would get around the admin's
+  decision),
   through chat's own checks like an incoming webhook's account: the
   owner adds it to a place the first time it posts there, which the
   members see. Decided for this reason: an access of chat's own for an

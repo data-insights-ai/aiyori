@@ -50,23 +50,6 @@ func (q *Queries) AccountPlaces(ctx context.Context, accountID uuid.UUID) ([]uui
 	return items, nil
 }
 
-const clearAccount = `-- name: ClearAccount :execrows
-UPDATE workflows.workflows SET account_id = NULL WHERE id = $1 AND account_id = $2
-`
-
-type ClearAccountParams struct {
-	ID        uuid.UUID
-	AccountID *uuid.UUID
-}
-
-func (q *Queries) ClearAccount(ctx context.Context, arg ClearAccountParams) (int64, error) {
-	result, err := q.db.Exec(ctx, clearAccount, arg.ID, arg.AccountID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
 const countOpenRuns = `-- name: CountOpenRuns :one
 SELECT count(*) FROM workflows.runs WHERE workflow_id = $1 AND state IN ('running', 'waiting')
 `

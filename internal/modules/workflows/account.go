@@ -4,15 +4,15 @@ package workflows
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"uuid"
 )
 
-// dropDisabledAccount takes from a workflow being enabled again an
-// account identity disabled, so its next step makes a new one: one
-// retired while its storing was still under way, or disabled by an admin
-// (which paused the workflow).
-func (s *Service) dropDisabledAccount(ctx context.Context, w Workflow) error {
+// usableAccount refuses to enable a workflow whose account identity has
+// disabled: that is an admin's decision, which a new account must not
+// get around. An admin enables the account again, then the workflow.
+func (s *Service) usableAccount(ctx context.Context, w Workflow) error {
 	if w.AccountID == (uuid.UUID{}) {
 		return nil
 	}
@@ -20,5 +20,5 @@ func (s *Service) dropDisabledAccount(ctx context.Context, w Workflow) error {
 	if err != nil || slices.Contains(active, w.AccountID) {
 		return err
 	}
-	return s.p.Store.ClearAccount(ctx, w.ID, w.AccountID)
+	return fmt.Errorf("%w: the workflow's account is disabled; an admin enables it again", ErrConflict)
 }
