@@ -363,7 +363,8 @@ func TestTheSweepSeesAHoldThatCommitsWhileItWaits(t *testing.T) {
 		t.Fatal(err)
 	}
 	done := r
-	done.State, done.Data, done.EndedAt, done.UpdatedAt = workflows.RunSucceeded, map[string]string{"trigger.text": "kept"}, runsAt.Add(time.Minute), runsAt.Add(time.Minute)
+	done.State, done.Data = workflows.RunSucceeded, map[string]string{"trigger.text": "kept"}
+	done.EndedAt, done.UpdatedAt = runsAt.Add(time.Minute), runsAt.Add(time.Minute)
 	if err := store.MoveRun(t.Context(), done, r, nil, workflows.RunEventOf(done)); err != nil {
 		t.Fatal(err)
 	}
