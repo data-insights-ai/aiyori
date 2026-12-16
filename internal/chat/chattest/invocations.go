@@ -79,6 +79,14 @@ func (f *Invocations) Invoke(_ context.Context, in chat.Invoke) (chat.Invoked, e
 	return chat.Invoked{Invocation: inv}, nil
 }
 
+// Opened adds an open invocation of an agent that is no member, as the
+// module would have admitted it, for a test of what its grant reads.
+func (f *Invocations) Opened(inv chat.Invocation) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.open = append(f.open, openInvocation{inv, 1})
+}
+
 // grantReaches are the grants' grantReaches, from the least.
 var grantReaches = []chat.Reach{chat.ReachIDs, chat.ReachMessage, chat.ReachThread, chat.ReachConversation}
 

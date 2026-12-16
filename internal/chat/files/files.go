@@ -82,11 +82,42 @@ type FilePage struct {
 
 // Files lists the files attached to a channel's messages that are not
 // deleted, searched by name, of one kind, sorted, a page at a time:
-// whoever reads the channel may, as they download them.
+// whoever reads the channel may, as they download them. An agent that is
+// no member gets the files of messages its grant reads; its page may
+// hold fewer than the limit, and the cursor still leads on.
 func (s *Service) Files(ctx context.Context, channelID uuid.UUID, q FileQuery) (FilePage, error) {
-	if _, err := s.k.AccessTo(ctx, channelID); err != nil {
+	a, err := s.k.ReadAccess(ctx, channelID)
+	if err != nil {
 		return FilePage{}, err
 	}
+	page, err := s.files(ctx, channelID, q)
+	if err != nil || a.CanRead() {
+		return page, err
+	}
+	page.Items, err = s.readable(ctx, a, page.Items)
+	return page, err
+}
+
+// readable keeps of files those whose message the caller reads
+// (Access.Reads).
+func (s *Service) readable(ctx context.Context, a chat.Access, files []chat.Attachment) ([]chat.Attachment, error) {
+	ids := make([]uuid.UUID, len(files))
+	for i, f := range files {
+		ids[i] = f.MessageID
+	}
+	messages, err := s.store.MessagesByID(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	reads := make(map[uuid.UUID]bool, len(messages))
+	for _, m := range messages {
+		reads[m.ID] = a.Reads(m)
+	}
+	return slices.DeleteFunc(files, func(f chat.Attachment) bool { return !reads[f.MessageID] }), nil
+}
+
+// files is a page of the channel's files, for whoever reads all of them.
+func (s *Service) files(ctx context.Context, channelID uuid.UUID, q FileQuery) (FilePage, error) {
 	l, err := fileListing(q)
 	if err != nil {
 		return FilePage{}, err

@@ -124,12 +124,13 @@ func (a Access) Owner() bool { return a.Member != nil && a.Member.Role == RoleOw
 // Joined tells whether the caller is a member of the channel.
 func (a Access) Joined() bool { return a.Member != nil }
 
-// CanRead: members read, and an agent whose invocation's grant is the
-// conversation, as an assistant mentioned in a direct conversation of
-// people reads it; everyone signed in but a guest reads public channels
-// (ADR 0019). A narrower grant reads single messages only (Reads).
+// CanRead: members read the whole channel, and everyone signed in but a
+// guest reads public channels (ADR 0019). An agent that is no member
+// reads only what its invocations' grants read, never past the message
+// that asked, even with the whole conversation granted; every path it
+// takes checks each message (Reads, Within), so CanRead is false for it.
 func (a Access) CanRead() bool {
-	return a.readsAll() || slices.ContainsFunc(a.Invocations, func(i Invocation) bool { return i.Grant.Reach == ReachConversation })
+	return a.readsAll()
 }
 
 // readsAll is whether the caller reads every message of the channel: as
