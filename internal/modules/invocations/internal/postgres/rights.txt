@@ -1,0 +1,12 @@
+columns invocations.consents: UPDATE (erased_at)
+columns invocations.envelopes: UPDATE (opted_in_by)
+columns invocations.invocations: UPDATE (asker_id)
+columns invocations.policies: UPDATE (set_by)
+columns invocations.switches: UPDATE (off_by)
+schema invocations: USAGE
+table invocations.consents: DELETE, INSERT, SELECT
+table invocations.envelopes: INSERT, SELECT
+table invocations.invocations: INSERT, SELECT
+table invocations.notices: DELETE, INSERT, SELECT
+table invocations.policies: INSERT, SELECT
+table invocations.switches: INSERT, SELECT

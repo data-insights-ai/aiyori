@@ -137,7 +137,8 @@ var notSealed = map[string]bool{
 	"identity.sign_on_providers.sp_certificate":    true, "identity.users.webauthn_handle": true,
 	"identity.workspace.logo":               true,
 	"integrations.integrations.secret_salt": true, "integrations.integrations.token_hash": true,
-	"shares.shares.code_hash": true, "shares.shares.secret_salt": true,
+	"invocations.handles.token_hash": true,
+	"shares.shares.code_hash":        true, "shares.shares.secret_salt": true,
 }
 
 // Every binary column a migration creates, which no later migration drops

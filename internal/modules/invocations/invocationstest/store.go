@@ -1,0 +1,295 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+// Package invocationstest has in-memory fakes of the invocations module's
+// ports, and the StoreContract every Store holds, for its tests and those
+// of the modules that need it.
+package invocationstest
+
+import (
+	"cmp"
+	"context"
+	"slices"
+	"time"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/module/moduletest"
+	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
+)
+
+type data struct {
+	invocations []invocations.Invocation
+	policies    []invocations.Policy
+	consents    []invocations.Consent
+	switches    []invocations.Switch
+	notices     []invocations.Notice
+	envelopes   []invocations.Envelope
+}
+
+func (d data) clone() data {
+	return data{
+		invocations: slices.Clone(d.invocations), policies: slices.Clone(d.policies), consents: slices.Clone(d.consents),
+		switches: slices.Clone(d.switches), notices: slices.Clone(d.notices), envelopes: slices.Clone(d.envelopes),
+	}
+}
+
+// Store is an in-memory invocations.Store (moduletest.Memory).
+type Store struct{ m *moduletest.Memory[data] }
+
+// NewStore returns an empty store.
+func NewStore() *Store { return &Store{m: moduletest.NewMemory(data{}, data.clone)} }
+
+var _ invocations.Store = (*Store)(nil)
+
+func (s *Store) lock() func() { return s.m.Lock() }
+
+func (s *Store) data() *data { return s.m.Data() }
+
+// InTx implements invocations.Store.
+func (s *Store) InTx(ctx context.Context, fn func(context.Context, invocations.Store) error) error {
+	return s.m.Tx(func(m *moduletest.Memory[data]) error { return fn(ctx, &Store{m: m}) })
+}
+
+// LockHolds implements invocations.Store: transactions run one at a time.
+func (s *Store) LockHolds(context.Context) error {
+	if !s.m.InTx() {
+		return moduletest.ErrOutsideTx
+	}
+	return nil
+}
+
+// OpenInvocation implements invocations.Store.
+func (s *Store) OpenInvocation(_ context.Context, i invocations.Invocation) error {
+	defer s.lock()()
+	if slices.ContainsFunc(s.data().invocations, func(o invocations.Invocation) bool { return o.ID == i.ID }) {
+		return ErrDuplicate
+	}
+	s.data().invocations = append(s.data().invocations, i)
+	return nil
+}
+
+// SetPolicy implements invocations.Store.
+func (s *Store) SetPolicy(_ context.Context, p invocations.Policy) error {
+	defer s.lock()()
+	if slices.ContainsFunc(s.data().policies, func(o invocations.Policy) bool {
+		return o.ChannelID == p.ChannelID && o.AgentID == p.AgentID
+	}) {
+		return ErrDuplicate
+	}
+	s.data().policies = append(s.data().policies, p)
+	return nil
+}
+
+// SayYes implements invocations.Store.
+func (s *Store) SayYes(_ context.Context, c invocations.Consent) error {
+	defer s.lock()()
+	if slices.ContainsFunc(s.data().consents, func(o invocations.Consent) bool {
+		return o.ChannelID == c.ChannelID && o.AgentID == c.AgentID && o.MemberID == c.MemberID
+	}) {
+		return ErrDuplicate
+	}
+	c.ErasedAt = time.Time{}
+	s.data().consents = append(s.data().consents, c)
+	return nil
+}
+
+// SwitchOff implements invocations.Store.
+func (s *Store) SwitchOff(_ context.Context, sw invocations.Switch) error {
+	defer s.lock()()
+	if slices.ContainsFunc(s.data().switches, func(o invocations.Switch) bool { return o.ChannelID == sw.ChannelID }) {
+		return ErrDuplicate
+	}
+	s.data().switches = append(s.data().switches, sw)
+	return nil
+}
+
+// ShowNotice implements invocations.Store.
+func (s *Store) ShowNotice(_ context.Context, n invocations.Notice) error {
+	defer s.lock()()
+	if slices.ContainsFunc(s.data().notices, func(o invocations.Notice) bool {
+		return o.PersonID == n.PersonID && o.AgentID == n.AgentID
+	}) {
+		return ErrDuplicate
+	}
+	s.data().notices = append(s.data().notices, n)
+	return nil
+}
+
+// OptIn implements invocations.Store.
+func (s *Store) OptIn(_ context.Context, e invocations.Envelope) error {
+	defer s.lock()()
+	if slices.ContainsFunc(s.data().envelopes, func(o invocations.Envelope) bool { return o.AgentID == e.AgentID }) {
+		return ErrDuplicate
+	}
+	s.data().envelopes = append(s.data().envelopes, e)
+	return nil
+}
+
+// AskedBy implements invocations.Store.
+func (s *Store) AskedBy(_ context.Context, person uuid.UUID) ([]invocations.Invocation, error) {
+	defer s.lock()()
+	return byCreation(filter(s.data().invocations, func(i invocations.Invocation) bool { return i.AskerID == person })), nil
+}
+
+// InvocationsOf implements invocations.Store.
+func (s *Store) InvocationsOf(_ context.Context, agents []uuid.UUID) ([]invocations.Invocation, error) {
+	defer s.lock()()
+	return byCreation(filter(s.data().invocations, func(i invocations.Invocation) bool { return slices.Contains(agents, i.AgentID) })), nil
+}
+
+func byCreation(all []invocations.Invocation) []invocations.Invocation {
+	slices.SortFunc(all, func(a, b invocations.Invocation) int {
+		return cmp.Or(a.CreatedAt.Compare(b.CreatedAt), a.ID.Compare(b.ID))
+	})
+	return all
+}
+
+// ConsentsOf implements invocations.Store.
+func (s *Store) ConsentsOf(_ context.Context, person uuid.UUID) ([]invocations.Consent, error) {
+	defer s.lock()()
+	return sorted(s.data().consents, func(c invocations.Consent) bool { return c.MemberID == person }, orderConsent), nil
+}
+
+// PoliciesSetBy implements invocations.Store.
+func (s *Store) PoliciesSetBy(_ context.Context, person uuid.UUID) ([]invocations.Policy, error) {
+	defer s.lock()()
+	return sorted(s.data().policies, func(p invocations.Policy) bool { return p.SetBy == person }, orderPolicy), nil
+}
+
+// SwitchesOffBy implements invocations.Store.
+func (s *Store) SwitchesOffBy(_ context.Context, person uuid.UUID) ([]invocations.Switch, error) {
+	defer s.lock()()
+	return sorted(s.data().switches, func(sw invocations.Switch) bool { return sw.OffBy == person }, orderSwitch), nil
+}
+
+// NoticesOf implements invocations.Store.
+func (s *Store) NoticesOf(_ context.Context, person uuid.UUID) ([]invocations.Notice, error) {
+	defer s.lock()()
+	return sorted(s.data().notices, func(n invocations.Notice) bool { return n.PersonID == person }, orderNotice), nil
+}
+
+// EnvelopesOptedInBy implements invocations.Store.
+func (s *Store) EnvelopesOptedInBy(_ context.Context, person uuid.UUID) ([]invocations.Envelope, error) {
+	defer s.lock()()
+	return sorted(s.data().envelopes, func(e invocations.Envelope) bool { return e.OptedInBy == person }, orderEnvelope), nil
+}
+
+// ForgetAsker implements invocations.Store.
+func (s *Store) ForgetAsker(_ context.Context, person uuid.UUID, held []uuid.UUID) error {
+	defer s.lock()()
+	for i, inv := range s.data().invocations {
+		if inv.AskerID == person && !slices.Contains(held, inv.ChannelID) {
+			s.data().invocations[i].AskerID = invocations.Nobody
+		}
+	}
+	return nil
+}
+
+// ForgetPolicySetter implements invocations.Store.
+func (s *Store) ForgetPolicySetter(_ context.Context, person uuid.UUID, held []uuid.UUID) error {
+	defer s.lock()()
+	for i, p := range s.data().policies {
+		if p.SetBy == person && !slices.Contains(held, p.ChannelID) {
+			s.data().policies[i].SetBy = invocations.Nobody
+		}
+	}
+	return nil
+}
+
+// ForgetSwitcher implements invocations.Store.
+func (s *Store) ForgetSwitcher(_ context.Context, person uuid.UUID, held []uuid.UUID) error {
+	defer s.lock()()
+	for i, sw := range s.data().switches {
+		if sw.OffBy == person && !slices.Contains(held, sw.ChannelID) {
+			s.data().switches[i].OffBy = invocations.Nobody
+		}
+	}
+	return nil
+}
+
+// EraseConsents implements invocations.Store.
+func (s *Store) EraseConsents(_ context.Context, person uuid.UUID, held []uuid.UUID, at time.Time) error {
+	defer s.lock()()
+	d := s.data()
+	d.consents = slices.DeleteFunc(d.consents, func(c invocations.Consent) bool {
+		return c.MemberID == person && !slices.Contains(held, c.ChannelID)
+	})
+	for i, c := range d.consents {
+		if c.MemberID == person && c.ErasedAt.IsZero() {
+			d.consents[i].ErasedAt = at
+		}
+	}
+	return nil
+}
+
+// ForgetOptIns implements invocations.Store.
+func (s *Store) ForgetOptIns(_ context.Context, person uuid.UUID) error {
+	defer s.lock()()
+	for i, e := range s.data().envelopes {
+		if e.OptedInBy == person {
+			s.data().envelopes[i].OptedInBy = invocations.Nobody
+		}
+	}
+	return nil
+}
+
+// DeleteNotices implements invocations.Store.
+func (s *Store) DeleteNotices(_ context.Context, person uuid.UUID) error {
+	defer s.lock()()
+	s.data().notices = slices.DeleteFunc(s.data().notices, func(n invocations.Notice) bool { return n.PersonID == person })
+	return nil
+}
+
+// ForgetAskersBefore implements invocations.Store.
+func (s *Store) ForgetAskersBefore(_ context.Context, before time.Time, held []uuid.UUID, limit int) (int, error) {
+	defer s.lock()()
+	n := 0
+	for i, inv := range s.data().invocations {
+		if n == limit {
+			break
+		}
+		if inv.CreatedAt.Before(before) && inv.AskerID != invocations.Nobody && !slices.Contains(held, inv.ChannelID) {
+			s.data().invocations[i].AskerID = invocations.Nobody
+			n++
+		}
+	}
+	return n, nil
+}
+
+func filter[T any](all []T, keep func(T) bool) []T {
+	out := []T{}
+	for _, v := range all {
+		if keep(v) {
+			out = append(out, v)
+		}
+	}
+	return out
+}
+
+// sorted is what keep keeps of all, in the order by.
+func sorted[T any](all []T, keep func(T) bool, by func(a, b T) int) []T {
+	out := filter(all, keep)
+	slices.SortFunc(out, by)
+	return out
+}
+
+// The orders of the lists, as the queries' ORDER BY.
+
+func orderConsent(a, b invocations.Consent) int {
+	return cmp.Or(a.SaidAt.Compare(b.SaidAt), a.ChannelID.Compare(b.ChannelID), a.AgentID.Compare(b.AgentID))
+}
+
+func orderPolicy(a, b invocations.Policy) int {
+	return cmp.Or(a.SetAt.Compare(b.SetAt), a.ChannelID.Compare(b.ChannelID), a.AgentID.Compare(b.AgentID))
+}
+
+func orderSwitch(a, b invocations.Switch) int {
+	return cmp.Or(a.OffAt.Compare(b.OffAt), a.ChannelID.Compare(b.ChannelID))
+}
+
+func orderNotice(a, b invocations.Notice) int {
+	return cmp.Or(a.ShownAt.Compare(b.ShownAt), a.AgentID.Compare(b.AgentID))
+}
+
+func orderEnvelope(a, b invocations.Envelope) int {
+	return cmp.Or(a.OptedInAt.Compare(b.OptedInAt), a.AgentID.Compare(b.AgentID))
+}

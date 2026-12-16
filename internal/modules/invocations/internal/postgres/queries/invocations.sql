@@ -1,0 +1,91 @@
+-- name: LockHolds :exec
+-- Shared, around an erasure or sweep that keeps what legal holds cover
+-- (chat.HoldsLock).
+SELECT pg_advisory_xact_lock_shared(hashtextextended('chat.holds', 0));
+
+-- name: OpenInvocation :exec
+INSERT INTO invocations.invocations (id, agent_id, asker_id, channel_id, message_id, reply_id, trigger, hops,
+    grant_reach, grant_documents, runtime, host, outcome, cost_usd, created_at, closed_at)
+VALUES (sqlc.arg(id), sqlc.arg(agent_id), sqlc.arg(asker_id), sqlc.arg(channel_id), sqlc.narg(message_id),
+    sqlc.narg(reply_id), sqlc.arg(trigger), sqlc.arg(hops), sqlc.arg(grant_reach), sqlc.arg(grant_documents),
+    sqlc.arg(runtime), sqlc.arg(host), sqlc.narg(outcome), sqlc.narg(cost_usd)::float8, sqlc.arg(created_at),
+    sqlc.narg(closed_at));
+
+-- name: AskedBy :many
+SELECT * FROM invocations.invocations WHERE asker_id = sqlc.arg(person) ORDER BY created_at, id;
+
+-- name: InvocationsOf :many
+SELECT * FROM invocations.invocations WHERE agent_id = ANY(sqlc.arg(agents)::uuid[]) ORDER BY created_at, id;
+
+-- name: ForgetAsker :exec
+-- An erased asker's invocations keep agent, conversation, trigger,
+-- outcome and cost and name nobody; a held conversation keeps them.
+UPDATE invocations.invocations SET asker_id = '00000000-0000-0000-0000-000000000000'
+WHERE asker_id = sqlc.arg(person) AND NOT channel_id = ANY(sqlc.arg(held)::uuid[]);
+
+-- name: ForgetAskersBefore :execrows
+-- One batch of invocations past their retention, outside held
+-- conversations.
+UPDATE invocations.invocations SET asker_id = '00000000-0000-0000-0000-000000000000'
+WHERE id IN (
+    SELECT i.id FROM invocations.invocations i
+    WHERE i.created_at < sqlc.arg(before)::timestamptz
+      AND i.asker_id <> '00000000-0000-0000-0000-000000000000'
+      AND NOT i.channel_id = ANY(sqlc.arg(held)::uuid[])
+    LIMIT sqlc.arg(batch)::bigint);
+
+-- name: SetPolicy :exec
+INSERT INTO invocations.policies (channel_id, agent_id, grant_reach, grant_documents, set_by, set_at)
+VALUES ($1, $2, $3, $4, $5, $6);
+
+-- name: PoliciesSetBy :many
+SELECT * FROM invocations.policies WHERE set_by = sqlc.arg(person) ORDER BY set_at, channel_id, agent_id;
+
+-- name: ForgetPolicySetter :exec
+UPDATE invocations.policies SET set_by = '00000000-0000-0000-0000-000000000000'
+WHERE set_by = sqlc.arg(person) AND NOT channel_id = ANY(sqlc.arg(held)::uuid[]);
+
+-- name: SayYes :exec
+INSERT INTO invocations.consents (channel_id, agent_id, member_id, said_at) VALUES ($1, $2, $3, $4);
+
+-- name: ConsentsOf :many
+SELECT * FROM invocations.consents WHERE member_id = sqlc.arg(person) ORDER BY said_at, channel_id, agent_id;
+
+-- name: DeleteConsents :exec
+DELETE FROM invocations.consents
+WHERE member_id = sqlc.arg(person) AND NOT channel_id = ANY(sqlc.arg(held)::uuid[]);
+
+-- name: KeepErasedConsents :exec
+-- A held conversation keeps an erased member's yes for the hold, marked
+-- so that it no longer counts as one.
+UPDATE invocations.consents SET erased_at = sqlc.arg(at)
+WHERE member_id = sqlc.arg(person) AND channel_id = ANY(sqlc.arg(held)::uuid[]) AND erased_at IS NULL;
+
+-- name: SwitchOff :exec
+INSERT INTO invocations.switches (channel_id, off_by, off_at) VALUES ($1, $2, $3);
+
+-- name: SwitchesOffBy :many
+SELECT * FROM invocations.switches WHERE off_by = sqlc.arg(person) ORDER BY off_at, channel_id;
+
+-- name: ForgetSwitcher :exec
+UPDATE invocations.switches SET off_by = '00000000-0000-0000-0000-000000000000'
+WHERE off_by = sqlc.arg(person) AND NOT channel_id = ANY(sqlc.arg(held)::uuid[]);
+
+-- name: ShowNotice :exec
+INSERT INTO invocations.notices (person_id, agent_id, host, shown_at) VALUES ($1, $2, $3, $4);
+
+-- name: NoticesOf :many
+SELECT * FROM invocations.notices WHERE person_id = sqlc.arg(person) ORDER BY shown_at, agent_id;
+
+-- name: DeleteNotices :exec
+DELETE FROM invocations.notices WHERE person_id = sqlc.arg(person);
+
+-- name: OptIn :exec
+INSERT INTO invocations.envelopes (agent_id, version, opted_in_by, opted_in_at) VALUES ($1, $2, $3, $4);
+
+-- name: EnvelopesOptedInBy :many
+SELECT * FROM invocations.envelopes WHERE opted_in_by = sqlc.arg(person) ORDER BY opted_in_at, agent_id;
+
+-- name: ForgetOptIns :exec
+UPDATE invocations.envelopes SET opted_in_by = '00000000-0000-0000-0000-000000000000'
+WHERE opted_in_by = sqlc.arg(person);
