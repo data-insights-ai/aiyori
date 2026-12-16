@@ -11,6 +11,40 @@ first release they are the whole section.
 
 ## [Unreleased]
 
+## [0.4.6] - 2026-12-16
+
+A hotfix of v0.4.5.
+
+### Upgrade
+
+- A Compose host that runs v0.4.5 upgrades with `deploy.sh release
+  v0.4.6` alone.
+- The update itself still runs v0.4.5's release, which removes no old
+  backup or image. The first release after v0.4.6 clears them; to free
+  the space now, run `deploy/compose/deploy.sh prune <backup dir>` with
+  the backup this update made.
+
+### Security
+
+- Assistant tasks and follow-ups that run unattended could write to a
+  destination that only an ordinary trust rule allowed, without an
+  "also unattended" rule for it (v0.4.3 to v0.4.5). Every write of an
+  unattended run now needs a rule marked "also unattended" for each of
+  its destinations ([8520325](https://github.com/data-insights-ai/aiyori/commit/8520325facbf80b757e1def9a1de7455a816e972)).
+- Switching unattended rules off took effect only at a task's next
+  start. A running task now rereads the policy before each write and
+  refuses the write when the policy cannot be read ([cb02ce7](https://github.com/data-insights-ai/aiyori/commit/cb02ce728e3526f0d1807654fb152f8b2ac57695)).
+
+### Fixed
+
+- A push notification names who sent the message, instead of "Aiyori"
+  twice. A sender whose name passes for Aiyori or a workspace is marked
+  by kind; the push still carries no message text ([e044776](https://github.com/data-insights-ai/aiyori/commit/e0447764ee423f956c36c7d421412c6799e1725b)).
+- A release keeps only its own pre-deploy backup and the images its
+  rollback needs, instead of every earlier one; the regular backups are
+  untouched ([8ce80b0](https://github.com/data-insights-ai/aiyori/commit/8ce80b015033b0ce3f4068a13ac26fafd481129d)).
+- A rollback keeps every backup and the images they roll back to ([39e8a30](https://github.com/data-insights-ai/aiyori/commit/39e8a309e3aadd0f44d673184ad80466203abba2)).
+
 ## [0.4.5] - 2026-12-15
 
 ### Upgrade
