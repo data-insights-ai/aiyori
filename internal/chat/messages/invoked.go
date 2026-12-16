@@ -11,6 +11,8 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/mentions"
+	"github.com/data-insights-ai/aiyori/internal/chat/notices"
 )
 
 // answer posts in as the answer of an agent that is no member of the
@@ -50,10 +52,16 @@ func (s *Service) answering(ctx context.Context, channelID, id uuid.UUID) (chat.
 // postAnswer posts the answer of an agent that is no member into its
 // invocation's reply: text only, in the thread of the message that asked,
 // while the invocation is still open; the answer closes it, and with it
-// its read handle. It asks no other agent and mentions no one.
+// its read handle. It asks no other agent; it mentions the members it
+// names, as every answer does (mentions.OfAnswer), but no group and not
+// the channel.
 func (s *Service) postAnswer(ctx context.Context, a chat.Access, inv chat.Invocation, in chat.NewMessage) (chat.MessageView, error) {
 	root := cmp.Or(inv.ThreadRootID, inv.MessageID)
 	text, err := answerText(in, root)
+	if err != nil {
+		return chat.MessageView{}, err
+	}
+	set, err := s.mentions.OfAnswer(ctx, a, text)
 	if err != nil {
 		return chat.MessageView{}, err
 	}
@@ -69,7 +77,7 @@ func (s *Service) postAnswer(ctx context.Context, a chat.Access, inv chat.Invoca
 		return chat.MessageView{}, err
 	}
 	err = s.k.InTx(ctx, func(ctx context.Context, tx chat.Store, events *chat.Events) error {
-		return s.insertAnswer(ctx, tx, events, a, m, text)
+		return s.insertAnswer(ctx, tx, events, a, m, text, set)
 	})
 	if err != nil {
 		return s.postedMeanwhile(ctx, a.Channel.ID, m.ID, err)
@@ -91,9 +99,10 @@ func answerText(in chat.NewMessage, root uuid.UUID) (string, error) {
 	return text, err
 }
 
-// insertAnswer stores the answer m of a's caller with its text, once its
-// invocation is still open, and closes the invocation with it.
-func (s *Service) insertAnswer(ctx context.Context, tx chat.Store, events *chat.Events, a chat.Access, m chat.Message, text string) error {
+// insertAnswer stores the answer m of a's caller with its text and the
+// mentions of set, once its invocation is still open, tells those it
+// mentions, and closes the invocation with it.
+func (s *Service) insertAnswer(ctx context.Context, tx chat.Store, events *chat.Events, a chat.Access, m chat.Message, text string, set mentions.Set) error {
 	if err := s.k.StillInvoked(ctx, a, m.ID); err != nil {
 		return err
 	}
@@ -113,6 +122,13 @@ func (s *Service) insertAnswer(ctx context.Context, tx chat.Store, events *chat.
 		return err
 	}
 	events.Add(chat.MessageEvent(chat.MessagePosted, m))
+	told, err := mentions.RecordAnswer(ctx, tx, events, m, set)
+	if err != nil {
+		return err
+	}
+	if err := notices.Mentioned(ctx, tx, m, told); err != nil {
+		return err
+	}
 	return s.k.AnswerClosed(ctx, m.ID, chat.Answer{State: chat.AnswerDone})
 }
 
