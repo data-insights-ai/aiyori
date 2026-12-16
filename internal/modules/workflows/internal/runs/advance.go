@@ -49,6 +49,8 @@ func (s *Service) Advance(ctx context.Context, runID uuid.UUID) error {
 		return err
 	}
 	if !ok {
+		// The owner lost the run's channel: the account leaves it too.
+		s.leave(ctx, w.AccountID, r.ChannelID)
 		return s.lost(ctx, w, r, nil, workflows.ErrorOwnerLost)
 	}
 	claim, err := s.p.Store.ClaimStep(ctx, r.ID, workflows.StepRun{
@@ -117,7 +119,7 @@ func (s *Service) settle(ctx context.Context, w workflows.Workflow, r workflows.
 		}
 	case !out.waitUntil.IsZero():
 		next.State, next.WaitUntil = workflows.RunWaiting, out.waitUntil
-		return s.p.Store.MoveRun(ctx, next, r, nil, workflows.RunEventOf(next))
+		return settled(s.p.Store.MoveRun(ctx, next, r, nil, workflows.RunEventOf(next)))
 	default:
 		record.State, record.EndedAt = workflows.StepSucceeded, now
 		next.Data = maps.Clone(r.Data)
@@ -134,8 +136,14 @@ func (s *Service) settle(ctx context.Context, w workflows.Workflow, r workflows.
 	if next.Position == "" {
 		next.State, next.EndedAt = workflows.RunSucceeded, now
 	}
-	err := s.p.Store.MoveRun(ctx, next, r, []workflows.StepRun{record}, workflows.RunEventOf(next))
-	if errors.Is(err, workflows.ErrConflict) {
+	return settled(s.p.Store.MoveRun(ctx, next, r, []workflows.StepRun{record}, workflows.RunEventOf(next)))
+}
+
+// settled is a move's error as the job sees it: a run another moved
+// meanwhile (a cancel, an erasure, the round) or that went with its
+// workflow is done with; River retries only the rest.
+func settled(err error) error {
+	if errors.Is(err, workflows.ErrConflict) || errors.Is(err, workflows.ErrNotFound) {
 		return nil
 	}
 	return err
@@ -172,11 +180,7 @@ func (s *Service) fail(ctx context.Context, r workflows.Run, record *workflows.S
 	if record != nil {
 		steps = append(steps, *record)
 	}
-	err := s.p.Store.MoveRun(ctx, next, r, steps, workflows.RunEventOf(next))
-	if errors.Is(err, workflows.ErrConflict) {
-		return nil
-	}
-	if err != nil {
+	if err := settled(s.p.Store.MoveRun(ctx, next, r, steps, workflows.RunEventOf(next))); err != nil {
 		return fmt.Errorf("fail run: %w", err)
 	}
 	return nil

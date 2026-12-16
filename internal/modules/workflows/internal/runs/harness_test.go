@@ -71,17 +71,23 @@ func (w *world) create(def string) workflows.Workflow {
 	return wf
 }
 
-// work runs the enqueued jobs, as River would, until none is left.
+// work runs the enqueued jobs, runs' and retired accounts', as River
+// would, until none is left.
 func (w *world) work() {
 	w.t.Helper()
 	for range 100 {
-		ids := w.store.Enqueued()
-		if len(ids) == 0 {
+		ids, retired := w.store.Enqueued(), w.store.Retired()
+		if len(ids) == 0 && len(retired) == 0 {
 			return
 		}
 		for _, id := range ids {
 			if err := w.runs.Advance(context.Background(), id); err != nil {
 				w.t.Fatalf("advance %v: %v", id, err)
+			}
+		}
+		for _, id := range retired {
+			if err := w.runs.Retire(context.Background(), id); err != nil {
+				w.t.Fatalf("retire %v: %v", id, err)
 			}
 		}
 	}
@@ -194,6 +200,24 @@ func (c *fakeChat) AddMember(ctx context.Context, channelID, userID uuid.UUID) (
 	return chat.Member{ChannelID: channelID, UserID: userID, Role: chat.RoleMember}, nil
 }
 
+func (c *fakeChat) DropMember(_ context.Context, channelID, userID uuid.UUID) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if _, member := c.members[channelID][userID]; !member {
+		return chat.ErrNotFound
+	}
+	delete(c.members[channelID], userID)
+	return nil
+}
+
+// isMember reports whether userID is a member of channel.
+func (c *fakeChat) isMember(channel, userID uuid.UUID) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	_, member := c.members[channel][userID]
+	return member
+}
+
 // message is a message of a person, with its text.
 func (c *fakeChat) message(channel, author uuid.UUID, text string, kind identity.Kind) uuid.UUID {
 	c.mu.Lock()
@@ -222,6 +246,9 @@ type fakeAccounts struct {
 	kinds    map[uuid.UUID]identity.Kind
 	disabled map[uuid.UUID]bool
 	made     []uuid.UUID
+	// created runs after an account was made, as another request would
+	// meanwhile.
+	created func()
 }
 
 func (a *fakeAccounts) PrincipalOf(_ context.Context, userID, _ uuid.UUID) (identity.Principal, error) {
@@ -251,12 +278,16 @@ func (a *fakeAccounts) ActiveOf(_ context.Context, ids []uuid.UUID) ([]uuid.UUID
 	return slices.DeleteFunc(slices.Clone(ids), func(id uuid.UUID) bool { return a.disabled[id] }), nil
 }
 
-func (a *fakeAccounts) CreateIntegrationAccount(context.Context, string) (identity.User, error) {
+func (a *fakeAccounts) CreateWorkflowAccount(context.Context, string) (identity.User, error) {
 	a.mu.Lock()
-	defer a.mu.Unlock()
 	id := uuid.NewV7()
 	a.kinds[id] = identity.KindService
 	a.made = append(a.made, id)
+	created := a.created
+	a.mu.Unlock()
+	if created != nil {
+		created()
+	}
 	return identity.User{ID: id, Kind: identity.KindService}, nil
 }
 

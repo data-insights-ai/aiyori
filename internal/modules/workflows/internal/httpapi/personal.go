@@ -15,10 +15,11 @@ import (
 )
 
 // Personal is the module's part of the personal data (ADR 0016): the
-// workflows a person owns, the versions they wrote and the runs they
-// started in their export; on erasure they stay with their channels,
-// paused and without owner, and name the person no more. It is StageActing: a
-// workflow acts in its owner's name, so it stops before chat erases them.
+// workflows a person owns, the versions they wrote and the runs that
+// name them in their export; on erasure the workflows stay with their
+// channels, paused and without owner, and they, the versions and the
+// runs name the person no more. It is StageActing: a workflow acts in its
+// owner's name, so it stops before chat erases them.
 func Personal(s *workflows.Service, r *runs.Service) module.Personal {
 	return module.Personal{
 		Stage: module.StageActing,
@@ -28,11 +29,11 @@ func Personal(s *workflows.Service, r *runs.Service) module.Personal {
 			if err != nil {
 				return nil, err
 			}
-			started, err := r.StartedBy(ctx, me)
+			named, err := r.Of(ctx, me)
 			return func(w module.ExportWriter) {
 				w.Items("workflows", module.All(data.Workflows, exportedWorkflow))
 				w.Items("workflowVersions", module.All(data.Versions, exportedVersion))
-				w.Items("workflowRuns", module.All(started, exportedRun))
+				w.Items("workflowRuns", module.All(named, func(run workflows.Run) api.ExportedWorkflowRun { return exportedRun(run, me) }))
 			}, err
 		},
 	}
@@ -46,6 +47,26 @@ func exportedWorkflow(w workflows.Workflow) api.ExportedWorkflow {
 	return api.ExportedWorkflow{Id: types.UUID(w.ID), ChannelId: types.UUID(w.ChannelID), Name: w.Name, CreatedAt: w.CreatedAt}
 }
 
-func exportedRun(r workflows.Run) api.ExportedWorkflowRun {
-	return api.ExportedWorkflowRun{Id: types.UUID(r.ID), WorkflowId: types.UUID(r.WorkflowID), CreatedAt: r.CreatedAt}
+// exportedRun is a run as it names me: how, and what I wrote with a
+// command I started.
+func exportedRun(r workflows.Run, me uuid.UUID) api.ExportedWorkflowRun {
+	out := api.ExportedWorkflowRun{
+		Id: types.UUID(r.ID), WorkflowId: types.UUID(r.WorkflowID), Trigger: api.ExportedWorkflowRunTrigger(r.Trigger),
+		As: []api.ExportedWorkflowRunAs{}, CreatedAt: r.CreatedAt,
+	}
+	id := me.String()
+	starter := r.StartedBy == me || r.Data["trigger.person"] == id
+	if starter {
+		out.As = append(out.As, "starter")
+		if text, ok := r.Data["trigger.text"]; ok {
+			out.Text = &text
+		}
+	}
+	if r.Data["trigger.author"] == id {
+		out.As = append(out.As, "author")
+	}
+	if r.Data["trigger.member"] == id {
+		out.As = append(out.As, "member")
+	}
+	return out
 }

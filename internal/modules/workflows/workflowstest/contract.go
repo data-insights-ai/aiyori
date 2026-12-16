@@ -127,13 +127,8 @@ func erasing(t *testing.T, s workflows.Store, newWorkflow maker) {
 	if err != nil || len(written) != 0 {
 		t.Errorf("versions written after erasure: %+v %v", written, err)
 	}
-	account, err := s.SetAccount(t.Context(), w.ID, uuid.NewV7())
-	if err != nil {
+	if err := s.Delete(t.Context(), w.ID, workflows.Event{ChannelID: w.ChannelID, WorkflowID: w.ID}); err != nil {
 		t.Fatal(err)
-	}
-	gone, err := s.Delete(t.Context(), w.ID, workflows.Event{ChannelID: w.ChannelID, WorkflowID: w.ID})
-	if err != nil || gone != account {
-		t.Fatalf("delete: %v %v, want the account %v", gone, err, account)
 	}
 	if _, err := s.Workflow(t.Context(), w.ID); !errors.Is(err, workflows.ErrNotFound) {
 		t.Errorf("after the delete: %v", err)

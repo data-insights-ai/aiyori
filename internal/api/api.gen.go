@@ -2719,6 +2719,51 @@ func (e ExportedRunTrigger) Valid() bool {
 	}
 }
 
+// Defines values for ExportedWorkflowRunAs.
+const (
+	ExportedWorkflowRunAsAuthor  ExportedWorkflowRunAs = "author"
+	ExportedWorkflowRunAsMember  ExportedWorkflowRunAs = "member"
+	ExportedWorkflowRunAsStarter ExportedWorkflowRunAs = "starter"
+)
+
+// Valid indicates whether the value is a known member of the ExportedWorkflowRunAs enum.
+func (e ExportedWorkflowRunAs) Valid() bool {
+	switch e {
+	case ExportedWorkflowRunAsAuthor:
+		return true
+	case ExportedWorkflowRunAsMember:
+		return true
+	case ExportedWorkflowRunAsStarter:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExportedWorkflowRunTrigger.
+const (
+	ExportedWorkflowRunTriggerCommand  ExportedWorkflowRunTrigger = "command"
+	ExportedWorkflowRunTriggerMember   ExportedWorkflowRunTrigger = "member"
+	ExportedWorkflowRunTriggerMessage  ExportedWorkflowRunTrigger = "message"
+	ExportedWorkflowRunTriggerSchedule ExportedWorkflowRunTrigger = "schedule"
+)
+
+// Valid indicates whether the value is a known member of the ExportedWorkflowRunTrigger enum.
+func (e ExportedWorkflowRunTrigger) Valid() bool {
+	switch e {
+	case ExportedWorkflowRunTriggerCommand:
+		return true
+	case ExportedWorkflowRunTriggerMember:
+		return true
+	case ExportedWorkflowRunTriggerMessage:
+		return true
+	case ExportedWorkflowRunTriggerSchedule:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GifProvider.
 const (
 	GifProviderGiphy GifProvider = "giphy"
@@ -8189,10 +8234,22 @@ type ExportedWorkflow struct {
 
 // ExportedWorkflowRun defines model for ExportedWorkflowRun.
 type ExportedWorkflowRun struct {
-	CreatedAt  time.Time          `json:"createdAt"`
-	Id         openapi_types.UUID `json:"id"`
-	WorkflowId openapi_types.UUID `json:"workflowId"`
+	// As How the run names the person; starter is who started a command, author who wrote the message that started it, member who joined.
+	As        []ExportedWorkflowRunAs `json:"as"`
+	CreatedAt time.Time               `json:"createdAt"`
+	Id        openapi_types.UUID      `json:"id"`
+
+	// Text What the person wrote with the command, when they started it.
+	Text       *string                    `json:"text,omitempty"`
+	Trigger    ExportedWorkflowRunTrigger `json:"trigger"`
+	WorkflowId openapi_types.UUID         `json:"workflowId"`
 }
+
+// ExportedWorkflowRunAs defines model for ExportedWorkflowRun.As.
+type ExportedWorkflowRunAs string
+
+// ExportedWorkflowRunTrigger defines model for ExportedWorkflowRun.Trigger.
+type ExportedWorkflowRunTrigger string
 
 // ExportedWorkflowVersion defines model for ExportedWorkflowVersion.
 type ExportedWorkflowVersion struct {
@@ -10470,7 +10527,7 @@ type PersonalDataExport struct {
 	Skills []ExportedSkill `json:"skills"`
 	Status *ExportedStatus `json:"status,omitempty"`
 
-	// WorkflowRuns The workflow runs the person started with a command; the runs stay and name the person no more when the account is deleted.
+	// WorkflowRuns The workflow runs that name the person, with the text of a command they started; started with a command, by a message they wrote, or by their joining a channel. When the account is deleted the runs stay and lose who started them and every trigger value that names or quotes the person.
 	WorkflowRuns []ExportedWorkflowRun `json:"workflowRuns"`
 
 	// WorkflowVersions The workflow versions the person wrote, also of others' workflows, without their definitions, which are their channels'. The versions stay and name the person no more when the account is deleted.
@@ -12287,7 +12344,7 @@ type WorkflowRun struct {
 	Data    *map[string]string `json:"data,omitempty"`
 	EndedAt *time.Time         `json:"endedAt,omitempty"`
 
-	// Error Why it failed or was skipped: stepFailed, ownerLost (the owner was disabled or deleted), placeLost (the owner no longer reaches a place), timedOut, stepUnavailable (a kind this release does not run yet), perHour.
+	// Error Why it failed or was skipped: stepFailed, ownerLost (the owner was disabled or deleted), placeLost (the owner no longer reaches a place), accountLost (the workflow's own account was disabled), ownerChanged (another person took the workflow over with a newer version), timedOut (still open 30 days after it started, in any state), versionGone, stepUnavailable (a kind this release does not run yet), perHour.
 	Error *string            `json:"error,omitempty"`
 	Id    openapi_types.UUID `json:"id"`
 

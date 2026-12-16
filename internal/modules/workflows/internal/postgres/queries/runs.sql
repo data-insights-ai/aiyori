@@ -13,8 +13,10 @@ WHERE w.enabled AND w.owner_id IS NOT NULL
 ORDER BY w.created_at, w.id;
 
 -- name: LockWorkflowRuns :exec
--- Serializes starting a workflow's runs until the transaction ends, so
--- counting and adding is one step on every replica.
+-- Serializes what changes how many of a workflow's runs are open, on
+-- every replica, until the transaction ends: starting, moving, ending
+-- and retrying a run, firing its schedule and changing its owner. Each
+-- takes it before any row lock, so the order is the same everywhere.
 SELECT pg_advisory_xact_lock(hashtextextended('workflow-runs:' || sqlc.arg(workflow_id)::uuid::text, 0));
 
 -- name: RunByTrigger :one
@@ -43,19 +45,66 @@ WHERE workflow_id = $1 AND (sqlc.arg(before)::uuid = '00000000-0000-0000-0000-00
 ORDER BY id DESC
 LIMIT $2;
 
--- name: RunsStartedBy :many
-SELECT * FROM workflows.runs WHERE started_by = $1 ORDER BY id;
+-- name: RunsOf :many
+-- The runs that name a person: started by them, or whose trigger names
+-- them as who asked, who wrote or who joined.
+SELECT * FROM workflows.runs
+WHERE started_by = sqlc.arg(user_id)::uuid
+   OR data @> jsonb_build_object('trigger.person', sqlc.arg(user_id)::uuid::text)
+   OR data @> jsonb_build_object('trigger.author', sqlc.arg(user_id)::uuid::text)
+   OR data @> jsonb_build_object('trigger.member', sqlc.arg(user_id)::uuid::text)
+ORDER BY id;
 
--- name: UnnameRuns :exec
-UPDATE workflows.runs SET started_by = NULL WHERE started_by = $1;
+-- name: EraseRunsOf :exec
+-- Takes a person out of the runs that name them: who started them, and
+-- every trigger value that names or quotes them. updated_at moves, so a
+-- job that read the run before writes nothing back over it.
+UPDATE workflows.runs
+SET started_by = CASE WHEN started_by = sqlc.arg(user_id)::uuid THEN NULL ELSE started_by END,
+    data = data - ARRAY['trigger.person', 'trigger.text', 'trigger.author', 'trigger.member']::text[],
+    updated_at = sqlc.arg(at)
+WHERE started_by = sqlc.arg(user_id)::uuid
+   OR data @> jsonb_build_object('trigger.person', sqlc.arg(user_id)::uuid::text)
+   OR data @> jsonb_build_object('trigger.author', sqlc.arg(user_id)::uuid::text)
+   OR data @> jsonb_build_object('trigger.member', sqlc.arg(user_id)::uuid::text);
 
 -- name: UpdateRun :exec
 UPDATE workflows.runs
 SET state = $2, data = $3, position = $4, wait_until = $5, error = $6, updated_at = $7, ended_at = $8
 WHERE id = $1;
 
--- name: OldestQueued :one
-SELECT * FROM workflows.runs WHERE workflow_id = $1 AND state = 'queued' ORDER BY created_at, id LIMIT 1 FOR UPDATE;
+-- name: StartQueued :one
+-- Makes the workflow's oldest queued run running. Under the workflow's
+-- lock no other transaction changes a queued run's state, so the oldest
+-- is still queued; only state and updated_at change, never its data. A
+-- run past its deadline never starts: the round ends it.
+UPDATE workflows.runs SET state = 'running', updated_at = sqlc.arg(at)
+WHERE id = (
+    SELECT q.id FROM workflows.runs q
+    WHERE q.workflow_id = sqlc.arg(workflow_id) AND q.state = 'queued' AND q.deadline > sqlc.arg(at)
+    ORDER BY q.created_at, q.id
+    LIMIT 1
+) AND state = 'queued'
+RETURNING *;
+
+-- name: EndOtherVersions :many
+-- Fails the open runs of versions other than the current one, for a
+-- workflow whose owner changed: no run goes on for a new owner on a
+-- version they did not approve. was tells which ones held a place among
+-- the runs at once.
+WITH old AS (
+    SELECT o.id, o.state FROM workflows.runs o
+    WHERE o.workflow_id = sqlc.arg(workflow_id) AND o.version <> sqlc.arg(version) AND o.ended_at IS NULL
+    FOR UPDATE
+)
+UPDATE workflows.runs r
+SET state = 'failed', error = sqlc.arg(error)::text, wait_until = NULL, updated_at = sqlc.arg(at), ended_at = sqlc.arg(at)
+FROM old WHERE r.id = old.id
+RETURNING r.id, r.workflow_id, r.channel_id, old.state AS was;
+
+-- name: WorkflowState :one
+-- The workflow as a retry needs it, read under the workflow's lock.
+SELECT version, enabled, owner_id FROM workflows.workflows WHERE id = $1;
 
 -- name: RunSteps :many
 SELECT * FROM workflows.run_steps WHERE run_id = $1 ORDER BY started_at, path;
@@ -72,35 +121,61 @@ UPDATE workflows.run_steps SET state = $3, effect_id = $4, error = $5, started_a
 WHERE run_id = $1 AND path = $2;
 
 -- name: WakeRuns :many
--- Claims waiting runs whose wait or deadline passed, skipping those
--- another transaction holds, and makes them running.
+-- Claims waiting runs whose wait ended, skipping those another
+-- transaction holds, and makes them running. A run past its deadline is
+-- the round's to end (OverdueRuns), whatever its state.
 UPDATE workflows.runs r SET state = 'running', wait_until = NULL, updated_at = sqlc.arg(now)
 WHERE r.id IN (
     SELECT d.id FROM workflows.runs d
-    WHERE d.state = 'waiting' AND (d.wait_until <= sqlc.arg(now) OR d.deadline <= sqlc.arg(now))
+    WHERE d.state = 'waiting' AND d.wait_until <= sqlc.arg(now) AND d.deadline > sqlc.arg(now)
     ORDER BY d.wait_until
     LIMIT sqlc.arg(max_runs)
     FOR UPDATE SKIP LOCKED
 )
 RETURNING r.id, r.workflow_id, r.channel_id;
 
+-- name: OverdueRuns :many
+-- Open runs past their deadline, queued, running or waiting alike.
+SELECT * FROM workflows.runs
+WHERE ended_at IS NULL AND deadline <= sqlc.arg(now)
+ORDER BY deadline
+LIMIT sqlc.arg(max_runs);
+
+-- name: IdleRunning :many
+-- Running runs nothing moved since before: their job may be gone (River
+-- gave up on it, or it ended without moving the run).
+SELECT id FROM workflows.runs
+WHERE state = 'running' AND updated_at < sqlc.arg(before)
+ORDER BY updated_at
+LIMIT sqlc.arg(max_runs);
+
 -- name: LastEnded :many
 SELECT state FROM workflows.runs WHERE workflow_id = $1 AND ended_at IS NOT NULL AND state <> 'skipped'
 ORDER BY ended_at DESC, id DESC LIMIT $2;
 
--- name: DueSchedule :one
--- One enabled workflow with a schedule trigger whose next time is
--- unknown, of an older version, or due; another replica's is skipped.
-SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id,
-    s.due_at AS due_at, s.version AS due_version
+-- name: DueSchedules :many
+-- Workflows with a schedule trigger whose next time is unknown, of an
+-- older version, or due: candidates, read without a lock.
+SELECT w.id
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 LEFT JOIN workflows.schedules s ON s.workflow_id = w.id
 WHERE w.enabled AND w.owner_id IS NOT NULL AND v.definition -> 'trigger' ->> 'kind' = 'schedule'
   AND (s.workflow_id IS NULL OR s.version <> w.version OR s.due_at <= sqlc.arg(now))
 ORDER BY s.due_at NULLS FIRST, w.id
-LIMIT 1
-FOR UPDATE OF w SKIP LOCKED;
+LIMIT sqlc.arg(max_workflows);
+
+-- name: DueSchedule :one
+-- One candidate of DueSchedules, read again under the workflow's lock,
+-- if it is still due.
+SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id,
+    s.due_at AS due_at, s.version AS due_version
+FROM workflows.workflows w
+JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
+LEFT JOIN workflows.schedules s ON s.workflow_id = w.id
+WHERE w.id = sqlc.arg(id) AND w.enabled AND w.owner_id IS NOT NULL AND v.definition -> 'trigger' ->> 'kind' = 'schedule'
+  AND (s.workflow_id IS NULL OR s.version <> w.version OR s.due_at <= sqlc.arg(now))
+FOR UPDATE OF w;
 
 -- name: SetSchedule :exec
 INSERT INTO workflows.schedules (workflow_id, version, due_at) VALUES ($1, $2, $3)
@@ -111,3 +186,17 @@ ON CONFLICT (workflow_id) DO UPDATE SET version = excluded.version, due_at = exc
 UPDATE workflows.workflows SET account_id = coalesce(account_id, sqlc.arg(account_id))
 WHERE id = $1
 RETURNING account_id;
+
+-- name: AccountOfForShare :one
+-- The workflow's account, holding the row until the transaction ends, so
+-- a delete waits for a place being recorded, or the record finds it gone.
+SELECT account_id FROM workflows.workflows WHERE id = $1 FOR SHARE;
+
+-- name: InsertAccountPlace :exec
+INSERT INTO workflows.account_places (account_id, channel_id) VALUES ($1, $2) ON CONFLICT DO NOTHING;
+
+-- name: DeleteAccountPlace :exec
+DELETE FROM workflows.account_places WHERE account_id = $1 AND channel_id = $2;
+
+-- name: AccountPlaces :many
+SELECT channel_id FROM workflows.account_places WHERE account_id = $1 ORDER BY channel_id;

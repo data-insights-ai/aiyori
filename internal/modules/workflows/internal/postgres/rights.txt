@@ -4,6 +4,7 @@ columns workflows.schedules: UPDATE (due_at, version)
 columns workflows.versions: UPDATE (created_by)
 columns workflows.workflows: UPDATE (account_id, enabled, name, owner_id, updated_at, version)
 schema workflows: USAGE
+table workflows.account_places: DELETE, INSERT, SELECT
 table workflows.run_steps: INSERT, SELECT
 table workflows.runs: INSERT, SELECT
 table workflows.schedules: INSERT, SELECT

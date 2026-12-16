@@ -1,0 +1,148 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package runs
+
+// The service account a workflow posts as (ADR 0037, "Identity"): made
+// at the first post, a member of the places it posted in, retired with
+// its workflow.
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+)
+
+// account is a context that acts as the workflow's service account, as
+// identity authenticates it now, once it is a member of place: the owner
+// adds it where it is not, which chat checks as the owner adding anyone,
+// and the place is recorded so the account leaves it with the workflow.
+// A disabled account fails the step as accountLost and pauses the
+// workflow; a workflow deleted meanwhile fails it and retires the account
+// here, since its own retirement may have run before the account joined.
+func (s *Service) account(ctx context.Context, a act, place uuid.UUID) (context.Context, *outcome, error) {
+	id := a.w.AccountID
+	if id == (uuid.UUID{}) {
+		var err error
+		id, err = s.makeAccount(ctx, a)
+		if errors.Is(err, workflows.ErrNotFound) {
+			return nil, &outcome{failed: workflows.ErrorStepFailed}, nil
+		}
+		if err != nil {
+			return nil, nil, err
+		}
+	}
+	p, err := s.p.Accounts.PrincipalOf(ctx, id, uuid.UUID{})
+	if refused(err) {
+		return nil, &outcome{failed: workflows.ErrorAccountLost, lost: true}, nil
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	as := identity.WithPrincipal(ctx, p)
+	joined, err := s.p.Chat.Channel(as, place)
+	if err != nil && !refused(err) {
+		return nil, nil, err
+	}
+	if err != nil || joined.Role == "" {
+		if _, err := s.p.Chat.AddMember(a.owner, place, id); err != nil {
+			if refused(err) {
+				return nil, &outcome{failed: workflows.ErrorPlaceLost, lost: true}, nil
+			}
+			return nil, nil, fmt.Errorf("add the workflow's account to %s: %w", place, err)
+		}
+	}
+	err = s.p.Store.JoinPlace(ctx, a.w.ID, id, place)
+	if errors.Is(err, workflows.ErrNotFound) {
+		return nil, &outcome{failed: workflows.ErrorStepFailed}, s.retire(ctx, id, []uuid.UUID{place})
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	return as, nil, nil
+}
+
+// makeAccount makes the workflow's service account, by its owner, and
+// keeps the first a workflow got when two jobs made one at once. An
+// account made for a workflow deleted meanwhile is disabled at once:
+// ErrNotFound.
+func (s *Service) makeAccount(ctx context.Context, a act) (uuid.UUID, error) {
+	made, err := s.p.Accounts.CreateWorkflowAccount(a.owner, accountName(a.w.Name))
+	if err != nil {
+		return uuid.UUID{}, fmt.Errorf("create the workflow's account: %w", err)
+	}
+	id, err := s.p.Store.SetAccount(ctx, a.w.ID, made.ID)
+	switch {
+	case errors.Is(err, workflows.ErrNotFound):
+		return uuid.UUID{}, errors.Join(err, s.p.Accounts.DisableIntegrationAccount(a.owner, made.ID))
+	case err != nil || id == made.ID:
+		return id, err
+	}
+	// Another job made one first: this one is never used.
+	if err := s.p.Accounts.DisableIntegrationAccount(a.owner, made.ID); err != nil {
+		s.p.Logger.LogAttrs(ctx, slog.LevelWarn, "workflows: disable a spare account",
+			slog.String("account", made.ID.String()), slog.Any("error", err))
+	}
+	return id, nil
+}
+
+// accountName is how a workflow's account is shown: as a workflow.
+func accountName(name string) string { return "Workflow: " + name }
+
+// Retire retires the account of a deleted workflow, for the job the
+// delete enqueued: it leaves every place it joined and is disabled. Each
+// attempt does what is left, so River retries it until it is done.
+func (s *Service) Retire(ctx context.Context, accountID uuid.UUID) error {
+	places, err := s.p.Store.AccountPlaces(ctx, accountID)
+	if err != nil {
+		return err
+	}
+	return s.retire(ctx, accountID, places)
+}
+
+// retire takes the account out of places, as integrations.DropAccount
+// does for an integration's, and disables it, as itself: no person acts
+// here. An account already disabled stays so.
+func (s *Service) retire(ctx context.Context, accountID uuid.UUID, places []uuid.UUID) error {
+	var errs []error
+	for _, place := range places {
+		errs = append(errs, s.drop(ctx, accountID, place))
+	}
+	p, err := s.p.Accounts.PrincipalOf(ctx, accountID, uuid.UUID{})
+	switch {
+	case refused(err):
+	case err != nil:
+		errs = append(errs, err)
+	default:
+		if err := s.p.Accounts.DisableIntegrationAccount(identity.WithPrincipal(ctx, p), accountID); err != nil {
+			errs = append(errs, fmt.Errorf("disable the workflow's account: %w", err))
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// leave takes the workflow's account out of a place its owner lost, so
+// it stays in no conversation the workflow may no longer post in; a
+// failure is logged, the step has failed anyway.
+func (s *Service) leave(ctx context.Context, accountID, place uuid.UUID) {
+	if accountID == (uuid.UUID{}) || place == (uuid.UUID{}) {
+		return
+	}
+	if err := s.drop(ctx, accountID, place); err != nil {
+		s.p.Logger.LogAttrs(ctx, slog.LevelWarn, "workflows: the account leaves a place",
+			slog.String("account", accountID.String()), slog.String("place", place.String()), slog.Any("error", err))
+	}
+}
+
+// drop takes the account out of place and forgets it was there.
+func (s *Service) drop(ctx context.Context, accountID, place uuid.UUID) error {
+	if err := s.p.Chat.DropMember(ctx, place, accountID); err != nil && !errors.Is(err, chat.ErrNotFound) {
+		return fmt.Errorf("the workflow's account leaves %s: %w", place, err)
+	}
+	return s.p.Store.LeavePlace(ctx, accountID, place)
+}

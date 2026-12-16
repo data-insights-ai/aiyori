@@ -28,30 +28,39 @@ type Store interface {
 	// version, state, owner and name are still those of read, checked under
 	// the row's lock; ErrConflict otherwise, or for a taken name. So a
 	// change computed from a row another change replaced meanwhile (a
-	// disable, an erased owner) is refused, not written over it.
+	// disable, an erased owner) is refused, not written over it. When the
+	// owner changes, the open runs of every other version fail as
+	// ErrorOwnerChanged in the same transaction, under the workflow's
+	// lock: no run goes on for a new owner on a version they did not
+	// approve.
 	Update(ctx context.Context, w, read Workflow, newVersion bool, by uuid.UUID, ev Event) error
-	// Delete removes a workflow with its versions and runs, and returns the
-	// service account it had, zero for none.
-	Delete(ctx context.Context, id uuid.UUID, ev Event) (uuid.UUID, error)
+	// Delete removes a workflow with its versions and runs and, in the same
+	// transaction, enqueues the job that retires its service account: it
+	// leaves its places and is disabled.
+	Delete(ctx context.Context, id uuid.UUID, ev Event) error
 	// Versions returns up to limit versions below before, the newest first.
 	Versions(ctx context.Context, id uuid.UUID, before, limit int) ([]Version, error)
 	// OwnedBy returns the workflows a person owns, oldest first.
 	OwnedBy(ctx context.Context, userID uuid.UUID) ([]Workflow, error)
 	// VersionsBy returns the versions a person wrote, oldest first.
 	VersionsBy(ctx context.Context, userID uuid.UUID) ([]WrittenVersion, error)
-	// ErasePerson pauses the workflows the person owns and makes them and
-	// the versions and the runs they started name them no more, as changed
-	// at at. Every workflow that
-	// lost its owner gets its event, and it returns the ones it paused,
-	// those that were enabled.
+	// ErasePerson pauses the workflows the person owns and makes them, the
+	// versions they wrote and every run that names them (RunsOf) name them
+	// no more, as changed at at: a run loses who started it and each
+	// trigger value that names or quotes them. Every workflow that lost
+	// its owner gets its event, and it returns the ones it paused, those
+	// that were enabled.
 	ErasePerson(ctx context.Context, userID uuid.UUID, at time.Time) ([]Workflow, error)
 	RunStore
 }
 
 // RunStore keeps the workflow runs, their steps and the schedules' next
 // times. A run left running has its job (workflows.advance) enqueued in
-// the transaction that left it so; a run that ends starts the oldest one
-// of its workflow that queued.
+// the transaction that left it so. Whatever changes how many of a
+// workflow's runs are open (inserting, moving, ending, retrying a run,
+// firing a schedule, changing the owner) holds the workflow's lock, so
+// the runs at once stay within their limit; a running or waiting run
+// that ends starts the oldest queued one.
 type RunStore interface {
 	// VersionOf returns the definition of one version of a workflow.
 	VersionOf(ctx context.Context, workflowID uuid.UUID, version int) ([]byte, error)
@@ -75,29 +84,51 @@ type RunStore interface {
 	// run's lock and only while the run is running at step.Path
 	// (ErrConflict otherwise).
 	ClaimStep(ctx context.Context, runID uuid.UUID, step StepRun) (StepRun, error)
-	// MoveRun writes next over the run, with steps' records, if the run is
-	// still in from's state at from's position (ErrConflict otherwise),
-	// and writes ev.
+	// MoveRun writes next over the run, with steps' records, under the
+	// workflow's lock, if the run is still as from left it: its state,
+	// position and last change (ErrConflict otherwise), and writes ev. A
+	// running or waiting run that ends starts the oldest queued one.
 	MoveRun(ctx context.Context, next, from Run, steps []StepRun, ev RunEvent) error
-	// WakeRuns makes up to limit waiting runs whose wait or deadline
-	// passed at now running again, and returns how many.
+	// RetryRun lets the failed run from go on as next, under the
+	// workflow's lock: running, or queued when l.AtOnce runs are open.
+	// ErrConflict when the run moved meanwhile, or the workflow is no
+	// longer enabled with an owner at the run's version.
+	RetryRun(ctx context.Context, next, from Run, l RunLimits) (Run, error)
+	// WakeRuns makes up to limit waiting runs whose wait ended at now, and
+	// whose deadline did not pass, running again, and returns how many.
 	WakeRuns(ctx context.Context, now time.Time, limit int) (int, error)
+	// OverdueRuns returns up to limit runs not ended whose deadline passed
+	// at now, in any state.
+	OverdueRuns(ctx context.Context, now time.Time, limit int) ([]Run, error)
+	// RequeueIdle enqueues the job of up to limit running runs that
+	// nothing moved since before, and returns how many; a job still
+	// waiting for its run makes the enqueue add nothing.
+	RequeueIdle(ctx context.Context, before time.Time, limit int) (int, error)
 	// FailedInARow counts how many of the workflow's last ended runs, up to
 	// n, failed.
 	FailedInARow(ctx context.Context, workflowID uuid.UUID, n int) (int, error)
 	// DueSchedule claims one enabled workflow with a schedule trigger whose
-	// next time is unknown, of an older version or due at now, skipping
-	// those another transaction holds, and calls fire with it, the due
-	// time and whether that time is the current version's and passed while
-	// the workflow was enabled. It stores the next time fire returns and
-	// inserts the run it returns, as InsertRun does, returning it when it
-	// was added. False when none was due.
+	// next time is unknown, of an older version or due at now, under the
+	// workflow's lock, and calls fire with it, the due time and whether
+	// that time is the current version's and passed while the workflow
+	// was enabled. It stores the next time fire returns and inserts the
+	// run it returns, as InsertRun does, returning it when it was added.
+	// False when none was due.
 	DueSchedule(ctx context.Context, now time.Time, l RunLimits, fire Fire) (bool, Run, error)
 	// SetAccount gives the workflow its service account unless it has one,
-	// and returns the one it has.
+	// and returns the one it has; ErrNotFound when the workflow is gone.
 	SetAccount(ctx context.Context, workflowID, accountID uuid.UUID) (uuid.UUID, error)
-	// RunsStartedBy returns the runs a person started, oldest first.
-	RunsStartedBy(ctx context.Context, userID uuid.UUID) ([]Run, error)
+	// JoinPlace records that the workflow's account joined channelID,
+	// holding the workflow so its deletion waits; ErrNotFound when the
+	// workflow is gone or has another account.
+	JoinPlace(ctx context.Context, workflowID, accountID, channelID uuid.UUID) error
+	// LeavePlace forgets that an account is in channelID.
+	LeavePlace(ctx context.Context, accountID, channelID uuid.UUID) error
+	// AccountPlaces returns the places an account joined.
+	AccountPlaces(ctx context.Context, accountID uuid.UUID) ([]uuid.UUID, error)
+	// RunsOf returns the runs that name a person (started them, asked,
+	// wrote or joined), oldest first.
+	RunsOf(ctx context.Context, userID uuid.UUID) ([]Run, error)
 }
 
 // Chat is what the module needs of conversations; *chat.Service is one.
@@ -106,13 +137,11 @@ type Chat interface {
 	Channel(ctx context.Context, id uuid.UUID) (chat.ChannelView, error)
 }
 
-// Accounts tells what accounts are and which are enabled, and disables a
-// deleted workflow's service account; identity and its service accounts
-// answer it.
+// Accounts tells what accounts are and which are enabled; identity
+// answers it.
 type Accounts interface {
 	Kinds(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]identity.Kind, error)
 	ActiveOf(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error)
-	DisableIntegrationAccount(ctx context.Context, accountID uuid.UUID) error
 }
 
 // Audit records what people did; the audit service is one.

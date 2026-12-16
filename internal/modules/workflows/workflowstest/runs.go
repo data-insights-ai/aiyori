@@ -10,11 +10,8 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"sync"
 	"time"
 	"uuid"
-
-	"github.com/jackc/pgx/v5"
 
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
@@ -119,17 +116,24 @@ func (s *Store) Runs(_ context.Context, workflowID, before uuid.UUID, limit int)
 	return out, nil
 }
 
-// RunsStartedBy implements workflows.RunStore.
-func (s *Store) RunsStartedBy(_ context.Context, userID uuid.UUID) ([]workflows.Run, error) {
+// RunsOf implements workflows.RunStore.
+func (s *Store) RunsOf(_ context.Context, userID uuid.UUID) ([]workflows.Run, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var out []workflows.Run
 	for _, r := range s.sorted() {
-		if r.StartedBy == userID {
+		if names(r, userID) {
 			out = append(out, cloneRun(r))
 		}
 	}
 	return out, nil
+}
+
+// names reports whether r names the person: started it, or its trigger
+// names them.
+func names(r workflows.Run, userID uuid.UUID) bool {
+	id := userID.String()
+	return r.StartedBy == userID || r.Data["trigger.person"] == id || r.Data["trigger.author"] == id || r.Data["trigger.member"] == id
 }
 
 func (s *Store) sorted() []workflows.Run {
@@ -174,14 +178,11 @@ func (s *Store) ClaimStep(_ context.Context, runID uuid.UUID, step workflows.Ste
 func (s *Store) MoveRun(_ context.Context, next, from workflows.Run, steps []workflows.StepRun, ev workflows.RunEvent) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	i := s.runIndex(next.ID)
-	if i < 0 {
-		return workflows.ErrNotFound
+	i, err := s.unmoved(from)
+	if err != nil {
+		return err
 	}
 	was := s.runs[i]
-	if was.State != from.State || was.Position != from.Position {
-		return fmt.Errorf("%w: the run moved on", workflows.ErrConflict)
-	}
 	s.runs[i] = cloneRun(next)
 	for _, st := range steps {
 		s.putStep(next.ID, st)
@@ -190,10 +191,64 @@ func (s *Store) MoveRun(_ context.Context, next, from workflows.Run, steps []wor
 		s.enqueued = append(s.enqueued, next.ID)
 	}
 	s.runEvents = append(s.runEvents, ev)
-	if next.State.Ended() && !was.State.Ended() {
+	if next.State.Ended() && holdsPlace(was.State) {
 		s.startQueued(next.WorkflowID, next.UpdatedAt)
 	}
 	return nil
+}
+
+// unmoved is the index of the run from read, if it is still as from left
+// it.
+func (s *Store) unmoved(from workflows.Run) (int, error) {
+	i := s.runIndex(from.ID)
+	if i < 0 {
+		return -1, workflows.ErrNotFound
+	}
+	if was := s.runs[i]; was.State != from.State || was.Position != from.Position || !was.UpdatedAt.Equal(from.UpdatedAt) {
+		return -1, fmt.Errorf("%w: the run moved on", workflows.ErrConflict)
+	}
+	return i, nil
+}
+
+// holdsPlace reports whether a run in st counts among the runs at once.
+func holdsPlace(st workflows.RunState) bool {
+	return st == workflows.RunRunning || st == workflows.RunWaiting
+}
+
+// RetryRun implements workflows.RunStore.
+func (s *Store) RetryRun(_ context.Context, next, from workflows.Run, l workflows.RunLimits) (workflows.Run, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	i, err := s.unmoved(from)
+	if err != nil {
+		return workflows.Run{}, err
+	}
+	w := s.index(from.WorkflowID)
+	if w < 0 {
+		return workflows.Run{}, workflows.ErrNotFound
+	}
+	if at := s.workflows[w]; !at.Enabled || at.OwnerID == (uuid.UUID{}) || at.Version != from.Version {
+		return workflows.Run{}, fmt.Errorf("%w: the workflow is disabled or at another version", workflows.ErrConflict)
+	}
+	next.State = workflows.RunRunning
+	if s.open(from.WorkflowID) >= l.AtOnce {
+		next.State = workflows.RunQueued
+	}
+	s.runs[i] = cloneRun(next)
+	s.after(next)
+	return cloneRun(next), nil
+}
+
+// open counts the workflow's runs that hold a place among the runs at
+// once.
+func (s *Store) open(workflowID uuid.UUID) int {
+	n := 0
+	for _, r := range s.runs {
+		if r.WorkflowID == workflowID && holdsPlace(r.State) {
+			n++
+		}
+	}
+	return n
 }
 
 // putStep stores a step's record, in place of the one at its path.
@@ -212,7 +267,8 @@ func (s *Store) putStep(runID uuid.UUID, st workflows.StepRun) {
 func (s *Store) startQueued(workflowID uuid.UUID, at time.Time) {
 	oldest := -1
 	for j, r := range s.runs {
-		if r.WorkflowID == workflowID && r.State == workflows.RunQueued && (oldest < 0 || r.CreatedAt.Before(s.runs[oldest].CreatedAt)) {
+		if r.WorkflowID == workflowID && r.State == workflows.RunQueued && r.Deadline.After(at) &&
+			(oldest < 0 || r.CreatedAt.Before(s.runs[oldest].CreatedAt)) {
 			oldest = j
 		}
 	}
@@ -220,100 +276,6 @@ func (s *Store) startQueued(workflowID uuid.UUID, at time.Time) {
 		s.runs[oldest].State, s.runs[oldest].UpdatedAt = workflows.RunRunning, at
 		s.after(s.runs[oldest])
 	}
-}
-
-// WakeRuns implements workflows.RunStore.
-func (s *Store) WakeRuns(_ context.Context, now time.Time, limit int) (int, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	n := 0
-	for i, r := range s.runs {
-		if n < limit && r.State == workflows.RunWaiting && (!r.WaitUntil.After(now) || !r.Deadline.After(now)) {
-			s.runs[i].State, s.runs[i].WaitUntil, s.runs[i].UpdatedAt = workflows.RunRunning, time.Time{}, now
-			s.enqueued = append(s.enqueued, r.ID)
-			n++
-		}
-	}
-	return n, nil
-}
-
-// FailedInARow implements workflows.RunStore.
-func (s *Store) FailedInARow(_ context.Context, workflowID uuid.UUID, n int) (int, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	var ended []workflows.Run
-	for _, r := range s.runs {
-		if r.WorkflowID == workflowID && r.State.Ended() && r.State != workflows.RunSkipped {
-			ended = append(ended, r)
-		}
-	}
-	slices.SortStableFunc(ended, func(a, b workflows.Run) int { return b.EndedAt.Compare(a.EndedAt) })
-	count := 0
-	for _, r := range ended[:min(n, len(ended))] {
-		if r.State != workflows.RunFailed {
-			break
-		}
-		count++
-	}
-	return count, nil
-}
-
-// DueSchedule implements workflows.RunStore.
-func (s *Store) DueSchedule(_ context.Context, now time.Time, l workflows.RunLimits, fire workflows.Fire) (bool, workflows.Run, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for _, w := range s.workflows {
-		if !scheduled(w) {
-			continue
-		}
-		sc, known := s.schedules[w.ID]
-		if known && sc.version == w.Version && sc.due.After(now) {
-			continue
-		}
-		current := known && sc.version == w.Version && !sc.due.Before(w.UpdatedAt)
-		next, start, err := fire(clone(w), sc.due, current)
-		if err != nil {
-			return true, workflows.Run{}, err
-		}
-		if s.schedules == nil {
-			s.schedules = map[uuid.UUID]schedule{}
-		}
-		s.schedules[w.ID] = schedule{version: w.Version, due: next}
-		if start == nil {
-			return true, workflows.Run{}, nil
-		}
-		r, added, err := s.insertRun(*start, l)
-		if !added {
-			r = workflows.Run{}
-		}
-		return true, r, err
-	}
-	return false, workflows.Run{}, nil
-}
-
-// scheduled reports whether w is an enabled workflow with an owner whose
-// trigger is a schedule.
-func scheduled(w workflows.Workflow) bool {
-	var def struct {
-		Trigger struct {
-			Kind string `json:"kind"`
-		} `json:"trigger"`
-	}
-	return w.Enabled && w.OwnerID != (uuid.UUID{}) && json.Unmarshal(w.Definition, &def) == nil && def.Trigger.Kind == "schedule"
-}
-
-// SetAccount implements workflows.RunStore.
-func (s *Store) SetAccount(_ context.Context, workflowID, accountID uuid.UUID) (uuid.UUID, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	i := s.index(workflowID)
-	if i < 0 {
-		return uuid.UUID{}, workflows.ErrNotFound
-	}
-	if s.workflows[i].AccountID == (uuid.UUID{}) {
-		s.workflows[i].AccountID = accountID
-	}
-	return s.workflows[i].AccountID, nil
 }
 
 // Enqueued are the runs whose job the store would have enqueued, in
@@ -344,28 +306,4 @@ func (s *Store) stepIndex(runID uuid.UUID, path string) int {
 func cloneRun(r workflows.Run) workflows.Run {
 	r.Data = maps.Clone(r.Data)
 	return r
-}
-
-// Queue records the runs whose job a postgres store enqueues, for the
-// store's integration test.
-type Queue struct {
-	mu  sync.Mutex
-	ids []uuid.UUID
-}
-
-// EnqueueTx records runID.
-func (q *Queue) EnqueueTx(_ context.Context, _ pgx.Tx, runID uuid.UUID) error {
-	q.mu.Lock()
-	defer q.mu.Unlock()
-	q.ids = append(q.ids, runID)
-	return nil
-}
-
-// Enqueued returns the runs enqueued since it was last asked.
-func (q *Queue) Enqueued() []uuid.UUID {
-	q.mu.Lock()
-	defer q.mu.Unlock()
-	out := q.ids
-	q.ids = nil
-	return out
 }

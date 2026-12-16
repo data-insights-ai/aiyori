@@ -5,8 +5,6 @@ package runs
 import (
 	"cmp"
 	"context"
-	"fmt"
-	"log/slog"
 	"strings"
 	"time"
 	"uuid"
@@ -14,7 +12,6 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/mentions"
-	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/engine"
@@ -77,18 +74,19 @@ func (s *Service) condition(a act) (outcome, error) {
 // added by the owner, as an incoming webhook's account does.
 func (s *Service) post(ctx context.Context, a act) (outcome, error) {
 	place, msg, failed, err := s.message(a)
+	if failed != nil && failed.lost {
+		// The owner lost the place: the workflow's account leaves it.
+		s.leave(ctx, a.w.AccountID, place)
+	}
 	if err != nil || failed != nil {
 		return deref(failed), err
 	}
-	account, err := s.account(ctx, a, place)
-	if refused(err) {
-		return outcome{failed: workflows.ErrorPlaceLost, lost: true}, nil
-	}
-	if err != nil {
-		return outcome{}, err
+	as, failed, err := s.account(ctx, a, place)
+	if err != nil || failed != nil {
+		return deref(failed), err
 	}
 	msg.ID = a.claim.EffectID
-	m, err := s.p.Chat.Post(identity.WithPrincipal(ctx, identity.Principal{UserID: account, Role: identity.RoleMember}), place, msg)
+	m, err := s.p.Chat.Post(as, place, msg)
 	if refused(err) {
 		return outcome{failed: workflows.ErrorStepFailed}, nil
 	}
@@ -202,49 +200,6 @@ func threadMode(st engine.Step) string {
 
 // runThread is the name under which a run keeps its thread in a place.
 func runThread(place uuid.UUID) string { return "run.thread." + place.String() }
-
-// account is the workflow's service account, made at its first post and
-// a member of place: the owner adds it where it is not, which chat checks
-// as the owner adding anyone.
-func (s *Service) account(ctx context.Context, a act, place uuid.UUID) (uuid.UUID, error) {
-	id := a.w.AccountID
-	if id == (uuid.UUID{}) {
-		var err error
-		if id, err = s.makeAccount(ctx, a); err != nil {
-			return uuid.UUID{}, err
-		}
-	}
-	joined, err := s.p.Chat.Channel(identity.WithPrincipal(ctx, identity.Principal{UserID: id, Role: identity.RoleMember}), place)
-	if err == nil && joined.Role != "" {
-		return id, nil
-	}
-	if _, err := s.p.Chat.AddMember(a.owner, place, id); err != nil {
-		return uuid.UUID{}, fmt.Errorf("add the workflow's account to %s: %w", place, err)
-	}
-	return id, nil
-}
-
-// makeAccount makes the workflow's service account, by its owner, and
-// keeps the first a workflow got when two jobs made one at once.
-func (s *Service) makeAccount(ctx context.Context, a act) (uuid.UUID, error) {
-	made, err := s.p.Accounts.CreateIntegrationAccount(a.owner, accountName(a.w.Name))
-	if err != nil {
-		return uuid.UUID{}, fmt.Errorf("create the workflow's account: %w", err)
-	}
-	id, err := s.p.Store.SetAccount(ctx, a.w.ID, made.ID)
-	if err != nil || id == made.ID {
-		return id, err
-	}
-	// Another job made one first: this one is never used.
-	if err := s.p.Accounts.DisableIntegrationAccount(a.owner, made.ID); err != nil {
-		s.p.Logger.LogAttrs(ctx, slog.LevelWarn, "workflows: disable a spare account",
-			slog.String("account", made.ID.String()), slog.Any("error", err))
-	}
-	return id, nil
-}
-
-// accountName is how a workflow's account is shown: as a workflow.
-func accountName(name string) string { return "Workflow: " + name }
 
 // fill is the text field name with its references filled.
 func (s *Service) fill(a act, name string) (string, error) {

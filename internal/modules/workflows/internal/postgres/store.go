@@ -51,10 +51,12 @@ type Store struct {
 	queue  Queue
 }
 
-// Queue enqueues a run's job in a transaction; internal/jobs implements
-// it.
+// Queue enqueues the module's jobs in a transaction: a run's next step,
+// and the retirement of a deleted workflow's account; internal/jobs
+// implements it.
 type Queue interface {
 	EnqueueTx(ctx context.Context, tx pgx.Tx, runID uuid.UUID) error
+	RetireTx(ctx context.Context, tx pgx.Tx, accountID uuid.UUID) error
 }
 
 // NewStore returns a store on pool that writes events through events and
@@ -136,47 +138,92 @@ func (s *Store) Insert(ctx context.Context, w workflows.Workflow, limit int, ev 
 
 // Update implements workflows.Store: it locks the workflow and changes it
 // only from the state read, so two editors, or an editor and an erasure,
-// do not overwrite each other.
+// do not overwrite each other. It takes the workflow's runs lock first,
+// as everything that moves its runs does, since a new owner ends the
+// runs of other versions.
 func (s *Store) Update(ctx context.Context, w, read workflows.Workflow, newVersion bool, by uuid.UUID, ev workflows.Event) error {
-	return s.inTx(ctx, func(q *gen.Queries) error {
-		at, err := q.WorkflowForUpdate(ctx, w.ID)
-		switch {
-		case errors.Is(err, pgx.ErrNoRows):
-			return workflows.ErrNotFound
-		case err != nil:
+	return s.pool.InTx(ctx, func(ctx context.Context) error {
+		q := s.q(ctx)
+		if err := q.LockWorkflowRuns(ctx, w.ID); err != nil {
 			return err
-		case int(at.Version) != read.Version || at.Enabled != read.Enabled || orZero(at.OwnerID) != read.OwnerID || at.Name != read.Name:
-			return fmt.Errorf("%w: version: the workflow changed meanwhile; read it again", workflows.ErrConflict)
 		}
-		err = q.UpdateWorkflow(ctx, gen.UpdateWorkflowParams{
-			ID: w.ID, OwnerID: nullable(w.OwnerID), Name: w.Name, Enabled: w.Enabled,
-			Version: safecast.IntToInt32(w.Version), UpdatedAt: w.UpdatedAt,
-		})
-		if err != nil {
-			return nameTaken(err)
-		}
-		if !newVersion {
-			return nil
-		}
-		return q.InsertVersion(ctx, gen.InsertVersionParams{
-			WorkflowID: w.ID, Version: safecast.IntToInt32(w.Version), Definition: w.Definition,
-			CreatedBy: nullable(by), CreatedAt: w.UpdatedAt,
-		})
-	}, ev)
+		return s.inTx(ctx, func(q *gen.Queries) error {
+			at, err := q.WorkflowForUpdate(ctx, w.ID)
+			switch {
+			case errors.Is(err, pgx.ErrNoRows):
+				return workflows.ErrNotFound
+			case err != nil:
+				return err
+			case int(at.Version) != read.Version || at.Enabled != read.Enabled || orZero(at.OwnerID) != read.OwnerID || at.Name != read.Name:
+				return fmt.Errorf("%w: version: the workflow changed meanwhile; read it again", workflows.ErrConflict)
+			}
+			err = q.UpdateWorkflow(ctx, gen.UpdateWorkflowParams{
+				ID: w.ID, OwnerID: nullable(w.OwnerID), Name: w.Name, Enabled: w.Enabled,
+				Version: safecast.IntToInt32(w.Version), UpdatedAt: w.UpdatedAt,
+			})
+			if err != nil {
+				return nameTaken(err)
+			}
+			if newVersion {
+				err = q.InsertVersion(ctx, gen.InsertVersionParams{
+					WorkflowID: w.ID, Version: safecast.IntToInt32(w.Version), Definition: w.Definition,
+					CreatedBy: nullable(by), CreatedAt: w.UpdatedAt,
+				})
+				if err != nil {
+					return err
+				}
+			}
+			if w.OwnerID == read.OwnerID {
+				return nil
+			}
+			return s.endOtherVersions(ctx, q, w)
+		}, ev)
+	})
 }
 
-// Delete implements workflows.Store; the versions go with the workflow.
-func (s *Store) Delete(ctx context.Context, id uuid.UUID, ev workflows.Event) (uuid.UUID, error) {
-	var account *uuid.UUID
-	err := s.inTx(ctx, func(q *gen.Queries) error {
-		var err error
-		account, err = q.DeleteWorkflow(ctx, id)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return workflows.ErrNotFound
-		}
+// endOtherVersions fails the open runs of w's other versions, now that w
+// has a new owner, and starts as many queued runs of its current version
+// as places among the runs at once came free.
+func (s *Store) endOtherVersions(ctx context.Context, q *gen.Queries, w workflows.Workflow) error {
+	rows, err := q.EndOtherVersions(ctx, gen.EndOtherVersionsParams{
+		WorkflowID: w.ID, Version: safecast.IntToInt32(w.Version), Error: workflows.ErrorOwnerChanged, At: w.UpdatedAt,
+	})
+	if err != nil {
 		return err
-	}, ev)
-	return orZero(account), err
+	}
+	freed := 0
+	for _, r := range rows {
+		if err := s.writeRunEvent(ctx, workflows.RunEvent{ChannelID: r.ChannelID, WorkflowID: r.WorkflowID, RunID: r.ID}); err != nil {
+			return err
+		}
+		if holdsPlace(workflows.RunState(r.Was)) {
+			freed++
+		}
+	}
+	for range freed {
+		if err := s.startQueued(ctx, q, w.ID, w.UpdatedAt); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Delete implements workflows.Store; the versions and runs go with the
+// workflow, and its account's retirement is enqueued with the delete.
+func (s *Store) Delete(ctx context.Context, id uuid.UUID, ev workflows.Event) error {
+	return s.pool.InTx(ctx, func(ctx context.Context) error {
+		return s.inTx(ctx, func(q *gen.Queries) error {
+			account, err := q.DeleteWorkflow(ctx, id)
+			switch {
+			case errors.Is(err, pgx.ErrNoRows):
+				return workflows.ErrNotFound
+			case err != nil || account == nil:
+				return err
+			}
+			tx, _ := pgxbackend.TxFromContext(ctx)
+			return s.queue.RetireTx(ctx, tx, *account)
+		}, ev)
+	})
 }
 
 // Versions implements workflows.Store.
@@ -233,7 +280,7 @@ func (s *Store) ErasePerson(ctx context.Context, userID uuid.UUID, at time.Time)
 		if err := q.UnnameVersions(ctx, &userID); err != nil {
 			return err
 		}
-		if err := q.UnnameRuns(ctx, &userID); err != nil {
+		if err := q.EraseRunsOf(ctx, gen.EraseRunsOfParams{UserID: userID, At: at}); err != nil {
 			return err
 		}
 		return s.inTx(ctx, func(*gen.Queries) error { return nil }, evs...)

@@ -61,10 +61,15 @@ func TestACommandsRunPostsAsTheWorkflowsAccount(t *testing.T) {
 	if err != nil || got.Data != nil {
 		t.Errorf("a member sees the run without its data: %+v %v", got, err)
 	}
-	// Deleting the workflow disables its account: nothing posts as it.
+	// Deleting the workflow retires its account in a job: it leaves the
+	// places it joined and is disabled, so nothing posts as it.
 	err = w.defs.Delete(w.as(w.owner), wf.ID)
-	if err != nil || !w.accounts.isDisabled(account) {
-		t.Errorf("after the delete: %v, account disabled %v", err, w.accounts.isDisabled(account))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.work()
+	if !w.accounts.isDisabled(account) || w.chat.isMember(w.channel, account) {
+		t.Errorf("after the delete: account disabled %v, still a member %v", w.accounts.isDisabled(account), w.chat.isMember(w.channel, account))
 	}
 }
 

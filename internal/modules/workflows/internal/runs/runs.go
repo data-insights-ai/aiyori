@@ -42,6 +42,8 @@ type Chat interface {
 	CanPost(ctx context.Context, channelID uuid.UUID, in chat.NewMessage) error
 	Post(ctx context.Context, channelID uuid.UUID, in chat.NewMessage) (chat.MessageView, error)
 	AddMember(ctx context.Context, channelID, userID uuid.UUID) (chat.Member, error)
+	// DropMember takes an account out of a channel, checking no caller.
+	DropMember(ctx context.Context, channelID, userID uuid.UUID) error
 }
 
 // Accounts rebuilds a workflow's owner as they are now and keeps the
@@ -51,9 +53,9 @@ type Accounts interface {
 	// error when it is disabled.
 	PrincipalOf(ctx context.Context, userID, keyID uuid.UUID) (identity.Principal, error)
 	Kinds(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]identity.Kind, error)
-	// CreateIntegrationAccount makes a service account without keys, by the
-	// caller, which only the module acts as.
-	CreateIntegrationAccount(ctx context.Context, displayName string) (identity.User, error)
+	// CreateWorkflowAccount makes a service account that never holds a
+	// key, by the caller, which only the module acts as.
+	CreateWorkflowAccount(ctx context.Context, displayName string) (identity.User, error)
 	DisableIntegrationAccount(ctx context.Context, accountID uuid.UUID) error
 }
 
@@ -103,7 +105,7 @@ type Detail struct {
 // (ADR 0037, "Triggers": the command's place is always that channel).
 // text is the command's input.
 func (s *Service) Start(ctx context.Context, workflowID uuid.UUID, text string) (Detail, error) {
-	w, p, _, err := s.p.Definitions.Access(ctx, workflowID)
+	w, p, manages, err := s.p.Definitions.Access(ctx, workflowID)
 	if err != nil {
 		return Detail{}, err
 	}
@@ -125,7 +127,8 @@ func (s *Service) Start(ctx context.Context, workflowID uuid.UUID, text string) 
 	if err != nil {
 		return Detail{}, err
 	}
-	return Detail{Run: r}, nil
+	// As a replay of the request gives it: the data only to a manager.
+	return s.detail(ctx, r, manages)
 }
 
 // start inserts a new run of w's current version and audits it.
@@ -203,14 +206,28 @@ func (s *Service) detail(ctx context.Context, r workflows.Run, manages bool) (De
 	return Detail{Run: r, Steps: steps}, nil
 }
 
-// access is a run of a workflow the caller reads.
+// access is a run of a workflow the caller reads. A key limited to
+// channels must reach every place of the version the run started with,
+// not only of the workflow's current one: an older version may have
+// named a place outside its channels.
 func (s *Service) access(ctx context.Context, runID uuid.UUID) (workflows.Run, bool, error) {
 	r, err := s.p.Store.Run(ctx, runID)
 	if err != nil {
 		return workflows.Run{}, false, err
 	}
-	_, _, manages, err := s.p.Definitions.Access(ctx, r.WorkflowID)
-	return r, manages, err
+	w, p, manages, err := s.p.Definitions.Access(ctx, r.WorkflowID)
+	if err != nil || r.Version == w.Version {
+		return r, manages, err
+	}
+	def, err := s.p.Store.VersionOf(ctx, r.WorkflowID, r.Version)
+	if err != nil && !errors.Is(err, workflows.ErrNotFound) {
+		return workflows.Run{}, false, err
+	}
+	w.Definition = def
+	if !workflows.Reaches(p, w) {
+		return workflows.Run{}, false, workflows.ErrNotFound
+	}
+	return r, manages, nil
 }
 
 // Cancel ends a run that has not ended, for a manager of its workflow.
@@ -237,8 +254,10 @@ func (s *Service) Cancel(ctx context.Context, runID uuid.UUID) (Detail, error) {
 
 // Retry lets a failed run go on from the step that failed, on its
 // version, for the owner as they are now; a manager of an enabled
-// workflow with an owner asks. A run that timed out or whose version is
-// gone does not.
+// workflow with an owner asks. A run that timed out, whose version is
+// gone, or whose version is no longer the workflow's does not: a newer
+// version may have a new owner, who never approved the old one. Like a
+// new run it waits queued while the runs at once are full.
 func (s *Service) Retry(ctx context.Context, runID uuid.UUID) (Detail, error) {
 	r, manages, err := s.access(ctx, runID)
 	switch {
@@ -246,19 +265,21 @@ func (s *Service) Retry(ctx context.Context, runID uuid.UUID) (Detail, error) {
 		return Detail{}, err
 	case !manages:
 		return Detail{}, workflows.ErrForbidden
-	case r.State != workflows.RunFailed || r.Error == workflows.ErrorTimedOut || r.Error == workflows.ErrorVersionGone || r.Position == "":
+	case r.State != workflows.RunFailed || r.Error == workflows.ErrorTimedOut || r.Error == workflows.ErrorVersionGone ||
+		r.Error == workflows.ErrorOwnerChanged || r.Position == "":
 		return Detail{}, fmt.Errorf("%w: only a failed run goes on", workflows.ErrConflict)
 	}
 	w, err := s.p.Store.Workflow(ctx, r.WorkflowID)
 	if err != nil {
 		return Detail{}, err
 	}
-	if !w.Enabled || w.OwnerID == (uuid.UUID{}) {
-		return Detail{}, fmt.Errorf("%w: the workflow is disabled", workflows.ErrConflict)
+	if !w.Enabled || w.OwnerID == (uuid.UUID{}) || w.Version != r.Version {
+		return Detail{}, fmt.Errorf("%w: the workflow is disabled or at another version", workflows.ErrConflict)
 	}
 	next := r
-	next.State, next.Error, next.UpdatedAt, next.EndedAt = workflows.RunRunning, "", s.p.Now(), time.Time{}
-	if err := s.p.Store.MoveRun(ctx, next, r, nil, workflows.RunEventOf(next)); err != nil {
+	next.Error, next.UpdatedAt, next.EndedAt = "", s.p.Now(), time.Time{}
+	next, err = s.p.Store.RetryRun(ctx, next, r, s.p.Limits)
+	if err != nil {
 		return Detail{}, err
 	}
 	s.recordBy(ctx, audit.WorkflowRunRetried, next)
@@ -274,9 +295,10 @@ func (s *Service) recordBy(ctx context.Context, action audit.Action, r workflows
 	})
 }
 
-// StartedBy returns the runs a person started, for their export.
-func (s *Service) StartedBy(ctx context.Context, userID uuid.UUID) ([]workflows.Run, error) {
-	return s.p.Store.RunsStartedBy(ctx, userID)
+// Of returns the runs that name a person, for their export: started by
+// them, or triggered by what they asked, wrote or joined.
+func (s *Service) Of(ctx context.Context, userID uuid.UUID) ([]workflows.Run, error) {
+	return s.p.Store.RunsOf(ctx, userID)
 }
 
 func target(r workflows.Run) string { return "workflow-runs/" + r.ID.String() }

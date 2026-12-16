@@ -30,8 +30,8 @@ func (s RunState) Ended() bool {
 
 // Run is one run of one version of a workflow. Data holds the trigger's
 // values and the steps' results by reference name (trigger.author,
-// steps.ask.message): ids and short values, never a message's text,
-// which is read when a step uses it.
+// steps.ask.message): ids, short values and a command's text, never a
+// message's, which is read when a step uses it.
 type Run struct {
 	ID         uuid.UUID
 	WorkflowID uuid.UUID
@@ -141,4 +141,15 @@ const (
 	ErrorTimedOut    = "timedOut"
 	ErrorUnavailable = "stepUnavailable"
 	ErrorVersionGone = "versionGone"
+	// ErrorOwnerChanged ends a run of an older version once another
+	// person took the workflow over.
+	ErrorOwnerChanged = "ownerChanged"
+	// ErrorAccountLost is a post the workflow's own account may no longer
+	// make: it was disabled.
+	ErrorAccountLost = "accountLost"
 )
+
+// PersonKeys are the values of a run's data that name or quote a person:
+// who asked for a command and what they wrote, who wrote a message, who
+// joined. Erasing the person removes them; RunsOf finds the runs by them.
+var PersonKeys = []string{"trigger.person", "trigger.text", "trigger.author", "trigger.member"}

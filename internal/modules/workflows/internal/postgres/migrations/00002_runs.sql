@@ -1,8 +1,10 @@
 -- Workflow runs (docs/adr/0037-workflows.md, "Durable state"): one row per
 -- run of one version, one per step it reached, the next time of each
 -- schedule, and the service account a workflow posts as. A run's data
--- holds ids and the values steps gave, never a message's text. Only the
--- api reads and writes them; the River job workflows.advance moves a run.
+-- holds ids, the values steps gave and a command's text, never a
+-- message's; runs_people finds the runs that name a person, for their
+-- export and erasure. Only the api reads and writes them; the River job
+-- workflows.advance moves a run.
 
 -- +goose Up
 SET LOCAL lock_timeout = '5s';
@@ -35,6 +37,8 @@ CREATE INDEX runs_open ON workflows.runs (workflow_id, created_at) WHERE ended_a
 CREATE INDEX runs_due ON workflows.runs (wait_until) WHERE state = 'waiting';
 CREATE INDEX runs_deadline ON workflows.runs (deadline) WHERE ended_at IS NULL;
 CREATE INDEX runs_started_by ON workflows.runs (started_by) WHERE started_by IS NOT NULL;
+CREATE INDEX runs_running ON workflows.runs (updated_at) WHERE state = 'running';
+CREATE INDEX runs_people ON workflows.runs USING gin (data jsonb_path_ops);
 GRANT SELECT, INSERT, UPDATE (state, data, position, wait_until, error, updated_at, ended_at, started_by)
     ON workflows.runs TO aiyori_app;
 
@@ -58,3 +62,14 @@ CREATE TABLE workflows.schedules (
     due_at      timestamptz NOT NULL
 );
 GRANT SELECT, INSERT, UPDATE (version, due_at) ON workflows.schedules TO aiyori_app;
+
+-- The places a workflow's account joined, so it leaves them when the
+-- workflow is deleted or its owner loses one. Keyed by the account, not
+-- the workflow: the job that retires the account reads them after the
+-- workflow is gone.
+CREATE TABLE workflows.account_places (
+    account_id uuid NOT NULL,
+    channel_id uuid NOT NULL,
+    PRIMARY KEY (account_id, channel_id)
+);
+GRANT SELECT, INSERT, DELETE ON workflows.account_places TO aiyori_app;

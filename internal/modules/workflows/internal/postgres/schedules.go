@@ -2,7 +2,8 @@
 
 package postgres
 
-// What the round claims: waits that ended, schedules that are due.
+// What the round claims: waits that ended, runs past their deadline or
+// left without a job, schedules that are due.
 
 import (
 	"context"
@@ -38,6 +39,38 @@ func (s *Store) WakeRuns(ctx context.Context, now time.Time, limit int) (int, er
 	return n, err
 }
 
+// OverdueRuns implements workflows.RunStore.
+func (s *Store) OverdueRuns(ctx context.Context, now time.Time, limit int) ([]workflows.Run, error) {
+	rows, err := s.q(ctx).OverdueRuns(ctx, gen.OverdueRunsParams{Now: now, MaxRuns: safecast.IntToInt32(limit)})
+	if err != nil {
+		return nil, err
+	}
+	return toRuns(rows)
+}
+
+// RequeueIdle implements workflows.RunStore. The job's uniqueness keeps
+// one waiting per run, so a run whose job only waits for its retry gains
+// none; one whose job River gave up on, or that ended without moving it,
+// gets a new one.
+func (s *Store) RequeueIdle(ctx context.Context, before time.Time, limit int) (int, error) {
+	var n int
+	err := s.pool.InTx(ctx, func(ctx context.Context) error {
+		ids, err := s.q(ctx).IdleRunning(ctx, gen.IdleRunningParams{Before: before, MaxRuns: safecast.IntToInt32(limit)})
+		if err != nil {
+			return err
+		}
+		tx, _ := pgxbackend.TxFromContext(ctx)
+		for _, id := range ids {
+			if err := s.queue.EnqueueTx(ctx, tx, id); err != nil {
+				return err
+			}
+		}
+		n = len(ids)
+		return nil
+	})
+	return n, err
+}
+
 // FailedInARow implements workflows.RunStore.
 func (s *Store) FailedInARow(ctx context.Context, workflowID uuid.UUID, n int) (int, error) {
 	states, err := s.q(ctx).LastEnded(ctx, gen.LastEndedParams{WorkflowID: workflowID, Limit: safecast.IntToInt32(n)})
@@ -54,13 +87,37 @@ func (s *Store) FailedInARow(ctx context.Context, workflowID uuid.UUID, n int) (
 	return count, nil
 }
 
-// DueSchedule implements workflows.RunStore.
+// dueCandidates is how many due schedules one claim looks at; another
+// replica's round may hold some of them.
+const dueCandidates = 10
+
+// DueSchedule implements workflows.RunStore. It takes a candidate's
+// workflow lock before its row, in the order InsertRun and the owner's
+// change take them, and reads it again under both: another round that
+// fired it meanwhile has moved its next time, so it is no longer due.
 func (s *Store) DueSchedule(ctx context.Context, now time.Time, l workflows.RunLimits, fire workflows.Fire) (bool, workflows.Run, error) {
+	ids, err := s.q(ctx).DueSchedules(ctx, gen.DueSchedulesParams{Now: now, MaxWorkflows: dueCandidates})
+	if err != nil {
+		return false, workflows.Run{}, err
+	}
+	for _, id := range ids {
+		claimed, started, err := s.dueSchedule(ctx, id, now, l, fire)
+		if err != nil || claimed {
+			return claimed, started, err
+		}
+	}
+	return false, workflows.Run{}, nil
+}
+
+func (s *Store) dueSchedule(ctx context.Context, id uuid.UUID, now time.Time, l workflows.RunLimits, fire workflows.Fire) (bool, workflows.Run, error) {
 	claimed := false
 	var started workflows.Run
 	err := s.pool.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
-		row, err := q.DueSchedule(ctx, now)
+		if err := q.LockWorkflowRuns(ctx, id); err != nil {
+			return err
+		}
+		row, err := q.DueSchedule(ctx, gen.DueScheduleParams{ID: id, Now: now})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
