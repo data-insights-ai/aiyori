@@ -123,8 +123,8 @@ access stays as it is.
   delivery it is not capped.
 - **A change to `none` closes open invocations.** The integrations module
   emits `account_webhook.changed` in the transaction that removes the
-  webhook; the opt-out is the agents module's own write. Either way the
-  agents module closes that agent's open invocations as
+  webhook; the opt-out is the invocations module's own write. Either way
+  the invocations module closes that agent's open invocations as
   `agentUnreachable` and ends their handles, in the opt-out's
   transaction or in the job that hears the event. A key or grant that
   expires changes no runtime: the handle stops working at once because
@@ -249,47 +249,50 @@ hops, outcome and cost where known, never text.
   `chat.Holds` in its transaction (ADR 0023). In a held conversation it
   keeps the invocations and the consents, policies and switches as they
   were, for the hold; it deletes notices and nils the other columns only
-  outside held conversations.
+  outside held conversations. A consent kept for a hold is marked erased
+  (`erased_at`): it counts for the hold only, never as a yes, so the
+  grant drops back as if it were deleted.
 
 ### Ownership
 
-The feature module `agents` (ADR 0018), today without data, owns the
-invocation table, grants and handles, the conversation policies and
-yeses, the switches, the notices and the envelope opt-in, and their part
-of a person's export. Chat core gets one port, `chat.Invocations`, that
-it calls with the transaction that stores the message, as it opens an
-answer today; the module implements it. Its parts each get their own
-package under `agents/internal/` (invocations, grants and handles,
-consent, notices, envelopes, personal data), and the module's README is
-rewritten for them.
+A new feature module `invocations` (ADR 0018) owns the invocation
+table, grants and handles, the conversation policies and yeses, the
+switches, the notices, the envelope opt-in and the log, and their part
+of a person's export and erasure. Chat core gets one port,
+`chat.Invocations`, that it calls with the transaction that stores the
+message, as it opens an answer today; the module implements it. Its
+parts each get their own package under `invocations/internal/`
+(invocations, grants and handles, consent, notices, envelopes, personal
+data), and its README names them.
 
-**`agents` cannot be switched off.** The module is `AlwaysOn: true`, like
-`holds` and `encryption`, and `assistant` and `integrations` list it in
-`Needs`, so `module.BuildAll` refuses a build that keeps them without
-it. This is simpler than a switch: one switch would have to decide for
-three modules what a hosted run, a webhook delivery and a mention mean
-without a log, a grant or a cap. To stop agents, an admin switches off
-`assistant` or `integrations` as today. The A2A and AG-UI endpoints keep
-their kill switch as the part `agents.endpoints`. A build that leaves
-all three modules out still fails closed: chat's default
-`chat.Invocations` refuses every mention without membership, so no
-agent reads a conversation it is not in.
+**`invocations` cannot be switched off.** The module is
+`AlwaysOn: true`, like `holds` and `encryption`, and `assistant` and
+`integrations` list it in `Needs`, so `module.BuildAll` refuses a build
+that keeps them without it. This is simpler than a switch: one switch
+would have to decide for three modules what a hosted run, a webhook
+delivery and a mention mean without a log, a grant or a cap. To stop
+agents, an admin switches off `assistant` or `integrations` as today. A
+build that leaves all three modules out still fails closed: chat's
+default `chat.Invocations` refuses every mention without membership, so
+no agent reads a conversation it is not in.
 
-**Upgrade note.** `SWITCHED_OFF=agents` names no switch from then on and
-stops the start: a host must take it out of the environment (or replace
-it with `agents.endpoints`) before the upgrade. `deploy/OPERATIONS.md`
-(Kill switches) says so.
+The module `agents` stays as it is: switchable, owning the A2A and AG-UI
+endpoints, without data. `SWITCHED_OFF` and the kill switches do not
+change.
 
 ```
-agents.invocations   id, agent_id, asker_id, channel_id, message_id,
-                     reply_id, trigger, hops, grant, runtime, host,
-                     outcome, cost, created_at, closed_at
-agents.handles       invocation_id, token_hash, expires_at, ended_at, end_reason
-agents.policies      channel_id, agent_id, grant, set_by, set_at
-agents.consents      channel_id, agent_id, member_id, said_at
-agents.switches      channel_id, off_by, off_at          (workspace switch in agents.settings)
-agents.notices       person_id, agent_id, host, shown_at
-agents.envelopes     agent_id, version, opted_in_by, opted_in_at
+invocations.invocations  id, agent_id, asker_id, channel_id, message_id,
+                         reply_id, trigger, hops, grant, runtime, host,
+                         outcome, cost, created_at, closed_at
+invocations.handles      invocation_id, token_hash, expires_at, ended_at,
+                         end_reason
+invocations.policies     channel_id, agent_id, grant, set_by, set_at
+invocations.consents     channel_id, agent_id, member_id, said_at,
+                         erased_at
+invocations.switches     channel_id, off_by, off_at
+invocations.settings     the workspace switch
+invocations.notices      person_id, agent_id, host, shown_at
+invocations.envelopes    agent_id, version, opted_in_by, opted_in_at
 ```
 
 ### Compatibility and the path
@@ -313,12 +316,16 @@ agents.envelopes     agent_id, version, opted_in_by, opted_in_at
 
 ### Where it shows
 
-- **Settings → Agents** replaces Settings → Assistants and Settings →
-  Security → Service accounts; **Admin → Agents** replaces Admin → AI →
-  Assistants and Admin → Organization → Service accounts, with the
-  workspace switch, the caps and the invocation log.
+- **Settings → Agents** replaces Settings → AI → Assistants
+  (`settings/ai/assistants`) and Settings → Security → Service
+  accounts; **Admin → Agents** replaces Admin → AI → Assistants and
+  Admin → Organization → Service accounts, with the workspace switch,
+  the caps and the invocation log.
 - The channel details' **AI** tab becomes **Agents**: members, the
-  conversation's policy and who said yes.
+  conversation's policy and who said yes. Unlike the AI tab, which hides
+  where a conversation is not integrable, it shows in direct and group
+  conversations that are not encrypted too, by a `shown` rule of its
+  own, since that is where consent is given, seen and withdrawn.
 - Skills, skill proposals, rules, AI keys, connectors (personal and
   catalog) and instructions stay where they are, linked from an agent's
   hosted section. API keys stay personal.

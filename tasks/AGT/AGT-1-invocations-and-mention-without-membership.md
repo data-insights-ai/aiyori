@@ -5,14 +5,16 @@ status: open
 depends: []
 ---
 
-Step 1 of ADR 0040. The `agents` module gets its schema: invocations,
-read handles, conversation policies and yeses, switches, notices and the
-envelope opt-in, each part in its own package under `agents/internal/`,
-and `internal/modules/agents/README.md` is rewritten for them. Chat
-calls `chat.Invocations` in the message's transaction, and `chat.Access`
-carries the invocation's grant instead of `AnswersIn`. Hosted runs and
-account webhook deliveries are written as invocations too; `runtime` is
-derived and added to `User` with its rule.
+Step 1 of ADR 0040. A new feature module `invocations` (`AlwaysOn:
+true`) gets its schema: invocations, read handles, conversation policies
+and yeses, switches, notices, the envelope opt-in and the log, each part
+in its own package under `invocations/internal/`, with a README
+`internal/modules/invocations/README.md` that names them. The module
+`agents` stays as it is. Chat calls `chat.Invocations` in the message's
+transaction, and `chat.Access` carries the invocation's grant instead
+of `AnswersIn`. Hosted runs and account webhook deliveries are written
+as invocations too; `runtime` is derived and added to `User` with its
+rule.
 
 Done when:
 
@@ -40,17 +42,12 @@ Done when:
 - A member service account gets `accountReached` as today, logged with
   trigger `membership` and not capped; an `external` agent gets
   `accountInvoked` only where it is no member.
-- Without the agents module, `chat.Invocations` refuses every mention
-  without membership; `assistant` and `integrations` list `agents` in
-  `Needs`.
-- `agents` is `AlwaysOn: true`; the A2A and AG-UI endpoints are switched
-  off by the part `agents.endpoints`.
-- `deploy/OPERATIONS.md`, Kill switches: `agents` leaves the list of
-  module switches and joins `holds` and `encryption` as having none;
-  `agents.endpoints` joins the parts; an upgrade note says to take
-  `SWITCHED_OFF=agents` out of the environment (or replace it with
-  `agents.endpoints`) before the upgrade. `docs/reference/configuration.md`
-  (`SWITCHED_OFF`) matches.
+- `invocations` is `AlwaysOn: true`; `assistant` and `integrations` list
+  it in `Needs`; without it, chat's default `chat.Invocations` refuses
+  every mention without membership.
+- `agents` keeps its kill switch and its A2A and AG-UI endpoints, and
+  `SWITCHED_OFF` does not change; `deploy/OPERATIONS.md` (Kill switches)
+  names `invocations` beside `holds` and `encryption` as having none.
 - The handle ends after 15 minutes and on every event ADR 0040 lists,
   each with a unit test.
 - Message depth follows ADR 0040; past `chat.MaxAgentDepth` an
@@ -66,7 +63,9 @@ Done when:
   `consents.member_id`, `notices.person_id`, `policies.set_by`,
   `envelopes.opted_in_by` and `switches.off_by`, each with a test.
 - An erased member's yes no longer counts: the grant drops back to the
-  asker's message until the remaining members agree.
+  asker's message until the remaining members agree. A consent kept
+  for a hold after its member's erasure is marked erased and counts for
+  the hold only, never as a yes (a test covers it).
 - Erasure takes the advisory lock `chat.holds` shared, asks
   `chat.Holds` in its transaction and keeps what ADR 0040 names for a
   held conversation.

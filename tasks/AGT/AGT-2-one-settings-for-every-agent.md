@@ -15,13 +15,17 @@ stay beside the new ones (ADR 0033), and the mocks are updated.
 
 Done when:
 
-- **Settings → Agents** replaces Settings → Assistants and Settings →
-  Security → Service accounts, and the old paths lead there.
+- **Settings → Agents** replaces Settings → AI → Assistants
+  (`settings/ai/assistants`) and Settings → Security → Service
+  accounts, and the old paths lead there.
 - **Admin → Agents** replaces Admin → AI → Assistants and Admin →
   Organization → Service accounts, with the workspace switch, the caps
   and the invocation log.
 - The channel details' **AI** tab is **Agents**: the agents that are
-  members, the conversation's policy, and who said yes.
+  members, the conversation's policy, and who said yes. It has a `shown`
+  rule of its own: it shows in direct and group conversations that are
+  not encrypted too, where today's AI tab hides (not integrable), since
+  consent is given, seen and withdrawn there (a web test checks both).
 - Skills, skill proposals, rules, AI keys, connectors (personal and
   catalog) and instructions stay on their pages and are linked from an
   agent's hosted section.
