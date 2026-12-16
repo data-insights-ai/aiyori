@@ -40,8 +40,8 @@ Four principles hold for this ADR and for ADR 0037 and ADR 0039:
 | section | a heading block and the blocks under it, up to the next heading of its level |
 | by | who made a change: a person, or an assistant or workflow, named with its run. Every change of an entry or a document carries it |
 | autonomy | a channel's setting for automation: `act` (default) or `propose` |
-| proposal | a change by automation in a channel set to `propose`: shown, not yet in effect, until a person accepts or rejects it |
-| confirmation | a person's mark on an entry that it is right (`state: confirmed`). Only a person gives it. An entry by automation in a channel set to `act` is in effect without it; in a channel set to `propose`, accepting a proposal confirms it |
+| proposal | a change by automation in a channel set to `propose`, or from foreign input (see Autonomy): shown, not yet in effect, until a person accepts or rejects it |
+| confirmation | a person's mark on an entry that it is right (`state: confirmed`). Only a person gives it. An entry by automation in a channel set to `act` is in effect without it, unless it is from foreign input (see Autonomy); a proposal is confirmed by accepting it |
 | approval | a named person's yes or no that lets a run or a workflow go on, for an effect that cannot be undone or leaves Aiyori (ADR 0037) |
 | tool confirmation | the asker's yes to one tool call (ADR 0031) |
 
@@ -66,10 +66,11 @@ Four principles hold for this ADR and for ADR 0037 and ADR 0039:
   is `proposed` until a person confirms it, and only a person makes it
   `confirmed`. A new field `inEffect` says whether an entry counts: a
   confirmed entry does, and so does one by automation in an `act`
-  channel, with its `by`, while it is still `proposed`. An assistant
-  reads the entries in effect with their `by` and whether a person
-  confirmed them, as material. `propose_entries` keeps its name and
-  creates entries in effect or proposals by the channel's setting.
+  channel, with its `by`, while it is still `proposed`, unless it is
+  from foreign input (below). An assistant reads the entries in effect
+  with their `by` and whether a person confirmed them, as material.
+  `propose_entries` keeps its name and creates entries in effect or
+  proposals by the channel's setting and the foreign-input rule.
 - **Writing tools inside the conversation.** `propose_entries`,
   `create_document` and `edit_document` change only the conversation's
   record and documents, marked, shown and undone as above. Under ADR
@@ -79,12 +80,17 @@ Four principles hold for this ADR and for ADR 0037 and ADR 0039:
 - **Foreign input does not act unseen.** In an `act` channel, an entry
   or a document edit by automation becomes a proposal when it carries a
   URL or a mention that appears only in text no person who may post in
-  the channel (for a document: edit it) wrote: a webhook's message or
-  body, a message relayed from a shared channel, a file, a form's
-  answer, a tool result, an assistant's own earlier output. This holds
-  for entries from 0.5.0 (an `entry` step, `propose_entries`) and for
-  documents from 0.6.0. The proposal names where the URL or mention
-  came from. Text written by
+  the channel wrote. The comparison is against the material of the run
+  that wrote it: the trigger's payload, the messages it read, tool
+  results, files and relayed text. A URL or mention is foreign when it
+  appears there only in text no such person wrote (a webhook's body or
+  message, a message relayed from a shared channel, a file, a tool
+  result, an assistant's own earlier output). URLs are compared after
+  normalising: scheme and host in lower case, without fragment and
+  trailing slash. An action item's owner that automation chose counts
+  as a mention. This holds for entries from 0.5.0 (an `entry` step,
+  `propose_entries`) and for documents from 0.6.0. The proposal names
+  where the URL or mention came from. Text written by
   automation keeps a visible mark ("by assistant Ann's helper") in the
   rendered document until a person edits it.
 - **Posting, notifying and reminding** inside Aiyori count as
@@ -373,8 +379,12 @@ edits) at 0.9 s to apply and 223 KB encoded, the same size as yjs.
   message's id. With `recordsDecision` (default on), `memory` hears it
   and adds a decision with `by` "poll": the question, the option with
   the most votes, the counts, linked to the poll. A tie or no vote adds
-  nothing. In a `propose` channel it is a proposal. This works with
-  assistants and workflows switched off.
+  nothing. In a `propose` channel it is a proposal. In an `act`
+  channel it is a proposal too when the poll's sender is no person (an
+  assistant's `create_poll`, an integration) and the question carries
+  a URL or a mention no person who may post in the channel wrote
+  ("Foreign input does not act unseen"). This works with assistants
+  and workflows switched off.
 - **In a workflow** (ADR 0037) the step `poll` posts a message with
   `poll` and waits for `poll.closed`; the trigger `poll` starts on it.
   The engine counts nothing itself. A question with free answers (a
@@ -539,7 +549,7 @@ rollback.
 - `BACKLOG.md` and the product page lose polls from what is postponed.
 - In an `act` channel, confirmation no longer decides whether an entry
   counts; `inEffect` does. What an assistant wrote counts until someone
-  undoes it, so the `by` mark, the history and the undo carry the trust
+  undoes it, unless it is from foreign input (see Autonomy), so the `by` mark, the history and the undo carry the trust
   the gate carried.
 - `module.Held`, the search port and the channel's autonomy are new
   parts of the core, which ADR 0037 and ADR 0039 use too.
