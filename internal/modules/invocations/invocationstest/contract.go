@@ -10,6 +10,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/chat/records"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
 )
 
@@ -21,6 +22,7 @@ func StoreContract(t *testing.T, open func(t *testing.T) invocations.Store) {
 	t.Run("the person columns read back by person", func(t *testing.T) { byPerson(t, open(t)) })
 	t.Run("a second row of one key is refused", func(t *testing.T) { duplicates(t, open(t)) })
 	t.Run("forgetting keeps held conversations", func(t *testing.T) { forgetting(t, open(t)) })
+	t.Run("forgetting keeps a custodian's rows", func(t *testing.T) { custodian(t, open(t)) })
 	t.Run("the sweep forgets in batches outside holds", func(t *testing.T) { sweeping(t, open(t)) })
 	t.Run("a failed transaction keeps nothing", func(t *testing.T) { rollback(t, open(t)) })
 }
@@ -157,7 +159,7 @@ func duplicates(t *testing.T, s invocations.Store) {
 func forgetting(t *testing.T, s invocations.Store) {
 	ctx := t.Context()
 	d := seed(t, s)
-	held := []uuid.UUID{d.held}
+	held := records.HeldScope{Channels: []uuid.UUID{d.held}, Custodians: []uuid.UUID{}}
 	err := s.InTx(ctx, func(ctx context.Context, tx invocations.Store) error {
 		return errors.Join(
 			tx.LockHolds(ctx),
@@ -218,18 +220,19 @@ func forgetting(t *testing.T, s invocations.Store) {
 
 func sweeping(t *testing.T, s invocations.Store) {
 	ctx := t.Context()
-	asker, agent, held, free := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	asker, custodian, agent, held, free := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	for minute := range 3 {
 		must(t, s.OpenInvocation(ctx, invocation(agent, asker, free, minute)))
 	}
 	must(t, s.OpenInvocation(ctx, invocation(agent, asker, held, 0)))
+	must(t, s.OpenInvocation(ctx, invocation(agent, custodian, free, 0)))
 	must(t, s.OpenInvocation(ctx, invocation(agent, asker, free, 20)))
 	sweep := func(limit int) int {
 		t.Helper()
 		var n int
 		err := s.InTx(ctx, func(ctx context.Context, tx invocations.Store) error {
 			var err error
-			n, err = tx.ForgetAskersBefore(ctx, at(10), []uuid.UUID{held}, limit)
+			n, err = tx.ForgetAskersBefore(ctx, at(10), records.HeldScope{Channels: []uuid.UUID{held}, Custodians: []uuid.UUID{custodian}}, limit)
 			return err
 		})
 		must(t, err)
@@ -244,6 +247,10 @@ func sweeping(t *testing.T, s invocations.Store) {
 	asked, err := s.AskedBy(ctx, asker)
 	if err != nil || len(asked) != 2 || !slices.ContainsFunc(asked, func(i invocations.Invocation) bool { return i.ChannelID == held }) {
 		t.Errorf("the held and the recent invocation keep the asker: %+v, %v", asked, err)
+	}
+	kept, err := s.AskedBy(ctx, custodian)
+	if err != nil || len(kept) != 1 {
+		t.Errorf("a custodian's invocation keeps its asker: %+v, %v", kept, err)
 	}
 }
 
@@ -261,5 +268,39 @@ func rollback(t *testing.T, s invocations.Store) {
 	asked, err := s.AskedBy(ctx, asker)
 	if err != nil || len(asked) != 0 {
 		t.Errorf("kept %+v, %v", asked, err)
+	}
+}
+
+// custodian keeps, for a hold that names the person, their invocations,
+// policies and switches everywhere, and their yeses marked erased.
+func custodian(t *testing.T, s invocations.Store) {
+	ctx := t.Context()
+	d := seed(t, s)
+	held := records.HeldScope{Channels: []uuid.UUID{}, Custodians: []uuid.UUID{d.person}}
+	err := s.InTx(ctx, func(ctx context.Context, tx invocations.Store) error {
+		return errors.Join(
+			tx.LockHolds(ctx),
+			tx.ForgetAsker(ctx, d.person, held),
+			tx.ForgetPolicySetter(ctx, d.person, held),
+			tx.ForgetSwitcher(ctx, d.person, held),
+			tx.EraseConsents(ctx, d.person, held, at(30)),
+		)
+	})
+	must(t, err)
+	asked, err := s.AskedBy(ctx, d.person)
+	if err != nil || len(asked) != 2 {
+		t.Errorf("asked %+v, %v", asked, err)
+	}
+	consents, err := s.ConsentsOf(ctx, d.person)
+	if err != nil || len(consents) != 2 || consents[0].Counts() || consents[1].Counts() {
+		t.Errorf("consents %+v, %v", consents, err)
+	}
+	policies, err := s.PoliciesSetBy(ctx, d.person)
+	if err != nil || len(policies) != 2 {
+		t.Errorf("policies %+v, %v", policies, err)
+	}
+	switches, err := s.SwitchesOffBy(ctx, d.person)
+	if err != nil || len(switches) != 2 {
+		t.Errorf("switches %+v, %v", switches, err)
 	}
 }

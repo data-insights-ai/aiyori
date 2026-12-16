@@ -24,6 +24,7 @@ const serverOnly: Record<string, string> = {
   agents: 'the A2A and AG-UI endpoints for outside agents and apps',
   mcp: 'the MCP endpoint for agents',
   demo: 'the demo role that seeds a demo instance through the API',
+  invocations: 'the invocation log, grants and consent, shown from step 2 of ADR 0040 on',
 };
 
 /** Cores the web app reaches below its features, not as one. */

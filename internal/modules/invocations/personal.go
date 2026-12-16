@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"time"
 	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/chat/records"
 )
 
 // Personal is what the module keeps of one person (ADR 0040, "The
@@ -52,31 +54,50 @@ func (s *Service) PersonalData(ctx context.Context, person uuid.UUID) (Personal,
 	return out, err
 }
 
-// ofOwnedAgents are the invocations of the person's agents; who else
-// asked is someone else's data, so it shows as Nobody.
+// ofOwnedAgents are the invocations of the person's agents as their owner
+// may see them (ADR 0040, "The invocation log"): who else asked is
+// someone else's data, so it shows as Nobody, and where the owner is no
+// member, the conversation, message and reply stay unnamed too. Without
+// the Members port it names none.
 func (s *Service) ofOwnedAgents(ctx context.Context, person uuid.UUID) ([]Invocation, error) {
 	agents, err := s.p.Owners.AgentsOwnedBy(ctx, person)
 	if err != nil || len(agents) == 0 {
 		return []Invocation{}, err
 	}
 	all, err := s.p.Store.InvocationsOf(ctx, agents)
-	for i := range all {
-		if all[i].AskerID != person {
+	if err != nil {
+		return nil, err
+	}
+	reads := map[uuid.UUID]bool{}
+	for i, inv := range all {
+		if inv.AskerID != person {
 			all[i].AskerID = Nobody
 		}
+		in, asked := reads[inv.ChannelID]
+		if !asked && s.p.Members != nil {
+			members, err := s.p.Members.MembersAmong(ctx, inv.ChannelID, []uuid.UUID{person})
+			if err != nil {
+				return nil, err
+			}
+			in = len(members) > 0
+			reads[inv.ChannelID] = in
+		}
+		if !in {
+			all[i].ChannelID, all[i].MessageID, all[i].ReplyID = uuid.UUID{}, uuid.UUID{}, uuid.UUID{}
+		}
 	}
-	return all, err
+	return all, nil
 }
 
 // ErasePerson removes the person from the module in one transaction under
-// the holds' lock: their notices go and their opt-ins name nobody; outside
-// held conversations their invocations, policies and switches name nobody
-// and their yeses go, while a held conversation keeps them as they were,
-// a yes marked erased so it no longer counts. It may run again. Their
-// agents' invocations follow the agent, which identity hands on. It checks
-// no caller.
+// the holds' lock: their notices go and their opt-ins name nobody; their
+// invocations, policies and switches name nobody and their yeses go, but
+// where a hold keeps them (a held conversation, or a hold naming them as
+// custodian) they stay as they were, a yes marked erased so it no longer
+// counts. It may run again. Their agents' invocations follow the agent,
+// which identity hands on. It checks no caller.
 func (s *Service) ErasePerson(ctx context.Context, person uuid.UUID) error {
-	return s.underHolds(ctx, func(ctx context.Context, tx Store, held []uuid.UUID) error {
+	return s.underHolds(ctx, func(ctx context.Context, tx Store, held records.HeldScope) error {
 		steps := []struct {
 			what string
 			run  func() error
@@ -102,13 +123,13 @@ func (s *Service) ErasePerson(ctx context.Context, person uuid.UUID) error {
 const sweepBatch = 1000
 
 // ForgetAskersBefore puts Nobody in place of the askers of the invocations
-// created before before, outside held conversations, in batches; it says
+// created before before, but those a hold keeps, in batches; it says
 // how many.
 func (s *Service) ForgetAskersBefore(ctx context.Context, before time.Time) (int, error) {
 	total := 0
 	for {
 		n := 0
-		err := s.underHolds(ctx, func(ctx context.Context, tx Store, held []uuid.UUID) error {
+		err := s.underHolds(ctx, func(ctx context.Context, tx Store, held records.HeldScope) error {
 			var err error
 			n, err = tx.ForgetAskersBefore(ctx, before, held, sweepBatch)
 			return err
@@ -121,8 +142,8 @@ func (s *Service) ForgetAskersBefore(ctx context.Context, before time.Time) (int
 }
 
 // underHolds runs fn in a transaction that holds chat.HoldsLock shared and
-// names the conversations legal holds keep.
-func (s *Service) underHolds(ctx context.Context, fn func(context.Context, Store, []uuid.UUID) error) error {
+// reads what legal holds keep: conversations and custodians.
+func (s *Service) underHolds(ctx context.Context, fn func(context.Context, Store, records.HeldScope) error) error {
 	if s.p.Holds == nil {
 		return ErrNoHolds
 	}
@@ -130,12 +151,9 @@ func (s *Service) underHolds(ctx context.Context, fn func(context.Context, Store
 		if err := tx.LockHolds(ctx); err != nil {
 			return err
 		}
-		held, err := s.p.Holds.HeldConversations(ctx)
+		held, err := s.p.Holds(ctx)
 		if err != nil {
 			return err
-		}
-		if held == nil {
-			held = []uuid.UUID{}
 		}
 		return fn(ctx, tx, held)
 	})

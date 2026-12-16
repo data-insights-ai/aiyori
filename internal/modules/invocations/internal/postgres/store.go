@@ -15,6 +15,7 @@ import (
 	pgxbackend "github.com/bds421/rho-kit/infra/sqldb/pgx/v2"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/data-insights-ai/aiyori/internal/chat/records"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/postgres/gen"
 )
@@ -122,8 +123,8 @@ func (s *Store) PoliciesSetBy(ctx context.Context, person uuid.UUID) ([]invocati
 }
 
 // ForgetPolicySetter implements invocations.Store.
-func (s *Store) ForgetPolicySetter(ctx context.Context, person uuid.UUID, held []uuid.UUID) error {
-	return s.q(ctx).ForgetPolicySetter(ctx, gen.ForgetPolicySetterParams{Person: person, Held: ids(held)})
+func (s *Store) ForgetPolicySetter(ctx context.Context, person uuid.UUID, held records.HeldScope) error {
+	return s.q(ctx).ForgetPolicySetter(ctx, gen.ForgetPolicySetterParams{Person: person, Custodians: ids(held.Custodians), HeldChannels: ids(held.Channels)})
 }
 
 // SayYes implements invocations.Store.
@@ -140,12 +141,12 @@ func (s *Store) ConsentsOf(ctx context.Context, person uuid.UUID) ([]invocations
 }
 
 // EraseConsents implements invocations.Store.
-func (s *Store) EraseConsents(ctx context.Context, person uuid.UUID, held []uuid.UUID, at time.Time) error {
+func (s *Store) EraseConsents(ctx context.Context, person uuid.UUID, held records.HeldScope, at time.Time) error {
 	q := s.q(ctx)
-	if err := q.DeleteConsents(ctx, gen.DeleteConsentsParams{Person: person, Held: ids(held)}); err != nil {
+	if err := q.DeleteConsents(ctx, gen.DeleteConsentsParams{Person: person, Custodians: ids(held.Custodians), HeldChannels: ids(held.Channels)}); err != nil {
 		return err
 	}
-	return q.KeepErasedConsents(ctx, gen.KeepErasedConsentsParams{Person: person, Held: ids(held), At: &at})
+	return q.KeepErasedConsents(ctx, gen.KeepErasedConsentsParams{Person: person, Custodians: ids(held.Custodians), HeldChannels: ids(held.Channels), At: &at})
 }
 
 // SwitchOff implements invocations.Store.
@@ -162,8 +163,8 @@ func (s *Store) SwitchesOffBy(ctx context.Context, person uuid.UUID) ([]invocati
 }
 
 // ForgetSwitcher implements invocations.Store.
-func (s *Store) ForgetSwitcher(ctx context.Context, person uuid.UUID, held []uuid.UUID) error {
-	return s.q(ctx).ForgetSwitcher(ctx, gen.ForgetSwitcherParams{Person: person, Held: ids(held)})
+func (s *Store) ForgetSwitcher(ctx context.Context, person uuid.UUID, held records.HeldScope) error {
+	return s.q(ctx).ForgetSwitcher(ctx, gen.ForgetSwitcherParams{Person: person, Custodians: ids(held.Custodians), HeldChannels: ids(held.Channels)})
 }
 
 // ShowNotice implements invocations.Store.
@@ -203,13 +204,15 @@ func (s *Store) ForgetOptIns(ctx context.Context, person uuid.UUID) error {
 }
 
 // ForgetAsker implements invocations.Store.
-func (s *Store) ForgetAsker(ctx context.Context, person uuid.UUID, held []uuid.UUID) error {
-	return s.q(ctx).ForgetAsker(ctx, gen.ForgetAskerParams{Person: person, Held: ids(held)})
+func (s *Store) ForgetAsker(ctx context.Context, person uuid.UUID, held records.HeldScope) error {
+	return s.q(ctx).ForgetAsker(ctx, gen.ForgetAskerParams{Person: person, Custodians: ids(held.Custodians), HeldChannels: ids(held.Channels)})
 }
 
 // ForgetAskersBefore implements invocations.Store.
-func (s *Store) ForgetAskersBefore(ctx context.Context, before time.Time, held []uuid.UUID, limit int) (int, error) {
-	n, err := s.q(ctx).ForgetAskersBefore(ctx, gen.ForgetAskersBeforeParams{Before: before, Held: ids(held), Batch: int64(limit)})
+func (s *Store) ForgetAskersBefore(ctx context.Context, before time.Time, held records.HeldScope, limit int) (int, error) {
+	n, err := s.q(ctx).ForgetAskersBefore(ctx, gen.ForgetAskersBeforeParams{
+		Before: before, Custodians: ids(held.Custodians), HeldChannels: ids(held.Channels), Batch: int64(limit),
+	})
 	return int(n), err
 }
 

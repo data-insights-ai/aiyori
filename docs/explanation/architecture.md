@@ -81,9 +81,10 @@ while it is off (`module.Open`). A loop that deletes data at its time to
 live is marked `module.Cleanup` (a periodic task, `Work.Cleanups`) and
 runs whatever the switch says. Requests under way finish. The core
 ports a module implements keep answering, except that a switched-off
-`groups` changes no membership by a sign-in's group claim. `holds` and
-`encryption` are always on: stopping them would lose a hold or lock
-members out of encrypted conversations. A switched-off `delivery` sends
+`groups` changes no membership by a sign-in's group claim. `holds`,
+`encryption` and `invocations` are always on: stopping them would lose a
+hold, lock members out of encrypted conversations or leave agent calls
+without their log and grant. A switched-off `delivery` sends
 no push, digest or notice mail meanwhile; invitation and recovery mails
 still go out, since they create or restore access (its `AccountMail`
 port). What outside senders deliver to a switched-off module is refused,

@@ -7556,6 +7556,20 @@ export interface components {
             importedAccounts: components["schemas"]["ExportedImportedAccount"][];
             /** @description The webhooks the person set for service accounts, by the account; never a secret. */
             serviceAccountWebhooks: components["schemas"]["ExportedAccountWebhook"][];
+            /** @description The agents this account asked, by ids, never text (ADR 0040). */
+            agentInvocations: components["schemas"]["ExportedInvocation"][];
+            /** @description The invocations of the agents this account owns, without who else asked. */
+            ownedAgentInvocations: components["schemas"]["ExportedInvocation"][];
+            /** @description The yeses this account gave agents in direct and group conversations. */
+            agentConsents: components["schemas"]["ExportedInvocationConsent"][];
+            /** @description The channels' grants for agents this account set. */
+            agentPolicies: components["schemas"]["ExportedInvocationPolicy"][];
+            /** @description The conversations where this account turned mention without membership off. */
+            agentSwitches: components["schemas"]["ExportedInvocationSwitch"][];
+            /** @description The notices of an external agent's host this account was shown. */
+            agentNotices: components["schemas"]["ExportedInvocationNotice"][];
+            /** @description The invocation envelope opt-ins this account gave for its agents. */
+            agentEnvelopeOptIns: components["schemas"]["ExportedEnvelopeOptIn"][];
             /** @description The channels the person connected to a meeting tool, never a token. */
             meetingFeeds: components["schemas"]["ExportedMeetingFeed"][];
             /** @description The calls the person started in a channel whose transcripts still come into it. */
@@ -13058,6 +13072,104 @@ export interface components {
             triggerWords?: components["schemas"]["TriggerWords"];
             allowOverrides?: components["schemas"]["AllowOverrides"];
             bearerToken?: components["schemas"]["BearerToken"];
+        };
+        /**
+         * @description How much of the conversation an invocation may read; documents adds what it reaches of ADR 0038's documents.
+         * @enum {string}
+         */
+        InvocationGrant: "ids" | "message" | "thread" | "conversation";
+        ExportedInvocation: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            agentId: string;
+            /**
+             * Format: uuid
+             * @description Who asked; absent when it was someone else, past AGENT_INVOCATION_RETENTION or once the asker was erased.
+             */
+            askerId?: string;
+            /**
+             * Format: uuid
+             * @description Absent in an owner's export where the owner does not read the conversation; so are messageId and replyId.
+             */
+            channelId?: string;
+            /**
+             * Format: uuid
+             * @description The message that asked; absent for a trigger without one.
+             */
+            messageId?: string;
+            /**
+             * Format: uuid
+             * @description The agent's reply; absent while it has none.
+             */
+            replyId?: string;
+            /** @enum {string} */
+            trigger: "mention" | "direct" | "membership" | "observe" | "eventRule" | "workflow" | "command" | "outgoingWebhook";
+            /** @description How many agents' messages led to it. */
+            hops: number;
+            grant: components["schemas"]["InvocationGrant"];
+            documents: boolean;
+            /** @enum {string} */
+            runtime: "hosted" | "external" | "none";
+            /** @description The host an external agent's webhook sends to; empty for any other. */
+            host: string;
+            /**
+             * @description How it ended; absent while it is open.
+             * @enum {string}
+             */
+            outcome?: "answered" | "delivered" | "failed" | "stopped" | "timedOut" | "agentUnreachable" | "refused";
+            /**
+             * Format: double
+             * @description What a hosted run cost; absent where Aiyori cannot know it.
+             */
+            costUsd?: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            closedAt?: string;
+        };
+        ExportedInvocationConsent: {
+            /** Format: uuid */
+            channelId: string;
+            /** Format: uuid */
+            agentId: string;
+            /** Format: date-time */
+            saidAt: string;
+            /**
+             * Format: date-time
+             * @description Kept for a legal hold after the account's erasure; it counts as no yes.
+             */
+            erasedAt?: string;
+        };
+        ExportedInvocationPolicy: {
+            /** Format: uuid */
+            channelId: string;
+            /** Format: uuid */
+            agentId: string;
+            grant: components["schemas"]["InvocationGrant"];
+            documents: boolean;
+            /** Format: date-time */
+            setAt: string;
+        };
+        ExportedInvocationSwitch: {
+            /** Format: uuid */
+            channelId: string;
+            /** Format: date-time */
+            offAt: string;
+        };
+        ExportedInvocationNotice: {
+            /** Format: uuid */
+            agentId: string;
+            host: string;
+            /** Format: date-time */
+            shownAt: string;
+        };
+        ExportedEnvelopeOptIn: {
+            /** Format: uuid */
+            agentId: string;
+            version: number;
+            /** Format: date-time */
+            optedInAt: string;
         };
         /**
          * @description A meeting tool whose transcripts come into channels, through an app of the workspace there.
@@ -26517,6 +26629,10 @@ export const commandSourceValues: ReadonlyArray<FlattenedDeepRequired<components
 export const commandVisibilityValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["CommandVisibility"]> = ["public", "private"];
 export const deliveryStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DeliveryStatus"]> = ["pending", "delivered", "failed", "skipped"];
 export const webhookKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WebhookKind"]> = ["incoming", "outgoing"];
+export const invocationGrantValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["InvocationGrant"]> = ["ids", "message", "thread", "conversation"];
+export const exportedInvocationTriggerValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ExportedInvocation"]["trigger"]> = ["mention", "direct", "membership", "observe", "eventRule", "workflow", "command", "outgoingWebhook"];
+export const exportedInvocationRuntimeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ExportedInvocation"]["runtime"]> = ["hosted", "external", "none"];
+export const exportedInvocationOutcomeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ExportedInvocation"]["outcome"]> = ["answered", "delivered", "failed", "stopped", "timedOut", "agentUnreachable", "refused"];
 export const meetingAppToolValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["MeetingAppTool"]> = ["zoom"];
 export const meetingCallToolNameValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["MeetingCallToolName"]> = ["google"];
 export const meetingToolNameValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["MeetingToolName"]> = ["zoom", "google"];

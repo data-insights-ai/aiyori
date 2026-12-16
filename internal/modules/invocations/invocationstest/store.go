@@ -12,6 +12,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/chat/records"
 	"github.com/data-insights-ai/aiyori/internal/module/moduletest"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
 )
@@ -174,10 +175,10 @@ func (s *Store) EnvelopesOptedInBy(_ context.Context, person uuid.UUID) ([]invoc
 }
 
 // ForgetAsker implements invocations.Store.
-func (s *Store) ForgetAsker(_ context.Context, person uuid.UUID, held []uuid.UUID) error {
+func (s *Store) ForgetAsker(_ context.Context, person uuid.UUID, held records.HeldScope) error {
 	defer s.lock()()
 	for i, inv := range s.data().invocations {
-		if inv.AskerID == person && !slices.Contains(held, inv.ChannelID) {
+		if inv.AskerID == person && !keeps(held, inv.AskerID, inv.ChannelID) {
 			s.data().invocations[i].AskerID = invocations.Nobody
 		}
 	}
@@ -185,10 +186,10 @@ func (s *Store) ForgetAsker(_ context.Context, person uuid.UUID, held []uuid.UUI
 }
 
 // ForgetPolicySetter implements invocations.Store.
-func (s *Store) ForgetPolicySetter(_ context.Context, person uuid.UUID, held []uuid.UUID) error {
+func (s *Store) ForgetPolicySetter(_ context.Context, person uuid.UUID, held records.HeldScope) error {
 	defer s.lock()()
 	for i, p := range s.data().policies {
-		if p.SetBy == person && !slices.Contains(held, p.ChannelID) {
+		if p.SetBy == person && !keeps(held, p.SetBy, p.ChannelID) {
 			s.data().policies[i].SetBy = invocations.Nobody
 		}
 	}
@@ -196,10 +197,10 @@ func (s *Store) ForgetPolicySetter(_ context.Context, person uuid.UUID, held []u
 }
 
 // ForgetSwitcher implements invocations.Store.
-func (s *Store) ForgetSwitcher(_ context.Context, person uuid.UUID, held []uuid.UUID) error {
+func (s *Store) ForgetSwitcher(_ context.Context, person uuid.UUID, held records.HeldScope) error {
 	defer s.lock()()
 	for i, sw := range s.data().switches {
-		if sw.OffBy == person && !slices.Contains(held, sw.ChannelID) {
+		if sw.OffBy == person && !keeps(held, sw.OffBy, sw.ChannelID) {
 			s.data().switches[i].OffBy = invocations.Nobody
 		}
 	}
@@ -207,11 +208,11 @@ func (s *Store) ForgetSwitcher(_ context.Context, person uuid.UUID, held []uuid.
 }
 
 // EraseConsents implements invocations.Store.
-func (s *Store) EraseConsents(_ context.Context, person uuid.UUID, held []uuid.UUID, at time.Time) error {
+func (s *Store) EraseConsents(_ context.Context, person uuid.UUID, held records.HeldScope, at time.Time) error {
 	defer s.lock()()
 	d := s.data()
 	d.consents = slices.DeleteFunc(d.consents, func(c invocations.Consent) bool {
-		return c.MemberID == person && !slices.Contains(held, c.ChannelID)
+		return c.MemberID == person && !keeps(held, c.MemberID, c.ChannelID)
 	})
 	for i, c := range d.consents {
 		if c.MemberID == person && c.ErasedAt.IsZero() {
@@ -240,14 +241,14 @@ func (s *Store) DeleteNotices(_ context.Context, person uuid.UUID) error {
 }
 
 // ForgetAskersBefore implements invocations.Store.
-func (s *Store) ForgetAskersBefore(_ context.Context, before time.Time, held []uuid.UUID, limit int) (int, error) {
+func (s *Store) ForgetAskersBefore(_ context.Context, before time.Time, held records.HeldScope, limit int) (int, error) {
 	defer s.lock()()
 	n := 0
 	for i, inv := range s.data().invocations {
 		if n == limit {
 			break
 		}
-		if inv.CreatedAt.Before(before) && inv.AskerID != invocations.Nobody && !slices.Contains(held, inv.ChannelID) {
+		if inv.CreatedAt.Before(before) && inv.AskerID != invocations.Nobody && !keeps(held, inv.AskerID, inv.ChannelID) {
 			s.data().invocations[i].AskerID = invocations.Nobody
 			n++
 		}
@@ -292,4 +293,10 @@ func orderNotice(a, b invocations.Notice) int {
 
 func orderEnvelope(a, b invocations.Envelope) int {
 	return cmp.Or(a.OptedInAt.Compare(b.OptedInAt), a.AgentID.Compare(b.AgentID))
+}
+
+// keeps reports whether held keeps what person did in channel: the
+// conversation is held, or a hold names the person as custodian.
+func keeps(held records.HeldScope, person, channel uuid.UUID) bool {
+	return slices.Contains(held.Channels, channel) || slices.Contains(held.Custodians, person)
 }

@@ -1824,9 +1824,10 @@ process, without a restart:
    with `{"on": false}`). A name is a module (`integrations`) or one of
    its parts (`assistant.runs`, `assistant.web-search`,
    `assistant.connectors`, `assistant.sandboxes`). The audit log records
-   `switch.changed`. `holds` and `encryption` have no switch: stopping
-   them would lose a legal hold or lock members out of end-to-end
-   encrypted conversations.
+   `switch.changed`. `holds`, `encryption` and `invocations` have no switch:
+   stopping them would lose a legal hold, lock members out of end-to-end
+   encrypted conversations or leave agent calls without their log and
+   grant.
 2. Without a working admin account, or to keep a switch off through
    restarts whatever admins set: `SWITCHED_OFF=integrations,assistant.runs`.
    api and work each read their own environment, so set it on both, and

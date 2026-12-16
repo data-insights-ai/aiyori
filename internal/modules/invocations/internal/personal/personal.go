@@ -1,0 +1,100 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+// Package personal is the invocations module's part of a person's data
+// (ADR 0016, ADR 0040 "The invocation log"): the export of every person
+// column as the fragment describes it, the erasure and the retention of
+// the askers.
+package personal
+
+import (
+	"context"
+	"time"
+	"uuid"
+
+	"github.com/oapi-codegen/runtime/types"
+
+	"github.com/data-insights-ai/aiyori/internal/api"
+	"github.com/data-insights-ai/aiyori/internal/module"
+	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
+)
+
+// Part is the module's personal data. Retention is how long an invocation
+// names who asked (AGENT_INVOCATION_RETENTION). It erases after chat
+// (StageData): nothing here acts in the person's name.
+func Part(s *invocations.Service, retention time.Duration) module.Personal {
+	return module.Personal{
+		Stage: module.StageData,
+		Erase: func(ctx context.Context, e module.Erasure) error { return s.ErasePerson(ctx, e.Person) },
+		Export: func(ctx context.Context, me uuid.UUID) (func(module.ExportWriter), error) {
+			p, err := s.PersonalData(ctx, me)
+			return func(w module.ExportWriter) { write(w, p) }, err
+		},
+		Retain: func(ctx context.Context, r module.Retention) (module.Removed, error) {
+			n, err := s.ForgetAskersBefore(ctx, r.Now.Add(-retention))
+			return module.Removed{"invocationAskers": n}, err
+		},
+	}
+}
+
+func write(w module.ExportWriter, p invocations.Personal) {
+	w.Items("agentInvocations", module.All(p.Asked, invocation))
+	w.Items("ownedAgentInvocations", module.All(p.OfAgents, invocation))
+	w.Items("agentConsents", module.All(p.Consents, consent))
+	w.Items("agentPolicies", module.All(p.Policies, policy))
+	w.Items("agentSwitches", module.All(p.Switches, switchOff))
+	w.Items("agentNotices", module.All(p.Notices, notice))
+	w.Items("agentEnvelopeOptIns", module.All(p.Envelopes, envelope))
+}
+
+func invocation(i invocations.Invocation) api.ExportedInvocation {
+	out := api.ExportedInvocation{
+		Id: types.UUID(i.ID), AgentId: types.UUID(i.AgentID), AskerId: optionalID(i.AskerID), ChannelId: optionalID(i.ChannelID),
+		MessageId: optionalID(i.MessageID), ReplyId: optionalID(i.ReplyID),
+		Trigger: api.ExportedInvocationTrigger(i.Trigger), Hops: i.Hops,
+		Grant: api.InvocationGrant(i.Grant.Reach), Documents: i.Grant.Documents,
+		Runtime: api.ExportedInvocationRuntime(i.Runtime), Host: i.Host, CostUsd: i.Cost,
+		CreatedAt: i.CreatedAt, ClosedAt: optionalTime(i.ClosedAt),
+	}
+	if i.Outcome != "" {
+		o := api.ExportedInvocationOutcome(i.Outcome)
+		out.Outcome = &o
+	}
+	return out
+}
+
+func consent(c invocations.Consent) api.ExportedInvocationConsent {
+	return api.ExportedInvocationConsent{ChannelId: types.UUID(c.ChannelID), AgentId: types.UUID(c.AgentID), SaidAt: c.SaidAt, ErasedAt: optionalTime(c.ErasedAt)}
+}
+
+func policy(p invocations.Policy) api.ExportedInvocationPolicy {
+	return api.ExportedInvocationPolicy{
+		ChannelId: types.UUID(p.ChannelID), AgentId: types.UUID(p.AgentID), Grant: api.InvocationGrant(p.Grant.Reach), Documents: p.Grant.Documents, SetAt: p.SetAt,
+	}
+}
+
+func switchOff(s invocations.Switch) api.ExportedInvocationSwitch {
+	return api.ExportedInvocationSwitch{ChannelId: types.UUID(s.ChannelID), OffAt: s.OffAt}
+}
+
+func notice(n invocations.Notice) api.ExportedInvocationNotice {
+	return api.ExportedInvocationNotice{AgentId: types.UUID(n.AgentID), Host: n.Host, ShownAt: n.ShownAt}
+}
+
+func envelope(e invocations.Envelope) api.ExportedEnvelopeOptIn {
+	return api.ExportedEnvelopeOptIn{AgentId: types.UUID(e.AgentID), Version: e.Version, OptedInAt: e.OptedInAt}
+}
+
+// optionalID leaves out the zero id, which is Nobody for a person.
+func optionalID(id uuid.UUID) *types.UUID {
+	if id == invocations.Nobody {
+		return nil
+	}
+	return new(types.UUID(id))
+}
+
+func optionalTime(t time.Time) *time.Time {
+	if t.IsZero() {
+		return nil
+	}
+	return &t
+}

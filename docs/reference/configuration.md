@@ -49,6 +49,7 @@ holds the value of `NAME`. `secrets.sh` creates what this page marks
 | `RETENTION_INTERVAL` | how often the retention sweep runs (default `1h`) |
 | `DRAFT_MAX_AGE` | how long a draft is kept after it was last saved (default `2160h`, 90 days) |
 | `ASSISTANT_RUN_RETENTION` | how long a run keeps who asked for it (default `87672h`) |
+| `AGENT_INVOCATION_RETENTION` | how long an agent invocation keeps who asked for it, outside conversations under a legal hold (default: `ASSISTANT_RUN_RETENTION`) |
 | `SAML_METADATA_INTERVAL` | how often SAML metadata URLs are fetched (default `24h`) |
 | `NOTIFY_AVAILABILITY_INTERVAL` | how often automatic do-not-disturb changes are announced (default `1m`) |
 | `VAPID_PRIVATE_KEY` | PKCS #8 PEM P-256 key that signs web push (created); empty turns web push off |

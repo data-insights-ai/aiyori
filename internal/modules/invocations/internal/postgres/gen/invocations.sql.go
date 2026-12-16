@@ -86,16 +86,18 @@ func (q *Queries) ConsentsOf(ctx context.Context, person uuid.UUID) ([]Invocatio
 
 const deleteConsents = `-- name: DeleteConsents :exec
 DELETE FROM invocations.consents
-WHERE member_id = $1 AND NOT channel_id = ANY($2::uuid[])
+WHERE member_id = $1 AND NOT member_id = ANY($2::uuid[])
+    AND NOT channel_id = ANY($3::uuid[])
 `
 
 type DeleteConsentsParams struct {
-	Person uuid.UUID
-	Held   []uuid.UUID
+	Person       uuid.UUID
+	Custodians   []uuid.UUID
+	HeldChannels []uuid.UUID
 }
 
 func (q *Queries) DeleteConsents(ctx context.Context, arg DeleteConsentsParams) error {
-	_, err := q.db.Exec(ctx, deleteConsents, arg.Person, arg.Held)
+	_, err := q.db.Exec(ctx, deleteConsents, arg.Person, arg.Custodians, arg.HeldChannels)
 	return err
 }
 
@@ -139,18 +141,22 @@ func (q *Queries) EnvelopesOptedInBy(ctx context.Context, person uuid.UUID) ([]I
 
 const forgetAsker = `-- name: ForgetAsker :exec
 UPDATE invocations.invocations SET asker_id = '00000000-0000-0000-0000-000000000000'
-WHERE asker_id = $1 AND NOT channel_id = ANY($2::uuid[])
+WHERE asker_id = $1 AND NOT asker_id = ANY($2::uuid[])
+    AND NOT channel_id = ANY($3::uuid[])
 `
 
 type ForgetAskerParams struct {
-	Person uuid.UUID
-	Held   []uuid.UUID
+	Person       uuid.UUID
+	Custodians   []uuid.UUID
+	HeldChannels []uuid.UUID
 }
 
 // An erased asker's invocations keep agent, conversation, trigger,
-// outcome and cost and name nobody; a held conversation keeps them.
+// outcome and cost and name nobody; a held conversation, or a hold naming
+// the asker as custodian, keeps them (ADR 0023). The caller holds
+// chat.HoldsLock shared and read the holds in its transaction.
 func (q *Queries) ForgetAsker(ctx context.Context, arg ForgetAskerParams) error {
-	_, err := q.db.Exec(ctx, forgetAsker, arg.Person, arg.Held)
+	_, err := q.db.Exec(ctx, forgetAsker, arg.Person, arg.Custodians, arg.HeldChannels)
 	return err
 }
 
@@ -160,20 +166,27 @@ WHERE id IN (
     SELECT i.id FROM invocations.invocations i
     WHERE i.created_at < $1::timestamptz
       AND i.asker_id <> '00000000-0000-0000-0000-000000000000'
-      AND NOT i.channel_id = ANY($2::uuid[])
-    LIMIT $3::bigint)
+      AND NOT i.asker_id = ANY($2::uuid[])
+      AND NOT i.channel_id = ANY($3::uuid[])
+    LIMIT $4::bigint)
 `
 
 type ForgetAskersBeforeParams struct {
-	Before time.Time
-	Held   []uuid.UUID
-	Batch  int64
+	Before       time.Time
+	Custodians   []uuid.UUID
+	HeldChannels []uuid.UUID
+	Batch        int64
 }
 
-// One batch of invocations past their retention, outside held
-// conversations.
+// One batch of invocations past their retention, but those a hold keeps
+// (ForgetAsker), which fill no batch.
 func (q *Queries) ForgetAskersBefore(ctx context.Context, arg ForgetAskersBeforeParams) (int64, error) {
-	result, err := q.db.Exec(ctx, forgetAskersBefore, arg.Before, arg.Held, arg.Batch)
+	result, err := q.db.Exec(ctx, forgetAskersBefore,
+		arg.Before,
+		arg.Custodians,
+		arg.HeldChannels,
+		arg.Batch,
+	)
 	if err != nil {
 		return 0, err
 	}
@@ -192,31 +205,35 @@ func (q *Queries) ForgetOptIns(ctx context.Context, person uuid.UUID) error {
 
 const forgetPolicySetter = `-- name: ForgetPolicySetter :exec
 UPDATE invocations.policies SET set_by = '00000000-0000-0000-0000-000000000000'
-WHERE set_by = $1 AND NOT channel_id = ANY($2::uuid[])
+WHERE set_by = $1 AND NOT set_by = ANY($2::uuid[])
+    AND NOT channel_id = ANY($3::uuid[])
 `
 
 type ForgetPolicySetterParams struct {
-	Person uuid.UUID
-	Held   []uuid.UUID
+	Person       uuid.UUID
+	Custodians   []uuid.UUID
+	HeldChannels []uuid.UUID
 }
 
 func (q *Queries) ForgetPolicySetter(ctx context.Context, arg ForgetPolicySetterParams) error {
-	_, err := q.db.Exec(ctx, forgetPolicySetter, arg.Person, arg.Held)
+	_, err := q.db.Exec(ctx, forgetPolicySetter, arg.Person, arg.Custodians, arg.HeldChannels)
 	return err
 }
 
 const forgetSwitcher = `-- name: ForgetSwitcher :exec
 UPDATE invocations.switches SET off_by = '00000000-0000-0000-0000-000000000000'
-WHERE off_by = $1 AND NOT channel_id = ANY($2::uuid[])
+WHERE off_by = $1 AND NOT off_by = ANY($2::uuid[])
+    AND NOT channel_id = ANY($3::uuid[])
 `
 
 type ForgetSwitcherParams struct {
-	Person uuid.UUID
-	Held   []uuid.UUID
+	Person       uuid.UUID
+	Custodians   []uuid.UUID
+	HeldChannels []uuid.UUID
 }
 
 func (q *Queries) ForgetSwitcher(ctx context.Context, arg ForgetSwitcherParams) error {
-	_, err := q.db.Exec(ctx, forgetSwitcher, arg.Person, arg.Held)
+	_, err := q.db.Exec(ctx, forgetSwitcher, arg.Person, arg.Custodians, arg.HeldChannels)
 	return err
 }
 
@@ -263,19 +280,26 @@ func (q *Queries) InvocationsOf(ctx context.Context, agents []uuid.UUID) ([]Invo
 
 const keepErasedConsents = `-- name: KeepErasedConsents :exec
 UPDATE invocations.consents SET erased_at = $1
-WHERE member_id = $2 AND channel_id = ANY($3::uuid[]) AND erased_at IS NULL
+WHERE member_id = $2 AND erased_at IS NULL
+    AND (member_id = ANY($3::uuid[]) OR channel_id = ANY($4::uuid[]))
 `
 
 type KeepErasedConsentsParams struct {
-	At     *time.Time
-	Person uuid.UUID
-	Held   []uuid.UUID
+	At           *time.Time
+	Person       uuid.UUID
+	Custodians   []uuid.UUID
+	HeldChannels []uuid.UUID
 }
 
-// A held conversation keeps an erased member's yes for the hold, marked
-// so that it no longer counts as one.
+// A hold keeps an erased member's yes, in a held conversation or of a
+// custodian, marked so that it no longer counts as one.
 func (q *Queries) KeepErasedConsents(ctx context.Context, arg KeepErasedConsentsParams) error {
-	_, err := q.db.Exec(ctx, keepErasedConsents, arg.At, arg.Person, arg.Held)
+	_, err := q.db.Exec(ctx, keepErasedConsents,
+		arg.At,
+		arg.Person,
+		arg.Custodians,
+		arg.HeldChannels,
+	)
 	return err
 }
 

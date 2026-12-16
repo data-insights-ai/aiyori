@@ -1,0 +1,103 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+// Package wire is the invocations module's composition root
+// (docs/adr/0018-feature-modules.md): it builds the service on its store,
+// chat's legal holds and identity's owners of agents, and returns its
+// personal data. Only the module list in internal/app imports it.
+package wire
+
+import (
+	"context"
+	"errors"
+	"time"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/module"
+	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
+	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/personal"
+	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/postgres"
+)
+
+// Name is the module's name: its schema and fragment.
+const Name = invocations.ModuleName
+
+// Store builds the module's store on the core; wiretest passes an
+// in-memory one.
+type Store func(core module.Core) invocations.Store
+
+// Module is the invocation log and what agents may read, in the module's
+// schema.
+func Module() module.Module {
+	return On(func(core module.Core) invocations.Store { return postgres.NewStore(core.Pool) })
+}
+
+// On is the module on a store.
+func On(store Store) module.Module {
+	return module.Module{
+		Name: Name,
+		// It holds the log, the grants and the consent every agent call
+		// needs: without it no call of an agent could be checked, capped
+		// or logged, and stopping it would decide that for three modules
+		// at once (ADR 0040, "Ownership").
+		AlwaysOn: true,
+		Schema:   &module.Schema{Migrations: postgres.Migrations(), Rights: postgres.Rights()},
+		Configure: func(env *module.Env) module.Build {
+			// Unset, it follows ASSISTANT_RUN_RETENTION, which the core
+			// hands the build.
+			retention := env.Duration("AGENT_INVOCATION_RETENTION", 0)
+			return func(core module.Core) (module.Provides, error) { return build(core, store, retention) }
+		},
+	}
+}
+
+func build(core module.Core, store Store, retention time.Duration) (module.Provides, error) {
+	if retention <= 0 {
+		retention = core.RunRetention
+	}
+	if retention <= 0 {
+		return module.Provides{}, errors.New("invocations: neither AGENT_INVOCATION_RETENTION nor the core's run retention is set")
+	}
+	// A nil pointer in an interface is no nil interface: owners asks only
+	// what the core has.
+	var o owners
+	if core.Identity != nil && core.IdentityParts.ServiceAccounts != nil {
+		o = owners{core.Identity, core.IdentityParts.ServiceAccounts}
+	}
+	ports := invocations.Ports{Store: store(core), Owners: o}
+	if core.Chat != nil {
+		ports.Members = core.Chat
+	}
+	if core.ChatParts.Records != nil {
+		ports.Holds = core.ChatParts.Records.HeldScope
+	}
+	return module.Provides{Personal: personal.Part(invocations.NewService(ports), retention)}, nil
+}
+
+// owners is identity as the module asks it: a person's own service
+// accounts and assistants.
+type owners struct {
+	services interface {
+		ServiceAccountsOwnedBy(ctx context.Context, ownerID uuid.UUID) ([]uuid.UUID, error)
+	}
+	assistants interface {
+		AssistantAccounts(ctx context.Context) ([]identity.User, error)
+	}
+}
+
+func (o owners) AgentsOwnedBy(ctx context.Context, person uuid.UUID) ([]uuid.UUID, error) {
+	if o.services == nil || o.assistants == nil {
+		return nil, errors.New("invocations: built without identity")
+	}
+	out, err := o.services.ServiceAccountsOwnedBy(ctx, person)
+	if err != nil {
+		return nil, err
+	}
+	assistants, err := o.assistants.AssistantAccounts(ctx)
+	for _, u := range assistants {
+		if u.OwnerID != nil && *u.OwnerID == person {
+			out = append(out, u.ID)
+		}
+	}
+	return out, err
+}

@@ -704,6 +704,7 @@ var PersonalFields = map[string][]string{
 	"holds":             {"legalHolds"},
 	"imports":           {"importedAccounts"},
 	"integrations":      {"serviceAccountWebhooks"},
+	"invocations":       {"agentInvocations", "ownedAgentInvocations", "agentConsents", "agentPolicies", "agentSwitches", "agentNotices", "agentEnvelopeOptIns"},
 	"mcp":               {},
 	"meetings":          {"meetingFeeds", "followedCalls"},
 	"memory":            {"assistantNotes", "channelEntries"},

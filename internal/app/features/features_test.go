@@ -40,6 +40,7 @@ var erasureOrder = []stagedPart{
 	{"reminders", module.StageActing},
 	{"scheduledmessages", module.StageActing},
 	{"memory", module.StageData},
+	{"invocations", module.StageData},
 	{"assistant", module.StageData},
 	{"connectors", module.StageData},
 	{"emoji", module.StageData},

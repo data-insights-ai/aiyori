@@ -2680,6 +2680,96 @@ func (e ExportedImportedAccountSystem) Valid() bool {
 	}
 }
 
+// Defines values for ExportedInvocationOutcome.
+const (
+	ExportedInvocationOutcomeAgentUnreachable ExportedInvocationOutcome = "agentUnreachable"
+	ExportedInvocationOutcomeAnswered         ExportedInvocationOutcome = "answered"
+	ExportedInvocationOutcomeDelivered        ExportedInvocationOutcome = "delivered"
+	ExportedInvocationOutcomeFailed           ExportedInvocationOutcome = "failed"
+	ExportedInvocationOutcomeRefused          ExportedInvocationOutcome = "refused"
+	ExportedInvocationOutcomeStopped          ExportedInvocationOutcome = "stopped"
+	ExportedInvocationOutcomeTimedOut         ExportedInvocationOutcome = "timedOut"
+)
+
+// Valid indicates whether the value is a known member of the ExportedInvocationOutcome enum.
+func (e ExportedInvocationOutcome) Valid() bool {
+	switch e {
+	case ExportedInvocationOutcomeAgentUnreachable:
+		return true
+	case ExportedInvocationOutcomeAnswered:
+		return true
+	case ExportedInvocationOutcomeDelivered:
+		return true
+	case ExportedInvocationOutcomeFailed:
+		return true
+	case ExportedInvocationOutcomeRefused:
+		return true
+	case ExportedInvocationOutcomeStopped:
+		return true
+	case ExportedInvocationOutcomeTimedOut:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExportedInvocationRuntime.
+const (
+	ExportedInvocationRuntimeExternal ExportedInvocationRuntime = "external"
+	ExportedInvocationRuntimeHosted   ExportedInvocationRuntime = "hosted"
+	ExportedInvocationRuntimeNone     ExportedInvocationRuntime = "none"
+)
+
+// Valid indicates whether the value is a known member of the ExportedInvocationRuntime enum.
+func (e ExportedInvocationRuntime) Valid() bool {
+	switch e {
+	case ExportedInvocationRuntimeExternal:
+		return true
+	case ExportedInvocationRuntimeHosted:
+		return true
+	case ExportedInvocationRuntimeNone:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExportedInvocationTrigger.
+const (
+	ExportedInvocationTriggerCommand         ExportedInvocationTrigger = "command"
+	ExportedInvocationTriggerDirect          ExportedInvocationTrigger = "direct"
+	ExportedInvocationTriggerEventRule       ExportedInvocationTrigger = "eventRule"
+	ExportedInvocationTriggerMembership      ExportedInvocationTrigger = "membership"
+	ExportedInvocationTriggerMention         ExportedInvocationTrigger = "mention"
+	ExportedInvocationTriggerObserve         ExportedInvocationTrigger = "observe"
+	ExportedInvocationTriggerOutgoingWebhook ExportedInvocationTrigger = "outgoingWebhook"
+	ExportedInvocationTriggerWorkflow        ExportedInvocationTrigger = "workflow"
+)
+
+// Valid indicates whether the value is a known member of the ExportedInvocationTrigger enum.
+func (e ExportedInvocationTrigger) Valid() bool {
+	switch e {
+	case ExportedInvocationTriggerCommand:
+		return true
+	case ExportedInvocationTriggerDirect:
+		return true
+	case ExportedInvocationTriggerEventRule:
+		return true
+	case ExportedInvocationTriggerMembership:
+		return true
+	case ExportedInvocationTriggerMention:
+		return true
+	case ExportedInvocationTriggerObserve:
+		return true
+	case ExportedInvocationTriggerOutgoingWebhook:
+		return true
+	case ExportedInvocationTriggerWorkflow:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ExportedRunTrigger.
 const (
 	ExportedRunTriggerCommand      ExportedRunTrigger = "command"
@@ -3190,6 +3280,30 @@ func (e InviteProblemReason) Valid() bool {
 	case InviteProblemReasonOperatorRecovers:
 		return true
 	case InviteProblemReasonSsoOnly:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InvocationGrant.
+const (
+	InvocationGrantConversation InvocationGrant = "conversation"
+	InvocationGrantIds          InvocationGrant = "ids"
+	InvocationGrantMessage      InvocationGrant = "message"
+	InvocationGrantThread       InvocationGrant = "thread"
+)
+
+// Valid indicates whether the value is a known member of the InvocationGrant enum.
+func (e InvocationGrant) Valid() bool {
+	switch e {
+	case InvocationGrantConversation:
+		return true
+	case InvocationGrantIds:
+		return true
+	case InvocationGrantMessage:
+		return true
+	case InvocationGrantThread:
 		return true
 	default:
 		return false
@@ -7946,6 +8060,13 @@ type ExportedEncryption struct {
 	UpdatedAt         *time.Time `json:"updatedAt,omitempty"`
 }
 
+// ExportedEnvelopeOptIn defines model for ExportedEnvelopeOptIn.
+type ExportedEnvelopeOptIn struct {
+	AgentId   openapi_types.UUID `json:"agentId"`
+	OptedInAt time.Time          `json:"optedInAt"`
+	Version   int                `json:"version"`
+}
+
 // ExportedFile defines model for ExportedFile.
 type ExportedFile struct {
 	ChannelId   openapi_types.UUID `json:"channelId"`
@@ -8004,6 +8125,87 @@ type ExportedInteractionAnswer struct {
 
 	// Values The fields' answers by their name.
 	Values InteractionValues `json:"values"`
+}
+
+// ExportedInvocation defines model for ExportedInvocation.
+type ExportedInvocation struct {
+	AgentId openapi_types.UUID `json:"agentId"`
+
+	// AskerId Who asked; absent when it was someone else, past AGENT_INVOCATION_RETENTION or once the asker was erased.
+	AskerId *openapi_types.UUID `json:"askerId,omitempty"`
+
+	// ChannelId Absent in an owner's export where the owner does not read the conversation; so are messageId and replyId.
+	ChannelId *openapi_types.UUID `json:"channelId,omitempty"`
+	ClosedAt  *time.Time          `json:"closedAt,omitempty"`
+
+	// CostUsd What a hosted run cost; absent where Aiyori cannot know it.
+	CostUsd   *float64  `json:"costUsd,omitempty"`
+	CreatedAt time.Time `json:"createdAt"`
+	Documents bool      `json:"documents"`
+
+	// Grant How much of the conversation an invocation may read; documents adds what it reaches of ADR 0038's documents.
+	Grant InvocationGrant `json:"grant"`
+
+	// Hops How many agents' messages led to it.
+	Hops int `json:"hops"`
+
+	// Host The host an external agent's webhook sends to; empty for any other.
+	Host string             `json:"host"`
+	Id   openapi_types.UUID `json:"id"`
+
+	// MessageId The message that asked; absent for a trigger without one.
+	MessageId *openapi_types.UUID `json:"messageId,omitempty"`
+
+	// Outcome How it ended; absent while it is open.
+	Outcome *ExportedInvocationOutcome `json:"outcome,omitempty"`
+
+	// ReplyId The agent's reply; absent while it has none.
+	ReplyId *openapi_types.UUID       `json:"replyId,omitempty"`
+	Runtime ExportedInvocationRuntime `json:"runtime"`
+	Trigger ExportedInvocationTrigger `json:"trigger"`
+}
+
+// ExportedInvocationOutcome How it ended; absent while it is open.
+type ExportedInvocationOutcome string
+
+// ExportedInvocationRuntime defines model for ExportedInvocation.Runtime.
+type ExportedInvocationRuntime string
+
+// ExportedInvocationTrigger defines model for ExportedInvocation.Trigger.
+type ExportedInvocationTrigger string
+
+// ExportedInvocationConsent defines model for ExportedInvocationConsent.
+type ExportedInvocationConsent struct {
+	AgentId   openapi_types.UUID `json:"agentId"`
+	ChannelId openapi_types.UUID `json:"channelId"`
+
+	// ErasedAt Kept for a legal hold after the account's erasure; it counts as no yes.
+	ErasedAt *time.Time `json:"erasedAt,omitempty"`
+	SaidAt   time.Time  `json:"saidAt"`
+}
+
+// ExportedInvocationNotice defines model for ExportedInvocationNotice.
+type ExportedInvocationNotice struct {
+	AgentId openapi_types.UUID `json:"agentId"`
+	Host    string             `json:"host"`
+	ShownAt time.Time          `json:"shownAt"`
+}
+
+// ExportedInvocationPolicy defines model for ExportedInvocationPolicy.
+type ExportedInvocationPolicy struct {
+	AgentId   openapi_types.UUID `json:"agentId"`
+	ChannelId openapi_types.UUID `json:"channelId"`
+	Documents bool               `json:"documents"`
+
+	// Grant How much of the conversation an invocation may read; documents adds what it reaches of ADR 0038's documents.
+	Grant InvocationGrant `json:"grant"`
+	SetAt time.Time       `json:"setAt"`
+}
+
+// ExportedInvocationSwitch defines model for ExportedInvocationSwitch.
+type ExportedInvocationSwitch struct {
+	ChannelId openapi_types.UUID `json:"channelId"`
+	OffAt     time.Time          `json:"offAt"`
 }
 
 // ExportedLegalHold defines model for ExportedLegalHold.
@@ -9164,6 +9366,9 @@ type InviteResults struct {
 type InvitesRequest struct {
 	Items []InviteRequest `json:"items"`
 }
+
+// InvocationGrant How much of the conversation an invocation may read; documents adds what it reaches of ADR 0038's documents.
+type InvocationGrant string
 
 // IssuedAccountWebhook defines model for IssuedAccountWebhook.
 type IssuedAccountWebhook struct {
@@ -10421,6 +10626,24 @@ type PersonalDataExport struct {
 	// AcknowledgedMessages The messages the person acknowledged (acknowledgeMessage), and when.
 	AcknowledgedMessages *[]ExportedMessageMark `json:"acknowledgedMessages,omitempty"`
 
+	// AgentConsents The yeses this account gave agents in direct and group conversations.
+	AgentConsents []ExportedInvocationConsent `json:"agentConsents"`
+
+	// AgentEnvelopeOptIns The invocation envelope opt-ins this account gave for its agents.
+	AgentEnvelopeOptIns []ExportedEnvelopeOptIn `json:"agentEnvelopeOptIns"`
+
+	// AgentInvocations The agents this account asked, by ids, never text (ADR 0040).
+	AgentInvocations []ExportedInvocation `json:"agentInvocations"`
+
+	// AgentNotices The notices of an external agent's host this account was shown.
+	AgentNotices []ExportedInvocationNotice `json:"agentNotices"`
+
+	// AgentPolicies The channels' grants for agents this account set.
+	AgentPolicies []ExportedInvocationPolicy `json:"agentPolicies"`
+
+	// AgentSwitches The conversations where this account turned mention without membership off.
+	AgentSwitches []ExportedInvocationSwitch `json:"agentSwitches"`
+
 	// AiConfirmations The tool calls the person was asked to confirm, kept 30 days once decided.
 	AiConfirmations []AssistantConfirmation `json:"aiConfirmations"`
 
@@ -10519,6 +10742,9 @@ type PersonalDataExport struct {
 	Messages             []ExportedMessage            `json:"messages"`
 	NotificationSettings ExportedNotificationSettings `json:"notificationSettings"`
 	Notifications        []ExportedNotification       `json:"notifications"`
+
+	// OwnedAgentInvocations The invocations of the agents this account owns, without who else asked.
+	OwnedAgentInvocations []ExportedInvocation `json:"ownedAgentInvocations"`
 
 	// Passkeys Never the credential.
 	Passkeys []ExportedPasskey `json:"passkeys"`

@@ -6,6 +6,8 @@ import (
 	"context"
 	"time"
 	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/chat/records"
 )
 
 // Store keeps the module's schema. InTx runs fn in one transaction.
@@ -33,29 +35,29 @@ type Store interface {
 	EnvelopesOptedInBy(ctx context.Context, person uuid.UUID) ([]Envelope, error)
 
 	// ForgetAsker, ForgetPolicySetter and ForgetSwitcher put Nobody in
-	// place of the person outside the held conversations.
-	ForgetAsker(ctx context.Context, person uuid.UUID, held []uuid.UUID) error
-	ForgetPolicySetter(ctx context.Context, person uuid.UUID, held []uuid.UUID) error
-	ForgetSwitcher(ctx context.Context, person uuid.UUID, held []uuid.UUID) error
-	// EraseConsents deletes the person's yeses outside the held
-	// conversations and marks those inside erased at at.
-	EraseConsents(ctx context.Context, person uuid.UUID, held []uuid.UUID, at time.Time) error
+	// place of the person, except where held keeps it: a held conversation,
+	// or anywhere for a custodian.
+	ForgetAsker(ctx context.Context, person uuid.UUID, held records.HeldScope) error
+	ForgetPolicySetter(ctx context.Context, person uuid.UUID, held records.HeldScope) error
+	ForgetSwitcher(ctx context.Context, person uuid.UUID, held records.HeldScope) error
+	// EraseConsents deletes the person's yeses, except where held keeps
+	// them, which it marks erased at at.
+	EraseConsents(ctx context.Context, person uuid.UUID, held records.HeldScope, at time.Time) error
 	// ForgetOptIns puts Nobody in place of the person who opted in; the
 	// opt-in stays the agent's.
 	ForgetOptIns(ctx context.Context, person uuid.UUID) error
 	DeleteNotices(ctx context.Context, person uuid.UUID) error
 	// ForgetAskersBefore puts Nobody in place of the askers of at most
-	// limit invocations created before before, outside the held
-	// conversations, and says how many.
-	ForgetAskersBefore(ctx context.Context, before time.Time, held []uuid.UUID, limit int) (int, error)
+	// limit invocations created before before, but those held keeps, and
+	// says how many.
+	ForgetAskersBefore(ctx context.Context, before time.Time, held records.HeldScope, limit int) (int, error)
 }
 
-// Holds names the conversations legal holds keep (chat's
-// records.Service.HeldScope): what the module keeps by conversation
-// stays there for the hold. The caller holds Store.LockHolds.
-type Holds interface {
-	HeldConversations(ctx context.Context) ([]uuid.UUID, error)
-}
+// Holds reads what legal holds keep by conversation and person (chat's
+// records.Service.HeldScope): a held conversation and a custodian keep
+// what the module records there for the hold (ADR 0023). The caller
+// holds Store.LockHolds in the transaction it reads them in.
+type Holds func(ctx context.Context) (records.HeldScope, error)
 
 // Owners names the agents a person owns (identity's assistants and
 // personal service accounts), whose invocations their export holds.
@@ -63,11 +65,18 @@ type Owners interface {
 	AgentsOwnedBy(ctx context.Context, person uuid.UUID) ([]uuid.UUID, error)
 }
 
+// Members says who of ids is in a conversation (chat's MembersAmong): an
+// owner reads their agent's invocations only where they are a member.
+type Members interface {
+	MembersAmong(ctx context.Context, channelID uuid.UUID, ids []uuid.UUID) ([]uuid.UUID, error)
+}
+
 // Ports are what the service needs.
 type Ports struct {
-	Store  Store
-	Holds  Holds
-	Owners Owners
+	Store   Store
+	Holds   Holds
+	Owners  Owners
+	Members Members
 	// Now is the clock; nil reads time.Now.
 	Now func() time.Time
 }

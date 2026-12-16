@@ -12478,7 +12478,7 @@ components:
       type: object
       additionalProperties: false
       description: Everything the workspace keeps about one person. Ids name channels, messages and other accounts; a removed account's id resolves to nothing.
-      required: [exportedAt, account, preferences, sessions, passkeys, apiKeys, signOnLinks, notificationSettings, channelNotificationSettings, channelMemberships, channelRemovals, savedMessages, pins, files, interactionAnswers, messages, reactions, notifications, auditEvents, assistantRuns, answerRatings, assistantVersions, evaluationSets, evaluations, evaluationStarts, aiKeys, aiRules, aiEventRules, aiConfirmations, aiSummaries, skills, skillProposals, aiWorkspaceFiles, connectors, connectorConnections, connectorApps, deliveryChoice, pushSubscriptions, drafts, customEmoji, encryption, groups, legalHolds, importedAccounts, serviceAccountWebhooks, meetingFeeds, followedCalls, assistantNotes, channelEntries, reminders, scheduledMessages, messageProposals, workflowRuns, workflows, workflowVersions]
+      required: [exportedAt, account, preferences, sessions, passkeys, apiKeys, signOnLinks, notificationSettings, channelNotificationSettings, channelMemberships, channelRemovals, savedMessages, pins, files, interactionAnswers, messages, reactions, notifications, auditEvents, assistantRuns, answerRatings, assistantVersions, evaluationSets, evaluations, evaluationStarts, aiKeys, aiRules, aiEventRules, aiConfirmations, aiSummaries, skills, skillProposals, aiWorkspaceFiles, connectors, connectorConnections, connectorApps, deliveryChoice, pushSubscriptions, drafts, customEmoji, encryption, groups, legalHolds, importedAccounts, serviceAccountWebhooks, agentInvocations, ownedAgentInvocations, agentConsents, agentPolicies, agentSwitches, agentNotices, agentEnvelopeOptIns, meetingFeeds, followedCalls, assistantNotes, channelEntries, reminders, scheduledMessages, messageProposals, workflowRuns, workflows, workflowVersions]
       properties:
         exportedAt:
           type: string
@@ -12703,6 +12703,41 @@ components:
           description: The webhooks the person set for service accounts, by the account; never a secret.
           items:
             $ref: "#/components/schemas/ExportedAccountWebhook"
+        agentInvocations:
+          type: array
+          description: The agents this account asked, by ids, never text (ADR 0040).
+          items:
+            $ref: "#/components/schemas/ExportedInvocation"
+        ownedAgentInvocations:
+          type: array
+          description: The invocations of the agents this account owns, without who else asked.
+          items:
+            $ref: "#/components/schemas/ExportedInvocation"
+        agentConsents:
+          type: array
+          description: The yeses this account gave agents in direct and group conversations.
+          items:
+            $ref: "#/components/schemas/ExportedInvocationConsent"
+        agentPolicies:
+          type: array
+          description: The channels' grants for agents this account set.
+          items:
+            $ref: "#/components/schemas/ExportedInvocationPolicy"
+        agentSwitches:
+          type: array
+          description: The conversations where this account turned mention without membership off.
+          items:
+            $ref: "#/components/schemas/ExportedInvocationSwitch"
+        agentNotices:
+          type: array
+          description: The notices of an external agent's host this account was shown.
+          items:
+            $ref: "#/components/schemas/ExportedInvocationNotice"
+        agentEnvelopeOptIns:
+          type: array
+          description: The invocation envelope opt-ins this account gave for its agents.
+          items:
+            $ref: "#/components/schemas/ExportedEnvelopeOptIn"
         meetingFeeds:
           type: array
           description: The channels the person connected to a meeting tool, never a token.
@@ -22718,6 +22753,140 @@ components:
           $ref: "#/components/schemas/AllowOverrides"
         bearerToken:
           $ref: "#/components/schemas/BearerToken"
+    InvocationGrant:
+      type: string
+      description: How much of the conversation an invocation may read; documents adds what it reaches of ADR 0038's documents.
+      enum: [ids, message, thread, conversation]
+    ExportedInvocation:
+      type: object
+      additionalProperties: false
+      required: [id, agentId, trigger, hops, grant, documents, runtime, host, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        agentId:
+          type: string
+          format: uuid
+        askerId:
+          type: string
+          format: uuid
+          description: Who asked; absent when it was someone else, past AGENT_INVOCATION_RETENTION or once the asker was erased.
+        channelId:
+          type: string
+          format: uuid
+          description: Absent in an owner's export where the owner does not read the conversation; so are messageId and replyId.
+        messageId:
+          type: string
+          format: uuid
+          description: The message that asked; absent for a trigger without one.
+        replyId:
+          type: string
+          format: uuid
+          description: The agent's reply; absent while it has none.
+        trigger:
+          type: string
+          enum: [mention, direct, membership, observe, eventRule, workflow, command, outgoingWebhook]
+        hops:
+          type: integer
+          description: How many agents' messages led to it.
+        grant:
+          $ref: "#/components/schemas/InvocationGrant"
+        documents:
+          type: boolean
+        runtime:
+          type: string
+          enum: [hosted, external, none]
+        host:
+          type: string
+          description: The host an external agent's webhook sends to; empty for any other.
+        outcome:
+          type: string
+          description: How it ended; absent while it is open.
+          enum: [answered, delivered, failed, stopped, timedOut, agentUnreachable, refused]
+        costUsd:
+          type: number
+          format: double
+          description: What a hosted run cost; absent where Aiyori cannot know it.
+        createdAt:
+          type: string
+          format: date-time
+        closedAt:
+          type: string
+          format: date-time
+    ExportedInvocationConsent:
+      type: object
+      additionalProperties: false
+      required: [channelId, agentId, saidAt]
+      properties:
+        channelId:
+          type: string
+          format: uuid
+        agentId:
+          type: string
+          format: uuid
+        saidAt:
+          type: string
+          format: date-time
+        erasedAt:
+          type: string
+          format: date-time
+          description: Kept for a legal hold after the account's erasure; it counts as no yes.
+    ExportedInvocationPolicy:
+      type: object
+      additionalProperties: false
+      required: [channelId, agentId, grant, documents, setAt]
+      properties:
+        channelId:
+          type: string
+          format: uuid
+        agentId:
+          type: string
+          format: uuid
+        grant:
+          $ref: "#/components/schemas/InvocationGrant"
+        documents:
+          type: boolean
+        setAt:
+          type: string
+          format: date-time
+    ExportedInvocationSwitch:
+      type: object
+      additionalProperties: false
+      required: [channelId, offAt]
+      properties:
+        channelId:
+          type: string
+          format: uuid
+        offAt:
+          type: string
+          format: date-time
+    ExportedInvocationNotice:
+      type: object
+      additionalProperties: false
+      required: [agentId, host, shownAt]
+      properties:
+        agentId:
+          type: string
+          format: uuid
+        host:
+          type: string
+        shownAt:
+          type: string
+          format: date-time
+    ExportedEnvelopeOptIn:
+      type: object
+      additionalProperties: false
+      required: [agentId, version, optedInAt]
+      properties:
+        agentId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+        optedInAt:
+          type: string
+          format: date-time
     MeetingAppTool:
       type: string
       enum: [zoom]
