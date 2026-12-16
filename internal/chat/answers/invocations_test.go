@@ -348,3 +348,21 @@ func TestAWakeForAGuestTellsThePortSo(t *testing.T) {
 		t.Errorf("the port was told %+v", calls)
 	}
 }
+
+// A refused external agent is refused as a hosted one is: the message
+// posts, and its reply closes at once with agentUnreachable, which the
+// asker sees; the reply is closed, so it is no open answer of the agent.
+func TestARefusedExternalInvocationStillPosts(t *testing.T) {
+	a := chattest.NewAnswers(t)
+	agent := uuid.NewV7()
+	a.Accounts.Accounts[agent], a.Accounts.Services[agent] = true, true
+	a.Invocations.Refuse = chat.ProblemAgentUnreachable
+	m := a.Post(t, a.Ada, a.Design, chattest.Mention(agent)+" look", uuid.UUID{})
+	if len(m.Answers) != 1 || len(a.Store.Jobs()) != 0 {
+		t.Fatalf("answers %+v", m.Answers)
+	}
+	reply, err := a.Service.Message(a.Ada, m.Answers[0])
+	if err != nil || reply.AuthorID != agent || reply.Answer.Open() || reply.Answer.Problem != chat.ProblemAgentUnreachable {
+		t.Errorf("the reply %+v, %v", reply.Message, err)
+	}
+}
