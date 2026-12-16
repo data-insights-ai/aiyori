@@ -15,7 +15,7 @@ consent.
 | `internal/grants/` | `Grant`, `Reach` and `Admit`: whether an agent that is no member may answer, and what it reads (runtime, owner, switches, the channel's policy, every member's yes, the caps of who reads) |
 | `internal/depth/` | a message's depth and an invocation's hops, refused past `chat.MaxAgentDepth` |
 | `internal/handles/` | the read handle: `Issue` (a random token, stored by its hash, 15 minutes), `Check` (only with a live credential of its agent, never with `Aiyori-Owner-Access`, never past its end or the reply's close) and the events that end handles with their scopes |
-| `internal/limits/` | the caps per asker and per conversation (`AGENT_INVOCATIONS_PER_ASKER_PER_HOUR`, `AGENT_INVOCATIONS_PER_CHANNEL_PER_HOUR`) on the core's keyed limiters; deliveries to a member and integrations' firings are not capped |
+| `internal/limits/` | the caps per asker and per conversation (`AGENT_INVOCATIONS_PER_ASKER_PER_HOUR`, `AGENT_INVOCATIONS_PER_CHANNEL_PER_HOUR`) on the core's keyed limiters, counted in the api and the work role alike (a wake), whose Redis login reaches exactly their keys; deliveries to a member and integrations' firings are not capped |
 | `internal/runtime/` | `Of`: an agent's runtime, derived from its account (hosted, external or none) |
 | `internal/personal/` | `Part`: the export of every person column (fragment `api/modules/invocations.yaml`, `x-personal-data`), the erasure, the retention of the askers (`AGENT_INVOCATION_RETENTION`) and, once a hold is released, what it kept of erased people (`ForgetErased`) |
 | `invocationstest/` | the in-memory store, `Holds`, `Owners`, `Members`, `Erasures` and the `StoreContract` |

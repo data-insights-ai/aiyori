@@ -54,10 +54,16 @@ func On(store Store) module.Module {
 			return func(core module.Core) (module.Provides, error) { return build(core, store, retention) }
 		},
 		// The work role opens and closes answers too (wakes, observers, a
-		// run's close), and reads as the agent: chat asks the port there.
+		// run's close), and reads as the agent: chat asks the port there. A
+		// wake of an agent that is no member counts against the caps there,
+		// in the limiters the api counts in (limits.Declared, Work).
 		Work: func(*module.Env) module.WorkBuild {
 			return func(core module.Core) (module.Work, error) {
-				svc := invocations.NewService(invocations.Ports{Store: store(core)})
+				caps, err := capsOf(core)
+				if err != nil {
+					return module.Work{}, err
+				}
+				svc := invocations.NewService(invocations.Ports{Store: store(core), Caps: caps})
 				return module.Work{Ports: module.Ports{Invocations: invocations.NewChat(svc, core.On)}}, nil
 			}
 		},

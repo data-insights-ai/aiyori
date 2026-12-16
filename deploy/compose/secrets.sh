@@ -125,13 +125,15 @@ hash() { printf '%s' "$(cat "$dir/$1")" | openssl dgst -sha256 -r | cut -d' ' -f
 # the questions of the workspace search it embeds (assistant:search:*:
 # take a question, push its vector back), the model calls running per
 # person or channel across work replicas (assistant:runs:*: leases in a
-# sorted set, in scripts on Redis's clock) and no channel; ops may only
+# sorted set, in scripts on Redis's clock), the caps of agent invocations
+# a wake counts against (ratelimit:keyed:agent-invocations-per-*: the
+# api's keyed limiters, read and set in a script) and no channel; ops may only
 # reload the certificate and answer the health check; redis-exporter may
 # only ping and read INFO and the latest latency, no key and no channel.
 cat >"$dir/redis_users_acl" <<ACL
 user default off
 user api on #$(hash redis_api_password) ~* &* +@all -@admin -@dangerous +info|memory
-user work on #$(hash redis_work_password) resetchannels ~assistant:spend:* ~assistant:fallback ~assistant:command-answer:* ~assistant:search:* ~assistant:runs:* -@all +hello +client|setinfo +ping +get +set +del +exists +incrby +eval +evalsha +getdel +rpush +pexpire +zadd +zrem +zcard +zscore +zremrangebyscore +time
+user work on #$(hash redis_work_password) resetchannels ~assistant:spend:* ~assistant:fallback ~assistant:command-answer:* ~assistant:search:* ~assistant:runs:* ~ratelimit:keyed:agent-invocations-per-asker:* ~ratelimit:keyed:agent-invocations-per-channel:* -@all +hello +client|setinfo +ping +get +set +del +exists +incrby +eval +evalsha +getdel +rpush +pexpire +zadd +zrem +zcard +zscore +zremrangebyscore +time
 user ops on #$(hash redis_ops_password) -@all +config|set +ping
 user redis-exporter on #$(hash redis_exporter_password) resetchannels -@all +ping +info +latency|latest
 ACL

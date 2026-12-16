@@ -478,3 +478,45 @@ fi
 [ -n "$NO_CSP" ] || echo "content-security-policy: default-src 'self'; script-src 'self' 'sha256-x'; require-trusted-types-for 'script'"
 `
 }
+
+// A release whose secrets.sh writes another Redis ACL (a login granted new
+// keys) recreates Redis from its own start, which reads the ACL only when
+// it starts: an existing host gets the new rights from `deploy.sh release`
+// alone. One that leaves the ACL as it was recreates nothing.
+func TestDeployReleaseRestartsRedisOnANewACL(t *testing.T) {
+	for name, rules := range map[string]string{"a new ACL": "user work on ~new:*", "the same ACL": "user work on ~old:*"} {
+		t.Run(name, func(t *testing.T) {
+			origin, sha := originRepo(t)
+			root, host := newHost(t, "OLD")
+			writeFile(t, filepath.Join(host, ".env"), "PUBLIC_HOST=chat.example.org\n"+imagesEnv("old"))
+			writeFile(t, filepath.Join(host, ".state", "secrets", "redis_users_acl"), "user work on ~old:*\n")
+			src := t.TempDir()
+			compose := filepath.Join(src, "deploy", "compose")
+			hostTree(t, compose, "NEW")
+			writeScript(t, filepath.Join(compose, "secrets.sh"), "mkdir -p \"$1/secrets\" && echo '"+rules+"' >\"$1/secrets/redis_users_acl\"\n")
+			bundle := filepath.Join(t.TempDir(), "bundle.tar.gz")
+			run(t, src, "tar", "-czf", bundle, "deploy")
+			data, err := os.ReadFile(bundle)
+			if err != nil {
+				t.Fatal(err)
+			}
+			files := releaseFiles("v1.0.0", imagesEnv("new"), certificate("v1.0.0", sha["a"]))
+			files["deploy-v1.0.0.tar.gz"] = string(data)
+			bin := releaseShims(t, origin, map[string]map[string]string{"v1.0.0": files})
+			cmd := exec.CommandContext(t.Context(), filepath.Join(host, "deploy.sh"), "release", "v1.0.0")
+			cmd.Env = append(hostEnv(bin), "BACKUP_DIR="+filepath.Join(root, "backup"), "AIYORI_LOCK_WAIT=0")
+			out, err := cmd.CombinedOutput()
+			if err != nil {
+				t.Fatalf("release: %v\n%s", err, out)
+			}
+			calls, err := os.ReadFile(filepath.Join(root, "compose-calls"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			recreated := strings.Contains(string(calls), "up -d --force-recreate --wait redis")
+			if want := name == "a new ACL"; recreated != want {
+				t.Errorf("Redis recreated %v, want %v; Compose calls:\n%s", recreated, want, calls)
+			}
+		})
+	}
+}

@@ -30,11 +30,13 @@ const (
 var ErrCapped = errors.New("invocations: too many agent invocations this hour")
 
 // Declared are the module's keyed limiters (module.Module.Limits), sized
-// by the settings env reads.
+// by the settings env reads. The work role counts them too (Work): a wake
+// of an agent that is no member, which only it opens, counts as a
+// message's does.
 func Declared(env *module.Env) []module.Limit {
 	return []module.Limit{
-		{Name: PerAskerLimiter, Count: env.PositiveInt(PerAskerSetting, PerAskerDefault), Window: time.Hour},
-		{Name: PerChannelLimiter, Count: env.PositiveInt(PerChannelSetting, PerChannelDefault), Window: time.Hour},
+		{Name: PerAskerLimiter, Count: env.PositiveInt(PerAskerSetting, PerAskerDefault), Window: time.Hour, Work: true},
+		{Name: PerChannelLimiter, Count: env.PositiveInt(PerChannelSetting, PerChannelDefault), Window: time.Hour, Work: true},
 	}
 }
 

@@ -3,10 +3,17 @@
 package wire_test
 
 import (
+	"context"
 	"testing"
+	"time"
+	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/module/moduletest"
+	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
+	"github.com/data-insights-ai/aiyori/internal/modules/invocations/invocationstest"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/wire"
 )
 
@@ -67,5 +74,46 @@ func TestTheCapsAreTheModulesLimiters(t *testing.T) {
 	_, err := wire.Module().Configure(&module.Env{})(core)
 	if err == nil {
 		t.Error("built without its limiters")
+	}
+}
+
+// refusing is a limiter whose cap is reached.
+type refusing struct{ asked *[]string }
+
+func (r refusing) Allow(_ context.Context, key string) (bool, time.Duration, error) {
+	*r.asked = append(*r.asked, key)
+	return false, time.Minute, nil
+}
+
+// The work role counts a wake of an agent that is no member against the
+// caps, in the limiters the api counts in: past them its answer closes
+// as rateLimited, and a work role whose core lacks them does not build.
+func TestTheWorkRoleCapsAWakeOfAnAgentThatIsNoMember(t *testing.T) {
+	var asked []string
+	core := moduletest.Core(t)
+	core.Limiter = func(name string) module.Limiter {
+		if name == "agent-invocations-per-asker" || name == "agent-invocations-per-channel" {
+			return refusing{&asked}
+		}
+		return nil
+	}
+	m := wire.On(func(module.Core) invocations.Store { return invocationstest.NewStore() })
+	w, err := m.Work(&module.Env{})(core)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := chat.Channel{ID: uuid.NewV7(), Kind: chat.KindDirect, AssistantMode: chat.AssistantMention}
+	wake := chat.Invoke{
+		AgentID: uuid.NewV7(), AgentKind: identity.KindAssistant, Channel: c, ReplyID: uuid.NewV7(),
+		AskerID: uuid.NewV7(), AskerMember: true, AskerReads: chat.Grant{Reach: chat.ReachConversation},
+	}
+	got, err := w.Ports.Invocations.Invoke(t.Context(), wake)
+	if err != nil || got.Problem != chat.ProblemRateLimited || len(asked) == 0 {
+		t.Errorf("a wake past the caps: %+v, %v (limiters asked %v)", got, err, asked)
+	}
+	core.Limiter = func(string) module.Limiter { return nil }
+	_, err = m.Work(&module.Env{})(core)
+	if err == nil {
+		t.Error("the work role built without the caps' limiters")
 	}
 }

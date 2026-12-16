@@ -100,7 +100,9 @@ Runs the background jobs. Reads like serve `INTERNAL_PORT`,
 `INTERNAL_HOST`, `TRACING_*`, `TLS_*`, `DATABASE_URL`, `DATABASE_TLS_*`,
 `MONITOR_CA_CERT`, `REDIS_ADDR`, `PUBLIC_URL`, the `STORAGE` variables
 except `STORAGE_ENCRYPTION_KEY`, `AUDIT_TARGET_KEY`, `AI_PROVIDER`, `AI_COMMAND_ANSWER_TTL`,
-`AI_SEARCH_WAIT`, `AI_WORKSPACE_MAX_MB`, `SWITCHED_OFF`, `SWITCHES_REREAD` and `LOG_LEVEL`, and:
+`AI_SEARCH_WAIT`, `AI_WORKSPACE_MAX_MB`, `AGENT_INVOCATIONS_PER_ASKER_PER_HOUR`,
+`AGENT_INVOCATIONS_PER_CHANNEL_PER_HOUR` (a wake of an agent that is no member
+counts in the same Redis keys as a message), `SWITCHED_OFF`, `SWITCHES_REREAD` and `LOG_LEVEL`, and:
 
 | Variable | Meaning |
 |---|---|
