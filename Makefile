@@ -339,10 +339,12 @@ test-services-up: ## Start two PostgreSQL clusters, Redis and S3 (SeaweedFS) on 
 	if [ -n "$$arch" ] && [ "$$arch" != "$(NATIVE_ARCH)" ]; then \
 		echo "test-services-up: aiyori-postgres:dev is built for $$arch, this machine runs $(NATIVE_ARCH): run make image" >&2; exit 1; \
 	fi
-	docker compose -f dev/test-services.yaml up -d --wait
+	@# -p: a COMPOSE_PROJECT_NAME set for a second local stack would put the
+	@# test services into that stack's project and replace its containers.
+	docker compose -p aiyori-test -f dev/test-services.yaml up -d --wait
 
 test-services-down: ## Stop the integration test services (their data is in memory) and what the outage test left
-	docker compose -f dev/test-services.yaml down
+	docker compose -p aiyori-test -f dev/test-services.yaml down
 	for project in $$(docker compose ls --all --quiet --filter name=aiyori-outage-); do docker compose -p "$$project" down --volumes; done
 
 .PHONY: test-integration
