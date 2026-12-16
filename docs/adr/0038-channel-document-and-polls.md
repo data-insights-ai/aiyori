@@ -381,9 +381,10 @@ edits) at 0.9 s to apply and 223 KB encoded, the same size as yjs.
   the most votes, the counts, linked to the poll. A tie or no vote adds
   nothing. In a `propose` channel it is a proposal. In an `act`
   channel it is a proposal too when the poll's sender is no person (an
-  assistant's `create_poll`, an integration) and the question carries
-  a URL or a mention no person who may post in the channel wrote
-  ("Foreign input does not act unseen"). This works with assistants
+  assistant's `create_poll`, an integration) and its question carries
+  any URL or mention: every one in such a question counts as foreign,
+  with no run's material compared ("Foreign input does not act
+  unseen"). This works with assistants
   and workflows switched off.
 - **In a workflow** (ADR 0037) the step `poll` posts a message with
   `poll` and waits for `poll.closed`; the trigger `poll` starts on it.

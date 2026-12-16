@@ -50,15 +50,20 @@ Done when:
 - Unit tests:
   - each combination of the channel's and the workflow's setting;
   - a workspace held to `propose` overrides a channel's `act`;
-  - in an `act` channel, an entry from a webhook-triggered run whose
-    text carries the webhook body's URL is a proposal naming the
-    webhook, and the same entry without the URL is in effect;
+  - in an `act` channel, a run of a `message` trigger whose `assistant`
+    step read a message an incoming webhook's account posted, and whose
+    `entry` step writes the assistant's answer carrying that message's
+    URL, writes a proposal naming the webhook's message; the same entry
+    without the URL is in effect (the `message` trigger fires only on a
+    person's message, so the webhook's message reaches the run as
+    material it read);
   - `propose_entries` with a URL from a tool result is a proposal;
   - the same URL, also in a member's message the run read (differing
     only in the host's case, a fragment or a trailing slash), is in
     effect;
   - a mention taken from a file is a proposal;
-  - an action item whose owner is taken only from a webhook's body is a
-    proposal;
+  - `propose_entries` with an action item whose owner is named only in
+    a tool result, and one whose owner is named only in a file, are
+    proposals;
   - a waiting `entry` step resumes on accept, on reject and at its
     deadline.
