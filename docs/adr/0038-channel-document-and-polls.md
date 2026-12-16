@@ -76,12 +76,15 @@ Four principles hold for this ADR and for ADR 0037 and ADR 0039:
   0031 they are reversible writes inside the conversation: they ask
   nobody, follow the channel's autonomy instead of trust rules, and run
   in unattended runs (a task, upkeep, a workflow's assistant step).
-- **Foreign input does not act unseen.** In an `act` channel, an edit by
-  automation becomes a proposal when it adds a URL or a mention that
-  appears only in text no person who may edit the document wrote: a
-  webhook's message, a message relayed from a shared channel, a file, a
-  tool result, an assistant's own earlier output. The proposal names
-  where the URL or mention came from. Text written by
+- **Foreign input does not act unseen.** In an `act` channel, an entry
+  or a document edit by automation becomes a proposal when it carries a
+  URL or a mention that appears only in text no person who may post in
+  the channel (for a document: edit it) wrote: a webhook's message or
+  body, a message relayed from a shared channel, a file, a form's
+  answer, a tool result, an assistant's own earlier output. This holds
+  for entries from 0.5.0 (an `entry` step, `propose_entries`) and for
+  documents from 0.6.0. The proposal names where the URL or mention
+  came from. Text written by
   automation keeps a visible mark ("by assistant Ann's helper") in the
   rendered document until a person edits it.
 - **Posting, notifying and reminding** inside Aiyori count as

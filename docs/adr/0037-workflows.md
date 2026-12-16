@@ -247,7 +247,10 @@ undoes them, from the item itself.
   `propose` on either wins. Under `propose` an `entry` step writes a
   proposal and a `document` step a suggestion, which a person accepts;
   a message is posted either way, since it is how a proposal reaches
-  people.
+  people. Under `act` too, an entry or a document change that carries a
+  URL or a mention found only in foreign input (a trigger's webhook body
+  or message, a form's answer, a tool result) is a proposal (ADR 0038,
+  "Foreign input does not act unseen").
 - **An approval is needed only for what cannot be undone or leaves
   Aiyori.** ADR 0031's guarded actions (a payment, a permanent
   deletion, sharing to the public or outside the organization,
