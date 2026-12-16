@@ -223,3 +223,27 @@ SELECT state, count(*)::integer AS runs FROM workflows.runs WHERE ended_at IS NU
 -- When the running run that moved longest ago last moved (runs_running);
 -- the zero time when none runs.
 SELECT coalesce(min(updated_at), '0001-01-01 00:00:00+00')::timestamptz AS oldest FROM workflows.runs WHERE state = 'running';
+
+-- name: LockHolds :exec
+-- Shared, around a removal that keeps what legal holds cover (chat.HoldsLock).
+SELECT pg_advisory_xact_lock_shared(hashtextextended('chat.holds', 0));
+
+-- name: ExpireRunData :execrows
+-- As chat expires messages: empties the data of up to max_runs runs of
+-- one channel (or of every channel, channel zero) that ended before,
+-- oldest first, but those a legal hold keeps (on the channel, or a
+-- custodian who started the run or whom its data names). The outer
+-- conditions are checked again on a run a retry moved meanwhile.
+UPDATE workflows.runs SET data = '{}'::jsonb
+WHERE ended_at < sqlc.arg(before)::timestamptz AND data <> '{}'::jsonb
+    AND id IN (
+        SELECT r.id FROM workflows.runs r
+        WHERE r.ended_at < sqlc.arg(before)::timestamptz AND r.data <> '{}'::jsonb
+            AND (r.channel_id = sqlc.arg(channel_id)::uuid OR sqlc.arg(channel_id)::uuid = '00000000-0000-0000-0000-000000000000')
+            AND NOT (r.channel_id = ANY(sqlc.arg(held_channels)::uuid[]))
+            AND NOT (coalesce(r.started_by, '00000000-0000-0000-0000-000000000000') = ANY(sqlc.arg(custodians)::uuid[]))
+            AND NOT EXISTS (
+                SELECT 1 FROM jsonb_each_text(r.data) d
+                WHERE d.value = ANY(sqlc.arg(custodian_ids)::text[]))
+        ORDER BY r.ended_at
+        LIMIT sqlc.arg(max_runs));

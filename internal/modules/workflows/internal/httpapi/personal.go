@@ -18,12 +18,14 @@ import (
 // workflows a person owns, the versions they wrote and the runs that
 // name them in their export; on erasure the workflows stay with their
 // channels, paused and without owner, and they, the versions and the
-// runs name the person no more. It is StageActing: a workflow acts in its
+// runs name the person no more; the data of ended runs follows their
+// channel's retention. It is StageActing: a workflow acts in its
 // owner's name, so it stops before chat erases them.
 func Personal(s *workflows.Service, r *runs.Service) module.Personal {
 	return module.Personal{
-		Stage: module.StageActing,
-		Erase: func(ctx context.Context, e module.Erasure) error { return s.ErasePerson(ctx, e.Person) },
+		Stage:  module.StageActing,
+		Erase:  func(ctx context.Context, e module.Erasure) error { return s.ErasePerson(ctx, e.Person) },
+		Retain: r.Retain,
 		Export: func(ctx context.Context, me uuid.UUID) (func(module.ExportWriter), error) {
 			data, err := s.PersonalData(ctx, me)
 			if err != nil {

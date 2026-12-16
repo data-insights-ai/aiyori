@@ -60,7 +60,7 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue) module.Pr
 	s := workflows.NewService(workflows.Ports{Store: store, Chat: core.Chat, Accounts: core.Accounts(), Audit: core.Audit})
 	r := runs.NewService(runs.Ports{
 		Store: store, Definitions: s, Chat: chats{core.Chat, core.ChatParts.Messages, core.ChatParts.Channels},
-		Accounts: core.Accounts(), Audit: core.Audit, Logger: core.Logger,
+		Accounts: core.Accounts(), Audit: core.Audit, Logger: core.Logger, Held: held(core),
 	})
 	if core.Background != nil {
 		core.Background("workflows", module.Round(core.Logger, "workflows round", roundEvery, func(ctx context.Context) (int, error) {
@@ -111,4 +111,13 @@ type chats struct {
 	*chatCore
 	*messagesPart
 	*channelsPart
+}
+
+// held is chat's reading of the legal holds, when chat's records are
+// wired; without it no run data expires.
+func held(core module.Core) workflows.Holds {
+	if core.ChatParts.Records == nil {
+		return nil
+	}
+	return core.ChatParts.Records.HeldScope
 }

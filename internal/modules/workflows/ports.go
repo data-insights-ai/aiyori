@@ -9,6 +9,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/records"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 )
 
@@ -104,6 +105,11 @@ type RunStore interface {
 	// nothing moved since before, and returns how many; a job still
 	// waiting for its run makes the enqueue add nothing.
 	RequeueIdle(ctx context.Context, before time.Time, limit int) (int, error)
+	// ExpireRunData empties the data of up to limit runs that ended
+	// before e.Before in e.Channel (every channel when zero), oldest first,
+	// but those the holds held reads keep; it returns how many. The store
+	// reads the holds under chat's holds lock, in its transaction.
+	ExpireRunData(ctx context.Context, e records.Expiry, held Holds, limit int) (int, error)
 	// OpenRuns counts the runs not ended by state, and returns when the
 	// oldest running one last moved; zero when none runs.
 	OpenRuns(ctx context.Context) (map[RunState]int, time.Time, error)
@@ -173,3 +179,7 @@ type Ports struct {
 // whether it is the current version's and passed while the workflow was
 // enabled, the schedule's next time and the run to start, if any.
 type Fire func(w Workflow, due time.Time, current bool) (next time.Time, start *Run, err error)
+
+// Holds reads the legal holds in force (chat's records.HeldScope); the
+// caller holds chat's holds lock.
+type Holds func(ctx context.Context) (records.HeldScope, error)

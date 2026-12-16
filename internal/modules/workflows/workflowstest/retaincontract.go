@@ -1,0 +1,78 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package workflowstest
+
+import (
+	"context"
+	"testing"
+	"time"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/chat/records"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+)
+
+// expiringData: the data of runs that ended before an expiry goes, in
+// its channel or in every channel, a batch at a time, oldest first; a
+// run not ended, one that ended later, and one a hold keeps (its channel,
+// or a custodian who started it or whom its data names) keep theirs.
+func expiringData(t *testing.T, s workflows.Store) {
+	w, held := enabledWorkflow(t, s, memberDef), enabledWorkflow(t, s, memberDef)
+	custodian := uuid.NewV7()
+	l := workflows.RunLimits{PerHour: 50, AtOnce: 50}
+	ended := func(w workflows.Workflow, key string, at time.Time, data map[string]string) workflows.Run {
+		t.Helper()
+		r, _, err := s.InsertRun(t.Context(), newRun(w, key, runAt), l)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if data == nil {
+			return r
+		}
+		done := r
+		done.State, done.Data, done.EndedAt, done.UpdatedAt = workflows.RunSucceeded, data, at, at
+		if err := s.MoveRun(t.Context(), done, r, nil, workflows.RunEventOf(done)); err != nil {
+			t.Fatal(err)
+		}
+		return done
+	}
+	before := runAt.Add(time.Hour)
+	older := ended(w, "member:1", runAt.Add(time.Minute), map[string]string{"trigger.text": "first"})
+	old := ended(w, "member:2", runAt.Add(2*time.Minute), map[string]string{"trigger.text": "second"})
+	named := ended(w, "member:3", runAt.Add(3*time.Minute), map[string]string{"trigger.member": custodian.String()})
+	later := ended(w, "member:4", before.Add(time.Minute), map[string]string{"trigger.text": "later"})
+	open := ended(w, "member:5", time.Time{}, nil)
+	inHeld := ended(held, "member:1", runAt.Add(time.Minute), map[string]string{"trigger.text": "held"})
+	holds := func(context.Context) (records.HeldScope, error) {
+		return records.HeldScope{Channels: []uuid.UUID{held.ChannelID}, Custodians: []uuid.UUID{custodian}}, nil
+	}
+	n, err := s.ExpireRunData(t.Context(), records.Expiry{Before: before, Channel: uuid.NewV7()}, holds, 10)
+	if err != nil || n != 0 {
+		t.Errorf("another channel's expiry: %d %v", n, err)
+	}
+	n, err = s.ExpireRunData(t.Context(), records.Expiry{Before: before}, holds, 1)
+	if err != nil || n != 1 || len(dataOf(t, s, older)) != 0 || len(dataOf(t, s, old)) == 0 {
+		t.Errorf("a batch of one: %d %v; want the oldest emptied", n, err)
+	}
+	n, err = s.ExpireRunData(t.Context(), records.Expiry{Before: before, Channel: w.ChannelID}, holds, 10)
+	if err != nil || n != 1 || len(dataOf(t, s, old)) != 0 {
+		t.Errorf("the channel's expiry: %d %v; want the other old run emptied", n, err)
+	}
+	for what, r := range map[string]workflows.Run{"named a custodian": named, "ended later": later, "not ended": open, "in a held channel": inHeld} {
+		if len(dataOf(t, s, r)) == 0 {
+			t.Errorf("a run that %s lost its data", what)
+		}
+	}
+	if got, err := s.Run(t.Context(), older.ID); err != nil || got.State != workflows.RunSucceeded || !got.EndedAt.Equal(older.EndedAt) {
+		t.Errorf("the emptied run's state and times: %+v %v", got, err)
+	}
+}
+
+func dataOf(t *testing.T, s workflows.Store, r workflows.Run) map[string]string {
+	t.Helper()
+	got, err := s.Run(t.Context(), r.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got.Data
+}
