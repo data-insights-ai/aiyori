@@ -44,6 +44,8 @@ func Authenticate(service *identity.Service, origin string, problem func(http.Re
 			var err error
 			if header := r.Header.Get("Authorization"); header != "" {
 				p, err = byKey(ctx, service, header, r.Header.Get(identity.OwnerAccessHeader), r.URL.Path)
+				// Checked where the agent reads as no member (ADR 0040).
+				p.Invocation = r.Header.Get(identity.InvocationHeader)
 			} else {
 				p, err = bySession(ctx, service, r, origin)
 			}

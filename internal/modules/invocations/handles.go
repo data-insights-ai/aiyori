@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/depth"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/handles"
 )
@@ -146,4 +147,28 @@ func (s *Service) CloseReply(ctx context.Context, replyID uuid.UUID, outcome Out
 	}
 	_, err = s.p.Store.EndHandles(ctx, HandleScope{Invocation: id}, reason, now)
 	return err
+}
+
+// Presented is the invocation whose read handle the caller in ctx
+// presents (identity.Principal.Invocation), as Read checks it with the
+// caller's own credential: nil when it presents none, or one that does
+// not read now (unknown, ended, expired, another agent's, beside
+// Aiyori-Owner-Access, without a live key or grant of the agent).
+func (s *Service) Presented(ctx context.Context) (*Invocation, error) {
+	p, err := identity.PrincipalFrom(ctx)
+	if err != nil || p.Invocation == "" {
+		return nil, nil //nolint:nilerr // no caller presents no handle
+	}
+	// A key or a grant was checked live for this call (ViaKey); a call
+	// that reads for the owner is never combined with a handle.
+	call := HandleCall{Account: p.UserID, Live: p.ViaKey(), OwnerAccess: p.Reading != nil || p.ReadsFor != (uuid.UUID{})}
+	inv, err := s.Read(ctx, p.Invocation, call)
+	switch {
+	case errors.Is(err, ErrNotFound), errors.Is(err, ErrWithOwnerAccess), errors.Is(err, ErrNoCredential),
+		errors.Is(err, ErrHandleEnded), errors.Is(err, ErrHandleExpired):
+		return nil, nil
+	case err != nil:
+		return nil, err
+	}
+	return &inv, nil
 }

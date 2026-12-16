@@ -166,3 +166,51 @@ func TestThePortCapsAGrantByTheAskerWhereAGuestIsAMember(t *testing.T) {
 		t.Errorf("with a guest: %+v, %v", got, err)
 	}
 }
+
+// An external agent reads where it is no member only while its call
+// presents its invocation's live read handle with its own key: not with
+// its key alone, not from a browser session, not beside
+// Aiyori-Owner-Access, not once its reply closed.
+func TestAnExternalAgentReadsOnlyWithItsHandle(t *testing.T) {
+	w, in := external(t, invocations.Nobody, true, chat.KindPrivate)
+	port, store := opted(t, w, in, true)
+	got, err := port.Invoke(t.Context(), in)
+	if err != nil || !got.Admitted() {
+		t.Fatalf("invoked %+v, %v", got, err)
+	}
+	token, _, err := invocations.NewService(invocations.Ports{Store: store}).Issue(t.Context(), store.Invocations()[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := identity.Principal{UserID: in.AgentID, KeyID: uuid.NewV7(), Invocation: token}
+	reads := func(p identity.Principal) int {
+		t.Helper()
+		open, err := port.Open(identity.WithPrincipal(t.Context(), p), in.AgentID, in.Channel.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(open)
+	}
+	if n := reads(key); n != 1 {
+		t.Errorf("with its handle and key: %d", n)
+	}
+	alone := key
+	alone.Invocation = ""
+	session := key
+	session.KeyID, session.SessionID = uuid.UUID{}, uuid.NewV7()
+	owner := key
+	owner.Reading = &identity.OwnerReading{Owner: uuid.NewV7()}
+	wrong := key
+	wrong.Invocation = token + "x"
+	for name, p := range map[string]identity.Principal{"its key alone": alone, "a session": session, "with the owner's access": owner, "another token": wrong} {
+		if n := reads(p); n != 0 {
+			t.Errorf("%s reads %d", name, n)
+		}
+	}
+	if err := port.Closed(t.Context(), in.ReplyID, chat.Answer{State: chat.AnswerDone}); err != nil {
+		t.Fatal(err)
+	}
+	if n := reads(key); n != 0 {
+		t.Errorf("after its reply closed: %d", n)
+	}
+}

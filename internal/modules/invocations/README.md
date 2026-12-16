@@ -42,7 +42,11 @@ consent.
   (`chat.Invoke.AskerReads`, ids when it says nothing). A module switched off or a chain past `chat.MaxAgentDepth`
   closes the reply as `agentUnreachable`, a cap as `rateLimited`; every
   other refusal (switches, guest, encrypted, policy) does not ask the
-  agent, as a mention of one that is no member did before. Runtime
+  agent, as a mention of one that is no member did before. Chat reads an
+  external invocation (`Chat.Open`) only while the call presents its live
+  read handle (`Aiyori-Invocation`, `Presented`) with the agent's own key
+  or grant, never beside `Aiyori-Owner-Access`; the agent answers by
+  posting its reply under the reply's id, text only, which closes it. Runtime
   `none` is no call and is not logged. Closing an answer closes its
   invocation (`CloseReply`) and ends its handle.
 - An external agent's runtime is derived from its account (identity: a

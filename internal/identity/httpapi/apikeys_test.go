@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
@@ -214,5 +215,29 @@ func TestCommandAnswersTakeTheAssistantScopes(t *testing.T) {
 	}
 	if err := guest("ReviseDraft"); !errors.Is(err, httpapi.ErrGuestNotAllowed) {
 		t.Errorf("a guest revises a draft: %v", err)
+	}
+}
+
+// A key's call carries the read handle of an invocation it presents
+// (Aiyori-Invocation) for the invocations module to check; a browser
+// session's never does.
+func TestAKeysCallCarriesTheInvocationHandle(t *testing.T) {
+	c, service := newClient(t)
+	signUp(t, c, service)
+	key := c.withKey(identity.ScopeIdentityRead).bearer
+	var got []string
+	probe := httpapi.Authenticate(service, origin, func(w http.ResponseWriter, _ *http.Request, err error) {
+		t.Errorf("refused: %v", err)
+		w.WriteHeader(http.StatusInternalServerError)
+	})(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		p, _ := identity.PrincipalFrom(r.Context())
+		got = append(got, p.Invocation)
+	}))
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/v1/me", nil)
+	req.Header.Set("Authorization", "Bearer "+key)
+	req.Header.Set(identity.InvocationHeader, "the-handle")
+	probe.ServeHTTP(httptest.NewRecorder(), req)
+	if len(got) != 1 || got[0] != "the-handle" {
+		t.Errorf("the key's call carries %q", got)
 	}
 }

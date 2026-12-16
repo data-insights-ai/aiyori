@@ -40,6 +40,11 @@ type Principal struct {
 	// for, and Handle the owner access it reads under; zero otherwise.
 	ReadsFor uuid.UUID
 	Handle   uuid.UUID
+	// Invocation is the read handle of an external agent's invocation the
+	// call presents (InvocationHeader, ADR 0040), with an API key or an
+	// OAuth grant only; the invocations module checks it where the agent
+	// reads as no member. Empty otherwise.
+	Invocation string
 	// Until is when what the caller signed in with stops working, the
 	// first of its session's or key's expiry and a guest's end of access;
 	// a realtime token lasts no longer. Zero for work rebuilt later

@@ -39,7 +39,7 @@ func (s *Service) Post(ctx context.Context, channelID uuid.UUID, in chat.NewMess
 
 // post is Post, for a message that may quote another (Service.Quote).
 func (s *Service) post(ctx context.Context, channelID uuid.UUID, in chat.NewMessage, quote chat.Quote) (chat.MessageView, error) {
-	if done, ok, err := s.posted(ctx, channelID, in.ID); err != nil || ok {
+	if done, ok, err := s.settled(ctx, channelID, in); err != nil || ok {
 		return done, err
 	}
 	a, text, err := s.postable(ctx, channelID, in)

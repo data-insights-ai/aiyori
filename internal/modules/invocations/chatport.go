@@ -5,6 +5,7 @@ package invocations
 import (
 	"context"
 	"fmt"
+	"slices"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
@@ -144,15 +145,26 @@ func chatInvocation(inv Invocation) chat.Invocation {
 }
 
 // Open implements chat.Invocations: the agent's open invocations in the
-// channel without membership, each with its grant.
+// channel without membership, each with its grant; an external one only
+// while the call presents its live read handle (Presented), so its key
+// alone reads nothing where the agent is no member.
 func (c Chat) Open(ctx context.Context, agentID, channelID uuid.UUID) ([]chat.Invocation, error) {
 	open, err := c.s.p.Store.OpenWithoutMembership(ctx, agentID, channelID)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]chat.Invocation, len(open))
-	for i, inv := range open {
-		out[i] = chatInvocation(inv)
+	var presented *Invocation
+	if slices.ContainsFunc(open, func(i Invocation) bool { return i.Runtime == RuntimeExternal }) {
+		if presented, err = c.s.Presented(ctx); err != nil {
+			return nil, err
+		}
+	}
+	out := make([]chat.Invocation, 0, len(open))
+	for _, inv := range open {
+		if inv.Runtime == RuntimeExternal && (presented == nil || presented.ID != inv.ID) {
+			continue
+		}
+		out = append(out, chatInvocation(inv))
 	}
 	return out, nil
 }

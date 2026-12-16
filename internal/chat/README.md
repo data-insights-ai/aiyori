@@ -91,7 +91,10 @@ Each part is a package on the kernel; a part with tables has its own `Store`.
   conversation grant reads as a member (`CanRead`), a narrower one only
   single messages and the lists of `history` (`Access.Reads`,
   `Kernel.ReadMessage`, `Kernel.ReadAccess`), each up to the message
-  that asked, and writes only its reply (`Access.Writes`); a grant that
+  that asked, and writes only its reply (`Access.Writes`); an external
+  agent posts its answer under the reply's id, text only, in the
+  thread that asked (`messages/invoked.go`, checked again in the
+  transaction by `Kernel.StillInvoked`), which closes the invocation; a grant that
   reads a message at least also knows the channel and its members
   (`Channel`, `Members`). The grant never reaches beyond what the asker
   reads (`Invoke.AskerReads`): a member's browser session the

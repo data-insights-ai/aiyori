@@ -6,6 +6,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"slices"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
@@ -212,4 +213,18 @@ func MembersFor(ctx context.Context, tx Store, channelID uuid.UUID, member bool)
 		ids[i] = m.UserID
 	}
 	return ids, nil
+}
+
+// StillInvoked checks again, in a write's transaction, that the caller of
+// a still has the open invocation whose reply is replyID: it may have
+// closed, or its read handle ended, since a was read.
+func (k Kernel) StillInvoked(ctx context.Context, a Access, replyID uuid.UUID) error {
+	open, err := k.s.invocations.Open(ctx, a.Caller.UserID, a.Channel.ID)
+	if err != nil {
+		return fmt.Errorf("read invocations: %w", err)
+	}
+	if !slices.ContainsFunc(open, func(i Invocation) bool { return i.ReplyID == replyID }) {
+		return ErrForbidden
+	}
+	return nil
 }
