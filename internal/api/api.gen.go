@@ -12256,6 +12256,14 @@ type Workflow struct {
 	Version   int           `json:"version"`
 }
 
+// WorkflowAllowance What the workspace's policy allows whoever writes a workflow, as it applies now (getWorkflowPolicy is the admins').
+type WorkflowAllowance struct {
+	Limits WorkflowLimits `json:"limits"`
+
+	// StepKinds The step kinds a definition may use; absent, every kind.
+	StepKinds *[]string `json:"stepKinds,omitempty"`
+}
+
 // WorkflowChange defines model for WorkflowChange.
 type WorkflowChange struct {
 	Definition *WorkflowDefinition `json:"definition,omitempty"`
@@ -12492,6 +12500,9 @@ type WorkflowScope string
 
 // WorkflowValidation defines model for WorkflowValidation.
 type WorkflowValidation struct {
+	// Allowed What the workspace's policy allows whoever writes a workflow, as it applies now (getWorkflowPolicy is the admins').
+	Allowed WorkflowAllowance `json:"allowed"`
+
 	// Examples The example values the definition holds where a place, a person or an assistant goes, written {"example": "<label>"}: checked for their type only, so a shipped template validates without a workspace. createWorkflow and updateWorkflow refuse them; whoever applies the template puts an id there.
 	Examples *[]WorkflowExample `json:"examples,omitempty"`
 

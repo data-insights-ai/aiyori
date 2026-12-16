@@ -107,6 +107,7 @@ func (h *Handlers) ValidateWorkflow(ctx context.Context, r api.ValidateWorkflowR
 	out := api.ValidateWorkflow200JSONResponse{
 		Valid: len(v.Problems) == 0, Problems: make([]api.WorkflowProblem, len(v.Problems)),
 		Places: make([]types.UUID, len(v.Places)), Payers: make([]api.WorkflowPayer, len(v.Payers)),
+		Allowed: toAllowance(v.Allowed),
 	}
 	for i, p := range v.Problems {
 		out.Problems[i] = api.WorkflowProblem{Path: p.Path, Message: p.Message}
