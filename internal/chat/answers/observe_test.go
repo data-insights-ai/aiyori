@@ -163,8 +163,9 @@ func TestRemovingTheObserverEndsObserveMode(t *testing.T) {
 
 // The observer asks for itself, not with the author's access: the port
 // hears of the author neither as a member, nor as a guest, nor what they
-// read, so the observer's own membership never stands in for the asker's
-// (an asking member is uncapped, ADR 0040).
+// read, since the observer's membership says nothing of theirs. Today the
+// port decides the observer, a member, before it reads the asker; this
+// keeps chat.Invoke true for a port or a path that reads it.
 func TestTheObserverTellsThePortNothingOfTheAuthorsAccess(t *testing.T) {
 	a := chattest.NewAnswers(t)
 	m := a.Post(t, a.Ada, a.General, "Who has the keys?", uuid.UUID{})

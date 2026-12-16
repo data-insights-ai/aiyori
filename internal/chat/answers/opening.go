@@ -100,8 +100,11 @@ func (o *opening) invoke(ctx context.Context, id uuid.UUID, kind identity.Kind, 
 		ID: uuid.NewV7(), ChannelID: o.m.ChannelID, AuthorID: id, CreatedAt: o.at,
 		ThreadRootID: o.root, Answer: chat.Answer{State: chat.AnswerQueued, For: o.m.AuthorID, To: o.m.ID},
 	}
-	// Only the author's own access tells what the asker is and reads;
-	// an observer's answer (another caller) is a member's anyway.
+	// Only the author's own access tells what the asker is and reads: an
+	// observer's answer (another caller) knows nothing of the author, so
+	// it says no member, no guest and ids only. The port decides that
+	// observer, a member, before it reads the asker; chat.Invoke stays
+	// true all the same.
 	asking := o.a.Caller.UserID == o.m.AuthorID
 	in, err := o.k.Invoke(ctx, chat.Invoke{
 		AgentID: id, AgentKind: kind, Member: member, Channel: o.a.Channel, Message: o.m, ReplyID: reply.ID,
