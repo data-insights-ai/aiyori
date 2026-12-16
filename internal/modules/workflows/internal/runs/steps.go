@@ -83,8 +83,7 @@ func (s *Service) post(ctx context.Context, a act) (outcome, error) {
 	if err != nil || failed != nil {
 		return deref(failed), err
 	}
-	s.acted(ctx, a, p.place, map[string]string{"messageId": p.m.ID.String()})
-	return outcome{values: p.values}, nil
+	return outcome{values: p.values, acted: acted(a, p.place, map[string]string{"messageId": p.m.ID.String()})}, nil
 }
 
 // posted is a step's message as the workflow's account posted it: its
@@ -135,10 +134,18 @@ func (s *Service) postStep(ctx context.Context, a act, field string, with func(*
 	return posted{place: place, as: as, m: m, values: values}, nil, nil
 }
 
-// message is the post a step makes of its field's text and its place,
-// once chat said the owner may post it there; failed when the owner may
-// not.
+// message is the post a step makes of its field's text in its place,
+// once the owner may post it there (ownerPosts).
 func (s *Service) message(a act, field string) (uuid.UUID, chat.NewMessage, *outcome, error) {
+	return s.ownerPosts(a, func() (string, error) { return s.fill(a, field) })
+}
+
+// ownerPosts is the step's place and a message there of text, once the
+// owner may post it: the place is neither a direct conversation, of any
+// size, nor encrypted, and chat lets the owner post there. Failed as
+// placeLost when the owner may not, with the place, which the workflow's
+// account then leaves. Every step that acts in a place checks it so.
+func (s *Service) ownerPosts(a act, text func() (string, error)) (uuid.UUID, chat.NewMessage, *outcome, error) {
 	lost := &outcome{failed: workflows.ErrorPlaceLost, lost: true}
 	place, err := s.place(a)
 	if err != nil {
@@ -151,7 +158,7 @@ func (s *Service) message(a act, field string) (uuid.UUID, chat.NewMessage, *out
 	if err != nil {
 		return place, chat.NewMessage{}, nil, err
 	}
-	text, err := s.fill(a, field)
+	markdown, err := text()
 	if err != nil {
 		return place, chat.NewMessage{}, nil, err
 	}
@@ -159,7 +166,7 @@ func (s *Service) message(a act, field string) (uuid.UUID, chat.NewMessage, *out
 	if err != nil {
 		return place, chat.NewMessage{}, nil, err
 	}
-	msg := chat.NewMessage{Markdown: text, ThreadRootID: root}
+	msg := chat.NewMessage{Markdown: markdown, ThreadRootID: root}
 	if err := s.p.Chat.CanPost(a.owner, place, msg); err != nil {
 		if refused(err) {
 			return place, msg, lost, nil
@@ -176,16 +183,17 @@ func deref(o *outcome) outcome {
 	return *o
 }
 
-// acted audits a step's effect for the workflow's owner, by ids only:
-// the step's place and what it made (effect).
-func (s *Service) acted(ctx context.Context, a act, place uuid.UUID, effect map[string]string) {
+// acted is the audit entry of a step's effect for the workflow's owner,
+// by ids only: the step's place and what it made (effect). The move that
+// keeps the step's outcome records it (settle), so it is recorded once.
+func acted(a act, place uuid.UUID, effect map[string]string) *audit.Entry {
 	details := map[string]string{
 		"workflowId": a.w.ID.String(), "runId": a.r.ID.String(), "step": a.step.ID, "kind": a.step.Kind, "place": place.String(),
 	}
 	maps.Copy(details, effect)
-	s.p.Audit.Record(ctx, audit.Entry{
+	return &audit.Entry{
 		Action: audit.WorkflowStepActed, Target: target(a.r), Actor: a.w.OwnerID, Outcome: audit.OutcomeSuccess, Details: details,
-	})
+	}
 }
 
 // place is the step's place: an id written in the definition, a place the

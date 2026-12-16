@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/data-insights-ai/aiyori/internal/app/testdb"
+	"github.com/data-insights-ai/aiyori/internal/audit/audittest"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/postgres"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/workflowstest"
@@ -27,7 +28,7 @@ const definition = `{"trigger":{"kind":"member"},"steps":[{"id":"a","kind":"wait
 func open(t *testing.T) (*pgxbackend.Pool, *postgres.Store) {
 	t.Helper()
 	pool, _ := testdb.New(t)
-	return pool, postgres.NewStore(pool, outbox.NewWriter(outbox.Table(pool), func() {}), &workflowstest.Queue{})
+	return pool, postgres.NewStore(pool, outbox.NewWriter(outbox.Table(pool), func() {}), &workflowstest.Queue{}, &audittest.Recorder{})
 }
 
 func workflow(channel uuid.UUID, name string) workflows.Workflow {

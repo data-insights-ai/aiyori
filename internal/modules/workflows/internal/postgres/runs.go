@@ -110,6 +110,10 @@ func (s *Store) writeRunEvent(ctx context.Context, ev workflows.RunEvent) error 
 	if err := s.events.Write(ctx, outbox.Live(ev.Topic(), workflows.EventRunChanged, payload)); err != nil {
 		return fmt.Errorf("write event: %w", err)
 	}
+	// Recorded in the transaction, the entry commits with the move.
+	for _, e := range ev.Acted {
+		s.audit.Record(ctx, e)
+	}
 	return s.notify(ctx, ev.Notices)
 }
 

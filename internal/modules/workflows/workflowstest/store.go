@@ -34,6 +34,9 @@ type Store struct {
 	// enabledAt is when a workflow was last enabled again.
 	enabledAt map[uuid.UUID]time.Time
 	places    map[uuid.UUID][]uuid.UUID
+	// Audit, when set, records what a move's event audits, as the
+	// database store records it in the move's transaction.
+	Audit workflows.Audit
 }
 
 var _ workflows.Store = (*Store)(nil)

@@ -10,39 +10,52 @@ import (
 )
 
 // workflowRuns: a workflow's assistant step is stored with its workflow
-// run and no message, for the workflow's owner, and it shares the
-// channel's hour with the event rules, either way round, and counts in
-// the owner's hour (ADR 0037, "Billing"); another channel's count apart.
+// run, the channel that pays it and no message, for the workflow's owner.
+// It shares the paying channel's hour with that channel's event rules,
+// either way round, wherever it answers: the channel it answers in counts
+// it not. It counts in the owner's hour, and with PersonPerHour the
+// owner's hour holds it too.
 func workflowRuns(t *testing.T, s Stores) {
-	ctx, ada, bot, channel := t.Context(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
-	flow := func(minute int) runs.Run {
+	ctx, ada, bot, channel, place := t.Context(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	flow := func(minute int, billed uuid.UUID) runs.Run {
 		r := run(ada, bot, runs.TriggerWorkflow, minute)
-		r.ChannelID, r.MessageID, r.WorkflowRunID = channel, uuid.UUID{}, uuid.NewV7()
+		r.ChannelID, r.BilledChannelID, r.MessageID, r.WorkflowRunID = place, billed, uuid.UUID{}, uuid.NewV7()
 		return r
 	}
-	rule := func(minute int) runs.Run {
+	rule := func(minute int, in uuid.UUID) runs.Run {
 		r := run(bot, bot, runs.TriggerEventRule, minute)
-		r.ChannelID, r.EventRuleID = channel, uuid.NewV7()
+		r.ChannelID, r.EventRuleID = in, uuid.NewV7()
 		return r
 	}
-	first := start(t, s, flow(1))
+	first := start(t, s, flow(1, channel))
 	got := must(s.Runs.Run(ctx, first.ID))(t)
-	if got.Trigger != runs.TriggerWorkflow || got.WorkflowRunID != first.WorkflowRunID || got.RequestedBy != ada || got.MessageID != (uuid.UUID{}) {
+	if got.Trigger != runs.TriggerWorkflow || got.WorkflowRunID != first.WorkflowRunID || got.BilledChannelID != channel ||
+		got.ChannelID != place || got.RequestedBy != ada || got.MessageID != (uuid.UUID{}) {
 		t.Errorf("stored %+v", got)
 	}
-	start(t, s, rule(2))
-	if started := must(s.Runs.StartRun(ctx, flow(3), 2))(t); started {
-		t.Error("a step past the channel's hour, which an event rule shares")
+	start(t, s, rule(2, channel))
+	if started := must(s.Runs.StartRun(ctx, flow(3, channel), 2))(t); started {
+		t.Error("a step past the paying channel's hour, which an event rule shares")
 	}
-	if started := must(s.Runs.StartRun(ctx, rule(3), 2))(t); started {
-		t.Error("a rule past the channel's hour, which a step shares")
+	if started := must(s.Runs.StartRun(ctx, rule(3, channel), 2))(t); started {
+		t.Error("a rule past the channel's hour, which a step it pays shares")
 	}
-	other := flow(3)
-	other.ChannelID = uuid.NewV7()
-	if started := must(s.Runs.StartRun(ctx, other, 2))(t); !started {
+	if started := must(s.Runs.StartRun(ctx, rule(3, place), 1))(t); !started {
+		t.Error("a step counts in the hour of the channel it answers in")
+	}
+	if started := must(s.Runs.StartRun(ctx, flow(3, uuid.NewV7()), 2))(t); !started {
 		t.Error("another channel's step counts this channel's runs")
 	}
 	if started := must(s.Runs.StartRun(ctx, run(ada, bot, runs.TriggerMention, 3), 2))(t); started {
 		t.Error("the steps for the owner count not in the owner's hour")
+	}
+	owned := flow(4, uuid.NewV7())
+	owned.PersonPerHour = 2
+	if started := must(s.Runs.StartRun(ctx, owned, 10))(t); started {
+		t.Error("a step past its owner's own hour")
+	}
+	owned.PersonPerHour = 3
+	if started := must(s.Runs.StartRun(ctx, owned, 10))(t); !started {
+		t.Error("a step within its owner's own hour")
 	}
 }

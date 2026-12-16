@@ -5,6 +5,7 @@ package runs_test
 import (
 	"testing"
 
+	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/memory"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
@@ -27,6 +28,9 @@ func TestAnEntryStepProposesAnEntryLinkedToItsMessage(t *testing.T) {
 	posts, entries := w.chat.posted(), w.record.all()
 	if len(posts) != 1 || len(entries) != 1 {
 		t.Fatalf("posts %+v, entries %+v; want one of each, however often the job ran", posts, entries)
+	}
+	if n := w.audit.count(audit.WorkflowStepActed); n != 1 {
+		t.Errorf("the step was audited %d times; want once, with the move that kept it", n)
 	}
 	e := entries[0]
 	if e.Kind != memory.KindActionItem || e.Text != "Do: the release notes" || e.MessageID != posts[0].id || e.OwnerID != w.member ||

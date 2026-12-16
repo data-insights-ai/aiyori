@@ -136,8 +136,7 @@ func (s *Service) asked(ctx context.Context, a act, p posted, answers []chat.Int
 		p.values[key+"answeredBy"] = first.UserID.String()
 		p.values[key+"action"] = actionLabel(a, first.Action)
 	}
-	s.acted(ctx, a, p.place, map[string]string{"messageId": p.m.ID.String(), "answers": strconv.Itoa(len(answers))})
-	return outcome{values: p.values}, nil
+	return outcome{values: p.values, acted: acted(a, p.place, map[string]string{"messageId": p.m.ID.String(), "answers": strconv.Itoa(len(answers))})}, nil
 }
 
 // actionLabel is the label of an answer's action a<n>.

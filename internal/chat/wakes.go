@@ -53,9 +53,15 @@ type Wake struct {
 	// AnsweredBy is who answered, for WakeAnswer.
 	AnsweredBy uuid.UUID `json:"answeredBy,omitzero"`
 	// Material is what a workflow's step hands its assistant besides the
-	// instruction: the values its instruction names ({{trigger.x}}), as
-	// data, never as instructions; a message by its id, never its text.
-	Material map[string]string `json:"material,omitzero"`
+	// instruction: the values its instruction names ({{trigger.x}}) that the
+	// run holds, as data, never as instructions. Messages are the references
+	// that name a message's text, by the message: the job carries no text,
+	// and the run reads it as the workflow's owner when it starts.
+	Material map[string]string    `json:"material,omitzero"`
+	Messages map[string]uuid.UUID `json:"messages,omitzero"`
+	// BilledChannelID is the channel whose side pays a workflow's step and
+	// whose caps count it: the workflow's run's, wherever the step answers.
+	BilledChannelID uuid.UUID `json:"billedChannelId,omitzero"`
 	// ConfirmedBy is who set a follow-up's or a task's instruction as
 	// their own, in the API or in a confirmation card; zero when an
 	// assistant set it unconfirmed, so it is not their words.

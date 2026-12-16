@@ -13,6 +13,25 @@ import (
 	"uuid"
 )
 
+const billedRunsSince = `-- name: BilledRunsSince :one
+SELECT count(*) FROM assistant.runs
+WHERE billed_channel_id = $1 AND trigger = 'workflow' AND started_at > $2::timestamptz
+`
+
+type BilledRunsSinceParams struct {
+	ChannelID *uuid.UUID
+	Since     time.Time
+}
+
+// How many workflows' assistant steps a channel paid for after a time:
+// they share its event rules' runs of the hour.
+func (q *Queries) BilledRunsSince(ctx context.Context, arg BilledRunsSinceParams) (int64, error) {
+	row := q.db.QueryRow(ctx, billedRunsSince, arg.ChannelID, arg.Since)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const extendToolGrant = `-- name: ExtendToolGrant :exec
 UPDATE assistant.run_tool_grants SET expires_at = greatest(expires_at, $1) WHERE run_id = $2
 `
@@ -291,7 +310,7 @@ func (q *Queries) PutToolGrant(ctx context.Context, arg PutToolGrantParams) erro
 const run = `-- name: Run :one
 SELECT id, assistant_id, channel_id, message_id, requested_by, trigger, payer, state, problem, model, input_tokens,
     output_tokens, cache_read_tokens, cache_write_tokens, cost_usd::float8 AS cost_usd, started_at, finished_at, key_id, key_scope, provider,
-    compaction_failed, assistant_version, skills, tools, event_rule_id, workflow_run_id
+    compaction_failed, assistant_version, skills, tools, event_rule_id, workflow_run_id, billed_channel_id
 FROM assistant.runs WHERE id = $1
 `
 
@@ -322,6 +341,7 @@ type RunRow struct {
 	Tools            []string
 	EventRuleID      *uuid.UUID
 	WorkflowRunID    *uuid.UUID
+	BilledChannelID  *uuid.UUID
 }
 
 func (q *Queries) Run(ctx context.Context, id uuid.UUID) (RunRow, error) {
@@ -354,6 +374,7 @@ func (q *Queries) Run(ctx context.Context, id uuid.UUID) (RunRow, error) {
 		&i.Tools,
 		&i.EventRuleID,
 		&i.WorkflowRunID,
+		&i.BilledChannelID,
 	)
 	return i, err
 }
@@ -474,23 +495,25 @@ func (q *Queries) SearchesSince(ctx context.Context, arg SearchesSinceParams) (i
 }
 
 const startRun = `-- name: StartRun :exec
-INSERT INTO assistant.runs (id, assistant_id, channel_id, message_id, requested_by, trigger, payer, state, started_at, event_rule_id, workflow_run_id)
+INSERT INTO assistant.runs (id, assistant_id, channel_id, message_id, requested_by, trigger, payer, state, started_at, event_rule_id, workflow_run_id,
+    billed_channel_id)
 VALUES ($1, $2, $3::uuid, $4::uuid, $5, $6, $7, 'writing', $8,
-    $9::uuid, $10::uuid)
+    $9::uuid, $10::uuid, $11::uuid)
 ON CONFLICT (id) DO UPDATE SET state = 'writing', problem = NULL, finished_at = NULL
 `
 
 type StartRunParams struct {
-	ID            uuid.UUID
-	AssistantID   uuid.UUID
-	ChannelID     *uuid.UUID
-	MessageID     *uuid.UUID
-	RequestedBy   uuid.UUID
-	Trigger       string
-	Payer         string
-	StartedAt     time.Time
-	EventRuleID   *uuid.UUID
-	WorkflowRunID *uuid.UUID
+	ID              uuid.UUID
+	AssistantID     uuid.UUID
+	ChannelID       *uuid.UUID
+	MessageID       *uuid.UUID
+	RequestedBy     uuid.UUID
+	Trigger         string
+	Payer           string
+	StartedAt       time.Time
+	EventRuleID     *uuid.UUID
+	WorkflowRunID   *uuid.UUID
+	BilledChannelID *uuid.UUID
 }
 
 // A retried job runs again on the same row: it keeps when the run started
@@ -507,6 +530,7 @@ func (q *Queries) StartRun(ctx context.Context, arg StartRunParams) error {
 		arg.StartedAt,
 		arg.EventRuleID,
 		arg.WorkflowRunID,
+		arg.BilledChannelID,
 	)
 	return err
 }

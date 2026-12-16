@@ -190,6 +190,11 @@ func (s *Store) MoveRun(_ context.Context, next, from workflows.Run, steps []wor
 	if next.State == workflows.RunRunning {
 		s.enqueued = append(s.enqueued, next.ID)
 	}
+	if s.Audit != nil {
+		for _, e := range ev.Acted {
+			s.Audit.Record(context.Background(), e)
+		}
+	}
 	s.runEvents = append(s.runEvents, ev)
 	if next.State.Ended() && holdsPlace(was.State) {
 		s.startQueued(next.WorkflowID, next.UpdatedAt)

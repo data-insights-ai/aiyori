@@ -55,6 +55,8 @@ type Chat interface {
 	// WakeAssistant opens an assistant's answer no message asked for,
 	// checking no caller (chat's wake).
 	WakeAssistant(ctx context.Context, r wake.Request) error
+	// CancelAnswer ends an answer WakeAssistant opened, checking no caller.
+	CancelAnswer(ctx context.Context, replyID, by uuid.UUID) error
 }
 
 // Accounts rebuilds a workflow's owner as they are now and keeps the

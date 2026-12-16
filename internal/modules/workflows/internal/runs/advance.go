@@ -10,6 +10,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/engine"
 )
@@ -93,6 +94,8 @@ type outcome struct {
 	waitUntil time.Time
 	failed    string
 	lost      bool
+	// acted is the step's effect's audit entry, recorded with the move.
+	acted *audit.Entry
 }
 
 // settle stores what a step did and where the run goes on.
@@ -133,7 +136,11 @@ func (s *Service) settle(ctx context.Context, w workflows.Workflow, r workflows.
 	if next.Position == "" {
 		next.State, next.EndedAt = workflows.RunSucceeded, now
 	}
-	return settled(s.move(ctx, next, r, []workflows.StepRun{record}, workflows.RunEventOf(next)))
+	ev := workflows.RunEventOf(next)
+	if out.acted != nil {
+		ev.Acted = []audit.Entry{*out.acted}
+	}
+	return settled(s.move(ctx, next, r, []workflows.StepRun{record}, ev))
 }
 
 // withValues is data with values added, a copy.

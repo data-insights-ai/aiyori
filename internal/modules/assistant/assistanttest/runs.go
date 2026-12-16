@@ -38,8 +38,11 @@ func (r *Runs) StartRun(_ context.Context, run runs.Run, perHour int) (bool, err
 		r.StartErr = nil
 		return false, err
 	}
-	if _, again := r.runs[run.ID]; !again && r.since(run, run.StartedAt.Add(-time.Hour)) >= perHour {
-		return false, nil
+	if _, again := r.runs[run.ID]; !again {
+		hour := run.StartedAt.Add(-time.Hour)
+		if r.since(run, hour) >= perHour || run.PersonPerHour > 0 && r.personSince(run.RequestedBy, hour) >= run.PersonPerHour {
+			return false, nil
+		}
 	}
 	r.Starts++
 	r.runs[run.ID] = r.keep(run)
@@ -91,14 +94,26 @@ func (r *Runs) since(next runs.Run, t time.Time) int {
 		n, _ := r.window(next.ChannelID, next.Trigger, t)
 		return n
 	case runs.TriggerEventRule, runs.TriggerWorkflow:
-		// A workflow's assistant steps and the event rules share the hour.
-		rules, _ := r.window(next.ChannelID, runs.TriggerEventRule, t)
-		flows, _ := r.window(next.ChannelID, runs.TriggerWorkflow, t)
-		return rules + flows
+		// The channel's rules and the steps of the workflows it pays for
+		// share its hour.
+		channel := cmp.Or(next.BilledChannelID, next.ChannelID)
+		rules, _ := r.window(channel, runs.TriggerEventRule, t)
+		for _, run := range r.runs {
+			if run.Trigger == runs.TriggerWorkflow && run.BilledChannelID == channel && run.StartedAt.After(t) {
+				rules++
+			}
+		}
+		return rules
 	}
+	return r.personSince(next.RequestedBy, t)
+}
+
+// personSince counts the runs a person requested from t on that their
+// hourly limit counts.
+func (r *Runs) personSince(person uuid.UUID, t time.Time) int {
 	n := 0
 	for _, run := range r.runs {
-		if run.RequestedBy == next.RequestedBy && !slices.Contains(unlimited, run.Trigger) && !run.StartedAt.Before(t) {
+		if run.RequestedBy == person && !slices.Contains(unlimited, run.Trigger) && !run.StartedAt.Before(t) {
 			n++
 		}
 	}

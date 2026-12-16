@@ -11,6 +11,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/app/testdb"
+	"github.com/data-insights-ai/aiyori/internal/audit/audittest"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/postgres"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/workflowstest"
@@ -24,7 +25,7 @@ import (
 func TestAWakeWaitsForTheMoveToWaitAndWakesTheRun(t *testing.T) {
 	pool, _ := testdb.New(t)
 	q := &workflowstest.Queue{}
-	store := postgres.NewStore(pool, outbox.NewWriter(outbox.Table(pool), func() {}), q)
+	store := postgres.NewStore(pool, outbox.NewWriter(outbox.Table(pool), func() {}), q, &audittest.Recorder{})
 	w := storedWorkflow(t, store, definition)
 	r, _, err := store.InsertRun(t.Context(), runOf(w, "member:1"), workflows.RunLimits{PerHour: 10, AtOnce: 10})
 	if err != nil {

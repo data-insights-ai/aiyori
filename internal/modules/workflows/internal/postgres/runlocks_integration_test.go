@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/data-insights-ai/aiyori/internal/app/testdb"
+	"github.com/data-insights-ai/aiyori/internal/audit/audittest"
 	"github.com/data-insights-ai/aiyori/internal/chat/records"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/postgres"
@@ -222,7 +223,7 @@ func TestARunThatEndsBesideAStartStartsTheQueuedOne(t *testing.T) {
 func TestADeleteRetiresTheAccountWithIt(t *testing.T) {
 	pool, _ := testdb.New(t)
 	q := &workflowstest.Queue{}
-	store := postgres.NewStore(pool, outbox.NewWriter(outbox.Table(pool), func() {}), q)
+	store := postgres.NewStore(pool, outbox.NewWriter(outbox.Table(pool), func() {}), q, &audittest.Recorder{})
 	w := storedWorkflow(t, store, definition)
 	account := uuid.NewV7()
 	if _, err := store.SetAccount(t.Context(), w.ID, account); err != nil {

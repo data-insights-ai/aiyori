@@ -6,6 +6,7 @@ import (
 	"encoding/json/v2"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/notify"
 )
@@ -49,6 +50,10 @@ type RunEvent struct {
 	RunID      uuid.UUID
 	// Notices go out with the change, in its transaction (notices.go).
 	Notices []notify.Request
+	// Acted is what a step's effect is audited as (workflow_step.acted), in
+	// the move's transaction too: a job that runs again after a move that
+	// failed acts once, and is audited once.
+	Acted []audit.Entry
 }
 
 // Topic is the run's channel's realtime topic.

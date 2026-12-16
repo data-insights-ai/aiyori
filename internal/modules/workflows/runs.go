@@ -147,6 +147,13 @@ const (
 	// ErrorAccountLost is a post the workflow's own account may no longer
 	// make: it was disabled.
 	ErrorAccountLost = "accountLost"
+	// ErrorAssistantLost is an assistant step whose assistant may not answer
+	// in its place: the channel's assistants are off, or it is no member.
+	ErrorAssistantLost = "assistantLost"
+	// ErrorAssistantLimit is an assistant step that a cap, the hour's runs
+	// or billing refused: a spending limit, no key that pays, or too many
+	// runs of the hour.
+	ErrorAssistantLimit = "assistantLimit"
 )
 
 // PersonKeys are the values of a run's data that name or quote a person:

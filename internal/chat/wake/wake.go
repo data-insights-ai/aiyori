@@ -37,10 +37,11 @@ type Request struct {
 
 // WakeAssistant opens a queued answer of an assistant where r says and
 // enqueues its job, in one transaction, without a message that asked: a
-// follow-up the assistant set, a person's task, an event rule, or a
-// meeting's transcript to summarize. It is no request of a person: the
-// schedule module's scheduler, the event rules or the integrations
-// module's import call it. It checks no membership and no account: the
+// follow-up the assistant set, a person's task, an event rule, a
+// meeting's transcript to summarize, or a workflow's assistant step. It
+// is no request of a person: the assistant module's tasks and event rules
+// (internal/modules/assistant/internal/tasks and rules), the meetings
+// module's transcript import and the workflows module's runs call it. It checks no membership and no account: the
 // answerer finds that the assistant was disabled or may no longer write
 // there and closes the answer with that problem, so the thread says why
 // the follow-up failed. A reply id that is already this assistant's
@@ -109,13 +110,13 @@ func (r Request) check() error {
 }
 
 // checkWorkflow refuses a workflow's request that is not asked as one
-// for its owner, or names a message.
+// for its owner and billed to a channel, or names a message.
 func (r Request) checkWorkflow() error {
 	switch {
 	case r.Wake.Kind != chat.WakeWorkflow || r.Asked != chat.AskedByWorkflow:
 		return fmt.Errorf("%w: a workflow's wake is asked as one, and only it", chat.ErrInvalidInput)
-	case r.For == (uuid.UUID{}) || r.MessageID != (uuid.UUID{}):
-		return fmt.Errorf("%w: a workflow's wake is for its owner and names no message", chat.ErrInvalidInput)
+	case r.For == (uuid.UUID{}) || r.MessageID != (uuid.UUID{}) || r.Wake.BilledChannelID == (uuid.UUID{}):
+		return fmt.Errorf("%w: a workflow's wake is for its owner, names the channel that pays and no message", chat.ErrInvalidInput)
 	}
 	return nil
 }

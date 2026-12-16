@@ -247,6 +247,7 @@ type AssistantRun struct {
 	Tools            []string
 	EventRuleID      *uuid.UUID
 	WorkflowRunID    *uuid.UUID
+	BilledChannelID  *uuid.UUID
 }
 
 type AssistantRunToolGrant struct {
