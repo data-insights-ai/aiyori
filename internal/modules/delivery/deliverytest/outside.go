@@ -25,9 +25,9 @@ type Outside struct {
 	Languages map[uuid.UUID]string
 	// Names name conversations for everyone.
 	Names map[uuid.UUID]string
-	// Accounts are the names of the accounts everyone sees (Actors); any
-	// other is disabled, erased or unseen.
-	Accounts map[uuid.UUID]string
+	// Accounts are the accounts everyone sees, by name and kind (Actors);
+	// any other is erased or unseen.
+	Accounts map[uuid.UUID]delivery.Actor
 	// Authors are who wrote messages.
 	Authors map[uuid.UUID]uuid.UUID
 	// PostedTimes are when messages became news (posted, an answer closed); another is gone.
@@ -80,7 +80,7 @@ type Pushed struct {
 func NewOutside() *Outside {
 	return &Outside{
 		Contacts: map[uuid.UUID]delivery.Contact{}, Languages: map[uuid.UUID]string{}, Names: map[uuid.UUID]string{},
-		Accounts: map[uuid.UUID]string{}, Authors: map[uuid.UUID]uuid.UUID{},
+		Accounts: map[uuid.UUID]delivery.Actor{}, Authors: map[uuid.UUID]uuid.UUID{},
 		PostedTimes: map[uuid.UUID]time.Time{}, Priorities: map[uuid.UUID]notify.Priority{}, Gone: map[string]bool{},
 		Failing: map[string]bool{}, Read: map[[2]uuid.UUID]bool{}, allowed: map[string]int{},
 	}
@@ -187,16 +187,23 @@ func (o *Outside) Places(_ context.Context, _ uuid.UUID, ids []uuid.UUID) (map[u
 }
 
 // Actors implements delivery.Directory: those of Accounts.
-func (o *Outside) Actors(_ context.Context, _ uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]string, error) {
+func (o *Outside) Actors(_ context.Context, _ uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]delivery.Actor, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	out := map[uuid.UUID]string{}
+	out := map[uuid.UUID]delivery.Actor{}
 	for _, id := range ids {
 		if name, ok := o.Accounts[id]; ok {
 			out[id] = name
 		}
 	}
 	return out, nil
+}
+
+// WorkspaceName implements delivery.Directory: Workspace's.
+func (o *Outside) WorkspaceName(context.Context) (string, error) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.Workspace.Name, nil
 }
 
 // Brand implements delivery.Directory.

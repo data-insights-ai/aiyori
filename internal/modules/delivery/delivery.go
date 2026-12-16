@@ -149,11 +149,21 @@ type Directory interface {
 	// left out.
 	Places(ctx context.Context, userID uuid.UUID, channelIDs []uuid.UUID) (map[uuid.UUID]string, error)
 	// Actors names accounts as the person sees them, for a push's title:
-	// a person, an assistant or a service account. A disabled or erased
-	// account, and one they may not see, is left out.
-	Actors(ctx context.Context, userID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]string, error)
+	// a person, an assistant or a service account; a disabled one keeps
+	// its name, as in Places. An erased account, and one they may not
+	// see, is left out.
+	Actors(ctx context.Context, userID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]Actor, error)
+	// WorkspaceName is the workspace's name, which no sender's title may
+	// pass for.
+	WorkspaceName(ctx context.Context) (string, error)
 	// Brand is the workspace's name and mail logo, which every mail shows.
 	Brand(ctx context.Context) (Brand, error)
+}
+
+// Actor is an account as a push names it: its display name and kind.
+type Actor struct {
+	Name string
+	Kind identity.Kind
 }
 
 // Contact is how to reach a person.

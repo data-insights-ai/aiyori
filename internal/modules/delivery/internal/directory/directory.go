@@ -123,26 +123,35 @@ func (d Directory) name(as context.Context, me uuid.UUID, v chat.ChannelView) (s
 }
 
 // Actors implements delivery.Directory: the names the person sees in the
-// directory (people.Service.DirectoryEntries), which keeps a disabled
-// account for its old messages; a push names nobody for it.
-func (d Directory) Actors(ctx context.Context, userID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]string, error) {
+// directory (people.Service.DirectoryEntries), asked as them, so a guest
+// names only those it shares a channel with. A disabled account keeps
+// its name there for its old messages, as in Places; an erased one is
+// gone. A message is titled with the account that posted it: a webhook's
+// persona or a shared channel's other side is named after the posting
+// account, on purpose, so a name chosen per message cannot pose as
+// someone, the app or a priority.
+func (d Directory) Actors(ctx context.Context, userID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]delivery.Actor, error) {
 	as, err := d.as(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[uuid.UUID]string, len(ids))
+	out := make(map[uuid.UUID]delivery.Actor, len(ids))
 	for part := range slices.Chunk(ids, people.MaxDirectoryEntries) {
 		entries, err := d.People.DirectoryEntries(as, part)
 		if err != nil {
 			return nil, err
 		}
 		for _, p := range entries {
-			if !p.Disabled {
-				out[p.ID] = p.DisplayName
-			}
+			out[p.ID] = delivery.Actor{Name: p.DisplayName, Kind: p.Kind}
 		}
 	}
 	return out, nil
+}
+
+// WorkspaceName implements delivery.Directory.
+func (d Directory) WorkspaceName(ctx context.Context) (string, error) {
+	w, err := d.Workspace.Workspace(ctx)
+	return w.Name, err
 }
 
 // as acts as the person, an enabled account, so they see names of what

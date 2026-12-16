@@ -324,20 +324,31 @@ func (s *Service) pushPayload(ctx context.Context, p push, n notify.Notification
 		}
 		place = names[p.ChannelID]
 	}
-	sender := ""
-	if n.ActorID != (uuid.UUID{}) {
-		names, err := s.Directory.Actors(ctx, p.RecipientID, []uuid.UUID{n.ActorID})
-		if err != nil {
-			return nil, err
-		}
-		sender = names[n.ActorID]
+	sender, workspace, err := s.sender(ctx, p.RecipientID, n.ActorID)
+	if err != nil {
+		return nil, err
 	}
 	return json.Marshal(struct {
 		Title string `json:"title"`
 		Body  string `json:"body"`
 		URL   string `json:"url"`
 		Tag   string `json:"tag"`
-	}{pushTitle(c.Language, p.Priority, sender), pushLine(c.Language, n, place, sender), pushPath(p, n.Link), pushTag(p)})
+	}{pushTitle(c.Language, p.Priority, sender, workspace), pushLine(c.Language, n, place, sender.Name), pushPath(p, n.Link), pushTag(p)})
+}
+
+// sender is who sent what a push tells of, as the person sees them, and
+// the workspace's name, which the sender's may not pass for; nobody for
+// a notice nobody sent or a sender the person may not see.
+func (s *Service) sender(ctx context.Context, recipientID, actorID uuid.UUID) (delivery.Actor, string, error) {
+	if actorID == (uuid.UUID{}) {
+		return delivery.Actor{}, "", nil
+	}
+	names, err := s.Directory.Actors(ctx, recipientID, []uuid.UUID{actorID})
+	if err != nil || names[actorID].Name == "" {
+		return delivery.Actor{}, "", err
+	}
+	workspace, err := s.Directory.WorkspaceName(ctx)
+	return names[actorID], workspace, err
 }
 
 func pushPath(p push, link string) string {

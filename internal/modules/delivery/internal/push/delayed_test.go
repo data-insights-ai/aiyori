@@ -9,6 +9,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/delivery"
 	"github.com/data-insights-ai/aiyori/internal/modules/delivery/deliverytest"
 	"github.com/data-insights-ai/aiyori/internal/notify"
@@ -43,7 +44,7 @@ func TestAnUnreadNotificationReachesTheOtherDevicesAfterTheDelay(t *testing.T) {
 	o := h.Outside()
 	ctx, anna, endpoint := h.pushPerson(o, "en")
 	_, ben := h.Person()
-	o.Accounts[ben] = "Ben Berger"
+	o.Accounts[ben] = delivery.Actor{Name: "Ben Berger", Kind: identity.KindPerson}
 	dm := h.Channel(anna, ben)
 	if v := h.View(ctx); v.PushDelay != delivery.DefaultPushDelay {
 		t.Errorf("default delay %v", v.PushDelay)

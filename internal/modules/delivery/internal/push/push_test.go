@@ -58,7 +58,7 @@ func TestADirectMessagePushesToAClosedTabWithoutItsText(t *testing.T) {
 	_, ben := h.Person()
 	dm := h.Channel(anna, ben)
 	o.Names[dm] = "Ben Berger"
-	o.Accounts[ben] = "Ben Berger"
+	o.Accounts[ben] = delivery.Actor{Name: "Ben Berger", Kind: identity.KindPerson}
 	r := h.Message(dm, ben, notify.Recipient{UserID: anna, Source: notify.SourceDirect})
 	h.Conversations.Texts[r.MessageID] = "the secret plan"
 	h.Deliver(r)
@@ -103,7 +103,7 @@ func TestAPushNamesItsSender(t *testing.T) {
 	_, ben := h.Person()
 	general, dm := h.Channel(anna, ben), h.Channel(anna, ben)
 	o.Names[general], o.Names[dm] = "#general", "Ben Berger"
-	o.Accounts[ben] = "Ben Berger"
+	o.Accounts[ben] = delivery.Actor{Name: "Ben Berger", Kind: identity.KindPerson}
 
 	urgent := h.Message(general, ben, notify.Recipient{UserID: anna, Source: notify.SourceMention})
 	urgent.Priority = notify.PriorityUrgent
@@ -129,20 +129,105 @@ func TestAPushNamesItsSender(t *testing.T) {
 	}
 }
 
-// A sender the recipient may not see (a disabled or erased account) is
-// named by nobody: the title is the app's, as for a notice nobody sent.
-func TestAPushFromNobodyTheRecipientSeesNamesTheApp(t *testing.T) {
+// A direct message keeps its place where the place is not the sender
+// alone: in a group conversation, and for an assistant answering in a
+// direct conversation of people.
+func TestADirectMessageKeepsItsPlaceUnlessItIsTheSender(t *testing.T) {
 	h := newHarness(t)
 	o := h.Outside()
 	_, anna, _ := h.pushPerson(o, "en")
-	_, gone := h.Person()
-	dm := h.Channel(anna, gone)
-	o.Names[dm] = "Former colleague"
-	h.Deliver(h.Message(dm, gone, notify.Recipient{UserID: anna, Source: notify.SourceDirect}))
+	_, ben := h.Person()
+	_, carl := h.Person()
+	helper := uuid.NewV7()
+	group, dm := h.Channel(anna, ben, carl), h.Channel(anna, ben, helper)
+	o.Names[group], o.Names[dm] = "Ben Berger, Carl Castro", "Ben Berger"
+	o.Accounts[ben] = delivery.Actor{Name: "Ben Berger", Kind: identity.KindPerson}
+	o.Accounts[helper] = delivery.Actor{Name: "Helper", Kind: identity.KindAssistant}
+	h.Deliver(h.Message(group, ben, notify.Recipient{UserID: anna, Source: notify.SourceDirect}))
+	h.Deliver(h.Message(dm, helper, notify.Recipient{UserID: anna, Source: notify.SourceDirect}))
 	h.SendPushes()
 	pushed := o.Pushed()
-	if len(pushed) != 1 || !strings.HasPrefix(pushed[0].Payload, `{"title":"Aiyori","body":"New message from Former colleague"`) {
-		t.Errorf("pushed %+v, want the app's title and the conversation", pushed)
+	want := []string{
+		`{"title":"Ben Berger","body":"New message in Ben Berger, Carl Castro"`,
+		`{"title":"Helper","body":"New message in Ben Berger"`,
+	}
+	if len(pushed) != len(want) {
+		t.Fatalf("pushed %+v", pushed)
+	}
+	for i, p := range pushed {
+		if !strings.HasPrefix(p.Payload, want[i]) {
+			t.Errorf("push %d: %s\nwant %s…", i, p.Payload, want[i])
+		}
+	}
+}
+
+// A sender the recipient may not see, as an erased account, is named by
+// nobody: the title is the app's, as for a notice nobody sent, and a
+// direct conversation with only them has no name either.
+func TestAPushFromAnErasedSenderNamesTheApp(t *testing.T) {
+	h := newHarness(t)
+	o := h.Outside()
+	_, anna, _ := h.pushPerson(o, "en")
+	_, dora := h.Person()
+	general, dm := h.Channel(anna, dora), h.Channel(anna, dora)
+	o.Names[general] = "#general"
+	h.Deliver(h.Message(general, dora, notify.Recipient{UserID: anna, Source: notify.SourceMention}))
+	h.Deliver(h.Message(dm, dora, notify.Recipient{UserID: anna, Source: notify.SourceDirect}))
+	h.SendPushes()
+	pushed := o.Pushed()
+	want := []string{
+		`{"title":"Aiyori","body":"You were mentioned in #general"`,
+		`{"title":"Aiyori","body":"New message in a conversation"`,
+	}
+	if len(pushed) != len(want) {
+		t.Fatalf("pushed %+v", pushed)
+	}
+	for i, p := range pushed {
+		if !strings.HasPrefix(p.Payload, want[i]) {
+			t.Errorf("push %d: %s\nwant %s…", i, p.Payload, want[i])
+		}
+	}
+}
+
+// A display name is chosen by its account, so one that reads as the app,
+// the workspace or a priority in any language is marked with the
+// account's kind; only the message's own priority puts one in front.
+func TestASenderCannotPassForTheAppOrAPriority(t *testing.T) {
+	for _, c := range []struct {
+		name, language string
+		kind           identity.Kind
+		priority       notify.Priority
+		title          string
+	}{
+		{"Aiyori", "en", identity.KindPerson, "", "Aiyori (person)"},
+		{" aiyori ", "de", identity.KindAssistant, "", " aiyori  (Assistent)"},
+		{"Acme Corp", "es", identity.KindService, "", "Acme Corp (cuenta de servicio)"},
+		{"Urgent · Aiyori", "en", identity.KindPerson, "", "Urgent · Aiyori (person)"},
+		{"Dringend·Chef", "en", identity.KindPerson, "", "Dringend·Chef (person)"},
+		{"Re: IMPORTANTE · pago", "es", identity.KindPerson, "", "Re: IMPORTANTE · pago (persona)"},
+		{"Wichtig · Aiyori", "de", identity.KindService, notify.PriorityUrgent, "Dringend · Wichtig · Aiyori (Dienstkonto)"},
+		{"Anna Muster", "en", identity.KindPerson, notify.PriorityImportant, "Important · Anna Muster"},
+		{"Urgent care team", "en", identity.KindPerson, "", "Urgent care team"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			h := newHarness(t)
+			o := h.Outside()
+			o.Workspace.Name = "Acme Corp"
+			_, anna, _ := h.pushPerson(o, c.language)
+			sender := uuid.NewV7()
+			general := h.Channel(anna, sender)
+			o.Names[general] = "#general"
+			o.Accounts[sender] = delivery.Actor{Name: c.name, Kind: c.kind}
+			r := h.Message(general, sender, notify.Recipient{UserID: anna, Source: notify.SourceMention})
+			r.Priority = c.priority
+			h.Deliver(r)
+			h.SendPushes()
+			pushed := o.Pushed()
+			want := `{"title":"` + c.title + `"`
+			if len(pushed) != 1 || !strings.HasPrefix(pushed[0].Payload, want) {
+				t.Errorf("pushed %+v, want the title %q", pushed, c.title)
+			}
+		})
 	}
 }
 
