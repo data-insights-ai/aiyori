@@ -54,6 +54,25 @@ func (q *Queries) AskedBy(ctx context.Context, person uuid.UUID) ([]InvocationsI
 	return items, nil
 }
 
+const closeInvocation = `-- name: CloseInvocation :execrows
+UPDATE invocations.invocations SET outcome = $1, closed_at = $2::timestamptz
+WHERE id = $3 AND closed_at IS NULL
+`
+
+type CloseInvocationParams struct {
+	Outcome *string
+	At      time.Time
+	ID      uuid.UUID
+}
+
+func (q *Queries) CloseInvocation(ctx context.Context, arg CloseInvocationParams) (int64, error) {
+	result, err := q.db.Exec(ctx, closeInvocation, arg.Outcome, arg.At, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const consentsOf = `-- name: ConsentsOf :many
 SELECT channel_id, agent_id, member_id, said_at, erased_at FROM invocations.consents WHERE member_id = $1 ORDER BY said_at, channel_id, agent_id
 `
@@ -108,6 +127,48 @@ DELETE FROM invocations.notices WHERE person_id = $1
 func (q *Queries) DeleteNotices(ctx context.Context, person uuid.UUID) error {
 	_, err := q.db.Exec(ctx, deleteNotices, person)
 	return err
+}
+
+const endHandles = `-- name: EndHandles :execrows
+UPDATE invocations.handles h SET ended_at = $1::timestamptz, end_reason = $2
+FROM invocations.invocations i
+WHERE h.invocation_id = i.id AND h.ended_at IS NULL
+    AND ($3::boolean OR (
+        ($4::uuid IS NULL OR i.id = $4::uuid)
+        AND ($5::uuid IS NULL OR i.message_id = $5::uuid)
+        AND ($6::uuid IS NULL OR i.agent_id = $6::uuid)
+        AND ($7::uuid IS NULL OR i.channel_id = $7::uuid)
+        AND ($8::uuid IS NULL OR i.asker_id = $8::uuid)))
+`
+
+type EndHandlesParams struct {
+	At         time.Time
+	Reason     *string
+	Every      bool
+	Invocation *uuid.UUID
+	Message    *uuid.UUID
+	Agent      *uuid.UUID
+	Channel    *uuid.UUID
+	Asker      *uuid.UUID
+}
+
+// The open handles of the invocations that match every id given, or
+// every open handle; the store never passes an empty scope.
+func (q *Queries) EndHandles(ctx context.Context, arg EndHandlesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, endHandles,
+		arg.At,
+		arg.Reason,
+		arg.Every,
+		arg.Invocation,
+		arg.Message,
+		arg.Agent,
+		arg.Channel,
+		arg.Asker,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const envelopesOptedInBy = `-- name: EnvelopesOptedInBy :many
@@ -237,6 +298,46 @@ func (q *Queries) ForgetSwitcher(ctx context.Context, arg ForgetSwitcherParams) 
 	return err
 }
 
+const handleByHash = `-- name: HandleByHash :one
+SELECT h.invocation_id, h.token_hash, h.expires_at, h.ended_at, h.end_reason, i.id, i.agent_id, i.asker_id, i.channel_id, i.message_id, i.reply_id, i.trigger, i.hops, i.grant_reach, i.grant_documents, i.runtime, i.host, i.outcome, i.cost_usd, i.created_at, i.closed_at FROM invocations.handles h
+JOIN invocations.invocations i ON i.id = h.invocation_id
+WHERE h.token_hash = $1
+`
+
+type HandleByHashRow struct {
+	InvocationsHandle     InvocationsHandle
+	InvocationsInvocation InvocationsInvocation
+}
+
+func (q *Queries) HandleByHash(ctx context.Context, hash []byte) (HandleByHashRow, error) {
+	row := q.db.QueryRow(ctx, handleByHash, hash)
+	var i HandleByHashRow
+	err := row.Scan(
+		&i.InvocationsHandle.InvocationID,
+		&i.InvocationsHandle.TokenHash,
+		&i.InvocationsHandle.ExpiresAt,
+		&i.InvocationsHandle.EndedAt,
+		&i.InvocationsHandle.EndReason,
+		&i.InvocationsInvocation.ID,
+		&i.InvocationsInvocation.AgentID,
+		&i.InvocationsInvocation.AskerID,
+		&i.InvocationsInvocation.ChannelID,
+		&i.InvocationsInvocation.MessageID,
+		&i.InvocationsInvocation.ReplyID,
+		&i.InvocationsInvocation.Trigger,
+		&i.InvocationsInvocation.Hops,
+		&i.InvocationsInvocation.GrantReach,
+		&i.InvocationsInvocation.GrantDocuments,
+		&i.InvocationsInvocation.Runtime,
+		&i.InvocationsInvocation.Host,
+		&i.InvocationsInvocation.Outcome,
+		&i.InvocationsInvocation.CostUsd,
+		&i.InvocationsInvocation.CreatedAt,
+		&i.InvocationsInvocation.ClosedAt,
+	)
+	return i, err
+}
+
 const invocationsOf = `-- name: InvocationsOf :many
 SELECT id, agent_id, asker_id, channel_id, message_id, reply_id, trigger, hops, grant_reach, grant_documents, runtime, host, outcome, cost_usd, created_at, closed_at FROM invocations.invocations WHERE agent_id = ANY($1::uuid[]) ORDER BY created_at, id
 `
@@ -276,6 +377,21 @@ func (q *Queries) InvocationsOf(ctx context.Context, agents []uuid.UUID) ([]Invo
 		return nil, err
 	}
 	return items, nil
+}
+
+const issueHandle = `-- name: IssueHandle :exec
+INSERT INTO invocations.handles (invocation_id, token_hash, expires_at) VALUES ($1, $2, $3)
+`
+
+type IssueHandleParams struct {
+	InvocationID uuid.UUID
+	TokenHash    []byte
+	ExpiresAt    time.Time
+}
+
+func (q *Queries) IssueHandle(ctx context.Context, arg IssueHandleParams) error {
+	_, err := q.db.Exec(ctx, issueHandle, arg.InvocationID, arg.TokenHash, arg.ExpiresAt)
+	return err
 }
 
 const keepErasedConsents = `-- name: KeepErasedConsents :exec
@@ -336,6 +452,36 @@ func (q *Queries) NoticesOf(ctx context.Context, person uuid.UUID) ([]Invocation
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const openHops = `-- name: OpenHops :many
+SELECT hops FROM invocations.invocations
+WHERE agent_id = $1 AND channel_id = $2 AND closed_at IS NULL
+`
+
+type OpenHopsParams struct {
+	Agent   uuid.UUID
+	Channel uuid.UUID
+}
+
+func (q *Queries) OpenHops(ctx context.Context, arg OpenHopsParams) ([]int32, error) {
+	rows, err := q.db.Query(ctx, openHops, arg.Agent, arg.Channel)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int32{}
+	for rows.Next() {
+		var hops int32
+		if err := rows.Scan(&hops); err != nil {
+			return nil, err
+		}
+		items = append(items, hops)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

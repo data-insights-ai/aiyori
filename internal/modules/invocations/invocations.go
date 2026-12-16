@@ -13,6 +13,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/grants"
+	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/handles"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/runtime"
 )
 
@@ -104,13 +105,7 @@ type Invocation struct {
 
 // Handle is the read handle of an external invocation, by its token's
 // hash; EndReason says why it ended before ExpiresAt.
-type Handle struct {
-	InvocationID uuid.UUID
-	TokenHash    []byte
-	ExpiresAt    time.Time
-	EndedAt      time.Time
-	EndReason    string
-}
+type Handle = handles.Handle
 
 // Policy is a channel's grant for one agent, set by its owners.
 type Policy struct {

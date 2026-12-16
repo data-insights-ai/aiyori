@@ -4,6 +4,7 @@ package invocations
 
 import (
 	"context"
+	"io"
 	"time"
 	"uuid"
 
@@ -18,6 +19,18 @@ type Store interface {
 	LockHolds(ctx context.Context) error
 
 	OpenInvocation(ctx context.Context, i Invocation) error
+	// CloseInvocation closes an open invocation with outcome at at; false
+	// when it was closed or is none.
+	CloseInvocation(ctx context.Context, id uuid.UUID, outcome Outcome, at time.Time) (bool, error)
+	// OpenHops are the hops of the agent's open invocations in channel.
+	OpenHops(ctx context.Context, agent, channel uuid.UUID) ([]int, error)
+	IssueHandle(ctx context.Context, h Handle) error
+	// HandleByHash is the handle of the token hash and its invocation;
+	// ErrNotFound for none.
+	HandleByHash(ctx context.Context, hash []byte) (Handle, Invocation, error)
+	// EndHandles ends the open handles of the invocations in scope at at
+	// for reason, and says how many; an empty scope ends none.
+	EndHandles(ctx context.Context, scope HandleScope, reason EndReason, at time.Time) (int, error)
 	SetPolicy(ctx context.Context, p Policy) error
 	SayYes(ctx context.Context, c Consent) error
 	SwitchOff(ctx context.Context, s Switch) error
@@ -79,6 +92,8 @@ type Ports struct {
 	Members Members
 	// Caps count invocations against the caps; nil limiters cap nothing.
 	Caps Caps
+	// Random makes read handles' tokens; nil reads crypto/rand.
+	Random io.Reader
 	// Now is the clock; nil reads time.Now.
 	Now func() time.Time
 }

@@ -24,12 +24,14 @@ type data struct {
 	switches    []invocations.Switch
 	notices     []invocations.Notice
 	envelopes   []invocations.Envelope
+	handles     []invocations.Handle
 }
 
 func (d data) clone() data {
 	return data{
 		invocations: slices.Clone(d.invocations), policies: slices.Clone(d.policies), consents: slices.Clone(d.consents),
 		switches: slices.Clone(d.switches), notices: slices.Clone(d.notices), envelopes: slices.Clone(d.envelopes),
+		handles: slices.Clone(d.handles),
 	}
 }
 

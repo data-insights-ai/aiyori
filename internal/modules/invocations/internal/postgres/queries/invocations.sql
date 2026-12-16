@@ -97,3 +97,32 @@ SELECT * FROM invocations.envelopes WHERE opted_in_by = sqlc.arg(person) ORDER B
 -- name: ForgetOptIns :exec
 UPDATE invocations.envelopes SET opted_in_by = '00000000-0000-0000-0000-000000000000'
 WHERE opted_in_by = sqlc.arg(person);
+
+-- name: CloseInvocation :execrows
+UPDATE invocations.invocations SET outcome = sqlc.arg(outcome), closed_at = sqlc.arg(at)::timestamptz
+WHERE id = sqlc.arg(id) AND closed_at IS NULL;
+
+-- name: OpenHops :many
+SELECT hops FROM invocations.invocations
+WHERE agent_id = sqlc.arg(agent) AND channel_id = sqlc.arg(channel) AND closed_at IS NULL;
+
+-- name: IssueHandle :exec
+INSERT INTO invocations.handles (invocation_id, token_hash, expires_at) VALUES ($1, $2, $3);
+
+-- name: HandleByHash :one
+SELECT sqlc.embed(h), sqlc.embed(i) FROM invocations.handles h
+JOIN invocations.invocations i ON i.id = h.invocation_id
+WHERE h.token_hash = sqlc.arg(hash);
+
+-- name: EndHandles :execrows
+-- The open handles of the invocations that match every id given, or
+-- every open handle; the store never passes an empty scope.
+UPDATE invocations.handles h SET ended_at = sqlc.arg(at)::timestamptz, end_reason = sqlc.arg(reason)
+FROM invocations.invocations i
+WHERE h.invocation_id = i.id AND h.ended_at IS NULL
+    AND (sqlc.arg(every)::boolean OR (
+        (sqlc.narg(invocation)::uuid IS NULL OR i.id = sqlc.narg(invocation)::uuid)
+        AND (sqlc.narg(message)::uuid IS NULL OR i.message_id = sqlc.narg(message)::uuid)
+        AND (sqlc.narg(agent)::uuid IS NULL OR i.agent_id = sqlc.narg(agent)::uuid)
+        AND (sqlc.narg(channel)::uuid IS NULL OR i.channel_id = sqlc.narg(channel)::uuid)
+        AND (sqlc.narg(asker)::uuid IS NULL OR i.asker_id = sqlc.narg(asker)::uuid)));

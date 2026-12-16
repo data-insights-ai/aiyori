@@ -24,6 +24,9 @@ func StoreContract(t *testing.T, open func(t *testing.T) invocations.Store) {
 	t.Run("forgetting keeps held conversations", func(t *testing.T) { forgetting(t, open(t)) })
 	t.Run("forgetting keeps a custodian's rows", func(t *testing.T) { custodian(t, open(t)) })
 	t.Run("the sweep forgets in batches outside holds", func(t *testing.T) { sweeping(t, open(t)) })
+	t.Run("an invocation closes once and its open hops read back", func(t *testing.T) { closing(t, open(t)) })
+	t.Run("a handle reads back by its hash, one per invocation", func(t *testing.T) { issuing(t, open(t)) })
+	t.Run("an event ends the open handles of its scope", func(t *testing.T) { ending(t, open(t)) })
 	t.Run("a failed transaction keeps nothing", func(t *testing.T) { rollback(t, open(t)) })
 }
 

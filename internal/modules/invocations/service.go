@@ -3,6 +3,7 @@
 package invocations
 
 import (
+	"crypto/rand"
 	"errors"
 	"time"
 )
@@ -20,6 +21,9 @@ type Service struct {
 func NewService(p Ports) *Service {
 	if p.Now == nil {
 		p.Now = time.Now
+	}
+	if p.Random == nil {
+		p.Random = rand.Reader
 	}
 	return &Service{p: p}
 }

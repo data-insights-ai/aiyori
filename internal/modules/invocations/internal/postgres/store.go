@@ -7,12 +7,14 @@ package postgres
 import (
 	"context"
 	"embed"
+	"errors"
 	"io/fs"
 	"time"
 	"uuid"
 
 	"github.com/bds421/rho-kit/core/v2/safecast"
 	pgxbackend "github.com/bds421/rho-kit/infra/sqldb/pgx/v2"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/data-insights-ai/aiyori/internal/chat/records"
@@ -266,4 +268,51 @@ func timeOf(t *time.Time) time.Time {
 		return time.Time{}
 	}
 	return *t
+}
+
+// CloseInvocation implements invocations.Store.
+func (s *Store) CloseInvocation(ctx context.Context, id uuid.UUID, outcome invocations.Outcome, at time.Time) (bool, error) {
+	n, err := s.q(ctx).CloseInvocation(ctx, gen.CloseInvocationParams{ID: id, Outcome: nullText(string(outcome)), At: at})
+	return n > 0, err
+}
+
+// OpenHops implements invocations.Store.
+func (s *Store) OpenHops(ctx context.Context, agent, channel uuid.UUID) ([]int, error) {
+	rows, err := s.q(ctx).OpenHops(ctx, gen.OpenHopsParams{Agent: agent, Channel: channel})
+	return all(rows, func(h int32) int { return int(h) }), err
+}
+
+// IssueHandle implements invocations.Store.
+func (s *Store) IssueHandle(ctx context.Context, h invocations.Handle) error {
+	return s.q(ctx).IssueHandle(ctx, gen.IssueHandleParams{InvocationID: h.InvocationID, TokenHash: h.TokenHash, ExpiresAt: h.ExpiresAt})
+}
+
+// HandleByHash implements invocations.Store.
+func (s *Store) HandleByHash(ctx context.Context, hash []byte) (invocations.Handle, invocations.Invocation, error) {
+	r, err := s.q(ctx).HandleByHash(ctx, hash)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return invocations.Handle{}, invocations.Invocation{}, invocations.ErrNotFound
+	}
+	if err != nil {
+		return invocations.Handle{}, invocations.Invocation{}, err
+	}
+	h := r.InvocationsHandle
+	out := invocations.Handle{InvocationID: h.InvocationID, TokenHash: h.TokenHash, ExpiresAt: h.ExpiresAt, EndedAt: timeOf(h.EndedAt)}
+	if h.EndReason != nil {
+		out.EndReason = invocations.EndReason(*h.EndReason)
+	}
+	return out, invocation(r.InvocationsInvocation), nil
+}
+
+// EndHandles implements invocations.Store.
+func (s *Store) EndHandles(ctx context.Context, scope invocations.HandleScope, reason invocations.EndReason, at time.Time) (int, error) {
+	if scope.Empty() {
+		return 0, nil
+	}
+	n, err := s.q(ctx).EndHandles(ctx, gen.EndHandlesParams{
+		At: at, Reason: nullText(string(reason)), Every: scope.Every,
+		Invocation: nullID(scope.Invocation), Message: nullID(scope.Message), Agent: nullID(scope.Agent),
+		Channel: nullID(scope.Channel), Asker: nullID(scope.Asker),
+	})
+	return int(n), err
 }
