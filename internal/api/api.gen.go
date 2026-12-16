@@ -2689,6 +2689,7 @@ const (
 	ExportedRunTriggerObserve      ExportedRunTrigger = "observe"
 	ExportedRunTriggerObserveReply ExportedRunTrigger = "observeReply"
 	ExportedRunTriggerTask         ExportedRunTrigger = "task"
+	ExportedRunTriggerWorkflow     ExportedRunTrigger = "workflow"
 )
 
 // Valid indicates whether the value is a known member of the ExportedRunTrigger enum.
@@ -2713,6 +2714,8 @@ func (e ExportedRunTrigger) Valid() bool {
 	case ExportedRunTriggerObserveReply:
 		return true
 	case ExportedRunTriggerTask:
+		return true
+	case ExportedRunTriggerWorkflow:
 		return true
 	default:
 		return false
@@ -8141,11 +8144,11 @@ type ExportedRun struct {
 	OutputTokens int                 `json:"outputTokens"`
 	StartedAt    time.Time           `json:"startedAt"`
 
-	// Trigger What started the run; an evaluation's runs answer its questions and have no channel, and eventRule is a channel's event rule, which runs its assistant as requester.
+	// Trigger What started the run; an evaluation's runs answer its questions and have no channel, eventRule is a channel's event rule, which runs its assistant as requester, and workflow a workflow's assistant step, run for the workflow's owner.
 	Trigger ExportedRunTrigger `json:"trigger"`
 }
 
-// ExportedRunTrigger What started the run; an evaluation's runs answer its questions and have no channel, and eventRule is a channel's event rule, which runs its assistant as requester.
+// ExportedRunTrigger What started the run; an evaluation's runs answer its questions and have no channel, eventRule is a channel's event rule, which runs its assistant as requester, and workflow a workflow's assistant step, run for the workflow's owner.
 type ExportedRunTrigger string
 
 // ExportedScheduledMessage defines model for ExportedScheduledMessage.

@@ -38,7 +38,8 @@ func TestAWakeWaitsForTheMoveToWaitAndWakesTheRun(t *testing.T) {
 	}
 	q.Enqueued()
 	moving := hold(t, pool)
-	if _, err := moving.Exec(t.Context(), "UPDATE workflows.runs SET state = 'waiting', wait_until = $2 WHERE id = $1", r.ID, runsAt.Add(7*24*time.Hour)); err != nil {
+	const toWait = "UPDATE workflows.runs SET state = 'waiting', wait_until = $2 WHERE id = $1"
+	if _, err := moving.Exec(t.Context(), toWait, r.ID, runsAt.Add(7*24*time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	var woke bool

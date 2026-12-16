@@ -30,6 +30,7 @@ var runsCases = cases{
 	{"a run starts within its hourly rate, once, and is read back", startedRuns},
 	{"a finished run adds its usage and keeps what the attempt left empty", finishedRuns},
 	{"an observe trigger's runs are counted per channel", observeWindows},
+	{"a workflow's step shares the channel's hour with the event rules", workflowRuns},
 	{"open command and evaluation runs are listed oldest first", openRuns},
 	{"a person's runs are listed newest first and forgotten", runHistory},
 }

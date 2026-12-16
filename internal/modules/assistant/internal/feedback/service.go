@@ -68,7 +68,7 @@ func NewService(p Ports) *Service {
 // observer's decision and an evaluation's answers are no such answer.
 var rated = []runs.Trigger{
 	runs.TriggerMention, runs.TriggerDirect, runs.TriggerCommand, runs.TriggerObserveReply,
-	runs.TriggerFollowUp, runs.TriggerTask, runs.TriggerEventRule, runs.TriggerMeeting,
+	runs.TriggerFollowUp, runs.TriggerTask, runs.TriggerEventRule, runs.TriggerMeeting, runs.TriggerWorkflow,
 }
 
 // Rate stores the caller's rating of a done answer they may read: one in

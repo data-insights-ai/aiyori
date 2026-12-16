@@ -16970,8 +16970,8 @@ components:
           format: uuid
         trigger:
           type: string
-          enum: [mention, direct, command, observe, observeReply, followUp, task, evaluation, eventRule, meeting]
-          description: What started the run; an evaluation's runs answer its questions and have no channel, and eventRule is a channel's event rule, which runs its assistant as requester.
+          enum: [mention, direct, command, observe, observeReply, followUp, task, evaluation, eventRule, meeting, workflow]
+          description: What started the run; an evaluation's runs answer its questions and have no channel, eventRule is a channel's event rule, which runs its assistant as requester, and workflow a workflow's assistant step, run for the workflow's owner.
         channelId:
           type: string
           format: uuid

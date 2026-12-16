@@ -291,7 +291,7 @@ func (q *Queries) PutToolGrant(ctx context.Context, arg PutToolGrantParams) erro
 const run = `-- name: Run :one
 SELECT id, assistant_id, channel_id, message_id, requested_by, trigger, payer, state, problem, model, input_tokens,
     output_tokens, cache_read_tokens, cache_write_tokens, cost_usd::float8 AS cost_usd, started_at, finished_at, key_id, key_scope, provider,
-    compaction_failed, assistant_version, skills, tools
+    compaction_failed, assistant_version, skills, tools, event_rule_id, workflow_run_id
 FROM assistant.runs WHERE id = $1
 `
 
@@ -320,6 +320,8 @@ type RunRow struct {
 	AssistantVersion pgtype.Int4
 	Skills           []string
 	Tools            []string
+	EventRuleID      *uuid.UUID
+	WorkflowRunID    *uuid.UUID
 }
 
 func (q *Queries) Run(ctx context.Context, id uuid.UUID) (RunRow, error) {
@@ -350,6 +352,8 @@ func (q *Queries) Run(ctx context.Context, id uuid.UUID) (RunRow, error) {
 		&i.AssistantVersion,
 		&i.Skills,
 		&i.Tools,
+		&i.EventRuleID,
+		&i.WorkflowRunID,
 	)
 	return i, err
 }
@@ -470,21 +474,23 @@ func (q *Queries) SearchesSince(ctx context.Context, arg SearchesSinceParams) (i
 }
 
 const startRun = `-- name: StartRun :exec
-INSERT INTO assistant.runs (id, assistant_id, channel_id, message_id, requested_by, trigger, payer, state, started_at, event_rule_id)
-VALUES ($1, $2, $3::uuid, $4::uuid, $5, $6, $7, 'writing', $8, $9::uuid)
+INSERT INTO assistant.runs (id, assistant_id, channel_id, message_id, requested_by, trigger, payer, state, started_at, event_rule_id, workflow_run_id)
+VALUES ($1, $2, $3::uuid, $4::uuid, $5, $6, $7, 'writing', $8,
+    $9::uuid, $10::uuid)
 ON CONFLICT (id) DO UPDATE SET state = 'writing', problem = NULL, finished_at = NULL
 `
 
 type StartRunParams struct {
-	ID          uuid.UUID
-	AssistantID uuid.UUID
-	ChannelID   *uuid.UUID
-	MessageID   *uuid.UUID
-	RequestedBy uuid.UUID
-	Trigger     string
-	Payer       string
-	StartedAt   time.Time
-	EventRuleID *uuid.UUID
+	ID            uuid.UUID
+	AssistantID   uuid.UUID
+	ChannelID     *uuid.UUID
+	MessageID     *uuid.UUID
+	RequestedBy   uuid.UUID
+	Trigger       string
+	Payer         string
+	StartedAt     time.Time
+	EventRuleID   *uuid.UUID
+	WorkflowRunID *uuid.UUID
 }
 
 // A retried job runs again on the same row: it keeps when the run started
@@ -500,6 +506,7 @@ func (q *Queries) StartRun(ctx context.Context, arg StartRunParams) error {
 		arg.Payer,
 		arg.StartedAt,
 		arg.EventRuleID,
+		arg.WorkflowRunID,
 	)
 	return err
 }

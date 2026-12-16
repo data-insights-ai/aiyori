@@ -295,12 +295,17 @@ const (
 	// AskedByEventRule: an event rule of the channel matched what happened
 	// there (WakeEventRule); no person asked.
 	AskedByEventRule Asking = "eventRule"
+	// AskedByWorkflow: a workflow's assistant step runs it (WakeWorkflow),
+	// for the workflow's owner; no person waits on it.
+	AskedByWorkflow Asking = "workflow"
 )
 
 // Unasked reports whether no person asked: the observer chose to answer,
-// or an event rule started the run. Such a run writes nothing but its
-// answer and asks nobody to confirm, so it sets nothing off later.
-func (a Asking) Unasked() bool { return a == AskedByObserver || a == AskedByEventRule }
+// an event rule or a workflow started the run. Such a run writes nothing
+// but its answer and asks nobody to confirm, so it sets nothing off later.
+func (a Asking) Unasked() bool {
+	return a == AskedByObserver || a == AskedByEventRule || a == AskedByWorkflow
+}
 
 // ErrAnsweredOnce: the assistant answers the message already, or did; a
 // message asks each assistant once. It is a conflict (409).

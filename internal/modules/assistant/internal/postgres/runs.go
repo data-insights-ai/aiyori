@@ -47,6 +47,7 @@ func (s *Store) StartRun(ctx context.Context, r runs.Run, perHour int) (bool, er
 		err = q.StartRun(ctx, gen.StartRunParams{
 			ID: r.ID, AssistantID: r.AssistantID, ChannelID: nullable(r.ChannelID), MessageID: nullable(r.MessageID), RequestedBy: r.RequestedBy,
 			Trigger: string(r.Trigger), Payer: string(r.Payer), StartedAt: r.StartedAt, EventRuleID: nullable(r.EventRuleID),
+			WorkflowRunID: nullable(r.WorkflowRunID),
 		})
 		if err != nil || r.ToolGrant == nil {
 			return err
@@ -115,7 +116,7 @@ func (s *Store) Run(ctx context.Context, id uuid.UUID) (runs.Run, error) {
 			Tools: row.Tools, Skills: row.Skills,
 		},
 		StartedAt: row.StartedAt, FinishedAt: row.FinishedAt, CompactionFailed: row.CompactionFailed,
-		AssistantVersion: int(row.AssistantVersion.Int32),
+		AssistantVersion: int(row.AssistantVersion.Int32), EventRuleID: maybe.Value(row.EventRuleID), WorkflowRunID: maybe.Value(row.WorkflowRunID),
 	}
 	if row.Problem != nil {
 		out.Problem = chat.AnswerProblem(*row.Problem)
@@ -153,17 +154,28 @@ func nullable(id uuid.UUID) *uuid.UUID {
 	return &id
 }
 
-// observing says r is a run no person asked, of observe mode or an
-// event rule, counted per channel and trigger.
+// observing says r is a run counted per channel: one of observe mode, an
+// event rule's or a workflow's step's.
 func observing(r runs.Run) bool {
-	return r.Trigger == runs.TriggerObserve || r.Trigger == runs.TriggerObserveReply || r.Trigger == runs.TriggerEventRule
+	return r.Trigger == runs.TriggerObserve || r.Trigger == runs.TriggerObserveReply || r.Trigger == runs.TriggerEventRule ||
+		r.Trigger == runs.TriggerWorkflow
+}
+
+// hourOf are the triggers whose runs share r's channel's hour: a
+// workflow's assistant steps count against the event rules' (ADR 0037,
+// "Billing"), and the event rules against theirs.
+func hourOf(t runs.Trigger) []runs.Trigger {
+	if t == runs.TriggerEventRule || t == runs.TriggerWorkflow {
+		return []runs.Trigger{runs.TriggerEventRule, runs.TriggerWorkflow}
+	}
+	return []runs.Trigger{t}
 }
 
 // rateKey is what the hourly rate of r is counted by: its channel and
 // trigger for an observe run, else the person who asked.
 func rateKey(r runs.Run) string {
 	if observing(r) {
-		return "channel:" + r.ChannelID.String() + ":" + string(r.Trigger)
+		return "channel:" + r.ChannelID.String() + ":" + string(hourOf(r.Trigger)[0])
 	}
 	if searching(r) {
 		return "search:" + r.RequestedBy.String()
@@ -183,8 +195,15 @@ func searching(r runs.Run) bool {
 func runsInHour(ctx context.Context, q *gen.Queries, r runs.Run) (int64, error) {
 	since := r.StartedAt.Add(-time.Hour)
 	if observing(r) {
-		row, err := q.ObserveRunsSince(ctx, gen.ObserveRunsSinceParams{ChannelID: &r.ChannelID, Trigger: string(r.Trigger), Since: since})
-		return row.Runs, err
+		var n int64
+		for _, t := range hourOf(r.Trigger) {
+			row, err := q.ObserveRunsSince(ctx, gen.ObserveRunsSinceParams{ChannelID: &r.ChannelID, Trigger: string(t), Since: since})
+			if err != nil {
+				return 0, err
+			}
+			n += row.Runs
+		}
+		return n, nil
 	}
 	if searching(r) {
 		return q.SearchesSince(ctx, gen.SearchesSinceParams{RequestedBy: r.RequestedBy, StartedAt: since})

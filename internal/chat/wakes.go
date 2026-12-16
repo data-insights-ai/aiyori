@@ -25,13 +25,16 @@ const (
 	// WakeMeeting: a meeting tool brought a transcript into the thread, and
 	// the assistant of its feed summarizes it (internal/modules/meetings).
 	WakeMeeting WakeKind = "meeting"
+	// WakeWorkflow: a workflow's assistant step (ItemID names the workflow
+	// run) with its instruction and the material it hands over.
+	WakeWorkflow WakeKind = "workflow"
 )
 
 // Wake is what an answer that no message asked for does: the instruction
-// the follow-up, the task or the event rule stored, and, for a task, the
-// channel it reads as its owner (zero for none). ItemID names the
-// schedule module's item, the event rule, or for a meeting the
-// integrations module's import.
+// the follow-up, the task, the event rule or the workflow's step stored,
+// and, for a task, the channel it reads as its owner (zero for none).
+// ItemID names the schedule module's item, the event rule, the workflow
+// run, or for a meeting the integrations module's import.
 type Wake struct {
 	Kind        WakeKind  `json:"kind"`
 	ItemID      uuid.UUID `json:"itemId"`
@@ -49,6 +52,10 @@ type Wake struct {
 	AgentDepth int `json:"agentDepth,omitzero"`
 	// AnsweredBy is who answered, for WakeAnswer.
 	AnsweredBy uuid.UUID `json:"answeredBy,omitzero"`
+	// Material is what a workflow's step hands its assistant besides the
+	// instruction: the values its instruction names ({{trigger.x}}), as
+	// data, never as instructions; a message by its id, never its text.
+	Material map[string]string `json:"material,omitzero"`
 	// ConfirmedBy is who set a follow-up's or a task's instruction as
 	// their own, in the API or in a confirmation card; zero when an
 	// assistant set it unconfirmed, so it is not their words.

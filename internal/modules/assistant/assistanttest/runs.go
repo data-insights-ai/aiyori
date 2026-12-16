@@ -80,15 +80,21 @@ func (r *Runs) FinishRun(_ context.Context, run runs.Run) error {
 }
 
 // since counts the runs from t on that the rate of next counts: its
-// channel's runs of its observe trigger, or the runs of the person who
-// asked, as the store does.
+// channel's runs of its observe trigger, or of the event rules and
+// workflows, or the runs of the person who asked, as the store does.
 func (r *Runs) since(next runs.Run, t time.Time) int {
 	if next.Trigger == runs.TriggerSearch {
 		return r.searches(next.RequestedBy, t)
 	}
-	if next.Trigger == runs.TriggerObserve || next.Trigger == runs.TriggerObserveReply || next.Trigger == runs.TriggerEventRule {
+	switch next.Trigger {
+	case runs.TriggerObserve, runs.TriggerObserveReply:
 		n, _ := r.window(next.ChannelID, next.Trigger, t)
 		return n
+	case runs.TriggerEventRule, runs.TriggerWorkflow:
+		// A workflow's assistant steps and the event rules share the hour.
+		rules, _ := r.window(next.ChannelID, runs.TriggerEventRule, t)
+		flows, _ := r.window(next.ChannelID, runs.TriggerWorkflow, t)
+		return rules + flows
 	}
 	n := 0
 	for _, run := range r.runs {
