@@ -53,17 +53,19 @@ external one, in the web app and the API.
   is no member, for the asker who is one, while the invocation's reply
   is open. It reads within its grant, writes only that reply, and never
   joins. Where it applies:
-  - **a person's agent** (any runtime) only where its owner is a member
-    too, with a grant capped at what both the asker and the owner read.
-    This keeps today's boundary that a person's service account is in no
-    channel its owner is not: the owner's tool never reads a
+  - **a person's external agent** only where its owner is a member too,
+    with a grant capped at what both the asker and the owner read. This
+    keeps today's boundary that a person's service account is in no
+    channel its owner is not: the owner's outside tool never reads a
     conversation the owner cannot.
-  - **an organization's agent** where the conversation's policy admits
-    it (Consent, below).
-  - **hosted agents** keep today's behaviour: a member answers as
-    today, and a mention in a direct conversation of people reads that
-    conversation, now as a grant. In a channel, a hosted agent that is no
-    member answers only behind the same workspace switch and
+  - **an organization's external agent** where the conversation's policy
+    admits it (Consent, below).
+  - **hosted agents**, the organization's and a person's, keep today's
+    behaviour: a member answers as today, and a mention in a direct
+    conversation of people reads that conversation, now as a grant,
+    whether or not the assistant's owner is in it (its run uses the
+    asker's connections, ADR 0010). In a channel, a hosted agent that is
+    no member answers only behind the same workspace switch and
     conversation policy as an external one, with the thread as its
     default grant; the channel side pays (ADR 0005), and its tools in
     that channel are only those ADR 0010 allows the channel (the asker's
@@ -83,9 +85,10 @@ Per invocation, one of: **ids only**, **the message**, **the thread**,
 **the conversation**, or one of these **plus documents** (ADR 0038). The
 default is the thread for a hosted agent and the message for an
 external one. A grant never reaches beyond what the asker reads, for a
-person's agent beyond what its owner reads, and in a conversation with a
-guest beyond what the guest reads (ADR 0019). An end-to-end encrypted
-conversation (ADR 0006) is refused for every runtime, at every grant.
+person's external agent beyond what its owner reads, and in a
+conversation with a guest beyond what the guest reads (ADR 0019). An
+end-to-end encrypted conversation (ADR 0006) is refused for every
+runtime, at every grant.
 
 Chat checks the grant of this one invocation: `chat.Access` gains the
 invocation and its grant, which `Access.CanRead` and the writes consult,
@@ -97,14 +100,28 @@ access stays as it is.
 | Runtime | When | Answers |
 |---|---|---|
 | `hosted` | kind `assistant`: provider, model, instructions, tools, trust rules (ADR 0005, 0010, 0031) | the run streams into the invocation's reply, as today |
-| `external` | kind `service` with a webhook, or with a live API key or OAuth grant (ADR 0035) that reaches `/api/v1/mcp` | Aiyori sends an invocation envelope; the agent reads within the grant with the read handle and answers into the invocation's reply |
-| `none` | kind `service` with neither, and every keyless account (a workflow's, ADR 0037; an incoming webhook's) | cannot be invoked; posts only |
+| `external` | a service account of a person or of the organization (not an integration's) with a webhook and its owner's envelope opt-in | Aiyori sends an invocation envelope to the webhook; the agent reads within the grant with the read handle and answers into the invocation's reply |
+| `none` | every other account that is no person: a service account without webhook or opt-in, an integration's account (incoming webhook, slash command, CI) and a workflow's (ADR 0037), whatever keys it holds | cannot be invoked; posts only |
 
-- **The runtime is derived, never set by hand.** It changes when a
-  webhook is set or removed, and when the account's first MCP-capable
-  key or grant is issued or its last one is revoked or expires. A change
-  to `none` closes its open invocations as `agentUnreachable`. `runtime`
-  and this rule are in the contract.
+- **The runtime is derived, never set by hand**, and `runtime` and this
+  rule are in the contract. It changes only when the account's webhook
+  is set or removed or its owner opts in or out; keys and grants never
+  change it. An MCP-only client (a key or OAuth grant, no webhook) has
+  no way to be told of an invocation, so it stays `none` and is reached
+  as today, as a member.
+- **A service account that is `none`** keeps today's behaviour where it
+  is a member: its webhook, if it has one, gets today's `accountReached`
+  payloads. It is never invoked without membership and never offered
+  for it in the mention picker.
+- **A change to `none` closes open invocations.** The integrations module
+  emits `account_webhook.changed` in the transaction that removes the
+  webhook; the opt-out is the agents module's own write. Either way the
+  agents module closes that agent's open invocations as
+  `agentUnreachable` and ends their handles, in the opt-out's
+  transaction or in the job that hears the event. A key or grant that
+  expires changes no runtime: the handle stops working at once because
+  each call needs a live credential, and the reply fails as `timedOut`
+  at the handle's end.
 - **The read handle** is a token bound to one invocation: its agent,
   conversation, grant and open reply. It is modelled on
   `Aiyori-Owner-Access` (ADR 0035) and the skill run key (ADR 0010).
@@ -121,15 +138,18 @@ access stays as it is.
     or edited; the conversation's policy or the workspace's or
     conversation's switch turns off; the agent is disabled or one of its
     keys or grants is revoked; the agent's owner changes, or, for a
-    person's agent, the owner loses the conversation.
-- **The envelope** is a new `type` value `invocation` of the account
-  webhook's payload, with a `version`, in the contract, so
-  `make api-breaking` checks it (ADR 0033). It carries ids, the grant
-  and the handle, never text. It is sent only to an agent whose owner
-  opted in per agent; without that, the webhook keeps today's payloads.
+    person's external agent, the owner loses the conversation.
+- **The envelope** has a schema of its own, `InvocationEnvelope`, sent as
+  a new webhook `accountInvoked` of the contract beside
+  `accountReached`, with `type: invocation` and a `version`. It carries
+  ids, the grant and the handle, never text. Adding it is no break for
+  `make api-breaking` (a new webhook, and an added enum value is only a
+  warning); what protects receivers that do not know it is the opt-in:
+  it is sent only to an agent whose owner opted in per agent, and
+  without that the webhook gets only today's payloads. Once released,
+  its own changes are checked like every payload (ADR 0033).
 - **Today's workflow accounts** (keyless, ADR 0037) become agents with
-  runtime `none` and keep every rule of ADR 0037. An agent with runtime
-  `none` is not in the mention picker.
+  runtime `none` and keep every rule of ADR 0037.
 
 ### Inside and outside differ, and Aiyori says so
 
@@ -185,16 +205,23 @@ One log for every runtime: asker, agent, conversation, trigger, time,
 hops, outcome and cost where known, never text.
 
 - **Who sees it.** Admins see every invocation, by ids. A person who owns
-  an agent sees its invocations only in conversations they read, which
-  for mention without membership follows from the owner's membership
-  above.
+  an agent sees its invocations only in conversations they read. For a
+  person's external agent that is every invocation without membership,
+  since its owner must be a member; a person's hosted assistant asked in
+  a direct conversation of people its owner is not in shows its owner
+  nothing of it.
 - **Askers are told.** The badge names the runtime and says that a log
   exists. The first use of an external agent shows a notice naming the
   host its webhook sends to, and again when that host changes.
-- **Retention.** The asker is kept for `AGENT_INVOCATION_RETENTION`
-  (default `87672h`, as `ASSISTANT_RUN_RETENTION`). Legal holds cover
-  the log: the sweep asks `chat.Holds` (`module.Core.Holds`) in
-  its transaction, so an invocation in a held conversation keeps its asker
+- **Retention and erasure, as runs today.** The asker is kept for
+  `AGENT_INVOCATION_RETENTION`, which defaults to the configured
+  `ASSISTANT_RUN_RETENTION`. Past it, and when the asker's account is
+  erased, the invocation's `asker_id` becomes the nil id, as
+  `ForgetRequestersBefore` and `ForgetRequester` do to
+  `assistant.runs.requested_by`: the row keeps agent, conversation,
+  trigger, outcome and cost and names nobody. Legal holds cover the
+  retention sweep: it asks `chat.Holds` (`module.Core.Holds`) in its
+  transaction, so an invocation in a held conversation keeps its asker
   for the hold.
 - **Export.** The asker's export holds their invocations. The owner's
   export holds their agent's invocations without other askers' ids.
@@ -206,8 +233,19 @@ invocation table, grants and handles, the conversation policies and
 yeses, the switches, the notices and the envelope opt-in, and their part
 of a person's export. Chat core gets one port, `chat.Invocations`, that
 it calls with the transaction that stores the message, as it opens an
-answer today; the module implements it. The `assistant` and
-`integrations` modules need `agents`.
+answer today; the module implements it. Its parts each get their own
+package under `agents/internal/` (invocations, grants and handles,
+consent, notices, envelopes, personal data), and the module's README is
+rewritten for them.
+
+**`agents` cannot be switched off.** It has no setting of its own, and
+`assistant` and `integrations` list it in `Needs`, so `module.BuildAll`
+refuses a build that keeps them without it. This is simpler than a
+switch: one switch would have to decide for three modules what a
+hosted run, a webhook delivery and a mention mean without a log, a
+grant or a cap. A build that leaves all three out still fails closed:
+chat's default `chat.Invocations` refuses every mention without
+membership, so no agent reads a conversation it is not in.
 
 ```
 agents.invocations   id, agent_id, asker_id, channel_id, message_id,
@@ -226,7 +264,7 @@ agents.envelopes     agent_id, version, opted_in_by, opted_in_at
 - **The public API stays compatible** (ADR 0033). A user's `kind` keeps
   `person`, `assistant` and `service`; `runtime` is a new read-only field
   beside it. Webhook payloads, slash commands, MCP tools and the A2A
-  card only gain fields and the opt-in envelope type. The schema is
+  card only gain fields, and the opt-in webhook `accountInvoked`. The schema is
   expand-only: invocations are new tables, and runs and deliveries are
   written there too until no release reads them alone.
 - **Rollback.** An external invocation opens no row the previous
@@ -267,8 +305,10 @@ agents.envelopes     agent_id, version, opted_in_by, opted_in_at
 - **The full conversation by default for external agents**: a mention
   by one member would send what the others wrote to a host they never
   chose.
-- **A person's agent wherever the asker is**: the owner's tool would
-  read conversations the owner cannot.
+- **A person's external agent wherever the asker is**: the owner's
+  outside tool would read conversations the owner cannot. A person's
+  hosted assistant runs in Aiyori with the asker's connections, so it
+  keeps today's reach in direct conversations.
 - **Reusing `AnswersIn` for external agents**: an open answer would be
   proof enough to read the whole conversation, and a rollback would
   keep that.
