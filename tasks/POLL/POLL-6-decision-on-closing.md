@@ -16,7 +16,16 @@ Done when:
   linked to the poll, with `by` "poll".
 - A tie or no vote adds nothing; `recordsDecision: false` adds nothing.
 - In a channel set to `propose` the decision is a proposal; in `act` it
-  is in effect (WF-4).
+  is in effect (WF-4), except as below.
+- In an `act` channel the decision is a proposal when the poll's sender
+  is no person (an assistant's `create_poll`, an integration) and the
+  question carries a URL or a mention no person who may post in the
+  channel wrote, compared as WF-4 compares; it names where the URL or
+  mention came from.
 - A poll closed twice (round and person at once) adds one decision.
 - Unit tests for each case, with the assistant and workflows modules
-  switched off.
+  switched off, among them: in an `act` channel, a poll an integration
+  posted whose question carries a URL from its own payload records a
+  proposal, a person's poll with the same URL records a decision in
+  effect, and an integration's poll without URL or mention records one
+  in effect.
