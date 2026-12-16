@@ -111,6 +111,7 @@ func (e AiyoriRuleId) Valid() bool {
 
 // Defines values for AnswerProblem.
 const (
+	AnswerProblemAgentUnreachable  AnswerProblem = "agentUnreachable"
 	AnswerProblemCanceled          AnswerProblem = "canceled"
 	AnswerProblemChannelLimit      AnswerProblem = "channelLimit"
 	AnswerProblemCutOff            AnswerProblem = "cutOff"
@@ -137,6 +138,8 @@ const (
 // Valid indicates whether the value is a known member of the AnswerProblem enum.
 func (e AnswerProblem) Valid() bool {
 	switch e {
+	case AnswerProblemAgentUnreachable:
+		return true
 	case AnswerProblemCanceled:
 		return true
 	case AnswerProblemChannelLimit:
@@ -4950,7 +4953,7 @@ type Answer struct {
 	// Place The place of the answer's script in the queue of sandbox runs, 1 for the next; absent once it runs, and unless it waits for a sandbox. Every change is an "answer.updated" event.
 	Place *int `json:"place,omitempty"`
 
-	// Problem Why it failed, or `cutOff` on a done answer that reached its token limit: the assistant is disabled; the billing policy names a key of the organization, the channel or the person and none is in place; the side that pays has keys of other providers only; the monthly limit of the organization's, the channel's or the personal key, or the person's own on the organization's key, is used up; a limit applies and the model has no known price; the provider refused the key, the provider was unavailable, the run took too long, the assistant may no longer read or write there, the person who asked started too many runs in the last hour, the person did not decide a confirmation in time (notConfirmed), someone canceled the answer or the long job of a connector it showed (canceled), someone took the work over (takenOver), or another failure; or `keptPrivate` on a done answer the person it is for reviewed and kept to themself, whose text nobody else reads.
+	// Problem Why it failed, or `cutOff` on a done answer that reached its token limit: the assistant is disabled; the billing policy names a key of the organization, the channel or the person and none is in place; the side that pays has keys of other providers only; the monthly limit of the organization's, the channel's or the personal key, or the person's own on the organization's key, is used up; a limit applies and the model has no known price; the provider refused the key, the provider was unavailable, the run took too long, the assistant may no longer read or write there, the person who asked started too many runs in the last hour, the person did not decide a confirmation in time (notConfirmed), someone canceled the answer or the long job of a connector it showed (canceled), someone took the work over (takenOver), the agent could not be reached: its module is switched off or the chain of agents is too deep (agentUnreachable), or another failure; or `keptPrivate` on a done answer the person it is for reviewed and kept to themself, whose text nobody else reads.
 	Problem *AnswerProblem `json:"problem,omitempty"`
 	State   AnswerState    `json:"state"`
 
@@ -4964,7 +4967,7 @@ type Answer struct {
 	WaitingFor *AnswerWaitingFor `json:"waitingFor,omitempty"`
 }
 
-// AnswerProblem Why it failed, or `cutOff` on a done answer that reached its token limit: the assistant is disabled; the billing policy names a key of the organization, the channel or the person and none is in place; the side that pays has keys of other providers only; the monthly limit of the organization's, the channel's or the personal key, or the person's own on the organization's key, is used up; a limit applies and the model has no known price; the provider refused the key, the provider was unavailable, the run took too long, the assistant may no longer read or write there, the person who asked started too many runs in the last hour, the person did not decide a confirmation in time (notConfirmed), someone canceled the answer or the long job of a connector it showed (canceled), someone took the work over (takenOver), or another failure; or `keptPrivate` on a done answer the person it is for reviewed and kept to themself, whose text nobody else reads.
+// AnswerProblem Why it failed, or `cutOff` on a done answer that reached its token limit: the assistant is disabled; the billing policy names a key of the organization, the channel or the person and none is in place; the side that pays has keys of other providers only; the monthly limit of the organization's, the channel's or the personal key, or the person's own on the organization's key, is used up; a limit applies and the model has no known price; the provider refused the key, the provider was unavailable, the run took too long, the assistant may no longer read or write there, the person who asked started too many runs in the last hour, the person did not decide a confirmation in time (notConfirmed), someone canceled the answer or the long job of a connector it showed (canceled), someone took the work over (takenOver), the agent could not be reached: its module is switched off or the chain of agents is too deep (agentUnreachable), or another failure; or `keptPrivate` on a done answer the person it is for reviewed and kept to themself, whose text nobody else reads.
 type AnswerProblem string
 
 // AnswerState defines model for Answer.State.

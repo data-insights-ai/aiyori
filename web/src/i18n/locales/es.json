@@ -839,7 +839,8 @@
         "canceled": "{{name}} se detuvo: el trabajo se canceló.",
         "takenOver": "{{name}} se detuvo: alguien asumió el trabajo.",
         "keptPrivate": "La persona que preguntó ha mantenido privada la respuesta de {{name}}.",
-        "keptPrivateMine": "Solo usted ve esta respuesta; la ha mantenido privada."
+        "keptPrivateMine": "Solo usted ve esta respuesta; la ha mantenido privada.",
+        "agentUnreachable": "{{name}} no está disponible en este momento y no responde. Inténtelo de nuevo más tarde."
       },
       "waiting": "{{name}} espera a la persona que preguntó",
       "sandboxQueued": "{{name}} está esperando un sandbox para ejecutar un script: puesto {{place}} en la cola",

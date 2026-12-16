@@ -7025,7 +7025,7 @@ components:
           description: Who canceled it or took it over; absent otherwise.
         problem:
           type: string
-          enum: [disabled, noOrganizationKey, noChannelKey, noPersonalKey, wrongProvider, organizationLimit, channelLimit, personalLimit, personLimit, unpriced, keyRejected, unavailable, timedOut, cutOff, noAccess, rateLimited, notConfirmed, canceled, takenOver, keptPrivate, failed]
+          enum: [disabled, noOrganizationKey, noChannelKey, noPersonalKey, wrongProvider, organizationLimit, channelLimit, personalLimit, personLimit, unpriced, keyRejected, unavailable, timedOut, cutOff, noAccess, rateLimited, notConfirmed, canceled, takenOver, keptPrivate, agentUnreachable, failed]
           description: >-
             Why it failed, or `cutOff` on a done answer that reached its token
             limit: the assistant is disabled; the billing policy names a key of
@@ -7039,8 +7039,10 @@ components:
             who asked started too many runs in the last hour, the person did
             not decide a confirmation in time (notConfirmed), someone
             canceled the answer or the long job of a connector it showed
-            (canceled), someone took the work over (takenOver), or another
-            failure; or `keptPrivate` on a done answer the person it is for
+            (canceled), someone took the work over (takenOver), the agent could
+            not be reached: its module is switched off or the chain of agents
+            is too deep (agentUnreachable), or another failure; or
+            `keptPrivate` on a done answer the person it is for
             reviewed and kept to themself, whose text nobody else reads.
     AnswerStep:
       type: object

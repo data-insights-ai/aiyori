@@ -839,7 +839,8 @@
         "canceled": "{{name}} stopped: the work was canceled.",
         "takenOver": "{{name}} stopped: someone took the work over.",
         "keptPrivate": "{{name}}'s answer was kept private by the person who asked.",
-        "keptPrivateMine": "Only you see this answer; you kept it private."
+        "keptPrivateMine": "Only you see this answer; you kept it private.",
+        "agentUnreachable": "{{name}} cannot be reached right now and does not answer. Please try again later."
       },
       "waiting": "{{name}} is waiting for the person who asked",
       "sandboxQueued": "{{name}} is waiting for a sandbox to run a script: place {{place}} in the queue",

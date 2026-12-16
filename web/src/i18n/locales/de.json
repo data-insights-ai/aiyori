@@ -839,7 +839,8 @@
         "canceled": "{{name}} hat aufgehört: Die Arbeit wurde abgebrochen.",
         "takenOver": "{{name}} hat aufgehört: Jemand hat die Arbeit übernommen.",
         "keptPrivate": "Die Antwort von {{name}} wurde von der fragenden Person privat behalten.",
-        "keptPrivateMine": "Nur Sie sehen diese Antwort; Sie haben sie privat behalten."
+        "keptPrivateMine": "Nur Sie sehen diese Antwort; Sie haben sie privat behalten.",
+        "agentUnreachable": "{{name}} ist gerade nicht erreichbar und antwortet nicht. Bitte versuchen Sie es später erneut."
       },
       "waiting": "{{name}} wartet auf die Person, die gefragt hat",
       "sandboxQueued": "{{name}} wartet auf eine Sandbox für ein Skript: Platz {{place}} in der Warteschlange",

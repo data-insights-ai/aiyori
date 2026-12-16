@@ -79,6 +79,10 @@ const (
 	// reviewing it (state done): it read their own data where others read
 	// (Answer.HeldFor), and they did not post it.
 	ProblemKeptPrivate AnswerProblem = "keptPrivate"
+	// ProblemAgentUnreachable: the agent could not be reached: its module
+	// is switched off, or the chain of agents that asked it is too deep
+	// (ADR 0040). The message that asked posts all the same.
+	ProblemAgentUnreachable AnswerProblem = "agentUnreachable"
 	// ProblemFailed: anything else.
 	ProblemFailed AnswerProblem = "failed"
 )
