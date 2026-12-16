@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 
 import { api } from '../../../api/client';
 import { createQueryClient } from '../../../app/queryClient';
+import { SignedInTopics } from '../../../realtime/useTopic';
 import { resetIdentityMock } from '../../identity/mocks/identity';
-import { researchAgent } from '../../invocations/mocks/agents';
+import { envelopes, mockRuntimeChanged, researchAgent } from '../../invocations/mocks/agents';
+import { me } from '../mocks/chatState';
+import { renderPage } from '../testing';
 import { KindBadge } from './AuthorBadges';
 
 test("a person's own service account reads as their app", async () => {
@@ -22,6 +25,21 @@ test("a person's own service account reads as their app", async () => {
   );
   expect(await screen.findByText('App of Ada Admin')).toBeInTheDocument();
   expect(screen.getByText('App')).toBeInTheDocument();
+});
+
+test("another person's badge follows the owner's opt-out live", async () => {
+  renderPage(
+    () => <KindBadge kind="service" authorId={researchAgent.id} />,
+    <SignedInTopics me={me()} />,
+  );
+  expect(await screen.findByText('Outside agent')).toBeInTheDocument();
+  // The owner opts out elsewhere; the server tells the directory.
+  act(() => {
+    envelopes.delete(researchAgent.id);
+    mockRuntimeChanged(researchAgent.id);
+  });
+  expect(await screen.findByText('App')).toBeInTheDocument();
+  expect(screen.queryByText('Outside agent')).not.toBeInTheDocument();
 });
 
 test('an outside agent reads as one, an assistant as one, and each says its calls are logged', async () => {

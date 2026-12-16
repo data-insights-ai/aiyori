@@ -9,6 +9,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
+	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
 )
 
 // EventType names what changed, in the past tense.
@@ -38,6 +39,17 @@ type Event struct {
 	ChannelID uuid.UUID
 	WebhookID uuid.UUID
 	AccountID uuid.UUID
+	// UserID names the agent of RuntimeEvent, as the directory's events
+	// name an account.
+	UserID uuid.UUID
+}
+
+// RuntimeEvent tells everyone signed in, on the directory, that the
+// account's runtime may have changed with its webhook added or removed
+// (invocations.EventRuntimeChanged, ADR 0040): other people's badges and
+// mention lists refetch it.
+func RuntimeEvent(accountID uuid.UUID) Event {
+	return Event{Type: EventType(invocations.EventRuntimeChanged), Topic: identity.DirectoryTopic, UserID: accountID}
 }
 
 // WebhooksEvent tells the channel's browsers that its webhooks changed.
@@ -81,7 +93,7 @@ func CommandsEvent() Event { return Event{Type: CommandsChanged, Topic: publicTo
 // {"type":"delivery.updated","channelId":"…","webhookId":"…"}.
 func (e Event) Payload() ([]byte, error) {
 	out := map[string]string{"type": string(e.Type)}
-	for key, id := range map[string]uuid.UUID{"channelId": e.ChannelID, "webhookId": e.WebhookID, "accountId": e.AccountID} {
+	for key, id := range map[string]uuid.UUID{"channelId": e.ChannelID, "webhookId": e.WebhookID, "accountId": e.AccountID, "userId": e.UserID} {
 		if id != (uuid.UUID{}) {
 			out[key] = id.String()
 		}

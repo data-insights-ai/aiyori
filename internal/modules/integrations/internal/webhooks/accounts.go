@@ -132,7 +132,15 @@ func (s *Service) SetAccountWebhook(ctx context.Context, accountID uuid.UUID, ra
 	if err != nil {
 		return integrations.Issued{}, false, err
 	}
-	if err := s.Insert(ctx, integrations.AccountWebhookEvent(m.account), i); err != nil {
+	// With a webhook the account may turn external: everyone's badges and
+	// mention lists refetch it.
+	err = s.Emit(ctx, integrations.AccountWebhookEvent(m.account), func(ctx context.Context, tx integrations.Store) error {
+		if err := tx.InsertIntegration(ctx, i); err != nil {
+			return err
+		}
+		return tx.Emit(ctx, integrations.RuntimeEvent(accountID))
+	})
+	if err != nil {
 		return integrations.Issued{}, false, err
 	}
 	s.RecordChange(ctx, audit.WebhookCreated, i, integrations.BearerOf(i))
@@ -184,7 +192,13 @@ func (s *Service) DeleteAccountWebhook(ctx context.Context, accountID uuid.UUID)
 	if err != nil {
 		return err
 	}
-	if err := s.Delete(ctx, integrations.AccountWebhookEvent(m.account), i.ID); err != nil {
+	err = s.Emit(ctx, integrations.AccountWebhookEvent(m.account), func(ctx context.Context, tx integrations.Store) error {
+		if err := tx.DeleteIntegration(ctx, i.ID); err != nil {
+			return err
+		}
+		return tx.Emit(ctx, integrations.RuntimeEvent(accountID))
+	})
+	if err != nil {
 		return err
 	}
 	// Without its webhook the agent's runtime is none: its open calls

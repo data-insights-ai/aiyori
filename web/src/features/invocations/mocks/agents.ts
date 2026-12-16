@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import type { components } from '../../../api/schema.gen';
+import { mockRealtime } from '../../../mocks/realtime';
 
 type User = components['schemas']['User'];
 type Envelope = components['schemas']['AgentEnvelope'];
@@ -36,6 +37,13 @@ resetEnvelopes();
 /** The outside agents the mock seeds, for the directory. */
 export function outsideAgents(): User[] {
   return [researchAgent];
+}
+
+/** Tells everyone signed in that the agent's runtime may have changed, as
+ * the server's agent_runtime.changed does on an opt-in or opt-out and on
+ * a webhook added or removed. */
+export function mockRuntimeChanged(agentId: string) {
+  mockRealtime.emit('directory', { type: 'agent_runtime.changed', userId: agentId });
 }
 
 /** An agent's runtime as the server derives it: an assistant's hosted, a

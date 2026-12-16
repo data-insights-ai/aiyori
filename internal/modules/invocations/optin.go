@@ -41,7 +41,12 @@ func (s *Service) OptIn(ctx context.Context, agent uuid.UUID, version int) (Enve
 		return Envelope{}, fmt.Errorf("%w: version: %d is the envelope's version", ErrInvalidInput, EnvelopeVersion)
 	}
 	e := Envelope{AgentID: agent, Version: version, OptedInBy: p.UserID, OptedInAt: s.p.Now()}
-	return e, s.p.Store.PutOptIn(ctx, e)
+	return e, s.p.Store.InTx(ctx, func(ctx context.Context, tx Store) error {
+		if err := tx.PutOptIn(ctx, e); err != nil {
+			return err
+		}
+		return tx.RuntimeChanged(ctx, agent)
+	})
 }
 
 // OptOut withdraws the agent's opt-in, for its owner, also with a key:
@@ -51,12 +56,18 @@ func (s *Service) OptOut(ctx context.Context, agent uuid.UUID) error {
 	if _, err := s.ownerOf(ctx, agent); err != nil {
 		return err
 	}
-	out, err := s.p.Store.OptOut(ctx, agent)
-	switch {
-	case err != nil:
+	err := s.p.Store.InTx(ctx, func(ctx context.Context, tx Store) error {
+		out, err := tx.OptOut(ctx, agent)
+		switch {
+		case err != nil:
+			return err
+		case !out:
+			return ErrNotFound
+		}
+		return tx.RuntimeChanged(ctx, agent)
+	})
+	if err != nil {
 		return err
-	case !out:
-		return ErrNotFound
 	}
 	return s.Unreachable(ctx, agent)
 }

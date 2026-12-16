@@ -11,6 +11,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations/integrationstest"
+	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
 )
 
 const toolURL = "https://tool.example.org/aiyori"
@@ -73,8 +74,61 @@ func TestOnlyAnAdminSetsTheWorkspacesAccountsWebhookPrivileged(t *testing.T) {
 		t.Fatalf("set: %+v %v %v", issued, created, err)
 	}
 	events := h.Store.Events()
-	if len(events) != 1 || events[0].Type != integrations.AccountWebhookChanged || events[0].Topic != identity.AdminsTopic || events[0].AccountID != bot {
+	if len(events) != 2 || events[1].Type != integrations.AccountWebhookChanged || events[1].Topic != identity.AdminsTopic || events[1].AccountID != bot {
 		t.Errorf("events %+v", events)
+	}
+}
+
+// Adding and removing an account's webhook tell everyone signed in that
+// its runtime may have changed (agent_runtime.changed on the directory,
+// naming the account only), in the change's transaction; changing its URL
+// does not.
+func TestAWebhookAddedOrRemovedTellsEveryoneTheRuntimeChanged(t *testing.T) {
+	h := integrationstest.NewHarness(t)
+	owner, ownerID := h.Member()
+	grok := h.ServiceAccount(&ownerID)
+	runtimes := func() []integrations.Event {
+		var out []integrations.Event
+		for _, e := range h.Store.Events() {
+			if e.Type == integrations.EventType(invocations.EventRuntimeChanged) {
+				out = append(out, e)
+			}
+		}
+		return out
+	}
+	_, _, err := h.Webhooks.SetAccountWebhook(owner, grok, toolURL, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _, err = h.Webhooks.SetAccountWebhook(owner, grok, "https://tool.example.org/v2", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = h.Webhooks.DeleteAccountWebhook(owner, grok)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := runtimes()
+	if len(got) != 2 {
+		t.Fatalf("told %+v, want the addition and the removal", got)
+	}
+	for _, e := range got {
+		payload, err := e.Payload()
+		if err != nil || e.Topic != identity.DirectoryTopic || e.UserID != grok ||
+			string(payload) != `{"type":"agent_runtime.changed","userId":"`+grok.String()+`"}` {
+			t.Errorf("event %+v: %s, %v", e, payload, err)
+		}
+	}
+	_, _, err = h.Webhooks.SetAccountWebhook(owner, grok, toolURL, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = h.Service.RemoveWebhooksOf(t.Context(), ownerID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := runtimes(); len(got) != 4 || got[3].UserID != grok {
+		t.Errorf("erasing the creator told %+v", got)
 	}
 }
 

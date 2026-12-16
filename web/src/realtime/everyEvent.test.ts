@@ -71,6 +71,14 @@ const updates: Record<string, QueryKey[]> = {
   'account.created': [...account, ['workspace', 'statistics']],
   'account_webhook.changed': [['integrations', 'account-webhook', 'sa1']],
   'agent_access.changed': [['invocations', 'access', 'c1']],
+  // Only the lists that show the agent (holdingKey), and its entry, whose
+  // badge and mention list name its runtime.
+  'agent_runtime.changed': [
+    ['~holding', 'u1', 'identity', 'users'],
+    ['~holding', 'u1', 'identity', 'my-service-accounts'],
+    ['~holding', 'u1', 'identity', 'directory'],
+    ['profiles', 'u1'],
+  ],
   'agent_settings.changed': [
     ['invocations', 'settings'],
     // Every conversation's rules carry the workspace's switch.

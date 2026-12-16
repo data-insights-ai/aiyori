@@ -6,7 +6,7 @@ import { mockRealtime } from '../../../mocks/realtime';
 import { state as chat } from '../../chat/mocks/chatState';
 import { addSystem } from '../../chat/mocks/systemMessages';
 import { mockAccounts } from '../../identity/mocks/identity';
-import { envelopes, resetEnvelopes } from './agents';
+import { envelopes, mockRuntimeChanged, resetEnvelopes } from './agents';
 
 type Policy = components['schemas']['AgentPolicy'];
 type Consent = components['schemas']['AgentConsent'];
@@ -148,11 +148,13 @@ export const invocationsHandlers = [
       });
     const e = { agentId: params.agentId, version, optedInAt: new Date().toISOString() };
     state.envelopes.set(params.agentId, e);
+    mockRuntimeChanged(params.agentId);
     return response(200).json(e);
   }),
   http.delete('/agents/{agentId}/envelope', ({ params, response }) => {
     if (!state.envelopes.delete(params.agentId))
       return response('default').json(problem(404), { status: 404 });
+    mockRuntimeChanged(params.agentId);
     return response(204).empty();
   }),
   http.get('/channels/{channelId}/agent-access', ({ params, response }) => {

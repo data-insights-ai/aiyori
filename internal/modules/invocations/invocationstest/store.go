@@ -29,6 +29,9 @@ type data struct {
 	workspace bool
 	// changed are the events written (Changed).
 	changed []uuid.UUID
+	// runtimes are the agents of each agent_runtime.changed written
+	// (RuntimesChanged).
+	runtimes []uuid.UUID
 }
 
 func (d data) clone() data {
@@ -36,6 +39,7 @@ func (d data) clone() data {
 		invocations: slices.Clone(d.invocations), policies: slices.Clone(d.policies), consents: slices.Clone(d.consents),
 		switches: slices.Clone(d.switches), notices: slices.Clone(d.notices), envelopes: slices.Clone(d.envelopes),
 		handles: slices.Clone(d.handles), workspace: d.workspace, changed: slices.Clone(d.changed),
+		runtimes: slices.Clone(d.runtimes),
 	}
 }
 

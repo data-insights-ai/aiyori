@@ -42,6 +42,19 @@ func (s *Store) SettingsChanged(ctx context.Context) error {
 	return s.write(ctx, outbox.Live(identity.DirectoryTopic, invocations.EventSettingsChanged, payload))
 }
 
+// RuntimeChanged implements invocations.Store: agent_runtime.changed of
+// the agent on the topic everyone signed in follows.
+func (s *Store) RuntimeChanged(ctx context.Context, agent uuid.UUID) error {
+	payload, err := json.Marshal(struct {
+		Type   string    `json:"type"`
+		UserID uuid.UUID `json:"userId"`
+	}{invocations.EventRuntimeChanged, agent})
+	if err != nil {
+		return fmt.Errorf("encode event: %w", err)
+	}
+	return s.write(ctx, outbox.Live(identity.DirectoryTopic, invocations.EventRuntimeChanged, payload))
+}
+
 // write writes m with the change's transaction, which wakes the relay
 // once it commits.
 func (s *Store) write(ctx context.Context, m outbox.Entry) error {

@@ -106,6 +106,29 @@ func TestTheOwnerOptsTheirAgentInAndOut(t *testing.T) {
 	}
 }
 
+// An opt-in and an opt-out each tell everyone signed in that the agent's
+// runtime changed (agent_runtime.changed), so other people's badges and
+// mention lists refetch; a refused opt-in tells no one.
+func TestAnOptInOrOutTellsEveryoneTheRuntimeChanged(t *testing.T) {
+	o := ownership(t)
+	_, err := o.s.OptIn(as(t, o.other, false), o.mine, invocations.EnvelopeVersion)
+	if !errors.Is(err, invocations.ErrNotFound) || len(o.store.RuntimesChanged()) != 0 {
+		t.Fatalf("a refused opt-in: %v, told %v", err, o.store.RuntimesChanged())
+	}
+	_, err = o.s.OptIn(as(t, o.person, false), o.mine, invocations.EnvelopeVersion)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = o.s.OptOut(as(t, o.person, false), o.mine)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := o.store.RuntimesChanged()
+	if !slices.Equal(got, []uuid.UUID{o.mine, o.mine}) {
+		t.Errorf("told %v, want the agent twice", got)
+	}
+}
+
 // shows checks the runtimes identity shows of the agents in want, as the
 // module derives them for it.
 func (o owned) shows(t *testing.T, want map[uuid.UUID]identity.Runtime) {

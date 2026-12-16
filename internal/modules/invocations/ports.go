@@ -66,11 +66,13 @@ type Store interface {
 	// EnvelopesOf are the envelope opt-ins of the agents that have one,
 	// in one query for a list of users.
 	EnvelopesOf(ctx context.Context, agents []uuid.UUID) ([]Envelope, error)
-	// AccessChanged writes EventAccessChanged for the conversation and
-	// SettingsChanged EventSettingsChanged, each in the transaction of the
+	// AccessChanged writes EventAccessChanged for the conversation,
+	// SettingsChanged EventSettingsChanged and RuntimeChanged
+	// EventRuntimeChanged for the agent, each in the transaction of the
 	// change, and refuse to outside one.
 	AccessChanged(ctx context.Context, channel uuid.UUID) error
 	SettingsChanged(ctx context.Context) error
+	RuntimeChanged(ctx context.Context, agent uuid.UUID) error
 	// AddCost adds a hosted run's cost to the invocation of its reply.
 	AddCost(ctx context.Context, reply uuid.UUID, cost float64) error
 
