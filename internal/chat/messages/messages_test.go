@@ -314,15 +314,17 @@ func TestCanPostChecksWhatPostChecks(t *testing.T) {
 }
 
 // Web push asks when a message was posted, to drop a push that waited
-// too long, and its priority; a message that is gone is not found.
+// too long, its priority, and who wrote it, to name them; a message that
+// is gone is not found.
 func TestPostedIsWhenTheMessageWasPosted(t *testing.T) {
 	h := chattest.NewStack(t)
-	ada, _ := h.Member()
+	ada, adaID := h.Member()
 	m := h.Post(ada, h.Channel(ada, "general", chat.KindPublic).ID, "hello")
-	if at, priority, err := h.Messages.Posted(t.Context(), m.ID); err != nil || !at.Equal(m.CreatedAt) || priority != "" {
-		t.Errorf("posted at %v, %v; want %v", at, err, m.CreatedAt)
+	news, err := h.Messages.Posted(t.Context(), m.ID)
+	if err != nil || !news.At.Equal(m.CreatedAt) || news.Priority != "" || news.AuthorID != adaID {
+		t.Errorf("posted %+v, %v; want at %v by %v", news, err, m.CreatedAt, adaID)
 	}
-	if _, _, err := h.Messages.Posted(t.Context(), uuid.NewV7()); !errors.Is(err, chat.ErrNotFound) {
+	if _, err := h.Messages.Posted(t.Context(), uuid.NewV7()); !errors.Is(err, chat.ErrNotFound) {
 		t.Errorf("no message: %v", err)
 	}
 }
