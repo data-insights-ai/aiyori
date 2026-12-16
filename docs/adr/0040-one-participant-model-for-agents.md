@@ -292,8 +292,11 @@ assistant's answer in a direct conversation of people keep today's
 behaviour of a switched-off module (deploy/OPERATIONS.md, Kill switches): they
 wait in its paused queue and run once it is on. A refused invocation
 never refuses the message: the message posts, and the invocation's
-reply closes at once with a problem the asker sees, `agentUnreachable`
-for an external agent and the existing `disabled` for a hosted one.
+reply closes at once with the problem `agentUnreachable`, which the
+asker sees, for an external and a hosted agent alike. `agentUnreachable`
+covers both a switched-off module and an unreachable external agent;
+`disabled` keeps its public meaning, that the assistant is disabled.
+Adding `agentUnreachable` to `AnswerProblem` is additive under ADR 0033.
 
 A build that leaves all three modules out still fails closed: chat's
 default `chat.Invocations` refuses every mention without membership, so

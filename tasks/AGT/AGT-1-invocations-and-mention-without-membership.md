@@ -58,8 +58,11 @@ Done when:
   hosted answers in direct conversations of people wait in the paused
   queue and run once the module is on, as today. A refused
   invocation still posts the message, and its reply closes with
-  `agentUnreachable` (external) or `disabled` (hosted), which the asker
-  sees; turning off the workspace switch for mention without membership
+  `agentUnreachable`, which the asker sees, for external and hosted
+  agents alike; `agentUnreachable` covers a switched-off module and an
+  unreachable external agent, `disabled` still means only that the
+  assistant is disabled, and the new `AnswerProblem` value is additive
+  (ADR 0033); turning off the workspace switch for mention without membership
   ends every open handle of an external agent at once.
 - Message depth follows ADR 0040; past `chat.MaxAgentDepth` an
   invocation is refused for every runtime.
