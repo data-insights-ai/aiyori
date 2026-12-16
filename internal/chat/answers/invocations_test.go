@@ -377,17 +377,19 @@ func TestAFollowUpInADirectConversationReadsWhatItsPersonReads(t *testing.T) {
 	}
 	limited := keyed(identity.ScopeChatRead, identity.ScopeDocumentsRead)
 	limited.Channels = []uuid.UUID{uuid.NewV7()}
+	all := chat.Grant{Reach: chat.ReachConversation, Documents: true}
+	conversation, ids := chat.Grant{Reach: chat.ReachConversation}, chat.Grant{Reach: chat.ReachIDs}
 	for name, c := range map[string]struct {
 		key    uuid.UUID
 		person identity.Principal
 		want   chat.Grant
 	}{
-		"a browser session":        {want: chat.Grant{Reach: chat.ReachConversation, Documents: true}},
-		"a key that reads all":     {key: key, person: keyed(identity.ScopeChatRead, identity.ScopeDocumentsRead), want: chat.Grant{Reach: chat.ReachConversation, Documents: true}},
-		"a key without documents":  {key: key, person: keyed(identity.ScopeChatRead), want: chat.Grant{Reach: chat.ReachConversation}},
-		"a key that may not read":  {key: key, person: keyed(identity.ScopeChatWrite, identity.ScopeDocumentsRead), want: chat.Grant{Reach: chat.ReachIDs}},
-		"a key nobody rebuilt":     {key: key, want: chat.Grant{Reach: chat.ReachIDs}},
-		"a key for other channels": {key: key, person: limited, want: chat.Grant{Reach: chat.ReachIDs}},
+		"a browser session":        {want: all},
+		"a key that reads all":     {key: key, person: keyed(identity.ScopeChatRead, identity.ScopeDocumentsRead), want: all},
+		"a key without documents":  {key: key, person: keyed(identity.ScopeChatRead), want: conversation},
+		"a key that may not read":  {key: key, person: keyed(identity.ScopeChatWrite, identity.ScopeDocumentsRead), want: ids},
+		"a key nobody rebuilt":     {key: key, want: ids},
+		"a key for other channels": {key: key, person: limited, want: ids},
 	} {
 		a := chattest.NewAnswers(t)
 		direct, err := a.Channels.OpenDirect(a.Ada, []uuid.UUID{a.BobID})
