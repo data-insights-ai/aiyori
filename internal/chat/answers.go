@@ -334,57 +334,6 @@ type ObservePause struct {
 // Paused reports whether the pause still holds at t.
 func (p ObservePause) Paused(t time.Time) bool { return p.Until.After(t) }
 
-// WakeKind says why an assistant answers without a message that asked
-// it: the schedule module wakes it, an event rule of the channel starts
-// it, or an integration wakes it.
-type WakeKind string
-
-// The kinds of a wake.
-const (
-	// WakeFollowUp: the assistant set itself a follow-up in a thread.
-	WakeFollowUp WakeKind = "followUp"
-	// WakeTask: a person's recurring task of their own assistant, answered
-	// in their direct conversation with it.
-	WakeTask WakeKind = "task"
-	// WakeEventRule: an event rule of the channel matched a message, a file
-	// or a new member (internal/modules/assistant/internal/rules).
-	WakeEventRule WakeKind = "eventRule"
-	// WakeAnswer: someone answered the buttons or form of the assistant's
-	// answer (ItemID names it, AnsweredBy who); the run reads the answer.
-	WakeAnswer WakeKind = "answer"
-	// WakeMeeting: a meeting tool brought a transcript into the thread, and
-	// the assistant of its feed summarizes it (internal/modules/meetings).
-	WakeMeeting WakeKind = "meeting"
-)
-
-// Wake is what an answer that no message asked for does: the instruction
-// the follow-up, the task or the event rule stored, and, for a task, the
-// channel it reads as its owner (zero for none). ItemID names the
-// schedule module's item, the event rule, or for a meeting the
-// integrations module's import.
-type Wake struct {
-	Kind        WakeKind  `json:"kind"`
-	ItemID      uuid.UUID `json:"itemId"`
-	Instruction string    `json:"instruction"`
-	ScopeID     uuid.UUID `json:"scopeId,omitzero"`
-	// Depth is a follow-up's place in its chain (schedule.MaxFollowUpDepth),
-	// zero for a task.
-	Depth int `json:"depth,omitzero"`
-	// Subject is what an event rule acted on that is no message: the person
-	// who joined; zero otherwise.
-	Subject uuid.UUID `json:"subject,omitzero"`
-	// AgentDepth is the place in a chain of agents of the run that set the
-	// follow-up or the task, which the woken run keeps
-	// (assistant.MaxAgentDepth); zero for a run a person asked.
-	AgentDepth int `json:"agentDepth,omitzero"`
-	// AnsweredBy is who answered, for WakeAnswer.
-	AnsweredBy uuid.UUID `json:"answeredBy,omitzero"`
-	// ConfirmedBy is who set a follow-up's or a task's instruction as
-	// their own, in the API or in a confirmation card; zero when an
-	// assistant set it unconfirmed, so it is not their words.
-	ConfirmedBy uuid.UUID `json:"confirmedBy,omitzero"`
-}
-
 // ShowsMore is nil when the assistant author may show more on its answer
 // m (a step, a file, a form): it is open, not deleted, and not held for
 // its person (ErrAnswerHeld), as everyone reads those; ErrAnswerClosed
