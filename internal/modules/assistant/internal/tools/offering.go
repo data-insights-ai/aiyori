@@ -117,3 +117,12 @@ func pastAsk(targets []string, j chat.AnswerJob) bool {
 	}
 	return false
 }
+
+// offers says the run may be offered t, named name: the chain offers it,
+// and a run nobody asked for gets no writing tool. The loaders and
+// call_tool pass by the chain: they reach only tools it offers, and the
+// call of a tool through call_tool passes the rules as that tool, so a
+// rule that allows only some tools leaves those reachable.
+func offers(chain runs.Chain, asked chat.Asking, name string, t Tool) bool {
+	return (Loads(name) || name == CallTool || chain.Offers(name)) && (!t.Writes || !asked.Unasked())
+}

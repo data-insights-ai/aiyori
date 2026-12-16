@@ -335,21 +335,6 @@ type Confirmations interface {
 	Prune(ctx context.Context, before, decidedBefore time.Time) error
 }
 
-// passAll is the chain of an Answerer without hooks (tests).
-type passAll struct{}
-
-func (passAll) Offers(string) bool                                    { return true }
-func (passAll) Request(HookCall) Verdict                              { return Verdict{Outcome: OutcomePass} }
-func (passAll) Response(_ HookCall, t []string) ([]string, []Applied) { return t, nil }
-func (passAll) Gate(string) Gate                                      { return Gate{} }
-func (passAll) Levels(HookCall) []Level                               { return nil }
-
-// NoHooks runs no hook: every call passes (a run built without Hooks).
-type NoHooks struct{}
-
-// Chain implements Hooks with a chain that lets every call pass.
-func (NoHooks) Chain(context.Context, RunScope) (Chain, error) { return passAll{}, nil }
-
 // HookScopeOf is what the hooks of j's run are bound to: a mention is the
 // channel side's, a direct conversation the person's (ADR 0010).
 func HookScopeOf(j chat.AnswerJob) RunScope {
