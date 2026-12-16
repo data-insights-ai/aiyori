@@ -53,10 +53,14 @@ type Store interface {
 	// NotesOf lists the person's notes for an assistant, oldest first.
 	NotesOf(ctx context.Context, userID, assistantID uuid.UUID) ([]Note, error)
 
-	// PersonalData reads everything of one person; ErasePerson deletes
-	// their notes and makes the entries name them no more.
+	// PersonalData reads everything of one person. ErasePerson, in a
+	// transaction under LockHolds, deletes their notes and makes the
+	// entries name them no more, but those of a message held keeps or did
+	// not check, and returns how many entries still name them;
+	// NamingMessages are the messages of the entries that name them.
 	PersonalData(ctx context.Context, userID uuid.UUID) (PersonalData, error)
-	ErasePerson(ctx context.Context, userID uuid.UUID) error
+	ErasePerson(ctx context.Context, userID uuid.UUID, held HeldCheck) (int, error)
+	NamingMessages(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error)
 	// ForgetMessage deletes the proposals linked to a deleted message and
 	// unlinks the confirmed entries, as of at.
 	ForgetMessage(ctx context.Context, messageID uuid.UUID, at time.Time) (dropped, unlinked []Entry, err error)

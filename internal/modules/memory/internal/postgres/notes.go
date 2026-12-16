@@ -4,7 +4,10 @@ package postgres
 
 import (
 	"context"
+	"errors"
 	"uuid"
+
+	pgxbackend "github.com/bds421/rho-kit/infra/sqldb/pgx/v2"
 
 	"github.com/data-insights-ai/aiyori/internal/modules/memory"
 	"github.com/data-insights-ai/aiyori/internal/modules/memory/internal/postgres/gen"
@@ -52,17 +55,38 @@ func (s *Store) PersonalData(ctx context.Context, userID uuid.UUID) (memory.Pers
 	return memory.PersonalData{Notes: notesOf(notes), Entries: entriesOf(entries)}, nil
 }
 
-// ErasePerson implements memory.Store, in one transaction.
-func (s *Store) ErasePerson(ctx context.Context, userID uuid.UUID) error {
-	return s.InTx(ctx, func(ctx context.Context, tx memory.Store) error {
-		q := s.q(ctx)
-		for _, step := range []func(context.Context, uuid.UUID) error{q.EraseNotes, q.ForgetOwner, q.ForgetProposer, q.ForgetRequester, q.ForgetConfirmer} {
-			if err := step(ctx, userID); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
+// NamingMessages implements memory.Store.
+func (s *Store) NamingMessages(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error) {
+	return s.q(ctx).NamingMessages(ctx, userID)
+}
+
+// ErasePerson implements memory.Store, in the caller's transaction, which
+// holds the holds lock (LockHolds).
+func (s *Store) ErasePerson(ctx context.Context, userID uuid.UUID, held memory.HeldCheck) (int, error) {
+	if _, ok := pgxbackend.TxFromContext(ctx); !ok {
+		return 0, errors.New("memory/postgres: ErasePerson outside InTx")
+	}
+	q := s.q(ctx)
+	if err := q.EraseNotes(ctx, userID); err != nil {
+		return 0, err
+	}
+	if held.Checked == nil {
+		held.Checked = []uuid.UUID{} // ANY of NULL would keep every name
+	}
+	if err := q.ForgetOwner(ctx, gen.ForgetOwnerParams{UserID: userID, Checked: held.Checked, Keep: held.Keep}); err != nil {
+		return 0, err
+	}
+	if err := q.ForgetProposer(ctx, gen.ForgetProposerParams{UserID: userID, Checked: held.Checked, Keep: held.Keep}); err != nil {
+		return 0, err
+	}
+	if err := q.ForgetRequester(ctx, gen.ForgetRequesterParams{UserID: userID, Checked: held.Checked, Keep: held.Keep}); err != nil {
+		return 0, err
+	}
+	if err := q.ForgetConfirmer(ctx, gen.ForgetConfirmerParams{UserID: userID, Checked: held.Checked, Keep: held.Keep}); err != nil {
+		return 0, err
+	}
+	kept, err := q.CountEntriesNaming(ctx, userID)
+	return int(kept), err
 }
 
 func notesOf(rows []gen.MemoryNote) []memory.Note {

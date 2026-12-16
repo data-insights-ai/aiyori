@@ -24,11 +24,23 @@ func (s *Service) AllOf(ctx context.Context, userID uuid.UUID) (PersonalData, er
 }
 
 // ErasePerson deletes a deleted account's notes and makes the channels'
-// entries name it no more: the entries stay, as its messages do. Its
-// reminders and notifications go with the reminders and notify modules.
-// It checks no caller; compliance does.
-func (s *Service) ErasePerson(ctx context.Context, userID uuid.UUID) error {
-	return s.p.Store.ErasePerson(ctx, userID)
+// entries name it no more: the entries stay, as its messages do. An entry
+// of a message a legal hold keeps keeps the name too (ADR 0023): the
+// holds are read under chat.HoldsLock in the erasure's transaction. It
+// returns how many entries still name the person, which the erasure
+// names (GDPR Art. 17(3)(e)). Its reminders and notifications go with the
+// reminders and notify modules. It checks no caller; compliance does.
+func (s *Service) ErasePerson(ctx context.Context, userID uuid.UUID) (int, error) {
+	kept := 0
+	err := s.InTx(ctx, func(ctx context.Context, tx Store, _ *Emitter) error {
+		held, err := s.heldIn(ctx, tx, func(ctx context.Context) ([]uuid.UUID, error) { return tx.NamingMessages(ctx, userID) })
+		if err != nil {
+			return err
+		}
+		kept, err = tx.ErasePerson(ctx, userID, held)
+		return err
+	})
+	return kept, err
 }
 
 // Expiry is what the retention sweep removes: entries proposed before a
@@ -85,13 +97,13 @@ func (s *Service) ForgetMessage(ctx context.Context, messageID uuid.UUID) error 
 	})
 }
 
-// heldIn locks the holds in tx and asks chat which messages of the
-// entries e considers a hold keeps.
-func (s *Service) heldIn(ctx context.Context, tx Store, e Expiry) (HeldCheck, error) {
+// heldIn locks the holds in tx and asks chat which of the messages a
+// removal considers a hold keeps, read once it holds the lock.
+func (s *Service) heldIn(ctx context.Context, tx Store, messages func(context.Context) ([]uuid.UUID, error)) (HeldCheck, error) {
 	if err := tx.LockHolds(ctx); err != nil {
 		return HeldCheck{}, err
 	}
-	ids, err := tx.ExpiringMessages(ctx, e)
+	ids, err := messages(ctx)
 	if err != nil {
 		return HeldCheck{}, err
 	}
@@ -120,7 +132,7 @@ var errNoHolds = errors.New("memory: no answer on legal holds (WithHolds)")
 func (s *Service) expireOnce(ctx context.Context, e Expiry) ([]Entry, error) {
 	var expired []Entry
 	err := s.InTx(ctx, func(ctx context.Context, tx Store, events *Emitter) error {
-		held, err := s.heldIn(ctx, tx, e)
+		held, err := s.heldIn(ctx, tx, func(ctx context.Context) ([]uuid.UUID, error) { return tx.ExpiringMessages(ctx, e) })
 		if err != nil {
 			return err
 		}

@@ -273,8 +273,11 @@ func (s *Store) PersonalData(_ context.Context, userID uuid.UUID) (memory.Person
 	}, nil
 }
 
-// ErasePerson implements memory.Store.
-func (s *Store) ErasePerson(_ context.Context, userID uuid.UUID) error {
+// ErasePerson implements memory.Store: in a transaction only.
+func (s *Store) ErasePerson(_ context.Context, userID uuid.UUID, held memory.HeldCheck) (int, error) {
+	if !s.m.InTx() {
+		return 0, moduletest.ErrOutsideTx
+	}
 	defer s.lock()()
 	for id, n := range s.data().notes {
 		if n.UserID == userID {
@@ -282,17 +285,34 @@ func (s *Store) ErasePerson(_ context.Context, userID uuid.UUID) error {
 		}
 	}
 	for id, e := range s.data().entries {
+		free := e.MessageID == (uuid.UUID{}) || slices.Contains(held.Checked, e.MessageID) && !slices.Contains(held.Keep, e.MessageID)
 		if e.OwnerID == userID {
-			e.OwnerID, e.ReminderID = uuid.UUID{}, uuid.UUID{}
+			e.ReminderID = uuid.UUID{}
 		}
-		for _, field := range []*uuid.UUID{&e.ProposedBy, &e.RequestedBy, &e.ConfirmedBy} {
-			if *field == userID {
+		for _, field := range []*uuid.UUID{&e.OwnerID, &e.ProposedBy, &e.RequestedBy, &e.ConfirmedBy} {
+			if free && *field == userID {
 				*field = uuid.UUID{}
 			}
 		}
 		s.data().entries[id] = e
 	}
-	return nil
+	return len(s.sorted(func(e memory.Entry) bool {
+		return slices.Contains([]uuid.UUID{e.OwnerID, e.ProposedBy, e.RequestedBy, e.ConfirmedBy}, userID)
+	})), nil
+}
+
+// NamingMessages implements memory.Store.
+func (s *Store) NamingMessages(_ context.Context, userID uuid.UUID) ([]uuid.UUID, error) {
+	defer s.lock()()
+	var out []uuid.UUID
+	for _, e := range s.sorted(func(e memory.Entry) bool {
+		return e.MessageID != (uuid.UUID{}) && slices.Contains([]uuid.UUID{e.OwnerID, e.ProposedBy, e.RequestedBy, e.ConfirmedBy}, userID)
+	}) {
+		if !slices.Contains(out, e.MessageID) {
+			out = append(out, e.MessageID)
+		}
+	}
+	return out, nil
 }
 
 // ForgetMessage implements memory.Store.

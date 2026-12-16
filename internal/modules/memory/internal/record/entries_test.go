@@ -3,6 +3,7 @@
 package record_test
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
@@ -210,7 +211,7 @@ func TestEntriesFollowRetentionAndErasure(t *testing.T) {
 	if _, err := h.Record.Confirm(ada, item.ID, memory.Change{}); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.Record.ErasePerson(t.Context(), adaID); err != nil {
+	if _, err := h.Record.ErasePerson(t.Context(), adaID); err != nil {
 		t.Fatal(err)
 	}
 	data, _ := h.Record.AllOf(t.Context(), bobID)
@@ -256,5 +257,44 @@ func TestAHeldAnswerProposesNothing(t *testing.T) {
 	}
 	if _, err := h.Record.Propose(bot, proposal); !errors.Is(err, memory.ErrConflict) {
 		t.Errorf("a held answer proposed: %v", err)
+	}
+}
+
+// An erasure leaves the person's name on the entries of messages a legal
+// hold keeps, by their channel or their author as custodian; the others
+// name them no more (ADR 0023).
+func TestAnErasureKeepsTheNamesOnHeldEntries(t *testing.T) {
+	h := memorytest.NewHarness(t)
+	ada, adaID := h.Person()
+	bob, _ := h.Person()
+	carol, carolID := h.Person()
+	general := h.Channel(bob, "general", adaID, carolID)
+	random := h.Channel(bob, "random", adaID, carolID)
+	entry := func(author context.Context, channelID uuid.UUID) memory.Entry {
+		said := h.Post(author, channelID, "Ada tests it")
+		item := memory.NewEntry{Kind: memory.KindActionItem, Text: "Test it", MessageID: said.ID, OwnerID: adaID, DueAt: h.Now.Add(48 * time.Hour)}
+		e := h.Propose(ada, channelID, item)
+		confirmedEntry, err := h.Record.Confirm(ada, e.ID, memory.Change{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return confirmedEntry
+	}
+	inHeld, ofCustodian, free := entry(bob, general.ID), entry(carol, random.ID), entry(bob, random.ID)
+	h.Holds.Now = chat.Held{{Channels: []uuid.UUID{general.ID}}, {Custodians: []uuid.UUID{carolID}}}
+
+	kept, err := h.Record.ErasePerson(t.Context(), adaID)
+	if err != nil || kept != 2 {
+		t.Fatalf("erasure kept %d entries, %v; want the two held", kept, err)
+	}
+	for _, want := range []memory.Entry{inHeld, ofCustodian} {
+		got, err := h.Store.Entry(t.Context(), want.ID)
+		if err != nil || got.ProposedBy != adaID || got.ConfirmedBy != adaID || got.OwnerID != adaID {
+			t.Errorf("a held entry after the erasure: %+v, %v", got, err)
+		}
+	}
+	got, err := h.Store.Entry(t.Context(), free.ID)
+	if err != nil || got.ProposedBy != (uuid.UUID{}) || got.ConfirmedBy != (uuid.UUID{}) || got.OwnerID != (uuid.UUID{}) {
+		t.Errorf("an unheld entry after the erasure: %+v, %v", got, err)
 	}
 }

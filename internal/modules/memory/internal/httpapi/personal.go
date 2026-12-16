@@ -5,6 +5,7 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/module"
@@ -17,13 +18,23 @@ import (
 // notes and entries only record the person, nothing of the module writes
 // as them. A demo visitor's entries go first, those of its messages and
 // channels; retention removes the entries with their channel's messages.
-func Personal(s *memory.Service) module.Personal {
+// An erasure logs to log how many entries a legal hold keeps naming the
+// person.
+func Personal(s *memory.Service, log *slog.Logger) module.Personal {
 	return module.Personal{
 		Stage: module.StageData,
 		Traces: func(ctx context.Context, e module.Erasure) error {
 			return s.EraseVisitor(ctx, e.Person, e.Trace.Messages, e.Trace.Created)
 		},
-		Erase: func(ctx context.Context, e module.Erasure) error { return s.ErasePerson(ctx, e.Person) },
+		Erase: func(ctx context.Context, e module.Erasure) error {
+			kept, err := s.ErasePerson(ctx, e.Person)
+			if err == nil && kept > 0 {
+				// What a legal hold keeps, an erasure names (GDPR Art. 17(3)(e), ADR 0023).
+				log.InfoContext(ctx, "erasure keeps the names on record entries a legal hold covers",
+					slog.String("user", e.Person.String()), slog.Int("entries", kept))
+			}
+			return err
+		},
 		Export: func(ctx context.Context, me uuid.UUID) (func(module.ExportWriter), error) {
 			kept, err := s.AllOf(ctx, me)
 			return func(w module.ExportWriter) {

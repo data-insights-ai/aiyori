@@ -3,6 +3,7 @@
 package memorytest
 
 import (
+	"context"
 	"slices"
 	"testing"
 	"uuid"
@@ -22,18 +23,12 @@ func personErased(t *testing.T, s memory.Store) {
 	note := memory.Note{ID: uuid.NewV7(), UserID: ada, AssistantID: uuid.NewV7(), Text: "Be brief", CreatedAt: day, UpdatedAt: day}
 	bobs := note
 	bobs.ID, bobs.UserID = uuid.NewV7(), bob
-	for _, n := range []memory.Note{note, bobs} {
-		if err := s.InsertNote(ctx, n); err != nil {
-			t.Fatal(err)
-		}
-	}
+	insertNotes(t, s, note, bobs)
 	data, err := s.PersonalData(ctx, ada)
 	if err != nil || len(data.Notes) != 1 || data.Notes[0].ID != note.ID || !slices.Equal(ids(data.Entries), sortedIDs(owned, proposed, requested, confirmedBy)) {
 		t.Errorf("ada's data, entries by id: %+v, %v", data, err)
 	}
-	if err := s.ErasePerson(ctx, ada); err != nil {
-		t.Fatal(err)
-	}
+	eraseUnheld(t, s, ada, owned, proposed, requested, confirmedBy)
 	if data, _ := s.PersonalData(ctx, ada); len(data.Notes) != 0 || len(data.Entries) != 0 {
 		t.Errorf("ada's data after her erasure: %+v", data)
 	}
@@ -46,5 +41,80 @@ func personErased(t *testing.T, s memory.Store) {
 	}
 	if data, _ := s.PersonalData(ctx, bob); len(data.Notes) != 1 || len(data.Entries) != 1 {
 		t.Errorf("bob's data after ada's erasure: %+v", data)
+	}
+}
+
+func insertNotes(t *testing.T, s memory.Store, notes ...memory.Note) {
+	t.Helper()
+	for _, n := range notes {
+		if err := s.InsertNote(t.Context(), n); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// eraseUnheld erases person with no hold in force, after it checked that
+// the messages chat is asked about are those of the entries naming them.
+func eraseUnheld(t *testing.T, s memory.Store, person uuid.UUID, naming ...memory.Entry) {
+	t.Helper()
+	ctx := t.Context()
+	messages, err := s.NamingMessages(ctx, person)
+	want := make([]uuid.UUID, len(naming))
+	for i, e := range naming {
+		want[i] = e.MessageID
+	}
+	slices.SortFunc(want, uuid.UUID.Compare)
+	slices.SortFunc(messages, uuid.UUID.Compare)
+	if err != nil || !slices.Equal(messages, want) {
+		t.Errorf("the messages of the entries naming them: %v, %v", messages, err)
+	}
+	err = s.InTx(ctx, func(ctx context.Context, tx memory.Store) error {
+		kept, err := tx.ErasePerson(ctx, person, memory.HeldCheck{Checked: messages, Keep: []uuid.UUID{}})
+		if err == nil && kept != 0 {
+			t.Errorf("kept %d entries without a hold", kept)
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// heldNamesKept: an erasure leaves the person's names on the entries of a
+// message a hold keeps and of one it did not check, clears a held action
+// item's reminder all the same, and counts the entries that still name
+// them.
+func heldNamesKept(t *testing.T, s memory.Store) {
+	ctx := t.Context()
+	ada := uuid.NewV7()
+	held, unchecked, free := actionItem(uuid.NewV7(), ada, day), newEntry(uuid.NewV7(), day), newEntry(uuid.NewV7(), day)
+	held.ConfirmedBy, unchecked.ProposedBy, free.ProposedBy = ada, ada, ada
+	insert(t, s, held, unchecked, free)
+
+	err := s.InTx(ctx, func(ctx context.Context, tx memory.Store) error {
+		kept, err := tx.ErasePerson(ctx, ada, memory.HeldCheck{Checked: []uuid.UUID{held.MessageID, free.MessageID}, Keep: []uuid.UUID{held.MessageID}})
+		if err == nil && kept != 2 {
+			t.Errorf("kept %d entries naming ada, want the held and the unchecked", kept)
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Entry(ctx, held.ID)
+	if err != nil || got.OwnerID != ada || got.ConfirmedBy != ada || got.ReminderID != (uuid.UUID{}) {
+		t.Errorf("the held action item: %+v, %v", got, err)
+	}
+	got, err = s.Entry(ctx, unchecked.ID)
+	if err != nil || got.ProposedBy != ada {
+		t.Errorf("the unchecked entry: %+v, %v", got, err)
+	}
+	got, err = s.Entry(ctx, free.ID)
+	if err != nil || got.ProposedBy != (uuid.UUID{}) {
+		t.Errorf("the entry no hold keeps: %+v, %v", got, err)
+	}
+	_, err = s.ErasePerson(ctx, ada, memory.HeldCheck{})
+	if err == nil {
+		t.Error("an erasure outside a transaction")
 	}
 }
