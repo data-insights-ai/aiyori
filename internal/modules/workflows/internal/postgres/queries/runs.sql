@@ -152,8 +152,12 @@ ORDER BY updated_at
 LIMIT sqlc.arg(max_runs);
 
 -- name: LastEnded :many
-SELECT state FROM workflows.runs WHERE workflow_id = $1 AND ended_at IS NOT NULL AND state <> 'skipped'
-ORDER BY ended_at DESC, id DESC LIMIT $2;
+-- The last runs that ended, of those that started since the workflow was
+-- last enabled.
+SELECT r.state FROM workflows.runs r JOIN workflows.workflows w ON w.id = r.workflow_id
+WHERE r.workflow_id = $1 AND r.ended_at IS NOT NULL AND r.state <> 'skipped'
+    AND (w.enabled_at IS NULL OR r.created_at >= w.enabled_at)
+ORDER BY r.ended_at DESC, r.id DESC LIMIT $2;
 
 -- name: DueSchedules :many
 -- Workflows with a schedule trigger whose next time is unknown, of an

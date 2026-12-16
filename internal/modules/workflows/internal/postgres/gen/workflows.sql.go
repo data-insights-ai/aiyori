@@ -263,7 +263,8 @@ func (q *Queries) UnnameVersions(ctx context.Context, createdBy *uuid.UUID) erro
 
 const updateWorkflow = `-- name: UpdateWorkflow :exec
 UPDATE workflows.workflows
-SET owner_id = $2, name = $3, enabled = $4, version = $5, updated_at = $6
+SET owner_id = $2, name = $3, enabled = $4, version = $5, updated_at = $6,
+    enabled_at = CASE WHEN $4 AND NOT enabled THEN $6 ELSE enabled_at END
 WHERE id = $1
 `
 
@@ -276,6 +277,7 @@ type UpdateWorkflowParams struct {
 	UpdatedAt time.Time
 }
 
+// Enabling a disabled workflow records when (enabled_at, FailedInARow).
 func (q *Queries) UpdateWorkflow(ctx context.Context, arg UpdateWorkflowParams) error {
 	_, err := q.db.Exec(ctx, updateWorkflow,
 		arg.ID,

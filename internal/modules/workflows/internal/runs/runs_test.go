@@ -341,3 +341,24 @@ func TestAnEventOfAPersonNoLongerActiveStartsNoRun(t *testing.T) {
 		})
 	}
 }
+
+// A workflow enabled again after failures pauses only after
+// FailuresBeforePause new failures, not on its first.
+func TestAWorkflowEnabledAgainCountsItsFailuresAnew(t *testing.T) {
+	w := newWorld(t)
+	wf := w.create(fmt.Sprintf(assistantStep, w.bot))
+	for range workflows.FailuresBeforePause {
+		w.runOnce(wf.ID)
+	}
+	if err := w.setEnabled(wf.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	for i := range workflows.FailuresBeforePause {
+		w.now = w.now.Add(time.Second)
+		w.runOnce(wf.ID)
+		got, err := w.defs.Get(w.as(w.owner), wf.ID)
+		if paused := err == nil && !got.Enabled; paused != (i == workflows.FailuresBeforePause-1) {
+			t.Fatalf("after %d new failures: enabled %v, %v", i+1, got.Enabled, err)
+		}
+	}
+}

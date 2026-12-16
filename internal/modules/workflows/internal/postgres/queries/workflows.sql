@@ -36,8 +36,10 @@ INSERT INTO workflows.versions (workflow_id, version, definition, created_by, cr
 VALUES ($1, $2, $3, $4, $5);
 
 -- name: UpdateWorkflow :exec
+-- Enabling a disabled workflow records when (enabled_at, FailedInARow).
 UPDATE workflows.workflows
-SET owner_id = $2, name = $3, enabled = $4, version = $5, updated_at = $6
+SET owner_id = $2, name = $3, enabled = $4, version = $5, updated_at = $6,
+    enabled_at = CASE WHEN $4 AND NOT enabled THEN $6 ELSE enabled_at END
 WHERE id = $1;
 
 -- name: DeleteWorkflow :one
