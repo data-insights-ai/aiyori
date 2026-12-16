@@ -160,8 +160,10 @@ workspace and web tools in ADR 0030. Observers and event rules get
 no writing tool. A workflow's step proposes entries and is offered a
 writing tool only where a trust rule marked "also unattended" names it
 (`tools.Unattended`, `Chain.Unattended`): the owner's, held to the
-organization's caps, or the organization's; a call no such rule lifts
-is refused, as nobody is asked, and nothing acts later. The step runs
+organization's caps, or the organization's. A call runs only when such
+a rule holds for each of its destinations under the organization's
+policy as it is at that write (`Chain.Current`); any other is refused,
+as nobody is asked, and nothing acts later. The step runs
 with the owner's grant, without a key (`jobs.grantOf`), so the owner's
 own accounts' tools act as the owner. What each command gets is
 `commands.commandTools`.

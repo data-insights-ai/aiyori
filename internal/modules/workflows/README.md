@@ -163,8 +163,10 @@ versions, checks them against the catalog of kinds, and runs them.
   entries, and writes beyond its answer only where a trust rule marked
   "also unattended" lets it, the owner's (while the organization allows
   such rules) or the organization's, with the owner's grant and no key;
-  a call no such rule lifts is refused, and nothing acts later. What it
-  reads of the owner's own accounts holds its answer for the owner. The answer's id is the step's effect id; the step waits until it
+  a call such a rule does not lift for each of its destinations is
+  refused, and nothing acts later. What it reads of the owner's own
+  accounts holds its answer for the owner. The answer's id is the
+  step's effect id; the step waits until it
   closes (chat's `answer.updated`, which wakes the run only once the
   answer closed: `RunAtStep` finds the run, the owner reads the
   answer), at most an hour, and gives the message, whose text a later
