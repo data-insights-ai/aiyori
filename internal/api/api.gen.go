@@ -11026,7 +11026,7 @@ type PersonalDataExport struct {
 	NotificationSettings ExportedNotificationSettings `json:"notificationSettings"`
 	Notifications        []ExportedNotification       `json:"notifications"`
 
-	// OwnedAgentInvocations The invocations of the agents this account owns, without who else asked.
+	// OwnedAgentInvocations The invocations of the agents this account owns, in conversations it is a member of, without who else asked.
 	OwnedAgentInvocations []ExportedInvocation `json:"ownedAgentInvocations"`
 
 	// Passkeys Never the credential.

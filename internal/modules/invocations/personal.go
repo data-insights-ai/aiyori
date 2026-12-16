@@ -56,10 +56,8 @@ func (s *Service) PersonalData(ctx context.Context, person uuid.UUID) (Personal,
 }
 
 // ofOwnedAgents are the invocations of the person's agents as their owner
-// may see them (ADR 0040, "The invocation log"): who else asked is
-// someone else's data, so it shows as Nobody, and where the owner is no
-// member, the conversation, message and reply stay unnamed too. Without
-// the Members port it names none.
+// may see them (asOwnerSees): only those in conversations they are a
+// member of, another asker shown as Nobody.
 func (s *Service) ofOwnedAgents(ctx context.Context, person uuid.UUID) ([]Invocation, error) {
 	agents, err := s.p.Owners.AgentsOwnedBy(ctx, person)
 	if err != nil || len(agents) == 0 {

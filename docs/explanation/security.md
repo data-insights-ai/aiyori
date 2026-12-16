@@ -521,7 +521,8 @@ Annex A 5.28, 5.33, 5.34, 8.10. Details:
 - An agent's invocation keeps who asked for `AGENT_INVOCATION_RETENTION`
   (default `ASSISTANT_RUN_RETENTION`), then the asker becomes the nil id;
   erasing the asker does the same. The asker's export holds their
-  invocations, the owner's their agents' without other askers, and
+  invocations, the owner's their agents' only in conversations they are
+  a member of, the others left out, and without other askers, and
   both hold the yeses, grants, switches, notices and opt-ins the person
   gave. Erasure deletes yeses and notices and sets the person to the nil
   id elsewhere; in a conversation under a legal hold it keeps them, a

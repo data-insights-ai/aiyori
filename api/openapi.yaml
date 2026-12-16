@@ -10066,7 +10066,7 @@ paths:
       operationId: listMyAgentInvocations
       summary: List the invocations of an agent the caller owns, newest first.
       description: >-
-        Who else asked is left out, and so are the conversation, the message and the reply where the caller is no member. 404 for an agent the caller does not own.
+        Only the invocations in conversations the caller is a member of; who else asked is left out. A page may hold fewer than the limit, and its cursor still leads on. 404 for an agent the caller does not own.
       tags: [agent]
       x-permission: owner
       parameters:
@@ -13102,7 +13102,8 @@ components:
             $ref: "#/components/schemas/ExportedInvocation"
         ownedAgentInvocations:
           type: array
-          description: The invocations of the agents this account owns, without who else asked.
+          description: >-
+            The invocations of the agents this account owns, in conversations it is a member of, without who else asked.
           items:
             $ref: "#/components/schemas/ExportedInvocation"
         agentConsents:

@@ -138,6 +138,11 @@ func TestTheExportHoldsEveryPersonColumn(t *testing.T) {
 // asked; their own asks keep their id.
 func TestTheOwnersExportLeavesOtherAskersOut(t *testing.T) {
 	w := newWorld(t)
+	for _, asker := range []uuid.UUID{w.other, w.owner} {
+		if err := w.store.OpenInvocation(t.Context(), ask(w.owned, asker, w.held, now)); err != nil {
+			t.Fatal(err)
+		}
+	}
 	got := w.export(t, w.owner)
 	of := got.OwnedAgentInvocations
 	if len(of) != 2 {
@@ -274,10 +279,10 @@ func TestAHoldKeepsACustodiansRows(t *testing.T) {
 	}
 }
 
-// An owner sees their agent's invocations only in conversations they
-// read (ADR 0040): elsewhere their export names no channel, message or
-// reply, only when, how and how it ended.
-func TestTheOwnersExportNamesOnlyConversationsTheyRead(t *testing.T) {
+// An owner's export holds their agent's invocations only in conversations
+// they read (ADR 0040): the calls elsewhere are left out, not shown with
+// their ids blanked; the asker's own export keeps them.
+func TestTheOwnersExportHoldsOnlyConversationsTheyRead(t *testing.T) {
 	w := newWorld(t)
 	err := w.store.OpenInvocation(t.Context(), ask(w.owned, w.other, w.held, now))
 	if err != nil {
@@ -285,20 +290,8 @@ func TestTheOwnersExportNamesOnlyConversationsTheyRead(t *testing.T) {
 	}
 	got := w.export(t, w.owner)
 	of := got.OwnedAgentInvocations
-	if len(of) != 3 {
-		t.Fatalf("owned %+v", of)
-	}
-	for _, i := range of {
-		inside := i.ChannelId != nil && *i.ChannelId == types.UUID(w.held)
-		if !inside && (i.ChannelId != nil || i.MessageId != nil || i.ReplyId != nil) {
-			t.Errorf("names a conversation the owner does not read: %+v", i)
-		}
-		if i.Trigger != api.ExportedInvocationTriggerMention || i.CreatedAt.IsZero() {
-			t.Errorf("lost what the owner may see: %+v", i)
-		}
-	}
-	if !slices.ContainsFunc(of, func(i api.ExportedInvocation) bool { return i.ChannelId != nil && i.MessageId != nil }) {
-		t.Errorf("the conversation the owner reads lost its ids: %+v", of)
+	if len(of) != 1 || of[0].ChannelId == nil || *of[0].ChannelId != types.UUID(w.held) || of[0].MessageId == nil {
+		t.Fatalf("owned %+v, want the call in the conversation they read", of)
 	}
 	asked := w.export(t, w.other)
 	if len(asked.AgentInvocations) != 2 || slices.ContainsFunc(asked.AgentInvocations, func(i api.ExportedInvocation) bool { return i.ChannelId == nil }) {

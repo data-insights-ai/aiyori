@@ -6253,7 +6253,7 @@ export interface paths {
         };
         /**
          * List the invocations of an agent the caller owns, newest first.
-         * @description Who else asked is left out, and so are the conversation, the message and the reply where the caller is no member. 404 for an agent the caller does not own.
+         * @description Only the invocations in conversations the caller is a member of; who else asked is left out. A page may hold fewer than the limit, and its cursor still leads on. 404 for an agent the caller does not own.
          */
         get: operations["listMyAgentInvocations"];
         put?: never;
@@ -7813,7 +7813,7 @@ export interface components {
             serviceAccountWebhooks: components["schemas"]["ExportedAccountWebhook"][];
             /** @description The agents this account asked, by ids, never text (ADR 0040). */
             agentInvocations: components["schemas"]["ExportedInvocation"][];
-            /** @description The invocations of the agents this account owns, without who else asked. */
+            /** @description The invocations of the agents this account owns, in conversations it is a member of, without who else asked. */
             ownedAgentInvocations: components["schemas"]["ExportedInvocation"][];
             /** @description The yeses this account gave agents in direct and group conversations. */
             agentConsents: components["schemas"]["ExportedInvocationConsent"][];

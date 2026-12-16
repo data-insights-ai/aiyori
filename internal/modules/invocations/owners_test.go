@@ -260,15 +260,24 @@ func TestTheLogIsAdminsAndTheOwnersAsTheyMaySee(t *testing.T) {
 	if !errors.Is(err, invocations.ErrNotFound) {
 		t.Errorf("an agent the caller does not own: %v", err)
 	}
+	// Only where the owner reads (ADR 0040, "Who sees it"): the call
+	// elsewhere is left out, not shown with its ids blanked.
 	mine, err := o.s.OwnerLog(as(t, o.person, false), o.mine, uuid.UUID{}, 0)
-	if err != nil || len(mine.Items) != 2 {
+	if err != nil || len(mine.Items) != 1 {
 		t.Fatalf("the owner's %+v, %v", mine, err)
 	}
-	away, here := mine.Items[0], mine.Items[1]
-	if away.AskerID != invocations.Nobody || away.ChannelID != (uuid.UUID{}) || away.MessageID != (uuid.UUID{}) || away.ReplyID != (uuid.UUID{}) {
-		t.Errorf("where the owner is no member: %+v", away)
-	}
-	if here.AskerID != o.person || here.ChannelID != o.in || here.MessageID != logged[0].MessageID || here.ReplyID != logged[0].ReplyID {
+	here := mine.Items[0]
+	if here.ID != logged[0].ID || here.AskerID != o.person || here.ChannelID != o.in || here.MessageID != logged[0].MessageID {
 		t.Errorf("where the owner is a member: %+v", here)
+	}
+	// One page of one is the call they read; its cursor leads past the
+	// call elsewhere to the end.
+	first, err = o.s.OwnerLog(as(t, o.person, false), o.mine, uuid.UUID{}, 1)
+	if err != nil || len(first.Items) > 1 || len(first.Items) == 1 && first.Items[0].ID != logged[0].ID {
+		t.Errorf("a page of one %+v, %v", first, err)
+	}
+	export, err := o.s.PersonalData(t.Context(), o.person)
+	if err != nil || len(export.OfAgents) != 1 || export.OfAgents[0].ID != logged[0].ID {
+		t.Errorf("the export of their agents' calls %+v, %v", export.OfAgents, err)
 	}
 }
