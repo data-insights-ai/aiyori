@@ -55,10 +55,18 @@ func (s *Store) AccountPlaces(_ context.Context, accountID uuid.UUID) ([]uuid.UU
 	return slices.Clone(s.places[accountID]), nil
 }
 
-// RetireAccount implements workflows.RunStore.
-func (s *Store) RetireAccount(_ context.Context, accountID uuid.UUID) error {
+// HasAccount implements workflows.RunStore.
+func (s *Store) HasAccount(_ context.Context, workflowID, accountID uuid.UUID) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.retired = append(s.retired, accountID)
+	i := s.index(workflowID)
+	return i >= 0 && s.workflows[i].AccountID == accountID, nil
+}
+
+// RetireAccount implements workflows.RunStore.
+func (s *Store) RetireAccount(_ context.Context, accountID, workflowID uuid.UUID) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.retired = append(s.retired, Retirement{AccountID: accountID, WorkflowID: workflowID})
 	return nil
 }

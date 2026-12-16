@@ -49,15 +49,24 @@ func (s *Store) LeavePlace(ctx context.Context, accountID, channelID uuid.UUID) 
 	return s.q(ctx).DeleteAccountPlace(ctx, gen.DeleteAccountPlaceParams{AccountID: accountID, ChannelID: channelID})
 }
 
+// HasAccount implements workflows.RunStore.
+func (s *Store) HasAccount(ctx context.Context, workflowID, accountID uuid.UUID) (bool, error) {
+	has, err := s.q(ctx).AccountOfForShare(ctx, workflowID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	return err == nil && orZero(has) == accountID, err
+}
+
 // AccountPlaces implements workflows.RunStore.
 func (s *Store) AccountPlaces(ctx context.Context, accountID uuid.UUID) ([]uuid.UUID, error) {
 	return s.q(ctx).AccountPlaces(ctx, accountID)
 }
 
 // RetireAccount implements workflows.RunStore.
-func (s *Store) RetireAccount(ctx context.Context, accountID uuid.UUID) error {
+func (s *Store) RetireAccount(ctx context.Context, accountID, workflowID uuid.UUID) error {
 	return s.pool.InTx(ctx, func(ctx context.Context) error {
 		tx, _ := pgxbackend.TxFromContext(ctx)
-		return s.queue.RetireTx(ctx, tx, accountID)
+		return s.queue.RetireTx(ctx, tx, accountID, workflowID)
 	})
 }

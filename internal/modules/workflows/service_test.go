@@ -148,7 +148,7 @@ func TestAnUpdateIsANewVersionFromTheVersionRead(t *testing.T) {
 	if _, err := w.s.Update(w.as(w.owner), created.ID, workflows.Change{Version: 1, Name: new("Hello")}); !errors.Is(err, workflows.ErrConflict) {
 		t.Errorf("a stale version: %v", err)
 	}
-	versions, err := w.s.Versions(w.as(w.member), created.ID, 0, 10)
+	versions, _, err := w.s.Versions(w.as(w.member), created.ID, 0, 10)
 	if err != nil || len(versions) != 2 || versions[0].CreatedBy != w.admin {
 		t.Errorf("versions: %+v %v", versions, err)
 	}
@@ -355,5 +355,42 @@ func TestExampleValuesAreValidatedButNeverStored(t *testing.T) {
 	invalid, ok := errors.AsType[*workflows.Invalid](err)
 	if !ok || len(invalid.Problems) != 1 || invalid.Problems[0].Path != "/definition/steps/0/place" {
 		t.Errorf("create: %v", err)
+	}
+}
+
+// A key limited to channels lists only the versions that stay within
+// them: not an older one that named another channel, nor one the catalog
+// no longer reads in full. Its cursor still reaches the older versions.
+func TestAKeyLimitedToChannelsSeesOnlyVersionsWithinThem(t *testing.T) {
+	w := newWorld(t)
+	v1, err := w.s.Create(w.as(w.owner), w.request(w.welcome()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	within := `{"trigger":{"kind":"member"},"steps":[{"id":"tell","kind":"post","text":"{{trigger.member}} joined."}]}`
+	versions := []string{`{"trigger":{"kind":"later"},"steps":[]}`, within, within}
+	read := v1
+	for i, def := range versions {
+		next := read
+		next.Version, next.Definition = i+2, []byte(def)
+		if err := w.store.Update(context.Background(), next, read, true, w.owner, workflows.Event{}); err != nil {
+			t.Fatal(err)
+		}
+		read = next
+	}
+	limited := identity.WithPrincipal(context.Background(), identity.Principal{
+		UserID: w.owner, Role: identity.RoleMember, KeyID: uuid.NewV7(), Channels: []uuid.UUID{w.channel},
+	})
+	got, next, err := w.s.Versions(limited, v1.ID, 0, 3)
+	if err != nil || len(got) != 2 || got[0].Number != 4 || got[1].Number != 3 || next != 2 {
+		t.Fatalf("the first page: %+v next %d, %v; want 4 and 3, then from 2", got, next, err)
+	}
+	got, next, err = w.s.Versions(limited, v1.ID, next, 3)
+	if err != nil || len(got) != 0 || next != 0 {
+		t.Errorf("the older versions: %+v next %d, %v; want none, neither 2 (unreadable) nor 1 (another channel)", got, next, err)
+	}
+	all, _, err := w.s.Versions(w.as(w.owner), v1.ID, 0, 10)
+	if err != nil || len(all) != 4 {
+		t.Errorf("a session's versions: %d %v", len(all), err)
 	}
 }

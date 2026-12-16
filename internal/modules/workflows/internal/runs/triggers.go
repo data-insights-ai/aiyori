@@ -32,14 +32,26 @@ func (s *Service) MessagePosted(ctx context.Context, channelID, messageID uuid.U
 	if err != nil {
 		return err
 	}
+	// Every workflow reads the same message: its author is asked about once.
+	var authorActive *bool
+	active := func(author uuid.UUID) (bool, error) {
+		if authorActive == nil {
+			ok, err := s.active(ctx, author)
+			if err != nil {
+				return false, err
+			}
+			authorActive = &ok
+		}
+		return *authorActive, nil
+	}
 	var errs []error
 	for _, w := range ws {
-		errs = append(errs, s.heardMessage(ctx, w, channelID, messageID))
+		errs = append(errs, s.heardMessage(ctx, w, channelID, messageID, active))
 	}
 	return errors.Join(errs...)
 }
 
-func (s *Service) heardMessage(ctx context.Context, w workflows.Workflow, channelID, messageID uuid.UUID) error {
+func (s *Service) heardMessage(ctx context.Context, w workflows.Workflow, channelID, messageID uuid.UUID, active func(uuid.UUID) (bool, error)) error {
 	owner, ok, err := s.placeOfOwner(ctx, w, channelID)
 	if err != nil || !ok {
 		return err
@@ -53,6 +65,9 @@ func (s *Service) heardMessage(ctx context.Context, w workflows.Workflow, channe
 	}
 	if m.ChannelID != channelID || m.Deleted() || m.AuthorKind != identity.KindPerson {
 		return nil
+	}
+	if ok, err := active(m.AuthorID); err != nil || !ok {
+		return err
 	}
 	prog, err := engine.Parse(w.Definition)
 	if err != nil {
@@ -127,6 +142,9 @@ func (s *Service) MemberAdded(ctx context.Context, channelID, userID uuid.UUID) 
 	}
 	kinds, err := s.p.Accounts.Kinds(ctx, []uuid.UUID{userID})
 	if err != nil || kinds[userID] != identity.KindPerson {
+		return err
+	}
+	if active, err := s.active(ctx, userID); err != nil || !active {
 		return err
 	}
 	var errs []error
@@ -262,4 +280,12 @@ func (s *Service) fire(ctx context.Context, w workflows.Workflow, due time.Time,
 		"trigger.time": due.UTC().Format(time.RFC3339),
 	}})
 	return next, &r, nil
+}
+
+// active reports whether a person's account is enabled. An event the
+// relay delivers late may name a person disabled or erased meanwhile: it
+// starts no run, so no run keeps the id erasure took off the others.
+func (s *Service) active(ctx context.Context, person uuid.UUID) (bool, error) {
+	ids, err := s.p.Accounts.ActiveOf(ctx, []uuid.UUID{person})
+	return slices.Contains(ids, person), err
 }

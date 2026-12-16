@@ -91,12 +91,19 @@ versions, checks them against the catalog of kinds, and runs them.
   account is added, and the place is recorded (`account_places`). The
   account leaves a place its owner lost; deleting the workflow enqueues,
   in the delete's transaction, the job `workflows.retire_account`, which
-  takes it out of every place and disables it. A person in a text
-  becomes a mention; a text value has its mentions escaped.
-- A `message` trigger reads the message as the owner and fires only on a
-  person's message, so a workflow's own posts, assistants and
-  integrations start nothing. A direct or end-to-end encrypted
-  conversation is never a place.
+  a minute later takes it out of every place and disables it. A step
+  hands the job every account it made but could not confirm as the
+  workflow's; the job, holding the workflow's row, leaves an account the
+  workflow has alone. A step that finds the account disabled fails
+  and pauses the workflow, and enabling the workflow is refused until an
+  admin enables the account again: no new account gets around that. A
+  person in a text becomes a mention; a text value has its mentions
+  escaped.
+- A `message` trigger reads the message as the owner and fires only on
+  an active person's message, a `member` trigger only for an active
+  person, so a workflow's own posts, assistants and integrations start
+  nothing. A direct or end-to-end encrypted conversation is never a
+  place.
 - A person's export lists every run that names them (started it, wrote
   the message or joined), with a command's text; erasing them takes
   their id and every trigger value that names or quotes them

@@ -23,8 +23,9 @@ import (
 // adds it where it is not, which chat checks as the owner adding anyone,
 // and the place is recorded so the account leaves it with the workflow.
 // A disabled account fails the step as accountLost and pauses the
-// workflow; a workflow deleted meanwhile fails it and retires the account
-// here, since its own retirement may have run before the account joined.
+// workflow until an admin enables the account again; a workflow deleted
+// meanwhile fails it and retires the account here, since its own
+// retirement may have run before the account joined.
 func (s *Service) account(ctx context.Context, a act, place uuid.UUID) (context.Context, *outcome, error) {
 	id := a.w.AccountID
 	if id == (uuid.UUID{}) {
@@ -37,12 +38,9 @@ func (s *Service) account(ctx context.Context, a act, place uuid.UUID) (context.
 			return nil, nil, err
 		}
 	}
-	p, err := s.p.Accounts.PrincipalOf(ctx, id, uuid.UUID{})
-	if refused(err) {
-		return nil, &outcome{failed: workflows.ErrorAccountLost, lost: true}, nil
-	}
-	if err != nil {
-		return nil, nil, err
+	p, out, err := s.principal(ctx, id)
+	if out != nil || err != nil {
+		return nil, out, err
 	}
 	as := identity.WithPrincipal(ctx, p)
 	joined, err := s.p.Chat.Channel(as, place)
@@ -60,7 +58,7 @@ func (s *Service) account(ctx context.Context, a act, place uuid.UUID) (context.
 	err = s.p.Store.JoinPlace(ctx, a.w.ID, id, place)
 	if errors.Is(err, workflows.ErrNotFound) {
 		if err := s.retire(ctx, id, []uuid.UUID{place}); err != nil {
-			return nil, nil, s.handOver(ctx, id, err)
+			return nil, nil, s.handOver(ctx, id, a.w.ID, err)
 		}
 		return nil, &outcome{failed: workflows.ErrorStepFailed}, nil
 	}
@@ -70,9 +68,20 @@ func (s *Service) account(ctx context.Context, a act, place uuid.UUID) (context.
 	return as, nil, nil
 }
 
+// principal is the workflow's account as identity authenticates it now.
+// A disabled one fails the step as accountLost, which pauses the
+// workflow until an admin enables the account again.
+func (s *Service) principal(ctx context.Context, accountID uuid.UUID) (identity.Principal, *outcome, error) {
+	p, err := s.p.Accounts.PrincipalOf(ctx, accountID, uuid.UUID{})
+	if !refused(err) {
+		return p, nil, err
+	}
+	return identity.Principal{}, &outcome{failed: workflows.ErrorAccountLost, lost: true}, nil
+}
+
 // makeAccount makes the workflow's service account, by its owner, and
 // keeps the first a workflow got when two jobs made one at once. An
-// account made for a workflow deleted meanwhile is disabled at once:
+// account made for a workflow deleted meanwhile goes to retirement:
 // ErrNotFound.
 func (s *Service) makeAccount(ctx context.Context, a act) (uuid.UUID, error) {
 	made, err := s.p.Accounts.CreateWorkflowAccount(a.owner, accountName(a.w.Name))
@@ -80,36 +89,55 @@ func (s *Service) makeAccount(ctx context.Context, a act) (uuid.UUID, error) {
 		return uuid.UUID{}, fmt.Errorf("create the workflow's account: %w", err)
 	}
 	id, err := s.p.Store.SetAccount(ctx, a.w.ID, made.ID)
+	if err != nil && !errors.Is(err, workflows.ErrNotFound) {
+		// The answer may be lost after the write committed: the workflow
+		// then uses this account.
+		if w, rerr := s.p.Store.Workflow(ctx, a.w.ID); rerr == nil && w.AccountID == made.ID {
+			return made.ID, nil
+		}
+	}
 	if err == nil && id == made.ID {
 		return id, nil
 	}
-	// The workflow went meanwhile, the store failed, or another job made
-	// one first: this account is never used.
-	if derr := s.p.Accounts.DisableIntegrationAccount(a.owner, made.ID); derr != nil {
-		return uuid.UUID{}, s.handOver(ctx, made.ID, derr)
-	}
+	// The workflow went meanwhile, another job made one first, or whether
+	// this one is stored is unknown: a write may still be queued. The
+	// retirement job decides a minute later, as it disables only an
+	// account the workflow does not have, and River retries it until done.
+	s.retireLater(ctx, made.ID, a.w.ID)
 	return id, err
 }
 
 // handOver gives an account the step could not retire to the job that
-// retires deleted workflows' accounts, which River retries until done,
-// and returns why, so River retries the step too: a retried step whose
-// run went with its workflow finds nothing left to do, the job does.
-func (s *Service) handOver(ctx context.Context, accountID uuid.UUID, cause error) error {
-	err := fmt.Errorf("retire the workflow's account %s: %w", accountID, cause)
-	if qerr := s.p.Store.RetireAccount(ctx, accountID); qerr != nil {
-		return errors.Join(err, qerr)
+// retires it, which River retries until done, and returns why, so River
+// retries the step too: a retried step whose run went with its workflow
+// finds nothing left to do, the job does.
+func (s *Service) handOver(ctx context.Context, accountID, workflowID uuid.UUID, cause error) error {
+	s.retireLater(ctx, accountID, workflowID)
+	return fmt.Errorf("retire the workflow's account %s: %w", accountID, cause)
+}
+
+// retireLater hands an account to the job that retires it. When even
+// that fails, an operator has to disable it: the log names it.
+func (s *Service) retireLater(ctx context.Context, accountID, workflowID uuid.UUID) {
+	if err := s.p.Store.RetireAccount(ctx, accountID, workflowID); err != nil {
+		s.p.Logger.LogAttrs(ctx, slog.LevelError, "workflows: an unused account is not retired; disable it",
+			slog.String("account", accountID.String()), slog.Any("error", err))
 	}
-	return err
 }
 
 // accountName is how a workflow's account is shown: as a workflow.
 func accountName(name string) string { return "Workflow: " + name }
 
-// Retire retires the account of a deleted workflow, for the job the
-// delete enqueued: it leaves every place it joined and is disabled. Each
-// attempt does what is left, so River retries it until it is done.
-func (s *Service) Retire(ctx context.Context, accountID uuid.UUID) error {
+// Retire retires an account its workflow does not have (any more), for
+// the job a delete or a step enqueued: it leaves every place it joined
+// and is disabled. An account the workflow has stays as it is: a step
+// hands over one whose storing it could not confirm. Each attempt does
+// what is left, so River retries it until it is done.
+func (s *Service) Retire(ctx context.Context, accountID, workflowID uuid.UUID) error {
+	stored, err := s.p.Store.HasAccount(ctx, workflowID, accountID)
+	if err != nil || stored {
+		return err
+	}
 	places, err := s.p.Store.AccountPlaces(ctx, accountID)
 	if err != nil {
 		return err

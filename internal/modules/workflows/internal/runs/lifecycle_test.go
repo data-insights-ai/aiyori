@@ -169,6 +169,10 @@ func TestANewOwnerEndsTheRunsOfOlderVersions(t *testing.T) {
 	if _, err := w.runs.Get(limited, current.ID); err != nil {
 		t.Errorf("a run of the current version within them: %v", err)
 	}
+	listed, next, err := w.runs.List(limited, wf.ID, uuid.UUID{}, 2)
+	if err != nil || len(listed) != 1 || listed[0].ID != current.ID || next != old.ID {
+		t.Errorf("the key's list: %d runs, next %v, %v; want only the current version's, and on after the old one", len(listed), next, err)
+	}
 }
 
 // Who starts a command's run sees it as a replay of the request would

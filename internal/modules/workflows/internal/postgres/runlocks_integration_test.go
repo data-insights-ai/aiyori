@@ -230,7 +230,7 @@ func TestADeleteRetiresTheAccountWithIt(t *testing.T) {
 	if err := store.Delete(t.Context(), w.ID, workflows.Event{ChannelID: w.ChannelID, WorkflowID: w.ID}); err != nil {
 		t.Fatal(err)
 	}
-	if got := q.Retired(); !slices.Equal(got, []uuid.UUID{account}) {
+	if got := q.Retired(); !slices.Equal(got, []workflowstest.Retirement{{AccountID: account, WorkflowID: w.ID}}) {
 		t.Errorf("retired %v", got)
 	}
 }
@@ -294,5 +294,60 @@ func TestAnErasureWaitsForAMoveOfTheRunsItChanges(t *testing.T) {
 	})
 	if got, err := store.RunsOf(t.Context(), w.OwnerID); err != nil || len(got) != 0 {
 		t.Errorf("after the erasure: %d runs name the person, %v", len(got), err)
+	}
+}
+
+// The retirement's check waits for its workflow's account being stored:
+// an account whose storing commits meanwhile is seen as the workflow's,
+// and one whose storing rolls back as not.
+func TestHasAccountWaitsForTheAccountBeingStored(t *testing.T) {
+	for name, commits := range map[string]bool{"committed": true, "rolled back": false} {
+		t.Run(name, func(t *testing.T) {
+			pool, store := open(t)
+			w := storedWorkflow(t, store, definition)
+			account := uuid.NewV7()
+			other := hold(t, pool)
+			if _, err := other.Exec(t.Context(), "UPDATE workflows.workflows SET account_id = $2 WHERE id = $1", w.ID, account); err != nil {
+				t.Fatal(err)
+			}
+			var has bool
+			var err error
+			var done sync.WaitGroup
+			done.Go(func() { has, err = store.HasAccount(context.Background(), w.ID, account) })
+			testdb.AwaitLockWait(t, pool, 1)
+			end := other.Commit
+			if !commits {
+				end = other.Rollback
+			}
+			if err := end(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			done.Wait()
+			if err != nil || has != commits {
+				t.Errorf("has %v %v; want %v", has, err, commits)
+			}
+		})
+	}
+}
+
+// The check holds only its workflow's row: a change of another workflow
+// under way does not hold it up.
+func TestHasAccountIgnoresOtherWorkflows(t *testing.T) {
+	pool, store := open(t)
+	w := storedWorkflow(t, store, definition)
+	unrelated := storedWorkflow(t, store, definition)
+	other := hold(t, pool)
+	if _, err := other.Exec(t.Context(), "UPDATE workflows.workflows SET account_id = $2 WHERE id = $1", unrelated.ID, uuid.NewV7()); err != nil {
+		t.Fatal(err)
+	}
+	// The deadline only catches a hang: the check waits for no lock here.
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	has, err := store.HasAccount(ctx, w.ID, uuid.NewV7())
+	if err != nil || has {
+		t.Errorf("has %v %v; want false without waiting for the other workflow", has, err)
+	}
+	if err := other.Rollback(t.Context()); err != nil {
+		t.Fatal(err)
 	}
 }

@@ -6998,7 +6998,7 @@ export interface paths {
         head?: never;
         /**
          * Change, enable or disable a workflow of a channel the caller manages.
-         * @description Only the fields sent change. A new definition is a new version; a run finishes on the version it started with. 409 when the workflow is no longer at `version`. Disabling starts no new run. Whoever sends a new definition or enables a disabled workflow becomes its owner, and the definition is checked against their rights; renaming and disabling keep the owner.
+         * @description Only the fields sent change. A new definition is a new version; a run finishes on the version it started with. 409 when the workflow is no longer at `version`, and when enabling a workflow whose service account an admin disabled: an admin enables the account again first. Disabling starts no new run. Whoever sends a new definition or enables a disabled workflow becomes its owner, and the definition is checked against their rights; renaming and disabling keep the owner.
          */
         patch: operations["updateWorkflow"];
         trace?: never;
@@ -7012,7 +7012,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** List a workflow's versions, the newest first. */
+        /**
+         * List a workflow's versions, the newest first.
+         * @description A key limited to channels gets only the versions whose every place is one of them, so a page may hold fewer items than limit, or none, while nextCursor is set: follow nextCursor until it is absent.
+         */
         get: operations["listWorkflowVersions"];
         put?: never;
         post?: never;
@@ -7033,7 +7036,7 @@ export interface paths {
         };
         /**
          * List a workflow's runs, the newest first.
-         * @description Every member of the workflow's channel sees each run's trigger, state, steps and times; `data`, the values its trigger and steps gave, only the channel's owners and admins (getWorkflowRun).
+         * @description Every member of the workflow's channel sees each run's trigger, state, steps and times; `data`, the values its trigger and steps gave, only the channel's owners and admins (getWorkflowRun). A key limited to channels gets only the runs whose own version stays within them, so a page may hold fewer items than limit, or none, while nextCursor is set: follow nextCursor until it is absent.
          */
         get: operations["listWorkflowRuns"];
         put?: never;
@@ -13943,7 +13946,7 @@ export interface components {
         };
         WorkflowVersionList: {
             items: components["schemas"]["WorkflowVersion"][];
-            /** @description Absent after the last page. */
+            /** @description The next page; absent after the last. A page before it may hold fewer items than limit, or none. */
             nextCursor?: string;
         };
         WorkflowRunRequest: {
@@ -14011,7 +14014,7 @@ export interface components {
         };
         WorkflowRunList: {
             items: components["schemas"]["WorkflowRun"][];
-            /** @description Absent after the last page. */
+            /** @description The next page; absent after the last. A page before it may hold fewer items than limit, or none. */
             nextCursor?: string;
         };
         ExportedWorkflowRun: {

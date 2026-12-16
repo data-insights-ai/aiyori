@@ -143,7 +143,9 @@ paths:
       description: >-
         Only the fields sent change. A new definition is a new version; a
         run finishes on the version it started with. 409 when the workflow
-        is no longer at `version`. Disabling starts no new run. Whoever
+        is no longer at `version`, and when enabling a workflow whose
+        service account an admin disabled: an admin enables the account
+        again first. Disabling starts no new run. Whoever
         sends a new definition or enables a disabled workflow becomes its
         owner, and the definition is checked against their rights;
         renaming and disabling keep the owner.
@@ -182,6 +184,10 @@ paths:
     get:
       operationId: listWorkflowVersions
       summary: List a workflow's versions, the newest first.
+      description: >-
+        A key limited to channels gets only the versions whose every place
+        is one of them, so a page may hold fewer items than limit, or none,
+        while nextCursor is set: follow nextCursor until it is absent.
       tags: [workflow]
       x-permission: signed-in
       x-channels: true
@@ -207,6 +213,9 @@ paths:
         Every member of the workflow's channel sees each run's trigger,
         state, steps and times; `data`, the values its trigger and steps
         gave, only the channel's owners and admins (getWorkflowRun).
+        A key limited to channels gets only the runs whose own version stays
+        within them, so a page may hold fewer items than limit, or none,
+        while nextCursor is set: follow nextCursor until it is absent.
       tags: [workflow]
       x-permission: signed-in
       x-channels: true
@@ -578,7 +587,7 @@ components:
             $ref: "#/components/schemas/WorkflowVersion"
         nextCursor:
           type: string
-          description: Absent after the last page.
+          description: The next page; absent after the last. A page before it may hold fewer items than limit, or none.
     WorkflowRunRequest:
       type: object
       additionalProperties: false
@@ -692,7 +701,7 @@ components:
             $ref: "#/components/schemas/WorkflowRun"
         nextCursor:
           type: string
-          description: Absent after the last page.
+          description: The next page; absent after the last. A page before it may hold fewer items than limit, or none.
     ExportedWorkflowRun:
       type: object
       additionalProperties: false

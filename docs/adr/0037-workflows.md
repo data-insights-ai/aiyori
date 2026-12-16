@@ -173,7 +173,10 @@ project channel.
   not a colleague. Chat checks each step as the owner at that moment
   (may they post there), and the account then posts as itself, as
   identity authenticates it at that moment (a disabled account posts
-  nothing: the run fails as `accountLost` and the workflow pauses),
+  nothing: the run fails as `accountLost` and the workflow pauses;
+  enabling the workflow is refused with 409 until an admin enables the
+  account again, since a new account would get around the admin's
+  decision),
   through chat's own checks like an incoming webhook's account: the
   owner adds it to a place the first time it posts there, which the
   members see. Decided for this reason: an access of chat's own for an
@@ -405,7 +408,9 @@ either: they would carry who talks when out of the channel.
 Tag `workflow`: scopes `workflow:read`, `workflow:write`,
 `workflow:admin-read`, `workflow:admin-write`. The operations are
 `x-channels: true`: a key limited to channels writes and reads only
-workflows whose every place is one of its channels. `listWorkflowKinds`, `listWorkflows`,
+workflows whose every place is one of its channels, and of
+them only the versions and runs whose own version stays within them.
+`listWorkflowKinds`, `listWorkflows`,
 `createWorkflow`, `getWorkflow`, `updateWorkflow`, `deleteWorkflow`,
 `validateWorkflow` (the same body as create; stores nothing; a place,
 person or assistant may be an example value marked as one,

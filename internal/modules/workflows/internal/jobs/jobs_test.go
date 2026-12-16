@@ -6,6 +6,7 @@ import (
 	"context"
 	"slices"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/riverqueue/river"
@@ -14,7 +15,7 @@ import (
 
 type advancer struct{ ran []uuid.UUID }
 
-func (a *advancer) Retire(context.Context, uuid.UUID) error { return nil }
+func (a *advancer) Retire(context.Context, uuid.UUID, uuid.UUID) error { return nil }
 
 func (a *advancer) Advance(_ context.Context, id uuid.UUID) error {
 	a.ran = append(a.ran, id)
@@ -41,5 +42,15 @@ func TestARunsJobWaitsOncePerRunAndIsRetried(t *testing.T) {
 	}
 	if err := (&Queue{}).EnqueueTx(t.Context(), nil, id); err == nil {
 		t.Error("a queue without a client took a run")
+	}
+}
+
+// A retirement waits RetireDelay, so a step's write still queued behind
+// another lands before the job checks the workflow's row.
+func TestARetirementWaitsItsDelay(t *testing.T) {
+	now := time.Date(2026, 12, 16, 9, 0, 0, 0, time.UTC)
+	opts := retireOpts(now)
+	if !opts.ScheduledAt.Equal(now.Add(RetireDelay)) || RetireDelay < time.Minute || opts.Queue != QueueName || !opts.UniqueOpts.ByArgs {
+		t.Errorf("insert options %+v", opts)
 	}
 }

@@ -29,7 +29,7 @@ type Store struct {
 	schedules map[uuid.UUID]schedule
 	enqueued  []uuid.UUID
 	runEvents []workflows.RunEvent
-	retired   []uuid.UUID
+	retired   []Retirement
 	places    map[uuid.UUID][]uuid.UUID
 }
 
@@ -101,7 +101,8 @@ func (s *Store) Update(_ context.Context, w, read workflows.Workflow, newVersion
 			return fmt.Errorf("%w: the name is taken", workflows.ErrConflict)
 		}
 	}
-	w.Manageable = false
+	// The account is the steps' to set and clear, as in postgres.
+	w.Manageable, w.AccountID = false, s.workflows[i].AccountID
 	s.workflows[i] = clone(w)
 	if newVersion {
 		s.versions[w.ID] = append(s.versions[w.ID], workflows.Version{
@@ -144,7 +145,7 @@ func (s *Store) Delete(_ context.Context, id uuid.UUID, ev workflows.Event) erro
 		return workflows.ErrNotFound
 	}
 	if account := s.workflows[i].AccountID; account != (uuid.UUID{}) {
-		s.retired = append(s.retired, account)
+		s.retired = append(s.retired, Retirement{AccountID: account, WorkflowID: id})
 	}
 	s.workflows = slices.Delete(s.workflows, i, i+1)
 	delete(s.versions, id)
@@ -155,7 +156,7 @@ func (s *Store) Delete(_ context.Context, id uuid.UUID, ev workflows.Event) erro
 
 // Retired are the accounts whose retirement the store would have
 // enqueued, and forgets them: a test works them as River would.
-func (s *Store) Retired() []uuid.UUID {
+func (s *Store) Retired() []Retirement {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := s.retired

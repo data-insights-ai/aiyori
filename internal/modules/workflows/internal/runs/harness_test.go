@@ -85,9 +85,9 @@ func (w *world) work() {
 				w.t.Fatalf("advance %v: %v", id, err)
 			}
 		}
-		for _, id := range retired {
-			if err := w.runs.Retire(context.Background(), id); err != nil {
-				w.t.Fatalf("retire %v: %v", id, err)
+		for _, r := range retired {
+			if err := w.runs.Retire(context.Background(), r.AccountID, r.WorkflowID); err != nil {
+				w.t.Fatalf("retire %v: %v", r, err)
 			}
 		}
 	}
@@ -307,6 +307,12 @@ func (a *fakeAccounts) disable(id uuid.UUID) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.disabled[id] = true
+}
+
+func (a *fakeAccounts) enable(id uuid.UUID) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	delete(a.disabled, id)
 }
 
 type auditLog struct {

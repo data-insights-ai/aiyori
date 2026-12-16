@@ -75,12 +75,29 @@ func (s *Service) Get(ctx context.Context, id uuid.UUID) (Workflow, error) {
 }
 
 // Versions returns up to limit versions of a workflow the caller reads
-// below before (0: from the newest), the newest first.
-func (s *Service) Versions(ctx context.Context, id uuid.UUID, before, limit int) ([]Version, error) {
-	if _, _, _, err := s.read(ctx, id); err != nil {
-		return nil, err
+// below before, the newest first. A key limited to channels gets only
+// the versions whose every place is one of them: an older version may
+// have named a place the current one does not, and one the catalog no
+// longer reads in full is left out (reaches fails closed). next is the
+// cursor of the page after, counted on the versions read, so one left
+// out does not end the list early; 0 when there is none.
+func (s *Service) Versions(ctx context.Context, id uuid.UUID, before, limit int) (vs []Version, next int, err error) {
+	w, p, _, err := s.read(ctx, id)
+	if err != nil {
+		return nil, 0, err
 	}
-	return s.p.Store.Versions(ctx, id, before, limit)
+	vs, err = s.p.Store.Versions(ctx, id, before, limit)
+	if err != nil {
+		return nil, 0, err
+	}
+	if n := len(vs); n == limit && vs[n-1].Number > 1 {
+		next = vs[n-1].Number
+	}
+	return slices.DeleteFunc(vs, func(v Version) bool {
+		at := w
+		at.Definition = v.Definition
+		return !reaches(p, at)
+	}), next, nil
 }
 
 // Validate checks a request without storing it: every problem, the
@@ -168,6 +185,11 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, ch Change) (Workflow
 		next.Version++
 	}
 	next.UpdatedAt = s.p.Now()
+	if ch.Enabled != nil && *ch.Enabled && !w.Enabled {
+		if err := s.usableAccount(ctx, w); err != nil {
+			return Workflow{}, err
+		}
+	}
 	if err := s.p.Store.Update(ctx, next, w, newVersion, p.UserID, eventOf(next)); err != nil {
 		return Workflow{}, err
 	}
