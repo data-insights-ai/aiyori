@@ -78,12 +78,18 @@ func (q *Queue) RetireTx(ctx context.Context, tx pgx.Tx, accountID, workflowID u
 		return errors.New("workflows/jobs: the queue has no client yet")
 	}
 	args := retireArgs{AccountID: accountID, WorkflowID: workflowID}
-	opts := args.InsertOpts()
-	opts.ScheduledAt = time.Now().Add(RetireDelay)
+	opts := retireOpts(time.Now())
 	if _, err := q.client.InsertTx(ctx, tx, args, &opts); err != nil {
 		return fmt.Errorf("insert workflow account job: %w", err)
 	}
 	return nil
+}
+
+// retireOpts are a retirement's insert options when enqueued at now.
+func retireOpts(now time.Time) river.InsertOpts {
+	opts := retireArgs{}.InsertOpts()
+	opts.ScheduledAt = now.Add(RetireDelay)
+	return opts
 }
 
 // RetireKind is the River kind of the job that retires a workflow

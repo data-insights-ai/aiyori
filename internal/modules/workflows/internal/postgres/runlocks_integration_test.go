@@ -340,9 +340,12 @@ func TestHasAccountIgnoresOtherWorkflows(t *testing.T) {
 	if _, err := other.Exec(t.Context(), "UPDATE workflows.workflows SET account_id = $2 WHERE id = $1", unrelated.ID, uuid.NewV7()); err != nil {
 		t.Fatal(err)
 	}
-	has, err := store.HasAccount(t.Context(), w.ID, uuid.NewV7())
+	// The deadline only catches a hang: the check waits for no lock here.
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	has, err := store.HasAccount(ctx, w.ID, uuid.NewV7())
 	if err != nil || has {
-		t.Errorf("has %v %v", has, err)
+		t.Errorf("has %v %v; want false without waiting for the other workflow", has, err)
 	}
 	if err := other.Rollback(t.Context()); err != nil {
 		t.Fatal(err)
