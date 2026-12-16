@@ -15,6 +15,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/audit/audittest"
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/assistanttest"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/hooks"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
@@ -230,5 +231,39 @@ func TestNoRuleLiftsACallThatAlwaysAsks(t *testing.T) {
 	c := runs.ToolCall{ID: "3", Name: "propose_skill", Input: map[string]any{}}
 	if u := g.r.use(context.Background(), &c, false); !u.wait || g.ran != 0 || u.verdict.Ask.Reason != runs.AskAlways || len(u.verdict.Ask.Levels) != 0 {
 		t.Errorf("%+v, ran %d", u.verdict, g.ran)
+	}
+}
+
+// A run nobody waits on (a task, a follow-up) decides each write under the
+// organization's policy as it is then: once an admin switches unattended
+// rules off, the person's marked rule no longer lifts the run's next mail.
+func TestAnUnattendedRunWritesUnderTheCurrentPolicy(t *testing.T) {
+	ctx := context.Background()
+	ada := uuid.NewV7()
+	store := assistanttest.NewHooks()
+	allowed := hooks.DefaultPolicy()
+	allowed.Unattended = true
+	if err := store.SetPolicy(ctx, allowed, assistant.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	ann := hooks.Hook{ID: uuid.NewV7(), Scope: hooks.ScopePerson, OwnerID: ada, Name: "ann", Action: hooks.ActionTrust, Mode: hooks.ModeActive,
+		CreatedAt: time.Now(), Targets: []string{"mail:ann@example.com"}, Trust: hooks.Trust{Level: runs.LevelTarget, Unattended: true}}
+	if err := store.InsertHook(ctx, ann, assistant.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	chain, err := hooks.NewService(hooks.Ports{Store: store}).Chain(ctx, runs.RunScope{AskerID: ada})
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := newTrustRig(t, allowed)
+	g.r.Chain, g.r.canAsk = chain, false
+	if u := g.send("ann@example.com"); u.result.IsError || g.ran != 1 {
+		t.Fatalf("while the organization allows it: %+v", u)
+	}
+	if err := store.SetPolicy(ctx, hooks.DefaultPolicy(), assistant.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	if u := g.send("ann@example.com"); !u.result.IsError || g.ran != 1 {
+		t.Errorf("after the admin switched it off: %+v, ran %d", u, g.ran)
 	}
 }

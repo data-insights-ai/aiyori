@@ -161,6 +161,8 @@ type Chain interface {
 	// Levels are the trust levels a person may choose for call within the
 	// organization's caps (ADR 0031).
 	Levels(call HookCall) []Level
+	// Current is the chain under the trust policy as stored now (ADR 0031).
+	Current(ctx context.Context) (Chain, error)
 }
 
 // HookCall is a tool call as hooks see it: the tool, what it acts on,
@@ -343,6 +345,7 @@ func (passAll) Request(HookCall) Verdict                              { return V
 func (passAll) Response(_ HookCall, t []string) ([]string, []Applied) { return t, nil }
 func (passAll) Gate(string) Gate                                      { return Gate{} }
 func (passAll) Levels(HookCall) []Level                               { return nil }
+func (p passAll) Current(context.Context) (Chain, error)              { return p, nil }
 
 // NoHooks runs no hook: every call passes (a run built without Hooks).
 type NoHooks struct{}

@@ -293,11 +293,9 @@ func (s *Service) Chain(ctx context.Context, rs runs.RunScope) (runs.Chain, erro
 	if err != nil {
 		return nil, err
 	}
-	policy, err := s.store.Policy(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return NewChain(list).Under(policy, s.now()), nil
+	c := NewChain(list)
+	c.reread = s.policied
+	return s.policied(ctx, c)
 }
 
 // Applying are the hooks a run of scope applies, in the order its chain

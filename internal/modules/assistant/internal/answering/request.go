@@ -26,7 +26,17 @@ func (r *looping) requestFor(ctx context.Context, c *runs.ToolCall, hc runs.Hook
 	if hc.Confirmed {
 		p.Reply, p.Confirmation = r.reply, r.yes
 	}
-	v := r.request(hc, t.Confirm || p.Confirm || p.AsksRead)
+	chain := r.Chain
+	if hc.Unattended && (hc.Writes || asksByDefault(hc)) {
+		// The run's chain holds the policy of when it began; an admin who
+		// since switched unattended rules off must stop this write.
+		current, err := r.Chain.Current(ctx)
+		if err != nil {
+			return r.asks(hc, runs.Verdict{}, runs.Ask{Reason: runs.AskDefault})
+		}
+		chain = current
+	}
+	v := r.request(chain, hc, t.Confirm || p.Confirm || p.AsksRead)
 	if v.Trust != nil {
 		v = r.countered(ctx, c, hc, v, t.CountedByAPI, tr)
 	}
@@ -41,20 +51,24 @@ func (r *looping) requestFor(ctx context.Context, c *runs.ToolCall, hc runs.Hook
 // (always) whatever the rules say; no rule lifts it. The loaders pass by
 // the rules: they reach only what the chain offers, and the call of a
 // tool they loaded passes its own.
-func (r *looping) request(hc runs.HookCall, always bool) runs.Verdict {
+func (r *looping) request(chain runs.Chain, hc runs.HookCall, always bool) runs.Verdict {
 	if tools.Loads(hc.Tool) {
 		return runs.Verdict{Outcome: runs.OutcomePass} // they reach only what the chain offers
 	}
-	verdict := r.Chain.Request(hc)
-	asks := hc.Asks || hc.Outbound && hc.Tainted || len(hc.Guards) > 0
+	verdict := chain.Request(hc)
 	switch {
 	case hc.Confirmed || verdict.Outcome != runs.OutcomePass:
 	case always:
 		return r.asks(hc, verdict, runs.Ask{Reason: runs.AskAlways})
-	case asks && !verdict.Cleared:
+	case asksByDefault(hc) && !verdict.Cleared:
 		return r.asks(hc, verdict, runs.Ask{Reason: runs.AskDefault})
 	}
 	return verdict
+}
+
+// asksByDefault says hc asks the person unless a trust rule lifts it.
+func asksByDefault(hc runs.HookCall) bool {
+	return hc.Asks || hc.Outbound && hc.Tainted || len(hc.Guards) > 0
 }
 
 // described completes hc with what the prepared call p says: whether it

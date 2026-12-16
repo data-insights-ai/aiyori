@@ -90,8 +90,10 @@ Each failure asks the person; none refuses.
    let through, under the rule's lock; past the cap, or when counting
    fails, it asks.
 5. **Unattended runs** (task, follow-up, schedule) use only level-3
-   rules marked "also unattended", where the organization allows it;
-   otherwise the call is refused and a mail stays a draft. An assistant
+   rules marked "also unattended", where the organization allows it,
+   one for each destination of a call; otherwise the call is refused
+   and a mail stays a draft. Such a run decides each write under the
+   organization's policy as it is at that moment. An assistant
    step of a workflow is such a run: its owner, for a workspace
    workflow the admin who enabled the version, wrote the step (ADR
    0037). Runs nobody asked for (observe, event rules) get no writing
