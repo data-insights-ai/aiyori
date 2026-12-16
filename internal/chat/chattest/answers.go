@@ -60,6 +60,7 @@ func NewAnswers(t *testing.T, opts ...chat.Option) *Answers {
 		Assistants: map[uuid.UUID]bool{bot: true, other: true},
 		Owners:     map[uuid.UUID]uuid.UUID{},
 		Services:   map[uuid.UUID]bool{},
+		GuestIDs:   map[uuid.UUID]bool{},
 	}
 	store := NewStore()
 	service := chat.NewService(store, accounts, membackend.New(), opts...)

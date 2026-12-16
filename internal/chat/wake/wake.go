@@ -188,11 +188,20 @@ func invoke(ctx context.Context, k chat.Kernel, tx chat.Store, c chat.Channel, r
 	// only a member agent answers it. A person's reads the conversation
 	// only as a member, and only by a browser session: the key they asked
 	// with is not at hand to say what it reads, so it reads ids alone.
-	askerMember := false
+	// A guest asks no agent that is no member (ADR 0019), by a wake as by
+	// a mention.
+	askerMember, askerGuest := false, false
 	if r.For != (uuid.UUID{}) && r.Asked != chat.AskedByEventRule {
 		if askerMember, err = memberOf(ctx, tx, c.ID, r.For); err != nil {
 			return chat.Invoked{}, err
 		}
+	}
+	if askerMember {
+		guests, err := k.Accounts().Guests(ctx, []uuid.UUID{r.For})
+		if err != nil {
+			return chat.Invoked{}, fmt.Errorf("check guests: %w", err)
+		}
+		askerGuest = len(guests) > 0
 	}
 	var reads chat.Grant
 	switch {
@@ -204,7 +213,7 @@ func invoke(ctx context.Context, k chat.Kernel, tx chat.Store, c chat.Channel, r
 	return k.Invoke(ctx, chat.Invoke{
 		AgentID: r.AssistantID, AgentKind: identity.KindAssistant, Member: member, Channel: c, ReplyID: r.ReplyID,
 		Message: chat.Message{ID: r.MessageID, ChannelID: c.ID, ThreadRootID: r.ThreadRootID, AgentDepth: depth},
-		AskerID: requested, AskerMember: askerMember, AskerReads: reads, Asked: r.Asked,
+		AskerID: requested, AskerGuest: askerGuest, AskerMember: askerMember, AskerReads: reads, Asked: r.Asked,
 	})
 }
 

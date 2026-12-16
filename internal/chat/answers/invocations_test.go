@@ -325,3 +325,26 @@ func TestAnIDsGrantReadsNoChannel(t *testing.T) {
 		t.Errorf("a message grant's channel: %v", err)
 	}
 }
+
+// A wake for a guest (a follow-up they set) tells the port the asker is
+// a guest, so an assistant that is no member never answers it, as a
+// guest's mention never asks one (ADR 0019).
+func TestAWakeForAGuestTellsThePortSo(t *testing.T) {
+	a := chattest.NewAnswers(t)
+	direct, err := a.Channels.OpenDirect(a.Ada, []uuid.UUID{a.BobID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.Accounts.GuestIDs[a.BobID] = true
+	err = a.Wakes.WakeAssistant(t.Context(), wake.Request{
+		ReplyID: uuid.NewV7(), AssistantID: a.Other, For: a.BobID, ChannelID: direct.ID, Asked: chat.AskedByMention,
+		Wake: chat.Wake{Kind: chat.WakeFollowUp, ItemID: uuid.NewV7(), Instruction: "Look again."},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	calls := a.Invocations.Calls
+	if len(calls) != 1 || !calls[0].AskerGuest || !calls[0].AskerMember {
+		t.Errorf("the port was told %+v", calls)
+	}
+}
