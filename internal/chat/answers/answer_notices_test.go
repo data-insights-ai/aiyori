@@ -152,21 +152,23 @@ func TestAnAnswerMentionsOnlyWhoReadsTheChannel(t *testing.T) {
 
 // An answer is posted empty when it opens and becomes news when it
 // closes: web push dates its push from then (messages.Service.Posted),
-// so an answer that took 20 minutes still pushes.
+// so an answer that took 20 minutes still pushes, naming the assistant.
 func TestALongAnswerIsNewsWhenItCloses(t *testing.T) {
 	now := time.Date(2026, 12, 1, 13, 0, 0, 0, time.UTC)
 	a := chattest.NewAnswers(t, chat.WithClock(func() time.Time { return now }))
 	a.Post(t, a.Ada, a.General, chattest.Mention(a.Bot)+" sum up the week", uuid.UUID{})
 	reply := a.Store.Jobs()[0].ReplyID
-	if at, _, err := a.Messages.Posted(t.Context(), reply); err != nil || !at.Equal(now) {
-		t.Fatalf("an open answer posted at %v, %v; want %v", at, err, now)
+	open, err := a.Messages.Posted(t.Context(), reply)
+	if err != nil || !open.At.Equal(now) || open.AuthorID != a.Bot {
+		t.Fatalf("an open answer posted %+v, %v; want at %v by the assistant", open, err, now)
 	}
 	now = now.Add(20 * time.Minute)
 	if err := a.Writing.WriteAnswer(a.As(a.Bot), reply, "Done.", chat.Answer{State: chat.AnswerDone}); err != nil {
 		t.Fatal(err)
 	}
-	if at, _, err := a.Messages.Posted(t.Context(), reply); err != nil || !at.Equal(now) {
-		t.Errorf("a closed answer is news at %v, %v; want when it closed, %v", at, err, now)
+	closed, err := a.Messages.Posted(t.Context(), reply)
+	if err != nil || !closed.At.Equal(now) {
+		t.Errorf("a closed answer is news at %v, %v; want when it closed, %v", closed.At, err, now)
 	}
 }
 

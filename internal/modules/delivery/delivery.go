@@ -17,6 +17,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/notify"
 	"github.com/data-insights-ai/aiyori/internal/notify/inbox"
@@ -66,9 +67,9 @@ type Presence interface {
 // Messages is what a push asks chat of a new message.
 type Messages interface {
 	// Posted is when the message became news, its post or for an
-	// assistant's answer its closing, and its priority; an error wrapping
-	// chat.ErrNotFound when it is gone.
-	Posted(ctx context.Context, id uuid.UUID) (time.Time, notify.Priority, error)
+	// assistant's answer its closing, its priority and its author; an
+	// error wrapping chat.ErrNotFound when it is gone.
+	Posted(ctx context.Context, id uuid.UUID) (chat.News, error)
 	// Unread tells whether the person has not read the message yet, in its
 	// conversation or, for a reply, in the thread of threadRootID; false
 	// when they are no member.
@@ -147,8 +148,22 @@ type Directory interface {
 	// the other people of a direct conversation. One they may not read is
 	// left out.
 	Places(ctx context.Context, userID uuid.UUID, channelIDs []uuid.UUID) (map[uuid.UUID]string, error)
+	// Actors names accounts as the person sees them, for a push's title:
+	// a person, an assistant or a service account; a disabled one keeps
+	// its name, as in Places. An erased account, and one they may not
+	// see, is left out.
+	Actors(ctx context.Context, userID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]Actor, error)
+	// WorkspaceName is the workspace's name, which no sender's title may
+	// pass for.
+	WorkspaceName(ctx context.Context) (string, error)
 	// Brand is the workspace's name and mail logo, which every mail shows.
 	Brand(ctx context.Context) (Brand, error)
+}
+
+// Actor is an account as a push names it: its display name and kind.
+type Actor struct {
+	Name string
+	Kind identity.Kind
 }
 
 // Contact is how to reach a person.

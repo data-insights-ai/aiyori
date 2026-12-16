@@ -11,7 +11,8 @@ and threads are in Activity until you read them.
 ## Get push notifications
 
 A push notification reaches your phone or computer even when Aiyori is
-closed. It names the conversation, never the message text.
+closed. It names who sent the message and the conversation, never the
+message text.
 
 1. Under **Push notifications**, turn on **Push to my browsers while I am
    not using Aiyori**.

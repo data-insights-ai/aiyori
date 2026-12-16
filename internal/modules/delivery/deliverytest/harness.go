@@ -101,7 +101,7 @@ func (h *Harness) Deliver(m notify.Message) {
 		h.t.Fatal(err)
 	}
 	if r, ok := m.(notify.Request); ok && h.outside != nil && r.MessageID != (uuid.UUID{}) {
-		h.outside.PostedTimes[r.MessageID], h.outside.Priorities[r.MessageID] = h.Now, r.Priority
+		h.outside.PostedTimes[r.MessageID], h.outside.Priorities[r.MessageID], h.outside.Authors[r.MessageID] = h.Now, r.Priority, r.ActorID
 	}
 	if err := h.Parts.Fanout.Deliver(h.t.Context(), m.Type(), payload); err != nil {
 		h.t.Fatalf("deliver: %v", err)

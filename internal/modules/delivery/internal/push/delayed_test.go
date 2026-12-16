@@ -9,6 +9,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/delivery"
 	"github.com/data-insights-ai/aiyori/internal/modules/delivery/deliverytest"
 	"github.com/data-insights-ai/aiyori/internal/notify"
@@ -43,6 +44,7 @@ func TestAnUnreadNotificationReachesTheOtherDevicesAfterTheDelay(t *testing.T) {
 	o := h.Outside()
 	ctx, anna, endpoint := h.pushPerson(o, "en")
 	_, ben := h.Person()
+	o.Accounts[ben] = delivery.Actor{Name: "Ben Berger", Kind: identity.KindPerson}
 	dm := h.Channel(anna, ben)
 	if v := h.View(ctx); v.PushDelay != delivery.DefaultPushDelay {
 		t.Errorf("default delay %v", v.PushDelay)
@@ -57,8 +59,8 @@ func TestAnUnreadNotificationReachesTheOtherDevicesAfterTheDelay(t *testing.T) {
 	if err := h.service.Delayed(t.Context(), job.Payload); err != nil {
 		t.Fatal(err)
 	}
-	if pushed := o.Pushed(); len(pushed) != 1 || pushed[0].Endpoint != endpoint {
-		t.Errorf("pushed %+v", pushed)
+	if pushed := o.Pushed(); len(pushed) != 1 || pushed[0].Endpoint != endpoint || !strings.HasPrefix(pushed[0].Payload, `{"title":"Ben Berger"`) {
+		t.Errorf("pushed %+v, want one push that names Ben", pushed)
 	}
 	if err := h.service.Delayed(t.Context(), job.Payload); err != nil || len(o.Pushed()) != 0 {
 		t.Errorf("a job that ran twice pushed again: %v", err)
