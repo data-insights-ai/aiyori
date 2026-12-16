@@ -165,8 +165,8 @@ func TestAnAskOfSomeoneOutsideThePlaceFails(t *testing.T) {
 	}
 }
 
-// With mode all the run goes on once everyone answered, with the first
-// answer, whoever chat lists first.
+// With mode all the run goes on once everyone answered, with the earliest
+// answer, whatever order chat lists the answers in.
 func TestAnAskOfEveryoneGoesOnWithTheFirstAnswer(t *testing.T) {
 	w := newWorld(t)
 	run, msg := w.startAsk(askThen(quoted(w.owner, w.member), `,"mode":"all"`))
