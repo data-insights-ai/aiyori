@@ -22,7 +22,7 @@ func expiringData(t *testing.T, s workflows.Store) {
 	custodian := uuid.NewV7()
 	ended := func(w workflows.Workflow, key string, at time.Time, data map[string]string) workflows.Run {
 		t.Helper()
-		return endedRun(t, s, w, key, at, data)
+		return endedRun(t, s, w, key, at, data, uuid.UUID{})
 	}
 	before := runAt.Add(time.Hour)
 	older := ended(w, "member:1", runAt.Add(time.Minute), map[string]string{"trigger.text": "first"})
@@ -30,7 +30,10 @@ func expiringData(t *testing.T, s workflows.Store) {
 	named := ended(w, "member:3", runAt.Add(3*time.Minute), map[string]string{"trigger.member": custodian.String()})
 	later := ended(w, "member:4", before.Add(time.Minute), map[string]string{"trigger.text": "later"})
 	open := ended(w, "member:5", time.Time{}, nil)
-	inHeld := ended(held, "member:1", runAt.Add(time.Minute), map[string]string{"trigger.text": "held"})
+	// The oldest of all: without the hold on its channel, the batch of one
+	// below would take it.
+	inHeld := ended(held, "member:1", runAt, map[string]string{"trigger.text": "held"})
+	byCustodian := endedRun(t, s, w, "member:6", runAt.Add(150*time.Second), map[string]string{"trigger.text": "theirs"}, custodian)
 	holds := func(context.Context) (records.HeldScope, error) {
 		return records.HeldScope{Channels: []uuid.UUID{held.ChannelID}, Custodians: []uuid.UUID{custodian}}, nil
 	}
@@ -46,7 +49,9 @@ func expiringData(t *testing.T, s workflows.Store) {
 	if err != nil || n != 1 || len(dataOf(t, s, old)) != 0 {
 		t.Errorf("the channel's expiry: %d %v; want the other old run emptied", n, err)
 	}
-	for what, r := range map[string]workflows.Run{"named a custodian": named, "ended later": later, "not ended": open, "in a held channel": inHeld} {
+	for what, r := range map[string]workflows.Run{
+		"named a custodian": named, "a custodian started": byCustodian, "ended later": later, "not ended": open, "in a held channel": inHeld,
+	} {
 		if len(dataOf(t, s, r)) == 0 {
 			t.Errorf("a run that %s lost its data", what)
 		}
@@ -90,11 +95,13 @@ func retryingExpired(t *testing.T, s workflows.Store) {
 	}
 }
 
-// endedRun starts a run of w and, with data, ends it at at with data; a
-// run without data stays running.
-func endedRun(t *testing.T, s workflows.Store, w workflows.Workflow, key string, at time.Time, data map[string]string) workflows.Run {
+// endedRun starts a run of w, by startedBy when not zero, and, with data,
+// ends it at at with data; a run without data stays running.
+func endedRun(t *testing.T, s workflows.Store, w workflows.Workflow, key string, at time.Time, data map[string]string, startedBy uuid.UUID) workflows.Run {
 	t.Helper()
-	r, _, err := s.InsertRun(t.Context(), newRun(w, key, runAt), workflows.RunLimits{PerHour: 50, AtOnce: 50})
+	start := newRun(w, key, runAt)
+	start.StartedBy = startedBy
+	r, _, err := s.InsertRun(t.Context(), start, workflows.RunLimits{PerHour: 50, AtOnce: 50})
 	if err != nil {
 		t.Fatal(err)
 	}
