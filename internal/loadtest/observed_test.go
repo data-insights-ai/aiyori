@@ -31,6 +31,9 @@ func TestTheStacksAnswersAreRead(t *testing.T) {
 // The observer reads the stack through its compose command; a run sees
 // the sample, the slow queries and the scans it was told of.
 func TestTheObserverReportsWhatTheStackSaid(t *testing.T) {
+	// The fake answers for the default project; a second stack in the
+	// environment (COMPOSE_PROJECT_NAME) would name other containers.
+	t.Setenv("COMPOSE_PROJECT_NAME", "")
 	var out strings.Builder
 	var scans int
 	o := newObserver("compose", &out)
