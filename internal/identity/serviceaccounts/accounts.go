@@ -191,6 +191,12 @@ func (s *Service) CreateServiceAccountKey(ctx context.Context, accountID uuid.UU
 	if err != nil {
 		return identity.IssuedAPIKey{}, err
 	}
+	switch keyless, err := s.store.Keyless(ctx, accountID); {
+	case err != nil:
+		return identity.IssuedAPIKey{}, err
+	case keyless:
+		return identity.IssuedAPIKey{}, fmt.Errorf("%w: a workflow's account holds no key", identity.ErrForbidden)
+	}
 	if account.OwnerID != nil {
 		if err := s.mayIssueOwn(ctx, p, account); err != nil {
 			return identity.IssuedAPIKey{}, err
@@ -302,6 +308,34 @@ func (s *Service) CreateIntegrationAccount(ctx context.Context, displayName stri
 		return identity.User{}, err
 	}
 	return accounts.InsertService(ctx, s.kernel, uuid.New(), p.UserID, name, identity.RoleMember)
+}
+
+// CreateWorkflowAccount creates the service account a workflow posts as
+// (ADR 0037, "Identity"): an integration account that never holds a key
+// or grant, so only the workflows module acts as it, without a key, and
+// nobody, an admin neither, can take it into a tool. Like
+// CreateIntegrationAccount it trusts the module to have checked the
+// caller.
+func (s *Service) CreateWorkflowAccount(ctx context.Context, displayName string) (identity.User, error) {
+	p, err := identity.PrincipalFrom(ctx)
+	if err != nil {
+		return identity.User{}, err
+	}
+	name, err := identity.NormalizeName("display name", displayName)
+	if err != nil {
+		return identity.User{}, err
+	}
+	u, err := accounts.NewServiceAccount(s.kernel, uuid.New(), p.UserID, name, identity.RoleMember)
+	if err != nil {
+		return identity.User{}, err
+	}
+	err = s.store.InTx(ctx, func(ctx context.Context, tx identity.Store) error {
+		if err := tx.InsertUser(ctx, u); err != nil {
+			return fmt.Errorf("create workflow account: %w", err)
+		}
+		return tx.InsertKeylessAccount(ctx, u.ID, u.CreatedAt)
+	})
+	return u, err
 }
 
 // DisableIntegrationAccount disables the service account of a deleted

@@ -210,6 +210,7 @@ table identity.emergency_accounts: DELETE, INSERT, SELECT
 table identity.guests: DELETE, INSERT, SELECT, UPDATE
 table identity.internal_hosts: DELETE, INSERT, SELECT
 table identity.invites: DELETE, INSERT, SELECT, UPDATE
+table identity.keyless_accounts: INSERT, SELECT
 table identity.managed_accounts: DELETE, INSERT, SELECT, UPDATE
 table identity.oauth_clients: DELETE, INSERT, SELECT, UPDATE
 table identity.oauth_owner_access: DELETE, INSERT, SELECT, UPDATE
