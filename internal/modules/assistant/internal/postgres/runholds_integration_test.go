@@ -74,4 +74,8 @@ func TestAHoldPlacedWhileAnErasureWaitsKeepsTheRun(t *testing.T) {
 	if err != nil || got.RequestedBy != ada {
 		t.Errorf("the held run names %v, %v; want ada", got.RequestedBy, err)
 	}
+	_, _, err = store.ForgetRequester(ctx, ada, nil)
+	if err == nil {
+		t.Error("an erasure without an answer on holds")
+	}
 }

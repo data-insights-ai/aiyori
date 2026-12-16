@@ -4,7 +4,6 @@ package sandbox
 
 import (
 	"context"
-	"errors"
 	"iter"
 	"time"
 	"uuid"
@@ -34,12 +33,10 @@ type RunHistory interface {
 }
 
 // Holds reads what the legal holds in force keep by conversation and
-// person (chat's records.Service.HeldScope).
+// person (chat's records.Service.HeldScope), for the removals of runs
+// and workspace files; the store reads it under chat's holds lock and
+// refuses to remove without it.
 type Holds func(ctx context.Context) (records.HeldScope, error)
-
-// errNoHolds refuses to forget when the holds cannot be read: what a hold
-// keeps must never go.
-var errNoHolds = errors.New("assistant: the legal holds are not wired; the runs keep who asked")
 
 // runPage is how many runs RunsBy reads, and ForgetBefore changes, at once.
 const runPage = 1000
@@ -85,9 +82,6 @@ func (r *RunRecords) RunsBy(ctx context.Context, requestedBy uuid.UUID) iter.Seq
 // Forget makes a deleted account's runs name nobody, but those a legal
 // hold keeps, and returns how many it kept (GDPR Art. 17(3)(e)).
 func (r *RunRecords) Forget(ctx context.Context, requestedBy uuid.UUID) (int, error) {
-	if r.held == nil {
-		return 0, errNoHolds
-	}
 	_, kept, err := r.history.ForgetRequester(ctx, requestedBy, r.held)
 	return kept, err
 }
@@ -95,9 +89,6 @@ func (r *RunRecords) Forget(ctx context.Context, requestedBy uuid.UUID) (int, er
 // ForgetBefore makes the runs started before before name nobody, but
 // those a legal hold keeps, a batch at a time, and returns how many.
 func (r *RunRecords) ForgetBefore(ctx context.Context, before time.Time) (int, error) {
-	if r.held == nil {
-		return 0, errNoHolds
-	}
 	total := 0
 	for {
 		n, err := r.history.ForgetRequestersBefore(ctx, before, r.held, runPage)
