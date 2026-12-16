@@ -333,7 +333,7 @@ invocations.envelopes    agent_id, version, opted_in_by, opted_in_at
   release reads as an open answer (`AnswersIn`), and the previous
   release knows no read handle. So a rollback widens no access: it ends
   every mention without membership of an external agent.
-- **The steps**, each releasable on its own (`tasks/AGT/`):
+- **The steps**, each releasable on its own (tickets AGT-1 to AGT-3):
   1. the shared invocation table, the context grant, the read handle,
      the envelope and mention without membership;
   2. one settings page and one set of operations for every agent;
@@ -361,7 +361,7 @@ invocations.envelopes    agent_id, version, opted_in_by, opted_in_at
 - In chat: the mention picker, badges, notices, the banner, the
   "read: …" line naming an answer's grant, and proposal cards.
 
-`tasks/AGT/AGT-2` holds each as a check.
+Step 2's ticket holds each as a check.
 
 ## Consequences
 
