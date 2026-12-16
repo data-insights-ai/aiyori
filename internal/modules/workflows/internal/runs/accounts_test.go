@@ -7,8 +7,12 @@ import (
 	"errors"
 	"slices"
 	"testing"
+	"time"
+	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/runs"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/workflowstest"
 )
 
 // A post goes out as the workflow's account as identity authenticates it
@@ -117,5 +121,59 @@ func TestAnAccountTheStepCannotDisableGoesToTheRetirement(t *testing.T) {
 	}
 	if got := w.store.Retired(); !slices.Contains(got, w.accounts.made[0]) {
 		t.Errorf("retired %v; want the account the step made", got)
+	}
+}
+
+// lostAnswer is a store whose SetAccount fails after, or instead of,
+// storing the account, as when the connection drops around the commit.
+type lostAnswer struct {
+	*workflowstest.Store
+	stores bool
+	err    error
+}
+
+func (s lostAnswer) SetAccount(ctx context.Context, workflowID, accountID uuid.UUID) (uuid.UUID, error) {
+	if s.stores {
+		if _, err := s.Store.SetAccount(ctx, workflowID, accountID); err != nil {
+			return uuid.UUID{}, err
+		}
+	}
+	return uuid.UUID{}, s.err
+}
+
+// When setting the account fails, the step re-reads the workflow: an
+// account stored before the answer was lost is the workflow's and stays
+// enabled; one not stored is disabled, and the retry makes another.
+func TestAnAccountWhoseStoringFailedIsDisabledOnlyWhenNotStored(t *testing.T) {
+	for name, stores := range map[string]bool{"stored, the answer lost": true, "not stored": false} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t)
+			lost := errors.New("connection lost")
+			w.runs = runs.NewService(runs.Ports{
+				Store: lostAnswer{Store: w.store, stores: stores, err: lost}, Definitions: w.defs, Chat: w.chat,
+				Accounts: w.accounts, Audit: w.audit, Now: func() time.Time { return w.now },
+				Limits: workflows.RunLimits{PerHour: 120, AtOnce: 10},
+			})
+			wf := w.create(commandPost)
+			started, err := w.runs.Start(w.as(w.member), wf.ID, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			w.store.Enqueued()
+			err = w.runs.Advance(context.Background(), started.ID)
+			got, rerr := w.store.Workflow(context.Background(), wf.ID)
+			if rerr != nil || len(w.accounts.made) != 1 {
+				t.Fatalf("made %v, %v", w.accounts.made, rerr)
+			}
+			made := w.accounts.made[0]
+			switch {
+			case stores && (err != nil || got.AccountID != made || w.accounts.isDisabled(made) || len(w.chat.posted()) != 1):
+				t.Errorf("the step: %v, stored %v, disabled %v, posted %d; want the stored account to post",
+					err, got.AccountID, w.accounts.isDisabled(made), len(w.chat.posted()))
+			case !stores && (!errors.Is(err, lost) || got.AccountID != (uuid.UUID{}) || !w.accounts.isDisabled(made)):
+				t.Errorf("the step: %v, stored %v, disabled %v; want the error and the account disabled",
+					err, got.AccountID, w.accounts.isDisabled(made))
+			}
+		})
 	}
 }

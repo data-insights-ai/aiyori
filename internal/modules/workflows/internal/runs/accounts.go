@@ -80,6 +80,19 @@ func (s *Service) makeAccount(ctx context.Context, a act) (uuid.UUID, error) {
 		return uuid.UUID{}, fmt.Errorf("create the workflow's account: %w", err)
 	}
 	id, err := s.p.Store.SetAccount(ctx, a.w.ID, made.ID)
+	if err != nil && !errors.Is(err, workflows.ErrNotFound) {
+		// The answer may be lost after the write committed: the workflow
+		// then uses this account, and disabling it would stop its runs.
+		w, rerr := s.p.Store.Workflow(ctx, a.w.ID)
+		switch {
+		case rerr == nil && w.AccountID == made.ID:
+			return made.ID, nil
+		case rerr != nil && !errors.Is(rerr, workflows.ErrNotFound):
+			// Unknown whether it is stored: it stays enabled, with no key
+			// and no place, and River retries the step.
+			return uuid.UUID{}, errors.Join(err, rerr)
+		}
+	}
 	if err == nil && id == made.ID {
 		return id, nil
 	}
