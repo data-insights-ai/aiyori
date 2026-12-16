@@ -40,40 +40,61 @@ func (s *Service) Describe(ctx context.Context, id uuid.UUID, kind identity.Kind
 	if kind != identity.KindService {
 		return Described{Runtime: RuntimeOf(Account{Kind: kind})}, nil
 	}
-	if s.p.Agents == nil || s.p.Webhooks == nil {
-		return Described{Runtime: RuntimeNone}, nil
-	}
-	a, err := s.p.Agents.Agent(ctx, id)
+	all, err := s.describeServices(ctx, []uuid.UUID{id})
 	if err != nil {
-		return Described{}, fmt.Errorf("read the agent: %w", err)
+		return Described{}, err
 	}
-	host, integration, err := s.p.Webhooks.WebhookOf(ctx, id)
+	return all[id], nil
+}
+
+// describeServices describes each service account of ids as Describe
+// does, with one read of the accounts, their webhooks and their opt-ins
+// for all of them, so a list of users costs three reads, not three per
+// agent.
+func (s *Service) describeServices(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]Described, error) {
+	out := make(map[uuid.UUID]Described, len(ids))
+	for _, id := range ids {
+		out[id] = Described{Runtime: RuntimeNone}
+	}
+	if s.p.Agents == nil || s.p.Webhooks == nil || len(ids) == 0 {
+		return out, nil
+	}
+	agents, err := s.p.Agents.AgentsOf(ctx, ids)
 	if err != nil {
-		return Described{}, fmt.Errorf("read the agent's webhook: %w", err)
+		return nil, fmt.Errorf("read the agents: %w", err)
 	}
-	e, opted, err := s.p.Store.EnvelopeOf(ctx, id)
+	hooks, err := s.p.Webhooks.WebhooksOf(ctx, ids)
 	if err != nil {
-		return Described{}, fmt.Errorf("read the agent's opt-in: %w", err)
+		return nil, fmt.Errorf("read the agents' webhooks: %w", err)
 	}
-	acc := a.Account
-	acc.Integration = acc.Integration || integration
-	acc.Webhook, acc.OptedIn = host != "", opted && e.Version == EnvelopeVersion
-	d := Described{Runtime: RuntimeOf(acc), Owner: a.Owner}
-	if d.Runtime == RuntimeExternal {
-		d.Host = host
+	envelopes, err := s.p.Store.EnvelopesOf(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("read the agents' opt-ins: %w", err)
 	}
-	return d, nil
+	for _, id := range ids {
+		a, hook := agents[id], hooks[id]
+		acc := a.Account
+		acc.Integration = acc.Integration || hook.Integration
+		acc.Webhook = hook.Host != ""
+		acc.OptedIn = slices.ContainsFunc(envelopes, func(e Envelope) bool { return e.AgentID == id && e.Version == EnvelopeVersion })
+		d := Described{Runtime: RuntimeOf(acc), Owner: a.Owner}
+		if d.Runtime == RuntimeExternal {
+			d.Host = hook.Host
+		}
+		out[id] = d
+	}
+	return out, nil
 }
 
 // ServiceRuntimes implements identity.Runtimes: the runtime of each
 // service account of ids, as Describe derives it, for identity to show.
 func (s *Service) ServiceRuntimes(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]identity.Runtime, error) {
-	out := make(map[uuid.UUID]identity.Runtime, len(ids))
-	for _, id := range ids {
-		d, err := s.Describe(ctx, id, identity.KindService)
-		if err != nil {
-			return nil, err
-		}
+	all, err := s.describeServices(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID]identity.Runtime, len(all))
+	for id, d := range all {
 		out[id] = identity.Runtime(d.Runtime)
 	}
 	return out, nil

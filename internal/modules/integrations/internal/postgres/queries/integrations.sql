@@ -34,6 +34,12 @@ DELETE FROM integrations.integrations WHERE id = $1;
 -- integration's.
 SELECT EXISTS (SELECT 1 FROM integrations.integrations WHERE account_id = $1 AND kind <> 'account');
 
+-- name: IntegrationAccountsAmong :many
+-- The accounts of ids that post for an integration (IsIntegrationAccount),
+-- in one query for a list of users.
+SELECT DISTINCT account_id FROM integrations.integrations
+WHERE account_id = ANY(sqlc.arg(ids)::uuid[]) AND kind <> 'account';
+
 -- name: WebhooksCreatedBy :many
 SELECT * FROM integrations.integrations WHERE created_by = $1 AND kind <> 'command' ORDER BY id;
 
@@ -57,3 +63,6 @@ SELECT * FROM integrations.integrations WHERE kind = 'account' ORDER BY id;
 
 -- name: AccountWebhookOf :one
 SELECT * FROM integrations.integrations WHERE kind = 'account' AND account_id = $1;
+
+-- name: AccountWebhooksOf :many
+SELECT * FROM integrations.integrations WHERE kind = 'account' AND account_id = ANY(sqlc.arg(ids)::uuid[]) ORDER BY id;

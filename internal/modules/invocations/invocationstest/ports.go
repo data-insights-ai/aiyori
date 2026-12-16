@@ -100,8 +100,16 @@ func (p People) Guests(_ context.Context, ids []uuid.UUID) ([]uuid.UUID, error) 
 // Agent, which is none.
 type Agents map[uuid.UUID]invocations.Agent
 
-// Agent implements invocations.Agents.
-func (a Agents) Agent(_ context.Context, id uuid.UUID) (invocations.Agent, error) { return a[id], nil }
+// AgentsOf implements invocations.Agents.
+func (a Agents) AgentsOf(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]invocations.Agent, error) {
+	out := map[uuid.UUID]invocations.Agent{}
+	for _, id := range ids {
+		if agent, ok := a[id]; ok {
+			out[id] = agent
+		}
+	}
+	return out, nil
+}
 
 // Webhooks are integrations' account webhooks: the host each account's
 // sends to, and the accounts that are integrations'.
@@ -110,7 +118,14 @@ type Webhooks struct {
 	Integrations []uuid.UUID
 }
 
-// WebhookOf implements invocations.Webhooks.
-func (w Webhooks) WebhookOf(_ context.Context, account uuid.UUID) (string, bool, error) {
-	return w.Hosts[account], slices.Contains(w.Integrations, account), nil
+// WebhooksOf implements invocations.Webhooks.
+func (w Webhooks) WebhooksOf(_ context.Context, accounts []uuid.UUID) (map[uuid.UUID]invocations.Webhook, error) {
+	out := map[uuid.UUID]invocations.Webhook{}
+	for _, a := range accounts {
+		host, integration := w.Hosts[a], slices.Contains(w.Integrations, a)
+		if host != "" || integration {
+			out[a] = invocations.Webhook{Host: host, Integration: integration}
+		}
+	}
+	return out, nil
 }

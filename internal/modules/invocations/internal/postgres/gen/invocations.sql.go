@@ -293,12 +293,12 @@ func (q *Queries) EndHandles(ctx context.Context, arg EndHandlesParams) (int64, 
 	return result.RowsAffected(), nil
 }
 
-const envelopeOf = `-- name: EnvelopeOf :many
-SELECT agent_id, version, opted_in_by, opted_in_at FROM invocations.envelopes WHERE agent_id = $1
+const envelopesOf = `-- name: EnvelopesOf :many
+SELECT agent_id, version, opted_in_by, opted_in_at FROM invocations.envelopes WHERE agent_id = ANY($1::uuid[]) ORDER BY agent_id
 `
 
-func (q *Queries) EnvelopeOf(ctx context.Context, agent uuid.UUID) ([]InvocationsEnvelope, error) {
-	rows, err := q.db.Query(ctx, envelopeOf, agent)
+func (q *Queries) EnvelopesOf(ctx context.Context, agents []uuid.UUID) ([]InvocationsEnvelope, error) {
+	rows, err := q.db.Query(ctx, envelopesOf, agents)
 	if err != nil {
 		return nil, err
 	}

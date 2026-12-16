@@ -69,15 +69,16 @@ func (s *Store) Invocations() []invocations.Invocation {
 	return slices.Clone(s.data().invocations)
 }
 
-// EnvelopeOf implements invocations.Store.
-func (s *Store) EnvelopeOf(_ context.Context, agent uuid.UUID) (invocations.Envelope, bool, error) {
+// EnvelopesOf implements invocations.Store.
+func (s *Store) EnvelopesOf(_ context.Context, agents []uuid.UUID) ([]invocations.Envelope, error) {
 	defer s.lock()()
+	var out []invocations.Envelope
 	for _, e := range s.data().envelopes {
-		if e.AgentID == agent {
-			return e, true, nil
+		if slices.Contains(agents, e.AgentID) {
+			out = append(out, e)
 		}
 	}
-	return invocations.Envelope{}, false, nil
+	return out, nil
 }
 
 // AddCost implements invocations.Store.

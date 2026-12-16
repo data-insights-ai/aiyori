@@ -4,34 +4,40 @@ package integrations
 
 import (
 	"context"
-	"errors"
 	"net/url"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
 )
 
-// WebhookOf is what the invocations module derives an agent's runtime
-// from (invocations.Webhooks, ADR 0040): the host the account's webhook
-// sends to, empty without one, and whether the account is an
-// integration's, which is never invoked without membership.
-func (s *Service) WebhookOf(ctx context.Context, account uuid.UUID) (string, bool, error) {
-	integration, err := s.p.Store.IsIntegrationAccount(ctx, account)
+// WebhooksOf is what the invocations module derives agents' runtimes
+// from (invocations.Webhooks, ADR 0040), in two reads for all accounts:
+// the host each account's webhook sends to, and whether the account is
+// an integration's, which is never invoked without membership. An
+// account with neither is left out.
+func (s *Service) WebhooksOf(ctx context.Context, accounts []uuid.UUID) (map[uuid.UUID]invocations.Webhook, error) {
+	bots, err := s.p.Store.IntegrationAccountsAmong(ctx, accounts)
 	if err != nil {
-		return "", false, err
+		return nil, err
 	}
-	hook, err := s.p.Store.AccountWebhookOf(ctx, account)
-	switch {
-	case errors.Is(err, ErrNotFound):
-		return "", integration, nil
-	case err != nil:
-		return "", false, err
-	}
-	u, err := url.Parse(hook.URL)
+	hooks, err := s.p.Store.AccountWebhooksOf(ctx, accounts)
 	if err != nil {
-		return "", false, err
+		return nil, err
 	}
-	return u.Hostname(), integration, nil
+	out := make(map[uuid.UUID]invocations.Webhook, len(bots)+len(hooks))
+	for _, id := range bots {
+		out[id] = invocations.Webhook{Integration: true}
+	}
+	for _, hook := range hooks {
+		u, err := url.Parse(hook.URL)
+		if err != nil {
+			return nil, err
+		}
+		w := out[hook.AccountID]
+		w.Host = u.Hostname()
+		out[hook.AccountID] = w
+	}
+	return out, nil
 }
 
 // Invocations is the invocations module as a service account's webhook

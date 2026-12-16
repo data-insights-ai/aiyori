@@ -197,23 +197,24 @@ func conversations(core module.Core, p *invocations.Ports) {
 // agents is identity's service accounts as the module asks them.
 type agents struct {
 	accounts interface {
-		ServiceAccount(ctx context.Context, id uuid.UUID) (identity.User, error)
+		ServiceAccounts(ctx context.Context, ids []uuid.UUID) ([]identity.User, error)
 	}
 }
 
-// Agent implements invocations.Agents: a workflow's account, which
-// identity does not give as a service account, is keyless and so none.
-func (a agents) Agent(ctx context.Context, id uuid.UUID) (invocations.Agent, error) {
-	u, err := a.accounts.ServiceAccount(ctx, id)
-	switch {
-	case errors.Is(err, identity.ErrNotFound):
-		return invocations.Agent{Kind: identity.KindService, Keyless: true}, nil
-	case err != nil:
-		return invocations.Agent{}, err
+// AgentsOf implements invocations.Agents: a workflow's account, which
+// identity does not give as a service account, is left out and so none.
+func (a agents) AgentsOf(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]invocations.Agent, error) {
+	us, err := a.accounts.ServiceAccounts(ctx, ids)
+	if err != nil {
+		return nil, err
 	}
-	out := invocations.Agent{Kind: u.Kind, Provisioning: u.Provisions != nil, Owner: invocations.Nobody}
-	if u.OwnerID != nil {
-		out.Owner = *u.OwnerID
+	out := make(map[uuid.UUID]invocations.Agent, len(us))
+	for _, u := range us {
+		agent := invocations.Agent{Kind: u.Kind, Provisioning: u.Provisions != nil, Owner: invocations.Nobody}
+		if u.OwnerID != nil {
+			agent.Owner = *u.OwnerID
+		}
+		out[u.ID] = agent
 	}
 	return out, nil
 }

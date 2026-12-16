@@ -51,3 +51,24 @@ func accounts(t *testing.T, s integrations.Store) {
 		t.Errorf("working webhooks: %+v, %v", working, err)
 	}
 }
+
+// accountsAmong reads the webhooks and the integrations' accounts of a
+// list of accounts at once, leaving out the others.
+func accountsAmong(t *testing.T, s integrations.Store) {
+	ctx := t.Context()
+	ada, grok := uuid.NewV7(), uuid.NewV7()
+	hook := integrations.Integration{
+		ID: uuid.NewV7(), Kind: integrations.KindAccount, Name: "Grok", AccountID: grok, URL: "https://tool.example.org/",
+		SecretSalt: bytes.Repeat([]byte{3}, 16), CreatedBy: ada, CreatedAt: now,
+	}
+	channel := webhook(integrations.KindOutgoing, uuid.NewV7(), ada)
+	insert(t, s, hook, channel)
+	of, err := s.AccountWebhooksOf(ctx, []uuid.UUID{grok, ada, channel.AccountID})
+	if err != nil || !slices.Equal(ids(of), []uuid.UUID{hook.ID}) {
+		t.Errorf("the webhooks of grok, ada and the outgoing webhook's account: %+v, %v", of, err)
+	}
+	among, err := s.IntegrationAccountsAmong(ctx, []uuid.UUID{grok, ada, channel.AccountID})
+	if err != nil || !slices.Equal(among, []uuid.UUID{channel.AccountID}) {
+		t.Errorf("the integrations' accounts among grok, ada and the outgoing webhook's: %v, %v", among, err)
+	}
+}

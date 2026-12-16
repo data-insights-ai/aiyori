@@ -170,8 +170,8 @@ WHERE channel_id = sqlc.arg(channel) AND agent_id = sqlc.arg(agent);
 SELECT member_id, (erased_at IS NOT NULL)::boolean AS erased FROM invocations.consents
 WHERE channel_id = sqlc.arg(channel) AND agent_id = sqlc.arg(agent);
 
--- name: EnvelopeOf :many
-SELECT * FROM invocations.envelopes WHERE agent_id = sqlc.arg(agent);
+-- name: EnvelopesOf :many
+SELECT * FROM invocations.envelopes WHERE agent_id = ANY(sqlc.arg(agents)::uuid[]) ORDER BY agent_id;
 
 -- name: AddCost :exec
 -- A hosted run's cost adds up over its attempts, open or closed.

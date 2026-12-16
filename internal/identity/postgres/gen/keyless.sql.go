@@ -36,3 +36,27 @@ func (q *Queries) KeylessAccount(ctx context.Context, userID uuid.UUID) (bool, e
 	err := row.Scan(&exists)
 	return exists, err
 }
+
+const keylessAmong = `-- name: KeylessAmong :many
+SELECT user_id FROM identity.keyless_accounts WHERE user_id = ANY($1::uuid[])
+`
+
+func (q *Queries) KeylessAmong(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, keylessAmong, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var user_id uuid.UUID
+		if err := rows.Scan(&user_id); err != nil {
+			return nil, err
+		}
+		items = append(items, user_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

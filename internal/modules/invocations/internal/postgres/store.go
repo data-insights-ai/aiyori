@@ -366,14 +366,12 @@ func (s *Store) NamedPeople(ctx context.Context, after uuid.UUID, limit int) ([]
 	return s.q(ctx).NamedPeople(ctx, gen.NamedPeopleParams{After: after, Page: int64(limit)})
 }
 
-// EnvelopeOf implements invocations.Store.
-func (s *Store) EnvelopeOf(ctx context.Context, agent uuid.UUID) (invocations.Envelope, bool, error) {
-	rows, err := s.q(ctx).EnvelopeOf(ctx, agent)
-	if err != nil || len(rows) == 0 {
-		return invocations.Envelope{}, false, err
-	}
-	r := rows[0]
-	return invocations.Envelope{AgentID: r.AgentID, Version: int(r.Version), OptedInBy: r.OptedInBy, OptedInAt: r.OptedInAt}, true, nil
+// EnvelopesOf implements invocations.Store.
+func (s *Store) EnvelopesOf(ctx context.Context, agents []uuid.UUID) ([]invocations.Envelope, error) {
+	rows, err := s.q(ctx).EnvelopesOf(ctx, agents)
+	return all(rows, func(r gen.InvocationsEnvelope) invocations.Envelope {
+		return invocations.Envelope{AgentID: r.AgentID, Version: int(r.Version), OptedInBy: r.OptedInBy, OptedInAt: r.OptedInAt}
+	}), err
 }
 
 // AddCost implements invocations.Store.

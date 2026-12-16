@@ -63,8 +63,9 @@ type Store interface {
 	SwitchOff(ctx context.Context, s Switch) error
 	ShowNotice(ctx context.Context, n Notice) error
 	OptIn(ctx context.Context, e Envelope) error
-	// EnvelopeOf is the agent's envelope opt-in; false for none.
-	EnvelopeOf(ctx context.Context, agent uuid.UUID) (Envelope, bool, error)
+	// EnvelopesOf are the envelope opt-ins of the agents that have one,
+	// in one query for a list of users.
+	EnvelopesOf(ctx context.Context, agents []uuid.UUID) ([]Envelope, error)
 	// AddCost adds a hosted run's cost to the invocation of its reply.
 	AddCost(ctx context.Context, reply uuid.UUID, cost float64) error
 
@@ -149,11 +150,12 @@ type People interface {
 	Guests(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error)
 }
 
-// Agents tell what a service account's runtime is derived from and who
-// owns it (identity): the zero Agent and no error for an account that
-// is none of them.
+// Agents tell what the runtimes of service accounts are derived from
+// and who owns them (identity), for a list of users in one read: an id
+// that is no service account, or a keyless one, is left out, and its
+// zero Agent is none.
 type Agents interface {
-	Agent(ctx context.Context, id uuid.UUID) (Agent, error)
+	AgentsOf(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]Agent, error)
 }
 
 // Agent is a service account as Agents give it: its account without
@@ -164,12 +166,20 @@ type Agent struct {
 	Owner uuid.UUID
 }
 
-// Webhooks tell an account's webhook (integrations): the host it sends
-// to, empty without one, and whether the account is an integration's.
-// Integrations needs this module, so it hands them over once it is built
-// (Service.UseWebhooks); without them every service account is none.
+// Webhooks tell the accounts' webhooks (integrations), for a list of
+// users in one read; an account left out has none and is no
+// integration's. Integrations needs this module, so it hands them over
+// once it is built (Service.UseWebhooks); without them every service
+// account is none.
 type Webhooks interface {
-	WebhookOf(ctx context.Context, account uuid.UUID) (host string, integration bool, err error)
+	WebhooksOf(ctx context.Context, accounts []uuid.UUID) (map[uuid.UUID]Webhook, error)
+}
+
+// Webhook is an account's webhook: the host it sends to, empty without
+// one, and whether the account is an integration's.
+type Webhook struct {
+	Host        string
+	Integration bool
 }
 
 // LogFilter narrows the log: to the agents of Agents unless it is nil,

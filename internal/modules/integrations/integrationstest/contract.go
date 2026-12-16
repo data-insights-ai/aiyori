@@ -30,6 +30,7 @@ func StoreContract(t *testing.T, open func(t *testing.T) integrations.Store) {
 	t.Run("a delivery's outcome, the log and the cleanup", func(t *testing.T) { finished(t, open(t)) })
 	t.Run("events only in a transaction, which keeps nothing when it fails", func(t *testing.T) { transactions(t, open(t)) })
 	t.Run("a service account's webhook, one per account", func(t *testing.T) { accounts(t, open(t)) })
+	t.Run("the webhooks and integrations' accounts among a list", func(t *testing.T) { accountsAmong(t, open(t)) })
 }
 
 // now is a time the database keeps exactly: microseconds, UTC.

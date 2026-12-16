@@ -31,6 +31,11 @@ type Store interface {
 	// ProvisioningAccountOf is the provisioning connection accountID
 	// calls for; identity.ErrNotFound when it is none.
 	ProvisioningAccountOf(ctx context.Context, accountID uuid.UUID) (identity.ProvisioningAccount, error)
+	// ProvisioningAccountsAmong and KeylessAmong are the provisioning
+	// connections and the keyless accounts among ids, in no order: one
+	// query each for a list of accounts.
+	ProvisioningAccountsAmong(ctx context.Context, ids []uuid.UUID) ([]identity.ProvisioningAccount, error)
+	KeylessAmong(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error)
 }
 
 // Service creates and manages the accounts that are not people.

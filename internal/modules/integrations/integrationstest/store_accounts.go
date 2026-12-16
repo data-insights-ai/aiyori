@@ -4,6 +4,7 @@ package integrationstest
 
 import (
 	"context"
+	"slices"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
@@ -17,6 +18,26 @@ func (s *Store) IsIntegrationAccount(_ context.Context, accountID uuid.UUID) (bo
 	return len(s.list(func(i integrations.Integration) bool {
 		return i.AccountID == accountID && i.Kind != integrations.KindAccount
 	}, byID)) > 0, nil
+}
+
+// IntegrationAccountsAmong implements integrations.Store.
+func (s *Store) IntegrationAccountsAmong(_ context.Context, accountIDs []uuid.UUID) ([]uuid.UUID, error) {
+	var out []uuid.UUID
+	for _, i := range s.list(func(i integrations.Integration) bool {
+		return slices.Contains(accountIDs, i.AccountID) && i.Kind != integrations.KindAccount
+	}, byID) {
+		if !slices.Contains(out, i.AccountID) {
+			out = append(out, i.AccountID)
+		}
+	}
+	return out, nil
+}
+
+// AccountWebhooksOf implements integrations.Store.
+func (s *Store) AccountWebhooksOf(_ context.Context, accountIDs []uuid.UUID) ([]integrations.Integration, error) {
+	return s.list(func(i integrations.Integration) bool {
+		return i.Kind == integrations.KindAccount && slices.Contains(accountIDs, i.AccountID)
+	}, byID), nil
 }
 
 // AccountWebhooks implements integrations.Store.

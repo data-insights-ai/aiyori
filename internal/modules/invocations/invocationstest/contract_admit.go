@@ -47,13 +47,14 @@ func admitting(t *testing.T, api, work invocations.Store) {
 	if err != nil || !slices.Equal(r.Yeses, want) {
 		t.Errorf("yeses %+v, %v; want %+v", r.Yeses, err, want)
 	}
-	if _, ok, err := work.EnvelopeOf(ctx, agent); err != nil || ok {
-		t.Errorf("an opt-in nobody gave: %v, %v", ok, err)
+	none, err := work.EnvelopesOf(ctx, []uuid.UUID{agent})
+	if err != nil || len(none) != 0 {
+		t.Errorf("an opt-in nobody gave: %v, %v", none, err)
 	}
 	must(t, api.OptIn(ctx, invocations.Envelope{AgentID: agent, Version: 1, OptedInBy: yes, OptedInAt: at(3)}))
-	e, ok, err := work.EnvelopeOf(ctx, agent)
-	if err != nil || !ok || e.Version != 1 || e.OptedInBy != yes {
-		t.Errorf("the opt-in %+v, %v, %v", e, ok, err)
+	es, err := work.EnvelopesOf(ctx, []uuid.UUID{agent})
+	if err != nil || len(es) != 1 || es[0].Version != 1 || es[0].OptedInBy != yes {
+		t.Errorf("the opt-in %+v, %v", es, err)
 	}
 	run := invocation(agent, yes, channel, 4)
 	run.ReplyID, run.Runtime, run.Host = uuid.NewV7(), invocations.RuntimeHosted, ""

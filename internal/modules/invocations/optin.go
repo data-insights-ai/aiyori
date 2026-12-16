@@ -19,7 +19,11 @@ func (s *Service) EnvelopeFor(ctx context.Context, agent uuid.UUID) (Envelope, b
 	if _, err := s.ownerOf(ctx, agent); err != nil {
 		return Envelope{}, false, err
 	}
-	return s.p.Store.EnvelopeOf(ctx, agent)
+	es, err := s.p.Store.EnvelopesOf(ctx, []uuid.UUID{agent})
+	if err != nil || len(es) == 0 {
+		return Envelope{}, false, err
+	}
+	return es[0], true, nil
 }
 
 // OptIn opts the agent in to the envelope of version, which must be
@@ -69,10 +73,11 @@ func (s *Service) ownerOf(ctx context.Context, agent uuid.UUID) (identity.Princi
 	if s.p.Agents == nil {
 		return identity.Principal{}, fmt.Errorf("invocations: built without identity's service accounts")
 	}
-	a, err := s.p.Agents.Agent(ctx, agent)
+	all, err := s.p.Agents.AgentsOf(ctx, []uuid.UUID{agent})
 	if err != nil {
 		return identity.Principal{}, err
 	}
+	a := all[agent]
 	switch {
 	case a.Kind != identity.KindService || a.Keyless || a.Integration || a.Provisioning:
 		return identity.Principal{}, ErrNotFound
