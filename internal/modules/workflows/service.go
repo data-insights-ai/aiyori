@@ -365,33 +365,6 @@ func (s *Service) Access(ctx context.Context, id uuid.UUID) (Workflow, identity.
 	return w, p, manager(p, c) == nil, nil
 }
 
-// Pause disables a workflow for the engine, with no caller: its owner
-// lost the rights a step needs, or its runs failed in a row (ADR 0037,
-// "Identity", "Limits"). The owner stays, so whoever enables it again
-// takes it over; a workflow changed meanwhile is left as it is. The
-// owner is told, once per reason and day.
-func (s *Service) Pause(ctx context.Context, w Workflow, reason string) error {
-	if !w.Enabled {
-		return nil
-	}
-	next := w
-	next.Enabled, next.UpdatedAt = false, s.p.Now()
-	ev := eventOf(next)
-	ev.Notices = PausedNotice(w, reason, next.UpdatedAt)
-	err := s.p.Store.Update(ctx, next, w, false, uuid.UUID{}, ev)
-	if errors.Is(err, ErrConflict) || errors.Is(err, ErrNotFound) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	s.p.Audit.Record(ctx, audit.Entry{
-		Action: audit.WorkflowPaused, Target: "workflows/" + w.ID.String(), Outcome: audit.OutcomeSuccess,
-		Details: map[string]string{"channelId": w.ChannelID.String(), "reason": reason},
-	})
-	return nil
-}
-
 // Reaches reports whether the caller reaches every place of w, as the
 // workflows they list and change: a key limited to channels reaches only
 // a workflow whose every place is one of them. The runs ask it of the
