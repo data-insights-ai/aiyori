@@ -501,6 +501,8 @@ UPDATE memory.entries SET reminder_id = NULL,
     owner_id = CASE WHEN message_id IS NULL OR (message_id = ANY($1::uuid[]) AND message_id <> ALL(coalesce($2::uuid[], '{}')))
         THEN NULL ELSE owner_id END
 WHERE owner_id = ANY($3::uuid[])
+    AND (reminder_id IS NOT NULL OR message_id IS NULL
+        OR (message_id = ANY($1::uuid[]) AND message_id <> ALL(coalesce($2::uuid[], '{}'))))
 `
 
 type ForgetOwnerParams struct {
@@ -514,6 +516,8 @@ type ForgetOwnerParams struct {
 // about (checked), as ExpireEntries: they keep the name (ADR 0023).
 // A deleted owner's action items keep their text without an owner; their
 // reminders went with the person's, so a held item loses its reminder too.
+// Only a row that changes is written: the hourly sweep meets the held
+// items again and again.
 func (q *Queries) ForgetOwner(ctx context.Context, arg ForgetOwnerParams) error {
 	_, err := q.db.Exec(ctx, forgetOwner, arg.Checked, arg.Keep, arg.UserIds)
 	return err
@@ -645,13 +649,15 @@ func (q *Queries) NamedPeople(ctx context.Context, arg NamedPeopleParams) ([]uui
 }
 
 const namingMessages = `-- name: NamingMessages :many
-SELECT DISTINCT message_id::uuid AS message_id FROM memory.entries
-WHERE message_id IS NOT NULL AND (owner_id = ANY($1::uuid[]) OR proposed_by = ANY($1::uuid[])
-    OR requested_by = ANY($1::uuid[]) OR confirmed_by = ANY($1::uuid[]))
+SELECT message_id::uuid AS message_id FROM memory.entries WHERE owner_id = ANY($1::uuid[]) AND message_id IS NOT NULL
+UNION SELECT message_id FROM memory.entries WHERE proposed_by = ANY($1::uuid[]) AND message_id IS NOT NULL
+UNION SELECT message_id FROM memory.entries WHERE requested_by = ANY($1::uuid[]) AND message_id IS NOT NULL
+UNION SELECT message_id FROM memory.entries WHERE confirmed_by = ANY($1::uuid[]) AND message_id IS NOT NULL
 `
 
 // The messages of the entries that name any of the people, for chat to
-// say which a legal hold keeps before their names go.
+// say which a legal hold keeps before their names go. One branch per
+// name column, so each reads its own index.
 func (q *Queries) NamingMessages(ctx context.Context, userIds []uuid.UUID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, namingMessages, userIds)
 	if err != nil {

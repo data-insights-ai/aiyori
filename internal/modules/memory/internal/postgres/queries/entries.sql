@@ -56,10 +56,12 @@ ORDER BY id;
 
 -- name: NamingMessages :many
 -- The messages of the entries that name any of the people, for chat to
--- say which a legal hold keeps before their names go.
-SELECT DISTINCT message_id::uuid AS message_id FROM memory.entries
-WHERE message_id IS NOT NULL AND (owner_id = ANY(sqlc.arg(user_ids)::uuid[]) OR proposed_by = ANY(sqlc.arg(user_ids)::uuid[])
-    OR requested_by = ANY(sqlc.arg(user_ids)::uuid[]) OR confirmed_by = ANY(sqlc.arg(user_ids)::uuid[]));
+-- say which a legal hold keeps before their names go. One branch per
+-- name column, so each reads its own index.
+SELECT message_id::uuid AS message_id FROM memory.entries WHERE owner_id = ANY(sqlc.arg(user_ids)::uuid[]) AND message_id IS NOT NULL
+UNION SELECT message_id FROM memory.entries WHERE proposed_by = ANY(sqlc.arg(user_ids)::uuid[]) AND message_id IS NOT NULL
+UNION SELECT message_id FROM memory.entries WHERE requested_by = ANY(sqlc.arg(user_ids)::uuid[]) AND message_id IS NOT NULL
+UNION SELECT message_id FROM memory.entries WHERE confirmed_by = ANY(sqlc.arg(user_ids)::uuid[]) AND message_id IS NOT NULL;
 
 -- The Forget queries make the entries name deleted accounts no more,
 -- but those of a message a legal hold keeps (keep) or chat was not asked
@@ -68,10 +70,14 @@ WHERE message_id IS NOT NULL AND (owner_id = ANY(sqlc.arg(user_ids)::uuid[]) OR 
 -- name: ForgetOwner :exec
 -- A deleted owner's action items keep their text without an owner; their
 -- reminders went with the person's, so a held item loses its reminder too.
+-- Only a row that changes is written: the hourly sweep meets the held
+-- items again and again.
 UPDATE memory.entries SET reminder_id = NULL,
     owner_id = CASE WHEN message_id IS NULL OR (message_id = ANY(sqlc.arg(checked)::uuid[]) AND message_id <> ALL(coalesce(sqlc.arg(keep)::uuid[], '{}')))
         THEN NULL ELSE owner_id END
-WHERE owner_id = ANY(sqlc.arg(user_ids)::uuid[]);
+WHERE owner_id = ANY(sqlc.arg(user_ids)::uuid[])
+    AND (reminder_id IS NOT NULL OR message_id IS NULL
+        OR (message_id = ANY(sqlc.arg(checked)::uuid[]) AND message_id <> ALL(coalesce(sqlc.arg(keep)::uuid[], '{}'))));
 
 -- name: ForgetProposer :exec
 UPDATE memory.entries SET proposed_by = NULL WHERE proposed_by = ANY(sqlc.arg(user_ids)::uuid[])
