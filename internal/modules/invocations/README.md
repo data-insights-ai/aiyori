@@ -12,6 +12,7 @@ consent.
 |---|---|
 | `*.go` | the rows (`Invocation`, `Grant`, `Handle`, `Policy`, `Consent`, `Switch`, `Notice`, `Envelope`) and their values; `Service`: `PersonalData`, `ErasePerson`, `ForgetAskersBefore`; the ports `Store`, `Holds`, `Owners`, `Members` |
 | `internal/postgres/` | the schema `invocations` (`invocations`, `handles`, `policies`, `consents`, `switches`, `settings`, `notices`, `envelopes`), `Store`, and the api's rights |
+| `internal/runtime/` | `Of`: an agent's runtime, derived from its account (hosted, external or none) |
 | `internal/personal/` | `Part`: the export of every person column (fragment `api/modules/invocations.yaml`, `x-personal-data`), the erasure and the retention of the askers (`AGENT_INVOCATION_RETENTION`) |
 | `invocationstest/` | the in-memory store, `Holds`, `Owners` and the `StoreContract` |
 | `wire/` | `Module()`: the build on chat's holds and memberships and identity's owners of agents |

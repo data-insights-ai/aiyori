@@ -11,6 +11,8 @@ package invocations
 import (
 	"time"
 	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/runtime"
 )
 
 // ModuleName is the module's name: its schema and fragment.
@@ -49,15 +51,25 @@ type Grant struct {
 	Documents bool
 }
 
-// Runtime is how an agent answers (ADR 0040, "The runtime").
-type Runtime string
+// Runtime is how an agent answers (ADR 0040, "The runtime"), derived by
+// RuntimeOf.
+type Runtime = runtime.Runtime
 
 // The runtimes.
 const (
-	RuntimeHosted   Runtime = "hosted"
-	RuntimeExternal Runtime = "external"
-	RuntimeNone     Runtime = "none"
+	RuntimeHosted   = runtime.Hosted
+	RuntimeExternal = runtime.External
+	RuntimeNone     = runtime.None
 )
+
+// Account is what an agent's runtime is derived from.
+type Account = runtime.Account
+
+// RuntimeOf is the account's runtime: hosted for an assistant, external
+// for a person's or the organization's own service account with a webhook
+// and its owner's envelope opt-in, none for every other account whatever
+// keys it holds.
+func RuntimeOf(a Account) Runtime { return runtime.Of(a) }
 
 // Outcome is how an invocation ended; empty while it is open.
 type Outcome string
