@@ -31,7 +31,8 @@ type managedAccount struct {
 // set it: the owner of a person's account, an admin for the workspace's,
 // while the account is enabled and no integration's, from a fresh browser
 // session and as the workspace lets the owner create one
-// (Accounts.MayChangeWebhook). Any other account is
+// (Accounts.MayChangeWebhook). Any other account, and a workflow's, which
+// identity does not give as a service account, is
 // ErrNotFound, so nobody learns of an account they do not manage.
 func (s *Service) manageAccount(ctx context.Context, accountID uuid.UUID, change bool) (managedAccount, error) {
 	p, err := identity.PrincipalFrom(ctx)

@@ -229,13 +229,20 @@ func (s *Service) mayIssueOwn(ctx context.Context, p identity.Principal, account
 // account accountID, which decides where what reaches the account goes,
 // but as issuing it a key: from a browser session signed in within
 // identity.FreshSession, and for a person's account by its owner while
-// the workspace's ServiceAccountCreation lets them create one. The
+// the workspace's ServiceAccountCreation lets them create one; never for
+// a keyless account (a workflow's), whose messages reach no tool. The
 // integrations module asks it; who manages which account it checks
 // itself.
 func (s *Service) MayChangeWebhook(ctx context.Context, accountID uuid.UUID) error {
 	p, err := s.kernel.RequireFreshSession(ctx)
 	if err != nil {
 		return err
+	}
+	switch keyless, err := s.store.Keyless(ctx, accountID); {
+	case err != nil:
+		return err
+	case keyless:
+		return fmt.Errorf("%w: a workflow's account has no webhook", identity.ErrForbidden)
 	}
 	account, err := s.store.UserByID(ctx, accountID)
 	if err != nil || account.OwnerID == nil {

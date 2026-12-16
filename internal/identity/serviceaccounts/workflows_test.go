@@ -11,10 +11,10 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity/keys"
 )
 
-// A workflow's account takes no key, an admin's neither, and a key that
-// reached it anyway (written before, or past this check) authenticates
-// nothing, as a key or through PrincipalOf; the module acts as it without
-// a key, which still works.
+// A workflow's account takes no key and no webhook, an admin's neither,
+// and a key that reached it anyway (written before, or past this check)
+// authenticates nothing, as a key or through PrincipalOf; the module acts
+// as it without a key, which still works.
 func TestAWorkflowsAccountHoldsNoKey(t *testing.T) {
 	h := newHarness(t)
 	admin := h.As(h.Admin().Token)
@@ -42,6 +42,17 @@ func TestAWorkflowsAccountHoldsNoKey(t *testing.T) {
 	p, err := h.Service.PrincipalOf(t.Context(), account.ID, uuid.UUID{})
 	if err != nil || p.UserID != account.ID || p.KeyID != (uuid.UUID{}) {
 		t.Errorf("the account without a key: %+v %v", p, err)
+	}
+	// No outgoing webhook is set on it, an admin's neither, nor read or
+	// deleted: the integrations module finds no such service account, so
+	// none delivers what reaches it to a tool.
+	err = h.accounts.MayChangeWebhook(admin, account.ID)
+	if !errors.Is(err, identity.ErrForbidden) {
+		t.Errorf("a webhook for a workflow's account: %v; want forbidden", err)
+	}
+	_, err = h.accounts.ServiceAccount(admin, account.ID)
+	if !errors.Is(err, identity.ErrNotFound) {
+		t.Errorf("a workflow's account found for its webhook: %v", err)
 	}
 	// An integration's account keeps what it had: an admin issues it a key.
 	hook, err := h.accounts.CreateIntegrationAccount(admin, "Deploy hook")

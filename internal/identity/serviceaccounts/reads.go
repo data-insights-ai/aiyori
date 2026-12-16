@@ -11,15 +11,24 @@ import (
 )
 
 // ServiceAccount returns a service account, disabled ones too;
-// identity.ErrNotFound for any other id. It checks no caller: the
-// integrations module asks it for the account a webhook sends for, after
-// checking the caller itself.
+// identity.ErrNotFound for any other id, and for a keyless one (a
+// workflow's): no webhook is read, set or deleted for it, and none
+// delivers what reaches it, so its memberships reach no tool. It checks
+// no caller: the integrations module asks it for the account a webhook
+// sends for, after checking the caller itself.
 func (s *Service) ServiceAccount(ctx context.Context, id uuid.UUID) (identity.User, error) {
 	u, err := s.store.UserByID(ctx, id)
 	if err != nil {
 		return identity.User{}, err
 	}
 	if u.Kind != identity.KindService {
+		return identity.User{}, identity.ErrNotFound
+	}
+	keyless, err := s.store.Keyless(ctx, id)
+	if err != nil {
+		return identity.User{}, err
+	}
+	if keyless {
 		return identity.User{}, identity.ErrNotFound
 	}
 	return u, nil

@@ -184,7 +184,11 @@ project channel.
   Identity marks it keyless when the module creates it: issuing it a
   key is refused, an admin's included, and a key or grant of it that
   exists anyway (written by an earlier release, or past this check)
-  authenticates nothing, as a request or through `PrincipalOf`. Only
+  authenticates nothing, as a request or through `PrincipalOf`. No
+  outgoing webhook is set, read or deleted for it, an admin's neither,
+  and none delivers what reaches it: identity does not hand it to the
+  integrations module as a service account. It has no session, no
+  owner who could use it as their own, and no export of its own. Only
   the workflows module acts as it, without a key. So its memberships
   let nobody read or post through it. It leaves a place when its owner
   loses that place, and every place, disabled, when its workflow is
