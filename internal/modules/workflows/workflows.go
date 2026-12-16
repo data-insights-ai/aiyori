@@ -22,10 +22,6 @@ type Scope string
 // pays. A person's and the workspace's follow (ADR 0037, "Releases").
 const ScopeChannel Scope = "channel"
 
-// MaxPerChannel is the workflows a channel holds, until the policy makes
-// it a default admins change (ADR 0037, "Limits").
-const MaxPerChannel = 50
-
 // MaxNameLen is the longest name, in characters.
 const MaxNameLen = 80
 

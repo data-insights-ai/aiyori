@@ -36,7 +36,7 @@ func TestTheSweepEmptiesTheDataOfEndedRuns(t *testing.T) {
 	}
 	w.runs = runs.NewService(runs.Ports{
 		Store: w.store, Definitions: w.defs, Chat: w.chat, Accounts: w.accounts, Audit: w.audit,
-		Now: func() time.Time { return w.now }, Limits: workflows.RunLimits{PerHour: 120, AtOnce: 10},
+		Now:  func() time.Time { return w.now },
 		Held: func(context.Context) (records.HeldScope, error) { return records.HeldScope{}, nil },
 	})
 	removed, err := w.runs.Retain(context.Background(), sweep)
@@ -68,7 +68,7 @@ func TestAFailedRunWhoseDataExpiredIsNotRetried(t *testing.T) {
 	w := newWorld(t)
 	w.runs = runs.NewService(runs.Ports{
 		Store: w.store, Definitions: w.defs, Chat: w.chat, Accounts: w.accounts, Audit: w.audit,
-		Now: func() time.Time { return w.now }, Limits: workflows.RunLimits{PerHour: 120, AtOnce: 10},
+		Now:  func() time.Time { return w.now },
 		Held: func(context.Context) (records.HeldScope, error) { return records.HeldScope{}, nil },
 	})
 	wf := w.create(fmt.Sprintf(failingStep, w.other))

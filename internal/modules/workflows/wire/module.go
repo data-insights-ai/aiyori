@@ -55,16 +55,17 @@ func On(newStore func(module.Core, *jobs.Queue) workflows.Store) module.Module {
 		Schema: &module.Schema{Migrations: postgres.Migrations(), Rights: postgres.Rights()},
 		// The steps propose entries to a channel's record and remind people.
 		Needs: []string{memory.ModuleName, reminders.ModuleName},
-		Configure: func(*module.Env) module.Build {
+		Configure: func(env *module.Env) module.Build {
+			ceilings := loadCeilings(env)
 			return func(core module.Core) (module.Provides, error) {
 				queue := &jobs.Queue{}
-				return build(core, newStore(core, queue), queue)
+				return build(core, newStore(core, queue), queue, ceilings)
 			}
 		},
 	}
 }
 
-func build(core module.Core, store workflows.Store, queue *jobs.Queue) (module.Provides, error) {
+func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings workflows.Limits) (module.Provides, error) {
 	reminding, ok := core.Needed[reminders.ModuleName].(*reminders.Service)
 	if !ok || reminding == nil {
 		return module.Provides{}, errors.New("the reminders module offers no service (Module.Needs)")
@@ -73,7 +74,7 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue) (module.P
 	if !ok || record == nil {
 		return module.Provides{}, errors.New("the memory module offers no service (Module.Needs)")
 	}
-	s := workflows.NewService(workflows.Ports{Store: store, Chat: core.Chat, Accounts: core.Accounts(), Audit: core.Audit})
+	s := workflows.NewService(workflows.Ports{Store: store, Chat: core.Chat, Accounts: core.Accounts(), Audit: core.Audit, Ceilings: ceilings})
 	r := runs.NewService(runs.Ports{
 		Store: store, Definitions: s,
 		Chat:     chats{core.Chat, core.ChatParts.Messages, core.ChatParts.Channels, core.ChatParts.Forms, core.ChatParts.Wake, core.ChatParts.Answers},
@@ -151,4 +152,17 @@ func held(core module.Core) workflows.Holds {
 		return nil
 	}
 	return core.ChatParts.Records.HeldScope
+}
+
+// loadCeilings reads the operator's ceilings on the policy's limits
+// (ADR 0037, "Limits"): they protect the server, and no policy passes them.
+func loadCeilings(env *module.Env) workflows.Limits {
+	d := workflows.DefaultCeilings
+	return workflows.Limits{
+		WorkflowsPerChannel: env.PositiveInt("WORKFLOWS_MAX_PER_CHANNEL", d.WorkflowsPerChannel),
+		RunsPerHour:         env.PositiveInt("WORKFLOWS_MAX_RUNS_PER_HOUR", d.RunsPerHour),
+		RunsAtOnce:          env.PositiveInt("WORKFLOWS_MAX_RUNS_AT_ONCE", d.RunsAtOnce),
+		FailuresBeforePause: env.PositiveInt("WORKFLOWS_MAX_FAILURES_BEFORE_PAUSE", d.FailuresBeforePause),
+		RunDepth:            env.PositiveInt("WORKFLOWS_MAX_RUN_DEPTH", d.RunDepth),
+	}
 }

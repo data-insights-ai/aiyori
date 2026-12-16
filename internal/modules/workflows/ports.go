@@ -52,6 +52,11 @@ type Store interface {
 	// its owner gets its event, and it returns the ones it paused, those
 	// that were enabled.
 	ErasePerson(ctx context.Context, userID uuid.UUID, at time.Time) ([]Workflow, error)
+	// Policy returns the workspace's policy; DefaultPolicy while none was set.
+	Policy(ctx context.Context) (Policy, error)
+	// SetPolicy stores p if the stored policy is still at version from,
+	// checked under its row's lock; ErrConflict otherwise.
+	SetPolicy(ctx context.Context, p Policy, from int) error
 	RunStore
 }
 
@@ -194,6 +199,8 @@ type Ports struct {
 	Accounts Accounts
 	Audit    Audit
 	Now      func() time.Time
+	// Ceilings are the operator's (WORKFLOWS_MAX_*); DefaultCeilings when zero.
+	Ceilings Limits
 }
 
 // Fire is what a due schedule does: given the workflow, the time due and

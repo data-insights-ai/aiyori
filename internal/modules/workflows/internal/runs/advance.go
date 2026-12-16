@@ -54,6 +54,9 @@ func (s *Service) Advance(ctx context.Context, runID uuid.UUID) error {
 		s.leave(ctx, w.AccountID, r.ChannelID)
 		return s.lost(ctx, w, r, nil, workflows.ErrorOwnerLost)
 	}
+	if stop, err := s.disallowed(ctx, w, r, step.Kind); stop {
+		return err
+	}
 	claim, err := s.p.Store.ClaimStep(ctx, r.ID, workflows.StepRun{
 		Path: step.Path, StepID: step.ID, Kind: step.Kind, State: workflows.StepRunning, EffectID: uuid.NewV7(), StartedAt: now,
 	})
@@ -165,13 +168,17 @@ func settled(err error) error {
 }
 
 // end fails the run at its position, and pauses the workflow after
-// FailuresBeforePause failed runs in a row (ADR 0037, "Limits").
+// the policy's failed runs in a row (ADR 0037, "Limits").
 func (s *Service) end(ctx context.Context, w workflows.Workflow, r workflows.Run, record *workflows.StepRun, code string) error {
 	if err := s.fail(ctx, w, r, record, code); err != nil {
 		return err
 	}
-	n, err := s.p.Store.FailedInARow(ctx, w.ID, workflows.FailuresBeforePause)
-	if err != nil || n < workflows.FailuresBeforePause {
+	pol, err := s.p.Definitions.Effective(ctx)
+	if err != nil {
+		return err
+	}
+	n, err := s.p.Store.FailedInARow(ctx, w.ID, pol.Limits.FailuresBeforePause)
+	if err != nil || n < pol.Limits.FailuresBeforePause {
 		return err
 	}
 	return s.p.Definitions.Pause(ctx, w, workflows.PauseFailures)
@@ -224,4 +231,18 @@ func (s *Service) move(ctx context.Context, next, from workflows.Run, steps []wo
 		}
 	}
 	return nil
+}
+
+// disallowed fails the run and pauses the workflow when the policy no
+// longer allows the step's kind: it acts no more, whatever the step
+// says, until a manager changes the workflow. stop says Advance ends.
+func (s *Service) disallowed(ctx context.Context, w workflows.Workflow, r workflows.Run, kind string) (stop bool, err error) {
+	pol, err := s.p.Definitions.Effective(ctx)
+	if err != nil {
+		return true, err
+	}
+	if pol.Allows(kind) {
+		return false, nil
+	}
+	return true, s.lost(ctx, w, r, nil, workflows.ErrorNotAllowed)
 }

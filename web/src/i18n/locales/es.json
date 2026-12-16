@@ -2050,6 +2050,9 @@
         "paused": "Flujo de trabajo pausado",
         "deleted": "Flujo de trabajo eliminado"
       },
+      "workflow_policy": {
+        "updated": "Política de flujos de trabajo modificada"
+      },
       "workflow_run": {
         "started": "Ejecución de flujo de trabajo iniciada",
         "canceled": "Ejecución de flujo de trabajo cancelada",

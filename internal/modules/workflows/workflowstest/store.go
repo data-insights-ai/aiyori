@@ -34,6 +34,8 @@ type Store struct {
 	// enabledAt is when a workflow was last enabled again.
 	enabledAt map[uuid.UUID]time.Time
 	places    map[uuid.UUID][]uuid.UUID
+	// policy is the stored policy; nil while the defaults hold.
+	policy *workflows.Policy
 	// Audit, when set, records what a move's event audits, as the
 	// database store records it in the move's transaction.
 	Audit workflows.Audit
@@ -223,6 +225,9 @@ func (s *Store) VersionsBy(_ context.Context, userID uuid.UUID) ([]workflows.Wri
 func (s *Store) ErasePerson(_ context.Context, userID uuid.UUID, at time.Time) ([]workflows.Workflow, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.policy != nil && s.policy.UpdatedBy == userID {
+		s.policy.UpdatedBy = uuid.UUID{}
+	}
 	for i, r := range s.runs {
 		if !names(r, userID) {
 			continue

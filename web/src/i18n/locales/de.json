@@ -2050,6 +2050,9 @@
         "paused": "Workflow pausiert",
         "deleted": "Workflow gelöscht"
       },
+      "workflow_policy": {
+        "updated": "Workflow-Richtlinie geändert"
+      },
       "workflow_run": {
         "started": "Workflow-Lauf gestartet",
         "canceled": "Workflow-Lauf abgebrochen",

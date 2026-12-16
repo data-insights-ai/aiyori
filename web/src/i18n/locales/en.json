@@ -2050,6 +2050,9 @@
         "paused": "Workflow paused",
         "deleted": "Workflow deleted"
       },
+      "workflow_policy": {
+        "updated": "Workflow policy changed"
+      },
       "workflow_run": {
         "started": "Workflow run started",
         "canceled": "Workflow run canceled",

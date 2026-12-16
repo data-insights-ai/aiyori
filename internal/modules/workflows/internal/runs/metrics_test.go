@@ -46,10 +46,10 @@ func TestTheEngineCountsFailuresAndPauses(t *testing.T) {
 	failed, paused := value(t, m.Ended.WithLabelValues("failed")), value(t, m.Pauses.WithLabelValues(workflows.PauseFailures))
 	w := newWorld(t)
 	wf := w.create(fmt.Sprintf(failingStep, w.other))
-	for range workflows.FailuresBeforePause {
+	for range workflows.DefaultLimits.FailuresBeforePause {
 		w.runOnce(wf.ID)
 	}
-	if d := value(t, m.Ended.WithLabelValues("failed")) - failed; d != workflows.FailuresBeforePause {
+	if d := value(t, m.Ended.WithLabelValues("failed")) - failed; d != float64(workflows.DefaultLimits.FailuresBeforePause) {
 		t.Errorf("failed %v", d)
 	}
 	if d := value(t, m.Pauses.WithLabelValues(workflows.PauseFailures)) - paused; d != 1 {
@@ -141,7 +141,7 @@ func TestAFailingCountStopsNoRound(t *testing.T) {
 	w := newWorld(t)
 	w.runs = runs.NewService(runs.Ports{
 		Store: failingCounts{w.store}, Definitions: w.defs, Chat: w.chat, Accounts: w.accounts, Audit: w.audit,
-		Now: func() time.Time { return w.now }, Limits: workflows.RunLimits{PerHour: 120, AtOnce: 10},
+		Now: func() time.Time { return w.now },
 	})
 	w.create(`{"trigger":{"kind":"schedule","everyMinutes":15},"steps":[{"id":"tick","kind":"post","thread":"none","text":"{{trigger.time}}"}]}`)
 	for _, after := range []time.Duration{0, 15 * time.Minute} {

@@ -1,3 +1,4 @@
+columns workflows.policy: UPDATE (creators, failures_before_pause, retention_days, run_depth, runs_at_once, runs_per_hour, step_kinds, updated_at, updated_by, version, workflows_per_channel)
 columns workflows.run_steps: UPDATE (effect_id, ended_at, error, started_at, state)
 columns workflows.runs: UPDATE (data, ended_at, error, position, started_by, state, updated_at, wait_until)
 columns workflows.schedules: UPDATE (due_at, version)
@@ -5,6 +6,7 @@ columns workflows.versions: UPDATE (created_by)
 columns workflows.workflows: UPDATE (account_id, enabled, enabled_at, name, owner_id, updated_at, version)
 schema workflows: USAGE
 table workflows.account_places: DELETE, INSERT, SELECT
+table workflows.policy: INSERT, SELECT
 table workflows.run_steps: INSERT, SELECT
 table workflows.runs: INSERT, SELECT
 table workflows.schedules: INSERT, SELECT

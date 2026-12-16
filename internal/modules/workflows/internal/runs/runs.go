@@ -31,6 +31,8 @@ type Definitions interface {
 	Access(ctx context.Context, id uuid.UUID) (workflows.Workflow, identity.Principal, bool, error)
 	// Pause disables a workflow without a caller.
 	Pause(ctx context.Context, w workflows.Workflow, reason string) error
+	// Effective is the workspace's policy as it applies, checking no caller.
+	Effective(ctx context.Context) (workflows.Policy, error)
 }
 
 // Chat is what runs need of conversations, for the caller in the context;
@@ -91,7 +93,6 @@ type Ports struct {
 	Audit       Audit
 	Logger      *slog.Logger
 	Now         func() time.Time
-	Limits      workflows.RunLimits
 	// Held reads the legal holds, which keep run data past its retention;
 	// without it no data expires.
 	Held workflows.Holds
@@ -104,16 +105,13 @@ type Service struct {
 }
 
 // NewService returns the service on p; Now defaults to time.Now, Logger
-// to slog's default, Limits to the release's.
+// to slog's default.
 func NewService(p Ports) *Service {
 	if p.Now == nil {
 		p.Now = time.Now
 	}
 	if p.Logger == nil {
 		p.Logger = slog.Default()
-	}
-	if p.Limits == (workflows.RunLimits{}) {
-		p.Limits = workflows.RunLimits{PerHour: workflows.RunsPerHour, AtOnce: workflows.RunsAtOnce}
 	}
 	return &Service{p: p, m: workflows.Measures()}
 }
@@ -157,10 +155,11 @@ func (s *Service) Start(ctx context.Context, workflowID uuid.UUID, text string) 
 
 // start inserts a new run of w's current version and audits it.
 func (s *Service) start(ctx context.Context, w workflows.Workflow, st workflows.Started) (workflows.Run, error) {
-	if st.Depth > workflows.MaxRunDepth {
-		return workflows.Run{}, nil
+	pol, err := s.p.Definitions.Effective(ctx)
+	if err != nil || st.Depth > pol.Limits.RunDepth {
+		return workflows.Run{}, err
 	}
-	r, added, err := s.p.Store.InsertRun(ctx, s.newRun(w, st), s.p.Limits)
+	r, added, err := s.p.Store.InsertRun(ctx, s.newRun(w, st), pol.Limits.Runs())
 	if err != nil || !added {
 		return r, err
 	}
@@ -344,7 +343,11 @@ func (s *Service) Retry(ctx context.Context, runID uuid.UUID) (Detail, error) {
 	}
 	next := r
 	next.Error, next.UpdatedAt, next.EndedAt = "", s.p.Now(), time.Time{}
-	next, err = s.p.Store.RetryRun(ctx, next, r, s.p.Limits)
+	pol, err := s.p.Definitions.Effective(ctx)
+	if err != nil {
+		return Detail{}, err
+	}
+	next, err = s.p.Store.RetryRun(ctx, next, r, pol.Limits.Runs())
 	if err != nil {
 		return Detail{}, err
 	}
