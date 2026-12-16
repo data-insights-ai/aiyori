@@ -79,7 +79,10 @@ type Ports struct {
 }
 
 // Service runs workflows.
-type Service struct{ p Ports }
+type Service struct {
+	p Ports
+	m workflows.Metrics
+}
 
 // NewService returns the service on p; Now defaults to time.Now, Logger
 // to slog's default, Limits to the release's.
@@ -93,7 +96,7 @@ func NewService(p Ports) *Service {
 	if p.Limits == (workflows.RunLimits{}) {
 		p.Limits = workflows.RunLimits{PerHour: workflows.RunsPerHour, AtOnce: workflows.RunsAtOnce}
 	}
-	return &Service{p: p}
+	return &Service{p: p, m: workflows.Measures()}
 }
 
 // Detail is a run with its steps, as the caller may see it.
@@ -146,9 +149,15 @@ func (s *Service) start(ctx context.Context, w workflows.Workflow, st workflows.
 	return r, nil
 }
 
-// recordStart audits a run that started: by the person who started a
-// command, by nobody for an event or a time.
+// recordStart audits and counts a run that started: by the person who
+// started a command, by nobody for an event or a time. One past the runs
+// per hour is counted as ended skipped.
 func (s *Service) recordStart(ctx context.Context, r workflows.Run) {
+	if r.State == workflows.RunSkipped {
+		s.m.Ended.WithLabelValues(string(r.State)).Inc()
+	} else {
+		s.m.Started.WithLabelValues(r.Trigger).Inc()
+	}
 	details := map[string]string{"workflowId": r.WorkflowID.String(), "trigger": r.Trigger, "state": string(r.State)}
 	if r.StartedBy != (uuid.UUID{}) {
 		details["startedBy"] = r.StartedBy.String()
@@ -280,7 +289,7 @@ func (s *Service) Cancel(ctx context.Context, runID uuid.UUID) (Detail, error) {
 	now := s.p.Now()
 	next := r
 	next.State, next.WaitUntil, next.UpdatedAt, next.EndedAt = workflows.RunCanceled, time.Time{}, now, now
-	if err := s.p.Store.MoveRun(ctx, next, r, nil, workflows.RunEventOf(next)); err != nil {
+	if err := s.move(ctx, next, r, nil, workflows.RunEventOf(next)); err != nil {
 		return Detail{}, err
 	}
 	s.recordBy(ctx, audit.WorkflowRunCanceled, next)

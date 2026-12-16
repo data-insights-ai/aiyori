@@ -232,3 +232,28 @@ func storedAccounts(t *testing.T, s workflows.Store) {
 	}
 	has(w.ID, account, false, "a deleted workflow")
 }
+
+func openRuns(t *testing.T, s workflows.Store) {
+	w := enabledWorkflow(t, s, memberDef)
+	l := workflows.RunLimits{PerHour: 10, AtOnce: 1}
+	running, _, err := s.InsertRun(t.Context(), newRun(w, "member:1", runAt), l)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := s.InsertRun(t.Context(), newRun(w, "member:2", runAt.Add(time.Minute)), l); err != nil {
+		t.Fatal(err)
+	}
+	open, oldest, err := s.OpenRuns(t.Context())
+	if err != nil || open[workflows.RunRunning] != 1 || open[workflows.RunQueued] != 1 || !oldest.Equal(running.UpdatedAt) {
+		t.Errorf("open %v, oldest %v, %v; want one running since %v and one queued", open, oldest, err, running.UpdatedAt)
+	}
+	done := running
+	done.State, done.EndedAt, done.UpdatedAt = workflows.RunSucceeded, runAt.Add(2*time.Minute), runAt.Add(2*time.Minute)
+	if err := s.MoveRun(t.Context(), done, running, nil, workflows.RunEventOf(done)); err != nil {
+		t.Fatal(err)
+	}
+	open, oldest, err = s.OpenRuns(t.Context())
+	if err != nil || open[workflows.RunRunning] != 1 || open[workflows.RunQueued] != 0 || oldest.Before(done.UpdatedAt) {
+		t.Errorf("after the first ended: open %v, oldest %v, %v; want the queued one running", open, oldest, err)
+	}
+}

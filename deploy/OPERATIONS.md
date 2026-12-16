@@ -1363,7 +1363,7 @@ and keeps 35 days:
 
 | Job | What | Measures |
 |---|---|---|
-| `api`, `work` | the roles' internal port 9090 | requests, service levels, audit drops; the api also the oldest waiting job per queue, the jobs River discarded in the last hour, the oldest outbox entry, the uploads and the stored files waiting for the malware scanner and the end of its own certificate and the CA's |
+| `api`, `work` | the roles' internal port 9090 | requests, service levels, audit drops; the api also the oldest waiting job per queue, the jobs River discarded in the last hour, the oldest outbox entry, the uploads and the stored files waiting for the malware scanner, the workflow runs (started, ended, their steps, the workflows paused, those not ended and the oldest idle one) and the end of its own certificate and the CA's |
 | `postgres-exporter` | PostgreSQL, as the login `aiyori_monitor` (`pg_monitor`, no table) | connections, sizes, activity |
 | `redis-exporter` | Redis, as the ACL user `redis-exporter` (INFO only), on the network `redis-metrics` | memory, clients, commands |
 | `node-exporter` | the host, from inside its container; its only mount of the host is `.state/metrics`, read-only | CPU, memory, load; the file system of Docker's data root, where every volume lies; the time of the last complete `backup.sh` |
@@ -1554,6 +1554,28 @@ are checked within a minute, and the stored files after them. To let
 people work meanwhile, an admin turns scanning off, which releases them
 marked as not checked; they are checked again once it is back on
 ([Scan attachments for malware](../docs/how-to/administer/scan-attachments.md)).
+
+#### Workflows
+
+`WorkflowRunsStuck` (`page`): a running workflow run has not moved for
+over an hour (`aiyori_workflow_run_idle_seconds`), though the api's round
+enqueues a run idle for 15 minutes again, so workflows stand still.
+Check `JobsWaiting` and `JobsDiscarded` for the queue `workflows`, then
+`$COMPOSE logs --since 1h api | grep -i workflow`: an error of the
+round or of the step the run is at.
+
+`WorkflowRunsFailing` (`ticket`): more than half of the workflow runs of
+the last hour failed, at least 10
+(`aiyori_workflow_runs_ended_total`, state `failed` against
+`succeeded`). The runs' error codes (`listWorkflowRuns`) and the api's
+log name the cause: a step kind a dependency serves (an assistant, a
+connector) that does not answer is the operator's; `ownerLost` or
+`placeLost` is the workflows' owners', who hear of it.
+
+`WorkflowsPausing` (`ticket`): the engine paused 5 or more workflows in
+an hour (`aiyori_workflow_pauses_total`, by reason). Their owners are
+told. Many at once point to a change around them: accounts disabled,
+people leaving channels, or a failing dependency (reason `failures`).
 
 #### Disk almost full
 

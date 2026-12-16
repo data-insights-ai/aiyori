@@ -104,6 +104,9 @@ type RunStore interface {
 	// nothing moved since before, and returns how many; a job still
 	// waiting for its run makes the enqueue add nothing.
 	RequeueIdle(ctx context.Context, before time.Time, limit int) (int, error)
+	// OpenRuns counts the runs not ended by state, and returns when the
+	// oldest running one last moved; zero when none runs.
+	OpenRuns(ctx context.Context) (map[RunState]int, time.Time, error)
 	// FailedInARow counts how many of the workflow's last ended runs, up to
 	// n, failed.
 	FailedInARow(ctx context.Context, workflowID uuid.UUID, n int) (int, error)

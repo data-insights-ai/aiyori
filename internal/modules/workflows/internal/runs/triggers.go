@@ -208,6 +208,9 @@ func (s *Service) Round(ctx context.Context) error {
 	if _, err := s.p.Store.RequeueIdle(ctx, now.Add(-idleAfter), maxPerRound); err != nil {
 		return err
 	}
+	if err := s.measure(ctx, now); err != nil {
+		return err
+	}
 	for range maxPerRound {
 		fire := func(w workflows.Workflow, due time.Time, current bool) (time.Time, *workflows.Run, error) {
 			return s.fire(ctx, w, due, current, now)
@@ -288,4 +291,21 @@ func (s *Service) fire(ctx context.Context, w workflows.Workflow, due time.Time,
 func (s *Service) active(ctx context.Context, person uuid.UUID) (bool, error) {
 	ids, err := s.p.Accounts.ActiveOf(ctx, []uuid.UUID{person})
 	return slices.Contains(ids, person), err
+}
+
+// measure sets the gauges of the runs not ended.
+func (s *Service) measure(ctx context.Context, now time.Time) error {
+	open, oldest, err := s.p.Store.OpenRuns(ctx)
+	if err != nil {
+		return err
+	}
+	for _, st := range []workflows.RunState{workflows.RunQueued, workflows.RunRunning, workflows.RunWaiting} {
+		s.m.Open.WithLabelValues(string(st)).Set(float64(open[st]))
+	}
+	idle := 0.0
+	if !oldest.IsZero() {
+		idle = now.Sub(oldest).Seconds()
+	}
+	s.m.Idle.Set(idle)
+	return nil
 }

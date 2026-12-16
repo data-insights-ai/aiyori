@@ -20,14 +20,17 @@ import (
 )
 
 // Service is the module's facade.
-type Service struct{ p Ports }
+type Service struct {
+	p Ports
+	m Metrics
+}
 
 // NewService returns the service on p; Now defaults to time.Now.
 func NewService(p Ports) *Service {
 	if p.Now == nil {
 		p.Now = time.Now
 	}
-	return &Service{p: p}
+	return &Service{p: p, m: Measures()}
 }
 
 // Kinds is the catalog of trigger and step kinds.

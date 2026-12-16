@@ -39,6 +39,13 @@
 # (internal/modules/delivery/internal/smtp, Sends): a blocked port or a
 # refused login. An address the server refuses (5xx, result refused) is
 # the address's fault and counts for neither side.
+# The workflow alerts watch the engine (internal/modules/workflows,
+# Measures): WorkflowRunsStuck a running run nothing moved for an hour,
+# though the round enqueues one idle for 15 minutes again, so the engine
+# stands; WorkflowRunsFailing more than half of the runs of an hour
+# failing; WorkflowsPausing the engine pausing many workflows, as when the
+# accounts or places they need went. The workflows River queue has the
+# jobs' alerts (JobsWaiting, JobsDiscarded).
 groups:
   - name: aiyori-up
     rules:
@@ -315,3 +322,30 @@ groups:
         annotations:
           summary: "The malware scanner could not check {{ $value }} upload(s) in 15 minutes; they wait and are tried again."
           runbook_url: https://github.com/data-insights-ai/aiyori/blob/main/deploy/OPERATIONS.md#malware-scanner-failing
+
+  - name: aiyori-workflows
+    rules:
+      - alert: WorkflowRunsStuck
+        expr: max(aiyori_workflow_run_idle_seconds) > 3600
+        for: 10m
+        labels: { severity: page }
+        annotations:
+          summary: "A workflow run has not moved for over an hour though the engine enqueues it again: workflows stand still."
+          runbook_url: https://github.com/data-insights-ai/aiyori/blob/main/deploy/OPERATIONS.md#workflows
+      - alert: WorkflowRunsFailing
+        expr: |
+          sum(increase(aiyori_workflow_runs_ended_total{state="failed"}[1h])) >= 10
+          and
+          sum(increase(aiyori_workflow_runs_ended_total{state="failed"}[1h]))
+            / sum(increase(aiyori_workflow_runs_ended_total{state=~"succeeded|failed"}[1h])) > 0.5
+        for: 15m
+        labels: { severity: ticket }
+        annotations:
+          summary: "More than half of the workflow runs of the last hour failed, at least 10."
+          runbook_url: https://github.com/data-insights-ai/aiyori/blob/main/deploy/OPERATIONS.md#workflows
+      - alert: WorkflowsPausing
+        expr: sum(increase(aiyori_workflow_pauses_total[1h])) >= 5
+        labels: { severity: ticket }
+        annotations:
+          summary: "The engine paused {{ $value }} workflows in an hour."
+          runbook_url: https://github.com/data-insights-ai/aiyori/blob/main/deploy/OPERATIONS.md#workflows

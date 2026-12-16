@@ -119,7 +119,7 @@ func (s *Service) settle(ctx context.Context, w workflows.Workflow, r workflows.
 		}
 	case !out.waitUntil.IsZero():
 		next.State, next.WaitUntil = workflows.RunWaiting, out.waitUntil
-		return settled(s.p.Store.MoveRun(ctx, next, r, nil, workflows.RunEventOf(next)))
+		return settled(s.move(ctx, next, r, nil, workflows.RunEventOf(next)))
 	default:
 		record.State, record.EndedAt = workflows.StepSucceeded, now
 		next.Data = maps.Clone(r.Data)
@@ -136,7 +136,7 @@ func (s *Service) settle(ctx context.Context, w workflows.Workflow, r workflows.
 	if next.Position == "" {
 		next.State, next.EndedAt = workflows.RunSucceeded, now
 	}
-	return settled(s.p.Store.MoveRun(ctx, next, r, []workflows.StepRun{record}, workflows.RunEventOf(next)))
+	return settled(s.move(ctx, next, r, []workflows.StepRun{record}, workflows.RunEventOf(next)))
 }
 
 // settled is a move's error as the job sees it: a run another moved
@@ -184,8 +184,29 @@ func (s *Service) fail(ctx context.Context, w workflows.Workflow, r workflows.Ru
 	}
 	ev := workflows.RunEventOf(next)
 	ev.Notices = workflows.RunFailedNotice(w, code, now)
-	if err := settled(s.p.Store.MoveRun(ctx, next, r, steps, ev)); err != nil {
+	if err := settled(s.move(ctx, next, r, steps, ev)); err != nil {
 		return fmt.Errorf("fail run: %w", err)
+	}
+	return nil
+}
+
+// move moves the run as the store does, and counts what ended: the run,
+// and the steps it records.
+func (s *Service) move(ctx context.Context, next, from workflows.Run, steps []workflows.StepRun, ev workflows.RunEvent) error {
+	if err := s.p.Store.MoveRun(ctx, next, from, steps, ev); err != nil {
+		return err
+	}
+	if next.State.Ended() {
+		s.m.Ended.WithLabelValues(string(next.State)).Inc()
+	}
+	for _, st := range steps {
+		if st.State == workflows.StepRunning {
+			continue
+		}
+		s.m.Steps.WithLabelValues(st.Kind, string(st.State)).Inc()
+		if !st.StartedAt.IsZero() && !st.EndedAt.IsZero() {
+			s.m.StepSeconds.WithLabelValues(st.Kind).Observe(st.EndedAt.Sub(st.StartedAt).Seconds())
+		}
 	}
 	return nil
 }
