@@ -75,9 +75,9 @@ versions, checks them against the catalog of kinds, and runs them.
   reason in the push text) and of a failed run (`workflowRunFailed`),
   each once per cause and day, in the transaction of the change.
 - The engine counts runs started and ended, steps and pauses, and the
-  round measures the runs not ended (`workflows.Measures`); the alerts
-  `WorkflowRunsStuck`, `WorkflowRunsFailing` and `WorkflowsPausing` read
-  them (deploy/OPERATIONS.md, "Workflows").
+  round measures the runs not ended (`workflows.Measures`); the alerts on
+  stuck runs, failing runs and many pauses read them (deploy/OPERATIONS.md,
+  "Workflows").
 - A new owner (another person writes a version or enables it) fails the
   open runs of every other version as `ownerChanged`, in the update's
   transaction; such a run is not retried, nor any run of a version that
