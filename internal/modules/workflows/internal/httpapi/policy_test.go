@@ -94,4 +94,8 @@ func TestTheAllowanceKeepsAbsentApartFromNone(t *testing.T) {
 	if every.StepKinds != nil || none.StepKinds == nil || len(*none.StepKinds) != 0 || every.Limits != defaultLimits {
 		t.Errorf("every %+v, none %+v", every, none)
 	}
+	admins := toAllowance(workflows.Allowance{Creators: workflows.CreatorsAdmins, Limits: workflows.DefaultLimits})
+	if admins.Creators != api.WorkflowCreatorsAdmins {
+		t.Errorf("creators %q; want admins", admins.Creators)
+	}
 }

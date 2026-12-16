@@ -63,9 +63,11 @@ func (l Limits) Within(c Limits) Limits {
 // Runs are the limits a new run is held to.
 func (l Limits) Runs() RunLimits { return RunLimits{PerHour: l.RunsPerHour, AtOnce: l.RunsAtOnce} }
 
-// Allowance is what a policy allows whoever writes a workflow: the step
-// kinds (nil, every kind) and the limits, as they apply.
+// Allowance is what a policy allows whoever writes a workflow: who may
+// create, write and enable one, the step kinds (nil, every kind) and the
+// limits, as they apply.
 type Allowance struct {
+	Creators  Creators
 	StepKinds []string
 	Limits    Limits
 }

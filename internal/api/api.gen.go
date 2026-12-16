@@ -12258,7 +12258,9 @@ type Workflow struct {
 
 // WorkflowAllowance What the workspace's policy allows whoever writes a workflow, as it applies now (getWorkflowPolicy is the admins').
 type WorkflowAllowance struct {
-	Limits WorkflowLimits `json:"limits"`
+	// Creators Who may create a channel's workflow, write a version of one or enable it: `managers`, the channel's owners and the workspace's admins (the default), or `admins` alone. Renaming, disabling and deleting stay with the managers.
+	Creators WorkflowCreators `json:"creators"`
+	Limits   WorkflowLimits   `json:"limits"`
 
 	// StepKinds The step kinds a definition may use; absent, every kind.
 	StepKinds *[]string `json:"stepKinds,omitempty"`

@@ -13978,6 +13978,7 @@ export interface components {
         WorkflowAllowance: {
             /** @description The step kinds a definition may use; absent, every kind. */
             stepKinds?: string[];
+            creators: components["schemas"]["WorkflowCreators"];
             limits: components["schemas"]["WorkflowLimits"];
         };
         WorkflowExample: {
