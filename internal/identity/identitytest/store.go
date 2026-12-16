@@ -72,6 +72,8 @@ type data struct {
 	// accounts a provider manages.
 	provisioning map[uuid.UUID]identity.ProvisioningAccount
 	managed      map[uuid.UUID]identity.Managed
+	// keyless are the service accounts that never hold a key.
+	keyless map[uuid.UUID]bool
 	// confirmed is when each account's address was confirmed by mail.
 	confirmed map[uuid.UUID]time.Time
 	// notices are the notices to send, by id.
@@ -94,6 +96,7 @@ func NewStore() *Store {
 		guests: map[uuid.UUID]identity.Guest{}, acceptedBy: map[uuid.UUID]uuid.UUID{},
 		workspace: DefaultWorkspace(), signOn: newSignOnData(),
 		provisioning: map[uuid.UUID]identity.ProvisioningAccount{}, managed: map[uuid.UUID]identity.Managed{},
+		keyless:   map[uuid.UUID]bool{},
 		confirmed: map[uuid.UUID]time.Time{}, notices: map[uuid.UUID]identity.Notice{},
 		hosts: map[string]hosts.Host{},
 		oauth: newOAuthData(),
@@ -110,6 +113,7 @@ func (d *data) clone() *data {
 		erased: maps.Clone(d.erased),
 		events: slices.Clone(d.events), workspace: d.workspace, logo: d.logo, signOn: d.signOn.clone(), demo: slices.Clone(d.demo),
 		emergency: slices.Clone(d.emergency), provisioning: maps.Clone(d.provisioning), managed: maps.Clone(d.managed),
+		keyless:   maps.Clone(d.keyless),
 		confirmed: maps.Clone(d.confirmed), notices: maps.Clone(d.notices), hosts: maps.Clone(d.hosts), oauth: d.oauth.clone()}
 }
 

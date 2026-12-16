@@ -290,6 +290,9 @@ func (s *Service) AuthenticateKey(ctx context.Context, token string) (Principal,
 	if err != nil || !ok {
 		return Principal{}, cmp.Or(err, ErrUnauthenticated)
 	}
+	if err := s.keyHolder(ctx, owner); err != nil {
+		return Principal{}, err
+	}
 	if key.LastUsedAt == nil || now.Sub(*key.LastUsedAt) >= s.settings.TouchInterval {
 		if err := s.store.TouchAPIKey(ctx, key.ID, now); err != nil {
 			return Principal{}, fmt.Errorf("record key use: %w", err)
@@ -342,6 +345,9 @@ func (s *Service) PrincipalOf(ctx context.Context, userID, keyID uuid.UUID) (Pri
 		return Principal{}, ErrNotFound
 	case keyID == (uuid.UUID{}):
 		return Principal{UserID: owner.ID, Role: owner.Role}, nil
+	}
+	if err := s.keyHolder(ctx, owner); err != nil {
+		return Principal{}, err
 	}
 	key, err := s.store.APIKeyLimits(ctx, keyID)
 	switch {

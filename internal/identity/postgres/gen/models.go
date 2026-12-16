@@ -94,6 +94,11 @@ type IdentityInvite struct {
 	MailNextAt   *time.Time
 }
 
+type IdentityKeylessAccount struct {
+	UserID    uuid.UUID
+	CreatedAt time.Time
+}
+
 type IdentityManagedAccount struct {
 	UserID             uuid.UUID
 	ProviderID         uuid.UUID

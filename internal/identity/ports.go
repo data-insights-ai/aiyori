@@ -25,6 +25,10 @@ type Store interface {
 	// InsertUser returns ErrConflict when another account has the address.
 	InsertUser(ctx context.Context, u User) error
 	UserByID(ctx context.Context, id uuid.UUID) (User, error)
+	// InsertKeylessAccount marks a service account as one that never holds
+	// a key (a workflow's); Keyless reports whether an account is one.
+	InsertKeylessAccount(ctx context.Context, userID uuid.UUID, at time.Time) error
+	Keyless(ctx context.Context, userID uuid.UUID) (bool, error)
 	// UsersByIDs returns the accounts among ids, in no order.
 	UsersByIDs(ctx context.Context, ids []uuid.UUID) ([]User, error)
 	UserByHandle(ctx context.Context, handle []byte) (User, error)

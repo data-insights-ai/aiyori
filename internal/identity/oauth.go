@@ -251,6 +251,9 @@ func (s *Service) AuthenticateGrant(ctx context.Context, token, handle string) (
 	if err != nil || !ok {
 		return Principal{}, cmp.Or(err, ErrUnauthenticated)
 	}
+	if err := s.keyHolder(ctx, owner); err != nil {
+		return Principal{}, err
+	}
 	w, err := s.allowedClient(ctx, *key.ClientID)
 	if err != nil {
 		return Principal{}, err
