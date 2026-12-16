@@ -76,6 +76,9 @@ type Ports struct {
 	Logger      *slog.Logger
 	Now         func() time.Time
 	Limits      workflows.RunLimits
+	// Held reads the legal holds, which keep run data past its retention;
+	// without it no data expires.
+	Held workflows.Holds
 }
 
 // Service runs workflows.

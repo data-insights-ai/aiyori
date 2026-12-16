@@ -12,6 +12,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/chat/records"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
 
@@ -138,4 +139,42 @@ func (s *Store) OpenRuns(context.Context) (map[workflows.RunState]int, time.Time
 		}
 	}
 	return open, oldest, nil
+}
+
+// ExpireRunData implements workflows.RunStore.
+func (s *Store) ExpireRunData(ctx context.Context, e records.Expiry, held workflows.Holds, limit int) (int, error) {
+	h, err := held(ctx)
+	if err != nil {
+		return 0, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	order := make([]int, 0, len(s.runs))
+	for i, r := range s.runs {
+		if expires(r, e, h) {
+			order = append(order, i)
+		}
+	}
+	slices.SortFunc(order, func(a, b int) int { return s.runs[a].EndedAt.Compare(s.runs[b].EndedAt) })
+	n := min(limit, len(order))
+	for _, i := range order[:n] {
+		s.runs[i].Data = map[string]string{}
+	}
+	return n, nil
+}
+
+// expires reports whether r's data goes by e, unless h keeps it.
+func expires(r workflows.Run, e records.Expiry, h records.HeldScope) bool {
+	switch {
+	case !r.State.Ended() || !r.EndedAt.Before(e.Before) || len(r.Data) == 0:
+		return false
+	case e.Channel != (uuid.UUID{}) && r.ChannelID != e.Channel, slices.Contains(h.Channels, r.ChannelID), slices.Contains(h.Custodians, r.StartedBy):
+		return false
+	}
+	for _, v := range r.Data {
+		if slices.ContainsFunc(h.Custodians, func(c uuid.UUID) bool { return c.String() == v }) {
+			return false
+		}
+	}
+	return true
 }

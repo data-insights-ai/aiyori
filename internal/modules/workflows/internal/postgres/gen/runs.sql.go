@@ -269,6 +269,51 @@ func (q *Queries) EraseRunsOf(ctx context.Context, arg EraseRunsOfParams) error 
 	return err
 }
 
+const expireRunData = `-- name: ExpireRunData :execrows
+UPDATE workflows.runs SET data = '{}'::jsonb
+WHERE ended_at < $1::timestamptz AND data <> '{}'::jsonb
+    AND id IN (
+        SELECT r.id FROM workflows.runs r
+        WHERE r.ended_at < $1::timestamptz AND r.data <> '{}'::jsonb
+            AND (r.channel_id = $2::uuid OR $2::uuid = '00000000-0000-0000-0000-000000000000')
+            AND NOT (r.channel_id = ANY($3::uuid[]))
+            AND NOT (coalesce(r.started_by, '00000000-0000-0000-0000-000000000000') = ANY($4::uuid[]))
+            AND NOT EXISTS (
+                SELECT 1 FROM jsonb_each_text(r.data) d
+                WHERE d.value = ANY($5::text[]))
+        ORDER BY r.ended_at
+        LIMIT $6)
+`
+
+type ExpireRunDataParams struct {
+	Before       time.Time
+	ChannelID    uuid.UUID
+	HeldChannels []uuid.UUID
+	Custodians   []uuid.UUID
+	CustodianIds []string
+	MaxRuns      int32
+}
+
+// As chat expires messages: empties the data of up to max_runs runs of
+// one channel (or of every channel, channel zero) that ended before,
+// oldest first, but those a legal hold keeps (on the channel, or a
+// custodian who started the run or whom its data names). The outer
+// conditions are checked again on a run a retry moved meanwhile.
+func (q *Queries) ExpireRunData(ctx context.Context, arg ExpireRunDataParams) (int64, error) {
+	result, err := q.db.Exec(ctx, expireRunData,
+		arg.Before,
+		arg.ChannelID,
+		arg.HeldChannels,
+		arg.Custodians,
+		arg.CustodianIds,
+		arg.MaxRuns,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const idleRunning = `-- name: IdleRunning :many
 SELECT id FROM workflows.runs
 WHERE state = 'running' AND updated_at < $1
@@ -426,6 +471,16 @@ func (q *Queries) LastEnded(ctx context.Context, arg LastEndedParams) ([]string,
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockHolds = `-- name: LockHolds :exec
+SELECT pg_advisory_xact_lock_shared(hashtextextended('chat.holds', 0))
+`
+
+// Shared, around a removal that keeps what legal holds cover (chat.HoldsLock).
+func (q *Queries) LockHolds(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, lockHolds)
+	return err
 }
 
 const lockWorkflowRuns = `-- name: LockWorkflowRuns :exec

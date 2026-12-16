@@ -15,6 +15,7 @@ import (
 	pgxbackend "github.com/bds421/rho-kit/infra/sqldb/pgx/v2"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/data-insights-ai/aiyori/internal/chat/records"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/postgres/gen"
 )
@@ -171,4 +172,29 @@ func (s *Store) OpenRuns(ctx context.Context) (map[workflows.RunState]int, time.
 		return nil, time.Time{}, err
 	}
 	return open, oldest, nil
+}
+
+// ExpireRunData implements workflows.RunStore.
+func (s *Store) ExpireRunData(ctx context.Context, e records.Expiry, held workflows.Holds, limit int) (int, error) {
+	var n int64
+	err := s.pool.InTx(ctx, func(ctx context.Context) error {
+		q := s.q(ctx)
+		if err := q.LockHolds(ctx); err != nil {
+			return err
+		}
+		h, err := held(ctx)
+		if err != nil {
+			return err
+		}
+		custodians := make([]string, len(h.Custodians))
+		for i, c := range h.Custodians {
+			custodians[i] = c.String()
+		}
+		n, err = q.ExpireRunData(ctx, gen.ExpireRunDataParams{
+			Before: e.Before, ChannelID: e.Channel, HeldChannels: h.Channels, Custodians: h.Custodians,
+			CustodianIds: custodians, MaxRuns: safecast.IntToInt32(limit),
+		})
+		return err
+	})
+	return int(n), err
 }

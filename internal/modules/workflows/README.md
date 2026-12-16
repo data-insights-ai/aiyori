@@ -115,6 +115,12 @@ versions, checks them against the catalog of kinds, and runs them.
   the message or joined), with a command's text; erasing them takes
   their id and every trigger value that names or quotes them
   (`workflows.PersonKeys`) off those runs.
+- The compliance sweep empties the data of runs that ended before their
+  channel's retention (the workspace's, or the channel's own), a batch
+  at a time (`runs.Retain`, index `runs_expiring`); the run, its state,
+  times and steps stay. A legal hold on the channel, or on a custodian
+  who started the run or whom its data names, keeps the data; without
+  chat's reading of the holds nothing expires.
 
 `Accounts` is answered by identity and `Chat` by the chat service and
 its messages and channels parts; the module reads no other schema.
