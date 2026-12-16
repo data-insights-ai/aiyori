@@ -140,8 +140,8 @@ item in #team" is one workflow.
 change from the version it read) narrow: who may create per scope, which
 step kinds each scope may use, the limits below and the retention of run
 data. The default policy narrows nothing. Whoever writes a workflow reads
-what applies to it in `validateWorkflow` (`allowed`: the step kinds and
-the limits, never the ceilings or who set them); a step of a kind the
+what applies to it in `validateWorkflow` (`allowed`: who may create, the step kinds
+and the limits, never the ceilings or who set them); a step of a kind the
 policy no longer allows fails its run and pauses the workflow
 (`stepNotAllowed`).
 
