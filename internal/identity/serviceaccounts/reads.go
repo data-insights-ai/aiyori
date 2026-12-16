@@ -4,6 +4,7 @@ package serviceaccounts
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"uuid"
 
@@ -30,6 +31,15 @@ func (s *Service) ServiceAccount(ctx context.Context, id uuid.UUID) (identity.Us
 	}
 	if keyless {
 		return identity.User{}, identity.ErrNotFound
+	}
+	// A provisioning connection's account says so: it is never an agent
+	// (ADR 0040), whatever webhook it has.
+	c, err := s.store.ProvisioningAccountOf(ctx, id)
+	switch {
+	case err == nil:
+		u.Provisions = &identity.ProviderRef{ID: c.ProviderID, Name: c.ProviderName}
+	case !errors.Is(err, identity.ErrNotFound):
+		return identity.User{}, err
 	}
 	return u, nil
 }

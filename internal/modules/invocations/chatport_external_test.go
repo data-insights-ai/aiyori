@@ -148,22 +148,35 @@ func keepErased(t *testing.T, store *invocationstest.Store, yes invocations.Cons
 }
 
 // With a guest among the members an agent that is no member reads no
-// more than a member does, the conversation and its documents, and the
-// asker's own reads still cap it.
-func TestThePortCapsAGrantByTheAskerWhereAGuestIsAMember(t *testing.T) {
+// more than the guest does: the conversation, but none of its documents,
+// which no operation open to a guest reads (ADR 0019); without a guest
+// the policy's documents stay, and the asker's own reads cap it either
+// way.
+func TestThePortCapsAGrantByWhatAGuestReads(t *testing.T) {
 	guest := uuid.NewV7()
-	w, in := external(t, invocations.Nobody, true, chat.KindPrivate, guest)
-	w.people.Guesting = []uuid.UUID{guest}
-	port, store := opted(t, w, in, true)
 	documents := invocations.Grant{Reach: invocations.ReachConversation, Documents: true}
-	err := store.SetPolicy(t.Context(), invocations.Policy{ChannelID: in.Channel.ID, AgentID: in.AgentID, Grant: documents, SetBy: in.AskerID, SetAt: time.Now()})
-	if err != nil {
-		t.Fatal(err)
-	}
-	in.AskerReads = chat.Grant{Reach: chat.ReachThread}
-	got, err := port.Invoke(t.Context(), in)
-	if err != nil || got.Invocation.Grant != (chat.Grant{Reach: chat.ReachThread}) {
-		t.Errorf("with a guest: %+v, %v", got, err)
+	for _, c := range []struct {
+		name       string
+		guesting   []uuid.UUID
+		askerReads chat.Grant
+		want       chat.Grant
+	}{
+		{"a guest member", []uuid.UUID{guest}, chat.Grant{Reach: chat.ReachConversation, Documents: true}, chat.Grant{Reach: chat.ReachConversation}},
+		{"no guest", nil, chat.Grant{Reach: chat.ReachConversation, Documents: true}, chat.Grant{Reach: chat.ReachConversation, Documents: true}},
+		{"a guest, an asker reading the thread", []uuid.UUID{guest}, chat.Grant{Reach: chat.ReachThread}, chat.Grant{Reach: chat.ReachThread}},
+	} {
+		w, in := external(t, invocations.Nobody, true, chat.KindPrivate, guest)
+		w.people.Guesting = c.guesting
+		port, store := opted(t, w, in, true)
+		err := store.SetPolicy(t.Context(), invocations.Policy{ChannelID: in.Channel.ID, AgentID: in.AgentID, Grant: documents, SetBy: in.AskerID, SetAt: time.Now()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		in.AskerReads = c.askerReads
+		got, err := port.Invoke(t.Context(), in)
+		if err != nil || got.Invocation.Grant != c.want {
+			t.Errorf("%s: %+v, %v", c.name, got.Invocation.Grant, err)
+		}
 	}
 }
 
