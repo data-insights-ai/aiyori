@@ -36,16 +36,17 @@ func NewWorkspaces(pool *pgxbackend.Pool, held HeldScope) *Workspaces {
 	return &Workspaces{pool: pool, held: held}
 }
 
-// heldIn locks the holds in tx (chat.HoldsLock) and reads them, so a hold
-// committed before the removal is seen and one after it waits.
-func (w *Workspaces) heldIn(ctx context.Context, q *gen.Queries) (records.HeldScope, error) {
-	if w.held == nil {
+// heldIn locks the holds in q's transaction (chat.HoldsLock, shared) and
+// reads them by held, so a hold committed before a removal is seen and
+// one after it waits; without held it refuses.
+func heldIn(ctx context.Context, q *gen.Queries, held HeldScope) (records.HeldScope, error) {
+	if held == nil {
 		return records.HeldScope{}, errNoHolds
 	}
 	if err := q.LockHolds(ctx); err != nil {
 		return records.HeldScope{}, err
 	}
-	return w.held(ctx)
+	return held(ctx)
 }
 
 var _ workfiles.Store = (*Workspaces)(nil)
@@ -95,7 +96,7 @@ func (w *Workspaces) Change(ctx context.Context, workspace uuid.UUID, decide fun
 		if err != nil {
 			return err
 		}
-		h, err := w.heldIn(ctx, q)
+		h, err := heldIn(ctx, q, w.held)
 		if err != nil {
 			return err
 		}
@@ -189,7 +190,7 @@ func (w *Workspaces) Expire(ctx context.Context, workspace uuid.UUID, before tim
 		if _, err := q.LockWorkspace(ctx, workspace); err != nil {
 			return err
 		}
-		h, err := w.heldIn(ctx, q)
+		h, err := heldIn(ctx, q, w.held)
 		if err != nil {
 			return err
 		}
@@ -244,7 +245,7 @@ func (w *Workspaces) inHolds(ctx context.Context, remove func(*gen.Queries, reco
 	var blobs []string
 	err := w.pool.InTx(ctx, func(ctx context.Context) error {
 		q := w.q(ctx)
-		h, err := w.heldIn(ctx, q)
+		h, err := heldIn(ctx, q, w.held)
 		if err != nil {
 			return err
 		}
@@ -275,7 +276,7 @@ func (w *Workspaces) ReleaseKept(ctx context.Context) (int, error) {
 	n := int64(0)
 	err := w.pool.InTx(ctx, func(ctx context.Context) error {
 		q := w.q(ctx)
-		h, err := w.heldIn(ctx, q)
+		h, err := heldIn(ctx, q, w.held)
 		if err != nil {
 			return err
 		}

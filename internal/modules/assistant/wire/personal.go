@@ -17,11 +17,11 @@ import (
 // core (module.StageData).
 func personalPart(core module.Core, st APIStores, p apiParts, skillsService *skills.Service, files *workfiles.Service) module.Personal {
 	return personal.Part(personal.Ports{
-		Runs:      sandbox.NewRunRecords(st.Runs),
+		Runs:      sandbox.NewRunRecords(st.Runs, heldScopeOf(core)),
 		Feedback:  personal.FeedbackRecords{Records: feedback.NewRecords(st.Feedback), Accounts: core.Accounts()},
 		AIKeys:    personal.BillingKeys{Bills: p.billing},
 		AIRules:   personal.Rules{Hooks: p.rules, Events: p.events},
 		Skills:    personal.OwnSkills{Skills: skillsService, Proposals: p.proposals},
-		Summaries: st.Summaries, Tasks: p.tasks, Workspaces: files, RunRetention: core.RunRetention,
+		Summaries: st.Summaries, Tasks: p.tasks, Workspaces: files, RunRetention: core.RunRetention, Log: core.Logger,
 	})
 }

@@ -32,6 +32,19 @@ func (q *Queries) BilledRunsSince(ctx context.Context, arg BilledRunsSinceParams
 	return count, err
 }
 
+const countRunsOfRequester = `-- name: CountRunsOfRequester :one
+SELECT count(*) FROM assistant.runs WHERE requested_by = $1
+`
+
+// The runs that still name a person after their erasure: those a legal
+// hold keeps, which the erasure names.
+func (q *Queries) CountRunsOfRequester(ctx context.Context, requestedBy uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countRunsOfRequester, requestedBy)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const extendToolGrant = `-- name: ExtendToolGrant :exec
 UPDATE assistant.run_tool_grants SET expires_at = greatest(expires_at, $1) WHERE run_id = $2
 `
@@ -116,13 +129,23 @@ func (q *Queries) FinishRun(ctx context.Context, arg FinishRunParams) error {
 
 const forgetRequester = `-- name: ForgetRequester :execrows
 UPDATE assistant.runs SET requested_by = '00000000-0000-0000-0000-000000000000'
-WHERE requested_by = $1
+WHERE requested_by = $1::uuid
+    AND NOT (requested_by = ANY($2::uuid[]))
+    AND NOT coalesce(channel_id = ANY($3::uuid[]), false)
 `
 
+type ForgetRequesterParams struct {
+	RequestedBy  uuid.UUID
+	Custodians   []uuid.UUID
+	HeldChannels []uuid.UUID
+}
+
 // A deleted account's runs keep their sums for billing but no longer name
-// it: the nil id stands for nobody.
-func (q *Queries) ForgetRequester(ctx context.Context, requestedBy uuid.UUID) (int64, error) {
-	result, err := q.db.Exec(ctx, forgetRequester, requestedBy)
+// it: the nil id stands for nobody. A run a legal hold keeps, in a held
+// channel or of a custodian, keeps who asked (ADR 0023); the caller holds
+// chat.HoldsLock shared and read the holds in its transaction.
+func (q *Queries) ForgetRequester(ctx context.Context, arg ForgetRequesterParams) (int64, error) {
+	result, err := q.db.Exec(ctx, forgetRequester, arg.RequestedBy, arg.Custodians, arg.HeldChannels)
 	if err != nil {
 		return 0, err
 	}
@@ -134,18 +157,28 @@ UPDATE assistant.runs SET requested_by = '00000000-0000-0000-0000-000000000000'
 WHERE id IN (
     SELECT r.id FROM assistant.runs r
     WHERE r.started_at < $1::timestamptz AND r.requested_by <> '00000000-0000-0000-0000-000000000000'
-    LIMIT $2::bigint)
+        AND NOT (r.requested_by = ANY($2::uuid[]))
+        AND NOT coalesce(r.channel_id = ANY($3::uuid[]), false)
+    LIMIT $4::bigint)
 `
 
 type ForgetRequestersBeforeParams struct {
-	Before time.Time
-	Batch  int64
+	Before       time.Time
+	Custodians   []uuid.UUID
+	HeldChannels []uuid.UUID
+	Batch        int64
 }
 
 // One batch of runs past their retention: they keep their sums and lose
-// who asked.
+// who asked, but those a legal hold keeps (ForgetRequester), which
+// fill no batch.
 func (q *Queries) ForgetRequestersBefore(ctx context.Context, arg ForgetRequestersBeforeParams) (int64, error) {
-	result, err := q.db.Exec(ctx, forgetRequestersBefore, arg.Before, arg.Batch)
+	result, err := q.db.Exec(ctx, forgetRequestersBefore,
+		arg.Before,
+		arg.Custodians,
+		arg.HeldChannels,
+		arg.Batch,
+	)
 	if err != nil {
 		return 0, err
 	}

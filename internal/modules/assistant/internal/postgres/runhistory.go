@@ -10,9 +10,11 @@ import (
 	"github.com/bds421/rho-kit/core/v2/safecast"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/records"
 	"github.com/data-insights-ai/aiyori/internal/maybe"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/postgres/gen"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/sandbox"
 )
 
 // RunsByRequester implements assistant.RunHistory.
@@ -39,26 +41,59 @@ func (s *Store) RunsByRequester(ctx context.Context, requestedBy, before uuid.UU
 	return out, nil
 }
 
-// ForgetRequester implements assistant.RunHistory.
-func (s *Store) ForgetRequester(ctx context.Context, requestedBy uuid.UUID) (int, error) {
-	if err := s.q(ctx).ForgetAnswerPreviewsOf(ctx, requestedBy); err != nil {
-		return 0, err
-	}
-	if err := s.q(ctx).ForgetToolGrantsOf(ctx, requestedBy); err != nil {
-		return 0, err
-	}
-	n, err := s.q(ctx).ForgetRequester(ctx, requestedBy)
+// ForgetRequester implements sandbox.RunHistory: under chat.HoldsLock,
+// held shared, it reads the holds and forgets in one transaction, so a
+// hold placed meanwhile either committed before it read them or waits
+// until it is done (ADR 0023).
+func (s *Store) ForgetRequester(ctx context.Context, requestedBy uuid.UUID, held sandbox.Holds) (int, int, error) {
+	var forgot, kept int64
+	err := s.inHolds(ctx, held, func(q *gen.Queries, h records.HeldScope) error {
+		if err := q.ForgetAnswerPreviewsOf(ctx, requestedBy); err != nil {
+			return err
+		}
+		if err := q.ForgetToolGrantsOf(ctx, requestedBy); err != nil {
+			return err
+		}
+		var err error
+		forgot, err = q.ForgetRequester(ctx, gen.ForgetRequesterParams{RequestedBy: requestedBy, Custodians: h.Custodians, HeldChannels: h.Channels})
+		if err != nil {
+			return err
+		}
+		kept, err = q.CountRunsOfRequester(ctx, requestedBy)
+		return err
+	})
+	return int(forgot), int(kept), err
+}
+
+// ForgetRequestersBefore implements sandbox.RunHistory, under the holds
+// lock as ForgetRequester.
+func (s *Store) ForgetRequestersBefore(ctx context.Context, before time.Time, held sandbox.Holds, limit int) (int, error) {
+	var n int64
+	err := s.inHolds(ctx, held, func(q *gen.Queries, h records.HeldScope) error {
+		if err := q.ForgetAnswerPreviewsBefore(ctx, before); err != nil {
+			return err
+		}
+		if err := q.ForgetToolGrantsBefore(ctx, before); err != nil {
+			return err
+		}
+		var err error
+		n, err = q.ForgetRequestersBefore(ctx, gen.ForgetRequestersBeforeParams{
+			Before: before, Custodians: h.Custodians, HeldChannels: h.Channels, Batch: int64(limit),
+		})
+		return err
+	})
 	return int(n), err
 }
 
-// ForgetRequestersBefore implements assistant.RunHistory.
-func (s *Store) ForgetRequestersBefore(ctx context.Context, before time.Time, limit int) (int, error) {
-	if err := s.q(ctx).ForgetAnswerPreviewsBefore(ctx, before); err != nil {
-		return 0, err
-	}
-	if err := s.q(ctx).ForgetToolGrantsBefore(ctx, before); err != nil {
-		return 0, err
-	}
-	n, err := s.q(ctx).ForgetRequestersBefore(ctx, gen.ForgetRequestersBeforeParams{Before: before, Batch: int64(limit)})
-	return int(n), err
+// inHolds runs forget in a transaction with the holds read in it (heldIn);
+// chat's records join the transaction through ctx.
+func (s *Store) inHolds(ctx context.Context, held sandbox.Holds, forget func(*gen.Queries, records.HeldScope) error) error {
+	return s.db.InTx(ctx, func(ctx context.Context) error {
+		q := s.q(ctx)
+		h, err := heldIn(ctx, q, HeldScope(held))
+		if err != nil {
+			return err
+		}
+		return forget(q, h)
+	})
 }

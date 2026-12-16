@@ -5,6 +5,7 @@ package personal_test
 import (
 	"context"
 	"iter"
+	"log/slog"
 	"sync"
 	"time"
 	"uuid"
@@ -35,6 +36,10 @@ type fake struct {
 	Ratings    []personal.AnswerRating
 	Assistants personal.AssistantFeedback
 	Owned      []uuid.UUID
+	// HeldRuns is how many runs Forget says a hold keeps.
+	HeldRuns int
+	// Log is the part's log; nil for slog.Default.
+	Log *slog.Logger
 	// What the sweep and the erasure were given.
 	ForgotBefore, RatersForgotBefore, EvaluationsExpiredBefore, StartsExpiredAt time.Time
 	SummariesExpired, FilesExpired                                              []records.Expiry
@@ -51,7 +56,7 @@ func (m *fake) call(name string) error {
 // part is the assistants' part on m.
 func (m *fake) part(now func() time.Time) module.Personal {
 	return personal.Part(personal.Ports{
-		Runs: m, Feedback: m, AIKeys: m, AIRules: m, Skills: m, Summaries: m, Tasks: m, Workspaces: m, RunRetention: 3650 * 24 * time.Hour, Now: now,
+		Runs: m, Feedback: m, AIKeys: m, AIRules: m, Skills: m, Summaries: m, Tasks: m, Workspaces: m, RunRetention: 3650 * 24 * time.Hour, Now: now, Log: m.Log,
 	})
 }
 
@@ -60,7 +65,7 @@ func none[T any]() iter.Seq2[T, error] { return func(func(T, error) bool) {} }
 func (m *fake) RunsBy(context.Context, uuid.UUID) iter.Seq2[runs.Run, error] {
 	return none[runs.Run]()
 }
-func (m *fake) Forget(context.Context, uuid.UUID) error { return m.call("runs") }
+func (m *fake) Forget(context.Context, uuid.UUID) (int, error) { return m.HeldRuns, m.call("runs") }
 func (m *fake) ForgetBefore(_ context.Context, before time.Time) (int, error) {
 	m.ForgotBefore = before
 	return 0, nil

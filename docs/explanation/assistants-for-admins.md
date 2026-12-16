@@ -49,7 +49,7 @@ when it is edited.
 | An assistant's answer in a conversation | as a message, under the channel's retention |
 | The answer to a slash command or translation | in Redis for 10 minutes (by default) after its last change, or until the person closes it. Never a message. |
 | A conversation's summary | until a message it covers is deleted, edited or expires |
-| A run: trigger, who asked, payer, key, model, tokens, cost | who asked for 10 years (`ASSISTANT_RUN_RETENTION`), then only the sums. Never the text. |
+| A run: trigger, who asked, payer, key, model, tokens, cost | who asked for 10 years (`ASSISTANT_RUN_RETENTION`) or until the account is deleted, then only the sums; a legal hold on its channel or its asker keeps who asked until released. Never the text. |
 | A tool call waiting for a yes | the rounds before it, until decided or expired (24 hours by default) |
 | Vectors of the workspace search | derived from a message's current text; they go with it |
 | Ratings, notes, a person's own assistants, keys, skills, connectors | personal data: in the person's export, deleted with the account |
