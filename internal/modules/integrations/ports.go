@@ -119,7 +119,8 @@ type Accounts interface {
 	CreateIntegrationAccount(ctx context.Context, displayName string) (identity.User, error)
 	DisableIntegrationAccount(ctx context.Context, accountID uuid.UUID) error
 	// ServiceAccount is a service account, disabled ones too;
-	// identity.ErrNotFound for any other id.
+	// identity.ErrNotFound for any other id and for a workflow's, which
+	// has no webhook.
 	ServiceAccount(ctx context.Context, id uuid.UUID) (identity.User, error)
 	// MayChangeWebhook refuses the caller setting or rotating the
 	// account's webhook unless as issuing it a key: from a fresh browser
