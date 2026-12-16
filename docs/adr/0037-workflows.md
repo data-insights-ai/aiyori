@@ -405,7 +405,9 @@ either: they would carry who talks when out of the channel.
 Tag `workflow`: scopes `workflow:read`, `workflow:write`,
 `workflow:admin-read`, `workflow:admin-write`. The operations are
 `x-channels: true`: a key limited to channels writes and reads only
-workflows whose every place is one of its channels. `listWorkflowKinds`, `listWorkflows`,
+workflows whose every place is one of its channels, and of
+them only the versions and runs whose own version stays within them.
+`listWorkflowKinds`, `listWorkflows`,
 `createWorkflow`, `getWorkflow`, `updateWorkflow`, `deleteWorkflow`,
 `validateWorkflow` (the same body as create; stores nothing; a place,
 person or assistant may be an example value marked as one,

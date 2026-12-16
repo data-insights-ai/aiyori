@@ -179,7 +179,7 @@ func (h *Handlers) ListWorkflowVersions(ctx context.Context, r api.ListWorkflowV
 		limit = *r.Params.Limit
 	}
 	limit = paging.Limit(limit)
-	versions, err := h.service.Versions(ctx, uuid.UUID(r.WorkflowId), before, limit)
+	versions, next, err := h.service.Versions(ctx, uuid.UUID(r.WorkflowId), before, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -191,8 +191,8 @@ func (h *Handlers) ListWorkflowVersions(ctx context.Context, r api.ListWorkflowV
 		}
 		out.Items[i] = api.WorkflowVersion{Version: v.Number, Definition: def, CreatedBy: optionalID(v.CreatedBy), CreatedAt: v.CreatedAt}
 	}
-	if n := len(versions); n == limit && versions[n-1].Number > 1 {
-		out.NextCursor = new(strconv.Itoa(versions[n-1].Number))
+	if next > 0 {
+		out.NextCursor = new(strconv.Itoa(next))
 	}
 	return out, nil
 }

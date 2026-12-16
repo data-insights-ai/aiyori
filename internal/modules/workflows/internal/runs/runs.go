@@ -166,23 +166,43 @@ func (s *Service) newRun(w workflows.Workflow, st workflows.Started) workflows.R
 }
 
 // List returns up to limit runs of a workflow the caller reads, below
-// before, the newest first; their data only to its managers.
-func (s *Service) List(ctx context.Context, workflowID, before uuid.UUID, limit int) ([]Detail, error) {
-	_, _, manages, err := s.p.Definitions.Access(ctx, workflowID)
+// before, the newest first; their data only to its managers. A key
+// limited to channels gets only the runs whose own version stays within
+// them, as Get does. next is the cursor of the page after, counted on
+// the runs read, so one left out does not end the list early; zero when
+// there is none.
+func (s *Service) List(ctx context.Context, workflowID, before uuid.UUID, limit int) (out []Detail, next uuid.UUID, err error) {
+	w, p, manages, err := s.p.Definitions.Access(ctx, workflowID)
 	if err != nil {
-		return nil, err
+		return nil, uuid.UUID{}, err
 	}
 	rs, err := s.p.Store.Runs(ctx, workflowID, before, limit)
 	if err != nil {
-		return nil, err
+		return nil, uuid.UUID{}, err
 	}
-	out := make([]Detail, len(rs))
-	for i, r := range rs {
-		if out[i], err = s.detail(ctx, r, manages); err != nil {
-			return nil, err
+	if n := len(rs); n > 0 && n == limit {
+		next = rs[n-1].ID
+	}
+	reached := map[int]bool{w.Version: true}
+	out = make([]Detail, 0, len(rs))
+	for _, r := range rs {
+		ok, known := reached[r.Version]
+		if !known {
+			if ok, err = s.reachesVersion(ctx, p, w, r.Version); err != nil {
+				return nil, uuid.UUID{}, err
+			}
+			reached[r.Version] = ok
 		}
+		if !ok {
+			continue
+		}
+		d, err := s.detail(ctx, r, manages)
+		if err != nil {
+			return nil, uuid.UUID{}, err
+		}
+		out = append(out, d)
 	}
-	return out, nil
+	return out, next, nil
 }
 
 // Get returns a run of a workflow the caller reads; its data only to the
@@ -219,15 +239,28 @@ func (s *Service) access(ctx context.Context, runID uuid.UUID) (workflows.Run, b
 	if err != nil || r.Version == w.Version {
 		return r, manages, err
 	}
-	def, err := s.p.Store.VersionOf(ctx, r.WorkflowID, r.Version)
-	if err != nil && !errors.Is(err, workflows.ErrNotFound) {
+	ok, err := s.reachesVersion(ctx, p, w, r.Version)
+	if err != nil {
 		return workflows.Run{}, false, err
 	}
-	w.Definition = def
-	if !workflows.Reaches(p, w) {
+	if !ok {
 		return workflows.Run{}, false, workflows.ErrNotFound
 	}
 	return r, manages, nil
+}
+
+// reachesVersion reports whether the caller reaches every place of one
+// version of w; a version that is gone reaches only an unlimited caller.
+func (s *Service) reachesVersion(ctx context.Context, p identity.Principal, w workflows.Workflow, version int) (bool, error) {
+	if !p.Limited() {
+		return true, nil
+	}
+	def, err := s.p.Store.VersionOf(ctx, w.ID, version)
+	if err != nil && !errors.Is(err, workflows.ErrNotFound) {
+		return false, err
+	}
+	w.Definition = def
+	return workflows.Reaches(p, w), nil
 }
 
 // Cancel ends a run that has not ended, for a manager of its workflow.

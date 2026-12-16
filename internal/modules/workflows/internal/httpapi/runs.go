@@ -27,7 +27,7 @@ func (h *Handlers) ListWorkflowRuns(ctx context.Context, r api.ListWorkflowRunsR
 		limit = *r.Params.Limit
 	}
 	limit = paging.Limit(limit)
-	list, err := h.runs.List(ctx, uuid.UUID(r.WorkflowId), before, limit)
+	list, next, err := h.runs.List(ctx, uuid.UUID(r.WorkflowId), before, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -35,8 +35,8 @@ func (h *Handlers) ListWorkflowRuns(ctx context.Context, r api.ListWorkflowRunsR
 	for i, d := range list {
 		out.Items[i] = toRun(d)
 	}
-	if n := len(list); n == limit {
-		out.NextCursor = new(list[n-1].ID.String())
+	if next != (uuid.UUID{}) {
+		out.NextCursor = new(next.String())
 	}
 	return out, nil
 }

@@ -201,7 +201,7 @@ func TestAMemberStartsARunOnce(t *testing.T) {
 		}
 	}
 	w.work()
-	list, err := w.runs.List(w.as(w.owner), wf.ID, uuid.UUID{}, 10)
+	list, _, err := w.runs.List(w.as(w.owner), wf.ID, uuid.UUID{}, 10)
 	if err != nil || len(list) != 1 || list[0].Data["trigger.member"] != w.other.String() {
 		t.Errorf("runs %+v %v", list, err)
 	}
