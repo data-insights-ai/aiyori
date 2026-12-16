@@ -21,7 +21,8 @@ run, as data (`docs/explanation/assistants.md`, "Record and notes").
   an entry; an assistant only proposes.
 - A workflow's account proposes entries from the messages it posts. A
   module that may propose twice (a retried job) fixes the entry's id
-  first (`NewEntry.ID`) and gets the entry it proposed.- End-to-end encrypted channels keep no record (ADR 0006).
+  first (`NewEntry.ID`) and gets the entry it proposed.
+- End-to-end encrypted channels keep no record (ADR 0006).
 - An action item's owner is notified and reminded in the change's
   transaction (`notify.Request`, `reminders.Service.RemindOf`).
 - Every change sends an event with identifiers only:
