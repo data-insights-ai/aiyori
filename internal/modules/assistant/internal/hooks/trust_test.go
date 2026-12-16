@@ -301,6 +301,41 @@ func TestUnattendedRunsUseOnlyMarkedTargetRules(t *testing.T) {
 	}
 }
 
+// In a run nobody waits on, every destination needs a rule that holds
+// there: a rule not marked unattended, or the person's while the
+// organization does not allow it, vouches for none, even beside a marked
+// rule for another destination. A run someone waits on keeps both.
+func TestUnattendedRunsNeedAHoldingRuleForEveryDestination(t *testing.T) {
+	now := time.Now()
+	ann := trust(ScopePerson, "ann", runs.LevelTarget)
+	ann.Targets, ann.Trust.Unattended = []string{"mail:ann@example.com"}, true
+	bob := trust(ScopePerson, "bob", runs.LevelTarget)
+	bob.Targets = []string{"mail:bob@example.com"}
+	orgAnn := ann
+	orgAnn.Scope = ScopeOrganization
+	markedBob := bob
+	markedBob.Trust.Unattended = true
+	for name, c := range map[string]struct {
+		hooks  []Hook
+		policy Policy
+	}{
+		"the person's unmarked rule":                 {[]Hook{ann, bob}, Policy{Blanket: true, Unattended: true}},
+		"the person's rule, unattended switched off": {[]Hook{orgAnn, markedBob}, Policy{Blanket: true}},
+	} {
+		call := sendCall("ann@example.com", "bob@example.com")
+		call.Unattended = true
+		v := NewChain(c.hooks).Under(c.policy, now).Request(call)
+		if v.Outcome != runs.OutcomeConfirm || v.Trust != nil {
+			t.Errorf("%s lifted it: %+v", name, v)
+		}
+		call.Unattended = false
+		v = NewChain(c.hooks).Under(c.policy, now).Request(call)
+		if v.Outcome != runs.OutcomePass {
+			t.Errorf("%s, someone waits: %+v", name, v)
+		}
+	}
+}
+
 func TestDestinationPatterns(t *testing.T) {
 	for p, cases := range map[string]map[string]bool{
 		"mail:@example.com":      {"mail:ann@Example.com": true, "mail:ann@sub.example.com": false, "host:example.com": false},
