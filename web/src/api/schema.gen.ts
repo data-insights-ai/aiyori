@@ -8381,7 +8381,7 @@ export interface components {
             /** @description Buttons and a form for the message, which may then have no text. */
             interaction?: components["schemas"]["NewInteraction"];
             attachmentIds?: components["schemas"]["AttachmentIds"];
-            /** @description How many outside agents (A2A) the message came through before it was posted, for a client that relays an agent's request; 0 for a person's. The assistants that answer it hand the task on to at most 3 minus that many further agents, so agents that call each other back through Aiyori stop. */
+            /** @description How many outside agents (A2A) the message came through before it was posted, for a client that relays an agent's request; 0 for a person's. An agent it asks runs one hop deeper, and none is asked past 3 hops, so agents that call each other back through Aiyori stop: a message that declares 3 posts, and each answer it asks closes at once with the problem agentUnreachable. */
             agentHops?: number;
             /** @description Marks the message important or urgent and may ask its readers to acknowledge it, as in Mattermost; only for a thread's first message (422 with threadRootId). It is fixed once posted. */
             priority?: components["schemas"]["MessagePriority"];

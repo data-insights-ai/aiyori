@@ -11,6 +11,15 @@ first release they are the whole section.
 
 ## [Unreleased]
 
+### Changed
+
+- A chain of agents stops at 3 hops, for members and every other agent
+  alike: a person's message is 0 hops deep, and an agent it asks runs
+  one deeper. A message that declares `agentHops: 3`, such as an
+  integration relaying an agent's request, still posts, but an agent it
+  mentions is no longer asked: its answer closes at once with the
+  problem `agentUnreachable`.
+
 ## [0.4.5] - 2026-12-15
 
 ### Upgrade

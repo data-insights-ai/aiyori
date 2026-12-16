@@ -10229,7 +10229,7 @@ type NewInteraction struct {
 
 // NewMessage defines model for NewMessage.
 type NewMessage struct {
-	// AgentHops How many outside agents (A2A) the message came through before it was posted, for a client that relays an agent's request; 0 for a person's. The assistants that answer it hand the task on to at most 3 minus that many further agents, so agents that call each other back through Aiyori stop.
+	// AgentHops How many outside agents (A2A) the message came through before it was posted, for a client that relays an agent's request; 0 for a person's. An agent it asks runs one hop deeper, and none is asked past 3 hops, so agents that call each other back through Aiyori stop: a message that declares 3 posts, and each answer it asks closes at once with the problem agentUnreachable.
 	AgentHops *int `json:"agentHops,omitempty"`
 
 	// AlsoInChannel Show the reply in the channel too; only with threadRootId.
