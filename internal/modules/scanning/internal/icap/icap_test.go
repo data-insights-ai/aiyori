@@ -289,8 +289,9 @@ func eager(t *testing.T, answer string) string {
 func TestAnAnswerBeforeTheWholeFile(t *testing.T) {
 	big := strings.Repeat("a", 16<<20)
 	addr := eager(t, "ICAP/1.0 204 No Content\r\n\r\n")
-	if _, err := icap.New(plain, time.Minute).Scan(t.Context(), "icap://"+addr+"/avscan", file(big)); err == nil {
-		t.Error("a 204 before the whole file counted as clean")
+	_, err := icap.New(plain, time.Minute).Scan(t.Context(), "icap://"+addr+"/avscan", file(big))
+	if !errors.Is(err, icap.ErrEarlyAnswer) {
+		t.Errorf("a 204 before the whole file: %v", err)
 	}
 	addr = eager(t, "ICAP/1.0 200 OK\r\nEncapsulated: null-body=0\r\nX-Infection-Found: Type=0; Resolution=2; Threat=Eicar-Test-Signature;\r\n\r\n")
 	v, err := icap.New(plain, time.Minute).Scan(t.Context(), "icap://"+addr+"/avscan", file(big))
@@ -299,11 +300,24 @@ func TestAnAnswerBeforeTheWholeFile(t *testing.T) {
 	}
 }
 
+// writerTellsFirst puts the writer's report on its channel before the
+// reader looks for it.
+func writerTellsFirst() icap.Hooks {
+	told := make(chan struct{})
+	return icap.Hooks{Told: func() { close(told) }, Read: func() { <-told }}
+}
+
+// readerStopsFirst holds the writer's report until the reader has looked,
+// found none, and waits for it.
+func readerStopsFirst() icap.Hooks {
+	waiting := make(chan struct{})
+	return icap.Hooks{Sent: func() { <-waiting }, Waiting: func() { close(waiting) }}
+}
+
 // A writer that sent the whole file but tells so only after the answer
 // was read still counts as having sent it: the verdict stands.
 func TestAWriterThatTellsLateSentTheFile(t *testing.T) {
-	read := make(chan struct{})
-	t.Cleanup(icap.SetHooks(func() { <-read }, func() { close(read) }))
+	t.Cleanup(icap.SetHooks(readerStopsFirst()))
 	addr := scanner(t, "ICAP/1.0 204 No Content\r\n\r\n", make(chan request, 1), nil)
 	v, err := icap.New(plain, time.Minute).Scan(t.Context(), "icap://"+addr+"/avscan", file("abc"))
 	if err != nil || v.Infected {
@@ -315,21 +329,12 @@ func TestAWriterThatTellsLateSentTheFile(t *testing.T) {
 // after the timeout, and gives no verdict. Its failure is the error
 // whether the writer reports it before or after the reader stops.
 func TestAFileThatFailsMidwayStopsTheExchange(t *testing.T) {
-	for _, tc := range []struct {
-		name  string
-		hooks func() (send, read func())
-	}{
-		{"the writer tells first", func() (func(), func()) {
-			sent := make(chan struct{})
-			return func() { close(sent) }, func() { <-sent }
-		}},
-		{"the reader stops first", func() (func(), func()) {
-			read := make(chan struct{})
-			return func() { <-read }, func() { close(read) }
-		}},
+	for name, hooks := range map[string]func() icap.Hooks{
+		"the writer tells first": writerTellsFirst,
+		"the reader stops first": readerStopsFirst,
 	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Cleanup(icap.SetHooks(tc.hooks()))
+		t.Run(name, func(t *testing.T) {
+			t.Cleanup(icap.SetHooks(hooks()))
 			addr := scanner(t, "ICAP/1.0 204 No Content\r\n\r\n", make(chan request, 1), nil)
 			f := file("abc")
 			f.Body = io.MultiReader(strings.NewReader("ab"), iotest.ErrReader(errors.New("storage went away")))
