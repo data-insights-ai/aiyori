@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"iter"
-	"slices"
 	"time"
 	"uuid"
 
@@ -120,10 +119,8 @@ func (r *RunRecords) ForgetBefore(ctx context.Context, before time.Time) (int, e
 }
 
 // ForgetErased finishes the erasures a legal hold held back: once no hold
-// keeps them, the runs of erased accounts name nobody. An account is
-// erased when identity no longer knows it or keeps a person's row without
-// an address, the rule the holds module erases released custodians by
-// (holds.Service.gone). It reads the requesters a page at a time and
+// keeps them, the runs of erased accounts (identity.ErasedAmong) name
+// nobody. It reads the requesters a page at a time and
 // returns how many runs it forgot.
 func (r *RunRecords) ForgetErased(ctx context.Context) (int, error) {
 	total := 0
@@ -153,16 +150,11 @@ func (r *RunRecords) ForgetErased(ctx context.Context) (int, error) {
 	}
 }
 
-// erased are the accounts of ids that identity no longer knows or keeps
-// without an address.
+// erased are the erased accounts of ids (identity.ErasedAmong).
 func (r *RunRecords) erased(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
 	known, err := r.accounts.AccountsOf(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
-	return slices.DeleteFunc(slices.Clone(ids), func(id uuid.UUID) bool {
-		return slices.ContainsFunc(known, func(u identity.User) bool {
-			return u.ID == id && (u.Kind != identity.KindPerson || u.Email != "")
-		})
-	}), nil
+	return identity.ErasedAmong(ids, known), nil
 }
