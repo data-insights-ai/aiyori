@@ -4,6 +4,7 @@ package sandbox
 
 import (
 	"context"
+	"errors"
 	"iter"
 	"slices"
 	"time"
@@ -45,6 +46,9 @@ type RunHistory interface {
 // and workspace files; the store reads it under chat's holds lock and
 // refuses to remove without it.
 type Holds func(ctx context.Context) (records.HeldScope, error)
+
+// errNoIdentity is a sweep that cannot tell which accounts are erased.
+var errNoIdentity = errors.New("assistant: no answer on erased accounts (identity's records)")
 
 // runPage is how many runs RunsBy reads, and ForgetBefore changes, at once.
 const runPage = 1000
@@ -127,6 +131,9 @@ func (r *RunRecords) ForgetErased(ctx context.Context) (int, error) {
 		page, err := r.history.Requesters(ctx, after, runPage)
 		if err != nil || len(page) == 0 {
 			return total, err
+		}
+		if r.accounts == nil {
+			return total, errNoIdentity
 		}
 		erased, err := r.erased(ctx, page)
 		if err != nil {
