@@ -240,4 +240,11 @@ func TestAKeysCallCarriesTheInvocationHandle(t *testing.T) {
 	if len(got) != 1 || got[0] != "the-handle" {
 		t.Errorf("the key's call carries %q", got)
 	}
+	session := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/v1/me", nil)
+	session.AddCookie(c.cookie)
+	session.Header.Set(identity.InvocationHeader, "the-handle")
+	probe.ServeHTTP(httptest.NewRecorder(), session)
+	if len(got) != 2 || got[1] != "" {
+		t.Errorf("a session's call carries %q", got)
+	}
 }
