@@ -7,6 +7,8 @@ import (
 	"errors"
 	"net/url"
 	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
 )
 
 // WebhookOf is what the invocations module derives an agent's runtime
@@ -31,3 +33,37 @@ func (s *Service) WebhookOf(ctx context.Context, account uuid.UUID) (string, boo
 	}
 	return u.Hostname(), integration, nil
 }
+
+// Invocations is the invocations module as a service account's webhook
+// needs it (ADR 0040): a delivery to a member is logged as an invocation
+// with trigger membership, an external agent that is no member gets its
+// envelope with a read handle, and either closes once its delivery ended
+// for good. Without it (WithInvocations) no delivery is logged and no
+// envelope is sent.
+type Invocations interface {
+	Reached(ctx context.Context, id, account, asker, channel, message uuid.UUID) error
+	ExternalOf(ctx context.Context, message uuid.UUID) ([]invocations.Invocation, error)
+	Hand(ctx context.Context, id uuid.UUID) (invocations.Handed, bool, error)
+	Delivered(ctx context.Context, id uuid.UUID, delivered bool) error
+}
+
+// WithInvocations logs deliveries to agents and sends envelopes through
+// inv.
+func WithInvocations(inv Invocations) Option { return func(s *Service) { s.p.Invocations = inv } }
+
+// noInvocations logs nothing and asks no external agent.
+type noInvocations struct{}
+
+func (noInvocations) Reached(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID) error {
+	return nil
+}
+
+func (noInvocations) ExternalOf(context.Context, uuid.UUID) ([]invocations.Invocation, error) {
+	return nil, nil
+}
+
+func (noInvocations) Hand(context.Context, uuid.UUID) (invocations.Handed, bool, error) {
+	return invocations.Handed{}, false, nil
+}
+
+func (noInvocations) Delivered(context.Context, uuid.UUID, bool) error { return nil }

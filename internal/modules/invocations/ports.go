@@ -35,6 +35,16 @@ type Store interface {
 	// the agent and the yeses to it there.
 	Rules(ctx context.Context, channel, agent uuid.UUID) (Rules, error)
 	IssueHandle(ctx context.Context, h Handle) error
+	// HandleOf is the invocation's handle; false for none.
+	HandleOf(ctx context.Context, invocation uuid.UUID) (Handle, bool, error)
+	// RetokenHandle gives the invocation's handle that has not ended the
+	// token hash; false when it has none or it ended.
+	RetokenHandle(ctx context.Context, invocation uuid.UUID, hash []byte) (bool, error)
+	// Invocation is the invocation of id; ErrNotFound for none.
+	Invocation(ctx context.Context, id uuid.UUID) (Invocation, error)
+	// OpenExternalOf are the open invocations without membership of
+	// external agents that the message asked, oldest first.
+	OpenExternalOf(ctx context.Context, message uuid.UUID) ([]Invocation, error)
 	// HandleByHash is the handle of the token hash and its invocation;
 	// ErrNotFound for none.
 	HandleByHash(ctx context.Context, hash []byte) (Handle, Invocation, error)

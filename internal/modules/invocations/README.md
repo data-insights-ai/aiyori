@@ -1,4 +1,4 @@
-| `wire/` | `Module()`: the build on chat's holds and memberships and identity's people, service accounts, owners of agents and erased accounts; `chat.Invocations` in the api and the work role, and the service as both roles' offer (integrations' webhooks, the assistant's costs) || `invocationstest/` | the in-memory store, `Holds`, `Owners`, `Members`, `People`, `Agents`, `Webhooks`, `Erasures`, the `StoreContract` and the work role's `WorkContract` |# invocations
+# invocations
 
 The one log of every call of an agent, hosted, external or none, and
 what an agent may read where it is no member (ADR 0040): invocations,
@@ -10,7 +10,7 @@ consent.
 
 | Path | Holds |
 |---|---|
-| `*.go` | the rows (`Invocation`, `Grant`, `Handle`, `Policy`, `Consent`, `Switch`, `Notice`, `Envelope`, `Rules`) and their values; `Service`: `Admit` (depth, grant, caps; a member uncapped), `Describe` (an agent's runtime, owner and host, `agents.go`), `Issue`, `Read`, `End`, `Close`, `CloseReply`, `Spent` (a hosted run's cost) and `MessageDepth`, `PersonalData`, `ErasePerson`, `ForgetAskersBefore`, `ForgetErased`; the ports `Store`, `Holds`, `Owners`, `Members`, `People`, `Agents`, `Webhooks` (integrations', handed over late by `UseWebhooks`), `Caps`; `Chat` (`chatport.go`), chat's port `chat.Invocations` |
+| `*.go` | the rows (`Invocation`, `Grant`, `Handle`, `Policy`, `Consent`, `Switch`, `Notice`, `Envelope`, `Rules`) and their values; `Service`: `Admit` (depth, grant, caps; a member uncapped), `Describe` (an agent's runtime, owner and host, `agents.go`), `Issue`, `Read`, `End`, `Close`, `CloseReply`, `Spent` (a hosted run's cost), the webhooks' side (`envelopes.go`: `Reached` logs a member's delivery, `ExternalOf` and `Hand` give an envelope its read handle, a new token per attempt, `Delivered` closes) and `MessageDepth`, `PersonalData`, `ErasePerson`, `ForgetAskersBefore`, `ForgetErased`; the ports `Store`, `Holds`, `Owners`, `Members`, `People`, `Agents`, `Webhooks` (integrations', handed over late by `UseWebhooks`), `Caps`; `Chat` (`chatport.go`), chat's port `chat.Invocations` |
 | `internal/postgres/` | the schema `invocations` (`invocations`, `handles`, `policies`, `consents`, `switches`, `settings`, `notices`, `envelopes`), `Store`, and the api's and the work role's rights |
 | `internal/grants/` | `Grant`, `Reach` and `Admit`: whether an agent that is no member may answer, and what it reads (runtime, owner, switches, the channel's policy, every member's yes, the caps of who reads) |
 | `internal/depth/` | a message's depth and an invocation's hops, refused past `chat.MaxAgentDepth` |
@@ -18,8 +18,8 @@ consent.
 | `internal/limits/` | the caps per asker and per conversation (`AGENT_INVOCATIONS_PER_ASKER_PER_HOUR`, `AGENT_INVOCATIONS_PER_CHANNEL_PER_HOUR`) on the core's keyed limiters, counted in the api and the work role alike (a wake), whose Redis login reaches exactly their keys; deliveries to a member and integrations' firings are not capped |
 | `internal/runtime/` | `Of`: an agent's runtime, derived from its account (hosted, external or none) |
 | `internal/personal/` | `Part`: the export of every person column (fragment `api/modules/invocations.yaml`, `x-personal-data`), the erasure, the retention of the askers (`AGENT_INVOCATION_RETENTION`) and, once a hold is released, what it kept of erased people (`ForgetErased`) |
-| `invocationstest/` | the in-memory store, `Holds`, `Owners`, `Members`, `Erasures` and the `StoreContract` |
-| `wire/` | `Module()`: the build on chat's holds and memberships and identity's owners of agents and erased accounts; `chat.Invocations` in the api and the work role |
+| `invocationstest/` | the in-memory store, `Holds`, `Owners`, `Members`, `People`, `Agents`, `Webhooks`, `Erasures`, the `StoreContract` and the work role's `WorkContract` |
+| `wire/` | `Module()`: the build on chat's holds and memberships and identity's people, service accounts, owners of agents and erased accounts; `chat.Invocations` in the api and the work role, and the service as both roles' offer (integrations' webhooks, the assistant's costs) |
 
 - A person column becomes the nil id (or its row goes) as ADR 0040's
   table says; erasure and the retention sweep take `chat.HoldsLock`

@@ -237,6 +237,7 @@ func queued(t *testing.T, s integrations.Store) {
 	insert(t, s, hook)
 	message, answered, ada := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	second := delivery(hook, message, now.Add(time.Second))
+	second.InvocationID = uuid.NewV7()
 	if !deliver(t, s, second) || deliver(t, s, delivery(hook, message, now)) {
 		t.Error("a message was queued twice for the webhook")
 	}
@@ -270,7 +271,7 @@ func queued(t *testing.T, s integrations.Store) {
 		}
 	}
 	next, _ := s.ClaimDue(ctx, now.Add(time.Second), now.Add(time.Minute), 10, nil)
-	if len(next) != 1 || next[0].ID != second.ID || !next[0].UpdatedAt.Equal(second.CreatedAt) {
+	if len(next) != 1 || next[0].ID != second.ID || !next[0].UpdatedAt.Equal(second.CreatedAt) || next[0].InvocationID != second.InvocationID {
 		t.Errorf("the message's, changed when created: %+v", next)
 	}
 	if again, _ := s.ClaimDue(ctx, now.Add(30*time.Second), now.Add(2*time.Minute), 10, nil); len(again) != 0 {

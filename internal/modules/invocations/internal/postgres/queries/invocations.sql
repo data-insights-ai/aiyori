@@ -177,3 +177,22 @@ SELECT * FROM invocations.envelopes WHERE agent_id = sqlc.arg(agent);
 -- A hosted run's cost adds up over its attempts, open or closed.
 UPDATE invocations.invocations SET cost_usd = COALESCE(cost_usd, 0) + sqlc.arg(cost)::float8
 WHERE reply_id = sqlc.arg(reply);
+
+-- name: InvocationByID :many
+SELECT * FROM invocations.invocations WHERE id = sqlc.arg(id);
+
+-- name: OpenExternalOf :many
+-- The open calls of external agents a message asked, which their
+-- envelopes go to.
+SELECT * FROM invocations.invocations
+WHERE message_id = sqlc.arg(message) AND closed_at IS NULL AND runtime = 'external' AND NOT member
+ORDER BY created_at, id;
+
+-- name: HandleOf :many
+SELECT * FROM invocations.handles WHERE invocation_id = sqlc.arg(invocation);
+
+-- name: RetokenHandle :execrows
+-- A retried envelope carries a new token; the handle keeps its expiry,
+-- and one that ended takes none.
+UPDATE invocations.handles SET token_hash = sqlc.arg(hash)
+WHERE invocation_id = sqlc.arg(invocation) AND ended_at IS NULL;

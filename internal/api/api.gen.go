@@ -3289,6 +3289,45 @@ func (e InviteProblemReason) Valid() bool {
 	}
 }
 
+// Defines values for InvocationEnvelopeGrant.
+const (
+	InvocationEnvelopeGrantConversation InvocationEnvelopeGrant = "conversation"
+	InvocationEnvelopeGrantIds          InvocationEnvelopeGrant = "ids"
+	InvocationEnvelopeGrantMessage      InvocationEnvelopeGrant = "message"
+	InvocationEnvelopeGrantThread       InvocationEnvelopeGrant = "thread"
+)
+
+// Valid indicates whether the value is a known member of the InvocationEnvelopeGrant enum.
+func (e InvocationEnvelopeGrant) Valid() bool {
+	switch e {
+	case InvocationEnvelopeGrantConversation:
+		return true
+	case InvocationEnvelopeGrantIds:
+		return true
+	case InvocationEnvelopeGrantMessage:
+		return true
+	case InvocationEnvelopeGrantThread:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InvocationEnvelopeType.
+const (
+	InvocationEnvelopeTypeInvocation InvocationEnvelopeType = "invocation"
+)
+
+// Valid indicates whether the value is a known member of the InvocationEnvelopeType enum.
+func (e InvocationEnvelopeType) Valid() bool {
+	switch e {
+	case InvocationEnvelopeTypeInvocation:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for InvocationGrant.
 const (
 	InvocationGrantConversation InvocationGrant = "conversation"
@@ -9398,6 +9437,56 @@ type InvitesRequest struct {
 	Items []InviteRequest `json:"items"`
 }
 
+// InvocationEnvelope defines model for InvocationEnvelope.
+type InvocationEnvelope struct {
+	// AccountId The agent's service account.
+	AccountId openapi_types.UUID `json:"accountId"`
+
+	// AskerId The person whose message asked.
+	AskerId   openapi_types.UUID `json:"askerId"`
+	ChannelId openapi_types.UUID `json:"channelId"`
+
+	// CreatedAt When the call started.
+	CreatedAt  time.Time          `json:"createdAt"`
+	DeliveryId openapi_types.UUID `json:"deliveryId"`
+
+	// Documents The grant reads the documents (ADR 0038) of what it reaches too.
+	Documents bool `json:"documents"`
+
+	// Grant What the handle reads, up to the asking message: nothing but ids, the message, its thread, or the conversation.
+	Grant InvocationEnvelopeGrant `json:"grant"`
+
+	// Handle The read handle, sent as the Aiyori-Invocation header; a secret, kept only for the call.
+	Handle string `json:"handle"`
+
+	// HandleExpiresAt When the handle ends at the latest.
+	HandleExpiresAt time.Time `json:"handleExpiresAt"`
+
+	// Hops How many agents' messages led to this call.
+	Hops         int                `json:"hops"`
+	InvocationId openapi_types.UUID `json:"invocationId"`
+
+	// MessageId The message that asked the agent.
+	MessageId openapi_types.UUID `json:"messageId"`
+
+	// ReplyId The id the agent posts its answer under (postMessage), into the thread of the asking message.
+	ReplyId openapi_types.UUID `json:"replyId"`
+
+	// ThreadRootId The thread's first message, when the asking message is a reply.
+	ThreadRootId *openapi_types.UUID    `json:"threadRootId,omitempty"`
+	Type         InvocationEnvelopeType `json:"type"`
+
+	// Version The envelope's version, the one the owner opted in to.
+	Version   int                `json:"version"`
+	WebhookId openapi_types.UUID `json:"webhookId"`
+}
+
+// InvocationEnvelopeGrant What the handle reads, up to the asking message: nothing but ids, the message, its thread, or the conversation.
+type InvocationEnvelopeGrant string
+
+// InvocationEnvelopeType defines model for InvocationEnvelope.Type.
+type InvocationEnvelopeType string
+
 // InvocationGrant How much of the conversation an invocation may read; documents adds what it reaches of ADR 0038's documents.
 type InvocationGrant string
 
@@ -14157,6 +14246,23 @@ type GetWorkspaceStatisticsParams struct {
 	Weeks *int `form:"weeks,omitempty" json:"weeks,omitempty"`
 }
 
+// ReceiveAccountInvokedParams defines parameters for ReceiveAccountInvoked.
+type ReceiveAccountInvokedParams struct {
+	// XAiyoriSignature `sha256=` and the hex HMAC-SHA256 of `<timestamp>.<body>` with the
+	// integration's signing secret. Receivers compare it in constant time
+	// and refuse a timestamp older than 5 minutes.
+	XAiyoriSignature SignatureHeader `json:"X-Aiyori-Signature"`
+
+	// XAiyoriTimestamp Unix seconds when the request was signed.
+	XAiyoriTimestamp TimestampHeader `json:"X-Aiyori-Timestamp"`
+
+	// XAiyoriDelivery The delivery's id, the same on every retry.
+	XAiyoriDelivery DeliveryHeader `json:"X-Aiyori-Delivery"`
+
+	// Authorization `Bearer <token>`, only when whoever manages the integration set a bearer token (BearerToken). It never follows a redirect to another host.
+	Authorization *AuthorizationHeader `json:"Authorization,omitempty"`
+}
+
 // ReceiveAccountReachedParams defines parameters for ReceiveAccountReached.
 type ReceiveAccountReachedParams struct {
 	// XAiyoriSignature `sha256=` and the hex HMAC-SHA256 of `<timestamp>.<body>` with the
@@ -14702,6 +14808,9 @@ type UpdateWorkspaceSettingsJSONRequestBody = WorkspaceSettingsChange
 
 // SetSwitchJSONRequestBody defines body for SetSwitch for application/json ContentType.
 type SetSwitchJSONRequestBody = SwitchChange
+
+// ReceiveAccountInvokedJSONRequestBody defines body for ReceiveAccountInvoked for application/json ContentType.
+type ReceiveAccountInvokedJSONRequestBody = InvocationEnvelope
 
 // ReceiveAccountReachedJSONRequestBody defines body for ReceiveAccountReached for application/json ContentType.
 type ReceiveAccountReachedJSONRequestBody = AccountReachedPayload
@@ -30301,6 +30410,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 // webhook http.Handler returned by {Op}WebhookHandler at
 // whatever URL path they advertise to senders.
 type WebhookReceiverInterface interface {
+	// Receive, at an external agent's webhook URL, each call of the agent where it is no member.
+	// HandleReceiveAccountInvokedWebhook handles the POST webhook for accountInvoked.
+	HandleReceiveAccountInvokedWebhook(w http.ResponseWriter, r *http.Request, params ReceiveAccountInvokedParams)
 	// Receive, at a service account's webhook URL, each message that reaches the account.
 	// HandleReceiveAccountReachedWebhook handles the POST webhook for accountReached.
 	HandleReceiveAccountReachedWebhook(w http.ResponseWriter, r *http.Request, params ReceiveAccountReachedParams)
@@ -30315,6 +30427,116 @@ type WebhookReceiverInterface interface {
 // WebhookReceiverMiddlewareFunc wraps an http.Handler with cross-
 // cutting behavior (signature verification, logging, rate limiting, ...).
 type WebhookReceiverMiddlewareFunc func(http.Handler) http.Handler
+
+// ReceiveAccountInvokedWebhookHandler returns the http.Handler for the accountInvoked webhook.
+// Mount this at the URL path advertised to webhook senders. errHandler
+// may be nil; if so, parameter-binding errors return 400 with the error
+// message. Middlewares are applied in the order provided -- the last
+// argument becomes the outermost wrapper.
+func ReceiveAccountInvokedWebhookHandler(si WebhookReceiverInterface, errHandler func(w http.ResponseWriter, r *http.Request, err error), middlewares ...WebhookReceiverMiddlewareFunc) http.Handler {
+	if errHandler == nil {
+		errHandler = func(w http.ResponseWriter, r *http.Request, err error) {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+		}
+	}
+	var h http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var err error
+		_ = err
+
+		// Parameter object where we will unmarshal all parameters from the request.
+		var params ReceiveAccountInvokedParams
+
+		// ------------- Required header parameter "X-Aiyori-Signature" -------------
+		if valueList, found := r.Header[http.CanonicalHeaderKey("X-Aiyori-Signature")]; found {
+			var XAiyoriSignature SignatureHeader
+			n := len(valueList)
+			if n != 1 {
+				errHandler(w, r, &TooManyValuesForParamError{ParamName: "X-Aiyori-Signature", Count: n})
+				return
+			}
+
+			err = runtime.BindStyledParameterWithOptions("simple", "X-Aiyori-Signature", valueList[0], &XAiyoriSignature, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+			if err != nil {
+				errHandler(w, r, &InvalidParamFormatError{ParamName: "X-Aiyori-Signature", Err: err})
+				return
+			}
+			params.XAiyoriSignature = XAiyoriSignature
+
+		} else {
+			err := fmt.Errorf("Header parameter X-Aiyori-Signature is required, but not found")
+			errHandler(w, r, &RequiredHeaderError{ParamName: "X-Aiyori-Signature", Err: err})
+			return
+		}
+
+		// ------------- Required header parameter "X-Aiyori-Timestamp" -------------
+		if valueList, found := r.Header[http.CanonicalHeaderKey("X-Aiyori-Timestamp")]; found {
+			var XAiyoriTimestamp TimestampHeader
+			n := len(valueList)
+			if n != 1 {
+				errHandler(w, r, &TooManyValuesForParamError{ParamName: "X-Aiyori-Timestamp", Count: n})
+				return
+			}
+
+			err = runtime.BindStyledParameterWithOptions("simple", "X-Aiyori-Timestamp", valueList[0], &XAiyoriTimestamp, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+			if err != nil {
+				errHandler(w, r, &InvalidParamFormatError{ParamName: "X-Aiyori-Timestamp", Err: err})
+				return
+			}
+			params.XAiyoriTimestamp = XAiyoriTimestamp
+
+		} else {
+			err := fmt.Errorf("Header parameter X-Aiyori-Timestamp is required, but not found")
+			errHandler(w, r, &RequiredHeaderError{ParamName: "X-Aiyori-Timestamp", Err: err})
+			return
+		}
+
+		// ------------- Required header parameter "X-Aiyori-Delivery" -------------
+		if valueList, found := r.Header[http.CanonicalHeaderKey("X-Aiyori-Delivery")]; found {
+			var XAiyoriDelivery DeliveryHeader
+			n := len(valueList)
+			if n != 1 {
+				errHandler(w, r, &TooManyValuesForParamError{ParamName: "X-Aiyori-Delivery", Count: n})
+				return
+			}
+
+			err = runtime.BindStyledParameterWithOptions("simple", "X-Aiyori-Delivery", valueList[0], &XAiyoriDelivery, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
+			if err != nil {
+				errHandler(w, r, &InvalidParamFormatError{ParamName: "X-Aiyori-Delivery", Err: err})
+				return
+			}
+			params.XAiyoriDelivery = XAiyoriDelivery
+
+		} else {
+			err := fmt.Errorf("Header parameter X-Aiyori-Delivery is required, but not found")
+			errHandler(w, r, &RequiredHeaderError{ParamName: "X-Aiyori-Delivery", Err: err})
+			return
+		}
+
+		// ------------- Optional header parameter "Authorization" -------------
+		if valueList, found := r.Header[http.CanonicalHeaderKey("Authorization")]; found {
+			var Authorization AuthorizationHeader
+			n := len(valueList)
+			if n != 1 {
+				errHandler(w, r, &TooManyValuesForParamError{ParamName: "Authorization", Count: n})
+				return
+			}
+
+			err = runtime.BindStyledParameterWithOptions("simple", "Authorization", valueList[0], &Authorization, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+			if err != nil {
+				errHandler(w, r, &InvalidParamFormatError{ParamName: "Authorization", Err: err})
+				return
+			}
+			params.Authorization = &Authorization
+
+		}
+
+		si.HandleReceiveAccountInvokedWebhook(w, r, params)
+	})
+	for _, mw := range middlewares {
+		h = mw(h)
+	}
+	return h
+}
 
 // ReceiveAccountReachedWebhookHandler returns the http.Handler for the accountReached webhook.
 // Mount this at the URL path advertised to webhook senders. errHandler

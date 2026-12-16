@@ -380,3 +380,44 @@ func (s *Store) EnvelopeOf(ctx context.Context, agent uuid.UUID) (invocations.En
 func (s *Store) AddCost(ctx context.Context, reply uuid.UUID, cost float64) error {
 	return s.q(ctx).AddCost(ctx, gen.AddCostParams{Reply: &reply, Cost: cost})
 }
+
+// HandleOf implements invocations.Store.
+func (s *Store) HandleOf(ctx context.Context, invocation uuid.UUID) (invocations.Handle, bool, error) {
+	rows, err := s.q(ctx).HandleOf(ctx, invocation)
+	if err != nil || len(rows) == 0 {
+		return invocations.Handle{}, false, err
+	}
+	return handle(rows[0]), true, nil
+}
+
+func handle(h gen.InvocationsHandle) invocations.Handle {
+	out := invocations.Handle{InvocationID: h.InvocationID, TokenHash: h.TokenHash, ExpiresAt: h.ExpiresAt, EndedAt: timeOf(h.EndedAt)}
+	if h.EndReason != nil {
+		out.EndReason = invocations.EndReason(*h.EndReason)
+	}
+	return out
+}
+
+// RetokenHandle implements invocations.Store.
+func (s *Store) RetokenHandle(ctx context.Context, invocation uuid.UUID, hash []byte) (bool, error) {
+	n, err := s.q(ctx).RetokenHandle(ctx, gen.RetokenHandleParams{Invocation: invocation, Hash: hash})
+	return n > 0, err
+}
+
+// Invocation implements invocations.Store.
+func (s *Store) Invocation(ctx context.Context, id uuid.UUID) (invocations.Invocation, error) {
+	rows, err := s.q(ctx).InvocationByID(ctx, id)
+	if err != nil {
+		return invocations.Invocation{}, err
+	}
+	if len(rows) == 0 {
+		return invocations.Invocation{}, invocations.ErrNotFound
+	}
+	return invocation(rows[0]), nil
+}
+
+// OpenExternalOf implements invocations.Store.
+func (s *Store) OpenExternalOf(ctx context.Context, message uuid.UUID) ([]invocations.Invocation, error) {
+	rows, err := s.q(ctx).OpenExternalOf(ctx, &message)
+	return all(rows, invocation), err
+}

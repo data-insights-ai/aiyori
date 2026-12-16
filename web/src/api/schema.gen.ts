@@ -5978,7 +5978,7 @@ export interface paths {
         get: operations["getServiceAccountWebhook"];
         /**
          * Create a service account's webhook, or change its URL.
-         * @description The account's tool then gets a signed POST (accountReached) for each direct message to the account, each message that mentions it and each reply in a thread it follows, in conversations it is a member of; messages of service accounts and assistants send nothing, so two tools cannot answer each other forever. The payload names the message by id and carries its text only while one of the account's live API keys has chat:read for the conversation; the tool answers with that key, not in the response. Created (201) with its signing secret, which is shown only then; a change of the URL keeps the secret (200). Only the owner sets a person's account's webhook (403 for an admin, so it serves nobody else's tool), only an admin the workspace's; one an admin sets may call a host listed with allowInternalHost, every other URL is https to a public address. 409 while the account is disabled, and for an integration's account, whose webhook is its own. Like issuing the account a key it needs a browser session signed in within the last 10 minutes (403 otherwise; sign in again), so no tool redirects the account's messages with a key, and a person's own account's while the workspace's serviceAccountCreation lets them create one (403). bearerToken adds `Authorization: Bearer <token>` to each delivery, for a tool that takes a webhook only so; it is set, replaced and removed here under the same rules and never answered.
+         * @description The account's tool then gets a signed POST (accountReached) for each direct message to the account, each message that mentions it and each reply in a thread it follows, in conversations it is a member of; where it is no member, an external agent whose owner opted in gets its calls instead (accountInvoked); messages of service accounts and assistants send nothing, so two tools cannot answer each other forever. The payload names the message by id and carries its text only while one of the account's live API keys has chat:read for the conversation; the tool answers with that key, not in the response. Created (201) with its signing secret, which is shown only then; a change of the URL keeps the secret (200). Only the owner sets a person's account's webhook (403 for an admin, so it serves nobody else's tool), only an admin the workspace's; one an admin sets may call a host listed with allowInternalHost, every other URL is https to a public address. 409 while the account is disabled, and for an integration's account, whose webhook is its own. Like issuing the account a key it needs a browser session signed in within the last 10 minutes (403 otherwise; sign in again), so no tool redirects the account's messages with a key, and a person's own account's while the workspace's serviceAccountCreation lets them create one (403). bearerToken adds `Authorization: Bearer <token>` to each delivery, for a tool that takes a webhook only so; it is set, replaced and removed here under the same rules and never answered.
          */
         put: operations["setServiceAccountWebhook"];
         post?: never;
@@ -7140,6 +7140,26 @@ export interface paths {
     };
 }
 export interface webhooks {
+    accountInvoked: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive, at an external agent's webhook URL, each call of the agent where it is no member.
+         * @description Sent only once the agent's owner opted in to this envelope's version; without that the webhook gets accountReached alone. A member of the conversation is reached as today (accountReached), never by this. The envelope carries ids, the grant and a read handle, never text. The agent reads within the grant by sending the handle as the Aiyori-Invocation header beside its own API key or OAuth grant, never with Aiyori-Owner-Access; the handle works for 15 minutes at most and ends at once when the reply closes or an event of ADR 0040 ends it. The agent answers by posting its reply with postMessage and the envelope's replyId as the message's id, as text, which closes the call. Aiyori retries until a 2xx answer, 6 attempts within about half an hour; each attempt carries a new token of the same handle, so receivers deduplicate by `X-Aiyori-Delivery` and use the latest. An envelope that never arrives ends the call as agentUnreachable.
+         */
+        post: operations["receiveAccountInvoked"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     accountReached: {
         parameters: {
             query?: never;
@@ -12740,6 +12760,66 @@ export interface components {
          * @enum {string}
          */
         AccountReachedReason: "direct_message" | "mention" | "thread_reply";
+        InvocationEnvelope: {
+            /** @enum {string} */
+            type: "invocation";
+            /** @description The envelope's version, the one the owner opted in to. */
+            version: number;
+            /** Format: uuid */
+            deliveryId: string;
+            /** Format: uuid */
+            webhookId: string;
+            /**
+             * Format: uuid
+             * @description The agent's service account.
+             */
+            accountId: string;
+            /** Format: uuid */
+            invocationId: string;
+            /** Format: uuid */
+            channelId: string;
+            /**
+             * Format: uuid
+             * @description The message that asked the agent.
+             */
+            messageId: string;
+            /**
+             * Format: uuid
+             * @description The thread's first message, when the asking message is a reply.
+             */
+            threadRootId?: string;
+            /**
+             * Format: uuid
+             * @description The id the agent posts its answer under (postMessage), into the thread of the asking message.
+             */
+            replyId: string;
+            /**
+             * Format: uuid
+             * @description The person whose message asked.
+             */
+            askerId: string;
+            /**
+             * @description What the handle reads, up to the asking message: nothing but ids, the message, its thread, or the conversation.
+             * @enum {string}
+             */
+            grant: "ids" | "message" | "thread" | "conversation";
+            /** @description The grant reads the documents (ADR 0038) of what it reaches too. */
+            documents: boolean;
+            /** @description How many agents' messages led to this call. */
+            hops: number;
+            /** @description The read handle, sent as the Aiyori-Invocation header; a secret, kept only for the call. */
+            handle: string;
+            /**
+             * Format: date-time
+             * @description When the handle ends at the latest.
+             */
+            handleExpiresAt: string;
+            /**
+             * Format: date-time
+             * @description When the call started.
+             */
+            createdAt: string;
+        };
         AccountReachedPayload: {
             type: components["schemas"]["AccountReachedReason"];
             /** Format: uuid */
@@ -26376,6 +26456,41 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    receiveAccountInvoked: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description `sha256=` and the hex HMAC-SHA256 of `<timestamp>.<body>` with the
+                 *     integration's signing secret. Receivers compare it in constant time
+                 *     and refuse a timestamp older than 5 minutes.
+                 */
+                "X-Aiyori-Signature": components["parameters"]["SignatureHeader"];
+                /** @description Unix seconds when the request was signed. */
+                "X-Aiyori-Timestamp": components["parameters"]["TimestampHeader"];
+                /** @description The delivery's id, the same on every retry. */
+                "X-Aiyori-Delivery": components["parameters"]["DeliveryHeader"];
+                /** @description `Bearer <token>`, only when whoever manages the integration set a bearer token (BearerToken). It never follows a redirect to another host. */
+                Authorization?: components["parameters"]["AuthorizationHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvocationEnvelope"];
+            };
+        };
+        responses: {
+            /** @description Received. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     receiveAccountReached: {
         parameters: {
             query?: never;
@@ -26652,6 +26767,8 @@ export const importSkipValues: ReadonlyArray<FlattenedDeepRequired<components>["
 export const importPersonActionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ImportPersonAction"]> = ["account", "new", "skip"];
 export const importPersonMatchByValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ImportPersonMatch"]["by"]> = ["name", "address"];
 export const accountReachedReasonValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AccountReachedReason"]> = ["direct_message", "mention", "thread_reply"];
+export const invocationEnvelopeTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["InvocationEnvelope"]["type"]> = ["invocation"];
+export const invocationEnvelopeGrantValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["InvocationEnvelope"]["grant"]> = ["ids", "message", "thread", "conversation"];
 export const commandSourceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["CommandSource"]> = ["builtin", "integration", "assistant"];
 export const commandVisibilityValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["CommandVisibility"]> = ["public", "private"];
 export const deliveryStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DeliveryStatus"]> = ["pending", "delivered", "failed", "skipped"];

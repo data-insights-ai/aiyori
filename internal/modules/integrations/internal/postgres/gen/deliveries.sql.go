@@ -22,7 +22,7 @@ WHERE id IN (
     ORDER BY d.next_attempt_at LIMIT $4
     FOR UPDATE SKIP LOCKED
 )
-RETURNING id, integration_id, channel_id, message_id, status, attempts, status_code, error, next_attempt_at, created_at, updated_at, answer_message_id, answered_by
+RETURNING id, integration_id, channel_id, message_id, status, attempts, status_code, error, next_attempt_at, created_at, updated_at, answer_message_id, answered_by, invocation_id
 `
 
 type ClaimDueDeliveriesParams struct {
@@ -65,6 +65,7 @@ func (q *Queries) ClaimDueDeliveries(ctx context.Context, arg ClaimDueDeliveries
 			&i.UpdatedAt,
 			&i.AnswerMessageID,
 			&i.AnsweredBy,
+			&i.InvocationID,
 		); err != nil {
 			return nil, err
 		}
@@ -89,7 +90,7 @@ func (q *Queries) DeleteDeliveriesBefore(ctx context.Context, createdAt time.Tim
 }
 
 const deliveriesOf = `-- name: DeliveriesOf :many
-SELECT id, integration_id, channel_id, message_id, status, attempts, status_code, error, next_attempt_at, created_at, updated_at, answer_message_id, answered_by FROM integrations.deliveries WHERE integration_id = $1 AND id < $2 ORDER BY id DESC LIMIT $3
+SELECT id, integration_id, channel_id, message_id, status, attempts, status_code, error, next_attempt_at, created_at, updated_at, answer_message_id, answered_by, invocation_id FROM integrations.deliveries WHERE integration_id = $1 AND id < $2 ORDER BY id DESC LIMIT $3
 `
 
 type DeliveriesOfParams struct {
@@ -122,6 +123,7 @@ func (q *Queries) DeliveriesOf(ctx context.Context, arg DeliveriesOfParams) ([]I
 			&i.UpdatedAt,
 			&i.AnswerMessageID,
 			&i.AnsweredBy,
+			&i.InvocationID,
 		); err != nil {
 			return nil, err
 		}
@@ -217,8 +219,8 @@ func (q *Queries) InsertAnswerDelivery(ctx context.Context, arg InsertAnswerDeli
 
 const insertDelivery = `-- name: InsertDelivery :execrows
 INSERT INTO integrations.deliveries
-    (id, integration_id, channel_id, message_id, status, attempts, status_code, error, next_attempt_at, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)
+    (id, integration_id, channel_id, message_id, status, attempts, status_code, error, next_attempt_at, created_at, updated_at, invocation_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10, $11)
 ON CONFLICT (integration_id, message_id) WHERE message_id IS NOT NULL DO NOTHING
 `
 
@@ -233,6 +235,7 @@ type InsertDeliveryParams struct {
 	Error         *string
 	NextAttemptAt *time.Time
 	CreatedAt     time.Time
+	InvocationID  *uuid.UUID
 }
 
 // An outbox event may come twice; a message is delivered once per webhook.
@@ -248,6 +251,7 @@ func (q *Queries) InsertDelivery(ctx context.Context, arg InsertDeliveryParams) 
 		arg.Error,
 		arg.NextAttemptAt,
 		arg.CreatedAt,
+		arg.InvocationID,
 	)
 	if err != nil {
 		return 0, err

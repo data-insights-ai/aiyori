@@ -80,23 +80,26 @@ func builder(newStore func(module.Core) integrations.Store) module.Build {
 		if err != nil {
 			return module.Provides{}, err
 		}
+		// Invocations derives an agent's runtime from its webhook, and the
+		// webhooks log their deliveries to agents and send envelopes (ADR
+		// 0040).
+		inv, ok := core.Needed[invocations.ModuleName].(*invocations.Service)
+		if !ok {
+			return module.Provides{}, errors.New("integrations need the invocations module's service")
+		}
 		var worker *batchworker.Worker
+		opts := append(options(core, limiter, func() {
+			if worker != nil {
+				worker.Wake()
+			}
+		}), integrations.WithInvocations(inv))
 		service, err := integrations.NewService(integrations.Deps{
 			Store: newStore(core), Chat: chatsOf(core), Bodies: core.Chat, Accounts: core.IdentityParts.ServiceAccounts,
 			Sender: core.Egress, Fetcher: core.Egress, Hosts: core.IdentityParts.Hosts, SecretOf: core.SecretOf,
 			Sealer: envelope.NewBox(core.Secrets, sealPurpose), PublicURL: publicURL(core),
-		}, options(core, limiter, func() {
-			if worker != nil {
-				worker.Wake()
-			}
-		})...)
+		}, opts...)
 		if err != nil {
 			return module.Provides{}, err
-		}
-		// Invocations derives an agent's runtime from its webhook (ADR 0040).
-		inv, ok := core.Needed[invocations.ModuleName].(*invocations.Service)
-		if !ok {
-			return module.Provides{}, errors.New("integrations need the invocations module's service")
 		}
 		inv.UseWebhooks(service)
 		creators := creatorsOf(core)

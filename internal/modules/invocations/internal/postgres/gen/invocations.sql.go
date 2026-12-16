@@ -406,6 +406,79 @@ func (q *Queries) HandleByHash(ctx context.Context, hash []byte) (HandleByHashRo
 	return i, err
 }
 
+const handleOf = `-- name: HandleOf :many
+SELECT invocation_id, token_hash, expires_at, ended_at, end_reason FROM invocations.handles WHERE invocation_id = $1
+`
+
+func (q *Queries) HandleOf(ctx context.Context, invocation uuid.UUID) ([]InvocationsHandle, error) {
+	rows, err := q.db.Query(ctx, handleOf, invocation)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []InvocationsHandle{}
+	for rows.Next() {
+		var i InvocationsHandle
+		if err := rows.Scan(
+			&i.InvocationID,
+			&i.TokenHash,
+			&i.ExpiresAt,
+			&i.EndedAt,
+			&i.EndReason,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const invocationByID = `-- name: InvocationByID :many
+SELECT id, agent_id, asker_id, channel_id, message_id, reply_id, trigger, hops, grant_reach, grant_documents, runtime, host, outcome, cost_usd, created_at, closed_at, member, thread_root_id FROM invocations.invocations WHERE id = $1
+`
+
+func (q *Queries) InvocationByID(ctx context.Context, id uuid.UUID) ([]InvocationsInvocation, error) {
+	rows, err := q.db.Query(ctx, invocationByID, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []InvocationsInvocation{}
+	for rows.Next() {
+		var i InvocationsInvocation
+		if err := rows.Scan(
+			&i.ID,
+			&i.AgentID,
+			&i.AskerID,
+			&i.ChannelID,
+			&i.MessageID,
+			&i.ReplyID,
+			&i.Trigger,
+			&i.Hops,
+			&i.GrantReach,
+			&i.GrantDocuments,
+			&i.Runtime,
+			&i.Host,
+			&i.Outcome,
+			&i.CostUsd,
+			&i.CreatedAt,
+			&i.ClosedAt,
+			&i.Member,
+			&i.ThreadRootID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const invocationsOf = `-- name: InvocationsOf :many
 SELECT id, agent_id, asker_id, channel_id, message_id, reply_id, trigger, hops, grant_reach, grant_documents, runtime, host, outcome, cost_usd, created_at, closed_at, member, thread_root_id FROM invocations.invocations WHERE agent_id = ANY($1::uuid[]) ORDER BY created_at, id
 `
@@ -570,6 +643,53 @@ func (q *Queries) NoticesOf(ctx context.Context, person uuid.UUID) ([]Invocation
 			&i.AgentID,
 			&i.Host,
 			&i.ShownAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const openExternalOf = `-- name: OpenExternalOf :many
+SELECT id, agent_id, asker_id, channel_id, message_id, reply_id, trigger, hops, grant_reach, grant_documents, runtime, host, outcome, cost_usd, created_at, closed_at, member, thread_root_id FROM invocations.invocations
+WHERE message_id = $1 AND closed_at IS NULL AND runtime = 'external' AND NOT member
+ORDER BY created_at, id
+`
+
+// The open calls of external agents a message asked, which their
+// envelopes go to.
+func (q *Queries) OpenExternalOf(ctx context.Context, message *uuid.UUID) ([]InvocationsInvocation, error) {
+	rows, err := q.db.Query(ctx, openExternalOf, message)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []InvocationsInvocation{}
+	for rows.Next() {
+		var i InvocationsInvocation
+		if err := rows.Scan(
+			&i.ID,
+			&i.AgentID,
+			&i.AskerID,
+			&i.ChannelID,
+			&i.MessageID,
+			&i.ReplyID,
+			&i.Trigger,
+			&i.Hops,
+			&i.GrantReach,
+			&i.GrantDocuments,
+			&i.Runtime,
+			&i.Host,
+			&i.Outcome,
+			&i.CostUsd,
+			&i.CreatedAt,
+			&i.ClosedAt,
+			&i.Member,
+			&i.ThreadRootID,
 		); err != nil {
 			return nil, err
 		}
@@ -802,6 +922,26 @@ func (q *Queries) PolicyOf(ctx context.Context, arg PolicyOfParams) ([]PolicyOfR
 		return nil, err
 	}
 	return items, nil
+}
+
+const retokenHandle = `-- name: RetokenHandle :execrows
+UPDATE invocations.handles SET token_hash = $1
+WHERE invocation_id = $2 AND ended_at IS NULL
+`
+
+type RetokenHandleParams struct {
+	Hash       []byte
+	Invocation uuid.UUID
+}
+
+// A retried envelope carries a new token; the handle keeps its expiry,
+// and one that ended takes none.
+func (q *Queries) RetokenHandle(ctx context.Context, arg RetokenHandleParams) (int64, error) {
+	result, err := q.db.Exec(ctx, retokenHandle, arg.Hash, arg.Invocation)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const sayYes = `-- name: SayYes :exec

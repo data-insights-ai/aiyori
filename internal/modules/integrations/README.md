@@ -53,7 +53,13 @@ composer (`docs/adr/0013-egress.md` for the way out).
   service accounts and assistants reach none, and the text goes only
   while one of the account's keys reads the conversation
   (`Accounts.KeyReads`). Its events go to the owner's or the admins'
-  topic (`AccountTopic`), never the conversation's.
+  topic (`AccountTopic`), never the conversation's. Each such delivery
+  is an invocation (`webhooks/invoked.go`, `Invocations`): a member's
+  is logged with trigger membership, uncapped; an external agent that a
+  message asked where it is no member gets its envelope
+  (`accountInvoked`) instead, ids and a read handle with a new token
+  each attempt, never text. A delivery that ends for good closes its
+  invocation; an envelope that never arrives as agentUnreachable.
 - Every change is audited with ids only, never a URL or secret.
 - It needs the module `invocations` (ADR 0040), which logs and admits
   every call of an agent; an external agent is invoked without
