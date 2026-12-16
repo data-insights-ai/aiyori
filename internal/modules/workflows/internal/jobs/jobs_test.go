@@ -14,6 +14,8 @@ import (
 
 type advancer struct{ ran []uuid.UUID }
 
+func (a *advancer) Retire(context.Context, uuid.UUID) error { return nil }
+
 func (a *advancer) Advance(_ context.Context, id uuid.UUID) error {
 	a.ran = append(a.ran, id)
 	return nil

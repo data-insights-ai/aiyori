@@ -298,14 +298,16 @@ paths:
       summary: Go on with a failed workflow run from the step that failed.
       description: >-
         The step runs again on the run's version, for the workflow's
-        owner as they are now. 409 for a run that did not fail, or of a
-        workflow that is disabled or has no owner.
+        owner as they are now; queued while the workflow's runs at once
+        are full. 409 for a run that did not fail, that timed out, of a
+        version that is no longer the workflow's, or of a workflow that
+        is disabled or has no owner.
       tags: [workflow]
       x-permission: an owner of the workflow's channel, or an admin
       x-channels: true
       responses:
         "200":
-          description: The run, running again.
+          description: The run, running again or queued.
           content:
             application/json:
               schema:
@@ -648,8 +650,11 @@ components:
           description: >-
             Why it failed or was skipped: stepFailed, ownerLost (the owner
             was disabled or deleted), placeLost (the owner no longer reaches
-            a place), timedOut, stepUnavailable (a kind this release does not
-            run yet), perHour.
+            a place), accountLost (the workflow's own account was disabled),
+            ownerChanged (another person took the workflow over with a newer
+            version), timedOut (still open 30 days after it started, in any
+            state), versionGone, stepUnavailable (a kind this release does
+            not run yet), perHour.
         waitUntil:
           type: string
           format: date-time
@@ -691,7 +696,7 @@ components:
     ExportedWorkflowRun:
       type: object
       additionalProperties: false
-      required: [id, workflowId, createdAt]
+      required: [id, workflowId, trigger, as, createdAt]
       properties:
         id:
           type: string
@@ -699,6 +704,18 @@ components:
         workflowId:
           type: string
           format: uuid
+        trigger:
+          type: string
+          enum: [schedule, message, member, command]
+        as:
+          type: array
+          description: How the run names the person; starter is who started a command, author who wrote the message that started it, member who joined.
+          items:
+            type: string
+            enum: [starter, author, member]
+        text:
+          type: string
+          description: What the person wrote with the command, when they started it.
         createdAt:
           type: string
           format: date-time
@@ -745,7 +762,7 @@ x-audit-actions:
 x-personal-data:
   workflowRuns:
     type: array
-    description: The workflow runs the person started with a command; the runs stay and name the person no more when the account is deleted.
+    description: The workflow runs that name the person, with the text of a command they started; started with a command, by a message they wrote, or by their joining a channel. When the account is deleted the runs stay and lose who started them and every trigger value that names or quotes the person.
     items:
       $ref: "#/components/schemas/ExportedWorkflowRun"
   workflows:

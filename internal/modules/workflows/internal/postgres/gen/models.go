@@ -10,6 +10,11 @@ import (
 	"uuid"
 )
 
+type WorkflowsAccountPlace struct {
+	AccountID uuid.UUID
+	ChannelID uuid.UUID
+}
+
 type WorkflowsRun struct {
 	ID         uuid.UUID
 	WorkflowID uuid.UUID

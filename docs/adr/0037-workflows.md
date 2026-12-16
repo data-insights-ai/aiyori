@@ -171,14 +171,32 @@ project channel.
 - A channel or workspace workflow acts as **a service account of its
   own**, shown as a workflow, so people see that a workflow wrote and
   not a colleague. Chat checks each step as the owner at that moment
-  (may they post there), and the account then posts as itself, through
-  chat's own checks like an incoming webhook's account: the owner adds
-  it to a place the first time it posts there, which the members see.
-  Decided for this reason: an access of chat's own for an account that
-  is no member would be a second path past chat's membership checks;
-  the account has no key, so its membership lets nobody read or post.
-  The owner's check comes first on every step, so the account never
-  posts where the owner may not.
+  (may they post there), and the account then posts as itself, as
+  identity authenticates it at that moment (a disabled account posts
+  nothing: the run fails as `accountLost` and the workflow pauses),
+  through chat's own checks like an incoming webhook's account: the
+  owner adds it to a place the first time it posts there, which the
+  members see. Decided for this reason: an access of chat's own for an
+  account that is no member would be a second path past chat's
+  membership checks. The owner's check comes first on every step, so
+  the account never posts where the owner may not.
+- **A workflow's account holds no key and no OAuth grant, ever.**
+  Identity marks it keyless when the module creates it: issuing it a
+  key is refused, an admin's included, and a key or grant of it that
+  exists anyway (written by an earlier release, or past this check)
+  authenticates nothing, as a request or through `PrincipalOf`. Only
+  the workflows module acts as it, without a key. So its memberships
+  let nobody read or post through it. It leaves a place when its owner
+  loses that place, and every place, disabled, when its workflow is
+  deleted, in a job enqueued in the delete's transaction and retried
+  until done.
+- **The remaining risk is the incoming webhook's account**, which the
+  same reasoning chose before: an integration account an admin may
+  still issue a key, which then reads and posts in every channel the
+  webhook joined. Refusing that would change the public API (ADR 0033)
+  and waits for a decision and a minor release; until then an
+  admin's key for a webhook's account is the one way a key reaches the
+  places an integration's account joined.
 - **A person's workflow acts as the person**, wherever they may post,
   and every effect is marked as automation on their behalf ("for Ann,
   by workflow X").

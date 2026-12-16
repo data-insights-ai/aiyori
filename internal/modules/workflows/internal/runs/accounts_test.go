@@ -1,0 +1,92 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package runs_test
+
+import (
+	"context"
+	"testing"
+
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+)
+
+// A post goes out as the workflow's account as identity authenticates it
+// now: a disabled account posts nothing, fails the run and pauses the
+// workflow.
+func TestADisabledWorkflowAccountPostsNothing(t *testing.T) {
+	w := newWorld(t)
+	wf := w.create(commandPost)
+	if _, err := w.runs.Start(w.as(w.member), wf.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	w.work()
+	posts := w.chat.posted()
+	if len(posts) == 0 {
+		t.Fatal("no post")
+	}
+	w.accounts.disable(posts[0].author)
+	w.now = w.now.Add(1)
+	started, err := w.runs.Start(w.as(w.member), wf.ID, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.work()
+	if d := w.run(started.ID); d.State != workflows.RunFailed || d.Error != workflows.ErrorAccountLost {
+		t.Errorf("a run of a disabled account: %s %s", d.State, d.Error)
+	}
+	if n := len(w.chat.posted()); n != len(posts) {
+		t.Errorf("posted %d, want %d", n, len(posts))
+	}
+	if got, err := w.defs.Get(w.as(w.owner), wf.ID); err != nil || got.Enabled {
+		t.Errorf("the workflow: %+v %v", got, err)
+	}
+}
+
+// The account leaves a place its owner lost, as it leaves every place
+// with its workflow.
+func TestTheAccountLeavesAPlaceItsOwnerLost(t *testing.T) {
+	w := newWorld(t)
+	wf := w.create(`{"trigger":{"kind":"command","command":"x"},"steps":[
+	  {"id":"elsewhere","kind":"post","place":"` + w.second.String() + `","text":"x"}]}`)
+	if _, err := w.runs.Start(w.as(w.member), wf.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	w.work()
+	account := w.chat.posted()[0].author
+	if !w.chat.isMember(w.second, account) {
+		t.Fatal("the account did not join the place it posted in")
+	}
+	w.chat.leave(w.second, w.owner)
+	w.now = w.now.Add(1)
+	if _, err := w.runs.Start(w.as(w.member), wf.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	w.work()
+	if w.chat.isMember(w.second, account) {
+		t.Error("the account stayed in a place its owner lost")
+	}
+	if places, err := w.store.AccountPlaces(context.Background(), account); err != nil || len(places) != 0 {
+		t.Errorf("places kept: %v %v", places, err)
+	}
+}
+
+// An account made for a workflow deleted meanwhile is disabled at once:
+// the delete's job did not know it.
+func TestAnAccountMadeWhileItsWorkflowWentIsDisabled(t *testing.T) {
+	w := newWorld(t)
+	wf := w.create(commandPost)
+	if _, err := w.runs.Start(w.as(w.member), wf.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	w.accounts.created = func() {
+		if err := w.defs.Delete(w.as(w.owner), wf.ID); err != nil {
+			t.Error(err)
+		}
+	}
+	w.work()
+	if len(w.accounts.made) != 1 || !w.accounts.isDisabled(w.accounts.made[0]) {
+		t.Errorf("made %v; want it disabled", w.accounts.made)
+	}
+	if n := len(w.chat.posted()); n != 0 {
+		t.Errorf("posted %d", n)
+	}
+}

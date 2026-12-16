@@ -134,9 +134,9 @@ func (s *Store) Runs(ctx context.Context, workflowID, before uuid.UUID, limit in
 	return toRuns(rows)
 }
 
-// RunsStartedBy implements workflows.RunStore.
-func (s *Store) RunsStartedBy(ctx context.Context, userID uuid.UUID) ([]workflows.Run, error) {
-	rows, err := s.q(ctx).RunsStartedBy(ctx, &userID)
+// RunsOf implements workflows.RunStore.
+func (s *Store) RunsOf(ctx context.Context, userID uuid.UUID) ([]workflows.Run, error) {
+	rows, err := s.q(ctx).RunsOf(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -153,7 +153,9 @@ func (s *Store) RunSteps(ctx context.Context, runID uuid.UUID) ([]workflows.Step
 	return out, err
 }
 
-// ClaimStep implements workflows.RunStore.
+// ClaimStep implements workflows.RunStore: under the run's row lock, so
+// a move that is changing the run's position makes it wait and then find
+// the run moved on.
 func (s *Store) ClaimStep(ctx context.Context, runID uuid.UUID, step workflows.StepRun) (workflows.StepRun, error) {
 	out := step
 	err := s.pool.InTx(ctx, func(ctx context.Context) error {
@@ -186,20 +188,33 @@ func (s *Store) ClaimStep(ctx context.Context, runID uuid.UUID, step workflows.S
 	return out, err
 }
 
-// MoveRun implements workflows.RunStore: under the run's lock, so a
-// cancel and a job, or two jobs, do not overwrite each other. A run that
-// ends gives its place among the runs at once to the oldest queued one.
+// lockedRun takes the workflow's lock, then the run's, and returns the
+// run if it is still as from left it: its state, position and last
+// change. An erasure moves the last change, so a job that read the run
+// before it writes nothing back over it.
+func lockedRun(ctx context.Context, q *gen.Queries, from workflows.Run) (gen.WorkflowsRun, error) {
+	if err := q.LockWorkflowRuns(ctx, from.WorkflowID); err != nil {
+		return gen.WorkflowsRun{}, err
+	}
+	r, err := q.RunForUpdate(ctx, from.ID)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return gen.WorkflowsRun{}, workflows.ErrNotFound
+	case err != nil:
+		return gen.WorkflowsRun{}, err
+	case r.State != string(from.State) || r.Position != from.Position || !r.UpdatedAt.Equal(from.UpdatedAt.Round(time.Microsecond)):
+		return gen.WorkflowsRun{}, fmt.Errorf("%w: the run moved on", workflows.ErrConflict)
+	}
+	return r, nil
+}
+
+// MoveRun implements workflows.RunStore.
 func (s *Store) MoveRun(ctx context.Context, next, from workflows.Run, steps []workflows.StepRun, ev workflows.RunEvent) error {
 	return s.pool.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
-		r, err := q.RunForUpdate(ctx, next.ID)
-		switch {
-		case errors.Is(err, pgx.ErrNoRows):
-			return workflows.ErrNotFound
-		case err != nil:
+		r, err := lockedRun(ctx, q, from)
+		if err != nil {
 			return err
-		case r.State != string(from.State) || r.Position != from.Position:
-			return fmt.Errorf("%w: the run moved on", workflows.ErrConflict)
 		}
 		if err := s.updateRun(ctx, q, next); err != nil {
 			return err
@@ -218,11 +233,49 @@ func (s *Store) MoveRun(ctx context.Context, next, from workflows.Run, steps []w
 		if err := s.writeRunEvent(ctx, ev); err != nil {
 			return err
 		}
-		if !next.State.Ended() || workflows.RunState(r.State).Ended() {
+		if !next.State.Ended() || !holdsPlace(workflows.RunState(r.State)) {
 			return nil
 		}
 		return s.startQueued(ctx, q, next.WorkflowID, next.UpdatedAt)
 	})
+}
+
+// holdsPlace reports whether a run in st counts among the runs at once:
+// only one that ends from such a state frees a place for a queued one.
+func holdsPlace(st workflows.RunState) bool {
+	return st == workflows.RunRunning || st == workflows.RunWaiting
+}
+
+// RetryRun implements workflows.RunStore.
+func (s *Store) RetryRun(ctx context.Context, next, from workflows.Run, l workflows.RunLimits) (workflows.Run, error) {
+	err := s.pool.InTx(ctx, func(ctx context.Context) error {
+		q := s.q(ctx)
+		if _, err := lockedRun(ctx, q, from); err != nil {
+			return err
+		}
+		w, err := q.WorkflowState(ctx, from.WorkflowID)
+		switch {
+		case errors.Is(err, pgx.ErrNoRows):
+			return workflows.ErrNotFound
+		case err != nil:
+			return err
+		case !w.Enabled || w.OwnerID == nil || int(w.Version) != from.Version:
+			return fmt.Errorf("%w: the workflow is disabled or at another version", workflows.ErrConflict)
+		}
+		open, err := q.CountOpenRuns(ctx, from.WorkflowID)
+		if err != nil {
+			return err
+		}
+		next.State = workflows.RunRunning
+		if int(open) >= l.AtOnce {
+			next.State = workflows.RunQueued
+		}
+		if err := s.updateRun(ctx, q, next); err != nil {
+			return err
+		}
+		return s.after(ctx, next)
+	})
+	return next, err
 }
 
 func (s *Store) updateRun(ctx context.Context, q *gen.Queries, r workflows.Run) error {
@@ -250,9 +303,10 @@ func (s *Store) upsertStep(ctx context.Context, q *gen.Queries, runID uuid.UUID,
 	})
 }
 
-// startQueued makes the workflow's oldest queued run running.
+// startQueued makes the workflow's oldest queued run running; the
+// caller holds the workflow's lock.
 func (s *Store) startQueued(ctx context.Context, q *gen.Queries, workflowID uuid.UUID, at time.Time) error {
-	row, err := q.OldestQueued(ctx, workflowID)
+	row, err := q.StartQueued(ctx, gen.StartQueuedParams{WorkflowID: workflowID, At: at})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
@@ -263,20 +317,7 @@ func (s *Store) startQueued(ctx context.Context, q *gen.Queries, workflowID uuid
 	if err != nil {
 		return err
 	}
-	r.State, r.UpdatedAt = workflows.RunRunning, at
-	if err := s.updateRun(ctx, q, r); err != nil {
-		return err
-	}
 	return s.after(ctx, r)
-}
-
-// SetAccount implements workflows.RunStore.
-func (s *Store) SetAccount(ctx context.Context, workflowID, accountID uuid.UUID) (uuid.UUID, error) {
-	got, err := s.q(ctx).SetAccount(ctx, gen.SetAccountParams{ID: workflowID, AccountID: &accountID})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return uuid.UUID{}, workflows.ErrNotFound
-	}
-	return orZero(got), err
 }
 
 func toRuns(rows []gen.WorkflowsRun) ([]workflows.Run, error) {

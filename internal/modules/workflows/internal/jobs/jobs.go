@@ -66,15 +66,47 @@ func (q *Queue) EnqueueTx(ctx context.Context, tx pgx.Tx, runID uuid.UUID) error
 	return nil
 }
 
-// Advancer is what the worker needs of the runs.
-type Advancer interface {
+// RetireTx inserts in tx the job that retires a deleted workflow's
+// account.
+func (q *Queue) RetireTx(ctx context.Context, tx pgx.Tx, accountID uuid.UUID) error {
+	if q == nil || q.client == nil {
+		return errors.New("workflows/jobs: the queue has no client yet")
+	}
+	if _, err := q.client.InsertTx(ctx, tx, retireArgs{AccountID: accountID}, nil); err != nil {
+		return fmt.Errorf("insert workflow account job: %w", err)
+	}
+	return nil
+}
+
+// RetireKind is the River kind of the job that retires a deleted
+// workflow's service account.
+const RetireKind = "workflows.retire_account"
+
+// retireArgs names the account, nothing else.
+type retireArgs struct {
+	AccountID uuid.UUID `json:"accountId" river:"unique"`
+}
+
+// Kind implements river.JobArgs.
+func (retireArgs) Kind() string { return RetireKind }
+
+// InsertOpts implements river.JobArgsWithInsertOpts: retried with
+// River's backoff until the account left its places and is disabled;
+// each attempt does what is left.
+func (retireArgs) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{Queue: QueueName, MaxAttempts: 25, UniqueOpts: river.UniqueOpts{ByArgs: true}}
+}
+
+// Runs is what the workers need of the runs.
+type Runs interface {
 	Advance(ctx context.Context, runID uuid.UUID) error
+	Retire(ctx context.Context, accountID uuid.UUID) error
 }
 
 // Worker advances runs.
 type Worker struct {
 	river.WorkerDefaults[advanceArgs]
-	runs Advancer
+	runs Runs
 }
 
 // Work implements river.Worker.
@@ -85,7 +117,23 @@ func (w *Worker) Work(ctx context.Context, job *river.Job[advanceArgs]) error {
 // Timeout implements river.Worker.
 func (w *Worker) Timeout(*river.Job[advanceArgs]) time.Duration { return Timeout }
 
-// AddWorker registers the worker of runs.
-func AddWorker(registry *periodic.Registry, runs Advancer) {
+// RetireWorker retires deleted workflows' accounts.
+type RetireWorker struct {
+	river.WorkerDefaults[retireArgs]
+	runs Runs
+}
+
+// Work implements river.Worker.
+func (w *RetireWorker) Work(ctx context.Context, job *river.Job[retireArgs]) error {
+	return w.runs.Retire(ctx, job.Args.AccountID)
+}
+
+// Timeout implements river.Worker.
+func (w *RetireWorker) Timeout(*river.Job[retireArgs]) time.Duration { return Timeout }
+
+// AddWorker registers the workers of runs and of deleted workflows'
+// accounts.
+func AddWorker(registry *periodic.Registry, runs Runs) {
 	periodic.AddWorker(registry, &Worker{runs: runs})
+	periodic.AddWorker(registry, &RetireWorker{runs: runs})
 }

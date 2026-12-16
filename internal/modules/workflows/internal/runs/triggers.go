@@ -175,11 +175,19 @@ func (s *Service) owner(ctx context.Context, w workflows.Workflow) (context.Cont
 	return identity.WithPrincipal(ctx, p), nil
 }
 
-// Round wakes the runs whose wait ended and fires the schedules that are
-// due; every api replica runs it, and each claims different rows.
+// Round wakes the runs whose wait ended, ends the runs past their
+// deadline, gives a running run whose job is gone a new one, and fires
+// the schedules that are due; every api replica runs it, and each claims
+// different rows.
 func (s *Service) Round(ctx context.Context) error {
 	now := s.p.Now()
 	if _, err := s.p.Store.WakeRuns(ctx, now, maxPerRound); err != nil {
+		return err
+	}
+	if err := s.endOverdue(ctx, now); err != nil {
+		return err
+	}
+	if _, err := s.p.Store.RequeueIdle(ctx, now.Add(-idleAfter), maxPerRound); err != nil {
 		return err
 	}
 	for range maxPerRound {
@@ -195,6 +203,36 @@ func (s *Service) Round(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// idleAfter is how long a running run may go unmoved before the round
+// enqueues its job again: one step's job ends within jobs.Timeout, so a
+// run idle longer has none, or one River waits to retry, which the
+// enqueue then leaves alone.
+const idleAfter = 15 * time.Minute
+
+// endOverdue fails as timedOut the runs past their deadline, queued,
+// running or waiting alike (ADR 0037, "Limits"): a run whose job River
+// gave up on, or that waits in the queue, ends too. A run another
+// replica moved meanwhile is left to it.
+func (s *Service) endOverdue(ctx context.Context, now time.Time) error {
+	overdue, err := s.p.Store.OverdueRuns(ctx, now, maxPerRound)
+	if err != nil {
+		return err
+	}
+	var errs []error
+	for _, r := range overdue {
+		w, err := s.p.Store.Workflow(ctx, r.WorkflowID)
+		if errors.Is(err, workflows.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		errs = append(errs, s.end(ctx, w, r, nil, workflows.ErrorTimedOut))
+	}
+	return errors.Join(errs...)
 }
 
 // maxPerRound bounds what one round does of each kind; the next round

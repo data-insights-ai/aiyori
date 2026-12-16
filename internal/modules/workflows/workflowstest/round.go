@@ -1,0 +1,123 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package workflowstest
+
+// What the round claims of the fake: waits that ended, overdue and idle
+// runs, due schedules.
+
+import (
+	"context"
+	"encoding/json/v2"
+	"slices"
+	"time"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+)
+
+// WakeRuns implements workflows.RunStore.
+func (s *Store) WakeRuns(_ context.Context, now time.Time, limit int) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n := 0
+	for i, r := range s.runs {
+		if n < limit && r.State == workflows.RunWaiting && !r.WaitUntil.After(now) && r.Deadline.After(now) {
+			s.runs[i].State, s.runs[i].WaitUntil, s.runs[i].UpdatedAt = workflows.RunRunning, time.Time{}, now
+			s.enqueued = append(s.enqueued, r.ID)
+			n++
+		}
+	}
+	return n, nil
+}
+
+// OverdueRuns implements workflows.RunStore.
+func (s *Store) OverdueRuns(_ context.Context, now time.Time, limit int) ([]workflows.Run, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []workflows.Run
+	for _, r := range s.runs {
+		if len(out) < limit && !r.State.Ended() && !r.Deadline.After(now) {
+			out = append(out, cloneRun(r))
+		}
+	}
+	return out, nil
+}
+
+// RequeueIdle implements workflows.RunStore.
+func (s *Store) RequeueIdle(_ context.Context, before time.Time, limit int) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n := 0
+	for _, r := range s.runs {
+		if n < limit && r.State == workflows.RunRunning && r.UpdatedAt.Before(before) && !slices.Contains(s.enqueued, r.ID) {
+			s.enqueued = append(s.enqueued, r.ID)
+			n++
+		}
+	}
+	return n, nil
+}
+
+// FailedInARow implements workflows.RunStore.
+func (s *Store) FailedInARow(_ context.Context, workflowID uuid.UUID, n int) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var ended []workflows.Run
+	for _, r := range s.runs {
+		if r.WorkflowID == workflowID && r.State.Ended() && r.State != workflows.RunSkipped {
+			ended = append(ended, r)
+		}
+	}
+	slices.SortStableFunc(ended, func(a, b workflows.Run) int { return b.EndedAt.Compare(a.EndedAt) })
+	count := 0
+	for _, r := range ended[:min(n, len(ended))] {
+		if r.State != workflows.RunFailed {
+			break
+		}
+		count++
+	}
+	return count, nil
+}
+
+// DueSchedule implements workflows.RunStore.
+func (s *Store) DueSchedule(_ context.Context, now time.Time, l workflows.RunLimits, fire workflows.Fire) (bool, workflows.Run, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, w := range s.workflows {
+		if !scheduled(w) {
+			continue
+		}
+		sc, known := s.schedules[w.ID]
+		if known && sc.version == w.Version && sc.due.After(now) {
+			continue
+		}
+		current := known && sc.version == w.Version && !sc.due.Before(w.UpdatedAt)
+		next, start, err := fire(clone(w), sc.due, current)
+		if err != nil {
+			return true, workflows.Run{}, err
+		}
+		if s.schedules == nil {
+			s.schedules = map[uuid.UUID]schedule{}
+		}
+		s.schedules[w.ID] = schedule{version: w.Version, due: next}
+		if start == nil {
+			return true, workflows.Run{}, nil
+		}
+		r, added, err := s.insertRun(*start, l)
+		if !added {
+			r = workflows.Run{}
+		}
+		return true, r, err
+	}
+	return false, workflows.Run{}, nil
+}
+
+// scheduled reports whether w is an enabled workflow with an owner whose
+// trigger is a schedule.
+func scheduled(w workflows.Workflow) bool {
+	var def struct {
+		Trigger struct {
+			Kind string `json:"kind"`
+		} `json:"trigger"`
+	}
+	return w.Enabled && w.OwnerID != (uuid.UUID{}) && json.Unmarshal(w.Definition, &def) == nil && def.Trigger.Kind == "schedule"
+}

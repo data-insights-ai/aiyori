@@ -357,5 +357,3 @@ func TestExampleValuesAreValidatedButNeverStored(t *testing.T) {
 		t.Errorf("create: %v", err)
 	}
 }
-
-func (a accounts) DisableIntegrationAccount(context.Context, uuid.UUID) error { return nil }

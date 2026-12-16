@@ -7102,7 +7102,7 @@ export interface paths {
         put?: never;
         /**
          * Go on with a failed workflow run from the step that failed.
-         * @description The step runs again on the run's version, for the workflow's owner as they are now. 409 for a run that did not fail, or of a workflow that is disabled or has no owner.
+         * @description The step runs again on the run's version, for the workflow's owner as they are now; queued while the workflow's runs at once are full. 409 for a run that did not fail, that timed out, of a version that is no longer the workflow's, or of a workflow that is disabled or has no owner.
          */
         post: operations["retryWorkflowRun"];
         delete?: never;
@@ -7541,7 +7541,7 @@ export interface components {
             scheduledMessages: components["schemas"]["ExportedScheduledMessage"][];
             /** @description The proposals of the person's service accounts that wait for them. */
             messageProposals: components["schemas"]["ExportedMessageProposal"][];
-            /** @description The workflow runs the person started with a command; the runs stay and name the person no more when the account is deleted. */
+            /** @description The workflow runs that name the person, with the text of a command they started; started with a command, by a message they wrote, or by their joining a channel. When the account is deleted the runs stay and lose who started them and every trigger value that names or quotes the person. */
             workflowRuns: components["schemas"]["ExportedWorkflowRun"][];
             /** @description The workflows the person owns; they are their channels' and stay, paused and without owner, when the account is deleted. */
             workflows: components["schemas"]["ExportedWorkflow"][];
@@ -13989,7 +13989,7 @@ export interface components {
              * @description Who started a command's run; absent otherwise and once they were deleted.
              */
             startedBy?: string;
-            /** @description Why it failed or was skipped: stepFailed, ownerLost (the owner was disabled or deleted), placeLost (the owner no longer reaches a place), timedOut, stepUnavailable (a kind this release does not run yet), perHour. */
+            /** @description Why it failed or was skipped: stepFailed, ownerLost (the owner was disabled or deleted), placeLost (the owner no longer reaches a place), accountLost (the workflow's own account was disabled), ownerChanged (another person took the workflow over with a newer version), timedOut (still open 30 days after it started, in any state), versionGone, stepUnavailable (a kind this release does not run yet), perHour. */
             error?: string;
             /**
              * Format: date-time
@@ -14019,6 +14019,12 @@ export interface components {
             id: string;
             /** Format: uuid */
             workflowId: string;
+            /** @enum {string} */
+            trigger: "schedule" | "message" | "member" | "command";
+            /** @description How the run names the person; starter is who started a command, author who wrote the message that started it, member who joined. */
+            as: ("starter" | "author" | "member")[];
+            /** @description What the person wrote with the command, when they started it. */
+            text?: string;
             /** Format: date-time */
             createdAt: string;
         };
@@ -26091,7 +26097,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The run, running again. */
+            /** @description The run, running again or queued. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -26401,4 +26407,6 @@ export const workflowExampleTypeValues: ReadonlyArray<FlattenedDeepRequired<comp
 export const workflowKindRoleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowKind"]["role"]> = ["trigger", "step"];
 export const workflowRunStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowRunState"]> = ["queued", "running", "waiting", "succeeded", "failed", "canceled", "skipped"];
 export const workflowRunStepStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowRunStep"]["state"]> = ["running", "succeeded", "failed", "skipped"];
+export const exportedWorkflowRunTriggerValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ExportedWorkflowRun"]["trigger"]> = ["schedule", "message", "member", "command"];
+export const exportedWorkflowRunAsValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ExportedWorkflowRun"]["as"]> = ["starter", "author", "member"];
 export const componentsResponsesSignedOutHeadersClearSiteDataValues: ReadonlyArray<FlattenedDeepRequired<components>["responses"]["SignedOut"]["headers"]["Clear-Site-Data"]> = ["\"cache\""];

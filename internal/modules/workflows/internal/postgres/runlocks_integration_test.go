@@ -1,0 +1,236 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+//go:build integration
+
+package postgres_test
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"sync"
+	"testing"
+	"time"
+	"uuid"
+
+	pgxbackend "github.com/bds421/rho-kit/infra/sqldb/pgx/v2"
+	"github.com/jackc/pgx/v5"
+
+	"github.com/data-insights-ai/aiyori/internal/app/testdb"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/postgres"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/workflowstest"
+	"github.com/data-insights-ai/aiyori/internal/outbox"
+)
+
+// Each test below holds a transaction that is midway through a change of
+// a workflow's runs, makes the store's operation wait for its lock
+// (testdb.AwaitLockWait), commits, and checks that the operation saw the
+// change: without its lock it would act on the state before.
+
+var runsAt = time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC)
+
+// lockRuns takes the workflow's runs lock in tx, as the store does.
+func lockRuns(t *testing.T, tx pgx.Tx, workflowID uuid.UUID) {
+	t.Helper()
+	if _, err := tx.Exec(t.Context(), "SELECT pg_advisory_xact_lock(hashtextextended('workflow-runs:' || $1::uuid::text, 0))", workflowID); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// addRun inserts a run of w in state into tx.
+func addRun(t *testing.T, tx pgx.Tx, w workflows.Workflow, key, state string) uuid.UUID {
+	t.Helper()
+	id := uuid.NewV7()
+	_, err := tx.Exec(t.Context(), `INSERT INTO workflows.runs (id, workflow_id, version, channel_id, state, trigger, trigger_key, depth, data,
+		position, deadline, created_at, updated_at) VALUES ($1, $2, 1, $3, $4, 'member', $5, 0, '{}', '/steps/0', $6, $7, $7)`,
+		id, w.ID, w.ChannelID, state, key, runsAt.Add(workflows.RunTimeout), runsAt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
+func storedWorkflow(t *testing.T, store *postgres.Store, def string) workflows.Workflow {
+	t.Helper()
+	w := workflow(uuid.NewV7(), "Runs")
+	w.Definition = []byte(def)
+	w.CreatedAt, w.UpdatedAt = runsAt.Add(-time.Hour), runsAt.Add(-time.Hour)
+	if err := store.Insert(t.Context(), w, 50, workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	return w
+}
+
+func runOf(w workflows.Workflow, key string) workflows.Run {
+	return workflows.Run{
+		ID: uuid.NewV7(), WorkflowID: w.ID, Version: 1, ChannelID: w.ChannelID, Trigger: "member", TriggerKey: key, Data: map[string]string{},
+		Position: "/steps/0", Deadline: runsAt.Add(workflows.RunTimeout), CreatedAt: runsAt.Add(time.Second), UpdatedAt: runsAt.Add(time.Second),
+	}
+}
+
+// waitFor runs op beside the held transaction, commits it once op waits
+// for a lock, and returns once op is done.
+func waitFor(t *testing.T, pool *pgxbackend.Pool, held pgx.Tx, op func()) {
+	t.Helper()
+	var done sync.WaitGroup
+	done.Go(op)
+	testdb.AwaitLockWait(t, pool, 1)
+	if err := held.Commit(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	done.Wait()
+}
+
+// A run started while another start holds the workflow's lock counts
+// that one: past the runs per hour it is skipped, past the runs at once
+// queued.
+func TestStartingAtOnceKeepsTheRunsLimits(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		limits workflows.RunLimits
+		want   workflows.RunState
+	}{
+		{"per hour", workflows.RunLimits{PerHour: 1, AtOnce: 10}, workflows.RunSkipped},
+		{"at once", workflows.RunLimits{PerHour: 10, AtOnce: 1}, workflows.RunQueued},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			pool, store := open(t)
+			w := storedWorkflow(t, store, definition)
+			other := hold(t, pool)
+			lockRuns(t, other, w.ID)
+			addRun(t, other, w, "member:1", "running")
+			var got workflows.Run
+			var err error
+			waitFor(t, pool, other, func() { got, _, err = store.InsertRun(context.Background(), runOf(w, "member:2"), c.limits) })
+			if err != nil || got.State != c.want {
+				t.Errorf("a start beside another: %s %v; want %s", got.State, err, c.want)
+			}
+		})
+	}
+}
+
+// Two rounds at once fire a schedule's time once: the second waits for
+// the first's lock and finds the time it fired moved on.
+func TestTwoRoundsFireAScheduleOnce(t *testing.T) {
+	pool, store := open(t)
+	w := storedWorkflow(t, store, `{"trigger":{"kind":"schedule","everyMinutes":5},"steps":[{"id":"a","kind":"wait","minutes":1}]}`)
+	ctx := context.Background()
+	if _, err := pool.Pool().Exec(ctx, "INSERT INTO workflows.schedules (workflow_id, version, due_at) VALUES ($1, 1, $2)", w.ID, runsAt); err != nil {
+		t.Fatal(err)
+	}
+	first := hold(t, pool)
+	lockRuns(t, first, w.ID)
+	if _, err := first.Exec(ctx, "UPDATE workflows.schedules SET due_at = $2 WHERE workflow_id = $1", w.ID, runsAt.Add(5*time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	fired := 0
+	var claimed bool
+	var err error
+	waitFor(t, pool, first, func() {
+		claimed, _, err = store.DueSchedule(ctx, runsAt.Add(time.Minute), workflows.RunLimits{PerHour: 10, AtOnce: 10},
+			func(workflows.Workflow, time.Time, bool) (time.Time, *workflows.Run, error) {
+				fired++
+				return runsAt.Add(10 * time.Minute), nil, nil
+			})
+	})
+	if err != nil || claimed || fired != 0 {
+		t.Errorf("the second round: claimed %v, fired %d, %v; want nothing", claimed, fired, err)
+	}
+}
+
+// A claim of a step waits for a move of its run and finds it moved on,
+// rather than claiming the position it left.
+func TestAClaimWaitsForAMove(t *testing.T) {
+	pool, store := open(t)
+	w := storedWorkflow(t, store, definition)
+	r, _, err := store.InsertRun(t.Context(), runOf(w, "member:1"), workflows.RunLimits{PerHour: 10, AtOnce: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	moving := hold(t, pool)
+	if _, err := moving.Exec(t.Context(), "UPDATE workflows.runs SET position = '/steps/1' WHERE id = $1", r.ID); err != nil {
+		t.Fatal(err)
+	}
+	var claimErr error
+	waitFor(t, pool, moving, func() {
+		_, claimErr = store.ClaimStep(context.Background(), r.ID, workflows.StepRun{
+			Path: "/steps/0", StepID: "a", Kind: "wait", State: workflows.StepRunning, EffectID: uuid.NewV7(), StartedAt: runsAt,
+		})
+	})
+	if !errors.Is(claimErr, workflows.ErrConflict) {
+		t.Errorf("a claim of the position the run left: %v; want a conflict", claimErr)
+	}
+}
+
+// A cancel waits for a step that is moving the run and is then refused,
+// rather than writing the run it read back over the step's.
+func TestACancelWaitsForAStepInProgress(t *testing.T) {
+	pool, store := open(t)
+	w := storedWorkflow(t, store, definition)
+	r, _, err := store.InsertRun(t.Context(), runOf(w, "member:1"), workflows.RunLimits{PerHour: 10, AtOnce: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	step := hold(t, pool)
+	moved := "UPDATE workflows.runs SET position = '/steps/1', updated_at = $2 WHERE id = $1"
+	if _, err := step.Exec(t.Context(), moved, r.ID, runsAt.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	canceled := r
+	canceled.State, canceled.EndedAt, canceled.UpdatedAt = workflows.RunCanceled, runsAt.Add(time.Minute), runsAt.Add(time.Minute)
+	var cancelErr error
+	waitFor(t, pool, step, func() {
+		cancelErr = store.MoveRun(context.Background(), canceled, r, nil, workflows.RunEventOf(canceled))
+	})
+	if !errors.Is(cancelErr, workflows.ErrConflict) {
+		t.Fatalf("a cancel read before the step: %v; want a conflict", cancelErr)
+	}
+	if got, err := store.Run(t.Context(), r.ID); err != nil || got.Position != "/steps/1" || got.State != workflows.RunRunning {
+		t.Errorf("after both: %+v %v", got, err)
+	}
+}
+
+// A run that ends while a start holds the workflow's lock waits for it
+// and starts the run that start queued, which would otherwise stay
+// queued with no run left to end.
+func TestARunThatEndsBesideAStartStartsTheQueuedOne(t *testing.T) {
+	pool, store := open(t)
+	w := storedWorkflow(t, store, definition)
+	r, _, err := store.InsertRun(t.Context(), runOf(w, "member:1"), workflows.RunLimits{PerHour: 10, AtOnce: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	starting := hold(t, pool)
+	lockRuns(t, starting, w.ID)
+	queued := addRun(t, starting, w, "member:2", "queued")
+	done := r
+	done.State, done.Position, done.EndedAt, done.UpdatedAt = workflows.RunSucceeded, "", runsAt.Add(time.Minute), runsAt.Add(time.Minute)
+	var endErr error
+	waitFor(t, pool, starting, func() { endErr = store.MoveRun(context.Background(), done, r, nil, workflows.RunEventOf(done)) })
+	if endErr != nil {
+		t.Fatal(endErr)
+	}
+	if got, err := store.Run(t.Context(), queued); err != nil || got.State != workflows.RunRunning {
+		t.Errorf("the run queued beside the end: %+v %v", got.State, err)
+	}
+}
+
+// Deleting a workflow enqueues its account's retirement in the delete's
+// transaction.
+func TestADeleteRetiresTheAccountWithIt(t *testing.T) {
+	pool, _ := testdb.New(t)
+	q := &workflowstest.Queue{}
+	store := postgres.NewStore(pool, outbox.NewWriter(outbox.Table(pool), func() {}), q)
+	w := storedWorkflow(t, store, definition)
+	account := uuid.NewV7()
+	if _, err := store.SetAccount(t.Context(), w.ID, account); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Delete(t.Context(), w.ID, workflows.Event{ChannelID: w.ChannelID, WorkflowID: w.ID}); err != nil {
+		t.Fatal(err)
+	}
+	if got := q.Retired(); !slices.Equal(got, []uuid.UUID{account}) {
+		t.Errorf("retired %v", got)
+	}
+}

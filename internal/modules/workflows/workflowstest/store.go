@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"sync"
 	"time"
@@ -28,6 +29,8 @@ type Store struct {
 	schedules map[uuid.UUID]schedule
 	enqueued  []uuid.UUID
 	runEvents []workflows.RunEvent
+	retired   []uuid.UUID
+	places    map[uuid.UUID][]uuid.UUID
 }
 
 var _ workflows.Store = (*Store)(nil)
@@ -106,23 +109,58 @@ func (s *Store) Update(_ context.Context, w, read workflows.Workflow, newVersion
 		})
 	}
 	s.events = append(s.events, ev)
+	if w.OwnerID != read.OwnerID {
+		s.endOtherVersions(w)
+	}
 	return nil
 }
 
+// endOtherVersions fails the open runs of w's other versions and starts
+// a queued one for each place among the runs at once that came free.
+func (s *Store) endOtherVersions(w workflows.Workflow) {
+	freed := 0
+	for i, r := range s.runs {
+		if r.WorkflowID != w.ID || r.Version == w.Version || r.State.Ended() {
+			continue
+		}
+		if holdsPlace(r.State) {
+			freed++
+		}
+		r.State, r.Error, r.WaitUntil, r.UpdatedAt, r.EndedAt = workflows.RunFailed, workflows.ErrorOwnerChanged, time.Time{}, w.UpdatedAt, w.UpdatedAt
+		s.runs[i] = r
+		s.runEvents = append(s.runEvents, workflows.RunEventOf(r))
+	}
+	for range freed {
+		s.startQueued(w.ID, w.UpdatedAt)
+	}
+}
+
 // Delete implements workflows.Store.
-func (s *Store) Delete(_ context.Context, id uuid.UUID, ev workflows.Event) (uuid.UUID, error) {
+func (s *Store) Delete(_ context.Context, id uuid.UUID, ev workflows.Event) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	i := s.index(id)
 	if i < 0 {
-		return uuid.UUID{}, workflows.ErrNotFound
+		return workflows.ErrNotFound
 	}
-	account := s.workflows[i].AccountID
+	if account := s.workflows[i].AccountID; account != (uuid.UUID{}) {
+		s.retired = append(s.retired, account)
+	}
 	s.workflows = slices.Delete(s.workflows, i, i+1)
 	delete(s.versions, id)
 	s.runs = slices.DeleteFunc(s.runs, func(r workflows.Run) bool { return r.WorkflowID == id })
 	s.events = append(s.events, ev)
-	return account, nil
+	return nil
+}
+
+// Retired are the accounts whose retirement the store would have
+// enqueued, and forgets them: a test works them as River would.
+func (s *Store) Retired() []uuid.UUID {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := s.retired
+	s.retired = nil
+	return out
 }
 
 // Versions implements workflows.Store.
@@ -172,10 +210,19 @@ func (s *Store) VersionsBy(_ context.Context, userID uuid.UUID) ([]workflows.Wri
 func (s *Store) ErasePerson(_ context.Context, userID uuid.UUID, at time.Time) ([]workflows.Workflow, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for i := range s.runs {
-		if s.runs[i].StartedBy == userID {
-			s.runs[i].StartedBy = uuid.UUID{}
+	for i, r := range s.runs {
+		if !names(r, userID) {
+			continue
 		}
+		if r.StartedBy == userID {
+			r.StartedBy = uuid.UUID{}
+		}
+		r.Data = maps.Clone(r.Data)
+		for _, k := range workflows.PersonKeys {
+			delete(r.Data, k)
+		}
+		r.UpdatedAt = at
+		s.runs[i] = r
 	}
 	var paused []workflows.Workflow
 	for i, w := range s.workflows {

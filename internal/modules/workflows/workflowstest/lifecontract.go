@@ -1,0 +1,212 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package workflowstest
+
+// The parts of RunStoreContract about a run's life beyond its steps: the
+// people it names, the places its account joined, a new owner, the runs
+// the round ends or requeues, a retry.
+
+import (
+	"errors"
+	"maps"
+	"slices"
+	"testing"
+	"time"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+)
+
+func people(t *testing.T, s workflows.Store) {
+	w := enabledWorkflow(t, s, memberDef)
+	person, other := uuid.NewV7(), uuid.NewV7()
+	l := workflows.RunLimits{PerHour: 10, AtOnce: 10}
+	add := func(key string, startedBy uuid.UUID, data map[string]string) workflows.Run {
+		r := newRun(w, key, runAt)
+		r.StartedBy, r.Data = startedBy, data
+		got, _, err := s.InsertRun(t.Context(), r, l)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	asked := add("command:1", person, map[string]string{"trigger.person": person.String(), "trigger.text": "hi", "trigger.place": "c"})
+	wrote := add("message:1", uuid.UUID{}, map[string]string{"trigger.author": person.String(), "trigger.message": "m"})
+	joined := add("member:1", uuid.UUID{}, map[string]string{"trigger.member": person.String()})
+	add("member:2", uuid.UUID{}, map[string]string{"trigger.member": other.String()})
+	named, err := s.RunsOf(t.Context(), person)
+	if err != nil || !slices.Equal(ids(named), []uuid.UUID{asked.ID, wrote.ID, joined.ID}) {
+		t.Fatalf("the runs naming the person: %v %v", ids(named), err)
+	}
+	if _, err := s.ErasePerson(t.Context(), person, runAt.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	if named, err := s.RunsOf(t.Context(), person); err != nil || len(named) != 0 {
+		t.Errorf("after the erasure: %v %v", ids(named), err)
+	}
+	got, err := s.Run(t.Context(), asked.ID)
+	if err != nil || got.StartedBy != (uuid.UUID{}) || !maps.Equal(got.Data, map[string]string{"trigger.place": "c"}) {
+		t.Errorf("the run the person started: %+v %v", got, err)
+	}
+	if others, err := s.RunsOf(t.Context(), other); err != nil || len(others) != 1 {
+		t.Errorf("another person's run: %v %v", ids(others), err)
+	}
+	// A job that read the run before the erasure writes nothing back.
+	next := asked
+	next.Position = "/steps/1"
+	if err := s.MoveRun(t.Context(), next, asked, nil, workflows.RunEventOf(next)); !errors.Is(err, workflows.ErrConflict) {
+		t.Errorf("a move read before the erasure: %v", err)
+	}
+}
+
+func ids(rs []workflows.Run) []uuid.UUID {
+	out := make([]uuid.UUID, len(rs))
+	for i, r := range rs {
+		out[i] = r.ID
+	}
+	return out
+}
+
+func places(t *testing.T, s workflows.Store) {
+	w := enabledWorkflow(t, s, memberDef)
+	account, place := uuid.NewV7(), uuid.NewV7()
+	if err := s.JoinPlace(t.Context(), w.ID, account, place); !errors.Is(err, workflows.ErrNotFound) {
+		t.Errorf("a place of an account the workflow does not have: %v", err)
+	}
+	if _, err := s.SetAccount(t.Context(), w.ID, account); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err := s.JoinPlace(t.Context(), w.ID, account, place); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, err := s.AccountPlaces(t.Context(), account); err != nil || !slices.Equal(got, []uuid.UUID{place}) {
+		t.Errorf("places: %v %v", got, err)
+	}
+	if err := s.Delete(t.Context(), w.ID, workflows.Event{ChannelID: w.ChannelID, WorkflowID: w.ID}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.AccountPlaces(t.Context(), account); err != nil || len(got) != 1 {
+		t.Errorf("the places outlive the workflow, for the account's retirement: %v %v", got, err)
+	}
+	if err := s.JoinPlace(t.Context(), w.ID, account, uuid.NewV7()); !errors.Is(err, workflows.ErrNotFound) {
+		t.Errorf("a place after the delete: %v", err)
+	}
+	if err := s.LeavePlace(t.Context(), account, place); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.AccountPlaces(t.Context(), account); err != nil || len(got) != 0 {
+		t.Errorf("after leaving: %v %v", got, err)
+	}
+}
+
+func newOwner(t *testing.T, s workflows.Store, enqueued func() []uuid.UUID) {
+	w := enabledWorkflow(t, s, memberDef)
+	l := workflows.RunLimits{PerHour: 10, AtOnce: 1}
+	old, _, err := s.InsertRun(t.Context(), newRun(w, "member:1", runAt), l)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v2 := w
+	v2.Version, v2.UpdatedAt = 2, runAt.Add(time.Second)
+	if err := s.Update(t.Context(), v2, w, true, w.OwnerID, workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.Run(t.Context(), old.ID); err != nil || got.State != workflows.RunRunning {
+		t.Errorf("a new version by the same owner keeps the old runs: %+v %v", got, err)
+	}
+	queued, _, err := s.InsertRun(t.Context(), newRun(v2, "member:2", runAt.Add(2*time.Second)), l)
+	if err != nil || queued.State != workflows.RunQueued {
+		t.Fatalf("queued: %+v %v", queued, err)
+	}
+	enqueued()
+	taken := v2
+	taken.OwnerID, taken.UpdatedAt = uuid.NewV7(), runAt.Add(time.Minute)
+	if err := s.Update(t.Context(), taken, v2, false, uuid.UUID{}, workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.Run(t.Context(), old.ID); err != nil || got.State != workflows.RunFailed || got.Error != workflows.ErrorOwnerChanged {
+		t.Errorf("the old version's run under a new owner: %+v %v", got, err)
+	}
+	if got, err := s.Run(t.Context(), queued.ID); err != nil || got.State != workflows.RunRunning {
+		t.Errorf("the current version's queued run: %+v %v", got, err)
+	}
+	if got := enqueued(); !slices.Equal(got, []uuid.UUID{queued.ID}) {
+		t.Errorf("enqueued %v", got)
+	}
+}
+
+func overdue(t *testing.T, s workflows.Store, enqueued func() []uuid.UUID) {
+	w := enabledWorkflow(t, s, memberDef)
+	l := workflows.RunLimits{PerHour: 10, AtOnce: 1}
+	running, _, err := s.InsertRun(t.Context(), newRun(w, "member:1", runAt), l)
+	if err != nil {
+		t.Fatal(err)
+	}
+	queued, _, err := s.InsertRun(t.Context(), newRun(w, "member:2", runAt), l)
+	if err != nil || queued.State != workflows.RunQueued {
+		t.Fatalf("queued: %+v %v", queued, err)
+	}
+	enqueued()
+	if n, err := s.RequeueIdle(t.Context(), runAt, 10); err != nil || n != 0 {
+		t.Errorf("a run moved at the time: %d %v", n, err)
+	}
+	if n, err := s.RequeueIdle(t.Context(), runAt.Add(time.Hour), 10); err != nil || n != 1 {
+		t.Errorf("an idle run: %d %v", n, err)
+	}
+	if got := enqueued(); !slices.Equal(got, []uuid.UUID{running.ID}) {
+		t.Errorf("requeued %v", got)
+	}
+	late := runAt.Add(workflows.RunTimeout)
+	got, err := s.OverdueRuns(t.Context(), late.Add(-time.Second), 10)
+	if err != nil || len(got) != 0 {
+		t.Errorf("before the deadline: %v %v", ids(got), err)
+	}
+	got, err = s.OverdueRuns(t.Context(), late, 10)
+	if err != nil || len(got) != 2 {
+		t.Errorf("past the deadline: %v %v", ids(got), err)
+	}
+}
+
+func retrying(t *testing.T, s workflows.Store) {
+	w := enabledWorkflow(t, s, memberDef)
+	l := workflows.RunLimits{PerHour: 10, AtOnce: 1}
+	r, _, err := s.InsertRun(t.Context(), newRun(w, "member:1", runAt), l)
+	if err != nil {
+		t.Fatal(err)
+	}
+	failed := r
+	failed.State, failed.Error, failed.EndedAt, failed.UpdatedAt = workflows.RunFailed, workflows.ErrorStepFailed, runAt, runAt.Add(time.Second)
+	if err := s.MoveRun(t.Context(), failed, r, nil, workflows.RunEventOf(failed)); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := s.InsertRun(t.Context(), newRun(w, "member:2", runAt.Add(time.Second)), l); err != nil {
+		t.Fatal(err)
+	}
+	next := failed
+	next.Error, next.EndedAt, next.UpdatedAt = "", time.Time{}, runAt.Add(time.Minute)
+	got, err := s.RetryRun(t.Context(), next, failed, l)
+	if err != nil || got.State != workflows.RunQueued {
+		t.Errorf("a retry while the runs at once are full: %+v %v", got, err)
+	}
+	v2 := w
+	v2.Version, v2.UpdatedAt = 2, runAt.Add(time.Hour)
+	if err := s.Update(t.Context(), v2, w, true, w.OwnerID, workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	r3, _, err := s.InsertRun(t.Context(), newRun(w, "member:3", runAt.Add(2*time.Second)), workflows.RunLimits{PerHour: 10, AtOnce: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	failed3 := r3
+	failed3.State, failed3.Error, failed3.EndedAt = workflows.RunFailed, workflows.ErrorStepFailed, runAt.Add(3*time.Second)
+	if err := s.MoveRun(t.Context(), failed3, r3, nil, workflows.RunEventOf(failed3)); err != nil {
+		t.Fatal(err)
+	}
+	again := failed3
+	again.Error, again.EndedAt = "", time.Time{}
+	if _, err := s.RetryRun(t.Context(), again, failed3, workflows.RunLimits{PerHour: 10, AtOnce: 10}); !errors.Is(err, workflows.ErrConflict) {
+		t.Errorf("a retry of a version that is no longer the workflow's: %v", err)
+	}
+}

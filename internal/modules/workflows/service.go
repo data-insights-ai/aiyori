@@ -225,19 +225,12 @@ func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
 	if err := manager(p, c); err != nil {
 		return err
 	}
-	account, err := s.p.Store.Delete(ctx, id, eventOf(w))
-	if err != nil {
+	// The store retires the workflow's account in a job enqueued with the
+	// delete: it leaves its places and is disabled, retried until done.
+	if err := s.p.Store.Delete(ctx, id, eventOf(w)); err != nil {
 		return err
 	}
 	s.record(ctx, p, audit.WorkflowDeleted, w)
-	if account == (uuid.UUID{}) {
-		return nil
-	}
-	// Nothing posts as the account of a deleted workflow any more; its
-	// messages stay, shown as the workflow's.
-	if err := s.p.Accounts.DisableIntegrationAccount(ctx, account); err != nil {
-		return fmt.Errorf("disable the workflow's account: %w", err)
-	}
 	return nil
 }
 
@@ -373,3 +366,9 @@ func (s *Service) Pause(ctx context.Context, w Workflow, reason string) error {
 	})
 	return nil
 }
+
+// Reaches reports whether the caller reaches every place of w, as the
+// workflows they list and change: a key limited to channels reaches only
+// a workflow whose every place is one of them. The runs ask it of the
+// version a run started with.
+func Reaches(p identity.Principal, w Workflow) bool { return reaches(p, w) }

@@ -13,6 +13,43 @@ import (
 	"uuid"
 )
 
+const accountOfForShare = `-- name: AccountOfForShare :one
+SELECT account_id FROM workflows.workflows WHERE id = $1 FOR SHARE
+`
+
+// The workflow's account, holding the row until the transaction ends, so
+// a delete waits for a place being recorded, or the record finds it gone.
+func (q *Queries) AccountOfForShare(ctx context.Context, id uuid.UUID) (*uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, accountOfForShare, id)
+	var account_id *uuid.UUID
+	err := row.Scan(&account_id)
+	return account_id, err
+}
+
+const accountPlaces = `-- name: AccountPlaces :many
+SELECT channel_id FROM workflows.account_places WHERE account_id = $1 ORDER BY channel_id
+`
+
+func (q *Queries) AccountPlaces(ctx context.Context, accountID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, accountPlaces, accountID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var channel_id uuid.UUID
+		if err := rows.Scan(&channel_id); err != nil {
+			return nil, err
+		}
+		items = append(items, channel_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countOpenRuns = `-- name: CountOpenRuns :one
 SELECT count(*) FROM workflows.runs WHERE workflow_id = $1 AND state IN ('running', 'waiting')
 `
@@ -40,18 +77,35 @@ func (q *Queries) CountRunsSince(ctx context.Context, arg CountRunsSinceParams) 
 	return count, err
 }
 
+const deleteAccountPlace = `-- name: DeleteAccountPlace :exec
+DELETE FROM workflows.account_places WHERE account_id = $1 AND channel_id = $2
+`
+
+type DeleteAccountPlaceParams struct {
+	AccountID uuid.UUID
+	ChannelID uuid.UUID
+}
+
+func (q *Queries) DeleteAccountPlace(ctx context.Context, arg DeleteAccountPlaceParams) error {
+	_, err := q.db.Exec(ctx, deleteAccountPlace, arg.AccountID, arg.ChannelID)
+	return err
+}
+
 const dueSchedule = `-- name: DueSchedule :one
 SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id,
     s.due_at AS due_at, s.version AS due_version
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 LEFT JOIN workflows.schedules s ON s.workflow_id = w.id
-WHERE w.enabled AND w.owner_id IS NOT NULL AND v.definition -> 'trigger' ->> 'kind' = 'schedule'
-  AND (s.workflow_id IS NULL OR s.version <> w.version OR s.due_at <= $1)
-ORDER BY s.due_at NULLS FIRST, w.id
-LIMIT 1
-FOR UPDATE OF w SKIP LOCKED
+WHERE w.id = $1 AND w.enabled AND w.owner_id IS NOT NULL AND v.definition -> 'trigger' ->> 'kind' = 'schedule'
+  AND (s.workflow_id IS NULL OR s.version <> w.version OR s.due_at <= $2)
+FOR UPDATE OF w
 `
+
+type DueScheduleParams struct {
+	ID  uuid.UUID
+	Now time.Time
+}
 
 type DueScheduleRow struct {
 	ID         uuid.UUID
@@ -69,10 +123,10 @@ type DueScheduleRow struct {
 	DueVersion pgtype.Int4
 }
 
-// One enabled workflow with a schedule trigger whose next time is
-// unknown, of an older version, or due; another replica's is skipped.
-func (q *Queries) DueSchedule(ctx context.Context, now time.Time) (DueScheduleRow, error) {
-	row := q.db.QueryRow(ctx, dueSchedule, now)
+// One candidate of DueSchedules, read again under the workflow's lock,
+// if it is still due.
+func (q *Queries) DueSchedule(ctx context.Context, arg DueScheduleParams) (DueScheduleRow, error) {
+	row := q.db.QueryRow(ctx, dueSchedule, arg.ID, arg.Now)
 	var i DueScheduleRow
 	err := row.Scan(
 		&i.ID,
@@ -90,6 +144,176 @@ func (q *Queries) DueSchedule(ctx context.Context, now time.Time) (DueScheduleRo
 		&i.DueVersion,
 	)
 	return i, err
+}
+
+const dueSchedules = `-- name: DueSchedules :many
+SELECT w.id
+FROM workflows.workflows w
+JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
+LEFT JOIN workflows.schedules s ON s.workflow_id = w.id
+WHERE w.enabled AND w.owner_id IS NOT NULL AND v.definition -> 'trigger' ->> 'kind' = 'schedule'
+  AND (s.workflow_id IS NULL OR s.version <> w.version OR s.due_at <= $1)
+ORDER BY s.due_at NULLS FIRST, w.id
+LIMIT $2
+`
+
+type DueSchedulesParams struct {
+	Now          time.Time
+	MaxWorkflows int32
+}
+
+// Workflows with a schedule trigger whose next time is unknown, of an
+// older version, or due: candidates, read without a lock.
+func (q *Queries) DueSchedules(ctx context.Context, arg DueSchedulesParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, dueSchedules, arg.Now, arg.MaxWorkflows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const endOtherVersions = `-- name: EndOtherVersions :many
+WITH old AS (
+    SELECT o.id, o.state FROM workflows.runs o
+    WHERE o.workflow_id = $3 AND o.version <> $4 AND o.ended_at IS NULL
+    FOR UPDATE
+)
+UPDATE workflows.runs r
+SET state = 'failed', error = $1::text, wait_until = NULL, updated_at = $2, ended_at = $2
+FROM old WHERE r.id = old.id
+RETURNING r.id, r.workflow_id, r.channel_id, old.state AS was
+`
+
+type EndOtherVersionsParams struct {
+	Error      string
+	At         time.Time
+	WorkflowID uuid.UUID
+	Version    int32
+}
+
+type EndOtherVersionsRow struct {
+	ID         uuid.UUID
+	WorkflowID uuid.UUID
+	ChannelID  uuid.UUID
+	Was        string
+}
+
+// Fails the open runs of versions other than the current one, for a
+// workflow whose owner changed: no run goes on for a new owner on a
+// version they did not approve. was tells which ones held a place among
+// the runs at once.
+func (q *Queries) EndOtherVersions(ctx context.Context, arg EndOtherVersionsParams) ([]EndOtherVersionsRow, error) {
+	rows, err := q.db.Query(ctx, endOtherVersions,
+		arg.Error,
+		arg.At,
+		arg.WorkflowID,
+		arg.Version,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []EndOtherVersionsRow{}
+	for rows.Next() {
+		var i EndOtherVersionsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkflowID,
+			&i.ChannelID,
+			&i.Was,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const eraseRunsOf = `-- name: EraseRunsOf :exec
+UPDATE workflows.runs
+SET started_by = CASE WHEN started_by = $1::uuid THEN NULL ELSE started_by END,
+    data = data - ARRAY['trigger.person', 'trigger.text', 'trigger.author', 'trigger.member']::text[],
+    updated_at = $2
+WHERE started_by = $1::uuid
+   OR data @> jsonb_build_object('trigger.person', $1::uuid::text)
+   OR data @> jsonb_build_object('trigger.author', $1::uuid::text)
+   OR data @> jsonb_build_object('trigger.member', $1::uuid::text)
+`
+
+type EraseRunsOfParams struct {
+	UserID uuid.UUID
+	At     time.Time
+}
+
+// Takes a person out of the runs that name them: who started them, and
+// every trigger value that names or quotes them. updated_at moves, so a
+// job that read the run before writes nothing back over it.
+func (q *Queries) EraseRunsOf(ctx context.Context, arg EraseRunsOfParams) error {
+	_, err := q.db.Exec(ctx, eraseRunsOf, arg.UserID, arg.At)
+	return err
+}
+
+const idleRunning = `-- name: IdleRunning :many
+SELECT id FROM workflows.runs
+WHERE state = 'running' AND updated_at < $1
+ORDER BY updated_at
+LIMIT $2
+`
+
+type IdleRunningParams struct {
+	Before  time.Time
+	MaxRuns int32
+}
+
+// Running runs nothing moved since before: their job may be gone (River
+// gave up on it, or it ended without moving the run).
+func (q *Queries) IdleRunning(ctx context.Context, arg IdleRunningParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, idleRunning, arg.Before, arg.MaxRuns)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const insertAccountPlace = `-- name: InsertAccountPlace :exec
+INSERT INTO workflows.account_places (account_id, channel_id) VALUES ($1, $2) ON CONFLICT DO NOTHING
+`
+
+type InsertAccountPlaceParams struct {
+	AccountID uuid.UUID
+	ChannelID uuid.UUID
+}
+
+func (q *Queries) InsertAccountPlace(ctx context.Context, arg InsertAccountPlaceParams) error {
+	_, err := q.db.Exec(ctx, insertAccountPlace, arg.AccountID, arg.ChannelID)
+	return err
 }
 
 const insertRun = `-- name: InsertRun :exec
@@ -207,40 +431,64 @@ const lockWorkflowRuns = `-- name: LockWorkflowRuns :exec
 SELECT pg_advisory_xact_lock(hashtextextended('workflow-runs:' || $1::uuid::text, 0))
 `
 
-// Serializes starting a workflow's runs until the transaction ends, so
-// counting and adding is one step on every replica.
+// Serializes what changes how many of a workflow's runs are open, on
+// every replica, until the transaction ends: starting, moving, ending
+// and retrying a run, firing its schedule and changing its owner. Each
+// takes it before any row lock, so the order is the same everywhere.
 func (q *Queries) LockWorkflowRuns(ctx context.Context, workflowID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, lockWorkflowRuns, workflowID)
 	return err
 }
 
-const oldestQueued = `-- name: OldestQueued :one
-SELECT id, workflow_id, version, channel_id, state, trigger, trigger_key, started_by, depth, data, position, wait_until, deadline, error, created_at, updated_at, ended_at FROM workflows.runs WHERE workflow_id = $1 AND state = 'queued' ORDER BY created_at, id LIMIT 1 FOR UPDATE
+const overdueRuns = `-- name: OverdueRuns :many
+SELECT id, workflow_id, version, channel_id, state, trigger, trigger_key, started_by, depth, data, position, wait_until, deadline, error, created_at, updated_at, ended_at FROM workflows.runs
+WHERE ended_at IS NULL AND deadline <= $1
+ORDER BY deadline
+LIMIT $2
 `
 
-func (q *Queries) OldestQueued(ctx context.Context, workflowID uuid.UUID) (WorkflowsRun, error) {
-	row := q.db.QueryRow(ctx, oldestQueued, workflowID)
-	var i WorkflowsRun
-	err := row.Scan(
-		&i.ID,
-		&i.WorkflowID,
-		&i.Version,
-		&i.ChannelID,
-		&i.State,
-		&i.Trigger,
-		&i.TriggerKey,
-		&i.StartedBy,
-		&i.Depth,
-		&i.Data,
-		&i.Position,
-		&i.WaitUntil,
-		&i.Deadline,
-		&i.Error,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-		&i.EndedAt,
-	)
-	return i, err
+type OverdueRunsParams struct {
+	Now     time.Time
+	MaxRuns int32
+}
+
+// Open runs past their deadline, queued, running or waiting alike.
+func (q *Queries) OverdueRuns(ctx context.Context, arg OverdueRunsParams) ([]WorkflowsRun, error) {
+	rows, err := q.db.Query(ctx, overdueRuns, arg.Now, arg.MaxRuns)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []WorkflowsRun{}
+	for rows.Next() {
+		var i WorkflowsRun
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkflowID,
+			&i.Version,
+			&i.ChannelID,
+			&i.State,
+			&i.Trigger,
+			&i.TriggerKey,
+			&i.StartedBy,
+			&i.Depth,
+			&i.Data,
+			&i.Position,
+			&i.WaitUntil,
+			&i.Deadline,
+			&i.Error,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.EndedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const run = `-- name: Run :one
@@ -446,12 +694,19 @@ func (q *Queries) Runs(ctx context.Context, arg RunsParams) ([]WorkflowsRun, err
 	return items, nil
 }
 
-const runsStartedBy = `-- name: RunsStartedBy :many
-SELECT id, workflow_id, version, channel_id, state, trigger, trigger_key, started_by, depth, data, position, wait_until, deadline, error, created_at, updated_at, ended_at FROM workflows.runs WHERE started_by = $1 ORDER BY id
+const runsOf = `-- name: RunsOf :many
+SELECT id, workflow_id, version, channel_id, state, trigger, trigger_key, started_by, depth, data, position, wait_until, deadline, error, created_at, updated_at, ended_at FROM workflows.runs
+WHERE started_by = $1::uuid
+   OR data @> jsonb_build_object('trigger.person', $1::uuid::text)
+   OR data @> jsonb_build_object('trigger.author', $1::uuid::text)
+   OR data @> jsonb_build_object('trigger.member', $1::uuid::text)
+ORDER BY id
 `
 
-func (q *Queries) RunsStartedBy(ctx context.Context, startedBy *uuid.UUID) ([]WorkflowsRun, error) {
-	rows, err := q.db.Query(ctx, runsStartedBy, startedBy)
+// The runs that name a person: started by them, or whose trigger names
+// them as who asked, who wrote or who joined.
+func (q *Queries) RunsOf(ctx context.Context, userID uuid.UUID) ([]WorkflowsRun, error) {
+	rows, err := q.db.Query(ctx, runsOf, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -523,6 +778,51 @@ func (q *Queries) SetSchedule(ctx context.Context, arg SetScheduleParams) error 
 	return err
 }
 
+const startQueued = `-- name: StartQueued :one
+UPDATE workflows.runs SET state = 'running', updated_at = $1
+WHERE id = (
+    SELECT q.id FROM workflows.runs q
+    WHERE q.workflow_id = $2 AND q.state = 'queued' AND q.deadline > $1
+    ORDER BY q.created_at, q.id
+    LIMIT 1
+) AND state = 'queued'
+RETURNING id, workflow_id, version, channel_id, state, trigger, trigger_key, started_by, depth, data, position, wait_until, deadline, error, created_at, updated_at, ended_at
+`
+
+type StartQueuedParams struct {
+	At         time.Time
+	WorkflowID uuid.UUID
+}
+
+// Makes the workflow's oldest queued run running. Under the workflow's
+// lock no other transaction changes a queued run's state, so the oldest
+// is still queued; only state and updated_at change, never its data. A
+// run past its deadline never starts: the round ends it.
+func (q *Queries) StartQueued(ctx context.Context, arg StartQueuedParams) (WorkflowsRun, error) {
+	row := q.db.QueryRow(ctx, startQueued, arg.At, arg.WorkflowID)
+	var i WorkflowsRun
+	err := row.Scan(
+		&i.ID,
+		&i.WorkflowID,
+		&i.Version,
+		&i.ChannelID,
+		&i.State,
+		&i.Trigger,
+		&i.TriggerKey,
+		&i.StartedBy,
+		&i.Depth,
+		&i.Data,
+		&i.Position,
+		&i.WaitUntil,
+		&i.Deadline,
+		&i.Error,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.EndedAt,
+	)
+	return i, err
+}
+
 const triggered = `-- name: Triggered :many
 SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id
 FROM workflows.workflows w
@@ -584,15 +884,6 @@ func (q *Queries) Triggered(ctx context.Context, arg TriggeredParams) ([]Trigger
 		return nil, err
 	}
 	return items, nil
-}
-
-const unnameRuns = `-- name: UnnameRuns :exec
-UPDATE workflows.runs SET started_by = NULL WHERE started_by = $1
-`
-
-func (q *Queries) UnnameRuns(ctx context.Context, startedBy *uuid.UUID) error {
-	_, err := q.db.Exec(ctx, unnameRuns, startedBy)
-	return err
 }
 
 const updateRun = `-- name: UpdateRun :exec
@@ -674,7 +965,7 @@ const wakeRuns = `-- name: WakeRuns :many
 UPDATE workflows.runs r SET state = 'running', wait_until = NULL, updated_at = $1
 WHERE r.id IN (
     SELECT d.id FROM workflows.runs d
-    WHERE d.state = 'waiting' AND (d.wait_until <= $1 OR d.deadline <= $1)
+    WHERE d.state = 'waiting' AND d.wait_until <= $1 AND d.deadline > $1
     ORDER BY d.wait_until
     LIMIT $2
     FOR UPDATE SKIP LOCKED
@@ -693,8 +984,9 @@ type WakeRunsRow struct {
 	ChannelID  uuid.UUID
 }
 
-// Claims waiting runs whose wait or deadline passed, skipping those
-// another transaction holds, and makes them running.
+// Claims waiting runs whose wait ended, skipping those another
+// transaction holds, and makes them running. A run past its deadline is
+// the round's to end (OverdueRuns), whatever its state.
 func (q *Queries) WakeRuns(ctx context.Context, arg WakeRunsParams) ([]WakeRunsRow, error) {
 	rows, err := q.db.Query(ctx, wakeRuns, arg.Now, arg.MaxRuns)
 	if err != nil {
@@ -713,4 +1005,22 @@ func (q *Queries) WakeRuns(ctx context.Context, arg WakeRunsParams) ([]WakeRunsR
 		return nil, err
 	}
 	return items, nil
+}
+
+const workflowState = `-- name: WorkflowState :one
+SELECT version, enabled, owner_id FROM workflows.workflows WHERE id = $1
+`
+
+type WorkflowStateRow struct {
+	Version int32
+	Enabled bool
+	OwnerID *uuid.UUID
+}
+
+// The workflow as a retry needs it, read under the workflow's lock.
+func (q *Queries) WorkflowState(ctx context.Context, id uuid.UUID) (WorkflowStateRow, error) {
+	row := q.db.QueryRow(ctx, workflowState, id)
+	var i WorkflowStateRow
+	err := row.Scan(&i.Version, &i.Enabled, &i.OwnerID)
+	return i, err
 }

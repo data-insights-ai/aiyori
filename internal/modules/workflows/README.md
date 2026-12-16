@@ -10,8 +10,8 @@ versions, checks them against the catalog of kinds, and runs them.
 | `*.go` | the root: `Service` (`service.go`: `Kinds`, `List`, `Get`, `Validate`, `Create`, `Update`, `Delete`, `Versions`, and `Access` and `Pause` for the runs; `personal.go`: a person's data), the runs' types and limits (`runs.go`), ports in `ports.go` (`Store` with its `RunStore`, `Chat`, `Accounts`, `Audit`), types, errors and the realtime events `workflow.changed` and `workflow_run.changed` |
 | `internal/definition/` | the catalog of trigger and step kinds with their fields and results (`kinds.go`), the check of a definition (`definition.go`, `fields.go`) and the catalog as JSON Schema (`schema.go`) |
 | `internal/engine/` | a checked definition as a run reads it: paths of steps and which comes next (`program.go`), values between steps and conditions (`values.go`), a schedule's next time and a wait's end (`timing.go`); no state, no calls |
-| `internal/runs/` | `Service` on the root: starting runs (`runs.go`: `Start`, and `List`, `Get`, `Cancel`, `Retry`), the triggers (`triggers.go`: `MessagePosted`, `MemberAdded`, `Round` for waits and schedules), the job's step (`advance.go`: `Advance`) and the steps (`steps.go`), with its ports `Definitions`, `Chat`, `Accounts`, `Audit` |
-| `internal/jobs/` | the River queue `workflows` and its job `workflows.advance` in the api |
+| `internal/runs/` | `Service` on the root: starting runs (`runs.go`: `Start`, and `List`, `Get`, `Cancel`, `Retry`), the triggers (`triggers.go`: `MessagePosted`, `MemberAdded`, `Round` for waits and schedules), the job's step (`advance.go`: `Advance`) and the steps (`steps.go`), the workflow's account (`accounts.go`: `Retire`), with its ports `Definitions`, `Chat`, `Accounts`, `Audit` |
+| `internal/jobs/` | the River queue `workflows` in the api, its jobs `workflows.advance` and `workflows.retire_account` |
 | `internal/postgres/` | `Store` on the schema `workflows`; migrations, the login's rights (`rights.txt`), sqlc queries, generated `gen/` |
 | `internal/httpapi/` | the operations of `api/modules/workflows.yaml` (tag `workflow`) and the module's personal data (`Personal`: `workflows`, `workflowVersions`, `workflowRuns`, `StageActing`) |
 | `workflowstest/` | an in-memory fake of `Store`, its `StoreContract` and `RunStoreContract`, and `Queue`, which records the jobs a postgres store enqueues |
@@ -41,9 +41,8 @@ versions, checks them against the catalog of kinds, and runs them.
   the version is checked against their rights: a workflow never acts
   with rights its writer lacks. Renaming and disabling keep the owner
   and need no access to its places.
-- Erasing the owner pauses the workflow and takes the person's id off it,
-  the versions they wrote and the runs they started; who enables it
-  again owns it.
+- Erasing the owner pauses the workflow and takes the person's id off it
+  and the versions they wrote; who enables it again owns it.
 - Every change sends `workflow.changed`, every run's change
   `workflow_run.changed`, with ids only to the channel's topic, in the
   change's transaction.
@@ -54,31 +53,53 @@ versions, checks them against the catalog of kinds, and runs them.
   reached. A trigger starts one run per workflow and event: the message,
   the member, the schedule's time, the request (`trigger_key`). Under the
   workflow's lock a run is skipped past 120 runs in an hour, queued past
-  10 open ones (and started when one ends), and running otherwise.
+  10 open ones, and running otherwise.
+- The workflow's lock (`LockWorkflowRuns`) is taken first by everything
+  that changes how many of its runs are open: a start, a move, an end, a
+  retry, a schedule's firing and a new owner. Only a running or waiting
+  run that ends starts the oldest queued one; a retry queues like a
+  start.
 - The job `workflows.advance` does one step and is enqueued in the
   transaction that leaves the run running. It rebuilds the owner as
   they authenticate now, without the key that enabled the workflow, and
   checks they read the run's channel; then it claims the step, which
   fixes its effect id, acts, and moves the run only from the state it
-  read. A job that runs twice posts once: chat is idempotent on the id.
+  read (state, position, last change). A job that runs twice posts once:
+  chat is idempotent on the id.
 - A step the owner may no longer do (a place they left, a disabled
   account) fails the run and pauses the workflow; any other failure
   follows the step's `onFailure`. Five failed runs in a row pause it.
-  A run still open after 30 days fails as `timedOut`.
-- A wait stores its end; the round (`Round`) wakes the runs whose wait
-  ended and fires the schedules that are due, claiming rows with `SKIP
-  LOCKED`. A schedule's missed times fire once; a time that passed while
-  the workflow was disabled fires nothing.
+- A new owner (another person writes a version or enables it) fails the
+  open runs of every other version as `ownerChanged`, in the update's
+  transaction; such a run is not retried, nor any run of a version that
+  is no longer the workflow's. A key limited to channels reads a run
+  only if the run's own version stays within them.
+- The round (`Round`, every 30 seconds in each api replica) wakes the
+  runs whose wait ended, fails as `timedOut` every run open after 30
+  days, queued, running or waiting, enqueues again the job of a running
+  run nothing moved for 15 minutes (River gave up on it; the job's
+  uniqueness adds nothing while one waits), and fires the schedules that
+  are due, each under its workflow's lock. A schedule's missed times
+  fire once; a time that passed while the workflow was disabled fires
+  nothing.
 - `post` posts as the workflow's own service account ("Workflow:
-  <name>", made at its first post), after chat said the owner may post
-  there; the owner adds the account to a place the first time it posts
-  there, as an incoming webhook's account is added; deleting the
-  workflow disables the account. A person in a text becomes a mention;
-  a text value has its mentions escaped.
+  <name>", made at its first post, keyless in identity: no key or grant
+  ever authenticates it), as identity authenticates it at that moment,
+  after chat said the owner may post there. The owner adds the account
+  to a place the first time it posts there, as an incoming webhook's
+  account is added, and the place is recorded (`account_places`). The
+  account leaves a place its owner lost; deleting the workflow enqueues,
+  in the delete's transaction, the job `workflows.retire_account`, which
+  takes it out of every place and disables it. A person in a text
+  becomes a mention; a text value has its mentions escaped.
 - A `message` trigger reads the message as the owner and fires only on a
   person's message, so a workflow's own posts, assistants and
   integrations start nothing. A direct or end-to-end encrypted
   conversation is never a place.
+- A person's export lists every run that names them (started it, wrote
+  the message or joined), with a command's text; erasing them takes
+  their id and every trigger value that names or quotes them
+  (`workflows.PersonKeys`) off those runs.
 
 `Accounts` is answered by identity and `Chat` by the chat service and
 its messages and channels parts; the module reads no other schema.
