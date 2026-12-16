@@ -61,10 +61,14 @@ func TestThePartErasesWhatTheAssistantsKeep(t *testing.T) {
 // The sweep hands the part the messages' expiries, and the runs, ratings
 // and evaluations their own period.
 func TestThePartAppliesRetention(t *testing.T) {
-	f := &fake{}
+	f := &fake{ErasedRuns: 2}
 	before := now.Add(-60 * 24 * time.Hour)
-	if _, err := f.part(clock).Retain(t.Context(), module.Retention{Now: now, Expiries: []records.Expiry{{Before: before}}}); err != nil {
+	removed, err := f.part(clock).Retain(t.Context(), module.Retention{Now: now, Expiries: []records.Expiry{{Before: before}}})
+	if err != nil {
 		t.Fatal(err)
+	}
+	if !f.ForgotErased || removed["runs"] != 2 {
+		t.Errorf("the runs of erased accounts a released hold kept: %v, %v", f.ForgotErased, removed)
 	}
 	cut := now.Add(-3650 * 24 * time.Hour)
 	if !f.ForgotBefore.Equal(cut) || !f.RatersForgotBefore.Equal(cut) || !f.EvaluationsExpiredBefore.Equal(cut) || !f.StartsExpiredAt.Equal(now) {

@@ -35,6 +35,7 @@ var runsCases = cases{
 	{"open command and evaluation runs are listed oldest first", openRuns},
 	{"a person's runs are listed newest first and forgotten", runHistory},
 	{"a run a legal hold keeps names who asked through erasure and retention", heldRunHistory},
+	{"the runs of erased accounts name nobody once no hold keeps them", erasedRequesters},
 }
 
 // run is a writing run of trigger that ada asked bot for at minute, not
@@ -274,5 +275,41 @@ func heldRunHistory(t *testing.T, s Stores) {
 	n = must(s.Runs.ForgetRequestersBefore(ctx, at(10), noHolds, 10))(t)
 	if n != 2 {
 		t.Errorf("forgotten once released: %d", n)
+	}
+}
+
+// erasedRequesters: the requesters are listed by id after a cursor; the
+// runs of erased accounts a hold keeps keep who asked until it is
+// released, then name nobody.
+func erasedRequesters(t *testing.T, s Stores) {
+	ctx, ada, bob, bot, channel := t.Context(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	inHeld := run(ada, bot, runs.TriggerMention, 1)
+	inHeld.ChannelID = channel
+	start(t, s, inHeld)
+	start(t, s, run(bob, bot, runs.TriggerMention, 1))
+	want := []uuid.UUID{ada, bob}
+	slices.SortFunc(want, uuid.UUID.Compare)
+	got := must(s.Runs.Requesters(ctx, uuid.UUID{}, 10))(t)
+	if !slices.Equal(got, want) {
+		t.Errorf("requesters %v, want %v", got, want)
+	}
+	got = must(s.Runs.Requesters(ctx, want[0], 10))(t)
+	if !slices.Equal(got, want[1:]) {
+		t.Errorf("requesters after the first %v", got)
+	}
+	held := func(context.Context) (records.HeldScope, error) {
+		return records.HeldScope{Channels: []uuid.UUID{channel}, Custodians: []uuid.UUID{}}, nil
+	}
+	n := must(s.Runs.ForgetErased(ctx, []uuid.UUID{ada}, held))(t)
+	if n != 0 {
+		t.Errorf("forgot %d runs a hold keeps", n)
+	}
+	n = must(s.Runs.ForgetErased(ctx, []uuid.UUID{ada}, noHolds))(t)
+	if n != 1 {
+		t.Errorf("forgot %d once released, want ada's run", n)
+	}
+	got = must(s.Runs.Requesters(ctx, uuid.UUID{}, 10))(t)
+	if !slices.Equal(got, []uuid.UUID{bob}) {
+		t.Errorf("requesters after the sweep %v", got)
 	}
 }

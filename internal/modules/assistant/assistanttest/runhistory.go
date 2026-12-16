@@ -76,3 +76,26 @@ func (r *Runs) forget(match func(runs.Run) bool, limit int) int {
 	}
 	return n
 }
+
+// Requesters implements assistant.RunHistory.
+func (r *Runs) Requesters(_ context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var out []uuid.UUID
+	for _, run := range r.runs {
+		if run.RequestedBy.Compare(after) > 0 && !slices.Contains(out, run.RequestedBy) {
+			out = append(out, run.RequestedBy)
+		}
+	}
+	slices.SortFunc(out, uuid.UUID.Compare)
+	return out[:min(limit, len(out))], nil
+}
+
+// ForgetErased implements assistant.RunHistory.
+func (r *Runs) ForgetErased(ctx context.Context, erased []uuid.UUID, held sandbox.Holds) (int, error) {
+	h, err := held(ctx)
+	if err != nil {
+		return 0, err
+	}
+	return r.forget(func(run runs.Run) bool { return slices.Contains(erased, run.RequestedBy) && !keeps(h, run) }, -1), nil
+}

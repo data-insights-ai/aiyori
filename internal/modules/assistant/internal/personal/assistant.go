@@ -112,19 +112,20 @@ func (p Ports) erase(ctx context.Context, e module.Erasure) error {
 	return nil
 }
 
-// forgetRuns makes the person's runs name nobody and names those a
-// legal hold keeps naming them (GDPR Art. 17(3)(e), ADR 0023); they go
-// with the retention once no hold keeps them.
+// forgetRuns makes the person's runs name nobody and logs how many a
+// legal hold keeps naming them (ADR 0023); the retention sweep makes
+// those name nobody once no hold keeps them (retain, ForgetErased).
 func (p Ports) forgetRuns(ctx context.Context, person uuid.UUID) error {
 	kept, err := p.Runs.Forget(ctx, person)
 	if err == nil && kept > 0 {
-		p.Log.InfoContext(ctx, "erasure keeps the runs a legal hold covers naming who asked", slog.String("person", person.String()), slog.Int("runs", kept))
+		p.Log.InfoContext(ctx, "erasure keeps the runs a legal hold covers naming who asked", slog.String("user", person.String()), slog.Int("runs", kept))
 	}
 	return err
 }
 
-// retain makes runs and ratings past the run retention name nobody,
-// deletes the evaluations finished before it and the starts that count
+// retain makes runs and ratings past the run retention name nobody, and
+// the runs of erased accounts once no legal hold keeps them (ADR 0023);
+// it deletes the evaluations finished before it and the starts that count
 // for no limit any more, and the summaries whose oldest message went.
 func (p Ports) retain(ctx context.Context, r module.Retention) (module.Removed, error) {
 	out := module.Removed{}
@@ -135,6 +136,8 @@ func (p Ports) retain(ctx context.Context, r module.Retention) (module.Removed, 
 		errs = append(errs, err)
 	}
 	n, err := p.Runs.ForgetBefore(ctx, cut)
+	count("runs", n, err)
+	n, err = p.Runs.ForgetErased(ctx)
 	count("runs", n, err)
 	n, err = p.Feedback.ForgetRatersBefore(ctx, cut)
 	count("ratings", n, err)
