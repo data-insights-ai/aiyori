@@ -73,7 +73,11 @@ versions, checks them against the catalog of kinds, and runs them.
   counted from the runs that started since it was last enabled.
   The owner hears of a pause (notify source `workflowPaused`, with the
   reason in the push text) and of a failed run (`workflowRunFailed`),
-  each once per cause and day, in the transaction of the change.
+  each once per cause and day, in the transaction of the change. When
+  the owner can no longer reach the workflow's channel (`ownerLost`) the
+  notice is of no conversation, since notify tells a person of a
+  conversation only while they may read it, and names neither the
+  channel nor the workflow.
 - The engine counts runs started and ended, steps and pauses, and the
   round measures the runs not ended (`workflows.Measures`); the alerts on
   stuck runs, failing runs and many pauses read them (deploy/OPERATIONS.md,

@@ -3,6 +3,7 @@
 package workflows
 
 import (
+	"fmt"
 	"time"
 	"uuid"
 
@@ -29,12 +30,14 @@ const (
 
 // pausedLines are the push texts of a pause by its reason.
 var pausedLines = map[string]notify.Line{
-	PauseFailures: {"en": "A workflow paused in {place} after 5 failed runs in a row",
-		"de": "Ein Workflow wurde in {place} nach 5 fehlgeschlagenen Läufen in Folge pausiert",
-		"es": "Un flujo de trabajo se pausó en {place} tras 5 ejecuciones fallidas seguidas"},
-	ErrorOwnerLost: {"en": "A workflow paused in {place}: its owner lost access",
-		"de": "Ein Workflow wurde in {place} pausiert: Die Person, der er gehört, hat keinen Zugang mehr",
-		"es": "Un flujo de trabajo se pausó en {place}: su propietario perdió el acceso"},
+	PauseFailures: {
+		"en": fmt.Sprintf("A workflow paused in {place} after %d failed runs in a row", FailuresBeforePause),
+		"de": fmt.Sprintf("Ein Workflow wurde in {place} nach %d fehlgeschlagenen Läufen in Folge pausiert", FailuresBeforePause),
+		"es": fmt.Sprintf("Un flujo de trabajo se pausó en {place} tras %d ejecuciones fallidas seguidas", FailuresBeforePause),
+	},
+	ErrorOwnerLost: {"en": "A workflow you own paused: you can no longer reach its channel",
+		"de": "Ein Workflow, der Ihnen gehört, wurde pausiert: Sie erreichen seinen Kanal nicht mehr",
+		"es": "Un flujo de trabajo suyo se pausó: ya no puede acceder a su canal"},
 	ErrorPlaceLost: {"en": "A workflow paused in {place}: its owner no longer reaches a place it posts to",
 		"de": "Ein Workflow wurde in {place} pausiert: Die Person, der er gehört, erreicht einen Ort nicht mehr, an den er schreibt",
 		"es": "Un flujo de trabajo se pausó en {place}: su propietario ya no llega a un lugar donde publica"},
@@ -49,6 +52,14 @@ var failedLine = notify.Line{
 	"es": "Una ejecución de un flujo de trabajo falló en {place}",
 }
 
+// lostLine is the push text of a run that failed because its owner can
+// no longer reach the workflow's channel.
+var lostLine = notify.Line{
+	"en": "A run of a workflow you own failed: you can no longer reach its channel",
+	"de": "Ein Lauf eines Workflows, der Ihnen gehört, ist fehlgeschlagen: Sie erreichen seinen Kanal nicht mehr",
+	"es": "Una ejecución de un flujo de trabajo suyo falló: ya no puede acceder a su canal",
+}
+
 // PausedNotice tells w's owner that the engine paused w for reason at;
 // none when w has no owner. The same workflow, reason and day make the
 // same request, which reaches the owner once.
@@ -57,24 +68,38 @@ func PausedNotice(w Workflow, reason string, at time.Time) []notify.Request {
 	if !ok {
 		line = pausedLines[PauseFailures]
 	}
-	return notice(w, SourceWorkflowPaused, "workflowPaused "+reason, line, at)
+	return notice(w, SourceWorkflowPaused, reason, "workflowPaused "+reason, line, at)
 }
 
 // RunFailedNotice tells w's owner that a run of w failed with code at,
 // once per workflow, code and day.
 func RunFailedNotice(w Workflow, code string, at time.Time) []notify.Request {
-	return notice(w, SourceWorkflowRunFailed, "workflowRunFailed "+code, failedLine, at)
+	line := failedLine
+	if code == ErrorOwnerLost {
+		line = lostLine
+	}
+	return notice(w, SourceWorkflowRunFailed, code, "workflowRunFailed "+code, line, at)
 }
 
-func notice(w Workflow, source notify.Source, purpose string, line notify.Line, at time.Time) []notify.Request {
+// notice is the request to w's owner. When the cause is that the owner
+// can no longer reach w's channel (ownerLost), it is of no conversation:
+// notify tells a person of a conversation only while they may read it,
+// so one in the channel would never arrive. It names neither the channel
+// nor the workflow, whose name its channel's managers may have changed
+// since the owner last saw it.
+func notice(w Workflow, source notify.Source, cause, purpose string, line notify.Line, at time.Time) []notify.Request {
 	if w.OwnerID == (uuid.UUID{}) {
 		return nil
 	}
-	return []notify.Request{{
+	r := notify.Request{
 		ID:         notify.DerivedID(w.ID, purpose+" "+at.UTC().Format(time.DateOnly), w.OwnerID),
 		ChannelID:  w.ChannelID,
 		Recipients: []notify.Recipient{{UserID: w.OwnerID, Source: source}},
 		Subject:    notify.Subject{Kind: SubjectWorkflow, ID: w.ID},
 		Line:       line,
-	}}
+	}
+	if cause == ErrorOwnerLost {
+		r.ChannelID = uuid.UUID{}
+	}
+	return []notify.Request{r}
 }
