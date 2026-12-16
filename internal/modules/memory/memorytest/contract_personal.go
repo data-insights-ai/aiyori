@@ -118,3 +118,23 @@ func heldNamesKept(t *testing.T, s memory.Store) {
 		t.Error("an erasure outside a transaction")
 	}
 }
+
+// namedPeople: the accounts entries name in any role, by id after a
+// cursor, none twice.
+func namedPeople(t *testing.T, s memory.Store) {
+	ctx := t.Context()
+	ada := uuid.NewV7()
+	owned, proposed := actionItem(uuid.NewV7(), ada, day), newEntry(uuid.NewV7(), day)
+	proposed.ProposedBy = ada
+	insert(t, s, owned, proposed)
+	want := []uuid.UUID{ada, owned.ProposedBy, owned.ConfirmedBy}
+	slices.SortFunc(want, uuid.UUID.Compare)
+	got, err := s.NamedPeople(ctx, uuid.UUID{}, 10)
+	if err != nil || !slices.Equal(got, want) {
+		t.Errorf("named %v, %v; want %v", got, err, want)
+	}
+	got, err = s.NamedPeople(ctx, want[0], 1)
+	if err != nil || !slices.Equal(got, want[1:2]) {
+		t.Errorf("one after the first %v, %v", got, err)
+	}
+}

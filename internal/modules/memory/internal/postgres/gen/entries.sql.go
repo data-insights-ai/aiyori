@@ -610,6 +610,40 @@ func (q *Queries) LockHolds(ctx context.Context) error {
 	return err
 }
 
+const namedPeople = `-- name: NamedPeople :many
+SELECT DISTINCT person::uuid AS person FROM memory.entries,
+    unnest(ARRAY[owner_id, proposed_by, requested_by, confirmed_by]) AS person
+WHERE person > $1::uuid
+ORDER BY person LIMIT $2::int
+`
+
+type NamedPeopleParams struct {
+	After    uuid.UUID
+	RowLimit int32
+}
+
+// The accounts the entries still name, by id after a cursor, for the
+// sweep that forgets erased accounts once no hold keeps their entries.
+func (q *Queries) NamedPeople(ctx context.Context, arg NamedPeopleParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, namedPeople, arg.After, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var person uuid.UUID
+		if err := rows.Scan(&person); err != nil {
+			return nil, err
+		}
+		items = append(items, person)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const namingMessages = `-- name: NamingMessages :many
 SELECT DISTINCT message_id::uuid AS message_id FROM memory.entries
 WHERE message_id IS NOT NULL AND $1::uuid IN (owner_id, proposed_by, requested_by, confirmed_by)

@@ -19,8 +19,9 @@ import (
 // as them. A demo visitor's entries go first, those of its messages and
 // channels; retention removes the entries with their channel's messages.
 // An erasure logs to log how many entries a legal hold keeps naming the
-// person.
-func Personal(s *memory.Service, log *slog.Logger) module.Personal {
+// person; the retention sweep erases those names once no hold keeps them,
+// asking people which accounts are erased.
+func Personal(s *memory.Service, log *slog.Logger, people memory.Identity) module.Personal {
 	return module.Personal{
 		Stage: module.StageData,
 		Traces: func(ctx context.Context, e module.Erasure) error {
@@ -50,6 +51,8 @@ func Personal(s *memory.Service, log *slog.Logger) module.Personal {
 				out["entries"] += n
 				errs = append(errs, err)
 			}
+			_, err := s.ForgetErased(ctx, people)
+			errs = append(errs, err)
 			return out, errors.Join(errs...)
 		},
 	}

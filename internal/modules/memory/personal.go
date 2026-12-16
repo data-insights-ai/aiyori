@@ -5,8 +5,11 @@ package memory
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/identity"
 )
 
 // PersonalData is what the module keeps of one person, for their export:
@@ -143,4 +146,54 @@ func (s *Service) expireOnce(ctx context.Context, e Expiry) ([]Entry, error) {
 		return nil
 	})
 	return expired, err
+}
+
+// Identity tells which accounts are erased; identity's records service is
+// one.
+type Identity interface {
+	AccountsOf(ctx context.Context, ids []uuid.UUID) ([]identity.User, error)
+}
+
+// errNoIdentity is a sweep that cannot tell which accounts are erased.
+var errNoIdentity = errors.New("memory: no answer on erased accounts (identity's records)")
+
+// namedPage is how many named accounts ForgetErased reads at once.
+const namedPage = 1000
+
+// ForgetErased finishes the erasures a legal hold held back: once no hold
+// keeps their entries, the names of erased accounts go (ErasePerson again).
+// An account is erased when identity no longer knows it or keeps a
+// person's row without an address, the rule the holds module erases
+// released custodians by (holds.Service.gone). It returns how many erased
+// accounts it erased again. It checks no caller; compliance does.
+func (s *Service) ForgetErased(ctx context.Context, people Identity) (int, error) {
+	n := 0
+	for after := (uuid.UUID{}); ; {
+		page, err := s.p.Store.NamedPeople(ctx, after, namedPage)
+		if err != nil || len(page) == 0 {
+			return n, err
+		}
+		if people == nil {
+			return n, errNoIdentity
+		}
+		known, err := people.AccountsOf(ctx, page)
+		if err != nil {
+			return n, err
+		}
+		for _, id := range page {
+			if slices.ContainsFunc(known, func(u identity.User) bool {
+				return u.ID == id && (u.Kind != identity.KindPerson || u.Email != "")
+			}) {
+				continue
+			}
+			if _, err := s.ErasePerson(ctx, id); err != nil {
+				return n, err
+			}
+			n++
+		}
+		if len(page) < namedPage {
+			return n, nil
+		}
+		after = page[len(page)-1]
+	}
 }

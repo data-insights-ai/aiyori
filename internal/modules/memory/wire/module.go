@@ -65,7 +65,7 @@ func build(core module.Core, store memory.Store) (module.Provides, error) {
 		API:      api.MemoryPart{MemoryOperations: httpapi.NewHandlers(p.record, p.notes)},
 		Status:   httpapi.Status,
 		Detail:   httpapi.Detail,
-		Personal: httpapi.Personal(p.Service, core.Logger),
+		Personal: httpapi.Personal(p.Service, core.Logger, identityOf(core)),
 		Hears:    hears(p.Service),
 		Offers:   p.Service,
 	}, nil
@@ -113,4 +113,14 @@ func hears(s *memory.Service) map[module.CoreEvent]module.Hear {
 			return s.ForgetMessage(ctx, ids.MessageID)
 		},
 	}
+}
+
+// identityOf is identity's records service, which tells the retention
+// sweep which accounts are erased; nil without it, and the sweep then
+// fails rather than keep the names of erased accounts unnoticed.
+func identityOf(core module.Core) memory.Identity {
+	if core.IdentityParts.Records == nil {
+		return nil
+	}
+	return core.IdentityParts.Records
 }

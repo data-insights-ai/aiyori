@@ -61,6 +61,9 @@ type Store interface {
 	PersonalData(ctx context.Context, userID uuid.UUID) (PersonalData, error)
 	ErasePerson(ctx context.Context, userID uuid.UUID, held HeldCheck) (int, error)
 	NamingMessages(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error)
+	// NamedPeople lists up to limit of the accounts entries still name, by
+	// id after the cursor.
+	NamedPeople(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error)
 	// ForgetMessage deletes the proposals linked to a deleted message and
 	// unlinks the confirmed entries, as of at.
 	ForgetMessage(ctx context.Context, messageID uuid.UUID, at time.Time) (dropped, unlinked []Entry, err error)

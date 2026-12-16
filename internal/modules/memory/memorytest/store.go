@@ -356,3 +356,18 @@ func (s *Store) LockHolds(context.Context) error {
 	}
 	return nil
 }
+
+// NamedPeople implements memory.Store.
+func (s *Store) NamedPeople(_ context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {
+	defer s.lock()()
+	var out []uuid.UUID
+	for _, e := range s.data().entries {
+		for _, id := range []uuid.UUID{e.OwnerID, e.ProposedBy, e.RequestedBy, e.ConfirmedBy} {
+			if id.Compare(after) > 0 && !slices.Contains(out, id) {
+				out = append(out, id)
+			}
+		}
+	}
+	slices.SortFunc(out, uuid.UUID.Compare)
+	return out[:min(limit, len(out))], nil
+}

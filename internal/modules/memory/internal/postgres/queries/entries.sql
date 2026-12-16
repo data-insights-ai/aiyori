@@ -84,6 +84,14 @@ UPDATE memory.entries SET requested_by = NULL WHERE requested_by = sqlc.arg(user
 UPDATE memory.entries SET confirmed_by = NULL WHERE confirmed_by = sqlc.arg(user_id)::uuid
     AND (message_id IS NULL OR (message_id = ANY(sqlc.arg(checked)::uuid[]) AND message_id <> ALL(coalesce(sqlc.arg(keep)::uuid[], '{}'))));
 
+-- name: NamedPeople :many
+-- The accounts the entries still name, by id after a cursor, for the
+-- sweep that forgets erased accounts once no hold keeps their entries.
+SELECT DISTINCT person::uuid AS person FROM memory.entries,
+    unnest(ARRAY[owner_id, proposed_by, requested_by, confirmed_by]) AS person
+WHERE person > sqlc.arg(after)::uuid
+ORDER BY person LIMIT sqlc.arg(row_limit)::int;
+
 -- name: CountEntriesNaming :one
 -- The entries that still name a person after their erasure: those a
 -- legal hold keeps, which the erasure names.

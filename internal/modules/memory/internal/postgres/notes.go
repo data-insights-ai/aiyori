@@ -7,6 +7,7 @@ import (
 	"errors"
 	"uuid"
 
+	"github.com/bds421/rho-kit/core/v2/safecast"
 	pgxbackend "github.com/bds421/rho-kit/infra/sqldb/pgx/v2"
 
 	"github.com/data-insights-ai/aiyori/internal/modules/memory"
@@ -99,4 +100,9 @@ func notesOf(rows []gen.MemoryNote) []memory.Note {
 
 func noteOf(r gen.MemoryNote) memory.Note {
 	return memory.Note{ID: r.ID, UserID: r.UserID, AssistantID: r.AssistantID, Text: r.Text, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
+}
+
+// NamedPeople implements memory.Store.
+func (s *Store) NamedPeople(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {
+	return s.q(ctx).NamedPeople(ctx, gen.NamedPeopleParams{After: after, RowLimit: safecast.IntToInt32(limit)})
 }
