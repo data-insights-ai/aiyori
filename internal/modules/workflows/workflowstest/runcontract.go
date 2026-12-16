@@ -31,6 +31,7 @@ func RunStoreContract(t *testing.T, open func(t *testing.T) (workflows.Store, fu
 	t.Run("a new owner ends the other versions' runs", func(t *testing.T) { s, q := open(t); newOwner(t, s, q) })
 	t.Run("the round finds overdue and idle runs", func(t *testing.T) { s, q := open(t); overdue(t, s, q) })
 	t.Run("a retry keeps the limits and the version", func(t *testing.T) { s, _ := open(t); retrying(t, s) })
+	t.Run("what a step posted wakes its run", func(t *testing.T) { s, q := open(t); wakingSteps(t, s, q) })
 }
 
 var runAt = time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC)

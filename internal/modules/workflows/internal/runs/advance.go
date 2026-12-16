@@ -118,15 +118,12 @@ func (s *Service) settle(ctx context.Context, w workflows.Workflow, r workflows.
 			return s.end(ctx, w, r, &record, workflows.ErrorStepFailed)
 		}
 	case !out.waitUntil.IsZero():
-		next.State, next.WaitUntil = workflows.RunWaiting, out.waitUntil
+		// A step that waits may keep what it did so far (an ask's reminder).
+		next.State, next.WaitUntil, next.Data = workflows.RunWaiting, out.waitUntil, withValues(r.Data, out.values)
 		return settled(s.move(ctx, next, r, nil, workflows.RunEventOf(next)))
 	default:
 		record.State, record.EndedAt = workflows.StepSucceeded, now
-		next.Data = maps.Clone(r.Data)
-		if next.Data == nil {
-			next.Data = map[string]string{}
-		}
-		maps.Copy(next.Data, out.values)
+		next.Data = withValues(r.Data, out.values)
 		next.Position = out.into
 		if next.Position == "" {
 			next.Position = prog.Next(step.Path)
@@ -139,9 +136,20 @@ func (s *Service) settle(ctx context.Context, w workflows.Workflow, r workflows.
 	return settled(s.move(ctx, next, r, []workflows.StepRun{record}, workflows.RunEventOf(next)))
 }
 
+// withValues is data with values added, a copy.
+func withValues(data, values map[string]string) map[string]string {
+	out := maps.Clone(data)
+	if out == nil {
+		out = map[string]string{}
+	}
+	maps.Copy(out, values)
+	return out
+}
+
 // settled is a move's error as the job sees it: a run another moved
-// meanwhile (a cancel, an erasure, the round) or that went with its
-// workflow is done with; River retries only the rest.
+// meanwhile (a cancel, an erasure, the round, a wake, whose own job acts
+// again) or that went with its workflow is done with; River retries only
+// the rest.
 func settled(err error) error {
 	if errors.Is(err, workflows.ErrConflict) || errors.Is(err, workflows.ErrNotFound) {
 		return nil

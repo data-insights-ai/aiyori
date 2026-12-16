@@ -43,6 +43,10 @@ type Chat interface {
 	// Readable is nil when the person may read the channel, checking no
 	// caller.
 	Readable(ctx context.Context, userID, channelID uuid.UUID) error
+	// InteractionAnswers lists the answers to the caller's own message's
+	// buttons; UpdateInteraction closes them.
+	InteractionAnswers(ctx context.Context, messageID, after uuid.UUID, limit int) (chat.Page[chat.InteractionAnswer], error)
+	UpdateInteraction(ctx context.Context, messageID uuid.UUID, change chat.InteractionChange) (chat.MessageView, error)
 	Post(ctx context.Context, channelID uuid.UUID, in chat.NewMessage) (chat.MessageView, error)
 	AddMember(ctx context.Context, channelID, userID uuid.UUID) (chat.Member, error)
 	// DropMember takes an account out of a channel, checking no caller.

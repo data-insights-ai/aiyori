@@ -1,0 +1,198 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package runs
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"strconv"
+	"time"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/rich"
+	"github.com/data-insights-ai/aiyori/internal/modules/reminders"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+	"github.com/data-insights-ai/aiyori/internal/notify"
+)
+
+// askDeadline is how long an ask waits when its step names no deadline
+// (ADR 0037, "Timeouts": an approval 7 days).
+const askDeadline = 7 * 24 * time.Hour
+
+// Answered wakes the run whose ask posted messageID: someone answered its
+// buttons (chat's interaction.answered). A message no run waits on wakes
+// nothing.
+func (s *Service) Answered(ctx context.Context, messageID uuid.UUID) error {
+	_, err := s.p.Store.WakeStep(ctx, messageID, s.p.Now())
+	return err
+}
+
+// ask posts the step's question with a button per action to the people
+// it names, as a post does, and waits: for the first answer, or with mode
+// all for everyone's, until its deadline. Only the people named answer,
+// each of whom must read the place. Each time the run wakes (an answer,
+// the reminder's time, the deadline) the step reads the answers as the
+// workflow's account, which sent the message: once done it closes the
+// buttons and gives who answered first and with which action, or that it
+// timed out. Past remindMinutes those who have not answered get a
+// reminder of the message, once.
+func (s *Service) ask(ctx context.Context, a act) (outcome, error) {
+	people, failed, err := s.askable(ctx, a)
+	if err != nil || failed != nil {
+		return deref(failed), err
+	}
+	all := a.step.Fields["mode"] == "all"
+	p, failed, err := s.postStep(ctx, a, "question", func(m *chat.NewMessage) {
+		m.Interaction = &chat.NewInteraction{UI: buttons(a), People: people, PerPerson: all}
+	})
+	if err != nil || failed != nil {
+		return deref(failed), err
+	}
+	page, err := s.p.Chat.InteractionAnswers(p.as, p.m.ID, uuid.UUID{}, maxAnswers)
+	if refused(err) {
+		return outcome{failed: workflows.ErrorStepFailed}, nil
+	}
+	if err != nil {
+		return outcome{}, err
+	}
+	deadline := a.claim.StartedAt.Add(askDeadline)
+	if minutes, ok := a.step.Fields["deadlineMinutes"].(float64); ok {
+		deadline = a.claim.StartedAt.Add(time.Duration(minutes) * time.Minute)
+	}
+	done := len(page.Items) > 0 && (!all || len(page.Items) >= len(people))
+	if done || !a.now.Before(deadline) {
+		return s.asked(ctx, a, p, page.Items, !done)
+	}
+	return s.waitForAnswers(a, p, people, page.Items, deadline)
+}
+
+// maxAnswers reads every answer of an ask in one page: it names at most
+// definition.MaxAnswerers.
+const maxAnswers = 100
+
+// askable is the people an ask names, once each, each of whom must read
+// its place: a person outside it could never answer, so the step fails
+// rather than wait for nothing.
+func (s *Service) askable(ctx context.Context, a act) ([]uuid.UUID, *outcome, error) {
+	failed := &outcome{failed: workflows.ErrorStepFailed}
+	place, err := s.place(a)
+	if err != nil {
+		return nil, failed, nil //nolint:nilerr // a place the engine cannot read fails the step
+	}
+	listed, _ := a.step.Fields["people"].([]any)
+	people := make([]uuid.UUID, 0, len(listed))
+	for _, item := range listed {
+		v, _ := item.(string)
+		id, err := uuid.Parse(resolved(a, v))
+		if err != nil {
+			return nil, failed, nil //nolint:nilerr // a person the run does not hold fails the step
+		}
+		switch err := s.p.Chat.Readable(ctx, id, place); {
+		case refused(err):
+			return nil, failed, nil
+		case err != nil:
+			return nil, nil, err
+		}
+		if !slices.Contains(people, id) {
+			people = append(people, id)
+		}
+	}
+	return people, nil, nil
+}
+
+// buttons is a button per action of the step, in a row; an answer's
+// action is a<n>, the n-th label from one.
+func buttons(a act) rich.UI {
+	labels, _ := a.step.Fields["actions"].([]any)
+	row := rich.Component{ID: "root", Component: rich.ComponentRow}
+	ui := rich.UI{Components: []rich.Component{row}}
+	for i, l := range labels {
+		label, _ := l.(string)
+		id := "a" + strconv.Itoa(i+1)
+		ui.Components[0].Children = append(ui.Components[0].Children, id)
+		ui.Components = append(ui.Components, rich.Component{ID: id, Component: rich.ComponentButton, Label: label, Action: id})
+	}
+	return ui
+}
+
+// asked ends the ask: its buttons close, and it gives who answered first
+// and the label of their action, or none, and whether it timed out.
+func (s *Service) asked(ctx context.Context, a act, p posted, answers []chat.InteractionAnswer, timedOut bool) (outcome, error) {
+	if _, err := s.p.Chat.UpdateInteraction(p.as, p.m.ID, chat.InteractionChange{Close: true}); err != nil && !refused(err) {
+		return outcome{}, err
+	}
+	key := "steps." + a.step.ID + "."
+	p.values[key+"timedOut"] = strconv.FormatBool(timedOut)
+	if len(answers) > 0 {
+		first := answers[0]
+		for _, ans := range answers[1:] {
+			if ans.AnsweredAt.Before(first.AnsweredAt) {
+				first = ans
+			}
+		}
+		p.values[key+"answeredBy"] = first.UserID.String()
+		p.values[key+"action"] = actionLabel(a, first.Action)
+	}
+	s.acted(ctx, a, p.place, map[string]string{"messageId": p.m.ID.String(), "answers": strconv.Itoa(len(answers))})
+	return outcome{values: p.values}, nil
+}
+
+// actionLabel is the label of an answer's action a<n>.
+func actionLabel(a act, action string) string {
+	labels, _ := a.step.Fields["actions"].([]any)
+	var n int
+	if _, err := fmt.Sscanf(action, "a%d", &n); err != nil || n < 1 || n > len(labels) {
+		return ""
+	}
+	label, _ := labels[n-1].(string)
+	return label
+}
+
+// waitForAnswers waits until the reminder's time, when it is still to
+// come, else until the deadline; past the reminder's time it reminds
+// those who have not answered, once per run, which the run keeps.
+func (s *Service) waitForAnswers(a act, p posted, people []uuid.UUID, answers []chat.InteractionAnswer, deadline time.Time) (outcome, error) {
+	until := deadline
+	minutes, ok := a.step.Fields["remindMinutes"].(float64)
+	if !ok {
+		return outcome{waitUntil: until, values: p.values}, nil
+	}
+	remindAt := a.claim.StartedAt.Add(time.Duration(minutes) * time.Minute)
+	reminded := "run.reminded." + a.step.ID
+	switch {
+	case a.now.Before(remindAt) && remindAt.Before(deadline):
+		until = remindAt
+	case a.r.Data[reminded] == "" && a.now.Before(deadline):
+		if err := s.remindToAnswer(a, p, people, answers); err != nil {
+			return outcome{}, err
+		}
+		p.values[reminded] = "true"
+	}
+	return outcome{waitUntil: until, values: p.values}, nil
+}
+
+// remindToAnswer reminds each person who has not answered of the ask's
+// message, as the workflow's account. A reminder a bound refuses is left
+// out: the ask still waits for its deadline.
+func (s *Service) remindToAnswer(a act, p posted, people []uuid.UUID, answers []chat.InteractionAnswer) error {
+	answered := map[uuid.UUID]bool{}
+	for _, ans := range answers {
+		answered[ans.UserID] = true
+	}
+	for _, person := range people {
+		if answered[person] {
+			continue
+		}
+		in := reminders.NewReminder{
+			ID: notify.DerivedID(a.claim.EffectID, "workflows.ask.remind", person), MessageID: p.m.ID, RemindAt: a.now.Add(time.Minute),
+		}
+		_, err := s.p.Reminders.RemindFromWorkflow(p.as, person, in)
+		if err != nil && !errors.Is(err, reminders.ErrConflict) && !errors.Is(err, reminders.ErrForbidden) && !refused(err) {
+			return err
+		}
+	}
+	return nil
+}

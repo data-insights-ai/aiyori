@@ -18,6 +18,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/api"
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/channels"
+	"github.com/data-insights-ai/aiyori/internal/chat/forms"
 	"github.com/data-insights-ai/aiyori/internal/chat/messages"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/memory"
@@ -72,7 +73,7 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue) (module.P
 	}
 	s := workflows.NewService(workflows.Ports{Store: store, Chat: core.Chat, Accounts: core.Accounts(), Audit: core.Audit})
 	r := runs.NewService(runs.Ports{
-		Store: store, Definitions: s, Chat: chats{core.Chat, core.ChatParts.Messages, core.ChatParts.Channels},
+		Store: store, Definitions: s, Chat: chats{core.Chat, core.ChatParts.Messages, core.ChatParts.Channels, core.ChatParts.Forms},
 		Accounts: core.Accounts(), Audit: core.Audit, Reminders: reminding, Record: record, Logger: core.Logger, Held: held(core),
 	})
 	if core.Background != nil {
@@ -92,6 +93,10 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue) (module.P
 		Hears: map[module.CoreEvent]module.Hear{
 			module.CoreEvent(chat.MessagePosted): onIDs(func(ctx context.Context, e module.EventIDs) error {
 				return r.MessagePosted(ctx, e.ChannelID, e.MessageID)
+			}),
+			// An answer to an ask's buttons wakes the run that waits for it.
+			module.CoreEvent(chat.InteractionAnswered): onIDs(func(ctx context.Context, e module.EventIDs) error {
+				return r.Answered(ctx, e.MessageID)
 			}),
 			module.CoreEvent(chat.MemberAdded): onIDs(func(ctx context.Context, e module.EventIDs) error {
 				return r.MemberAdded(ctx, e.ChannelID, e.UserID)
@@ -117,6 +122,7 @@ type (
 	chatCore     = chat.Service
 	messagesPart = messages.Service
 	channelsPart = channels.Service
+	formsPart    = forms.Service
 )
 
 // chats is chat's core with the parts the runs use: their runs.Chat port.
@@ -124,6 +130,7 @@ type chats struct {
 	*chatCore
 	*messagesPart
 	*channelsPart
+	*formsPart
 }
 
 // held is chat's reading of the legal holds, when chat's records are

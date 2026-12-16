@@ -1111,6 +1111,33 @@ func (q *Queries) WakeRuns(ctx context.Context, arg WakeRunsParams) ([]WakeRunsR
 	return items, nil
 }
 
+const wakeStep = `-- name: WakeStep :one
+UPDATE workflows.runs r SET state = 'running', wait_until = NULL,
+    updated_at = greatest($1::timestamptz, r.updated_at + interval '1 microsecond')
+FROM workflows.run_steps s
+WHERE s.effect_id = $2 AND s.state = 'running' AND r.id = s.run_id AND r.position = s.path
+    AND r.state IN ('waiting', 'running') AND r.deadline > $1
+RETURNING r.id
+`
+
+type WakeStepParams struct {
+	Now      time.Time
+	EffectID uuid.UUID
+}
+
+// Wakes the open run whose current step has the effect: a waiting run
+// becomes running; a running one gets a later last change, so the job
+// acting on that step finds its move refused, and the job the store
+// enqueues acts again. The row's
+// lock orders it after a move under way, whose outcome it then reads. A
+// run past its deadline is the round's.
+func (q *Queries) WakeStep(ctx context.Context, arg WakeStepParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, wakeStep, arg.Now, arg.EffectID)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const workflowState = `-- name: WorkflowState :one
 SELECT version, enabled, owner_id FROM workflows.workflows WHERE id = $1
 `

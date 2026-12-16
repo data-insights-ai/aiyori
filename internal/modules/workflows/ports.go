@@ -98,6 +98,13 @@ type RunStore interface {
 	// WakeRuns makes up to limit waiting runs whose wait ended at now, and
 	// whose deadline did not pass, running again, and returns how many.
 	WakeRuns(ctx context.Context, now time.Time, limit int) (int, error)
+	// WakeStep wakes the open run whose current step has effectID (what
+	// it posted, which someone answered), unless its deadline passed at
+	// now: a waiting run becomes running, a running one gets a later last
+	// change, and either gets a job. So a job at work on that step finds
+	// its move refused, and the new job acts with what woke the run. False
+	// when no open run's current step has that effect.
+	WakeStep(ctx context.Context, effectID uuid.UUID, now time.Time) (bool, error)
 	// OverdueRuns returns up to limit runs not ended whose deadline passed
 	// at now, in any state.
 	OverdueRuns(ctx context.Context, now time.Time, limit int) ([]Run, error)

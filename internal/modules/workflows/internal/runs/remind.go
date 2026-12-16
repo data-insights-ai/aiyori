@@ -64,4 +64,3 @@ func (s *Service) remind(ctx context.Context, a act) (outcome, error) {
 	s.acted(ctx, a, a.r.ChannelID, map[string]string{"personId": person.String(), "reminderId": in.ID.String()})
 	return outcome{values: map[string]string{}}, nil
 }
-
