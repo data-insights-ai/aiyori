@@ -279,7 +279,7 @@ func TestABackupRestoresAsTheMigrateLogin(t *testing.T) {
 // container (postgres-platform of dev/test-services.yaml) with stdin and returns its output.
 func testPostgres(t *testing.T, stdin []byte, args ...string) []byte {
 	t.Helper()
-	compose := []string{"compose", "-f", "../../../dev/test-services.yaml", "exec", "-T", "postgres-platform"}
+	compose := []string{"compose", "-p", "aiyori-test", "-f", "../../../dev/test-services.yaml", "exec", "-T", "postgres-platform"}
 	cmd := osexec.CommandContext(t.Context(), "docker", append(compose, args...)...)
 	cmd.Stdin = bytes.NewReader(stdin)
 	var stderr bytes.Buffer
