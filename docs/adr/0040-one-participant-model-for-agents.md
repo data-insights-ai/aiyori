@@ -101,7 +101,7 @@ access stays as it is.
 |---|---|---|
 | `hosted` | kind `assistant`: provider, model, instructions, tools, trust rules (ADR 0005, 0010, 0031) | the run streams into the invocation's reply, as today |
 | `external` | a service account of a person or of the organization (not an integration's) with a webhook and its owner's envelope opt-in | Aiyori sends an invocation envelope to the webhook; the agent reads within the grant with the read handle and answers into the invocation's reply |
-| `none` | every other account that is no person: a service account without webhook or opt-in, an integration's account (incoming webhook, slash command, CI) and a workflow's (ADR 0037), whatever keys it holds | cannot be invoked; posts only |
+| `none` | every other account that is no person: a service account without webhook or opt-in, an integration's account (incoming webhook, slash command, CI) and a workflow's (ADR 0037), whatever keys it holds | never invoked without membership; reached as a member as today |
 
 - **The runtime is derived, never set by hand**, and `runtime` and this
   rule are in the contract. It changes only when the account's webhook
@@ -109,10 +109,18 @@ access stays as it is.
   change it. An MCP-only client (a key or OAuth grant, no webhook) has
   no way to be told of an invocation, so it stays `none` and is reached
   as today, as a member.
-- **A service account that is `none`** keeps today's behaviour where it
-  is a member: its webhook, if it has one, gets today's `accountReached`
-  payloads. It is never invoked without membership and never offered
-  for it in the mention picker.
+- **What a member receives does not change.** A service account, `none`
+  or `external`, where it is a member gets today's `accountReached`
+  payloads at its webhook, if it has one. Each such delivery is logged
+  as an invocation with trigger `membership` and is not capped, so
+  existing bots behave as before. An `external` agent gets
+  `accountInvoked` only where it is no member. A `none` account is never
+  invoked without membership and never offered for it in the mention
+  picker.
+- **An integration's firing** (a slash command or an outgoing webhook,
+  step 3) is an invocation of that integration's `none` agent, with its
+  trigger and today's payload, never an envelope, and like a member
+  delivery it is not capped.
 - **A change to `none` closes open invocations.** The integrations module
   emits `account_webhook.changed` in the transaction that removes the
   webhook; the opt-out is the agents module's own write. Either way the
@@ -165,7 +173,9 @@ access stays as it is.
 - **Cost.** Aiyori does not see what an external agent spends, so it
   caps invocations for every runtime:
   `AGENT_INVOCATIONS_PER_ASKER_PER_HOUR` (default `30`) and
-  `AGENT_INVOCATIONS_PER_CHANNEL_PER_HOUR` (default `60`). A hosted run
+  `AGENT_INVOCATIONS_PER_CHANNEL_PER_HOUR` (default `60`). Deliveries to
+  a member (trigger `membership`) are not capped, so existing bots do
+  not change. A hosted run
   also keeps its own limits (`AI_RUNS_PER_PERSON_PER_HOUR`, the keys'
   budgets).
 
@@ -223,8 +233,23 @@ hops, outcome and cost where known, never text.
   retention sweep: it asks `chat.Holds` (`module.Core.Holds`) in its
   transaction, so an invocation in a held conversation keeps its asker
   for the hold.
-- **Export.** The asker's export holds their invocations. The owner's
-  export holds their agent's invocations without other askers' ids.
+- **Export and erasure of every person column.**
+
+  | Column | Export | Erasure |
+  |---|---|---|
+  | `invocations.asker_id` | the asker's own invocations | the nil id, as above |
+  | the agent's owner (through the agent) | their agent's invocations, without other askers' ids | follows the agent, as identity erases the account today |
+  | `consents.member_id` | the person's yeses | deleted; the grant drops back to the asker's message until the remaining members agree |
+  | `notices.person_id` | the notices shown to them | deleted, so the notice shows again |
+  | `policies.set_by` | the policies they set | the nil id; the policy stays the channel's |
+  | `envelopes.opted_in_by` | the opt-ins they gave | the nil id; the opt-in stays the agent's |
+  | `switches.off_by` | the switches they turned off | the nil id; the switch stays off |
+
+  Erasure takes the advisory lock `chat.holds` shared and asks
+  `chat.Holds` in its transaction (ADR 0023). In a held conversation it
+  keeps the invocations and the consents, policies and switches as they
+  were, for the hold; it deletes notices and nils the other columns only
+  outside held conversations.
 
 ### Ownership
 
@@ -238,14 +263,22 @@ package under `agents/internal/` (invocations, grants and handles,
 consent, notices, envelopes, personal data), and the module's README is
 rewritten for them.
 
-**`agents` cannot be switched off.** It has no setting of its own, and
-`assistant` and `integrations` list it in `Needs`, so `module.BuildAll`
-refuses a build that keeps them without it. This is simpler than a
-switch: one switch would have to decide for three modules what a
-hosted run, a webhook delivery and a mention mean without a log, a
-grant or a cap. A build that leaves all three out still fails closed:
-chat's default `chat.Invocations` refuses every mention without
-membership, so no agent reads a conversation it is not in.
+**`agents` cannot be switched off.** The module is `AlwaysOn: true`, like
+`holds` and `encryption`, and `assistant` and `integrations` list it in
+`Needs`, so `module.BuildAll` refuses a build that keeps them without
+it. This is simpler than a switch: one switch would have to decide for
+three modules what a hosted run, a webhook delivery and a mention mean
+without a log, a grant or a cap. To stop agents, an admin switches off
+`assistant` or `integrations` as today. The A2A and AG-UI endpoints keep
+their kill switch as the part `agents.endpoints`. A build that leaves
+all three modules out still fails closed: chat's default
+`chat.Invocations` refuses every mention without membership, so no
+agent reads a conversation it is not in.
+
+**Upgrade note.** `SWITCHED_OFF=agents` names no switch from then on and
+stops the start: a host must take it out of the environment (or replace
+it with `agents.endpoints`) before the upgrade. `deploy/OPERATIONS.md`
+(Kill switches) says so.
 
 ```
 agents.invocations   id, agent_id, asker_id, channel_id, message_id,
@@ -264,8 +297,8 @@ agents.envelopes     agent_id, version, opted_in_by, opted_in_at
 - **The public API stays compatible** (ADR 0033). A user's `kind` keeps
   `person`, `assistant` and `service`; `runtime` is a new read-only field
   beside it. Webhook payloads, slash commands, MCP tools and the A2A
-  card only gain fields, and the opt-in webhook `accountInvoked`. The schema is
-  expand-only: invocations are new tables, and runs and deliveries are
+  card only gain fields, and the opt-in webhook `accountInvoked`. The
+  schema is expand-only: invocations are new tables, and runs and deliveries are
   written there too until no release reads them alone.
 - **Rollback.** An external invocation opens no row the previous
   release reads as an open answer (`AnswersIn`), and the previous
@@ -275,8 +308,27 @@ agents.envelopes     agent_id, version, opted_in_by, opted_in_at
   1. the shared invocation table, the context grant, the read handle,
      the envelope and mention without membership;
   2. one settings page and one set of operations for every agent;
-  3. integrations (outgoing webhooks, slash commands) as triggers on an
-     agent.
+  3. integrations (outgoing webhooks, slash commands) as triggers on a
+     `none` agent, each firing an invocation without an envelope.
+
+### Where it shows
+
+- **Settings → Agents** replaces Settings → Assistants and Settings →
+  Security → Service accounts; **Admin → Agents** replaces Admin → AI →
+  Assistants and Admin → Organization → Service accounts, with the
+  workspace switch, the caps and the invocation log.
+- The channel details' **AI** tab becomes **Agents**: members, the
+  conversation's policy and who said yes.
+- Skills, skill proposals, rules, AI keys, connectors (personal and
+  catalog) and instructions stay where they are, linked from an agent's
+  hosted section. API keys stay personal.
+- `/connect` shows the agent with its runtime and the opt-in.
+- In step 3, Admin → Commands and the channel's **Integrations** tab
+  show outgoing webhooks and commands as triggers; meeting feeds stay.
+- In chat: the mention picker, badges, notices, the banner, the
+  "read: …" line naming an answer's grant, and proposal cards.
+
+`tasks/AGT/AGT-2` holds each as a check.
 
 ## Consequences
 

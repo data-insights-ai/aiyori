@@ -37,9 +37,20 @@ Done when:
   its open invocations as `agentUnreachable`, with their handles.
 - An external invocation writes no row that `AnswersIn` reads as an
   open answer.
+- A member service account gets `accountReached` as today, logged with
+  trigger `membership` and not capped; an `external` agent gets
+  `accountInvoked` only where it is no member.
 - Without the agents module, `chat.Invocations` refuses every mention
   without membership; `assistant` and `integrations` list `agents` in
   `Needs`.
+- `agents` is `AlwaysOn: true`; the A2A and AG-UI endpoints are switched
+  off by the part `agents.endpoints`.
+- `deploy/OPERATIONS.md`, Kill switches: `agents` leaves the list of
+  module switches and joins `holds` and `encryption` as having none;
+  `agents.endpoints` joins the parts; an upgrade note says to take
+  `SWITCHED_OFF=agents` out of the environment (or replace it with
+  `agents.endpoints`) before the upgrade. `docs/reference/configuration.md`
+  (`SWITCHED_OFF`) matches.
 - The handle ends after 15 minutes and on every event ADR 0040 lists,
   each with a unit test.
 - Message depth follows ADR 0040; past `chat.MaxAgentDepth` an
@@ -50,6 +61,15 @@ Done when:
   `ASSISTANT_RUN_RETENTION`) are in `docs/reference/configuration.md`.
 - Erasing an asker, and the retention sweep, set `asker_id` to the nil
   id as runs' `requested_by` is today; the sweep keeps held rows.
+- The export and erasure of every person column follow ADR 0040's
+  table: `invocations.asker_id`, the owner through the agent,
+  `consents.member_id`, `notices.person_id`, `policies.set_by`,
+  `envelopes.opted_in_by` and `switches.off_by`, each with a test.
+- An erased member's yes no longer counts: the grant drops back to the
+  asker's message until the remaining members agree.
+- Erasure takes the advisory lock `chat.holds` shared, asks
+  `chat.Holds` in its transaction and keeps what ADR 0040 names for a
+  held conversation.
 - Channel policy changes post a system message and show the banner;
   direct and group yeses, later members and withdrawal work as ADR 0040
   says; the notice shows on first use and on a new host; the badge
