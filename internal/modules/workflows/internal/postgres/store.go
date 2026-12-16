@@ -49,6 +49,7 @@ type Store struct {
 	pool   *pgxbackend.Pool
 	events *outbox.Writer
 	queue  Queue
+	audit  workflows.Audit
 }
 
 // Queue enqueues the module's jobs in a transaction: a run's next step,
@@ -61,8 +62,8 @@ type Queue interface {
 
 // NewStore returns a store on pool that writes events through events and
 // enqueues runs' jobs on queue.
-func NewStore(pool *pgxbackend.Pool, events *outbox.Writer, queue Queue) *Store {
-	return &Store{pool: pool, events: events, queue: queue}
+func NewStore(pool *pgxbackend.Pool, events *outbox.Writer, queue Queue, audit workflows.Audit) *Store {
+	return &Store{pool: pool, events: events, queue: queue, audit: audit}
 }
 
 var _ workflows.Store = (*Store)(nil)

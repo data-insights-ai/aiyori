@@ -3,6 +3,7 @@
 package postgres
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"log/slog"
@@ -30,16 +31,23 @@ func (s *Store) StartRun(ctx context.Context, r runs.Run, perHour int) (bool, er
 	started := false
 	err := s.db.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
+		// A workflow's step takes its owner's lock after its channel's; no
+		// other run takes two, so none waits the other way round.
 		if err := q.LockRuns(ctx, rateKey(r)); err != nil {
 			return err
+		}
+		if r.PersonPerHour > 0 {
+			if err := q.LockRuns(ctx, r.RequestedBy.String()); err != nil {
+				return err
+			}
 		}
 		again, err := q.RunExists(ctx, r.ID)
 		if err != nil {
 			return err
 		}
 		if !again {
-			n, err := runsInHour(ctx, q, r)
-			if err != nil || n >= int64(perHour) {
+			ok, err := withinHour(ctx, q, r, perHour)
+			if err != nil || !ok {
 				return err
 			}
 		}
@@ -47,7 +55,7 @@ func (s *Store) StartRun(ctx context.Context, r runs.Run, perHour int) (bool, er
 		err = q.StartRun(ctx, gen.StartRunParams{
 			ID: r.ID, AssistantID: r.AssistantID, ChannelID: nullable(r.ChannelID), MessageID: nullable(r.MessageID), RequestedBy: r.RequestedBy,
 			Trigger: string(r.Trigger), Payer: string(r.Payer), StartedAt: r.StartedAt, EventRuleID: nullable(r.EventRuleID),
-			WorkflowRunID: nullable(r.WorkflowRunID),
+			WorkflowRunID: nullable(r.WorkflowRunID), BilledChannelID: nullable(r.BilledChannelID),
 		})
 		if err != nil || r.ToolGrant == nil {
 			return err
@@ -117,6 +125,7 @@ func (s *Store) Run(ctx context.Context, id uuid.UUID) (runs.Run, error) {
 		},
 		StartedAt: row.StartedAt, FinishedAt: row.FinishedAt, CompactionFailed: row.CompactionFailed,
 		AssistantVersion: int(row.AssistantVersion.Int32), EventRuleID: maybe.Value(row.EventRuleID), WorkflowRunID: maybe.Value(row.WorkflowRunID),
+		BilledChannelID: maybe.Value(row.BilledChannelID),
 	}
 	if row.Problem != nil {
 		out.Problem = chat.AnswerProblem(*row.Problem)
@@ -175,7 +184,7 @@ func hourOf(t runs.Trigger) []runs.Trigger {
 // trigger for an observe run, else the person who asked.
 func rateKey(r runs.Run) string {
 	if observing(r) {
-		return "channel:" + r.ChannelID.String() + ":" + string(hourOf(r.Trigger)[0])
+		return "channel:" + hourChannel(r).String() + ":" + string(hourOf(r.Trigger)[0])
 	}
 	if searching(r) {
 		return "search:" + r.RequestedBy.String()
@@ -189,21 +198,46 @@ func searching(r runs.Run) bool {
 	return r.Trigger == runs.TriggerSearch && r.AssistantID == (uuid.UUID{})
 }
 
+// hourChannel is the channel whose hour counts r: the one that pays a
+// workflow's step, else its own.
+func hourChannel(r runs.Run) uuid.UUID {
+	return cmp.Or(r.BilledChannelID, r.ChannelID)
+}
+
+// withinHour reports whether r may start within perHour runs of its
+// hour (runsInHour) and, for a workflow's step, within its owner's own
+// (PersonPerHour), which counts every run they requested.
+func withinHour(ctx context.Context, q *gen.Queries, r runs.Run, perHour int) (bool, error) {
+	n, err := runsInHour(ctx, q, r)
+	if err != nil || n >= int64(perHour) {
+		return false, err
+	}
+	if r.PersonPerHour == 0 {
+		return true, nil
+	}
+	mine, err := q.RunsSince(ctx, gen.RunsSinceParams{RequestedBy: r.RequestedBy, StartedAt: r.StartedAt.Add(-time.Hour)})
+	return err == nil && mine < int64(r.PersonPerHour), err
+}
+
 // runsInHour counts the runs of the last hour before r that r's rate
 // counts: the channel's runs of its observe trigger, a person's searches
 // through the API, or the person's runs.
 func runsInHour(ctx context.Context, q *gen.Queries, r runs.Run) (int64, error) {
 	since := r.StartedAt.Add(-time.Hour)
-	if observing(r) {
-		var n int64
-		for _, t := range hourOf(r.Trigger) {
-			row, err := q.ObserveRunsSince(ctx, gen.ObserveRunsSinceParams{ChannelID: &r.ChannelID, Trigger: string(t), Since: since})
-			if err != nil {
-				return 0, err
-			}
-			n += row.Runs
+	if r.Trigger == runs.TriggerEventRule || r.Trigger == runs.TriggerWorkflow {
+		// The channel's rules and the steps of the workflows it pays for
+		// share its hour (ADR 0037, "Billing").
+		channel := hourChannel(r)
+		row, err := q.ObserveRunsSince(ctx, gen.ObserveRunsSinceParams{ChannelID: &channel, Trigger: string(runs.TriggerEventRule), Since: since})
+		if err != nil {
+			return 0, err
 		}
-		return n, nil
+		steps, err := q.BilledRunsSince(ctx, gen.BilledRunsSinceParams{ChannelID: &channel, Since: since})
+		return row.Runs + steps, err
+	}
+	if observing(r) {
+		row, err := q.ObserveRunsSince(ctx, gen.ObserveRunsSinceParams{ChannelID: &r.ChannelID, Trigger: string(r.Trigger), Since: since})
+		return row.Runs, err
 	}
 	if searching(r) {
 		return q.SearchesSince(ctx, gen.SearchesSinceParams{RequestedBy: r.RequestedBy, StartedAt: since})

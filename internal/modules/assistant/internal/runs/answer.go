@@ -237,8 +237,12 @@ type Run struct {
 	// WorkflowRunID is the workflow run whose step started the run; zero for
 	// any other.
 	WorkflowRunID uuid.UUID
-	StartedAt     time.Time
-	FinishedAt    *time.Time
+	// BilledChannelID pays a workflow's step and its caps count it, wherever
+	// it answers; PersonPerHour, not stored, is its owner's own hour.
+	BilledChannelID uuid.UUID
+	PersonPerHour   int
+	StartedAt       time.Time
+	FinishedAt      *time.Time
 }
 
 // Payer is the side a run is billed to (ADR 0005).

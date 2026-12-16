@@ -100,10 +100,13 @@ tool calls.
 A trigger from a message is enqueued in the transaction that stores the
 message. Event rules fire from the outbox relay after commit. A
 workflow's assistant step (ADR 0037) opens its answer through
-`WakeAssistant` for the workflow's owner, who requested it and whose
-hour counts it; its runs share the channel's event-rule runs of the
-hour and name their workflow run. The step's instruction is the only
-text that instructs: the values it names come as material.
+`WakeAssistant` for the workflow's owner, who requested it: the run
+starts within the owner's own runs of the hour (`AI_RUNS_PER_PERSON_PER_HOUR`) and
+within the event-rule runs of the hour of the workflow's channel, which
+pays it (`billed_channel_id`) wherever the step answers; the run names
+its workflow run. The step's instruction is the only text that
+instructs: the values it names come as material, and a message as its
+id, whose text the run reads as the owner when it starts.
 
 ## Answering
 
@@ -151,7 +154,9 @@ layer.
 
 The built-in tools and who is offered them are in `tools.Kit`; the
 workspace and web tools in ADR 0030. Observers, event rules and
-workflows' steps get no writing tool; what each command gets is `commands.commandTools`.
+workflows' steps get no writing tool; for workflows' steps, the entries
+and the trust rules marked "also unattended" that ADR 0037 allows are
+not offered yet; what each command gets is `commands.commandTools`.
 
 ### Tools on demand
 

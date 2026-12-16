@@ -9,6 +9,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/app/testdb"
+	"github.com/data-insights-ai/aiyori/internal/audit/audittest"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/postgres"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/workflowstest"
@@ -20,7 +21,7 @@ import (
 func TestTheStoreHoldsTheStoreContract(t *testing.T) {
 	workflowstest.StoreContract(t, func(t *testing.T) workflows.Store {
 		pool, _ := testdb.New(t)
-		return postgres.NewStore(pool, outbox.NewWriter(outbox.Table(pool), func() {}), &workflowstest.Queue{})
+		return postgres.NewStore(pool, outbox.NewWriter(outbox.Table(pool), func() {}), &workflowstest.Queue{}, &audittest.Recorder{})
 	})
 }
 
@@ -30,6 +31,6 @@ func TestTheStoreHoldsTheRunStoreContract(t *testing.T) {
 	workflowstest.RunStoreContract(t, func(t *testing.T) (workflows.Store, func() []uuid.UUID) {
 		pool, _ := testdb.New(t)
 		q := &workflowstest.Queue{}
-		return postgres.NewStore(pool, outbox.NewWriter(outbox.Table(pool), func() {}), q), q.Enqueued
+		return postgres.NewStore(pool, outbox.NewWriter(outbox.Table(pool), func() {}), q, &audittest.Recorder{}), q.Enqueued
 	})
 }

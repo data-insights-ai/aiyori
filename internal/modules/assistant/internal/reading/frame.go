@@ -77,7 +77,11 @@ func (rd *Reader) framed(ctx context.Context, j chat.AnswerJob, limit int) (fram
 	case j.Wake.Kind == chat.WakeEventRule:
 		f.EventRule, f.Event = j.Wake.Instruction, eventOf(j)
 	case j.Wake.Kind == chat.WakeWorkflow:
-		f.Workflow = &workflowStep{Instruction: j.Wake.Instruction, Material: j.Wake.Material}
+		material, err := rd.workflowMaterial(ctx, j)
+		if err != nil {
+			return frame{}, err
+		}
+		f.Workflow = &workflowStep{Instruction: j.Wake.Instruction, Material: material}
 	case j.Wake.Kind == chat.WakeAnswer:
 		answer, err := rd.Frames.AnsweredFrame(ctx, j)
 		if err != nil {

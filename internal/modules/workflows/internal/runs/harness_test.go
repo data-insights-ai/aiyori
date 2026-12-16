@@ -3,6 +3,7 @@
 package runs_test
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"sync"
@@ -47,6 +48,7 @@ func newWorld(t *testing.T) *world {
 		w.channel: {w.owner: chat.RoleOwner, w.member: chat.RoleMember},
 		w.second:  {w.owner: chat.RoleMember},
 	}, encrypted: map[uuid.UUID]bool{}, bodies: map[uuid.UUID]string{}, messages: map[uuid.UUID]chat.MessageView{}}
+	w.store.Audit = w.audit
 	w.record = &fakeRecord{chat: w.chat}
 	w.accounts = &fakeAccounts{kinds: map[uuid.UUID]identity.Kind{
 		w.owner: identity.KindPerson, w.member: identity.KindPerson, w.other: identity.KindPerson, w.bot: identity.KindAssistant,
@@ -122,7 +124,14 @@ type fakeChat struct {
 	listing func(messageID uuid.UUID)
 	// wakes are the assistants' answers the steps opened.
 	wakes []wake.Request
-	// reading, when set, runs once right after the next read of a message,
+	// canceled are the answers the steps canceled.
+	canceled []uuid.UUID
+	// kinds and modes are the channels' kinds (private when absent) and
+	// assistant modes.
+	kinds map[uuid.UUID]chat.Kind
+	modes map[uuid.UUID]chat.AssistantMode
+	// reading, when set, runs once right after the next read of a message
+	// there is,
 	// as an answer may close meanwhile.
 	reading func(messageID uuid.UUID)
 }
@@ -145,11 +154,13 @@ func (c *fakeChat) Channel(ctx context.Context, id uuid.UUID) (chat.ChannelView,
 		return chat.ChannelView{}, err
 	}
 	role, ok := c.members[id][p.UserID]
-	if !ok || !p.Reaches(id) {
+	// A public channel shows itself to everyone, with no role to who is no
+	// member.
+	if (!ok && c.kinds[id] != chat.KindPublic) || !p.Reaches(id) {
 		return chat.ChannelView{}, chat.ErrNotFound
 	}
 	v := chat.ChannelView{Role: role, Encrypted: c.encrypted[id]}
-	v.ID, v.Kind = id, chat.KindPrivate
+	v.ID, v.Kind, v.AssistantMode = id, cmp.Or(c.kinds[id], chat.KindPrivate), c.modes[id]
 	return v, nil
 }
 
@@ -157,12 +168,13 @@ func (c *fakeChat) Message(ctx context.Context, id uuid.UUID) (chat.MessageView,
 	c.mu.Lock()
 	m, ok := c.messages[id]
 	_, member := c.members[m.ChannelID][c.caller(ctx)]
+	if !ok || !member {
+		c.mu.Unlock()
+		return chat.MessageView{}, chat.ErrNotFound
+	}
 	hook := c.reading
 	c.reading = nil
 	c.mu.Unlock()
-	if !ok || !member {
-		return chat.MessageView{}, chat.ErrNotFound
-	}
 	if hook != nil {
 		hook(id)
 	}

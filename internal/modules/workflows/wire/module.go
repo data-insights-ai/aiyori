@@ -17,6 +17,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/api"
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/answers"
 	"github.com/data-insights-ai/aiyori/internal/chat/channels"
 	"github.com/data-insights-ai/aiyori/internal/chat/forms"
 	"github.com/data-insights-ai/aiyori/internal/chat/messages"
@@ -42,7 +43,7 @@ const roundEvery = 30 * time.Second
 // Module is the workflows module on its PostgreSQL store.
 func Module() module.Module {
 	return On(func(core module.Core, queue *jobs.Queue) workflows.Store {
-		return postgres.NewStore(core.Pool, core.Events, queue)
+		return postgres.NewStore(core.Pool, core.Events, queue, core.Audit)
 	})
 }
 
@@ -74,7 +75,8 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue) (module.P
 	}
 	s := workflows.NewService(workflows.Ports{Store: store, Chat: core.Chat, Accounts: core.Accounts(), Audit: core.Audit})
 	r := runs.NewService(runs.Ports{
-		Store: store, Definitions: s, Chat: chats{core.Chat, core.ChatParts.Messages, core.ChatParts.Channels, core.ChatParts.Forms, core.ChatParts.Wake},
+		Store: store, Definitions: s,
+		Chat:     chats{core.Chat, core.ChatParts.Messages, core.ChatParts.Channels, core.ChatParts.Forms, core.ChatParts.Wake, core.ChatParts.Answers},
 		Accounts: core.Accounts(), Audit: core.Audit, Reminders: reminding, Record: record, Logger: core.Logger, Held: held(core),
 	})
 	if core.Background != nil {
@@ -129,6 +131,7 @@ type (
 	channelsPart = channels.Service
 	formsPart    = forms.Service
 	wakePart     = wake.Service
+	answersPart  = answers.Service
 )
 
 // chats is chat's core with the parts the runs use: their runs.Chat port.
@@ -138,6 +141,7 @@ type chats struct {
 	*channelsPart
 	*formsPart
 	*wakePart
+	*answersPart
 }
 
 // held is chat's reading of the legal holds, when chat's records are

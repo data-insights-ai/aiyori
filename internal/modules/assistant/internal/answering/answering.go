@@ -283,7 +283,7 @@ func (a *Answerer) answer(ctx context.Context, j chat.AnswerJob, run runs.Run, r
 	}
 	model, _ := a.turn.Models.Catalog().Model(settings.Provider, settings.Model)
 	charge, problem, err := a.spend.Billing.Charge(ctx, runs.Bill{
-		Trigger: runs.BilledAs(run), ChannelID: run.ChannelID, Direct: direct,
+		Trigger: runs.BilledAs(run), ChannelID: cmp.Or(run.BilledChannelID, run.ChannelID), Direct: direct,
 		PersonID: run.RequestedBy, Provider: settings.Provider, Priced: model.Priced, At: run.StartedAt,
 	})
 	if err != nil {
@@ -338,11 +338,12 @@ func (a *Answerer) limitsOf(j chat.AnswerJob, run *runs.Run) (uuid.UUID, int) {
 		run.RequestedBy, run.EventRuleID = j.AssistantID, j.Wake.ItemID
 		return j.ChannelID, a.limits.EventRuleRunsPerHour
 	case runs.TriggerWorkflow:
-		// For the workflow's owner, who requested it; its runs share the
-		// channel's slots and the event rules' runs of the hour (ADR 0037,
-		// "Billing").
-		run.WorkflowRunID = j.Wake.ItemID
-		return j.ChannelID, a.limits.EventRuleRunsPerHour
+		// For the workflow's owner, who requested it, within their own runs
+		// of the hour; the channel that pays it, the workflow's wherever the
+		// step answers, holds its slot and counts it in its event rules' runs
+		// of the hour (ADR 0037, "Billing").
+		run.WorkflowRunID, run.BilledChannelID, run.PersonPerHour = j.Wake.ItemID, j.Wake.BilledChannelID, a.limits.PerPersonPerHour
+		return j.Wake.BilledChannelID, a.limits.EventRuleRunsPerHour
 	}
 	return j.RequestedBy, a.limits.PerPersonPerHour
 }

@@ -1,9 +1,10 @@
 -- name: StartRun :exec
 -- A retried job runs again on the same row: it keeps when the run started
 -- and what the attempts before used.
-INSERT INTO assistant.runs (id, assistant_id, channel_id, message_id, requested_by, trigger, payer, state, started_at, event_rule_id, workflow_run_id)
+INSERT INTO assistant.runs (id, assistant_id, channel_id, message_id, requested_by, trigger, payer, state, started_at, event_rule_id, workflow_run_id,
+    billed_channel_id)
 VALUES (@id, @assistant_id, sqlc.narg(channel_id)::uuid, sqlc.narg(message_id)::uuid, @requested_by, @trigger, @payer, 'writing', @started_at,
-    sqlc.narg(event_rule_id)::uuid, sqlc.narg(workflow_run_id)::uuid)
+    sqlc.narg(event_rule_id)::uuid, sqlc.narg(workflow_run_id)::uuid, sqlc.narg(billed_channel_id)::uuid)
 ON CONFLICT (id) DO UPDATE SET state = 'writing', problem = NULL, finished_at = NULL;
 
 -- name: FinishRun :exec
@@ -56,7 +57,7 @@ WHERE channel_id = @channel_id AND trigger = @trigger AND started_at > @since::t
 -- name: Run :one
 SELECT id, assistant_id, channel_id, message_id, requested_by, trigger, payer, state, problem, model, input_tokens,
     output_tokens, cache_read_tokens, cache_write_tokens, cost_usd::float8 AS cost_usd, started_at, finished_at, key_id, key_scope, provider,
-    compaction_failed, assistant_version, skills, tools, event_rule_id, workflow_run_id
+    compaction_failed, assistant_version, skills, tools, event_rule_id, workflow_run_id, billed_channel_id
 FROM assistant.runs WHERE id = $1;
 
 -- name: RunsByRequester :many
@@ -115,3 +116,9 @@ SELECT id FROM assistant.runs WHERE trigger = 'evaluation' AND state = 'writing'
 -- name: OpenCommandRuns :many
 -- The slash commands' runs still writing that started before a time.
 SELECT id FROM assistant.runs WHERE trigger = 'command' AND state = 'writing' AND started_at < $1 ORDER BY started_at;
+
+-- name: BilledRunsSince :one
+-- How many workflows' assistant steps a channel paid for after a time:
+-- they share its event rules' runs of the hour.
+SELECT count(*) FROM assistant.runs
+WHERE billed_channel_id = @channel_id AND trigger = 'workflow' AND started_at > @since::timestamptz;

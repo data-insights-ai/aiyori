@@ -54,9 +54,8 @@ func (s *Service) entry(ctx context.Context, a act) (outcome, error) {
 	if err != nil {
 		return outcome{}, err
 	}
-	s.acted(ctx, a, p.place, map[string]string{"messageId": p.m.ID.String(), "entryId": entries[0].ID.String()})
 	p.values["steps."+a.step.ID+".entry"] = entries[0].ID.String()
-	return outcome{values: p.values}, nil
+	return outcome{values: p.values, acted: acted(a, p.place, map[string]string{"messageId": p.m.ID.String(), "entryId": entries[0].ID.String()})}, nil
 }
 
 // entryID is the id of the entry a step proposes: fixed by the step's

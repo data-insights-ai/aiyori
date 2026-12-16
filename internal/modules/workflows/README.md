@@ -132,24 +132,38 @@ versions, checks them against the catalog of kinds, and runs them.
   that comes while the step acts makes its move to wait fail, and the
   wake's own job acts again.
 - `assistant` runs its assistant in its place through chat's wake
-  (`WakeAssistant`, asked as `workflow`), once the owner may post there:
-  for the owner, who requested it, paid by the channel side, counted in
-  the owner's hour and the channel's event-rule runs of the hour; the
-  run names its workflow run. Only the step's instruction instructs; the
-  values it names go along as material, read as the owner. The
-  assistant gets no tool that writes or acts later, as for an event
-  rule. The answer's id is the step's effect id; the step waits until
-  it closes (chat's `answer.updated`, which wakes the run only once the
+  (`WakeAssistant`, asked as `workflow`), once the owner may post there
+  (`ownerPosts`, as every step that acts in a place) and the assistant
+  answers there (a member, with the channel's assistants on; read as
+  the assistant, as an event rule is), else the run fails as `placeLost`
+  or `assistantLost` and the workflow pauses. The run is for the owner,
+  who requested it: it starts within the owner's own runs of the hour
+  (`AI_RUNS_PER_PERSON_PER_HOUR`) and within the event-rule runs of the hour of the
+  workflow's channel, which pays it wherever the step answers
+  (`BilledChannelID`); it names its workflow run. Only the step's
+  instruction instructs; the values it names go along as material, a
+  message by its id (`Wake.Messages`), whose text the assistant's run
+  reads as the owner when it starts. The assistant gets no tool that
+  writes or acts later, as for an event rule: the entries and the trust
+  rules marked "also unattended" that ADR 0037 allows are not offered
+  yet. The answer's id is the step's effect id; the step waits until it
+  closes (chat's `answer.updated`, which wakes the run only once the
   answer closed: `RunAtStep` finds the run, the owner reads the
-  answer), at most an hour, and gives the message, whose text a later
-  step reads through chat. An answer that closed with a problem fails
-  the step.
+  answer), at most an hour, after which it cancels the answer
+  (`CancelAnswer`) and fails as `timedOut`; it gives the message, whose
+  text a later step reads through chat. An answer a cap, the hour's
+  runs or billing refused pauses the workflow as `assistantLimit`, one
+  the assistant may no longer give as `assistantLost`, whatever the
+  step's `onFailure`; another problem fails the step.
 - `entry` posts its text as a `post` does and proposes it to the
   channel's record (the memory module) as an entry linked to that
   message, by the workflow's account for its owner; whoever may post
   there confirms or rejects it. An action item or a question may name
   its owner, as `remind` names a person. The entry's id derives from the
   step's effect id, so a job that runs again proposes once.
+- A step's effect is audited (`workflow_step.acted`) in the transaction
+  of the move that keeps its outcome (`RunEvent.Acted`): a job that runs
+  again after a move that failed acts once and is audited once.
 - A `message` trigger reads the message as the owner and fires only on
   an active person's message, a `member` trigger only for an active
   person, so a workflow's own posts, assistants and integrations start

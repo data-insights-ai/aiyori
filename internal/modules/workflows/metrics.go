@@ -51,7 +51,8 @@ func Measures() Metrics {
 			Buckets: []float64{0.1, 0.5, 1, 5, 15, 60, 300},
 		}, []string{"kind"})),
 		Pauses: promutil.MustRegisterOrGet(reg, prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: "aiyori_workflow_pauses_total", Help: "Workflows the engine paused, by reason: failures, ownerLost, placeLost or accountLost.",
+			Name: "aiyori_workflow_pauses_total",
+			Help: "Workflows the engine paused, by reason: failures, ownerLost, placeLost, accountLost, assistantLost or assistantLimit.",
 		}, []string{"reason"})),
 		Open: promutil.MustRegisterOrGet(reg, prometheus.NewGaugeVec(prometheus.GaugeOpts{
 			Name: "aiyori_workflow_runs_open", Help: "Workflow runs not ended, by state: queued, running or waiting.",
