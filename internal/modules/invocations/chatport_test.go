@@ -22,12 +22,14 @@ func porting(caps invocations.Caps, off ...string) (invocations.Chat, *invocatio
 	return invocations.NewChat(s, func(name string) bool { return !slices.Contains(off, name) }), store
 }
 
-// asking is a member's mention of an assistant that is no member, in c.
+// asking is a member's mention of an assistant that is no member, in c,
+// from a browser session that reads the conversation.
 func asking(c chat.Channel) chat.Invoke {
 	return chat.Invoke{
 		AgentID: uuid.NewV7(), AgentKind: identity.KindAssistant, Channel: c,
 		Message: chat.Message{ID: uuid.NewV7(), ChannelID: c.ID}, ReplyID: uuid.NewV7(),
 		AskerID: uuid.NewV7(), AskerMember: true, Asked: chat.AskedByMention,
+		AskerReads: chat.Grant{Reach: chat.ReachConversation, Documents: true},
 	}
 }
 
@@ -180,5 +182,27 @@ func TestTheChatPortTellsAnAgentsDepth(t *testing.T) {
 	d, err = port.Depth(t.Context(), in.AskerID, identity.KindPerson, in.Channel.ID)
 	if err != nil || d != 0 {
 		t.Errorf("a person's depth %d, %v", d, err)
+	}
+}
+
+// What the asker reads caps the grant: an asker who reads only the
+// message (or, told nothing, only ids) gives no more, wherever the rule
+// would give the conversation or the thread.
+func TestTheChatPortNarrowsTheGrantToWhatTheAskerReads(t *testing.T) {
+	port, store := porting(invocations.Caps{})
+	store.SetMentionWithoutMembership(true)
+	for _, kind := range []chat.Kind{chat.KindDirect, chat.KindPrivate} {
+		in := asking(channelOf(kind))
+		in.AskerReads = chat.Grant{Reach: chat.ReachMessage}
+		got, err := port.Invoke(t.Context(), in)
+		if err != nil || !got.Admitted() || got.Invocation.Grant.Reach != chat.ReachMessage {
+			t.Errorf("%s, the asker reads the message: %+v, %v", kind, got, err)
+		}
+		in = asking(channelOf(kind))
+		in.AskerReads = chat.Grant{}
+		got, err = port.Invoke(t.Context(), in)
+		if err != nil || got.Invocation.Grant.Reach != chat.ReachIDs {
+			t.Errorf("%s, told nothing: %+v, %v", kind, got, err)
+		}
 	}
 }

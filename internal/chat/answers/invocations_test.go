@@ -10,6 +10,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/chattest"
+	"github.com/data-insights-ai/aiyori/internal/chat/wake"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 )
 
@@ -226,5 +227,101 @@ func TestAnAgentsMessageIsAtLeastOneDeep(t *testing.T) {
 	person := a.Post(t, a.Ada, a.General, chattest.Mention(a.Bot)+" again", uuid.UUID{})
 	if person.AgentDepth != 0 {
 		t.Errorf("a person's message is %d deep", person.AgentDepth)
+	}
+}
+
+// A wake no person is behind (an event rule's) is asked by no member:
+// an assistant that is no member reads nothing by it, not even in a
+// direct conversation of people, where a person's mention would let it.
+func TestAWakeWithNoPersonAdmitsNoAgentThatIsNoMember(t *testing.T) {
+	a := chattest.NewAnswers(t)
+	direct, err := a.Channels.OpenDirect(a.Ada, []uuid.UUID{a.BobID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := a.Post(t, a.Ada, direct.ID, "the plan", uuid.UUID{})
+	err = a.Wakes.WakeAssistant(t.Context(), wake.Request{
+		ReplyID: uuid.NewV7(), AssistantID: a.Other, ChannelID: direct.ID, ThreadRootID: m.ID, MessageID: m.ID,
+		Asked: chat.AskedByEventRule, Wake: chat.Wake{Kind: chat.WakeEventRule, ItemID: uuid.NewV7(), Instruction: "Summarize."},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	calls := a.Invocations.Calls
+	if len(calls) != 1 || calls[0].AskerMember || calls[0].AskerReads.Reach != "" {
+		t.Errorf("the port was told %+v", calls)
+	}
+	if _, err := a.Service.Message(a.As(a.Other), m.ID); !errors.Is(err, chat.ErrNotFound) {
+		t.Errorf("the woken assistant reads the conversation: %v", err)
+	}
+}
+
+// What the asker reads caps the grant: one who asks with an API key that
+// may not read chat reads nothing but ids, and the port is told so; a
+// browser session reads the conversation it is a member of.
+func TestTheAskersReadsAreToldToThePort(t *testing.T) {
+	a := chattest.NewAnswers(t)
+	direct, err := a.Channels.OpenDirect(a.Ada, []uuid.UUID{a.BobID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.Post(t, a.Ada, direct.ID, chattest.Mention(a.Other), uuid.UUID{})
+	keyed := identity.WithPrincipal(context.Background(), identity.Principal{
+		UserID: a.AdaID, Role: identity.RoleMember, KeyID: uuid.NewV7(), Scopes: []string{identity.ScopeChatWrite},
+	})
+	a.Post(t, keyed, direct.ID, chattest.Mention(a.Other)+" again", uuid.UUID{})
+	calls := a.Invocations.Calls
+	if len(calls) != 2 || calls[0].AskerReads.Reach != chat.ReachConversation || calls[1].AskerReads.Reach != chat.ReachIDs {
+		t.Errorf("the asker's reads told %+v", calls)
+	}
+}
+
+// A follow-up wakes for the person who set it: as a member they read the
+// conversation, but one asked with an API key reads ids alone, since the
+// key's scopes are not at hand to say more.
+func TestAFollowUpReadsWhatItsPersonReads(t *testing.T) {
+	a := chattest.NewAnswers(t)
+	direct, err := a.Channels.OpenDirect(a.Ada, []uuid.UUID{a.BobID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []uuid.UUID{{}, uuid.NewV7()} {
+		err := a.Wakes.WakeAssistant(t.Context(), wake.Request{
+			ReplyID: uuid.NewV7(), AssistantID: a.Other, For: a.AdaID, KeyID: key, ChannelID: direct.ID, Asked: chat.AskedByMention,
+			Wake: chat.Wake{Kind: chat.WakeFollowUp, ItemID: uuid.NewV7(), Instruction: "Look again."},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	calls := a.Invocations.Calls
+	if len(calls) != 2 || !calls[0].AskerMember || calls[0].AskerReads.Reach != chat.ReachConversation || calls[1].AskerReads.Reach != chat.ReachIDs {
+		t.Errorf("the port was told %+v", calls)
+	}
+}
+
+// An ids grant knows the ids it was sent and no more: not the channel,
+// not its members, not a message; a message grant knows the channel it
+// answers in.
+func TestAnIDsGrantReadsNoChannel(t *testing.T) {
+	a := chattest.NewAnswers(t)
+	agent := uuid.NewV7()
+	a.Accounts.Accounts[agent], a.Accounts.Services[agent] = true, true
+	a.Invocations.External = &chat.Grant{Reach: chat.ReachIDs}
+	m := a.Post(t, a.Ada, a.Design, chattest.Mention(agent)+" look", uuid.UUID{})
+	as := a.As(agent)
+	if _, err := a.Service.Channel(as, a.Design); !errors.Is(err, chat.ErrNotFound) {
+		t.Errorf("the channel: %v", err)
+	}
+	if _, err := a.Service.Members(as, a.Design); !errors.Is(err, chat.ErrNotFound) {
+		t.Errorf("its members: %v", err)
+	}
+	if _, err := a.Service.Message(as, m.ID); !errors.Is(err, chat.ErrNotFound) {
+		t.Errorf("the message: %v", err)
+	}
+	a.Invocations.External = &chat.Grant{Reach: chat.ReachMessage}
+	a.Post(t, a.Ada, a.Design, chattest.Mention(agent)+" now", uuid.UUID{})
+	if _, err := a.Service.Channel(as, a.Design); err != nil {
+		t.Errorf("a message grant's channel: %v", err)
 	}
 }

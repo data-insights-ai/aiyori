@@ -91,6 +91,11 @@ Each part is a package on the kernel; a part with tables has its own `Store`.
   conversation grant reads as a member (`CanRead`), a narrower one only
   single messages and the lists of `history` (`Access.Reads`,
   `Kernel.ReadMessage`, `Kernel.ReadAccess`), each up to the message
-  that asked, and writes only its reply (`Access.Writes`). A message an
+  that asked, and writes only its reply (`Access.Writes`); a grant that
+  reads a message at least also knows the channel and its members
+  (`Channel`, `Members`). The grant never reaches beyond what the asker
+  reads (`Invoke.AskerReads`): a member's browser session the
+  conversation, an API key without chat read ids only, a wake no person
+  is behind nothing, as it is asked by no member. A message an
   agent posts is at least one deep (`Kernel.AgentDepth`).
 - What notify is asked to tell: `notices/` and `internal/notify/README.md`.

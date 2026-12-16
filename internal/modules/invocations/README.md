@@ -35,7 +35,8 @@ consent.
   is no member only as `Admit` says, a hosted assistant in a direct
   conversation of people as today (the conversation), in a channel
   behind the workspace's and the conversation's switches with the
-  thread. A module switched off or a chain past `chat.MaxAgentDepth`
+  thread; never beyond what chat says the asker reads
+  (`chat.Invoke.AskerReads`, ids when it says nothing). A module switched off or a chain past `chat.MaxAgentDepth`
   closes the reply as `agentUnreachable`, a cap as `rateLimited`; every
   other refusal (switches, guest, encrypted, policy) does not ask the
   agent, as a mention of one that is no member did before. Runtime

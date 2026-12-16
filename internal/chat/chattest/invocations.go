@@ -71,9 +71,16 @@ func (f *Invocations) Invoke(_ context.Context, in chat.Invoke) (chat.Invoked, e
 	default:
 		return chat.Invoked{NotAsked: true}, nil
 	}
+	// Never beyond what the asker reads.
+	if reach := slices.Index(grantReaches, in.AskerReads.Reach); reach < slices.Index(grantReaches, inv.Grant.Reach) {
+		inv.Grant.Reach = grantReaches[max(reach, 0)]
+	}
 	f.open = append(f.open, openInvocation{inv, hops})
 	return chat.Invoked{Invocation: inv}, nil
 }
+
+// grantReaches are the grants' grantReaches, from the least.
+var grantReaches = []chat.Reach{chat.ReachIDs, chat.ReachMessage, chat.ReachThread, chat.ReachConversation}
 
 // Open implements chat.Invocations: the agent's open invocations without
 // membership there.

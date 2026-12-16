@@ -100,9 +100,12 @@ func (o *opening) invoke(ctx context.Context, id uuid.UUID, kind identity.Kind, 
 		ID: uuid.NewV7(), ChannelID: o.m.ChannelID, AuthorID: id, CreatedAt: o.at,
 		ThreadRootID: o.root, Answer: chat.Answer{State: chat.AnswerQueued, For: o.m.AuthorID, To: o.m.ID},
 	}
+	// Only the author's own access tells what the asker is and reads;
+	// an observer's answer (another caller) is a member's anyway.
+	asking := o.a.Caller.UserID == o.m.AuthorID
 	in, err := o.k.Invoke(ctx, chat.Invoke{
 		AgentID: id, AgentKind: kind, Member: member, Channel: o.a.Channel, Message: o.m, ReplyID: reply.ID,
-		AskerID: o.m.AuthorID, AskerGuest: o.a.Caller.UserID == o.m.AuthorID && o.a.Caller.Guest(), AskerMember: o.a.Joined(), Asked: o.by,
+		AskerID: o.m.AuthorID, AskerGuest: asking && o.a.Caller.Guest(), AskerMember: asking && o.a.Joined(), AskerReads: o.askerReads(), Asked: o.by,
 	})
 	if err != nil || in.NotAsked || in.Admitted() && kind != identity.KindAssistant {
 		return reply, in, err
@@ -115,4 +118,19 @@ func (o *opening) invoke(ctx context.Context, id uuid.UUID, kind identity.Kind, 
 	}
 	o.events.Add(chat.MessageEvent(chat.MessagePosted, reply))
 	return reply, in, nil
+}
+
+// askerReads is what the author of o.m reads of the conversation, as
+// the caller who posts it: as a member the conversation, unless their API
+// key may not read chat (ids only); nothing but ids for anyone else.
+func (o *opening) askerReads() chat.Grant {
+	p := o.a.Caller
+	switch {
+	case p.UserID != o.m.AuthorID || !o.a.Joined():
+		return chat.Grant{}
+	case !p.Allows(identity.ScopeChatRead):
+		return chat.Grant{Reach: chat.ReachIDs}
+	default:
+		return chat.Grant{Reach: chat.ReachConversation, Documents: true}
+	}
 }

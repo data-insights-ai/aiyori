@@ -79,9 +79,13 @@ type Invoke struct {
 	// Message is the message that asked; zero for a wake without one.
 	Message Message
 	ReplyID uuid.UUID
-	// AskerID is who asked; AskerGuest and AskerMember what they are here.
+	// AskerID is who asked, zero for a wake no person is behind;
+	// AskerGuest and AskerMember what they are here; AskerReads what they
+	// read of the conversation from the message (the zero Grant: nothing
+	// but ids), which caps the grant.
 	AskerID                 uuid.UUID
 	AskerGuest, AskerMember bool
+	AskerReads              Grant
 	Asked                   Asking
 }
 

@@ -84,9 +84,9 @@ func (c Chat) ask(in chat.Invoke) Ask {
 		Runtime: RuntimeOf(Account{Kind: in.AgentKind}), AgentMember: in.Member, Kind: kindOf(ch), Encrypted: ch.Encrypted,
 		AskerGuest: in.AskerGuest, AskerMember: in.AskerMember, AssistantsOff: ch.AssistantMode == chat.AssistantOff,
 		AssistantOff: !c.on(assistantModule), IntegrationsOff: !c.on(integrationsModule),
-		// The asker is a member, who reads the conversation; a person's
-		// external agent's and a guest's caps come with the external path.
-		AskerReads: Grant{Reach: ReachConversation, Documents: true},
+		// What chat says the asker reads; a person's external agent's and a
+		// guest's caps come with the external path.
+		AskerReads: Grant{Reach: Reach(in.AskerReads.Reach), Documents: in.AskerReads.Documents},
 		Trigger:    triggerOf(in.Asked), AskerID: in.AskerID, ChannelID: ch.ID, Depth: in.Message.AgentDepth,
 	}
 }

@@ -184,16 +184,27 @@ func invoke(ctx context.Context, k chat.Kernel, tx chat.Store, c chat.Channel, r
 	if err != nil {
 		return chat.Invoked{}, err
 	}
-	askerMember := true
-	if r.For != (uuid.UUID{}) {
+	// A wake no person is behind (an event rule's) is asked by no member:
+	// only a member agent answers it. A person's reads the conversation
+	// only as a member, and only by a browser session: the key they asked
+	// with is not at hand to say what it reads, so it reads ids alone.
+	askerMember := false
+	if r.For != (uuid.UUID{}) && r.Asked != chat.AskedByEventRule {
 		if askerMember, err = memberOf(ctx, tx, c.ID, r.For); err != nil {
 			return chat.Invoked{}, err
 		}
 	}
+	var reads chat.Grant
+	switch {
+	case askerMember && r.KeyID == (uuid.UUID{}):
+		reads = chat.Grant{Reach: chat.ReachConversation, Documents: true}
+	case askerMember:
+		reads = chat.Grant{Reach: chat.ReachIDs}
+	}
 	return k.Invoke(ctx, chat.Invoke{
 		AgentID: r.AssistantID, AgentKind: identity.KindAssistant, Member: member, Channel: c, ReplyID: r.ReplyID,
 		Message: chat.Message{ID: r.MessageID, ChannelID: c.ID, ThreadRootID: r.ThreadRootID, AgentDepth: depth},
-		AskerID: requested, AskerMember: askerMember, Asked: r.Asked,
+		AskerID: requested, AskerMember: askerMember, AskerReads: reads, Asked: r.Asked,
 	})
 }
 

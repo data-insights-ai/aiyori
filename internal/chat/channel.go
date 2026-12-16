@@ -213,10 +213,10 @@ func NewDirect(key string, by uuid.UUID, at time.Time) Channel {
 }
 
 // Channel returns one channel the caller may read, or where it answers
-// as an agent that is no member (its invocation, ADR 0040): what it is
-// and who is in it are the ids every grant reads.
+// as an agent that is no member by an invocation whose grant reads a
+// message at least (ADR 0040): what it is and who is in it.
 func (s *Service) Channel(ctx context.Context, id uuid.UUID) (ChannelView, error) {
-	a, err := s.access(ctx, id)
+	a, err := s.introduced(ctx, id)
 	if err != nil {
 		return ChannelView{}, err
 	}
@@ -244,7 +244,7 @@ func (a Access) View() ChannelView {
 // Members lists the members of a channel the caller may read, or where
 // it answers as an agent that is no member (Channel).
 func (s *Service) Members(ctx context.Context, channelID uuid.UUID) ([]Member, error) {
-	if _, err := s.access(ctx, channelID); err != nil {
+	if _, err := s.introduced(ctx, channelID); err != nil {
 		return nil, err
 	}
 	return s.store.MembersOfChannel(ctx, channelID)
@@ -277,4 +277,18 @@ type ThreadHead struct {
 	ChannelID uuid.UUID
 	RootID    uuid.UUID
 	Seq       int64
+}
+
+// introduced is the caller's access to a channel whose ids and members it
+// may know: one it reads, or where one of its invocations reads a message
+// at least; an ids grant knows no more than the ids it was sent.
+func (s *Service) introduced(ctx context.Context, id uuid.UUID) (Access, error) {
+	a, err := s.access(ctx, id)
+	if err != nil {
+		return Access{}, err
+	}
+	if !a.readsAll() && !slices.ContainsFunc(a.Invocations, func(i Invocation) bool { return i.Grant.Reach != ReachIDs }) {
+		return Access{}, ErrNotFound
+	}
+	return a, nil
 }
