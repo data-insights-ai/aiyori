@@ -136,9 +136,14 @@ A channel's workflow is not held to its channel: it reads and writes
 every place its owner may, so "a request in #support becomes an action
 item in #team" is one workflow.
 
-`getWorkflowPolicy` and `setWorkflowPolicy` (admins) narrow: who may
-create per scope, which step kinds each scope may use, and the limits
-below. The default policy narrows nothing.
+`getWorkflowPolicy` and `setWorkflowPolicy` (admins alone, each
+change from the version it read) narrow: who may create per scope, which
+step kinds each scope may use, the limits below and the retention of run
+data. The default policy narrows nothing. Whoever writes a workflow reads
+what applies to it in `validateWorkflow` (`allowed`: the step kinds and
+the limits, never the ceilings or who set them); a step of a kind the
+policy no longer allows fails its run and pauses the workflow
+(`stepNotAllowed`).
 
 ### A label as a place
 
@@ -337,7 +342,7 @@ causes it, locks the run and executes the next step.
   labelled workspace workflow's run belongs to its channel); a run of a
   person's workflow follows the workspace's default;
   an admin sets another period for workflows, a channel's owners one
-  within it. States, times and costs stay as an assistant run's do. Form values and a person's own
+  within it, and the shorter period empties the data. States, times and costs stay as an assistant run's do. Form values and a person's own
   workflows are personal data (export, erasure, ADR 0016); a held
   channel keeps its runs' answers (ADR 0023).
 
@@ -392,7 +397,8 @@ either: they would carry who talks when out of the channel.
   `.enabled`, `.paused`, `.resumed`, `.deleted`, `workflow_run.started`
   (trigger kind, who or what), `workflow_run.canceled`, `workflow_run.retried`,
   `workflow_step.acted` for each post,
-  proposal, call and start, `workflow.approval.decided` by the person.
+  proposal, call and start, `workflow.approval.decided` by the person,
+  `workflow_policy.updated` by the admin and the key they used.
   Assistant runs keep their own entries and name the workflow run.
 - `listWorkflowRuns` and `getWorkflowRun`: trigger, each step's state,
   times, error code, cost, links to its messages. A failed or paused
@@ -417,11 +423,12 @@ person or assistant may be an example value marked as one,
 `{"example": "<label>"}`, which is checked for its form only and listed
 with its type, so a shipped template is tested without a workspace;
 `createWorkflow` and `updateWorkflow` refuse it, since a stored workflow
-acts; returns every problem, the places, and who pays each assistant
-step),
+acts; returns every problem, the places, who pays each assistant
+step, and what the policy allows),
 `listWorkflowVersions`, `resumeWorkflow`, `startWorkflowRun`,
 `listWorkflowRuns`, `getWorkflowRun`, `cancelWorkflowRun`,
-`retryWorkflowRun`, the two policy operations. MCP task tools
+`retryWorkflowRun`, `getWorkflowPolicy` and `setWorkflowPolicy` (admins
+only, not `x-channels`). MCP task tools
 `list_workflows` and `start_workflow`; the rest through `call_api`.
 Assistants get `propose_workflow`: it stores a disabled workflow the
 asker reviews and enables.

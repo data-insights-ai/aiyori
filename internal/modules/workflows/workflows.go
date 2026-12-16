@@ -102,6 +102,9 @@ type Validation struct {
 	// Examples are the example values where an id goes; only Validate
 	// takes them.
 	Examples []Example
+	// Allowed is what the workspace's policy allows whoever writes a
+	// workflow, as it applies.
+	Allowed Allowance
 }
 
 // Example is an example value where a place (Type place), a person or an

@@ -7123,7 +7123,7 @@ export interface paths {
         };
         /**
          * Get the workspace's policy for workflows, with the operator's ceilings.
-         * @description Who may create channel workflows, which step kinds they may use, the limits on workflows and their runs, and how long run data is kept (ADR 0037, "Limits"). Everyone signed in reads it, so an editor can say what is allowed; until an admin sets one, the defaults, which narrow nothing. A limit counts as at most its ceiling (`WORKFLOWS_MAX_*`), whatever the policy says.
+         * @description Who may create channel workflows, which step kinds they may use, the limits on workflows and their runs, and how long run data is kept (ADR 0037, "Limits"); admins alone read it, with who set it and the ceilings. Until an admin sets one, the defaults, which narrow nothing. A limit counts as at most its ceiling (`WORKFLOWS_MAX_*`), whatever the policy says. Whoever writes a workflow reads what applies to it in validateWorkflow's `allowed`.
          */
         get: operations["getWorkflowPolicy"];
         /**
@@ -13972,6 +13972,13 @@ export interface components {
             payers: components["schemas"]["WorkflowPayer"][];
             /** @description The example values the definition holds where a place, a person or an assistant goes, written {"example": "<label>"}: checked for their type only, so a shipped template validates without a workspace. createWorkflow and updateWorkflow refuse them; whoever applies the template puts an id there. */
             examples?: components["schemas"]["WorkflowExample"][];
+            allowed: components["schemas"]["WorkflowAllowance"];
+        };
+        /** @description What the workspace's policy allows whoever writes a workflow, as it applies now (getWorkflowPolicy is the admins'). */
+        WorkflowAllowance: {
+            /** @description The step kinds a definition may use; absent, every kind. */
+            stepKinds?: string[];
+            limits: components["schemas"]["WorkflowLimits"];
         };
         WorkflowExample: {
             /** @description The field, as a JSON pointer into the request. */

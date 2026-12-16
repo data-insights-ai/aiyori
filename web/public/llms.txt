@@ -575,7 +575,7 @@ Workflows: one trigger and a list of steps that act for their owner, within the 
 - `createWorkflow` (POST /api/v1/workflows, workflow:write): Create a workflow of a channel the caller manages.
 - `deleteWorkflow` (DELETE /api/v1/workflows/{workflowId}, workflow:write): Delete a workflow of a channel the caller manages, with its versions.
 - `getWorkflow` (GET /api/v1/workflows/{workflowId}, workflow:read): Get a workflow of a channel the caller reads.
-- `getWorkflowPolicy` (GET /api/v1/workflow-policy, workflow:read): Get the workspace's policy for workflows, with the operator's ceilings.
+- `getWorkflowPolicy` (GET /api/v1/workflow-policy, workflow:admin-read): Get the workspace's policy for workflows, with the operator's ceilings.
 - `getWorkflowRun` (GET /api/v1/workflow-runs/{workflowRunId}, workflow:read): Get a workflow run with its steps.
 - `listWorkflowKinds` (GET /api/v1/workflow-kinds, workflow:read): List the trigger and step kinds, each with the JSON Schema of its fields and results.
 - `listWorkflowRuns` (GET /api/v1/workflows/{workflowId}/runs, workflow:read): List a workflow's runs, the newest first.
