@@ -1912,6 +1912,59 @@
     }
   },
   {
+    "name": "list_workflows",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "conversation": {
+          "description": "#channel or an id",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "conversation"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "conversation": {
+          "type": "string"
+        },
+        "workflows": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "id": {
+                "type": "string"
+              },
+              "manageable": {
+                "type": "boolean"
+              },
+              "name": {
+                "type": "string"
+              },
+              "trigger": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
     "name": "my_mail_attachment",
     "inputSchema": {
       "additionalProperties": false,
@@ -4937,6 +4990,46 @@
           "type": "string"
         },
         "message": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
+    "name": "start_workflow",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "idempotency_key": {
+          "description": "A key of yours (such as a UUID) that makes a retry of this call safe: the same key and input within 24 hours do it once and answer as the first time",
+          "maxLength": 200,
+          "pattern": "^[!-~]+$",
+          "type": "string"
+        },
+        "text": {
+          "description": "The command's text the workflow reads as trigger.text",
+          "maxLength": 4000,
+          "type": "string"
+        },
+        "workflow": {
+          "description": "The workflow's id, as list_workflows gives it",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "workflow"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "run": {
+          "type": "string"
+        },
+        "state": {
           "type": "string"
         }
       },
