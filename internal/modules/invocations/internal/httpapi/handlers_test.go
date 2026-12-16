@@ -41,6 +41,7 @@ func newWorld(t *testing.T) world {
 	s := invocations.NewService(invocations.Ports{
 		Store: store, Channels: channels, People: invocationstest.People{}, Members: invocationstest.Members{channel: {owner}},
 		Owners:   invocationstest.Owners{owner: {agent}},
+		Accounts: invocationstest.Accounts{Of: map[uuid.UUID]identity.Kind{agent: identity.KindService}},
 		Agents:   invocationstest.Agents{agent: {Account: invocations.Account{Kind: identity.KindService}, Owner: owner}},
 		Webhooks: invocationstest.Webhooks{Hosts: map[uuid.UUID]string{agent: "agent.example"}},
 	})

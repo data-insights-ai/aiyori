@@ -187,7 +187,7 @@ func conversations(core module.Core, p *invocations.Ports) {
 		p.Members, p.Channels, p.Lines = core.Chat, core.Chat, core.Chat
 	}
 	if core.Identity != nil {
-		p.People = core.Identity
+		p.People, p.Accounts = core.Identity, core.Identity
 	}
 	if core.IdentityParts.ServiceAccounts != nil {
 		p.Agents = agents{core.IdentityParts.ServiceAccounts}

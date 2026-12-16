@@ -154,6 +154,13 @@ type Members interface {
 	MembersAmong(ctx context.Context, channelID uuid.UUID, ids []uuid.UUID) ([]uuid.UUID, error)
 }
 
+// Accounts tell which accounts are enabled and of which kind (identity):
+// a channel's grant names an active service account or assistant.
+type Accounts interface {
+	ActiveOf(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error)
+	Kinds(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]identity.Kind, error)
+}
+
 // People tells which accounts are people and which guests (identity).
 type People interface {
 	PeopleOf(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error)
@@ -214,6 +221,9 @@ type Ports struct {
 	Members Members
 	People  People
 	Agents  Agents
+	// Accounts tell which agent a channel's grant may name; without them
+	// SetPolicy refuses every one.
+	Accounts Accounts
 	// Channels give the operations the conversation the caller reads.
 	Channels Channels
 	// Lines record a channel's grant for an agent in its history; without

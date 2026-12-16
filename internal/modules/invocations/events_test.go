@@ -9,6 +9,7 @@ import (
 	"testing"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/invocationstest"
 )
@@ -19,10 +20,17 @@ type line struct {
 	grant          string
 }
 
-// lines records the system messages chat would post.
-type lines struct{ posted []line }
+// lines records the system messages chat would post; with fail set it
+// posts none and fails, as chat failing to post.
+type lines struct {
+	posted []line
+	fail   error
+}
 
 func (l *lines) PostAgentGrant(_ context.Context, channel, agent uuid.UUID, grant string) error {
+	if l.fail != nil {
+		return l.fail
+	}
 	l.posted = append(l.posted, line{channel, agent, grant})
 	return nil
 }
@@ -79,10 +87,9 @@ func TestEveryChangeOfAConversationsRulesTellsItsReaders(t *testing.T) {
 func TestAChannelsGrantPostsALine(t *testing.T) {
 	o := operations(t)
 	var l lines
-	o.s = invocations.NewService(invocations.Ports{
-		Store: o.store, Channels: o.channels, People: invocationstest.People{Agents: []uuid.UUID{o.bot}}, Now: o.clock.Now,
-		Owners: invocationstest.Owners{}, Holds: (&invocationstest.Holds{}).Held, Lines: &l,
-	})
+	ports := o.ports()
+	ports.Lines = &l
+	o.s = invocations.NewService(ports)
 	owner := as(t, o.owner, false)
 	_, err := o.s.SetPolicy(owner, o.channel, o.agent, invocations.Grant{Reach: invocations.ReachConversation, Documents: true})
 	if err != nil {
@@ -99,5 +106,68 @@ func TestAChannelsGrantPostsALine(t *testing.T) {
 	want := []line{{o.channel, o.agent, "conversation+documents"}, {o.channel, o.agent, ""}}
 	if !slices.Equal(l.posted, want) {
 		t.Errorf("lines %+v, want %+v", l.posted, want)
+	}
+}
+
+// A grant and its line commit together: when the line cannot be posted,
+// the grant is not set, and a grant is not removed either.
+func TestAGrantAndItsLineCommitTogether(t *testing.T) {
+	o := operations(t)
+	l := lines{fail: errors.New("chat down")}
+	ports := o.ports()
+	ports.Lines = &l
+	o.s = invocations.NewService(ports)
+	owner := as(t, o.owner, false)
+	_, err := o.s.SetPolicy(owner, o.channel, o.agent, invocations.Grant{Reach: invocations.ReachThread})
+	if err == nil {
+		t.Fatal("set without its line")
+	}
+	conv, err := o.s.ConversationOf(owner, o.channel)
+	if err != nil || len(conv.Policies) != 0 {
+		t.Fatalf("a grant without its line: %+v, %v", conv.Policies, err)
+	}
+	l.fail = nil
+	if _, err := o.s.SetPolicy(owner, o.channel, o.agent, invocations.Grant{Reach: invocations.ReachThread}); err != nil {
+		t.Fatal(err)
+	}
+	l.fail = errors.New("chat down")
+	if err := o.s.RemovePolicy(owner, o.channel, o.agent); err == nil {
+		t.Fatal("removed without its line")
+	}
+	conv, err = o.s.ConversationOf(owner, o.channel)
+	if err != nil || len(conv.Policies) != 1 {
+		t.Errorf("removed without its line: %+v, %v", conv.Policies, err)
+	}
+}
+
+// A grant names an active agent that is no member of the channel: no
+// unknown or disabled account, no person, and no agent that is a member.
+func TestAGrantNamesAnActiveAgentOutside(t *testing.T) {
+	o := operations(t)
+	disabled, person, inside, assistant := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	ports := o.ports()
+	accounts := ports.Accounts.(invocationstest.Accounts)
+	accounts.Of[disabled], accounts.Of[person] = identity.KindService, identity.KindPerson
+	accounts.Of[inside], accounts.Of[assistant] = identity.KindService, identity.KindAssistant
+	accounts.Disabled = []uuid.UUID{disabled}
+	ports.Accounts = accounts
+	members := ports.Members.(invocationstest.Members)
+	members[o.channel] = append(members[o.channel], inside)
+	o.s = invocations.NewService(ports)
+	owner := as(t, o.owner, false)
+	thread := invocations.Grant{Reach: invocations.ReachThread}
+	for name, id := range map[string]uuid.UUID{
+		"unknown": uuid.NewV7(), "disabled": disabled, "a person": person, "a member": inside,
+	} {
+		_, err := o.s.SetPolicy(owner, o.channel, id, thread)
+		if !errors.Is(err, invocations.ErrInvalidInput) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	for name, id := range map[string]uuid.UUID{"a service account": o.agent, "an assistant": assistant} {
+		_, err := o.s.SetPolicy(owner, o.channel, id, thread)
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
 	}
 }

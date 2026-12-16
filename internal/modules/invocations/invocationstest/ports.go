@@ -33,6 +33,32 @@ func (o Owners) AgentsOwnedBy(_ context.Context, person uuid.UUID) ([]uuid.UUID,
 	return slices.Clone(o[person]), nil
 }
 
+// Accounts is an invocations.Accounts: the kind of each account, and
+// which of them are disabled.
+type Accounts struct {
+	Of       map[uuid.UUID]identity.Kind
+	Disabled []uuid.UUID
+}
+
+// ActiveOf implements invocations.Accounts.
+func (a Accounts) ActiveOf(_ context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
+	return slices.DeleteFunc(slices.Clone(ids), func(id uuid.UUID) bool {
+		_, known := a.Of[id]
+		return !known || slices.Contains(a.Disabled, id)
+	}), nil
+}
+
+// Kinds implements invocations.Accounts.
+func (a Accounts) Kinds(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]identity.Kind, error) {
+	out := map[uuid.UUID]identity.Kind{}
+	for _, id := range ids {
+		if k, ok := a.Of[id]; ok {
+			out[id] = k
+		}
+	}
+	return out, nil
+}
+
 // Members is an invocations.Members by a map from a conversation to its
 // members.
 type Members map[uuid.UUID][]uuid.UUID

@@ -269,9 +269,12 @@ paths:
       description: >-
         For the channel's owners and admins who are people, never a service
         account that owns it (403); a direct or group conversation
-        decides by its people's yeses (409). The agent's open read handles
-        there end, so its next call reads by the new grant. The grant never
-        reaches beyond what the asker reads.
+        decides by its people's yeses (409). The agent is an active service
+        account or assistant that is no member of the channel (400
+        otherwise). The agent's open read handles there end, so its next
+        call reads by the new grant, and the channel's line about it is
+        posted in the same transaction. The grant never reaches beyond what
+        the asker reads.
       tags: [agent]
       x-permission: channel owner or admin
       x-channels: true

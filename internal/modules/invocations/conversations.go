@@ -162,9 +162,10 @@ func (s *Service) line(ctx context.Context, channel, agent uuid.UUID, grant stri
 }
 
 // SetPolicy sets the grant an agent that is no member reads by in a
-// channel, for its owners and admins (ADR 0040, "In a channel"). It ends
-// the agent's open handles there, which were given under the grant
-// before.
+// channel, for its owners and admins (ADR 0040, "In a channel"): an
+// active service account or assistant (outsider). It ends the agent's
+// open handles there, which were given under the grant before, and posts
+// its line in the same transaction.
 func (s *Service) SetPolicy(ctx context.Context, channel, agent uuid.UUID, g Grant) (Policy, error) {
 	if !slices.Contains([]Reach{ReachIDs, ReachMessage, ReachThread, ReachConversation}, g.Reach) {
 		return Policy{}, fmt.Errorf("%w: grant: one of ids, message, thread, conversation", ErrInvalidInput)
@@ -173,34 +174,85 @@ func (s *Service) SetPolicy(ctx context.Context, channel, agent uuid.UUID, g Gra
 	if err != nil {
 		return Policy{}, err
 	}
-	policy := Policy{ChannelID: channel, AgentID: agent, Grant: g, SetBy: p.UserID, SetAt: s.p.Now()}
-	put := told(channel, func(ctx context.Context, tx Store) error { return tx.PutPolicy(ctx, policy) })
-	if _, err := s.revoke(ctx, HandleEvent{Reason: EndPolicyOff, Agent: agent, Channel: channel}, put); err != nil {
+	if err := s.outsider(ctx, channel, agent); err != nil {
 		return Policy{}, err
 	}
-	return policy, s.line(ctx, channel, agent, g.Name())
+	policy := Policy{ChannelID: channel, AgentID: agent, Grant: g, SetBy: p.UserID, SetAt: s.p.Now()}
+	put := told(channel, func(ctx context.Context, tx Store) error { return tx.PutPolicy(ctx, policy) })
+	return policy, s.withLine(ctx, channel, agent, g.Name(), put)
 }
 
 // RemovePolicy returns an agent to the default grant in a channel, for
-// its owners and admins, and ends its open handles there. Without a grant
-// it still ends them, so a retry ends what a failure left open, and tells
-// no one.
+// its owners and admins, and ends its open handles there, with its line
+// in the same transaction. Without a grant it still ends them, so a retry
+// ends what a failure left open, and posts no line.
 func (s *Service) RemovePolicy(ctx context.Context, channel, agent uuid.UUID) error {
 	if _, err := s.channelOwner(ctx, channel); err != nil {
 		return err
 	}
-	removed := false
-	_, err := s.revoke(ctx, HandleEvent{Reason: EndPolicyOff, Agent: agent, Channel: channel}, func(ctx context.Context, tx Store) error {
-		var err error
-		if removed, err = tx.RemovePolicy(ctx, channel, agent); err != nil || !removed {
+	return s.withLine(ctx, channel, agent, "", func(ctx context.Context, tx Store) error {
+		removed, err := tx.RemovePolicy(ctx, channel, agent)
+		if err != nil || !removed {
 			return err
 		}
 		return tx.AccessChanged(ctx, channel)
 	})
-	if err != nil || !removed {
+}
+
+// withLine changes the agent's grant in channel by change, ends its open
+// handles there and posts the line of the grant it now has, all in one
+// transaction (ADR 0018: chat joins it through the context). The line
+// comes first: a message's post holds chat's rows before the rules' lock
+// (Chat.Invoke), so taking them in that order too never deadlocks. A
+// removal of no grant posts none.
+func (s *Service) withLine(ctx context.Context, channel, agent uuid.UUID, grant string, change func(context.Context, Store) error) error {
+	return s.p.Store.InTx(ctx, func(ctx context.Context, tx Store) error {
+		post := grant != ""
+		if !post {
+			policies, err := tx.PoliciesIn(ctx, channel)
+			if err != nil {
+				return err
+			}
+			post = slices.ContainsFunc(policies, func(p Policy) bool { return p.AgentID == agent })
+		}
+		if post {
+			if err := s.line(ctx, channel, agent, grant); err != nil {
+				return err
+			}
+		}
+		_, err := s.revokeIn(ctx, tx, HandleEvent{Reason: EndPolicyOff, Agent: agent, Channel: channel}, change)
+		return err
+	})
+}
+
+// outsider refuses a grant for what is no active agent outside channel:
+// an unknown or disabled account, a person, or an agent that is a member
+// there, whose grant would never be read. Without Accounts or Members it
+// refuses every one.
+func (s *Service) outsider(ctx context.Context, channel, agent uuid.UUID) error {
+	refused := fmt.Errorf("%w: agentId: an active service account or assistant that is no member", ErrInvalidInput)
+	if s.p.Accounts == nil || s.p.Members == nil {
+		return refused
+	}
+	active, err := s.p.Accounts.ActiveOf(ctx, []uuid.UUID{agent})
+	if err != nil {
 		return err
 	}
-	return s.line(ctx, channel, agent, "")
+	kinds, err := s.p.Accounts.Kinds(ctx, []uuid.UUID{agent})
+	if err != nil {
+		return err
+	}
+	if kind := kinds[agent]; len(active) == 0 || kind != identity.KindService && kind != identity.KindAssistant {
+		return refused
+	}
+	members, err := s.p.Members.MembersAmong(ctx, channel, []uuid.UUID{agent})
+	if err != nil {
+		return err
+	}
+	if len(members) > 0 {
+		return refused
+	}
+	return nil
 }
 
 // Consent is the caller's yes to an agent in a direct or group

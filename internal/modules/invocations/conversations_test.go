@@ -41,11 +41,27 @@ func operations(t *testing.T) operating {
 	o.channels.Add(chat.Channel{ID: o.direct, Kind: chat.KindDirect, DirectKey: key},
 		map[uuid.UUID]chat.Role{o.ada: chat.RoleMember, o.bob: chat.RoleMember, o.bot: chat.RoleMember})
 	o.channels.Add(chat.Channel{ID: o.encrypted, Kind: chat.KindPrivate, Encrypted: true}, map[uuid.UUID]chat.Role{o.owner: chat.RoleOwner})
-	o.s = invocations.NewService(invocations.Ports{
+	o.s = invocations.NewService(o.ports())
+	return o
+}
+
+// ports are the service's ports in the world: o.agent and o.bot are
+// active service accounts, the people persons, and the channels' members
+// as Add gave them.
+func (o operating) ports() invocations.Ports {
+	kinds := map[uuid.UUID]identity.Kind{o.agent: identity.KindService, o.bot: identity.KindService}
+	for _, id := range []uuid.UUID{o.owner, o.member, o.admin, o.ada, o.bob} {
+		kinds[id] = identity.KindPerson
+	}
+	return invocations.Ports{
 		Store: o.store, Channels: o.channels, People: invocationstest.People{Agents: []uuid.UUID{o.bot}}, Now: o.clock.Now,
 		Owners: invocationstest.Owners{}, Holds: (&invocationstest.Holds{}).Held,
-	})
-	return o
+		Accounts: invocationstest.Accounts{Of: kinds},
+		Members: invocationstest.Members{
+			o.botsChannel: {o.bot, o.member}, o.channel: {o.owner, o.member},
+			o.direct: {o.ada, o.bob, o.bot}, o.encrypted: {o.owner},
+		},
+	}
 }
 
 // as is a browser session of id, an admin when admin.
