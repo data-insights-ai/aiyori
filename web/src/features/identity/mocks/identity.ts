@@ -6,6 +6,7 @@ import { assistantAccounts, resetAssistantMock } from '../../assistant/mocks/ass
 import { takeConnectorSignIn } from '../../connectors/mocks/connectors';
 import { generatedPeople, searchPeople } from '../../people/mocks/people';
 import { integrationAccounts } from '../../integrations/mocks/integrationAccounts';
+import { mockRuntimeOf, outsideAgents } from '../../invocations/mocks/agents';
 import { mockRealtime } from '../../../mocks/realtime';
 import { handOver, sessionKey, takeHandover, type SessionHandover } from '../../../mocks/nextLoad';
 import { mockIsDemo, mockLink, resetSignOnMock } from './signOn';
@@ -156,7 +157,8 @@ export function mockMeAs(role: User['role']) {
 const colleagues = generatedPeople(bob);
 
 /** Every account with its disabled flag: colleagues, service accounts,
- * assistants and integration accounts too. */
+ * assistants, integration accounts and outside agents too, each agent
+ * with the runtime the server derives. */
 export function mockAllAccounts(): User[] {
   return [
     ...mockAccounts(),
@@ -164,6 +166,7 @@ export function mockAllAccounts(): User[] {
     ...serviceAccounts(),
     ...assistantAccounts(),
     ...integrationAccounts(),
+    ...outsideAgents(),
   ]
     .filter((u) => !state.deleted.has(u.id))
     .map((u) =>
@@ -171,6 +174,7 @@ export function mockAllAccounts(): User[] {
         ...named(u),
         role: state.roles.get(u.id) ?? u.role,
         disabled: u.disabled || state.disabled.has(u.id),
+        ...mockRuntimeOf(u),
       }),
     );
 }

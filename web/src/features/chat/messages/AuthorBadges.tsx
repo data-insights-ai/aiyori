@@ -5,29 +5,32 @@ import { useTranslation } from 'react-i18next';
 import type { Message } from '..';
 import { usePeople } from '../../people/directory';
 
-/** What kind of account wrote a message, beside its name: "App" for a
- * service account (an integration or a script), "App of Ada" for a
- * person's own (their AI tool, which reads what it is sent), "Assistant"
- * for an AI assistant, nothing for a person. */
+/** What kind of agent wrote a message, beside its name, by where its work
+ * runs (ADR 0040): "Assistant" for one that runs in Aiyori, "Outside
+ * agent" for a service account Aiyori asks at its own host, "App" for any
+ * other (an integration or a script), each "of Ada" for a person's own;
+ * nothing for a person. Its title and a hidden line say that every call
+ * of an agent is logged. */
 export function KindBadge({ kind, authorId }: { kind: Message['authorKind']; authorId: string }) {
   const { t } = useTranslation();
   const people = usePeople();
   if (kind === 'person') return null;
-  const owner = kind === 'service' ? people(authorId).ownerId : undefined;
-  const badge =
-    kind === 'assistant'
-      ? { tone: 'inferred' as const, text: t('chat.message.assistant') }
-      : {
-          tone: 'quiet' as const,
-          text: owner
-            ? t('chat.message.appOf', { name: people(owner).displayName })
-            : t('chat.message.app'),
-        };
+  const author = people(authorId);
+  const owner = kind === 'service' ? author.ownerId : undefined;
+  const name =
+    kind === 'assistant' ? 'assistant' : author.runtime === 'external' ? 'outsideAgent' : 'app';
+  const text = owner
+    ? t(`chat.message.${name}Of`, { name: people(owner).displayName })
+    : t(`chat.message.${name}`);
+  const logged = t('chat.message.agentLogged');
   return (
     <>
-      <Badge tone={badge.tone} track="prose">
-        {badge.text}
-      </Badge>{' '}
+      <span title={logged}>
+        <Badge tone={kind === 'assistant' ? 'inferred' : 'quiet'} track="prose">
+          {text}
+        </Badge>
+        <span className="sr-only"> {logged}</span>
+      </span>{' '}
     </>
   );
 }

@@ -1,7 +1,31 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { type GroupList, type MessagePart, type NamedGroup, slot } from '../slots';
-import type { Message } from './queries';
+import {
+  type GroupList,
+  type MentionAgents,
+  type MessagePart,
+  type NamedGroup,
+  slot,
+} from '../slots';
+import type { Channel, Message } from './queries';
 import { PartBoundary } from '../../ui/PartBoundary';
+
+/** The notices features add above a conversation's messages. */
+export function ChannelNotices({ channel }: { channel: Channel }) {
+  return slot('channelNotices').map((Part, i) => (
+    <PartBoundary key={i}>
+      <Part channel={channel} />
+    </PartBoundary>
+  ));
+}
+
+/** Without the invocations feature no agent that is no member is offered. */
+const noAgents: MentionAgents = () => () => false;
+
+/** Whether an agent that is no member may be mentioned in the
+ * conversation (slot mentionAgents); undefined while it loads. */
+export function useMentionAgents(channel: Channel | undefined): ReturnType<MentionAgents> {
+  return (slot('mentionAgents')[0] ?? noAgents)(channel);
+}
 
 /** The parts features add to a message at one place, in their order. */
 export function MessageParts({

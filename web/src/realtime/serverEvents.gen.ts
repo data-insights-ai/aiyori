@@ -8,6 +8,8 @@ export const serverEvents: readonly string[] = [
   'account.enabled',
   'account_notice.created',
   'account_webhook.changed',
+  'agent_access.changed',
+  'agent_settings.changed',
   'ai_key.updated',
   'ai_usage.changed',
   'answer.rated',

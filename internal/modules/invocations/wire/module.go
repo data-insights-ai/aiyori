@@ -40,7 +40,7 @@ type Store func(core module.Core) invocations.Store
 // Module is the invocation log and what agents may read, in the module's
 // schema.
 func Module() module.Module {
-	return On(func(core module.Core) invocations.Store { return postgres.NewStore(core.Pool) })
+	return On(func(core module.Core) invocations.Store { return postgres.NewStore(core.Pool, core.Events) })
 }
 
 // On is the module on a store.
@@ -184,7 +184,7 @@ func capsOf(core module.Core) (invocations.Caps, error) {
 // test's) leaves them out, and an invocation without membership fails.
 func conversations(core module.Core, p *invocations.Ports) {
 	if core.Chat != nil {
-		p.Members, p.Channels = core.Chat, core.Chat
+		p.Members, p.Channels, p.Lines = core.Chat, core.Chat, core.Chat
 	}
 	if core.Identity != nil {
 		p.People = core.Identity

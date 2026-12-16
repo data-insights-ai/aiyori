@@ -222,7 +222,11 @@ func (h *Handlers) ListDirectory(ctx context.Context, r api.ListDirectoryRequest
 			return nil, err
 		}
 	}
-	return api.ListDirectory200JSONResponse{Items: directoryEntries(entries), Removed: removed}, nil
+	items, err := h.directoryEntries(ctx, entries)
+	if err != nil {
+		return nil, err
+	}
+	return api.ListDirectory200JSONResponse{Items: items, Removed: removed}, nil
 }
 
 // GetDirectoryEntries implements api.StrictServerInterface.
@@ -236,7 +240,11 @@ func (h *Handlers) GetDirectoryEntries(ctx context.Context, r api.GetDirectoryEn
 	if err != nil {
 		return nil, err
 	}
-	return api.GetDirectoryEntries200JSONResponse{Items: directoryEntries(entries), Removed: removed}, nil
+	items, err := h.directoryEntries(ctx, entries)
+	if err != nil {
+		return nil, err
+	}
+	return api.GetDirectoryEntries200JSONResponse{Items: items, Removed: removed}, nil
 }
 
 // removed are the deleted accounts that keep holds for.
@@ -254,9 +262,18 @@ func (h *Handlers) removed(ctx context.Context, keep func(uuid.UUID) bool) ([]ty
 	return out, nil
 }
 
-// directoryEntries are people as the directory shows them; disabled is
-// set only for a disabled account.
-func directoryEntries(entries []identity.Person) []api.DirectoryEntry {
+// directoryEntries are people as the directory shows them, each agent
+// with its runtime, derived for the whole list at once; disabled is set
+// only for a disabled account.
+func (h *Handlers) directoryEntries(ctx context.Context, entries []identity.Person) ([]api.DirectoryEntry, error) {
+	users := make([]identity.User, len(entries))
+	for i, u := range entries {
+		users[i] = u.User
+	}
+	runtimes, err := h.service.RuntimesOf(ctx, users)
+	if err != nil {
+		return nil, err
+	}
 	items := make([]api.DirectoryEntry, len(entries))
 	for i, u := range entries {
 		items[i] = api.DirectoryEntry{
@@ -265,6 +282,9 @@ func directoryEntries(entries []identity.Person) []api.DirectoryEntry {
 			Title:   optional(u.Title),
 		}
 		items[i].AvatarVersion = avatarVersion(u)
+		if r, ok := runtimes[u.ID]; ok {
+			items[i].Runtime = new(api.DirectoryEntryRuntime(r))
+		}
 		if u.Disabled {
 			items[i].Disabled = new(true)
 		}
@@ -272,7 +292,7 @@ func directoryEntries(entries []identity.Person) []api.DirectoryEntry {
 			items[i].Guest = new(true)
 		}
 	}
-	return items
+	return items, nil
 }
 
 // optional leaves an empty text out of a response.

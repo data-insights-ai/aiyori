@@ -61,7 +61,10 @@ func (s *Service) SetMentionWithoutMembership(ctx context.Context, on bool) (boo
 		return false, err
 	}
 	err = s.p.Store.InTx(ctx, func(ctx context.Context, tx Store) error {
-		return tx.SetWorkspace(ctx, on, s.p.Now())
+		if err := tx.SetWorkspace(ctx, on, s.p.Now()); err != nil {
+			return err
+		}
+		return tx.SettingsChanged(ctx)
 	})
 	if err != nil || on {
 		return on, err
@@ -114,18 +117,40 @@ func (s *Service) SwitchConversation(ctx context.Context, channel uuid.UUID, off
 	if err != nil {
 		return Conversation{}, err
 	}
-	if off {
-		err = s.p.Store.TurnOff(ctx, Switch{ChannelID: channel, OffBy: p.UserID, OffAt: s.p.Now()})
-		if err == nil {
-			_, err = s.End(ctx, HandleEvent{Reason: EndConversationOff, Channel: channel})
+	err = s.changing(ctx, channel, func(ctx context.Context, tx Store) error {
+		if off {
+			return tx.TurnOff(ctx, Switch{ChannelID: channel, OffBy: p.UserID, OffAt: s.p.Now()})
 		}
-	} else {
-		_, err = s.p.Store.TurnOn(ctx, channel)
+		_, err := tx.TurnOn(ctx, channel)
+		return err
+	})
+	if err == nil && off {
+		_, err = s.End(ctx, HandleEvent{Reason: EndConversationOff, Channel: channel})
 	}
 	if err != nil {
 		return Conversation{}, err
 	}
 	return s.conversationOf(ctx, channel)
+}
+
+// changing runs change in a transaction that tells the conversation's
+// readers its rules for agents changed (EventAccessChanged).
+func (s *Service) changing(ctx context.Context, channel uuid.UUID, change func(context.Context, Store) error) error {
+	return s.p.Store.InTx(ctx, func(ctx context.Context, tx Store) error {
+		if err := change(ctx, tx); err != nil {
+			return err
+		}
+		return tx.AccessChanged(ctx, channel)
+	})
+}
+
+// line records a channel's grant for an agent in its history; grant is
+// empty for the default again.
+func (s *Service) line(ctx context.Context, channel, agent uuid.UUID, grant string) error {
+	if s.p.Lines == nil {
+		return nil
+	}
+	return s.p.Lines.PostAgentGrant(ctx, channel, agent, grant)
 }
 
 // SetPolicy sets the grant an agent that is no member reads by in a
@@ -141,11 +166,14 @@ func (s *Service) SetPolicy(ctx context.Context, channel, agent uuid.UUID, g Gra
 		return Policy{}, err
 	}
 	policy := Policy{ChannelID: channel, AgentID: agent, Grant: g, SetBy: p.UserID, SetAt: s.p.Now()}
-	if err := s.p.Store.PutPolicy(ctx, policy); err != nil {
+	err = s.changing(ctx, channel, func(ctx context.Context, tx Store) error { return tx.PutPolicy(ctx, policy) })
+	if err != nil {
 		return Policy{}, err
 	}
-	_, err = s.End(ctx, HandleEvent{Reason: EndPolicyOff, Agent: agent, Channel: channel})
-	return policy, err
+	if _, err := s.End(ctx, HandleEvent{Reason: EndPolicyOff, Agent: agent, Channel: channel}); err != nil {
+		return Policy{}, err
+	}
+	return policy, s.line(ctx, channel, agent, g.Name())
 }
 
 // RemovePolicy returns an agent to the default grant in a channel, for
@@ -154,15 +182,20 @@ func (s *Service) RemovePolicy(ctx context.Context, channel, agent uuid.UUID) er
 	if _, err := s.channelOwner(ctx, channel); err != nil {
 		return err
 	}
-	removed, err := s.p.Store.RemovePolicy(ctx, channel, agent)
-	switch {
-	case err != nil:
+	err := s.changing(ctx, channel, func(ctx context.Context, tx Store) error {
+		removed, err := tx.RemovePolicy(ctx, channel, agent)
+		if err == nil && !removed {
+			return ErrNotFound
+		}
 		return err
-	case !removed:
-		return ErrNotFound
+	})
+	if err != nil {
+		return err
 	}
-	_, err = s.End(ctx, HandleEvent{Reason: EndPolicyOff, Agent: agent, Channel: channel})
-	return err
+	if _, err := s.End(ctx, HandleEvent{Reason: EndPolicyOff, Agent: agent, Channel: channel}); err != nil {
+		return err
+	}
+	return s.line(ctx, channel, agent, "")
 }
 
 // Consent is the caller's yes to an agent in a direct or group
@@ -174,7 +207,7 @@ func (s *Service) Consent(ctx context.Context, channel, agent uuid.UUID) (Consen
 		return Consent{}, err
 	}
 	c := Consent{ChannelID: channel, AgentID: agent, MemberID: p.UserID, SaidAt: s.p.Now()}
-	if err := s.p.Store.GiveYes(ctx, c); err != nil {
+	if err := s.changing(ctx, channel, func(ctx context.Context, tx Store) error { return tx.GiveYes(ctx, c) }); err != nil {
 		return Consent{}, err
 	}
 	conv, err := s.conversationOf(ctx, channel)
@@ -191,12 +224,15 @@ func (s *Service) WithdrawConsent(ctx context.Context, channel, agent uuid.UUID)
 	if err != nil {
 		return err
 	}
-	withdrawn, err := s.p.Store.Withdraw(ctx, channel, agent, p.UserID)
-	switch {
-	case err != nil:
+	err = s.changing(ctx, channel, func(ctx context.Context, tx Store) error {
+		withdrawn, err := tx.Withdraw(ctx, channel, agent, p.UserID)
+		if err == nil && !withdrawn {
+			return ErrNotFound
+		}
 		return err
-	case !withdrawn:
-		return ErrNotFound
+	})
+	if err != nil {
+		return err
 	}
 	_, err = s.End(ctx, HandleEvent{Reason: EndConsentWithdrawn, Agent: agent, Channel: channel})
 	return err

@@ -27,13 +27,15 @@ type data struct {
 	handles     []invocations.Handle
 	// workspace is the workspace's switch for mention without membership.
 	workspace bool
+	// changed are the events written (Changed).
+	changed []uuid.UUID
 }
 
 func (d data) clone() data {
 	return data{
 		invocations: slices.Clone(d.invocations), policies: slices.Clone(d.policies), consents: slices.Clone(d.consents),
 		switches: slices.Clone(d.switches), notices: slices.Clone(d.notices), envelopes: slices.Clone(d.envelopes),
-		handles: slices.Clone(d.handles), workspace: d.workspace,
+		handles: slices.Clone(d.handles), workspace: d.workspace, changed: slices.Clone(d.changed),
 	}
 }
 

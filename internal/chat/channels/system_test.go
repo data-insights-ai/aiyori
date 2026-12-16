@@ -67,6 +67,27 @@ func TestChannelChangesLeaveSystemMessages(t *testing.T) {
 	}
 }
 
+// A channel's grant for an agent that is no member leaves a line by its
+// owner naming the agent and the grant, and channel.updated so its
+// readers refetch.
+func TestAnAgentsGrantLeavesALine(t *testing.T) {
+	h := newHarness(t)
+	ada, adaID := h.Member()
+	c := h.Channel(ada, "plans", chat.KindPublic)
+	agent := uuid.NewV7()
+	mustDo(t, func() error { return h.Service.PostAgentGrant(ada, c.ID, agent, "thread") })
+	got := systemLines(t, h, ada, c.ID)
+	want := chat.System{Kind: chat.SystemAgentGrant, UserID: agent, To: "thread"}
+	if len(got) != 1 || got[0].AuthorID != adaID || *got[0].System != want {
+		t.Fatalf("lines %+v", got)
+	}
+	events := h.Store.Events()
+	last := events[len(events)-1]
+	if last.Type != chat.ChannelUpdated || last.ChannelID != c.ID {
+		t.Errorf("the last event %+v, want channel.updated", last)
+	}
+}
+
 // A line is no message to read, reply to, react to, edit, delete or pin,
 // even for the channel's owner, and a
 // direct conversation has none.

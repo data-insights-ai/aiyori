@@ -8316,21 +8316,21 @@ export interface components {
             /** @description The field may share its row with the next short one. */
             short: boolean;
         };
-        /** @description What a system message records (docs/adr/0024-system-messages.md): a change of the channel's members, name, topic, description or archive state, made by the message's author, or the channel passing to a new owner (owner) because the account that alone owned it was deleted. A system message has no text (markdown is empty) and takes no replies, reactions or edits (409); search, unread counts and notifications leave it out, retention and legal holds keep it as any message. */
+        /** @description What a system message records (docs/adr/0024-system-messages.md): a change of the channel's members, name, topic, description or archive state or of what an agent that is no member reads there, made by the message's author, or the channel passing to a new owner (owner) because the account that alone owned it was deleted. A system message has no text (markdown is empty) and takes no replies, reactions or edits (409); search, unread counts and notifications leave it out, retention and legal holds keep it as any message. */
         SystemEvent: {
             /**
-             * @description joined and left are the author's own; added and removed name the person (userId) the author added or removed; owner names the person (userId) who took the channel over from the author, whose account was deleted.
+             * @description joined and left are the author's own; added and removed name the person (userId) the author added or removed; owner names the person (userId) who took the channel over from the author, whose account was deleted; agentGrant names the agent (userId) that is no member and what it reads in the channel now (to, an InvocationGrant with "+documents" when it reads documents too, empty for the default again), as the channel's owner set it.
              * @enum {string}
              */
-            kind: "joined" | "left" | "added" | "removed" | "renamed" | "topic" | "description" | "archived" | "unarchived" | "owner";
+            kind: "joined" | "left" | "added" | "removed" | "renamed" | "topic" | "description" | "archived" | "unarchived" | "owner" | "agentGrant";
             /**
              * Format: uuid
-             * @description Who was added, removed or made owner.
+             * @description Who was added, removed or made owner; the agent of agentGrant.
              */
             userId?: string;
             /** @description The name, topic or description before a change of it. */
             from?: string;
-            /** @description The name, topic or description after a change of it. */
+            /** @description The name, topic or description after a change of it; the grant of agentGrant. */
             to?: string;
         };
         Message: {
@@ -9238,6 +9238,11 @@ export interface components {
             disabled?: boolean;
             /** @description True for a guest from outside the organization (ADR 0019); absent otherwise. */
             guest?: boolean;
+            /**
+             * @description Where an agent's work runs (ADR 0040), as User's runtime: hosted for an assistant, external for a service account that can be mentioned where it is no member, none for every other one. Absent for a person.
+             * @enum {string}
+             */
+            readonly runtime?: "hosted" | "external" | "none";
         };
         Profile: {
             /** Format: uuid */
@@ -27319,7 +27324,7 @@ export const channelRequestKindValues: ReadonlyArray<FlattenedDeepRequired<compo
 export const channelPostingModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ChannelPostingMode"]> = ["everyone", "announcement"];
 export const channelPosterKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ChannelPoster"]["kind"]> = ["account", "group"];
 export const assistantModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantMode"]> = ["off", "mention", "observe"];
-export const systemEventKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SystemEvent"]["kind"]> = ["joined", "left", "added", "removed", "renamed", "topic", "description", "archived", "unarchived", "owner"];
+export const systemEventKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SystemEvent"]["kind"]> = ["joined", "left", "added", "removed", "renamed", "topic", "description", "archived", "unarchived", "owner", "agentGrant"];
 export const interactiveComponentComponentValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["InteractiveComponent"]["component"]> = ["Column", "Row", "Text", "Divider", "Table", "Button", "TextField", "CheckBox", "ChoicePicker"];
 export const interactiveComponentVariantValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["InteractiveComponent"]["variant"]> = ["body", "caption", "heading", "primary", "secondary", "danger"];
 export const notAskedAssistantReasonValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["NotAskedAssistant"]["reason"]> = ["notMember", "disabled", "limit", "off", "notPoster"];
@@ -27344,6 +27349,7 @@ export const timeFormatValues: ReadonlyArray<FlattenedDeepRequired<components>["
 export const sendKeyValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SendKey"]> = ["enter", "modEnter"];
 export const kindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Kind"]> = ["person", "service", "assistant"];
 export const userRuntimeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["User"]["runtime"]> = ["hosted", "external", "none"];
+export const directoryEntryRuntimeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DirectoryEntry"]["runtime"]> = ["hosted", "external", "none"];
 export const profileAvatarSourceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Profile"]["avatarSource"]> = ["upload", "signOn"];
 export const signOnProviderKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SignOnProviderKind"]> = ["oidc", "google", "entra", "saml"];
 export const inviteProblemReasonValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["InviteProblem"]["reason"]> = ["accountDisabled", "operatorRecovers", "noMail", "mailFailed", "ssoOnly"];

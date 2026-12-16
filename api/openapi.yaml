@@ -14236,22 +14236,22 @@ components:
       additionalProperties: false
       required: [kind]
       description: >-
-        What a system message records (docs/adr/0024-system-messages.md): a change of the channel's members, name, topic, description or archive state, made by the message's author, or the channel passing to a new owner (owner) because the account that alone owned it was deleted. A system message has no text (markdown is empty) and takes no replies, reactions or edits (409); search, unread counts and notifications leave it out, retention and legal holds keep it as any message.
+        What a system message records (docs/adr/0024-system-messages.md): a change of the channel's members, name, topic, description or archive state or of what an agent that is no member reads there, made by the message's author, or the channel passing to a new owner (owner) because the account that alone owned it was deleted. A system message has no text (markdown is empty) and takes no replies, reactions or edits (409); search, unread counts and notifications leave it out, retention and legal holds keep it as any message.
       properties:
         kind:
           type: string
-          enum: [joined, left, added, removed, renamed, topic, description, archived, unarchived, owner]
-          description: joined and left are the author's own; added and removed name the person (userId) the author added or removed; owner names the person (userId) who took the channel over from the author, whose account was deleted.
+          enum: [joined, left, added, removed, renamed, topic, description, archived, unarchived, owner, agentGrant]
+          description: joined and left are the author's own; added and removed name the person (userId) the author added or removed; owner names the person (userId) who took the channel over from the author, whose account was deleted; agentGrant names the agent (userId) that is no member and what it reads in the channel now (to, an InvocationGrant with "+documents" when it reads documents too, empty for the default again), as the channel's owner set it.
         userId:
           type: string
           format: uuid
-          description: Who was added, removed or made owner.
+          description: Who was added, removed or made owner; the agent of agentGrant.
         from:
           type: string
           description: The name, topic or description before a change of it.
         to:
           type: string
-          description: The name, topic or description after a change of it.
+          description: The name, topic or description after a change of it; the grant of agentGrant.
     Message:
       type: object
       additionalProperties: false
@@ -15794,6 +15794,12 @@ components:
         guest:
           type: boolean
           description: True for a guest from outside the organization (ADR 0019); absent otherwise.
+        runtime:
+          type: string
+          enum: [hosted, external, none]
+          readOnly: true
+          description: >-
+            Where an agent's work runs (ADR 0040), as User's runtime: hosted for an assistant, external for a service account that can be mentioned where it is no member, none for every other one. Absent for a person.
     Profile:
       type: object
       additionalProperties: false

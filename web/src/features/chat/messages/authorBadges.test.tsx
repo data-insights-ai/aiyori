@@ -5,6 +5,7 @@ import { render, screen } from '@testing-library/react';
 import { api } from '../../../api/client';
 import { createQueryClient } from '../../../app/queryClient';
 import { resetIdentityMock } from '../../identity/mocks/identity';
+import { researchAgent } from '../../invocations/mocks/agents';
 import { KindBadge } from './AuthorBadges';
 
 test("a person's own service account reads as their app", async () => {
@@ -21,4 +22,17 @@ test("a person's own service account reads as their app", async () => {
   );
   expect(await screen.findByText('App of Ada Admin')).toBeInTheDocument();
   expect(screen.getByText('App')).toBeInTheDocument();
+});
+
+test('an outside agent reads as one, an assistant as one, and each says its calls are logged', async () => {
+  resetIdentityMock(true);
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <KindBadge kind="service" authorId={researchAgent.id} />
+      <KindBadge kind="assistant" authorId={researchAgent.id} />
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByText('Outside agent')).toBeInTheDocument();
+  expect(screen.getByText('Assistant')).toBeInTheDocument();
+  expect(screen.getAllByText('Every call of an agent is logged.')).toHaveLength(2);
 });

@@ -11,6 +11,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/postgres"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/invocationstest"
+	"github.com/data-insights-ai/aiyori/internal/outbox"
 )
 
 // The store holds the contract the fake holds, as the app login: every
@@ -18,7 +19,7 @@ import (
 func TestTheStoreHoldsTheStoreContract(t *testing.T) {
 	invocationstest.StoreContract(t, func(t *testing.T) invocations.Store {
 		pool, _ := testdb.New(t)
-		return postgres.NewStore(pool)
+		return postgres.NewStore(pool, outbox.NewWriter(outbox.Table(pool), nil))
 	})
 }
 
@@ -27,6 +28,7 @@ func TestTheStoreHoldsTheStoreContract(t *testing.T) {
 func TestTheWorkStoreHoldsTheWorkContract(t *testing.T) {
 	invocationstest.WorkContract(t, func(t *testing.T) (invocations.Store, invocations.Store) {
 		pool, name := testdb.New(t)
-		return postgres.NewStore(pool), postgres.NewStore(testdb.Pool(t, name, "aiyori_work"))
+		work := testdb.Pool(t, name, "aiyori_work")
+		return postgres.NewStore(pool, outbox.NewWriter(outbox.Table(pool), nil)), postgres.NewStore(work, outbox.NewWriter(outbox.Table(work), nil))
 	})
 }

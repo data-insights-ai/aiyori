@@ -2314,6 +2314,27 @@ func (e DictationMode) Valid() bool {
 	}
 }
 
+// Defines values for DirectoryEntryRuntime.
+const (
+	DirectoryEntryRuntimeExternal DirectoryEntryRuntime = "external"
+	DirectoryEntryRuntimeHosted   DirectoryEntryRuntime = "hosted"
+	DirectoryEntryRuntimeNone     DirectoryEntryRuntime = "none"
+)
+
+// Valid indicates whether the value is a known member of the DirectoryEntryRuntime enum.
+func (e DirectoryEntryRuntime) Valid() bool {
+	switch e {
+	case DirectoryEntryRuntimeExternal:
+		return true
+	case DirectoryEntryRuntimeHosted:
+		return true
+	case DirectoryEntryRuntimeNone:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DoNotDisturbStatusReason.
 const (
 	DoNotDisturbStatusReasonManual   DoNotDisturbStatusReason = "manual"
@@ -4198,6 +4219,7 @@ func (e SlashCommandPayloadType) Valid() bool {
 // Defines values for SystemEventKind.
 const (
 	SystemEventKindAdded       SystemEventKind = "added"
+	SystemEventKindAgentGrant  SystemEventKind = "agentGrant"
 	SystemEventKindArchived    SystemEventKind = "archived"
 	SystemEventKindDescription SystemEventKind = "description"
 	SystemEventKindJoined      SystemEventKind = "joined"
@@ -4213,6 +4235,8 @@ const (
 func (e SystemEventKind) Valid() bool {
 	switch e {
 	case SystemEventKindAdded:
+		return true
+	case SystemEventKindAgentGrant:
 		return true
 	case SystemEventKindArchived:
 		return true
@@ -7508,9 +7532,15 @@ type DirectoryEntry struct {
 	// OwnerId The person an assistant or a personal service account belongs to ("owned by"); absent for others. Only its owner adds a personal service account to a channel.
 	OwnerId *openapi_types.UUID `json:"ownerId,omitempty"`
 
+	// Runtime Where an agent's work runs (ADR 0040), as User's runtime: hosted for an assistant, external for a service account that can be mentioned where it is no member, none for every other one. Absent for a person.
+	Runtime *DirectoryEntryRuntime `json:"runtime,omitempty"`
+
 	// Title Absent when not given.
 	Title *string `json:"title,omitempty"`
 }
+
+// DirectoryEntryRuntime Where an agent's work runs (ADR 0040), as User's runtime: hosted for an assistant, external for a service account that can be mentioned where it is no member, none for every other one. Absent for a person.
+type DirectoryEntryRuntime string
 
 // DirectoryEntryList defines model for DirectoryEntryList.
 type DirectoryEntryList struct {
@@ -8435,7 +8465,7 @@ type ExportedMessage struct {
 	Encrypted bool               `json:"encrypted"`
 	Id        openapi_types.UUID `json:"id"`
 
-	// System What a system message records (docs/adr/0024-system-messages.md): a change of the channel's members, name, topic, description or archive state, made by the message's author, or the channel passing to a new owner (owner) because the account that alone owned it was deleted. A system message has no text (markdown is empty) and takes no replies, reactions or edits (409); search, unread counts and notifications leave it out, retention and legal holds keep it as any message.
+	// System What a system message records (docs/adr/0024-system-messages.md): a change of the channel's members, name, topic, description or archive state or of what an agent that is no member reads there, made by the message's author, or the channel passing to a new owner (owner) because the account that alone owned it was deleted. A system message has no text (markdown is empty) and takes no replies, reactions or edits (409); search, unread counts and notifications leave it out, retention and legal holds keep it as any message.
 	System *SystemEvent `json:"system,omitempty"`
 
 	// Text The current text in Markdown; empty for a deleted or encrypted message.
@@ -10012,7 +10042,7 @@ type Message struct {
 	// Saved Whether the caller saved the message (saveMessage); their saves are their own.
 	Saved bool `json:"saved"`
 
-	// System What a system message records (docs/adr/0024-system-messages.md): a change of the channel's members, name, topic, description or archive state, made by the message's author, or the channel passing to a new owner (owner) because the account that alone owned it was deleted. A system message has no text (markdown is empty) and takes no replies, reactions or edits (409); search, unread counts and notifications leave it out, retention and legal holds keep it as any message.
+	// System What a system message records (docs/adr/0024-system-messages.md): a change of the channel's members, name, topic, description or archive state or of what an agent that is no member reads there, made by the message's author, or the channel passing to a new owner (owner) because the account that alone owned it was deleted. A system message has no text (markdown is empty) and takes no replies, reactions or edits (409); search, unread counts and notifications leave it out, retention and legal holds keep it as any message.
 	System *SystemEvent `json:"system,omitempty"`
 
 	// ThreadRootId The message whose thread this one replies in; absent for a message in the channel.
@@ -12396,22 +12426,22 @@ type Sync struct {
 	Threads []ThreadHead `json:"threads"`
 }
 
-// SystemEvent What a system message records (docs/adr/0024-system-messages.md): a change of the channel's members, name, topic, description or archive state, made by the message's author, or the channel passing to a new owner (owner) because the account that alone owned it was deleted. A system message has no text (markdown is empty) and takes no replies, reactions or edits (409); search, unread counts and notifications leave it out, retention and legal holds keep it as any message.
+// SystemEvent What a system message records (docs/adr/0024-system-messages.md): a change of the channel's members, name, topic, description or archive state or of what an agent that is no member reads there, made by the message's author, or the channel passing to a new owner (owner) because the account that alone owned it was deleted. A system message has no text (markdown is empty) and takes no replies, reactions or edits (409); search, unread counts and notifications leave it out, retention and legal holds keep it as any message.
 type SystemEvent struct {
 	// From The name, topic or description before a change of it.
 	From *string `json:"from,omitempty"`
 
-	// Kind joined and left are the author's own; added and removed name the person (userId) the author added or removed; owner names the person (userId) who took the channel over from the author, whose account was deleted.
+	// Kind joined and left are the author's own; added and removed name the person (userId) the author added or removed; owner names the person (userId) who took the channel over from the author, whose account was deleted; agentGrant names the agent (userId) that is no member and what it reads in the channel now (to, an InvocationGrant with "+documents" when it reads documents too, empty for the default again), as the channel's owner set it.
 	Kind SystemEventKind `json:"kind"`
 
-	// To The name, topic or description after a change of it.
+	// To The name, topic or description after a change of it; the grant of agentGrant.
 	To *string `json:"to,omitempty"`
 
-	// UserId Who was added, removed or made owner.
+	// UserId Who was added, removed or made owner; the agent of agentGrant.
 	UserId *openapi_types.UUID `json:"userId,omitempty"`
 }
 
-// SystemEventKind joined and left are the author's own; added and removed name the person (userId) the author added or removed; owner names the person (userId) who took the channel over from the author, whose account was deleted.
+// SystemEventKind joined and left are the author's own; added and removed name the person (userId) the author added or removed; owner names the person (userId) who took the channel over from the author, whose account was deleted; agentGrant names the agent (userId) that is no member and what it reads in the channel now (to, an InvocationGrant with "+documents" when it reads documents too, empty for the default again), as the channel's owner set it.
 type SystemEventKind string
 
 // Theme The colours; auto follows the device.

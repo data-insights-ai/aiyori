@@ -49,4 +49,14 @@ func TestAUserShowsItsRuntime(t *testing.T) {
 	if len(all.Items) != 1 || all.Items[0].Runtime == nil || *all.Items[0].Runtime != api.UserRuntimeExternal {
 		t.Errorf("the users %+v, want it external", all.Items)
 	}
+	entries := decode[api.DirectoryEntryList](t, c.do(http.MethodGet, "/directory/entries?id="+agent.Id.String()+"&id="+me.Id.String(), nil))
+	if len(entries.Items) != 2 {
+		t.Fatalf("the directory's entries %+v", entries.Items)
+	}
+	for _, e := range entries.Items {
+		external := e.Runtime != nil && *e.Runtime == api.DirectoryEntryRuntimeExternal
+		if (e.Id == agent.Id) != external || (e.Id == me.Id && e.Runtime != nil) {
+			t.Errorf("the directory shows %s with %v", e.DisplayName, e.Runtime)
+		}
+	}
 }

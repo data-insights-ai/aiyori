@@ -2,11 +2,14 @@
 import type { components } from '../../../api/schema.gen';
 import { http } from '../../../mocks/http';
 import { problem } from '../../../mocks/problem';
+import { mockRealtime } from '../../../mocks/realtime';
+import { state as chat } from '../../chat/mocks/chatState';
+import { addSystem } from '../../chat/mocks/systemMessages';
 import { mockAccounts } from '../../identity/mocks/identity';
+import { envelopes, resetEnvelopes } from './agents';
 
 type Policy = components['schemas']['AgentPolicy'];
 type Consent = components['schemas']['AgentConsent'];
-type Envelope = components['schemas']['AgentEnvelope'];
 type Invocation = components['schemas']['ExportedInvocation'];
 
 // What agents that are no member may do, as the server keeps it: the
@@ -24,19 +27,25 @@ const state = {
   policies: new Map<string, Policy[]>(),
   consents: new Map<string, Consent[]>(),
   notices: new Map<string, string>(),
-  envelopes: new Map<string, Envelope>(),
+  envelopes,
   log: [] as Invocation[],
 };
 
-/** Starts the mock with the workspace's switch off and nothing kept. */
+/** Starts the mock with the workspace's switch off, the seeded agent
+ * opted in and nothing else kept. */
 export function resetInvocationsMock() {
   state.workspace = false;
   state.off.clear();
   state.policies.clear();
   state.consents.clear();
   state.notices.clear();
-  state.envelopes.clear();
+  resetEnvelopes();
   state.log = [];
+}
+
+/** Turns the workspace's switch, as an admin would. */
+export function mockMentionWithoutMembership(on: boolean) {
+  state.workspace = on;
 }
 resetInvocationsMock();
 
@@ -58,6 +67,31 @@ const access = (channelId: string): components['schemas']['ChannelAgentAccess'] 
 
 const page = (items: Invocation[]) => ({ items });
 
+/** Tells the conversation's readers its rules changed, as the server's
+ * agent_access.changed does. */
+function changed(channelId: string) {
+  mockRealtime.emit(`channel:${channelId}`, { type: 'agent_access.changed', channelId });
+}
+
+/** The line a channel's grant posts, and the channel.updated beside it. */
+function grantLine(channelId: string, agentId: string, grant: string) {
+  addSystem(channelId, me()?.id ?? '', { kind: 'agentGrant', userId: agentId, to: grant });
+  mockRealtime.emit(`channel:${channelId}`, { type: 'channel.updated', channelId });
+}
+
+/** What the server refuses of a conversation: an encrypted one admits no
+ * agent that is no member (409), a direct or group one decides by yeses
+ * and a channel by its owners' grants (409 for the other operation). */
+function refusal(channelId: string, wants: 'channel' | 'direct' | 'either') {
+  const c = chat.channels.find((x) => x.id === channelId);
+  if (!c) return problem(404);
+  if (c.encrypted)
+    return problem(409, 'an encrypted conversation admits no agent that is no member');
+  const direct = c.kind === 'direct';
+  if ((wants === 'channel' && direct) || (wants === 'direct' && !direct)) return problem(409);
+  return undefined;
+}
+
 export const invocationsHandlers = [
   http.get('/agent-settings', ({ response }) =>
     response(200).json({ mentionWithoutMembership: state.workspace }),
@@ -65,6 +99,7 @@ export const invocationsHandlers = [
   http.put('/agent-settings', async ({ request, response }) => {
     if (!admin()) return response('default').json(forbidden(), { status: 403 });
     state.workspace = (await request.json()).mentionWithoutMembership;
+    mockRealtime.emit('directory', { type: 'agent_settings.changed' });
     return response(200).json({ mentionWithoutMembership: state.workspace });
   }),
   http.get('/agent-invocations', ({ query, response }) => {
@@ -120,17 +155,24 @@ export const invocationsHandlers = [
       return response('default').json(problem(404), { status: 404 });
     return response(204).empty();
   }),
-  http.get('/channels/{channelId}/agent-access', ({ params, response }) =>
-    response(200).json(access(params.channelId)),
-  ),
+  http.get('/channels/{channelId}/agent-access', ({ params, response }) => {
+    const refused = refusal(params.channelId, 'either');
+    if (refused) return response('default').json(refused, { status: refused.status });
+    return response(200).json(access(params.channelId));
+  }),
   http.put('/channels/{channelId}/agent-switch', async ({ params, request, response }) => {
+    const refused = refusal(params.channelId, 'either');
+    if (refused) return response('default').json(refused, { status: refused.status });
     if ((await request.json()).off) state.off.add(params.channelId);
     else state.off.delete(params.channelId);
+    changed(params.channelId);
     return response(200).json(access(params.channelId));
   }),
   http.put(
     '/channels/{channelId}/agent-policies/{agentId}',
     async ({ params, request, response }) => {
+      const refused = refusal(params.channelId, 'channel');
+      if (refused) return response('default').json(refused, { status: refused.status });
       const body = await request.json();
       const policy = {
         agentId: params.agentId,
@@ -142,6 +184,12 @@ export const invocationsHandlers = [
         (p) => p.agentId !== params.agentId,
       );
       state.policies.set(params.channelId, [...others, policy]);
+      changed(params.channelId);
+      grantLine(
+        params.channelId,
+        params.agentId,
+        body.documents ? `${body.grant}+documents` : body.grant,
+      );
       return response(200).json(policy);
     },
   ),
@@ -150,14 +198,19 @@ export const invocationsHandlers = [
     const kept = all.filter((p) => p.agentId !== params.agentId);
     if (kept.length === all.length) return response('default').json(problem(404), { status: 404 });
     state.policies.set(params.channelId, kept);
+    changed(params.channelId);
+    grantLine(params.channelId, params.agentId, '');
     return response(204).empty();
   }),
   http.put('/channels/{channelId}/agent-consents/{agentId}', ({ params, response }) => {
+    const refused = refusal(params.channelId, 'direct');
+    if (refused) return response('default').json(refused, { status: refused.status });
     const memberId = me()?.id ?? '';
     const all = state.consents.get(params.channelId) ?? [];
     const had = all.find((c) => c.agentId === params.agentId && c.memberId === memberId);
     const yes = had ?? { agentId: params.agentId, memberId, saidAt: new Date().toISOString() };
     if (!had) state.consents.set(params.channelId, [...all, yes]);
+    changed(params.channelId);
     return response(200).json(yes);
   }),
   http.delete('/channels/{channelId}/agent-consents/{agentId}', ({ params, response }) => {
@@ -166,6 +219,7 @@ export const invocationsHandlers = [
     const kept = all.filter((c) => !(c.agentId === params.agentId && c.memberId === memberId));
     if (kept.length === all.length) return response('default').json(problem(404), { status: 404 });
     state.consents.set(params.channelId, kept);
+    changed(params.channelId);
     return response(204).empty();
   }),
 ];

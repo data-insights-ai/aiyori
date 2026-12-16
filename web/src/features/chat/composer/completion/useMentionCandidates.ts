@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useIsGuest, useMe } from '../../../identity';
 import { broadcasts, groupToken, nameMatches } from '../../markdown';
-import { useChannel, useKnownGroups, useMembers } from '../..';
+import { useChannel, useKnownGroups, useMembers, useMentionAgents } from '../..';
 import { usePeopleSearch } from '../../../people/picker';
 import { type Person, usePersonLookup } from '../../../people/directory';
 
@@ -28,7 +28,9 @@ const shown = 8;
  * in a direct conversation, the assistants the directory finds that the
  * reader may ask there without them joining (`addable`: the
  * organization's, their own, any for an admin; none for a guest, ADR
- * 0005), then the groups whose handle or name matches (ADR 0014: they
+ * 0005), then, in any conversation, the agents that may be mentioned there
+ * without membership (slot mentionAgents, ADR 0040; none for a guest),
+ * then the groups whose handle or name matches (ADR 0014: they
  * reach their members who may read the channel), then `@channel` and `@here` when the reader may
  * notify the whole channel (`mayNotifyAll`), then, in a public channel,
  * anyone the directory finds but a guest, who reads no public channel it
@@ -43,8 +45,10 @@ export function useMentionCandidates(channelId: string, query: string | undefine
   const channel = useChannel(channelId);
   const members = useMembers(channelId);
   const personOf = usePersonLookup();
+  const admits = useMentionAgents(channel.data);
   const kind = channel.data?.kind;
-  const open = kind === 'public' || kind === 'direct' ? (query ?? '') : '';
+  // A private channel searches the directory for agents alone.
+  const open = kind !== undefined && (kind !== 'private' || !asGuest) ? (query ?? '') : '';
   const directory = usePeopleSearch(open, shown);
   const groups = useKnownGroups() ?? [];
   const memberIds = new Set(members.data?.map((m) => m.userId));
@@ -74,7 +78,35 @@ export function useMentionCandidates(channelId: string, query: string | undefine
     { people: directory.people, me, memberIds, kind, asGuest },
     t,
   );
-  return [...inChannel, ...askable, ...byGroup, ...all, ...outside].slice(0, shown);
+  const asked = new Set(askable.map((c) => c.id));
+  const agents = asGuest
+    ? []
+    : directory.people
+        .filter(
+          (p) =>
+            p.kind !== 'person' &&
+            !memberIds.has(p.id) &&
+            !asked.has(p.id) &&
+            !p.disabled &&
+            admits(p, memberIds),
+        )
+        .map((p) => ({
+          id: p.id,
+          name: p.displayName,
+          note: t(
+            p.runtime === 'external' ? 'chat.mention.outsideAgent' : 'chat.mention.assistant',
+          ),
+          person: p,
+        }));
+  const byAgent = new Set(agents.map((c) => c.id));
+  return [
+    ...inChannel,
+    ...askable,
+    ...agents,
+    ...byGroup,
+    ...all,
+    ...outside.filter((c) => !byAgent.has(c.id)),
+  ].slice(0, shown);
 }
 
 /** Of what the directory found beyond the members: in a direct

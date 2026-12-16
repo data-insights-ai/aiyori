@@ -20,6 +20,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/records"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/postgres/gen"
+	"github.com/data-insights-ai/aiyori/internal/outbox"
 )
 
 //go:embed migrations/*.sql
@@ -43,11 +44,15 @@ func Migrations() fs.FS {
 
 // Store implements invocations.Store.
 type Store struct {
-	pool *pgxbackend.Pool
+	pool   *pgxbackend.Pool
+	events *outbox.Writer
 }
 
-// NewStore returns a store on pool.
-func NewStore(pool *pgxbackend.Pool) *Store { return &Store{pool: pool} }
+// NewStore returns a store on pool whose realtime events go through
+// events.
+func NewStore(pool *pgxbackend.Pool, events *outbox.Writer) *Store {
+	return &Store{pool: pool, events: events}
+}
 
 var _ invocations.Store = (*Store)(nil)
 

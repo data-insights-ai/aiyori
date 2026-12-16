@@ -215,6 +215,7 @@ test('each event makes exactly its queries stale', () => {
     ['chat'],
     ['notify'],
     ['integrations'],
+    ['invocations'],
     ['workspace'],
     ['schedule'],
   ]);

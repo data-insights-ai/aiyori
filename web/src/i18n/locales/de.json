@@ -732,7 +732,10 @@
       "unpinned": "Nicht mehr angeheftet",
       "sealed": "Verschlüsselte Nachricht. Dieser Browser kann sie nicht öffnen.",
       "sealedElsewhere": "Ende-zu-Ende-verschlüsselt: Die Nachricht öffnet sich in der Unterhaltung.",
-      "appOf": "App von {{name}}"
+      "appOf": "App von {{name}}",
+      "outsideAgent": "Externer Agent",
+      "outsideAgentOf": "Externer Agent von {{name}}",
+      "agentLogged": "Jeder Aufruf eines Agenten wird protokolliert."
     },
     "day": {
       "today": "Heute",
@@ -789,6 +792,7 @@
       "count_other": "{{count}} Personen zum Erwähnen",
       "notMember": "nicht im Kanal",
       "assistant": "Assistent, antwortet hier, ohne beizutreten",
+      "outsideAgent": "externer Agent, antwortet hier, ohne beizutreten",
       "channel": "alle im Kanal benachrichtigen",
       "here": "alle Anwesenden benachrichtigen",
       "refused": "Nur Eigentümer und Administratoren dürfen in einem so großen Kanal alle benachrichtigen. Entfernen Sie @channel oder @here, um die Nachricht zu senden.",
@@ -1083,6 +1087,15 @@
       "archived": "{{actor}} hat den Kanal archiviert.",
       "unarchived": "{{actor}} hat den Kanal wiederhergestellt.",
       "owner": "{{name}} hat den Kanal von {{actor}} übernommen.",
+      "agentGrant": "{{actor}} hat festgelegt, dass {{name}} hier {{grant}} liest, wenn der Agent gefragt wird.",
+      "agentGrantCleared": "{{actor}} hat für {{name}} wieder festgelegt, was ein Agent hier standardmäßig liest.",
+      "grants": {
+        "ids": "nur die IDs",
+        "message": "die fragende Nachricht",
+        "thread": "den Thread",
+        "conversation": "die ganze Unterhaltung",
+        "documents": " samt Dokumenten"
+      },
       "label": "{{text}} Um {{time}}."
     },
     "cardTone": {
@@ -2304,6 +2317,104 @@
         "syntax": "is:thread",
         "text": "In einem Thread: Antworten und Nachrichten mit Antworten."
       }
+    }
+  },
+  "invocations": {
+    "tab": "Agenten",
+    "banner_one": "{{names}} liest hier mehr als die Nachricht, die ihn fragt.",
+    "banner_other": "{{names}} lesen hier mehr als die Nachricht, die sie fragt.",
+    "grant": {
+      "ids": "Nur die IDs",
+      "message": "Die fragende Nachricht",
+      "thread": "Den Thread",
+      "conversation": "Die ganze Unterhaltung",
+      "documents": ", samt Dokumenten"
+    },
+    "runtime": {
+      "hosted": "Assistent",
+      "external": "Externer Agent",
+      "none": "App"
+    },
+    "access": {
+      "intro": "Agenten, die nicht Mitglied sind, können hier antworten, wenn jemand sie fragt. Sie lesen nur, was diese Unterhaltung erlaubt, und nie mehr als die Person, die fragt.",
+      "switch": "Agenten, die nicht Mitglied sind, dürfen hier gefragt werden",
+      "switchHint": "Ausschalten beendet die Aufrufe externer Agenten hier sofort.",
+      "switchOthers": "Das entscheiden die Eigentümer des Kanals und die Admins.",
+      "workspaceOff": "Für den ganzen Arbeitsbereich aus. Ein Admin kann es einschalten.",
+      "grantsTitle": "Was Agenten hier lesen",
+      "grantsIntro": "Ohne Einstellung hier liest ein externer Agent die Nachricht, die ihn fragt, und ein Assistent den Thread. Jede Änderung wird im Kanal angezeigt.",
+      "reset": "Zurücksetzen",
+      "resetFor": "Zurücksetzen, was {{name}} liest",
+      "agent": "Agent",
+      "agentHint": "Ein externer Agent oder ein Assistent, der nicht Mitglied ist.",
+      "agentPlaceholder": "Agenten suchen",
+      "noAgent": "Kein Agent gefunden",
+      "reads": "Liest",
+      "documents": "Samt Dokumenten",
+      "setGrant": "Festlegen",
+      "consentsTitle": "Wer zugestimmt hat",
+      "consentsIntro": "Ein externer Agent liest erst mehr als die Nachricht, die ihn fragt, wenn alle hier zugestimmt haben. Jede Person kann ihre Zustimmung jederzeit zurückziehen.",
+      "saidYes": "Zugestimmt: {{names}}",
+      "notYet": "Noch nicht: {{names}}",
+      "everyone": "Alle haben zugestimmt",
+      "yes": "Zustimmen",
+      "yesFor": "{{name}} zustimmen",
+      "withdraw": "Zurückziehen",
+      "withdrawFor": "Ihre Zustimmung für {{name}} zurückziehen",
+      "yesTo": "Einem externen Agenten zustimmen",
+      "yesToHint": "Er liest diese Unterhaltung, sobald alle hier zugestimmt haben."
+    },
+    "notice": {
+      "first": "{{name}} sendet, was er liest, an {{host}}.",
+      "changed": "{{name}} sendet, was er liest, jetzt an {{host}}.",
+      "body": "Dieser Host liegt außerhalb von Aiyori, das dort nichts löschen kann. Jeder Aufruf wird protokolliert.",
+      "understood": "Verstanden",
+      "understoodFor": "Verstanden: {{name}} sendet an einen anderen Host"
+    },
+    "envelope": {
+      "title": "Erwähnung ohne Mitgliedschaft",
+      "switch": "Dieser Agent darf gefragt werden, wo er nicht Mitglied ist",
+      "hint": "Aiyori sendet seinem Webhook dann zu jeder solchen Erwähnung einen Aufruf mit einem Zugriff, der liest, was die Unterhaltung erlaubt. Ausschalten beendet seine offenen Aufrufe.",
+      "needsWebhook": "Zugestimmt. Er wird gefragt, sobald er einen Webhook hat.",
+      "log": "Aufrufe von {{name}}"
+    },
+    "log": {
+      "label": "Aufrufe",
+      "none": "Noch keine Aufrufe",
+      "noneBody": "Jeder Aufruf eines Agenten steht hier, mit IDs, ohne Text.",
+      "askedBy": "gefragt von {{name}}",
+      "reads": "liest: {{grant}}",
+      "hops_one": "{{count}} Schritt",
+      "hops_other": "{{count}} Schritte",
+      "host": "gesendet an {{host}}"
+    },
+    "trigger": {
+      "mention": "Erwähnung",
+      "direct": "Direktnachricht",
+      "membership": "Als Mitglied",
+      "observe": "Beobachtungsmodus",
+      "eventRule": "Ereignisregel",
+      "workflow": "Workflow",
+      "command": "Slash-Befehl",
+      "outgoingWebhook": "Ausgehender Webhook"
+    },
+    "outcome": {
+      "open": "Offen",
+      "answered": "Beantwortet",
+      "delivered": "Zugestellt",
+      "failed": "Fehlgeschlagen",
+      "stopped": "Gestoppt",
+      "timedOut": "Zeit abgelaufen",
+      "agentUnreachable": "Nicht erreichbar",
+      "refused": "Abgelehnt"
+    },
+    "admin": {
+      "title": "Agenten",
+      "intro": "Agenten sind Assistenten und Dienstkonten. Hier entscheiden Sie, ob Agenten gefragt werden dürfen, wo sie nicht Mitglied sind, und sehen jeden Aufruf eines Agenten.",
+      "switchTitle": "Erwähnung ohne Mitgliedschaft",
+      "switch": "Agenten dürfen gefragt werden, wo sie nicht Mitglied sind",
+      "switchHint": "Standardmäßig aus. Jede Unterhaltung kann es weiterhin ausschalten. Ausschalten beendet hier sofort jeden offenen Aufruf eines externen Agenten.",
+      "logTitle": "Aufrufe"
     }
   },
   "integrations": {

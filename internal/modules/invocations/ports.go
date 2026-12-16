@@ -66,6 +66,11 @@ type Store interface {
 	// EnvelopesOf are the envelope opt-ins of the agents that have one,
 	// in one query for a list of users.
 	EnvelopesOf(ctx context.Context, agents []uuid.UUID) ([]Envelope, error)
+	// AccessChanged writes EventAccessChanged for the conversation and
+	// SettingsChanged EventSettingsChanged, each in the transaction of the
+	// change, and refuse to outside one.
+	AccessChanged(ctx context.Context, channel uuid.UUID) error
+	SettingsChanged(ctx context.Context) error
 	// AddCost adds a hosted run's cost to the invocation of its reply.
 	AddCost(ctx context.Context, reply uuid.UUID, cost float64) error
 
@@ -182,6 +187,13 @@ type Webhook struct {
 	Integration bool
 }
 
+// Lines post the system message that a channel's owner set what an agent
+// that is no member reads there (chat's PostAgentGrant, ADR 0040, "In a
+// channel"): grant as Grant.Name says it, empty for the default again.
+type Lines interface {
+	PostAgentGrant(ctx context.Context, channel, agent uuid.UUID, grant string) error
+}
+
 // LogFilter narrows the log: to the agents of Agents unless it is nil,
 // and to one conversation unless Channel is the nil id.
 type LogFilter struct {
@@ -199,6 +211,9 @@ type Ports struct {
 	Agents  Agents
 	// Channels give the operations the conversation the caller reads.
 	Channels Channels
+	// Lines record a channel's grant for an agent in its history; without
+	// them a grant changes without a line.
+	Lines Lines
 	// Webhooks are set late, by integrations (UseWebhooks).
 	Webhooks Webhooks
 	// Erasures tell the retention sweep which accounts are erased

@@ -39,6 +39,15 @@ type Grant struct {
 	Documents bool
 }
 
+// Name is the grant as a channel's history records it (chat's
+// agentGrant line): its reach, with "+documents" when it reads them.
+func (g Grant) Name() string {
+	if g.Documents {
+		return string(g.Reach) + "+documents"
+	}
+	return string(g.Reach)
+}
+
 // Within is g never beyond limit: the lesser reach, and documents only
 // where both read them. An unknown reach on either side leaves ids only.
 func (g Grant) Within(limit Grant) Grant {

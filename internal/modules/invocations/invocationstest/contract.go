@@ -36,6 +36,7 @@ func StoreContract(t *testing.T, open func(t *testing.T) invocations.Store) {
 	t.Run("the operations' writes are idempotent and read back", func(t *testing.T) { operating(t, open(t)) })
 	t.Run("the log reads newest first by page, agent and conversation", func(t *testing.T) { logging(t, open(t)) })
 	t.Run("a failed transaction keeps nothing", func(t *testing.T) { rollback(t, open(t)) })
+	t.Run("a change's event is written only in its transaction", func(t *testing.T) { telling(t, open(t)) })
 }
 
 // at is a time the database keeps exactly: microseconds, UTC.
