@@ -271,3 +271,17 @@ RETURNING r.id;
 SELECT r.* FROM workflows.runs r
 JOIN workflows.run_steps s ON s.run_id = r.id AND s.path = r.position
 WHERE s.effect_id = sqlc.arg(effect_id) AND s.state = 'running' AND r.state IN ('waiting', 'running');
+
+-- name: AbandonedSteps :many
+-- Steps of a kind still running in a run that ended: what they asked for
+-- waits on nothing any more.
+SELECT s.run_id, s.path, s.step_id, s.kind, s.effect_id, s.started_at, r.workflow_id, r.state AS run_state, r.error AS run_error
+FROM workflows.run_steps s JOIN workflows.runs r ON r.id = s.run_id
+WHERE s.state = 'running' AND s.kind = sqlc.arg(kind) AND r.state IN ('succeeded', 'failed', 'canceled', 'skipped')
+ORDER BY s.started_at
+LIMIT sqlc.arg(max_steps);
+
+-- name: EndStep :exec
+-- A step of a run that ended, which nothing waits for any more.
+UPDATE workflows.run_steps SET state = sqlc.arg(state), error = sqlc.narg(error), ended_at = sqlc.arg(ended_at)
+WHERE run_id = sqlc.arg(run_id) AND path = sqlc.arg(path) AND state = 'running';

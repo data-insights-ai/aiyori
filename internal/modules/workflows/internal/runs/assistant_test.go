@@ -23,23 +23,29 @@ func (c *fakeChat) WakeAssistant(_ context.Context, r wake.Request) error {
 	}
 	c.wakes = append(c.wakes, r)
 	c.messages[r.ReplyID] = chat.MessageView{
-		ID: r.ReplyID, ChannelID: r.ChannelID, AuthorID: r.AssistantID, ThreadRootID: r.ThreadRootID, Answer: chat.Answer{State: chat.AnswerQueued},
+		ID: r.ReplyID, ChannelID: r.ChannelID, AuthorID: r.AssistantID, ThreadRootID: r.ThreadRootID,
+		Answer: chat.Answer{State: chat.AnswerQueued, WorkflowRun: r.Wake.ItemID},
 	}
 	return nil
 }
 
-// CancelAnswer cancels an open answer as chat does.
-func (c *fakeChat) CancelAnswer(_ context.Context, replyID, _ uuid.UUID) error {
+// CancelAnswer cancels a run's open answer as chat does.
+func (c *fakeChat) CancelAnswer(_ context.Context, replyID, runID, _ uuid.UUID) (chat.Message, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	m := c.messages[replyID]
-	if !m.Answer.Open() {
-		return chat.ErrAnswerClosed
+	m, ok := c.messages[replyID]
+	switch {
+	case !ok:
+		return chat.Message{}, chat.ErrNotFound
+	case m.Answer.WorkflowRun != runID:
+		return chat.Message{}, chat.ErrForbidden
+	case !m.Answer.Open():
+		return chat.Message{}, chat.ErrAnswerClosed
 	}
 	m.Answer.State, m.Answer.Problem = chat.AnswerFailed, chat.ProblemCanceled
 	c.messages[replyID] = m
 	c.canceled = append(c.canceled, replyID)
-	return nil
+	return m.Message, nil
 }
 
 // closeAnswer closes an answer with text, or with a problem.
@@ -226,7 +232,12 @@ func TestAnAssistantStepAsksOnlyWhereItsAssistantAnswers(t *testing.T) {
 			w.chat.kinds[w.second] = chat.KindDirect
 			w.chat.join(w.second, w.member)
 		}, workflows.ErrorPlaceLost},
-		"encrypted":      {func(w *world) { w.chat.encrypted[w.second] = true }, workflows.ErrorPlaceLost},
+		"encrypted": {func(w *world) { w.chat.encrypted[w.second] = true }, workflows.ErrorPlaceLost},
+		"a disabled assistant": {func(w *world) {
+			w.accounts.mu.Lock()
+			w.accounts.disabled[w.bot] = true
+			w.accounts.mu.Unlock()
+		}, workflows.ErrorAssistantLost},
 		"assistants off": {func(w *world) { w.chat.modes[w.second] = chat.AssistantOff }, workflows.ErrorAssistantLost},
 		"no member of a public channel": {func(w *world) {
 			w.chat.kinds[w.second] = chat.KindPublic

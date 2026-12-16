@@ -70,11 +70,24 @@ func (s *Service) AnswerChanged(ctx context.Context, messageID uuid.UUID) error 
 // is the step's effect id, so a job that runs twice asks once, and the
 // step waits until the answer closed: with an answer it gives the
 // message, whose text a later step reads through chat.
+// A step that fails after it asked cancels its answer: nothing waits for
+// it any more.
 func (s *Service) assistant(ctx context.Context, a act) (outcome, error) {
-	place, msg, failed, err := s.ownerPosts(a, func() (string, error) { return "?", nil })
-	if failed != nil && failed.failed == workflows.ErrorPlaceLost {
-		s.leave(ctx, a.w.AccountID, place)
+	out, err := s.askAssistant(ctx, a)
+	if err != nil || out.failed == "" {
+		return out, err
 	}
+	if err := s.cancelAsked(ctx, a.w, a.r.ID, a.claim); err != nil {
+		return outcome{}, err
+	}
+	return out, nil
+}
+
+// askAssistant asks the step's assistant once, and on each wake reads its
+// answer: closed, the answer says how the step ended; open, the owner and
+// the assistant must still be able to act there.
+func (s *Service) askAssistant(ctx context.Context, a act) (outcome, error) {
+	place, msg, failed, err := s.askPlace(ctx, a)
 	if err != nil || failed != nil {
 		return deref(failed), err
 	}
@@ -82,24 +95,49 @@ func (s *Service) assistant(ctx context.Context, a act) (outcome, error) {
 	if err != nil {
 		return outcome{failed: workflows.ErrorStepFailed}, nil //nolint:nilerr // an assistant the run does not hold fails the step
 	}
-	// Woken, the step finds its answer: what the assistant may do now is
-	// the answer's to say.
-	switch _, err := s.p.Chat.Message(a.owner, a.claim.EffectID); {
-	case err == nil:
-		return s.answered(ctx, a, place, msg.ThreadRootID, assistantID)
-	case !refused(err):
+	// Woken, the step finds its answer: a closed one says how the step
+	// ended, whatever the assistant may do now.
+	m, err := s.p.Chat.Message(a.owner, a.claim.EffectID)
+	if err != nil && !refused(err) {
 		return outcome{}, err
+	}
+	asked := err == nil
+	if asked && (!m.Answer.Open() || m.Deleted()) {
+		return s.answered(ctx, a, place, msg.ThreadRootID, assistantID)
 	}
 	if failed, err := s.answersThere(ctx, assistantID, place); err != nil || failed != nil {
 		return deref(failed), err
 	}
+	if asked {
+		return s.answered(ctx, a, place, msg.ThreadRootID, assistantID)
+	}
+	if failed, err := s.wakeAssistant(ctx, a, assistantID, place, msg.ThreadRootID); err != nil || failed != nil {
+		return deref(failed), err
+	}
+	return s.answered(ctx, a, place, msg.ThreadRootID, assistantID)
+}
+
+// askPlace is the step's place and a message there, once the owner may
+// post in it (ownerPosts); a place they lost the workflow's account
+// leaves.
+func (s *Service) askPlace(ctx context.Context, a act) (uuid.UUID, chat.NewMessage, *outcome, error) {
+	place, msg, failed, err := s.ownerPosts(a, func() (string, error) { return "?", nil })
+	if failed != nil && failed.failed == workflows.ErrorPlaceLost {
+		s.leave(ctx, a.w.AccountID, place)
+	}
+	return place, msg, failed, err
+}
+
+// wakeAssistant asks the assistant through chat's wake, once: the
+// answer's id is the step's effect id. Failed when chat refuses it.
+func (s *Service) wakeAssistant(ctx context.Context, a act, assistantID, place, root uuid.UUID) (*outcome, error) {
 	instruction, _ := a.step.Fields["instruction"].(string)
 	material, messages, err := s.material(a, instruction)
 	if err != nil {
-		return outcome{}, err
+		return nil, err
 	}
 	err = s.p.Chat.WakeAssistant(ctx, wake.Request{
-		ReplyID: a.claim.EffectID, AssistantID: assistantID, For: a.w.OwnerID, ChannelID: place, ThreadRootID: msg.ThreadRootID,
+		ReplyID: a.claim.EffectID, AssistantID: assistantID, For: a.w.OwnerID, ChannelID: place, ThreadRootID: root,
 		Asked: chat.AskedByWorkflow,
 		Wake: chat.Wake{
 			Kind: chat.WakeWorkflow, ItemID: a.r.ID, Instruction: instruction, Material: material, Messages: messages,
@@ -107,33 +145,38 @@ func (s *Service) assistant(ctx context.Context, a act) (outcome, error) {
 		},
 	})
 	if refused(err) || errors.Is(err, chat.ErrIDTaken) {
-		return outcome{failed: workflows.ErrorStepFailed}, nil
+		return &outcome{failed: workflows.ErrorStepFailed}, nil
 	}
-	if err != nil {
-		return outcome{}, err
-	}
-	return s.answered(ctx, a, place, msg.ThreadRootID, assistantID)
+	return nil, err
 }
 
 // answersThere is nil when the assistant answers in place, read as the
-// assistant, as an event rule's is: a member of it, not archived, with
-// the channel's assistants on. Failed as assistantLost, which pauses the
-// workflow, when it does not.
+// assistant as identity rebuilds it now, as an event rule's is: an active
+// account, a member of the place, not archived, with the channel's
+// assistants on. Failed as assistantLost, which pauses the workflow,
+// when it does not.
 func (s *Service) answersThere(ctx context.Context, assistantID, place uuid.UUID) (*outcome, error) {
-	as := identity.WithPrincipal(ctx, identity.Principal{UserID: assistantID, Role: identity.RoleMember})
-	c, err := s.p.Chat.Channel(as, place)
+	lost := &outcome{failed: workflows.ErrorAssistantLost, lost: true}
+	p, err := s.p.Accounts.PrincipalOf(ctx, assistantID, uuid.UUID{})
+	if refused(err) {
+		return lost, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	c, err := s.p.Chat.Channel(identity.WithPrincipal(ctx, p), place)
 	if err != nil && !refused(err) {
 		return nil, err
 	}
 	if err != nil || c.Role == "" || c.Archived() || c.AssistantMode == chat.AssistantOff {
-		return &outcome{failed: workflows.ErrorAssistantLost, lost: true}, nil
+		return lost, nil
 	}
 	return nil, nil
 }
 
 // answered is how the step stands with its answer. Open, it waits until
-// the step's deadline; past it the step cancels the answer, so it does
-// not run later, and fails as timedOut. Closed by a cap, the hour's runs
+// the step's deadline; past it the step fails as timedOut, which cancels
+// the answer (assistant), so it does not run later. Closed by a cap, the hour's runs
 // or billing, or because the assistant may not answer there (any more),
 // the workflow pauses as the ADR says, whatever the step's onFailure;
 // with another problem, or deleted, the step failed. With an answer it
@@ -151,9 +194,6 @@ func (s *Service) answered(ctx context.Context, a act, place, root, assistantID 
 	if m.Answer.Open() && !m.Deleted() {
 		if deadline := a.claim.StartedAt.Add(assistantDeadline); a.now.Before(deadline) {
 			return outcome{waitUntil: deadline, values: map[string]string{}}, nil
-		}
-		if err := s.p.Chat.CancelAnswer(ctx, reply, a.w.OwnerID); err != nil && !errors.Is(err, chat.ErrAnswerClosed) && !refused(err) {
-			return outcome{}, err
 		}
 		return outcome{failed: workflows.ErrorTimedOut}, nil
 	}

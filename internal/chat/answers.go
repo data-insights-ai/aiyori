@@ -115,6 +115,9 @@ type Answer struct {
 	// EventRule is the event rule that opened the answer (WakeEventRule),
 	// kept like For; zero for any other.
 	EventRule uuid.UUID
+	// WorkflowRun is the workflow run whose assistant step opened the answer
+	// (WakeWorkflow), kept like For; zero for any other.
+	WorkflowRun uuid.UUID
 	// HeldFor is the person the answer is held for: its run read their
 	// own data where others read, so its text is theirs to post or keep
 	// (HoldAnswer, ReleaseAnswer). Only the api sets and clears it, and

@@ -209,7 +209,7 @@ func (s *Service) Round(ctx context.Context) error {
 	if _, err := s.p.Store.RequeueIdle(ctx, now.Add(-idleAfter), maxPerRound); err != nil {
 		return err
 	}
-	err := s.fireDue(ctx, now)
+	err := errors.Join(s.fireDue(ctx, now), s.cancelAbandoned(ctx, now))
 	s.measure(ctx, now)
 	return err
 }
