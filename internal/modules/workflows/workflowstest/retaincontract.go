@@ -20,22 +20,9 @@ import (
 func expiringData(t *testing.T, s workflows.Store) {
 	w, held := enabledWorkflow(t, s, memberDef), enabledWorkflow(t, s, memberDef)
 	custodian := uuid.NewV7()
-	l := workflows.RunLimits{PerHour: 50, AtOnce: 50}
 	ended := func(w workflows.Workflow, key string, at time.Time, data map[string]string) workflows.Run {
 		t.Helper()
-		r, _, err := s.InsertRun(t.Context(), newRun(w, key, runAt), l)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if data == nil {
-			return r
-		}
-		done := r
-		done.State, done.Data, done.EndedAt, done.UpdatedAt = workflows.RunSucceeded, data, at, at
-		if err := s.MoveRun(t.Context(), done, r, nil, workflows.RunEventOf(done)); err != nil {
-			t.Fatal(err)
-		}
-		return done
+		return endedRun(t, s, w, key, at, data)
 	}
 	before := runAt.Add(time.Hour)
 	older := ended(w, "member:1", runAt.Add(time.Minute), map[string]string{"trigger.text": "first"})
@@ -101,4 +88,23 @@ func retryingExpired(t *testing.T, s workflows.Store) {
 	if _, err := s.RetryRun(t.Context(), next, failed, l); !errors.Is(err, workflows.ErrDataExpired) {
 		t.Errorf("retry of a run read before its data expired: %v", err)
 	}
+}
+
+// endedRun starts a run of w and, with data, ends it at at with data; a
+// run without data stays running.
+func endedRun(t *testing.T, s workflows.Store, w workflows.Workflow, key string, at time.Time, data map[string]string) workflows.Run {
+	t.Helper()
+	r, _, err := s.InsertRun(t.Context(), newRun(w, key, runAt), workflows.RunLimits{PerHour: 50, AtOnce: 50})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if data == nil {
+		return r
+	}
+	done := r
+	done.State, done.Data, done.EndedAt, done.UpdatedAt = workflows.RunSucceeded, data, at, at
+	if err := s.MoveRun(t.Context(), done, r, nil, workflows.RunEventOf(done)); err != nil {
+		t.Fatal(err)
+	}
+	return done
 }
