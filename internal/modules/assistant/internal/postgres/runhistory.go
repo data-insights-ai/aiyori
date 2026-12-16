@@ -90,7 +90,7 @@ func (s *Store) ForgetRequestersBefore(ctx context.Context, before time.Time, he
 func (s *Store) inHolds(ctx context.Context, held sandbox.Holds, forget func(*gen.Queries, records.HeldScope) error) error {
 	return s.db.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
-		h, err := heldIn(ctx, q, HeldScope(held))
+		h, err := heldIn(ctx, q, held)
 		if err != nil {
 			return err
 		}

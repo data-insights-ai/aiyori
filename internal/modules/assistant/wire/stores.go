@@ -6,7 +6,6 @@ import (
 	"context"
 	"uuid"
 
-	"github.com/data-insights-ai/aiyori/internal/chat/records"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 	answerjobs "github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/answering/jobs"
@@ -133,7 +132,7 @@ func postgresStores(core module.Core) APIStores {
 // heldScopeOf is what legal holds keep by conversation and person, read
 // by the removals that keep it (workspaces, runs); nil without chat's
 // records, and those removals then refuse.
-func heldScopeOf(core module.Core) func(context.Context) (records.HeldScope, error) {
+func heldScopeOf(core module.Core) sandbox.Holds {
 	if core.ChatParts.Records == nil {
 		return nil
 	}

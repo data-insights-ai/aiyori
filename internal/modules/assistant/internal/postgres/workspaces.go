@@ -16,6 +16,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/maybe"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/postgres/gen"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/sandbox"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/workfiles"
 )
 
@@ -23,30 +24,13 @@ import (
 // schema assistant, for the api (ADR 0030).
 type Workspaces struct {
 	pool *pgxbackend.Pool
-	held HeldScope
+	held sandbox.Holds
 }
-
-// HeldScope reads what legal holds keep by conversation and person
-// (chat's records.Service.HeldScope).
-type HeldScope func(ctx context.Context) (records.HeldScope, error)
 
 // NewWorkspaces returns the workspaces on pool, whose removals keep what
 // held names.
-func NewWorkspaces(pool *pgxbackend.Pool, held HeldScope) *Workspaces {
+func NewWorkspaces(pool *pgxbackend.Pool, held sandbox.Holds) *Workspaces {
 	return &Workspaces{pool: pool, held: held}
-}
-
-// heldIn locks the holds in q's transaction (chat.HoldsLock, shared) and
-// reads them by held, so a hold committed before a removal is seen and
-// one after it waits; without held it refuses.
-func heldIn(ctx context.Context, q *gen.Queries, held HeldScope) (records.HeldScope, error) {
-	if held == nil {
-		return records.HeldScope{}, errNoHolds
-	}
-	if err := q.LockHolds(ctx); err != nil {
-		return records.HeldScope{}, err
-	}
-	return held(ctx)
 }
 
 var _ workfiles.Store = (*Workspaces)(nil)

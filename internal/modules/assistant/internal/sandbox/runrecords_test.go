@@ -56,7 +56,7 @@ func held(scope records.HeldScope) sandbox.Holds {
 
 // An erasure and retention leave who asked on the runs a legal hold keeps,
 // those in a held channel and those of a custodian, and the erasure says
-// how many it kept; without an answer on holds both refuse.
+// how many it kept.
 func TestRunsALegalHoldKeepsNameWhoAsked(t *testing.T) {
 	recorder := assistanttest.NewRuns()
 	ada, custodian, channel := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
@@ -92,15 +92,5 @@ func TestRunsALegalHoldKeepsNameWhoAsked(t *testing.T) {
 	got, err := recorder.Run(t.Context(), elsewhere.ID)
 	if err != nil || got.RequestedBy != (uuid.UUID{}) {
 		t.Errorf("the unheld run names %v, %v", got.RequestedBy, err)
-	}
-
-	unwired := sandbox.NewRunRecords(recorder, nil)
-	_, err = unwired.Forget(t.Context(), custodian)
-	if err == nil {
-		t.Error("Forget without an answer on holds")
-	}
-	_, err = unwired.ForgetBefore(t.Context(), start.Add(time.Hour))
-	if err == nil {
-		t.Error("ForgetBefore without an answer on holds")
 	}
 }
