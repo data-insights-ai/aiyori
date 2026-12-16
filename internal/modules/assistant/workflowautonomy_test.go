@@ -5,6 +5,7 @@ package assistant_test
 import (
 	"context"
 	"encoding/json/jsontext"
+	"strings"
 	"testing"
 	"uuid"
 
@@ -136,7 +137,10 @@ func TestAWorkflowsStepWritesNothingNoRuleLifted(t *testing.T) {
 	if !offersTool(calls[0], "react") {
 		t.Fatal("react was not offered under the marked rule")
 	}
-	if r := calls[1].Turns[0].Results[0]; !r.IsError {
+	// The refusal of a call nobody can be asked about (answering.resultNoAnswer).
+	const nobodyToAsk = "The call needs the person's confirmation, which cannot be asked for here."
+	r := calls[1].Turns[0].Results[0]
+	if !r.IsError || !strings.Contains(r.Content, nobodyToAsk) || a.reacted(m.ID) {
 		t.Errorf("the reaction ran: %+v", r)
 	}
 }
