@@ -35,6 +35,19 @@ test('the Agents tab shows in a direct conversation, never in an encrypted one',
   expect(within(nav).queryByRole('link', { name: 'AI' })).not.toBeInTheDocument();
 });
 
+test("a public channel's Agents tab says the grant limits the call, not the agent's own key", async () => {
+  const { ada } = people();
+  const open = addChannel('town-square', ada.id, [ada.id], { kind: 'public' });
+  details(open.id);
+  const note =
+    'In a public channel the grant limits what a call reads. The agent’s own key may read the channel as before, as every account but a guest.';
+  expect(await screen.findByText(note)).toBeInTheDocument();
+  const { bob } = people();
+  details(addDirect([ada.id, bob.id]).id);
+  await screen.findAllByRole('heading', { name: 'Who said yes' });
+  expect(screen.getAllByText(note)).toHaveLength(1);
+});
+
 test('an encrypted conversation has no Agents tab', async () => {
   const { ada } = people();
   const sealed = addChannel('vault', ada.id, [ada.id], { kind: 'private', encrypted: true });

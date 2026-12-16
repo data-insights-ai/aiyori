@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"slices"
 	"time"
 	"uuid"
 
@@ -123,53 +122,6 @@ func (a Access) Owner() bool { return a.Member != nil && a.Member.Role == RoleOw
 
 // Joined tells whether the caller is a member of the channel.
 func (a Access) Joined() bool { return a.Member != nil }
-
-// CanRead: members read the whole channel, and everyone signed in but a
-// guest reads public channels (ADR 0019). An agent that is no member
-// reads only what its invocations' grants read, never past the message
-// that asked, even with the whole conversation granted; every path it
-// takes checks each message (Reads, Within), so CanRead is false for it.
-func (a Access) CanRead() bool {
-	return a.readsAll()
-}
-
-// readsAll is whether the caller reads every message of the channel: as
-// a member, or as a public channel's reader.
-func (a Access) readsAll() bool {
-	return a.Joined() || a.Channel.Kind == KindPublic && !a.Caller.Guest()
-}
-
-// Reads reports whether the caller reads m: everything a member or a
-// public channel's reader reads, an agent that is no member only what one
-// of its invocations' grants reads (Invocation.Reads).
-func (a Access) Reads(m Message) bool {
-	return a.readsAll() || slices.ContainsFunc(a.Invocations, func(i Invocation) bool { return i.Reads(m) })
-}
-
-// Writes reports whether the caller may write the reply: a member may
-// write any of its own, an agent that is no member only an open
-// invocation's reply.
-func (a Access) Writes(replyID uuid.UUID) bool {
-	return a.Joined() || slices.ContainsFunc(a.Invocations, func(i Invocation) bool { return i.ReplyID == replyID })
-}
-
-// Bounds is what the caller reads for a store's query to filter by: nil
-// for one who reads the whole channel, else its invocations' grants.
-func (a Access) Bounds() *ReadBounds {
-	if a.readsAll() {
-		return nil
-	}
-	b := bounds(a.Invocations)
-	return &b
-}
-
-// Within keeps of messages those the caller reads (Reads).
-func (a Access) Within(messages []Message) []Message {
-	if a.readsAll() {
-		return messages
-	}
-	return slices.DeleteFunc(slices.Clone(messages), func(m Message) bool { return !a.Reads(m) })
-}
 
 // Manage: owners and admins change a channel; nobody changes a direct one.
 func (a Access) Manage() error {

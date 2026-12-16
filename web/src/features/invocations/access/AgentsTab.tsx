@@ -25,6 +25,7 @@ export function AgentsTab({ channel, admin }: { channel: Channel; admin: boolean
   return (
     <Stack gap={24}>
       <p className="hint">{t('invocations.access.intro')}</p>
+      {channel.kind === 'public' && <p className="hint">{t('invocations.access.publicNote')}</p>}
       <ErrorText error={access.error} />
       {access.data && (
         <>

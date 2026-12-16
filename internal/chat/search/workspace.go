@@ -134,7 +134,7 @@ func (s *Service) SearchWorkspace(ctx context.Context, q WorkspaceQuery) (Search
 // member is in count.
 func (s *Service) audience(ctx context.Context, p identity.Principal, within uuid.UUID) (Audience, error) {
 	if within == (uuid.UUID{}) {
-		return Audience{IDs: []uuid.UUID{p.UserID}, PublicReads: !p.Guest()}, nil
+		return Audience{IDs: []uuid.UUID{p.UserID}, PublicReads: p.ReadsPublic()}, nil
 	}
 	a, err := s.k.AccessTo(ctx, within)
 	if err != nil {

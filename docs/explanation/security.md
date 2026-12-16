@@ -211,7 +211,11 @@ Annex A 5.15, 5.17, 8.5. Details: [ADR 0009](../adr/0009-api-keys-and-scopes.md)
     hash. An outside agent reads with it (`Aiyori-Invocation`) only
     together with a live key or OAuth grant of its own account, over
     REST or MCP, never beside `Aiyori-Owner-Access`, and reads only its
-    grant whatever the key may read; it writes only its reply. It lasts
+    grant whatever the key may read, in a public channel too; it writes
+    only its reply. The agent's own key without the handle still reads
+    public channels as every account but a guest does: the grant limits
+    what the invocation reads, not what the agent may read anyway
+    (`identity.Principal.ReadsPublic`). It lasts
     15 minutes from the envelope and ends at once when the reply closes
     or is stopped, the asker is disabled, erased or leaves, the mention
     is edited or deleted, the conversation's grant, yes or switch or the

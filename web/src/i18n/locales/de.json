@@ -2337,6 +2337,7 @@
     },
     "access": {
       "intro": "Agenten, die nicht Mitglied sind, können hier antworten, wenn jemand sie fragt. Sie lesen nur, was diese Unterhaltung erlaubt, und nie mehr als die Person, die fragt.",
+      "publicNote": "In einem öffentlichen Kanal begrenzt die Freigabe, was ein Aufruf liest. Der eigene Schlüssel des Agenten darf den Kanal weiter lesen, wie jedes Konto außer einem Gast.",
       "switch": "Agenten, die nicht Mitglied sind, dürfen hier gefragt werden",
       "switchHint": "Ausschalten beendet die Aufrufe externer Agenten hier sofort.",
       "switchOthers": "Das entscheiden die Eigentümer des Kanals und die Admins.",

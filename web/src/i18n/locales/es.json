@@ -2337,6 +2337,7 @@
     },
     "access": {
       "intro": "Los agentes que no son miembros pueden responder aquí cuando alguien les pregunta. Solo leen lo que esta conversación permite, y nunca más que la persona que pregunta.",
+      "publicNote": "En un canal público, el permiso limita lo que lee una llamada. La propia clave del agente puede seguir leyendo el canal, como cualquier cuenta salvo un invitado.",
       "switch": "Se puede preguntar aquí a agentes que no son miembros",
       "switchHint": "Al desactivarlo terminan al instante las llamadas de agentes externos aquí.",
       "switchOthers": "Lo deciden los propietarios del canal y los administradores.",

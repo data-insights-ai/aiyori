@@ -138,7 +138,12 @@ access stays as it is.
     with `Aiyori-Owner-Access` or with a key's channel limit into a
     union: a call carries the handle or the owner's handle, not both,
     and a handle reads only its grant, whatever the key may read.
-  - It reads nothing outside the grant and writes nothing but the reply.
+  - It reads nothing outside the grant and writes nothing but the reply,
+    in a public channel too: a call that carries the handle reads only
+    the grant there, so what the handle promises holds everywhere. The
+    agent's own key without the handle keeps reading public channels as
+    every account but a guest does; the grant limits what the invocation
+    reads, not what the agent may read anyway.
   - It lives 15 minutes from the envelope and never past the reply's
     close; an external reply still open then fails as `timedOut`.
   - It ends at once when: the reply closes or is stopped; the asker is

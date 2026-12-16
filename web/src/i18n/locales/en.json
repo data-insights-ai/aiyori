@@ -2337,6 +2337,7 @@
     },
     "access": {
       "intro": "Agents that are no member can answer here when someone asks them. They read only what this conversation allows, and never more than the person who asks.",
+      "publicNote": "In a public channel the grant limits what a call reads. The agent’s own key may read the channel as before, as every account but a guest.",
       "switch": "Agents that are no member may be asked here",
       "switchHint": "Turning it off ends the calls of outside agents here at once.",
       "switchOthers": "The owners of the channel and the admins decide this.",
