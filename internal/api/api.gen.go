@@ -12373,7 +12373,7 @@ type WorkflowRun struct {
 type WorkflowRunList struct {
 	Items []WorkflowRun `json:"items"`
 
-	// NextCursor Absent after the last page.
+	// NextCursor The next page; absent after the last. A page before it may hold fewer items than limit, or none.
 	NextCursor *string `json:"nextCursor,omitempty"`
 }
 
@@ -12435,7 +12435,7 @@ type WorkflowVersion struct {
 type WorkflowVersionList struct {
 	Items []WorkflowVersion `json:"items"`
 
-	// NextCursor Absent after the last page.
+	// NextCursor The next page; absent after the last. A page before it may hold fewer items than limit, or none.
 	NextCursor *string `json:"nextCursor,omitempty"`
 }
 
