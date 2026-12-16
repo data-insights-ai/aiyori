@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/data-insights-ai/aiyori/internal/app/testdb"
+	"github.com/data-insights-ai/aiyori/internal/chat/records"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/postgres"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/workflowstest"
@@ -349,5 +350,51 @@ func TestHasAccountIgnoresOtherWorkflows(t *testing.T) {
 	}
 	if err := other.Rollback(t.Context()); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// A hold that commits while the sweep waits for chat's holds lock keeps
+// what it covers: the sweep reads the holds only once it holds the lock.
+func TestTheSweepSeesAHoldThatCommitsWhileItWaits(t *testing.T) {
+	pool, store := open(t)
+	w := storedWorkflow(t, store, definition)
+	r, _, err := store.InsertRun(t.Context(), runOf(w, "member:1"), workflows.RunLimits{PerHour: 10, AtOnce: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := r
+	done.State, done.Data, done.EndedAt, done.UpdatedAt = workflows.RunSucceeded, map[string]string{"trigger.text": "kept"}, runsAt.Add(time.Minute), runsAt.Add(time.Minute)
+	if err := store.MoveRun(t.Context(), done, r, nil, workflows.RunEventOf(done)); err != nil {
+		t.Fatal(err)
+	}
+	// The hold being placed holds chat's holds lock until it commits.
+	placing := hold(t, pool)
+	if _, err := placing.Exec(t.Context(), "SELECT pg_advisory_xact_lock(hashtextextended('chat.holds', 0))"); err != nil {
+		t.Fatal(err)
+	}
+	var mu sync.Mutex
+	var holds records.HeldScope
+	held := func(context.Context) (records.HeldScope, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		return holds, nil
+	}
+	var n int
+	var serr error
+	var sweep sync.WaitGroup
+	sweep.Go(func() {
+		n, serr = store.ExpireRunData(context.Background(), records.Expiry{Before: runsAt.Add(time.Hour)}, held, 10)
+	})
+	testdb.AwaitLockWait(t, pool, 1)
+	mu.Lock()
+	holds = records.HeldScope{Channels: []uuid.UUID{w.ChannelID}}
+	mu.Unlock()
+	if err := placing.Commit(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	sweep.Wait()
+	got, err := store.Run(t.Context(), r.ID)
+	if serr != nil || n != 0 || err != nil || len(got.Data) == 0 {
+		t.Errorf("the sweep emptied %d runs (%v); the run's data %v, %v; want it kept by the hold", n, serr, got.Data, err)
 	}
 }
