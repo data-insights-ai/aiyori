@@ -37,13 +37,11 @@ export function WorkflowRecord({
   // Kept beyond this part, which the phone and desk layouts mount anew.
   const [editing, setEditing] = useKeptState<string>('workflows.editing');
   const workflow = workflows?.find((w) => w.id === opened.workflow);
-  useReturnFocus(workflow?.id);
+  // The record's end, by its close or the browser's Back, and the next
+  // action forget it too.
+  useReturnFocus(workflow?.id, setBack);
   if (!workflow) return null;
-  // Closing the record and taking the next action forget it too.
-  const close = () => {
-    setBack(undefined);
-    opened.close();
-  };
+  const close = opened.close;
   if (editing === workflow.id) {
     return (
       <WorkflowEditor
@@ -109,17 +107,20 @@ export function WorkflowRecord({
  * Focuses what had the focus as the record of `shown` opened (its row)
  * once the record closes, if nothing else took it: whichever of its
  * dialogs is open then may not be the one that row opened. Taken in a
- * layout effect, before the dialog moves the focus in.
+ * layout effect, before the dialog moves the focus in. `onEnd` (a state
+ * setter, so it stays the same) runs as the record ends, however it
+ * ends: its close or the browser's Back.
  */
-function useReturnFocus(shown: string | undefined) {
+function useReturnFocus(shown: string | undefined, onEnd: (none: undefined) => void) {
   const opener = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
     if (shown === undefined) return;
     const at = document.activeElement;
     opener.current = at instanceof HTMLElement && at !== document.body ? at : null;
     return () => {
+      onEnd(undefined);
       const now = document.activeElement;
       if (now === null || now === document.body) opener.current?.focus({ preventScroll: true });
     };
-  }, [shown]);
+  }, [shown, onEnd]);
 }

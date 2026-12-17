@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 
 import { channelDetailsPage, chatPages, general, renderChat } from '../../chat/testing';
@@ -74,6 +74,43 @@ test('the editor and the start of a run go back to the button that opened them, 
     expect(next).toContainElement(document.activeElement as HTMLElement);
   });
   expect(within(next).getByRole('button', { name: 'Edit' })).not.toHaveFocus();
+});
+
+test("the browser's Back closes a workflow, which then opens again as any record does", async () => {
+  const router = renderChat(`/channels/${general}/details/workflows`, [
+    ...chatPages,
+    channelDetailsPage,
+  ]);
+  const tab = await screen.findByRole('region', { name: 'Workflows' });
+  (await within(tab).findByRole('button', { name: /Ask for help/ })).focus();
+  await userEvent.keyboard('{Enter}');
+  const record = await screen.findByRole('dialog', { name: /Ask for help/ });
+  within(record).getByRole('button', { name: 'Edit' }).focus();
+  await userEvent.keyboard('{Enter}');
+  await screen.findByRole('dialog', { name: /Edit Ask for help/ });
+  await userEvent.keyboard('{Escape}');
+  await waitFor(async () => {
+    expect(
+      within(await screen.findByRole('dialog', { name: /Ask for help/ })).getByRole('button', {
+        name: 'Edit',
+      }),
+    ).toHaveFocus();
+  });
+  act(() => {
+    router.history.back();
+  });
+  await waitFor(() => {
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+  within(tab)
+    .getByRole('button', { name: /Ask for help/ })
+    .focus();
+  await userEvent.keyboard('{Enter}');
+  const again = await screen.findByRole('dialog', { name: /Ask for help/ });
+  await waitFor(() => {
+    expect(again).toContainElement(document.activeElement as HTMLElement);
+  });
+  expect(within(again).getByRole('button', { name: 'Edit' })).not.toHaveFocus();
 });
 
 test('a member reads a workflow and its runs but changes nothing', async () => {
