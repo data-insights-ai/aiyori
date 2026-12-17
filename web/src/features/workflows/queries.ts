@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 
 import { api } from '../../api/client';
 import { fail } from '../../api/problem';
@@ -12,6 +12,8 @@ export const workflowKeys = {
   all: ['workflows'] as const,
   kinds: ['workflows', 'kinds'] as const,
   channel: (channelId: string) => ['workflows', 'channel', channelId] as const,
+  overview: ['workflows', 'overview'] as const,
+  policy: ['workflows', 'policy'] as const,
   limits: (channelId: string) => ['workflows', 'limits', channelId] as const,
   workflow: (workflowId: string) => ['workflows', 'workflow', workflowId] as const,
   allRuns: ['workflows', 'runs'] as const,
@@ -34,6 +36,23 @@ export function useChannelWorkflows(channelId: string) {
       if (error) fail(error, response);
       return data.items;
     },
+  });
+}
+
+/** The workflows of every channel the admin reads, by id, a page at a
+ * time: the admins' overview. */
+export function useAllWorkflows() {
+  return useInfiniteQuery({
+    queryKey: workflowKeys.overview,
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam }) => {
+      const { data, error, response } = await api.GET('/workflows', {
+        params: { query: pageParam ? { cursor: pageParam } : {} },
+      });
+      if (error) fail(error, response);
+      return data;
+    },
+    getNextPageParam: (last) => last.nextCursor,
   });
 }
 

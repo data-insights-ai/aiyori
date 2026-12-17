@@ -6,6 +6,7 @@ import (
 	"testing"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
 )
 
@@ -57,5 +58,27 @@ func workflowRuns(t *testing.T, s Stores) {
 	owned.PersonPerHour = 3
 	if started := must(s.Runs.StartRun(ctx, owned, 10))(t); !started {
 		t.Error("a step within its owner's own hour")
+	}
+}
+
+// workflowRunCosts: what a workflow run's assistant steps cost is summed
+// by the workflow run, each attempt's usage added; a run without steps
+// that cost is left out.
+func workflowRunCosts(t *testing.T, s Stores) {
+	ctx, ada, bot, workflowRun := t.Context(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	step := func(minute int, cost float64) {
+		r := run(ada, bot, runs.TriggerWorkflow, minute)
+		r.MessageID, r.WorkflowRunID, r.BilledChannelID = uuid.UUID{}, workflowRun, r.ChannelID
+		start(t, s, r)
+		r.State, r.Usage = chat.AnswerDone, runs.Usage{CostUSD: cost}
+		if err := s.Runs.FinishRun(ctx, r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	step(1, 0.5)
+	step(2, 0.25)
+	got := must(s.Runs.WorkflowRunCosts(ctx, []uuid.UUID{workflowRun, uuid.NewV7()}))(t)
+	if len(got) != 1 || got[workflowRun] != 0.75 {
+		t.Errorf("costs %v", got)
 	}
 }

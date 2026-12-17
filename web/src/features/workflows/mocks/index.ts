@@ -4,7 +4,9 @@
 // own limits.
 import { channelLimitsHandlers, resetChannelLimitsMock } from './limits';
 import { resetWorkflowPolicyMock, workflowPolicyHandlers } from './policy';
-import { resetWorkflowsMock, workflowRunsHandlers, workflowsHandlers } from './workflows';
+import { workflowRunsHandlers } from './runs';
+import { resetWorkflowsMock } from './workflowState';
+import { workflowsHandlers } from './workflows';
 
 export const handlers = [
   ...workflowsHandlers,

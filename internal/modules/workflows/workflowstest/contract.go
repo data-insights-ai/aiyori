@@ -31,6 +31,8 @@ func StoreContract(t *testing.T, open func(t *testing.T) workflows.Store) {
 	t.Run("erasing the owner pauses and unnames, deleting removes", func(t *testing.T) { erasing(t, open(t), newWorkflow) })
 	t.Run("a change from a state replaced meanwhile is refused", func(t *testing.T) { staleState(t, open(t), newWorkflow) })
 	t.Run("a definition of the largest size is kept", func(t *testing.T) { largest(t, open(t), newWorkflow) })
+	t.Run("a pause keeps its reason until a change of state", func(t *testing.T) { pausedReason(t, open(t), newWorkflow) })
+	t.Run("the workspace's workflows by id after a cursor", func(t *testing.T) { all(t, open(t), newWorkflow) })
 	t.Run("a policy only from the version stored", func(t *testing.T) { policy(t, open(t)) })
 	t.Run("a channel's limits only from the version stored", func(t *testing.T) { channelLimits(t, open(t), at) })
 }
@@ -159,6 +161,77 @@ func staleState(t *testing.T, s workflows.Store, newWorkflow maker) {
 	got, err := s.Workflow(t.Context(), w.ID)
 	if err != nil || got.Enabled || got.Name != "Standup" {
 		t.Errorf("after the refused change: %+v %v", got, err)
+	}
+}
+
+func pausedReason(t *testing.T, s workflows.Store, newWorkflow maker) {
+	w := newWorkflow(uuid.NewV7(), uuid.NewV7(), "Standup")
+	if err := s.Insert(t.Context(), w, 50, workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	paused := w
+	paused.Enabled, paused.PausedReason = false, workflows.ErrorPlaceLost
+	if err := s.Update(t.Context(), paused, w, false, uuid.UUID{}, workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Workflow(t.Context(), w.ID)
+	if err != nil || got.PausedReason != workflows.ErrorPlaceLost {
+		t.Fatalf("after the pause: %+v %v", got, err)
+	}
+	listed, err := s.Workflows(t.Context(), w.ChannelID)
+	if err != nil || len(listed) != 1 || listed[0].PausedReason != workflows.ErrorPlaceLost {
+		t.Errorf("the channel's list: %+v %v", listed, err)
+	}
+	enabled := got
+	enabled.Enabled, enabled.PausedReason = true, ""
+	if err := s.Update(t.Context(), enabled, got, false, w.OwnerID, workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	got, err = s.Workflow(t.Context(), w.ID)
+	if err != nil || got.PausedReason != "" {
+		t.Errorf("after enabling it again: %+v %v", got, err)
+	}
+	// The release before knows no reason and enables a workflow without
+	// clearing it: an enabled workflow reads as paused for none.
+	lingering := got
+	lingering.PausedReason = workflows.PauseFailures
+	if err := s.Update(t.Context(), lingering, got, false, w.OwnerID, workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	got, err = s.Workflow(t.Context(), w.ID)
+	if err != nil || !got.Enabled || got.PausedReason != "" {
+		t.Errorf("an enabled workflow with a reason left: %+v %v", got, err)
+	}
+	listed, err = s.All(t.Context(), uuid.UUID{}, 10)
+	if err != nil || len(listed) == 0 || listed[0].PausedReason != "" {
+		t.Errorf("the workspace's list of it: %+v %v", listed, err)
+	}
+	erased, err := s.ErasePerson(t.Context(), w.OwnerID, w.UpdatedAt.Add(time.Hour))
+	if err != nil || len(erased) != 1 {
+		t.Fatal(erased, err)
+	}
+	got, err = s.Workflow(t.Context(), w.ID)
+	if err != nil || got.PausedReason != workflows.ErrorOwnerLost {
+		t.Errorf("after its owner was erased: %+v %v", got, err)
+	}
+}
+
+func all(t *testing.T, s workflows.Store, newWorkflow maker) {
+	var ids []uuid.UUID
+	for _, name := range []string{"A", "B", "C"} {
+		w := newWorkflow(uuid.NewV7(), uuid.NewV7(), name)
+		if err := s.Insert(t.Context(), w, 50, workflows.Event{}); err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, w.ID)
+	}
+	first, err := s.All(t.Context(), uuid.UUID{}, 2)
+	if err != nil || len(first) != 2 || first[0].ID != ids[0] || first[1].ID != ids[1] {
+		t.Fatalf("the first page: %+v %v", first, err)
+	}
+	rest, err := s.All(t.Context(), ids[1], 2)
+	if err != nil || len(rest) != 1 || rest[0].ID != ids[2] || !jsontext.Value(rest[0].Definition).IsValid() {
+		t.Errorf("after the cursor: %+v %v", rest, err)
 	}
 }
 

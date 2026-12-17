@@ -20,7 +20,7 @@ func (s *Service) Pause(ctx context.Context, w Workflow, reason string) error {
 		return nil
 	}
 	next := w
-	next.Enabled, next.UpdatedAt = false, s.p.Now()
+	next.Enabled, next.UpdatedAt, next.PausedReason = false, s.p.Now(), reason
 	ev := eventOf(next)
 	ev.Notices = PausedNotice(w, reason, next.UpdatedAt)
 	err := s.p.Store.Update(ctx, next, w, false, uuid.UUID{}, ev)

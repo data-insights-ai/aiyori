@@ -37,6 +37,9 @@ type Ports struct {
 	// Held reads the legal holds, which keep run data past its retention;
 	// without it no data expires.
 	Held workflows.Holds
+	// Costs tells the runs' history what assistant steps cost; without it
+	// (no assistant module) a run costs nothing.
+	Costs Costs
 }
 
 // Service runs workflows.
@@ -61,6 +64,9 @@ func NewService(p Ports) *Service {
 type Detail struct {
 	workflows.Run
 	Steps []workflows.StepRun
+	// CostUSD is what its assistant steps cost, for the workflow's
+	// managers as its data; nil for anyone else.
+	CostUSD *float64
 }
 
 // Start starts a run of a workflow whose trigger is a command, by the
@@ -154,7 +160,7 @@ func (s *Service) List(ctx context.Context, workflowID, before uuid.UUID, limit 
 		next = rs[n-1].ID
 	}
 	reached := map[int]bool{w.Version: true}
-	out = make([]Detail, 0, len(rs))
+	kept := make([]workflows.Run, 0, len(rs))
 	for _, r := range rs {
 		ok, known := reached[r.Version]
 		if !known {
@@ -163,16 +169,12 @@ func (s *Service) List(ctx context.Context, workflowID, before uuid.UUID, limit 
 			}
 			reached[r.Version] = ok
 		}
-		if !ok {
-			continue
+		if ok {
+			kept = append(kept, r)
 		}
-		d, err := s.detail(ctx, r, manages)
-		if err != nil {
-			return nil, uuid.UUID{}, err
-		}
-		out = append(out, d)
 	}
-	return out, next, nil
+	out, err = s.details(ctx, kept, manages)
+	return out, next, err
 }
 
 // Get returns a run of a workflow the caller reads; its data only to the
@@ -186,14 +188,42 @@ func (s *Service) Get(ctx context.Context, runID uuid.UUID) (Detail, error) {
 }
 
 func (s *Service) detail(ctx context.Context, r workflows.Run, manages bool) (Detail, error) {
-	steps, err := s.p.Store.RunSteps(ctx, r.ID)
+	ds, err := s.details(ctx, []workflows.Run{r}, manages)
 	if err != nil {
 		return Detail{}, err
 	}
-	if !manages {
-		r.Data = nil
+	return ds[0], nil
+}
+
+// details are runs with their steps; their data and what their assistant
+// steps cost, asked once for all of them, only for a manager.
+func (s *Service) details(ctx context.Context, rs []workflows.Run, manages bool) ([]Detail, error) {
+	out := make([]Detail, len(rs))
+	ids := make([]uuid.UUID, len(rs))
+	for i, r := range rs {
+		steps, err := s.p.Store.RunSteps(ctx, r.ID)
+		if err != nil {
+			return nil, err
+		}
+		out[i], ids[i] = Detail{Run: r, Steps: steps}, r.ID
+		if !manages {
+			out[i].Data = nil
+		}
 	}
-	return Detail{Run: r, Steps: steps}, nil
+	if !manages || len(rs) == 0 {
+		return out, nil
+	}
+	costs := map[uuid.UUID]float64{}
+	if s.p.Costs != nil {
+		var err error
+		if costs, err = s.p.Costs.WorkflowRunCosts(ctx, ids); err != nil {
+			return nil, err
+		}
+	}
+	for i := range out {
+		out[i].CostUSD = new(costs[out[i].ID])
+	}
+	return out, nil
 }
 
 // access is a run of a workflow the caller reads. A key limited to

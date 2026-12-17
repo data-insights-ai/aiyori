@@ -198,6 +198,12 @@ type Core struct {
 	// (Provides.AssistantTools), for the assistant module's internal route
 	// that its work role calls; bound late as SlashCommands.
 	AssistantTools func() []AssistantTools
+	// RunCosts tells what the assistant runs of workflow runs cost, each
+	// workflow run's summed (the assistant module's Provides.RunCosts),
+	// for the workflows module, which so needs no edge to the generic
+	// assistant module; bound late as SlashCommands, it knows none while
+	// that module is not built or switched off.
+	RunCosts RunCosts
 	// MCPTools are every module's MCP tools (Module.MCPTools), for the
 	// mcp module's endpoint.
 	MCPTools []MCPTool
@@ -263,6 +269,9 @@ type Provides struct {
 	// Endpoint answers its routes outside the contract (x-endpoints): for
 	// API keys, signed by their sender, or on the internal port; nil for none.
 	Endpoint *Endpoint
+	// RunCosts tells what the assistant runs of workflow runs cost
+	// (assistant module), which Core.RunCosts hands the workflows module.
+	RunCosts RunCosts
 	// Offers is the service the modules that need this one call, of a type
 	// of its root package; their wire asserts that type and fails without it.
 	Offers any
@@ -345,55 +354,4 @@ func BuildAll(modules []Module, env *Env, core Core) ([]Built, error) {
 		errs = append(errs, b.check(known))
 	}
 	return out, errors.Join(errs...)
-}
-
-// buildOrder is the list's order with every module after the ones it
-// needs, and a module listed twice as an error; a need not listed or a
-// cycle leaves no order.
-func buildOrder(modules []Module) ([]int, []error) {
-	index := map[string]int{}
-	var errs []error
-	for i, m := range modules {
-		if _, twice := index[m.Name]; twice {
-			errs = append(errs, fmt.Errorf("module %s is listed twice", m.Name))
-		}
-		index[m.Name] = i
-	}
-	twice := len(errs)
-	for _, m := range modules {
-		for _, name := range m.Needs {
-			if _, ok := index[name]; !ok {
-				errs = append(errs, fmt.Errorf("module %s needs module %s, which is not listed", m.Name, name))
-			}
-		}
-	}
-	if len(errs) > twice {
-		return nil, errs
-	}
-	var order []int
-	state := make([]int, len(modules)) // 0 not visited, 1 visiting, 2 done
-	var visit func(i int) error
-	visit = func(i int) error {
-		switch state[i] {
-		case 1:
-			return fmt.Errorf("module %s needs itself through its needs", modules[i].Name)
-		case 2:
-			return nil
-		}
-		state[i] = 1
-		for _, name := range modules[i].Needs {
-			if err := visit(index[name]); err != nil {
-				return err
-			}
-		}
-		state[i] = 2
-		order = append(order, i)
-		return nil
-	}
-	for i := range modules {
-		if err := visit(i); err != nil {
-			return nil, append(errs, err)
-		}
-	}
-	return order, errs
 }

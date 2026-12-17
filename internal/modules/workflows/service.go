@@ -238,7 +238,7 @@ func (s *Service) changed(ctx context.Context, w Workflow, ch Change, full bool)
 		next.Name = strings.TrimSpace(*ch.Name)
 	}
 	if ch.Enabled != nil {
-		next.Enabled = *ch.Enabled
+		next.Enabled, next.PausedReason = *ch.Enabled, "" // a person's choice ends the engine's pause
 	}
 	if ch.Definition != nil {
 		next.Definition = ch.Definition

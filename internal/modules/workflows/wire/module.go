@@ -13,6 +13,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/bds421/rho-kit/crypto/v2/envelope"
 	"github.com/bds421/rho-kit/data/queue/riverqueue/v2/periodic"
 
 	"github.com/data-insights-ai/aiyori/internal/api"
@@ -40,6 +41,10 @@ const Name = workflows.ModuleName
 // ended and fires the schedules that are due; a schedule's times are
 // minutes, so a run starts within this of its time.
 const roundEvery = 30 * time.Second
+
+// cursorPurpose binds the admins' overview's page cursors to their use
+// under SECRETS_KEK; a rotation only makes an open page start over.
+const cursorPurpose = "aiyori/workflows-overview-cursor"
 
 // Module is the workflows module on its PostgreSQL store.
 func Module() module.Module {
@@ -75,7 +80,10 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 	if !ok || record == nil {
 		return module.Provides{}, errors.New("the memory module offers no service (Module.Needs)")
 	}
-	s := workflows.NewService(workflows.Ports{Store: store, Chat: core.Chat, Accounts: core.Accounts(), Audit: core.Audit, Ceilings: ceilings})
+	s := workflows.NewService(workflows.Ports{
+		Store: store, Chat: core.Chat, Accounts: core.Accounts(), Audit: core.Audit, Ceilings: ceilings,
+		Cursors: envelope.NewBox(core.Secrets, cursorPurpose),
+	})
 	r := runs.NewService(runs.Ports{
 		Store: store, Definitions: s,
 		Chat: chats{
@@ -83,6 +91,9 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 			core.ChatParts.History,
 		},
 		Accounts: core.Accounts(), Audit: core.Audit, Reminders: reminding, Record: record, Logger: core.Logger, Held: held(core),
+		// What its assistant steps cost, as the core hands it on from the
+		// assistant module; nil without it, so a run costs nothing.
+		Costs: core.RunCosts,
 	})
 	if core.Background != nil {
 		core.Background("workflows", module.Round(core.Logger, "workflows round", roundEvery, func(ctx context.Context) (int, error) {

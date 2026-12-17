@@ -7254,8 +7254,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List the workflows of a channel the caller reads, oldest first.
-         * @description Every member of the channel sees name, definition and state; `manageable` says whether the caller may change them (the channel's owners and the workspace's admins).
+         * List the workflows of a channel the caller reads, or every workflow of the workspace for admins, oldest first.
+         * @description With `channelId`, every member of the channel sees name, definition and state; `manageable` says whether the caller may change them (the channel's owners and the workspace's admins). Without it, admins page through the workflows of every channel they read, each with its channel and owner (the admins' overview), as chat keeps a private channel's from an admin who is not in it, and none of an end-to-end encrypted channel; 403 for anyone else, a key limited to channels too. A page may hold fewer items than limit, or none, while nextCursor is set; the cursor is opaque and opens only for the admin it was given to. A key limited to channels gets, with channelId, only the workflows whose every place is one of them.
          */
         get: operations["listWorkflows"];
         put?: never;
@@ -14737,6 +14737,8 @@ export interface components {
              * @description The person it acts for; absent once they were deleted, which pauses it until someone resumes it.
              */
             ownerId?: string;
+            /** @description Why the engine paused it, while it stays disabled: failures (its runs failed in a row), ownerLost, placeLost, accountLost, assistantLost, assistantLimit or stepNotAllowed, as a run's error names them. Absent while it is enabled or a person disabled it; enabling it again (updateWorkflow) resumes it. */
+            pausedReason?: string;
             /** @description Whether the caller may change it. */
             manageable: boolean;
             /** Format: date-time */
@@ -14863,6 +14865,11 @@ export interface components {
             state: "running" | "succeeded" | "failed" | "skipped";
             /** @description Why the step failed, as a code. */
             error?: string;
+            /**
+             * Format: uuid
+             * @description The message the step posted (post, ask, entry, an assistant's answer), once it acted; absent for any other step. The caller opens it only where they read.
+             */
+            messageId?: string;
             /** Format: date-time */
             startedAt: string;
             /** Format: date-time */
@@ -14901,6 +14908,11 @@ export interface components {
             data?: {
                 [key: string]: string;
             };
+            /**
+             * Format: double
+             * @description What its assistant steps cost so far, rho-llm's estimate in US dollars, paid by its channel's side; only for the channel's owners and admins, as `data`.
+             */
+            costUsd?: number;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -27285,8 +27297,12 @@ export interface operations {
     };
     listWorkflows: {
         parameters: {
-            query: {
-                channelId: string;
+            query?: {
+                /** @description The channel whose workflows to list; absent, the workspace's, for admins. */
+                channelId?: string;
+                /** @description The nextCursor of the previous page; absent for the first. It is opaque: where a list is sorted by more than its id, it carries the last item's place in that order, and a cursor made for another order or list is refused with 422. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
             };
             header?: never;
             path?: never;
@@ -27294,7 +27310,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The channel's workflows; nextCursor is absent, since a channel holds at most the policy's workflowsPerChannel (getWorkflowPolicy). */
+            /** @description One page. A channel's list is one page, since a channel holds at most the policy's workflowsPerChannel (getWorkflowPolicy); the workspace's leads on with nextCursor. */
             200: {
                 headers: {
                     [name: string]: unknown;

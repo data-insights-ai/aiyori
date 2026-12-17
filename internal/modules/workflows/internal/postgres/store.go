@@ -22,6 +22,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/maybe"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/postgres/gen"
 	"github.com/data-insights-ai/aiyori/internal/outbox"
@@ -80,12 +81,8 @@ func (s *Store) inTx(ctx context.Context, fn func(q *gen.Queries) error, evs ...
 			return err
 		}
 		for _, ev := range evs {
-			payload, err := ev.Payload()
-			if err != nil {
-				return fmt.Errorf("encode event: %w", err)
-			}
-			if err := s.events.Write(ctx, outbox.Live(ev.Topic(), workflows.EventChanged, payload)); err != nil {
-				return fmt.Errorf("write event: %w", err)
+			if err := writeChanged(ctx, s.events, ev); err != nil {
+				return err
 			}
 			if err := s.notify(ctx, ev.Notices); err != nil {
 				return err
@@ -95,9 +92,42 @@ func (s *Store) inTx(ctx context.Context, fn func(q *gen.Queries) error, evs ...
 	})
 }
 
+// writeChanged writes ev for the channel's screens and, for a workflow's
+// change, the admins' overview's event, in the change's transaction.
+func writeChanged(ctx context.Context, events *outbox.Writer, ev workflows.Event) error {
+	payload, err := ev.Payload()
+	if err != nil {
+		return fmt.Errorf("encode event: %w", err)
+	}
+	if err := events.Write(ctx, outbox.Live(ev.Topic(), workflows.EventChanged, payload)); err != nil {
+		return fmt.Errorf("write event: %w", err)
+	}
+	if ev.WorkflowID == (uuid.UUID{}) {
+		return nil
+	}
+	overview, err := workflows.OverviewPayload()
+	if err != nil {
+		return fmt.Errorf("encode event: %w", err)
+	}
+	if err := events.Write(ctx, outbox.Live(identity.AdminsTopic, workflows.EventOverviewChanged, overview)); err != nil {
+		return fmt.Errorf("write event: %w", err)
+	}
+	return nil
+}
+
 // Workflows implements workflows.Store.
 func (s *Store) Workflows(ctx context.Context, channelID uuid.UUID) ([]workflows.Workflow, error) {
 	rows, err := s.q(ctx).ChannelWorkflows(ctx, channelID)
+	out := make([]workflows.Workflow, len(rows))
+	for i, r := range rows {
+		out[i] = toWorkflow(gen.WorkflowRow(r))
+	}
+	return out, err
+}
+
+// All implements workflows.Store.
+func (s *Store) All(ctx context.Context, after uuid.UUID, limit int) ([]workflows.Workflow, error) {
+	rows, err := s.q(ctx).AllWorkflows(ctx, gen.AllWorkflowsParams{After: after, MaxWorkflows: safecast.IntToInt32(limit)})
 	out := make([]workflows.Workflow, len(rows))
 	for i, r := range rows {
 		out[i] = toWorkflow(gen.WorkflowRow(r))
@@ -167,6 +197,7 @@ func (s *Store) Update(ctx context.Context, w, read workflows.Workflow, newVersi
 			err = q.UpdateWorkflow(ctx, gen.UpdateWorkflowParams{
 				ID: w.ID, OwnerID: nullable(w.OwnerID), Name: w.Name, Enabled: w.Enabled,
 				Version: safecast.IntToInt32(w.Version), UpdatedAt: w.UpdatedAt, Autonomy: string(autonomyOf(w)),
+				PausedReason: maybe.Of(w.PausedReason),
 			})
 			if err != nil {
 				return nameTaken(err)
@@ -325,11 +356,11 @@ func (s *Store) ErasePerson(ctx context.Context, userID uuid.UUID, at time.Time)
 }
 
 func toWorkflow(r gen.WorkflowRow) workflows.Workflow {
-	return workflows.Workflow{
+	return workflows.Stored(workflows.Workflow{
 		ID: r.ID, Scope: workflows.Scope(r.Scope), ChannelID: r.ChannelID, OwnerID: orZero(r.OwnerID), Name: r.Name,
 		Enabled: r.Enabled, Version: int(r.Version), Definition: r.Definition, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
-		AccountID: orZero(r.AccountID), Autonomy: identity.Autonomy(r.Autonomy),
-	}
+		AccountID: orZero(r.AccountID), Autonomy: identity.Autonomy(r.Autonomy), PausedReason: maybe.Value(r.PausedReason),
+	})
 }
 
 // autonomyOf is w's autonomy as the column holds it: act unless it says

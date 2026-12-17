@@ -6,8 +6,10 @@ import { workflowKeys } from './queries';
 
 /** A channel's workflow was created, changed, enabled, paused or deleted,
  * or its own limits changed (no workflowId), or one of its runs started,
- * moved on or ended. Undefined for other events. */
+ * moved on or ended; or, for an admin, a workflow of the workspace
+ * changed (no ids: the overview refetches). Undefined for other events. */
 export const workflowEventKeys = (event: RealtimeEvent): QueryKey[] | undefined => {
+  if (event.type === 'workflow_overview.changed') return [workflowKeys.overview];
   if (event.type === 'workflow_run.changed') {
     return [
       event.workflowId ? workflowKeys.runs(event.workflowId) : workflowKeys.allRuns,

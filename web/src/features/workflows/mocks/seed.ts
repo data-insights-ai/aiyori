@@ -1,0 +1,121 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+import type { components } from '../../../api/schema.gen';
+import { newestIn, state as chat } from '../../chat/mocks/chatState';
+import { mockAccounts } from '../../identity/mocks/identity';
+
+type Workflow = components['schemas']['Workflow'];
+type WorkflowRun = components['schemas']['WorkflowRun'];
+
+// #general's workflows: a standup on a schedule with a run that went
+// through and one that failed, a welcome the engine paused after failed
+// runs, and a command anyone there starts.
+
+const at = (minutes: number) => new Date(Date.UTC(2026, 11, 14, 9, minutes)).toISOString();
+
+/** A workflow of the seed: where it is and whose, its name and steps. */
+function workflow(
+  place: Pick<Workflow, 'channelId'> & Partial<Workflow>,
+  name: string,
+  definition: Workflow['definition'],
+): Workflow {
+  return {
+    id: crypto.randomUUID(),
+    scope: 'channel',
+    name,
+    enabled: true,
+    version: 1,
+    definition,
+    autonomy: 'act',
+    manageable: true,
+    createdAt: at(0),
+    updatedAt: at(0),
+    ...place,
+  };
+}
+
+/** The standup's runs, oldest first as the mock keeps them. */
+function standupRuns(w: Workflow, message: string): WorkflowRun[] {
+  const base = { workflowId: w.id, version: 1, channelId: w.channelId, trigger: 'schedule' };
+  const [failed, succeeded]: [WorkflowRun, WorkflowRun] = [
+    {
+      ...base,
+      id: crypto.randomUUID(),
+      state: 'failed',
+      error: 'stepFailed',
+      steps: [
+        {
+          path: '/steps/0',
+          stepId: 'ask',
+          kind: 'ask',
+          state: 'failed',
+          error: 'stepFailed',
+          startedAt: at(60),
+          endedAt: at(61),
+        },
+      ],
+      data: { 'trigger.place': w.channelId },
+      costUsd: 0,
+      createdAt: at(60),
+      updatedAt: at(61),
+      endedAt: at(61),
+    },
+    {
+      ...base,
+      id: crypto.randomUUID(),
+      state: 'succeeded',
+      steps: [
+        {
+          path: '/steps/0',
+          stepId: 'ask',
+          kind: 'ask',
+          state: 'succeeded',
+          ...(message ? { messageId: message } : {}),
+          startedAt: at(1),
+          endedAt: at(20),
+        },
+        {
+          path: '/steps/1',
+          stepId: 'sum',
+          kind: 'assistant',
+          state: 'succeeded',
+          startedAt: at(20),
+          endedAt: at(21),
+        },
+      ],
+      data: { 'trigger.place': w.channelId },
+      costUsd: 0.0123,
+      createdAt: at(1),
+      updatedAt: at(21),
+      endedAt: at(21),
+    },
+  ];
+  return [succeeded, failed];
+}
+
+/** The seed, in #general when chat's mock has it. */
+export function seedWorkflows(): { workflows: Workflow[]; runs: WorkflowRun[] } {
+  const general = chat.channels.find((c) => c.name === 'general');
+  if (!general) return { workflows: [], runs: [] };
+  const owner = mockAccounts()[0]?.id;
+  const place = { channelId: general.id, ...(owner ? { ownerId: owner } : {}) };
+  const standup = workflow(place, 'Daily standup', {
+    trigger: { kind: 'schedule', everyMinutes: 1440 },
+    steps: [
+      { id: 'ask', kind: 'ask', question: 'What are you working on today?', actions: ['Done'] },
+      { id: 'sum', kind: 'assistant', instruction: 'Sum up the answers.' },
+    ],
+  });
+  const welcome = workflow(
+    { ...place, enabled: false, pausedReason: 'failures', updatedAt: at(90) },
+    'Welcome new members',
+    {
+      trigger: { kind: 'member' },
+      steps: [{ id: 'hi', kind: 'post', text: 'Welcome {{trigger.member}}!' }],
+    },
+  );
+  const help = workflow(place, 'Ask for help', {
+    trigger: { kind: 'command', command: 'help' },
+    steps: [{ id: 'say', kind: 'post', text: '{{trigger.person}} needs help: {{trigger.text}}' }],
+  });
+  return { workflows: [standup, welcome, help], runs: standupRuns(standup, newestIn(general.id)) };
+}

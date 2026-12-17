@@ -17,6 +17,18 @@ import (
 // web app refetches (web/src/features/workflows/realtime.ts).
 const EventChanged = "workflow.changed"
 
+// EventOverviewChanged is the realtime event that a workflow of the
+// workspace changed, for the admins' overview (ListAll). It goes to every
+// admin (identity.AdminsTopic) without ids: one outside a private
+// channel learns neither that it has a workflow nor when it was made.
+// The web app refetches the overview.
+const EventOverviewChanged = "workflow_overview.changed"
+
+// OverviewPayload is EventOverviewChanged as the browser receives it.
+func OverviewPayload() ([]byte, error) {
+	return json.Marshal(map[string]string{"type": EventOverviewChanged})
+}
+
 // Event is a change for other screens.
 type Event struct {
 	ChannelID  uuid.UUID

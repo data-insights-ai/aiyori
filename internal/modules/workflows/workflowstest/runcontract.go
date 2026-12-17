@@ -9,6 +9,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
 
@@ -262,8 +263,8 @@ type fired struct {
 // and starts a run of a current time.
 func firing(t *testing.T, w workflows.Workflow, now time.Time, calls *[]fired) workflows.Fire {
 	return func(got workflows.Workflow, due time.Time, current bool) (time.Time, *workflows.Run, workflows.RunLimits, error) {
-		if got.ID != w.ID {
-			t.Errorf("fired %v", got.ID)
+		if got.ID != w.ID || got.Autonomy != w.Autonomy || got.PausedReason != w.PausedReason {
+			t.Errorf("fired %+v, not %+v", got, w)
 		}
 		*calls = append(*calls, fired{due, current})
 		if !current {
@@ -275,8 +276,22 @@ func firing(t *testing.T, w workflows.Workflow, now time.Time, calls *[]fired) w
 	}
 }
 
+// proposingSchedule is an enabled workflow on a schedule that proposes,
+// not the default, so a schedule that loses its autonomy on the way to
+// the engine shows.
+func proposingSchedule(t *testing.T, s workflows.Store) workflows.Workflow {
+	t.Helper()
+	inserted := enabledWorkflow(t, s, `{"trigger":{"kind":"schedule","everyMinutes":5},"steps":[{"id":"a","kind":"wait","minutes":1}]}`)
+	w := inserted
+	w.Autonomy = identity.AutonomyPropose
+	if err := s.Update(t.Context(), w, inserted, false, w.OwnerID, workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	return w
+}
+
 func schedules(t *testing.T, s workflows.Store) {
-	w := enabledWorkflow(t, s, `{"trigger":{"kind":"schedule","everyMinutes":5},"steps":[{"id":"a","kind":"wait","minutes":1}]}`)
+	w := proposingSchedule(t, s)
 	var calls []fired
 	claimed, started, err := s.DueSchedule(t.Context(), runAt, firing(t, w, runAt, &calls))
 	if err != nil || !claimed || started.ID != (uuid.UUID{}) || len(calls) != 1 || calls[0].current {

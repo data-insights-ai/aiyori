@@ -1,0 +1,89 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+import type { components } from '../../../api/schema.gen';
+import { mockAccounts } from '../../identity/mocks/identity';
+import { http } from '../../../mocks/http';
+import { problem } from '../../../mocks/problem';
+import { current, runChanged, state, viewedRun } from './workflowState';
+
+type Workflow = components['schemas']['Workflow'];
+type WorkflowRun = components['schemas']['WorkflowRun'];
+
+// A workflow's runs. A run started in the mock ends at once: the mock
+// runs no step.
+
+function startedRun(w: Workflow, text?: string): WorkflowRun {
+  const now = new Date().toISOString();
+  const caller = mockAccounts()[0]?.id;
+  return {
+    id: crypto.randomUUID(),
+    workflowId: w.id,
+    version: w.version,
+    channelId: w.channelId,
+    state: 'succeeded',
+    trigger: 'command',
+    ...(caller ? { startedBy: caller } : {}),
+    steps: [],
+    ...(text ? { data: { 'trigger.text': text } } : {}),
+    costUsd: 0,
+    createdAt: now,
+    updatedAt: now,
+    endedAt: now,
+  };
+}
+
+function findRun(id: string) {
+  return current().runs.find((r) => r.id === id);
+}
+
+const forbidden = () => problem(403);
+
+export const workflowRunsHandlers = [
+  http.get('/workflows/{workflowId}/runs', ({ params, response }) =>
+    response(200).json({
+      items: current()
+        .runs.filter((r) => r.workflowId === params.workflowId)
+        .reverse()
+        .map(viewedRun),
+    }),
+  ),
+  http.post('/workflows/{workflowId}/runs', async ({ params, request, response }) => {
+    const { workflows, runs } = current();
+    const w = workflows.find((x) => x.id === params.workflowId);
+    if (!w) return response('default').json(problem(404), { status: 404 });
+    if (!w.enabled || w.definition.trigger.kind !== 'command')
+      return response('default').json(problem(409), { status: 409 });
+    const body = await request.json();
+    const r = startedRun(w, body.text);
+    runs.push(r);
+    runChanged(r);
+    return response(201).json(viewedRun(r));
+  }),
+  http.get('/workflow-runs/{workflowRunId}', ({ params, response }) => {
+    const r = findRun(params.workflowRunId);
+    return r
+      ? response(200).json(viewedRun(r))
+      : response('default').json(problem(404), { status: 404 });
+  }),
+  http.post('/workflow-runs/{workflowRunId}/cancel', ({ params, response }) => {
+    const r = findRun(params.workflowRunId);
+    if (!r) return response('default').json(problem(404), { status: 404 });
+    if (!state.manageable) return response('default').json(forbidden(), { status: 403 });
+    if (r.endedAt) return response('default').json(problem(409), { status: 409 });
+    const now = new Date().toISOString();
+    Object.assign(r, { state: 'canceled', updatedAt: now, endedAt: now });
+    delete r.waitUntil;
+    runChanged(r);
+    return response(200).json(r);
+  }),
+  http.post('/workflow-runs/{workflowRunId}/retry', ({ params, response }) => {
+    const r = findRun(params.workflowRunId);
+    if (!r) return response('default').json(problem(404), { status: 404 });
+    if (!state.manageable) return response('default').json(forbidden(), { status: 403 });
+    if (r.state !== 'failed') return response('default').json(problem(409), { status: 409 });
+    Object.assign(r, { state: 'running', updatedAt: new Date().toISOString() });
+    delete r.endedAt;
+    delete r.error;
+    runChanged(r);
+    return response(200).json(r);
+  }),
+];

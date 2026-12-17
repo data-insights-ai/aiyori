@@ -4785,6 +4785,142 @@
       "invalid": "A value lies outside the workspace's limits.",
       "conflict": "Someone changed these limits meanwhile. Reload them and make your change again.",
       "reload": "Reload"
+    },
+    "tab": "Workflows",
+    "list": {
+      "intro": "What runs on its own in this channel. Its owners and the workspace's admins change it.",
+      "none": "No workflows yet",
+      "noneBody": "A workflow posts, asks or reminds on a schedule, a message, a new member or a command."
+    },
+    "actsFor": "acts for {{name}}",
+    "someone": "a former member",
+    "noOwner": "nobody",
+    "state": {
+      "on": "On",
+      "off": "Off",
+      "paused": "Paused"
+    },
+    "runState": {
+      "queued": "Queued",
+      "running": "Running",
+      "waiting": "Waiting",
+      "succeeded": "Succeeded",
+      "failed": "Failed",
+      "canceled": "Canceled",
+      "skipped": "Skipped"
+    },
+    "trigger": {
+      "schedule": "On a schedule",
+      "message": "On a message",
+      "member": "When someone joins",
+      "command": "With /{{command}}"
+    },
+    "runTrigger": {
+      "schedule": "Schedule",
+      "message": "Message",
+      "member": "New member",
+      "command": "Command"
+    },
+    "kind": {
+      "assistant": "Assistant",
+      "post": "Post",
+      "ask": "Ask",
+      "wait": "Wait",
+      "condition": "Condition",
+      "entry": "Entry",
+      "remind": "Reminder"
+    },
+    "reason": {
+      "failures": "Too many runs in a row failed.",
+      "perHour": "It reached its runs per hour.",
+      "stepFailed": "A step failed.",
+      "ownerLost": "Whom it acts for left or lost access.",
+      "placeLost": "Whom it acts for no longer reaches a place it uses.",
+      "timedOut": "A step took too long.",
+      "stepUnavailable": "A step's kind is not available.",
+      "versionGone": "Its version no longer exists.",
+      "ownerChanged": "Someone else took it over.",
+      "accountLost": "Its account is gone.",
+      "assistantLost": "Its assistant is gone.",
+      "assistantLimit": "Its assistant reached a limit.",
+      "stepNotAllowed": "The workspace no longer allows a step's kind.",
+      "dataLimit": "A run held more data than allowed."
+    },
+    "record": {
+      "eyebrow": "Workflow",
+      "state": "State",
+      "channel": "Channel",
+      "owner": "Acts for",
+      "pausedReason": "Paused because",
+      "version": "Version",
+      "turnOn": "Turn on",
+      "turnOff": "Turn off",
+      "resume": "Resume",
+      "start": "Start",
+      "conflict": "Someone changed this workflow meanwhile. Try again."
+    },
+    "runs": {
+      "title": "Latest runs",
+      "none": "No runs yet",
+      "noneBody": "A run shows here once the workflow starts."
+    },
+    "run": {
+      "eyebrow": "Workflow run",
+      "back": "Back to {{name}}",
+      "state": "State",
+      "trigger": "Started by",
+      "started": "Started",
+      "ended": "Ended",
+      "waitUntil": "Waits until",
+      "error": "Failed because",
+      "cost": "Cost",
+      "version": "Version",
+      "steps": "Steps",
+      "noSteps": "No step has run yet.",
+      "openMessage": "Open message",
+      "openMessageOf": "Open message of step {{step}}",
+      "cancel": "Cancel run",
+      "retry": "Retry",
+      "conflict": "The run changed meanwhile."
+    },
+    "start": {
+      "title": "Start {{name}}",
+      "submit": "Start",
+      "text": "Input",
+      "textHint": "Optional. The steps read it as the command's text.",
+      "conflict": "The workflow cannot start now."
+    },
+    "delete": {
+      "title": "Delete {{name}}",
+      "body": "Its versions and runs are deleted with it. This cannot be undone.",
+      "action": "Delete workflow"
+    },
+    "overview": {
+      "title": "Workflows",
+      "intro": "Every workflow of the channels you read, with its channel and whom it acts for.",
+      "none": "No workflows yet",
+      "noneBody": "Channels' owners add workflows to their channels."
+    },
+    "policy": {
+      "title": "Workflow policy",
+      "workflowsPerChannel": "Workflows per channel",
+      "creators": "Who creates workflows",
+      "creatorsMode": {
+        "managers": "Channel owners and admins",
+        "admins": "Admins only"
+      },
+      "creatorsHint": {
+        "managers": "A channel's owners add workflows to their channel.",
+        "admins": "Only the workspace's admins add workflows."
+      },
+      "stepKinds": "Allowed steps",
+      "stepKindsHint": "With all of them, kinds a later release adds are allowed too.",
+      "everyKind": "All",
+      "noKind": "None",
+      "between": "From {{lo}} to {{hi}}.",
+      "retentionHint": "0 keeps run data as long as each channel's retention.",
+      "invalid": "A value lies outside the operator's limits.",
+      "conflict": "Another admin changed the policy meanwhile. Reload it and make your change again."
     }
   }
 }

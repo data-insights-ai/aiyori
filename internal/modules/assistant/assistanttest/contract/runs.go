@@ -11,6 +11,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/records"
+	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/commands"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/feedback"
@@ -23,6 +24,7 @@ type Runs interface {
 	commands.CommandRuns
 	sandbox.RunHistory
 	feedback.OpenRuns
+	module.RunCosts
 	Run(ctx context.Context, id uuid.UUID) (runs.Run, error)
 }
 
@@ -32,6 +34,7 @@ var runsCases = cases{
 	{"a finished run adds its usage and keeps what the attempt left empty", finishedRuns},
 	{"an observe trigger's runs are counted per channel", observeWindows},
 	{"a workflow's step shares the channel's hour with the event rules", workflowRuns},
+	{"a workflow run's steps' costs are summed by the workflow run", workflowRunCosts},
 	{"open command and evaluation runs are listed oldest first", openRuns},
 	{"a person's runs are listed newest first and forgotten", runHistory},
 	{"a run a legal hold keeps names who asked through erasure and retention", heldRunHistory},
