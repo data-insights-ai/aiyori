@@ -25,6 +25,12 @@ export function resetLabelsMock() {
   on.clear();
 }
 
+/** Puts the seeded label named `name` on the channel, for tests. */
+export function mockLabelOn(channelId: string, name: string) {
+  const l = labels.find((x) => x.name === name);
+  if (l) on.set(channelId, (on.get(channelId) ?? new Set()).add(l.id));
+}
+
 /** Whether the channel has the label, for the directory. */
 export function channelHasLabel(channelId: string, labelId: string): boolean {
   return on.get(channelId)?.has(labelId) ?? false;

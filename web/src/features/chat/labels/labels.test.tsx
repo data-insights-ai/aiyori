@@ -11,7 +11,64 @@ import {
   renderChat,
   renderPage,
 } from '../testing';
+import { http } from '../../../mocks/http';
+import { server } from '../../../mocks/server';
+import { mockLabelOn } from '../mocks/labels';
+import { ChannelLabels } from './ChannelLabels';
 import { LabelsPanel } from './LabelsPanel';
+
+const owned = { id: general, kind: 'public', archived: false, encrypted: false };
+
+test('only the label being taken off waits', async () => {
+  mockLabelOn(general, 'customer');
+  mockLabelOn(general, 'project');
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  server.use(
+    http.delete('/channels/{channelId}/labels/{labelId}', async ({ response }) => {
+      await held;
+      return response(204).empty();
+    }),
+  );
+  renderPage(() => <ChannelLabels channel={owned} manage />);
+  const customer = await screen.findByRole('button', { name: 'Take customer off this channel' });
+  await userEvent.click(customer);
+  expect(customer).toHaveAttribute('aria-busy', 'true');
+  expect(screen.getByRole('button', { name: 'Take project off this channel' })).not.toHaveAttribute(
+    'aria-busy',
+  );
+  release();
+});
+
+test('an end-to-end encrypted channel says no workflow runs there', async () => {
+  renderPage(() => <ChannelLabels channel={{ ...owned, encrypted: true }} manage />);
+  expect(
+    await screen.findByText(/Workflows never run in an end-to-end encrypted channel/),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByText(/name one of these labels run in this channel/),
+  ).not.toBeInTheDocument();
+});
+
+test('a direct conversation asks for no labels', async () => {
+  let asked = 0;
+  server.use(
+    http.get('/channels/{channelId}/labels', ({ response }) => {
+      asked += 1;
+      return response(200).json({ items: [] });
+    }),
+  );
+  renderPage(() => (
+    <>
+      <ChannelLabels channel={{ ...owned, id: engineering, kind: 'direct' }} manage />
+      <ChannelLabels channel={owned} manage />
+    </>
+  ));
+  expect(await screen.findByText('No labels')).toBeInTheDocument();
+  expect(asked).toBe(1);
+});
 
 // Channel labels (ADR 0037) on the mocks, signed in as Ada, an admin who
 // owns #general; the workspace has the labels customer and project.

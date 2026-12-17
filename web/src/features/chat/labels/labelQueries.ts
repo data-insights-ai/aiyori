@@ -26,10 +26,12 @@ export function useLabels() {
   });
 }
 
-/** A channel's labels, by name. */
-export function useChannelLabels(channelId: string) {
+/** A channel's labels, by name; asked only when enabled (a direct
+ * conversation has none). */
+export function useChannelLabels(channelId: string, enabled = true) {
   return useQuery({
     queryKey: labelKeys.channel(channelId),
+    enabled,
     queryFn: async () => {
       const { data, error, response } = await api.GET('/channels/{channelId}/labels', {
         params: { path: { channelId } },

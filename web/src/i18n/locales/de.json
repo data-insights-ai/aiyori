@@ -1071,6 +1071,7 @@
       "deleteAction": "Label löschen",
       "channelTitle": "Labels",
       "channelHint": "Workflows des Workspace, die eines dieser Labels nennen, laufen in diesem Kanal.",
+      "channelHintEncrypted": "In einem Ende-zu-Ende-verschlüsselten Kanal laufen nie Workflows, unabhängig von seinen Labels.",
       "channelNone": "Keine Labels",
       "channelNoneBody": "Eigentümer und Admins weisen diesem Kanal die Labels des Workspace zu.",
       "add": "Label hinzufügen",

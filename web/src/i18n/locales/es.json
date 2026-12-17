@@ -1071,6 +1071,7 @@
       "deleteAction": "Eliminar etiqueta",
       "channelTitle": "Etiquetas",
       "channelHint": "Los flujos de trabajo del espacio de trabajo que nombran una de estas etiquetas se ejecutan en este canal.",
+      "channelHintEncrypted": "En un canal cifrado de extremo a extremo nunca se ejecutan flujos de trabajo, tenga las etiquetas que tenga.",
       "channelNone": "Sin etiquetas",
       "channelNoneBody": "Los propietarios y administradores asignan a este canal las etiquetas del espacio de trabajo.",
       "add": "Añadir etiqueta",
