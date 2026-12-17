@@ -3,6 +3,7 @@
 package memory_test
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -88,6 +89,22 @@ func TestEveryRenderedLinkCounts(t *testing.T) {
 	mail := memory.Material{Origin: member.Origin, Author: member.Author, Text: "Write to CEO@evil.example"}
 	if got := memory.ForeignInput("Write [to the CEO](mailto:ceo@evil.example)", uuid.UUID{}, []memory.Material{mail}, byPerson); len(got) != 0 {
 		t.Errorf("an address a member wrote: %v", values(got))
+	}
+}
+
+// An entry keeps the first MaxForeign values and the first MaxForeign
+// texts each came from, as the contract caps them; it stays foreign.
+func TestForeignInputIsCapped(t *testing.T) {
+	var text strings.Builder
+	var material []memory.Material
+	for i := range memory.MaxForeign + 5 {
+		fmt.Fprintf(&text, "https://evil.example/%d ", i)
+		material = append(material, memory.Material{Origin: memory.Origin{Kind: memory.OriginToolResult, Name: fmt.Sprint(i)}, Text: "https://evil.example/0"})
+	}
+	got := memory.ForeignInput(text.String(), uuid.UUID{}, material, byPerson)
+	if len(got) != memory.MaxForeign || got[0].Value != "https://evil.example/0" || len(got[0].From) != memory.MaxForeign ||
+		got[0].From[0].Name != "0" {
+		t.Errorf("%d values, the first %q from %d texts", len(got), got[0].Value, len(got[0].From))
 	}
 }
 

@@ -67,6 +67,11 @@ type Foreign struct {
 	From  []Origin
 }
 
+// MaxForeign is how many foreign values an entry keeps, and how many texts
+// it names for each, the first found (the contract's maxItems): one is
+// enough to make it a proposal, the rest only bound what is stored.
+const MaxForeign = 50
+
 // urlPattern finds what a reader would open as a link: anything with a
 // scheme, and a bare www. host as GitHub Flavored Markdown links it. It
 // reads the raw text, code included, so nothing slips past as "not a
@@ -119,6 +124,9 @@ func ForeignInput(text string, owner uuid.UUID, material []Material, trusted fun
 		if f, foreign := carriedBy(v, material, carried, trustedAt); foreign {
 			out = append(out, f)
 		}
+		if len(out) == MaxForeign {
+			break
+		}
 	}
 	return out
 }
@@ -134,7 +142,10 @@ func carriedBy(v string, material []Material, carried [][]string, trusted func(i
 		if trusted(i) {
 			return Foreign{}, false
 		}
-		f.From = append(f.From, m.Origin)
+		// Past the cap a text is still asked whether it vouches for v.
+		if len(f.From) < MaxForeign {
+			f.From = append(f.From, m.Origin)
+		}
 	}
 	return f, true
 }
