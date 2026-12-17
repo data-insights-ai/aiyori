@@ -68,6 +68,7 @@ module name no producer:
   news; the inbox reads them with a depth of their own and leaves out
   any the person may no longer see. Neither reading the conversation
   nor marking it read (`MarkAllRead` with a conversation or thread)
-  reads it: only its id does, so one that came after the person's list
+  reads it: only its id, or marking everything read, does, so one that
+  came after the person's list
   stays. No badge counts it (`UnreadCount`,
   the inbox's `Reactions`), and it pushes only with the choice `push`.
