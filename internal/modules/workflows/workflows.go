@@ -12,6 +12,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
 )
 
 // ModuleName is the module's name: its schema, fragment and kill switch.
@@ -99,10 +100,25 @@ type Change struct {
 }
 
 // Problem is one thing wrong with a request, at its JSON pointer
-// (/definition/steps/2/text).
-type Problem struct {
-	Path    string
-	Message string
+// (/definition/steps/2/text), with its code, the values it names and its
+// English message: a definition's, the request's and the policy's
+// problems have one list of codes.
+type Problem = definition.Problem
+
+// problem is the problem of code at path (definition.NewProblem).
+func problem(path string, code definition.Code, params definition.Params) Problem {
+	return definition.NewProblem(path, code, params)
+}
+
+// under is problems of a part of the request at their paths below its
+// pointer, prefix.
+func under(prefix string, problems []Problem) []Problem {
+	out := make([]Problem, len(problems))
+	for i, p := range problems {
+		p.Path = prefix + p.Path
+		out[i] = p
+	}
+	return out
 }
 
 // Payer is who pays an assistant step: the channel side of its place

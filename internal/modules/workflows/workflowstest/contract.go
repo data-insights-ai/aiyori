@@ -47,18 +47,25 @@ func namesAndLimit(t *testing.T, s workflows.Store, newWorkflow maker) {
 		t.Fatal(err)
 	}
 	err := s.Insert(t.Context(), newWorkflow(channel, owner, "Standup"), 2, workflows.Event{})
-	if !errors.Is(err, workflows.ErrConflict) {
+	if !errors.Is(err, workflows.ErrNameTaken) {
 		t.Errorf("a taken name: %v", err)
 	}
 	if err := s.Insert(t.Context(), newWorkflow(uuid.NewV7(), owner, "Standup"), 2, workflows.Event{}); err != nil {
 		t.Errorf("the name in another channel: %v", err)
 	}
-	if err := s.Insert(t.Context(), newWorkflow(channel, owner, "Triage"), 2, workflows.Event{}); err != nil {
+	triage := newWorkflow(channel, owner, "Triage")
+	if err := s.Insert(t.Context(), triage, 2, workflows.Event{}); err != nil {
 		t.Fatal(err)
 	}
 	err = s.Insert(t.Context(), newWorkflow(channel, owner, "Third"), 2, workflows.Event{})
-	if !errors.Is(err, workflows.ErrConflict) {
+	if !errors.Is(err, workflows.ErrConflict) || errors.Is(err, workflows.ErrNameTaken) {
 		t.Errorf("past the limit: %v", err)
+	}
+	renamed := triage
+	renamed.Name, renamed.Version = "Standup", 2
+	err = s.Update(t.Context(), renamed, triage, false, owner, workflows.Event{})
+	if !errors.Is(err, workflows.ErrNameTaken) || errors.Is(err, workflows.ErrStale) {
+		t.Errorf("renamed to a taken name: %v", err)
 	}
 	got, err := s.Workflows(t.Context(), channel)
 	if err != nil || len(got) != 2 || got[0].ID != w.ID || !jsontext.Value(got[0].Definition).IsValid() {
@@ -78,7 +85,7 @@ func versions(t *testing.T, s workflows.Store, newWorkflow maker, at time.Time) 
 	if err := s.Update(t.Context(), next, w, true, editor, workflows.Event{}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Update(t.Context(), next, w, true, editor, workflows.Event{}); !errors.Is(err, workflows.ErrConflict) {
+	if err := s.Update(t.Context(), next, w, true, editor, workflows.Event{}); !errors.Is(err, workflows.ErrStale) {
 		t.Errorf("from a stale version: %v", err)
 	}
 	got, err := s.Workflow(t.Context(), w.ID)
@@ -155,7 +162,7 @@ func staleState(t *testing.T, s workflows.Store, newWorkflow maker) {
 	renamed := w
 	renamed.Name = "Daily"
 	err := s.Update(t.Context(), renamed, w, false, w.OwnerID, workflows.Event{})
-	if !errors.Is(err, workflows.ErrConflict) {
+	if !errors.Is(err, workflows.ErrStale) {
 		t.Errorf("a change from a stale read: %v", err)
 	}
 	got, err := s.Workflow(t.Context(), w.ID)

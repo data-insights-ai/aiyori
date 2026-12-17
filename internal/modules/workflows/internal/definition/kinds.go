@@ -184,13 +184,13 @@ func checkSchedule(n node, c *checker) {
 	_, zone := n.fields["timeZone"]
 	switch {
 	case times == every:
-		c.add(n.path, "either times or everyMinutes")
+		c.add(n.path, CodeTimesOrInterval, nil)
 	case every && (weekdays || day || zone):
-		c.add(n.path+"/everyMinutes", "stands alone, without weekdays, dayOfMonth or timeZone")
+		c.add(n.path+"/everyMinutes", CodeIntervalAlone, nil)
 	case times && !zone:
-		c.add(n.path+"/timeZone", "is needed with times")
+		c.add(n.path+"/timeZone", CodeZoneWithTimes, nil)
 	case weekdays && day:
-		c.add(n.path+"/dayOfMonth", "either weekdays or dayOfMonth")
+		c.add(n.path+"/dayOfMonth", CodeWeekdaysOrDay, nil)
 	}
 	// Only valid times are compared: any other item is a problem of its
 	// field already, and an object or a list cannot be compared at all.
@@ -202,7 +202,7 @@ func checkSchedule(n node, c *checker) {
 			continue
 		}
 		if seen[s] {
-			c.add(itemPath(n.path+"/times", i), "the same time twice")
+			c.add(itemPath(n.path+"/times", i), CodeSameTime, nil)
 		}
 		seen[s] = true
 	}
@@ -216,7 +216,7 @@ func checkSchedule(n node, c *checker) {
 func checkEntry(n node, c *checker) {
 	_, deadline := n.fields["deadlineMinutes"]
 	if waits, _ := n.fields["wait"].(bool); deadline && !waits {
-		c.add(n.path+"/deadlineMinutes", "goes with wait")
+		c.add(n.path+"/deadlineMinutes", CodeDeadlineWithWait, nil)
 	}
 }
 
@@ -226,7 +226,7 @@ func checkEntry(n node, c *checker) {
 func checkPoll(n node, c *checker) {
 	options, _ := n.fields["options"].([]any)
 	if _, ok := n.fields["options"]; ok && len(options) < 2 {
-		c.add(n.path+"/options", "at least 2 options")
+		c.add(n.path+"/options", CodeFewOptions, Params{"min": 2})
 	}
 	seen := map[string]bool{}
 	for i, o := range options {
@@ -236,7 +236,7 @@ func checkPoll(n node, c *checker) {
 		}
 		s = strings.TrimSpace(s)
 		if seen[s] {
-			c.add(itemPath(n.path+"/options", i), "the same option twice")
+			c.add(itemPath(n.path+"/options", i), CodeSameOption, nil)
 		}
 		seen[s] = true
 	}
@@ -249,7 +249,7 @@ func checkPoll(n node, c *checker) {
 		deadline = defaultDeadlineMinutes
 	}
 	if remind >= deadline {
-		c.add(n.path+"/remindMinutes", "before deadlineMinutes, 7 days when absent")
+		c.add(n.path+"/remindMinutes", CodeRemindBeforeDeadline, Params{"deadline": int(deadline)})
 	}
 }
 
@@ -260,8 +260,8 @@ func checkWait(n node, c *checker) {
 	_, zone := n.fields["timeZone"]
 	switch {
 	case minutes == until:
-		c.add(n.path, "either minutes or until")
+		c.add(n.path, CodeMinutesOrUntil, nil)
 	case until != zone:
-		c.add(n.path+"/timeZone", "goes with until, and only with it")
+		c.add(n.path+"/timeZone", CodeZoneWithUntil, nil)
 	}
 }

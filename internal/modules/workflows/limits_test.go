@@ -187,9 +187,8 @@ func TestAScheduleNamesEachTimeOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []workflows.Problem{{Path: "/definition/trigger/times/1", Message: "the same time twice"}}
-	if !slices.Equal(v.Problems, want) {
-		t.Errorf("problems %+v; want %+v", v.Problems, want)
+	if len(v.Problems) != 1 || v.Problems[0].Path != "/definition/trigger/times/1" || v.Problems[0].Code != "sameTime" {
+		t.Errorf("problems %+v; want the same time twice at the second", v.Problems)
 	}
 }
 

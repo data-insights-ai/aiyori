@@ -24,7 +24,11 @@ func TestASignedRouteIsHeldToItsEntryInTheContract(t *testing.T) {
 		t.Fatal(err)
 	}
 	reached := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
-	problem := problemWriter(slog.New(slog.DiscardHandler), problemsOf(nil))
+	core, err := problemsOf(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	problem := problemWriter(slog.New(slog.DiscardHandler), core)
 	share := `{"shareId":"0195f0a0-0000-7000-8000-000000000000","event":"{}"}`
 	stamped := func(timestamp, signature string) map[string]string {
 		return map[string]string{"X-Aiyori-Timestamp": timestamp, "X-Aiyori-Signature": signature}

@@ -4,6 +4,7 @@ package definition_test
 
 import (
 	"encoding/json/v2"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -165,20 +166,27 @@ func TestAPollStepAsksAChoice(t *testing.T) {
 	if len(got.Problems) != 0 {
 		t.Fatalf("problems: %+v", got.Problems)
 	}
-	cases := map[string]struct{ extra, path string }{
-		"no options":           {``, "/steps/0/options"},
-		"one option":           {`,"options":["Pizza"]`, "/steps/0/options"},
-		"an option twice":      {`,"options":["Pizza","Pizza"]`, "/steps/0/options/1"},
-		"21 options":           {`,"options":["` + strings.Repeat(`o","`, 20) + `o21"]`, "/steps/0/options"},
-		"a reminder too late":  {`,"options":["Pizza","Sushi"],"remindMinutes":120,"deadlineMinutes":120`, "/steps/0/remindMinutes"},
-		"past the 7 days":      {`,"options":["Pizza","Sushi"],"remindMinutes":10080`, "/steps/0/remindMinutes"},
-		"an anonymous ballot":  {`,"options":["Pizza","Sushi"],"ballot":"anonymous"`, "/steps/0/ballot"},
-		"another votes' value": {`,"options":["Pizza","Sushi"],"votes":"often"`, "/steps/0/votes"},
+	cases := map[string]struct {
+		extra, path string
+		code        definition.Code
+		params      definition.Params
+	}{
+		"no options":           {``, "/steps/0/options", definition.CodeNeeded, nil},
+		"one option":           {`,"options":["Pizza"]`, "/steps/0/options", definition.CodeFewOptions, definition.Params{"min": 2}},
+		"an option twice":      {`,"options":["Pizza"," Pizza"]`, "/steps/0/options/1", definition.CodeSameOption, nil},
+		"21 options":           {`,"options":["` + strings.Repeat(`o","`, 20) + `o21"]`, "/steps/0/options", definition.CodeList, nil},
+		"a reminder too late":  {`,"options":["Pizza","Sushi"],"remindMinutes":120,"deadlineMinutes":120`, "/steps/0/remindMinutes", definition.CodeRemindBeforeDeadline, definition.Params{"deadline": 120}},
+		"past the 7 days":      {`,"options":["Pizza","Sushi"],"remindMinutes":10080`, "/steps/0/remindMinutes", definition.CodeRemindBeforeDeadline, definition.Params{"deadline": 10080}},
+		"an anonymous ballot":  {`,"options":["Pizza","Sushi"],"ballot":"anonymous"`, "/steps/0/ballot", definition.CodeUnknownField, nil},
+		"another votes' value": {`,"options":["Pizza","Sushi"],"votes":"often"`, "/steps/0/votes", definition.CodeOneOf, nil},
 	}
 	for name, c := range cases {
 		got := definition.Check([]byte(poll(c.extra)))
-		if !slices.ContainsFunc(got.Problems, func(p definition.Problem) bool { return p.Path == c.path }) {
-			t.Errorf("%s: problems %+v; want one at %s", name, got.Problems, c.path)
+		found := slices.ContainsFunc(got.Problems, func(p definition.Problem) bool {
+			return p.Path == c.path && p.Code == c.code && (c.params == nil || fmt.Sprint(p.Params) == fmt.Sprint(c.params))
+		})
+		if !found {
+			t.Errorf("%s: problems %+v; want %s at %s with %v", name, got.Problems, c.code, c.path, c.params)
 		}
 	}
 	if definition.MaxPollOptions != identity.MaxPollOptions {
@@ -194,6 +202,64 @@ func TestAPollStepAsksAChoice(t *testing.T) {
 		if _, ok := results[name]; !ok {
 			t.Errorf("the poll step gives no %s: %v", name, results)
 		}
+	}
+}
+
+// A problem names its code and the values its text names, so a client
+// says it in its own language; the message says it in English.
+func TestAProblemNamesItsCodeAndValues(t *testing.T) {
+	got := definition.Check([]byte(`{"trigger": {"kind": "member"}, "steps": [
+	  {"id": "hi", "kind": "post", "text": "Hi {{steps.nope.text}}", "thread": "x"},
+	  {"id": "hi", "kind": "remind", "text": "later"}]}`))
+	want := map[string]definition.Problem{
+		"/steps/0/text": {Code: definition.CodeUnknownReference, Params: definition.Params{"ref": "steps.nope.text"},
+			Message: "names {{steps.nope.text}}, which the trigger or an earlier step does not give"},
+		"/steps/0/thread":   {Code: definition.CodeOneOf, Params: definition.Params{"values": "none, trigger, run"}, Message: "one of none, trigger, run"},
+		"/steps/1/id":       {Code: definition.CodeDuplicateID, Params: definition.Params{"id": "hi"}, Message: "hi is the id of another step"},
+		"/steps/1/personId": {Code: definition.CodeNeeded, Message: "is needed"},
+	}
+	if len(got.Problems) != len(want) {
+		t.Fatalf("problems %+v", got.Problems)
+	}
+	for _, p := range got.Problems {
+		w := want[p.Path]
+		if p.Code != w.Code || p.Message != w.Message || len(p.Params) != len(w.Params) || fmt.Sprint(p.Params) != fmt.Sprint(w.Params) {
+			t.Errorf("%s: %+v, want %+v", p.Path, p, w)
+		}
+	}
+}
+
+// Every code has its English text.
+func TestEveryCodeHasItsText(t *testing.T) {
+	for _, c := range definition.Codes() {
+		p := definition.NewProblem("/x", c, nil)
+		if p.Message == "" {
+			t.Errorf("%s has no text", c)
+		}
+	}
+}
+
+// JSON Schema's properties have no order, so each field says its place
+// (x-order): an editor shows a post's place before its text, and the
+// shared failure fields last, as the catalog lists them.
+func TestTheCatalogKeepsTheOrderOfTheFields(t *testing.T) {
+	_, steps := definition.Catalog()
+	i := slices.IndexFunc(steps, func(s definition.Schema) bool { return s.Kind == "post" })
+	if i < 0 {
+		t.Fatal("no post step")
+	}
+	props, _ := steps[i].Fields["properties"].(map[string]any)
+	order := func(name string) int {
+		f, _ := props[name].(map[string]any)
+		n, ok := f["x-order"].(int)
+		if !ok {
+			t.Fatalf("%s has no x-order: %v", name, f)
+		}
+		return n
+	}
+	got := []int{order("id"), order("place"), order("text"), order("thread"), order("onFailure"), order("recover")}
+	if !slices.IsSorted(got) || len(slices.Compact(slices.Clone(got))) != len(got) {
+		t.Errorf("post's fields in the order %v", got)
 	}
 }
 

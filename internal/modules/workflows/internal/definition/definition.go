@@ -9,7 +9,6 @@ package definition
 
 import (
 	"encoding/json/v2"
-	"fmt"
 	"maps"
 	"regexp"
 	"slices"
@@ -21,9 +20,12 @@ import (
 const MaxBytes = 256 << 10
 
 // Problem is one thing wrong with a definition, at the JSON pointer of
-// its field below the definition (/steps/2/text).
+// its field below the definition (/steps/2/text): its code with the
+// values it names, and its English message (NewProblem).
 type Problem struct {
 	Path    string
+	Code    Code
+	Params  Params
 	Message string
 }
 
@@ -85,24 +87,24 @@ func (c *Checked) named(t FieldType, id uuid.UUID, path string) {
 func Check(raw []byte) Checked {
 	c := &checker{}
 	if len(raw) > MaxBytes {
-		c.addf("", "at most %d bytes", MaxBytes)
+		c.add("", CodeTooLarge, Params{"max": MaxBytes})
 		return c.out
 	}
 	var def map[string]any
 	if err := json.Unmarshal(raw, &def); err != nil {
-		c.add("", "a JSON object with trigger and steps")
+		c.add("", CodeDefinition, nil)
 		return c.out
 	}
 	for name := range def {
 		if name != "trigger" && name != "steps" {
-			c.add("/"+name, "is no field of a definition")
+			c.add("/"+name, CodeUnknownField, Params{"of": "a definition"})
 		}
 	}
 	trigger := c.trigger(def["trigger"])
 	c.steps("/steps", def["steps"], scope{values: trigger})
 	c.out.Steps = c.count
 	if c.count > MaxSteps {
-		c.addf("/steps", "at most %d steps, nested ones included", MaxSteps)
+		c.add("/steps", CodeTooManySteps, Params{"max": MaxSteps})
 	}
 	return c.out
 }
@@ -115,11 +117,9 @@ type checker struct {
 	ids   map[string]bool
 }
 
-func (c *checker) add(path, msg string) {
-	c.out.Problems = append(c.out.Problems, Problem{Path: path, Message: msg})
+func (c *checker) add(path string, code Code, params Params) {
+	c.out.Problems = append(c.out.Problems, NewProblem(path, code, params))
 }
-
-func (c *checker) addf(path, format string, args ...any) { c.add(path, fmt.Sprintf(format, args...)) }
 
 // node is a trigger or step as parsed: its kind and its other fields.
 type node struct {
@@ -133,7 +133,7 @@ func (c *checker) parse(path string, v any) (node, bool) {
 	m, ok := v.(map[string]any)
 	kind, isText := m["kind"].(string)
 	if !ok || !isText {
-		c.add(path, "an object with a kind")
+		c.add(path, CodeNode, nil)
 		return node{}, false
 	}
 	fields := maps.Clone(m)
@@ -149,7 +149,7 @@ func (c *checker) trigger(v any) map[string]ValueType {
 	}
 	k, known := kindOf(Triggers, n.kind)
 	if !known {
-		c.add(n.path+"/kind", "a trigger kind of listWorkflowKinds")
+		c.add(n.path+"/kind", CodeTriggerKind, nil)
 		return nil
 	}
 	c.fields(n, k.Fields, scope{})
@@ -164,11 +164,11 @@ func (c *checker) trigger(v any) map[string]ValueType {
 func (c *checker) steps(path string, v any, outer scope) {
 	items, ok := v.([]any)
 	if !ok || len(items) == 0 {
-		c.add(path, "a list of at least one step")
+		c.add(path, CodeSteps, nil)
 		return
 	}
 	if c.depth++; c.depth > MaxDepth {
-		c.addf(path, "steps nest at most %d levels deep", MaxDepth)
+		c.add(path, CodeTooDeep, Params{"max": MaxDepth})
 	}
 	defer func() { c.depth-- }()
 	sc := scope{outer: &outer, values: map[string]ValueType{}}
@@ -188,7 +188,7 @@ func (c *checker) step(path string, v any, sc scope) map[string]ValueType {
 	id := c.stepID(n)
 	k, known := kindOf(Steps, n.kind)
 	if !known {
-		c.add(path+"/kind", "a step kind of listWorkflowKinds")
+		c.add(path+"/kind", CodeStepKind, nil)
 		return nil
 	}
 	c.out.StepKinds = append(c.out.StepKinds, StepKind{Path: path + "/kind", Kind: k.Name})
@@ -214,10 +214,10 @@ func (c *checker) stepID(n node) string {
 	id, _ := n.fields["id"].(string)
 	switch {
 	case !stepID.MatchString(id):
-		c.add(n.path+"/id", "a lowercase id of letters, digits and _, starting with a letter")
+		c.add(n.path+"/id", CodeStepID, nil)
 		return ""
 	case c.ids[id]:
-		c.addf(n.path+"/id", "%s is the id of another step", id)
+		c.add(n.path+"/id", CodeDuplicateID, Params{"id": id})
 		return ""
 	}
 	if c.ids == nil {
@@ -232,7 +232,7 @@ func (c *checker) stepID(n node) string {
 func (c *checker) fields(n node, fields []Field, sc scope) {
 	for name := range n.fields {
 		if !slices.ContainsFunc(fields, func(f Field) bool { return f.Name == name }) {
-			c.addf(n.path+"/"+name, "is no field of %s", n.kind)
+			c.add(n.path+"/"+name, CodeUnknownField, Params{"of": n.kind})
 		}
 	}
 	for _, f := range fields {
@@ -241,7 +241,7 @@ func (c *checker) fields(n node, fields []Field, sc scope) {
 		case has:
 			c.checkValue(n.path+"/"+f.Name, f, v, sc)
 		case f.Required:
-			c.add(n.path+"/"+f.Name, "is needed")
+			c.add(n.path+"/"+f.Name, CodeNeeded, nil)
 		}
 	}
 }
@@ -250,7 +250,7 @@ func (c *checker) fields(n node, fields []Field, sc scope) {
 func (c *checker) failure(n node) {
 	_, steps := n.fields["recover"]
 	if (n.fields["onFailure"] == "recover") != steps {
-		c.add(n.path+"/recover", "goes with onFailure recover, and only with it")
+		c.add(n.path+"/recover", CodeRecover, nil)
 	}
 }
 

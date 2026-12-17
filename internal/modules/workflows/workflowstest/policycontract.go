@@ -46,7 +46,7 @@ func policy(t *testing.T, s workflows.Store) {
 		{"no kind", none, 2, false},
 	} {
 		err := s.SetPolicy(t.Context(), c.p, c.from)
-		if c.conflict != errors.Is(err, workflows.ErrConflict) || !c.conflict && err != nil {
+		if c.conflict != errors.Is(err, workflows.ErrStale) || !c.conflict && err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}
 		if c.conflict {

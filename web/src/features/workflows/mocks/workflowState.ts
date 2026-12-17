@@ -33,6 +33,15 @@ export function setWorkflowsManageable(manageable: boolean) {
   state.manageable = manageable;
 }
 
+/** Someone else writes a new version of the workflow named `name`: a
+ * change from the version read before is a conflict. */
+export function bumpWorkflowMock(name: string) {
+  const { workflows } = current();
+  const i = workflows.findIndex((x) => x.name === name);
+  const w = workflows[i];
+  if (w) workflows[i] = { ...w, version: w.version + 1 };
+}
+
 /** The state, seeded on first use: chat's channels exist by then. */
 export function current() {
   if (!state.seeded) {

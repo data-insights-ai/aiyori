@@ -25,11 +25,11 @@ func (s *Service) checkNamed(ctx context.Context, c definition.Checked) ([]Probl
 		ch, err := s.p.Chat.Channel(ctx, n.ID)
 		switch {
 		case errors.Is(err, chat.ErrNotFound) || errors.Is(err, chat.ErrForbidden):
-			out = append(out, Problem{Path: "/definition" + n.Path, Message: "a channel you read"})
+			out = append(out, problem("/definition"+n.Path, definition.CodePlaceUnreadable, nil))
 		case err != nil:
 			return nil, err
 		case ch.Encrypted:
-			out = append(out, Problem{Path: "/definition" + n.Path, Message: "a channel that is not end-to-end encrypted"})
+			out = append(out, problem("/definition"+n.Path, definition.CodePlaceEncrypted, nil))
 		}
 	}
 	accounts, err := s.checkAccounts(ctx, c)
@@ -59,12 +59,12 @@ func (s *Service) checkAccounts(ctx context.Context, c definition.Checked) ([]Pr
 	var out []Problem
 	for _, n := range c.People {
 		if kinds[n.ID] != identity.KindPerson {
-			out = append(out, Problem{Path: "/definition" + n.Path, Message: "a person"})
+			out = append(out, problem("/definition"+n.Path, definition.CodePerson, nil))
 		}
 	}
 	for _, n := range c.Assistants {
 		if kinds[n.ID] != identity.KindAssistant || !slices.Contains(active, n.ID) {
-			out = append(out, Problem{Path: "/definition" + n.Path, Message: "an enabled assistant"})
+			out = append(out, problem("/definition"+n.Path, definition.CodeAssistant, nil))
 		}
 	}
 	return out, nil

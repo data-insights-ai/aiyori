@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { screen, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 
 import { channelDetailsPage, chatPages, general, renderChat } from '../../chat/testing';
@@ -39,6 +39,80 @@ test('the keyboard opens a workflow, and Escape returns to its row', async () =>
   expect(within(tab).getByRole('button', { name: /Daily standup/ })).toHaveFocus();
 });
 
+test('the editor and the start of a run go back to the button that opened them, and the record to its row', async () => {
+  const tab = await openTab();
+  (await within(tab).findByRole('button', { name: /Ask for help/ })).focus();
+  await userEvent.keyboard('{Enter}');
+  const record = () => screen.findByRole('dialog', { name: /Ask for help/ });
+  const button = async (name: string) => within(await record()).findByRole('button', { name });
+  (await button('Start')).focus();
+  await userEvent.keyboard('{Enter}');
+  await screen.findByRole('dialog', { name: /Start Ask for help/ });
+  await userEvent.keyboard('{Escape}');
+  await waitFor(async () => {
+    expect(await button('Start')).toHaveFocus();
+  });
+  (await button('Edit')).focus();
+  await userEvent.keyboard('{Enter}');
+  await screen.findByRole('dialog', { name: /Edit Ask for help/ });
+  await userEvent.keyboard('{Escape}');
+  await waitFor(async () => {
+    expect(await button('Edit')).toHaveFocus();
+  });
+  await userEvent.keyboard('{Escape}');
+  await waitFor(() => {
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+  expect(within(tab).getByRole('button', { name: /Ask for help/ })).toHaveFocus();
+  // The next workflow opens as any record does, not on its Edit button.
+  within(tab)
+    .getByRole('button', { name: /Daily standup/ })
+    .focus();
+  await userEvent.keyboard('{Enter}');
+  const next = await screen.findByRole('dialog', { name: /Daily standup/ });
+  await waitFor(() => {
+    expect(next).toContainElement(document.activeElement as HTMLElement);
+  });
+  expect(within(next).getByRole('button', { name: 'Edit' })).not.toHaveFocus();
+});
+
+test("the browser's Back closes a workflow, which then opens again as any record does", async () => {
+  const router = renderChat(`/channels/${general}/details/workflows`, [
+    ...chatPages,
+    channelDetailsPage,
+  ]);
+  const tab = await screen.findByRole('region', { name: 'Workflows' });
+  (await within(tab).findByRole('button', { name: /Ask for help/ })).focus();
+  await userEvent.keyboard('{Enter}');
+  const record = await screen.findByRole('dialog', { name: /Ask for help/ });
+  within(record).getByRole('button', { name: 'Edit' }).focus();
+  await userEvent.keyboard('{Enter}');
+  await screen.findByRole('dialog', { name: /Edit Ask for help/ });
+  await userEvent.keyboard('{Escape}');
+  await waitFor(async () => {
+    expect(
+      within(await screen.findByRole('dialog', { name: /Ask for help/ })).getByRole('button', {
+        name: 'Edit',
+      }),
+    ).toHaveFocus();
+  });
+  act(() => {
+    router.history.back();
+  });
+  await waitFor(() => {
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+  within(tab)
+    .getByRole('button', { name: /Ask for help/ })
+    .focus();
+  await userEvent.keyboard('{Enter}');
+  const again = await screen.findByRole('dialog', { name: /Ask for help/ });
+  await waitFor(() => {
+    expect(again).toContainElement(document.activeElement as HTMLElement);
+  });
+  expect(within(again).getByRole('button', { name: 'Edit' })).not.toHaveFocus();
+});
+
 test('a member reads a workflow and its runs but changes nothing', async () => {
   setWorkflowsManageable(false);
   const dialog = await openWorkflow(/Welcome new members/);
@@ -68,6 +142,26 @@ test('a manager starts a command workflow with its input, and its run opens', as
   expect(
     await within(await screen.findByRole('dialog')).findByRole('region', { name: 'Latest runs' }),
   ).toBeInTheDocument();
+});
+
+test('a manager creates a workflow in the editor, and the list shows it', async () => {
+  const tab = await openTab();
+  await userEvent.click(within(tab).getByRole('button', { name: 'New workflow' }));
+  const editor = await screen.findByRole('dialog', { name: /New workflow/ });
+  await userEvent.type(within(editor).getByRole('textbox', { name: 'Name' }), 'Greet');
+  await userEvent.selectOptions(
+    await within(editor).findByRole('combobox', { name: 'Starts' }),
+    'New member',
+  );
+  await userEvent.selectOptions(
+    within(editor).getByRole('combobox', { name: 'Kind of the next step' }),
+    'Post',
+  );
+  await userEvent.click(within(editor).getByRole('button', { name: 'Add step' }));
+  await userEvent.type(within(editor).getByRole('textbox', { name: 'Text' }), 'Welcome!');
+  await userEvent.click(within(editor).getByRole('button', { name: 'Create workflow' }));
+  expect(await within(tab).findByRole('button', { name: /Greet/ })).toBeInTheDocument();
+  expect(editor).not.toBeInTheDocument();
 });
 
 test('a manager deletes a workflow after confirming', async () => {

@@ -172,26 +172,26 @@ func (p Policy) RetainedBefore(now time.Time) time.Time {
 func (p Policy) check(c Limits) []Problem {
 	var out []Problem
 	if p.Creators != CreatorsManagers && p.Creators != CreatorsAdmins {
-		out = append(out, Problem{Path: "/creators", Message: "managers or admins"})
+		out = append(out, problem("/creators", definition.CodeCreators, nil))
 	}
 	_, steps := definition.Catalog()
 	for i, k := range p.StepKinds {
 		if !slices.ContainsFunc(steps, func(s definition.Schema) bool { return s.Kind == k }) {
-			out = append(out, Problem{Path: "/stepKinds/" + strconv.Itoa(i), Message: "a step kind of listWorkflowKinds"})
+			out = append(out, problem("/stepKinds/"+strconv.Itoa(i), definition.CodeStepKind, nil))
 		}
 	}
 	for _, l := range limitFields {
 		v, lo, hi := *l.of(&p.Limits), *l.of(&lowestLimits), *l.of(&c)
-		bound := "ceiling"
+		bound := definition.CodeLimitCeiling
 		if l.floor {
-			lo, hi, bound = hi, definition.MaxIntervalMinutes, "floor"
+			lo, hi, bound = hi, definition.MaxIntervalMinutes, definition.CodeLimitFloor
 		}
 		if v < lo || v > hi {
-			out = append(out, Problem{Path: "/limits/" + l.name, Message: fmt.Sprintf("%d to %d, the operator's %s", lo, hi, bound)})
+			out = append(out, problem("/limits/"+l.name, bound, definition.Params{"min": lo, "max": hi}))
 		}
 	}
 	if p.RetentionDays < 0 || p.RetentionDays > MaxRetentionDays {
-		out = append(out, Problem{Path: "/retentionDays", Message: fmt.Sprintf("0 to %d", MaxRetentionDays)})
+		out = append(out, problem("/retentionDays", definition.CodeRetention, definition.Params{"max": MaxRetentionDays}))
 	}
 	return out
 }
@@ -275,16 +275,14 @@ func (s *Service) mayWrite(ctx context.Context, p identity.Principal, channelID 
 func notAllowed(pol Policy, checked definition.Checked) []Problem {
 	var out []Problem
 	if checked.Steps > pol.Limits.StepsPerDefinition {
-		out = append(out, Problem{Path: "/definition/steps",
-			Message: fmt.Sprintf("at most %d steps, nested ones included, as the policy and the channel's limits allow", pol.Limits.StepsPerDefinition)})
+		out = append(out, problem("/definition/steps", definition.CodePolicySteps, definition.Params{"max": pol.Limits.StepsPerDefinition}))
 	}
 	if iv := checked.Interval; iv.Path != "" && iv.Minutes < pol.Limits.MinIntervalMinutes {
-		out = append(out, Problem{Path: "/definition" + iv.Path,
-			Message: fmt.Sprintf("at least %d minutes apart, as the policy and the channel's limits allow", pol.Limits.MinIntervalMinutes)})
+		out = append(out, problem("/definition"+iv.Path, definition.CodePolicyInterval, definition.Params{"min": pol.Limits.MinIntervalMinutes}))
 	}
 	for _, k := range checked.StepKinds {
 		if !pol.Allows(k.Kind) {
-			out = append(out, Problem{Path: "/definition" + k.Path, Message: "a step kind the workspace's policy allows"})
+			out = append(out, problem("/definition"+k.Path, definition.CodeStepNotAllowed, nil))
 		}
 	}
 	return out

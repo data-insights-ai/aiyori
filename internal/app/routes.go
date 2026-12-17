@@ -4,6 +4,7 @@ package app
 
 import (
 	"errors"
+	"fmt"
 	"log/slog"
 	"net"
 	"net/http"
@@ -117,16 +118,17 @@ type modules struct {
 func routes(
 	logger *slog.Logger, version, publicOrigin string, m modules, scopes *identityhttp.Scopes, rt realtime.Routes, trusted []*net.IPNet,
 ) (http.Handler, []internalRoute, error) {
-	problem := problemWriter(logger, problemsOf(m.features))
+	features := m.features
+	answers, typesErr := problemsOf(features)
+	problem := problemWriter(logger, answers)
 	handlers := server{
 		system{version: version, reports: clienterrors.New(logger, m.reports)},
 		cores.IdentityHandlers(m.identities, m.identityParts, scopes), cores.ChatHandlers(m.chats, m.chatParts),
 		cores.NotifyHandlers(m.notifyParts), audithttp.NewHandlers(m.audits),
 		compliancehttp.NewHandlers(m.compliance), switches.NewHandlers(m.switching), realtime.Handler{Tokens: rt.Tokens},
 	}
-	features := m.features
 	parts, err := api.Assemble(apiParts(handlers, features)...)
-	if err != nil {
+	if err = errors.Join(typesErr, err); err != nil {
 		return nil, nil, err
 	}
 	owners, err := switches.Operations(features)
@@ -214,7 +216,7 @@ func problemWriter(logger *slog.Logger, p problems) func(http.ResponseWriter, *h
 			// long as a switched-off module's own jobs do.
 			w.Header().Set("Retry-After", strconv.Itoa(int(switches.OffWait.Seconds())))
 		}
-		api.WriteProblem(w, problemType(err, status), p.detail(err))
+		api.WriteProblem(w, p.problemType(err, status), p.detail(err))
 	}
 }
 
@@ -227,41 +229,71 @@ func (p problems) detail(err error) string {
 	return ""
 }
 
-// problems are what each part of the api says of its errors: their status
-// and whether their text may be shown; the core's and every module's.
+// problems are what each part of the api says of its errors: their status,
+// the types of their own and whether their text may be shown; the core's
+// and every module's.
 type problems struct {
-	statuses []func(error) (int, bool)
-	details  []func(error) bool
+	parts   []errorPart
+	details []func(error) bool
 }
 
-func problemsOf(features []module.Built) problems {
+// errorPart is a part's mapping of its errors: their status and, for a
+// module, the types it declared and the one of an error.
+type errorPart struct {
+	status func(error) (int, bool)
+	types  []api.ProblemType
+	typeOf func(error) (api.ProblemType, bool)
+}
+
+// problemsOf are the core's problems and the features'. A feature that
+// declares a core type, or one another feature declares, is refused: a
+// type means one thing to a client.
+func problemsOf(features []module.Built) (problems, error) {
 	p := problems{
-		statuses: []func(error) (int, bool){
-			limits.Status, clienterrors.Status, switches.Status, identityhttp.Status, audithttp.Status, chathttp.Status, notifyhttp.Status, compliancehttp.Status,
-		},
 		details: []func(error) bool{
 			limits.Detail, clienterrors.Detail, switches.Detail, identityhttp.Detail, chathttp.Detail, notifyhttp.Detail, audithttp.Detail, compliancehttp.Detail,
 		},
 	}
+	for _, status := range []func(error) (int, bool){
+		limits.Status, clienterrors.Status, switches.Status, identityhttp.Status, audithttp.Status, chathttp.Status, notifyhttp.Status, compliancehttp.Status,
+	} {
+		p.parts = append(p.parts, errorPart{status: status})
+	}
+	declared := map[string]string{}
+	for _, t := range api.CoreProblemTypes() {
+		declared[t.Name] = "the core"
+	}
 	for _, f := range features {
+		for _, t := range f.Types {
+			if by, ok := declared[t.Name]; ok {
+				return problems{}, fmt.Errorf("module %s declares the problem type %s of %s", f.Name, t.Name, by)
+			}
+			declared[t.Name] = "module " + f.Name
+		}
 		if f.Status != nil {
-			p.statuses = append(p.statuses, f.Status)
+			p.parts = append(p.parts, errorPart{status: f.Status, types: f.Types, typeOf: f.Type})
 		}
 		if f.Detail != nil {
 			p.details = append(p.details, f.Detail)
 		}
 	}
-	return p
+	return p, nil
+}
+
+// owner is the part whose error err is: the first that gives it a status.
+func (p problems) owner(err error) (errorPart, int, bool) {
+	for _, part := range p.parts {
+		if code, ok := part.status(err); ok {
+			return part, code, true
+		}
+	}
+	return errorPart{}, 0, false
 }
 
 // statusOf asks each part for the status of its errors.
 func (p problems) statusOf(err error) (int, bool) {
-	for _, status := range p.statuses {
-		if code, ok := status(err); ok {
-			return code, true
-		}
-	}
-	return 0, false
+	_, code, ok := p.owner(err)
+	return code, ok
 }
 
 // shown asks each part whether an error's text may be shown.
@@ -271,13 +303,19 @@ func (p problems) shown(err error) bool {
 
 // problemType is the type of a module error's problem: the general type
 // of its status, but for the errors a client acts on in a way of their
-// own (sign in again).
-func problemType(err error, status int) api.ProblemType {
+// own: the core's first (sign in again), then a type the module that owns
+// the error declared, of the error's status (a taken name).
+func (p problems) problemType(err error, status int) api.ProblemType {
 	if errors.Is(err, identity.ErrSignInAgain) {
 		return api.ProblemSignInAgain
 	}
 	if errors.Is(err, switches.ErrOff) {
 		return api.ProblemSwitchedOff
+	}
+	if part, _, ok := p.owner(err); ok && part.typeOf != nil {
+		if t, ok := part.typeOf(err); ok && t.Status == status && slices.Contains(part.types, t) {
+			return t
+		}
 	}
 	return api.StatusProblem(status)
 }
