@@ -12,6 +12,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/channels"
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/assistanttest"
@@ -77,7 +78,9 @@ func TestAnAssistantProposesEntriesOfItsConversationOnly(t *testing.T) {
 		t.Fatalf("tools %+v", calls[0].Tools)
 	}
 	results := calls[1].Turns[0].Results
-	if results[0].IsError || !strings.Contains(results[0].Content, "Proposed 2") || !results[1].IsError {
+	// The decision counts at once where the channel acts; the action item's
+	// owner, whom no member named, makes it wait.
+	if results[0].IsError || !strings.Contains(results[0].Content, "1 entries count now; 1 wait") || !results[1].IsError {
 		t.Fatalf("results %+v", results)
 	}
 	got := r.proposals()
@@ -100,9 +103,13 @@ func TestAnAssistantProposesEntriesOfItsConversationOnly(t *testing.T) {
 }
 
 // A later run reads the channel's confirmed entries as data, and none
-// that wait for a person.
+// that wait for a person: in a channel that proposes, the assistant's
+// entries wait until a person confirms them.
 func TestALaterRunReadsTheConfirmedRecord(t *testing.T) {
 	r := newRemembering(t)
+	if _, err := r.chats.UpdateChannel(r.ada, r.general, channels.ChannelChange{Autonomy: new(identity.AutonomyPropose)}); err != nil {
+		t.Fatal(err)
+	}
 	first := r.ask(mention(r.helper.ID)+" we decided to use Go", uuid.UUID{})
 	r.chatStore.Jobs()
 	before := r.answerWith(first, runs.ToolCall{ID: "c1", Name: "propose_entries", Input: map[string]any{"entries": []any{

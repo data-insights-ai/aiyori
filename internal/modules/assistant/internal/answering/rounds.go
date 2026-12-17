@@ -17,6 +17,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/sandbox"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/tools"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/trust"
+	"github.com/data-insights-ai/aiyori/internal/modules/memory"
 )
 
 // Rounds is how one run calls the model, an answer's or a slash
@@ -54,6 +55,11 @@ type Rounds struct {
 	// first unless they send only the person's words (looping.taint).
 	Asking  string
 	Foreign []string
+	// Read is what the run read before its first round
+	// (reading.Material.Read): with the tool results so far, the material
+	// propose_entries hands the record, which checks entries for foreign
+	// input against it (ADR 0038).
+	Read []memory.Material
 	// The rest is an answer's; a command leaves it zero. asked is who asked
 	// for the answer; canAsk says a call may wait for its person, else a
 	// rule that asks for a confirmation refuses the call; step shows a
