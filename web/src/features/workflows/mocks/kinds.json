@@ -387,6 +387,110 @@
     }
   },
   {
+    "kind": "poll",
+    "role": "step",
+    "fields": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "question", "options"],
+      "properties": {
+        "kind": { "const": "poll" },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,39}$",
+          "description": "the step's id, unique in the definition",
+          "x-order": 0
+        },
+        "place": {
+          "x-field-type": "place",
+          "description": "a channel; the workflow's channel when absent",
+          "type": "string",
+          "x-order": 1
+        },
+        "question": {
+          "x-field-type": "text",
+          "description": "the question, in Markdown",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "x-order": 2
+        },
+        "options": {
+          "x-field-type": "labels",
+          "description": "the options, 2 to 20 labels, each once",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": { "type": "string", "minLength": 1, "maxLength": 40 },
+          "x-order": 3
+        },
+        "multiple": {
+          "x-field-type": "boolean",
+          "description": "people choose several options; one when absent",
+          "type": "boolean",
+          "x-order": 4
+        },
+        "votes": {
+          "x-field-type": "choice",
+          "description": "a vote may change until the poll closes (the default), or is final",
+          "type": "string",
+          "enum": ["changeable", "final"],
+          "x-order": 5
+        },
+        "remindMinutes": {
+          "x-field-type": "number",
+          "description": "remind who has not voted after N minutes, before the deadline",
+          "type": "integer",
+          "minimum": 15,
+          "maximum": 43199,
+          "x-order": 6
+        },
+        "deadlineMinutes": {
+          "x-field-type": "number",
+          "description": "close the poll after N minutes; 7 days when absent",
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 43200,
+          "x-order": 7
+        },
+        "thread": {
+          "x-field-type": "choice",
+          "description": "none: in the place; trigger: in the thread of the trigger's message; run: in one thread of this run (the default)",
+          "type": "string",
+          "enum": ["none", "trigger", "run"],
+          "x-order": 8
+        },
+        "onFailure": {
+          "x-field-type": "choice",
+          "description": "stop the run (the default), go on with the next step, or run the steps under recover",
+          "type": "string",
+          "enum": ["stop", "continue", "recover"],
+          "x-order": 9
+        },
+        "recover": {
+          "x-field-type": "steps",
+          "description": "the steps that run when this one failed, with onFailure recover",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1000,
+          "items": { "type": "object", "description": "a step", "required": ["kind", "id"] },
+          "x-order": 10
+        }
+      }
+    },
+    "results": {
+      "type": "object",
+      "properties": {
+        "message": { "x-value-type": "message" },
+        "options": { "x-value-type": "text" },
+        "counts": { "x-value-type": "text" },
+        "voters": { "x-value-type": "number" },
+        "winner": { "x-value-type": "choice" },
+        "tie": { "x-value-type": "yesNo" }
+      }
+    }
+  },
+  {
     "kind": "wait",
     "role": "step",
     "fields": {

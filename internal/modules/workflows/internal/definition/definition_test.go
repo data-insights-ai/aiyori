@@ -171,12 +171,14 @@ func TestAPollStepAsksAChoice(t *testing.T) {
 		code        definition.Code
 		params      definition.Params
 	}{
-		"no options":           {``, "/steps/0/options", definition.CodeNeeded, nil},
-		"one option":           {`,"options":["Pizza"]`, "/steps/0/options", definition.CodeFewOptions, definition.Params{"min": 2}},
-		"an option twice":      {`,"options":["Pizza"," Pizza"]`, "/steps/0/options/1", definition.CodeSameOption, nil},
-		"21 options":           {`,"options":["` + strings.Repeat(`o","`, 20) + `o21"]`, "/steps/0/options", definition.CodeList, nil},
-		"a reminder too late":  {`,"options":["Pizza","Sushi"],"remindMinutes":120,"deadlineMinutes":120`, "/steps/0/remindMinutes", definition.CodeRemindBeforeDeadline, definition.Params{"deadline": 120}},
-		"past the 7 days":      {`,"options":["Pizza","Sushi"],"remindMinutes":10080`, "/steps/0/remindMinutes", definition.CodeRemindBeforeDeadline, definition.Params{"deadline": 10080}},
+		"no options":      {``, "/steps/0/options", definition.CodeNeeded, nil},
+		"one option":      {`,"options":["Pizza"]`, "/steps/0/options", definition.CodeFewOptions, definition.Params{"min": 2}},
+		"an option twice": {`,"options":["Pizza"," Pizza"]`, "/steps/0/options/1", definition.CodeSameOption, nil},
+		"21 options":      {`,"options":["` + strings.Repeat(`o","`, 20) + `o21"]`, "/steps/0/options", definition.CodeList, nil},
+		"a reminder too late": {`,"options":["Pizza","Sushi"],"remindMinutes":120,"deadlineMinutes":120`, "/steps/0/remindMinutes",
+			definition.CodeRemindBeforeDeadline, definition.Params{"deadline": 120}},
+		"past the 7 days": {`,"options":["Pizza","Sushi"],"remindMinutes":10080`, "/steps/0/remindMinutes",
+			definition.CodeRemindBeforeDeadline, definition.Params{"deadline": 10080}},
 		"an anonymous ballot":  {`,"options":["Pizza","Sushi"],"ballot":"anonymous"`, "/steps/0/ballot", definition.CodeUnknownField, nil},
 		"another votes' value": {`,"options":["Pizza","Sushi"],"votes":"often"`, "/steps/0/votes", definition.CodeOneOf, nil},
 	}

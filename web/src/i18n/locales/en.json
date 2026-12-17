@@ -4843,6 +4843,7 @@
       "assistant": "Assistant",
       "post": "Post",
       "ask": "Ask",
+      "poll": "Poll",
       "wait": "Wait",
       "condition": "Condition",
       "entry": "Entry",
@@ -4986,6 +4987,9 @@
       "duplicateId": "Another step has the id {{id}}.",
       "example": "An id, a {{open}}reference{{close}} or an example of 1 to {{max}} characters.",
       "exampleValue": "An example value; choose a real one here.",
+      "fewOptions": "At least {{min}} options.",
+      "sameOption": "This option is listed twice.",
+      "remindBeforeDeadline": "Fewer minutes than the deadline of {{deadline}} minutes.",
       "intervalAlone": "An interval stands alone, without weekdays, day of the month or time zone.",
       "limitCeiling": "{{min}} to {{max}}, the operator's ceiling.",
       "limitFloor": "{{min}} to {{max}}, the operator's floor.",
@@ -5055,6 +5059,9 @@
       "text": "Text",
       "people": "People",
       "question": "Question",
+      "options": "Options",
+      "multiple": "People may choose several options",
+      "votes": "Votes",
       "actions": "Buttons",
       "mode": "Go on",
       "remindMinutes": "Remind after … minutes",
@@ -5085,7 +5092,9 @@
       "until": "Instead of minutes, with a time zone.",
       "wait": "An entry in effect does not wait.",
       "deadlineMinutes": "7 days when empty.",
-      "inMinutes": "At once when empty."
+      "inMinutes": "At once when empty.",
+      "options": "2 to 20, each once.",
+      "votes": "Changeable until the poll closes when empty."
     },
     "choice": {
       "thread": {
@@ -5101,6 +5110,10 @@
       "mode": {
         "first": "At the first answer",
         "all": "When everyone answered"
+      },
+      "votes": {
+        "changeable": "Changeable until the poll closes",
+        "final": "Final once cast"
       },
       "match": {
         "all": "All comparisons hold",
@@ -5140,7 +5153,12 @@
       "timedOut": "timed out",
       "entry": "entry",
       "inEffect": "in effect",
-      "decision": "decision"
+      "decision": "decision",
+      "options": "options",
+      "counts": "counts",
+      "voters": "number of voters",
+      "winner": "winning option",
+      "tie": "tie"
     },
     "overview": {
       "title": "Workflows",
