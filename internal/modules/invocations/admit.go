@@ -39,6 +39,9 @@ func YesOf(c Consent) Yes { return Yes{Member: c.MemberID, Erased: !c.Counts()} 
 // (AGENT_INVOCATIONS_PER_ASKER_PER_HOUR, AGENT_INVOCATIONS_PER_CHANNEL_PER_HOUR).
 type Caps = limits.Caps
 
+// CapSizes are the caps per hour as configured.
+type CapSizes = limits.Sizes
+
 // Ask is one invocation to decide: who asked which agent where, by
 // what trigger, from a message of Depth (0 for a person's).
 type Ask struct {

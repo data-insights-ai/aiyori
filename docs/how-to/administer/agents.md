@@ -54,7 +54,9 @@ legal hold.
 Your operator sets how often agents may be asked per hour, per person
 (`AGENT_INVOCATIONS_PER_ASKER_PER_HOUR`, default 30) and per conversation
 (`AGENT_INVOCATIONS_PER_CHANNEL_PER_HOUR`, default 60), for every kind of
-agent. Messages to a service account that is a member are not counted.
+agent. **Administration → Agents**, **Caps** shows both (or
+`getAgentSettings`). Messages to a service account that is a member are
+not counted.
 A chain of agents asking each other stops after 3.
 
 ## Stop agents in an emergency

@@ -242,6 +242,8 @@ type Ports struct {
 	ErasedPage int
 	// Caps count invocations against the caps; nil limiters cap nothing.
 	Caps Caps
+	// CapSizes are the caps' sizes the admins read (Settings).
+	CapSizes CapSizes
 	// Random makes read handles' tokens; nil reads crypto/rand.
 	Random io.Reader
 	// Now is the clock; nil reads time.Now.

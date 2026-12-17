@@ -9989,16 +9989,16 @@ paths:
   /agent-settings:
     get:
       operationId: getAgentSettings
-      summary: Whether the workspace lets agents be mentioned where they are no member.
+      summary: Whether the workspace lets agents be mentioned where they are no member, and the caps of every agent's invocations.
       tags: [agent]
       x-permission: signed-in
       responses:
         "200":
-          description: The workspace's switch.
+          description: The workspace's switch and the caps.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AgentSettings"
+                $ref: "#/components/schemas/AgentWorkspaceSettings"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -10018,11 +10018,11 @@ paths:
               $ref: "#/components/schemas/AgentSettings"
       responses:
         "200":
-          description: The workspace's switch now.
+          description: The workspace's switch now, and the caps.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AgentSettings"
+                $ref: "#/components/schemas/AgentWorkspaceSettings"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -23235,6 +23235,24 @@ components:
         mentionWithoutMembership:
           type: boolean
           description: Agents may be mentioned where they are no member; off by default.
+    AgentWorkspaceSettings:
+      type: object
+      additionalProperties: false
+      required: [mentionWithoutMembership, invocationsPerAskerPerHour, invocationsPerChannelPerHour]
+      description: >-
+        The workspace's switch, and the caps the operator set for every runtime (ADR 0040, "Cost"): how many invocations one person and one conversation start in an hour. Deliveries to a member and an integration's firings are not counted.
+      properties:
+        mentionWithoutMembership:
+          type: boolean
+          description: Agents may be mentioned where they are no member; off by default.
+        invocationsPerAskerPerHour:
+          type: integer
+          minimum: 1
+          description: AGENT_INVOCATIONS_PER_ASKER_PER_HOUR.
+        invocationsPerChannelPerHour:
+          type: integer
+          minimum: 1
+          description: AGENT_INVOCATIONS_PER_CHANNEL_PER_HOUR.
     AgentInvocationList:
       type: object
       additionalProperties: false

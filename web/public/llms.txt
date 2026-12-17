@@ -517,7 +517,7 @@ Agents asked where they are no member (ADR 0040): the workspace's switch, a conv
 - `deleteChannelAgentPolicy` (DELETE /api/v1/channels/{channelId}/agent-policies/{agentId}, agent:write): Return an agent to the default grant in a channel.
 - `getAgentEnvelope` (GET /api/v1/agents/{agentId}/envelope, agent:read): The owner's opt-in of a service account to the invocation envelope.
 - `getAgentNotice` (GET /api/v1/agents/{agentId}/notice, agent:read): Where an outside agent sends what it reads, and whether the caller must be told before asking it.
-- `getAgentSettings` (GET /api/v1/agent-settings, agent:read): Whether the workspace lets agents be mentioned where they are no member.
+- `getAgentSettings` (GET /api/v1/agent-settings, agent:read): Whether the workspace lets agents be mentioned where they are no member, and the caps of every agent's invocations.
 - `getChannelAgentAccess` (GET /api/v1/channels/{channelId}/agent-access, agent:read): What a conversation allows agents that are no member there.
 - `giveAgentConsent` (PUT /api/v1/channels/{channelId}/agent-consents/{agentId}, agent:write): Say yes to an outside agent reading a direct or group conversation.
 - `listAgentInvocations` (GET /api/v1/agent-invocations, agent:admin-read): List every agent's invocations, newest first, by ids.

@@ -44,6 +44,7 @@ func newWorld(t *testing.T) world {
 		Accounts: invocationstest.Accounts{Of: map[uuid.UUID]identity.Kind{agent: identity.KindService}},
 		Agents:   invocationstest.Agents{agent: {Account: invocations.Account{Kind: identity.KindService}, Owner: owner}},
 		Webhooks: invocationstest.Webhooks{Hosts: map[uuid.UUID]string{agent: "agent.example"}},
+		CapSizes: invocations.CapSizes{PerAsker: 30, PerChannel: 60},
 	})
 	err := store.OpenInvocation(t.Context(), invocations.Invocation{
 		ID: uuid.NewV7(), AgentID: agent, AskerID: ada, ChannelID: channel, MessageID: uuid.NewV7(), Trigger: invocations.TriggerMention,
@@ -67,6 +68,27 @@ func must(t *testing.T, err error) {
 	t.Helper()
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+// The workspace's settings name the caps the operator set, read and
+// changed alike, so the admins see them beside the switch.
+func TestTheAgentSettingsNameTheCaps(t *testing.T) {
+	w := newWorld(t)
+	want := func(s api.AgentWorkspaceSettings) bool {
+		return s.InvocationsPerAskerPerHour == 30 && s.InvocationsPerChannelPerHour == 60
+	}
+	read, err := w.h.GetAgentSettings(w.byAda, api.GetAgentSettingsRequestObject{})
+	must(t, err)
+	apitest.Answer(t, read)
+	if !want(api.AgentWorkspaceSettings(read.(api.GetAgentSettings200JSONResponse))) {
+		t.Fatalf("read %+v", read)
+	}
+	set, err := w.h.UpdateAgentSettings(w.byAdmin, api.UpdateAgentSettingsRequestObject{Body: &api.AgentSettings{MentionWithoutMembership: true}})
+	must(t, err)
+	apitest.Answer(t, set)
+	if !want(api.AgentWorkspaceSettings(set.(api.UpdateAgentSettings200JSONResponse))) {
+		t.Fatalf("set %+v", set)
 	}
 }
 

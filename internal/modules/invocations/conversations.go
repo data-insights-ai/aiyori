@@ -46,6 +46,10 @@ func (s *Service) MentionWithoutMembership(ctx context.Context) (bool, error) {
 	return s.p.Store.Workspace(ctx)
 }
 
+// CapSizes are the caps per hour the operator set; every signed-in
+// person reads them beside the switch.
+func (s *Service) CapSizes() CapSizes { return s.p.CapSizes }
+
 // SetMentionWithoutMembership turns the workspace's switch on or off, for
 // an admin. Off ends every open handle of an external agent at once and
 // closes its call (ADR 0040, "Ownership").

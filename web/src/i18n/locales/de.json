@@ -2415,6 +2415,11 @@
       "switchTitle": "Erwähnung ohne Mitgliedschaft",
       "switch": "Agenten dürfen gefragt werden, wo sie nicht Mitglied sind",
       "switchHint": "Standardmäßig aus. Jede Unterhaltung kann es weiterhin ausschalten. Ausschalten beendet hier sofort jeden offenen Aufruf eines externen Agenten.",
+      "capsTitle": "Obergrenzen",
+      "capsHint": "Wie oft Agenten jeder Art gefragt werden dürfen, wie der Betreiber es festgelegt hat. Zustellungen an ein Mitglied und Slash-Befehle zählen nicht.",
+      "perAsker": "Pro Person",
+      "perChannel": "Pro Unterhaltung",
+      "perHour": "{{count}} pro Stunde",
       "logTitle": "Aufrufe"
     }
   },

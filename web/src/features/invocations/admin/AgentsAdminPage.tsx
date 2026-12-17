@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { Panel, Stack, Switch } from '@data-insights-ai/ui';
+import { Fact, FactList, Panel, Stack, Switch } from '@data-insights-ai/ui';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -35,6 +35,23 @@ export function AgentsAdminPage() {
         />
         <ErrorText error={settings.error ?? change.error} />
       </Panel>
+      {settings.data && (
+        <Panel title={t('invocations.admin.capsTitle')} heading={3}>
+          <p className="hint">{t('invocations.admin.capsHint')}</p>
+          <FactList>
+            <Fact label={t('invocations.admin.perAsker')}>
+              {t('invocations.admin.perHour', {
+                count: settings.data.invocationsPerAskerPerHour,
+              })}
+            </Fact>
+            <Fact label={t('invocations.admin.perChannel')}>
+              {t('invocations.admin.perHour', {
+                count: settings.data.invocationsPerChannelPerHour,
+              })}
+            </Fact>
+          </FactList>
+        </Panel>
+      )}
       <Panel title={t('invocations.admin.logTitle')} heading={3}>
         <InvocationLog label={t('invocations.log.label')} log={log} showAgent />
       </Panel>

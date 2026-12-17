@@ -8,6 +8,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/api"
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/module/moduletest"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
@@ -40,6 +42,22 @@ func TestTheModuleIsAlwaysOnWithItsPersonalData(t *testing.T) {
 	_, err = m.Configure(env)(core)
 	if err != nil || env.Err() != nil {
 		t.Errorf("with its own retention: %v, %v", err, env.Err())
+	}
+}
+
+// The admins read the caps as the operator set them.
+func TestTheSettingsNameTheConfiguredCaps(t *testing.T) {
+	t.Setenv("AGENT_INVOCATIONS_PER_ASKER_PER_HOUR", "5")
+	m := wire.On(func(module.Core) invocations.Store { return invocationstest.NewStore() })
+	p, err := m.Configure(&module.Env{})(moduletest.Core(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ops := p.API.(api.InvocationsPart)
+	ctx := identity.WithPrincipal(t.Context(), identity.Principal{UserID: uuid.NewV7(), Role: identity.RoleMember, SessionID: uuid.NewV7()})
+	got, err := ops.GetAgentSettings(ctx, api.GetAgentSettingsRequestObject{})
+	if err != nil || got != (api.GetAgentSettings200JSONResponse{InvocationsPerAskerPerHour: 5, InvocationsPerChannelPerHour: 60}) {
+		t.Errorf("settings %+v, %v", got, err)
 	}
 }
 

@@ -2415,6 +2415,11 @@
       "switchTitle": "Mención sin ser miembro",
       "switch": "Se puede preguntar a agentes donde no son miembros",
       "switchHint": "Desactivado por defecto. Cada conversación puede seguir desactivándolo. Al desactivarlo aquí termina al instante cada llamada abierta de un agente externo.",
+      "capsTitle": "Límites",
+      "capsHint": "Con qué frecuencia se puede preguntar a agentes de cualquier tipo, según lo fijó el operador. Las entregas a un miembro y los comandos de barra no cuentan.",
+      "perAsker": "Por persona",
+      "perChannel": "Por conversación",
+      "perHour": "{{count}} por hora",
       "logTitle": "Llamadas"
     }
   },
