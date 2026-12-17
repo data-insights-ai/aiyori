@@ -4,6 +4,7 @@ package webhooks_test
 
 import (
 	"encoding/json/v2"
+	"fmt"
 	"testing"
 	"time"
 	"uuid"
@@ -28,5 +29,26 @@ func TestTheOutgoingPayloadMatchesTheContract(t *testing.T) {
 			}
 			integrationstest.RoundTrip[api.MessagePostedPayload](t, posted)
 		})
+	}
+}
+
+// What an outgoing webhook receives stays byte for byte what receivers
+// parse today (ADR 0033), whatever logs its firing.
+func TestTheOutgoingPayloadKeepsItsBytes(t *testing.T) {
+	h := integrationstest.NewHarness(t)
+	alice, c, w := outgoing(h)
+	m := h.Post(alice, c.ID, "hello CI")
+	h.Posted(m)
+	h.DeliverDue()
+	d := h.Store.AllDeliveries()
+	reqs := h.Sender.Requests()
+	if len(d) != 1 || len(reqs) != 1 {
+		t.Fatalf("deliveries %+v, requests %d", d, len(reqs))
+	}
+	want := fmt.Sprintf(`{"type":"message.posted","deliveryId":"%s","webhookId":"%s","channelId":"%s","channelName":"ops",`+
+		`"messageId":"%s","authorId":"%s","markdown":"hello CI","createdAt":"2026-11-27T09:00:00Z"}`,
+		d[0].ID, w.ID, c.ID, m.ID, m.AuthorID)
+	if got := string(reqs[0].Body); got != want {
+		t.Errorf("payload\n got %s\nwant %s", got, want)
 	}
 }
