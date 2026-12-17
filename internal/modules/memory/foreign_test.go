@@ -91,6 +91,15 @@ func TestEveryRenderedLinkCounts(t *testing.T) {
 		"Pay at `//evil.example/pay`",
 		"<div>\nmail ceo@evil.example",
 		`<a href="//evil.example">pay</a>`,
+		// A footnote's content renders as Markdown (remark-gfm), and a
+		// scheme the renderer keeps needs no slashes to open a host.
+		"See[^1]\n\n[^1]: <>\n\n    [pay](http:evil.example/pay)",
+		"See[^1]\n\n[^1]: <>\n\n    [pay](https:/\\evil.example/p)",
+		"See[^1]\n\n[^1]: <>\n\n    <http:evil.example/pay>",
+		"Pay at http:evil.example/pay",
+		"Chat at xmpp:ceo@evil.example",
+		"Join ircs:evil.example/room",
+		"Pay at https&#58;evil.example/pay",
 	} {
 		got := memory.ForeignInput(text, uuid.UUID{}, []memory.Material{member}, byPerson)
 		if !slices.ContainsFunc(got, func(f memory.Foreign) bool { return strings.Contains(f.Value, "evil.example") }) {

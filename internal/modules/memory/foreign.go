@@ -11,11 +11,9 @@ import (
 	"unicode"
 	"uuid"
 
-	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
-	"github.com/yuin/goldmark/extension"
-	mdtext "github.com/yuin/goldmark/text"
 
+	"github.com/data-insights-ai/aiyori/internal/chat/markdown"
 	"github.com/data-insights-ai/aiyori/internal/chat/mentions"
 )
 
@@ -83,6 +81,12 @@ const MaxForeign = 50
 // end (trimURL drops one that ends it).
 var urlPattern = regexp.MustCompile(`(?i)(?:\b[a-z][a-z0-9+.-]*://|\bwww\.)[^\s<]+`)
 
+// schemePattern finds a URL of every scheme the web app's renderer keeps
+// (react-markdown's defaultUrlTransform: http, https, irc, ircs, mailto,
+// xmpp) with or without slashes: a browser opens http:evil.example/pay
+// and https:/\evil.example as http(s)://evil.example.
+var schemePattern = regexp.MustCompile(`(?i)\b(?:https?|ircs?|mailto|xmpp):[^\s<]+`)
+
 // relativePattern and emailPattern find in the raw text what a reader
 // opens or writes to without a scheme: a protocol-relative link
 // (//host/path, not the path after a scheme's "://"), and an email
@@ -91,10 +95,6 @@ var (
 	relativePattern = regexp.MustCompile(`(?im)(?:^|[^:/\w])(//[a-z0-9-]+(?:\.[a-z0-9-]+)+[^\s<]*)`)
 	emailPattern    = regexp.MustCompile(`(?i)[a-z0-9.!#$%&'*+/=?^_{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+`)
 )
-
-// markdown parses a text as the web app renders it, as chat's mentions
-// and the previews module do.
-var markdown = goldmark.New(goldmark.WithExtensions(extension.GFM))
 
 // ForeignInput returns the URLs and mentions of an entry's text, and its
 // owner when automation chose them (owner; zero when a person did or
@@ -193,7 +193,8 @@ func urlsOf(text string) []string {
 // parses it: autolinks, links and images.
 func linksOf(text string, add func(string)) {
 	src := []byte(text)
-	doc := markdown.Parser().Parse(mdtext.NewReader(src))
+	// Read as the web app renders it, as chat reads it for mentions.
+	doc := markdown.Parse(src)
 	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
 		if !entering {
 			return ast.WalkContinue, nil
@@ -229,6 +230,9 @@ func addDestination(raw []byte, add func(string)) {
 // scheme or www., protocol-relative links and email addresses.
 func scan(text string, add func(string)) {
 	for _, raw := range urlPattern.FindAllString(text, -1) {
+		add(trimURL(raw))
+	}
+	for _, raw := range schemePattern.FindAllString(text, -1) {
 		add(trimURL(raw))
 	}
 	for _, m := range relativePattern.FindAllStringSubmatch(text, -1) {

@@ -7,25 +7,21 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
-	"github.com/yuin/goldmark/extension"
-	"github.com/yuin/goldmark/text"
+
+	"github.com/data-insights-ai/aiyori/internal/chat/markdown"
 )
 
 // maxURL bounds a link that gets a preview, as the column does.
 const maxURL = 2048
-
-// markdown parses a text as the web app renders it (GitHub Flavored
-// Markdown), as chat parses it for mentions.
-var markdown = goldmark.New(goldmark.WithExtensions(extension.GFM))
 
 // linksOf is the first MaxPreviews distinct https links of a Markdown
 // text, as the web app renders them: links and bare URLs in text, not in
 // code, raw HTML, images or quotes; none to ownHost.
 func linksOf(source, ownHost string) []string {
 	src := []byte(source)
-	doc := markdown.Parser().Parse(text.NewReader(src))
+	// Read as the web app renders it, as chat reads it for mentions.
+	doc := markdown.Parse(src)
 	var links []string
 	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
 		if !entering || len(links) == MaxPreviews {

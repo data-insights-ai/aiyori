@@ -9,12 +9,10 @@ import (
 
 	"uuid"
 
-	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
-	"github.com/yuin/goldmark/extension"
-	"github.com/yuin/goldmark/text"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/markdown"
 )
 
 // A mention is the token <@user-id> in a message's Markdown: an account id
@@ -23,11 +21,9 @@ import (
 // mention a whole channel the same way, <@group:group-id> a group (ADR
 // 0014); Slack's <!channel> would read as an HTML declaration and vanish. Tokens count only in text, never in
 // code or raw HTML: the server reads the Markdown with a CommonMark and
-// GFM parser, as the web app's remark does (docs/explanation/frontend.md).
-var (
-	mentionToken = regexp.MustCompile(`<@(channel|here|(?:group:)?[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})>`)
-	markdownRead = goldmark.New(goldmark.WithExtensions(extension.GFM))
-)
+// GFM parser, as the web app's remark does (docs/explanation/frontend.md;
+// internal/chat/markdown).
+var mentionToken = regexp.MustCompile(`<@(channel|here|(?:group:)?[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})>`)
 
 // maxParsed is how many distinct people a text's tokens name before the
 // rest are ignored: twice MaxMentions leaves room for those dropped as
@@ -77,7 +73,7 @@ func tokensOf(source []byte, pattern *regexp.Regexp, visit func(at int, token st
 // textSpans calls visit with each span of source that Markdown reads as
 // text, in order: never code, raw HTML or an image's alt text.
 func textSpans(source []byte, visit func(start, stop int)) {
-	doc := markdownRead.Parser().Parse(text.NewReader(source))
+	doc := markdown.Parse(source)
 	start, stop := -1, -1
 	flush := func() {
 		if start >= 0 {
