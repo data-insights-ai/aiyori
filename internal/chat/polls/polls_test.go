@@ -128,7 +128,7 @@ func TestAPollIsAFormEveryClientVotesOn(t *testing.T) {
 // by its options, in no one language, as each reader reads them.
 func TestAFormIsNamedByItsOptionsWhenTheQuestionCannot(t *testing.T) {
 	h := newHarness(t)
-	m := h.poll(h.ada, "‎Wo?", chat.NewPoll{Options: []string{"Wien", "Graz"}})
+	m := h.poll(h.ada, string(rune(0x200e))+"Wo?", chat.NewPoll{Options: []string{"Wien", "Graz"}})
 	idx := slices.IndexFunc(m.Interaction.UI.Components, func(c rich.Component) bool { return c.Name == chat.PollField })
 	if idx < 0 || m.Interaction.UI.Components[idx].Label != "Wien / Graz" {
 		t.Errorf("form %+v, want the choice named by its options", m.Interaction.UI.Components)
@@ -403,6 +403,47 @@ func TestTheReminderReachesThoseWhoHaveNotVotedOnce(t *testing.T) {
 	if _, err := h.polls.Round(t.Context()); err != nil || len(pollReminders(h)) != 0 {
 		t.Errorf("a second round reminded again: %v", err)
 	}
+}
+
+// The reminder waits only while there is a vote to give: it is settled
+// for each who votes, and for the rest when the poll closes.
+func TestAReminderIsSettledByTheVoteOrTheClosing(t *testing.T) {
+	h := newHarness(t)
+	dan, danID := h.Member()
+	if _, err := h.Channels.Join(dan, h.channel); err != nil {
+		t.Fatal(err)
+	}
+	remind := h.Now.Add(time.Hour)
+	m := h.poll(h.ada, "Offsite in May?", chat.NewPoll{Options: []string{"Yes", "No"}, RemindAt: &remind})
+	h.Now = remind
+	if _, err := h.polls.Round(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	h.Store.Notices()
+	if _, err := h.vote(h.cyd, m, false, "1"); err != nil {
+		t.Fatal(err)
+	}
+	reminder := polls.ReminderID(m.ID)
+	gone := func(step string, ids ...uuid.UUID) {
+		t.Helper()
+		var got []uuid.UUID
+		for _, n := range h.Store.Notices() {
+			if g, ok := n.(notify.Gone); ok && g.RequestID == reminder && g.ChannelID == h.channel {
+				got = append(got, g.UserID)
+			}
+		}
+		slices.SortFunc(got, uuid.UUID.Compare)
+		slices.SortFunc(ids, uuid.UUID.Compare)
+		if !slices.Equal(got, ids) {
+			t.Errorf("%s: settled for %v, want %v", step, got, ids)
+		}
+	}
+	gone("cyd votes", h.cydID)
+	if _, err := h.forms.UpdateInteraction(h.ada, m.ID, chat.InteractionChange{Close: true}); err != nil {
+		t.Fatal(err)
+	}
+	// Not ada, who asked and was never reminded.
+	gone("ada closes", h.bobID, danID)
 }
 
 func TestALargeConversationGetsNoReminder(t *testing.T) {

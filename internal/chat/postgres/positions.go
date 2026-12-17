@@ -88,7 +88,9 @@ func (s *Store) ChangesSince(ctx context.Context, channelID uuid.UUID, since int
 	var items []changes.Change
 	for _, r := range rows {
 		if r.Seq != 0 {
-			items = append(items, changes.Change{Seq: r.Seq, Kind: chat.EventType(r.Kind), MessageID: maybe.Value(r.MessageID), ThreadRootID: maybe.Value(r.ThreadRootID)})
+			items = append(items, changes.Change{
+				Seq: r.Seq, Kind: chat.EventType(r.Kind), MessageID: maybe.Value(r.MessageID), ThreadRootID: maybe.Value(r.ThreadRootID),
+			})
 		}
 	}
 	return changes.After(since, rows[0].Head, items), nil

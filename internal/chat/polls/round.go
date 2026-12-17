@@ -34,10 +34,16 @@ var reminderLine = notify.Line{
 	"es": "Una encuesta en {place} espera su voto",
 }
 
+// ReminderID is the notify request of the reminder of the poll of the
+// message, which a vote or the closing settles.
+func ReminderID(messageID uuid.UUID) uuid.UUID {
+	return notify.DerivedID(messageID, "pollReminder", uuid.UUID{})
+}
+
 // Closed writes chat.PollClosed for the poll of m in the transaction that
-// closes its form, once: a poll closed again, or a message that is no
-// poll, adds nothing.
-func Closed(ctx context.Context, tx Closing, events *chat.Events, m chat.Message, at time.Time) error {
+// closes its form i, once, and settles its reminder for those who did not
+// vote: a poll closed again, or a message that is no poll, adds nothing.
+func Closed(ctx context.Context, tx Closing, events *chat.Events, m chat.Message, i chat.Interaction, at time.Time) error {
 	p, err := tx.PollForUpdate(ctx, m.ID)
 	if errors.Is(err, chat.ErrNotFound) {
 		return nil
@@ -49,7 +55,52 @@ func Closed(ctx context.Context, tx Closing, events *chat.Events, m chat.Message
 		return err
 	}
 	events.Add(chat.MessageEvent(chat.PollClosed, m))
+	if p.RemindedAt == nil {
+		return nil
+	}
+	people, err := reminded(ctx, tx, m, i)
+	if err != nil {
+		return err
+	}
+	for _, id := range people {
+		if err := settled(ctx, tx, m, id); err != nil {
+			return err
+		}
+	}
 	return nil
+}
+
+// Voted settles the reminder of the poll p of m for the voter, once it
+// went.
+func Voted(ctx context.Context, tx chat.Store, m chat.Message, p chat.Poll, voter uuid.UUID) error {
+	if p.RemindedAt == nil {
+		return nil
+	}
+	return settled(ctx, tx, m, voter)
+}
+
+// settled marks the person's reminder of the poll of m read: it waits for
+// no vote any more.
+func settled(ctx context.Context, tx interface {
+	Notify(ctx context.Context, m notify.Message) error
+}, m chat.Message, userID uuid.UUID,
+) error {
+	return tx.Notify(ctx, notify.Gone{UserID: userID, RequestID: ReminderID(m.ID), ChannelID: m.ChannelID})
+}
+
+// reminded are those the reminder of the poll of m is for: who may vote
+// on its form i and has not, but its sender. A large conversation has
+// none (ADR 0032): one row per member.
+func reminded(ctx context.Context, tx Closing, m chat.Message, i chat.Interaction) ([]uuid.UUID, error) {
+	large, err := tx.Large(ctx, m.ChannelID)
+	if err != nil || large {
+		return nil, err
+	}
+	people, err := tx.PollAbstainers(ctx, m.ID)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(people, func(id uuid.UUID) bool { return id == m.AuthorID || !i.May(id) }), nil
 }
 
 // catchUpEvery is how often the round looks for polls a release before
@@ -168,27 +219,18 @@ func closeDue(ctx context.Context, tx Store, events *chat.Events, m chat.Message
 		}
 		events.Add(chat.InteractionEvent(chat.InteractionUpdated, m, uuid.UUID{}))
 	}
-	return Closed(ctx, tx, events, m, now)
+	return Closed(ctx, tx, events, m, i, now)
 }
 
 // remind asks notify to tell those who may vote on m and have not, once;
-// notify holds each to their notification settings. A large
-// conversation is told nothing (ADR 0032): one row per member.
+// notify holds each to their notification settings.
 func remind(ctx context.Context, tx Store, m chat.Message, i chat.Interaction) error {
-	large, err := tx.Large(ctx, m.ChannelID)
-	if err != nil || large {
+	people, err := reminded(ctx, tx, m, i)
+	if err != nil || len(people) == 0 {
 		return err
-	}
-	people, err := tx.PollAbstainers(ctx, m.ID)
-	if err != nil {
-		return err
-	}
-	people = slices.DeleteFunc(people, func(id uuid.UUID) bool { return id == m.AuthorID || !i.May(id) })
-	if len(people) == 0 {
-		return nil
 	}
 	r := notify.Request{
-		ID: notify.DerivedID(m.ID, "pollReminder", uuid.UUID{}), ChannelID: m.ChannelID, MessageID: m.ID,
+		ID: ReminderID(m.ID), ChannelID: m.ChannelID, MessageID: m.ID,
 		ThreadRootID: m.ThreadRootID, ActorID: m.AuthorID, Line: reminderLine,
 	}
 	for _, id := range people {

@@ -88,13 +88,18 @@ func (s *Service) answerIn(ctx context.Context, tx Store, events *chat.Events, m
 		return err
 	}
 	ans := chat.InteractionAnswer{MessageID: messageID, UserID: userID, Action: in.Action, Values: in.Values, AnsweredAt: now}
-	if !in.Replace {
-		return s.storeAnswer(ctx, tx, events, locked, i, ans)
-	}
-	if !isPoll || !poll.Changeable() {
+	if in.Replace && (!isPoll || !poll.Changeable()) {
 		return fmt.Errorf("%w: replace: only a vote on a poll whose votes are changeable", chat.ErrConflict)
 	}
-	return s.replaceVote(ctx, tx, events, locked, ans)
+	if in.Replace {
+		err = s.replaceVote(ctx, tx, events, locked, ans)
+	} else {
+		err = s.storeAnswer(ctx, tx, events, locked, i, ans)
+	}
+	if err != nil || !isPoll {
+		return err
+	}
+	return polls.Voted(ctx, tx, locked, poll, userID)
 }
 
 // replaceVote stores ans in place of the person's vote; under a legal
@@ -226,7 +231,7 @@ func (s *Service) changeIn(ctx context.Context, tx Store, events *chat.Events, m
 	if err := tx.UpdateInteraction(ctx, i); err != nil || !change.Close {
 		return err
 	}
-	return polls.Closed(ctx, tx, events, m, now)
+	return polls.Closed(ctx, tx, events, m, i, now)
 }
 
 // ownersPoll loads a poll another member sent for the caller to close,

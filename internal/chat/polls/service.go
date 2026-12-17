@@ -14,6 +14,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/notify"
 )
 
 // Closing is what closing a poll needs of a transaction.
@@ -23,6 +24,13 @@ type Closing interface {
 	PollForUpdate(ctx context.Context, messageID uuid.UUID) (chat.Poll, error)
 	// MarkPollClosed notes that poll.closed was written.
 	MarkPollClosed(ctx context.Context, messageID uuid.UUID, at time.Time) error
+	// PollAbstainers lists the members of the poll's conversation who have
+	// not voted.
+	PollAbstainers(ctx context.Context, messageID uuid.UUID) ([]uuid.UUID, error)
+	// Notify asks notify in the transaction (chat.Store).
+	Notify(ctx context.Context, m notify.Message) error
+	// Large reports whether the conversation is large (ADR 0032).
+	Large(ctx context.Context, channelID uuid.UUID) (bool, error)
 }
 
 // Store is what the poll round keeps in chat's database; chat's postgres
@@ -40,11 +48,6 @@ type Store interface {
 	// PollsClosedAsForms lists up to limit polls not told closed whose
 	// form a release that knows no polls closed.
 	PollsClosedAsForms(ctx context.Context, limit int) ([]uuid.UUID, error)
-	// PollAbstainers lists the members of the poll's conversation who have
-	// not voted.
-	PollAbstainers(ctx context.Context, messageID uuid.UUID) ([]uuid.UUID, error)
-	// Large reports whether the conversation is large (ADR 0032).
-	Large(ctx context.Context, channelID uuid.UUID) (bool, error)
 }
 
 // Service is the polls' round.
