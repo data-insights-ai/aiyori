@@ -19,16 +19,17 @@ import { useListTime } from '../../people/preferences';
 import { type Workflow, useWorkflowRuns } from '../queries';
 import { useDeleteWorkflow, useSetEnabled } from './actions';
 import { RunState, WorkflowState, stateOf, useOwner, useReason, useTrigger } from './describe';
+import { WorkflowAutonomy } from './WorkflowAutonomy';
 
 /** An action of the record that opens a dialog in its place. */
 export type Back = 'edit' | 'start';
 
 /**
  * A workflow opened from its row: its state, what starts it, whom it acts
- * for and why the engine paused it, then its latest runs, each opening
- * the run. Everyone who reads the channel sees it; its managers turn it
- * on and off (on again resumes a paused one), start a command's run and
- * delete it. `channel` names its channel where the page does not (the
+ * for and why the engine paused it, its own autonomy, then its latest
+ * runs, each opening the run. Everyone who reads the channel sees it; its
+ * managers turn it on and off (on again resumes a paused one), set its
+ * autonomy, start a command's run and delete it. `channel` names its channel where the page does not (the
  * admins' overview).
  */
 export function WorkflowDialog({
@@ -78,6 +79,7 @@ export function WorkflowDialog({
           <Fact label={t('workflows.record.version')}>{workflow.version}</Fact>
         </FactList>
         <WorkflowActions workflow={workflow} onStart={onStart} onEdit={onEdit} back={back} />
+        <WorkflowAutonomy workflow={workflow} />
         <Runs workflow={workflow} onRun={onRun} />
         {workflow.manageable && <DeleteWorkflow workflow={workflow} onDeleted={onClose} />}
       </Stack>

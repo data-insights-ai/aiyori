@@ -5110,6 +5110,39 @@ func (e ListChannelDirectoryParamsShow) Valid() bool {
 	}
 }
 
+// Defines values for ListChannelEntriesParamsBy.
+const (
+	ListChannelEntriesParamsByAutomation ListChannelEntriesParamsBy = "automation"
+)
+
+// Valid indicates whether the value is a known member of the ListChannelEntriesParamsBy enum.
+func (e ListChannelEntriesParamsBy) Valid() bool {
+	switch e {
+	case ListChannelEntriesParamsByAutomation:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListChannelEntriesParamsOrder.
+const (
+	ListChannelEntriesParamsOrderNewest ListChannelEntriesParamsOrder = "newest"
+	ListChannelEntriesParamsOrderOldest ListChannelEntriesParamsOrder = "oldest"
+)
+
+// Valid indicates whether the value is a known member of the ListChannelEntriesParamsOrder enum.
+func (e ListChannelEntriesParamsOrder) Valid() bool {
+	switch e {
+	case ListChannelEntriesParamsOrderNewest:
+		return true
+	case ListChannelEntriesParamsOrderOldest:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListChannelFilesParamsSort.
 const (
 	ListChannelFilesParamsSortName   ListChannelFilesParamsSort = "name"
@@ -14409,10 +14442,25 @@ type ListChannelEntriesParams struct {
 	State *ChannelEntryState `form:"state,omitempty" json:"state,omitempty"`
 	Kind  *ChannelEntryKind  `form:"kind,omitempty" json:"kind,omitempty"`
 
+	// By automation keeps the entries an assistant or a workflow wrote (ChannelEntry.by).
+	By *ListChannelEntriesParamsBy `form:"by,omitempty" json:"by,omitempty"`
+
+	// MessageId Only the entries that come from this message.
+	MessageId *openapi_types.UUID `form:"messageId,omitempty" json:"messageId,omitempty"`
+
+	// Order oldest first (the default) or newest first; nextCursor leads on in the same order.
+	Order *ListChannelEntriesParamsOrder `form:"order,omitempty" json:"order,omitempty"`
+
 	// Cursor The nextCursor of the previous page; absent for the first. It is opaque: where a list is sorted by more than its id, it carries the last item's place in that order, and a cursor made for another order or list is refused with 422.
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
 }
+
+// ListChannelEntriesParamsBy defines parameters for ListChannelEntries.
+type ListChannelEntriesParamsBy string
+
+// ListChannelEntriesParamsOrder defines parameters for ListChannelEntries.
+type ListChannelEntriesParamsOrder string
 
 // ListChannelFilesParams defines parameters for ListChannelFiles.
 type ListChannelFilesParams struct {
@@ -16312,7 +16360,7 @@ type ServerInterface interface {
 	// ReviseDraft Have the caller's assistant revise a draft for them alone.
 	// (POST /channels/{channelId}/draft-revisions)
 	ReviseDraft(w http.ResponseWriter, r *http.Request, channelId ChannelId, params ReviseDraftParams)
-	// ListChannelEntries List a channel's decisions, open questions and action items, proposed and confirmed, oldest first.
+	// ListChannelEntries List a channel's decisions, open questions and action items, proposed and confirmed, oldest or newest first, all or automation's or one message's.
 	// (GET /channels/{channelId}/entries)
 	ListChannelEntries(w http.ResponseWriter, r *http.Request, channelId ChannelId, params ListChannelEntriesParams)
 	// ProposeChannelEntries Propose entries for a channel's record, each linked to a message of the channel.
@@ -20828,6 +20876,45 @@ func (siw *ServerInterfaceWrapper) ListChannelEntries(w http.ResponseWriter, r *
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "by" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "by", r.URL.Query(), &params.By, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "by"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "by", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "messageId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "messageId", r.URL.Query(), &params.MessageId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "messageId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "messageId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "order" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "order", r.URL.Query(), &params.Order, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "order"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "order", Err: err})
 		}
 		return
 	}
@@ -65905,7 +65992,7 @@ type StrictServerInterface interface {
 	// ReviseDraft Have the caller's assistant revise a draft for them alone.
 	// (POST /channels/{channelId}/draft-revisions)
 	ReviseDraft(ctx context.Context, request ReviseDraftRequestObject) (ReviseDraftResponseObject, error)
-	// ListChannelEntries List a channel's decisions, open questions and action items, proposed and confirmed, oldest first.
+	// ListChannelEntries List a channel's decisions, open questions and action items, proposed and confirmed, oldest or newest first, all or automation's or one message's.
 	// (GET /channels/{channelId}/entries)
 	ListChannelEntries(ctx context.Context, request ListChannelEntriesRequestObject) (ListChannelEntriesResponseObject, error)
 	// ProposeChannelEntries Propose entries for a channel's record, each linked to a message of the channel.

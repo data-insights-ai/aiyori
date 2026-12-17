@@ -6,6 +6,7 @@ import { mockRealtime } from '../../../mocks/realtime';
 import { me, state as chat } from '../../chat/mocks/chatState';
 import { mockCommandAssistant, mockReleaseHelper } from '../../assistant/mocks/assistants';
 import { problem } from '../../../mocks/problem';
+import { integrationAccounts } from '../../integrations/mocks/integrationAccounts';
 
 type Entry = components['schemas']['ChannelEntry'];
 type Note = components['schemas']['AssistantNote'];
@@ -118,13 +119,27 @@ export const memoryHandlers = [
       return response('default').json(problem(404), { status: 404 });
     const kind = query.get('kind');
     const wanted = query.get('state');
-    const items = state.entries.filter(
-      (e) =>
-        e.channelId === params.channelId &&
-        (kind === null || e.kind === kind) &&
-        (wanted === null || e.state === wanted),
-    );
-    return response(200).json({ items });
+    const messageId = query.get('messageId');
+    const automation = query.get('by') === 'automation';
+    // By id as the server orders them: the mock's ids grow with each entry.
+    const all = state.entries
+      .filter(
+        (e) =>
+          e.channelId === params.channelId &&
+          (kind === null || e.kind === kind) &&
+          (wanted === null || e.state === wanted) &&
+          (messageId === null || e.messageId === messageId) &&
+          (!automation || e.by?.kind === 'assistant' || e.by?.kind === 'workflow'),
+      )
+      .sort((a, b) => a.id.localeCompare(b.id));
+    const newest = query.get('order') === 'newest';
+    if (newest) all.reverse();
+    const cursor = query.get('cursor');
+    const rest = cursor ? all.filter((e) => (newest ? e.id < cursor : e.id > cursor)) : all;
+    const limit = Number(query.get('limit') ?? 50);
+    const items = rest.slice(0, limit);
+    const next = rest.length > limit ? items.at(-1)?.id : undefined;
+    return response(200).json({ items, ...(next ? { nextCursor: next } : {}) });
   }),
   http.post('/channels/{channelId}/entries', async ({ params, request, response }) => {
     if (!recordable(params.channelId))
@@ -256,6 +271,7 @@ export function resetMemoryMock() {
     }),
     item,
   ];
+  state.entries.push(...automationEntries(now));
   told.clear();
   told.set(
     item.id,
@@ -272,6 +288,77 @@ export function resetMemoryMock() {
         updatedAt: now,
       },
     ];
+}
+
+/** #engineering's entries by automation in a channel that acts (ADR
+ * 0038): the daily standup's decision from the deploy bot's message, in
+ * effect and not confirmed, and the release helper's question from
+ * Devika's, a proposal from foreign input: its URL only the deploy bot's
+ * message and a tool's result carried. */
+function automationEntries(now: string): Entry[] {
+  const engineering = chat.channels.find((c) => c.name === 'engineering');
+  const messages = chat.messages.filter((m) => m.channelId === engineering?.id);
+  const deployed = messages.find((m) => m.markdown.startsWith('**Deployed**'));
+  const flaky = messages.find((m) => m.markdown.startsWith('The flaky test'));
+  const standup = integrationAccounts().find((u) => u.displayName === 'Workflow: Daily standup');
+  if (!engineering || !deployed || !flaky || !standup) return [];
+  const base = {
+    channelId: engineering.id,
+    state: 'proposed',
+    closed: false,
+    createdAt: now,
+    updatedAt: now,
+  } as const;
+  return [
+    {
+      ...base,
+      id: id(),
+      kind: 'decision',
+      text: 'v0.4 is on staging.',
+      messageId: deployed.id,
+      inEffect: true,
+      by: { kind: 'workflow', runId: crypto.randomUUID() },
+      proposedBy: standup.id,
+    },
+    {
+      ...base,
+      id: id(),
+      kind: 'question',
+      text: 'Are the v0.4 release notes final?',
+      messageId: flaky.id,
+      inEffect: false,
+      by: { kind: 'assistant', runId: crypto.randomUUID() },
+      proposedBy: mockReleaseHelper()?.id ?? me(),
+      requestedBy: me(),
+      foreignInput: [
+        {
+          value: 'https://example.org/releases/v0.4',
+          // A message of another channel is named by its kind alone (#71).
+          from: [{ kind: 'message', id: deployed.id }, { kind: 'message' }, { kind: 'toolResult' }],
+        },
+      ],
+    },
+  ];
+}
+
+/** Adds count entries a workflow wrote in effect from a message, newer
+ * than every entry so far: a channel with many pages of them. */
+export function mockAutomationEntries(channelId: string, messageId: string, count: number) {
+  const now = new Date().toISOString();
+  for (let i = 0; i < count; i++)
+    state.entries.push({
+      id: id(),
+      channelId,
+      kind: 'decision',
+      state: 'proposed',
+      inEffect: true,
+      by: { kind: 'workflow', runId: crypto.randomUUID() },
+      text: `Standup note ${String(i + 1)}`,
+      messageId,
+      closed: false,
+      createdAt: now,
+      updatedAt: now,
+    });
 }
 
 /** As the server does for a deleted message: its proposals go, and the
