@@ -547,15 +547,20 @@ function replacedMeanwhile(messageId: string) {
 
 const reacted = /Bob reacted 👍 to your message/;
 
-/** Activity with Bob's reaction to a message of Ada's, whose entry a new
- * reaction replaced since it was listed. The message is in a channel with
- * nothing unread: marking an unread conversation done marks all its
- * notifications read, the new reaction's too. */
-async function showReplaced() {
+/** Where Ada's message is: in #engineering, which Activity also lists as
+ * unread, or in a channel of its own with nothing unread. */
+function channelOf(where: 'unread' | 'quiet'): string {
+  if (where === 'unread') return engineering;
   const [ada, bob] = mockAccounts().map((a) => a.id);
   if (!ada || !bob) throw new Error('no mock accounts');
-  const launch = addChannel('launch', ada, [ada, bob]);
-  const mine = addMessage(launch.id, ada, 'Shipped the release.');
+  return addChannel('launch', ada, [ada, bob]).id;
+}
+
+/** Activity with Bob's reaction to a message of Ada's, whose entry a new
+ * reaction replaced since it was listed. */
+async function showReplaced(where: 'unread' | 'quiet' = 'quiet') {
+  const ada = mockAccounts()[0]?.id ?? '';
+  const mine = addMessage(channelOf(where), ada, 'Shipped the release.');
   mockReactionFromBob(mine.id, '👍');
   renderAt('/');
   const list = await screen.findByRole('list', { name: 'What needs you' });
@@ -578,13 +583,21 @@ async function newEntryAfterMarking(listed: HTMLElement) {
   return screen.getByRole('link', { name: reacted });
 }
 
-test('Mark all done marks the rest when an entry was replaced meanwhile, and the new one stays', async () => {
-  const listed = await showReplaced();
-  await userEvent.click(screen.getByRole('button', { name: 'Mark all done' }));
-  expect(await newEntryAfterMarking(listed)).toBeInTheDocument();
-  expect(notifyState.notifications.filter((n) => n.source !== 'reaction' && !n.readAt)).toEqual([]);
-  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-});
+// Marking the conversation done, in the same click, leaves the new
+// reaction: a reaction is marked by its id alone.
+test.each(['quiet', 'unread'] as const)(
+  'Mark all done marks the rest when an entry was replaced meanwhile, and the new one stays (%s channel)',
+  async (where) => {
+    const listed = await showReplaced(where);
+    await userEvent.click(screen.getByRole('button', { name: 'Mark all done' }));
+    expect(await newEntryAfterMarking(listed)).toBeInTheDocument();
+    expect(notifyState.notifications.filter((n) => n.source !== 'reaction' && !n.readAt)).toEqual(
+      [],
+    );
+    expect(notifyState.notifications.find((n) => n.source === 'reaction')?.readAt).toBeUndefined();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  },
+);
 
 test('Mark done on an entry replaced meanwhile shows no error, and the new one stays', async () => {
   const listed = await showReplaced();

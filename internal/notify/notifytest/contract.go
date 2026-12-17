@@ -44,7 +44,7 @@ func StoreContract(t *testing.T, open func(t *testing.T) Stores) {
 	t.Run("seen up to a message, but not waiting answers, news or tasks", func(t *testing.T) { seen(t, open(t)) })
 	t.Run("gone by message, request or conversation, each recipient once", func(t *testing.T) { goneMarked(t, open(t)) })
 	t.Run("pruned by age, by conversation, and erased by person", func(t *testing.T) { pruned(t, open(t)) })
-	t.Run("reactions: listed apart, read by no reading, counted by no badge", func(t *testing.T) { reactionsListed(t, open(t)) })
+	t.Run("reactions: listed apart, read by no reading nor a conversation's marking, counted by no badge", func(t *testing.T) { reactionsListed(t, open(t)) })
 	t.Run("reactions: a new actor, found by request, deleted by conversation", func(t *testing.T) { reactionsChanged(t, open(t)) })
 	t.Run("events only in a transaction, which keeps nothing when it fails", func(t *testing.T) { transactions(t, open(t)) })
 }

@@ -5,7 +5,9 @@ The settings on this page are under **Settings → Notifications**.
 At a desk, the bell at the top opens **Activity** in a panel: the same
 items as the Activity page, and its number is how many there are,
 reactions to your messages left out. Open
-an item, mark it done with the tick, or choose **Mark all done**. Direct
+an item, mark it done with the tick, or choose **Mark all done**, which
+marks what the list shows: a reaction that arrived after the list was
+shown stays. Direct
 messages and thread replies are not notifications: their conversations
 and threads are in Activity until you read them.
 

@@ -45,6 +45,19 @@ func reactionsListed(t *testing.T, s Stores) {
 	if n, err := s.MarkSeen(ctx, notify.Seen{UserID: ada, ChannelID: channel, ThreadRootID: thread, UpTo: uuid.Max()}, now); err != nil || n != 0 {
 		t.Errorf("reading the thread: %d, %v; want none", n, err)
 	}
+	// Marking a conversation or a thread done leaves its reactions as
+	// reading it does: Activity marks a reaction by its id, so one that
+	// came after the person's list stays.
+	for _, filter := range []notify.Filter{{ChannelID: channel}, {ThreadRootID: thread}, {ChannelID: channel, ThreadRootID: thread}} {
+		n, err := s.MarkAllRead(ctx, ada, filter, now)
+		if err != nil || n != 0 {
+			t.Errorf("all of %+v read: %d, %v; want no reaction", filter, n, err)
+		}
+	}
+	n, err := s.MarkAllRead(ctx, ada, notify.Filter{}, now)
+	if err != nil || n != 3 {
+		t.Errorf("all read: %d, %v; want every reaction", n, err)
+	}
 }
 
 func reactionsChanged(t *testing.T, s Stores) {
