@@ -114,7 +114,6 @@ function EntryActions({
         <Button
           size="sm"
           variant="secondary"
-          className="entry-action"
           aria-label={t(`memory.record.${label}Named`, { name: e.text })}
           loading={remove.isPending}
           onClick={() => {

@@ -54,23 +54,6 @@ test('a button can say the action shorter than its row', () => {
   expect(screen.getByText('Delete the skill')).toBeInTheDocument();
 });
 
-test("every button of the danger zone is a finger's target on a phone", () => {
-  render(
-    <DangerPanel
-      actions={[
-        { title: 'Delete the group', body: 'Gone for good.', onClick: vi.fn() },
-        { title: 'Leave', body: 'Out.', variant: 'secondary', pending: true, onClick: vi.fn() },
-      ]}
-    />,
-  );
-  const zone = screen.getByRole('region', { name: 'Danger zone' });
-  // styles.css makes .danger-action 44 px on a phone (frontend.md, Touch);
-  // jsdom applies no stylesheet.
-  for (const button of within(zone).getAllByRole('button')) {
-    expect(button).toHaveClass('danger-action');
-  }
-});
-
 test('no danger zone shows when no action applies', () => {
   const { container } = render(<DangerPanel actions={[false, undefined]} />);
   expect(container).toBeEmptyDOMElement();

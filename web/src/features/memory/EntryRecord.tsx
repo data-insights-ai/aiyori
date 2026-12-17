@@ -64,7 +64,6 @@ export function ConfirmButton({
     <>
       <Button
         size="sm"
-        className="entry-action"
         aria-label={t('memory.record.confirmNamed', { name: e.text })}
         loading={save.isPending}
         onClick={() => {
@@ -145,7 +144,6 @@ function EntryActions({
         {e.messageId && (
           <Button
             variant="ghost"
-            className="entry-action"
             render={<Link to="/messages/$messageId" params={{ messageId: e.messageId }} />}
           >
             {t('memory.record.open')}
@@ -180,7 +178,6 @@ function KeeperActions({
       {unconfirmed && <ConfirmButton entry={e} onEdit={onEdit} />}
       <Button
         variant="secondary"
-        className="entry-action"
         onClick={() => {
           onEdit('edit');
         }}
@@ -190,7 +187,6 @@ function KeeperActions({
       {!proposed && e.kind !== 'decision' && (
         <Button
           variant="secondary"
-          className="entry-action"
           loading={save.isPending}
           onClick={() => {
             if (e.closed && e.kind === 'actionItem') onEdit('reopen');
@@ -203,7 +199,6 @@ function KeeperActions({
       {unconfirmed && (
         <Button
           variant="danger"
-          className="entry-action"
           loading={remove.isPending}
           onClick={() => {
             remove.mutate(e.id, { onSuccess: onClose });

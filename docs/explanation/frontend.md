@@ -175,8 +175,11 @@ applies it to every screen a change touches.
   touches. Rows have padding; blocks are separated.
 - **Alignment.** One baseline per line; trailing actions centred on the
   row; columns line up across rows.
-- **Touch.** On a phone every tappable row and control is at least 44 by
-  44 px.
+- **Touch.** On a touch screen every control's hit area is at least 44
+  by 44 px. A design-system control keeps its look and its hit area
+  (`.di-hit`) reaches 44 px; rows, options and fields are 44 px
+  themselves. A control of our own uses `--di-target`. Check it with a
+  coarse-pointer measurement of the hit area, not by eye.
 - **Overlap.** Nothing overlaps or is cut off, hover, focus and selection
   included.
 - **Hierarchy.** One title; no navigation or action twice; no card or
@@ -370,7 +373,8 @@ open.
   virtualized list is never a live region.
 - **Motion.** Nothing moves on its own (`src/ui/motion.ts`); an animated
   image starts still.
-- **Targets.** At least 24 px; on a touch screen the composer's 44 px.
+- **Targets.** At least 24 px; on a touch screen a 44 px hit area
+  (Visual check, Touch).
 - **Colour** is never the only cue.
 - **Names.** An icon button has a name; a control's name holds its
   visible text.

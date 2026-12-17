@@ -178,16 +178,6 @@
   }
 }
 
-/* Touch: a danger panel's button (ui/page/dialogs.tsx) is a 44 px target
- * itself; the design system's button draws 32 px and only its hit area
- * grows, which the visual check (frontend.md, Touch) does not count. */
-@media (pointer: coarse), (max-width: 720px) {
-  .danger-action {
-    min-inline-size: var(--di-target);
-    min-block-size: var(--di-target);
-  }
-}
-
 /* Landscape on a phone with a notch: the page keeps clear of it. */
 body {
   padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
