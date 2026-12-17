@@ -150,8 +150,18 @@ func (s *Store) sorted(keep func(memory.Entry) bool) []memory.Entry {
 func (s *Store) EntriesOf(_ context.Context, channelID uuid.UUID, f memory.Filter, after uuid.UUID, limit int) ([]memory.Entry, error) {
 	defer s.lock()()
 	out := s.sorted(func(e memory.Entry) bool {
-		return e.ChannelID == channelID && e.ID.Compare(after) > 0 && cmp.Or(f.State, e.State) == e.State && cmp.Or(f.Kind, e.Kind) == e.Kind
+		if f.Newest {
+			if after != (uuid.UUID{}) && e.ID.Compare(after) >= 0 {
+				return false
+			}
+		} else if e.ID.Compare(after) <= 0 {
+			return false
+		}
+		return e.ChannelID == channelID && f.Keeps(e)
 	})
+	if f.Newest {
+		slices.Reverse(out)
+	}
 	return out[:min(limit, len(out))], nil
 }
 

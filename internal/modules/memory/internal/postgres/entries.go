@@ -102,8 +102,16 @@ func (s *Store) DeleteEntry(ctx context.Context, id uuid.UUID) error {
 
 // EntriesOf implements memory.Store.
 func (s *Store) EntriesOf(ctx context.Context, channelID uuid.UUID, f memory.Filter, after uuid.UUID, limit int) ([]memory.Entry, error) {
+	if f.Newest {
+		rows, err := s.q(ctx).EntriesOfNewest(ctx, gen.EntriesOfNewestParams{
+			ChannelID: channelID, Before: after, State: string(f.State), Kind: string(f.Kind),
+			Automation: f.Automation, MessageID: f.MessageID, RowLimit: limit32(limit),
+		})
+		return entriesOf(rows), err
+	}
 	rows, err := s.q(ctx).EntriesOf(ctx, gen.EntriesOfParams{
-		ChannelID: channelID, After: after, State: string(f.State), Kind: string(f.Kind), RowLimit: limit32(limit),
+		ChannelID: channelID, After: after, State: string(f.State), Kind: string(f.Kind),
+		Automation: f.Automation, MessageID: f.MessageID, RowLimit: limit32(limit),
 	})
 	return entriesOf(rows), err
 }

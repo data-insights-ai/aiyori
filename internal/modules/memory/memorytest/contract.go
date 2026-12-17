@@ -172,6 +172,20 @@ func entriesListed(t *testing.T, s memory.Store) {
 	if !slices.Equal(ids(got), sortedIDs(item, done)) {
 		t.Errorf("the confirmed action items: %v", ids(got))
 	}
+	newest := slices.Clone(first)
+	slices.Reverse(newest)
+	if got, err := s.EntriesOf(ctx, general, memory.Filter{Newest: true}, uuid.UUID{}, 2); err != nil || !slices.Equal(ids(got), newest[:2]) {
+		t.Errorf("general's newest two: %v, %v", ids(got), err)
+	}
+	if got, _ := s.EntriesOf(ctx, general, memory.Filter{Newest: true}, newest[1], 10); !slices.Equal(ids(got), newest[2:]) {
+		t.Errorf("older than the second newest: %v", ids(got))
+	}
+	if got, _ := s.EntriesOf(ctx, general, memory.Filter{Automation: true, Newest: true}, uuid.UUID{}, 10); !slices.Equal(ids(got), []uuid.UUID{acting.ID}) {
+		t.Errorf("automation's: %v", ids(got))
+	}
+	if got, _ := s.EntriesOf(ctx, general, memory.Filter{MessageID: item.MessageID}, uuid.UUID{}, 10); !slices.Equal(ids(got), []uuid.UUID{item.ID}) {
+		t.Errorf("one message's: %v", ids(got))
+	}
 	// An entry in effect waits for nobody: it counts as no proposal, and a
 	// run remembers it.
 	if all, proposed, err := s.CountEntries(ctx, general); err != nil || all != 5 || proposed != 1 {
