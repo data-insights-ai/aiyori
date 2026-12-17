@@ -13,7 +13,7 @@ import (
 )
 
 const countEntries = `-- name: CountEntries :one
-SELECT count(*)::integer AS all_entries, (count(*) FILTER (WHERE state = 'proposed'))::integer AS proposed
+SELECT count(*)::integer AS all_entries, (count(*) FILTER (WHERE state = 'proposed' AND NOT acting))::integer AS proposed
 FROM memory.entries WHERE channel_id = $1
 `
 
@@ -22,6 +22,7 @@ type CountEntriesRow struct {
 	Proposed   int32
 }
 
+// An entry in effect (acting) waits for nobody: it is no proposal.
 func (q *Queries) CountEntries(ctx context.Context, channelID uuid.UUID) (CountEntriesRow, error) {
 	row := q.db.QueryRow(ctx, countEntries, channelID)
 	var i CountEntriesRow
@@ -55,7 +56,7 @@ const deleteVisitorEntries = `-- name: DeleteVisitorEntries :many
 DELETE FROM memory.entries
 WHERE proposed_by = $1::uuid OR requested_by = $1::uuid
    OR message_id = ANY($2::uuid[]) OR channel_id = ANY($3::uuid[])
-RETURNING id, channel_id, kind, state, text, message_id, message_at, owner_id, due_at, reminder_id, proposed_by, requested_by, confirmed_by, confirmed_at, closed_at, created_at, updated_at
+RETURNING id, channel_id, kind, state, text, message_id, message_at, owner_id, due_at, reminder_id, proposed_by, requested_by, confirmed_by, confirmed_at, closed_at, created_at, updated_at, by_kind, by_run, acting, foreign_input
 `
 
 type DeleteVisitorEntriesParams struct {
@@ -94,6 +95,10 @@ func (q *Queries) DeleteVisitorEntries(ctx context.Context, arg DeleteVisitorEnt
 			&i.ClosedAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.ByKind,
+			&i.ByRun,
+			&i.Acting,
+			&i.ForeignInput,
 		); err != nil {
 			return nil, err
 		}
@@ -106,7 +111,7 @@ func (q *Queries) DeleteVisitorEntries(ctx context.Context, arg DeleteVisitorEnt
 }
 
 const dropProposalsOf = `-- name: DropProposalsOf :many
-DELETE FROM memory.entries WHERE message_id = $1 AND state = 'proposed' RETURNING id, channel_id, kind, state, text, message_id, message_at, owner_id, due_at, reminder_id, proposed_by, requested_by, confirmed_by, confirmed_at, closed_at, created_at, updated_at
+DELETE FROM memory.entries WHERE message_id = $1 AND state = 'proposed' RETURNING id, channel_id, kind, state, text, message_id, message_at, owner_id, due_at, reminder_id, proposed_by, requested_by, confirmed_by, confirmed_at, closed_at, created_at, updated_at, by_kind, by_run, acting, foreign_input
 `
 
 // A deleted message takes the proposals linked to it.
@@ -137,6 +142,10 @@ func (q *Queries) DropProposalsOf(ctx context.Context, messageID *uuid.UUID) ([]
 			&i.ClosedAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.ByKind,
+			&i.ByRun,
+			&i.Acting,
+			&i.ForeignInput,
 		); err != nil {
 			return nil, err
 		}
@@ -149,7 +158,7 @@ func (q *Queries) DropProposalsOf(ctx context.Context, messageID *uuid.UUID) ([]
 }
 
 const entriesOf = `-- name: EntriesOf :many
-SELECT id, channel_id, kind, state, text, message_id, message_at, owner_id, due_at, reminder_id, proposed_by, requested_by, confirmed_by, confirmed_at, closed_at, created_at, updated_at
+SELECT id, channel_id, kind, state, text, message_id, message_at, owner_id, due_at, reminder_id, proposed_by, requested_by, confirmed_by, confirmed_at, closed_at, created_at, updated_at, by_kind, by_run, acting, foreign_input
 FROM memory.entries
 WHERE channel_id = $1 AND id > $2::uuid
   AND ($3::text = '' OR state = $3::text)
@@ -198,6 +207,10 @@ func (q *Queries) EntriesOf(ctx context.Context, arg EntriesOfParams) ([]MemoryE
 			&i.ClosedAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.ByKind,
+			&i.ByRun,
+			&i.Acting,
+			&i.ForeignInput,
 		); err != nil {
 			return nil, err
 		}
@@ -210,7 +223,7 @@ func (q *Queries) EntriesOf(ctx context.Context, arg EntriesOfParams) ([]MemoryE
 }
 
 const entriesOfPerson = `-- name: EntriesOfPerson :many
-SELECT id, channel_id, kind, state, text, message_id, message_at, owner_id, due_at, reminder_id, proposed_by, requested_by, confirmed_by, confirmed_at, closed_at, created_at, updated_at
+SELECT id, channel_id, kind, state, text, message_id, message_at, owner_id, due_at, reminder_id, proposed_by, requested_by, confirmed_by, confirmed_at, closed_at, created_at, updated_at, by_kind, by_run, acting, foreign_input
 FROM memory.entries
 WHERE owner_id = $1::uuid OR proposed_by = $1::uuid
    OR requested_by = $1::uuid OR confirmed_by = $1::uuid
@@ -244,6 +257,10 @@ func (q *Queries) EntriesOfPerson(ctx context.Context, userID uuid.UUID) ([]Memo
 			&i.ClosedAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.ByKind,
+			&i.ByRun,
+			&i.Acting,
+			&i.ForeignInput,
 		); err != nil {
 			return nil, err
 		}
@@ -256,7 +273,7 @@ func (q *Queries) EntriesOfPerson(ctx context.Context, userID uuid.UUID) ([]Memo
 }
 
 const entry = `-- name: Entry :one
-SELECT id, channel_id, kind, state, text, message_id, message_at, owner_id, due_at, reminder_id, proposed_by, requested_by, confirmed_by, confirmed_at, closed_at, created_at, updated_at FROM memory.entries WHERE id = $1
+SELECT id, channel_id, kind, state, text, message_id, message_at, owner_id, due_at, reminder_id, proposed_by, requested_by, confirmed_by, confirmed_at, closed_at, created_at, updated_at, by_kind, by_run, acting, foreign_input FROM memory.entries WHERE id = $1
 `
 
 func (q *Queries) Entry(ctx context.Context, id uuid.UUID) (MemoryEntry, error) {
@@ -280,12 +297,16 @@ func (q *Queries) Entry(ctx context.Context, id uuid.UUID) (MemoryEntry, error) 
 		&i.ClosedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ByKind,
+		&i.ByRun,
+		&i.Acting,
+		&i.ForeignInput,
 	)
 	return i, err
 }
 
 const entryForUpdate = `-- name: EntryForUpdate :one
-SELECT id, channel_id, kind, state, text, message_id, message_at, owner_id, due_at, reminder_id, proposed_by, requested_by, confirmed_by, confirmed_at, closed_at, created_at, updated_at FROM memory.entries WHERE id = $1 FOR UPDATE
+SELECT id, channel_id, kind, state, text, message_id, message_at, owner_id, due_at, reminder_id, proposed_by, requested_by, confirmed_by, confirmed_at, closed_at, created_at, updated_at, by_kind, by_run, acting, foreign_input FROM memory.entries WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) EntryForUpdate(ctx context.Context, id uuid.UUID) (MemoryEntry, error) {
@@ -309,6 +330,10 @@ func (q *Queries) EntryForUpdate(ctx context.Context, id uuid.UUID) (MemoryEntry
 		&i.ClosedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ByKind,
+		&i.ByRun,
+		&i.Acting,
+		&i.ForeignInput,
 	)
 	return i, err
 }
@@ -322,7 +347,7 @@ WHERE id IN (
       AND (x.message_id IS NULL OR (x.message_id = ANY($3::uuid[]) AND x.message_id <> ALL(coalesce($4::uuid[], '{}'))))
     ORDER BY x.message_at LIMIT $5
 )
-RETURNING id, channel_id, kind, state, text, message_id, message_at, owner_id, due_at, reminder_id, proposed_by, requested_by, confirmed_by, confirmed_at, closed_at, created_at, updated_at
+RETURNING id, channel_id, kind, state, text, message_id, message_at, owner_id, due_at, reminder_id, proposed_by, requested_by, confirmed_by, confirmed_at, closed_at, created_at, updated_at, by_kind, by_run, acting, foreign_input
 `
 
 type ExpireEntriesParams struct {
@@ -371,6 +396,10 @@ func (q *Queries) ExpireEntries(ctx context.Context, arg ExpireEntriesParams) ([
 			&i.ClosedAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.ByKind,
+			&i.ByRun,
+			&i.Acting,
+			&i.ForeignInput,
 		); err != nil {
 			return nil, err
 		}
@@ -416,7 +445,7 @@ func (q *Queries) ExpiringMessages(ctx context.Context, arg ExpiringMessagesPara
 }
 
 const followUpsDue = `-- name: FollowUpsDue :many
-SELECT id, channel_id, kind, state, text, message_id, message_at, owner_id, due_at, reminder_id, proposed_by, requested_by, confirmed_by, confirmed_at, closed_at, created_at, updated_at
+SELECT id, channel_id, kind, state, text, message_id, message_at, owner_id, due_at, reminder_id, proposed_by, requested_by, confirmed_by, confirmed_at, closed_at, created_at, updated_at, by_kind, by_run, acting, foreign_input
 FROM memory.entries
 WHERE channel_id = $1 AND kind = $2 AND state = 'confirmed' AND closed_at IS NULL AND owner_id IS NOT NULL
     AND CASE WHEN kind = 'question' THEN confirmed_at ELSE due_at END >= $3::timestamptz
@@ -468,6 +497,10 @@ func (q *Queries) FollowUpsDue(ctx context.Context, arg FollowUpsDueParams) ([]M
 			&i.ClosedAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.ByKind,
+			&i.ByRun,
+			&i.Acting,
+			&i.ForeignInput,
 		); err != nil {
 			return nil, err
 		}
@@ -557,28 +590,32 @@ func (q *Queries) ForgetRequester(ctx context.Context, arg ForgetRequesterParams
 
 const insertEntry = `-- name: InsertEntry :exec
 INSERT INTO memory.entries (id, channel_id, kind, state, text, message_id, message_at, owner_id, due_at, reminder_id,
-    proposed_by, requested_by, confirmed_by, confirmed_at, closed_at, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+    proposed_by, requested_by, confirmed_by, confirmed_at, closed_at, created_at, updated_at, by_kind, by_run, acting, foreign_input)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
 `
 
 type InsertEntryParams struct {
-	ID          uuid.UUID
-	ChannelID   uuid.UUID
-	Kind        string
-	State       string
-	Text        string
-	MessageID   *uuid.UUID
-	MessageAt   time.Time
-	OwnerID     *uuid.UUID
-	DueAt       *time.Time
-	ReminderID  *uuid.UUID
-	ProposedBy  *uuid.UUID
-	RequestedBy *uuid.UUID
-	ConfirmedBy *uuid.UUID
-	ConfirmedAt *time.Time
-	ClosedAt    *time.Time
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
+	ID           uuid.UUID
+	ChannelID    uuid.UUID
+	Kind         string
+	State        string
+	Text         string
+	MessageID    *uuid.UUID
+	MessageAt    time.Time
+	OwnerID      *uuid.UUID
+	DueAt        *time.Time
+	ReminderID   *uuid.UUID
+	ProposedBy   *uuid.UUID
+	RequestedBy  *uuid.UUID
+	ConfirmedBy  *uuid.UUID
+	ConfirmedAt  *time.Time
+	ClosedAt     *time.Time
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	ByKind       *string
+	ByRun        *uuid.UUID
+	Acting       bool
+	ForeignInput []byte
 }
 
 func (q *Queries) InsertEntry(ctx context.Context, arg InsertEntryParams) error {
@@ -600,6 +637,10 @@ func (q *Queries) InsertEntry(ctx context.Context, arg InsertEntryParams) error 
 		arg.ClosedAt,
 		arg.CreatedAt,
 		arg.UpdatedAt,
+		arg.ByKind,
+		arg.ByRun,
+		arg.Acting,
+		arg.ForeignInput,
 	)
 	return err
 }
@@ -679,9 +720,9 @@ func (q *Queries) NamingMessages(ctx context.Context, userIds []uuid.UUID) ([]uu
 }
 
 const remembered = `-- name: Remembered :many
-SELECT id, channel_id, kind, state, text, message_id, message_at, owner_id, due_at, reminder_id, proposed_by, requested_by, confirmed_by, confirmed_at, closed_at, created_at, updated_at
+SELECT id, channel_id, kind, state, text, message_id, message_at, owner_id, due_at, reminder_id, proposed_by, requested_by, confirmed_by, confirmed_at, closed_at, created_at, updated_at, by_kind, by_run, acting, foreign_input
 FROM memory.entries
-WHERE channel_id = $1 AND state = 'confirmed' AND closed_at IS NULL
+WHERE channel_id = $1 AND (state = 'confirmed' OR acting) AND closed_at IS NULL
 ORDER BY id DESC LIMIT $2
 `
 
@@ -690,6 +731,7 @@ type RememberedParams struct {
 	Limit     int32
 }
 
+// The entries in effect: confirmed, or automation's in a channel that acts.
 func (q *Queries) Remembered(ctx context.Context, arg RememberedParams) ([]MemoryEntry, error) {
 	rows, err := q.db.Query(ctx, remembered, arg.ChannelID, arg.Limit)
 	if err != nil {
@@ -717,6 +759,10 @@ func (q *Queries) Remembered(ctx context.Context, arg RememberedParams) ([]Memor
 			&i.ClosedAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.ByKind,
+			&i.ByRun,
+			&i.Acting,
+			&i.ForeignInput,
 		); err != nil {
 			return nil, err
 		}
@@ -729,7 +775,7 @@ func (q *Queries) Remembered(ctx context.Context, arg RememberedParams) ([]Memor
 }
 
 const unlinkMessage = `-- name: UnlinkMessage :many
-UPDATE memory.entries SET message_id = NULL, updated_at = $2 WHERE message_id = $1 AND state = 'confirmed' RETURNING id, channel_id, kind, state, text, message_id, message_at, owner_id, due_at, reminder_id, proposed_by, requested_by, confirmed_by, confirmed_at, closed_at, created_at, updated_at
+UPDATE memory.entries SET message_id = NULL, updated_at = $2 WHERE message_id = $1 AND state = 'confirmed' RETURNING id, channel_id, kind, state, text, message_id, message_at, owner_id, due_at, reminder_id, proposed_by, requested_by, confirmed_by, confirmed_at, closed_at, created_at, updated_at, by_kind, by_run, acting, foreign_input
 `
 
 type UnlinkMessageParams struct {
@@ -766,6 +812,10 @@ func (q *Queries) UnlinkMessage(ctx context.Context, arg UnlinkMessageParams) ([
 			&i.ClosedAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.ByKind,
+			&i.ByRun,
+			&i.Acting,
+			&i.ForeignInput,
 		); err != nil {
 			return nil, err
 		}

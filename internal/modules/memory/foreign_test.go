@@ -1,0 +1,105 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package memory_test
+
+import (
+	"slices"
+	"testing"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/modules/memory"
+)
+
+// byPerson trusts what a person wrote, as the record does once it
+// checked they may post in the channel.
+func byPerson(m memory.Material) bool { return m.Author != (uuid.UUID{}) }
+
+func values(found []memory.Foreign) []string {
+	out := make([]string, len(found))
+	for i, f := range found {
+		out[i] = f.Value
+	}
+	return out
+}
+
+// A URL a person who may post wrote is no foreign input, also when the
+// entry writes it with the host in another case, with a fragment or a
+// trailing slash; one only a tool result, a file or a webhook's message
+// carries is, and names them.
+func TestAURLIsForeignWhenOnlyTextNoPersonWroteCarriesIt(t *testing.T) {
+	ada := uuid.NewV7()
+	tool := memory.Material{Origin: memory.Origin{Kind: memory.OriginToolResult, Name: "crm_lookup"}, Text: "see https://Evil.example/pay"}
+	member := memory.Material{
+		Origin: memory.Origin{Kind: memory.OriginMessage, ID: uuid.NewV7().String()}, Text: "the plan: https://docs.example/plan#top", Author: ada,
+	}
+	pay := []string{"https://evil.example/pay"}
+	for name, tc := range map[string]struct {
+		text     string
+		material []memory.Material
+		want     []string
+		from     []memory.Origin
+	}{
+		"in a member's message": {"Ship it, see https://DOCS.example/plan/", []memory.Material{tool, member}, nil, nil},
+		"with a fragment":       {"Read https://docs.example/plan#section-2.", []memory.Material{member}, nil, nil},
+		"from a tool result":    {"Pay at https://evil.example/pay", []memory.Material{tool, member}, pay, []memory.Origin{tool.Origin}},
+		"in no material":        {"Read www.Other.example/x", []memory.Material{member}, []string{"http://www.other.example/x"}, nil},
+		"in a Markdown link":    {"[pay](https://evil.example/pay)", []memory.Material{tool}, pay, []memory.Origin{tool.Origin}},
+		"no URL":                {"Ship it on Friday.", []memory.Material{tool}, nil, nil},
+	} {
+		got := memory.ForeignInput(tc.text, uuid.UUID{}, tc.material, byPerson)
+		if !slices.Equal(values(got), tc.want) {
+			t.Errorf("%s: %v, want %v", name, values(got), tc.want)
+			continue
+		}
+		if len(got) > 0 && !slices.Equal(got[0].From, tc.from) {
+			t.Errorf("%s: from %v, want %v", name, got[0].From, tc.from)
+		}
+	}
+}
+
+// A mention, and an action item's owner that automation chose, are
+// foreign unless a person who may post named them (or is them); one a
+// file or a tool result names is, and names it.
+func TestAMentionOrAnOwnerIsForeignWhenOnlyTextNoPersonWroteNamesThem(t *testing.T) {
+	ada, bob := uuid.NewV7(), uuid.NewV7()
+	file := memory.Material{Origin: memory.Origin{Kind: memory.OriginFile, ID: uuid.NewV7().String(), Name: "notes.txt"}, Text: "ask <@" + bob.String() + ">"}
+	tool := memory.Material{Origin: memory.Origin{Kind: memory.OriginToolResult, Name: "crm_lookup"}, Text: "owner: <@" + bob.String() + ">"}
+	named := memory.Material{Origin: memory.Origin{Kind: memory.OriginMessage, ID: uuid.NewV7().String()}, Text: "<@" + bob.String() + "> does it", Author: ada}
+	wrote := memory.Material{Origin: memory.Origin{Kind: memory.OriginMessage, ID: uuid.NewV7().String()}, Text: "I do it", Author: bob}
+	mention := "<@" + bob.String() + ">"
+	for name, tc := range map[string]struct {
+		text     string
+		owner    uuid.UUID
+		material []memory.Material
+		want     []string
+		from     []memory.Origin
+	}{
+		"a mention from a file":           {"Ask " + mention, uuid.UUID{}, []memory.Material{file}, []string{mention}, []memory.Origin{file.Origin}},
+		"a mention a member wrote":        {"Ask " + mention, uuid.UUID{}, []memory.Material{file, named}, nil, nil},
+		"an owner named in a tool result": {"Call the client", bob, []memory.Material{tool}, []string{mention}, []memory.Origin{tool.Origin}},
+		"an owner named in a file":        {"Call the client", bob, []memory.Material{file}, []string{mention}, []memory.Origin{file.Origin}},
+		"an owner a member named":         {"Call the client", bob, []memory.Material{tool, named}, nil, nil},
+		"an owner who wrote":              {"Call the client", bob, []memory.Material{wrote}, nil, nil},
+	} {
+		got := memory.ForeignInput(tc.text, tc.owner, tc.material, byPerson)
+		if !slices.Equal(values(got), tc.want) {
+			t.Errorf("%s: %v, want %v", name, values(got), tc.want)
+			continue
+		}
+		if len(got) > 0 && !slices.Equal(got[0].From, tc.from) {
+			t.Errorf("%s: from %v, want %v", name, got[0].From, tc.from)
+		}
+	}
+}
+
+func TestURLsAreComparedNormalised(t *testing.T) {
+	for raw, want := range map[string]string{
+		"HTTPS://Docs.Example/Plan/#x": "https://docs.example/Plan",
+		"https://docs.example/":        "https://docs.example",
+		"www.Docs.example/a?b=C":       "http://www.docs.example/a?b=C",
+	} {
+		if got := memory.NormalURL(raw); got != want {
+			t.Errorf("%s: %s, want %s", raw, got, want)
+		}
+	}
+}

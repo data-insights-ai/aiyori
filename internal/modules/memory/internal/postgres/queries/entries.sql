@@ -1,7 +1,7 @@
 -- name: InsertEntry :exec
 INSERT INTO memory.entries (id, channel_id, kind, state, text, message_id, message_at, owner_id, due_at, reminder_id,
-    proposed_by, requested_by, confirmed_by, confirmed_at, closed_at, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17);
+    proposed_by, requested_by, confirmed_by, confirmed_at, closed_at, created_at, updated_at, by_kind, by_run, acting, foreign_input)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21);
 
 -- name: Entry :one
 SELECT * FROM memory.entries WHERE id = $1;
@@ -27,13 +27,15 @@ WHERE channel_id = sqlc.arg(channel_id) AND id > sqlc.arg(after)::uuid
 ORDER BY id LIMIT sqlc.arg(row_limit);
 
 -- name: CountEntries :one
-SELECT count(*)::integer AS all_entries, (count(*) FILTER (WHERE state = 'proposed'))::integer AS proposed
+-- An entry in effect (acting) waits for nobody: it is no proposal.
+SELECT count(*)::integer AS all_entries, (count(*) FILTER (WHERE state = 'proposed' AND NOT acting))::integer AS proposed
 FROM memory.entries WHERE channel_id = $1;
 
 -- name: Remembered :many
+-- The entries in effect: confirmed, or automation's in a channel that acts.
 SELECT *
 FROM memory.entries
-WHERE channel_id = $1 AND state = 'confirmed' AND closed_at IS NULL
+WHERE channel_id = $1 AND (state = 'confirmed' OR acting) AND closed_at IS NULL
 ORDER BY id DESC LIMIT $2;
 
 -- name: FollowUpsDue :many

@@ -60,10 +60,42 @@ type Entry struct {
 	ClosedAt  time.Time
 	CreatedAt time.Time
 	UpdatedAt time.Time
+	// By is what proposed it: a person, or an assistant or a workflow with
+	// its run (ProposedBy is the account).
+	By By
+	// Acting says automation wrote it in a channel that acts, from no
+	// foreign input: it counts while still proposed (InEffect).
+	Acting bool
+	// Foreign are the URLs and mentions that made automation's entry a
+	// proposal, with where they came from (ForeignInput).
+	Foreign []Foreign
 }
 
 // Closed reports whether the entry is settled.
 func (e Entry) Closed() bool { return !e.ClosedAt.IsZero() }
+
+// InEffect reports whether the entry counts: a person confirmed it, or
+// automation wrote it in a channel that acts, from no foreign input. Its
+// State keeps its meaning (ADR 0038, "The record keeps its states").
+func (e Entry) InEffect() bool { return e.State == StateConfirmed || e.Acting }
+
+// ByKind is what proposed an entry.
+type ByKind string
+
+// The proposers: a person, an assistant's run or a workflow's run.
+const (
+	ByPerson    ByKind = "person"
+	ByAssistant ByKind = "assistant"
+	ByWorkflow  ByKind = "workflow"
+)
+
+// By is who proposed an entry: a person, or an assistant or a workflow
+// with its run (the answer, the workflow run). Zero Kind: an entry from
+// before it was kept, by a person or an assistant as ProposedBy says.
+type By struct {
+	Kind  ByKind
+	RunID uuid.UUID
+}
 
 // NewEntry is one entry of a proposal. ID, when set, makes proposing it
 // idempotent: a module that may propose the same entry twice (a retried
@@ -76,6 +108,10 @@ type NewEntry struct {
 	MessageID uuid.UUID
 	OwnerID   uuid.UUID
 	DueAt     time.Time
+	// OwnerByPerson says a person chose OwnerID (a workflow's definition
+	// names them); otherwise automation chose it, and the owner counts as
+	// a mention its material must carry (ForeignInput).
+	OwnerByPerson bool
 }
 
 // Proposal is entries proposed from a conversation of one channel.
@@ -90,8 +126,17 @@ type Proposal struct {
 	// RunID is the answer whose run proposes, zero for none (a person, a
 	// command): an answer held for the person who asked proposes nothing,
 	// as the channel reads its proposals.
-	RunID   uuid.UUID
-	Entries []NewEntry
+	RunID uuid.UUID
+	// WorkflowRunID is the workflow run whose step proposes, as the
+	// workflow's account; zero for none.
+	WorkflowRunID uuid.UUID
+	// Propose makes automation's entries proposals whatever the channel's
+	// autonomy: a workflow that proposes (identity.Stricter).
+	Propose bool
+	// Material is what the run read and was given, which automation's
+	// entries are checked against for foreign input (ForeignInput).
+	Material []Material
+	Entries  []NewEntry
 }
 
 // Change is what an edit changes; nil keeps a field. Closed applies to a

@@ -47,21 +47,9 @@ func (s *Service) Propose(ctx context.Context, in memory.Proposal) ([]memory.Ent
 	if err := s.notHeld(ctx, in.RunID); err != nil {
 		return nil, err
 	}
-	by, requested, err := s.proposer(ctx, p, in)
+	entries, err := s.newEntries(ctx, p, in)
 	if err != nil {
 		return nil, err
-	}
-	now := s.Now()
-	entries := make([]memory.Entry, len(in.Entries))
-	for i, n := range in.Entries {
-		e := memory.Entry{
-			ID: cmp.Or(n.ID, uuid.NewV7()), ChannelID: in.ChannelID, Kind: n.Kind, State: memory.StateProposed, MessageID: n.MessageID,
-			OwnerID: n.OwnerID, DueAt: n.DueAt, ProposedBy: by, RequestedBy: requested, CreatedAt: now, UpdatedAt: now,
-		}
-		if e.Text, e.MessageAt, err = s.checked(ctx, e, n.Text); err != nil {
-			return nil, fmt.Errorf("entries[%d]: %w", i, err)
-		}
-		entries[i] = e
 	}
 	err = s.InTx(ctx, func(ctx context.Context, tx memory.Store, events *memory.Emitter) error {
 		fresh, err := proposedBefore(ctx, tx, in, entries)
@@ -86,6 +74,32 @@ func (s *Service) Propose(ctx context.Context, in memory.Proposal) ([]memory.Ent
 		return nil
 	})
 	return entries, err
+}
+
+// newEntries are in's entries, checked, by their proposer, each in effect
+// or a proposal (decide).
+func (s *Service) newEntries(ctx context.Context, p identity.Principal, in memory.Proposal) ([]memory.Entry, error) {
+	proposer, requested, err := s.proposer(ctx, p, in)
+	if err != nil {
+		return nil, err
+	}
+	by, err := s.byOf(ctx, proposer, in)
+	if err != nil {
+		return nil, err
+	}
+	now := s.Now()
+	entries := make([]memory.Entry, len(in.Entries))
+	for i, n := range in.Entries {
+		e := memory.Entry{
+			ID: cmp.Or(n.ID, uuid.NewV7()), ChannelID: in.ChannelID, Kind: n.Kind, State: memory.StateProposed, MessageID: n.MessageID,
+			OwnerID: n.OwnerID, DueAt: n.DueAt, ProposedBy: proposer, RequestedBy: requested, By: by, CreatedAt: now, UpdatedAt: now,
+		}
+		if e.Text, e.MessageAt, err = s.checked(ctx, e, n.Text); err != nil {
+			return nil, fmt.Errorf("entries[%d]: %w", i, err)
+		}
+		entries[i] = e
+	}
+	return entries, s.decide(ctx, in, by, entries)
 }
 
 // proposedBefore puts in entries' place those of a fixed id that exist

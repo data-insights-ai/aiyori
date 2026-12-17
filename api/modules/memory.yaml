@@ -240,7 +240,7 @@ components:
     ChannelEntry:
       type: object
       additionalProperties: false
-      required: [id, channelId, kind, state, text, closed, createdAt, updatedAt]
+      required: [id, channelId, kind, state, inEffect, text, closed, createdAt, updatedAt]
       properties:
         id:
           type: string
@@ -252,6 +252,25 @@ components:
           $ref: "#/components/schemas/ChannelEntryKind"
         state:
           $ref: "#/components/schemas/ChannelEntryState"
+        inEffect:
+          type: boolean
+          description: >-
+            Whether the entry counts: a person confirmed it, or an assistant or
+            a workflow wrote it in a channel that acts (Channel.autonomy), from
+            no foreign input, while its state stays proposed. Whoever may post
+            in the channel confirms, changes or removes it.
+        by:
+          $ref: "#/components/schemas/ChannelEntryBy"
+        foreignInput:
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/ChannelEntryForeignInput"
+          description: >-
+            The URLs and mentions that made an assistant's or a workflow's
+            entry a proposal in a channel that acts: what its run read carried
+            them only in text no person who may post in the channel wrote
+            (ADR 0038). Absent when there were none.
         text:
           type: string
           maxLength: 500
@@ -293,6 +312,48 @@ components:
         updatedAt:
           type: string
           format: date-time
+    ChannelEntryBy:
+      type: object
+      additionalProperties: false
+      required: [kind]
+      description: What proposed the entry (proposedBy is the account); absent on an entry from before it was kept.
+      properties:
+        kind:
+          type: string
+          enum: [person, assistant, workflow]
+        runId:
+          type: string
+          format: uuid
+          description: The assistant's answer or the workflow run that wrote it.
+    ChannelEntryForeignInput:
+      type: object
+      additionalProperties: false
+      required: [value, from]
+      properties:
+        value:
+          type: string
+          description: The URL, normalised (scheme and host in lower case, no fragment or trailing slash), or the mention's token.
+        from:
+          type: array
+          maxItems: 50
+          description: The texts the run read that carry it; empty when only the run itself wrote it.
+          items:
+            $ref: "#/components/schemas/ChannelEntryInputOrigin"
+    ChannelEntryInputOrigin:
+      type: object
+      additionalProperties: false
+      required: [kind]
+      description: A text a run read, which carried foreign input.
+      properties:
+        kind:
+          type: string
+          enum: [message, trigger, toolResult, file, instruction]
+        id:
+          type: string
+          description: A message's or a file's id.
+        name:
+          type: string
+          description: A tool's or a file's name.
     ChannelEntryList:
       type: object
       additionalProperties: false

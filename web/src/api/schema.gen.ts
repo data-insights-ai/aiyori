@@ -13874,6 +13874,11 @@ export interface components {
             channelId: string;
             kind: components["schemas"]["ChannelEntryKind"];
             state: components["schemas"]["ChannelEntryState"];
+            /** @description Whether the entry counts: a person confirmed it, or an assistant or a workflow wrote it in a channel that acts (Channel.autonomy), from no foreign input, while its state stays proposed. Whoever may post in the channel confirms, changes or removes it. */
+            inEffect: boolean;
+            by?: components["schemas"]["ChannelEntryBy"];
+            /** @description The URLs and mentions that made an assistant's or a workflow's entry a proposal in a channel that acts: what its run read carried them only in text no person who may post in the channel wrote (ADR 0038). Absent when there were none. */
+            foreignInput?: components["schemas"]["ChannelEntryForeignInput"][];
             text: string;
             /**
              * Format: uuid
@@ -13912,6 +13917,31 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        /** @description What proposed the entry (proposedBy is the account); absent on an entry from before it was kept. */
+        ChannelEntryBy: {
+            /** @enum {string} */
+            kind: "person" | "assistant" | "workflow";
+            /**
+             * Format: uuid
+             * @description The assistant's answer or the workflow run that wrote it.
+             */
+            runId?: string;
+        };
+        ChannelEntryForeignInput: {
+            /** @description The URL, normalised (scheme and host in lower case, no fragment or trailing slash), or the mention's token. */
+            value: string;
+            /** @description The texts the run read that carry it; empty when only the run itself wrote it. */
+            from: components["schemas"]["ChannelEntryInputOrigin"][];
+        };
+        /** @description A text a run read, which carried foreign input. */
+        ChannelEntryInputOrigin: {
+            /** @enum {string} */
+            kind: "message" | "trigger" | "toolResult" | "file" | "instruction";
+            /** @description A message's or a file's id. */
+            id?: string;
+            /** @description A tool's or a file's name. */
+            name?: string;
         };
         ChannelEntryList: {
             items: components["schemas"]["ChannelEntry"][];
@@ -27607,6 +27637,8 @@ export const meetingToolNameValues: ReadonlyArray<FlattenedDeepRequired<componen
 export const meetingImportStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["MeetingImportStatus"]> = ["pending", "imported", "failed", "skipped"];
 export const channelEntryKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ChannelEntryKind"]> = ["decision", "question", "actionItem"];
 export const channelEntryStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ChannelEntryState"]> = ["proposed", "confirmed"];
+export const channelEntryByKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ChannelEntryBy"]["kind"]> = ["person", "assistant", "workflow"];
+export const channelEntryInputOriginKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ChannelEntryInputOrigin"]["kind"]> = ["message", "trigger", "toolResult", "file", "instruction"];
 export const scanningModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ScanningMode"]> = ["off", "icap"];
 export const scanningOverLimitValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ScanningOverLimit"]> = ["store", "refuse"];
 export const scanningUnreachableValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ScanningUnreachable"]> = ["hold", "release"];

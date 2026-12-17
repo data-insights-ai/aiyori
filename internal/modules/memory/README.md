@@ -10,7 +10,7 @@ run, as data (`docs/explanation/assistants.md`, "Record and notes").
 | Path | Holds |
 |---|---|
 | `*.go` | the root: `Service` (`memory.go`), the facade the assistant and workflows modules call (`facade.go`: `Propose` and `Remembered`, which the record answers through the port `Record`, `FollowUpsDue`, `NotesFor`), the entries' and notes' types (`entry.go`, `note.go`), ports in `ports.go` (`Store`, `Chat`, `Accounts`, `Reminders`), errors, events, compliance in `personal.go` and `visitor.go` |
-| `internal/record/` | the channels' record on the root: proposing and listing (`entries.go`), confirming, editing and removing (`changes.go`), an action item's owner (`actionitems.go`) and what a run reads (`remembered.go`) |
+| `internal/record/` | the channels' record on the root: proposing and listing (`entries.go`), whether automation's entries are in effect (`autonomy.go`), confirming, editing and removing (`changes.go`), an action item's owner (`actionitems.go`) and what a run reads (`remembered.go`) |
 | `internal/notes/` | a person's notes for their own assistants on the root (`notes.go`) |
 | `internal/postgres/` | `Store` on the schema `memory`; migrations, its logins' rights (`rights.txt`, `rights-work.txt`), sqlc queries, generated `gen/` |
 | `internal/httpapi/` | the operations of `api/modules/memory.yaml` (tag `memory`) and the module's personal data (`Personal`: `assistantNotes`, `channelEntries`, `StageData`) |
@@ -18,7 +18,17 @@ run, as data (`docs/explanation/assistants.md`, "Record and notes").
 | `wire/` | the module's composition root: the facade, the record and the notes in the api and the work role, the facade offered to the assistant module (`Offers`), and its hearing of `message.deleted`; `wire/wiretest` builds it on `memorytest` |
 
 - Only a person who may post in the channel confirms, edits or removes
-  an entry; an assistant only proposes.
+  an entry. An entry by automation (an assistant's run, a workflow's)
+  is in effect at once in a channel that acts (chat's
+  `Service.Autonomy`, and the workflow's own setting, `Proposal.Propose`):
+  `Entry.Acting`, with its `By` and its `state` still `proposed`, which
+  only a person changes. It is a proposal in a channel that proposes,
+  and in every channel when it carries foreign input: a URL or mention,
+  or an action item's owner automation chose, that the run's material
+  (`Proposal.Material`) carries only in text no person who may post
+  there wrote (`ForeignInput`, `record/autonomy.go`; ADR 0038). The
+  entry names where those came from (`Entry.Foreign`). A run reads the
+  entries in effect (`Remembered`), each with its state.
 - A workflow's account proposes entries from the messages it posts. A
   module that may propose twice (a retried job) fixes the entry's id
   first (`NewEntry.ID`) and gets the entry it proposed.

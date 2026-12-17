@@ -1762,6 +1762,54 @@ func (e ChannelChangeAutonomy) Valid() bool {
 	}
 }
 
+// Defines values for ChannelEntryByKind.
+const (
+	ChannelEntryByKindAssistant ChannelEntryByKind = "assistant"
+	ChannelEntryByKindPerson    ChannelEntryByKind = "person"
+	ChannelEntryByKindWorkflow  ChannelEntryByKind = "workflow"
+)
+
+// Valid indicates whether the value is a known member of the ChannelEntryByKind enum.
+func (e ChannelEntryByKind) Valid() bool {
+	switch e {
+	case ChannelEntryByKindAssistant:
+		return true
+	case ChannelEntryByKindPerson:
+		return true
+	case ChannelEntryByKindWorkflow:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ChannelEntryInputOriginKind.
+const (
+	ChannelEntryInputOriginKindFile        ChannelEntryInputOriginKind = "file"
+	ChannelEntryInputOriginKindInstruction ChannelEntryInputOriginKind = "instruction"
+	ChannelEntryInputOriginKindMessage     ChannelEntryInputOriginKind = "message"
+	ChannelEntryInputOriginKindToolResult  ChannelEntryInputOriginKind = "toolResult"
+	ChannelEntryInputOriginKindTrigger     ChannelEntryInputOriginKind = "trigger"
+)
+
+// Valid indicates whether the value is a known member of the ChannelEntryInputOriginKind enum.
+func (e ChannelEntryInputOriginKind) Valid() bool {
+	switch e {
+	case ChannelEntryInputOriginKindFile:
+		return true
+	case ChannelEntryInputOriginKindInstruction:
+		return true
+	case ChannelEntryInputOriginKindMessage:
+		return true
+	case ChannelEntryInputOriginKindToolResult:
+		return true
+	case ChannelEntryInputOriginKindTrigger:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ChannelEntryKind.
 const (
 	ChannelEntryKindActionItem ChannelEntryKind = "actionItem"
@@ -6559,6 +6607,8 @@ type ChannelChangeEntryList struct {
 
 // ChannelEntry defines model for ChannelEntry.
 type ChannelEntry struct {
+	// By What proposed the entry (proposedBy is the account); absent on an entry from before it was kept.
+	By        *ChannelEntryBy    `json:"by,omitempty"`
 	ChannelId openapi_types.UUID `json:"channelId"`
 
 	// Closed A question answered or an action item done.
@@ -6569,8 +6619,14 @@ type ChannelEntry struct {
 	CreatedAt   time.Time           `json:"createdAt"`
 
 	// DueAt When an action item is due; its owner is reminded then.
-	DueAt *time.Time         `json:"dueAt,omitempty"`
-	Id    openapi_types.UUID `json:"id"`
+	DueAt *time.Time `json:"dueAt,omitempty"`
+
+	// ForeignInput The URLs and mentions that made an assistant's or a workflow's entry a proposal in a channel that acts: what its run read carried them only in text no person who may post in the channel wrote (ADR 0038). Absent when there were none.
+	ForeignInput *[]ChannelEntryForeignInput `json:"foreignInput,omitempty"`
+	Id           openapi_types.UUID          `json:"id"`
+
+	// InEffect Whether the entry counts: a person confirmed it, or an assistant or a workflow wrote it in a channel that acts (Channel.autonomy), from no foreign input, while its state stays proposed. Whoever may post in the channel confirms, changes or removes it.
+	InEffect bool `json:"inEffect"`
 
 	// Kind A decision, an open question (closed once answered) or an action item (closed once done).
 	Kind ChannelEntryKind `json:"kind"`
@@ -6593,6 +6649,17 @@ type ChannelEntry struct {
 	UpdatedAt time.Time         `json:"updatedAt"`
 }
 
+// ChannelEntryBy What proposed the entry (proposedBy is the account); absent on an entry from before it was kept.
+type ChannelEntryBy struct {
+	Kind ChannelEntryByKind `json:"kind"`
+
+	// RunId The assistant's answer or the workflow run that wrote it.
+	RunId *openapi_types.UUID `json:"runId,omitempty"`
+}
+
+// ChannelEntryByKind defines model for ChannelEntryBy.Kind.
+type ChannelEntryByKind string
+
 // ChannelEntryChange What changes; each absent field stays.
 type ChannelEntryChange struct {
 	// Closed Close or reopen a confirmed question or action item; reopening an action item needs a due date after now.
@@ -6608,6 +6675,28 @@ type ChannelEntryConfirmation struct {
 	OwnerId *openapi_types.UUID `json:"ownerId,omitempty"`
 	Text    *string             `json:"text,omitempty"`
 }
+
+// ChannelEntryForeignInput defines model for ChannelEntryForeignInput.
+type ChannelEntryForeignInput struct {
+	// From The texts the run read that carry it; empty when only the run itself wrote it.
+	From []ChannelEntryInputOrigin `json:"from"`
+
+	// Value The URL, normalised (scheme and host in lower case, no fragment or trailing slash), or the mention's token.
+	Value string `json:"value"`
+}
+
+// ChannelEntryInputOrigin A text a run read, which carried foreign input.
+type ChannelEntryInputOrigin struct {
+	// Id A message's or a file's id.
+	Id   *string                     `json:"id,omitempty"`
+	Kind ChannelEntryInputOriginKind `json:"kind"`
+
+	// Name A tool's or a file's name.
+	Name *string `json:"name,omitempty"`
+}
+
+// ChannelEntryInputOriginKind defines model for ChannelEntryInputOrigin.Kind.
+type ChannelEntryInputOriginKind string
 
 // ChannelEntryKind A decision, an open question (closed once answered) or an action item (closed once done).
 type ChannelEntryKind string

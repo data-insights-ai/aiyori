@@ -91,6 +91,12 @@ type Chat interface {
 	Message(ctx context.Context, id uuid.UUID) (chat.MessageView, error)
 	// CanPost checks a post there: who may post keeps the channel's record.
 	CanPost(ctx context.Context, channelID uuid.UUID, in chat.NewMessage) error
+	// Autonomy is the channel's autonomy in effect: whether automation's
+	// entries count at once (ADR 0038, "Autonomy").
+	Autonomy(ctx context.Context, channelID uuid.UUID) (identity.Autonomy, error)
+	// MessagesByID reads the messages of a run's material, at most
+	// chat.MaxMessagesByID at once, to see who wrote them.
+	MessagesByID(ctx context.Context, ids []uuid.UUID) ([]chat.MessageView, []uuid.UUID, error)
 }
 
 // Accounts tells who an account is; *identity.Service is one.
