@@ -29,6 +29,16 @@ export function problem<S extends number>(status: S, detail?: string): Problem<S
   return detail === undefined ? { type, title, status } : { type, title, status, detail };
 }
 
+/** The server's 409s of types of their own: a name another resource of
+ * its place has, a change of a resource that changed meanwhile. */
+export function nameTaken(): Problem<409> {
+  return { type: problemType('name-taken'), title: 'Name taken', status: 409 };
+}
+
+export function versionStale(): Problem<409> {
+  return { type: problemType('version-stale'), title: 'Version stale', status: 409 };
+}
+
 /** The server's refusal of a change that needs a recent sign-in. */
 export function signInAgain(detail: string): Problem<403> {
   return { type: problemType('sign-in-again'), title: 'Sign in again', status: 403, detail };

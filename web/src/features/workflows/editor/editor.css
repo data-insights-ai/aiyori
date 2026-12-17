@@ -1,0 +1,91 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+/* The list editor (ADR 0037, "Authoring"): the trigger and the steps as
+ * cards in one column; a step's own steps indented under their heading,
+ * as the run view shows them (record.css). */
+.workflow-editor-card {
+  min-width: 0;
+  background: var(--di-bg-surface);
+  border: 1px solid var(--di-border);
+  border-radius: var(--di-radius-surface);
+  padding: var(--di-space-12);
+}
+
+/* The heading and its move buttons on one line while there is room; on a
+ * narrow screen the buttons wrap under the heading. */
+.workflow-editor-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--di-gap-8);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.workflow-editor-heading {
+  margin: 0;
+  font-size: var(--di-font-size-300);
+  font-weight: var(--di-weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.workflow-editor-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--di-gap-12);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A branch, and a condition's comparison, step in by a small gap only, so
+ * four levels still fit at 320 px; the rule shows what they belong to. */
+.workflow-editor-branch,
+.workflow-editor-comparison {
+  display: flex;
+  flex-direction: column;
+  gap: var(--di-gap-8);
+  padding-inline-start: var(--di-space-8);
+  border-inline-start: 2px solid var(--di-rule);
+}
+
+.workflow-editor-group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.workflow-editor-group > legend {
+  padding: 0;
+  margin-block-end: var(--di-space-4);
+  font-size: var(--di-font-size-200);
+  color: var(--di-text-muted);
+}
+
+.workflow-editor-row,
+.workflow-editor-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--di-gap-8);
+  align-items: flex-end;
+}
+
+.workflow-editor-row > :first-child,
+.workflow-editor-add > :first-child {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.workflow-editor-subhead {
+  font-weight: var(--di-weight-semibold);
+}
+
+.workflow-editor-note,
+.workflow-editor-problem {
+  margin: 0;
+  font-size: var(--di-font-size-200);
+  color: var(--di-text-muted);
+}
+
+.workflow-editor-problem {
+  color: var(--di-status-danger-fg);
+}

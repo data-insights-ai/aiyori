@@ -1,0 +1,111 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+
+import { api } from '../../../api/client';
+import { fail } from '../../../api/problem';
+import type { components } from '../../../api/schema.gen';
+import { useSettled } from '../../../ui/settled';
+import { type Workflow, workflowKeys } from '../queries';
+import type { Definition } from './draft';
+
+export type WorkflowRequest = components['schemas']['WorkflowRequest'];
+
+/**
+ * validateWorkflow on the draft once typing pauses: its problems by
+ * field and what the policy allows whoever writes it. The answer of the
+ * draft before stays while the next is asked, so the marks do not
+ * flicker.
+ */
+export function useValidation(request: WorkflowRequest | undefined) {
+  const body = useSettled(request ? JSON.stringify(request) : '');
+  return useQuery({
+    queryKey: [...workflowKeys.all, 'validation', body],
+    enabled: body !== '',
+    queryFn: async () => {
+      const { data, error, response } = await api.POST('/workflow-validations', {
+        body: JSON.parse(body) as WorkflowRequest,
+      });
+      if (error) fail(error, response);
+      return data;
+    },
+    placeholderData: keepPreviousData,
+  });
+}
+
+type WorkflowProblem = components['schemas']['WorkflowProblem'];
+
+/** A problem in the reader's language, by its code and params; the
+ * server's English message for a code a later release added. A reference
+ * comes in braces, as it is written. */
+export function useProblemText() {
+  const { t, i18n } = useTranslation();
+  return (p: WorkflowProblem) => {
+    const key = `workflows.problem.${p.code}`;
+    if (!i18n.exists(key)) return p.message;
+    const params = p.params ?? {};
+    return t(key, {
+      ...params,
+      ...(typeof params.ref === 'string' ? { ref: `{{${params.ref}}}` } : {}),
+      open: '{{',
+      close: '}}',
+    });
+  };
+}
+
+/** Whether saving `definition` writes a new version of `workflow`: it
+ * differs from the version read. Such a save makes the saver the owner,
+ * a rename does not (updateWorkflow). */
+export function changesDefinition(workflow: Workflow, definition: Definition): boolean {
+  return JSON.stringify(definition) !== JSON.stringify(workflow.definition);
+}
+
+/** Creates the workflow, or changes `workflow` from the version read,
+ * sending its definition only when it changed: a 409 of type
+ * version-stale when someone changed it meanwhile, name-taken for a name
+ * another workflow of the channel has. */
+export function useSaveWorkflow(workflow: Workflow | undefined) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (request: WorkflowRequest) => {
+      if (!workflow) {
+        const { data, error, response } = await api.POST('/workflows', { body: request });
+        if (error) fail(error, response);
+        return data;
+      }
+      const { data, error, response } = await api.PATCH('/workflows/{workflowId}', {
+        params: { path: { workflowId: workflow.id } },
+        body: {
+          version: workflow.version,
+          name: request.name,
+          ...(changesDefinition(workflow, request.definition)
+            ? { definition: request.definition }
+            : {}),
+        },
+      });
+      if (error) fail(error, response);
+      return data;
+    },
+    onSuccess: (saved) =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: workflowKeys.channel(saved.channelId) }),
+        client.invalidateQueries({ queryKey: workflowKeys.workflow(saved.id) }),
+        client.invalidateQueries({ queryKey: workflowKeys.overview }),
+      ]),
+  });
+}
+
+/** The workflow as stored now, for a draft that met a conflict. */
+export function useStoredWorkflow(workflowId: string | undefined) {
+  return useQuery({
+    queryKey: workflowKeys.workflow(workflowId ?? ''),
+    enabled: false,
+    queryFn: async () => {
+      const { data, error, response } = await api.GET('/workflows/{workflowId}', {
+        params: { path: { workflowId: workflowId ?? '' } },
+      });
+      if (error) fail(error, response);
+      return data;
+    },
+  });
+}

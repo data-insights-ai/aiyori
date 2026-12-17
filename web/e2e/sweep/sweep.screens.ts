@@ -126,6 +126,10 @@ async function shoot(page: Page, screen: Screen, theme: string) {
   for (const size of widths) {
     await page.setViewportSize(size);
     await settle(page);
+    if (screen.shown) {
+      await screen.shown(page);
+      await settle(page);
+    }
     const file = `${out}${theme}/${screen.name}-${String(size.width)}.png`;
     await page.screenshot({ path: file, fullPage: true });
     files.push(file);

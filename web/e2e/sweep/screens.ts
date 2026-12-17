@@ -1,28 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { expect, type Page } from '@playwright/test';
 
+import type { Ids, Screen } from './screen';
 import { german as de, germanPattern } from './texts';
+import { workflowScreens } from './workflowScreens';
 
-/** The ids a screen's path needs, read from the mocks once a page is up. */
-export interface Ids {
-  general: string;
-  engineering: string;
-  company: string;
-  /** #agents-at-work, with an outside agent's and an assistant's answers. */
-  agents: string;
-  releaseRoot: string;
-  bob: string;
-}
-
-/** One screen of the sweep: a route, and what opens a dialog on it. */
-export interface Screen {
-  name: string;
-  path: (ids: Ids) => string;
-  signedOut?: boolean;
-  /** Waits until the page shows what it is about; by default its h1. */
-  ready?: (page: Page) => Promise<void>;
-  open?: (page: Page) => Promise<void>;
-}
+export type { Ids, Screen } from './screen';
 
 const nav = (page: Page) => page.getByRole('navigation', { name: de('Workspace') });
 const header = (page: Page) => page.locator('main');
@@ -81,9 +64,7 @@ const channel = (ids: Ids) => `/channels/${ids.engineering}`;
 const details = (ids: Ids) => `/channels/${ids.engineering}/details`;
 const detailsTab = (tab: string) => (ids: Ids) => `${details(ids)}/${tab}`;
 const generalRecord = (ids: Ids) => `/channels/${ids.general}/details/record`;
-// The record's seed is in #general (src/features/memory/mocks/memory.ts),
-// and so are the workflows' (src/features/workflows/mocks/seed.ts).
-const generalWorkflows = (ids: Ids) => `/channels/${ids.general}/details/workflows`;
+// The record's seed is in #general (src/features/memory/mocks/memory.ts).
 const direct = (ids: Ids) => `/direct/${ids.bob}`;
 /** A direct conversation's details, opened from its header as a person
  * does; they open on the members, whose link is the current one. */
@@ -157,26 +138,7 @@ export const screens: Screen[] = [
   { name: 'details-members', path: detailsTab('members') },
   { name: 'details-files', path: detailsTab('files') },
   { name: 'details-record', path: generalRecord },
-  { name: 'details-workflows', path: generalWorkflows },
-  {
-    // A workflow with its runs, then a run with its steps.
-    name: 'dialog-workflow',
-    path: generalWorkflows,
-    open: async (page) => {
-      await page.getByRole('button', { name: 'Daily standup' }).click();
-      await expect(page.getByRole('dialog')).toBeVisible();
-    },
-  },
-  {
-    name: 'dialog-workflow-run',
-    path: generalWorkflows,
-    open: async (page) => {
-      await page.getByRole('button', { name: 'Daily standup' }).click();
-      const runs = page.getByRole('region', { name: de('Latest runs') });
-      await runs.getByRole('button').first().click();
-      await expect(page.getByRole('list', { name: de('Steps') })).toBeVisible();
-    },
-  },
+  ...workflowScreens,
   { name: 'details-integrations', path: detailsTab('integrations') },
   { name: 'details-agents', path: detailsTab('agents') },
   { name: 'details-retention', path: detailsTab('retention') },

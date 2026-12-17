@@ -46,6 +46,8 @@ function AutonomySection({ workflow, facts }: { workflow: Workflow; facts: React
   return (
     <SettingsSection
       title={t('workflows.autonomy.title')}
+      // The dialog's Edit is the workflow's; this one names what it edits.
+      editLabel={t('workflows.autonomy.edit')}
       facts={facts}
       onEdit={() => {
         setMode(workflow.autonomy);

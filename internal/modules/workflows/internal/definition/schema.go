@@ -27,12 +27,16 @@ func Catalog() (triggers, steps []Schema) {
 func schemaOf(k Kind, shared []Field) Schema {
 	props := map[string]any{"kind": map[string]any{"const": k.Name}}
 	required := []string{"kind"}
+	// JSON Schema's properties have no order; x-order gives an editor the
+	// catalog's, so a form reads as the kind was written.
 	if shared != nil {
-		props["id"] = map[string]any{"type": "string", "pattern": stepID.String(), "description": "the step's id, unique in the definition"}
+		props["id"] = map[string]any{"type": "string", "pattern": stepID.String(), "description": "the step's id, unique in the definition", "x-order": 0}
 		required = append(required, "id")
 	}
-	for _, f := range slices.Concat(k.Fields, shared) {
-		props[f.Name] = fieldSchema(f)
+	for i, f := range slices.Concat(k.Fields, shared) {
+		s := fieldSchema(f)
+		s["x-order"] = i + 1
+		props[f.Name] = s
 		if f.Required {
 			required = append(required, f.Name)
 		}

@@ -63,7 +63,7 @@ func (s *Store) SetChannelLimits(ctx context.Context, l workflows.ChannelLimits,
 			})
 		}
 		if err == nil && n == 0 {
-			return workflows.ErrConflict
+			return workflows.ErrStale
 		}
 		return err
 	}, ev)

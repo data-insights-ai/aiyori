@@ -31,7 +31,7 @@ func (s *Store) SetPolicy(_ context.Context, p workflows.Policy, from int) error
 		at = s.policy.Version
 	}
 	if at != from {
-		return workflows.ErrConflict
+		return workflows.ErrStale
 	}
 	p.StepKinds = slices.Clone(p.StepKinds)
 	s.policy = &p
@@ -68,7 +68,7 @@ func (s *Store) SetChannelLimits(_ context.Context, l workflows.ChannelLimits, f
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.channelLimits[l.ChannelID].Version != from {
-		return workflows.ErrConflict
+		return workflows.ErrStale
 	}
 	if s.channelLimits == nil {
 		s.channelLimits = map[uuid.UUID]workflows.ChannelLimits{}

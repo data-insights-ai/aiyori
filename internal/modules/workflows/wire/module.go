@@ -104,6 +104,8 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 		API:      api.WorkflowsPart{WorkflowsOperations: httpapi.NewHandlers(s, r)},
 		Status:   httpapi.Status,
 		Detail:   httpapi.Detail,
+		Types:    httpapi.Types,
+		Type:     httpapi.Type,
 		Personal: httpapi.Personal(s, r),
 		Jobs: []module.Jobs{{
 			Queue: jobs.QueueName, MaxWorkers: 4, Use: queue.Use,
