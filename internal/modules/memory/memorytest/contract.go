@@ -94,7 +94,7 @@ func entryStored(t *testing.T, s memory.Store) {
 	e := newEntry(uuid.NewV7(), day)
 	e.Kind, e.OwnerID, e.DueAt, e.RequestedBy = memory.KindActionItem, uuid.NewV7(), day.Add(48*time.Hour), uuid.NewV7()
 	e.By, e.Foreign = memory.By{Kind: memory.ByWorkflow, RunID: uuid.NewV7()}, []memory.Foreign{
-		{Value: "https://pay.example", From: []memory.Origin{{Kind: memory.OriginToolResult, Name: "crm_lookup"}}},
+		{Value: "https://pay.example", From: []memory.Origin{{Kind: memory.OriginToolResult}, {Kind: memory.OriginMessage, ID: uuid.NewV7().String()}}},
 	}
 	insert(t, s, e)
 	if got, err := s.Entry(ctx, e.ID); err != nil || !reflect.DeepEqual(utc(got), e) {

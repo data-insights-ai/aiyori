@@ -27,7 +27,9 @@ run, as data (`docs/explanation/assistants.md`, "Record and notes").
   or an action item's owner automation chose, that the run's material
   (`Proposal.Material`) carries only in text no person who may post
   there wrote (`ForeignInput`, `record/autonomy.go`; ADR 0038). The
-  entry names where those came from (`Entry.Foreign`). An entry in
+  entry names where those came from (`Entry.Foreign`), as far as the
+  channel's readers may see it: a message of the channel by its id,
+  every other text by its kind alone. An entry in
   effect counts as a confirmed one does: its owner is told and reminded
   from the start, it comes due for the event rules (`FollowUpsDue`, a
   question from its creation), whoever may post closes it, and a deleted

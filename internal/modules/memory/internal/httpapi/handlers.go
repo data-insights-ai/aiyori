@@ -152,7 +152,7 @@ func toEntry(e memory.Entry) api.ChannelEntry {
 		foreign[i] = api.ChannelEntryForeignInput{Value: f.Value, From: []api.ChannelEntryInputOrigin{}}
 		for _, o := range f.From {
 			foreign[i].From = append(foreign[i].From, api.ChannelEntryInputOrigin{
-				Kind: api.ChannelEntryInputOriginKind(o.Kind), Id: optionalText(o.ID), Name: optionalText(o.Name),
+				Kind: api.ChannelEntryInputOriginKind(o.Kind), Id: optionalText(o.ID),
 			})
 		}
 	}

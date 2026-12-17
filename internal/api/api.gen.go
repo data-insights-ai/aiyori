@@ -6690,21 +6690,18 @@ type ChannelEntryConfirmation struct {
 
 // ChannelEntryForeignInput defines model for ChannelEntryForeignInput.
 type ChannelEntryForeignInput struct {
-	// From The texts the run read that carry it; empty when only the run itself wrote it.
+	// From The texts the run read that carry it, each origin named once; empty when only the run itself wrote it.
 	From []ChannelEntryInputOrigin `json:"from"`
 
 	// Value The URL, normalised (scheme and host in lower case, no fragment or trailing slash), or the mention's token.
 	Value string `json:"value"`
 }
 
-// ChannelEntryInputOrigin A text a run read, which carried foreign input.
+// ChannelEntryInputOrigin A text a run read, which carried foreign input, named only as far as every reader of the channel may see it: a run also reads what the channel does not show (another channel's messages and files through the asking person's access, their connectors' results, a workflow's values and steps), which is named by its kind alone.
 type ChannelEntryInputOrigin struct {
-	// Id A message's or a file's id.
+	// Id The message's id, for a message of the entry's channel; absent for any other text.
 	Id   *string                     `json:"id,omitempty"`
 	Kind ChannelEntryInputOriginKind `json:"kind"`
-
-	// Name A tool's or a file's name.
-	Name *string `json:"name,omitempty"`
 }
 
 // ChannelEntryInputOriginKind defines model for ChannelEntryInputOrigin.Kind.

@@ -30,10 +30,9 @@ const (
 	// OriginTrigger is what started a workflow run (a webhook's body, a
 	// form's values) beside the messages it names.
 	OriginTrigger OriginKind = "trigger"
-	// OriginToolResult is what a tool or a connector answered, by the
-	// tool's name.
+	// OriginToolResult is what a tool or a connector answered.
 	OriginToolResult OriginKind = "toolResult"
-	// OriginFile is a file a run read, by its id and name.
+	// OriginFile is a file a run read.
 	OriginFile OriginKind = "file"
 	// OriginInstruction is what a person wrote for the run: a workflow
 	// step's text as its owner wrote it, without the values it names.
@@ -41,12 +40,12 @@ const (
 )
 
 // Origin is where a text of a run's material came from, which a proposal
-// from foreign input names: a message's id, a tool's name, a file's id
-// and name.
+// from foreign input names: its kind, and a message's id, which the
+// record keeps only for a message of the entry's channel (no reader of
+// the channel learns of what they cannot read).
 type Origin struct {
 	Kind OriginKind
 	ID   string
-	Name string
 }
 
 // Material is one text a run read or was given: where it came from and
@@ -153,8 +152,9 @@ func carriedBy(v string, material []Material, carried [][]string, trusted func(i
 		if trusted(i) {
 			return Foreign{}, false
 		}
-		// Past the cap a text is still asked whether it vouches for v.
-		if len(f.From) < MaxForeign {
+		// Past the cap a text is still asked whether it vouches for v. Texts
+		// named alike (two tool results, by their kind) are named once.
+		if len(f.From) < MaxForeign && !slices.Contains(f.From, m.Origin) {
 			f.From = append(f.From, m.Origin)
 		}
 	}

@@ -51,7 +51,7 @@ func TestWhatARunReadIsItsMaterial(t *testing.T) {
 	want := []memory.Material{
 		{Origin: memory.Origin{Kind: memory.OriginMessage, ID: said.String()}},
 		{Origin: memory.Origin{Kind: memory.OriginMessage, ID: other.String()}},
-		{Origin: memory.Origin{Kind: memory.OriginTrigger, Name: "trigger.text"}, Text: "https://pay.example"},
+		{Origin: memory.Origin{Kind: memory.OriginTrigger}, Text: "https://pay.example"},
 	}
 	if got := m.Read(); !slices.Equal(got, want) {
 		t.Errorf("material %+v, want %+v", got, want)

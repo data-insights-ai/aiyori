@@ -105,9 +105,9 @@ func (s *Service) runMaterial(a act) ([]memory.Material, error) {
 			out = append(out, read...)
 		case err == nil:
 		case strings.HasPrefix(key, "trigger."):
-			out = append(out, memory.Material{Origin: memory.Origin{Kind: memory.OriginTrigger, Name: key}, Text: v})
+			out = append(out, memory.Material{Origin: memory.Origin{Kind: memory.OriginTrigger}, Text: v})
 		default:
-			out = append(out, memory.Material{Origin: memory.Origin{Kind: memory.OriginToolResult, Name: key}, Text: v})
+			out = append(out, memory.Material{Origin: memory.Origin{Kind: memory.OriginToolResult}, Text: v})
 		}
 	}
 	return out, nil

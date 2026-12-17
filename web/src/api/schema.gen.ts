@@ -13940,17 +13940,15 @@ export interface components {
         ChannelEntryForeignInput: {
             /** @description The URL, normalised (scheme and host in lower case, no fragment or trailing slash), or the mention's token. */
             value: string;
-            /** @description The texts the run read that carry it; empty when only the run itself wrote it. */
+            /** @description The texts the run read that carry it, each origin named once; empty when only the run itself wrote it. */
             from: components["schemas"]["ChannelEntryInputOrigin"][];
         };
-        /** @description A text a run read, which carried foreign input. */
+        /** @description A text a run read, which carried foreign input, named only as far as every reader of the channel may see it: a run also reads what the channel does not show (another channel's messages and files through the asking person's access, their connectors' results, a workflow's values and steps), which is named by its kind alone. */
         ChannelEntryInputOrigin: {
             /** @enum {string} */
             kind: "message" | "trigger" | "toolResult" | "file" | "instruction";
-            /** @description A message's or a file's id. */
+            /** @description The message's id, for a message of the entry's channel; absent for any other text. */
             id?: string;
-            /** @description A tool's or a file's name. */
-            name?: string;
         };
         ChannelEntryList: {
             items: components["schemas"]["ChannelEntry"][];
