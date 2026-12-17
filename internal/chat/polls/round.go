@@ -5,6 +5,7 @@ package polls
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"slices"
 	"time"
@@ -59,7 +60,7 @@ func (s *Service) Run(logger *slog.Logger, interval time.Duration) func(context.
 		defer tick.Stop()
 		for {
 			if _, err := s.Round(ctx); err != nil && ctx.Err() == nil {
-				logger.LogAttrs(ctx, slog.LevelError, "poll round failed", slog.Any("error", err))
+				logger.LogAttrs(ctx, slog.LevelError, "poll round left polls unsettled", slog.Any("error", err))
 			}
 			select {
 			case <-ctx.Done():
@@ -71,7 +72,10 @@ func (s *Service) Run(logger *slog.Logger, interval time.Duration) func(context.
 }
 
 // Round closes the polls whose closesAt came and reminds those whose
-// remindAt came, and returns how many it settled. It checks no caller.
+// remindAt came, and returns how many it settled. A poll it cannot settle
+// holds up no other: its error, which names it, joins the round's, and
+// the round ends after that batch, as the poll comes back in the next.
+// It checks no caller.
 func (s *Service) Round(ctx context.Context) (int, error) {
 	n := 0
 	for {
@@ -80,14 +84,16 @@ func (s *Service) Round(ctx context.Context) (int, error) {
 		if err != nil {
 			return n, err
 		}
+		var failed []error
 		for _, id := range due {
 			if err := s.settle(ctx, id, now); err != nil {
-				return n, err
+				failed = append(failed, fmt.Errorf("poll %s: %w", id, err))
+				continue
 			}
+			n++
 		}
-		n += len(due)
-		if len(due) < roundBatch {
-			return n, nil
+		if len(failed) > 0 || len(due) < roundBatch {
+			return n, errors.Join(failed...)
 		}
 	}
 }

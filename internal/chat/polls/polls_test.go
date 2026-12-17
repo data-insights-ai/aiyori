@@ -317,6 +317,33 @@ func TestTheRoundTellsAPollClosedThatAnOlderReleaseClosed(t *testing.T) {
 	}
 }
 
+// One poll the round cannot settle holds up no other: the round names it
+// and goes on.
+func TestARoundSettlesTheOthersPastOneItCannot(t *testing.T) {
+	h := newHarness(t)
+	m := h.poll(h.ada, "Stand-up at nine?", chat.NewPoll{Options: []string{"Yes", "No"}, ClosesAt: new(h.Now.Add(time.Hour))})
+	// A poll of no message, first in the round's order, fails to settle.
+	broken := uuid.MustParse("00000000-0000-7000-8000-000000000001")
+	if err := h.Store.InsertInteraction(t.Context(), chat.Interaction{MessageID: broken}); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.Store.InsertPoll(t.Context(), chat.Poll{MessageID: broken, ClosesAt: new(h.Now.Add(time.Hour))}); err != nil {
+		t.Fatal(err)
+	}
+	h.Now = h.Now.Add(2 * time.Hour)
+	h.Store.Events()
+	n, err := h.polls.Round(t.Context())
+	if err == nil || !strings.Contains(err.Error(), broken.String()) {
+		t.Errorf("round error %v, want one that names the broken poll", err)
+	}
+	if n != 1 || chattest.CountEvents(h.Store.Events(), chat.PollClosed) != 1 {
+		t.Errorf("round settled %d, want the poll after the broken one closed", n)
+	}
+	if v, err := h.Service.Message(h.bob, m.ID); err != nil || !v.Interaction.Closed() {
+		t.Errorf("the other poll: %+v, %v", v.Interaction, err)
+	}
+}
+
 // pollReminders are the poll reminders the committed transactions asked
 // notify for, as their recipients.
 func pollReminders(h *harness) [][]uuid.UUID {
