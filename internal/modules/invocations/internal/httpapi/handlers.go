@@ -33,16 +33,19 @@ func NewHandlers(s *invocations.Service, agents *roster.Service) *Handlers {
 }
 
 // ListAgents implements api.InvocationsOperations.
-func (h *Handlers) ListAgents(ctx context.Context, _ api.ListAgentsRequestObject) (api.ListAgentsResponseObject, error) {
-	all, err := h.agents.List(ctx)
+func (h *Handlers) ListAgents(ctx context.Context, r api.ListAgentsRequestObject) (api.ListAgentsResponseObject, error) {
+	page, next, err := h.agents.List(ctx, maybe.Value(r.Params.Cursor), paging.Limit(maybe.Value(r.Params.Limit)))
 	if err != nil {
 		return nil, err
 	}
-	items := make([]api.Agent, len(all))
-	for i, a := range all {
-		items[i] = toAgent(a)
+	out := api.ListAgents200JSONResponse{Items: make([]api.Agent, len(page))}
+	for i, a := range page {
+		out.Items[i] = toAgent(a)
 	}
-	return api.ListAgents200JSONResponse{Items: items}, nil
+	if next != "" {
+		out.NextCursor = &next
+	}
+	return out, nil
 }
 
 // GetAgent implements api.InvocationsOperations.

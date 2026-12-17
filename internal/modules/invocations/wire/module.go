@@ -12,6 +12,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/bds421/rho-kit/crypto/v2/envelope"
+
 	"github.com/data-insights-ai/aiyori/internal/api"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	peoplepkg "github.com/data-insights-ai/aiyori/internal/identity/people"
@@ -38,6 +40,10 @@ const integrationsName = "integrations"
 // assistantName is the module whose switch leaves its assistants out of
 // the list of every agent, as it answers listAssistants no more.
 const assistantName = "assistant"
+
+// cursorPurpose binds the list of every agent's page cursors to their use
+// under SECRETS_KEK; a rotation only makes an open page start over.
+const cursorPurpose = "aiyori/agents-cursor"
 
 // Store builds the module's store on the core; wiretest passes an
 // in-memory one.
@@ -127,7 +133,7 @@ func build(core module.Core, store Store, retention time.Duration, sizes invocat
 		core.Background("invocation-integrations-off", integrationsOff(core, svc))
 	}
 	return module.Provides{
-		API:    api.InvocationsPart{InvocationsOperations: httpapi.NewHandlers(svc, roster.New(sources(core, svc)))},
+		API:    api.InvocationsPart{InvocationsOperations: httpapi.NewHandlers(svc, roster.New(sources(core, svc), envelope.NewBox(core.Secrets, cursorPurpose)))},
 		Status: httpapi.Status, Detail: httpapi.Detail,
 		Hears:    hears(svc),
 		Personal: personal.Part(svc, retention),
@@ -149,25 +155,29 @@ func sources(core module.Core, svc *invocations.Service) roster.Sources {
 			}
 			return svc.VisibleAssistants(ctx)
 		},
+		Assistant: func(ctx context.Context, id uuid.UUID) (invocations.Hosted, bool, error) {
+			if !core.On(assistantName) {
+				return invocations.Hosted{}, false, nil
+			}
+			return svc.VisibleAssistant(ctx, id)
+		},
 		Own:      func(context.Context) ([]identity.User, error) { return nil, nil },
-		Every:    func(context.Context, string) ([]identity.User, string, error) { return nil, "", nil },
+		Every:    func(context.Context, string, int) ([]identity.User, string, error) { return nil, "", nil },
+		Account:  func(context.Context, uuid.UUID) (identity.User, error) { return identity.User{}, identity.ErrNotFound },
 		Runtimes: svc.ServiceRuntimes,
 	}
 	if accounts := core.IdentityParts.ServiceAccounts; accounts != nil {
 		src.Own = accounts.MyServiceAccounts
 	}
 	if people := core.IdentityParts.People; people != nil {
-		src.Every = func(ctx context.Context, cursor string) ([]identity.User, string, error) {
-			page, err := people.Users(ctx, peoplepkg.UserQuery{Kind: identity.KindService, Cursor: cursor, Limit: everyPage})
+		src.Every = func(ctx context.Context, cursor string, limit int) ([]identity.User, string, error) {
+			page, err := people.Users(ctx, peoplepkg.UserQuery{Kind: identity.KindService, Cursor: cursor, Limit: limit})
 			return page.Items, page.Next, err
 		}
+		src.Account = people.User
 	}
 	return src
 }
-
-// everyPage is how many service accounts one read of identity's list
-// takes, its most.
-const everyPage = 200
 
 // owners is identity as the module asks it: a person's own service
 // accounts and assistants.

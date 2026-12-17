@@ -13938,6 +13938,13 @@ type ListAgentInvocationsParams struct {
 	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// ListAgentsParams defines parameters for ListAgents.
+type ListAgentsParams struct {
+	// Cursor The nextCursor of the previous page; absent for the first. It is opaque: where a list is sorted by more than its id, it carries the last item's place in that order, and a cursor made for another order or list is refused with 422.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // ListMyAgentInvocationsParams defines parameters for ListMyAgentInvocations.
 type ListMyAgentInvocationsParams struct {
 	// Cursor The nextCursor of the previous page; absent for the first. It is opaque: where a list is sorted by more than its id, it carries the last item's place in that order, and a cursor made for another order or list is refused with 422.
@@ -15799,7 +15806,7 @@ type ServerInterface interface {
 	UpdateAgentSettings(w http.ResponseWriter, r *http.Request)
 	// ListAgents List every agent the caller sees, whatever its runtime, with its addressing, context grant and runtime.
 	// (GET /agents)
-	ListAgents(w http.ResponseWriter, r *http.Request)
+	ListAgents(w http.ResponseWriter, r *http.Request, params ListAgentsParams)
 	// GetAgent Get one agent the caller sees, as listAgents shows it.
 	// (GET /agents/{agentId})
 	GetAgent(w http.ResponseWriter, r *http.Request, agentId AgentId)
@@ -17369,8 +17376,40 @@ func (siw *ServerInterfaceWrapper) UpdateAgentSettings(w http.ResponseWriter, r 
 // ListAgents operation middleware
 func (siw *ServerInterfaceWrapper) ListAgents(w http.ResponseWriter, r *http.Request) {
 
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAgentsParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListAgents(w, r)
+		siw.Handler.ListAgents(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -32739,6 +32778,7 @@ func (response UpdateAgentSettingsdefaultApplicationProblemPlusJSONResponse) Vis
 }
 
 type ListAgentsRequestObject struct {
+	Params ListAgentsParams
 }
 
 type ListAgentsResponseObject interface {
@@ -66938,8 +66978,10 @@ func (sh *strictHandler) UpdateAgentSettings(w http.ResponseWriter, r *http.Requ
 }
 
 // ListAgents operation middleware
-func (sh *strictHandler) ListAgents(w http.ResponseWriter, r *http.Request) {
+func (sh *strictHandler) ListAgents(w http.ResponseWriter, r *http.Request, params ListAgentsParams) {
 	var request ListAgentsRequestObject
+
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
 		return sh.ssi.ListAgents(ctx, request.(ListAgentsRequestObject))

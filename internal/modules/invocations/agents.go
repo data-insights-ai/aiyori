@@ -37,6 +37,15 @@ func (s *Service) VisibleAssistants(ctx context.Context) ([]Hosted, bool, error)
 	return out, true, err
 }
 
+// VisibleAssistant is one of them by id; ErrNotFound for any other.
+func (s *Service) VisibleAssistant(ctx context.Context, id uuid.UUID) (Hosted, bool, error) {
+	if s.p.Assistants == nil {
+		return Hosted{}, false, nil
+	}
+	h, err := s.p.Assistants.VisibleOne(ctx, id)
+	return h, true, err
+}
+
 // Described is an agent as an invocation needs it: its runtime, its
 // owner (Nobody for the organization's) and the host an external one's
 // webhook sends to.

@@ -6,6 +6,7 @@ import { mockRealtime } from '../../../mocks/realtime';
 import { state as chat } from '../../chat/mocks/chatState';
 import { addSystem } from '../../chat/mocks/systemMessages';
 import { mockAccounts, mockAllAccounts } from '../../identity/mocks/identity';
+import { keysetPage } from '../../../mocks/keyset';
 import { envelopes, mockRuntimeChanged, resetEnvelopes } from './agents';
 
 type Policy = components['schemas']['AgentPolicy'];
@@ -31,6 +32,8 @@ const state = {
   notices: new Map<string, string>(),
   envelopes,
   log: [] as Invocation[],
+  // The most agents a page of the list of every agent holds.
+  agentPage: 50,
 };
 
 /** Starts the mock with the workspace's switch off, the seeded agent
@@ -43,6 +46,12 @@ export function resetInvocationsMock() {
   state.notices.clear();
   resetEnvelopes();
   state.log = [];
+  state.agentPage = 50;
+}
+
+/** Makes the list of every agent answer at most size agents a page. */
+export function mockAgentPageSize(size: number) {
+  state.agentPage = size;
 }
 
 /** Turns the workspace's switch, as an admin would. */
@@ -170,7 +179,19 @@ export const invocationsHandlers = [
       ),
     );
   }),
-  http.get('/agents', ({ response }) => response(200).json({ items: visibleAgents() })),
+  // As the server: a page at a time, the assistants first, by name.
+  http.get('/agents', ({ query, response }) => {
+    const order = (a: Agent) => (a.kind === 'assistant' ? '0' : '1') + a.displayName.toLowerCase();
+    const asked = Number(query.get('limit') ?? state.agentPage) || state.agentPage;
+    const limited = {
+      get: (name: 'cursor' | 'limit') =>
+        name === 'limit' ? String(Math.min(asked, state.agentPage)) : query.get(name),
+    };
+    const page = keysetPage(visibleAgents(), order, limited, { list: 'agents' });
+    return page
+      ? response(200).json(page)
+      : response('default').json(problem(422), { status: 422 });
+  }),
   http.get('/agents/{agentId}', ({ params, response }) => {
     const agent = visibleAgents().find((a) => a.id === params.agentId);
     return agent

@@ -3,10 +3,12 @@
 -- grant with the reply, which every reader sees as "read: …". A model a
 -- message fooled, or a compromised work process, must not put a false
 -- one under an answer. Otherwise as 00020. Replacing the function locks
--- no table; the release before never writes the columns, so it runs on
--- this schema.
+-- no table, only the function, and waits a few seconds at most behind
+-- an insert using it; the release before never writes the columns, so it
+-- runs on this schema.
 
 -- +goose Up
+SET LOCAL lock_timeout = '5s';
 -- +goose StatementBegin
 CREATE OR REPLACE FUNCTION chat.work_inserts_answers() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog AS $$

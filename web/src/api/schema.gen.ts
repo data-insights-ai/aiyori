@@ -6351,7 +6351,7 @@ export interface paths {
         };
         /**
          * List every agent the caller sees, whatever its runtime, with its addressing, context grant and runtime.
-         * @description One list of what listAssistants, listMyServiceAccounts and, for an admin, listUsers with kind service show the caller, and nothing more: the assistants the caller sees (the organization's and their own, every one for an admin) and their own service accounts, every service account for an admin. Each part counts only where the caller may call its operation: an API key needs assistant:read for the assistants and identity:read for the service accounts (identity:admin-read for everyone's), and the assistants are left out while the assistant module is switched off. Assistants first, each part by display name; one page.
+         * @description One list of what listAssistants, listMyServiceAccounts and, for an admin, listUsers with kind service show the caller, and nothing more: the assistants the caller sees (the organization's and their own, every one for an admin) and their own service accounts, every service account for an admin. Each part counts only where the caller may call its operation: an API key needs assistant:read for the assistants and identity:read for the service accounts (identity:admin-read for everyone's), and the assistants are left out while the assistant module is switched off. Assistants first, by display name, then the service accounts in the order of their own list; a page may end in either part and the next one goes on from there. The cursor is opaque and opens only for the caller it was given to.
          */
         get: operations["listAgents"];
         put?: never;
@@ -25734,7 +25734,11 @@ export interface operations {
     };
     listAgents: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The nextCursor of the previous page; absent for the first. It is opaque: where a list is sorted by more than its id, it carries the last item's place in that order, and a cursor made for another order or list is refused with 422. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
             header?: never;
             path?: never;
             cookie?: never;

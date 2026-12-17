@@ -233,16 +233,20 @@ const pageAfter = (cursor: string | undefined) => ({
   ...(cursor ? { cursor } : {}),
 });
 
-/** Every agent the caller sees, whatever its runtime (listAgents), on
- * one page. */
+/** Every agent the caller sees, whatever its runtime (listAgents), a
+ * page at a time: the assistants first, then the service accounts. */
 export function useAgents() {
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: invocationKeys.agents,
-    queryFn: async () => {
-      const { data, error, response } = await api.GET('/agents');
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam }) => {
+      const { data, error, response } = await api.GET('/agents', {
+        params: { query: pageAfter(pageParam) },
+      });
       if (error) fail(error, response);
-      return data.items;
+      return data;
     },
+    getNextPageParam: (page) => page.nextCursor,
   });
 }
 

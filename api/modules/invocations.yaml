@@ -97,9 +97,15 @@ paths:
         the assistants and identity:read for the service accounts
         (identity:admin-read for everyone's), and the assistants are left
         out while the assistant module is switched off. Assistants first,
-        each part by display name; one page.
+        by display name, then the service accounts in the order of their
+        own list; a page may end in either part and the next one goes on
+        from there. The cursor is opaque and opens only for the caller it
+        was given to.
       tags: [agent]
       x-permission: signed-in
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
       responses:
         "200":
           description: The agents.

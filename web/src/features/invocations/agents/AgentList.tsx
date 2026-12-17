@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { ErrorText } from '../../../ui/ErrorText';
 import { PartBoundary } from '../../../ui/PartBoundary';
 import { Collection, RecordRow, useOpened } from '../../../ui/lists/collection';
+import { AutoLoad, type Pages } from '../../../ui/lists/LoadMore';
 import { ScopeTabs } from '../../../ui/lists/ScopeTabs';
 import { useMe } from '../../identity';
 import { useNames } from '../../people/directory';
@@ -44,6 +45,7 @@ const createdIn: Record<AgentPlace, Scope> = { settings: 'mine', admin: 'organiz
  */
 export function AgentList({ place }: { place: AgentPlace }) {
   const agents = useAgents();
+  const all = agents.data?.pages.flatMap((p) => p.items) ?? [];
   const me = useMe().data?.id;
   const queryClient = useQueryClient();
   const changed = () => queryClient.invalidateQueries({ queryKey: invocationKeys.agents });
@@ -84,7 +86,7 @@ export function AgentList({ place }: { place: AgentPlace }) {
               scope={scope}
               place={place}
               kinds={kinds}
-              items={(agents.data ?? []).filter(inScope(scope))}
+              items={all.filter(inScope(scope))}
               list={agents}
               onChanged={() => void changed()}
             />
@@ -108,7 +110,7 @@ function Rows({
   place: AgentPlace;
   kinds: readonly AgentKind[];
   items: Agent[];
-  list: { error: Error | null; isPending: boolean; isSuccess: boolean };
+  list: Pages & { error: Error | null; isPending: boolean; isSuccess: boolean };
   onChanged: () => void;
 }) {
   const { t } = useTranslation();
@@ -123,7 +125,9 @@ function Rows({
         pending={list.isPending}
         error={<ErrorText error={list.error} />}
         empty={
+          // A scope's agents may follow on a later page.
           list.isSuccess &&
+          !list.hasNextPage &&
           items.length === 0 && {
             title: t(`invocations.list.empty.${scope}`),
             body: t('invocations.list.emptyBody'),
@@ -142,6 +146,7 @@ function Rows({
           />
         ))}
       </Collection>
+      <AutoLoad list={list} />
       {open && Dialog && (
         <PartBoundary>
           <Dialog

@@ -63,15 +63,32 @@ func newWorld(t *testing.T) world {
 			Assistants: func(context.Context) ([]invocations.Hosted, bool, error) {
 				return []invocations.Hosted{{ID: uuid.NewV7(), DisplayName: "Research", Initials: "RE", Owner: invocations.Nobody}}, true, nil
 			},
+			Assistant: func(context.Context, uuid.UUID) (invocations.Hosted, bool, error) {
+				return invocations.Hosted{}, true, invocations.ErrNotFound
+			},
 			Own: func(context.Context) ([]identity.User, error) {
 				return []identity.User{{ID: agent, Kind: identity.KindService, DisplayName: "Tool", OwnerID: &owner}}, nil
 			},
-			Every:    func(context.Context, string) ([]identity.User, string, error) { return nil, "", identity.ErrForbidden },
+			Every: func(context.Context, string, int) ([]identity.User, string, error) {
+				return nil, "", identity.ErrForbidden
+			},
+			Account:  func(context.Context, uuid.UUID) (identity.User, error) { return identity.User{}, identity.ErrForbidden },
 			Runtimes: s.ServiceRuntimes,
-		})),
+		}, plainSealer{})),
 		byAdmin: as(admin, identity.RoleAdmin), byOwner: as(owner, identity.RoleMember), byAda: as(ada, identity.RoleMember),
 		channel: types.UUID(channel), direct: types.UUID(direct), agent: types.UUID(agent),
 	}
+}
+
+// plainSealer seals nothing: the roster's own tests check the binding.
+type plainSealer struct{}
+
+func (plainSealer) Seal(_ context.Context, plain []byte, _ ...string) ([]byte, error) {
+	return plain, nil
+}
+
+func (plainSealer) Open(_ context.Context, sealed []byte, _ ...string) ([]byte, error) {
+	return sealed, nil
 }
 
 // must fails t on err; the answer was checked where it was received.
@@ -180,6 +197,21 @@ func TestTheAgentListAnswersAsTheContractSays(t *testing.T) {
 	if len(items) != 2 || items[0].Runtime != api.AgentRuntimeHosted || items[0].Grant == nil || *items[0].Grant != api.InvocationGrantThread ||
 		items[1].Id != w.agent || items[1].Grant != nil || !items[1].LogVisible || items[1].OwnerId == nil {
 		t.Fatalf("listed %+v", items)
+	}
+	// A page of one ends with the assistant, its cursor goes on to the
+	// service account.
+	first, err := w.h.ListAgents(w.byOwner, api.ListAgentsRequestObject{Params: api.ListAgentsParams{Limit: new(api.Limit(1))}})
+	must(t, err)
+	apitest.Answer(t, first)
+	page := first.(api.ListAgents200JSONResponse)
+	if len(page.Items) != 1 || page.NextCursor == nil {
+		t.Fatalf("first page %+v", page)
+	}
+	second, err := w.h.ListAgents(w.byOwner, api.ListAgentsRequestObject{Params: api.ListAgentsParams{Cursor: page.NextCursor}})
+	must(t, err)
+	apitest.Answer(t, second)
+	if page := second.(api.ListAgents200JSONResponse); len(page.Items) != 1 || page.Items[0].Id != w.agent || page.NextCursor != nil {
+		t.Errorf("second page %+v", page)
 	}
 	one, err := w.h.GetAgent(w.byOwner, api.GetAgentRequestObject{AgentId: w.agent})
 	must(t, err)

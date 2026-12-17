@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 
 import { http } from '../../../mocks/http';
 import { server } from '../../../mocks/server';
+import { scrollToEnds } from '../../../test/intersection';
 import { renderPage } from '../../chat/testing';
+import { mockAgentPageSize } from '../mocks/invocations';
 import { AgentsAdminPage } from '../admin';
 import { AgentsSettingsPage } from '../settings';
 
@@ -38,6 +40,34 @@ test('the administration lists the people’s agents with their owners, and an a
   expect(await row('Deploy bot')).toHaveTextContent('App · Only where it is a member');
   await userEvent.click(screen.getByRole('tab', { name: "People's" }));
   expect(await row('Research Aid')).toHaveTextContent('Ada Admin');
+});
+
+test('the list goes on page by page, from the assistants into the service accounts', async () => {
+  const pages: (string | null)[] = [];
+  server.use(
+    http.get('/agents', ({ query }) => {
+      pages.push(query.get('cursor'));
+      return undefined; // the mock's own page
+    }),
+  );
+  // A page of one: the organization's assistant, then the people's, then
+  // the service accounts, each as the end comes into view.
+  mockAgentPageSize(1);
+  renderPage(AgentsAdminPage);
+  await waitFor(() => {
+    expect(pages).toHaveLength(1);
+  });
+  for (let i = 1; i < 20 && !screen.queryByRole('button', { name: /^Deploy bot/ }); i++) {
+    scrollToEnds();
+    await waitFor(() => {
+      expect(pages.length).toBeGreaterThan(i);
+    });
+  }
+  expect(await row('Release Helper')).toBeInTheDocument();
+  expect(await row('Deploy bot')).toHaveTextContent('App');
+  expect(pages[0]).toBeNull();
+  expect(pages.length).toBeGreaterThan(2);
+  expect(pages.slice(1).every((c) => c !== null)).toBe(true);
 });
 
 test('a list that did not load says so and is not shown as empty', async () => {

@@ -91,6 +91,26 @@ func (s *Service) Users(ctx context.Context, q UserQuery) (UserPage, error) {
 	return UserPage{Items: users[:limit], Next: base64.RawURLEncoding.EncodeToString([]byte(last.ID.String() + last.DisplayName))}, nil
 }
 
+// User is one account by id as Users lists it; only admins may, as for
+// the list.
+func (s *Service) User(ctx context.Context, id uuid.UUID) (identity.User, error) {
+	if _, err := s.kernel.RequireAdmin(ctx); err != nil {
+		return identity.User{}, err
+	}
+	u, err := s.store.UserByID(ctx, id)
+	if err != nil {
+		return identity.User{}, err
+	}
+	one := []identity.User{u}
+	if err := s.withGuestEnds(ctx, one); err != nil {
+		return identity.User{}, err
+	}
+	if err := withManagers(ctx, s.store, one); err != nil {
+		return identity.User{}, err
+	}
+	return one[0], nil
+}
+
 // userListing checks a query and reads its cursor: the last account's id
 // (36 characters) and then its name.
 func userListing(q UserQuery) (UserListing, error) {

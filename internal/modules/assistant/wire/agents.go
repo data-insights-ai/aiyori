@@ -4,18 +4,21 @@ package wire
 
 import (
 	"context"
+	"errors"
+	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
 )
 
-// visible are the assistants listAssistants shows the caller, as the
-// invocations module's list of every agent asks them
+// visible are the assistants listAssistants and getAssistant show the
+// caller, as the invocations module's list of every agent asks them
 // (invocations.Assistants), so that list decides by this module's rule.
 type visible struct {
 	assistants interface {
 		Assistants(ctx context.Context) ([]assistant.Assistant, error)
+		Assistant(ctx context.Context, id uuid.UUID) (assistant.Assistant, error)
 	}
 }
 
@@ -35,10 +38,27 @@ func (v visible) Visible(ctx context.Context) ([]invocations.Hosted, error) {
 	}
 	out := make([]invocations.Hosted, len(all))
 	for i, a := range all {
-		out[i] = invocations.Hosted{ID: a.ID, DisplayName: a.DisplayName, Initials: a.Initials, Owner: invocations.Nobody, Disabled: a.Disabled}
-		if a.OwnerID != nil {
-			out[i].Owner = *a.OwnerID
-		}
+		out[i] = hosted(a)
 	}
 	return out, nil
+}
+
+// VisibleOne implements invocations.Assistants.
+func (v visible) VisibleOne(ctx context.Context, id uuid.UUID) (invocations.Hosted, error) {
+	a, err := v.assistants.Assistant(ctx, id)
+	if errors.Is(err, assistant.ErrNotFound) {
+		return invocations.Hosted{}, invocations.ErrNotFound
+	}
+	if err != nil {
+		return invocations.Hosted{}, err
+	}
+	return hosted(a), nil
+}
+
+func hosted(a assistant.Assistant) invocations.Hosted {
+	h := invocations.Hosted{ID: a.ID, DisplayName: a.DisplayName, Initials: a.Initials, Owner: invocations.Nobody, Disabled: a.Disabled}
+	if a.OwnerID != nil {
+		h.Owner = *a.OwnerID
+	}
+	return h
 }

@@ -201,6 +201,9 @@ type Webhooks interface {
 // is built (Service.UseAssistants); without them no assistant is listed.
 type Assistants interface {
 	Visible(ctx context.Context) ([]Hosted, error)
+	// VisibleOne is one of them by id (getAssistant); ErrNotFound for any
+	// assistant the caller does not see and any other account.
+	VisibleOne(ctx context.Context, id uuid.UUID) (Hosted, error)
 }
 
 // Hosted is an assistant as Assistants give it: Owner is Nobody for the
