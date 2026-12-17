@@ -317,6 +317,24 @@ func TestADeletedPollEndsItsStep(t *testing.T) {
 	}
 }
 
+// A deleted message wakes only a poll step: an ask whose question someone
+// deleted waits on for its deadline, as before.
+func TestADeletedMessageOfAnotherStepWakesNothing(t *testing.T) {
+	w := newWorld(t)
+	run, msg := w.startAsk(askThen(`"{{trigger.person}}"`, ""))
+	w.chat.deleted(msg, w.now)
+	err := w.runs.MessageDeleted(context.Background(), msg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ids := w.store.Enqueued(); len(ids) != 0 {
+		t.Errorf("enqueued %v; want the ask left waiting", ids)
+	}
+	if d := w.run(run); d.State != workflows.RunWaiting {
+		t.Errorf("run %s %s; want it waiting", d.State, d.Error)
+	}
+}
+
 // A job that runs again after its move failed posts the same poll: the
 // message's id is the step's effect id, and chat is idempotent on it.
 func TestAPollStepThatRunsTwicePostsOnePoll(t *testing.T) {
