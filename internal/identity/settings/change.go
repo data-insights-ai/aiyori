@@ -99,11 +99,10 @@ func (c Change) changes(l identity.Limits) []change {
 		}},
 		{"linkPreviews", c.LinkPreviews != nil, func(w *identity.Workspace) error { w.LinkPreviews = *c.LinkPreviews; return nil }},
 		{"encryptedChannels", c.EncryptedChannels != nil, func(w *identity.Workspace) error { w.EncryptedChannels = *c.EncryptedChannels; return nil }},
-	}, c.mcpChanges()...)
+	}, slices.Concat(c.mcpChanges(), c.pollChanges())...)
 }
 
-// mcpChanges are the settings of MCP clients' OAuth sign-in (ADR 0035),
-// and the polls' (ADR 0038).
+// mcpChanges are the settings of MCP clients' OAuth sign-in (ADR 0035).
 func (c Change) mcpChanges() []change {
 	return []change{
 		{"mcpOAuth", c.MCPOAuth != nil, func(w *identity.Workspace) error {
@@ -115,6 +114,12 @@ func (c Change) mcpChanges() []change {
 		}},
 		{"mcpOAuthHosts", c.MCPOAuthHosts != nil, func(w *identity.Workspace) (err error) { w.MCPOAuthHosts, err = hosts(*c.MCPOAuthHosts); return err }},
 		{"mcpOwnerReading", c.MCPOwnerReading != nil, func(w *identity.Workspace) error { w.MCPOwnerReading = *c.MCPOwnerReading; return nil }},
+	}
+}
+
+// pollChanges are the polls' settings (ADR 0038).
+func (c Change) pollChanges() []change {
+	return []change{
 		{"pollOptions", c.PollOptions != nil, func(w *identity.Workspace) (err error) {
 			w.PollOptions, err = bounded("pollOptions", c.PollOptions, 2, identity.MaxPollOptions)
 			return err
