@@ -6908,6 +6908,14 @@ components:
             $ref: "#/components/schemas/Acknowledgement"
         answer:
           $ref: "#/components/schemas/Answer"
+        readGrant:
+          $ref: "#/components/schemas/ReplyGrant"
+          description: >-
+            On the reply of an agent that was asked where it is no member,
+            an assistant's (with its answer) or an outside agent's (which
+            has no answer): what that call could read, for every reader of
+            the conversation. Absent on every other message, a member's
+            reply among them.
         quote:
           $ref: "#/components/schemas/MessageQuote"
         origin:
@@ -7435,6 +7443,24 @@ components:
             is too deep (agentUnreachable), or another failure; or
             `keptPrivate` on a done answer the person it is for
             reviewed and kept to themself, whose text nobody else reads.
+    InvocationGrant:
+      type: string
+      description: How much of the conversation an invocation may read; documents adds what it reaches of ADR 0038's documents.
+      enum: [ids, message, thread, conversation]
+    ReplyGrant:
+      type: object
+      additionalProperties: false
+      required: [grant, documents]
+      description: >-
+        What the call of an agent that is no member of the conversation
+        could read there to write this reply (ADR 0040, "The context
+        grant"): the grant it was admitted with, never more than the person
+        who asked reads.
+      properties:
+        grant:
+          $ref: "#/components/schemas/InvocationGrant"
+        documents:
+          type: boolean
     AnswerStep:
       type: object
       additionalProperties: false

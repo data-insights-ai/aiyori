@@ -21,6 +21,22 @@ var answersCases = cases{
 	{"only a waiting answer takes a place; the first version is written anew", placesAndText},
 	{"open answers are listed oldest first; one answers in a channel for a member", openAnswers},
 	{"jobs are enqueued only inside a transaction", jobsInTx},
+	{"a reply keeps the grant of its call without membership", readGrants},
+}
+
+func readGrants(t *testing.T, s Store) {
+	ctx, ada, agent := t.Context(), uuid.NewV7(), uuid.NewV7()
+	c := channel(t, s, chat.KindPublic, "general", ada, 1)
+	asked := post(t, s, c.ID, ada, uuid.UUID{}, 2)
+	for i, want := range []chat.Grant{{}, {Reach: chat.ReachIDs}, {Reach: chat.ReachThread, Documents: true}} {
+		m := chat.Message{ID: uuid.NewV7(), ChannelID: c.ID, AuthorID: agent, CreatedAt: at(3 + i), ThreadRootID: asked.ID, ReadGrant: want}
+		if err := s.InsertMessage(ctx, m); err != nil {
+			t.Fatal(err)
+		}
+		if got := must(s.MessageByID(ctx, m.ID))(t).ReadGrant; got != want {
+			t.Errorf("stored %+v, read %+v", want, got)
+		}
+	}
 }
 
 // answer stores an open answer of bot to question, for whom, at minute.

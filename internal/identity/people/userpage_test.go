@@ -90,3 +90,23 @@ func TestUsersRefuseABadQuery(t *testing.T) {
 		}
 	}
 }
+
+// One account by id, as Users lists it: only admins may, and an id no
+// account has is not found.
+func TestOneUserByIDIsAnAdminsOnly(t *testing.T) {
+	h := newHarness(t)
+	ada := h.Admin()
+	bot := h.account(identity.KindService, "Deploy bot", "")
+	got, err := h.People.User(h.As(ada.Token), bot.ID)
+	if err != nil || got.ID != bot.ID || got.Kind != identity.KindService {
+		t.Errorf("an admin: %+v, %v", got, err)
+	}
+	if _, err := h.People.User(h.As(ada.Token), uuid.NewV7()); !errors.Is(err, identity.ErrNotFound) {
+		t.Errorf("no such account: %v", err)
+	}
+	invite, _ := h.Invitations.Invite(h.As(ada.Token), "bob@example.org", identity.RoleMember)
+	bob, _ := h.Register(invite.Link, "Bob")
+	if _, err := h.People.User(h.As(bob.Token), bot.ID); !errors.Is(err, identity.ErrForbidden) {
+		t.Errorf("a member: %v", err)
+	}
+}

@@ -16,6 +16,7 @@ export type AgentPolicy = components['schemas']['AgentPolicy'];
 export type InvocationGrant = components['schemas']['InvocationGrant'];
 export type AgentNotice = components['schemas']['AgentNotice'];
 export type Invocation = components['schemas']['ExportedInvocation'];
+export type Agent = components['schemas']['Agent'];
 
 /** The version of the invocation envelope this build opts agents in to;
  * the server refuses any other. */
@@ -25,6 +26,8 @@ export const envelopeVersion = 1;
 export const invocationKeys = {
   all: ['invocations'] as const,
   settings: ['invocations', 'settings'] as const,
+  /** Every agent the caller sees. */
+  agents: ['invocations', 'agents'] as const,
   /** Every conversation's rules; `access(id)` is one's. */
   allAccess: ['invocations', 'access'] as const,
   access: (channelId: string) => ['invocations', 'access', channelId] as const,
@@ -229,6 +232,23 @@ const pageAfter = (cursor: string | undefined) => ({
   limit: logPage,
   ...(cursor ? { cursor } : {}),
 });
+
+/** Every agent the caller sees, whatever its runtime (listAgents), a
+ * page at a time: the assistants first, then the service accounts. */
+export function useAgents() {
+  return useInfiniteQuery({
+    queryKey: invocationKeys.agents,
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam }) => {
+      const { data, error, response } = await api.GET('/agents', {
+        params: { query: pageAfter(pageParam) },
+      });
+      if (error) fail(error, response);
+      return data;
+    },
+    getNextPageParam: (page) => page.nextCursor,
+  });
+}
 
 /** Every agent's invocations, for an admin, newest first; one agent's
  * with `agentId`. */

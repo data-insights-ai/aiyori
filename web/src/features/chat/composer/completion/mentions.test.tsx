@@ -5,7 +5,7 @@ import { userEvent } from '@testing-library/user-event';
 
 import { createQueryClient } from '../../../../app/queryClient';
 import { addDirect, state } from '../../mocks/chatState';
-import { mockAccounts, resetIdentityMock } from '../../../identity/mocks/identity';
+import { mockAccounts, mockMeAs, resetIdentityMock } from '../../../identity/mocks/identity';
 import { mockMentionWithoutMembership } from '../../../invocations/mocks/invocations';
 import { renderChat } from '../../testing';
 import { Markdown } from '../../markdown/Markdown';
@@ -211,6 +211,19 @@ test('with the workspace switch on a member is offered an outside agent that is 
   ).toBeInTheDocument();
 });
 
+test('a guest is offered no agent that is no member, even with the workspace switch on', async () => {
+  mockMentionWithoutMembership(true);
+  state.members.get(general)?.delete(people().carla.id);
+  renderChat(`/channels/${general}`);
+  mockMeAs('guest');
+  await userEvent.type(await screen.findByLabelText('Message #general'), '@re');
+  const list = await screen.findByRole('listbox', { name: 'People to mention' });
+  // Carla Reyes, who is no member, stands in it once the directory
+  // answered, as in the member's case above, where the agent stands too.
+  await within(list).findByRole('option', { name: /Carla Reyes/ });
+  expect(within(list).queryAllByRole('option', { name: /Research|Release/ })).toEqual([]);
+});
+
 test('in a direct conversation @ offers the assistants one may ask there, which answer', async () => {
   const { ada, bob } = people();
   const dm = addDirect([ada.id, bob.id]);
@@ -224,13 +237,13 @@ test('in a direct conversation @ offers the assistants one may ask there, which 
     'RAResearch Aidassistant, answers here without joining',
   ]);
   await userEvent.keyboard('{Enter}{Enter}');
-  // The assistant answers in the message's thread, though it is no member.
+  // The assistant answers in the message's thread, though it is no member,
+  // and its reply says what it read there.
   await waitFor(() => {
     const asked = state.messages.find(
       (m) => m.channelId === dm.id && m.markdown.startsWith('Summarize <@'),
     );
-    expect(state.messages.some((m) => asked !== undefined && m.threadRootId === asked.id)).toBe(
-      true,
-    );
+    const reply = state.messages.find((m) => asked !== undefined && m.threadRootId === asked.id);
+    expect(reply?.readGrant).toEqual({ grant: 'conversation', documents: false });
   });
 });

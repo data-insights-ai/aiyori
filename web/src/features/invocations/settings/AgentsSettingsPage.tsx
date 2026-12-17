@@ -2,7 +2,7 @@
 import { Stack } from '@data-insights-ai/ui';
 import { useTranslation } from 'react-i18next';
 
-import { AgentLists } from '../AgentLists';
+import { AgentList } from '../agents';
 
 /**
  * Settings → Agents (ADR 0040): every agent the person owns or may ask,
@@ -15,7 +15,7 @@ export function AgentsSettingsPage() {
   return (
     <Stack gap={32}>
       <p className="hint">{t('invocations.settings.intro')}</p>
-      <AgentLists place="settings" />
+      <AgentList place="settings" />
     </Stack>
   );
 }

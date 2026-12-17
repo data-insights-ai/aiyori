@@ -11,7 +11,7 @@ import { integrable } from '../integrations';
 import type { FeatureManifest } from '../slots';
 import { assistantEventKeys } from './realtime';
 
-const assistantsPage = () => import('./setup/AssistantsPage');
+const assistantAgent = () => import('./setup/AssistantAgent');
 const billingPage = () => import('./billing/BillingPage');
 const hooksPage = () => import('./aihooks/HooksPage');
 const skillsPage = () => import('./skills/SkillsPage');
@@ -20,7 +20,7 @@ const answerParts = () => import('./answerParts');
 
 /** Settings → AI: the caller's skills, the proposals of skills that wait
  * for the caller, rules and keys, after Agents in the account's group;
- * the assistants are on the Agents page (agentLists). */
+ * the assistants are on the Agents page (agentKinds). */
 const settings = [
   {
     group: 'account',
@@ -71,7 +71,7 @@ const settings = [
 /** Administration → AI, the organization group's last entry: the
  * organization's instructions, skills, rules and keys; the connectors
  * feature adds the catalog. The assistants are on Administration →
- * Agents (agentLists). */
+ * Agents (agentKinds). */
 const admin = [
   {
     group: 'organization',
@@ -124,16 +124,13 @@ const admin = [
 
 export const assistant = {
   settings,
-  agentLists: [
+  agentKinds: [
     {
-      place: 'settings',
-      kind: 'assistants',
-      Part: lazyRouteComponent(assistantsPage, 'MyAssistantsPage'),
-    },
-    {
-      place: 'admin',
-      kind: 'assistants',
-      Part: lazyRouteComponent(assistantsPage, 'OrganizationAssistantsPage'),
+      kind: 'assistant',
+      Dialog: lazyRouteComponent(assistantAgent, 'AssistantRecord'),
+      New: lazyRouteComponent(assistantAgent, 'NewAssistantAction'),
+      Detail: lazyRouteComponent(assistantAgent, 'AssistantDetail'),
+      Lead: lazyRouteComponent(assistantAgent, 'AssistantsLead'),
     },
   ],
   admin,

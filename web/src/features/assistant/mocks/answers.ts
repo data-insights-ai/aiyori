@@ -170,8 +170,8 @@ function openAnswer(m: Message, assistantId: string): Message {
   askedOnce.add(`${m.id}:${assistantId}`);
   // A direct conversation is answered where the person wrote, a mention in
   // the message's thread.
-  const root =
-    directAssistant(m.channelId) === assistantId ? m.threadRootId : (m.threadRootId ?? m.id);
+  const direct = directAssistant(m.channelId);
+  const root = direct === assistantId ? m.threadRootId : (m.threadRootId ?? m.id);
   const reply = addMessage(
     m.channelId,
     assistantId,
@@ -179,6 +179,9 @@ function openAnswer(m: Message, assistantId: string): Message {
     root === undefined ? {} : { threadRootId: root },
   );
   reply.answer = { state: 'queued', forId: m.authorId, steps: [] };
+  // As the server: one that is no member says what its call read there.
+  const asMember = state.members.get(m.channelId)?.has(assistantId) || direct === assistantId;
+  if (!asMember) reply.readGrant = { grant: 'conversation', documents: false };
   emit('message.posted', reply);
   stream(reply, phases(m.markdown), m);
   return reply;

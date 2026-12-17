@@ -64,7 +64,7 @@ func (c Chat) Invoke(ctx context.Context, in chat.Invoke) (chat.Invoked, error) 
 		Trigger: ask.Trigger, Hops: adm.Hops, Grant: adm.Grant, Runtime: ask.Runtime, Member: adm.Member, CreatedAt: now,
 		Host: host,
 	}
-	out := chat.Invoked{Invocation: chatInvocation(inv)}
+	var out chat.Invoked
 	switch {
 	case adm.Refused == RefusedNotInvocable:
 		return chat.Invoked{NotAsked: true}, nil
@@ -72,8 +72,13 @@ func (c Chat) Invoke(ctx context.Context, in chat.Invoke) (chat.Invoked, error) 
 		inv.Grant, inv.Outcome, inv.ClosedAt = Grant{Reach: ReachIDs}, adm.Refused.Outcome(), now
 		out = refusedAs(adm.Refused)
 	case adm.Member:
-		// A member reads as a member, not by a grant.
+		// A member reads as a member: the log says the conversation, its
+		// reply names no grant (no "read: …" line).
 		inv.Grant = Grant{Reach: ReachConversation}
+		out = chat.Invoked{Invocation: chatInvocation(inv)}
+		out.Invocation.Grant = chat.Grant{}
+	default:
+		out = chat.Invoked{Invocation: chatInvocation(inv)}
 	}
 	if err := c.s.p.Store.OpenInvocation(ctx, inv); err != nil {
 		return chat.Invoked{}, fmt.Errorf("log the invocation: %w", err)

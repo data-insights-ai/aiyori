@@ -7,9 +7,12 @@ membership") only where you allow it. How people use it:
 [Agents](../use/agents.md).
 
 **Administration → Agents** is the one page for all of them: the switch
-and the caps below, the organization's and people's assistants, every
-service account with its keys, webhook and log, and the log of every
-call. Skills, rules, instructions, connectors and AI keys stay under
+and the caps below, one list of the organization's and people's agents
+(each with its badge, what it reads where it is no member, and its
+owner), each assistant and service account with its settings, keys,
+webhook and log, and the log of every call. Over the API, `listAgents`
+gives an admin the same list; `listAssistants` and `listUsers` with
+`kind=service` stay as they were. Skills, rules, instructions, connectors and AI keys stay under
 **Administration → AI**. Members find their own agents under
 **Settings → Agents**; their API keys stay under **Settings → API keys**.
 

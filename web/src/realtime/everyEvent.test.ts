@@ -68,7 +68,8 @@ const membership = [
 ];
 
 const updates: Record<string, QueryKey[]> = {
-  'account.created': [...account, ['workspace', 'statistics']],
+  // The Agents pages list a new service account.
+  'account.created': [...account, ['invocations', 'agents'], ['workspace', 'statistics']],
   'account_webhook.changed': [['integrations', 'account-webhook', 'sa1']],
   'agent_access.changed': [['invocations', 'access', 'c1']],
   // Only the lists that show the agent (holdingKey), and its entry, whose
@@ -78,6 +79,7 @@ const updates: Record<string, QueryKey[]> = {
     ['~holding', 'u1', 'identity', 'my-service-accounts'],
     ['~holding', 'u1', 'identity', 'directory'],
     ['profiles', 'u1'],
+    ['~holding', 'u1', 'invocations', 'agents'],
   ],
   'agent_settings.changed': [
     ['invocations', 'settings'],
@@ -113,6 +115,7 @@ const updates: Record<string, QueryKey[]> = {
   'assistants.changed': [
     ['assistant', 'list'],
     ['assistant', 'capabilities'],
+    ['invocations', 'agents'],
   ],
   // A file of a message shows anew, and an upload in the composer.
   'attachment.scanned': [
@@ -302,6 +305,7 @@ const updates: Record<string, QueryKey[]> = {
     ['~holding', 'u1', 'identity', 'me'],
     ['profiles', 'u1'],
     ['~holding', 'u1', 'assistant', 'list'],
+    ['~holding', 'u1', 'invocations', 'agents'],
   ],
   'reaction.added': onTheMessage,
   'reaction.removed': onTheMessage,
@@ -314,9 +318,11 @@ const updates: Record<string, QueryKey[]> = {
     ['schedule', 'summary'],
   ],
   'retention.updated': [['compliance']],
+  // An admin's role shows everyone's agents.
   'role.changed': [
     ['identity', 'me'],
     ['identity', 'users'],
+    ['invocations', 'agents'],
   ],
   'scanning.changed': [['integrations', 'scanning-settings']],
   'scheduled-messages.changed': [

@@ -12,15 +12,14 @@ test('the assistants sections are accessible; an admin creates, changes and disa
   await expect(page.getByRole('tab', { name: 'Yours', selected: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Research Aid', exact: true })).toBeVisible();
   await expectAccessible(page);
-  // The card's action stays inside the card, on a phone too.
-  const card = page.getByRole('region', { name: 'Your assistants' });
-  const [cardBox, newBox] = await Promise.all([
-    card.boundingBox(),
-    card.getByRole('button', { name: 'New assistant' }).boundingBox(),
-  ]);
-  expect((newBox?.x ?? 0) + (newBox?.width ?? 0)).toBeLessThanOrEqual(
-    (cardBox?.x ?? 0) + (cardBox?.width ?? 0),
-  );
+  // Every kind's "New …" stays inside the page, on a phone too.
+  const tab = page.getByRole('tabpanel', { name: 'Yours' });
+  const width = page.viewportSize()?.width ?? 0;
+  for (const label of ['New assistant', 'New service account']) {
+    const box = await tab.getByRole('button', { name: label }).boundingBox();
+    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(width);
+  }
+  await expect(tab.getByRole('region', { name: 'Your agents' })).toBeVisible();
 
   await openTab(page, 'Administration', 'Agents');
   await expect(page.getByText('No AI key is in place')).toBeVisible();

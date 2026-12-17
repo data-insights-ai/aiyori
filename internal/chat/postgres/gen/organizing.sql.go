@@ -138,7 +138,7 @@ func (q *Queries) InsertSaved(ctx context.Context, arg InsertSavedParams) (int64
 }
 
 const pinsOfChannel = `-- name: PinsOfChannel :many
-SELECT m.id, m.channel_id, m.author_id, m.created_at, m.edited_at, m.deleted_at, m.thread_root_id, m.also_in_channel, m.answer_state, m.answer_problem, m.answer_for, m.answer_to, m.quote_of, m.quote_author_id, m.quote_created_at, m.answer_waiting_for, m.answer_place, m.answer_steps, m.answer_closed_at, m.answer_stopped_by, m.answer_event_rule, m.agent_depth, m.origin_id, m.origin_author_id, m.origin_author_name, m.origin_changed_at, m.imported, m.priority, m.request_ack, m.system, m.persona, m.cards, m.last_reply_id, m.answer_held_for, m.seq, m.no_previews, m.answer_workflow_run, p.pinned_by, p.pinned_at
+SELECT m.id, m.channel_id, m.author_id, m.created_at, m.edited_at, m.deleted_at, m.thread_root_id, m.also_in_channel, m.answer_state, m.answer_problem, m.answer_for, m.answer_to, m.quote_of, m.quote_author_id, m.quote_created_at, m.answer_waiting_for, m.answer_place, m.answer_steps, m.answer_closed_at, m.answer_stopped_by, m.answer_event_rule, m.agent_depth, m.origin_id, m.origin_author_id, m.origin_author_name, m.origin_changed_at, m.imported, m.priority, m.request_ack, m.system, m.persona, m.cards, m.last_reply_id, m.answer_held_for, m.seq, m.no_previews, m.answer_workflow_run, m.read_grant, m.read_grant_documents, p.pinned_by, p.pinned_at
 FROM chat.pins p JOIN chat.messages m ON m.id = p.message_id
 WHERE p.channel_id = $1 AND m.deleted_at IS NULL
 ORDER BY p.pinned_at DESC, p.message_id DESC LIMIT $2
@@ -203,6 +203,8 @@ func (q *Queries) PinsOfChannel(ctx context.Context, arg PinsOfChannelParams) ([
 			&i.ChatMessage.Seq,
 			&i.ChatMessage.NoPreviews,
 			&i.ChatMessage.AnswerWorkflowRun,
+			&i.ChatMessage.ReadGrant,
+			&i.ChatMessage.ReadGrantDocuments,
 			&i.PinnedBy,
 			&i.PinnedAt,
 		); err != nil {
@@ -248,7 +250,7 @@ func (q *Queries) SavedAmong(ctx context.Context, arg SavedAmongParams) ([]uuid.
 }
 
 const savedOfUser = `-- name: SavedOfUser :many
-SELECT s.id AS saved_id, s.saved_at, m.id, m.channel_id, m.author_id, m.created_at, m.edited_at, m.deleted_at, m.thread_root_id, m.also_in_channel, m.answer_state, m.answer_problem, m.answer_for, m.answer_to, m.quote_of, m.quote_author_id, m.quote_created_at, m.answer_waiting_for, m.answer_place, m.answer_steps, m.answer_closed_at, m.answer_stopped_by, m.answer_event_rule, m.agent_depth, m.origin_id, m.origin_author_id, m.origin_author_name, m.origin_changed_at, m.imported, m.priority, m.request_ack, m.system, m.persona, m.cards, m.last_reply_id, m.answer_held_for, m.seq, m.no_previews, m.answer_workflow_run
+SELECT s.id AS saved_id, s.saved_at, m.id, m.channel_id, m.author_id, m.created_at, m.edited_at, m.deleted_at, m.thread_root_id, m.also_in_channel, m.answer_state, m.answer_problem, m.answer_for, m.answer_to, m.quote_of, m.quote_author_id, m.quote_created_at, m.answer_waiting_for, m.answer_place, m.answer_steps, m.answer_closed_at, m.answer_stopped_by, m.answer_event_rule, m.agent_depth, m.origin_id, m.origin_author_id, m.origin_author_name, m.origin_changed_at, m.imported, m.priority, m.request_ack, m.system, m.persona, m.cards, m.last_reply_id, m.answer_held_for, m.seq, m.no_previews, m.answer_workflow_run, m.read_grant, m.read_grant_documents
 FROM chat.saved_messages s JOIN chat.messages m ON m.id = s.message_id
 WHERE s.user_id = $1 AND s.id < $2 AND m.deleted_at IS NULL
 ORDER BY s.id DESC LIMIT $3
@@ -316,6 +318,8 @@ func (q *Queries) SavedOfUser(ctx context.Context, arg SavedOfUserParams) ([]Sav
 			&i.ChatMessage.Seq,
 			&i.ChatMessage.NoPreviews,
 			&i.ChatMessage.AnswerWorkflowRun,
+			&i.ChatMessage.ReadGrant,
+			&i.ChatMessage.ReadGrantDocuments,
 		); err != nil {
 			return nil, err
 		}

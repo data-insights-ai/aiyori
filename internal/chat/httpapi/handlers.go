@@ -205,6 +205,9 @@ func ToMessage(ctx context.Context, m chat.MessageView) api.Message {
 		out.LastReplyAt = new(m.Thread.LastReplyAt)
 	}
 	out.Answer = toAnswer(m.Answer, readerOf(ctx))
+	if g := m.ReadGrant; g.Reach != "" {
+		out.ReadGrant = &api.ReplyGrant{Grant: api.InvocationGrant(g.Reach), Documents: g.Documents}
+	}
 	out.Quote = toQuote(m.Quote)
 	if m.Imported {
 		out.Imported = new(true)

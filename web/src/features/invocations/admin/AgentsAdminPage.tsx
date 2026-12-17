@@ -4,7 +4,7 @@ import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ErrorText } from '../../../ui/ErrorText';
-import { AgentLists } from '../AgentLists';
+import { AgentList } from '../agents';
 import { InvocationLog } from '../InvocationLog';
 import { useAgentSettings, useInvocationLog, useSetAgentSettings } from '../queries';
 
@@ -55,7 +55,7 @@ export function AgentsAdminPage() {
           </FactList>
         </Panel>
       )}
-      <AgentLists place="admin" />
+      <AgentList place="admin" />
       <Panel title={t('invocations.admin.logTitle')} heading={3}>
         <InvocationLog label={t('invocations.log.label')} log={log} showAgent />
       </Panel>

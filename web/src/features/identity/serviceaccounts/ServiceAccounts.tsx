@@ -1,69 +1,52 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { Button, Stack, TextLink, Toolbar } from '@data-insights-ai/ui';
+import { Button, Loading, Stack, TextLink, Toolbar } from '@data-insights-ai/ui';
 import { Link } from '@tanstack/react-router';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import './serviceAccounts.css';
 import type { components } from '../../../api/schema.gen';
-import { useCreating, useOpened } from '../../../ui/lists/collection';
 import { FormDialog, SideDialog } from '../../../ui/page/dialogs';
-import { useSetDisabled, useUserPages } from '..';
+import { useSetDisabled } from '..';
 import { ErrorText } from '../../../ui/ErrorText';
 import { type Role, RoleSelect } from '../accounts';
 import { useCreateServiceAccount } from '../keys';
-import { AutoLoad } from '../../../ui/lists/LoadMore';
 import { usePeople } from '../../people/directory';
-import { AccountKeys, AccountList, AccountNameField, AccountSlots } from './AccountParts';
+import { AccountKeys, AccountNameField, AccountSlots } from './AccountParts';
+import { useServiceAccount } from './queries';
 
 type User = components['schemas']['User'];
 
-/** Accounts for scripts and integrations, which act only through keys,
- * and people's own for their AI tools; read a page at a time. "New
- * service account" creates one; each row opens the account with its keys. */
-export function ServiceAccounts() {
+/** A service account opened from its row on Administration → Agents:
+ * scripts' and integrations' accounts, which act only through keys, and
+ * people's own for their AI tools; a provisioning connection's read-only. */
+export function ServiceAccountRecord({
+  agentId,
+  onClose,
+}: {
+  agentId: string;
+  onClose: () => void;
+}) {
   const { t } = useTranslation();
-  const list = useUserPages('', 'service', 50);
-  const accounts = list.data?.pages.flatMap((p) => p.items) ?? [];
-  const creating = useCreating();
-  const opened = useOpened<string>();
-  const open = accounts.find((a) => a.id === opened.opened);
-  const people = usePeople();
-  return (
-    <Stack gap={16}>
-      <AccountList
-        title={t('identity.service.title')}
-        note={t('identity.service.intro')}
-        noneBody={t('identity.service.noneBody')}
-        accounts={accounts}
-        list={list}
-        onNew={creating.start}
-        onOpen={opened.open}
-        detail={(a) => (
-          <>
-            {a.scimConnection
-              ? t('identity.service.scim', { name: a.scimConnection.providerName })
-              : a.ownerId
-                ? t('identity.service.ownedBy', { name: people(a.ownerId).displayName })
-                : t(`identity.role.${a.role}`)}
-            {a.disabled && ` · ${t('identity.admin.disabled')}`}
-          </>
-        )}
-      >
-        <AutoLoad list={list} />
-      </AccountList>
-      {open &&
-        (open.scimConnection ? (
-          <ConnectionAccountDialog account={open} onClose={opened.close} />
-        ) : (
-          <AccountDialog account={open} onClose={opened.close} />
-        ))}
-      {creating.opened && <NewServiceAccount onClose={creating.close} />}
-    </Stack>
+  const found = useServiceAccount(agentId);
+  const account = found.data;
+  if (!account)
+    return found.error ? <ErrorText error={found.error} /> : <Loading label={t('ui.loading')} />;
+  return account.scimConnection ? (
+    <ConnectionAccountDialog account={account} onClose={onClose} />
+  ) : (
+    <AccountDialog account={account} onClose={onClose} />
   );
 }
 
-function NewServiceAccount({ onClose }: { onClose: () => void }) {
+/** Creates an account of the organization's, with its role. */
+export function NewServiceAccount({
+  onCreated,
+  onClose,
+}: {
+  onCreated: () => void;
+  onClose: () => void;
+}) {
   const { t } = useTranslation();
   const id = useId();
   const create = useCreateServiceAccount();
@@ -77,7 +60,15 @@ function NewServiceAccount({ onClose }: { onClose: () => void }) {
       pending={create.isPending}
       onClose={onClose}
       onSubmit={() => {
-        create.mutate({ displayName: name, role }, { onSuccess: onClose });
+        create.mutate(
+          { displayName: name, role },
+          {
+            onSuccess: () => {
+              onCreated();
+              onClose();
+            },
+          },
+        );
       }}
     >
       <AccountNameField id={id} value={name} onChange={setName} />

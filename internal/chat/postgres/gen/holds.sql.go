@@ -413,7 +413,7 @@ func (q *Queries) HeldDeletions(ctx context.Context, ids []uuid.UUID) ([]ChatHel
 }
 
 const heldMessagesAfter = `-- name: HeldMessagesAfter :many
-SELECT m.id, m.channel_id, m.author_id, m.created_at, m.edited_at, m.deleted_at, m.thread_root_id, m.also_in_channel, m.answer_state, m.answer_problem, m.answer_for, m.answer_to, m.quote_of, m.quote_author_id, m.quote_created_at, m.answer_waiting_for, m.answer_place, m.answer_steps, m.answer_closed_at, m.answer_stopped_by, m.answer_event_rule, m.agent_depth, m.origin_id, m.origin_author_id, m.origin_author_name, m.origin_changed_at, m.imported, m.priority, m.request_ack, m.system, m.persona, m.cards, m.last_reply_id, m.answer_held_for, m.seq, m.no_previews, m.answer_workflow_run FROM chat.messages m
+SELECT m.id, m.channel_id, m.author_id, m.created_at, m.edited_at, m.deleted_at, m.thread_root_id, m.also_in_channel, m.answer_state, m.answer_problem, m.answer_for, m.answer_to, m.quote_of, m.quote_author_id, m.quote_created_at, m.answer_waiting_for, m.answer_place, m.answer_steps, m.answer_closed_at, m.answer_stopped_by, m.answer_event_rule, m.agent_depth, m.origin_id, m.origin_author_id, m.origin_author_name, m.origin_changed_at, m.imported, m.priority, m.request_ack, m.system, m.persona, m.cards, m.last_reply_id, m.answer_held_for, m.seq, m.no_previews, m.answer_workflow_run, m.read_grant, m.read_grant_documents FROM chat.messages m
 WHERE m.id > $1::uuid
   AND ($2::uuid = '00000000-0000-0000-0000-000000000000'::uuid OR m.channel_id = $2::uuid)
   AND chat.held(m.channel_id, m.author_id, m.created_at,
@@ -493,6 +493,8 @@ func (q *Queries) HeldMessagesAfter(ctx context.Context, arg HeldMessagesAfterPa
 			&i.ChatMessage.Seq,
 			&i.ChatMessage.NoPreviews,
 			&i.ChatMessage.AnswerWorkflowRun,
+			&i.ChatMessage.ReadGrant,
+			&i.ChatMessage.ReadGrantDocuments,
 		); err != nil {
 			return nil, err
 		}

@@ -98,6 +98,7 @@ func buildAPI(core module.Core, s settings, st APIStores) (module.Provides, erro
 	told := tellChanges(core.Identity, core.Events, demoOf(core).on)
 	p := apiParts{summaries: st.Summaries, billing: newBilling(st.Billing, st.Spend, core.Redis, core.AIKeys, s.ai, chatsOf(core), core.Audit, core.Logger, told)}
 	p.assistants, p.commands = assistantService(core, st, s.ai, p.billing, answers)
+	offerAssistants(core, p.assistants)
 	p.skills = told.skills(st.Skills, core.Chat, p.assistants, core.Audit, core.Logger)
 	skillsService := p.skills
 	p.proposals = told.apiProposals(st.Proposals, skillsService, core.Audit)

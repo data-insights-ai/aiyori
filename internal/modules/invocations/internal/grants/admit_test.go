@@ -207,6 +207,21 @@ func TestAHostedAgentInAChannelItIsNotIn(t *testing.T) {
 		grants.Grant{Reach: grants.Message})
 }
 
+// The default grant an agent's list shows is the one a channel without
+// a policy admits; none for an agent never asked where it is no member.
+func TestTheDefaultGrantIsWhatAChannelWithoutAPolicyAdmits(t *testing.T) {
+	for _, rt := range []runtime.Runtime{runtime.Hosted, runtime.External} {
+		want, ok := grants.Default(rt)
+		if !ok {
+			t.Fatalf("%s: no default grant", rt)
+		}
+		admitted(t, asked(rt, grants.Channel), want)
+	}
+	if g, ok := grants.Default(runtime.None); ok {
+		t.Errorf("none has a default grant: %+v", g)
+	}
+}
+
 // A grant never reaches beyond what the asker reads, for a person's
 // external agent what its owner reads, and with a guest member what a
 // guest reads.

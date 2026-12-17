@@ -56,7 +56,11 @@ function seedAgents({ me, at }: Seed) {
   addMessage(c.id, me, `<@${researchAgent.id}> what changed in the release notes?`, {
     createdAt: at(3101),
   });
-  addMessage(c.id, researchAgent.id, 'Two fixes and the new export.', { createdAt: at(3102) });
+  const reply = addMessage(c.id, researchAgent.id, 'Two fixes and the new export.', {
+    createdAt: at(3102),
+  });
+  // It is no member: its reply names what its call read.
+  reply.readGrant = { grant: 'message', documents: false };
   if (assistant)
     addMessage(c.id, assistant.id, 'The export is described in the handbook.', {
       createdAt: at(3103),

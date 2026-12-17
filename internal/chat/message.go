@@ -41,6 +41,10 @@ type Message struct {
 	// Answer is the state of an assistant's answer to a mention; zero for
 	// every other message.
 	Answer Answer
+	// ReadGrant is what the call of an agent that is no member could read
+	// to write this reply (ADR 0040), set as the reply is stored and
+	// shown to every reader; zero on every other message.
+	ReadGrant Grant
 	// Quote names the message this one quotes (Service.Quote); zero for
 	// every other message.
 	Quote Quote
