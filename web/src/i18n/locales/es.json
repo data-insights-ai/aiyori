@@ -1200,7 +1200,7 @@
       "workspace_act": "Valor predeterminado del espacio de trabajo: actuar",
       "workspace_propose": "Valor predeterminado del espacio de trabajo: proponer",
       "actHint": "Sus entradas y cambios cuentan de inmediato, marcados con quién los hizo; quien pueda publicar aquí puede deshacerlos.",
-      "proposeHint": "Sus entradas y cambios esperan hasta que una persona de aquí los confirme.",
+      "proposeHint": "Sus entradas y cambios esperan hasta que una persona de aquí los acepte.",
       "workspaceHint": "Sigue el valor predeterminado que los administradores fijan para el espacio de trabajo.",
       "held": "Los administradores mantienen todos los canales del espacio de trabajo en proponer; lo cambian en la configuración del espacio de trabajo."
     }
@@ -1387,7 +1387,7 @@
       "held": "Mantener todos los canales en proponer",
       "heldHint": "Todos los canales proponen entonces, sea cual sea la elección de sus propietarios.",
       "actHint": "Las entradas y los cambios de asistentes y flujos de trabajo cuentan de inmediato en el canal, marcados con quién los hizo; quien pueda publicar allí puede deshacerlos.",
-      "proposeHint": "Las entradas y los cambios de asistentes y flujos de trabajo esperan en el canal hasta que una persona de allí los confirme."
+      "proposeHint": "Las entradas y los cambios de asistentes y flujos de trabajo esperan en el canal hasta que una persona de allí los acepte."
     },
     "mcp": {
       "title": "Herramientas de IA mediante MCP",
@@ -3791,7 +3791,7 @@
   },
   "memory": {
     "record": {
-      "intro": "Lo que este canal decidió, lo que sigue abierto y quién hace qué. Los asistentes y los flujos de trabajo añaden entradas a partir de la conversación, marcadas con quién las hizo. Donde el canal actúa, las suyas cuentan de inmediato hasta que alguien de aquí las deshaga; si no, esperan hasta que una persona de aquí las confirme. Los asistentes leen como datos las entradas que cuentan.",
+      "intro": "Lo que este canal decidió, lo que sigue abierto y quién hace qué. Los asistentes y los flujos de trabajo añaden entradas a partir de la conversación, marcadas con quién las hizo. Donde el canal actúa, las suyas cuentan de inmediato hasta que alguien de aquí las deshaga; si no, esperan hasta que una persona de aquí las acepte. Los asistentes leen como datos las entradas que cuentan.",
       "notConfirmed": "Aún sin confirmar",
       "undo": "Deshacer",
       "undoNamed": "Deshacer: {{name}}",
@@ -3800,7 +3800,7 @@
       "decisions": "Decisiones",
       "questions": "Preguntas abiertas",
       "actionItems": "Tareas",
-      "emptyProposed": "Nada espera confirmación",
+      "emptyProposed": "Nada espera aceptación",
       "emptyDecisions": "Aún no hay decisiones",
       "emptyQuestions": "No hay preguntas abiertas",
       "emptyActionItems": "No hay tareas",
@@ -3810,6 +3810,8 @@
       "answered": "Respondida",
       "done": "Hecha",
       "proposedBy": "Propuesta por {{name}}",
+      "accept": "Aceptar",
+      "acceptNamed": "Aceptar: {{name}}",
       "confirm": "Confirmar",
       "confirmNamed": "Confirmar: {{name}}",
       "edit": "Editar",
@@ -3818,7 +3820,7 @@
       "markDone": "Marcar como hecha",
       "reject": "Rechazar",
       "remove": "Quitar",
-      "emptyProposedBody": "Las entradas que propone un asistente esperan aquí hasta que alguien las confirme.",
+      "emptyProposedBody": "Las entradas que propone un asistente esperan aquí hasta que alguien las acepte.",
       "emptyDecisionsBody": "Las decisiones confirmadas en este canal aparecen aquí.",
       "emptyQuestionsBody": "Las preguntas que el canal aún debe responder aparecen aquí.",
       "emptyActionItemsBody": "Las tareas con alguien que las hace aparecen aquí.",
@@ -3856,6 +3858,7 @@
       "actionItem": "Tarea"
     },
     "dialog": {
+      "acceptTitle": "Aceptar entrada",
       "confirmTitle": "Confirmar entrada",
       "editTitle": "Editar entrada",
       "reopenTitle": "Reabrir tarea",
@@ -3865,6 +3868,7 @@
       "chooseOwner": "Elija una persona",
       "due": "Vence el",
       "dueHint": "Se lo recordamos a la persona responsable a las 9:00 de ese día.",
+      "accept": "Aceptar",
       "confirm": "Confirmar",
       "save": "Guardar",
       "asked": "Preguntado a",
@@ -4933,7 +4937,7 @@
       "act": "Sigue al canal",
       "propose": "Proponer",
       "actHint": "Lo que escribe cuenta de inmediato o espera a una persona, según la autonomía del canal en el que escribe.",
-      "proposeHint": "Lo que escribe espera, en todos los canales, hasta que una persona lo confirme.",
+      "proposeHint": "Lo que escribe espera, en todos los canales, hasta que una persona lo acepte.",
       "edit": "Editar autonomía"
     },
     "runs": {

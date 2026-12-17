@@ -12,7 +12,9 @@ import {
   renderPage,
 } from '../testing';
 import { http } from '../../../mocks/http';
+import { problem } from '../../../mocks/problem';
 import { server } from '../../../mocks/server';
+import { recordRequests } from '../../../test/requests';
 import { mockLabelOn } from '../mocks/labels';
 import { ChannelLabels } from './ChannelLabels';
 import { LabelsPanel } from './LabelsPanel';
@@ -104,6 +106,68 @@ test('admins create, rename and delete the labels', async () => {
   await waitFor(() => {
     expect(screen.queryByRole('button', { name: 'partner' })).not.toBeInTheDocument();
   });
+});
+
+test('a label that could not be deleted stays, and its dialog says why', async () => {
+  server.use(
+    http.delete('/labels/{labelId}', ({ response }) =>
+      response('default').json(problem(403), { status: 403 }),
+    ),
+  );
+  renderPage(LabelsPanel);
+  await userEvent.click(await screen.findByRole('button', { name: 'customer' }));
+  const dialog = await screen.findByRole('dialog', { name: 'customer' });
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Delete customer' }));
+  const confirm = await screen.findByRole('dialog', { name: 'Delete customer' });
+  await userEvent.click(within(confirm).getByRole('button', { name: 'Delete label' }));
+  expect(await within(dialog).findByText('You are not allowed to do this.')).toBeInTheDocument();
+  expect(screen.queryByRole('dialog', { name: 'Delete customer' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'customer' })).toBeInTheDocument();
+});
+
+/** Opens the label "project" in the admins' list and types `typed` after
+ * its name; returns its dialog. */
+async function typeAfterProject(typed: string) {
+  renderPage(LabelsPanel);
+  await userEvent.click(await screen.findByRole('button', { name: 'project' }));
+  const dialog = await screen.findByRole('dialog', { name: 'project' });
+  await userEvent.type(within(dialog).getByRole('textbox', { name: /Name/ }), typed);
+  return dialog;
+}
+
+// The question is a form of its own: it must neither sit in the label's
+// form (invalid HTML, which React logs) nor submit it (a rename).
+test('confirming a deletion asks outside the label’s form and renames nothing', async () => {
+  const errors = vi.spyOn(console, 'error');
+  const renames = recordRequests(['PATCH', 'PUT']);
+  try {
+    const dialog = await typeAfterProject('s');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Delete project' }));
+    const confirm = await screen.findByRole('dialog', { name: 'Delete project' });
+    expect(dialog).not.toContainElement(confirm);
+    expect(errors).not.toHaveBeenCalled();
+    await userEvent.click(within(confirm).getByRole('button', { name: 'Delete label' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'project' })).not.toBeInTheDocument();
+    });
+    expect(screen.queryByRole('button', { name: 'projects' })).not.toBeInTheDocument();
+    expect(renames.asked).toEqual([]);
+  } finally {
+    renames.stop();
+    errors.mockRestore();
+  }
+});
+
+test('Enter in the name field saves the rename and deletes nothing', async () => {
+  const deletes = recordRequests(['DELETE']);
+  try {
+    await typeAfterProject('s{Enter}');
+    expect(await screen.findByRole('button', { name: 'projects' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Delete project' })).not.toBeInTheDocument();
+    expect(deletes.asked).toEqual([]);
+  } finally {
+    deletes.stop();
+  }
 });
 
 test('a channel owner puts a label on the channel and takes it off', async () => {

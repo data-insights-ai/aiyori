@@ -28,17 +28,17 @@ async function openEntry(text: string) {
   return screen.findByRole('dialog', { name: text });
 }
 
-test('a person confirms a proposed question in its row, and later marks it answered', async () => {
+test('a person accepts a proposed question in its row, and later marks it answered', async () => {
   const { proposed, questions } = await openRecord();
   expect(await within(proposed).findByText(/by assistant Release Helper/)).toBeInTheDocument();
   expect(within(questions).getByText('No open questions')).toBeInTheDocument();
-  // Confirm is the row's one action; the rest wait in the record.
+  // Accept is the row's one action; the rest wait in the record.
   expect(within(proposed).queryByRole('button', { name: 'Reject' })).not.toBeInTheDocument();
   await userEvent.click(
-    within(proposed).getByRole('button', { name: 'Confirm: Who writes the release notes?' }),
+    within(proposed).getByRole('button', { name: 'Accept: Who writes the release notes?' }),
   );
   expect(await within(questions).findByText('Who writes the release notes?')).toBeInTheDocument();
-  expect(within(proposed).getByText('Nothing waits for confirmation')).toBeInTheDocument();
+  expect(within(proposed).getByText('Nothing waits to be accepted')).toBeInTheDocument();
   const record = await openEntry('Who writes the release notes?');
   await userEvent.click(within(record).getByRole('button', { name: 'Mark answered' }));
   expect(await within(questions).findByText(/Answered/)).toBeInTheDocument();
@@ -48,7 +48,7 @@ test('a rejected proposal is gone, and a done action item is reopened with a new
   const { proposed } = await openRecord();
   const question = await openEntry('Who writes the release notes?');
   await userEvent.click(within(question).getByRole('button', { name: 'Reject' }));
-  expect(await within(proposed).findByText('Nothing waits for confirmation')).toBeInTheDocument();
+  expect(await within(proposed).findByText('Nothing waits to be accepted')).toBeInTheDocument();
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   const record = await openEntry('Check the release notes.');
   await userEvent.click(within(record).getByRole('button', { name: 'Mark done' }));
@@ -91,7 +91,7 @@ test('a deleted message takes its proposal and leaves confirmed entries without 
   const first = state.messages.find((m) => m.channelId === general);
   for (const m of [question, first])
     await api.DELETE('/messages/{messageId}', { params: { path: { messageId: m?.id ?? '' } } });
-  expect(await within(proposed).findByText('Nothing waits for confirmation')).toBeInTheDocument();
+  expect(await within(proposed).findByText('Nothing waits to be accepted')).toBeInTheDocument();
   await waitFor(() => {
     expect(within(decision).queryByRole('link', { name: 'Go to message' })).not.toBeInTheDocument();
   });

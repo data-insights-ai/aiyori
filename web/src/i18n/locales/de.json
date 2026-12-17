@@ -1200,7 +1200,7 @@
       "workspace_act": "Standard des Arbeitsbereichs: handeln",
       "workspace_propose": "Standard des Arbeitsbereichs: vorschlagen",
       "actHint": "Ihre Einträge und Änderungen gelten sofort, gekennzeichnet mit ihrem Urheber; wer hier schreiben darf, kann sie rückgängig machen.",
-      "proposeHint": "Ihre Einträge und Änderungen warten, bis eine Person hier sie bestätigt.",
+      "proposeHint": "Ihre Einträge und Änderungen warten, bis eine Person hier sie annimmt.",
       "workspaceHint": "Folgt dem Standard, den die Administratoren für den Arbeitsbereich festlegen.",
       "held": "Die Administratoren halten jeden Kanal des Arbeitsbereichs beim Vorschlagen; sie ändern das in den Einstellungen des Arbeitsbereichs."
     }
@@ -1387,7 +1387,7 @@
       "held": "Jeden Kanal beim Vorschlagen halten",
       "heldHint": "Jeder Kanal schlägt dann vor, gleich was seine Eigentümer gewählt haben.",
       "actHint": "Einträge und Änderungen von Assistenten und Workflows gelten im Kanal sofort, gekennzeichnet mit ihrem Urheber; wer dort schreiben darf, kann sie rückgängig machen.",
-      "proposeHint": "Einträge und Änderungen von Assistenten und Workflows warten im Kanal, bis eine Person dort sie bestätigt."
+      "proposeHint": "Einträge und Änderungen von Assistenten und Workflows warten im Kanal, bis eine Person dort sie annimmt."
     },
     "mcp": {
       "title": "KI-Werkzeuge über MCP",
@@ -3791,7 +3791,7 @@
   },
   "memory": {
     "record": {
-      "intro": "Was dieser Kanal entschieden hat, was noch offen ist und wer was erledigt. Assistenten und Workflows legen Einträge aus dem Gespräch an, gekennzeichnet mit ihrem Urheber. Wo der Kanal handelt, gelten ihre Einträge sofort, bis jemand hier sie rückgängig macht; sonst warten sie, bis eine Person hier sie bestätigt. Assistenten lesen die geltenden Einträge als Daten.",
+      "intro": "Was dieser Kanal entschieden hat, was noch offen ist und wer was erledigt. Assistenten und Workflows legen Einträge aus dem Gespräch an, gekennzeichnet mit ihrem Urheber. Wo der Kanal handelt, gelten ihre Einträge sofort, bis jemand hier sie rückgängig macht; sonst warten sie, bis eine Person hier sie annimmt. Assistenten lesen die geltenden Einträge als Daten.",
       "notConfirmed": "Noch nicht bestätigt",
       "undo": "Rückgängig machen",
       "undoNamed": "Rückgängig machen: {{name}}",
@@ -3800,7 +3800,7 @@
       "decisions": "Entscheidungen",
       "questions": "Offene Fragen",
       "actionItems": "Aufgaben",
-      "emptyProposed": "Nichts wartet auf Bestätigung",
+      "emptyProposed": "Nichts wartet auf Annahme",
       "emptyDecisions": "Noch keine Entscheidungen",
       "emptyQuestions": "Keine offenen Fragen",
       "emptyActionItems": "Keine Aufgaben",
@@ -3810,6 +3810,8 @@
       "answered": "Beantwortet",
       "done": "Erledigt",
       "proposedBy": "Vorgeschlagen von {{name}}",
+      "accept": "Annehmen",
+      "acceptNamed": "Annehmen: {{name}}",
       "confirm": "Bestätigen",
       "confirmNamed": "Bestätigen: {{name}}",
       "edit": "Bearbeiten",
@@ -3818,7 +3820,7 @@
       "markDone": "Als erledigt markieren",
       "reject": "Ablehnen",
       "remove": "Entfernen",
-      "emptyProposedBody": "Einträge, die ein Assistent vorschlägt, warten hier, bis jemand sie bestätigt.",
+      "emptyProposedBody": "Einträge, die ein Assistent vorschlägt, warten hier, bis jemand sie annimmt.",
       "emptyDecisionsBody": "In diesem Kanal bestätigte Entscheidungen stehen hier.",
       "emptyQuestionsBody": "Fragen, die der Kanal noch beantworten muss, stehen hier.",
       "emptyActionItemsBody": "Aufgaben mit jemandem, der sie erledigt, stehen hier.",
@@ -3856,6 +3858,7 @@
       "actionItem": "Aufgabe"
     },
     "dialog": {
+      "acceptTitle": "Eintrag annehmen",
       "confirmTitle": "Eintrag bestätigen",
       "editTitle": "Eintrag bearbeiten",
       "reopenTitle": "Aufgabe wieder öffnen",
@@ -3865,6 +3868,7 @@
       "chooseOwner": "Person wählen",
       "due": "Fällig am",
       "dueHint": "Die zuständige Person wird an diesem Tag um 9:00 erinnert.",
+      "accept": "Annehmen",
       "confirm": "Bestätigen",
       "save": "Speichern",
       "asked": "Gefragt",
@@ -4933,7 +4937,7 @@
       "act": "Folgt dem Kanal",
       "propose": "Vorschlagen",
       "actHint": "Was er schreibt, gilt sofort oder wartet auf eine Person, wie es die Autonomie des Kanals festlegt, in dem er schreibt.",
-      "proposeHint": "Was er schreibt, wartet in jedem Kanal, bis eine Person es bestätigt.",
+      "proposeHint": "Was er schreibt, wartet in jedem Kanal, bis eine Person es annimmt.",
       "edit": "Autonomie bearbeiten"
     },
     "runs": {

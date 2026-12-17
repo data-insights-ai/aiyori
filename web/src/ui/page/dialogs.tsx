@@ -9,6 +9,7 @@ import {
   Stack,
 } from '@data-insights-ai/ui';
 import { type ReactNode, type SyntheticEvent, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
 /**
@@ -95,6 +96,10 @@ export function FormDialog({
       {...(done === undefined
         ? {
             onSubmit: (event: SyntheticEvent) => {
+              // A question in the fields (ConfirmedRemoval's ConfirmDialog)
+              // is a form of its own, whose submit bubbles here through
+              // React, through its portal too: it is not this form's.
+              if (event.target !== event.currentTarget) return;
               event.preventDefault();
               onSubmit();
             },
@@ -238,13 +243,14 @@ export function RemovePanel({
 }
 
 /**
- * A danger panel whose one removal asks first: removing a meeting tool or
- * an OAuth client. `remove` gets what closes the question once it
- * settled; `error` says what went wrong.
+ * A danger panel whose one removal asks first: removing a meeting tool,
+ * an OAuth client, a label or a workflow. `remove` gets what closes the
+ * question once it settled; `error` says what went wrong.
  */
 export function ConfirmedRemoval({
   title,
   body,
+  label,
   confirmLabel,
   pending,
   error,
@@ -252,6 +258,8 @@ export function ConfirmedRemoval({
 }: {
   title: string;
   body: string;
+  /** The panel button's label when the title is too long for it. */
+  label?: string | undefined;
   confirmLabel: string;
   pending: boolean;
   error: ReactNode;
@@ -268,6 +276,7 @@ export function ConfirmedRemoval({
         {
           title,
           body,
+          label,
           onClick: () => {
             setAsking(true);
           },
@@ -275,19 +284,26 @@ export function ConfirmedRemoval({
       ]}
     >
       {error}
-      <ConfirmDialog
-        open={asking}
-        tone="danger"
-        title={title}
-        body={body}
-        confirmLabel={confirmLabel}
-        cancelLabel={t('ui.cancel')}
-        busy={pending}
-        onConfirm={() => {
-          remove(close);
-        }}
-        onClose={close}
-      />
+      {/* The question is a form of its own and may be opened from a
+          record's form (FormDialog): the portal keeps it out of that form
+          until ConfirmDialog portals itself
+          (https://github.com/data-insights-ai/storybook/issues/8). */}
+      {createPortal(
+        <ConfirmDialog
+          open={asking}
+          tone="danger"
+          title={title}
+          body={body}
+          confirmLabel={confirmLabel}
+          cancelLabel={t('ui.cancel')}
+          busy={pending}
+          onConfirm={() => {
+            remove(close);
+          }}
+          onClose={close}
+        />,
+        document.body,
+      )}
     </DangerPanel>
   );
 }

@@ -101,7 +101,7 @@ test('an admin sets the channels’ default autonomy and holds every channel to 
   const choice = within(autonomy).getByRole('group', { name: 'Default for channels' });
   // The workspace's hints speak of its channels, not of "here".
   expect(
-    within(choice).getByText(/wait in the channel until a person there confirms/),
+    within(choice).getByText(/wait in the channel until a person there accepts/),
   ).toBeInTheDocument();
   expect(within(choice).queryByText(/\bhere\b/)).not.toBeInTheDocument();
   await userEvent.click(within(choice).getByRole('radio', { name: /^Propose/ }));
