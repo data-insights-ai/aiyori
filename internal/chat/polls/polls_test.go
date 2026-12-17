@@ -297,8 +297,9 @@ func TestTheRoundClosesAPollAtItsTime(t *testing.T) {
 	}
 }
 
-// A release before polls (0.4) closes a poll as a form only; the round
-// tells it closed once this release runs again.
+// A release before polls (0.4) closes a poll as a form only; the round's
+// catch-up, not its frequent pass, tells it closed once this release
+// runs again.
 func TestTheRoundTellsAPollClosedThatAnOlderReleaseClosed(t *testing.T) {
 	h := newHarness(t)
 	m := h.poll(h.ada, "Keep the old name?", chat.NewPoll{Options: []string{"Yes", "No"}})
@@ -311,9 +312,15 @@ func TestTheRoundTellsAPollClosedThatAnOlderReleaseClosed(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.Store.Events()
-	n, err := h.polls.Round(t.Context())
+	if n, err := h.polls.Round(t.Context()); err != nil || n != 0 {
+		t.Errorf("the frequent pass: %d, %v; want none", n, err)
+	}
+	n, err := h.polls.CatchUp(t.Context())
 	if err != nil || n != 1 || chattest.CountEvents(h.Store.Events(), chat.PollClosed) != 1 {
-		t.Errorf("round: %d, %v; want poll.closed once", n, err)
+		t.Errorf("catch-up: %d, %v; want poll.closed once", n, err)
+	}
+	if n, err := h.polls.CatchUp(t.Context()); err != nil || n != 0 {
+		t.Errorf("a second catch-up: %d, %v; want none", n, err)
 	}
 }
 

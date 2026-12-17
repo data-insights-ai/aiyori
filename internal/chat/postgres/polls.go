@@ -75,6 +75,11 @@ func (s *Store) DuePolls(ctx context.Context, now time.Time, limit int) ([]uuid.
 	return s.q(ctx).DuePolls(ctx, gen.DuePollsParams{Now: now, RowLimit: safecast.IntToInt32(limit)})
 }
 
+// PollsClosedAsForms implements polls.Store.
+func (s *Store) PollsClosedAsForms(ctx context.Context, limit int) ([]uuid.UUID, error) {
+	return s.q(ctx).PollsClosedAsForms(ctx, safecast.IntToInt32(limit))
+}
+
 // PollAbstainers implements polls.Store.
 func (s *Store) PollAbstainers(ctx context.Context, messageID uuid.UUID) ([]uuid.UUID, error) {
 	return s.q(ctx).PollAbstainers(ctx, messageID)

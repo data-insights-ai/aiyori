@@ -52,16 +52,25 @@ func Closed(ctx context.Context, tx Closing, events *chat.Events, m chat.Message
 	return nil
 }
 
-// Run is the api's poll round, every interval until ctx ends; several
-// apis may run it at once, as each poll is settled under its lock.
+// catchUpEvery is how often the round looks for polls a release before
+// polls closed as forms: that reads every open poll, and happens only
+// around a rollback.
+const catchUpEvery = time.Hour
+
+// Run is the api's poll round, every interval until ctx ends, and its
+// catch-up at the start and every catchUpEvery; several apis may run it
+// at once, as each poll is settled under its lock.
 func (s *Service) Run(logger *slog.Logger, interval time.Duration) func(context.Context) error {
 	return func(ctx context.Context) error {
 		tick := time.NewTicker(interval)
 		defer tick.Stop()
+		var caughtUp time.Time
 		for {
-			if _, err := s.Round(ctx); err != nil && ctx.Err() == nil {
-				logger.LogAttrs(ctx, slog.LevelError, "poll round left polls unsettled", slog.Any("error", err))
+			if s.k.Now().Sub(caughtUp) >= catchUpEvery {
+				caughtUp = s.k.Now()
+				s.log(ctx, logger, s.CatchUp)
 			}
+			s.log(ctx, logger, s.Round)
 			select {
 			case <-ctx.Done():
 				return nil
@@ -71,16 +80,35 @@ func (s *Service) Run(logger *slog.Logger, interval time.Duration) func(context.
 	}
 }
 
+// log runs pass and logs the polls it left.
+func (s *Service) log(ctx context.Context, logger *slog.Logger, pass func(context.Context) (int, error)) {
+	if _, err := pass(ctx); err != nil && ctx.Err() == nil {
+		logger.LogAttrs(ctx, slog.LevelError, "poll round left polls unsettled", slog.Any("error", err))
+	}
+}
+
 // Round closes the polls whose closesAt came and reminds those whose
-// remindAt came, and returns how many it settled. A poll it cannot settle
-// holds up no other: its error, which names it, joins the round's, and
-// the round ends after that batch, as the poll comes back in the next.
-// It checks no caller.
+// remindAt came, and returns how many it settled. It checks no caller.
 func (s *Service) Round(ctx context.Context) (int, error) {
+	return s.settleAll(ctx, func(now time.Time) ([]uuid.UUID, error) { return s.store.DuePolls(ctx, now, roundBatch) })
+}
+
+// CatchUp tells poll.closed of the polls whose form a release before
+// polls closed, once this release runs again, and returns how many. It
+// checks no caller.
+func (s *Service) CatchUp(ctx context.Context) (int, error) {
+	return s.settleAll(ctx, func(time.Time) ([]uuid.UUID, error) { return s.store.PollsClosedAsForms(ctx, roundBatch) })
+}
+
+// settleAll settles the polls find lists, a batch at a time, and returns
+// how many. A poll it cannot settle holds up no other: its error, which
+// names it, joins the pass's, and the pass ends after that batch, as the
+// poll comes back in the next.
+func (s *Service) settleAll(ctx context.Context, find func(now time.Time) ([]uuid.UUID, error)) (int, error) {
 	n := 0
 	for {
 		now := s.k.Now()
-		due, err := s.store.DuePolls(ctx, now, roundBatch)
+		due, err := find(now)
 		if err != nil {
 			return n, err
 		}

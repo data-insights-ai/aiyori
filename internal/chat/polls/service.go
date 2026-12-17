@@ -35,9 +35,11 @@ type Store interface {
 	// MarkPollReminded notes that the reminder went.
 	MarkPollReminded(ctx context.Context, messageID uuid.UUID, at time.Time) error
 	// DuePolls lists up to limit polls not told closed whose closing or
-	// reminder is due at now, or whose form closed otherwise (a release
-	// that knows no polls closed it).
+	// reminder is due at now.
 	DuePolls(ctx context.Context, now time.Time, limit int) ([]uuid.UUID, error)
+	// PollsClosedAsForms lists up to limit polls not told closed whose
+	// form a release that knows no polls closed.
+	PollsClosedAsForms(ctx context.Context, limit int) ([]uuid.UUID, error)
 	// PollAbstainers lists the members of the poll's conversation who have
 	// not voted.
 	PollAbstainers(ctx context.Context, messageID uuid.UUID) ([]uuid.UUID, error)

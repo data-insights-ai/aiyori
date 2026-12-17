@@ -205,7 +205,20 @@ func (s *Store) DuePolls(_ context.Context, now time.Time, limit int) ([]uuid.UU
 			continue
 		}
 		reminds := p.RemindAt != nil && !now.Before(*p.RemindAt) && p.RemindedAt == nil
-		if p.Due(now) || s.data.interactions[id].Closed() || reminds {
+		if p.Due(now) || reminds {
+			out = append(out, id)
+		}
+	}
+	slices.SortFunc(out, uuid.UUID.Compare)
+	return out[:min(limit, len(out))], nil
+}
+
+// PollsClosedAsForms implements polls.Store.
+func (s *Store) PollsClosedAsForms(_ context.Context, limit int) ([]uuid.UUID, error) {
+	defer s.lock()()
+	var out []uuid.UUID
+	for id, p := range s.data.polls {
+		if p.ClosedAt == nil && s.data.interactions[id].Closed() {
 			out = append(out, id)
 		}
 	}

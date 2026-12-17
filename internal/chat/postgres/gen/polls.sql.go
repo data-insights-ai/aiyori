@@ -27,13 +27,14 @@ func (q *Queries) DeleteInteractionAnswer(ctx context.Context, arg DeleteInterac
 }
 
 const duePolls = `-- name: DuePolls :many
-SELECT p.message_id FROM chat.polls p
-JOIN chat.interactions i ON i.message_id = p.message_id
-WHERE p.closed_at IS NULL
-  AND (p.closes_at <= $1::timestamptz
-    OR i.closed_at IS NOT NULL
-    OR (p.remind_at <= $1::timestamptz AND p.reminded_at IS NULL))
-ORDER BY p.message_id
+SELECT due.message_id FROM (
+    SELECT p.message_id FROM chat.polls p
+    WHERE p.closed_at IS NULL AND p.closes_at <= $1::timestamptz
+    UNION
+    SELECT p.message_id FROM chat.polls p
+    WHERE p.closed_at IS NULL AND p.reminded_at IS NULL AND p.remind_at <= $1::timestamptz
+) due
+ORDER BY due.message_id
 LIMIT $2
 `
 
@@ -42,8 +43,8 @@ type DuePollsParams struct {
 	RowLimit int32
 }
 
-// Polls not told closed whose closing or reminder is due, or whose form
-// closed otherwise.
+// Polls not told closed whose closing or reminder is due, each along its
+// partial index (polls_closing, polls_reminding).
 func (q *Queries) DuePolls(ctx context.Context, arg DuePollsParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, duePolls, arg.Now, arg.RowLimit)
 	if err != nil {
@@ -207,6 +208,36 @@ func (q *Queries) PollForUpdate(ctx context.Context, messageID uuid.UUID) (ChatP
 		&i.ClosedAt,
 	)
 	return i, err
+}
+
+const pollsClosedAsForms = `-- name: PollsClosedAsForms :many
+SELECT p.message_id FROM chat.polls p
+JOIN chat.interactions i ON i.message_id = p.message_id
+WHERE p.closed_at IS NULL AND i.closed_at IS NOT NULL
+ORDER BY p.message_id
+LIMIT $1
+`
+
+// Polls not told closed whose form a release before polls closed; it
+// reads every open poll, so the round runs it seldom.
+func (q *Queries) PollsClosedAsForms(ctx context.Context, rowLimit int32) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, pollsClosedAsForms, rowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var message_id uuid.UUID
+		if err := rows.Scan(&message_id); err != nil {
+			return nil, err
+		}
+		items = append(items, message_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const pollsOf = `-- name: PollsOf :many

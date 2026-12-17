@@ -6,12 +6,16 @@ package postgres_test
 
 import (
 	"context"
+	"regexp"
 	"slices"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
 
 	"github.com/bds421/rho-kit/infra/v2/storage/membackend"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/data-insights-ai/aiyori/internal/app/testdb"
 	"github.com/data-insights-ai/aiyori/internal/chat"
@@ -127,6 +131,57 @@ func TestAHeldDeletedPollKeepsItsVotesOldestFirst(t *testing.T) {
 	oldestFirst := slices.IsSortedFunc(answers, func(a, b chat.InteractionAnswer) int { return a.AnsweredAt.Compare(b.AnsweredAt) })
 	if len(answers) != 2 || !oldestFirst || answers[0].ReplacedAt.IsZero() {
 		t.Errorf("kept %+v, want the replaced vote, then the last one", answers)
+	}
+}
+
+// Every 30 seconds the round looks for due polls along the partial
+// indexes of the open closings and the reminders not sent; the polls open
+// for good, which grow with the workspace, it does not read.
+func TestThePollRoundReadsOnlyDuePolls(t *testing.T) {
+	pool, name := testdb.New(t)
+	traced := &statements{}
+	in := testdb.Traced(t, name, traced)
+	store := postgres.NewStore(in, outbox.NewWriter(outbox.Table(in), nil))
+	for _, sql := range []string{
+		`INSERT INTO chat.channels (id, kind, name, created_by, created_at) VALUES (uuidv7(), 'public', 'general', gen_random_uuid(), now())`,
+		`INSERT INTO chat.messages (id, channel_id, author_id, created_at, seq)
+		 SELECT uuidv7(), (SELECT id FROM chat.channels), gen_random_uuid(), now(), n FROM generate_series(1, 20000) n`,
+		`INSERT INTO chat.interactions (message_id, ui, per_person, updated_at) SELECT id, '{}', true, now() FROM chat.messages`,
+		`INSERT INTO chat.polls (message_id, closes_at)
+		 SELECT message_id, CASE WHEN row_number() OVER () <= 3 THEN now() - interval '1 minute' END FROM chat.interactions`,
+	} {
+		if _, err := pool.Pool().Exec(t.Context(), sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	analyze(t, name, "")
+	due := must(store.DuePolls(t.Context(), time.Now(), 100))(t)
+	if len(due) != 3 {
+		t.Fatalf("due %d polls, want 3", len(due))
+	}
+	query, ok := traced.last("DuePolls")
+	if !ok {
+		t.Fatal("no DuePolls")
+	}
+	plan := explain(t, pool, pgx.TraceQueryStartData{SQL: "(ANALYZE) " + query.SQL, Args: query.Args})
+	removed := regexp.MustCompile(`Rows Removed by (?:Join )?Filter: (\d+)`)
+	for _, m := range removed.FindAllStringSubmatch(plan, -1) {
+		if must(strconv.Atoi(m[1]))(t) > 100 {
+			t.Errorf("DuePolls reads the polls open for good:\n%s", plan)
+		}
+	}
+	if strings.Contains(plan, "Seq Scan on polls") || strings.Contains(plan, "Seq Scan on interactions") {
+		t.Errorf("DuePolls reads a table whole:\n%s", plan)
+	}
+	if generic := genericPlan(t, pool, query.SQL); strings.Contains(generic, "Seq Scan") {
+		t.Errorf("DuePolls' generic plan reads a table whole:\n%s", generic)
+	}
+	// A form a release before polls closed is the catch-up's, seldom.
+	if _, err := pool.Pool().Exec(t.Context(), `UPDATE chat.interactions SET closed_at = now() WHERE message_id = $1`, due[0]); err != nil {
+		t.Fatal(err)
+	}
+	if closed := must(store.PollsClosedAsForms(t.Context(), 100))(t); !slices.Equal(closed, due[:1]) {
+		t.Errorf("closed as forms %v, want %v", closed, due[:1])
 	}
 }
 

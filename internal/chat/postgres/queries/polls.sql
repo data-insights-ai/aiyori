@@ -27,14 +27,24 @@ UPDATE chat.polls SET closed_at = $2 WHERE message_id = $1;
 UPDATE chat.polls SET reminded_at = $2 WHERE message_id = $1;
 
 -- name: DuePolls :many
--- Polls not told closed whose closing or reminder is due, or whose form
--- closed otherwise.
+-- Polls not told closed whose closing or reminder is due, each along its
+-- partial index (polls_closing, polls_reminding).
+SELECT due.message_id FROM (
+    SELECT p.message_id FROM chat.polls p
+    WHERE p.closed_at IS NULL AND p.closes_at <= sqlc.arg(now)::timestamptz
+    UNION
+    SELECT p.message_id FROM chat.polls p
+    WHERE p.closed_at IS NULL AND p.reminded_at IS NULL AND p.remind_at <= sqlc.arg(now)::timestamptz
+) due
+ORDER BY due.message_id
+LIMIT sqlc.arg(row_limit);
+
+-- name: PollsClosedAsForms :many
+-- Polls not told closed whose form a release before polls closed; it
+-- reads every open poll, so the round runs it seldom.
 SELECT p.message_id FROM chat.polls p
 JOIN chat.interactions i ON i.message_id = p.message_id
-WHERE p.closed_at IS NULL
-  AND (p.closes_at <= sqlc.arg(now)::timestamptz
-    OR i.closed_at IS NOT NULL
-    OR (p.remind_at <= sqlc.arg(now)::timestamptz AND p.reminded_at IS NULL))
+WHERE p.closed_at IS NULL AND i.closed_at IS NOT NULL
 ORDER BY p.message_id
 LIMIT sqlc.arg(row_limit);
 

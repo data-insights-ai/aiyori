@@ -25,8 +25,10 @@ CREATE TABLE chat.polls (
     reminded_at      timestamptz,
     closed_at        timestamptz
 );
--- The poll round reads the polls not told closed.
-CREATE INDEX polls_open ON chat.polls (message_id) WHERE closed_at IS NULL;
+-- The poll round reads the open polls whose time came and the reminders
+-- not sent whose time came; a poll open for good is in neither.
+CREATE INDEX polls_closing ON chat.polls (closes_at) WHERE closed_at IS NULL;
+CREATE INDEX polls_reminding ON chat.polls (remind_at) WHERE reminded_at IS NULL AND closed_at IS NULL;
 GRANT SELECT, INSERT, UPDATE (reminded_at, closed_at) ON chat.polls TO aiyori_app;
 GRANT SELECT ON chat.polls TO aiyori_work;
 
