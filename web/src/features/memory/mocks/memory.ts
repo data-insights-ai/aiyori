@@ -341,8 +341,6 @@ function automationEntries(now: string): Entry[] {
   ];
 }
 
-/** As the server does for a deleted message: its proposals go, and the
- * confirmed entries stay without the link. */
 /** Adds count entries a workflow wrote in effect from a message, newer
  * than every entry so far: a channel with many pages of them. */
 export function mockAutomationEntries(channelId: string, messageId: string, count: number) {
@@ -363,6 +361,8 @@ export function mockAutomationEntries(channelId: string, messageId: string, coun
     });
 }
 
+/** As the server does for a deleted message: its proposals go, and the
+ * confirmed entries stay without the link. */
 export function forgetMessage(messageId: string) {
   const linked = state.entries.filter((e) => e.messageId === messageId);
   state.entries = state.entries
