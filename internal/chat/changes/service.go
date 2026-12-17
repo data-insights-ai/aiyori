@@ -47,7 +47,7 @@ type Store interface {
 	// ChangesSince lists what changed in a conversation after a position,
 	// oldest first, at most limit, with its position now; Reset when the
 	// changes after since are not all kept.
-	ChangesSince(ctx context.Context, channelID uuid.UUID, since int64, limit int) (chat.Changes, error)
+	ChangesSince(ctx context.Context, channelID uuid.UUID, since int64, limit int) (Changes, error)
 	// SyncPoint is the point for the next read; it is taken before the
 	// read, so what commits in between is read now and again next time.
 	SyncPoint(ctx context.Context) (Point, error)

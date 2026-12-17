@@ -75,23 +75,23 @@ func (s *Store) position(ctx context.Context, e chat.Event) (chat.Advance, error
 
 // ChangesSince implements changes.Store: the head and the changes in one
 // statement, so a prune between two reads cannot hide a gap.
-func (s *Store) ChangesSince(ctx context.Context, channelID uuid.UUID, since int64, limit int) (chat.Changes, error) {
+func (s *Store) ChangesSince(ctx context.Context, channelID uuid.UUID, since int64, limit int) (changes.Changes, error) {
 	rows, err := s.q(ctx).ChannelChangesSince(ctx, gen.ChannelChangesSinceParams{
 		ChannelID: channelID, Since: since, MaxRows: safecast.IntToInt32(limit),
 	})
 	if err != nil {
-		return chat.Changes{}, err
+		return changes.Changes{}, err
 	}
 	if len(rows) == 0 { // no head: the conversation never changed
-		return chat.ChangesAfter(since, 0, nil), nil
+		return changes.After(since, 0, nil), nil
 	}
-	var items []chat.Change
+	var items []changes.Change
 	for _, r := range rows {
 		if r.Seq != 0 {
-			items = append(items, chat.Change{Seq: r.Seq, Kind: chat.EventType(r.Kind), MessageID: maybe.Value(r.MessageID), ThreadRootID: maybe.Value(r.ThreadRootID)})
+			items = append(items, changes.Change{Seq: r.Seq, Kind: chat.EventType(r.Kind), MessageID: maybe.Value(r.MessageID), ThreadRootID: maybe.Value(r.ThreadRootID)})
 		}
 	}
-	return chat.ChangesAfter(since, rows[0].Head, items), nil
+	return changes.After(since, rows[0].Head, items), nil
 }
 
 // personal keeps what chat tells a person on their own topic, for sync.
