@@ -38,8 +38,8 @@ export function modelLabel(assistant: Assistant, models: Model[]) {
 
 /**
  * One assistant, opened from its row: its state, its settings (changed
- * with Edit by whoever manages it), links to the AI pages it runs with
- * (hosted only, ADR 0040), and for them marking it the default,
+ * with Edit by whoever manages it), and for them the links to the AI
+ * pages it runs with (hosted only, ADR 0040), marking it the default,
  * disabling it, its results per version, its comparisons, its tasks and,
  * on one's own, its notes, each read once opened.
  */
@@ -79,7 +79,7 @@ export function AssistantDialog({
         )}
         {manage && <Actions assistant={assistant} />}
         <Settings assistant={assistant} models={models} manage={manage} />
-        <HostedSection admin={admin} />
+        {manage && <HostedSection admin={admin} />}
         {manage && <Insights assistant={assistant} models={models} />}
       </Stack>
     </SideDialog>

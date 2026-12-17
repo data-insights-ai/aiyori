@@ -4,6 +4,7 @@ import { userEvent } from '@testing-library/user-event';
 import { renderPage } from '../../chat/testing';
 
 import { http } from '../../../mocks/http';
+import { mockAccounts } from '../../identity/mocks/identity';
 import { server } from '../../../mocks/server';
 import { openRecord } from '../../../test/dialogs';
 import { MyAssistantsPage, OrganizationAssistantsPage } from './AssistantsPage';
@@ -34,6 +35,17 @@ test('an assistant’s hosted section links to the AI pages it runs with', async
     ['Keys and usage', '/settings/ai/keys'],
     ['Connectors', '/settings/connectors'],
   ]);
+});
+
+test('a member opening an organization assistant sees no hosted section, as they manage none of it', async () => {
+  const bob = mockAccounts()[1];
+  if (!bob) throw new Error('the mock has Bob');
+  server.use(http.get('/me', ({ response }) => response(200).json(bob)));
+  renderPage(MyAssistantsPage);
+  await userEvent.click(await screen.findByRole('tab', { name: 'Organization' }));
+  const helper = await openRecord('Release Helper');
+  expect(helper.getByText(/You help the engineering team release/)).toBeVisible();
+  expect(helper.queryByRole('region', { name: 'Runs in Aiyori' })).not.toBeInTheDocument();
 });
 
 test('an organization assistant’s hosted section links to the administration’s AI pages', async () => {
