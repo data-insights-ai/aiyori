@@ -4601,6 +4601,8 @@
       "atLeast": "Como mínimo {{value}}, el valor del espacio de trabajo.",
       "above": "Por encima del valor del espacio de trabajo, {{value}}.",
       "below": "Por debajo del valor del espacio de trabajo, {{value}}.",
+      "tooLow": "Como mínimo {{value}}.",
+      "tooHigh": "Como máximo {{value}}.",
       "retentionAtMost": "Como máximo {{value}} días, el plazo del espacio de trabajo.",
       "retentionHint": "Vacío sigue la conservación del canal.",
       "retentionAbove": "Más largo que el plazo del espacio de trabajo de {{value}} días.",

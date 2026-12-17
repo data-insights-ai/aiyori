@@ -4601,6 +4601,8 @@
       "atLeast": "At least {{value}}, the workspace's value.",
       "above": "Above the workspace's value of {{value}}.",
       "below": "Below the workspace's value of {{value}}.",
+      "tooLow": "At least {{value}}.",
+      "tooHigh": "At most {{value}}.",
       "retentionAtMost": "At most {{value}} days, the workspace's period.",
       "retentionHint": "Empty follows the channel's retention.",
       "retentionAbove": "Longer than the workspace's period of {{value}} days.",

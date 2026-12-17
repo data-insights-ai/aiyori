@@ -53,18 +53,61 @@ function draftOf(l: ChannelWorkflowLimits): Draft {
   return draft;
 }
 
-/** What is wrong with a typed value against the workspace's, or undefined. */
+/** The smallest value of each limit the API takes; the shortest
+ * interval's is the workspace's instead. */
+const lowest: Record<WorkflowLimitName, number> = {
+  workflowsPerChannel: 1,
+  runsPerHour: 1,
+  runsAtOnce: 1,
+  failuresBeforePause: 1,
+  runDepth: 0,
+  stepsPerDefinition: 1,
+  branchesPerParallel: 2,
+  minIntervalMinutes: 1,
+  dataPerRun: 1024,
+};
+
+/** The longest interval a schedule takes, a day in minutes. */
+const longestInterval = 1440;
+
+/** The range a channel may set a limit to: up to the workspace's value,
+ * or for the shortest interval from it. */
+function bounds(l: ChannelWorkflowLimits, name: WorkflowLimitName) {
+  const ws = l.workspace[name];
+  return floor(name) ? { lo: ws, hi: longestInterval } : { lo: lowest[name], hi: ws };
+}
+
+/** What is wrong with a typed value, or undefined: past the workspace's
+ * value, or past what the API takes at all. */
 function beyond(l: ChannelWorkflowLimits, name: WorkflowLimitName, raw: string) {
   if (raw.trim() === '') return undefined;
   const v = Number(raw);
-  const ws = l.workspace[name];
-  if (floor(name)) return v < ws ? { key: 'workflows.limits.below', value: ws } : undefined;
-  return v > ws ? { key: 'workflows.limits.above', value: ws } : undefined;
+  const { lo, hi } = bounds(l, name);
+  if (v < lo)
+    return floor(name)
+      ? { key: 'workflows.limits.below', value: lo }
+      : { key: 'workflows.limits.tooLow', value: lo };
+  if (v > hi)
+    return floor(name)
+      ? { key: 'workflows.limits.tooHigh', value: hi }
+      : { key: 'workflows.limits.above', value: hi };
+  return undefined;
 }
 
+/** The longest period for run data a channel may set. */
+const retentionMost = (l: ChannelWorkflowLimits) =>
+  l.workspaceRetentionDays > 0 ? l.workspaceRetentionDays : 36500;
+
+/** What is wrong with a typed period, or undefined. */
 function retentionBeyond(l: ChannelWorkflowLimits, raw: string) {
-  if (raw.trim() === '' || l.workspaceRetentionDays === 0) return false;
-  return Number(raw) > l.workspaceRetentionDays;
+  if (raw.trim() === '') return undefined;
+  const v = Number(raw);
+  if (v < 1) return { key: 'workflows.limits.tooLow', value: 1 };
+  if (v > retentionMost(l))
+    return l.workspaceRetentionDays > 0
+      ? { key: 'workflows.limits.retentionAbove', value: l.workspaceRetentionDays }
+      : { key: 'workflows.limits.tooHigh', value: retentionMost(l) };
+  return undefined;
 }
 
 /**
@@ -158,7 +201,7 @@ function LimitsForm({
       facts={<LimitFacts limits={stored} />}
       {...section}
       onSave={(done) => {
-        // A value past the workspace's is marked on its field; the server
+        // A value past its bounds is marked on its field; the server
         // would refuse it.
         if (!invalid) section.onSave(done);
       }}
@@ -209,6 +252,7 @@ function LimitFields({
 }) {
   const { t } = useTranslation();
   const id = useId();
+  const wrongRetention = retentionBeyond(stored, draft.retentionDays);
   return (
     <Stack gap={12}>
       {names.map((n) => {
@@ -224,8 +268,8 @@ function LimitFields({
             error={wrong && t(wrong.key, { value: wrong.value })}
             required={false}
             value={draft[n]}
-            min={floor(n) ? stored.workspace[n] : n === 'runDepth' ? 0 : 1}
-            max={floor(n) ? 1440 : stored.workspace[n]}
+            min={bounds(stored, n).lo}
+            max={bounds(stored, n).hi}
             onChange={(v) => {
               set({ [n]: v });
             }}
@@ -240,15 +284,11 @@ function LimitFields({
             ? t('workflows.limits.retentionAtMost', { value: stored.workspaceRetentionDays })
             : t('workflows.limits.retentionHint')
         }
-        error={
-          retentionBeyond(stored, draft.retentionDays)
-            ? t('workflows.limits.retentionAbove', { value: stored.workspaceRetentionDays })
-            : undefined
-        }
+        error={wrongRetention && t(wrongRetention.key, { value: wrongRetention.value })}
         required={false}
         value={draft.retentionDays}
         min={1}
-        max={stored.workspaceRetentionDays > 0 ? stored.workspaceRetentionDays : 36500}
+        max={retentionMost(stored)}
         onChange={(v) => {
           set({ retentionDays: v });
         }}

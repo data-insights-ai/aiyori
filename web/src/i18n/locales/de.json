@@ -4601,6 +4601,8 @@
       "atLeast": "Mindestens {{value}}, der Wert des Arbeitsbereichs.",
       "above": "Über dem Wert des Arbeitsbereichs von {{value}}.",
       "below": "Unter dem Wert des Arbeitsbereichs von {{value}}.",
+      "tooLow": "Mindestens {{value}}.",
+      "tooHigh": "Höchstens {{value}}.",
       "retentionAtMost": "Höchstens {{value}} Tage, die Frist des Arbeitsbereichs.",
       "retentionHint": "Leer folgt der Aufbewahrung des Kanals.",
       "retentionAbove": "Länger als die Frist des Arbeitsbereichs von {{value}} Tagen.",

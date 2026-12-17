@@ -13,12 +13,18 @@ async function openLimits() {
   return screen.findByRole('region', { name: 'Workflow limits' });
 }
 
-test('an owner sets a limit within the workspace, and one above it is marked on its field', async () => {
+/** Opens the section's fields; perHour is the runs per hour's. */
+async function editLimits() {
   const section = await openLimits();
   await userEvent.click(within(section).getByRole('button', { name: 'Edit' }));
   const perHour = within(section).getByRole('spinbutton', {
     name: 'Runs of one workflow per hour',
   });
+  return { section, perHour };
+}
+
+test('an owner sets a limit within the workspace, and one above it is marked on its field', async () => {
+  const { section, perHour } = await editLimits();
   await userEvent.type(perHour, '121');
   await userEvent.click(within(section).getByRole('button', { name: 'Save' }));
   expect(perHour).toHaveAccessibleDescription("Above the workspace's value of 120.");
@@ -32,6 +38,19 @@ test('an owner sets a limit within the workspace, and one above it is marked on 
   await userEvent.click(within(section).getByRole('button', { name: 'Save' }));
   expect(await within(section).findByText('60 (workspace: 120)')).toBeInTheDocument();
   expect(within(section).getByText('7 days')).toBeInTheDocument();
+});
+
+test('a value below the lowest of a limit, or an interval above a day, is marked on its field', async () => {
+  const { section, perHour } = await editLimits();
+  const interval = within(section).getByRole('spinbutton', {
+    name: 'Shortest schedule interval (minutes)',
+  });
+  await userEvent.type(perHour, '0');
+  await userEvent.type(interval, '1441');
+  expect(perHour).toHaveAccessibleDescription('At least 1.');
+  expect(perHour).toBeInvalid();
+  expect(interval).toHaveAccessibleDescription('At most 1440.');
+  expect(interval).toBeInvalid();
 });
 
 test('an owner sees a change someone made meanwhile as a conflict and reloads', async () => {
