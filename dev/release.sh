@@ -305,9 +305,10 @@ pass() {
 # connection gets 2 seconds: bash's /dev/tcp has no timeout of its own,
 # and where localhost drops rather than refuses, each probe would take
 # the system's connect timeout (75 s on macOS); a port that accepts
-# nothing within 2 seconds counts as free.
+# nothing within 2 seconds counts as free. Without timeout (exit 127) the
+# port is probed without a limit rather than counted as free.
 e2e_ports_free() {
-	local port pid named free=0
+	local port pid named probed free=0
 	command -v lsof >/dev/null || echo "release: lsof is missing, so a held e2e port is reported without its process" >&2
 	for port in "${E2E_PORT:-5174}" "${E2E_PWA_PORT:-5176}" "${E2E_POLICY_PORT:-5177}"; do
 		named=""
@@ -317,7 +318,15 @@ e2e_ports_free() {
 				named=1 free=1
 			done
 		fi
-		if [ -z "$named" ] && timeout 2 bash -c 'exec 3<>"/dev/tcp/localhost/$1"' _ "$port" 2>/dev/null; then
+		[ -z "$named" ] || continue
+		probed=0
+		timeout 2 bash -c 'exec 3<>"/dev/tcp/localhost/$1"' _ "$port" 2>/dev/null || probed=$?
+		if [ "$probed" = 127 ]; then
+			echo "release: timeout is missing, so port $port is probed without a time limit" >&2
+			probed=0
+			(exec 3<>"/dev/tcp/localhost/$port") 2>/dev/null || probed=$?
+		fi
+		if [ "$probed" = 0 ]; then
 			echo "release: e2e needs port $port, which a process lsof cannot name holds" >&2
 			free=1
 		fi

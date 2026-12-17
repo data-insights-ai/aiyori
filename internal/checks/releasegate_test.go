@@ -438,7 +438,32 @@ func openFIFO(t *testing.T, name string) *os.File {
 
 // A port that takes connections while lsof names no process (another
 // user's, or lsof missing) still stops e2e; Vite listens on ::1 alone.
+// Without timeout (exit 127) the gate probes the port without a time
+// limit and says so, rather than counting it as free.
 func TestTheGateFindsAnE2EPortLsofCannotName(t *testing.T) {
+	for name, noTimeout := range map[string]bool{"with timeout": false, "timeout missing": true} {
+		t.Run(name, func(t *testing.T) {
+			port := listenOnLocalhost(t)
+			g := newReleaseGate(t)
+			env := []string{"E2E_PWA_PORT=" + port}
+			if noTimeout {
+				env = append(env, g.pathWithout(t, "timeout"))
+			}
+			calls, out, err := g.notes(env...)
+			if err == nil || !strings.Contains(out, "e2e needs port "+port+", which a process lsof cannot name holds") || slices.Contains(calls, "test-e2e") {
+				t.Errorf("a port lsof cannot name: %v, ran %v:\n%s", err, calls, out)
+			}
+			if said := strings.Contains(out, "timeout is missing, so port "+port+" is probed without a time limit"); said != noTimeout {
+				t.Errorf("the gate says timeout is missing: %t, want %t:\n%s", said, noTimeout, out)
+			}
+		})
+	}
+}
+
+// listenOnLocalhost listens where Vite does, on ::1 or else on localhost,
+// until the test ends, and returns the port.
+func listenOnLocalhost(t *testing.T) string {
+	t.Helper()
 	var config net.ListenConfig
 	listener, err := config.Listen(t.Context(), "tcp6", "[::1]:0")
 	if err != nil {
@@ -448,10 +473,16 @@ func TestTheGateFindsAnE2EPortLsofCannotName(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = listener.Close() })
-	port := strconv.Itoa(listener.Addr().(*net.TCPAddr).Port)
-	g := newReleaseGate(t)
-	calls, out, err := g.notes("E2E_PWA_PORT=" + port)
-	if err == nil || !strings.Contains(out, "e2e needs port "+port+", which a process lsof cannot name holds") || slices.Contains(calls, "test-e2e") {
-		t.Errorf("a port lsof cannot name: %v, ran %v:\n%s", err, calls, out)
+	return strconv.Itoa(listener.Addr().(*net.TCPAddr).Port)
+}
+
+// pathWithout is the gate's PATH with a shim in front that makes tool
+// exit 127, as a shell does for a command it cannot find.
+func (g *releaseGate) pathWithout(t *testing.T, tool string) string {
+	t.Helper()
+	bin := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bin, tool), []byte("#!/bin/sh\nexit 127\n"), 0o700); err != nil {
+		t.Fatal(err)
 	}
+	return "PATH=" + bin + string(os.PathListSeparator) + strings.TrimPrefix(g.path, "PATH=")
 }
