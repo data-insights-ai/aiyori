@@ -10617,7 +10617,7 @@ paths:
       operationId: listChannelEntries
       summary: List a channel's decisions, open questions and action items, proposed and confirmed, oldest first.
       description: >-
-        Only confirmed entries count; a proposal waits for a person to confirm or reject it. Changes reach channel:<id> as channel-entries.changed.
+        Entries in effect count (inEffect): those a person confirmed, and automation's in a channel that acts; any other proposal waits for a person to confirm or reject it. Changes reach channel:<id> as channel-entries.changed.
       tags: [memory]
       x-guests: true
       x-permission: channel reader
@@ -23963,7 +23963,8 @@ components:
     ChannelEntryState:
       type: string
       enum: [proposed, confirmed]
-      description: Proposed until a person confirms it; only confirmed entries count and reach assistants.
+      description: >-
+        Proposed until a person confirms it. Entries in effect count and reach assistants, marked whether a person confirmed them: confirmed ones, and automation's still proposed in a channel that acts.
     ChannelEntry:
       type: object
       additionalProperties: false

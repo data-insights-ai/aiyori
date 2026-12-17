@@ -6643,7 +6643,7 @@ type ChannelEntry struct {
 	// RequestedBy The person an assistant proposed it for, who asked it.
 	RequestedBy *openapi_types.UUID `json:"requestedBy,omitempty"`
 
-	// State Proposed until a person confirms it; only confirmed entries count and reach assistants.
+	// State Proposed until a person confirms it. Entries in effect count and reach assistants, marked whether a person confirmed them: confirmed ones, and automation's still proposed in a channel that acts.
 	State     ChannelEntryState `json:"state"`
 	Text      string            `json:"text"`
 	UpdatedAt time.Time         `json:"updatedAt"`
@@ -6714,7 +6714,7 @@ type ChannelEntryProposal struct {
 	Entries []NewChannelEntry `json:"entries"`
 }
 
-// ChannelEntryState Proposed until a person confirms it; only confirmed entries count and reach assistants.
+// ChannelEntryState Proposed until a person confirms it. Entries in effect count and reach assistants, marked whether a person confirmed them: confirmed ones, and automation's still proposed in a channel that acts.
 type ChannelEntryState string
 
 // ChannelFile defines model for ChannelFile.

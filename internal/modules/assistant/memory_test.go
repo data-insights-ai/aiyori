@@ -102,6 +102,34 @@ func TestAnAssistantProposesEntriesOfItsConversationOnly(t *testing.T) {
 	}
 }
 
+// In a channel that acts, a later run reads the assistant's own entry in
+// effect marked as automation's, not as the people's confirmation; one a
+// person confirmed says so.
+func TestALaterRunTellsAutomationsEntriesFromConfirmedOnes(t *testing.T) {
+	r := newRemembering(t)
+	first := r.ask(mention(r.helper.ID)+" we decided to use Go and to ship Friday", uuid.UUID{})
+	r.chatStore.Jobs()
+	r.answerWith(first, runs.ToolCall{ID: "c1", Name: "propose_entries", Input: map[string]any{"entries": []any{
+		map[string]any{"kind": "decision", "text": "We use Go", "message": first.MessageID.String()},
+		map[string]any{"kind": "decision", "text": "We ship Friday", "message": first.MessageID.String()},
+	}}})
+	got := r.proposals()
+	if _, err := r.parts.Record.Confirm(r.ada, got[1].ID, memory.Change{}); err != nil {
+		t.Fatal(err)
+	}
+	later := r.ask(mention(r.helper.ID)+" what did we decide?", uuid.UUID{})
+	r.chatStore.Jobs()
+	calls := r.answerWith(later)
+	lead := calls[0].Messages[0].Text
+	if !strings.Contains(lead, `"text":"We use Go","message":"`+first.MessageID.String()+`","by":"assistant","confirmed":false`) ||
+		!strings.Contains(lead, `"text":"We ship Friday","message":"`+first.MessageID.String()+`","confirmed":true`) {
+		t.Errorf("record %s", lead)
+	}
+	if !strings.Contains(calls[0].System, "which a person confirmed") {
+		t.Errorf("the rules still call the record the people's: %s", calls[0].System)
+	}
+}
+
 // A later run reads the channel's confirmed entries as data, and none
 // that wait for a person: in a channel that proposes, the assistant's
 // entries wait until a person confirms them.

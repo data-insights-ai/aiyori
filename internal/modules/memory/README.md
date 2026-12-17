@@ -32,7 +32,8 @@ run, as data (`docs/explanation/assistants.md`, "Record and notes").
   from the start, it comes due for the event rules (`FollowUpsDue`, a
   question from its creation), whoever may post closes it, and a deleted
   message unlinks it. A run reads the entries in effect (`Remembered`),
-  each with its state.
+  each marked whether a person confirmed it or automation wrote it
+  (the assistant's `reading.Record`).
 - A workflow's account proposes entries from the messages it posts. A
   module that may propose twice (a retried job) fixes the entry's id
   first (`NewEntry.ID`) and gets the entry it proposed.

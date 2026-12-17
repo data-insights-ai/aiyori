@@ -6631,7 +6631,7 @@ export interface paths {
         };
         /**
          * List a channel's decisions, open questions and action items, proposed and confirmed, oldest first.
-         * @description Only confirmed entries count; a proposal waits for a person to confirm or reject it. Changes reach channel:<id> as channel-entries.changed.
+         * @description Entries in effect count (inEffect): those a person confirmed, and automation's in a channel that acts; any other proposal waits for a person to confirm or reject it. Changes reach channel:<id> as channel-entries.changed.
          */
         get: operations["listChannelEntries"];
         put?: never;
@@ -13863,7 +13863,7 @@ export interface components {
          */
         ChannelEntryKind: "decision" | "question" | "actionItem";
         /**
-         * @description Proposed until a person confirms it; only confirmed entries count and reach assistants.
+         * @description Proposed until a person confirms it. Entries in effect count and reach assistants, marked whether a person confirmed them: confirmed ones, and automation's still proposed in a channel that acts.
          * @enum {string}
          */
         ChannelEntryState: "proposed" | "confirmed";

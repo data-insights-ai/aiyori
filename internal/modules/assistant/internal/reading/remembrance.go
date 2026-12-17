@@ -82,20 +82,29 @@ func (rd *Reader) remembered(ctx context.Context, j chat.AnswerJob, people runs.
 	return r
 }
 
-// recordItem is a confirmed entry as the model reads it.
+// recordItem is an entry in effect as the model reads it: Confirmed says
+// whether a person confirmed it, and By names the automation (an
+// assistant, a workflow) whose entry is in effect unconfirmed, so the
+// model never takes automation's entry for the people's word (ADR 0038,
+// "Autonomy").
 type recordItem struct {
-	Kind    string `json:"kind"`
-	Text    string `json:"text"`
-	Message string `json:"message,omitzero"`
-	Owner   string `json:"owner,omitzero"`
-	Due     string `json:"due,omitzero"`
+	Kind      string `json:"kind"`
+	Text      string `json:"text"`
+	Message   string `json:"message,omitzero"`
+	Owner     string `json:"owner,omitzero"`
+	Due       string `json:"due,omitzero"`
+	By        string `json:"by,omitzero"`
+	Confirmed bool   `json:"confirmed"`
 }
 
 // Record is entries as the model reads them, each owner by its ref.
 func Record(entries []memory.Entry, people runs.Roster) []recordItem {
 	out := make([]recordItem, len(entries))
 	for i, e := range entries {
-		out[i] = recordItem{Kind: string(e.Kind), Text: e.Text}
+		out[i] = recordItem{Kind: string(e.Kind), Text: e.Text, Confirmed: e.State == memory.StateConfirmed}
+		if !out[i].Confirmed && (e.By.Kind == memory.ByAssistant || e.By.Kind == memory.ByWorkflow) {
+			out[i].By = string(e.By.Kind)
+		}
 		if e.OwnerID != (uuid.UUID{}) {
 			out[i].Owner = people.Ref(e.OwnerID)
 		}
