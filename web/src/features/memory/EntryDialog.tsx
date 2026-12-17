@@ -11,9 +11,10 @@ import { usePeople } from '../people/directory';
 import { useTimeZone } from '../people';
 import { atDayTime, dayIn } from '../../ui/when';
 
-/** What the dialog does: confirm a proposal, edit an entry, or reopen a
- * done action item, which needs a new day. */
-export type EntryMode = 'confirm' | 'edit' | 'reopen';
+/** What the dialog does: accept a proposal, confirm an entry automation
+ * put in effect, edit an entry, or reopen a done action item, which needs
+ * a new day. */
+export type EntryMode = 'accept' | 'confirm' | 'edit' | 'reopen';
 
 /** An action item is due at nine in the morning of its day, in the
  * person's time zone. */
@@ -67,7 +68,7 @@ export function EntryDialog({
   const [text, setText] = useState(entry.text);
   const [owner, setOwner] = useState(entry.ownerId ?? '');
   const [day, setDay] = useState(dayOf(entry.dueAt, zone));
-  const confirm = mode === 'confirm';
+  const confirm = mode === 'accept' || mode === 'confirm';
   const action = entry.kind === 'actionItem';
   const submit = () => {
     const change = changeOf(entry, { text, owner, day, zone, reopen: mode === 'reopen' });
@@ -122,7 +123,7 @@ export function EntryDialog({
       </Stack>
       <DialogFooter>
         <SaveActions
-          label={t(confirm ? 'memory.dialog.confirm' : 'memory.dialog.save')}
+          label={t(confirm ? `memory.dialog.${mode}` : 'memory.dialog.save')}
           pending={save.isPending}
           onClose={onClose}
         />

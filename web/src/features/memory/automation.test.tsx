@@ -73,7 +73,7 @@ test('a proposal from foreign input names where its URL came from, and a person 
   // A message of another channel is named by its kind alone, not linked.
   expect(why.getByText(/a message elsewhere/)).toBeInTheDocument();
   expect(why.getAllByRole('link')).toHaveLength(1);
-  await userEvent.click(within(entry).getByRole('button', { name: `Confirm: ${question}` }));
+  await userEvent.click(within(entry).getByRole('button', { name: `Accept: ${question}` }));
   const questions = screen.getByRole('region', { name: 'Open questions' });
   expect(await within(questions).findByText(question)).toBeInTheDocument();
 });
@@ -102,7 +102,7 @@ test.each([
     renderChat(`/channels/${engineering}`);
     expect(await screen.findByText(decision)).toBeInTheDocument();
     expect(screen.getByText(question)).toBeInTheDocument();
-    for (const name of [`Undo: ${decision}`, `Confirm: ${question}`, `Reject: ${question}`])
+    for (const name of [`Undo: ${decision}`, `Accept: ${question}`, `Reject: ${question}`])
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
   } finally {
     restore();
@@ -118,6 +118,26 @@ test('the record of a channel one may not post in offers no action on an entry',
   } finally {
     restore();
   }
+});
+
+// ADR 0038: a person accepts a proposal; confirming marks an entry that is
+// in effect already.
+test('a proposal is accepted, and an entry automation put in effect is confirmed', async () => {
+  const { proposed, decisions } = await openRecord();
+  expect(
+    await within(proposed).findByRole('button', { name: `Accept: ${question}` }),
+  ).toBeInTheDocument();
+  expect(
+    within(proposed).queryByRole('button', { name: `Confirm: ${question}` }),
+  ).not.toBeInTheDocument();
+  await userEvent.click(
+    await within(decisions).findByRole('button', { name: startsWith(decision) }),
+  );
+  const entry = await screen.findByRole('dialog', { name: decision });
+  expect(within(entry).getByRole('button', { name: `Confirm: ${decision}` })).toBeInTheDocument();
+  expect(
+    within(entry).queryByRole('button', { name: `Accept: ${decision}` }),
+  ).not.toBeInTheDocument();
 });
 
 test('every action of an entry is a touch-sized target', async () => {

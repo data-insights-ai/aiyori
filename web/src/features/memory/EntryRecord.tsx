@@ -47,8 +47,9 @@ export function useEntryFacts(e: ChannelEntry): string[] {
   return parts;
 }
 
-/** Confirms a proposal; an action item without an owner or a day is
- * confirmed in the dialog, which asks for them. Its name holds the
+/** Accepts a proposal, or confirms an entry automation put in effect
+ * (ADR 0038): both mark it confirmed. An action item without an owner or
+ * a day goes through the dialog, which asks for them. Its name holds the
  * entry's words, as the row's one action. */
 export function ConfirmButton({
   entry: e,
@@ -60,19 +61,20 @@ export function ConfirmButton({
   const { t } = useTranslation();
   const save = useSaveEntry(e.channelId);
   const incomplete = e.kind === 'actionItem' && (!e.ownerId || !e.dueAt);
+  const mode = e.inEffect ? 'confirm' : 'accept';
   return (
     <>
       <Button
         size="sm"
         className="entry-action"
-        aria-label={t('memory.record.confirmNamed', { name: e.text })}
+        aria-label={t(`memory.record.${mode}Named`, { name: e.text })}
         loading={save.isPending}
         onClick={() => {
-          if (incomplete) onEdit('confirm');
+          if (incomplete) onEdit(mode);
           else save.mutate({ id: e.id, confirm: true, change: {} });
         }}
       >
-        {t('memory.record.confirm')}
+        {t(`memory.record.${mode}`)}
       </Button>
       <ErrorText error={save.error} />
     </>
@@ -81,7 +83,7 @@ export function ConfirmButton({
 
 /**
  * An entry opened from its row: its facts, and what a person may do with
- * it: confirm, edit or reject a proposal, and see why one from foreign
+ * it: accept, edit or reject a proposal, and see why one from foreign
  * input waits; confirm, edit, close or reopen and undo an entry
  * automation put in effect; edit, close or reopen and remove a confirmed
  * entry; go to the message it came from.
@@ -118,7 +120,7 @@ export function EntryRecord({
   );
 }
 
-/** The entry's toolbar. A proposal (not in effect) is confirmed or
+/** The entry's toolbar. A proposal (not in effect) is accepted or
  * rejected; one automation put in effect is confirmed or undone at once,
  * since it counts already; a confirmed one is removed in the danger
  * panel. */

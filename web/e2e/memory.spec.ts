@@ -8,7 +8,7 @@ import { expectAccessible, join } from './passkeys';
 // The record of #general on the mocks (src/features/memory/mocks/memory.ts): a proposed
 // open question, a decision and an action item of the signed-in person.
 
-test('a channel’s record: confirm a proposal, edit an action item', async ({ page }) => {
+test('a channel’s record: accept a proposal, edit an action item', async ({ page }) => {
   await join(page, 'Ada');
   await openConversation(page, /^general/);
   await openDetails(page, 'Record');
@@ -16,7 +16,7 @@ test('a channel’s record: confirm a proposal, edit an action item', async ({ p
   await expect(proposed.getByText('Who writes the release notes?')).toBeVisible();
   await expectAccessible(page);
 
-  await proposed.getByRole('button', { name: 'Confirm: Who writes the release notes?' }).click();
+  await proposed.getByRole('button', { name: 'Accept: Who writes the release notes?' }).click();
   const questions = page.getByRole('region', { name: 'Open questions' });
   await expect(questions.getByText('Who writes the release notes?')).toBeVisible();
 
