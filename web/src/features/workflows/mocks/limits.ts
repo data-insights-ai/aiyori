@@ -2,7 +2,7 @@
 import type { components } from '../../../api/schema.gen';
 import { http } from '../../../mocks/http';
 import { mockRealtime } from '../../../mocks/realtime';
-import { problem } from '../../../mocks/problem';
+import { problem, versionStale } from '../../../mocks/problem';
 import { mockAllowance, mockWorkspaceRetentionDays } from './policy';
 
 type ChannelLimits = components['schemas']['ChannelWorkflowLimits'];
@@ -78,7 +78,7 @@ export const channelLimitsHandlers = [
     if (!state.manageable) return response('default').json(problem(403), { status: 403 });
     const body = await request.json();
     const stored = state.own.get(params.channelId)?.version ?? 0;
-    if (body.version !== stored) return response('default').json(problem(409), { status: 409 });
+    if (body.version !== stored) return response('default').json(versionStale(), { status: 409 });
     if (!within(body)) return response('default').json(problem(422), { status: 422 });
     state.own.set(params.channelId, {
       version: stored + 1,

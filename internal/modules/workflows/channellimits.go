@@ -130,7 +130,7 @@ func (c ChannelLimits) check(ws Policy) []Problem {
 			lo, hi = hi, definition.MaxIntervalMinutes
 		}
 		if *own < lo || *own > hi {
-			out = append(out, Problem{Path: "/limits/" + f.name, Message: fmt.Sprintf("%d to %d, within the workspace's", lo, hi)})
+			out = append(out, problem("/limits/"+f.name, definition.CodeLimitWorkspace, definition.Params{"min": lo, "max": hi}))
 		}
 	}
 	most := MaxRetentionDays
@@ -138,7 +138,7 @@ func (c ChannelLimits) check(ws Policy) []Problem {
 		most = ws.RetentionDays
 	}
 	if c.RetentionDays < 0 || c.RetentionDays > most {
-		out = append(out, Problem{Path: "/retentionDays", Message: fmt.Sprintf("1 to %d, within the workspace's", most)})
+		out = append(out, problem("/retentionDays", definition.CodeRetentionWithin, definition.Params{"max": most}))
 	}
 	return out
 }

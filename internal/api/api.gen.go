@@ -4645,6 +4645,192 @@ func (e WorkflowPayerSide) Valid() bool {
 	}
 }
 
+// Defines values for WorkflowProblemCode.
+const (
+	WorkflowProblemCodeAssistant        WorkflowProblemCode = "assistant"
+	WorkflowProblemCodeAutonomy         WorkflowProblemCode = "autonomy"
+	WorkflowProblemCodeBoolean          WorkflowProblemCode = "boolean"
+	WorkflowProblemCodeChannel          WorkflowProblemCode = "channel"
+	WorkflowProblemCodeCommand          WorkflowProblemCode = "command"
+	WorkflowProblemCodeComparison       WorkflowProblemCode = "comparison"
+	WorkflowProblemCodeCreators         WorkflowProblemCode = "creators"
+	WorkflowProblemCodeDeadlineWithWait WorkflowProblemCode = "deadlineWithWait"
+	WorkflowProblemCodeDefinition       WorkflowProblemCode = "definition"
+	WorkflowProblemCodeDuplicateId      WorkflowProblemCode = "duplicateId"
+	WorkflowProblemCodeExample          WorkflowProblemCode = "example"
+	WorkflowProblemCodeExampleValue     WorkflowProblemCode = "exampleValue"
+	WorkflowProblemCodeIntervalAlone    WorkflowProblemCode = "intervalAlone"
+	WorkflowProblemCodeLimitCeiling     WorkflowProblemCode = "limitCeiling"
+	WorkflowProblemCodeLimitFloor       WorkflowProblemCode = "limitFloor"
+	WorkflowProblemCodeLimitWorkspace   WorkflowProblemCode = "limitWorkspace"
+	WorkflowProblemCodeList             WorkflowProblemCode = "list"
+	WorkflowProblemCodeMinutesOrUntil   WorkflowProblemCode = "minutesOrUntil"
+	WorkflowProblemCodeName             WorkflowProblemCode = "name"
+	WorkflowProblemCodeNeeded           WorkflowProblemCode = "needed"
+	WorkflowProblemCodeNode             WorkflowProblemCode = "node"
+	WorkflowProblemCodeNumber           WorkflowProblemCode = "number"
+	WorkflowProblemCodeOneOf            WorkflowProblemCode = "oneOf"
+	WorkflowProblemCodeOperandWithEmpty WorkflowProblemCode = "operandWithEmpty"
+	WorkflowProblemCodePatternInvalid   WorkflowProblemCode = "patternInvalid"
+	WorkflowProblemCodePatternLength    WorkflowProblemCode = "patternLength"
+	WorkflowProblemCodePerson           WorkflowProblemCode = "person"
+	WorkflowProblemCodePlaceEncrypted   WorkflowProblemCode = "placeEncrypted"
+	WorkflowProblemCodePlaceUnreadable  WorkflowProblemCode = "placeUnreadable"
+	WorkflowProblemCodePlainText        WorkflowProblemCode = "plainText"
+	WorkflowProblemCodePolicyInterval   WorkflowProblemCode = "policyInterval"
+	WorkflowProblemCodePolicySteps      WorkflowProblemCode = "policySteps"
+	WorkflowProblemCodeRecover          WorkflowProblemCode = "recover"
+	WorkflowProblemCodeReference        WorkflowProblemCode = "reference"
+	WorkflowProblemCodeRetention        WorkflowProblemCode = "retention"
+	WorkflowProblemCodeRetentionWithin  WorkflowProblemCode = "retentionWithin"
+	WorkflowProblemCodeSameTime         WorkflowProblemCode = "sameTime"
+	WorkflowProblemCodeScope            WorkflowProblemCode = "scope"
+	WorkflowProblemCodeStepId           WorkflowProblemCode = "stepId"
+	WorkflowProblemCodeStepKind         WorkflowProblemCode = "stepKind"
+	WorkflowProblemCodeStepNotAllowed   WorkflowProblemCode = "stepNotAllowed"
+	WorkflowProblemCodeSteps            WorkflowProblemCode = "steps"
+	WorkflowProblemCodeTargetId         WorkflowProblemCode = "targetId"
+	WorkflowProblemCodeTargetReference  WorkflowProblemCode = "targetReference"
+	WorkflowProblemCodeTargetValue      WorkflowProblemCode = "targetValue"
+	WorkflowProblemCodeText             WorkflowProblemCode = "text"
+	WorkflowProblemCodeTimeOfDay        WorkflowProblemCode = "timeOfDay"
+	WorkflowProblemCodeTimeZone         WorkflowProblemCode = "timeZone"
+	WorkflowProblemCodeTimesOrInterval  WorkflowProblemCode = "timesOrInterval"
+	WorkflowProblemCodeTooDeep          WorkflowProblemCode = "tooDeep"
+	WorkflowProblemCodeTooLarge         WorkflowProblemCode = "tooLarge"
+	WorkflowProblemCodeTooManySteps     WorkflowProblemCode = "tooManySteps"
+	WorkflowProblemCodeTriggerKind      WorkflowProblemCode = "triggerKind"
+	WorkflowProblemCodeUnknownField     WorkflowProblemCode = "unknownField"
+	WorkflowProblemCodeUnknownReference WorkflowProblemCode = "unknownReference"
+	WorkflowProblemCodeWeekdaysOrDay    WorkflowProblemCode = "weekdaysOrDay"
+	WorkflowProblemCodeZoneWithTimes    WorkflowProblemCode = "zoneWithTimes"
+	WorkflowProblemCodeZoneWithUntil    WorkflowProblemCode = "zoneWithUntil"
+)
+
+// Valid indicates whether the value is a known member of the WorkflowProblemCode enum.
+func (e WorkflowProblemCode) Valid() bool {
+	switch e {
+	case WorkflowProblemCodeAssistant:
+		return true
+	case WorkflowProblemCodeAutonomy:
+		return true
+	case WorkflowProblemCodeBoolean:
+		return true
+	case WorkflowProblemCodeChannel:
+		return true
+	case WorkflowProblemCodeCommand:
+		return true
+	case WorkflowProblemCodeComparison:
+		return true
+	case WorkflowProblemCodeCreators:
+		return true
+	case WorkflowProblemCodeDeadlineWithWait:
+		return true
+	case WorkflowProblemCodeDefinition:
+		return true
+	case WorkflowProblemCodeDuplicateId:
+		return true
+	case WorkflowProblemCodeExample:
+		return true
+	case WorkflowProblemCodeExampleValue:
+		return true
+	case WorkflowProblemCodeIntervalAlone:
+		return true
+	case WorkflowProblemCodeLimitCeiling:
+		return true
+	case WorkflowProblemCodeLimitFloor:
+		return true
+	case WorkflowProblemCodeLimitWorkspace:
+		return true
+	case WorkflowProblemCodeList:
+		return true
+	case WorkflowProblemCodeMinutesOrUntil:
+		return true
+	case WorkflowProblemCodeName:
+		return true
+	case WorkflowProblemCodeNeeded:
+		return true
+	case WorkflowProblemCodeNode:
+		return true
+	case WorkflowProblemCodeNumber:
+		return true
+	case WorkflowProblemCodeOneOf:
+		return true
+	case WorkflowProblemCodeOperandWithEmpty:
+		return true
+	case WorkflowProblemCodePatternInvalid:
+		return true
+	case WorkflowProblemCodePatternLength:
+		return true
+	case WorkflowProblemCodePerson:
+		return true
+	case WorkflowProblemCodePlaceEncrypted:
+		return true
+	case WorkflowProblemCodePlaceUnreadable:
+		return true
+	case WorkflowProblemCodePlainText:
+		return true
+	case WorkflowProblemCodePolicyInterval:
+		return true
+	case WorkflowProblemCodePolicySteps:
+		return true
+	case WorkflowProblemCodeRecover:
+		return true
+	case WorkflowProblemCodeReference:
+		return true
+	case WorkflowProblemCodeRetention:
+		return true
+	case WorkflowProblemCodeRetentionWithin:
+		return true
+	case WorkflowProblemCodeSameTime:
+		return true
+	case WorkflowProblemCodeScope:
+		return true
+	case WorkflowProblemCodeStepId:
+		return true
+	case WorkflowProblemCodeStepKind:
+		return true
+	case WorkflowProblemCodeStepNotAllowed:
+		return true
+	case WorkflowProblemCodeSteps:
+		return true
+	case WorkflowProblemCodeTargetId:
+		return true
+	case WorkflowProblemCodeTargetReference:
+		return true
+	case WorkflowProblemCodeTargetValue:
+		return true
+	case WorkflowProblemCodeText:
+		return true
+	case WorkflowProblemCodeTimeOfDay:
+		return true
+	case WorkflowProblemCodeTimeZone:
+		return true
+	case WorkflowProblemCodeTimesOrInterval:
+		return true
+	case WorkflowProblemCodeTooDeep:
+		return true
+	case WorkflowProblemCodeTooLarge:
+		return true
+	case WorkflowProblemCodeTooManySteps:
+		return true
+	case WorkflowProblemCodeTriggerKind:
+		return true
+	case WorkflowProblemCodeUnknownField:
+		return true
+	case WorkflowProblemCodeUnknownReference:
+		return true
+	case WorkflowProblemCodeWeekdaysOrDay:
+		return true
+	case WorkflowProblemCodeZoneWithTimes:
+		return true
+	case WorkflowProblemCodeZoneWithUntil:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WorkflowRunState.
 const (
 	WorkflowRunStateCanceled  WorkflowRunState = "canceled"
@@ -13265,7 +13451,7 @@ type WorkflowExampleType string
 
 // WorkflowKind defines model for WorkflowKind.
 type WorkflowKind struct {
-	// Fields The JSON Schema of the kind's fields.
+	// Fields The JSON Schema of the kind's fields. Each field's x-field-type names how it is written (text, place, person, steps, …) and its x-order its place in a form, as JSON Schema's properties have no order.
 	Fields map[string]interface{} `json:"fields"`
 	Kind   string                 `json:"kind"`
 
@@ -13384,11 +13570,21 @@ type WorkflowPolicyChange struct {
 
 // WorkflowProblem defines model for WorkflowProblem.
 type WorkflowProblem struct {
+	// Code What is wrong, for a client to say in its own language with params; a later release may add codes, and a client shows the message of one it does not know.
+	Code WorkflowProblemCode `json:"code"`
+
+	// Message The problem in English, with its params put in.
 	Message string `json:"message"`
+
+	// Params The values the problem names, by name, as its message puts them in: max and min (numbers), values (a list as text), ref (a reference without braces), type (place, person or assistant), id (a step's id), of (what has no such field), error (why a pattern does not compile).
+	Params *map[string]interface{} `json:"params,omitempty"`
 
 	// Path The field, as a JSON pointer into the request (/definition/steps/2/text).
 	Path string `json:"path"`
 }
+
+// WorkflowProblemCode What is wrong, for a client to say in its own language with params; a later release may add codes, and a client shows the message of one it does not know.
+type WorkflowProblemCode string
 
 // WorkflowRequest defines model for WorkflowRequest.
 type WorkflowRequest struct {

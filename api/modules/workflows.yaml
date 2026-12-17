@@ -86,8 +86,8 @@ paths:
         a place the caller does not read or that is end-to-end encrypted,
         and a direct conversation as the workflow's channel. A step of a
         kind the workspace's policy does not allow is a problem too. A
-        name taken in the channel, or a channel at the policy's limit of
-        workflows, is 409; 403 for a channel's owner when the policy lets
+        name taken in the channel is 409 of type name-taken, a channel at
+        the policy's limit of workflows 409 too; 403 for a channel's owner when the policy lets
         admins alone create workflows.
       tags: [workflow]
       x-permission: an owner of the channel, or an admin (validateWorkflow's allowed.creators says which)
@@ -159,8 +159,9 @@ paths:
       summary: Change, enable or disable a workflow of a channel the caller manages.
       description: >-
         Only the fields sent change. A new definition is a new version; a
-        run finishes on the version it started with. 409 when the workflow
-        is no longer at `version`, and when enabling a workflow whose
+        run finishes on the version it started with. 409 of type
+        version-stale when the workflow is no longer at `version`, of type
+        name-taken for a name another workflow of the channel has, and when enabling a workflow whose
         service account an admin disabled: an admin enables the account
         again first. Disabling starts no new run. Whoever
         sends a new definition or enables a disabled workflow becomes its
@@ -372,7 +373,7 @@ paths:
       operationId: setWorkflowPolicy
       summary: Replace the workspace's policy for workflows.
       description: >-
-        409 when the policy is no longer at `version`; 422 for a limit
+        409 of type version-stale when the policy is no longer at `version`; 422 for a limit
         above its ceiling (the shortest interval below its floor) or a
         step kind the catalog does not know. It applies from the next
         check: creating or writing a version (creators, step kinds,
@@ -430,8 +431,9 @@ paths:
       operationId: setChannelWorkflowLimits
       summary: Replace a channel's own workflow limits and run-data retention.
       description: >-
-        409 when the channel's limits are no longer at `version` or the
-        channel is archived, which leaves them read-only; 422 for
+        409 of type version-stale when the channel's limits are no longer
+        at `version`, 409 too when the channel is archived, which leaves
+        them read-only; 422 for
         a value above the workspace's (a shortest interval below it) or a
         retention longer than the workspace's for workflows, each problem
         naming its field. A value left out follows the workspace's. It
@@ -833,13 +835,90 @@ components:
     WorkflowProblem:
       type: object
       additionalProperties: false
-      required: [path, message]
+      required: [path, code, message]
       properties:
         path:
           type: string
           description: The field, as a JSON pointer into the request (/definition/steps/2/text).
+        code:
+          $ref: "#/components/schemas/WorkflowProblemCode"
+        params:
+          type: object
+          additionalProperties: true
+          description: >-
+            The values the problem names, by name, as its message puts them
+            in: max and min (numbers), values (a list as text), ref (a
+            reference without braces), type (place, person or assistant),
+            id (a step's id), of (what has no such field), error (why a
+            pattern does not compile).
         message:
           type: string
+          description: The problem in English, with its params put in.
+    WorkflowProblemCode:
+      type: string
+      description: >-
+        What is wrong, for a client to say in its own language with params;
+        a later release may add codes, and a client shows the message of one
+        it does not know.
+      enum:
+        - assistant
+        - autonomy
+        - boolean
+        - channel
+        - command
+        - comparison
+        - creators
+        - deadlineWithWait
+        - definition
+        - duplicateId
+        - example
+        - exampleValue
+        - intervalAlone
+        - limitCeiling
+        - limitFloor
+        - limitWorkspace
+        - list
+        - minutesOrUntil
+        - name
+        - needed
+        - node
+        - number
+        - oneOf
+        - operandWithEmpty
+        - patternInvalid
+        - patternLength
+        - person
+        - placeEncrypted
+        - placeUnreadable
+        - plainText
+        - policyInterval
+        - policySteps
+        - recover
+        - reference
+        - retention
+        - retentionWithin
+        - sameTime
+        - scope
+        - stepId
+        - stepKind
+        - stepNotAllowed
+        - steps
+        - targetId
+        - targetReference
+        - targetValue
+        - text
+        - timeOfDay
+        - timesOrInterval
+        - timeZone
+        - tooDeep
+        - tooLarge
+        - tooManySteps
+        - triggerKind
+        - unknownField
+        - unknownReference
+        - weekdaysOrDay
+        - zoneWithTimes
+        - zoneWithUntil
     WorkflowPayer:
       type: object
       additionalProperties: false
@@ -934,7 +1013,11 @@ components:
         fields:
           type: object
           additionalProperties: true
-          description: The JSON Schema of the kind's fields.
+          description: >-
+            The JSON Schema of the kind's fields. Each field's x-field-type
+            names how it is written (text, place, person, steps, …) and its
+            x-order its place in a form, as JSON Schema's properties have no
+            order.
         results:
           type: object
           additionalProperties: true

@@ -92,7 +92,7 @@ func (s *Store) Insert(_ context.Context, w workflows.Workflow, limit int, ev wo
 		if o.ChannelID == w.ChannelID {
 			count++
 			if o.Name == w.Name {
-				return fmt.Errorf("%w: the name is taken", workflows.ErrConflict)
+				return workflows.ErrNameTaken
 			}
 		}
 	}
@@ -125,11 +125,11 @@ func (s *Store) Update(_ context.Context, w, read workflows.Workflow, newVersion
 		return workflows.ErrNotFound
 	}
 	if changedSince(s.workflows[i], read) {
-		return fmt.Errorf("%w: the workflow changed", workflows.ErrConflict)
+		return workflows.ErrStale
 	}
 	for _, o := range s.workflows {
 		if o.ID != w.ID && o.ChannelID == w.ChannelID && o.Name == w.Name {
-			return fmt.Errorf("%w: the name is taken", workflows.ErrConflict)
+			return workflows.ErrNameTaken
 		}
 	}
 	// The account is the steps' to set and clear, as in postgres.

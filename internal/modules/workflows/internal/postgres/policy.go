@@ -55,7 +55,7 @@ func (s *Store) SetPolicy(ctx context.Context, p workflows.Policy, from int) err
 		})
 	}
 	if err == nil && n == 0 {
-		return workflows.ErrConflict
+		return workflows.ErrStale
 	}
 	return err
 }

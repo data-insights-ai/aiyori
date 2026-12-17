@@ -62,7 +62,7 @@ func TestAdminsSetThePolicyFromTheVersionTheyRead(t *testing.T) {
 		t.Fatalf("set %+v, %v", set, err)
 	}
 	_, err = w.s.SetPolicy(w.as(w.admin), read)
-	if !errors.Is(err, workflows.ErrConflict) {
+	if !errors.Is(err, workflows.ErrStale) {
 		t.Errorf("from a version no longer stored: %v", err)
 	}
 	actions := w.audit.actions()

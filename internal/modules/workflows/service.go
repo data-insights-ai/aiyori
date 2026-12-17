@@ -112,22 +112,20 @@ func (s *Service) Versions(ctx context.Context, id uuid.UUID, before, limit int)
 func (s *Service) Validate(ctx context.Context, r Request) (Validation, error) {
 	var v Validation
 	if r.Scope != ScopeChannel {
-		v.Problems = append(v.Problems, Problem{Path: "/scope", Message: "channel"})
+		v.Problems = append(v.Problems, problem("/scope", definition.CodeScope, nil))
 	}
 	if n := utf8.RuneCountInString(strings.TrimSpace(r.Name)); n == 0 || n > MaxNameLen {
-		v.Problems = append(v.Problems, Problem{Path: "/name", Message: fmt.Sprintf("a name of 1 to %d characters", MaxNameLen)})
+		v.Problems = append(v.Problems, problem("/name", definition.CodeName, definition.Params{"max": MaxNameLen}))
 	}
 	_, c, err := s.reader(ctx, r.ChannelID)
 	switch {
 	case err != nil:
 		return Validation{}, err
 	case c.Kind == chat.KindDirect || c.Encrypted:
-		v.Problems = append(v.Problems, Problem{Path: "/channelId", Message: "a channel that is not direct or end-to-end encrypted"})
+		v.Problems = append(v.Problems, problem("/channelId", definition.CodeChannel, nil))
 	}
 	checked := definition.Check(r.Definition)
-	for _, pr := range checked.Problems {
-		v.Problems = append(v.Problems, Problem{Path: "/definition" + pr.Path, Message: pr.Message})
-	}
+	v.Problems = append(v.Problems, under("/definition", checked.Problems)...)
 	more, err := s.checkNamed(ctx, checked)
 	if err != nil {
 		return Validation{}, err
@@ -188,7 +186,7 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, ch Change) (Workflow
 		return Workflow{}, err
 	}
 	if ch.Version != w.Version {
-		return Workflow{}, fmt.Errorf("%w: the workflow is at version %d", ErrConflict, w.Version)
+		return Workflow{}, fmt.Errorf("%w: it is at version %d", ErrStale, w.Version)
 	}
 	if takesOver(w, ch) {
 		if _, err := s.mayWrite(ctx, p, w.ChannelID); err != nil {
@@ -245,13 +243,13 @@ func (s *Service) changed(ctx context.Context, w Workflow, ch Change, full bool)
 	}
 	if a := ch.Autonomy; a != nil {
 		if !a.Valid() {
-			return Workflow{}, &Invalid{Problems: []Problem{{Path: "/autonomy", Message: "act or propose"}}}
+			return Workflow{}, &Invalid{Problems: []Problem{problem("/autonomy", definition.CodeAutonomy, nil)}}
 		}
 		next.Autonomy = *a
 	}
 	if !full {
 		if n := utf8.RuneCountInString(next.Name); n == 0 || n > MaxNameLen {
-			return Workflow{}, &Invalid{Problems: []Problem{{Path: "/name", Message: fmt.Sprintf("a name of 1 to %d characters", MaxNameLen)}}}
+			return Workflow{}, &Invalid{Problems: []Problem{problem("/name", definition.CodeName, definition.Params{"max": MaxNameLen})}}
 		}
 		return next, nil
 	}
@@ -378,7 +376,7 @@ func (s *Service) recordChange(ctx context.Context, p identity.Principal, before
 // 0037: examples are for validateWorkflow).
 func storable(v Validation) Validation {
 	for _, e := range v.Examples {
-		v.Problems = append(v.Problems, Problem{Path: e.Path, Message: "an example value; put the id of a " + e.Type + " here"})
+		v.Problems = append(v.Problems, problem(e.Path, definition.CodeExampleValue, definition.Params{"type": e.Type}))
 	}
 	return v
 }

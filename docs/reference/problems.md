@@ -84,6 +84,16 @@ refused it.
 operation or endpoint (listSwitches). It answers again once its switch
 is on; `Retry-After` says when to ask again.
 
+### name-taken
+
+409. Another resource of the same place has the name (a workflow of the
+channel). Send the request again with another name.
+
+### version-stale
+
+409. The resource changed since the `version` the request names. Read it
+again and decide whether the change still applies.
+
 ### idempotency-key-in-flight
 
 409. A request with the same `Idempotency-Key` is still being answered.

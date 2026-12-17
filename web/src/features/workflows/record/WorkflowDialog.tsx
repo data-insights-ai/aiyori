@@ -20,6 +20,9 @@ import { type Workflow, useWorkflowRuns } from '../queries';
 import { useDeleteWorkflow, useSetEnabled } from './actions';
 import { RunState, WorkflowState, stateOf, useOwner, useReason, useTrigger } from './describe';
 
+/** An action of the record that opens a dialog in its place. */
+export type Back = 'edit' | 'start';
+
 /**
  * A workflow opened from its row: its state, what starts it, whom it acts
  * for and why the engine paused it, then its latest runs, each opening
@@ -33,13 +36,20 @@ export function WorkflowDialog({
   channel,
   onRun,
   onStart,
+  onEdit,
   onClose,
+  back,
 }: {
   workflow: Workflow;
   channel?: ReactNode;
   onRun: (runId: string) => void;
   onStart: () => void;
+  /** Opens the editor of its trigger and steps. */
+  onEdit: () => void;
   onClose: () => void;
+  /** The action whose dialog replaced this one and closed: the focus
+   * comes back to its button. */
+  back?: Back | undefined;
 }) {
   const { t } = useTranslation();
   const trigger = useTrigger();
@@ -67,7 +77,7 @@ export function WorkflowDialog({
           )}
           <Fact label={t('workflows.record.version')}>{workflow.version}</Fact>
         </FactList>
-        <WorkflowActions workflow={workflow} onStart={onStart} />
+        <WorkflowActions workflow={workflow} onStart={onStart} onEdit={onEdit} back={back} />
         <Runs workflow={workflow} onRun={onRun} />
         {workflow.manageable && <DeleteWorkflow workflow={workflow} onDeleted={onClose} />}
       </Stack>
@@ -75,10 +85,20 @@ export function WorkflowDialog({
   );
 }
 
-/** Turn on, resume or turn off for the managers; start for anyone where
- * the trigger is a command and the workflow is on, as the server lets
- * whoever may post there start it. */
-function WorkflowActions({ workflow, onStart }: { workflow: Workflow; onStart: () => void }) {
+/** Edit and turn on, resume or turn off for the managers; start for
+ * anyone where the trigger is a command and the workflow is on, as the
+ * server lets whoever may post there start it. */
+function WorkflowActions({
+  workflow,
+  onStart,
+  onEdit,
+  back,
+}: {
+  workflow: Workflow;
+  onStart: () => void;
+  onEdit: () => void;
+  back: Back | undefined;
+}) {
   const { t } = useTranslation();
   const setEnabled = useSetEnabled(workflow);
   const state = stateOf(workflow);
@@ -91,6 +111,15 @@ function WorkflowActions({ workflow, onStart }: { workflow: Workflow; onStart: (
         {workflow.manageable && (
           <Button
             variant="secondary"
+            data-autofocus={back === 'edit' || undefined}
+            onClick={onEdit}
+          >
+            {t('workflows.record.edit')}
+          </Button>
+        )}
+        {workflow.manageable && (
+          <Button
+            variant="secondary"
             loading={setEnabled.isPending}
             onClick={() => {
               setEnabled.mutate(!workflow.enabled);
@@ -100,7 +129,11 @@ function WorkflowActions({ workflow, onStart }: { workflow: Workflow; onStart: (
           </Button>
         )}
         {command && (
-          <Button variant="secondary" onClick={onStart}>
+          <Button
+            variant="secondary"
+            data-autofocus={back === 'start' || undefined}
+            onClick={onStart}
+          >
             {t('workflows.record.start')}
           </Button>
         )}

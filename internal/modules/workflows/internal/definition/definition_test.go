@@ -4,6 +4,7 @@ package definition_test
 
 import (
 	"encoding/json/v2"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -149,6 +150,64 @@ func TestTheCatalogDescribesEveryKind(t *testing.T) {
 				t.Errorf("%s requires %s, which it does not describe", k.Kind, name)
 			}
 		}
+	}
+}
+
+// A problem names its code and the values its text names, so a client
+// says it in its own language; the message says it in English.
+func TestAProblemNamesItsCodeAndValues(t *testing.T) {
+	got := definition.Check([]byte(`{"trigger": {"kind": "member"}, "steps": [
+	  {"id": "hi", "kind": "post", "text": "Hi {{steps.nope.text}}", "thread": "x"},
+	  {"id": "hi", "kind": "remind", "text": "later"}]}`))
+	want := map[string]definition.Problem{
+		"/steps/0/text": {Code: definition.CodeUnknownReference, Params: definition.Params{"ref": "steps.nope.text"},
+			Message: "names {{steps.nope.text}}, which the trigger or an earlier step does not give"},
+		"/steps/0/thread":   {Code: definition.CodeOneOf, Params: definition.Params{"values": "none, trigger, run"}, Message: "one of none, trigger, run"},
+		"/steps/1/id":       {Code: definition.CodeDuplicateID, Params: definition.Params{"id": "hi"}, Message: "hi is the id of another step"},
+		"/steps/1/personId": {Code: definition.CodeNeeded, Message: "is needed"},
+	}
+	if len(got.Problems) != len(want) {
+		t.Fatalf("problems %+v", got.Problems)
+	}
+	for _, p := range got.Problems {
+		w := want[p.Path]
+		if p.Code != w.Code || p.Message != w.Message || len(p.Params) != len(w.Params) || fmt.Sprint(p.Params) != fmt.Sprint(w.Params) {
+			t.Errorf("%s: %+v, want %+v", p.Path, p, w)
+		}
+	}
+}
+
+// Every code has its English text.
+func TestEveryCodeHasItsText(t *testing.T) {
+	for _, c := range definition.Codes() {
+		p := definition.NewProblem("/x", c, nil)
+		if p.Message == "" {
+			t.Errorf("%s has no text", c)
+		}
+	}
+}
+
+// JSON Schema's properties have no order, so each field says its place
+// (x-order): an editor shows a post's place before its text, and the
+// shared failure fields last, as the catalog lists them.
+func TestTheCatalogKeepsTheOrderOfTheFields(t *testing.T) {
+	_, steps := definition.Catalog()
+	i := slices.IndexFunc(steps, func(s definition.Schema) bool { return s.Kind == "post" })
+	if i < 0 {
+		t.Fatal("no post step")
+	}
+	props, _ := steps[i].Fields["properties"].(map[string]any)
+	order := func(name string) int {
+		f, _ := props[name].(map[string]any)
+		n, ok := f["x-order"].(int)
+		if !ok {
+			t.Fatalf("%s has no x-order: %v", name, f)
+		}
+		return n
+	}
+	got := []int{order("id"), order("place"), order("text"), order("thread"), order("onFailure"), order("recover")}
+	if !slices.IsSorted(got) || len(slices.Compact(slices.Clone(got))) != len(got) {
+		t.Errorf("post's fields in the order %v", got)
 	}
 }
 

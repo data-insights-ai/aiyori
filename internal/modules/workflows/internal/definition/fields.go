@@ -75,7 +75,7 @@ func (c *checker) checkValue(path string, f Field, v any, scope scope) {
 		c.number(path, v, f.Min, f.Max)
 	case FieldBoolean:
 		if _, ok := v.(bool); !ok {
-			c.add(path, "true or false")
+			c.add(path, CodeBoolean, nil)
 		}
 	case FieldChoice:
 		c.oneOf(path, v, f.Values)
@@ -92,9 +92,9 @@ func (c *checker) checkValue(path string, f Field, v any, scope scope) {
 func (c *checker) checkList(path string, f Field, v any, scope scope) {
 	switch f.Type {
 	case FieldTimes:
-		c.list(path, v, 1, maxTimes, func(p string, item any) { c.format(p, item, timeOfDay, "a time of day, HH:MM") })
+		c.list(path, v, 1, maxTimes, func(p string, item any) { c.format(p, item, timeOfDay, CodeTimeOfDay) })
 	case FieldTimeOfDay:
-		c.format(path, v, timeOfDay, "a time of day, HH:MM")
+		c.format(path, v, timeOfDay, CodeTimeOfDay)
 	case FieldWeekdays:
 		c.list(path, v, 1, len(weekdays), func(p string, item any) { c.oneOf(p, item, weekdays) })
 	case FieldTimeZone:
@@ -104,7 +104,7 @@ func (c *checker) checkList(path string, f Field, v any, scope scope) {
 	case FieldPattern:
 		c.pattern(path, v)
 	case FieldCommand:
-		c.format(path, v, command, "a lowercase command name without the slash")
+		c.format(path, v, command, CodeCommand)
 	case FieldLabels:
 		c.list(path, v, 1, f.Max, func(p string, item any) { c.plain(p, item, maxLabelLen) })
 	case FieldPeople:
@@ -119,12 +119,12 @@ func (c *checker) checkList(path string, f Field, v any, scope scope) {
 func (c *checker) text(path string, v any, limit int, scope scope) {
 	s, ok := v.(string)
 	if !ok || s == "" || utf8.RuneCountInString(s) > limit {
-		c.addf(path, "a text of 1 to %d characters", limit)
+		c.add(path, CodeText, Params{"max": limit})
 		return
 	}
 	for _, ref := range references(s) {
 		if _, ok := scope.lookup(ref); !ok {
-			c.addf(path, "names {{%s}}, which the trigger or an earlier step does not give", ref)
+			c.add(path, CodeUnknownReference, Params{"ref": ref})
 		}
 	}
 }
@@ -133,14 +133,14 @@ func (c *checker) text(path string, v any, limit int, scope scope) {
 func (c *checker) plain(path string, v any, limit int) {
 	s, ok := v.(string)
 	if !ok || strings.TrimSpace(s) == "" || utf8.RuneCountInString(s) > limit || strings.Contains(s, "{{") {
-		c.addf(path, "a text of 1 to %d characters without {{", limit)
+		c.add(path, CodePlainText, Params{"max": limit})
 	}
 }
 
 func (c *checker) number(path string, v any, lo, hi int) {
 	f, ok := v.(float64)
 	if !ok || f != float64(int(f)) || int(f) < lo || int(f) > hi {
-		c.addf(path, "a whole number from %d to %d", lo, hi)
+		c.add(path, CodeNumber, Params{"min": lo, "max": hi})
 	}
 }
 
@@ -151,34 +151,34 @@ func (c *checker) oneOf(path string, v any, values []string) {
 			return
 		}
 	}
-	c.addf(path, "one of %s", strings.Join(values, ", "))
+	c.add(path, CodeOneOf, Params{"values": strings.Join(values, ", ")})
 }
 
-func (c *checker) format(path string, v any, re *regexp.Regexp, want string) {
+func (c *checker) format(path string, v any, re *regexp.Regexp, code Code) {
 	if s, ok := v.(string); !ok || !re.MatchString(s) {
-		c.add(path, want)
+		c.add(path, code, nil)
 	}
 }
 
 func (c *checker) zone(path string, v any) {
 	s, ok := v.(string)
 	if !ok || s == "" || s == "Local" {
-		c.add(path, "an IANA time zone, such as Europe/Vienna")
+		c.add(path, CodeTimeZone, nil)
 		return
 	}
 	if _, err := time.LoadLocation(s); err != nil {
-		c.add(path, "an IANA time zone, such as Europe/Vienna")
+		c.add(path, CodeTimeZone, nil)
 	}
 }
 
 func (c *checker) pattern(path string, v any) {
 	s, ok := v.(string)
 	if !ok || s == "" || len(s) > maxPattern {
-		c.addf(path, "an RE2 pattern of at most %d bytes", maxPattern)
+		c.add(path, CodePatternLength, Params{"max": maxPattern})
 		return
 	}
 	if _, err := regexp.Compile(s); err != nil {
-		c.add(path, "an RE2 pattern: "+err.Error())
+		c.add(path, CodePatternInvalid, Params{"error": err.Error()})
 	}
 }
 
@@ -186,7 +186,7 @@ func (c *checker) pattern(path string, v any) {
 func (c *checker) list(path string, v any, lo, hi int, item func(path string, v any)) {
 	items, ok := v.([]any)
 	if !ok || len(items) < lo || len(items) > hi {
-		c.addf(path, "a list of %d to %d items", lo, hi)
+		c.add(path, CodeList, Params{"min": lo, "max": hi})
 		return
 	}
 	for i, it := range items {
@@ -199,12 +199,12 @@ func (c *checker) list(path string, v any, lo, hi int, item func(path string, v 
 func (c *checker) comparison(path string, v any, scope scope) {
 	m, ok := v.(map[string]any)
 	if !ok {
-		c.add(path, "an object with value, op and operand")
+		c.add(path, CodeComparison, nil)
 		return
 	}
 	for name := range m {
 		if name != "value" && name != "op" && name != "operand" {
-			c.add(path+"/"+name, "is no field of a comparison")
+			c.add(path+"/"+name, CodeUnknownField, Params{"of": "a comparison"})
 		}
 	}
 	c.reference(path+"/value", m["value"], scope)
@@ -212,9 +212,9 @@ func (c *checker) comparison(path string, v any, scope scope) {
 	operand, has := m["operand"]
 	switch {
 	case m["op"] == "empty" && has:
-		c.add(path+"/operand", "empty compares with nothing")
+		c.add(path+"/operand", CodeOperandWithEmpty, nil)
 	case m["op"] != "empty" && !has:
-		c.add(path+"/operand", "is needed")
+		c.add(path+"/operand", CodeNeeded, nil)
 	case has:
 		c.text(path+"/operand", operand, maxOperand, scope)
 	}
@@ -225,11 +225,11 @@ func (c *checker) reference(path string, v any, scope scope) {
 	s, _ := v.(string)
 	ref, whole := wholeReference(s)
 	if !whole || len(s) > maxReference {
-		c.add(path, "one {{reference}} to a value of the trigger or an earlier step")
+		c.add(path, CodeReference, nil)
 		return
 	}
 	if _, ok := scope.lookup(ref); !ok {
-		c.addf(path, "names {{%s}}, which the trigger or an earlier step does not give", ref)
+		c.add(path, CodeUnknownReference, Params{"ref": ref})
 	}
 }
 
@@ -242,19 +242,19 @@ func (c *checker) target(path string, t FieldType, v any, scope scope) {
 	}
 	s, ok := v.(string)
 	if !ok {
-		c.add(path, "an id or a {{reference}}")
+		c.add(path, CodeTargetValue, nil)
 		return
 	}
 	want := map[FieldType]ValueType{FieldPlace: ValuePlace, FieldPerson: ValuePerson, FieldAssistant: ValuePerson}[t]
 	if ref, whole := wholeReference(s); whole {
 		if got, ok := scope.lookup(ref); !ok || got != want || t == FieldAssistant {
-			c.addf(path, "names {{%s}}, which is no %s the engine produced", ref, t)
+			c.add(path, CodeTargetReference, Params{"ref": ref, "type": string(t)})
 		}
 		return
 	}
 	id, err := uuid.Parse(s)
 	if err != nil {
-		c.addf(path, "the id of a %s, or a {{reference}} to one", t)
+		c.add(path, CodeTargetID, Params{"type": string(t)})
 		return
 	}
 	c.out.named(t, id, path)
@@ -267,7 +267,7 @@ func (c *checker) target(path string, t FieldType, v any, scope scope) {
 func (c *checker) example(path string, t FieldType, m map[string]any) {
 	label, ok := m["example"].(string)
 	if len(m) != 1 || !ok || strings.TrimSpace(label) == "" || utf8.RuneCountInString(label) > maxLabelLen || strings.Contains(label, "{{") {
-		c.addf(path, `an id, a {{reference}} or {"example": "<label>"} of 1 to %d characters`, maxLabelLen)
+		c.add(path, CodeExample, Params{"max": maxLabelLen})
 		return
 	}
 	c.out.Examples = append(c.out.Examples, Example{Path: path, Type: t, Label: label})
