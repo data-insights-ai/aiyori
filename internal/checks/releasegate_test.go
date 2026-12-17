@@ -21,8 +21,8 @@ import (
 // name, and writes the coverage profile COVER names; with move-<target>
 // in FAILS it commits, with dirty-<target> it leaves an untracked file,
 // with image-<target> it makes that file FAILS/image, the ID docker then
-// reports for aiyori-postgres:dev; it waits for the writer of the FIFO
-// hold-<target> to close it before it starts and writes to the FIFO
+// reports for aiyori-postgres:dev; it reads a line from the FIFO
+// hold-<target> before it starts and writes one to the FIFO
 // signal-<target> when it ends, and writes the name of a target that
 // ended to CALLS.done.
 // Go, Node, Docker and lsof are shims too (GO_VERSION, IMAGE_ID of
@@ -61,7 +61,7 @@ func newReleaseGate(t *testing.T) *releaseGate {
 	r.write(r.work, ".gitignore", "build/\ndeploy/compose/.state/\n")
 	r.write(r.work, "Makefile", "api-breaking:\n\t@true\n"+
 		"check-generated lint test fuzz test-integration test-e2e test-services-down postgres-image dev-up changelog:\n"+
-		"\t@if [ -e \"$$FAILS/hold-$@\" ]; then cat \"$$FAILS/hold-$@\" >/dev/null; fi\n"+
+		"\t@if [ -e \"$$FAILS/hold-$@\" ]; then read -r _ <\"$$FAILS/hold-$@\"; fi\n"+
 		"\t@echo $@ >>\"$$CALLS\"\n\t@test ! -e \"$$FAILS/$@\"\n\t@if [ -n \"$(COVER)\" ]; then echo 'mode: set' >\"$(COVER)\"; fi\n"+
 		"\t@if [ -e \"$$FAILS/move-$@\" ]; then git commit -q --allow-empty -s -m 'fix: meanwhile'; fi\n"+
 		"\t@if [ -e \"$$FAILS/dirty-$@\" ]; then touch stray; fi\n"+
@@ -368,25 +368,38 @@ func TestTheGateWaitsForE2EWhenIntegrationsPassFails(t *testing.T) {
 	g := newReleaseGate(t)
 	hold, signal := filepath.Join(g.fails, "hold-test-e2e"), filepath.Join(g.fails, "signal-test-integration")
 	g.run(g.fails, "mkfifo", hold, signal)
-	releaseFIFOs(t, hold, signal)
+	holding, ending := openFIFO(t, hold), openFIFO(t, signal)
 	ended := make(chan gateEnd, 1)
 	go func() {
 		_, out, err := g.notes("IMAGE_ID=none")
 		ended <- gateEnd{out, err}
 	}()
 	deadline := time.After(time.Minute)
-	awaitFIFO(t, "integration ended", inGoroutine(func() error {
-		_, err := os.ReadFile(signal)
-		return err
-	}), ended, deadline)
-	awaitFIFO(t, "e2e started", inGoroutine(func() error {
-		return os.WriteFile(hold, nil, 0o600)
-	}), ended, deadline)
+	integrated := make(chan error, 1)
+	go func() {
+		_, err := ending.Read(make([]byte, 1))
+		integrated <- err
+	}()
+	select {
+	case err := <-integrated:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case got := <-ended:
+		t.Fatalf("the gate ended before integration did: %v\n%s", got.err, got.out)
+	case <-deadline:
+		t.Fatal("integration did not end within a minute")
+	}
+	// The line waits in the FIFO while this end is open, so it reaches the
+	// e2e stand-in whether or not it has opened its hold yet.
+	if _, err := holding.WriteString("go\n"); err != nil {
+		t.Fatal(err)
+	}
 	var got gateEnd
 	select {
 	case got = <-ended:
 	case <-deadline:
-		t.Fatal("the gate did not end within a minute of e2e's start")
+		t.Fatal("the gate did not end within a minute")
 	}
 	if got.err == nil || !strings.Contains(got.out, "no aiyori-postgres:dev image") {
 		t.Fatalf("want refused for the missing image, got %v:\n%s", got.err, got.out)
@@ -406,41 +419,21 @@ type gateEnd struct {
 	err error
 }
 
-// inGoroutine runs use on its own goroutine: opening a FIFO blocks until
-// its other end opens, which a gate that ended early never does.
-func inGoroutine(use func() error) <-chan error {
-	done := make(chan error, 1)
-	go func() { done <- use() }()
-	return done
-}
-
-// awaitFIFO waits for the use of a FIFO and fails with the gate's output
-// when the gate ends first; the deadline only catches a hang.
-func awaitFIFO(t *testing.T, what string, done <-chan error, ended <-chan gateEnd, deadline <-chan time.Time) {
+// openFIFO opens a FIFO for reading and writing before the gate starts,
+// and closes it when the test ends. Such an open does not wait for the
+// other end, and with this end open the stand-ins' opens do not wait
+// either, so the FIFO carries lines, not the timing of opens and closes.
+// A rendezvous of opens could hang: on macOS a reader asleep in open can
+// miss a writer that opens and closes at once, and an open whose other
+// end never comes (a gate that ended early) waits forever.
+func openFIFO(t *testing.T, name string) *os.File {
 	t.Helper()
-	select {
-	case err := <-done:
-		if err != nil {
-			t.Fatal(err)
-		}
-	case got := <-ended:
-		t.Fatalf("the gate ended before %s: %v\n%s", what, got.err, got.out)
-	case <-deadline:
-		t.Fatalf("not %s within a minute", what)
+	f, err := os.OpenFile(name, os.O_RDWR, 0)
+	if err != nil {
+		t.Fatal(err)
 	}
-}
-
-// releaseFIFOs opens each FIFO for reading and writing when the test ends,
-// which never blocks, so a stand-in or goroutine still waiting on its
-// other end goes on and ends.
-func releaseFIFOs(t *testing.T, names ...string) {
-	t.Cleanup(func() {
-		for _, name := range names {
-			if f, err := os.OpenFile(name, os.O_RDWR, 0); err == nil {
-				_ = f.Close()
-			}
-		}
-	})
+	t.Cleanup(func() { _ = f.Close() })
+	return f
 }
 
 // A port that takes connections while lsof names no process (another
