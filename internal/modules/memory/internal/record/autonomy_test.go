@@ -93,6 +93,28 @@ func TestAutomationsEntryCountsAtOnceWhereTheChannelActs(t *testing.T) {
 	}
 }
 
+// The stricter of the channel's and the workflow's setting applies: only
+// both acting puts a workflow's entry in effect.
+func TestEachCombinationOfChannelAndWorkflow(t *testing.T) {
+	a := newAutonomous(t)
+	for _, tc := range []struct {
+		channel  identity.Autonomy
+		propose  bool
+		inEffect bool
+	}{
+		{identity.AutonomyAct, false, true},
+		{identity.AutonomyAct, true, false},
+		{identity.AutonomyPropose, false, false},
+		{identity.AutonomyPropose, true, false},
+	} {
+		a.setAutonomy(tc.channel)
+		e := a.propose("Ship on Friday", uuid.UUID{}, tc.propose)
+		if e.InEffect() != tc.inEffect {
+			t.Errorf("channel %s, workflow proposes %v: %+v", tc.channel, tc.propose, e)
+		}
+	}
+}
+
 // Automation acts only for a person who may post in the channel now: the
 // same entry for a person who left the channel, or for nobody (an
 // observer's), is a proposal.
