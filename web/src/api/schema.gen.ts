@@ -1418,7 +1418,7 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Change a channel's name, topic or description, archive it, make it private or a default channel, or set its assistant mode, posting mode or link previews of new links.
+         * Change a channel's name, topic or description, archive it, make it private or a default channel, or set its assistant mode, posting mode, link previews of new links or autonomy.
          * @description Making a channel private is 409, naming the groups, while a group is linked that the caller could not link to a private channel (one they do not manage). The caller unlinks it first, or an admin makes the change.
          */
         patch: operations["updateChannel"];
@@ -8142,6 +8142,8 @@ export interface components {
             readerReplies: boolean;
             /** @description The links posted here from now on get previews, as far as the workspace (linkPreviews of WorkspaceSettings) and their author (previewMyLinks of Preferences) allow; true for a new channel. Turning it off fetches none for new links and keeps the previews there are; turning it on fetches none for links posted before. An end-to-end encrypted channel gets none either way. */
             linkPreviews: boolean;
+            /** @description The channel's own autonomy, absent while it follows the workspace's default (defaultAutonomy of WorkspaceSettings). A workspace held to propose (autonomyHeld) makes it propose whatever it says; a workflow that proposes does so here too. */
+            autonomy?: components["schemas"]["Autonomy"];
             /** @description The caller may post messages here: a member of a channel that is no announcement channel, or of one where they are an owner, an admin or a poster; only in getChannel. The web app shows readers a note instead of the composer. */
             mayPost?: boolean;
             assistantMode: components["schemas"]["AssistantMode"];
@@ -8256,6 +8258,11 @@ export interface components {
             readerReplies?: boolean;
             /** @description Previews of the links posted from now on (Channel.linkPreviews); owners and admins. */
             linkPreviews?: boolean;
+            /**
+             * @description The channel's autonomy (Channel.autonomy), or workspace to follow the workspace's default again; owners and admins, not in a direct conversation.
+             * @enum {string}
+             */
+            autonomy?: "act" | "propose" | "workspace";
         };
         /** @description What assistants do in the channel; admins of the workspace only, not with a key limited to channels (403), since observe mode sends every message to a provider and spends the channel side's money (ADR 0005). An end-to-end encrypted channel answers mentions only (409). Setting it, even unchanged, ends a pause of the observer (Resume now in the web app); a change of a key, a limit or the policy that could pay ends a pause for billing by itself. */
         ChannelAssistant: {
@@ -9747,6 +9754,10 @@ export interface components {
             mcpOAuthHosts: string[];
             /** @description Whether a connected MCP tool may read with its owner's memberships when its owner asks (ADR 0035); on by default. Turning it off ends every open delegation. */
             mcpOwnerReading: boolean;
+            /** @description The autonomy of a channel whose owners chose none (Channel.autonomy); act by default. */
+            defaultAutonomy: components["schemas"]["Autonomy"];
+            /** @description Every channel proposes, whatever its owners chose; off by default. */
+            autonomyHeld: boolean;
             limits: components["schemas"]["WorkspaceLimits"];
         };
         /** @description The server's bounds; a setting never exceeds them. */
@@ -9779,7 +9790,14 @@ export interface components {
             /** @description Host names, lower case, without scheme or port. */
             mcpOAuthHosts?: string[];
             mcpOwnerReading?: boolean;
+            defaultAutonomy?: components["schemas"]["Autonomy"];
+            autonomyHeld?: boolean;
         };
+        /**
+         * @description Whether what assistants and workflows change in a channel counts at once (act: marked with who did it, and whoever may post there undoes it) or waits for a person to accept it (propose). An entry from foreign input waits in every channel (ADR 0038).
+         * @enum {string}
+         */
+        Autonomy: "act" | "propose";
         /** @description The MCP client an OAuth grant was given to (ADR 0035); a key without one is an API key. */
         OAuthClientSummary: {
             /** @description The client_id, an https URL for a client with a metadata document. */
@@ -27454,6 +27472,7 @@ export const channelObservePauseReasonValues: ReadonlyArray<FlattenedDeepRequire
 export const channelRequestKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ChannelRequest"]["kind"]> = ["public", "private"];
 export const channelPostingModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ChannelPostingMode"]> = ["everyone", "announcement"];
 export const channelPosterKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ChannelPoster"]["kind"]> = ["account", "group"];
+export const channelChangeAutonomyValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ChannelChange"]["autonomy"]> = ["act", "propose", "workspace"];
 export const assistantModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantMode"]> = ["off", "mention", "observe"];
 export const systemEventKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SystemEvent"]["kind"]> = ["joined", "left", "added", "removed", "renamed", "topic", "description", "archived", "unarchived", "owner", "agentGrant"];
 export const interactiveComponentComponentValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["InteractiveComponent"]["component"]> = ["Column", "Row", "Text", "Divider", "Table", "Button", "TextField", "CheckBox", "ChoicePicker"];
@@ -27490,6 +27509,7 @@ export const appManifestIconTypeValues: ReadonlyArray<FlattenedDeepRequired<comp
 export const appManifestIconPurposeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AppManifestIcon"]["purpose"]> = ["any", "maskable"];
 export const workspaceLanguageValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkspaceLanguage"]> = ["en", "de", "es"];
 export const whoValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Who"]> = ["everyone", "admins"];
+export const autonomyValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Autonomy"]> = ["act", "propose"];
 export const oAuthClientSummarySourceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["OAuthClientSummary"]["source"]> = ["registered", "metadata", "dynamic"];
 export const oAuthStartedRefusedValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["OAuthStarted"]["refused"]> = ["client", "redirect", "closed"];
 export const ownerAccessRequestStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["OwnerAccessRequest"]["state"]> = ["waiting", "granted", "refused", "ended"];

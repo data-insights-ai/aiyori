@@ -215,7 +215,7 @@ Channels, direct conversations, their members and messages; pins, saved messages
 - `unlinkChannelGroup` (DELETE /api/v1/channels/{channelId}/groups/{groupId}, chat:write): Stop a channel following a group.
 - `unpinMessage` (DELETE /api/v1/messages/{messageId}/pin, chat:write): Unpin a message.
 - `unsaveMessage` (DELETE /api/v1/saved-messages/{messageId}, chat:write): Remove a message from the caller's saved messages.
-- `updateChannel` (PATCH /api/v1/channels/{channelId}, chat:write): Change a channel's name, topic or description, archive it, make it private or a default channel, or set its assistant mode, posting mode or link previews of new links.
+- `updateChannel` (PATCH /api/v1/channels/{channelId}, chat:write): Change a channel's name, topic or description, archive it, make it private or a default channel, or set its assistant mode, posting mode, link previews of new links or autonomy.
 - `updateInteraction` (PATCH /api/v1/messages/{messageId}/interaction, chat:write): Change or close the buttons and form of the caller's own message.
 - `uploadAttachment` (POST /api/v1/channels/{channelId}/attachments, chat:write): Upload a file to attach to a message.
 - `watchPresence` (PUT /api/v1/presence/watched, chat:write): Name the people a realtime connection shows, and get how they stand.

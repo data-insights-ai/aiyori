@@ -5,6 +5,7 @@ package schema
 import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/postgres/gen"
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/maybe"
 )
 
@@ -18,6 +19,7 @@ func Channel(c gen.ChatChannel) chat.Channel {
 		ObservePauseLiftedAt: maybe.Value(c.ObservePauseLiftedAt),
 		Posting:              chat.Posting{Mode: chat.PostingMode(c.PostingMode), ReaderReactions: c.ReaderReactions, ReaderReplies: c.ReaderReplies},
 		LinkPreviews:         c.LinkPreviews,
+		Autonomy:             identity.Autonomy(maybe.Value(c.Autonomy)),
 	}
 }
 

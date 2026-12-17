@@ -61,6 +61,12 @@ function postingOf(body: components['schemas']['ChannelChange']): Partial<Channe
   };
 }
 
+/** Sets c's own autonomy; workspace follows the workspace's default, as on the server. */
+function setAutonomy(c: Channel, autonomy: components['schemas']['ChannelChange']['autonomy']) {
+  if (autonomy === 'workspace') delete c.autonomy;
+  else if (autonomy !== undefined) c.autonomy = autonomy;
+}
+
 export const channelSettingsHandlers = [
   http.patch('/channels/{channelId}', async ({ params, request, response }) => {
     const c = state.channels.find((x) => x.id === params.channelId);
@@ -78,6 +84,7 @@ export const channelSettingsHandlers = [
       ...(body.linkPreviews === undefined ? {} : { linkPreviews: body.linkPreviews }),
       ...postingOf(body),
     });
+    setAutonomy(c, body.autonomy);
     // Made private for good, and no default any more, as on the server.
     if (body.kind === 'private' && c.kind === 'public')
       Object.assign(c, { kind: 'private', isDefault: false });

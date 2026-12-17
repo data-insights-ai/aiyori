@@ -1564,6 +1564,24 @@ func (e AuditEventOutcome) Valid() bool {
 	}
 }
 
+// Defines values for Autonomy.
+const (
+	AutonomyAct     Autonomy = "act"
+	AutonomyPropose Autonomy = "propose"
+)
+
+// Valid indicates whether the value is a known member of the Autonomy enum.
+func (e Autonomy) Valid() bool {
+	switch e {
+	case AutonomyAct:
+		return true
+	case AutonomyPropose:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CapabilityConnectorKind.
 const (
 	CapabilityConnectorKindA2a     CapabilityConnectorKind = "a2a"
@@ -1717,6 +1735,27 @@ func (e ChannelObservePauseReason) Valid() bool {
 	case ChannelObservePauseReasonCap:
 		return true
 	case ChannelObservePauseReasonSpendingLimit:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ChannelChangeAutonomy.
+const (
+	ChannelChangeAutonomyAct       ChannelChangeAutonomy = "act"
+	ChannelChangeAutonomyPropose   ChannelChangeAutonomy = "propose"
+	ChannelChangeAutonomyWorkspace ChannelChangeAutonomy = "workspace"
+)
+
+// Valid indicates whether the value is a known member of the ChannelChangeAutonomy enum.
+func (e ChannelChangeAutonomy) Valid() bool {
+	switch e {
+	case ChannelChangeAutonomyAct:
+		return true
+	case ChannelChangeAutonomyPropose:
+		return true
+	case ChannelChangeAutonomyWorkspace:
 		return true
 	default:
 		return false
@@ -6106,6 +6145,9 @@ type AuditEventList struct {
 	RetentionDays int `json:"retentionDays"`
 }
 
+// Autonomy Whether what assistants and workflows change in a channel counts at once (act: marked with who did it, and whoever may post there undoes it) or waits for a person to accept it (propose). An entry from foreign input waits in every channel (ADR 0038).
+type Autonomy string
+
 // Availability defines model for Availability.
 type Availability struct {
 	// DoNotDisturb The person does not want to be disturbed now. Only this yes or no; when it changes, their hours and time zone stay their own.
@@ -6342,6 +6384,9 @@ type Channel struct {
 	// AssistantMode off: no assistant answers, not even a mention. mention: an assistant answers the messages that name it. observe: mentions are answered, and the observer reads every new message of a person and may react or answer an open question; a small model decides first whether to act.
 	AssistantMode AssistantMode `json:"assistantMode"`
 
+	// Autonomy The channel's own autonomy, absent while it follows the workspace's default (defaultAutonomy of WorkspaceSettings). A workspace held to propose (autonomyHeld) makes it propose whatever it says; a workflow that proposes does so here too.
+	Autonomy *Autonomy `json:"autonomy,omitempty"`
+
 	// BroadcastCount The other messages after the caller's read position, shown in the channel, that mention the whole channel (<@channel>, <@here>), counted up to 100; only in listMyChannels. A message that mentions the caller too counts in mentionCount. Together they are the mentions of the caller; a rise of this one alerts, as a mention of everyone is no notification. 0 where the caller ignores them (ChannelNotificationSettings.ignoreBroadcasts).
 	BroadcastCount *int               `json:"broadcastCount,omitempty"`
 	CreatedAt      time.Time          `json:"createdAt"`
@@ -6457,8 +6502,11 @@ type ChannelChange struct {
 	Archived *bool `json:"archived,omitempty"`
 
 	// Assistant What assistants do in the channel; admins of the workspace only, not with a key limited to channels (403), since observe mode sends every message to a provider and spends the channel side's money (ADR 0005). An end-to-end encrypted channel answers mentions only (409). Setting it, even unchanged, ends a pause of the observer (Resume now in the web app); a change of a key, a limit or the policy that could pay ends a pause for billing by itself.
-	Assistant   *ChannelAssistant `json:"assistant,omitempty"`
-	Description *string           `json:"description,omitempty"`
+	Assistant *ChannelAssistant `json:"assistant,omitempty"`
+
+	// Autonomy The channel's autonomy (Channel.autonomy), or workspace to follow the workspace's default again; owners and admins, not in a direct conversation.
+	Autonomy    *ChannelChangeAutonomy `json:"autonomy,omitempty"`
+	Description *string                `json:"description,omitempty"`
 
 	// IsDefault Admins only, public channels only; a channel made private is no default any more.
 	IsDefault *bool `json:"isDefault,omitempty"`
@@ -6476,6 +6524,9 @@ type ChannelChange struct {
 	ReaderReplies   *bool               `json:"readerReplies,omitempty"`
 	Topic           *string             `json:"topic,omitempty"`
 }
+
+// ChannelChangeAutonomy The channel's autonomy (Channel.autonomy), or workspace to follow the workspace's default again; owners and admins, not in a direct conversation.
+type ChannelChangeAutonomy string
 
 // ChannelChangeEntry defines model for ChannelChangeEntry.
 type ChannelChangeEntry struct {
@@ -13166,8 +13217,14 @@ type WorkspaceSearchResults struct {
 
 // WorkspaceSettings defines model for WorkspaceSettings.
 type WorkspaceSettings struct {
+	// AutonomyHeld Every channel proposes, whatever its owners chose; off by default.
+	AutonomyHeld bool `json:"autonomyHeld"`
+
 	// ChannelCreation Who may do it; "everyone" means every member, admins included.
 	ChannelCreation Who `json:"channelCreation"`
+
+	// DefaultAutonomy The autonomy of a channel whose owners chose none (Channel.autonomy); act by default.
+	DefaultAutonomy Autonomy `json:"defaultAutonomy"`
 
 	// DefaultLanguage The workspace's default language, for a browser that asks for none of Aiyori's languages.
 	DefaultLanguage WorkspaceLanguage `json:"defaultLanguage"`
@@ -13221,8 +13278,13 @@ type WorkspaceSettings struct {
 
 // WorkspaceSettingsChange defines model for WorkspaceSettingsChange.
 type WorkspaceSettingsChange struct {
+	AutonomyHeld *bool `json:"autonomyHeld,omitempty"`
+
 	// ChannelCreation Who may do it; "everyone" means every member, admins included.
 	ChannelCreation *Who `json:"channelCreation,omitempty"`
+
+	// DefaultAutonomy Whether what assistants and workflows change in a channel counts at once (act: marked with who did it, and whoever may post there undoes it) or waits for a person to accept it (propose). An entry from foreign input waits in every channel (ADR 0038).
+	DefaultAutonomy *Autonomy `json:"defaultAutonomy,omitempty"`
 
 	// DefaultLanguage The workspace's default language, for a browser that asks for none of Aiyori's languages.
 	DefaultLanguage     *WorkspaceLanguage `json:"defaultLanguage,omitempty"`
@@ -15615,7 +15677,7 @@ type ServerInterface interface {
 	// GetChannel Get one channel.
 	// (GET /channels/{channelId})
 	GetChannel(w http.ResponseWriter, r *http.Request, channelId ChannelId)
-	// UpdateChannel Change a channel's name, topic or description, archive it, make it private or a default channel, or set its assistant mode, posting mode or link previews of new links.
+	// UpdateChannel Change a channel's name, topic or description, archive it, make it private or a default channel, or set its assistant mode, posting mode, link previews of new links or autonomy.
 	// (PATCH /channels/{channelId})
 	UpdateChannel(w http.ResponseWriter, r *http.Request, channelId ChannelId)
 	// GetChannelAgentAccess What a conversation allows agents that are no member there.
@@ -64125,7 +64187,7 @@ type StrictServerInterface interface {
 	// GetChannel Get one channel.
 	// (GET /channels/{channelId})
 	GetChannel(ctx context.Context, request GetChannelRequestObject) (GetChannelResponseObject, error)
-	// UpdateChannel Change a channel's name, topic or description, archive it, make it private or a default channel, or set its assistant mode, posting mode or link previews of new links.
+	// UpdateChannel Change a channel's name, topic or description, archive it, make it private or a default channel, or set its assistant mode, posting mode, link previews of new links or autonomy.
 	// (PATCH /channels/{channelId})
 	UpdateChannel(ctx context.Context, request UpdateChannelRequestObject) (UpdateChannelResponseObject, error)
 	// GetChannelAgentAccess What a conversation allows agents that are no member there.

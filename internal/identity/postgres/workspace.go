@@ -3,6 +3,7 @@
 package postgres
 
 import (
+	"cmp"
 	"context"
 	"time"
 	"uuid"
@@ -53,6 +54,7 @@ func toWorkspace(w gen.WorkspaceRow, err error) (identity.Workspace, error) {
 		MaxUploadSize: w.MaxUploadSize, MaxAttachments: int(w.MaxAttachments), LinkPreviews: w.LinkPreviews,
 		EncryptedChannels: w.EncryptedChannels,
 		MCPOAuth:          identity.MCPOAuth(w.McpOauth), MCPOAuthHosts: w.McpOauthHosts, MCPOwnerReading: w.McpOwnerReading,
+		DefaultAutonomy: identity.Autonomy(w.DefaultAutonomy), AutonomyHeld: w.AutonomyHeld,
 		LogoUpdatedAt: w.LogoUpdatedAt, UpdatedAt: w.UpdatedAt,
 	}, nil
 }
@@ -71,6 +73,7 @@ func (s *Store) UpdateWorkspace(ctx context.Context, w identity.Workspace) error
 		LinkPreviews:      w.LinkPreviews,
 		EncryptedChannels: w.EncryptedChannels,
 		McpOauth:          string(w.MCPOAuth), McpOauthHosts: w.MCPOAuthHosts, McpOwnerReading: w.MCPOwnerReading,
+		DefaultAutonomy: string(cmp.Or(w.DefaultAutonomy, identity.AutonomyAct)), AutonomyHeld: w.AutonomyHeld,
 		UpdatedAt: w.UpdatedAt,
 	})
 }
