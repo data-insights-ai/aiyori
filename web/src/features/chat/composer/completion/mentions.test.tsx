@@ -6,6 +6,7 @@ import { userEvent } from '@testing-library/user-event';
 import { createQueryClient } from '../../../../app/queryClient';
 import { addDirect, state } from '../../mocks/chatState';
 import { mockAccounts, resetIdentityMock } from '../../../identity/mocks/identity';
+import { mockMentionWithoutMembership } from '../../../invocations/mocks/invocations';
 import { renderChat } from '../../testing';
 import { Markdown } from '../../markdown/Markdown';
 import { mentionAt } from '../../markdown/mentionText';
@@ -190,6 +191,24 @@ test('a public channel offers no agent that is no member while the workspace swi
     'not in the channel',
   );
   expect(within(list).queryAllByRole('option', { name: /Research|Release/ })).toEqual([]);
+});
+
+test('with the workspace switch on a member is offered an outside agent that is no member', async () => {
+  mockMentionWithoutMembership(true);
+  const { carla } = people();
+  state.members.get(general)?.delete(carla.id);
+  /** The mention list for "@re" once the directory answered: Carla, who
+   * is no member, stands in it then. */
+  async function offered() {
+    renderChat(`/channels/${general}`);
+    await userEvent.type(await screen.findByLabelText('Message #general'), '@re');
+    const list = await screen.findByRole('listbox', { name: 'People to mention' });
+    await within(list).findByRole('option', { name: /Carla Reyes/ });
+    return list;
+  }
+  expect(
+    within(await offered()).getByRole('option', { name: /Research agent/ }),
+  ).toBeInTheDocument();
 });
 
 test('in a direct conversation @ offers the assistants one may ask there, which answer', async () => {

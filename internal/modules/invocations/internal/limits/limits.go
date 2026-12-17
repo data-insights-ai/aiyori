@@ -29,19 +29,35 @@ const (
 // ErrCapped refuses an invocation past a cap.
 var ErrCapped = errors.New("invocations: too many agent invocations this hour")
 
+// Sizes are the caps per hour as the operator set them, which the admins
+// read beside the workspace's switch.
+type Sizes struct {
+	PerAsker, PerChannel int
+}
+
+// SizesOf reads the settings, or their defaults.
+func SizesOf(env *module.Env) Sizes {
+	return Sizes{
+		PerAsker:   env.PositiveInt(PerAskerSetting, PerAskerDefault),
+		PerChannel: env.PositiveInt(PerChannelSetting, PerChannelDefault),
+	}
+}
+
 // Declared are the module's keyed limiters (module.Module.Limits), sized
 // by the settings env reads. The work role counts them too (Work): a wake
 // of an agent that is no member, which only it opens, counts as a
 // message's does.
 func Declared(env *module.Env) []module.Limit {
+	s := SizesOf(env)
 	return []module.Limit{
-		{Name: PerAskerLimiter, Count: env.PositiveInt(PerAskerSetting, PerAskerDefault), Window: time.Hour, Work: true},
-		{Name: PerChannelLimiter, Count: env.PositiveInt(PerChannelSetting, PerChannelDefault), Window: time.Hour, Work: true},
+		{Name: PerAskerLimiter, Count: s.PerAsker, Window: time.Hour, Work: true},
+		{Name: PerChannelLimiter, Count: s.PerChannel, Window: time.Hour, Work: true},
 	}
 }
 
-// uncapped are the triggers that behave as before: a delivery to a member
-// (trigger membership) and an integration's firing.
+// uncapped are the triggers that behave as before and are not counted: a
+// delivery to an agent that is a member (membership), an outgoing
+// webhook's firing and a slash command.
 var uncapped = []string{"membership", "outgoingWebhook", "command"}
 
 // Capped reports whether an invocation by trigger counts against the caps.

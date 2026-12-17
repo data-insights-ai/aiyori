@@ -37,6 +37,18 @@
   min-block-size: calc(var(--di-space-96) * 2);
 }
 
+/* A collection on a phone (Panel narrow="inline" or "bleed"): its title
+ * gives way to its action, which stays inside the card. The design
+ * system's minimum title width beside a labelled action wins over its own
+ * narrow rule and pushes the action past the card's edge; workaround for
+ * https://github.com/data-insights-ai/storybook/issues/7. Only its own
+ * header: a Panel nested in it keeps its minimum. */
+@media (max-width: 600px) {
+  .collection > .di-panel-header {
+    --di-panel-title-min: 0px;
+  }
+}
+
 /* A collection that is the one card of its page (ui/lists/collection.tsx
  * Collection, Panel narrow="bleed") on a phone: the top bar names it
  * already, so its title goes, and its action stands at the end of its

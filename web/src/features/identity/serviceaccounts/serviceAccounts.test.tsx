@@ -7,7 +7,7 @@ import { api } from '../../../api/client';
 import { createQueryClient } from '../../../app/queryClient';
 import { openRecord } from '../../../test/dialogs';
 import { resetWorkspaceMock } from '../../workspace/mocks/workspace';
-import { ServiceAccountsAdminPage } from '../accounts/AdminPage';
+import { ServiceAccounts } from './ServiceAccounts';
 import { mockMeAs, resetIdentityMock } from '../mocks/identity';
 import { MyServiceAccounts } from './MyServiceAccounts';
 import { createServiceAccount } from './testing';
@@ -68,7 +68,7 @@ test('the admins see whose a service account is and take no key for it', async (
     body: { displayName: 'Claude', personal: true },
   });
   expect(error).toBeUndefined();
-  renderPage(() => <ServiceAccountsAdminPage />);
+  renderPage(() => <ServiceAccounts />);
   expect(await screen.findByText('Owned by Ada Admin')).toBeInTheDocument();
   const admin = await openRecord('Claude');
   expect(admin.queryByRole('button', { name: 'New key for Claude' })).toBeNull();

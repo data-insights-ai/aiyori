@@ -2,7 +2,7 @@
 // Connectors in the app: Settings → Connectors (one's own), the page of
 // Administration → AI with the catalog, the page an authorization server
 // sends the browser back to, and their events. A channel's connectors show
-// in the assistant feature's AI tab.
+// in the assistant feature's part of the Agents tab.
 import { createRoute, lazyRouteComponent } from '@tanstack/react-router';
 
 import { adminRoute, settingsRoute, signedInRoute } from '../../app/baseRoutes';

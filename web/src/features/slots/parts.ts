@@ -44,6 +44,9 @@ export interface ChannelTab {
   /** The i18n key of its name. */
   label: string;
   shown: (channel: Channel, admin: boolean) => boolean;
+  /** Ids it had before, whose addresses open it (the AI tab became
+   * Agents). */
+  formerly?: readonly string[];
   /** The query `shown` reads, if any: the details fetch it, so a link
    * straight to the tab opens it once it answered. */
   query?: () => { queryKey: readonly unknown[]; queryFn: () => Promise<unknown> };
@@ -188,6 +191,25 @@ export type ServiceAccountPart = Part<{
   account: components['schemas']['User'];
   set: boolean;
 }>;
+
+/** A part of a conversation's Agents tab, after its agents, policy and
+ * yeses, where it is shown (the assistant's settings there). */
+export interface AgentsTabPart {
+  shown: (channel: Channel) => boolean;
+  Part: Part<{ channel: Channel; admin: boolean }>;
+}
+
+/** One kind of agent's records on the Agents pages (ADR 0040): in the
+ * person's settings (their own and the organization's) or in the
+ * administration (every one); assistants (hosted) and service accounts
+ * (external or none). */
+export interface AgentList {
+  place: 'settings' | 'admin';
+  /** What it lists: the hosted agents come first, as most agents are
+   * assistants, then the service accounts. */
+  kind: 'assistants' | 'serviceAccounts';
+  Part: Part<object>;
+}
 
 /** An image a message's Markdown shows as one, where every other image is
  * a link, so a message loads no tracking pixel: one a feature passes on

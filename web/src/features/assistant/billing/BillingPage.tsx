@@ -25,7 +25,7 @@ function useNamer(channels: { get: (id: string) => string | undefined }) {
 }
 
 /** /settings/ai/keys: who pays, the caller's own keys and their usage;
- * a channel's keys are on its AI tab. */
+ * a channel's keys are on its Agents tab. */
 export function MyAiBillingPage() {
   const { t } = useTranslation();
   const { names } = useChannelChoices(false);
@@ -47,7 +47,7 @@ export function MyAiBillingPage() {
 
 /** /admin/ai/keys: the organization with the policy, its keys, the
  * workspace search's model and everyone's usage; then the people's own
- * limits. A channel's keys are on its AI tab. */
+ * limits. A channel's keys are on its Agents tab. */
 export function OrganizationAiBillingPage() {
   const { t } = useTranslation();
   const { names } = useChannelChoices(true);

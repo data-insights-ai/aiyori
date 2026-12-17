@@ -11,12 +11,11 @@ steps for any agent are in [Build an agent](build-an-agent.md).
 
 The routine acts as a service account, never as you.
 
-- For yourself: **Settings → Service accounts**, **New service account**,
+- For yourself: **Settings → Agents**, **New service account**,
   for example "Grok". It shows as "App of" you and ends with your
   account. The workspace's `serviceAccountCreation` setting decides
   whether you may create one.
-- For a team: an admin creates it under **Administration → Service
-  accounts**.
+- For a team: an admin creates it under **Administration → Agents**.
 
 Add the account to the channels it should work in, or write to it
 directly. What it may read and write there is what the routine can do:
@@ -73,8 +72,7 @@ In Grok Bot, add a custom connector:
     This works while the workspace's MCP sign-in (`mcpOAuth`, under
     **Administration → Workspace**) lets every tool connect; when it is
     limited to registered tools, an admin registers Grok Bot first.
-  - **API key**: a key of the service account (**Settings → Service
-    accounts**, open it, **New key for …**), sent as the header
+  - **API key**: a key of the service account (**Settings → Agents**, open it, **New key for …**), sent as the header
     `Authorization: Bearer aiyori_…`. Give it the fewest scopes it needs,
     for example reading and writing conversations, and an end date.
 

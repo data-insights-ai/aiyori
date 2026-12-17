@@ -5,6 +5,7 @@ import { userEvent } from '@testing-library/user-event';
 import { state as chat } from '../../chat/mocks/chatState';
 import { chatPages, general, renderChat } from '../../chat/testing';
 import { mockAccounts } from '../../identity/mocks/identity';
+import { researchAgent } from '../../invocations/mocks/agents';
 import { addProposal } from '../mocks';
 import { LaterLayout } from '../testing';
 import { ProposalNotices } from '.';
@@ -49,6 +50,26 @@ test('a proposal is a private preview until the person sends it as their tool', 
   });
   const sent = chat.messages.find((m) => m.markdown === 'We ship on Monday.');
   expect(sent?.authorId).toBe(tool().id);
+});
+
+test('an outside agent’s proposal says that its text comes from the outside tool', async () => {
+  renderWithNotices();
+  act(() => {
+    addProposal({ accountId: researchAgent.id, channelId: general, markdown: 'Done.' });
+  });
+  const notice = await screen.findByRole('region', {
+    name: /^Research agent proposes a message in/,
+  });
+  expect(
+    await within(notice).findByText(
+      'Research agent is an outside agent: this text was written outside Aiyori, which did not check it.',
+    ),
+  ).toBeInTheDocument();
+  // A tool that is no outside agent shows no such line.
+  act(() => {
+    addProposal({ accountId: tool().id, channelId: general, markdown: 'Later.' });
+  });
+  expect(within(await card()).queryByText(/is an outside agent/)).not.toBeInTheDocument();
 });
 
 test('a discarded proposal posts nothing', async () => {

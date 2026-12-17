@@ -45,7 +45,9 @@ export function AgentEnvelopeSection({ account, set }: { account: User; set: boo
   );
 }
 
-function OptIn({ account, set }: { account: User; set: boolean }) {
+/** The owner's opt-in alone: in the dialog, and on /connect for the
+ * account a tool is connected as (slot agentOptIn). */
+export function OptIn({ account, set }: { account: User; set: boolean }) {
   const { t } = useTranslation();
   const id = useId();
   const envelope = useAgentEnvelope(account.id);

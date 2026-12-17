@@ -197,7 +197,7 @@ works in an end-to-end encrypted conversation.
 
 ## Let assistants act on their own
 
-A channel's AI settings are all on its **Details → AI**, the one place
+A channel's AI settings are all on its **Details → Agents**, the one place
 for them. Channel owners set **event rules** there.
 A rule can, for example, answer every message with certain words, or
 remind someone of an unanswered question or an overdue action item.
@@ -221,14 +221,14 @@ repeat a job (**Recurring task**) or keep working in the background
 ## Keep your assistant to some connectors
 
 Your assistant may use every connector you connected. To keep it to
-some, open it under **Settings → AI → Assistants**, choose **Edit**,
+some, open it under **Settings → Agents**, choose **Edit**,
 turn on **Limit the connectors it may use** and pick them. It then says
 it may not use the others when someone asks for them.
 
 ## See what an assistant can do
 
-Open the assistant under **Settings → AI → Assistants** (an admin under
-**Administration → AI → Assistants**) and open **What** its name **can
+Open the assistant under **Settings → Agents** (an admin under
+**Administration → Agents**) and open **What** its name **can
 do**. It lists Aiyori's own rules, the instructions, the switches, and
 the skills, connectors and rules that apply when you ask it, each with
 why it is active or not: for example *Not connected*, *Limited by its
@@ -239,7 +239,7 @@ an API key it is `GET /assistants/{assistantId}/capabilities`.
 
 ## Get a morning summary
 
-1. Go to **Settings → AI → Assistants** and choose **New assistant**.
+1. Go to **Settings → Agents** and choose **New assistant**.
 2. Enter a **Name**, a **Model** and **Instructions**, then choose
    **Create assistant**.
 3. Under **A morning summary from** its name, choose the time under
@@ -269,17 +269,17 @@ the conversation's files it gets.
 
 ## Your own assistants, keys and rules
 
-**Settings → AI** has a page each for what is yours:
+You create and change your own assistants on **Settings → Agents**.
+**Settings → AI** has a page each for the rest of what is yours:
 
 | Page | For |
 |---|---|
-| **Assistants** | creating and changing your own assistants |
 | **Skills** | knowledge and scripts for you and your assistants |
 | **Rules** | allowing, denying or **Ask to confirm** for the tools assistants call for you and your assistants |
 | **Keys and usage** | your own AI provider key and what your questions cost, if your organization lets people pay for their own |
 
 **Settings → Connectors** holds your Google accounts and the outside
-services you connected. A channel's settings are on its **Details → AI**;
+services you connected. A channel's settings are on its **Details → Agents**;
 the AI pages link to those of the channels you own.
 
 If an assistant says it cannot answer because you have no key, add one

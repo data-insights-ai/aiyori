@@ -67,6 +67,13 @@ const access = (channelId: string): components['schemas']['ChannelAgentAccess'] 
 
 const page = (items: Invocation[]) => ({ items });
 
+/** The workspace's switch and the caps at their defaults. */
+const settings = (): components['schemas']['AgentWorkspaceSettings'] => ({
+  mentionWithoutMembership: state.workspace,
+  invocationsPerAskerPerHour: 30,
+  invocationsPerChannelPerHour: 60,
+});
+
 /** Tells the conversation's readers its rules changed, as the server's
  * agent_access.changed does. */
 function changed(channelId: string) {
@@ -93,14 +100,12 @@ function refusal(channelId: string, wants: 'channel' | 'direct' | 'either') {
 }
 
 export const invocationsHandlers = [
-  http.get('/agent-settings', ({ response }) =>
-    response(200).json({ mentionWithoutMembership: state.workspace }),
-  ),
+  http.get('/agent-settings', ({ response }) => response(200).json(settings())),
   http.put('/agent-settings', async ({ request, response }) => {
     if (!admin()) return response('default').json(forbidden(), { status: 403 });
     state.workspace = (await request.json()).mentionWithoutMembership;
     mockRealtime.emit('directory', { type: 'agent_settings.changed' });
-    return response(200).json({ mentionWithoutMembership: state.workspace });
+    return response(200).json(settings());
   }),
   http.get('/agent-invocations', ({ query, response }) => {
     if (!admin()) return response('default').json(forbidden(), { status: 403 });

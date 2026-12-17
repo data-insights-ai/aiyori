@@ -119,6 +119,29 @@ test('what is granted already is marked only for the account the tool would act 
   expect(screen.getByText('Already granted: Read.')).toBeInTheDocument();
 });
 
+test('the account the tool acts as shows where it runs and its owner’s envelope opt-in', async () => {
+  await api.POST('/service-accounts', { body: { displayName: 'Notes', personal: true } });
+  renderConnect(`/connect/${mockOAuthRequestId}`);
+  const account = await screen.findByRole('combobox', { name: /^Service account/ });
+  expect(screen.queryByText(/^Runs as/)).not.toBeInTheDocument();
+  await within(account).findByRole('option', { name: 'Notes' });
+  await userEvent.selectOptions(account, 'Notes');
+  expect(
+    await screen.findByText('Runs as: an app, reached only where it is a member'),
+  ).toBeInTheDocument();
+  const optIn = await screen.findByRole('switch', {
+    name: /People may ask this agent where it is no member/,
+  });
+  await waitFor(() => {
+    expect(optIn).toBeEnabled();
+  });
+  expect(optIn).toHaveAttribute('aria-checked', 'false');
+  await userEvent.click(optIn);
+  await waitFor(() => {
+    expect(optIn).toHaveAttribute('aria-checked', 'true');
+  });
+});
+
 test("the scopes read in the reader's language, not as ids or the contract's English", async () => {
   await i18next.changeLanguage('de');
   renderConnect(`/connect/${mockOAuthRequestId}`);

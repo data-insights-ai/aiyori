@@ -8,7 +8,7 @@ import { ErrorText } from '../../../ui/ErrorText';
 import { ToolNotice } from '../../../ui/page/toolNotice';
 import { usePlaceName } from '../../chat';
 import { Markdown, MarkdownTargets } from '../../chat/markdown';
-import { useNames } from '../../people/directory';
+import { useNames, usePersonLookup } from '../../people/directory';
 import {
   type MessageProposal,
   useDiscardProposal,
@@ -44,6 +44,7 @@ export function ProposalNotices() {
 function ProposalNotice({ proposal: p }: { proposal: MessageProposal }) {
   const { t } = useTranslation();
   const name = useNames();
+  const personOf = usePersonLookup();
   const placeName = usePlaceName();
   const send = useSendProposal();
   const discard = useDiscardProposal();
@@ -109,6 +110,11 @@ function ProposalNotice({ proposal: p }: { proposal: MessageProposal }) {
       <div className="proposal-targets">
         <MarkdownTargets text={editing ?? p.markdown} label={t('schedule.proposals.targets')} />
       </div>
+      {/* An outside agent's text was written where Aiyori enforces
+          nothing (ADR 0040): the card says so before it is sent. */}
+      {personOf(p.accountId)?.runtime === 'external' && (
+        <p className="proposal-note">{t('schedule.proposals.outside', names)}</p>
+      )}
       <p className="proposal-note">{t('schedule.proposals.privately', names)}</p>
       <ErrorText error={send.error ?? discard.error} />
     </ToolNotice>

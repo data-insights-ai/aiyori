@@ -10,7 +10,7 @@ import { server } from '../../../mocks/server';
 import { resetIdentityMock } from '../mocks/identity';
 import { openNew, openRecord } from '../../../test/dialogs';
 import { createServiceAccount } from '../serviceaccounts/testing';
-import { ServiceAccountsAdminPage } from '../accounts/AdminPage';
+import { ServiceAccounts } from '../serviceaccounts';
 import { ConfirmItsYouDialog } from '../confirm/ConfirmItsYouDialog';
 import { ceremonies } from '../webauthn';
 import { ApiKeysPage } from './ApiKeysPage';
@@ -72,7 +72,7 @@ test('a key is created with chosen scopes, its token shown once, and revoked', a
 });
 
 test('an admin creates a service account and a key for it', async () => {
-  renderPage(() => <ServiceAccountsAdminPage />);
+  renderPage(() => <ServiceAccounts />);
   const account = await createServiceAccount('Nightly job');
   await userEvent.click(account.getByRole('button', { name: 'New key for Nightly job' }));
   const form = within(await screen.findByRole('dialog', { name: 'New key' }));
@@ -107,7 +107,7 @@ test('a key limited to a public channel one is not in finds it on the server and
 });
 
 test("a service account's key offers only channels the account can use", async () => {
-  renderPage(() => <ServiceAccountsAdminPage />);
+  renderPage(() => <ServiceAccounts />);
   const account = await createServiceAccount('Robot');
   await userEvent.click(account.getByRole('button', { name: 'New key for Robot' }));
   const form = within(await screen.findByRole('dialog', { name: 'New key' }));
@@ -122,7 +122,7 @@ test("a service account's key offers only channels the account can use", async (
 });
 
 test('an admin disables a service account and enables it again', async () => {
-  renderPage(() => <ServiceAccountsAdminPage />);
+  renderPage(() => <ServiceAccounts />);
   const account = await createServiceAccount('Old bot');
   await userEvent.click(account.getByRole('button', { name: 'Disable Old bot' }));
   expect(await account.findByRole('button', { name: 'Enable Old bot' })).toBeInTheDocument();

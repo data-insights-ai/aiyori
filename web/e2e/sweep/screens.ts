@@ -43,8 +43,7 @@ const settings = [
   'notifications',
   'devices',
   'api-keys',
-  'service-accounts',
-  'ai/assistants',
+  'agents',
   'ai/skills',
   'ai/skill-proposals',
   'ai/rules',
@@ -56,13 +55,11 @@ const settings = [
 ];
 const admin = [
   'people',
-  'service-accounts',
   'workspace',
   'sign-on',
   'agents',
   'retention',
   'imports',
-  'ai/assistants',
   'ai/instructions',
   'ai/skills',
   'ai/rules',
@@ -136,6 +133,15 @@ export const screens: Screen[] = [
     },
   },
   {
+    // An assistant's record, with what only hosted agents have.
+    name: 'dialog-assistant',
+    path: () => '/settings/agents',
+    open: async (page) => {
+      await page.getByRole('button', { name: 'Research Aid' }).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+    },
+  },
+  {
     name: 'dialog-skill-proposal',
     path: () => '/settings/ai/skill-proposals',
     open: async (page) => {
@@ -147,7 +153,6 @@ export const screens: Screen[] = [
   { name: 'details-members', path: detailsTab('members') },
   { name: 'details-files', path: detailsTab('files') },
   { name: 'details-record', path: generalRecord },
-  { name: 'details-ai', path: detailsTab('ai') },
   { name: 'details-integrations', path: detailsTab('integrations') },
   { name: 'details-agents', path: detailsTab('agents') },
   { name: 'details-retention', path: detailsTab('retention') },

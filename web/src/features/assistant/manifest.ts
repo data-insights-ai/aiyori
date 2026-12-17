@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-// Assistants in the app: the pages of Settings → AI and Administration →
-// AI, a conversation's AI tab, the mark on an answer an event rule
+// Assistants in the app: their records on the Agents pages, the pages of
+// Settings → AI and Administration → AI, a conversation's AI settings on
+// its Agents tab, the mark on an answer an event rule
 // started, translating a message, draft help in the composer, and their
 // events.
 import { createRoute, lazyRouteComponent } from '@tanstack/react-router';
@@ -17,26 +18,15 @@ const skillsPage = () => import('./skills/SkillsPage');
 const proposalsPage = () => import('./skills/proposals');
 const answerParts = () => import('./answerParts');
 
-/** Settings → AI: the caller's own assistants, skills, the proposals of
- * skills that wait for the caller, rules and keys,
- * after the notifications in the account's group. */
+/** Settings → AI: the caller's skills, the proposals of skills that wait
+ * for the caller, rules and keys, after Agents in the account's group;
+ * the assistants are on the Agents page (agentLists). */
 const settings = [
   {
     group: 'account',
     under: 'sections.ai',
-    label: 'sections.assistants',
-    after: 'sections.settings.notifications',
-    route: createRoute({
-      getParentRoute: () => settingsRoute,
-      path: 'ai/assistants',
-      component: lazyRouteComponent(assistantsPage, 'MyAssistantsPage'),
-    }),
-  },
-  {
-    group: 'account',
-    under: 'sections.ai',
     label: 'sections.skills',
-    after: 'sections.assistants',
+    after: 'sections.agents',
     route: createRoute({
       getParentRoute: () => settingsRoute,
       path: 'ai/skills',
@@ -79,25 +69,15 @@ const settings = [
 ] as const;
 
 /** Administration → AI, the organization group's last entry: the
- * organization's assistants, instructions, skills, rules and keys; the
- * connectors feature adds the catalog. */
+ * organization's instructions, skills, rules and keys; the connectors
+ * feature adds the catalog. The assistants are on Administration →
+ * Agents (agentLists). */
 const admin = [
   {
     group: 'organization',
     under: 'sections.ai',
-    label: 'sections.assistants',
-    after: 'imports.title',
-    route: createRoute({
-      getParentRoute: () => adminRoute,
-      path: 'ai/assistants',
-      component: lazyRouteComponent(assistantsPage, 'OrganizationAssistantsPage'),
-    }),
-  },
-  {
-    group: 'organization',
-    under: 'sections.ai',
     label: 'sections.instructions',
-    after: 'sections.assistants',
+    after: 'imports.title',
     route: createRoute({
       getParentRoute: () => adminRoute,
       path: 'ai/instructions',
@@ -144,13 +124,25 @@ const admin = [
 
 export const assistant = {
   settings,
-  admin,
-  channelTabs: [
+  agentLists: [
     {
-      id: 'ai',
-      label: 'chat.details.ai',
+      place: 'settings',
+      kind: 'assistants',
+      Part: lazyRouteComponent(assistantsPage, 'MyAssistantsPage'),
+    },
+    {
+      place: 'admin',
+      kind: 'assistants',
+      Part: lazyRouteComponent(assistantsPage, 'OrganizationAssistantsPage'),
+    },
+  ],
+  admin,
+  // A conversation's AI settings, on its Agents tab where integrations
+  // may act.
+  agentsTabParts: [
+    {
       shown: (channel) => integrable(channel),
-      Tab: lazyRouteComponent(() => import('./channel/ChannelAiTab'), 'ChannelAiTab'),
+      Part: lazyRouteComponent(() => import('./channel/ChannelAiTab'), 'ChannelAiTab'),
     },
   ],
   messageParts: [

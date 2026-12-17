@@ -30,9 +30,29 @@ test('the Agents tab shows in a direct conversation, never in an encrypted one',
   details(direct.id);
   expect(await screen.findByRole('link', { name: 'Agents', current: 'page' })).toBeInTheDocument();
   expect(await screen.findByRole('heading', { name: 'Who said yes' })).toBeInTheDocument();
-  // The AI tab shows only where integrations may act.
+  // The AI tab is gone; the assistants' settings show only where
+  // integrations may act.
   const nav = screen.getByRole('navigation', { name: 'Channel details' });
   expect(within(nav).queryByRole('link', { name: 'AI' })).not.toBeInTheDocument();
+});
+
+test('the Agents tab names the agents that are members, each by where it runs', async () => {
+  const { ada } = people();
+  const team = addChannel('agents-team', ada.id, [ada.id, researchAgent.id], { kind: 'private' });
+  details(team.id);
+  const members = await screen.findByRole('list', { name: 'Agents that are members' });
+  expect(await within(members).findByText('Research agent')).toBeInTheDocument();
+  expect(within(members).getByText('Outside agent')).toBeInTheDocument();
+  expect(within(members).queryByText('Ada Admin')).not.toBeInTheDocument();
+});
+
+test('the AI tab’s old address opens the Agents tab, with the assistants’ settings where integrations may act', async () => {
+  renderChat(`/channels/${engineering}/details/ai`, [...chatPages, channelDetailsPage]);
+  expect(await screen.findByRole('link', { name: 'Agents', current: 'page' })).toBeInTheDocument();
+  const nav = screen.getByRole('navigation', { name: 'Channel details' });
+  expect(within(nav).queryByRole('link', { name: 'AI' })).not.toBeInTheDocument();
+  const tab = screen.getByRole('region', { name: 'Agents' });
+  expect(await within(tab).findByRole('heading', { name: 'Event rules' })).toBeInTheDocument();
 });
 
 test("a public channel's Agents tab says the grant limits the call, not the agent's own key", async () => {

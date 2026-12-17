@@ -53,7 +53,17 @@ func (h *Handlers) GetAgentSettings(ctx context.Context, _ api.GetAgentSettingsR
 	if err != nil {
 		return nil, err
 	}
-	return api.GetAgentSettings200JSONResponse{MentionWithoutMembership: on}, nil
+	return api.GetAgentSettings200JSONResponse(h.settings(on)), nil
+}
+
+// settings are the switch with the caps.
+func (h *Handlers) settings(on bool) api.AgentWorkspaceSettings {
+	caps := h.s.CapSizes()
+	return api.AgentWorkspaceSettings{
+		MentionWithoutMembership:     on,
+		InvocationsPerAskerPerHour:   caps.PerAsker,
+		InvocationsPerChannelPerHour: caps.PerChannel,
+	}
 }
 
 // UpdateAgentSettings implements api.InvocationsOperations.
@@ -62,7 +72,7 @@ func (h *Handlers) UpdateAgentSettings(ctx context.Context, r api.UpdateAgentSet
 	if err != nil {
 		return nil, err
 	}
-	return api.UpdateAgentSettings200JSONResponse{MentionWithoutMembership: on}, nil
+	return api.UpdateAgentSettings200JSONResponse(h.settings(on)), nil
 }
 
 // ListAgentInvocations implements api.InvocationsOperations.

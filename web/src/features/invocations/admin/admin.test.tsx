@@ -20,6 +20,15 @@ test('an admin turns mention without membership on and off for the workspace', a
   await turnOverAndBack(toggle, false);
 });
 
+test('the admins read the caps of every agent’s invocations', async () => {
+  renderPage(AgentsAdminPage);
+  const caps = await screen.findByRole('region', { name: 'Caps' });
+  expect(await within(caps).findByText('30 an hour')).toBeInTheDocument();
+  expect(within(caps).getByText('Per person')).toBeInTheDocument();
+  expect(within(caps).getByText('60 an hour')).toBeInTheDocument();
+  expect(within(caps).getByText('Per conversation')).toBeInTheDocument();
+});
+
 test("the admins' log names each call by its agent, asker, trigger and grant", async () => {
   const [ada] = mockAccounts();
   mockInvocation({

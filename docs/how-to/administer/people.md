@@ -102,7 +102,7 @@ and the deletion names it.
 
 A **service account** has no passkey. It acts only through its API keys.
 
-1. Go to **Administration → Service accounts** and choose **New service
+1. Go to **Administration → Agents** and choose **New service
    account**.
 2. Enter its **Name** and choose **Create service account**.
 3. Choose **New key for** its name and pick what the key may do.

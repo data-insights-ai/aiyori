@@ -24,7 +24,7 @@ import { PartBoundary } from '../../../../ui/PartBoundary';
  * admins make a public channel a default one, which every new member
  * joins; features add sections of their own (sharing it with another
  * organization, slot channelSettings); members leave. What assistants do
- * there is on the AI tab.
+ * there is on the Agents tab.
  */
 export function ChannelSettings({ channel, admin }: { channel: Channel; admin: boolean }) {
   return (

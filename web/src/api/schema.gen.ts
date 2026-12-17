@@ -6214,7 +6214,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Whether the workspace lets agents be mentioned where they are no member. */
+        /** Whether the workspace lets agents be mentioned where they are no member, and the caps of every agent's invocations. */
         get: operations["getAgentSettings"];
         /**
          * Turn mention without membership on or off for the workspace.
@@ -13450,6 +13450,15 @@ export interface components {
         AgentSettings: {
             /** @description Agents may be mentioned where they are no member; off by default. */
             mentionWithoutMembership: boolean;
+        };
+        /** @description The workspace's switch, and the caps the operator set for every runtime (ADR 0040, "Cost"): how many invocations one person and one conversation start in an hour. A delivery to an agent that is a member, an outgoing webhook's firing and a slash command are not counted. */
+        AgentWorkspaceSettings: {
+            /** @description Agents may be mentioned where they are no member; off by default. */
+            mentionWithoutMembership: boolean;
+            /** @description AGENT_INVOCATIONS_PER_ASKER_PER_HOUR. */
+            invocationsPerAskerPerHour: number;
+            /** @description AGENT_INVOCATIONS_PER_CHANNEL_PER_HOUR. */
+            invocationsPerChannelPerHour: number;
         };
         AgentInvocationList: {
             items: components["schemas"]["ExportedInvocation"][];
@@ -25176,13 +25185,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The workspace's switch. */
+            /** @description The workspace's switch and the caps. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AgentSettings"];
+                    "application/json": components["schemas"]["AgentWorkspaceSettings"];
                 };
             };
             429: components["responses"]["TooManyRequests"];
@@ -25202,13 +25211,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The workspace's switch now. */
+            /** @description The workspace's switch now, and the caps. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AgentSettings"];
+                    "application/json": components["schemas"]["AgentWorkspaceSettings"];
                 };
             };
             429: components["responses"]["TooManyRequests"];

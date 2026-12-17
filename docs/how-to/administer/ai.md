@@ -1,9 +1,10 @@
 # AI
 
-**Administration → AI** is one section with a page each: **Assistants**,
+**Administration → AI** is one section with a page each:
 **Instructions**, **Skills**, **Rules**, **Connectors** and **Keys and
-usage**. A channel's own AI settings (what assistants do there, its
-skills, rules, connectors and keys) are on the channel's **Details → AI**.
+usage**. The workspace's assistants are on **Administration → Agents**
+([Agents](agents.md)). A channel's own AI settings (what assistants do there, its
+skills, rules, connectors and keys) are on the channel's **Details → Agents**.
 
 ## Choose who pays
 
@@ -31,7 +32,7 @@ or model.
 
 ## Create assistants for everyone
 
-1. Go to **Administration → AI → Assistants** and choose **New assistant**.
+1. Go to **Administration → Agents** and choose **New assistant**.
 2. Enter a **Name**, choose a **Model** and write the **Instructions**:
    what it should do and how it should answer.
 3. Choose **Create assistant**.
@@ -102,7 +103,7 @@ Every assistant follows them from its next run on: answers, mentions,
 observing, event rules, meetings, follow-ups, tasks, slash commands and
 the comparison of versions. They come after Aiyori's own rules and before
 each assistant's instructions, which may refine them but never override
-them. Members see them on **Settings → AI → Assistants** and cannot change
+them. Members see them on **Settings → Agents** and cannot change
 them. Each change goes to the audit log, with the length of the new text,
 not the text.
 
@@ -123,7 +124,7 @@ a mention in its channel.
 - **Rules** allow, deny or ask to confirm the tools assistants call,
   hide text that matches a pattern, and cut long results. The
   organization's rules apply first, everywhere; a channel's rules are on
-  its **Details → AI**. An assistant asks the person before it changes
+  its **Details → Agents**. An assistant asks the person before it changes
   something in their Google account (an event, a file, a document, a
   mail). **Run without asking**, a rule of the organization only, lets the
   tools it names (`calendar_*`, `my_mail_modify`; at least one, never a

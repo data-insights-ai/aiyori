@@ -4,6 +4,7 @@ import { userEvent } from '@testing-library/user-event';
 import { renderPage } from '../../chat/testing';
 
 import { http } from '../../../mocks/http';
+import { mockAccounts } from '../../identity/mocks/identity';
 import { server } from '../../../mocks/server';
 import { openRecord } from '../../../test/dialogs';
 import { MyAssistantsPage, OrganizationAssistantsPage } from './AssistantsPage';
@@ -20,6 +21,45 @@ test('the settings show my own assistants, then the organization’s read-only',
   expect(helper.getByText(/You help the engineering team release/)).toBeVisible();
   expect(helper.queryByRole('button', { name: /Disable Release Helper/ })).not.toBeInTheDocument();
   expect(helper.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+});
+
+test('an assistant’s hosted section links to the AI pages it runs with', async () => {
+  renderPage(MyAssistantsPage);
+  const aid = await openRecord('Research Aid');
+  const hosted = aid.getByRole('region', { name: 'Runs in Aiyori' });
+  const links = within(hosted).getAllByRole('link');
+  expect(links.map((l) => [l.textContent, l.getAttribute('href')])).toEqual([
+    ['Skills', '/settings/ai/skills'],
+    ['Skill proposals', '/settings/ai/skill-proposals'],
+    ['Rules', '/settings/ai/rules'],
+    ['Keys and usage', '/settings/ai/keys'],
+    ['Connectors', '/settings/connectors'],
+  ]);
+});
+
+test('a member opening an organization assistant sees no hosted section, as they manage none of it', async () => {
+  const bob = mockAccounts()[1];
+  if (!bob) throw new Error('the mock has Bob');
+  server.use(http.get('/me', ({ response }) => response(200).json(bob)));
+  renderPage(MyAssistantsPage);
+  await userEvent.click(await screen.findByRole('tab', { name: 'Organization' }));
+  const helper = await openRecord('Release Helper');
+  expect(helper.getByText(/You help the engineering team release/)).toBeVisible();
+  expect(helper.queryByRole('region', { name: 'Runs in Aiyori' })).not.toBeInTheDocument();
+});
+
+test('an organization assistant’s hosted section links to the administration’s AI pages', async () => {
+  renderPage(OrganizationAssistantsPage);
+  const helper = await openRecord('Release Helper');
+  const hosted = helper.getByRole('region', { name: 'Runs in Aiyori' });
+  const links = within(hosted).getAllByRole('link');
+  expect(links.map((l) => [l.textContent, l.getAttribute('href')])).toEqual([
+    ['Instructions', '/admin/ai/instructions'],
+    ['Skills', '/admin/ai/skills'],
+    ['Rules', '/admin/ai/rules'],
+    ['Keys and usage', '/admin/ai/keys'],
+    ['Connectors', '/admin/ai/connectors'],
+  ]);
 });
 
 test('the administration shows the organization’s and other people’s assistants', async () => {

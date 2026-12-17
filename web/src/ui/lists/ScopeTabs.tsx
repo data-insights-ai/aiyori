@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 /** Whose records a scope holds: the reader's own, the organization's, an
  * assistant's or other people's; on the connectors the organization's
- * catalog of servers comes first. A channel's are on its AI tab. */
+ * catalog of servers comes first. A channel's are on its Agents tab. */
 export type Scope = 'catalog' | 'mine' | 'organization' | 'assistant' | 'people';
 
 /**
