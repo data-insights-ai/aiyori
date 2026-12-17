@@ -2431,12 +2431,12 @@
       "refused": "Rechazada"
     },
     "admin": {
-      "intro": "Los agentes son asistentes y cuentas de servicio. Aquí decide si se puede preguntar a agentes donde no son miembros, y ve cada llamada a un agente.",
+      "intro": "Los agentes son asistentes y cuentas de servicio. Aquí decide si se puede preguntar a agentes donde no son miembros, ve los límites, gestiona los asistentes de la organización y de las personas y cada cuenta de servicio, y ve cada llamada a un agente.",
       "switchTitle": "Mención sin ser miembro",
       "switch": "Se puede preguntar a agentes donde no son miembros",
       "switchHint": "Desactivado por defecto. Cada conversación puede seguir desactivándolo. Al desactivarlo aquí termina al instante cada llamada abierta de un agente externo.",
       "capsTitle": "Límites",
-      "capsHint": "Con qué frecuencia se puede preguntar a agentes de cualquier tipo, según lo fijó el operador. Las entregas a un miembro y los comandos de barra no cuentan.",
+      "capsHint": "Con qué frecuencia se puede preguntar a agentes de cualquier tipo, según lo fijó el operador. Una entrega a un agente que es miembro, un webhook saliente y un comando de barra no cuentan.",
       "perAsker": "Por persona",
       "perChannel": "Por conversación",
       "perHour": "{{count}} por hora",

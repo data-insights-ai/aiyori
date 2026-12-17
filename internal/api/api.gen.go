@@ -4976,7 +4976,7 @@ type AgentSettings struct {
 	MentionWithoutMembership bool `json:"mentionWithoutMembership"`
 }
 
-// AgentWorkspaceSettings The workspace's switch, and the caps the operator set for every runtime (ADR 0040, "Cost"): how many invocations one person and one conversation start in an hour. Deliveries to a member and an integration's firings are not counted.
+// AgentWorkspaceSettings The workspace's switch, and the caps the operator set for every runtime (ADR 0040, "Cost"): how many invocations one person and one conversation start in an hour. A delivery to an agent that is a member, an outgoing webhook's firing and a slash command are not counted.
 type AgentWorkspaceSettings struct {
 	// InvocationsPerAskerPerHour AGENT_INVOCATIONS_PER_ASKER_PER_HOUR.
 	InvocationsPerAskerPerHour int `json:"invocationsPerAskerPerHour"`

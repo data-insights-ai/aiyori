@@ -2431,12 +2431,12 @@
       "refused": "Refused"
     },
     "admin": {
-      "intro": "Agents are assistants and service accounts. Here you decide whether people may ask agents where they are no member, and see every call of an agent.",
+      "intro": "Agents are assistants and service accounts. Here you decide whether people may ask agents where they are no member, see the caps, manage the organization's and people's assistants and every service account, and see every call of an agent.",
       "switchTitle": "Mention without membership",
       "switch": "People may ask agents where they are no member",
       "switchHint": "Off by default. Each conversation can still turn it off. Turning it off here ends every open call of an outside agent at once.",
       "capsTitle": "Caps",
-      "capsHint": "How often agents of every kind may be asked, as the operator set it. Deliveries to a member and slash commands are not counted.",
+      "capsHint": "How often agents of every kind may be asked, as the operator set it. A delivery to an agent that is a member, an outgoing webhook and a slash command are not counted.",
       "perAsker": "Per person",
       "perChannel": "Per conversation",
       "perHour": "{{count}} an hour",

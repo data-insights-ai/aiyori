@@ -55,8 +55,9 @@ func Declared(env *module.Env) []module.Limit {
 	}
 }
 
-// uncapped are the triggers that behave as before: a delivery to a member
-// (trigger membership) and an integration's firing.
+// uncapped are the triggers that behave as before and are not counted: a
+// delivery to an agent that is a member (membership), an outgoing
+// webhook's firing and a slash command.
 var uncapped = []string{"membership", "outgoingWebhook", "command"}
 
 // Capped reports whether an invocation by trigger counts against the caps.

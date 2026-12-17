@@ -13433,7 +13433,7 @@ export interface components {
             /** @description Agents may be mentioned where they are no member; off by default. */
             mentionWithoutMembership: boolean;
         };
-        /** @description The workspace's switch, and the caps the operator set for every runtime (ADR 0040, "Cost"): how many invocations one person and one conversation start in an hour. Deliveries to a member and an integration's firings are not counted. */
+        /** @description The workspace's switch, and the caps the operator set for every runtime (ADR 0040, "Cost"): how many invocations one person and one conversation start in an hour. A delivery to an agent that is a member, an outgoing webhook's firing and a slash command are not counted. */
         AgentWorkspaceSettings: {
             /** @description Agents may be mentioned where they are no member; off by default. */
             mentionWithoutMembership: boolean;
