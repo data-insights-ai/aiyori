@@ -6,7 +6,7 @@ import type { components } from '../../../api/schema.gen';
 import { http } from '../../../mocks/http';
 import { problem } from '../../../mocks/problem';
 import { mockRealtime } from '../../../mocks/realtime';
-import { mockMe } from '../../identity/mocks/identity';
+import { mockIsGuest, mockMe } from '../../identity/mocks/identity';
 import { me, state } from './chatState';
 
 type Label = components['schemas']['Label'];
@@ -63,8 +63,13 @@ function refusedOn(channelId: string, labelId: string) {
 }
 
 export const labelHandlers = [
-  http.get('/labels', ({ response }) => response(200).json({ items: byName(labels) })),
+  http.get('/labels', ({ response }) =>
+    mockIsGuest()
+      ? response('default').json(problem(403), { status: 403 })
+      : response(200).json({ items: byName(labels) }),
+  ),
   http.get('/labels/{labelId}', ({ params, response }) => {
+    if (mockIsGuest()) return response('default').json(problem(403), { status: 403 });
     const l = labels.find((x) => x.id === params.labelId);
     return l ? response(200).json(l) : response('default').json(problem(404), { status: 404 });
   }),

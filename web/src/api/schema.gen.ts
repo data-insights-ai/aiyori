@@ -1574,7 +1574,7 @@ export interface paths {
         };
         /**
          * List the workspace's channel labels.
-         * @description Admins define the labels ("customer", "project"); a channel's owners put them on their channel (addChannelLabel), and the workspace's workflows that name a label reach every channel with it (ADR 0037). At most 100.
+         * @description Admins define the labels ("customer", "project"); a channel's owners put them on their channel (addChannelLabel), and the workspace's workflows that name a label reach every channel with it (ADR 0037). At most 100, in one page. A guest reads none (403).
          */
         get: operations["listLabels"];
         put?: never;
@@ -8389,7 +8389,7 @@ export interface components {
         };
         LabelList: {
             items: components["schemas"]["Label"][];
-            /** @description Absent after the last page. */
+            /** @description Absent after the last page; listLabels and listChannelLabels answer in one page (ADR 0003 keeps the field so they can page later). */
             nextCursor?: string;
         };
         LabelRequest: {

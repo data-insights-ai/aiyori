@@ -36,6 +36,9 @@ type Store interface {
 	LabelForKeyShare(ctx context.Context, id uuid.UUID) (Label, error)
 	// LabelForUpdate is Label, locked until the end of the transaction.
 	LabelForUpdate(ctx context.Context, id uuid.UUID) (Label, error)
+	// LockLabels holds the set of labels until the end of the transaction
+	// against another LockLabels, so a count stays true to its insert.
+	LockLabels(ctx context.Context) error
 	// Labels are every label, by name ignoring case; CountLabels how many.
 	Labels(ctx context.Context) ([]Label, error)
 	CountLabels(ctx context.Context) (int, error)

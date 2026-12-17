@@ -2615,9 +2615,9 @@ paths:
       x-channels: true
       summary: List the workspace's channel labels.
       description: >-
-        Admins define the labels ("customer", "project"); a channel's owners put them on their channel (addChannelLabel), and the workspace's workflows that name a label reach every channel with it (ADR 0037). At most 100.
+        Admins define the labels ("customer", "project"); a channel's owners put them on their channel (addChannelLabel), and the workspace's workflows that name a label reach every channel with it (ADR 0037). At most 100, in one page. A guest reads none (403).
       tags: [chat]
-      x-permission: signed-in
+      x-permission: signed-in, not a guest
       responses:
         "200":
           description: Every label, by name.
@@ -2672,7 +2672,7 @@ paths:
       x-channels: true
       summary: Get one channel label.
       tags: [chat]
-      x-permission: signed-in
+      x-permission: signed-in, not a guest
       responses:
         "200":
           description: The label.
@@ -14360,7 +14360,7 @@ components:
             $ref: "#/components/schemas/Label"
         nextCursor:
           type: string
-          description: Absent after the last page.
+          description: Absent after the last page; listLabels and listChannelLabels answer in one page (ADR 0003 keeps the field so they can page later).
     LabelRequest:
       type: object
       additionalProperties: false

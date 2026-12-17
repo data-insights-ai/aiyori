@@ -38,20 +38,33 @@ func New(core *chat.Service, store Store) *Service {
 	return &Service{k: core.Kernel(), store: store}
 }
 
-// Labels are every label, by name, for whoever is signed in.
+// Labels are every label, by name, for whoever is signed in but a guest.
 func (s *Service) Labels(ctx context.Context) ([]Label, error) {
-	if _, err := identity.PrincipalFrom(ctx); err != nil {
+	if err := insider(ctx); err != nil {
 		return nil, err
 	}
 	return s.store.Labels(ctx)
 }
 
-// Label is one label, for whoever is signed in.
+// Label is one label, for whoever is signed in but a guest.
 func (s *Service) Label(ctx context.Context, id uuid.UUID) (Label, error) {
-	if _, err := identity.PrincipalFrom(ctx); err != nil {
+	if err := insider(ctx); err != nil {
 		return Label{}, err
 	}
 	return s.store.Label(ctx, id)
+}
+
+// insider is the caller unless a guest, who sees only the channels of
+// its invitation and not how the workspace sorts its channels (ADR 0019).
+func insider(ctx context.Context) error {
+	p, err := identity.PrincipalFrom(ctx)
+	if err != nil {
+		return err
+	}
+	if p.Guest() {
+		return chat.ErrForbidden
+	}
+	return nil
 }
 
 // Create adds a label, an admin's; its name is unique ignoring case.
@@ -65,6 +78,11 @@ func (s *Service) Create(ctx context.Context, name string) (Label, error) {
 		return Label{}, err
 	}
 	err = chat.InTxAs(ctx, s.k, func(ctx context.Context, tx Store, events *chat.Events) error {
+		// Two creates at once each count under the lock, so neither adds a
+		// label past the cap behind the other's back.
+		if err := tx.LockLabels(ctx); err != nil {
+			return err
+		}
 		n, err := tx.CountLabels(ctx)
 		if err != nil {
 			return err

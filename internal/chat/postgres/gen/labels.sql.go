@@ -155,6 +155,17 @@ func (q *Queries) LabelsOfChannel(ctx context.Context, channelID uuid.UUID) ([]C
 	return items, nil
 }
 
+const lockLabels = `-- name: LockLabels :exec
+SELECT pg_advisory_xact_lock(hashtextextended('chat.labels', 0))
+`
+
+// Creating a label counts the labels under this lock, so two creates at
+// once cannot both pass the cap.
+func (q *Queries) LockLabels(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, lockLabels)
+	return err
+}
+
 const removeChannelLabel = `-- name: RemoveChannelLabel :execrows
 DELETE FROM chat.channel_labels WHERE channel_id = $1 AND label_id = $2
 `

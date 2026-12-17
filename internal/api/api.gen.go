@@ -9772,7 +9772,7 @@ type Label struct {
 type LabelList struct {
 	Items []Label `json:"items"`
 
-	// NextCursor Absent after the last page.
+	// NextCursor Absent after the last page; listLabels and listChannelLabels answer in one page (ADR 0003 keeps the field so they can page later).
 	NextCursor *string `json:"nextCursor,omitempty"`
 }
 

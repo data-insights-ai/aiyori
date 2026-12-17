@@ -102,6 +102,25 @@ func TestOnlyAdminsKeepTheSetOfLabels(t *testing.T) {
 	}
 }
 
+func TestAGuestReadsNoLabel(t *testing.T) {
+	h := newHarness(t)
+	customer := h.label("customer")
+	guest, _ := h.Person(identity.RoleGuest)
+	_, err := h.labels.Labels(guest)
+	if !errors.Is(err, chat.ErrForbidden) {
+		t.Errorf("a guest lists the labels: %v", err)
+	}
+	_, err = h.labels.Label(guest, customer.ID)
+	if !errors.Is(err, chat.ErrForbidden) {
+		t.Errorf("a guest reads a label: %v", err)
+	}
+	member, _ := h.Member()
+	ls, err := h.labels.Labels(chattest.LimitedKey(member, uuid.NewV7()))
+	if err != nil || len(ls) != 1 {
+		t.Errorf("a key limited to channels lists them: %v, %v", ls, err)
+	}
+}
+
 func TestAWorkspaceHasAtMostAHundredLabels(t *testing.T) {
 	h := newHarness(t)
 	for i := range labels.MaxLabels {

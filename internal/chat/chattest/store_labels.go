@@ -93,6 +93,10 @@ func (s *Store) LabelForUpdate(ctx context.Context, id uuid.UUID) (labels.Label,
 	return s.Label(ctx, id)
 }
 
+// LockLabels implements labels.Store; the fake's transactions run one at
+// a time.
+func (*Store) LockLabels(context.Context) error { return nil }
+
 // Labels implements labels.Store.
 func (s *Store) Labels(_ context.Context) ([]labels.Label, error) {
 	defer s.lock()()

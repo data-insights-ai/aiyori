@@ -18,6 +18,11 @@ SELECT * FROM chat.labels WHERE id = $1 FOR UPDATE;
 -- name: Labels :many
 SELECT * FROM chat.labels ORDER BY lower(name), id;
 
+-- name: LockLabels :exec
+-- Creating a label counts the labels under this lock, so two creates at
+-- once cannot both pass the cap.
+SELECT pg_advisory_xact_lock(hashtextextended('chat.labels', 0));
+
 -- name: CountLabels :one
 SELECT count(*)::integer FROM chat.labels;
 

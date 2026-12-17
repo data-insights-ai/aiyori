@@ -57,6 +57,11 @@ func (s *Store) Labels(ctx context.Context) ([]labels.Label, error) {
 	return toLabels(s.q(ctx).Labels(ctx))
 }
 
+// LockLabels implements labels.Store.
+func (s *Store) LockLabels(ctx context.Context) error {
+	return s.q(ctx).LockLabels(ctx)
+}
+
 // CountLabels implements labels.Store.
 func (s *Store) CountLabels(ctx context.Context) (int, error) {
 	n, err := s.q(ctx).CountLabels(ctx)
