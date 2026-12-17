@@ -60,7 +60,9 @@ versions, checks them against the catalog of kinds, and runs them.
   1 MiB), which narrow nothing. A channel's owners (and admins) narrow
   each limit and the retention of run data for their channel
   (`getChannelWorkflowLimits`, which its members read, and
-  `setChannelWorkflowLimits`, from the version read, 409 otherwise;
+  `setChannelWorkflowLimits`, from the version read, 409 otherwise and
+  in an archived channel, whose limits are read-only (chat's
+  `ErrArchived`);
   audited as `workflow_limits.updated` with who and the key, and sent as
   `workflow.changed` without a workflow): a value left out follows the
   workspace's, one above it (a shortest interval below it) or a period

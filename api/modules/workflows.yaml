@@ -416,7 +416,8 @@ paths:
       operationId: setChannelWorkflowLimits
       summary: Replace a channel's own workflow limits and run-data retention.
       description: >-
-        409 when the channel's limits are no longer at `version`; 422 for
+        409 when the channel's limits are no longer at `version` or the
+        channel is archived, which leaves them read-only; 422 for
         a value above the workspace's (a shortest interval below it) or a
         retention longer than the workspace's for workflows, each problem
         naming its field. A value left out follows the workspace's. It
@@ -672,7 +673,7 @@ components:
           $ref: "#/components/schemas/WorkflowLimits"
         manageable:
           type: boolean
-          description: Whether the caller may change them, an owner of the channel or an admin.
+          description: Whether the caller may change them, an owner of the channel or an admin, while it is not archived.
         updatedBy:
           type: string
           format: uuid

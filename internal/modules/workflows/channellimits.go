@@ -10,6 +10,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
+	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
 )
 
@@ -21,6 +22,16 @@ type limitField struct {
 	of    func(*Limits) *int
 	own   func(*ChannelValues) **int
 	floor bool
+}
+
+// narrow sets *v to the stricter of *v and bound: the smaller, the
+// larger for a floor.
+func (f limitField) narrow(v *int, bound int) {
+	if f.floor {
+		*v = max(*v, bound)
+	} else {
+		*v = min(*v, bound)
+	}
 }
 
 // limitFields are every limit, in the order of the contract.
@@ -89,15 +100,8 @@ type ChannelLimitsView struct {
 // the two, so a workspace value lowered below a channel's holds at once.
 func (l Limits) For(c ChannelValues) Limits {
 	for _, f := range limitFields {
-		own := *f.own(&c)
-		if own == nil {
-			continue
-		}
-		v := f.of(&l)
-		if f.floor {
-			*v = max(*v, *own)
-		} else {
-			*v = min(*v, *own)
+		if own := *f.own(&c); own != nil {
+			f.narrow(f.of(&l), *own)
 		}
 	}
 	return l
@@ -166,7 +170,7 @@ func (s *Service) ChannelLimits(ctx context.Context, channelID uuid.UUID) (Chann
 	if err != nil {
 		return ChannelLimitsView{}, err
 	}
-	return s.view(ctx, own, manager(p, c) == nil)
+	return s.view(ctx, own, manager(p, c) == nil && !c.Archived())
 }
 
 // view is own with the workspace's limits as they apply now.
@@ -182,11 +186,18 @@ func (s *Service) view(ctx context.Context, own ChannelLimits, manageable bool) 
 }
 
 // SetChannelLimits replaces a channel's own limits at in.Version, for its
-// owners and admins; each within the workspace's as it applies now.
+// owners and admins; each within the workspace's as it applies now. An
+// archived channel is read-only: chat's ErrArchived, as a conflict.
 func (s *Service) SetChannelLimits(ctx context.Context, in ChannelLimits) (ChannelLimitsView, error) {
-	p, err := s.manages(ctx, in.ChannelID)
+	p, c, err := s.reader(ctx, in.ChannelID)
 	if err != nil {
 		return ChannelLimitsView{}, err
+	}
+	if err := manager(p, c); err != nil {
+		return ChannelLimitsView{}, err
+	}
+	if c.Archived() {
+		return ChannelLimitsView{}, fmt.Errorf("%w: %w", ErrConflict, chat.ErrArchived)
 	}
 	ws, err := s.Effective(ctx)
 	if err != nil {

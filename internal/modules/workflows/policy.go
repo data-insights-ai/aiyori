@@ -75,17 +75,10 @@ const (
 // Within is l with every limit held to its ceiling, the shortest
 // interval to its floor.
 func (l Limits) Within(c Limits) Limits {
-	return Limits{
-		WorkflowsPerChannel: min(l.WorkflowsPerChannel, c.WorkflowsPerChannel),
-		RunsPerHour:         min(l.RunsPerHour, c.RunsPerHour),
-		RunsAtOnce:          min(l.RunsAtOnce, c.RunsAtOnce),
-		FailuresBeforePause: min(l.FailuresBeforePause, c.FailuresBeforePause),
-		RunDepth:            min(l.RunDepth, c.RunDepth),
-		StepsPerDefinition:  min(l.StepsPerDefinition, c.StepsPerDefinition),
-		BranchesPerParallel: min(l.BranchesPerParallel, c.BranchesPerParallel),
-		MinIntervalMinutes:  max(l.MinIntervalMinutes, c.MinIntervalMinutes),
-		DataPerRun:          min(l.DataPerRun, c.DataPerRun),
+	for _, f := range limitFields {
+		f.narrow(f.of(&l), *f.of(&c))
 	}
+	return l
 }
 
 // maxDataPerRun is the largest data per run a ceiling allows: the

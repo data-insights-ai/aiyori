@@ -6,11 +6,14 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
+	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/workflowstest"
 )
 
 // problemAt reports whether err is Invalid with a problem at path.
@@ -97,6 +100,25 @@ func TestAChannelsOwnersSetItsLimitsMembersReadThem(t *testing.T) {
 	evs := w.store.Events()
 	if last := evs[len(evs)-1]; last.ChannelID != w.channel || last.WorkflowID != (uuid.UUID{}) {
 		t.Errorf("event %+v", last)
+	}
+}
+
+// An archived channel is read-only: its owner reads its limits as not
+// manageable, and a change is refused as chat's archived conflict.
+func TestAnArchivedChannelsLimitsAreReadOnly(t *testing.T) {
+	owner, channel, at := uuid.NewV7(), uuid.NewV7(), time.Now()
+	archived := chat.ChannelView{Role: chat.RoleOwner, ArchivedAt: &at}
+	s := workflows.NewService(workflows.Ports{
+		Store: &workflowstest.Store{}, Chat: chats{{channel, owner}: archived}, Audit: &auditLog{},
+	})
+	ctx := identity.WithPrincipal(context.Background(), identity.Principal{UserID: owner, Role: identity.RoleMember})
+	read, err := s.ChannelLimits(ctx, channel)
+	if err != nil || read.Manageable {
+		t.Errorf("read %+v, %v; want not manageable", read, err)
+	}
+	_, err = s.SetChannelLimits(ctx, workflows.ChannelLimits{ChannelID: channel, Values: workflows.ChannelValues{RunsPerHour: new(1)}})
+	if !errors.Is(err, workflows.ErrConflict) || !errors.Is(err, chat.ErrArchived) {
+		t.Errorf("set: %v; want the channel's archived conflict", err)
 	}
 }
 

@@ -7154,7 +7154,7 @@ export interface paths {
         get: operations["getChannelWorkflowLimits"];
         /**
          * Replace a channel's own workflow limits and run-data retention.
-         * @description 409 when the channel's limits are no longer at `version`; 422 for a value above the workspace's (a shortest interval below it) or a retention longer than the workspace's for workflows, each problem naming its field. A value left out follows the workspace's. It applies from the next check, as setWorkflowPolicy's does, and sends workflow.changed with the channel's id alone.
+         * @description 409 when the channel's limits are no longer at `version` or the channel is archived, which leaves them read-only; 422 for a value above the workspace's (a shortest interval below it) or a retention longer than the workspace's for workflows, each problem naming its field. A value left out follows the workspace's. It applies from the next check, as setWorkflowPolicy's does, and sends workflow.changed with the channel's id alone.
          */
         put: operations["setChannelWorkflowLimits"];
         post?: never;
@@ -13979,7 +13979,7 @@ export interface components {
             /** @description The workspace's period for run data; 0 follows the channel's retention alone. */
             workspaceRetentionDays: number;
             effective: components["schemas"]["WorkflowLimits"];
-            /** @description Whether the caller may change them, an owner of the channel or an admin. */
+            /** @description Whether the caller may change them, an owner of the channel or an admin, while it is not archived. */
             manageable: boolean;
             /**
              * Format: uuid

@@ -6582,7 +6582,7 @@ type ChannelWorkflowLimits struct {
 	// Limits A channel's own limits, each as WorkflowLimits describes it; one left out follows the workspace's.
 	Limits WorkflowChannelLimitValues `json:"limits"`
 
-	// Manageable Whether the caller may change them, an owner of the channel or an admin.
+	// Manageable Whether the caller may change them, an owner of the channel or an admin, while it is not archived.
 	Manageable bool `json:"manageable"`
 
 	// RetentionDays The channel's own period for run data; absent, the workspace's.
