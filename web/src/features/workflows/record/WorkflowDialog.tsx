@@ -20,6 +20,9 @@ import { type Workflow, useWorkflowRuns } from '../queries';
 import { useDeleteWorkflow, useSetEnabled } from './actions';
 import { RunState, WorkflowState, stateOf, useOwner, useReason, useTrigger } from './describe';
 
+/** An action of the record that opens a dialog in its place. */
+export type Back = 'edit' | 'start';
+
 /**
  * A workflow opened from its row: its state, what starts it, whom it acts
  * for and why the engine paused it, then its latest runs, each opening
@@ -35,6 +38,7 @@ export function WorkflowDialog({
   onStart,
   onEdit,
   onClose,
+  back,
 }: {
   workflow: Workflow;
   channel?: ReactNode;
@@ -43,6 +47,9 @@ export function WorkflowDialog({
   /** Opens the editor of its trigger and steps. */
   onEdit: () => void;
   onClose: () => void;
+  /** The action whose dialog replaced this one and closed: the focus
+   * comes back to its button. */
+  back?: Back | undefined;
 }) {
   const { t } = useTranslation();
   const trigger = useTrigger();
@@ -70,7 +77,7 @@ export function WorkflowDialog({
           )}
           <Fact label={t('workflows.record.version')}>{workflow.version}</Fact>
         </FactList>
-        <WorkflowActions workflow={workflow} onStart={onStart} onEdit={onEdit} />
+        <WorkflowActions workflow={workflow} onStart={onStart} onEdit={onEdit} back={back} />
         <Runs workflow={workflow} onRun={onRun} />
         {workflow.manageable && <DeleteWorkflow workflow={workflow} onDeleted={onClose} />}
       </Stack>
@@ -85,10 +92,12 @@ function WorkflowActions({
   workflow,
   onStart,
   onEdit,
+  back,
 }: {
   workflow: Workflow;
   onStart: () => void;
   onEdit: () => void;
+  back: Back | undefined;
 }) {
   const { t } = useTranslation();
   const setEnabled = useSetEnabled(workflow);
@@ -100,7 +109,11 @@ function WorkflowActions({
     <Stack gap={8}>
       <Toolbar>
         {workflow.manageable && (
-          <Button variant="secondary" onClick={onEdit}>
+          <Button
+            variant="secondary"
+            data-autofocus={back === 'edit' || undefined}
+            onClick={onEdit}
+          >
             {t('workflows.record.edit')}
           </Button>
         )}
@@ -116,7 +129,11 @@ function WorkflowActions({
           </Button>
         )}
         {command && (
-          <Button variant="secondary" onClick={onStart}>
+          <Button
+            variant="secondary"
+            data-autofocus={back === 'start' || undefined}
+            onClick={onStart}
+          >
             {t('workflows.record.start')}
           </Button>
         )}

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 
 import { channelDetailsPage, chatPages, general, renderChat } from '../../chat/testing';
@@ -37,6 +37,33 @@ test('the keyboard opens a workflow, and Escape returns to its row', async () =>
   await userEvent.keyboard('{Escape}');
   expect(dialog).not.toBeInTheDocument();
   expect(within(tab).getByRole('button', { name: /Daily standup/ })).toHaveFocus();
+});
+
+test('the editor and the start of a run go back to the button that opened them, and the record to its row', async () => {
+  const tab = await openTab();
+  (await within(tab).findByRole('button', { name: /Ask for help/ })).focus();
+  await userEvent.keyboard('{Enter}');
+  const record = () => screen.findByRole('dialog', { name: /Ask for help/ });
+  const button = async (name: string) => within(await record()).findByRole('button', { name });
+  (await button('Edit')).focus();
+  await userEvent.keyboard('{Enter}');
+  await screen.findByRole('dialog', { name: /Edit Ask for help/ });
+  await userEvent.keyboard('{Escape}');
+  await waitFor(async () => {
+    expect(await button('Edit')).toHaveFocus();
+  });
+  (await button('Start')).focus();
+  await userEvent.keyboard('{Enter}');
+  await screen.findByRole('dialog', { name: /Start Ask for help/ });
+  await userEvent.keyboard('{Escape}');
+  await waitFor(async () => {
+    expect(await button('Start')).toHaveFocus();
+  });
+  await userEvent.keyboard('{Escape}');
+  await waitFor(() => {
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+  expect(within(tab).getByRole('button', { name: /Ask for help/ })).toHaveFocus();
 });
 
 test('a member reads a workflow and its runs but changes nothing', async () => {
