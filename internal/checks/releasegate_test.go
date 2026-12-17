@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // releaseGate runs dev/release.sh notes v1.1.0 on main of a releaseRepo
@@ -367,22 +368,26 @@ func TestTheGateWaitsForE2EWhenIntegrationsPassFails(t *testing.T) {
 	g := newReleaseGate(t)
 	hold, signal := filepath.Join(g.fails, "hold-test-e2e"), filepath.Join(g.fails, "signal-test-integration")
 	g.run(g.fails, "mkfifo", hold, signal)
-	type result struct {
-		out string
-		err error
-	}
-	ended := make(chan result, 1)
+	releaseFIFOs(t, hold, signal)
+	ended := make(chan gateEnd, 1)
 	go func() {
 		_, out, err := g.notes("IMAGE_ID=none")
-		ended <- result{out, err}
+		ended <- gateEnd{out, err}
 	}()
-	if _, err := os.ReadFile(signal); err != nil {
-		t.Fatal(err)
+	deadline := time.After(time.Minute)
+	awaitFIFO(t, "integration ended", inGoroutine(func() error {
+		_, err := os.ReadFile(signal)
+		return err
+	}), ended, deadline)
+	awaitFIFO(t, "e2e started", inGoroutine(func() error {
+		return os.WriteFile(hold, nil, 0o600)
+	}), ended, deadline)
+	var got gateEnd
+	select {
+	case got = <-ended:
+	case <-deadline:
+		t.Fatal("the gate did not end within a minute of e2e's start")
 	}
-	if err := os.WriteFile(hold, nil, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	got := <-ended
 	if got.err == nil || !strings.Contains(got.out, "no aiyori-postgres:dev image") {
 		t.Fatalf("want refused for the missing image, got %v:\n%s", got.err, got.out)
 	}
@@ -393,6 +398,49 @@ func TestTheGateWaitsForE2EWhenIntegrationsPassFails(t *testing.T) {
 	if !slices.Contains(strings.Fields(string(raw)), "test-e2e") {
 		t.Errorf("the gate ended before e2e did; ended: %s", raw)
 	}
+}
+
+// gateEnd is what a run of the gate in its own goroutine returned.
+type gateEnd struct {
+	out string
+	err error
+}
+
+// inGoroutine runs use on its own goroutine: opening a FIFO blocks until
+// its other end opens, which a gate that ended early never does.
+func inGoroutine(use func() error) <-chan error {
+	done := make(chan error, 1)
+	go func() { done <- use() }()
+	return done
+}
+
+// awaitFIFO waits for the use of a FIFO and fails with the gate's output
+// when the gate ends first; the deadline only catches a hang.
+func awaitFIFO(t *testing.T, what string, done <-chan error, ended <-chan gateEnd, deadline <-chan time.Time) {
+	t.Helper()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case got := <-ended:
+		t.Fatalf("the gate ended before %s: %v\n%s", what, got.err, got.out)
+	case <-deadline:
+		t.Fatalf("not %s within a minute", what)
+	}
+}
+
+// releaseFIFOs opens each FIFO for reading and writing when the test ends,
+// which never blocks, so a stand-in or goroutine still waiting on its
+// other end goes on and ends.
+func releaseFIFOs(t *testing.T, names ...string) {
+	t.Cleanup(func() {
+		for _, name := range names {
+			if f, err := os.OpenFile(name, os.O_RDWR, 0); err == nil {
+				_ = f.Close()
+			}
+		}
+	})
 }
 
 // A port that takes connections while lsof names no process (another

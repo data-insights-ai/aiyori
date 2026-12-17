@@ -301,7 +301,11 @@ pass() {
 # app on (web/playwright.config.ts, which never reuses a server);
 # otherwise it names each one's holder, which Playwright does not. A
 # port that takes a connection while lsof names no process (missing, or
-# another user's process it cannot see) is reported without one.
+# another user's process it cannot see) is reported without one. The
+# connection gets 2 seconds: bash's /dev/tcp has no timeout of its own,
+# and where localhost drops rather than refuses, each probe would take
+# the system's connect timeout (75 s on macOS); a port that accepts
+# nothing within 2 seconds counts as free.
 e2e_ports_free() {
 	local port pid named free=0
 	command -v lsof >/dev/null || echo "release: lsof is missing, so a held e2e port is reported without its process" >&2
@@ -313,7 +317,7 @@ e2e_ports_free() {
 				named=1 free=1
 			done
 		fi
-		if [ -z "$named" ] && (exec 3<>"/dev/tcp/localhost/$port") 2>/dev/null; then
+		if [ -z "$named" ] && timeout 2 bash -c 'exec 3<>"/dev/tcp/localhost/$1"' _ "$port" 2>/dev/null; then
 			echo "release: e2e needs port $port, which a process lsof cannot name holds" >&2
 			free=1
 		fi
