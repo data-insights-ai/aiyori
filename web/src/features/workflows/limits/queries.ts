@@ -8,7 +8,7 @@ import { workflowKeys } from '../queries';
 
 export type ChannelWorkflowLimits = components['schemas']['ChannelWorkflowLimits'];
 export type ChannelWorkflowLimitsChange = components['schemas']['ChannelWorkflowLimitsChange'];
-export type WorkflowLimitName = keyof components['schemas']['WorkflowLimits'];
+export type { WorkflowLimitName } from '../limitBounds';
 
 /** A channel's own workflow limits with the workspace's; workflow.changed
  * of the channel makes them stale (realtime.ts). */

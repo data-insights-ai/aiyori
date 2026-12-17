@@ -9,14 +9,23 @@ import { useNames } from '../people/directory';
 /** Where a notification leads: its conversation, with the thread open for
  * a reply; a skill proposal, to the proposals that wait for the person;
  * stored files the malware scanner blocked, to its settings; a workflow's
- * notice of no conversation, to the activity; a reminder of a text, which
+ * notice, to the workflow on its channel's Workflows tab, or of no
+ * conversation to the activity; a reminder of a text, which
  * is in none, to the reminders. */
 export function placeOf(
-  n: Pick<Notification, 'channelId' | 'threadRootId'> & { source?: Notification['source'] },
+  n: Pick<Notification, 'channelId' | 'threadRootId'> &
+    Partial<Pick<Notification, 'source' | 'subject'>>,
 ) {
   if (n.source === 'skillProposal') return { to: '/settings/ai/skill-proposals' as const };
   if (n.source === 'storedFilesBlocked') return { to: '/admin/scanning' as const };
   if (n.channelId === undefined && isWorkflowNotice(n.source)) return { to: '/activity' as const };
+  if (isWorkflowNotice(n.source) && n.subject?.kind === 'workflow') {
+    return {
+      to: '/channels/$channelId/details/$tab' as const,
+      params: { channelId: n.channelId ?? '', tab: 'workflows' },
+      search: { workflow: n.subject.id },
+    };
+  }
   if (n.channelId === undefined) return { to: '/reminders' as const };
   return {
     to: '/channels/$channelId' as const,

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import type { components } from '../../../api/schema.gen';
+import { me, state as chat } from '../../chat/mocks/chatState';
 import { http } from '../../../mocks/http';
 import { problem } from '../../../mocks/problem';
 import { mockAllowance } from './policy';
@@ -42,9 +43,18 @@ function created(body: WorkflowRequest): Workflow {
 
 const forbidden = () => problem(403);
 
-/** The workspace's workflows by id after a cursor, as admins page them. */
+/** Whether the caller reads a channel, as chat lets them: an admin too
+ * only a private channel they are in. */
+const readable = (channelId: string) =>
+  chat.channels.some((c) => c.id === channelId && c.kind === 'public' && !c.encrypted) ||
+  (chat.members.get(channelId)?.has(me()) ?? false);
+
+/** The workflows of the channels the caller reads by id after a cursor,
+ * as admins page them. */
 function page(cursor: string | null, limit: number) {
-  const sorted = [...current().workflows].sort((a, b) => a.id.localeCompare(b.id));
+  const sorted = current()
+    .workflows.filter((w) => readable(w.channelId))
+    .sort((a, b) => a.id.localeCompare(b.id));
   const after = cursor ? sorted.filter((w) => w.id > cursor) : sorted;
   const items = after.slice(0, limit);
   const next = items.length === limit && after.length > limit ? items.at(-1)?.id : undefined;

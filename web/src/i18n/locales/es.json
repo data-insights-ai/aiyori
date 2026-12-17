@@ -4776,6 +4776,141 @@
       "invalid": "Un valor queda fuera de los límites del espacio de trabajo.",
       "conflict": "Alguien ha cambiado estos límites mientras tanto. Vuelva a cargarlos y haga su cambio de nuevo.",
       "reload": "Volver a cargar"
+    },
+    "tab": "Flujos de trabajo",
+    "list": {
+      "intro": "Lo que se ejecuta por sí solo en este canal. Sus propietarios y los administradores del espacio de trabajo lo cambian.",
+      "none": "Aún no hay flujos de trabajo",
+      "noneBody": "Un flujo de trabajo publica, pregunta o recuerda según un horario, un mensaje, un miembro nuevo o un comando."
+    },
+    "actsFor": "actúa en nombre de {{name}}",
+    "someone": "un antiguo miembro",
+    "noOwner": "nadie",
+    "state": {
+      "on": "Activado",
+      "off": "Desactivado",
+      "paused": "En pausa"
+    },
+    "runState": {
+      "queued": "En cola",
+      "running": "En ejecución",
+      "waiting": "En espera",
+      "succeeded": "Completada",
+      "failed": "Fallida",
+      "canceled": "Cancelada",
+      "skipped": "Omitida"
+    },
+    "trigger": {
+      "schedule": "Según un horario",
+      "message": "Con un mensaje",
+      "member": "Cuando alguien se une",
+      "command": "Con /{{command}}"
+    },
+    "runTrigger": {
+      "schedule": "Horario",
+      "message": "Mensaje",
+      "member": "Miembro nuevo",
+      "command": "Comando"
+    },
+    "kind": {
+      "assistant": "Asistente",
+      "post": "Publicar",
+      "ask": "Preguntar",
+      "wait": "Esperar",
+      "condition": "Condición",
+      "entry": "Entrada",
+      "remind": "Recordatorio"
+    },
+    "reason": {
+      "failures": "Demasiadas ejecuciones seguidas han fallado.",
+      "perHour": "Ha alcanzado sus ejecuciones por hora.",
+      "stepFailed": "Un paso ha fallado.",
+      "ownerLost": "La persona en cuyo nombre actúa se ha ido o ha perdido el acceso.",
+      "placeLost": "La persona en cuyo nombre actúa ya no llega a un lugar que usa.",
+      "timedOut": "Un paso ha tardado demasiado.",
+      "stepUnavailable": "El tipo de un paso no está disponible.",
+      "versionGone": "Su versión ya no existe.",
+      "ownerChanged": "Otra persona lo ha asumido.",
+      "accountLost": "Su cuenta ya no existe.",
+      "assistantLost": "Su asistente ya no existe.",
+      "assistantLimit": "Su asistente ha alcanzado un límite.",
+      "stepNotAllowed": "El espacio de trabajo ya no permite el tipo de un paso.",
+      "dataLimit": "Una ejecución contenía más datos de los permitidos."
+    },
+    "record": {
+      "eyebrow": "Flujo de trabajo",
+      "state": "Estado",
+      "channel": "Canal",
+      "owner": "Actúa en nombre de",
+      "pausedReason": "En pausa porque",
+      "version": "Versión",
+      "turnOn": "Activar",
+      "turnOff": "Desactivar",
+      "resume": "Reanudar",
+      "start": "Iniciar",
+      "conflict": "Alguien ha cambiado este flujo de trabajo mientras tanto. Inténtelo de nuevo."
+    },
+    "runs": {
+      "title": "Últimas ejecuciones",
+      "none": "Aún no hay ejecuciones",
+      "noneBody": "Una ejecución aparece aquí en cuanto el flujo de trabajo se inicia."
+    },
+    "run": {
+      "eyebrow": "Ejecución del flujo de trabajo",
+      "back": "Volver a {{name}}",
+      "state": "Estado",
+      "trigger": "Iniciada por",
+      "started": "Iniciada",
+      "ended": "Terminada",
+      "waitUntil": "Espera hasta",
+      "error": "Falló porque",
+      "cost": "Coste",
+      "version": "Versión",
+      "steps": "Pasos",
+      "noSteps": "Aún no se ha ejecutado ningún paso.",
+      "openMessage": "Abrir mensaje",
+      "openMessageOf": "Abrir el mensaje del paso {{step}}",
+      "cancel": "Cancelar ejecución",
+      "retry": "Reintentar",
+      "conflict": "La ejecución ha cambiado mientras tanto."
+    },
+    "start": {
+      "title": "Iniciar {{name}}",
+      "submit": "Iniciar",
+      "text": "Entrada",
+      "textHint": "Opcional. Los pasos la leen como el texto del comando.",
+      "conflict": "El flujo de trabajo no puede iniciarse ahora."
+    },
+    "delete": {
+      "title": "Eliminar {{name}}",
+      "body": "Sus versiones y ejecuciones se eliminan con él. Esto no se puede deshacer.",
+      "action": "Eliminar flujo de trabajo"
+    },
+    "overview": {
+      "title": "Flujos de trabajo",
+      "intro": "Todos los flujos de trabajo de los canales que usted lee, con su canal y la persona en cuyo nombre actúan.",
+      "none": "Aún no hay flujos de trabajo",
+      "noneBody": "Los propietarios de un canal le añaden flujos de trabajo."
+    },
+    "policy": {
+      "title": "Política de flujos de trabajo",
+      "creators": "Quién crea flujos de trabajo",
+      "creatorsMode": {
+        "managers": "Propietarios de canales y administradores",
+        "admins": "Solo administradores"
+      },
+      "creatorsHint": {
+        "managers": "Los propietarios de un canal añaden flujos de trabajo a su canal.",
+        "admins": "Solo los administradores del espacio de trabajo añaden flujos de trabajo."
+      },
+      "stepKinds": "Pasos permitidos",
+      "stepKindsHint": "Con todos elegidos, también se permiten los tipos que añada una versión posterior.",
+      "everyKind": "Todos",
+      "noKind": "Ninguno",
+      "between": "De {{lo}} a {{hi}}.",
+      "retentionHint": "0 conserva los datos de ejecución tanto como la retención de cada canal.",
+      "invalid": "Un valor está fuera de los límites del operador.",
+      "conflict": "Otro administrador ha cambiado la política mientras tanto. Vuelva a cargarla y haga su cambio de nuevo."
     }
   }
 }

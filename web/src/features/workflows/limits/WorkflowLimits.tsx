@@ -1,24 +1,16 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import {
-  Button,
-  Fact,
-  FactList,
-  Notice,
-  NoticeAction,
-  NoticeTitle,
-  Panel,
-  Stack,
-} from '@data-insights-ai/ui';
+import { Fact, FactList, Panel, Stack } from '@data-insights-ai/ui';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { ProblemError } from '../../../api/problem';
+import { SaveProblem } from '../conflict';
 import { ErrorText } from '../../../ui/ErrorText';
 import { SettingsSection, useSettingsDraft } from '../../../ui/page/settings';
 import type { Channel } from '../../chat';
 import { useDays } from '../../compliance';
 import { useIsGuest } from '../../identity';
 import { NumberField } from '../../workspace/settings';
+import { isFloor, limitNames, longestInterval, lowestLimits } from '../limitBounds';
 import {
   type ChannelWorkflowLimits,
   type ChannelWorkflowLimitsChange,
@@ -27,21 +19,9 @@ import {
   useSetChannelWorkflowLimits,
 } from './queries';
 
-/** Every limit in the order the API lists them. */
-const names: readonly WorkflowLimitName[] = [
-  'workflowsPerChannel',
-  'runsPerHour',
-  'runsAtOnce',
-  'failuresBeforePause',
-  'runDepth',
-  'stepsPerDefinition',
-  'branchesPerParallel',
-  'minIntervalMinutes',
-  'dataPerRun',
-];
-
-/** The shortest interval is the one limit a channel may only raise. */
-const floor = (name: WorkflowLimitName) => name === 'minIntervalMinutes';
+const names = limitNames;
+const floor = isFloor;
+const lowest = lowestLimits;
 
 /** The fields as typed: empty follows the workspace's value. */
 type Draft = Record<WorkflowLimitName | 'retentionDays', string>;
@@ -52,23 +32,6 @@ function draftOf(l: ChannelWorkflowLimits): Draft {
   for (const n of names) draft[n] = text(l.limits[n]);
   return draft;
 }
-
-/** The smallest value of each limit the API takes; the shortest
- * interval's is the workspace's instead. */
-const lowest: Record<WorkflowLimitName, number> = {
-  workflowsPerChannel: 1,
-  runsPerHour: 1,
-  runsAtOnce: 1,
-  failuresBeforePause: 1,
-  runDepth: 0,
-  stepsPerDefinition: 1,
-  branchesPerParallel: 2,
-  minIntervalMinutes: 1,
-  dataPerRun: 1024,
-};
-
-/** The longest interval a schedule takes, a day in minutes. */
-const longestInterval = 1440;
 
 /** The range a channel may set a limit to: up to the workspace's value,
  * or for the shortest interval from it. */
@@ -194,7 +157,6 @@ function LimitsForm({
   const { draft, set, section } = useSettingsDraft(stored, draftOf, changeOf(stored), save);
   const invalid =
     names.some((n) => beyond(stored, n, draft[n])) || retentionBeyond(stored, draft.retentionDays);
-  const conflict = save.error instanceof ProblemError && save.error.status === 409;
   return (
     <SettingsSection
       title={t('workflows.limits.title')}
@@ -208,34 +170,17 @@ function LimitsForm({
     >
       <p className="hint">{t('workflows.limits.hint')}</p>
       <LimitFields stored={stored} draft={draft} set={set} />
-      {conflict ? (
-        <ConflictNotice
-          onReload={() => {
-            void reload().then(({ data }) => {
-              if (data) set(draftOf(data));
-              save.reset();
-            });
-          }}
-        />
-      ) : (
-        <ErrorText error={save.error} invalid={t('workflows.limits.invalid')} />
-      )}
+      <SaveProblem
+        error={save.error}
+        conflict={t('workflows.limits.conflict')}
+        invalid={t('workflows.limits.invalid')}
+        reload={reload}
+        restart={(data) => {
+          set(draftOf(data));
+          save.reset();
+        }}
+      />
     </SettingsSection>
-  );
-}
-
-/** Someone changed the limits since they were read: reload them. */
-function ConflictNotice({ onReload }: { onReload: () => void }) {
-  const { t } = useTranslation();
-  return (
-    <Notice variant="line" tone="danger">
-      <NoticeTitle>{t('workflows.limits.conflict')}</NoticeTitle>
-      <NoticeAction>
-        <Button variant="secondary" size="sm" onClick={onReload}>
-          {t('workflows.limits.reload')}
-        </Button>
-      </NoticeAction>
-    </Notice>
   );
 }
 

@@ -71,6 +71,12 @@ export function resetWorkflowPolicyMock() {
   policy = defaults();
 }
 
+/** Another admin changes the policy: a change from the version read
+ * before is a conflict. */
+export function bumpWorkflowPolicyMock() {
+  policy = { ...policy, version: policy.version + 1 };
+}
+
 export const workflowPolicyHandlers = [
   http.get('/workflow-policy', ({ response }) => response(200).json(policy)),
   http.put('/workflow-policy', async ({ request, response }) => {

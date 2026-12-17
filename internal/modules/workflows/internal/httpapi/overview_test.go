@@ -32,7 +32,7 @@ func TestAnAdminPagesThroughTheWorkspacesWorkflows(t *testing.T) {
 		}
 		ids = append(ids, w.ID)
 	}
-	h := NewHandlers(workflows.NewService(workflows.Ports{Store: store}), nil)
+	h := NewHandlers(workflows.NewService(workflows.Ports{Store: store, Chat: ownedChannel{}}), nil)
 	admin := identity.WithPrincipal(context.Background(), identity.Principal{UserID: uuid.NewV7(), Role: identity.RoleAdmin})
 	limit := 1
 	answer, err := h.ListWorkflows(admin, api.ListWorkflowsRequestObject{Params: api.ListWorkflowsParams{Limit: &limit}})

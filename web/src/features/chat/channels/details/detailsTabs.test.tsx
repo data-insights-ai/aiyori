@@ -15,6 +15,7 @@ const tabs: [string, { role: 'heading' | 'list' | 'region'; name: string }][] = 
   ['Integrations', { role: 'heading', name: 'Webhooks' }],
   ['Agents', { role: 'heading', name: 'Event rules' }],
   ['Retention', { role: 'heading', name: 'Message retention' }],
+  ['Workflows', { role: 'heading', name: 'Workflow limits' }],
 ];
 
 test('the details have these tabs, in order', async () => {

@@ -7255,7 +7255,7 @@ export interface paths {
         };
         /**
          * List the workflows of a channel the caller reads, or every workflow of the workspace for admins, oldest first.
-         * @description With `channelId`, every member of the channel sees name, definition and state; `manageable` says whether the caller may change them (the channel's owners and the workspace's admins). Without it, admins page through the workspace's workflows, each with its channel and owner (the admins' overview); 403 for anyone else. A key limited to channels gets only the workflows whose every place is one of them, so a page may hold fewer items than limit, or none, while nextCursor is set.
+         * @description With `channelId`, every member of the channel sees name, definition and state; `manageable` says whether the caller may change them (the channel's owners and the workspace's admins). Without it, admins page through the workflows of every channel they read, each with its channel and owner (the admins' overview), as chat keeps a private channel's from an admin who is not in it; 403 for anyone else. A key limited to channels gets only the workflows whose every place is one of them, so a page may hold fewer items than limit, or none, while nextCursor is set.
          */
         get: operations["listWorkflows"];
         put?: never;

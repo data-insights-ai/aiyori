@@ -4776,6 +4776,141 @@
       "invalid": "Ein Wert liegt außerhalb der Grenzen des Arbeitsbereichs.",
       "conflict": "Jemand hat diese Grenzen inzwischen geändert. Laden Sie sie neu und nehmen Sie Ihre Änderung erneut vor.",
       "reload": "Neu laden"
+    },
+    "tab": "Workflows",
+    "list": {
+      "intro": "Was in diesem Kanal von selbst läuft. Seine Eigentümer und die Admins des Arbeitsbereichs ändern es.",
+      "none": "Noch keine Workflows",
+      "noneBody": "Ein Workflow postet, fragt oder erinnert nach Zeitplan, bei einer Nachricht, einem neuen Mitglied oder einem Befehl."
+    },
+    "actsFor": "handelt für {{name}}",
+    "someone": "ein ehemaliges Mitglied",
+    "noOwner": "niemanden",
+    "state": {
+      "on": "An",
+      "off": "Aus",
+      "paused": "Pausiert"
+    },
+    "runState": {
+      "queued": "Wartet auf Start",
+      "running": "Läuft",
+      "waiting": "Wartet",
+      "succeeded": "Erfolgreich",
+      "failed": "Fehlgeschlagen",
+      "canceled": "Abgebrochen",
+      "skipped": "Übersprungen"
+    },
+    "trigger": {
+      "schedule": "Nach Zeitplan",
+      "message": "Bei einer Nachricht",
+      "member": "Wenn jemand beitritt",
+      "command": "Mit /{{command}}"
+    },
+    "runTrigger": {
+      "schedule": "Zeitplan",
+      "message": "Nachricht",
+      "member": "Neues Mitglied",
+      "command": "Befehl"
+    },
+    "kind": {
+      "assistant": "Assistent",
+      "post": "Posten",
+      "ask": "Fragen",
+      "wait": "Warten",
+      "condition": "Bedingung",
+      "entry": "Eintrag",
+      "remind": "Erinnerung"
+    },
+    "reason": {
+      "failures": "Zu viele Läufe nacheinander sind fehlgeschlagen.",
+      "perHour": "Er hat seine Läufe pro Stunde erreicht.",
+      "stepFailed": "Ein Schritt ist fehlgeschlagen.",
+      "ownerLost": "Die Person, für die er handelt, ist gegangen oder hat den Zugang verloren.",
+      "placeLost": "Die Person, für die er handelt, erreicht einen seiner Orte nicht mehr.",
+      "timedOut": "Ein Schritt hat zu lange gedauert.",
+      "stepUnavailable": "Die Art eines Schritts ist nicht verfügbar.",
+      "versionGone": "Seine Version gibt es nicht mehr.",
+      "ownerChanged": "Jemand anderes hat ihn übernommen.",
+      "accountLost": "Sein Konto gibt es nicht mehr.",
+      "assistantLost": "Seinen Assistenten gibt es nicht mehr.",
+      "assistantLimit": "Sein Assistent hat eine Grenze erreicht.",
+      "stepNotAllowed": "Der Arbeitsbereich erlaubt die Art eines Schritts nicht mehr.",
+      "dataLimit": "Ein Lauf enthielt mehr Daten als erlaubt."
+    },
+    "record": {
+      "eyebrow": "Workflow",
+      "state": "Status",
+      "channel": "Kanal",
+      "owner": "Handelt für",
+      "pausedReason": "Pausiert, weil",
+      "version": "Version",
+      "turnOn": "Einschalten",
+      "turnOff": "Ausschalten",
+      "resume": "Fortsetzen",
+      "start": "Starten",
+      "conflict": "Jemand hat diesen Workflow inzwischen geändert. Versuchen Sie es erneut."
+    },
+    "runs": {
+      "title": "Letzte Läufe",
+      "none": "Noch keine Läufe",
+      "noneBody": "Ein Lauf erscheint hier, sobald der Workflow startet."
+    },
+    "run": {
+      "eyebrow": "Workflow-Lauf",
+      "back": "Zurück zu {{name}}",
+      "state": "Status",
+      "trigger": "Gestartet durch",
+      "started": "Gestartet",
+      "ended": "Beendet",
+      "waitUntil": "Wartet bis",
+      "error": "Fehlgeschlagen, weil",
+      "cost": "Kosten",
+      "version": "Version",
+      "steps": "Schritte",
+      "noSteps": "Noch kein Schritt ist gelaufen.",
+      "openMessage": "Nachricht öffnen",
+      "openMessageOf": "Die Nachricht von Schritt {{step}} öffnen",
+      "cancel": "Lauf abbrechen",
+      "retry": "Erneut versuchen",
+      "conflict": "Der Lauf hat sich inzwischen geändert."
+    },
+    "start": {
+      "title": "{{name}} starten",
+      "submit": "Starten",
+      "text": "Eingabe",
+      "textHint": "Optional. Die Schritte lesen sie als Text des Befehls.",
+      "conflict": "Der Workflow kann jetzt nicht starten."
+    },
+    "delete": {
+      "title": "{{name}} löschen",
+      "body": "Seine Versionen und Läufe werden mit ihm gelöscht. Das lässt sich nicht rückgängig machen.",
+      "action": "Workflow löschen"
+    },
+    "overview": {
+      "title": "Workflows",
+      "intro": "Alle Workflows der Kanäle, die Sie lesen, mit ihrem Kanal und der Person, für die sie handeln.",
+      "none": "Noch keine Workflows",
+      "noneBody": "Die Eigentümer eines Kanals fügen ihm Workflows hinzu."
+    },
+    "policy": {
+      "title": "Workflow-Richtlinie",
+      "creators": "Wer Workflows anlegt",
+      "creatorsMode": {
+        "managers": "Kanaleigentümer und Admins",
+        "admins": "Nur Admins"
+      },
+      "creatorsHint": {
+        "managers": "Die Eigentümer eines Kanals fügen ihrem Kanal Workflows hinzu.",
+        "admins": "Nur die Admins des Arbeitsbereichs fügen Workflows hinzu."
+      },
+      "stepKinds": "Erlaubte Schritte",
+      "stepKindsHint": "Sind alle gewählt, sind auch Arten erlaubt, die eine spätere Version hinzufügt.",
+      "everyKind": "Alle",
+      "noKind": "Keine",
+      "between": "Von {{lo}} bis {{hi}}.",
+      "retentionHint": "0 bewahrt Laufdaten so lange auf wie die Aufbewahrung des jeweiligen Kanals.",
+      "invalid": "Ein Wert liegt außerhalb der Grenzen des Betreibers.",
+      "conflict": "Ein anderer Admin hat die Richtlinie inzwischen geändert. Laden Sie sie neu und nehmen Sie Ihre Änderung erneut vor."
     }
   }
 }

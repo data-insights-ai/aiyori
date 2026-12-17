@@ -5,11 +5,11 @@ import { userEvent } from '@testing-library/user-event';
 import { channelDetailsPage, chatPages, general, renderChat } from '../../chat/testing';
 import { bumpChannelLimitsMock, setChannelLimitsManageable } from '../mocks/limits';
 
-// A channel's workflow limits in its settings on the mocks, signed in as
-// Ada, who owns #general; the workspace's policy is the default.
+// A channel's workflow limits on its Workflows tab on the mocks, signed in
+// as Ada, who owns #general; the workspace's policy is the default.
 
 async function openLimits() {
-  renderChat(`/channels/${general}/details`, [...chatPages, channelDetailsPage]);
+  renderChat(`/channels/${general}/details/workflows`, [...chatPages, channelDetailsPage]);
   return screen.findByRole('region', { name: 'Workflow limits' });
 }
 

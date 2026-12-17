@@ -19,5 +19,9 @@ export const workflowEventKeys = (event: RealtimeEvent): QueryKey[] | undefined 
   if (!event.workflowId) {
     return [workflowKeys.channel(event.channelId), workflowKeys.limits(event.channelId)];
   }
-  return [workflowKeys.channel(event.channelId), workflowKeys.workflow(event.workflowId)];
+  return [
+    workflowKeys.channel(event.channelId),
+    workflowKeys.workflow(event.workflowId),
+    workflowKeys.overview,
+  ];
 };
