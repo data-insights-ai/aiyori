@@ -221,6 +221,8 @@ const updates: Record<string, QueryKey[]> = {
     ['chat', 'members', 'c1'],
   ],
   'hold.updated': [['holds']],
+  'labels.changed': [['chat', 'labels']],
+  'channel_labels.changed': [['chat', 'labels', 'channel', 'c1']],
   'hook.changed': [
     ['assistant', 'hooks'],
     ['assistant', 'capabilities'],

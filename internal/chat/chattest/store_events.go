@@ -30,7 +30,7 @@ type changeLog struct {
 // loggedChange is a conversation's change and when it was written, which
 // the pruning goes by.
 type loggedChange struct {
-	chat.Change
+	changes.Change
 	at time.Time
 }
 
@@ -156,15 +156,15 @@ func (s *Store) seq(channelID uuid.UUID) int64 {
 }
 
 // ChangesSince implements changes.Store.
-func (s *Store) ChangesSince(_ context.Context, channelID uuid.UUID, since int64, limit int) (chat.Changes, error) {
+func (s *Store) ChangesSince(_ context.Context, channelID uuid.UUID, since int64, limit int) (changes.Since, error) {
 	defer s.lock()()
-	var items []chat.Change
+	var items []changes.Change
 	for _, c := range s.data.log.of[channelID] {
 		if c.Seq > since && len(items) < limit {
 			items = append(items, c.Change)
 		}
 	}
-	return chat.ChangesAfter(since, s.seq(channelID), items), nil
+	return changes.After(since, s.seq(channelID), items), nil
 }
 
 // fakeEpoch names the fake database in cursors.

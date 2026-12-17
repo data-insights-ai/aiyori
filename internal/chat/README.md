@@ -28,6 +28,7 @@ message text is kept apart: `docs/adr/0006-end-to-end-encryption.md`.
 | `history/` | a conversation's messages by page, and a message's versions |
 | `changes/` | what changed since a position (ADR 0032) and the outbox headers that say who is told |
 | `grouplinks/` | linked groups (ADR 0014) |
+| `labels/` | channel labels: the admins' set, and the labels a channel's owners put on it (ADR 0037) |
 | `channels/` | a conversation's life: creating, settings, members, default channels, the lists |
 | `forms/` | answering a message's buttons and forms |
 | `wake/` | waking an assistant without a person's new message |

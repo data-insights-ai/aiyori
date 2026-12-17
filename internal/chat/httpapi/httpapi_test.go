@@ -4,6 +4,7 @@ package httpapi_test
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json/v2"
 	"net/http"
@@ -13,6 +14,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat/answers"
+	"github.com/data-insights-ai/aiyori/internal/chat/labels"
 	"github.com/data-insights-ai/aiyori/internal/chat/messages"
 
 	"github.com/bds421/rho-kit/infra/v2/storage/membackend"
@@ -52,6 +54,8 @@ type client struct {
 	t       *testing.T
 	handler http.Handler
 	as      uuid.UUID
+	// role is the caller's role; a member when empty.
+	role identity.Role
 }
 
 // newClient serves the chat operations; the caller is whoever c.as names,
@@ -77,7 +81,7 @@ func newClient(t *testing.T, accounts interface {
 		Presence: live, Search: searches, Reactions: reactions.New(service, store), Files: files.New(service, store),
 		Statistics: statistics.New(service, store, accounts), Organizing: organizing.New(service, store), Sidebar: sidebar.New(service, store),
 		Reading: reading.New(service, store), Forms: forms.New(service, store), Channels: channels.New(service, store),
-		GroupLinks: grouplinks.New(service, store), History: history.New(service, store), Changes: changes.New(service, store),
+		GroupLinks: grouplinks.New(service, store), Labels: labels.New(service, store), History: history.New(service, store), Changes: changes.New(service, store),
 		Messages: messages.New(service, store), Answers: answers.New(service, store, files.New(service, store)),
 	}
 	strict := api.NewStrictHandlerWithOptions(all{Handlers: httpapi.NewHandlers(service, parts)}, nil,
@@ -85,7 +89,7 @@ func newClient(t *testing.T, accounts interface {
 	routes := apitest.Routes(t, strict)
 	c := &client{t: t}
 	c.handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ctx := identity.WithPrincipal(r.Context(), identity.Principal{UserID: c.as, Role: identity.RoleMember})
+		ctx := identity.WithPrincipal(r.Context(), identity.Principal{UserID: c.as, Role: cmp.Or(c.role, identity.RoleMember)})
 		routes.ServeHTTP(w, r.WithContext(ctx))
 	})
 	return c

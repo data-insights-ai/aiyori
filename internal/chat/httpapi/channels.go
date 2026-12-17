@@ -78,6 +78,9 @@ func (h *Handlers) ListChannelDirectory(ctx context.Context, r api.ListChannelDi
 	if r.Params.Show != nil {
 		q.Show = channels.DirectoryShow(*r.Params.Show)
 	}
+	if r.Params.Label != nil {
+		q.Label = uuid.UUID(*r.Params.Label)
+	}
 	page, err := h.parts.Channels.Directory(ctx, q)
 	if err != nil {
 		return nil, err

@@ -63,6 +63,7 @@ type EventIDs struct {
 	ChannelID uuid.UUID `json:"channelId"`
 	MessageID uuid.UUID `json:"messageId"`
 	UserID    uuid.UUID `json:"userId"`
+	LabelID   uuid.UUID `json:"labelId"`
 }
 
 // ParseEventIDs reads the ids of a core event's payload, as a Hear gets it.

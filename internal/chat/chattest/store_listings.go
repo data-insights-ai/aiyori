@@ -115,7 +115,7 @@ func (s *Store) Directory(_ context.Context, l channels.DirectoryListing) ([]cha
 	var out []channels.ListedChannel
 	for _, c := range s.data.channels {
 		_, joined := s.data.members[[2]uuid.UUID{c.ID, l.Caller}]
-		if !listed(l, c, joined) || !reaches(l.Reach, c.ID) ||
+		if !listed(l, c, joined) || !reaches(l.Reach, c.ID) || (l.Label != uuid.UUID{} && !s.data.labels.has(c.ID, l.Label)) ||
 			(!strings.Contains(c.Name, text) && !strings.Contains(strings.ToLower(c.Topic), text)) {
 			continue
 		}

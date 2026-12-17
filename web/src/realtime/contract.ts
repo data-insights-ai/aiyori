@@ -50,6 +50,9 @@ export interface RealtimeEvent {
   feedId?: string;
   /** The group that changed (group.updated). */
   groupId?: string;
+  /** The channel label that changed (labels.changed), or that was put on
+   * the channel or taken off (channel_labels.changed). */
+  labelId?: string;
   /** The caller's command answer that changed (command.answer.updated), or
    * the answer they rated (answer.rated). */
   answerId?: string;
@@ -115,6 +118,7 @@ const kinds: { [K in keyof RealtimeEvent]-?: 'string' | 'number' | 'list' } = {
   scheduledMessageId: 'string',
   reminderId: 'string',
   assistantTaskId: 'string',
+  labelId: 'string',
   entryId: 'string',
   assistantId: 'string',
   noteId: 'string',

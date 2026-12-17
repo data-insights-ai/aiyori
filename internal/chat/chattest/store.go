@@ -72,6 +72,7 @@ type data struct {
 	held         map[uuid.UUID]heldMessage                // deleted messages legal holds keep
 	kept         kept                                     // what holds keep apart
 	posters      map[uuid.UUID][]poster                   // by channel, in the order named
+	labels       labelData
 	// now stamps the changes the pruning goes by (SetClock).
 	now func() time.Time
 }
@@ -93,7 +94,7 @@ func (d data) clone() data {
 		textless:     maps.Clone(d.textless),
 		interactions: maps.Clone(d.interactions), answers: slices.Clone(d.answers), held: maps.Clone(d.held),
 		links: maps.Clone(d.links), through: maps.Clone(d.through), removals: maps.Clone(d.removals), failDelete: d.failDelete, onLock: d.onLock, listed: d.listed,
-		posters: maps.Clone(d.posters), now: d.now,
+		posters: maps.Clone(d.posters), now: d.now, labels: d.labels.clone(),
 		kept: kept{reactions: slices.Clone(d.kept.reactions), acks: slices.Clone(d.kept.acks), answers: slices.Clone(d.kept.answers)},
 	}
 }
@@ -119,7 +120,7 @@ func NewStore() *Store {
 		sidebars: map[uuid.UUID]sidebar.Sidebar{}, expired: map[[2]uuid.UUID]bool{}, embeddings: map[uuid.UUID]embedding{}, textless: map[uuid.UUID]bool{},
 		interactions: map[uuid.UUID]chat.Interaction{}, held: map[uuid.UUID]heldMessage{},
 		links: map[[2]uuid.UUID]grouplinks.Link{}, through: map[[3]uuid.UUID]bool{}, removals: map[[2]uuid.UUID]time.Time{},
-		posters: map[uuid.UUID][]poster{}, now: time.Now,
+		posters: map[uuid.UUID][]poster{}, now: time.Now, labels: newLabelData(),
 	}}
 }
 

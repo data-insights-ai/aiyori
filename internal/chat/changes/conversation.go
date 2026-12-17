@@ -5,8 +5,6 @@ package changes
 import (
 	"context"
 	"uuid"
-
-	"github.com/data-insights-ai/aiyori/internal/chat"
 )
 
 // Of lists what changed in a conversation after the position since,
@@ -15,12 +13,12 @@ import (
 // from Reset when that is no longer possible. Whoever reads the
 // conversation reads its changes, which name messages and no text. A
 // negative position is the start.
-func (s *Service) Of(ctx context.Context, channelID uuid.UUID, since int64, limit int) (chat.Changes, error) {
+func (s *Service) Of(ctx context.Context, channelID uuid.UUID, since int64, limit int) (Since, error) {
 	if _, err := s.k.AccessTo(ctx, channelID); err != nil {
-		return chat.Changes{}, err
+		return Since{}, err
 	}
-	if limit <= 0 || limit > chat.MaxChanges {
-		limit = chat.MaxChanges
+	if limit <= 0 || limit > MaxSince {
+		limit = MaxSince
 	}
 	return s.store.ChangesSince(ctx, channelID, max(since, 0), limit)
 }

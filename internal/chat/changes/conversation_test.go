@@ -9,6 +9,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/changes"
 	"github.com/data-insights-ai/aiyori/internal/chat/chattest"
 )
 
@@ -47,7 +48,7 @@ func TestAConversationsChangesAreKeptAtThePositionsTheirEventsCarry(t *testing.T
 			t.Errorf("change %d has position %d; the events took %v, without a gap", i, item.Seq, seqs)
 		}
 	}
-	want := []chat.Change{
+	want := []changes.Change{
 		{Seq: all.Seq - 1, Kind: chat.MessagePosted, MessageID: reply, ThreadRootID: first},
 		{Seq: all.Seq, Kind: chat.MessageEdited, MessageID: first},
 	}

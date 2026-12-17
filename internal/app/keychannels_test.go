@@ -149,6 +149,10 @@ func TestAKeyLimitedToAChannelReachesNoOtherThroughAnyOperation(t *testing.T) {
 		// random one answers 404 below); creating and changing them is
 		// workspace-wide and closed to the key (no x-channels, ADR 0014).
 		"ListGroups": http.StatusOK,
+		// Channel labels are workspace-wide names, read like the groups;
+		// which channels carry one is read per channel or through the
+		// directory, both within the key's reach (ADR 0037).
+		"ListLabels": http.StatusOK,
 		// Both searches find only in the key's channels: the message of the
 		// other one is not found (listingsShowOnlyTheKeysChannel).
 		"SearchMessages": http.StatusOK, "SearchWorkspace": http.StatusOK,

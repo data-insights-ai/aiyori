@@ -151,7 +151,8 @@ LIMIT sqlc.arg(row_limit);
 -- public or private ones, or the archived ones (archived); show those the
 -- caller is in (joined) or not (notJoined). reach, when set, limits
 -- the list to those channels (a key limited to channels); pattern, when
--- not empty, to names or topics like it. With continues, the page goes on
+-- not empty, to names or topics like it; label, when set, to the channels
+-- with that label. With continues, the page goes on
 -- behind the last one's key, compared and never looked up. Each order has
 -- a query of its own, so name and newest walk the channels in their order
 -- and count the members (the lateral join) of a page's rows only.
@@ -175,6 +176,8 @@ WHERE c.kind IN ('public', 'private') AND (m.user_id IS NOT NULL OR c.kind = 'pu
     END
     AND (sqlc.narg(reach)::uuid[] IS NULL OR c.id = ANY(sqlc.narg(reach)::uuid[]))
     AND (sqlc.arg(pattern)::text = '' OR c.name ILIKE sqlc.arg(pattern) OR c.topic ILIKE sqlc.arg(pattern))
+    AND (sqlc.narg(label)::uuid IS NULL
+        OR EXISTS (SELECT 1 FROM chat.channel_labels cl WHERE cl.channel_id = c.id AND cl.label_id = sqlc.narg(label)))
     AND (NOT sqlc.arg(continues)::boolean OR c.name > sqlc.arg(after_name)::text)
 ORDER BY c.name
 LIMIT sqlc.arg(row_limit);
@@ -202,6 +205,8 @@ WHERE c.kind IN ('public', 'private') AND (m.user_id IS NOT NULL OR c.kind = 'pu
     END
     AND (sqlc.narg(reach)::uuid[] IS NULL OR c.id = ANY(sqlc.narg(reach)::uuid[]))
     AND (sqlc.arg(pattern)::text = '' OR c.name ILIKE sqlc.arg(pattern) OR c.topic ILIKE sqlc.arg(pattern))
+    AND (sqlc.narg(label)::uuid IS NULL
+        OR EXISTS (SELECT 1 FROM chat.channel_labels cl WHERE cl.channel_id = c.id AND cl.label_id = sqlc.narg(label)))
     AND (NOT sqlc.arg(continues)::boolean OR c.id < sqlc.arg(after_id)::uuid)
 ORDER BY c.id DESC
 LIMIT sqlc.arg(row_limit);
@@ -231,6 +236,8 @@ WHERE c.kind IN ('public', 'private') AND (m.user_id IS NOT NULL OR c.kind = 'pu
     END
     AND (sqlc.narg(reach)::uuid[] IS NULL OR c.id = ANY(sqlc.narg(reach)::uuid[]))
     AND (sqlc.arg(pattern)::text = '' OR c.name ILIKE sqlc.arg(pattern) OR c.topic ILIKE sqlc.arg(pattern))
+    AND (sqlc.narg(label)::uuid IS NULL
+        OR EXISTS (SELECT 1 FROM chat.channel_labels cl WHERE cl.channel_id = c.id AND cl.label_id = sqlc.narg(label)))
     -- Fewer members, or as many and a later name.
     AND (NOT sqlc.arg(continues)::boolean
         OR (sqlc.arg(after_members)::integer, c.name) > (n.members, sqlc.arg(after_name)::text))

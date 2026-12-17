@@ -1055,6 +1055,31 @@
       "link": "Link group",
       "through": "through {{groups}}"
     },
+    "labels": {
+      "title": "Channel labels",
+      "intro": "Labels such as “customer” or “project” mark kinds of channels. A channel’s owners put them on their channel, and the workspace’s workflows that name a label run in every channel with it.",
+      "new": "New label",
+      "none": "No labels yet",
+      "noneBody": "Create a label, and channel owners can put it on their channels.",
+      "name": "Name",
+      "nameHint": "Up to 40 characters; unique in the workspace.",
+      "create": "Create",
+      "rename": "Save",
+      "taken": "Another label already has this name.",
+      "delete": "Delete {{name}}",
+      "deleteBody": "The label is taken off every channel. Workflows that name it start no new runs there.",
+      "deleteAction": "Delete label",
+      "channelTitle": "Labels",
+      "channelHint": "Workflows of the workspace that name one of these labels run in this channel.",
+      "channelHintEncrypted": "Workflows never run in an end-to-end encrypted channel, whatever its labels.",
+      "channelNone": "No labels",
+      "channelNoneBody": "Owners and admins put the workspace’s labels on this channel.",
+      "add": "Add label",
+      "addSubmit": "Add",
+      "label": "Label",
+      "noneLeft": "This channel has every label of the workspace.",
+      "remove": "Take {{name}} off this channel"
+    },
     "posting": {
       "title": "Posting",
       "mode": "Who can post",
@@ -1918,7 +1943,14 @@
         "retention_updated": "Channel retention changed",
         "group_linked": "Group linked to channel",
         "group_unlinked": "Group unlinked from channel",
-        "posters_changed": "Channel posters changed"
+        "posters_changed": "Channel posters changed",
+        "label_added": "Label put on channel",
+        "label_removed": "Label taken off channel"
+      },
+      "label": {
+        "created": "Channel label created",
+        "renamed": "Channel label renamed",
+        "deleted": "Channel label deleted"
       },
       "message": {
         "deleted": "Message deleted",

@@ -537,11 +537,13 @@ WHERE c.kind IN ('public', 'private') AND (m.user_id IS NOT NULL OR c.kind = 'pu
     END
     AND ($5::uuid[] IS NULL OR c.id = ANY($5::uuid[]))
     AND ($6::text = '' OR c.name ILIKE $6 OR c.topic ILIKE $6)
+    AND ($7::uuid IS NULL
+        OR EXISTS (SELECT 1 FROM chat.channel_labels cl WHERE cl.channel_id = c.id AND cl.label_id = $7))
     -- Fewer members, or as many and a later name.
-    AND (NOT $7::boolean
-        OR ($8::integer, c.name) > (n.members, $9::text))
+    AND (NOT $8::boolean
+        OR ($9::integer, c.name) > (n.members, $10::text))
 ORDER BY n.members DESC, c.name
-LIMIT $10
+LIMIT $11
 `
 
 type DirectoryByMembersParams struct {
@@ -551,6 +553,7 @@ type DirectoryByMembersParams struct {
 	Show         string
 	Reach        []uuid.UUID
 	Pattern      string
+	Label        *uuid.UUID
 	Continues    bool
 	AfterMembers int32
 	AfterName    string
@@ -575,6 +578,7 @@ func (q *Queries) DirectoryByMembers(ctx context.Context, arg DirectoryByMembers
 		arg.Show,
 		arg.Reach,
 		arg.Pattern,
+		arg.Label,
 		arg.Continues,
 		arg.AfterMembers,
 		arg.AfterName,
@@ -643,9 +647,11 @@ WHERE c.kind IN ('public', 'private') AND (m.user_id IS NOT NULL OR c.kind = 'pu
     END
     AND ($5::uuid[] IS NULL OR c.id = ANY($5::uuid[]))
     AND ($6::text = '' OR c.name ILIKE $6 OR c.topic ILIKE $6)
-    AND (NOT $7::boolean OR c.name > $8::text)
+    AND ($7::uuid IS NULL
+        OR EXISTS (SELECT 1 FROM chat.channel_labels cl WHERE cl.channel_id = c.id AND cl.label_id = $7))
+    AND (NOT $8::boolean OR c.name > $9::text)
 ORDER BY c.name
-LIMIT $9
+LIMIT $10
 `
 
 type DirectoryByNameParams struct {
@@ -655,6 +661,7 @@ type DirectoryByNameParams struct {
 	Show        string
 	Reach       []uuid.UUID
 	Pattern     string
+	Label       *uuid.UUID
 	Continues   bool
 	AfterName   string
 	RowLimit    int32
@@ -672,7 +679,8 @@ type DirectoryByNameRow struct {
 // public or private ones, or the archived ones (archived); show those the
 // caller is in (joined) or not (notJoined). reach, when set, limits
 // the list to those channels (a key limited to channels); pattern, when
-// not empty, to names or topics like it. With continues, the page goes on
+// not empty, to names or topics like it; label, when set, to the channels
+// with that label. With continues, the page goes on
 // behind the last one's key, compared and never looked up. Each order has
 // a query of its own, so name and newest walk the channels in their order
 // and count the members (the lateral join) of a page's rows only.
@@ -684,6 +692,7 @@ func (q *Queries) DirectoryByName(ctx context.Context, arg DirectoryByNameParams
 		arg.Show,
 		arg.Reach,
 		arg.Pattern,
+		arg.Label,
 		arg.Continues,
 		arg.AfterName,
 		arg.RowLimit,
@@ -751,9 +760,11 @@ WHERE c.kind IN ('public', 'private') AND (m.user_id IS NOT NULL OR c.kind = 'pu
     END
     AND ($5::uuid[] IS NULL OR c.id = ANY($5::uuid[]))
     AND ($6::text = '' OR c.name ILIKE $6 OR c.topic ILIKE $6)
-    AND (NOT $7::boolean OR c.id < $8::uuid)
+    AND ($7::uuid IS NULL
+        OR EXISTS (SELECT 1 FROM chat.channel_labels cl WHERE cl.channel_id = c.id AND cl.label_id = $7))
+    AND (NOT $8::boolean OR c.id < $9::uuid)
 ORDER BY c.id DESC
-LIMIT $9
+LIMIT $10
 `
 
 type DirectoryNewestParams struct {
@@ -763,6 +774,7 @@ type DirectoryNewestParams struct {
 	Show        string
 	Reach       []uuid.UUID
 	Pattern     string
+	Label       *uuid.UUID
 	Continues   bool
 	AfterID     uuid.UUID
 	RowLimit    int32
@@ -784,6 +796,7 @@ func (q *Queries) DirectoryNewest(ctx context.Context, arg DirectoryNewestParams
 		arg.Show,
 		arg.Reach,
 		arg.Pattern,
+		arg.Label,
 		arg.Continues,
 		arg.AfterID,
 		arg.RowLimit,
