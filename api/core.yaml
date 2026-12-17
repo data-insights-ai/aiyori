@@ -4059,6 +4059,13 @@ paths:
     post:
       operationId: markNotificationsRead
       summary: "Mark the caller's notifications read: all, or those of one conversation or thread."
+      description: >-
+        Without fields every notification is marked read, the reactions to
+        the caller's messages too. With a conversation or a thread, its
+        notifications are marked read but those reactions, as reading the
+        conversation leaves them: a reaction is marked read by its own id
+        (markNotificationRead), so one that arrived after the caller's
+        list was shown stays unread.
       tags: [notifications]
       x-guests: true
       x-permission: signed-in

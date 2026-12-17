@@ -98,8 +98,9 @@ type Conversation struct {
 	LastMessageAt time.Time
 }
 
-// Filter narrows MarkAllRead to one conversation or thread; zero ids match
-// every one.
+// Filter narrows MarkAllRead to one conversation or thread, but for its
+// reactions, which are marked by their ids; zero ids match every one,
+// reactions too.
 type Filter struct {
 	ChannelID    uuid.UUID
 	ThreadRootID uuid.UUID

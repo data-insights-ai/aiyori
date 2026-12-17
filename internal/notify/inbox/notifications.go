@@ -66,7 +66,7 @@ func (s *Service) MarkRead(ctx context.Context, id uuid.UUID) error {
 }
 
 // MarkAllRead marks the caller's unread notifications read, all of them
-// or those of one conversation or thread.
+// or those of one conversation or thread but its reactions (notify.Filter).
 func (s *Service) MarkAllRead(ctx context.Context, f notify.Filter) error {
 	me, err := notify.Caller(ctx)
 	if err != nil {
