@@ -3,9 +3,11 @@
 package wire_test
 
 import (
+	"context"
 	"strings"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/module/moduletest"
@@ -13,7 +15,10 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/memory/memorytest"
 	"github.com/data-insights-ai/aiyori/internal/modules/reminders"
 	"github.com/data-insights-ai/aiyori/internal/modules/reminders/reminderstest"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/jobs"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/wire"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/workflowstest"
 )
 
 // core is a test core that offers the modules the workflows need.
@@ -32,6 +37,39 @@ func TestTheModuleAnswersItsOperationsAndKeepsWhatAPersonOwns(t *testing.T) {
 	p, err := wire.Module().Configure(&module.Env{})(core(t))
 	if err != nil || p.API == nil || !p.Personal.Keeps() || p.Personal.Stage != module.StageActing {
 		t.Errorf("provides %+v, %v", p, err)
+	}
+}
+
+// wakes is a store that records the steps it is asked to wake, by their
+// effect id.
+type wakes struct {
+	*workflowstest.Store
+	woken []uuid.UUID
+}
+
+func (w *wakes) WakeStep(ctx context.Context, effectID uuid.UUID, now time.Time) (bool, error) {
+	w.woken = append(w.woken, effectID)
+	return w.Store.WakeStep(ctx, effectID, now)
+}
+
+// A decision on a proposal (memory's event) reaches the engine, which
+// wakes the entry step that waits on it by the proposal's message, the
+// step's effect id.
+func TestTheModuleHearsAProposalsDecision(t *testing.T) {
+	store := &wakes{Store: &workflowstest.Store{}}
+	m := wire.On(func(module.Core, *jobs.Queue) workflows.Store { return store })
+	p, err := m.Configure(&module.Env{})(core(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	hear := p.Hears[module.CoreEvent(memory.EntryDecided)]
+	if hear == nil {
+		t.Fatal("the module does not hear channel-entry.decided")
+	}
+	message := uuid.NewV7()
+	err = hear(t.Context(), []byte(`{"type":"channel-entry.decided","entryId":"`+uuid.NewV7().String()+`","messageId":"`+message.String()+`"}`))
+	if err != nil || len(store.woken) != 1 || store.woken[0] != message {
+		t.Errorf("hear: %v, woken %v; want the step of message %v", err, store.woken, message)
 	}
 }
 

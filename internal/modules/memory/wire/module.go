@@ -14,6 +14,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/api"
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/memory"
 	"github.com/data-insights-ai/aiyori/internal/modules/memory/internal/httpapi"
@@ -67,7 +68,10 @@ func build(core module.Core, store memory.Store) (module.Provides, error) {
 		Detail:   httpapi.Detail,
 		Personal: httpapi.Personal(p.Service, core.Logger, identityOf(core)),
 		Hears:    hears(p.Service),
-		Offers:   p.Service,
+		// The workflows module wakes an entry step that waits on a
+		// proposal when a person decides it.
+		Emits:  map[module.CoreEvent]string{memory.EntryDecided: identity.ServerTopic},
+		Offers: p.Service,
 	}, nil
 }
 

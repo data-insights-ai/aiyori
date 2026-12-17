@@ -5,6 +5,7 @@ package httpapi_test
 import (
 	"bytes"
 	"context"
+	"errors"
 	"log/slog"
 	"slices"
 	"strings"
@@ -87,6 +88,52 @@ func TestThePersonalPartExpiresAndForgetsAVisitorsEntries(t *testing.T) {
 	}
 	if got := moduletest.Export(t, memory.ModuleName, part, person); len(got.ChannelEntries) != 0 {
 		t.Errorf("the visitor's channel keeps %+v", got.ChannelEntries)
+	}
+}
+
+// pruneFails is a store whose pruning of rejections fails.
+type pruneFails struct{ *memorytest.Store }
+
+func (pruneFails) ForgetRejections(context.Context, time.Time) error {
+	return errors.New("the database is slow")
+}
+
+// Every sweep prunes the rejections that outlived every run, once, by the
+// sweep's time, also where no channel keeps messages for a period; a
+// failing prune is reported and stops no entry's expiry.
+func TestTheSweepPrunesRejectionsApartFromExpiry(t *testing.T) {
+	now := time.Now()
+	store := memorytest.NewStore()
+	old := memory.Rejection{EntryID: uuid.NewV7(), WorkflowRunID: uuid.NewV7(), ChannelID: uuid.NewV7(), At: now.Add(-memory.KeepRejections - time.Hour)}
+	recent := memory.Rejection{EntryID: uuid.NewV7(), WorkflowRunID: uuid.NewV7(), ChannelID: uuid.NewV7(), At: now.Add(-time.Hour)}
+	for _, r := range []memory.Rejection{old, recent} {
+		if err := store.InsertRejection(t.Context(), r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	part := httpapi.Personal(memory.NewService(store, nil, memorytest.Accounts{}, nil), slog.Default(), erased{})
+	_, err := part.Retain(t.Context(), module.Retention{Now: now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Rejection(t.Context(), old.EntryID); !errors.Is(err, memory.ErrNotFound) {
+		t.Errorf("an old rejection after a sweep without expiries: %v; want it pruned", err)
+	}
+	if _, err := store.Rejection(t.Context(), recent.EntryID); err != nil {
+		t.Errorf("a recent rejection: %v; want it kept", err)
+	}
+
+	failing := pruneFails{memorytest.NewStore()}
+	at := now.Add(-time.Hour)
+	if err := failing.InsertEntry(t.Context(), memory.Entry{ID: uuid.NewV7(), ChannelID: uuid.NewV7(), Kind: memory.KindDecision, State: memory.StateConfirmed,
+		Text: "ship it", MessageID: uuid.NewV7(), MessageAt: at, CreatedAt: at, UpdatedAt: at}); err != nil {
+		t.Fatal(err)
+	}
+	holds := func(context.Context, []uuid.UUID) ([]uuid.UUID, error) { return nil, nil }
+	part = httpapi.Personal(memory.NewService(failing, nil, memorytest.Accounts{}, nil, memory.WithHolds(holds)), slog.Default(), erased{})
+	removed, err := part.Retain(t.Context(), module.Retention{Now: now, Expiries: []records.Expiry{{Before: now}}})
+	if err == nil || removed["entries"] != 1 {
+		t.Errorf("with a failing prune: removed %v, %v; want the entry expired and the error reported", removed, err)
 	}
 }
 

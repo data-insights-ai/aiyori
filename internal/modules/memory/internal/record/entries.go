@@ -150,8 +150,9 @@ func (s *Service) newEntries(ctx context.Context, p identity.Principal, in memor
 }
 
 // proposedBefore puts in entries' place those of a fixed id that exist
-// already, as proposed before, and returns the indexes of the others. An
-// entry of that id in another channel is a conflict.
+// already, as proposed before, marks those a person rejected before
+// (Entry.Rejected), and returns the indexes of the others. An entry or a
+// rejection of that id in another channel is a conflict.
 func proposedBefore(ctx context.Context, tx memory.Store, in memory.Proposal, entries []memory.Entry) ([]int, error) {
 	var fresh []int
 	for i, n := range in.Entries {
@@ -162,7 +163,16 @@ func proposedBefore(ctx context.Context, tx memory.Store, in memory.Proposal, en
 		old, err := tx.Entry(ctx, n.ID)
 		switch {
 		case errors.Is(err, memory.ErrNotFound):
-			fresh = append(fresh, i)
+			rejected, err := rejectedBefore(ctx, tx, in, n.ID)
+			if err != nil {
+				return nil, fmt.Errorf("entries[%d]: %w", i, err)
+			}
+			if !rejected {
+				fresh = append(fresh, i)
+			}
+			// A rejected proposal counts nowhere.
+			entries[i].Rejected = rejected
+			entries[i].Acting = entries[i].Acting && !rejected
 		case err != nil:
 			return nil, err
 		case old.ChannelID != in.ChannelID:
@@ -172,6 +182,23 @@ func proposedBefore(ctx context.Context, tx memory.Store, in memory.Proposal, en
 		}
 	}
 	return fresh, nil
+}
+
+// rejectedBefore reports whether a person rejected the proposal of id
+// before, which a workflow's run that proposes it again must not bring
+// back (ADR 0037, "Once").
+func rejectedBefore(ctx context.Context, tx memory.Store, in memory.Proposal, id uuid.UUID) (bool, error) {
+	r, err := tx.Rejection(ctx, id)
+	switch {
+	case errors.Is(err, memory.ErrNotFound):
+		return false, nil
+	case err != nil:
+		return false, err
+	case r.ChannelID != in.ChannelID || r.WorkflowRunID != in.WorkflowRunID:
+		// Only the run that proposed it proposes the id again.
+		return false, fmt.Errorf("%w: the id is taken", memory.ErrConflict)
+	}
+	return true, nil
 }
 
 // proposer is who proposes and for whom: the caller, or the assistant

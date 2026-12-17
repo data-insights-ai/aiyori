@@ -9,7 +9,7 @@ run, as data (`docs/explanation/assistants.md`, "Record and notes").
 
 | Path | Holds |
 |---|---|
-| `*.go` | the root: `Service` (`memory.go`), the facade the assistant and workflows modules call (`facade.go`: `Propose` and `Remembered`, which the record answers through the port `Record`, `FollowUpsDue`, `NotesFor`), the entries' and notes' types (`entry.go`, `note.go`), ports in `ports.go` (`Store`, `Chat`, `Accounts`, `Reminders`), errors, events, compliance in `personal.go` and `visitor.go` |
+| `*.go` | the root: `Service` (`memory.go`), the facade the assistant and workflows modules call (`facade.go`: `Propose` and `Remembered`, which the record answers through the port `Record`, `Decided`, `FollowUpsDue`, `NotesFor`), the entries' and notes' types (`entry.go`, `note.go`), ports in `ports.go` (`Store`, `Chat`, `Accounts`, `Reminders`), errors, events, compliance in `personal.go` and `visitor.go` |
 | `internal/record/` | the channels' record on the root: proposing and listing (`entries.go`), whether automation's entries are in effect (`autonomy.go`), confirming, editing and removing (`changes.go`), an action item's owner (`actionitems.go`) and what a run reads (`remembered.go`) |
 | `internal/notes/` | a person's notes for their own assistants on the root (`notes.go`) |
 | `internal/postgres/` | `Store` on the schema `memory`; migrations, its logins' rights (`rights.txt`, `rights-work.txt`), sqlc queries, generated `gen/` |
@@ -46,6 +46,24 @@ run, as data (`docs/explanation/assistants.md`, "Record and notes").
 - Every change sends an event with identifiers only:
   `channel-entries.changed` to the channel, `assistant-notes.changed` to
   the person.
+- A workflow's proposal that is not in effect writes
+  `channel-entry.decided`, with its message, for the modules alone
+  (`identity.ServerTopic`, `module.Provides.Emits`) when a person
+  confirms it, when a person rejects it, and when its message is
+  deleted, by anyone and however (`ForgetMessage`), which takes the
+  proposal with it. The workflows module wakes the entry step that waits
+  on it. A rejection and a deleted message also keep a `Rejection` (the
+  table `rejected_proposals`, by the entry's id; every retention sweep
+  prunes those older than `KeepRejections`, 31 days, with
+  `PruneRejections`, apart from any channel's period and also on a host
+  without one): the run that proposes the id
+  again (a job that runs again) gets it back marked `Rejected`, not
+  stored. `Decided` reads the decision: accepted once confirmed,
+  rejected with a `Rejection`, else open, also for a proposal that went
+  without anyone's decision (retention, an erasure). It checks no
+  caller. A rejection is its run's: another run proposing its id, or
+  asking `Decided` of an entry or rejection not its own, gets
+  `ErrConflict`, as an id of another channel does.
 - Compliance exports, erases and expires entries (`AllOf`,
   `ErasePerson`, `Expire`; `docs/adr/0016-retention-and-personal-data.md`).
   An erasure leaves the names on the entries of messages a legal hold

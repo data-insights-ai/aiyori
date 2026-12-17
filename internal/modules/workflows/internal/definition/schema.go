@@ -39,7 +39,11 @@ func schemaOf(k Kind, shared []Field) Schema {
 	}
 	results := map[string]any{}
 	for name, t := range k.Results {
-		results[name] = map[string]any{"x-value-type": string(t)}
+		r := map[string]any{"x-value-type": string(t)}
+		if values, ok := k.ResultValues[name]; ok {
+			r["enum"] = values
+		}
+		results[name] = r
 	}
 	return Schema{
 		Kind:    k.Name,

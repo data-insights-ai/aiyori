@@ -33,6 +33,42 @@ func (s *Service) Remembered(ctx context.Context, channelID uuid.UUID) ([]Entry,
 	return s.record.Remembered(ctx, channelID)
 }
 
+// Decided is what a person made of the proposal id of a workflow's run:
+// accepted once confirmed, rejected once rejected or its message deleted
+// (Rejection), else open, also when it went without anyone's decision
+// (retention, an erasure). It checks no caller: the workflows module asks
+// it of the proposal its own step made, whose id it fixed; an entry or a
+// rejection of another run is ErrConflict, as proposing its id is.
+func (s *Service) Decided(ctx context.Context, id, workflowRunID uuid.UUID) (Decision, error) {
+	e, err := s.p.Store.Entry(ctx, id)
+	switch {
+	case errors.Is(err, ErrNotFound):
+		return s.rejected(ctx, id, workflowRunID)
+	case err != nil:
+		return DecisionOpen, err
+	case e.By.Kind != ByWorkflow || e.By.RunID != workflowRunID:
+		return DecisionOpen, fmt.Errorf("%w: the entry is not the run's", ErrConflict)
+	case e.State == StateConfirmed:
+		return DecisionAccepted, nil
+	}
+	return DecisionOpen, nil
+}
+
+// rejected is the decision on a proposal that is gone: rejected when a
+// person rejected it, open when nobody decided.
+func (s *Service) rejected(ctx context.Context, id, workflowRunID uuid.UUID) (Decision, error) {
+	r, err := s.p.Store.Rejection(ctx, id)
+	switch {
+	case errors.Is(err, ErrNotFound):
+		return DecisionOpen, nil
+	case err != nil:
+		return DecisionOpen, err
+	case r.WorkflowRunID != workflowRunID:
+		return DecisionOpen, fmt.Errorf("%w: the rejection is not the run's", ErrConflict)
+	}
+	return DecisionRejected, nil
+}
+
 // FollowUpsDue lists up to limit of a channel's confirmed, open entries
 // of kind that name a person, whose time came in [from, to): a question's
 // confirmation, an action item's due date. It checks no caller: the

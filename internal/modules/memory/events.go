@@ -6,9 +6,11 @@ import (
 	"context"
 	"encoding/json/v2"
 	"slices"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/identity"
 )
 
 // EventType names what changed, in the past tense.
@@ -26,6 +28,16 @@ const (
 	NotesChanged EventType = "assistant-notes.changed"
 )
 
+// EntryDecided is the module event of a workflow's proposal not in
+// effect that a person confirmed or rejected, or whose message was
+// deleted, by anyone and however, which takes the proposal and counts as
+// its rejection (TellDecided; module.Provides.Emits). It goes on
+// identity.ServerTopic
+// alone, which no browser follows: the workflows module hears it and
+// wakes the entry step that waits on the proposal by its message. Screens
+// learn of the change from channel-entries.changed beside it.
+const EntryDecided = "channel-entry.decided"
+
 // Event is a change for other screens. It carries identifiers only,
 // never text; zero ids are left out of the message.
 type Event struct {
@@ -36,13 +48,18 @@ type Event struct {
 	EntryID     uuid.UUID
 	AssistantID uuid.UUID
 	NoteID      uuid.UUID
+	// MessageID is the message of a decided proposal (EntryDecided).
+	MessageID uuid.UUID
 }
 
 // Topic is the realtime channel the event goes to: the channel's for an
-// entry, the person's for a note.
+// entry, the person's for a note, the modules' alone for a decision.
 func (e Event) Topic() string {
-	if e.Type == NotesChanged {
+	switch e.Type {
+	case NotesChanged:
 		return chat.UserTopic(e.UserID)
+	case EntryDecided:
+		return identity.ServerTopic
 	}
 	return chat.ChannelTopic(e.ChannelID)
 }
@@ -52,7 +69,7 @@ func (e Event) Topic() string {
 func (e Event) Payload() ([]byte, error) {
 	out := map[string]string{"type": string(e.Type)}
 	for key, id := range map[string]uuid.UUID{
-		"channelId": e.ChannelID, "entryId": e.EntryID, "assistantId": e.AssistantID, "noteId": e.NoteID,
+		"channelId": e.ChannelID, "entryId": e.EntryID, "assistantId": e.AssistantID, "noteId": e.NoteID, "messageId": e.MessageID,
 	} {
 		if id != (uuid.UUID{}) {
 			out[key] = id.String()
@@ -83,6 +100,21 @@ func (e *Emitter) flush(ctx context.Context) error {
 // only ids, and the clients refetch.
 func EntryEvent(e Entry) Event {
 	return Event{Type: EntriesChanged, ChannelID: e.ChannelID, EntryID: e.ID}
+}
+
+// TellDecided writes EntryDecided in tx for a workflow's proposal before
+// that a person confirmed or rejected, or whose message was deleted, and
+// keeps a rejection (Rejection), so the run cannot propose it again. Any
+// other entry waits for nobody.
+func TellDecided(ctx context.Context, tx Store, events *Emitter, before Entry, rejected bool, at time.Time) error {
+	if before.By.Kind != ByWorkflow || before.State != StateProposed || before.Acting {
+		return nil
+	}
+	events.Add(Event{Type: EntryDecided, ChannelID: before.ChannelID, EntryID: before.ID, MessageID: before.MessageID})
+	if !rejected {
+		return nil
+	}
+	return tx.InsertRejection(ctx, Rejection{EntryID: before.ID, WorkflowRunID: before.By.RunID, ChannelID: before.ChannelID, At: at})
 }
 
 // tellChannels tells each channel of entries once that its entries

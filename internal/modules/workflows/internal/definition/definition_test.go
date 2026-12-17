@@ -80,6 +80,9 @@ func TestEveryProblemIsReportedWithItsPath(t *testing.T) {
 		"a label with a reference": {
 			def(member, `{"id":"a","kind":"ask","people":["`+person+`"],"question":"ok?","actions":["{{trigger.member}}"]}`), "/steps/0/actions/0",
 		},
+		"a deadline of an entry that does not wait": {
+			def(member, `{"id":"e","kind":"entry","entryKind":"decision","text":"x","deadlineMinutes":60}`), "/steps/0/deadlineMinutes",
+		},
 		// A command fires only in the workflow's own channel: it names no place.
 		"a command with a place": {def(`{"kind":"command","place":"`+place+`"}`, wait), "/trigger/place"},
 		"no JSON object":         {`[1]`, ""},
@@ -146,6 +149,23 @@ func TestTheCatalogDescribesEveryKind(t *testing.T) {
 				t.Errorf("%s requires %s, which it does not describe", k.Kind, name)
 			}
 		}
+	}
+}
+
+// A result that is a choice lists its values, so a condition on it can be
+// written: an entry step's decision is accepted or rejected, and absent
+// when it timed out.
+func TestAChoiceResultListsItsValues(t *testing.T) {
+	_, steps := definition.Catalog()
+	i := slices.IndexFunc(steps, func(s definition.Schema) bool { return s.Kind == "entry" })
+	if i < 0 {
+		t.Fatal("no entry step")
+	}
+	props, _ := steps[i].Results["properties"].(map[string]any)
+	decision, _ := props["decision"].(map[string]any)
+	values, _ := decision["enum"].([]string)
+	if !slices.Equal(values, []string{"accepted", "rejected"}) {
+		t.Errorf("decision %v; want its values accepted and rejected", decision)
 	}
 }
 

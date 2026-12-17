@@ -18,9 +18,20 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/notify"
 )
 
-// askDeadline is how long an ask waits when its step names no deadline
-// (ADR 0037, "Timeouts": an approval 7 days).
-const askDeadline = 7 * 24 * time.Hour
+// decisionDeadline is how long a step that waits for people (an ask, an
+// entry's proposal) waits when it names no deadline (ADR 0037,
+// "Timeouts": an approval 7 days).
+const decisionDeadline = 7 * 24 * time.Hour
+
+// deadlineOf is when a step that waits for people stops waiting, counted
+// from when it started, so a run woken early or twice waits for the same
+// time.
+func deadlineOf(a act) time.Time {
+	if minutes, ok := a.step.Fields["deadlineMinutes"].(float64); ok {
+		return a.claim.StartedAt.Add(time.Duration(minutes) * time.Minute)
+	}
+	return a.claim.StartedAt.Add(decisionDeadline)
+}
 
 // Answered wakes the run whose ask posted messageID: someone answered its
 // buttons (chat's interaction.answered). A message no run waits on wakes
@@ -58,10 +69,7 @@ func (s *Service) ask(ctx context.Context, a act) (outcome, error) {
 	if err != nil {
 		return outcome{}, err
 	}
-	deadline := a.claim.StartedAt.Add(askDeadline)
-	if minutes, ok := a.step.Fields["deadlineMinutes"].(float64); ok {
-		deadline = a.claim.StartedAt.Add(time.Duration(minutes) * time.Minute)
-	}
+	deadline := deadlineOf(a)
 	done := len(page.Items) > 0 && (!all || len(page.Items) >= len(people))
 	if done || !a.now.Before(deadline) {
 		return s.asked(ctx, a, p, page.Items, !done)

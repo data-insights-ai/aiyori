@@ -74,6 +74,14 @@ func (s *Service) Expire(ctx context.Context, e Expiry) (int, error) {
 	}
 }
 
+// PruneRejections removes the rejections kept longer than KeepRejections
+// before now, which no open run can read any more. They name no person
+// and follow no channel's retention, so the sweep prunes them on every
+// host, once per sweep. It checks no caller; compliance does.
+func (s *Service) PruneRejections(ctx context.Context, now time.Time) error {
+	return s.p.Store.ForgetRejections(ctx, now.Add(-KeepRejections))
+}
+
 // ForgetMessage follows a deleted message: the proposals linked to it go,
 // and the confirmed entries stay without the link, since a person
 // confirmed them as the channel's record. A message a legal hold keeps
@@ -92,10 +100,18 @@ func (s *Service) ForgetMessage(ctx context.Context, messageID uuid.UUID) error 
 			return err
 		}
 		dropped, unlinked, err := tx.ForgetMessage(ctx, messageID, s.p.Now())
+		if err != nil {
+			return err
+		}
 		for _, e := range append(dropped, unlinked...) {
 			events.Add(EntryEvent(e))
 		}
-		return err
+		for _, e := range dropped {
+			if err := TellDecided(ctx, tx, events, e, true, s.p.Now()); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 }
 

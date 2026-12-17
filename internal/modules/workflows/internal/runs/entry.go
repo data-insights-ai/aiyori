@@ -26,6 +26,17 @@ type Record interface {
 	// Propose stores entries as proposals of the caller, each linked to a
 	// message of the channel; a fixed id makes it idempotent.
 	Propose(ctx context.Context, in memory.Proposal) ([]memory.Entry, error)
+	// Decided is what a person made of the run's proposal id, checking no
+	// caller: an entry of another run counts as rejected.
+	Decided(ctx context.Context, id, workflowRunID uuid.UUID) (memory.Decision, error)
+}
+
+// Decided wakes the run whose entry step waits on the proposal linked to
+// messageID: a person accepted or rejected it (memory's
+// channel-entry.decided). A message no run waits on wakes nothing.
+func (s *Service) Decided(ctx context.Context, messageID uuid.UUID) error {
+	_, err := s.p.Store.WakeStep(ctx, messageID, s.p.Now())
+	return err
 }
 
 // entry posts the step's text in its place, as a post does, and proposes
@@ -35,7 +46,15 @@ type Record interface {
 // it (ADR 0037, "Autonomy"). An action item or a question may name its
 // owner. The entry's id derives from the step's effect id, so a job that
 // runs twice proposes once.
+//
+// A step set to wait waits, after it proposed, for a person's decision
+// (memory's channel-entry.decided wakes it by its message, the round at
+// its deadline) and gives accepted or rejected, or that it timed out; an
+// entry in effect goes on at once.
 func (s *Service) entry(ctx context.Context, a act) (outcome, error) {
+	if waits(a) && a.r.Data["steps."+a.step.ID+".entry"] != "" {
+		return s.awaitDecision(ctx, a)
+	}
 	var owner uuid.UUID
 	if v, _ := a.step.Fields["ownerId"].(string); v != "" {
 		var err error
@@ -63,16 +82,93 @@ func (s *Service) entry(ctx context.Context, a act) (outcome, error) {
 		ChannelID: p.place, For: a.w.OwnerID, WorkflowRunID: a.r.ID, Propose: a.w.Autonomy == identity.AutonomyPropose,
 		Material: material, Entries: []memory.NewEntry{in},
 	})
-	if refused(err) || errors.Is(err, chat.ErrEncrypted) || errors.Is(err, memory.ErrInvalidInput) ||
-		errors.Is(err, memory.ErrForbidden) || errors.Is(err, memory.ErrConflict) || errors.Is(err, memory.ErrNotFound) {
+	if recordRefused(err) {
 		return outcome{failed: workflows.ErrorStepFailed}, nil
 	}
 	if err != nil {
 		return outcome{}, err
 	}
-	p.values["steps."+a.step.ID+".entry"] = entries[0].ID.String()
-	p.values["steps."+a.step.ID+".inEffect"] = strconv.FormatBool(entries[0].InEffect())
-	return outcome{values: p.values, acted: acted(a, p.place, map[string]string{"messageId": p.m.ID.String(), "entryId": entries[0].ID.String()})}, nil
+	return proposed(a, p, entries[0]), nil
+}
+
+// proposed is how an entry step goes on from the entry the record gave
+// it: at once, or, set to wait for a proposal, waiting.
+func proposed(a act, p posted, e memory.Entry) outcome {
+	key := "steps." + a.step.ID + "."
+	p.values[key+"entry"] = e.ID.String()
+	p.values[key+"inEffect"] = strconv.FormatBool(e.InEffect())
+	effect := map[string]string{"messageId": p.m.ID.String(), "entryId": e.ID.String()}
+	// A job before this one proposed already, and its move failed: a
+	// person decided meanwhile.
+	switch {
+	case e.Rejected && waits(a):
+		decided(p.values, key, memory.DecisionRejected, false, effect)
+	case !waits(a) || e.Acting || e.Rejected:
+	case e.State == memory.StateConfirmed:
+		decided(p.values, key, memory.DecisionAccepted, false, effect)
+	default:
+		// The step's acting is audited when it goes on (awaitDecision).
+		return outcome{waitUntil: deadlineOf(a), values: p.values}
+	}
+	return outcome{values: p.values, acted: acted(a, p.place, effect)}
+}
+
+// recordRefused reports whether the record refused a proposal, which
+// fails the step; any other error may pass, and River retries.
+func recordRefused(err error) bool {
+	return refused(err) || errors.Is(err, chat.ErrEncrypted) || errors.Is(err, memory.ErrInvalidInput) ||
+		errors.Is(err, memory.ErrForbidden) || errors.Is(err, memory.ErrConflict) || errors.Is(err, memory.ErrNotFound)
+}
+
+// waits reports whether an entry step waits for its proposal's decision.
+func waits(a act) bool {
+	w, _ := a.step.Fields["wait"].(bool)
+	return w
+}
+
+// awaitDecision is a waiting entry step woken: by a decision on its
+// proposal, which it reads from the record, or at its deadline. Nothing
+// is posted or proposed again: a rejected proposal is gone, and proposing
+// it once more would bring it back.
+func (s *Service) awaitDecision(ctx context.Context, a act) (outcome, error) {
+	key := "steps." + a.step.ID + "."
+	id, err := uuid.Parse(a.r.Data[key+"entry"])
+	if err != nil {
+		return outcome{failed: workflows.ErrorStepFailed}, nil //nolint:nilerr // a run whose entry is unreadable cannot go on with it
+	}
+	decision, err := s.p.Record.Decided(ctx, id, a.r.ID)
+	if errors.Is(err, memory.ErrConflict) {
+		// Not the run's proposal: asking again would not change that.
+		return outcome{failed: workflows.ErrorStepFailed}, nil
+	}
+	if err != nil {
+		return outcome{}, err
+	}
+	timedOut := decision == memory.DecisionOpen
+	if timedOut && a.now.Before(deadlineOf(a)) {
+		return outcome{waitUntil: deadlineOf(a)}, nil
+	}
+	place, err := s.place(a)
+	if err != nil {
+		return outcome{failed: workflows.ErrorStepFailed}, nil //nolint:nilerr // a place the engine cannot read fails the step
+	}
+	values := map[string]string{}
+	effect := map[string]string{"messageId": a.r.Data[key+"message"], "entryId": id.String()}
+	decided(values, key, decision, timedOut, effect)
+	return outcome{values: values, acted: acted(a, place, effect)}, nil
+}
+
+// decided puts a decision into a waiting entry step's results and its
+// audit entry: an accepted proposal is in effect.
+func decided(values map[string]string, key string, d memory.Decision, timedOut bool, effect map[string]string) {
+	if d != memory.DecisionOpen {
+		values[key+"decision"] = string(d)
+		effect["decision"] = string(d)
+	}
+	if d == memory.DecisionAccepted {
+		values[key+"inEffect"] = "true"
+	}
+	values[key+"timedOut"] = strconv.FormatBool(timedOut)
 }
 
 // readBefore is how many messages before an assistant step's answer an

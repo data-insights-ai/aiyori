@@ -69,6 +69,10 @@ type Entry struct {
 	// Foreign are the URLs and mentions that made automation's entry a
 	// proposal, with where they came from (ForeignInput).
 	Foreign []Foreign
+	// Rejected marks what Propose returns for a workflow's proposal of a
+	// fixed id that a person rejected before, or whose message was
+	// deleted: it is not stored again (Rejection).
+	Rejected bool
 }
 
 // Closed reports whether the entry is settled.
@@ -78,6 +82,35 @@ func (e Entry) Closed() bool { return !e.ClosedAt.IsZero() }
 // automation wrote it in a channel that acts, from no foreign input. Its
 // State keeps its meaning (ADR 0038, "The record keeps its states").
 func (e Entry) InEffect() bool { return e.State == StateConfirmed || e.Acting }
+
+// Decision is what a person made of a workflow's proposal
+// (Service.Decided): an entry step that waits goes on with it.
+type Decision string
+
+// The decisions: none yet, confirmed, or rejected, which removes the
+// proposal (as its message's deletion does).
+const (
+	DecisionOpen     Decision = ""
+	DecisionAccepted Decision = "accepted"
+	DecisionRejected Decision = "rejected"
+)
+
+// Rejection is a workflow's proposal that a person rejected, or whose
+// message was deleted, kept by its id after the entry went: its run that
+// proposes it again (a job that runs again) gets it as rejected instead of
+// a new entry (Propose), and reads it so (Decided). Removals nobody
+// decided (retention, an erasure) keep none.
+type Rejection struct {
+	EntryID       uuid.UUID
+	WorkflowRunID uuid.UUID
+	ChannelID     uuid.UUID
+	At            time.Time
+}
+
+// KeepRejections is how long a Rejection is kept: longer than a workflow
+// run stays open (30 days, ADR 0037 "Timeouts"), after which no run
+// proposes or waits on it any more.
+const KeepRejections = 31 * 24 * time.Hour
 
 // ByKind is what proposed an entry.
 type ByKind string

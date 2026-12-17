@@ -19,14 +19,18 @@ import (
 )
 
 type data struct {
-	entries map[uuid.UUID]memory.Entry
-	notes   map[uuid.UUID]memory.Note
-	events  []memory.Event
-	notices []notify.Message
+	entries    map[uuid.UUID]memory.Entry
+	notes      map[uuid.UUID]memory.Note
+	rejections map[uuid.UUID]memory.Rejection
+	events     []memory.Event
+	notices    []notify.Message
 }
 
 func (d data) clone() data {
-	return data{entries: maps.Clone(d.entries), notes: maps.Clone(d.notes), events: slices.Clone(d.events), notices: slices.Clone(d.notices)}
+	return data{
+		entries: maps.Clone(d.entries), notes: maps.Clone(d.notes), rejections: maps.Clone(d.rejections),
+		events: slices.Clone(d.events), notices: slices.Clone(d.notices),
+	}
 }
 
 // Store is an in-memory memory.Store (moduletest.Memory): a failed

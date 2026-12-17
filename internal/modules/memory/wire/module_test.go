@@ -12,6 +12,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/chattest"
 	"github.com/data-insights-ai/aiyori/internal/chat/records"
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/module/moduletest"
 	"github.com/data-insights-ai/aiyori/internal/modules/memory"
@@ -42,6 +43,18 @@ func TestTheModuleOffersItsServiceInBothRoles(t *testing.T) {
 	w, err := m.Work(&module.Env{})(core(t))
 	if _, ok := w.Offers.(*memory.Service); err != nil || !ok {
 		t.Errorf("works %+v, %v", w, err)
+	}
+}
+
+// The decision on a workflow's proposal is the module's event for the
+// modules alone, which the workflows module hears.
+func TestTheModuleEmitsADecisionForTheModules(t *testing.T) {
+	p, err := wire.On(func(module.Core) memory.Store { return memorytest.NewStore() }).Configure(&module.Env{})(core(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := p.Emits[module.CoreEvent(memory.EntryDecided)]; got != identity.ServerTopic {
+		t.Errorf("emits %v; want channel-entry.decided on the server topic", p.Emits)
 	}
 }
 
