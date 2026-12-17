@@ -341,3 +341,40 @@ type PollStore interface {
 	// PollCounts counts the votes of each option value of the polls.
 	PollCounts(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]map[string]int, error)
 }
+
+// pollsForKey marks a context whose polls are posted for another person.
+type pollsForKey struct{}
+
+// PollsFor marks ctx so that the workspace's rule on who creates polls
+// (PollCreation) is checked for owner, not for the caller: a workflow's
+// account posts the polls of its owner, whose rights decide (ADR 0037,
+// "Identity"). Only that rule moves to owner; posting in the place stays
+// the caller's. Only code in the process sets it: no request carries it.
+func PollsFor(ctx context.Context, owner identity.Principal) context.Context {
+	return context.WithValue(ctx, pollsForKey{}, owner)
+}
+
+// MayCreatePolls is nil when rules let the poll creator of ctx (the owner
+// PollsFor marked, else the caller) post polls, ErrForbidden otherwise.
+func MayCreatePolls(ctx context.Context, rules identity.Workspace) error {
+	creator, ok := ctx.Value(pollsForKey{}).(identity.Principal)
+	if !ok {
+		var err error
+		if creator, err = identity.PrincipalFrom(ctx); err != nil {
+			return err
+		}
+	}
+	if rules.PollCreation != "" && !rules.PollCreation.Allows(creator) {
+		return fmt.Errorf("%w: only admins create polls here", ErrForbidden)
+	}
+	return nil
+}
+
+// MayCreatePolls is MayCreatePolls by the workspace's rules.
+func (s *Service) MayCreatePolls(ctx context.Context) error {
+	rules, err := s.rules(ctx)
+	if err != nil {
+		return err
+	}
+	return MayCreatePolls(ctx, rules)
+}

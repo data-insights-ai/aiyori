@@ -39,7 +39,8 @@ const (
 )
 
 // Field is one field of a kind. Max is a text's length, a list's items or
-// a number's largest value; Min a number's smallest.
+// a number's largest value; Min a number's smallest or a list's fewest
+// items (at least one).
 type Field struct {
 	Name     string
 	Type     FieldType
@@ -48,6 +49,9 @@ type Field struct {
 	Values   []string
 	Doc      string
 }
+
+// listMin is the fewest items of a list field: its Min, at least one.
+func listMin(f Field) int { return max(f.Min, 1) }
 
 var (
 	timeOfDay = regexp.MustCompile(`^([01][0-9]|2[0-3]):[0-5][0-9]$`)
@@ -106,11 +110,11 @@ func (c *checker) checkList(path string, f Field, v any, scope scope) {
 	case FieldCommand:
 		c.format(path, v, command, CodeCommand)
 	case FieldLabels:
-		c.list(path, v, 1, f.Max, func(p string, item any) { c.plain(p, item, maxLabelLen) })
+		c.list(path, v, listMin(f), f.Max, func(p string, item any) { c.plain(p, item, maxLabelLen) })
 	case FieldPeople:
-		c.list(path, v, 1, f.Max, func(p string, item any) { c.target(p, FieldPerson, item, scope) })
+		c.list(path, v, listMin(f), f.Max, func(p string, item any) { c.target(p, FieldPerson, item, scope) })
 	case FieldComparisons:
-		c.list(path, v, 1, f.Max, func(p string, item any) { c.comparison(p, item, scope) })
+		c.list(path, v, listMin(f), f.Max, func(p string, item any) { c.comparison(p, item, scope) })
 	}
 }
 

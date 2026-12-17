@@ -850,7 +850,8 @@ components:
             in: max and min (numbers), values (a list as text), ref (a
             reference without braces), type (place, person or assistant),
             id (a step's id), of (what has no such field), error (why a
-            pattern does not compile).
+            pattern does not compile), deadline (a step's deadline in
+            minutes).
         message:
           type: string
           description: The problem in English, with its params put in.
@@ -885,6 +886,7 @@ components:
         - number
         - oneOf
         - operandWithEmpty
+        - optionComma
         - patternInvalid
         - patternLength
         - person
@@ -893,10 +895,13 @@ components:
         - plainText
         - policyInterval
         - policySteps
+        - pollsNotAllowed
         - recover
         - reference
+        - remindBeforeDeadline
         - retention
         - retentionWithin
+        - sameOption
         - sameTime
         - scope
         - stepId
@@ -1100,8 +1105,8 @@ components:
           type: string
           format: uuid
           description: >-
-            The message the step posted (post, ask, entry, an assistant's
-            answer), once it acted; absent for any other step. The caller
+            The message the step posted (post, ask, poll, entry, an
+            assistant's answer), once it acted; absent for any other step. The caller
             opens it only where they read.
         startedAt:
           type: string

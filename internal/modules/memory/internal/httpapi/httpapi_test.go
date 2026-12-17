@@ -143,6 +143,14 @@ func TestTheEntryOperations(t *testing.T) {
 	if len(list.Items) != 1 || list.Items[0].OwnerId == nil || uuid.UUID(*list.Items[0].OwnerId) != ada {
 		t.Fatalf("list: %+v", list.Items)
 	}
+	byAutomation := "/channels/" + channel.ID.String() + "/entries?by=automation&order=newest&messageId=" + message.ID.String()
+	if list := decode[api.ChannelEntryList](t, c.do(http.MethodGet, byAutomation, nil)); len(list.Items) != 1 || list.Items[0].Id != entry.Id {
+		t.Errorf("automation's of the message: %+v", list.Items)
+	}
+	elsewhere := "/channels/" + channel.ID.String() + "/entries?by=automation&messageId=" + uuid.NewV7().String()
+	if list := decode[api.ChannelEntryList](t, c.do(http.MethodGet, elsewhere, nil)); len(list.Items) != 0 {
+		t.Errorf("automation's of another message: %+v", list.Items)
+	}
 	rec := c.do(http.MethodPatch, "/channel-entries/"+entry.Id.String(), map[string]any{"closed": true})
 	if rec.Code != http.StatusOK || !decode[api.ChannelEntry](t, rec).Closed {
 		t.Errorf("done: %d %s", rec.Code, rec.Body)

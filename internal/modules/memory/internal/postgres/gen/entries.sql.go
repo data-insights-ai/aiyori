@@ -164,23 +164,104 @@ FROM memory.entries
 WHERE channel_id = $1 AND id > $2::uuid
   AND ($3::text = '' OR state = $3::text)
   AND ($4::text = '' OR kind = $4::text)
-ORDER BY id LIMIT $5
+  AND (NOT $5::boolean OR by_kind IN ('assistant', 'workflow'))
+  AND ($6::uuid = '00000000-0000-0000-0000-000000000000' OR message_id = $6::uuid)
+ORDER BY id LIMIT $7
 `
 
 type EntriesOfParams struct {
-	ChannelID uuid.UUID
-	After     uuid.UUID
-	State     string
-	Kind      string
-	RowLimit  int32
+	ChannelID  uuid.UUID
+	After      uuid.UUID
+	State      string
+	Kind       string
+	Automation bool
+	MessageID  uuid.UUID
+	RowLimit   int32
 }
 
+// automation keeps the entries of an assistant or a workflow; a zero
+// message_id keeps every message's (memory.Filter).
 func (q *Queries) EntriesOf(ctx context.Context, arg EntriesOfParams) ([]MemoryEntry, error) {
 	rows, err := q.db.Query(ctx, entriesOf,
 		arg.ChannelID,
 		arg.After,
 		arg.State,
 		arg.Kind,
+		arg.Automation,
+		arg.MessageID,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []MemoryEntry{}
+	for rows.Next() {
+		var i MemoryEntry
+		if err := rows.Scan(
+			&i.ID,
+			&i.ChannelID,
+			&i.Kind,
+			&i.State,
+			&i.Text,
+			&i.MessageID,
+			&i.MessageAt,
+			&i.OwnerID,
+			&i.DueAt,
+			&i.ReminderID,
+			&i.ProposedBy,
+			&i.RequestedBy,
+			&i.ConfirmedBy,
+			&i.ConfirmedAt,
+			&i.ClosedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.ByKind,
+			&i.ByRun,
+			&i.Acting,
+			&i.ForeignInput,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const entriesOfNewest = `-- name: EntriesOfNewest :many
+SELECT id, channel_id, kind, state, text, message_id, message_at, owner_id, due_at, reminder_id, proposed_by, requested_by, confirmed_by, confirmed_at, closed_at, created_at, updated_at, by_kind, by_run, acting, foreign_input
+FROM memory.entries
+WHERE channel_id = $1
+  AND ($2::uuid = '00000000-0000-0000-0000-000000000000' OR id < $2::uuid)
+  AND ($3::text = '' OR state = $3::text)
+  AND ($4::text = '' OR kind = $4::text)
+  AND (NOT $5::boolean OR by_kind IN ('assistant', 'workflow'))
+  AND ($6::uuid = '00000000-0000-0000-0000-000000000000' OR message_id = $6::uuid)
+ORDER BY id DESC LIMIT $7
+`
+
+type EntriesOfNewestParams struct {
+	ChannelID  uuid.UUID
+	Before     uuid.UUID
+	State      string
+	Kind       string
+	Automation bool
+	MessageID  uuid.UUID
+	RowLimit   int32
+}
+
+// As EntriesOf, newest first: before is the cursor, zero for the newest.
+func (q *Queries) EntriesOfNewest(ctx context.Context, arg EntriesOfNewestParams) ([]MemoryEntry, error) {
+	rows, err := q.db.Query(ctx, entriesOfNewest,
+		arg.ChannelID,
+		arg.Before,
+		arg.State,
+		arg.Kind,
+		arg.Automation,
+		arg.MessageID,
 		arg.RowLimit,
 	)
 	if err != nil {

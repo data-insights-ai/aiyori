@@ -1191,6 +1191,18 @@
       "title": "Link previews",
       "label": "Previews of new links",
       "hint": "The server fetches the title and description of pages linked in new messages here, as far as the workspace and their author allow. Turning this off keeps the previews there are."
+    },
+    "autonomy": {
+      "title": "Autonomy",
+      "label": "What assistants and workflows change here",
+      "act": "Act",
+      "propose": "Propose",
+      "workspace_act": "Workspace default: act",
+      "workspace_propose": "Workspace default: propose",
+      "actHint": "Their entries and edits count at once, marked with who made them; anyone who may post here can undo them.",
+      "proposeHint": "Their entries and edits wait until a person here confirms them.",
+      "workspaceHint": "Follows the default the administrators set for the workspace.",
+      "held": "The administrators hold every channel of the workspace to propose; they change that in the workspace settings."
     }
   },
   "attachments": {
@@ -1368,6 +1380,14 @@
         "agents": "Agents (A2A, AG-UI)",
         "mcp": "MCP server"
       }
+    },
+    "autonomy": {
+      "title": "Autonomy",
+      "default": "Default for channels",
+      "held": "Hold every channel to propose",
+      "heldHint": "Every channel then proposes, whatever its owners chose.",
+      "actHint": "Entries and edits by assistants and workflows count at once in the channel, marked with who made them; anyone who may post there can undo them.",
+      "proposeHint": "Entries and edits by assistants and workflows wait in the channel until a person there confirms them."
     },
     "mcp": {
       "title": "AI tools over MCP",
@@ -3771,7 +3791,11 @@
   },
   "memory": {
     "record": {
-      "intro": "What this channel decided, what is still open and who does what. Assistants propose entries from the conversation; only those a person here confirms are kept, and assistants read them as data.",
+      "intro": "What this channel decided, what is still open and who does what. Assistants and workflows add entries from the conversation, marked with who made them. Where the channel acts, theirs count at once until someone here undoes them; otherwise they wait until a person here confirms them. Assistants read the entries that count as data.",
+      "notConfirmed": "Not confirmed yet",
+      "undo": "Undo",
+      "undoNamed": "Undo: {{name}}",
+      "rejectNamed": "Reject: {{name}}",
       "proposed": "Proposed",
       "decisions": "Decisions",
       "questions": "Open questions",
@@ -3801,6 +3825,30 @@
       "asked": "Asked: {{name}}",
       "removeTitle": "Remove the entry",
       "removeBody": "It leaves the channel’s record, and assistants no longer read it. The message it came from stays."
+    },
+    "by": {
+      "assistant": "by assistant {{name}}",
+      "assistantFor": "for {{person}}, by assistant {{name}}",
+      "assistantGone": "by an assistant",
+      "workflow": "by {{name}}",
+      "workflowFor": "for {{person}}, by {{name}}",
+      "workflowGone": "by a workflow"
+    },
+    "foreign": {
+      "title": "Why it waits",
+      "intro": "It carries links or mentions that appeared only in text no one who may post here wrote:",
+      "short": "Carries text no one here wrote",
+      "from": "from",
+      "message": "a message in this channel",
+      "messageElsewhere": "a message elsewhere",
+      "trigger": "what started the workflow",
+      "toolResult": "a tool’s result",
+      "file": "a file",
+      "instruction": "an instruction",
+      "self": "written by the automation itself"
+    },
+    "message": {
+      "label": "Record entries from this message"
     },
     "kind": {
       "decision": "Decision",
@@ -4843,6 +4891,7 @@
       "assistant": "Assistant",
       "post": "Post",
       "ask": "Ask",
+      "poll": "Poll",
       "wait": "Wait",
       "condition": "Condition",
       "entry": "Entry",
@@ -4877,6 +4926,15 @@
       "start": "Start",
       "conflict": "Someone changed this workflow meanwhile. Try again.",
       "edit": "Edit"
+    },
+    "autonomy": {
+      "title": "Autonomy",
+      "label": "What it writes",
+      "act": "Follows the channel",
+      "propose": "Propose",
+      "actHint": "What it writes counts at once or waits for a person, as the autonomy of the channel it writes in says.",
+      "proposeHint": "What it writes waits until a person confirms it, in every channel.",
+      "edit": "Edit autonomy"
     },
     "runs": {
       "title": "Latest runs",
@@ -4986,6 +5044,10 @@
       "duplicateId": "Another step has the id {{id}}.",
       "example": "An id, a {{open}}reference{{close}} or an example of 1 to {{max}} characters.",
       "exampleValue": "An example value; choose a real one here.",
+      "sameOption": "This option is listed twice.",
+      "optionComma": "An option without a comma: the step's results separate the options with commas.",
+      "remindBeforeDeadline": "Fewer minutes than the deadline of {{deadline}} minutes.",
+      "pollsNotAllowed": "Only admins create polls in this workspace, so only an admin adds a poll step.",
       "intervalAlone": "An interval stands alone, without weekdays, day of the month or time zone.",
       "limitCeiling": "{{min}} to {{max}}, the operator's ceiling.",
       "limitFloor": "{{min}} to {{max}}, the operator's floor.",
@@ -5055,6 +5117,9 @@
       "text": "Text",
       "people": "People",
       "question": "Question",
+      "options": "Options",
+      "multiple": "People may choose several options",
+      "votes": "Votes",
       "actions": "Buttons",
       "mode": "Go on",
       "remindMinutes": "Remind after … minutes",
@@ -5085,7 +5150,9 @@
       "until": "Instead of minutes, with a time zone.",
       "wait": "An entry in effect does not wait.",
       "deadlineMinutes": "7 days when empty.",
-      "inMinutes": "At once when empty."
+      "inMinutes": "At once when empty.",
+      "options": "2 to 20, each once.",
+      "votes": "Changeable until the poll closes when empty."
     },
     "choice": {
       "thread": {
@@ -5101,6 +5168,10 @@
       "mode": {
         "first": "At the first answer",
         "all": "When everyone answered"
+      },
+      "votes": {
+        "changeable": "Changeable until the poll closes",
+        "final": "Final once cast"
       },
       "match": {
         "all": "All comparisons hold",
@@ -5140,7 +5211,13 @@
       "timedOut": "timed out",
       "entry": "entry",
       "inEffect": "in effect",
-      "decision": "decision"
+      "decision": "decision",
+      "options": "options",
+      "counts": "counts",
+      "voters": "number of voters",
+      "winner": "winning option",
+      "tie": "tie",
+      "deleted": "deleted"
     },
     "overview": {
       "title": "Workflows",

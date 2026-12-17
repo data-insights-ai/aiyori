@@ -4647,64 +4647,68 @@ func (e WorkflowPayerSide) Valid() bool {
 
 // Defines values for WorkflowProblemCode.
 const (
-	WorkflowProblemCodeAssistant        WorkflowProblemCode = "assistant"
-	WorkflowProblemCodeAutonomy         WorkflowProblemCode = "autonomy"
-	WorkflowProblemCodeBoolean          WorkflowProblemCode = "boolean"
-	WorkflowProblemCodeChannel          WorkflowProblemCode = "channel"
-	WorkflowProblemCodeCommand          WorkflowProblemCode = "command"
-	WorkflowProblemCodeComparison       WorkflowProblemCode = "comparison"
-	WorkflowProblemCodeCreators         WorkflowProblemCode = "creators"
-	WorkflowProblemCodeDeadlineWithWait WorkflowProblemCode = "deadlineWithWait"
-	WorkflowProblemCodeDefinition       WorkflowProblemCode = "definition"
-	WorkflowProblemCodeDuplicateId      WorkflowProblemCode = "duplicateId"
-	WorkflowProblemCodeExample          WorkflowProblemCode = "example"
-	WorkflowProblemCodeExampleValue     WorkflowProblemCode = "exampleValue"
-	WorkflowProblemCodeIntervalAlone    WorkflowProblemCode = "intervalAlone"
-	WorkflowProblemCodeLimitCeiling     WorkflowProblemCode = "limitCeiling"
-	WorkflowProblemCodeLimitFloor       WorkflowProblemCode = "limitFloor"
-	WorkflowProblemCodeLimitWorkspace   WorkflowProblemCode = "limitWorkspace"
-	WorkflowProblemCodeList             WorkflowProblemCode = "list"
-	WorkflowProblemCodeMinutesOrUntil   WorkflowProblemCode = "minutesOrUntil"
-	WorkflowProblemCodeName             WorkflowProblemCode = "name"
-	WorkflowProblemCodeNeeded           WorkflowProblemCode = "needed"
-	WorkflowProblemCodeNode             WorkflowProblemCode = "node"
-	WorkflowProblemCodeNumber           WorkflowProblemCode = "number"
-	WorkflowProblemCodeOneOf            WorkflowProblemCode = "oneOf"
-	WorkflowProblemCodeOperandWithEmpty WorkflowProblemCode = "operandWithEmpty"
-	WorkflowProblemCodePatternInvalid   WorkflowProblemCode = "patternInvalid"
-	WorkflowProblemCodePatternLength    WorkflowProblemCode = "patternLength"
-	WorkflowProblemCodePerson           WorkflowProblemCode = "person"
-	WorkflowProblemCodePlaceEncrypted   WorkflowProblemCode = "placeEncrypted"
-	WorkflowProblemCodePlaceUnreadable  WorkflowProblemCode = "placeUnreadable"
-	WorkflowProblemCodePlainText        WorkflowProblemCode = "plainText"
-	WorkflowProblemCodePolicyInterval   WorkflowProblemCode = "policyInterval"
-	WorkflowProblemCodePolicySteps      WorkflowProblemCode = "policySteps"
-	WorkflowProblemCodeRecover          WorkflowProblemCode = "recover"
-	WorkflowProblemCodeReference        WorkflowProblemCode = "reference"
-	WorkflowProblemCodeRetention        WorkflowProblemCode = "retention"
-	WorkflowProblemCodeRetentionWithin  WorkflowProblemCode = "retentionWithin"
-	WorkflowProblemCodeSameTime         WorkflowProblemCode = "sameTime"
-	WorkflowProblemCodeScope            WorkflowProblemCode = "scope"
-	WorkflowProblemCodeStepId           WorkflowProblemCode = "stepId"
-	WorkflowProblemCodeStepKind         WorkflowProblemCode = "stepKind"
-	WorkflowProblemCodeStepNotAllowed   WorkflowProblemCode = "stepNotAllowed"
-	WorkflowProblemCodeSteps            WorkflowProblemCode = "steps"
-	WorkflowProblemCodeTargetId         WorkflowProblemCode = "targetId"
-	WorkflowProblemCodeTargetReference  WorkflowProblemCode = "targetReference"
-	WorkflowProblemCodeTargetValue      WorkflowProblemCode = "targetValue"
-	WorkflowProblemCodeText             WorkflowProblemCode = "text"
-	WorkflowProblemCodeTimeOfDay        WorkflowProblemCode = "timeOfDay"
-	WorkflowProblemCodeTimeZone         WorkflowProblemCode = "timeZone"
-	WorkflowProblemCodeTimesOrInterval  WorkflowProblemCode = "timesOrInterval"
-	WorkflowProblemCodeTooDeep          WorkflowProblemCode = "tooDeep"
-	WorkflowProblemCodeTooLarge         WorkflowProblemCode = "tooLarge"
-	WorkflowProblemCodeTooManySteps     WorkflowProblemCode = "tooManySteps"
-	WorkflowProblemCodeTriggerKind      WorkflowProblemCode = "triggerKind"
-	WorkflowProblemCodeUnknownField     WorkflowProblemCode = "unknownField"
-	WorkflowProblemCodeUnknownReference WorkflowProblemCode = "unknownReference"
-	WorkflowProblemCodeWeekdaysOrDay    WorkflowProblemCode = "weekdaysOrDay"
-	WorkflowProblemCodeZoneWithTimes    WorkflowProblemCode = "zoneWithTimes"
-	WorkflowProblemCodeZoneWithUntil    WorkflowProblemCode = "zoneWithUntil"
+	WorkflowProblemCodeAssistant            WorkflowProblemCode = "assistant"
+	WorkflowProblemCodeAutonomy             WorkflowProblemCode = "autonomy"
+	WorkflowProblemCodeBoolean              WorkflowProblemCode = "boolean"
+	WorkflowProblemCodeChannel              WorkflowProblemCode = "channel"
+	WorkflowProblemCodeCommand              WorkflowProblemCode = "command"
+	WorkflowProblemCodeComparison           WorkflowProblemCode = "comparison"
+	WorkflowProblemCodeCreators             WorkflowProblemCode = "creators"
+	WorkflowProblemCodeDeadlineWithWait     WorkflowProblemCode = "deadlineWithWait"
+	WorkflowProblemCodeDefinition           WorkflowProblemCode = "definition"
+	WorkflowProblemCodeDuplicateId          WorkflowProblemCode = "duplicateId"
+	WorkflowProblemCodeExample              WorkflowProblemCode = "example"
+	WorkflowProblemCodeExampleValue         WorkflowProblemCode = "exampleValue"
+	WorkflowProblemCodeIntervalAlone        WorkflowProblemCode = "intervalAlone"
+	WorkflowProblemCodeLimitCeiling         WorkflowProblemCode = "limitCeiling"
+	WorkflowProblemCodeLimitFloor           WorkflowProblemCode = "limitFloor"
+	WorkflowProblemCodeLimitWorkspace       WorkflowProblemCode = "limitWorkspace"
+	WorkflowProblemCodeList                 WorkflowProblemCode = "list"
+	WorkflowProblemCodeMinutesOrUntil       WorkflowProblemCode = "minutesOrUntil"
+	WorkflowProblemCodeName                 WorkflowProblemCode = "name"
+	WorkflowProblemCodeNeeded               WorkflowProblemCode = "needed"
+	WorkflowProblemCodeNode                 WorkflowProblemCode = "node"
+	WorkflowProblemCodeNumber               WorkflowProblemCode = "number"
+	WorkflowProblemCodeOneOf                WorkflowProblemCode = "oneOf"
+	WorkflowProblemCodeOperandWithEmpty     WorkflowProblemCode = "operandWithEmpty"
+	WorkflowProblemCodeOptionComma          WorkflowProblemCode = "optionComma"
+	WorkflowProblemCodePatternInvalid       WorkflowProblemCode = "patternInvalid"
+	WorkflowProblemCodePatternLength        WorkflowProblemCode = "patternLength"
+	WorkflowProblemCodePerson               WorkflowProblemCode = "person"
+	WorkflowProblemCodePlaceEncrypted       WorkflowProblemCode = "placeEncrypted"
+	WorkflowProblemCodePlaceUnreadable      WorkflowProblemCode = "placeUnreadable"
+	WorkflowProblemCodePlainText            WorkflowProblemCode = "plainText"
+	WorkflowProblemCodePolicyInterval       WorkflowProblemCode = "policyInterval"
+	WorkflowProblemCodePolicySteps          WorkflowProblemCode = "policySteps"
+	WorkflowProblemCodePollsNotAllowed      WorkflowProblemCode = "pollsNotAllowed"
+	WorkflowProblemCodeRecover              WorkflowProblemCode = "recover"
+	WorkflowProblemCodeReference            WorkflowProblemCode = "reference"
+	WorkflowProblemCodeRemindBeforeDeadline WorkflowProblemCode = "remindBeforeDeadline"
+	WorkflowProblemCodeRetention            WorkflowProblemCode = "retention"
+	WorkflowProblemCodeRetentionWithin      WorkflowProblemCode = "retentionWithin"
+	WorkflowProblemCodeSameOption           WorkflowProblemCode = "sameOption"
+	WorkflowProblemCodeSameTime             WorkflowProblemCode = "sameTime"
+	WorkflowProblemCodeScope                WorkflowProblemCode = "scope"
+	WorkflowProblemCodeStepId               WorkflowProblemCode = "stepId"
+	WorkflowProblemCodeStepKind             WorkflowProblemCode = "stepKind"
+	WorkflowProblemCodeStepNotAllowed       WorkflowProblemCode = "stepNotAllowed"
+	WorkflowProblemCodeSteps                WorkflowProblemCode = "steps"
+	WorkflowProblemCodeTargetId             WorkflowProblemCode = "targetId"
+	WorkflowProblemCodeTargetReference      WorkflowProblemCode = "targetReference"
+	WorkflowProblemCodeTargetValue          WorkflowProblemCode = "targetValue"
+	WorkflowProblemCodeText                 WorkflowProblemCode = "text"
+	WorkflowProblemCodeTimeOfDay            WorkflowProblemCode = "timeOfDay"
+	WorkflowProblemCodeTimeZone             WorkflowProblemCode = "timeZone"
+	WorkflowProblemCodeTimesOrInterval      WorkflowProblemCode = "timesOrInterval"
+	WorkflowProblemCodeTooDeep              WorkflowProblemCode = "tooDeep"
+	WorkflowProblemCodeTooLarge             WorkflowProblemCode = "tooLarge"
+	WorkflowProblemCodeTooManySteps         WorkflowProblemCode = "tooManySteps"
+	WorkflowProblemCodeTriggerKind          WorkflowProblemCode = "triggerKind"
+	WorkflowProblemCodeUnknownField         WorkflowProblemCode = "unknownField"
+	WorkflowProblemCodeUnknownReference     WorkflowProblemCode = "unknownReference"
+	WorkflowProblemCodeWeekdaysOrDay        WorkflowProblemCode = "weekdaysOrDay"
+	WorkflowProblemCodeZoneWithTimes        WorkflowProblemCode = "zoneWithTimes"
+	WorkflowProblemCodeZoneWithUntil        WorkflowProblemCode = "zoneWithUntil"
 )
 
 // Valid indicates whether the value is a known member of the WorkflowProblemCode enum.
@@ -4758,6 +4762,8 @@ func (e WorkflowProblemCode) Valid() bool {
 		return true
 	case WorkflowProblemCodeOperandWithEmpty:
 		return true
+	case WorkflowProblemCodeOptionComma:
+		return true
 	case WorkflowProblemCodePatternInvalid:
 		return true
 	case WorkflowProblemCodePatternLength:
@@ -4774,13 +4780,19 @@ func (e WorkflowProblemCode) Valid() bool {
 		return true
 	case WorkflowProblemCodePolicySteps:
 		return true
+	case WorkflowProblemCodePollsNotAllowed:
+		return true
 	case WorkflowProblemCodeRecover:
 		return true
 	case WorkflowProblemCodeReference:
 		return true
+	case WorkflowProblemCodeRemindBeforeDeadline:
+		return true
 	case WorkflowProblemCodeRetention:
 		return true
 	case WorkflowProblemCodeRetentionWithin:
+		return true
+	case WorkflowProblemCodeSameOption:
 		return true
 	case WorkflowProblemCodeSameTime:
 		return true
@@ -5092,6 +5104,39 @@ func (e ListChannelDirectoryParamsShow) Valid() bool {
 	case ListChannelDirectoryParamsShowJoined:
 		return true
 	case ListChannelDirectoryParamsShowNotJoined:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListChannelEntriesParamsBy.
+const (
+	ListChannelEntriesParamsByAutomation ListChannelEntriesParamsBy = "automation"
+)
+
+// Valid indicates whether the value is a known member of the ListChannelEntriesParamsBy enum.
+func (e ListChannelEntriesParamsBy) Valid() bool {
+	switch e {
+	case ListChannelEntriesParamsByAutomation:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListChannelEntriesParamsOrder.
+const (
+	ListChannelEntriesParamsOrderNewest ListChannelEntriesParamsOrder = "newest"
+	ListChannelEntriesParamsOrderOldest ListChannelEntriesParamsOrder = "oldest"
+)
+
+// Valid indicates whether the value is a known member of the ListChannelEntriesParamsOrder enum.
+func (e ListChannelEntriesParamsOrder) Valid() bool {
+	switch e {
+	case ListChannelEntriesParamsOrderNewest:
+		return true
+	case ListChannelEntriesParamsOrderOldest:
 		return true
 	default:
 		return false
@@ -13576,7 +13621,7 @@ type WorkflowProblem struct {
 	// Message The problem in English, with its params put in.
 	Message string `json:"message"`
 
-	// Params The values the problem names, by name, as its message puts them in: max and min (numbers), values (a list as text), ref (a reference without braces), type (place, person or assistant), id (a step's id), of (what has no such field), error (why a pattern does not compile).
+	// Params The values the problem names, by name, as its message puts them in: max and min (numbers), values (a list as text), ref (a reference without braces), type (place, person or assistant), id (a step's id), of (what has no such field), error (why a pattern does not compile), deadline (a step's deadline in minutes).
 	Params *map[string]interface{} `json:"params,omitempty"`
 
 	// Path The field, as a JSON pointer into the request (/definition/steps/2/text).
@@ -13662,7 +13707,7 @@ type WorkflowRunStep struct {
 	Error *string `json:"error,omitempty"`
 	Kind  string  `json:"kind"`
 
-	// MessageId The message the step posted (post, ask, entry, an assistant's answer), once it acted; absent for any other step. The caller opens it only where they read.
+	// MessageId The message the step posted (post, ask, poll, entry, an assistant's answer), once it acted; absent for any other step. The caller opens it only where they read.
 	MessageId *openapi_types.UUID `json:"messageId,omitempty"`
 
 	// Path The step's place in the definition, as a JSON pointer (/steps/1/then/0).
@@ -14397,10 +14442,25 @@ type ListChannelEntriesParams struct {
 	State *ChannelEntryState `form:"state,omitempty" json:"state,omitempty"`
 	Kind  *ChannelEntryKind  `form:"kind,omitempty" json:"kind,omitempty"`
 
+	// By automation keeps the entries an assistant or a workflow wrote (ChannelEntry.by).
+	By *ListChannelEntriesParamsBy `form:"by,omitempty" json:"by,omitempty"`
+
+	// MessageId Only the entries that come from this message.
+	MessageId *openapi_types.UUID `form:"messageId,omitempty" json:"messageId,omitempty"`
+
+	// Order oldest first (the default) or newest first; nextCursor leads on in the same order.
+	Order *ListChannelEntriesParamsOrder `form:"order,omitempty" json:"order,omitempty"`
+
 	// Cursor The nextCursor of the previous page; absent for the first. It is opaque: where a list is sorted by more than its id, it carries the last item's place in that order, and a cursor made for another order or list is refused with 422.
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
 }
+
+// ListChannelEntriesParamsBy defines parameters for ListChannelEntries.
+type ListChannelEntriesParamsBy string
+
+// ListChannelEntriesParamsOrder defines parameters for ListChannelEntries.
+type ListChannelEntriesParamsOrder string
 
 // ListChannelFilesParams defines parameters for ListChannelFiles.
 type ListChannelFilesParams struct {
@@ -16300,7 +16360,7 @@ type ServerInterface interface {
 	// ReviseDraft Have the caller's assistant revise a draft for them alone.
 	// (POST /channels/{channelId}/draft-revisions)
 	ReviseDraft(w http.ResponseWriter, r *http.Request, channelId ChannelId, params ReviseDraftParams)
-	// ListChannelEntries List a channel's decisions, open questions and action items, proposed and confirmed, oldest first.
+	// ListChannelEntries List a channel's decisions, open questions and action items, proposed and confirmed, oldest or newest first, all or automation's or one message's.
 	// (GET /channels/{channelId}/entries)
 	ListChannelEntries(w http.ResponseWriter, r *http.Request, channelId ChannelId, params ListChannelEntriesParams)
 	// ProposeChannelEntries Propose entries for a channel's record, each linked to a message of the channel.
@@ -20816,6 +20876,45 @@ func (siw *ServerInterfaceWrapper) ListChannelEntries(w http.ResponseWriter, r *
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "by" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "by", r.URL.Query(), &params.By, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "by"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "by", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "messageId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "messageId", r.URL.Query(), &params.MessageId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "messageId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "messageId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "order" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "order", r.URL.Query(), &params.Order, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "order"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "order", Err: err})
 		}
 		return
 	}
@@ -65893,7 +65992,7 @@ type StrictServerInterface interface {
 	// ReviseDraft Have the caller's assistant revise a draft for them alone.
 	// (POST /channels/{channelId}/draft-revisions)
 	ReviseDraft(ctx context.Context, request ReviseDraftRequestObject) (ReviseDraftResponseObject, error)
-	// ListChannelEntries List a channel's decisions, open questions and action items, proposed and confirmed, oldest first.
+	// ListChannelEntries List a channel's decisions, open questions and action items, proposed and confirmed, oldest or newest first, all or automation's or one message's.
 	// (GET /channels/{channelId}/entries)
 	ListChannelEntries(ctx context.Context, request ListChannelEntriesRequestObject) (ListChannelEntriesResponseObject, error)
 	// ProposeChannelEntries Propose entries for a channel's record, each linked to a message of the channel.

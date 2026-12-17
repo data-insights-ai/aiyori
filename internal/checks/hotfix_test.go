@@ -8,7 +8,9 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 )
 
 // releaseRepo is an origin whose main moved past v1.0.0 (a fix, then the
@@ -77,9 +79,17 @@ func (r *releaseRepo) run(in, name string, args ...string) string {
 	return out
 }
 
+// try runs the command in a process group of its own, and when the test
+// ends first (a failure) kills the whole group: killing the gate's bash
+// alone left make and its stand-ins running with nobody to end them.
 func (r *releaseRepo) try(in, name string, args ...string) (string, error) {
 	cmd := exec.CommandContext(r.t.Context(), name, args...)
 	cmd.Dir, cmd.Env = in, r.env
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
+	// Only catches a hang: a process that left the group could keep the
+	// output open after the kill.
+	cmd.WaitDelay = 10 * time.Second
 	out, err := cmd.CombinedOutput()
 	return strings.TrimSpace(string(out)), err
 }

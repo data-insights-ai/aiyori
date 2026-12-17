@@ -35,7 +35,35 @@ func (s *Service) checkNamed(ctx context.Context, c definition.Checked) ([]Probl
 	if err != nil {
 		return nil, err
 	}
-	return append(out, accounts...), nil
+	polls, err := s.checkPolls(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	return slices.Concat(out, accounts, polls), nil
+}
+
+// checkPolls refuses a poll step to a writer the workspace does not let
+// post polls: the workflow posts them for its owner, with the owner's
+// rights (ADR 0037, "Identity").
+func (s *Service) checkPolls(ctx context.Context, c definition.Checked) ([]Problem, error) {
+	var steps []definition.StepKind
+	for _, k := range c.StepKinds {
+		if k.Kind == "poll" {
+			steps = append(steps, k)
+		}
+	}
+	if len(steps) == 0 {
+		return nil, nil
+	}
+	err := s.p.Chat.MayCreatePolls(ctx)
+	if errors.Is(err, chat.ErrForbidden) {
+		out := make([]Problem, len(steps))
+		for i, k := range steps {
+			out[i] = problem("/definition"+k.Path, definition.CodePollsNotAllowed, nil)
+		}
+		return out, nil
+	}
+	return nil, err
 }
 
 // checkAccounts checks the people and assistants a definition names.

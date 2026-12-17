@@ -13,17 +13,19 @@ import { useTranslation } from 'react-i18next';
 import { RecordRow, useOpened } from '../../ui/lists/collection';
 import { ErrorText } from '../../ui/ErrorText';
 import { EntryDialog, type EntryMode } from './EntryDialog';
-import { ConfirmButton, EntryRecord, useEntryFacts } from './EntryRecord';
+import { ConfirmButton, EntryRecord, useEntryFacts, useMayKeep } from './EntryRecord';
 import { type ChannelEntry, useChannelEntries } from './queries';
 
 type Editing = { entry: ChannelEntry; mode: EntryMode } | null;
 
 /**
- * A channel's record: what assistants proposed, waiting for a person to
- * confirm, edit or reject each, then the confirmed decisions, open
- * questions and action items. A row opens its entry (`EntryRecord`),
- * where its actions are; only a proposal's Confirm stays in the row. Who may post in the channel keeps it; the
- * API refuses anyone else.
+ * A channel's record: the proposals, waiting for a person to confirm,
+ * edit or reject each, then the decisions, open questions and action
+ * items in effect: confirmed ones, and those automation wrote where the
+ * channel acts, marked with who wrote them. A row opens its entry
+ * (`EntryRecord`), where its actions are; only a proposal's Confirm stays
+ * in the row. Who may post in the channel keeps it; the API refuses
+ * anyone else.
  */
 export function ChannelRecord({ channelId }: { channelId: string }) {
   const { t } = useTranslation();
@@ -36,31 +38,32 @@ export function ChannelRecord({ channelId }: { channelId: string }) {
     opened.close();
     setEditing({ entry, mode });
   };
-  const confirmed = items.filter((e) => e.state === 'confirmed');
+  // What counts: confirmed entries, and automation's where the channel acts.
+  const inEffect = items.filter((e) => e.inEffect);
   const sections = [
     {
       title: t('memory.record.proposed'),
       empty: t('memory.record.emptyProposed'),
       emptyBody: t('memory.record.emptyProposedBody'),
-      items: items.filter((e) => e.state === 'proposed'),
+      items: items.filter((e) => !e.inEffect),
     },
     {
       title: t('memory.record.decisions'),
       empty: t('memory.record.emptyDecisions'),
       emptyBody: t('memory.record.emptyDecisionsBody'),
-      items: confirmed.filter((e) => e.kind === 'decision'),
+      items: inEffect.filter((e) => e.kind === 'decision'),
     },
     {
       title: t('memory.record.questions'),
       empty: t('memory.record.emptyQuestions'),
       emptyBody: t('memory.record.emptyQuestionsBody'),
-      items: confirmed.filter((e) => e.kind === 'question'),
+      items: inEffect.filter((e) => e.kind === 'question'),
     },
     {
       title: t('memory.record.actionItems'),
       empty: t('memory.record.emptyActionItems'),
       emptyBody: t('memory.record.emptyActionItemsBody'),
-      items: confirmed.filter((e) => e.kind === 'actionItem'),
+      items: inEffect.filter((e) => e.kind === 'actionItem'),
     },
   ];
   return (
@@ -99,7 +102,7 @@ export function ChannelRecord({ channelId }: { channelId: string }) {
 }
 
 /** One entry's row: its words open it; a proposal keeps Confirm in the
- * row, everything else is in the record. */
+ * row, everything else is in the entry. */
 function EntryRow({
   entry: e,
   onOpen,
@@ -110,10 +113,11 @@ function EntryRow({
   onEdit: (mode: EntryMode) => void;
 }) {
   const detail = useEntryFacts(e).join(' · ');
+  const keeps = useMayKeep(e.channelId);
   return (
     <RecordRow title={e.text} onOpen={onOpen}>
       <RecordDetail>{detail}</RecordDetail>
-      {e.state === 'proposed' && (
+      {keeps && !e.inEffect && (
         <RecordActions>
           <ConfirmButton entry={e} onEdit={onEdit} />
         </RecordActions>

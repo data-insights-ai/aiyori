@@ -1191,6 +1191,18 @@
       "title": "Linkvorschauen",
       "label": "Vorschauen neuer Links",
       "hint": "Der Server ruft Titel und Beschreibung der Seiten ab, auf die neue Nachrichten hier verlinken, soweit Arbeitsbereich und Verfasser es erlauben. Ausgeschaltet bleiben vorhandene Vorschauen."
+    },
+    "autonomy": {
+      "title": "Autonomie",
+      "label": "Was Assistenten und Workflows hier ändern",
+      "act": "Handeln",
+      "propose": "Vorschlagen",
+      "workspace_act": "Standard des Arbeitsbereichs: handeln",
+      "workspace_propose": "Standard des Arbeitsbereichs: vorschlagen",
+      "actHint": "Ihre Einträge und Änderungen gelten sofort, gekennzeichnet mit ihrem Urheber; wer hier schreiben darf, kann sie rückgängig machen.",
+      "proposeHint": "Ihre Einträge und Änderungen warten, bis eine Person hier sie bestätigt.",
+      "workspaceHint": "Folgt dem Standard, den die Administratoren für den Arbeitsbereich festlegen.",
+      "held": "Die Administratoren halten jeden Kanal des Arbeitsbereichs beim Vorschlagen; sie ändern das in den Einstellungen des Arbeitsbereichs."
     }
   },
   "attachments": {
@@ -1368,6 +1380,14 @@
         "agents": "Agenten (A2A, AG-UI)",
         "mcp": "MCP-Server"
       }
+    },
+    "autonomy": {
+      "title": "Autonomie",
+      "default": "Standard für Kanäle",
+      "held": "Jeden Kanal beim Vorschlagen halten",
+      "heldHint": "Jeder Kanal schlägt dann vor, gleich was seine Eigentümer gewählt haben.",
+      "actHint": "Einträge und Änderungen von Assistenten und Workflows gelten im Kanal sofort, gekennzeichnet mit ihrem Urheber; wer dort schreiben darf, kann sie rückgängig machen.",
+      "proposeHint": "Einträge und Änderungen von Assistenten und Workflows warten im Kanal, bis eine Person dort sie bestätigt."
     },
     "mcp": {
       "title": "KI-Werkzeuge über MCP",
@@ -3771,7 +3791,11 @@
   },
   "memory": {
     "record": {
-      "intro": "Was dieser Kanal entschieden hat, was noch offen ist und wer was erledigt. Assistenten schlagen Einträge aus dem Gespräch vor; nur was eine Person hier bestätigt, bleibt erhalten, und Assistenten lesen es als Daten.",
+      "intro": "Was dieser Kanal entschieden hat, was noch offen ist und wer was erledigt. Assistenten und Workflows legen Einträge aus dem Gespräch an, gekennzeichnet mit ihrem Urheber. Wo der Kanal handelt, gelten ihre Einträge sofort, bis jemand hier sie rückgängig macht; sonst warten sie, bis eine Person hier sie bestätigt. Assistenten lesen die geltenden Einträge als Daten.",
+      "notConfirmed": "Noch nicht bestätigt",
+      "undo": "Rückgängig machen",
+      "undoNamed": "Rückgängig machen: {{name}}",
+      "rejectNamed": "Ablehnen: {{name}}",
       "proposed": "Vorgeschlagen",
       "decisions": "Entscheidungen",
       "questions": "Offene Fragen",
@@ -3801,6 +3825,30 @@
       "asked": "Gefragt: {{name}}",
       "removeTitle": "Eintrag entfernen",
       "removeBody": "Er verschwindet aus dem Protokoll des Kanals, und Assistenten lesen ihn nicht mehr. Die Nachricht, aus der er stammt, bleibt."
+    },
+    "by": {
+      "assistant": "von Assistent {{name}}",
+      "assistantFor": "für {{person}}, von Assistent {{name}}",
+      "assistantGone": "von einem Assistenten",
+      "workflow": "von {{name}}",
+      "workflowFor": "für {{person}}, von {{name}}",
+      "workflowGone": "von einem Workflow"
+    },
+    "foreign": {
+      "title": "Warum er wartet",
+      "intro": "Er enthält Links oder Erwähnungen, die nur in Text standen, den niemand geschrieben hat, der hier schreiben darf:",
+      "short": "Enthält Text, den niemand hier geschrieben hat",
+      "from": "aus",
+      "message": "einer Nachricht in diesem Kanal",
+      "messageElsewhere": "einer Nachricht an anderer Stelle",
+      "trigger": "dem Auslöser des Workflows",
+      "toolResult": "dem Ergebnis eines Werkzeugs",
+      "file": "einer Datei",
+      "instruction": "einer Anweisung",
+      "self": "von der Automatisierung selbst geschrieben"
+    },
+    "message": {
+      "label": "Einträge im Protokoll aus dieser Nachricht"
     },
     "kind": {
       "decision": "Entscheidung",
@@ -4843,6 +4891,7 @@
       "assistant": "Assistent",
       "post": "Posten",
       "ask": "Fragen",
+      "poll": "Umfrage",
       "wait": "Warten",
       "condition": "Bedingung",
       "entry": "Eintrag",
@@ -4877,6 +4926,15 @@
       "start": "Starten",
       "conflict": "Jemand hat diesen Workflow inzwischen geändert. Versuchen Sie es erneut.",
       "edit": "Bearbeiten"
+    },
+    "autonomy": {
+      "title": "Autonomie",
+      "label": "Was er schreibt",
+      "act": "Folgt dem Kanal",
+      "propose": "Vorschlagen",
+      "actHint": "Was er schreibt, gilt sofort oder wartet auf eine Person, wie es die Autonomie des Kanals festlegt, in dem er schreibt.",
+      "proposeHint": "Was er schreibt, wartet in jedem Kanal, bis eine Person es bestätigt.",
+      "edit": "Autonomie bearbeiten"
     },
     "runs": {
       "title": "Letzte Läufe",
@@ -4986,6 +5044,10 @@
       "duplicateId": "Ein anderer Schritt hat die ID {{id}}.",
       "example": "Eine ID, eine {{open}}Referenz{{close}} oder ein Beispiel mit 1 bis {{max}} Zeichen.",
       "exampleValue": "Ein Beispielwert; wählen Sie hier einen echten.",
+      "sameOption": "Diese Option steht zweimal in der Liste.",
+      "optionComma": "Eine Option ohne Komma: Die Ergebnisse des Schritts trennen die Optionen mit Kommas.",
+      "remindBeforeDeadline": "Weniger Minuten als die Frist von {{deadline}} Minuten.",
+      "pollsNotAllowed": "In diesem Arbeitsbereich erstellen nur Admins Umfragen, daher fügt nur ein Admin einen Umfrage-Schritt hinzu.",
       "intervalAlone": "Ein Intervall steht allein, ohne Wochentage, Tag des Monats oder Zeitzone.",
       "limitCeiling": "{{min}} bis {{max}}, die Obergrenze des Betreibers.",
       "limitFloor": "{{min}} bis {{max}}, die Untergrenze des Betreibers.",
@@ -5055,6 +5117,9 @@
       "text": "Text",
       "people": "Personen",
       "question": "Frage",
+      "options": "Optionen",
+      "multiple": "Mehrere Optionen wählbar",
+      "votes": "Stimmen",
       "actions": "Schaltflächen",
       "mode": "Weiter",
       "remindMinutes": "Erinnern nach … Minuten",
@@ -5085,7 +5150,9 @@
       "until": "Statt Minuten, mit einer Zeitzone.",
       "wait": "Ein wirksamer Eintrag wartet nicht.",
       "deadlineMinutes": "Leer: 7 Tage.",
-      "inMinutes": "Leer: sofort."
+      "inMinutes": "Leer: sofort.",
+      "options": "2 bis 20, jede einmal.",
+      "votes": "Leer: änderbar, bis die Umfrage endet."
     },
     "choice": {
       "thread": {
@@ -5101,6 +5168,10 @@
       "mode": {
         "first": "Bei der ersten Antwort",
         "all": "Wenn alle geantwortet haben"
+      },
+      "votes": {
+        "changeable": "Änderbar, bis die Umfrage endet",
+        "final": "Endgültig nach der Abgabe"
       },
       "match": {
         "all": "Alle Vergleiche treffen zu",
@@ -5140,7 +5211,13 @@
       "timedOut": "abgelaufen",
       "entry": "Eintrag",
       "inEffect": "wirksam",
-      "decision": "Entscheidung"
+      "decision": "Entscheidung",
+      "options": "Optionen",
+      "counts": "Stimmen je Option",
+      "voters": "Anzahl der Abstimmenden",
+      "winner": "Option mit den meisten Stimmen",
+      "tie": "Gleichstand",
+      "deleted": "gelöscht"
     },
     "overview": {
       "title": "Workflows",

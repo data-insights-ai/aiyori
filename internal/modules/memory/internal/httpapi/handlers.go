@@ -68,6 +68,11 @@ func (h *Handlers) ListChannelEntries(ctx context.Context, r api.ListChannelEntr
 	if r.Params.Kind != nil {
 		f.Kind = memory.Kind(*r.Params.Kind)
 	}
+	f.Automation = r.Params.By != nil && *r.Params.By == api.ListChannelEntriesParamsByAutomation
+	if r.Params.MessageId != nil {
+		f.MessageID = uuid.UUID(*r.Params.MessageId)
+	}
+	f.Newest = r.Params.Order != nil && *r.Params.Order == api.ListChannelEntriesParamsOrderNewest
 	limit := 0
 	if r.Params.Limit != nil {
 		limit = *r.Params.Limit

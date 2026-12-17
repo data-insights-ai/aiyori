@@ -93,6 +93,28 @@ test('an admin changes the rules within the server bounds', async () => {
   });
 });
 
+test('an admin sets the channels’ default autonomy and holds every channel to propose', async () => {
+  renderPage(<WorkspaceAdminPage />);
+  const autonomy = await screen.findByRole('region', { name: 'Autonomy' });
+  expect(within(autonomy).getByText('Act')).toBeInTheDocument();
+  await userEvent.click(within(autonomy).getByRole('button', { name: 'Edit' }));
+  const choice = within(autonomy).getByRole('group', { name: 'Default for channels' });
+  // The workspace's hints speak of its channels, not of "here".
+  expect(
+    within(choice).getByText(/wait in the channel until a person there confirms/),
+  ).toBeInTheDocument();
+  expect(within(choice).queryByText(/\bhere\b/)).not.toBeInTheDocument();
+  await userEvent.click(within(choice).getByRole('radio', { name: /^Propose/ }));
+  await userEvent.click(within(autonomy).getByRole('checkbox', { name: /Hold every channel/ }));
+  await userEvent.click(within(autonomy).getByRole('button', { name: 'Save' }));
+  // The facts render again once the settings refetch.
+  await waitFor(() => {
+    expect(within(autonomy).getByText('Propose')).toBeInTheDocument();
+  });
+  const { data } = await api.GET('/workspace/settings');
+  expect(data).toMatchObject({ defaultAutonomy: 'propose', autonomyHeld: true });
+});
+
 test('a refused change is explained', async () => {
   server.use(
     http.patch('/workspace/settings', ({ response }) =>

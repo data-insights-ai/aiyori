@@ -28,6 +28,8 @@ func (ownedChannel) Channel(_ context.Context, id uuid.UUID) (chat.ChannelView, 
 	return v, nil
 }
 
+func (ownedChannel) MayCreatePolls(context.Context) error { return nil }
+
 // limitsChange is a change of a channel's limits from version.
 func limitsChange(channel types.UUID, version int, values api.WorkflowChannelLimitValues) api.SetChannelWorkflowLimitsRequestObject {
 	return api.SetChannelWorkflowLimitsRequestObject{ChannelId: channel, Body: &api.ChannelWorkflowLimitsChange{Version: version, Limits: values}}

@@ -23,6 +23,8 @@ import (
 type world struct {
 	s                         *workflows.Service
 	store                     *workflowstest.Store
+	chat                      chats
+	accounts                  accounts
 	audit                     *auditLog
 	owner, member, admin, bot uuid.UUID
 	coowner                   uuid.UUID
@@ -48,6 +50,7 @@ func newWorld(t *testing.T) world {
 		},
 		active: []uuid.UUID{w.owner, w.member, w.bot},
 	}
+	w.chat, w.accounts = c, accounts
 	w.s = workflows.NewService(workflows.Ports{Store: w.store, Chat: c, Accounts: accounts, Audit: w.audit, Cursors: cursors(t)})
 	return w
 }
@@ -226,6 +229,44 @@ func TestAKeyLimitedToChannelsSeesOnlyWorkflowsWithinThem(t *testing.T) {
 
 // chats answers Channel for the caller from a table of (channel, person).
 type chats map[[2]uuid.UUID]chat.ChannelView
+
+// MayCreatePolls lets everyone create polls, the workspace's default.
+func (c chats) MayCreatePolls(context.Context) error { return nil }
+
+// adminPolls is chats in a workspace where only admins create polls.
+type adminPolls struct{ chats }
+
+func (adminPolls) MayCreatePolls(ctx context.Context) error {
+	p, err := identity.PrincipalFrom(ctx)
+	if err != nil {
+		return err
+	}
+	if !p.ActsAsAdmin() {
+		return chat.ErrForbidden
+	}
+	return nil
+}
+
+// Where only admins create polls, a poll step is its writer's to add as
+// they may post polls (ADR 0037, "Identity"): a channel owner who is no
+// admin gets a problem on the step, an admin writes it.
+func TestAPollStepIsForWritersWhoMayCreatePolls(t *testing.T) {
+	w := newWorld(t)
+	s := workflows.NewService(workflows.Ports{Store: w.store, Chat: adminPolls{w.chat}, Accounts: w.accounts, Audit: w.audit, Cursors: cursors(t)})
+	def := `{"trigger":{"kind":"member"},"steps":[{"id":"p","kind":"poll","question":"Lunch?","options":["Pizza","Sushi"]}]}`
+	_, err := s.Create(w.as(w.owner), w.request(def))
+	var invalid *workflows.Invalid
+	refused := errors.As(err, &invalid) && slices.ContainsFunc(invalid.Problems, func(p workflows.Problem) bool {
+		return p.Path == "/definition/steps/0/kind" && p.Code == "pollsNotAllowed"
+	})
+	if !refused {
+		t.Errorf("a channel owner who is no admin: %v; want pollsNotAllowed on the step", err)
+	}
+	_, err = s.Create(w.as(w.admin), w.request(def))
+	if err != nil {
+		t.Errorf("an admin: %v", err)
+	}
+}
 
 func (c chats) Channel(ctx context.Context, id uuid.UUID) (chat.ChannelView, error) {
 	p, err := identity.PrincipalFrom(ctx)

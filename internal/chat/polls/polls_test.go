@@ -245,6 +245,46 @@ func TestAPollIsHeldToItsRulesAndTheWorkspaces(t *testing.T) {
 	}
 }
 
+// A workflow's account posts a poll for the workflow's owner (ADR 0037,
+// "Identity"): the workspace's rule on who creates polls is the owner's,
+// and only that rule; posting there stays the account's.
+func TestAPollPostedForAnOwnerFollowsTheOwnersRight(t *testing.T) {
+	rules := chattest.OpenWorkspace(0)
+	rules.W.PollCreation = identity.WhoAdmins
+	h := newHarness(t, chat.WithWorkspace(rules))
+	admin, _ := h.Person(identity.RoleAdmin)
+	owner, err := identity.PrincipalFrom(admin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	member, err := identity.PrincipalFrom(h.cyd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = h.Service.MayCreatePolls(admin)
+	if err != nil {
+		t.Errorf("an admin where admins create polls: %v", err)
+	}
+	err = h.Service.MayCreatePolls(h.cyd)
+	if !errors.Is(err, chat.ErrForbidden) {
+		t.Errorf("a member where admins create polls: %v, want 403", err)
+	}
+	poll := chat.NewMessage{Markdown: "Which?", Poll: &chat.NewPoll{Options: []string{"a", "b"}}}
+	_, err = h.Messages.Post(chat.PollsFor(h.bob, owner), h.channel, poll)
+	if err != nil {
+		t.Errorf("posted for an admin: %v", err)
+	}
+	poll = chat.NewMessage{Markdown: "Which?", Poll: &chat.NewPoll{Options: []string{"a", "b"}}}
+	_, err = h.Messages.Post(chat.PollsFor(h.bob, member), h.channel, poll)
+	if !errors.Is(err, chat.ErrForbidden) {
+		t.Errorf("posted for a member: %v, want 403", err)
+	}
+	err = h.Service.MayCreatePolls(chat.PollsFor(h.bob, owner))
+	if err != nil {
+		t.Errorf("checked for an admin: %v", err)
+	}
+}
+
 func TestTheSenderOrAnOwnerClosesAPollOnce(t *testing.T) {
 	h := newHarness(t)
 	bobs := h.poll(h.bob, "Retro on Friday?", chat.NewPoll{Options: []string{"Yes", "No"}})

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 // Memory in the app: a conversation's record (not for an end-to-end
-// encrypted one) and its events.
+// encrypted one), what automation wrote into it under each message, and
+// its events.
 import { lazyRouteComponent } from '@tanstack/react-router';
 
 import type { FeatureManifest } from '../slots';
@@ -13,6 +14,13 @@ export const memory = {
       label: 'chat.details.record',
       shown: (channel) => !channel.encrypted,
       Tab: lazyRouteComponent(() => import('./ChannelRecord'), 'ChannelRecordTab'),
+    },
+  ],
+  // What automation wrote into the record from a message, under it.
+  messageParts: [
+    {
+      place: 'extras',
+      Part: lazyRouteComponent(() => import('./MessageEntries'), 'MessageEntries'),
     },
   ],
   realtime: { keys: memoryEventKeys },

@@ -10838,7 +10838,7 @@ paths:
       - $ref: "#/components/parameters/ChannelId"
     get:
       operationId: listChannelEntries
-      summary: List a channel's decisions, open questions and action items, proposed and confirmed, oldest first.
+      summary: List a channel's decisions, open questions and action items, proposed and confirmed, oldest or newest first, all or automation's or one message's.
       description: >-
         Entries in effect count (inEffect): those a person confirmed, and automation's in a channel that acts; any other proposal waits for a person to confirm or reject it. Changes reach channel:<id> as channel-entries.changed.
       tags: [memory]
@@ -10856,6 +10856,27 @@ paths:
           required: false
           schema:
             $ref: "#/components/schemas/ChannelEntryKind"
+        - name: by
+          in: query
+          required: false
+          description: automation keeps the entries an assistant or a workflow wrote (ChannelEntry.by).
+          schema:
+            type: string
+            enum: [automation]
+        - name: messageId
+          in: query
+          required: false
+          description: Only the entries that come from this message.
+          schema:
+            type: string
+            format: uuid
+        - name: order
+          in: query
+          required: false
+          description: oldest first (the default) or newest first; nextCursor leads on in the same order.
+          schema:
+            type: string
+            enum: [oldest, newest]
         - $ref: "#/components/parameters/Cursor"
         - $ref: "#/components/parameters/Limit"
       responses:
@@ -25656,7 +25677,7 @@ components:
           type: object
           additionalProperties: true
           description: >-
-            The values the problem names, by name, as its message puts them in: max and min (numbers), values (a list as text), ref (a reference without braces), type (place, person or assistant), id (a step's id), of (what has no such field), error (why a pattern does not compile).
+            The values the problem names, by name, as its message puts them in: max and min (numbers), values (a list as text), ref (a reference without braces), type (place, person or assistant), id (a step's id), of (what has no such field), error (why a pattern does not compile), deadline (a step's deadline in minutes).
         message:
           type: string
           description: The problem in English, with its params put in.
@@ -25689,6 +25710,7 @@ components:
         - number
         - oneOf
         - operandWithEmpty
+        - optionComma
         - patternInvalid
         - patternLength
         - person
@@ -25697,10 +25719,13 @@ components:
         - plainText
         - policyInterval
         - policySteps
+        - pollsNotAllowed
         - recover
         - reference
+        - remindBeforeDeadline
         - retention
         - retentionWithin
+        - sameOption
         - sameTime
         - scope
         - stepId
@@ -25893,7 +25918,7 @@ components:
           type: string
           format: uuid
           description: >-
-            The message the step posted (post, ask, entry, an assistant's answer), once it acted; absent for any other step. The caller opens it only where they read.
+            The message the step posted (post, ask, poll, entry, an assistant's answer), once it acted; absent for any other step. The caller opens it only where they read.
         startedAt:
           type: string
           format: date-time

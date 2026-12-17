@@ -80,7 +80,7 @@ func fieldSchema(f Field) map[string]any {
 		s["type"] = "string"
 	default:
 		s["type"] = "array"
-		s["minItems"], s["maxItems"] = 1, listMax(f)
+		s["minItems"], s["maxItems"] = listMin(f), listMax(f)
 		s["items"] = itemSchema(f.Type)
 	}
 	return s

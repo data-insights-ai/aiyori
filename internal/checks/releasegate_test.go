@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // releaseGate runs dev/release.sh notes v1.1.0 on main of a releaseRepo
@@ -20,8 +21,8 @@ import (
 // name, and writes the coverage profile COVER names; with move-<target>
 // in FAILS it commits, with dirty-<target> it leaves an untracked file,
 // with image-<target> it makes that file FAILS/image, the ID docker then
-// reports for aiyori-postgres:dev; it waits for the writer of the FIFO
-// hold-<target> to close it before it starts and writes to the FIFO
+// reports for aiyori-postgres:dev; it reads a line from the FIFO
+// hold-<target> before it starts and writes one to the FIFO
 // signal-<target> when it ends, and writes the name of a target that
 // ended to CALLS.done.
 // Go, Node, Docker and lsof are shims too (GO_VERSION, IMAGE_ID of
@@ -60,7 +61,7 @@ func newReleaseGate(t *testing.T) *releaseGate {
 	r.write(r.work, ".gitignore", "build/\ndeploy/compose/.state/\n")
 	r.write(r.work, "Makefile", "api-breaking:\n\t@true\n"+
 		"check-generated lint test fuzz test-integration test-e2e test-services-down postgres-image dev-up changelog:\n"+
-		"\t@if [ -e \"$$FAILS/hold-$@\" ]; then cat \"$$FAILS/hold-$@\" >/dev/null; fi\n"+
+		"\t@if [ -e \"$$FAILS/hold-$@\" ]; then read -r _ <\"$$FAILS/hold-$@\"; fi\n"+
 		"\t@echo $@ >>\"$$CALLS\"\n\t@test ! -e \"$$FAILS/$@\"\n\t@if [ -n \"$(COVER)\" ]; then echo 'mode: set' >\"$(COVER)\"; fi\n"+
 		"\t@if [ -e \"$$FAILS/move-$@\" ]; then git commit -q --allow-empty -s -m 'fix: meanwhile'; fi\n"+
 		"\t@if [ -e \"$$FAILS/dirty-$@\" ]; then touch stray; fi\n"+
@@ -367,22 +368,39 @@ func TestTheGateWaitsForE2EWhenIntegrationsPassFails(t *testing.T) {
 	g := newReleaseGate(t)
 	hold, signal := filepath.Join(g.fails, "hold-test-e2e"), filepath.Join(g.fails, "signal-test-integration")
 	g.run(g.fails, "mkfifo", hold, signal)
-	type result struct {
-		out string
-		err error
-	}
-	ended := make(chan result, 1)
+	holding, ending := openFIFO(t, hold), openFIFO(t, signal)
+	ended := make(chan gateEnd, 1)
 	go func() {
 		_, out, err := g.notes("IMAGE_ID=none")
-		ended <- result{out, err}
+		ended <- gateEnd{out, err}
 	}()
-	if _, err := os.ReadFile(signal); err != nil {
+	deadline := time.After(time.Minute)
+	integrated := make(chan error, 1)
+	go func() {
+		_, err := ending.Read(make([]byte, 1))
+		integrated <- err
+	}()
+	select {
+	case err := <-integrated:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case got := <-ended:
+		t.Fatalf("the gate ended before integration did: %v\n%s", got.err, got.out)
+	case <-deadline:
+		t.Fatal("integration did not end within a minute")
+	}
+	// The line waits in the FIFO while this end is open, so it reaches the
+	// e2e stand-in whether or not it has opened its hold yet.
+	if _, err := holding.WriteString("go\n"); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(hold, nil, 0o600); err != nil {
-		t.Fatal(err)
+	var got gateEnd
+	select {
+	case got = <-ended:
+	case <-deadline:
+		t.Fatal("the gate did not end within a minute")
 	}
-	got := <-ended
 	if got.err == nil || !strings.Contains(got.out, "no aiyori-postgres:dev image") {
 		t.Fatalf("want refused for the missing image, got %v:\n%s", got.err, got.out)
 	}
@@ -395,9 +413,57 @@ func TestTheGateWaitsForE2EWhenIntegrationsPassFails(t *testing.T) {
 	}
 }
 
+// gateEnd is what a run of the gate in its own goroutine returned.
+type gateEnd struct {
+	out string
+	err error
+}
+
+// openFIFO opens a FIFO for reading and writing before the gate starts,
+// and closes it when the test ends. Such an open does not wait for the
+// other end, and with this end open the stand-ins' opens do not wait
+// either, so the FIFO carries lines, not the timing of opens and closes.
+// A rendezvous of opens could hang: on macOS a reader asleep in open can
+// miss a writer that opens and closes at once, and an open whose other
+// end never comes (a gate that ended early) waits forever.
+func openFIFO(t *testing.T, name string) *os.File {
+	t.Helper()
+	f, err := os.OpenFile(name, os.O_RDWR, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = f.Close() })
+	return f
+}
+
 // A port that takes connections while lsof names no process (another
 // user's, or lsof missing) still stops e2e; Vite listens on ::1 alone.
+// Without timeout (exit 127) the gate probes the port without a time
+// limit and says so, rather than counting it as free.
 func TestTheGateFindsAnE2EPortLsofCannotName(t *testing.T) {
+	for name, noTimeout := range map[string]bool{"with timeout": false, "timeout missing": true} {
+		t.Run(name, func(t *testing.T) {
+			port := listenOnLocalhost(t)
+			g := newReleaseGate(t)
+			env := []string{"E2E_PWA_PORT=" + port}
+			if noTimeout {
+				env = append(env, g.pathWithout(t, "timeout"))
+			}
+			calls, out, err := g.notes(env...)
+			if err == nil || !strings.Contains(out, "e2e needs port "+port+", which a process lsof cannot name holds") || slices.Contains(calls, "test-e2e") {
+				t.Errorf("a port lsof cannot name: %v, ran %v:\n%s", err, calls, out)
+			}
+			if said := strings.Contains(out, "timeout is missing, so port "+port+" is probed without a time limit"); said != noTimeout {
+				t.Errorf("the gate says timeout is missing: %t, want %t:\n%s", said, noTimeout, out)
+			}
+		})
+	}
+}
+
+// listenOnLocalhost listens where Vite does, on ::1 or else on localhost,
+// until the test ends, and returns the port.
+func listenOnLocalhost(t *testing.T) string {
+	t.Helper()
 	var config net.ListenConfig
 	listener, err := config.Listen(t.Context(), "tcp6", "[::1]:0")
 	if err != nil {
@@ -407,10 +473,16 @@ func TestTheGateFindsAnE2EPortLsofCannotName(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = listener.Close() })
-	port := strconv.Itoa(listener.Addr().(*net.TCPAddr).Port)
-	g := newReleaseGate(t)
-	calls, out, err := g.notes("E2E_PWA_PORT=" + port)
-	if err == nil || !strings.Contains(out, "e2e needs port "+port+", which a process lsof cannot name holds") || slices.Contains(calls, "test-e2e") {
-		t.Errorf("a port lsof cannot name: %v, ran %v:\n%s", err, calls, out)
+	return strconv.Itoa(listener.Addr().(*net.TCPAddr).Port)
+}
+
+// pathWithout is the gate's PATH with a shim in front that makes tool
+// exit 127, as a shell does for a command it cannot find.
+func (g *releaseGate) pathWithout(t *testing.T, tool string) string {
+	t.Helper()
+	bin := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bin, tool), []byte("#!/bin/sh\nexit 127\n"), 0o700); err != nil {
+		t.Fatal(err)
 	}
+	return "PATH=" + bin + string(os.PathListSeparator) + strings.TrimPrefix(g.path, "PATH=")
 }

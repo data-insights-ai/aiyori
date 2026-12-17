@@ -10,7 +10,7 @@ versions, checks them against the catalog of kinds, and runs them.
 | `*.go` | the root: `Service` (`service.go`: `Kinds`, `List`, `ListAll` (`overview.go`: the admins' overview, of the channels they read and none end-to-end encrypted, as chat keeps a private channel's from an admin who is not in it; its cursor sealed with `Ports.Cursors` to the admin), `Get`, `Validate`, `Create`, `Update`, `Delete`, `Versions`, and `Access` and `Pause` for the runs; `personal.go`: a person's data; `policy.go`: `Policy`, `SetPolicy` and `Effective`, the workspace's policy and its limits; `channellimits.go`: `ChannelLimits`, `SetChannelLimits` and `ForChannel`, a channel's own limits within them), the runs' types (`runs.go`), ports in `ports.go` (`Store` with its `RunStore`, `Chat`, `Accounts`, `Audit`), types, errors and the realtime events `workflow.changed`, `workflow_run.changed` and, to every admin without ids, `workflow_overview.changed` |
 | `internal/definition/` | the catalog of trigger and step kinds with their fields and results (`kinds.go`), the check of a definition (`definition.go`, `fields.go`, a schedule's shortest interval in `interval.go`) and the catalog as JSON Schema (`schema.go`) |
 | `internal/engine/` | a checked definition as a run reads it: paths of steps and which comes next (`program.go`), values between steps and conditions (`values.go`), a schedule's next time and a wait's end (`timing.go`); no state, no calls |
-| `internal/runs/` | `Service` on the root: starting runs (`runs.go`: `Start`, and `List`, `Get`, `Cancel`, `Retry`), the triggers (`triggers.go`: `MessagePosted`, `MemberAdded`, `Round` for waits and schedules; `ask.go`: `Answered`; `assistant.go`: `AnswerChanged`; `entry.go`: `Decided`), the job's step (`advance.go`: `Advance`) and the steps (`steps.go`, `assistant.go`, `ask.go`, `entry.go`, `remind.go`), the workflow's account (`accounts.go`: `Retire`), with its ports `Definitions`, `Chat`, `Accounts`, `Audit`, `Reminders`, `Record` |
+| `internal/runs/` | `Service` on the root: starting runs (`runs.go`: `Start`, and `List`, `Get`, `Cancel`, `Retry`), the triggers (`triggers.go`: `MessagePosted`, `MemberAdded`, `Round` for waits and schedules; `ask.go`: `Answered`; `poll.go`: `PollClosed`, `MessageDeleted`; `assistant.go`: `AnswerChanged`; `entry.go`: `Decided`), the job's step (`advance.go`: `Advance`) and the steps (`steps.go`, `assistant.go`, `ask.go`, `poll.go`, `entry.go`, `remind.go`), the workflow's account (`accounts.go`: `Retire`), with its ports `Definitions`, `Chat`, `Accounts`, `Audit`, `Reminders`, `Record` |
 | `internal/jobs/` | the River queue `workflows` in the api, its jobs `workflows.advance` and `workflows.retire_account` |
 | `internal/postgres/` | `Store` on the schema `workflows`; migrations, the login's rights (`rights.txt`), sqlc queries, generated `gen/` |
 | `internal/httpapi/` | the operations of `api/modules/workflows.yaml` (tag `workflow`) and the module's personal data (`Personal`: `workflows`, `workflowVersions`, `workflowRuns`, `StageActing`) |
@@ -27,11 +27,11 @@ versions, checks them against the catalog of kinds, and runs them.
   `validateWorkflow` also takes `{"example": "<label>"}` there, checked
   for its form only; storing refuses it.
 - The kinds of this release: the triggers `schedule`, `message`,
-  `member`, `command`; the steps `assistant`, `post`, `ask`, `wait`,
-  `condition`, `entry`, `remind`, and the engine runs each; a step of a
-  kind this release does not know (a newer version's) fails its run as
-  `stepUnavailable`. `poll` and `document` follow with ADR 0038's polls
-  and documents.
+  `member`, `command`; the steps `assistant`, `post`, `ask`, `poll`,
+  `wait`, `condition`, `entry`, `remind`, and the engine runs each; a
+  step of a kind this release does not know (a newer version's) fails
+  its run as `stepUnavailable`. `document` follows with ADR 0038's
+  documents.
 - A channel's owners and the workspace's admins manage its workflows
   and their runs; its members read them, a run's data only the managers.
   Whoever writes a version must read every place it names, and every
@@ -129,8 +129,8 @@ versions, checks them against the catalog of kinds, and runs them.
   notice is of no conversation, since notify tells a person of a
   conversation only while they may read it, and names neither the
   channel nor the workflow.
-- A run's history links each step that posted (`post`, `ask`, `entry`,
-  `assistant`) to its message, whose id is the step's effect id
+- A run's history links each step that posted (`post`, `ask`, `poll`,
+  `entry`, `assistant`) to its message, whose id is the step's effect id
   (`StepRun.MessageID`), and tells its managers what its assistant steps
   cost: the assistant module sums its runs by workflow run and the core
   hands that on (`Core.RunCosts`), so no edge ties the two modules; without
@@ -188,6 +188,35 @@ versions, checks them against the catalog of kinds, and runs them.
   are reminded of the message, once (`run.reminded.<step>`). An answer
   that comes while the step acts makes its move to wait fail, and the
   wake's own job acts again.
+- `poll` asks the channel (ADR 0038, "In a workflow"): it posts its
+  question with a poll of its options (chat's polls: 2 to 20, single or
+  `multiple` choice, `votes` changeable or final, the ballot open) as a
+  `post` does, closing at its deadline (`deadlineMinutes`, 7 days unless
+  it says) and reminding at `remindMinutes`, and waits without a
+  process: chat's `poll.closed` wakes the run by the message, the
+  step's effect id (`WakeStep`), and so does the round at the deadline.
+  Each time the step reads the poll as the workflow's account, its
+  sender; while it is open it waits on, and at the deadline it closes a
+  poll chat's poll round has not closed yet. Closed, it gives what chat
+  counted at closing: `options` and `counts` as text, `voters`, and
+  `winner`, the option with the most votes, or `tie` true when several
+  share them; with no vote neither. The engine counts nothing itself.
+  An option holds no comma (`optionComma`), as `options` and `counts`
+  separate the options with commas. A poll someone deleted (chat's
+  `message.deleted`, which wakes only a poll step's run, found by its
+  message) ends the step with `deleted` true and nothing counted; the
+  step posts nothing again, and `deleted` is false otherwise.
+  The message's id is the step's effect id: woken, or run again, the step
+  first reads the message it posted and posts only when there is none, so
+  a job that runs twice posts one poll and a rule changed since (who
+  creates polls, how many options) does not fail a poll already posted.
+  A job after the deadline posts it without a closing time, which chat
+  would refuse, and closes it itself. A poll is its owner's to create:
+  where only admins create polls (the workspace's `pollCreation`), a
+  writer who is no admin gets `pollsNotAllowed` on the step from
+  `validateWorkflow`, and chat checks that rule for the owner when the
+  account posts (`chat.PollsFor`, which moves only that rule to the
+  owner); an owner who lost the right fails the step.
 - `assistant` runs its assistant in its place through chat's wake
   (`WakeAssistant`, asked as `workflow`), once the owner may post there
   (`ownerPosts`, as every step that acts in a place) and the assistant

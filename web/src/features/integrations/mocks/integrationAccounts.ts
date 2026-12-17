@@ -28,11 +28,14 @@ export function integrationAccounts(): User[] {
   return accounts;
 }
 
-/** Forgets every account but the seeded ones: Deploy bot, CI, Deploy, Weather. */
+/** Forgets every account but the seeded ones: Deploy bot, CI, Deploy,
+ * Weather, and the account the daily standup workflow writes as, a
+ * keyless service account as the server makes it (ADR 0037). */
 export function resetIntegrationAccounts() {
   accounts.length = 0;
   next = 1;
-  for (const name of ['Deploy bot', 'CI', 'Deploy', 'Weather']) addIntegrationAccount(name);
+  for (const name of ['Deploy bot', 'CI', 'Deploy', 'Weather', 'Workflow: Daily standup'])
+    addIntegrationAccount(name);
 }
 resetIntegrationAccounts();
 

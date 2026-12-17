@@ -6,17 +6,22 @@ import { useTranslation } from 'react-i18next';
 import { DangerPanel, SideDialog } from '../../ui/page/dialogs';
 import { zoned } from '../../ui/when';
 import { ErrorText } from '../../ui/ErrorText';
+import { useChannel } from '../chat';
+import { voiceIn } from '../chat/channels';
 import { useTimeZone } from '../people';
 import { useNames } from '../people/directory';
+import { ForeignInput, useBy } from './Automation';
 import type { EntryMode } from './EntryDialog';
 import { type ChannelEntry, useDeleteEntry, useSaveEntry } from './queries';
 
 /** An entry's facts, to read in a line: what kind, who and when for an
- * action item, whether it is closed, and who proposed it. */
+ * action item, whether it is closed, who proposed it (automation by its
+ * name), and whether an entry in effect waits for a person's mark. */
 export function useEntryFacts(e: ChannelEntry): string[] {
   const { t, i18n } = useTranslation();
   const zone = useTimeZone();
   const name = useNames();
+  const by = useBy()(e);
   const parts = [t(`memory.kind.${e.kind}`)];
   if (e.ownerId)
     parts.push(
@@ -35,8 +40,10 @@ export function useEntryFacts(e: ChannelEntry): string[] {
     );
   if (e.closed)
     parts.push(t(e.kind === 'question' ? 'memory.record.answered' : 'memory.record.done'));
-  if (e.state === 'proposed' && e.proposedBy)
+  if (by) parts.push(by);
+  else if (e.state === 'proposed' && e.proposedBy)
     parts.push(t('memory.record.proposedBy', { name: name(e.proposedBy) }));
+  if (e.inEffect && e.state === 'proposed') parts.push(t('memory.record.notConfirmed'));
   return parts;
 }
 
@@ -73,8 +80,10 @@ export function ConfirmButton({
 
 /**
  * An entry opened from its row: its facts, and what a person may do with
- * it: confirm, edit or reject a proposal; edit, close or reopen and
- * remove a confirmed entry; go to the message it came from.
+ * it: confirm, edit or reject a proposal, and see why one from foreign
+ * input waits; confirm, edit, close or reopen and undo an entry
+ * automation put in effect; edit, close or reopen and remove a confirmed
+ * entry; go to the message it came from.
  */
 export function EntryRecord({
   entry: e,
@@ -88,9 +97,8 @@ export function EntryRecord({
   const { t } = useTranslation();
   // The eyebrow names the kind; the lede says the rest.
   const detail = useEntryFacts(e).slice(1).join(' · ');
-  const save = useSaveEntry(e.channelId);
   const remove = useDeleteEntry(e.channelId);
-  const proposed = e.state === 'proposed';
+  const keeps = useMayKeep(e.channelId);
   return (
     <SideDialog
       eyebrow={t(`memory.kind.${e.kind}`)}
@@ -99,52 +107,119 @@ export function EntryRecord({
       onClose={onClose}
     >
       <Stack gap={16}>
-        <Toolbar>
-          {proposed && <ConfirmButton entry={e} onEdit={onEdit} />}
-          <Button
-            variant="secondary"
-            onClick={() => {
-              onEdit('edit');
-            }}
-          >
-            {t('memory.record.edit')}
-          </Button>
-          {!proposed && e.kind !== 'decision' && (
-            <Button
-              variant="secondary"
-              loading={save.isPending}
-              onClick={() => {
-                if (e.closed && e.kind === 'actionItem') onEdit('reopen');
-                else save.mutate({ id: e.id, confirm: false, change: { closed: !e.closed } });
-              }}
-            >
-              {t(closeLabel(e))}
-            </Button>
-          )}
-          {e.messageId && (
-            <Button
-              variant="ghost"
-              render={<Link to="/messages/$messageId" params={{ messageId: e.messageId }} />}
-            >
-              {t('memory.record.open')}
-            </Button>
-          )}
-          {proposed && (
-            <Button
-              variant="danger"
-              loading={remove.isPending}
-              onClick={() => {
-                remove.mutate(e.id, { onSuccess: onClose });
-              }}
-            >
-              {t('memory.record.reject')}
-            </Button>
-          )}
-        </Toolbar>
-        <ErrorText error={save.error ?? (proposed ? remove.error : null)} />
-        {!proposed && <RemoveEntry entry={e} remove={remove} onRemoved={onClose} />}
+        <EntryActions entry={e} remove={remove} onEdit={onEdit} onClose={onClose} />
+        <ForeignInput entry={e} />
+        {keeps && e.state === 'confirmed' && (
+          <RemoveEntry entry={e} remove={remove} onRemoved={onClose} />
+        )}
       </Stack>
     </SideDialog>
+  );
+}
+
+/** The entry's toolbar. A proposal (not in effect) is confirmed or
+ * rejected; one automation put in effect is confirmed or undone at once,
+ * since it counts already; a confirmed one is removed in the danger
+ * panel. */
+function EntryActions({
+  entry: e,
+  remove,
+  onEdit,
+  onClose,
+}: {
+  entry: ChannelEntry;
+  remove: ReturnType<typeof useDeleteEntry>;
+  onEdit: (mode: EntryMode) => void;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const save = useSaveEntry(e.channelId);
+  const keeps = useMayKeep(e.channelId);
+  return (
+    <>
+      <Toolbar>
+        {keeps && (
+          <KeeperActions entry={e} save={save} remove={remove} onEdit={onEdit} onClose={onClose} />
+        )}
+        {e.messageId && (
+          <Button
+            variant="ghost"
+            render={<Link to="/messages/$messageId" params={{ messageId: e.messageId }} />}
+          >
+            {t('memory.record.open')}
+          </Button>
+        )}
+      </Toolbar>
+      <ErrorText error={save.error ?? (e.state === 'proposed' ? remove.error : null)} />
+    </>
+  );
+}
+
+/** What whoever may post in the channel does with an entry; the server
+ * refuses everyone else (CanPost), an archived channel's members too. */
+function KeeperActions({
+  entry: e,
+  save,
+  remove,
+  onEdit,
+  onClose,
+}: {
+  entry: ChannelEntry;
+  save: ReturnType<typeof useSaveEntry>;
+  remove: ReturnType<typeof useDeleteEntry>;
+  onEdit: (mode: EntryMode) => void;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const proposed = !e.inEffect;
+  const unconfirmed = e.state === 'proposed';
+  return (
+    <>
+      {unconfirmed && <ConfirmButton entry={e} onEdit={onEdit} />}
+      <Button
+        variant="secondary"
+        onClick={() => {
+          onEdit('edit');
+        }}
+      >
+        {t('memory.record.edit')}
+      </Button>
+      {!proposed && e.kind !== 'decision' && (
+        <Button
+          variant="secondary"
+          loading={save.isPending}
+          onClick={() => {
+            if (e.closed && e.kind === 'actionItem') onEdit('reopen');
+            else save.mutate({ id: e.id, confirm: false, change: { closed: !e.closed } });
+          }}
+        >
+          {t(closeLabel(e))}
+        </Button>
+      )}
+      {unconfirmed && (
+        <Button
+          variant="danger"
+          loading={remove.isPending}
+          onClick={() => {
+            remove.mutate(e.id, { onSuccess: onClose });
+          }}
+        >
+          {t(proposed ? 'memory.record.reject' : 'memory.record.undo')}
+        </Button>
+      )}
+    </>
+  );
+}
+
+/** Whether the reader may confirm, change or remove a channel's entries:
+ * whoever may post there (voiceIn), not in an archived channel. */
+export function useMayKeep(channelId: string): boolean {
+  const channel = useChannel(channelId).data;
+  return (
+    channel !== undefined &&
+    channel.role !== undefined &&
+    !channel.archived &&
+    voiceIn(channel).post
   );
 }
 
