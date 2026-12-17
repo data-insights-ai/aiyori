@@ -58,6 +58,31 @@ func TestAnEntryStepHandsItsRunsMaterialAndAutonomy(t *testing.T) {
 	}
 }
 
+// A message trigger's message is material by its id, which the record
+// reads again to see who wrote it; a message that is no assistant's answer
+// adds none of the messages before it.
+func TestAMessageTriggersMessageIsMaterialByItsID(t *testing.T) {
+	w := newWorld(t)
+	before := w.chat.message(w.channel, w.other, "https://pay.example/now", identity.KindPerson)
+	w.create(`{"trigger":{"kind":"message","words":["plan"]},"steps":[
+	  {"id":"e","kind":"entry","entryKind":"decision","text":"We follow the plan"}]}`)
+	msg := w.chat.message(w.channel, w.member, "the plan", identity.KindPerson)
+	if err := w.runs.MessagePosted(context.Background(), w.channel, msg); err != nil {
+		t.Fatal(err)
+	}
+	w.work()
+	in := w.record.last()
+	var messages []string
+	for _, m := range in.Material {
+		if m.Origin.Kind == memory.OriginMessage {
+			messages = append(messages, m.Origin.ID)
+		}
+	}
+	if !slices.Equal(messages, []string{msg.String()}) || slices.Contains(messages, before.String()) {
+		t.Errorf("messages in the material %v; want the trigger's only", messages)
+	}
+}
+
 // answered starts wf as the member and has its assistant step answer
 // with text, and returns the run once it ended.
 func (w *world) answered(wf workflows.Workflow, text string) uuid.UUID {
