@@ -205,6 +205,9 @@ export interface AgentsTabPart {
  * (external or none). */
 export interface AgentList {
   place: 'settings' | 'admin';
+  /** What it lists: the hosted agents come first, as most agents are
+   * assistants, then the service accounts. */
+  kind: 'assistants' | 'serviceAccounts';
   Part: Part<object>;
 }
 

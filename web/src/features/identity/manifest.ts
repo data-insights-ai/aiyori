@@ -75,10 +75,12 @@ export const identity = {
   agentLists: [
     {
       place: 'settings',
+      kind: 'serviceAccounts',
       Part: lazyRouteComponent(() => import('./serviceaccounts'), 'MyServiceAccounts'),
     },
     {
       place: 'admin',
+      kind: 'serviceAccounts',
       Part: lazyRouteComponent(() => import('./serviceaccounts'), 'ServiceAccounts'),
     },
   ],

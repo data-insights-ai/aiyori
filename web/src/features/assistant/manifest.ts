@@ -125,8 +125,16 @@ const admin = [
 export const assistant = {
   settings,
   agentLists: [
-    { place: 'settings', Part: lazyRouteComponent(assistantsPage, 'MyAssistantsPage') },
-    { place: 'admin', Part: lazyRouteComponent(assistantsPage, 'OrganizationAssistantsPage') },
+    {
+      place: 'settings',
+      kind: 'assistants',
+      Part: lazyRouteComponent(assistantsPage, 'MyAssistantsPage'),
+    },
+    {
+      place: 'admin',
+      kind: 'assistants',
+      Part: lazyRouteComponent(assistantsPage, 'OrganizationAssistantsPage'),
+    },
   ],
   admin,
   // A conversation's AI settings, on its Agents tab where integrations

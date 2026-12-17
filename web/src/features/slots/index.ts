@@ -64,7 +64,7 @@ export interface FeatureManifest {
   /** Sections of a service account's dialog, after its keys. */
   serviceAccountParts?: readonly ServiceAccountPart[];
   /** Its kind of agent's records on the Agents pages of the settings and
-   * the administration, in the features' order. */
+   * the administration, assistants first. */
   agentLists?: readonly AgentList[];
   /** The owner's opt-in of a service account to being asked where it is
    * no member, on the page that connects a tool as it (/connect). */
