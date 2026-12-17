@@ -122,13 +122,15 @@ linters:
             - {pkg: github.com/redis/go-redis, desc: "Redis belongs to an adapter"}
             - {pkg: github.com/go-webauthn, desc: "WebAuthn belongs to the webauthn adapter (internal/identity/webauthn)"}
         # chat's root knows none of its parts (internal/chat/<part>), which
-        # build on it; the domains around may call the parts. rich is no
-        # part but a leaf its message types carry (chat-rich-is-a-leaf).
+        # build on it; the domains around may call the parts. rich and wakes
+        # are no parts but leaves its message and job types carry
+        # (chat-rich-is-a-leaf, chat-wakes-is-a-leaf).
         chat-root-knows-no-part:
           list-mode: lax
           files: ["**/internal/chat/*.go", "!$test"]
           allow:
             - github.com/data-insights-ai/aiyori/internal/chat/rich
+            - github.com/data-insights-ai/aiyori/internal/chat/wakes
           deny:
             - {pkg: github.com/data-insights-ai/aiyori/internal/chat/, desc: "the parts build on the root, not the reverse"}
         chat-rich-is-a-leaf:
@@ -136,6 +138,12 @@ linters:
           files: ["**/internal/chat/rich/**", "!$test"]
           allow:
             - $gostd
+        chat-wakes-is-a-leaf:
+          list-mode: strict
+          files: ["**/internal/chat/wakes/**", "!$test"]
+          allow:
+            - $gostd
+            - uuid
         adapters-know-no-composition-root:
           list-mode: lax
           files: ["**/internal/identity/**", "**/internal/notify/**", "**/internal/chat/**", "**/internal/audit/**", "**/internal/compliance/**", "**/internal/realtime/**"]

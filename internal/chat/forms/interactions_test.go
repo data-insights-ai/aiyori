@@ -18,6 +18,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/forms"
 	"github.com/data-insights-ai/aiyori/internal/chat/records"
 	"github.com/data-insights-ai/aiyori/internal/chat/rich"
+	"github.com/data-insights-ai/aiyori/internal/chat/wakes"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 )
 
@@ -201,7 +202,7 @@ func TestAnAnswerToAnAssistantsFormWakesItInTheThread(t *testing.T) {
 		t.Fatalf("answer: %v", err)
 	}
 	jobs := a.Store.Jobs()
-	if len(jobs) != 1 || jobs[0].Wake == nil || jobs[0].Wake.Kind != chat.WakeAnswer || jobs[0].Wake.ItemID != job.ReplyID ||
+	if len(jobs) != 1 || jobs[0].Wake == nil || jobs[0].Wake.Kind != wakes.WakeAnswer || jobs[0].Wake.ItemID != job.ReplyID ||
 		jobs[0].Wake.AnsweredBy != a.AdaID || jobs[0].RequestedBy != a.AdaID || jobs[0].ThreadRootID != root.ID || jobs[0].AssistantID != a.Bot {
 		t.Fatalf("jobs %+v, want the wake of ada's answer", jobs)
 	}

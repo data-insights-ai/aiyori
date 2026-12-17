@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"time"
 	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/chat/wakes"
 )
 
 // AnswerState is where an assistant's answer to a mention is: its job
@@ -166,7 +168,7 @@ type AnswerJob struct {
 	Confirmation uuid.UUID
 	// Wake is what an answer no message asked for does (WakeAssistant);
 	// nil for an answer to a message.
-	Wake *Wake
+	Wake *wakes.Wake
 	// AgentDepth is the run's place in a chain of agents
 	// (MaxAgentDepth): the asking message's, the wake's, or, for a job that
 	// resumes, the one the run stored with its confirmation or script.

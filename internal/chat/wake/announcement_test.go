@@ -12,6 +12,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/chattest"
 	"github.com/data-insights-ai/aiyori/internal/chat/chattest/assistants"
 	"github.com/data-insights-ai/aiyori/internal/chat/wake"
+	"github.com/data-insights-ai/aiyori/internal/chat/wakes"
 )
 
 // In an announcement channel an assistant writes only as a named poster:
@@ -29,7 +30,7 @@ func TestAnAssistantWritesInAnAnnouncementChannelOnlyAsAPoster(t *testing.T) {
 	}
 	req := wake.Request{
 		ReplyID: uuid.NewV7(), AssistantID: a.Bot, For: a.AdaID, ChannelID: a.General,
-		Asked: chat.AskedByMention, Wake: chat.Wake{Kind: chat.WakeFollowUp, ItemID: uuid.NewV7(), Instruction: "look again"},
+		Asked: chat.AskedByMention, Wake: wakes.Wake{Kind: wakes.WakeFollowUp, ItemID: uuid.NewV7(), Instruction: "look again"},
 	}
 	if err := a.Wakes.WakeAssistant(t.Context(), req); !errors.Is(err, chat.ErrNotPoster) {
 		t.Errorf("a wake of a non-poster: %v", err)

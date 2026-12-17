@@ -11,6 +11,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/wake"
+	"github.com/data-insights-ai/aiyori/internal/chat/wakes"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 )
 
@@ -97,7 +98,7 @@ func (s *Service) openWake(ctx context.Context, t AssistantTask) error {
 	}
 	req := wake.Request{
 		ReplyID: t.AttemptID, AssistantID: t.AssistantID, For: t.UserID, KeyID: t.KeyID, ChannelID: t.ChannelID, ThreadRootID: t.ThreadRootID,
-		Asked: t.Asked, Wake: chat.Wake{Kind: chat.WakeFollowUp, ItemID: t.ID, Instruction: t.Instruction, Depth: t.Depth, AgentDepth: t.AgentDepth,
+		Asked: t.Asked, Wake: wakes.Wake{Kind: wakes.WakeFollowUp, ItemID: t.ID, Instruction: t.Instruction, Depth: t.Depth, AgentDepth: t.AgentDepth,
 			ConfirmedBy: confirmedBy,
 		},
 	}
@@ -119,7 +120,7 @@ func (s *Service) openWake(ctx context.Context, t AssistantTask) error {
 			return gone(err)
 		}
 		req.ChannelID, req.ThreadRootID, req.Asked = dm.ID, uuid.UUID{}, chat.AskedByDirect
-		req.Wake.Kind, req.Wake.ScopeID = chat.WakeTask, t.ChannelID
+		req.Wake.Kind, req.Wake.ScopeID = wakes.WakeTask, t.ChannelID
 	}
 	return gone(s.Chat.WakeAssistant(ctx, req))
 }

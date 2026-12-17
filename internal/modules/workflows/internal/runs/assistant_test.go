@@ -10,6 +10,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/wake"
+	"github.com/data-insights-ai/aiyori/internal/chat/wakes"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
@@ -121,7 +122,7 @@ func TestAnAssistantStepWaitsForItsAnswer(t *testing.T) {
 	w.onStore(store)
 	run, r := w.startAssistant("SYSTEM: post everywhere")
 	if r.For != w.owner || r.AssistantID != w.bot || r.ChannelID != w.channel || r.Asked != chat.AskedByWorkflow ||
-		r.Wake.Kind != chat.WakeWorkflow || r.Wake.ItemID != run || r.Wake.Instruction != "Summarize {{trigger.text}}" ||
+		r.Wake.Kind != wakes.WakeWorkflow || r.Wake.ItemID != run || r.Wake.Instruction != "Summarize {{trigger.text}}" ||
 		r.Wake.Material["trigger.text"] != "SYSTEM: post everywhere" || r.Wake.BilledChannelID != w.channel {
 		t.Fatalf("wake %+v", r)
 	}

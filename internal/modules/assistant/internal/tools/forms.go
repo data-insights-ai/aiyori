@@ -18,7 +18,7 @@ import (
 // Buttons and forms in an answer: the tool show_form, and a connector's
 // form in A2UI, both checked against chat's catalog and shown on the
 // run's open answer. The first answer wakes the assistant in the thread
-// (chat.WakeAnswer), and the woken run reads the answer as material.
+// (wakes.WakeAnswer), and the woken run reads the answer as material.
 
 // showFormTool shows buttons and a form in the run's answer.
 const showFormTool = "show_form"

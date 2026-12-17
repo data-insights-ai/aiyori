@@ -9,6 +9,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/chat/wakes"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/queue"
 
 	"github.com/riverqueue/river"
@@ -116,23 +117,23 @@ func TestAPersonsAnswerGrantsTheToolsOfAnswers(t *testing.T) {
 		}
 		return g, ok
 	}
-	woken := func(kind chat.WakeKind, item uuid.UUID) chat.AnswerJob {
-		return chat.AnswerJob{RequestedBy: person, AssistantID: assistantID, Asked: chat.AskedByMention, Wake: &chat.Wake{Kind: kind, ItemID: item}}
+	woken := func(kind wakes.WakeKind, item uuid.UUID) chat.AnswerJob {
+		return chat.AnswerJob{RequestedBy: person, AssistantID: assistantID, Asked: chat.AskedByMention, Wake: &wakes.Wake{Kind: kind, ItemID: item}}
 	}
-	if g, ok := grantOf(woken(chat.WakeFollowUp, followUp)); !ok || !g.Woken || g.KeyID != key || g.Place != "mentions" {
+	if g, ok := grantOf(woken(wakes.WakeFollowUp, followUp)); !ok || !g.Woken || g.KeyID != key || g.Place != "mentions" {
 		t.Errorf("a follow-up: %+v %v", g, ok)
 	}
 	// The task's asking, which the work role wrote, does not make a
 	// mention's follow-up private.
-	forged := woken(chat.WakeFollowUp, followUp)
+	forged := woken(wakes.WakeFollowUp, followUp)
 	forged.Asked = chat.AskedByDirect
 	if g, ok := grantOf(forged); !ok || g.Place != "mentions" {
 		t.Errorf("a follow-up asked as direct: %+v %v", g, ok)
 	}
-	if g, ok := grantOf(woken(chat.WakeTask, ownTask)); !ok || g.Place != "answers" {
+	if g, ok := grantOf(woken(wakes.WakeTask, ownTask)); !ok || g.Place != "answers" {
 		t.Errorf("the person's own task: %+v %v", g, ok)
 	}
-	for _, j := range []chat.AnswerJob{woken(chat.WakeTask, uuid.NewV7()), woken(chat.WakeFollowUp, stranger), woken(chat.WakeMeeting, followUp)} {
+	for _, j := range []chat.AnswerJob{woken(wakes.WakeTask, uuid.NewV7()), woken(wakes.WakeFollowUp, stranger), woken(wakes.WakeMeeting, followUp)} {
 		if g, ok := grantOf(j); ok {
 			t.Errorf("%+v is granted %+v", j.Wake, g)
 		}
@@ -164,14 +165,14 @@ func TestAWorkflowsStepGetsItsOwnersGrant(t *testing.T) {
 		}
 		return g, ok
 	}
-	step := chat.AnswerJob{RequestedBy: person, AssistantID: assistantID, KeyID: key, Asked: chat.AskedByWorkflow, Wake: &chat.Wake{Kind: chat.WakeWorkflow}}
+	step := chat.AnswerJob{RequestedBy: person, AssistantID: assistantID, KeyID: key, Asked: chat.AskedByWorkflow, Wake: &wakes.Wake{Kind: wakes.WakeWorkflow}}
 	if g, ok := grantOf(step); !ok || g.RequestedBy != person || g.KeyID != (uuid.UUID{}) || !g.Woken || !g.PersonSet || g.Place != runs.PlaceMentions {
 		t.Errorf("a workflow's step: %+v %v", g, ok)
 	}
 	for _, j := range []chat.AnswerJob{
 		{RequestedBy: person, Asked: chat.AskedByWorkflow},
-		{RequestedBy: person, Asked: chat.AskedByWorkflow, Wake: &chat.Wake{Kind: chat.WakeTask, ItemID: ownTask}},
-		{RequestedBy: person, Asked: chat.AskedByMention, Wake: &chat.Wake{Kind: chat.WakeWorkflow}},
+		{RequestedBy: person, Asked: chat.AskedByWorkflow, Wake: &wakes.Wake{Kind: wakes.WakeTask, ItemID: ownTask}},
+		{RequestedBy: person, Asked: chat.AskedByMention, Wake: &wakes.Wake{Kind: wakes.WakeWorkflow}},
 	} {
 		if g, ok := grantOf(j); ok {
 			t.Errorf("%s with %+v is granted %+v", j.Asked, j.Wake, g)

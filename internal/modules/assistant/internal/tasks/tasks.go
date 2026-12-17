@@ -134,7 +134,7 @@ type NewFollowUp struct {
 	Instruction  string
 	At           time.Time
 	// Depth is the follow-up's place in a chain: 1 when set by a run
-	// that no follow-up woke, else one more than the wake's (chat.Wake).
+	// that no follow-up woke, else one more than the wake's (wakes.Wake).
 	Depth int
 	// AgentDepth is the setting run's place in a chain of agents.
 	AgentDepth int

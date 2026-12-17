@@ -15,6 +15,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/chat/wakes"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/queue"
 
 	"github.com/jackc/pgx/v5"
@@ -44,7 +45,7 @@ type answerArgs struct {
 	Confirmation uuid.UUID `json:"confirmation,omitzero" river:"unique"`
 	// Wake is what an answer no message asked for does: a follow-up's or
 	// a task's instruction (chat.WakeAssistant).
-	Wake *chat.Wake `json:"wake,omitzero"`
+	Wake *wakes.Wake `json:"wake,omitzero"`
 	// AgentDepth is the run's place in a chain of agents
 	// (chat.AnswerJob.AgentDepth).
 	AgentDepth int `json:"agentDepth,omitzero"`
@@ -134,7 +135,7 @@ func (q *AnswerQueue) grantOf(ctx context.Context, tx pgx.Tx, j chat.AnswerJob) 
 	case j.Asked == chat.AskedByWorkflow:
 		// The workflows module asked in the api for the workflow's owner, as
 		// they are now (no key): a woken run nobody waits on.
-		if j.Wake == nil || j.Wake.Kind != chat.WakeWorkflow {
+		if j.Wake == nil || j.Wake.Kind != wakes.WakeWorkflow {
 			return runs.ToolGrant{}, false, nil
 		}
 		return runs.ToolGrant{
@@ -145,7 +146,7 @@ func (q *AnswerQueue) grantOf(ctx context.Context, tx pgx.Tx, j chat.AnswerJob) 
 			RequestedBy: j.RequestedBy, AssistantID: j.AssistantID, ChannelID: j.ChannelID,
 			Place: place, MessageID: j.MessageID, KeyID: j.KeyID,
 		}, true, nil
-	case j.Wake.Kind != chat.WakeFollowUp && j.Wake.Kind != chat.WakeTask:
+	case j.Wake.Kind != wakes.WakeFollowUp && j.Wake.Kind != wakes.WakeTask:
 		return runs.ToolGrant{}, false, nil
 	}
 	g, ok, err := q.Grants.WakeGrantTx(ctx, j.Wake.ItemID)

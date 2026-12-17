@@ -13,6 +13,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/chattest"
 	"github.com/data-insights-ai/aiyori/internal/chat/chattest/assistants"
 	"github.com/data-insights-ai/aiyori/internal/chat/wake"
+	"github.com/data-insights-ai/aiyori/internal/chat/wakes"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 )
 
@@ -249,7 +250,7 @@ func TestAWakeWithNoPersonAdmitsNoAgentThatIsNoMember(t *testing.T) {
 	m := a.Post(t, a.Ada, direct.ID, "the plan", uuid.UUID{})
 	err = a.Wakes.WakeAssistant(t.Context(), wake.Request{
 		ReplyID: uuid.NewV7(), AssistantID: a.Other, ChannelID: direct.ID, ThreadRootID: m.ID, MessageID: m.ID,
-		Asked: chat.AskedByEventRule, Wake: chat.Wake{Kind: chat.WakeEventRule, ItemID: uuid.NewV7(), Instruction: "Summarize."},
+		Asked: chat.AskedByEventRule, Wake: wakes.Wake{Kind: wakes.WakeEventRule, ItemID: uuid.NewV7(), Instruction: "Summarize."},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -292,7 +293,7 @@ func TestAFollowUpReadsWhatItsPersonReads(t *testing.T) {
 	for _, key := range []uuid.UUID{{}, uuid.NewV7()} {
 		err := a.Wakes.WakeAssistant(t.Context(), wake.Request{
 			ReplyID: uuid.NewV7(), AssistantID: a.Other, For: a.AdaID, KeyID: key, ChannelID: a.Design, Asked: chat.AskedByMention,
-			Wake: chat.Wake{Kind: chat.WakeFollowUp, ItemID: uuid.NewV7(), Instruction: "Look again."},
+			Wake: wakes.Wake{Kind: wakes.WakeFollowUp, ItemID: uuid.NewV7(), Instruction: "Look again."},
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -342,7 +343,7 @@ func TestAWakeForAGuestTellsThePortSo(t *testing.T) {
 	a.Accounts.GuestIDs[a.BobID] = true
 	err = a.Wakes.WakeAssistant(t.Context(), wake.Request{
 		ReplyID: uuid.NewV7(), AssistantID: a.Other, For: a.BobID, ChannelID: direct.ID, Asked: chat.AskedByMention,
-		Wake: chat.Wake{Kind: chat.WakeFollowUp, ItemID: uuid.NewV7(), Instruction: "Look again."},
+		Wake: wakes.Wake{Kind: wakes.WakeFollowUp, ItemID: uuid.NewV7(), Instruction: "Look again."},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -410,7 +411,7 @@ func TestAFollowUpInADirectConversationReadsWhatItsPersonReads(t *testing.T) {
 		}
 		err = a.Wakes.WakeAssistant(t.Context(), wake.Request{
 			ReplyID: uuid.NewV7(), AssistantID: a.Other, For: a.AdaID, KeyID: c.key, Person: person, ChannelID: direct.ID, Asked: chat.AskedByMention,
-			Wake: chat.Wake{Kind: chat.WakeFollowUp, ItemID: uuid.NewV7(), Instruction: "Look again."},
+			Wake: wakes.Wake{Kind: wakes.WakeFollowUp, ItemID: uuid.NewV7(), Instruction: "Look again."},
 		})
 		if err != nil {
 			t.Fatal(err)

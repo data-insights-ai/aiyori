@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-package chat
+// Package wakes says why an assistant answers without a message that
+// asked it: the Wake an answer's job carries. It imports nothing of chat,
+// as rich does, so chat's root can carry it.
+package wakes
 
 import "uuid"
 

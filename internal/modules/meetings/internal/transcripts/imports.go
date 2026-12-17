@@ -15,6 +15,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/wake"
+	"github.com/data-insights-ai/aiyori/internal/chat/wakes"
 	"github.com/data-insights-ai/aiyori/internal/egress"
 	"github.com/data-insights-ai/aiyori/internal/modules/meetings"
 )
@@ -173,7 +174,7 @@ func (s *Service) askSummary(ctx context.Context, d destination, root uuid.UUID,
 	}
 	return s.Chat.WakeAssistant(ctx, wake.Request{
 		ReplyID: partID(root, parts+1), AssistantID: d.AssistantID, For: d.For, KeyID: d.KeyID, ChannelID: d.ChannelID,
-		ThreadRootID: root, Asked: chat.AskedByMention, Wake: chat.Wake{Kind: chat.WakeMeeting, ItemID: d.ItemID},
+		ThreadRootID: root, Asked: chat.AskedByMention, Wake: wakes.Wake{Kind: wakes.WakeMeeting, ItemID: d.ItemID},
 	})
 }
 

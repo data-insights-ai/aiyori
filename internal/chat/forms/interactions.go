@@ -15,6 +15,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/polls"
 	"github.com/data-insights-ai/aiyori/internal/chat/rich"
 	"github.com/data-insights-ai/aiyori/internal/chat/wake"
+	"github.com/data-insights-ai/aiyori/internal/chat/wakes"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/paging"
 )
@@ -157,7 +158,7 @@ func (s *Service) storeAnswer(ctx context.Context, tx Store, events *chat.Events
 	return wake.Open(ctx, s.k, tx, events, c, wake.Request{
 		ReplyID: uuid.NewV7(), AssistantID: m.AuthorID, For: i.Wake.For, KeyID: i.Wake.KeyID, ChannelID: m.ChannelID,
 		ThreadRootID: m.ThreadRootID, Asked: i.Wake.Asked,
-		Wake: chat.Wake{Kind: chat.WakeAnswer, ItemID: m.ID, AnsweredBy: ans.UserID},
+		Wake: wakes.Wake{Kind: wakes.WakeAnswer, ItemID: m.ID, AnsweredBy: ans.UserID},
 	}, s.k.Now())
 }
 

@@ -8,6 +8,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat/wake"
+	"github.com/data-insights-ai/aiyori/internal/chat/wakes"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
@@ -32,7 +33,7 @@ func TestAMeetingsTranscriptIsSummarizedWithProposedEntries(t *testing.T) {
 	reply := uuid.NewV7()
 	if err := r.chats.WakeAssistant(t.Context(), wake.Request{
 		ReplyID: reply, AssistantID: r.helper.ID, For: r.adaID, ChannelID: r.general, ThreadRootID: root.ID,
-		Asked: chat.AskedByMention, Wake: chat.Wake{Kind: chat.WakeMeeting, ItemID: uuid.NewV7()},
+		Asked: chat.AskedByMention, Wake: wakes.Wake{Kind: wakes.WakeMeeting, ItemID: uuid.NewV7()},
 	}); err != nil {
 		t.Fatal(err)
 	}

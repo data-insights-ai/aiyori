@@ -10,6 +10,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/chattest"
 	"github.com/data-insights-ai/aiyori/internal/chat/chattest/assistants"
 	"github.com/data-insights-ai/aiyori/internal/chat/wake"
+	"github.com/data-insights-ai/aiyori/internal/chat/wakes"
 )
 
 // The reply of an agent asked where it is no member carries the grant
@@ -59,7 +60,7 @@ func TestAWakesReplyWithoutMembershipCarriesItsGrant(t *testing.T) {
 	reply := uuid.NewV7()
 	err = a.Wakes.WakeAssistant(t.Context(), wake.Request{
 		ReplyID: reply, AssistantID: a.Other, For: a.AdaID, ChannelID: direct.ID, Asked: chat.AskedByMention,
-		Wake: chat.Wake{Kind: chat.WakeFollowUp, ItemID: uuid.NewV7(), Instruction: "Look again."},
+		Wake: wakes.Wake{Kind: wakes.WakeFollowUp, ItemID: uuid.NewV7(), Instruction: "Look again."},
 	})
 	if err != nil {
 		t.Fatal(err)

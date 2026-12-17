@@ -11,6 +11,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/chattest"
 	"github.com/data-insights-ai/aiyori/internal/chat/chattest/assistants"
 	"github.com/data-insights-ai/aiyori/internal/chat/wake"
+	"github.com/data-insights-ai/aiyori/internal/chat/wakes"
 )
 
 // A message keeps the A2A hops its client declared, and every answer it
@@ -46,7 +47,7 @@ func TestAnAgentsMessageHandsItsDepthToItsAnswers(t *testing.T) {
 	}
 	err = a.Wakes.WakeAssistant(t.Context(), wake.Request{
 		ReplyID: uuid.NewV7(), AssistantID: a.Bot, For: a.AdaID, ChannelID: a.General, Asked: chat.AskedByMention,
-		Wake: chat.Wake{Kind: chat.WakeFollowUp, ItemID: uuid.NewV7(), Instruction: "Look again.", Depth: 1, AgentDepth: 3},
+		Wake: wakes.Wake{Kind: wakes.WakeFollowUp, ItemID: uuid.NewV7(), Instruction: "Look again.", Depth: 1, AgentDepth: 3},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -57,7 +58,7 @@ func TestAnAgentsMessageHandsItsDepthToItsAnswers(t *testing.T) {
 	// An event rule that fires on an agent's message runs as deep as it.
 	err = a.Wakes.WakeAssistant(t.Context(), wake.Request{
 		ReplyID: uuid.NewV7(), AssistantID: a.Other, ChannelID: a.General, ThreadRootID: m.ID, MessageID: m.ID,
-		Asked: chat.AskedByEventRule, Wake: chat.Wake{Kind: chat.WakeEventRule, ItemID: uuid.NewV7(), Instruction: "Summarize."},
+		Asked: chat.AskedByEventRule, Wake: wakes.Wake{Kind: wakes.WakeEventRule, ItemID: uuid.NewV7(), Instruction: "Summarize."},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -85,7 +86,7 @@ func TestAMessageAtTheChainsEndAsksNoAgent(t *testing.T) {
 	}
 	err = a.Wakes.WakeAssistant(t.Context(), wake.Request{
 		ReplyID: uuid.NewV7(), AssistantID: a.Other, ChannelID: a.General, ThreadRootID: deep.ID, MessageID: deep.ID,
-		Asked: chat.AskedByEventRule, Wake: chat.Wake{Kind: chat.WakeEventRule, ItemID: uuid.NewV7(), Instruction: "Summarize."},
+		Asked: chat.AskedByEventRule, Wake: wakes.Wake{Kind: wakes.WakeEventRule, ItemID: uuid.NewV7(), Instruction: "Summarize."},
 	})
 	if err != nil {
 		t.Fatal(err)

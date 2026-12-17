@@ -14,6 +14,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/app/testdb"
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/wakes"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/postgres"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/sandbox"
@@ -44,7 +45,7 @@ func TestAWokenRunKeepsItsWakeAndDepthThroughTheStore(t *testing.T) {
 	woken := func() chat.AnswerJob {
 		return chat.AnswerJob{
 			ReplyID: uuid.NewV7(), ChannelID: uuid.NewV7(), AssistantID: uuid.NewV7(), RequestedBy: uuid.NewV7(), Asked: chat.AskedByDirect,
-			Wake:       &chat.Wake{Kind: chat.WakeFollowUp, ItemID: uuid.NewV7(), Instruction: "Ask again.", Depth: 1, AgentDepth: chat.MaxAgentDepth},
+			Wake:       &wakes.Wake{Kind: wakes.WakeFollowUp, ItemID: uuid.NewV7(), Instruction: "Ask again.", Depth: 1, AgentDepth: chat.MaxAgentDepth},
 			AgentDepth: chat.MaxAgentDepth,
 		}
 	}
@@ -92,7 +93,7 @@ func TestErasureLeavesNoWake(t *testing.T) {
 	at := time.Date(2026, 11, 27, 9, 0, 0, 0, time.UTC)
 	j := chat.AnswerJob{
 		ReplyID: uuid.NewV7(), ChannelID: uuid.NewV7(), AssistantID: uuid.NewV7(), RequestedBy: uuid.NewV7(), Asked: chat.AskedByDirect,
-		Wake: &chat.Wake{Kind: chat.WakeTask, ItemID: uuid.NewV7(), Instruction: "Read my mail."},
+		Wake: &wakes.Wake{Kind: wakes.WakeTask, ItemID: uuid.NewV7(), Instruction: "Read my mail."},
 	}
 	ask := func() uuid.UUID {
 		c := runs.Confirmation{

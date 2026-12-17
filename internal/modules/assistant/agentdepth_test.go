@@ -13,6 +13,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/wake"
+	"github.com/data-insights-ai/aiyori/internal/chat/wakes"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/assistanttest"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
@@ -101,7 +102,7 @@ func TestAWokenRunResumesAsItselfAtItsDepth(t *testing.T) {
 	s.conns = seen
 	err := s.chats.WakeAssistant(t.Context(), wake.Request{
 		ReplyID: uuid.NewV7(), AssistantID: s.helper.ID, For: s.adaID, ChannelID: s.general, Asked: chat.AskedByMention,
-		Wake: chat.Wake{Kind: chat.WakeFollowUp, ItemID: uuid.NewV7(), Instruction: "Convert rows.csv.", Depth: 1, AgentDepth: runs.MaxAgentDepth},
+		Wake: wakes.Wake{Kind: wakes.WakeFollowUp, ItemID: uuid.NewV7(), Instruction: "Convert rows.csv.", Depth: 1, AgentDepth: runs.MaxAgentDepth},
 	})
 	if err != nil {
 		t.Fatal(err)

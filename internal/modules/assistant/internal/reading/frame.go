@@ -9,6 +9,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/wakes"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/tools"
@@ -41,7 +42,7 @@ type frame struct {
 	// instruction its owner wrote, and the material its references name.
 	Workflow *workflowStep `json:"workflow,omitzero"`
 	// instructed is the follow-up's or the task's text when the person
-	// the run is for set or confirmed it (chat.Wake.ConfirmedBy).
+	// the run is for set or confirmed it (wakes.Wake.ConfirmedBy).
 	instructed string
 }
 
@@ -70,19 +71,19 @@ func (rd *Reader) framed(ctx context.Context, j chat.AnswerJob, limit int) (fram
 	}
 	switch {
 	case j.Wake == nil:
-	case j.Wake.Kind == chat.WakeFollowUp:
+	case j.Wake.Kind == wakes.WakeFollowUp:
 		f.FollowUp = j.Wake.Instruction
 		f.instructed = confirmed(j)
-	case j.Wake.Kind == chat.WakeMeeting: // the occasion says what to do
-	case j.Wake.Kind == chat.WakeEventRule:
+	case j.Wake.Kind == wakes.WakeMeeting: // the occasion says what to do
+	case j.Wake.Kind == wakes.WakeEventRule:
 		f.EventRule, f.Event = j.Wake.Instruction, eventOf(j)
-	case j.Wake.Kind == chat.WakeWorkflow:
+	case j.Wake.Kind == wakes.WakeWorkflow:
 		material, err := rd.workflowMaterial(ctx, j)
 		if err != nil {
 			return frame{}, err
 		}
 		f.Workflow = &workflowStep{Instruction: j.Wake.Instruction, Material: material}
-	case j.Wake.Kind == chat.WakeAnswer:
+	case j.Wake.Kind == wakes.WakeAnswer:
 		answer, err := rd.Frames.AnsweredFrame(ctx, j)
 		if err != nil {
 			return frame{}, err
