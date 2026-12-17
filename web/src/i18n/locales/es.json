@@ -1191,6 +1191,18 @@
       "title": "Vistas previas de enlaces",
       "label": "Vistas previas de enlaces nuevos",
       "hint": "El servidor obtiene el título y la descripción de las páginas enlazadas en los mensajes nuevos de aquí, en la medida en que el espacio de trabajo y su autor lo permitan. Al desactivarlo, las vistas previas existentes se mantienen."
+    },
+    "autonomy": {
+      "title": "Autonomía",
+      "label": "Lo que los asistentes y los flujos de trabajo cambian aquí",
+      "act": "Actuar",
+      "propose": "Proponer",
+      "workspace_act": "Valor predeterminado del espacio de trabajo: actuar",
+      "workspace_propose": "Valor predeterminado del espacio de trabajo: proponer",
+      "actHint": "Sus entradas y cambios cuentan de inmediato, marcados con quién los hizo; quien pueda publicar aquí puede deshacerlos.",
+      "proposeHint": "Sus entradas y cambios esperan hasta que una persona de aquí los acepte.",
+      "workspaceHint": "Sigue el valor predeterminado que los administradores fijan para el espacio de trabajo.",
+      "held": "Los administradores mantienen todos los canales del espacio de trabajo en proponer; lo cambian en la configuración del espacio de trabajo."
     }
   },
   "attachments": {
@@ -1368,6 +1380,12 @@
         "agents": "Agentes (A2A, AG-UI)",
         "mcp": "Servidor MCP"
       }
+    },
+    "autonomy": {
+      "title": "Autonomía",
+      "default": "Valor predeterminado para los canales",
+      "held": "Mantener todos los canales en proponer",
+      "heldHint": "Todos los canales proponen entonces, sea cual sea la elección de sus propietarios."
     },
     "mcp": {
       "title": "Herramientas de IA mediante MCP",
@@ -3771,7 +3789,11 @@
   },
   "memory": {
     "record": {
-      "intro": "Lo que este canal decidió, lo que sigue abierto y quién hace qué. Los asistentes proponen entradas a partir de la conversación; solo se conservan las que una persona de aquí confirma, y los asistentes las leen como datos.",
+      "intro": "Lo que este canal decidió, lo que sigue abierto y quién hace qué. Los asistentes y los flujos de trabajo añaden entradas a partir de la conversación, marcadas con quién las hizo. Donde el canal actúa, las suyas cuentan de inmediato hasta que alguien de aquí las deshaga; si no, esperan hasta que una persona de aquí las confirme. Los asistentes leen como datos las entradas que cuentan.",
+      "notConfirmed": "Aún sin confirmar",
+      "undo": "Deshacer",
+      "undoNamed": "Deshacer: {{name}}",
+      "rejectNamed": "Rechazar: {{name}}",
       "proposed": "Propuestas",
       "decisions": "Decisiones",
       "questions": "Preguntas abiertas",
@@ -3801,6 +3823,29 @@
       "asked": "Preguntado a: {{name}}",
       "removeTitle": "Quitar la entrada",
       "removeBody": "Sale del registro del canal y los asistentes ya no la leen. El mensaje del que procede se queda."
+    },
+    "by": {
+      "assistant": "por el asistente {{name}}",
+      "assistantFor": "para {{person}}, por el asistente {{name}}",
+      "assistantGone": "por un asistente",
+      "workflow": "por {{name}}",
+      "workflowFor": "para {{person}}, por {{name}}",
+      "workflowGone": "por un flujo de trabajo"
+    },
+    "foreign": {
+      "title": "Por qué espera",
+      "intro": "Contiene enlaces o menciones que solo aparecían en texto que no escribió nadie que pueda publicar aquí:",
+      "short": "Contiene texto que nadie de aquí escribió",
+      "from": "de",
+      "message": "un mensaje de este canal",
+      "trigger": "lo que inició el flujo de trabajo",
+      "toolResult": "un resultado de una herramienta",
+      "file": "un archivo",
+      "instruction": "una instrucción",
+      "self": "escrito por la propia automatización"
+    },
+    "message": {
+      "label": "Entradas del registro de este mensaje"
     },
     "kind": {
       "decision": "Decisión",
@@ -4875,6 +4920,14 @@
       "resume": "Reanudar",
       "start": "Iniciar",
       "conflict": "Alguien ha cambiado este flujo de trabajo mientras tanto. Inténtelo de nuevo."
+    },
+    "autonomy": {
+      "title": "Autonomía",
+      "label": "Lo que escribe",
+      "act": "Sigue al canal",
+      "propose": "Proponer",
+      "actHint": "Lo que escribe cuenta de inmediato o espera a una persona, según la autonomía del canal en el que escribe.",
+      "proposeHint": "Lo que escribe espera, en todos los canales, hasta que una persona lo acepte."
     },
     "runs": {
       "title": "Últimas ejecuciones",

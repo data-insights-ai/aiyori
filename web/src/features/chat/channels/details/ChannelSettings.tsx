@@ -8,6 +8,7 @@ import { SettingsSection } from '../../../../ui/page/settings';
 import { slot } from '../../../slots';
 import { useMe } from '../../../identity';
 import { ErrorText } from '../../../../ui/ErrorText';
+import { AutonomySetting } from './AutonomySetting';
 import { manages } from './ChannelAbout';
 import { ArchiveChannelDialog, LeaveChannelDialog } from './ChannelDangerDialogs';
 import { PostingSettings } from './posting';
@@ -21,7 +22,8 @@ import { ChannelLabels } from '../../labels';
  * admins make a public channel private (after a confirmation: it cannot
  * be undone, since making it public again would open its history) and
  * archive or unarchive it, set who posts in it (PostingSettings) and
- * whether new links get previews (LinkPreviewSetting) and its labels
+ * whether new links get previews (LinkPreviewSetting), whether what
+ * automation changes counts at once (AutonomySetting) and its labels
  * (ChannelLabels);
  * admins make a public channel a default one, which every new member
  * joins; features add sections of their own (sharing it with another
@@ -34,6 +36,7 @@ export function ChannelSettings({ channel, admin }: { channel: Channel; admin: b
       <ChannelOptions channel={channel} admin={admin} />
       <PostingSettings channel={channel} manage={manages(channel, admin)} />
       <LinkPreviewSetting channel={channel} manage={manages(channel, admin)} />
+      <AutonomySetting channel={channel} manage={manages(channel, admin)} />
       <ChannelLabels channel={channel} manage={manages(channel, admin)} />
       {slot('channelSettings').map((Part, i) => (
         <PartBoundary key={i}>

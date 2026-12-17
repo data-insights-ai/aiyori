@@ -6,6 +6,7 @@ import { mockRealtime } from '../../../mocks/realtime';
 import { me, state as chat } from '../../chat/mocks/chatState';
 import { mockCommandAssistant, mockReleaseHelper } from '../../assistant/mocks/assistants';
 import { problem } from '../../../mocks/problem';
+import { integrationAccounts } from '../../integrations/mocks/integrationAccounts';
 
 type Entry = components['schemas']['ChannelEntry'];
 type Note = components['schemas']['AssistantNote'];
@@ -256,6 +257,7 @@ export function resetMemoryMock() {
     }),
     item,
   ];
+  state.entries.push(...automationEntries(now));
   told.clear();
   told.set(
     item.id,
@@ -272,6 +274,56 @@ export function resetMemoryMock() {
         updatedAt: now,
       },
     ];
+}
+
+/** #engineering's entries by automation in a channel that acts (ADR
+ * 0038): the daily standup's decision from the deploy bot's message, in
+ * effect and not confirmed, and the release helper's question from
+ * Devika's, a proposal from foreign input: its URL only the deploy bot's
+ * message and a tool's result carried. */
+function automationEntries(now: string): Entry[] {
+  const engineering = chat.channels.find((c) => c.name === 'engineering');
+  const messages = chat.messages.filter((m) => m.channelId === engineering?.id);
+  const deployed = messages.find((m) => m.markdown.startsWith('**Deployed**'));
+  const flaky = messages.find((m) => m.markdown.startsWith('The flaky test'));
+  const standup = integrationAccounts().find((u) => u.displayName === 'Workflow: Daily standup');
+  if (!engineering || !deployed || !flaky || !standup) return [];
+  const base = {
+    channelId: engineering.id,
+    state: 'proposed',
+    closed: false,
+    createdAt: now,
+    updatedAt: now,
+  } as const;
+  return [
+    {
+      ...base,
+      id: id(),
+      kind: 'decision',
+      text: 'v0.4 is on staging.',
+      messageId: deployed.id,
+      inEffect: true,
+      by: { kind: 'workflow', runId: crypto.randomUUID() },
+      proposedBy: standup.id,
+    },
+    {
+      ...base,
+      id: id(),
+      kind: 'question',
+      text: 'Are the v0.4 release notes final?',
+      messageId: flaky.id,
+      inEffect: false,
+      by: { kind: 'assistant', runId: crypto.randomUUID() },
+      proposedBy: mockReleaseHelper()?.id ?? me(),
+      requestedBy: me(),
+      foreignInput: [
+        {
+          value: 'https://example.org/releases/v0.4',
+          from: [{ kind: 'message', id: deployed.id }, { kind: 'toolResult' }],
+        },
+      ],
+    },
+  ];
 }
 
 /** As the server does for a deleted message: its proposals go, and the
