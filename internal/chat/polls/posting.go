@@ -39,7 +39,7 @@ func Prepare(ctx context.Context, k chat.Kernel, in *chat.NewMessage) error {
 		return err
 	}
 	// Checked for whom the post is for: a workflow's owner (chat.PollsFor).
-	if err := k.MayCreatePolls(ctx); err != nil {
+	if err := chat.MayCreatePolls(ctx, rules); err != nil {
 		return err
 	}
 	if err := checkPoll(p, k, optionLimit(rules)); err != nil {

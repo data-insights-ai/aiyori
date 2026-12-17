@@ -35,19 +35,17 @@ func (c *fakeChat) poll(id, sender uuid.UUID, in chat.NewPoll) {
 	c.polls[id] = &fakePoll{sender: sender, in: in, votes: map[string]int{}}
 }
 
-// MayCreatePolls holds the creator of ctx (chat.PollCreator) to the
-// workspace's rule: with adminPolls only admins create polls.
+// MayCreatePolls holds the poll creator of ctx (chat.PollsFor) to the
+// workspace's rule, as chat does: with adminPolls only admins create
+// polls.
 func (c *fakeChat) MayCreatePolls(ctx context.Context) error {
-	creator, err := chat.PollCreator(ctx)
-	if err != nil {
-		return err
-	}
 	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.adminPolls && !creator.ActsAsAdmin() {
-		return chat.ErrForbidden
+	rules := identity.Workspace{}
+	if c.adminPolls {
+		rules.PollCreation = identity.WhoAdmins
 	}
-	return nil
+	c.mu.Unlock()
+	return chat.MayCreatePolls(ctx, rules)
 }
 
 // preparePoll checks a poll as chat's polls.Prepare does, before the post

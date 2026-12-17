@@ -9,7 +9,7 @@ import {
   TextField,
   Toolbar,
 } from '@data-insights-ai/ui';
-import { useId } from 'react';
+import { type ReactNode, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { FieldProps } from './context';
@@ -72,58 +72,74 @@ export function LabelsField({ id, field, value, set, text }: FieldProps) {
   const room = items.length < (field.schema.maxItems ?? 20);
   const shown = items.length === 0 ? [''] : items;
   return (
+    <FieldGroup id={id} field={field} text={text} gap={8}>
+      {shown.map((item, i) => (
+        <div key={i} className="workflow-editor-row">
+          <TextField
+            id={`${id}-${String(i)}`}
+            label={t('workflows.editor.item', { name: text.label, n: i + 1 })}
+            hideLabel
+            required={field.required}
+            // The group's problem marks each label as invalid; its text
+            // is the one line under the group.
+            hintTone={text.hintTone}
+            value={item}
+            maxLength={field.schema.items?.maxLength}
+            onChange={(e) => {
+              // An emptied label stays, marked, until it is removed:
+              // dropping it would take the field away under the caret.
+              const next = shown.map((x, j) => (j === i ? e.target.value : x));
+              set(next.every((x) => x === '') ? undefined : next);
+            }}
+          />
+          {items.length > 0 && (
+            <Button
+              variant="ghost"
+              aria-label={t('workflows.editor.removeItem', { name: item || text.label })}
+              onClick={() => {
+                set(listOrNothing(items.filter((_, j) => j !== i)));
+              }}
+            >
+              {t('workflows.editor.remove')}
+            </Button>
+          )}
+        </div>
+      ))}
+      {room && items.length > 0 && (
+        <Toolbar>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              set([...items, t('workflows.editor.newLabel', { n: items.length + 1 })]);
+            }}
+          >
+            {t('workflows.editor.addItem', { name: text.label })}
+          </Button>
+        </Toolbar>
+      )}
+    </FieldGroup>
+  );
+}
+
+/** A field of several controls, named as every field is: its label row
+ * with the required mark, the controls, and the one line under them. */
+function FieldGroup({
+  id,
+  field,
+  text,
+  gap,
+  children,
+}: Pick<FieldProps, 'id' | 'field' | 'text'> & { gap: 8 | 12; children: ReactNode }) {
+  return (
     <fieldset
       className="workflow-editor-group"
       aria-labelledby={`${id}-label`}
       aria-describedby={`${id}-hint`}
     >
       <FieldLabel id={`${id}-label`} label={text.label} required={field.required} />
-      <Stack gap={8}>
-        {shown.map((item, i) => (
-          <div key={i} className="workflow-editor-row">
-            <TextField
-              id={`${id}-${String(i)}`}
-              label={t('workflows.editor.item', { name: text.label, n: i + 1 })}
-              hideLabel
-              required={field.required}
-              // The group's problem marks each label as invalid; its text
-              // is the one line under the group.
-              hintTone={text.hintTone}
-              value={item}
-              maxLength={field.schema.items?.maxLength}
-              onChange={(e) => {
-                // An emptied label stays, marked, until it is removed:
-                // dropping it would take the field away under the caret.
-                const next = shown.map((x, j) => (j === i ? e.target.value : x));
-                set(next.every((x) => x === '') ? undefined : next);
-              }}
-            />
-            {items.length > 0 && (
-              <Button
-                variant="ghost"
-                aria-label={t('workflows.editor.removeItem', { name: item || text.label })}
-                onClick={() => {
-                  set(listOrNothing(items.filter((_, j) => j !== i)));
-                }}
-              >
-                {t('workflows.editor.remove')}
-              </Button>
-            )}
-          </div>
-        ))}
-        {room && items.length > 0 && (
-          <Toolbar>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                set([...items, t('workflows.editor.newLabel', { n: items.length + 1 })]);
-              }}
-            >
-              {t('workflows.editor.addItem', { name: text.label })}
-            </Button>
-          </Toolbar>
-        )}
+      <Stack gap={gap}>
+        {children}
         <FieldHint id={`${id}-hint`} tone={text.hintTone}>
           {text.hint}
         </FieldHint>
@@ -157,46 +173,36 @@ export function ComparisonsField({ id, field, value, set, text, references }: Fi
     set(items.map((x, j) => (j === i ? c : x)));
   };
   return (
-    <fieldset
-      className="workflow-editor-group"
-      aria-labelledby={`${id}-label`}
-      aria-describedby={`${id}-hint`}
-    >
-      <FieldLabel id={`${id}-label`} label={text.label} required={field.required} />
-      <Stack gap={12}>
-        {items.map((c, i) => (
-          <Comparing
-            key={i}
-            id={`${id}-${String(i)}`}
-            n={i + 1}
-            comparison={c}
-            ops={ops}
-            references={references.map((r) => ({ value: `{{${r.ref}}}`, label: label(r) }))}
-            onChange={(next) => {
-              put(i, next);
-            }}
-            onRemove={() => {
-              set(listOrNothing(items.filter((_, j) => j !== i)));
-            }}
-          />
-        ))}
-        <Toolbar>
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={items.length >= (field.schema.maxItems ?? 10)}
-            onClick={() => {
-              set([...items, { value: '', op: 'equals', operand: '' }]);
-            }}
-          >
-            {t('workflows.editor.addComparison')}
-          </Button>
-        </Toolbar>
-        <FieldHint id={`${id}-hint`} tone={text.hintTone}>
-          {text.hint}
-        </FieldHint>
-      </Stack>
-    </fieldset>
+    <FieldGroup id={id} field={field} text={text} gap={12}>
+      {items.map((c, i) => (
+        <Comparing
+          key={i}
+          id={`${id}-${String(i)}`}
+          n={i + 1}
+          comparison={c}
+          ops={ops}
+          references={references.map((r) => ({ value: `{{${r.ref}}}`, label: label(r) }))}
+          onChange={(next) => {
+            put(i, next);
+          }}
+          onRemove={() => {
+            set(listOrNothing(items.filter((_, j) => j !== i)));
+          }}
+        />
+      ))}
+      <Toolbar>
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={items.length >= (field.schema.maxItems ?? 10)}
+          onClick={() => {
+            set([...items, { value: '', op: 'equals', operand: '' }]);
+          }}
+        >
+          {t('workflows.editor.addComparison')}
+        </Button>
+      </Toolbar>
+    </FieldGroup>
   );
 }
 
