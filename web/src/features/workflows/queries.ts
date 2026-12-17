@@ -5,13 +5,14 @@ import { api } from '../../api/client';
 import { fail } from '../../api/problem';
 import type { components } from '../../api/schema.gen';
 
-// workflow.changed (realtime.ts) makes a channel's list stale and, with
-// its id, that workflow and its versions; workflow_run.changed a
-// workflow's runs and that run.
+// workflow.changed (realtime.ts) makes a channel's list and its limits
+// stale and, with its id, that workflow and its versions;
+// workflow_run.changed a workflow's runs and that run.
 export const workflowKeys = {
   all: ['workflows'] as const,
   kinds: ['workflows', 'kinds'] as const,
   channel: (channelId: string) => ['workflows', 'channel', channelId] as const,
+  limits: (channelId: string) => ['workflows', 'limits', channelId] as const,
   workflow: (workflowId: string) => ['workflows', 'workflow', workflowId] as const,
   allRuns: ['workflows', 'runs'] as const,
   runs: (workflowId: string) => ['workflows', 'runs', workflowId] as const,

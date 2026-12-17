@@ -7,7 +7,7 @@ versions, checks them against the catalog of kinds, and runs them.
 
 | Path | Holds |
 |---|---|
-| `*.go` | the root: `Service` (`service.go`: `Kinds`, `List`, `Get`, `Validate`, `Create`, `Update`, `Delete`, `Versions`, and `Access` and `Pause` for the runs; `personal.go`: a person's data; `policy.go`: `Policy`, `SetPolicy` and `Effective`, the workspace's policy and its limits), the runs' types (`runs.go`), ports in `ports.go` (`Store` with its `RunStore`, `Chat`, `Accounts`, `Audit`), types, errors and the realtime events `workflow.changed` and `workflow_run.changed` |
+| `*.go` | the root: `Service` (`service.go`: `Kinds`, `List`, `Get`, `Validate`, `Create`, `Update`, `Delete`, `Versions`, and `Access` and `Pause` for the runs; `personal.go`: a person's data; `policy.go`: `Policy`, `SetPolicy` and `Effective`, the workspace's policy and its limits; `channellimits.go`: `ChannelLimits`, `SetChannelLimits` and `ForChannel`, a channel's own limits within them), the runs' types (`runs.go`), ports in `ports.go` (`Store` with its `RunStore`, `Chat`, `Accounts`, `Audit`), types, errors and the realtime events `workflow.changed` and `workflow_run.changed` |
 | `internal/definition/` | the catalog of trigger and step kinds with their fields and results (`kinds.go`), the check of a definition (`definition.go`, `fields.go`, a schedule's shortest interval in `interval.go`) and the catalog as JSON Schema (`schema.go`) |
 | `internal/engine/` | a checked definition as a run reads it: paths of steps and which comes next (`program.go`), values between steps and conditions (`values.go`), a schedule's next time and a wait's end (`timing.go`); no state, no calls |
 | `internal/runs/` | `Service` on the root: starting runs (`runs.go`: `Start`, and `List`, `Get`, `Cancel`, `Retry`), the triggers (`triggers.go`: `MessagePosted`, `MemberAdded`, `Round` for waits and schedules; `ask.go`: `Answered`; `assistant.go`: `AnswerChanged`), the job's step (`advance.go`: `Advance`) and the steps (`steps.go`, `assistant.go`, `ask.go`, `entry.go`, `remind.go`), the workflow's account (`accounts.go`: `Retire`), with its ports `Definitions`, `Chat`, `Accounts`, `Audit`, `Reminders`, `Record` |
@@ -57,7 +57,20 @@ versions, checks them against the catalog of kinds, and runs them.
   operator's ceiling (`WORKFLOWS_MAX_*`, `Effective`), the interval as
   at least its floor (`WORKFLOWS_MIN_INTERVAL_MINUTES`). Until an admin
   sets one the defaults hold (50, 120, 10, 5, 3, 100, 5, 5 minutes,
-  1 MiB), which narrow nothing. More steps or a shorter interval is a
+  1 MiB), which narrow nothing. A channel's owners (and admins) narrow
+  each limit and the retention of run data for their channel
+  (`getChannelWorkflowLimits`, which its members read, and
+  `setChannelWorkflowLimits`, from the version read, 409 otherwise and
+  in an archived channel, whose limits are read-only (chat's
+  `ErrArchived`);
+  audited as `workflow_limits.updated` with who and the key, and sent as
+  `workflow.changed` without a workflow): a value left out follows the
+  workspace's, one above it (a shortest interval below it) or a period
+  longer than the policy's is a problem on its field. Everything that
+  counts reads `ForChannel`: each limit the stricter of the workspace's
+  and the channel's, so a workspace value lowered below a channel's holds
+  there at once, and `validateWorkflow`'s `allowed` gives the channel's.
+  More steps or a shorter interval is a
   problem on the field in `validateWorkflow`, which `createWorkflow` and
   `updateWorkflow` refuse. A run whose
   data would pass its limit fails as `dataLimit`: before its first step
@@ -80,8 +93,9 @@ versions, checks them against the catalog of kinds, and runs them.
 - A run is a row on the version it started with and a row per step it
   reached. A trigger starts one run per workflow and event: the message,
   the member, the schedule's time, the request (`trigger_key`). Under the
-  workflow's lock a run is skipped past the policy's runs in an hour,
-  queued past its runs at once, and running otherwise.
+  workflow's lock a run is skipped past its channel's runs in an hour,
+  queued past its runs at once, and running otherwise; a schedule's
+  firing returns its channel's limits with the run it starts.
 - The workflow's lock (`LockWorkflowRuns`) is taken first by everything
   that changes its runs: a start, a move, an end, a retry, a schedule's
   firing, a new owner, a delete and an erasure (each workflow's in the
@@ -211,9 +225,10 @@ versions, checks them against the catalog of kinds, and runs them.
   the message or joined), with a command's text; erasing them takes
   their id and every trigger value that names or quotes them
   (`workflows.PersonKeys`) off those runs.
-- The compliance sweep empties the data of runs that ended before their
-  channel's retention (the workspace's, or the channel's own), or before
-  the policy's `retentionDays` when that is shorter, a batch
+- The compliance sweep empties the data of runs that ended before the
+  shortest of their channel's retention (the workspace's, or the
+  channel's own), the policy's `retentionDays` and the channel owners'
+  period for workflows (`ChannelRetentions`), a batch
   at a time (`runs.Retain`, index `runs_expiring`); the run, its state,
   times and steps stay. A legal hold on the channel, or on a custodian
   who started the run or whom its data names, keeps the data; without

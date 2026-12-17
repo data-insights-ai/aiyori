@@ -2074,6 +2074,9 @@
       "workflow_policy": {
         "updated": "Política de flujos de trabajo modificada"
       },
+      "workflow_limits": {
+        "updated": "Límites de los flujos de trabajo de un canal modificados"
+      },
       "workflow_run": {
         "started": "Ejecución de flujo de trabajo iniciada",
         "canceled": "Ejecución de flujo de trabajo cancelada",
@@ -4710,6 +4713,37 @@
       "backfillDone": "Ninguno",
       "backfillLeft_one": "{{count}} archivo",
       "backfillLeft_other": "{{count}} archivos"
+    }
+  },
+  "workflows": {
+    "limits": {
+      "title": "Límites de los flujos de trabajo",
+      "hint": "Los flujos de trabajo del canal se mantienen dentro de estos límites. Cada uno queda dentro del valor del espacio de trabajo; deje un campo vacío para seguir al espacio de trabajo.",
+      "workflowsPerChannel": "Flujos de trabajo en este canal",
+      "runsPerHour": "Ejecuciones de un flujo por hora",
+      "runsAtOnce": "Ejecuciones simultáneas de un flujo",
+      "failuresBeforePause": "Ejecuciones fallidas seguidas antes de una pausa",
+      "runDepth": "Profundidad de lo que causan las ejecuciones",
+      "stepsPerDefinition": "Pasos por flujo de trabajo",
+      "branchesPerParallel": "Ramas por paso paralelo",
+      "minIntervalMinutes": "Intervalo más corto de una programación (minutos)",
+      "dataPerRun": "Datos por ejecución (bytes)",
+      "retentionDays": "Conservar los datos de las ejecuciones (días)",
+      "ownValue": "{{value}} (espacio de trabajo: {{workspace}})",
+      "workspaceValue": "{{value}}, como el espacio de trabajo",
+      "channelRetention": "Como la conservación del canal",
+      "atMost": "Como máximo {{value}}, el valor del espacio de trabajo.",
+      "atLeast": "Como mínimo {{value}}, el valor del espacio de trabajo.",
+      "above": "Por encima del valor del espacio de trabajo, {{value}}.",
+      "below": "Por debajo del valor del espacio de trabajo, {{value}}.",
+      "tooLow": "Como mínimo {{value}}.",
+      "tooHigh": "Como máximo {{value}}.",
+      "retentionAtMost": "Como máximo {{value}} días, el plazo del espacio de trabajo.",
+      "retentionHint": "Vacío sigue la conservación del canal.",
+      "retentionAbove": "Más largo que el plazo del espacio de trabajo de {{value}} días.",
+      "invalid": "Un valor queda fuera de los límites del espacio de trabajo.",
+      "conflict": "Alguien ha cambiado estos límites mientras tanto. Vuelva a cargarlos y haga su cambio de nuevo.",
+      "reload": "Volver a cargar"
     }
   }
 }

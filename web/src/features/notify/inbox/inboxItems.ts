@@ -121,8 +121,10 @@ async function newest(done: { channelId: string; threadRootId?: string }) {
 }
 
 /** Marks items done: a notification read; a conversation or a thread read
- * up to its newest message, and its notifications with it. A notification
- * that is gone counts as done; the inbox is fetched again at the end. */
+ * up to its newest message, and its notifications with it but the
+ * reactions, which go by the ids of the entries listed, so a reaction that
+ * came after the list stays. A notification that is gone counts as done;
+ * the inbox is fetched again at the end. */
 export function useMarkDone() {
   const queryClient = useQueryClient();
   return useMutation({

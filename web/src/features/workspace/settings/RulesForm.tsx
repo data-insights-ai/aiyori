@@ -308,23 +308,38 @@ export interface NumberFieldProps {
   value: string;
   min?: number;
   max: number;
+  /** Takes the hint's place and marks the field invalid. */
+  error?: string | undefined;
+  /** False when empty means a default (the workspace's value). */
+  required?: boolean;
   onChange: (value: string) => void;
 }
 
 /** A whole number typed, within min and max; the server checks again. */
-export function NumberField({ id, label, hint, value, min = 0, max, onChange }: NumberFieldProps) {
+export function NumberField({
+  id,
+  label,
+  hint,
+  value,
+  min = 0,
+  max,
+  error,
+  required = true,
+  onChange,
+}: NumberFieldProps) {
   return (
     <TextField
       id={id}
       type="number"
       inputMode="numeric"
       label={label}
-      hint={hint}
+      hint={error ?? hint}
+      {...(error ? { hintTone: 'error' as const } : {})}
       value={value}
       min={min}
       max={max}
       step={1}
-      required
+      required={required}
       onChange={(event) => {
         onChange(event.target.value);
       }}

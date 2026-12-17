@@ -71,7 +71,8 @@ func (s *Store) MarkRead(_ context.Context, recipientID, id uuid.UUID, at time.T
 func (s *Store) MarkAllRead(_ context.Context, recipientID uuid.UUID, f notify.Filter, at time.Time) (int, error) {
 	defer s.lock()()
 	return s.markRead(func(n notify.Notification) bool {
-		return n.RecipientID == recipientID && matches(f.ChannelID, n.ChannelID) && matches(f.ThreadRootID, n.ThreadRootID)
+		return n.RecipientID == recipientID && matches(f.ChannelID, n.ChannelID) && matches(f.ThreadRootID, n.ThreadRootID) &&
+			(f == notify.Filter{} || n.Source != notify.SourceReaction)
 	}, at), nil
 }
 

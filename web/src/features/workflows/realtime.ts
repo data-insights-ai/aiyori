@@ -5,8 +5,8 @@ import type { RealtimeEvent } from '../../realtime/contract';
 import { workflowKeys } from './queries';
 
 /** A channel's workflow was created, changed, enabled, paused or deleted,
- * or one of its runs started, moved on or ended. Undefined for other
- * events. */
+ * or its own limits changed (no workflowId), or one of its runs started,
+ * moved on or ended. Undefined for other events. */
 export const workflowEventKeys = (event: RealtimeEvent): QueryKey[] | undefined => {
   if (event.type === 'workflow_run.changed') {
     return [
@@ -16,7 +16,8 @@ export const workflowEventKeys = (event: RealtimeEvent): QueryKey[] | undefined 
   }
   if (event.type !== 'workflow.changed') return undefined;
   if (!event.channelId) return [workflowKeys.all];
-  const keys: QueryKey[] = [workflowKeys.channel(event.channelId)];
-  if (event.workflowId) keys.push(workflowKeys.workflow(event.workflowId));
-  return keys;
+  if (!event.workflowId) {
+    return [workflowKeys.channel(event.channelId), workflowKeys.limits(event.channelId)];
+  }
+  return [workflowKeys.channel(event.channelId), workflowKeys.workflow(event.workflowId)];
 };

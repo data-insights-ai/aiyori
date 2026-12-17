@@ -103,7 +103,7 @@ type Validation struct {
 	// takes them.
 	Examples []Example
 	// Allowed is what the workspace's policy allows whoever writes a
-	// workflow, as it applies.
+	// workflow, with the limits as they apply in its channel.
 	Allowed Allowance
 }
 

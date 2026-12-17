@@ -9,8 +9,79 @@ import (
 	"context"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgtype"
 	"uuid"
 )
+
+const channelLimits = `-- name: ChannelLimits :many
+SELECT channel_id, version, workflows_per_channel, runs_per_hour, runs_at_once, failures_before_pause, run_depth, steps_per_definition, branches_per_parallel, min_interval_minutes, data_per_run, retention_days, updated_by, updated_at FROM workflows.channel_limits WHERE channel_id = $1
+`
+
+// A channel's own limits: no row while its owners set none.
+func (q *Queries) ChannelLimits(ctx context.Context, channelID uuid.UUID) ([]WorkflowsChannelLimit, error) {
+	rows, err := q.db.Query(ctx, channelLimits, channelID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []WorkflowsChannelLimit{}
+	for rows.Next() {
+		var i WorkflowsChannelLimit
+		if err := rows.Scan(
+			&i.ChannelID,
+			&i.Version,
+			&i.WorkflowsPerChannel,
+			&i.RunsPerHour,
+			&i.RunsAtOnce,
+			&i.FailuresBeforePause,
+			&i.RunDepth,
+			&i.StepsPerDefinition,
+			&i.BranchesPerParallel,
+			&i.MinIntervalMinutes,
+			&i.DataPerRun,
+			&i.RetentionDays,
+			&i.UpdatedBy,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const channelRetentions = `-- name: ChannelRetentions :many
+SELECT channel_id, retention_days::integer AS retention_days FROM workflows.channel_limits WHERE retention_days IS NOT NULL
+`
+
+type ChannelRetentionsRow struct {
+	ChannelID     uuid.UUID
+	RetentionDays int32
+}
+
+// The channels whose owners set their own period for run data.
+func (q *Queries) ChannelRetentions(ctx context.Context) ([]ChannelRetentionsRow, error) {
+	rows, err := q.db.Query(ctx, channelRetentions)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ChannelRetentionsRow{}
+	for rows.Next() {
+		var i ChannelRetentionsRow
+		if err := rows.Scan(&i.ChannelID, &i.RetentionDays); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
 
 const channelWorkflows = `-- name: ChannelWorkflows :many
 SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id
@@ -86,6 +157,59 @@ func (q *Queries) DeleteWorkflow(ctx context.Context, id uuid.UUID) (*uuid.UUID,
 	var account_id *uuid.UUID
 	err := row.Scan(&account_id)
 	return account_id, err
+}
+
+const insertChannelLimits = `-- name: InsertChannelLimits :execrows
+INSERT INTO workflows.channel_limits (channel_id, version, workflows_per_channel, runs_per_hour, runs_at_once,
+    failures_before_pause, run_depth, steps_per_definition, branches_per_parallel, min_interval_minutes, data_per_run,
+    retention_days, updated_by, updated_at)
+VALUES ($1, $2, $3, $4,
+    $5, $6, $7, $8,
+    $9, $10, $11, $12,
+    $13, $14)
+ON CONFLICT (channel_id) DO NOTHING
+`
+
+type InsertChannelLimitsParams struct {
+	ChannelID           uuid.UUID
+	Version             int32
+	WorkflowsPerChannel pgtype.Int4
+	RunsPerHour         pgtype.Int4
+	RunsAtOnce          pgtype.Int4
+	FailuresBeforePause pgtype.Int4
+	RunDepth            pgtype.Int4
+	StepsPerDefinition  pgtype.Int4
+	BranchesPerParallel pgtype.Int4
+	MinIntervalMinutes  pgtype.Int4
+	DataPerRun          pgtype.Int4
+	RetentionDays       pgtype.Int4
+	UpdatedBy           *uuid.UUID
+	UpdatedAt           time.Time
+}
+
+// A channel's first limits, from version 0; of two at once the second
+// finds the row and stores nothing.
+func (q *Queries) InsertChannelLimits(ctx context.Context, arg InsertChannelLimitsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, insertChannelLimits,
+		arg.ChannelID,
+		arg.Version,
+		arg.WorkflowsPerChannel,
+		arg.RunsPerHour,
+		arg.RunsAtOnce,
+		arg.FailuresBeforePause,
+		arg.RunDepth,
+		arg.StepsPerDefinition,
+		arg.BranchesPerParallel,
+		arg.MinIntervalMinutes,
+		arg.DataPerRun,
+		arg.RetentionDays,
+		arg.UpdatedBy,
+		arg.UpdatedAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const insertPolicy = `-- name: InsertPolicy :execrows
@@ -346,6 +470,16 @@ func (q *Queries) Policy(ctx context.Context) ([]WorkflowsPolicy, error) {
 	return items, nil
 }
 
+const unnameChannelLimits = `-- name: UnnameChannelLimits :exec
+UPDATE workflows.channel_limits SET updated_by = NULL WHERE updated_by = $1
+`
+
+// An erased person is no longer named as who set a channel's limits.
+func (q *Queries) UnnameChannelLimits(ctx context.Context, updatedBy *uuid.UUID) error {
+	_, err := q.db.Exec(ctx, unnameChannelLimits, updatedBy)
+	return err
+}
+
 const unnamePolicy = `-- name: UnnamePolicy :exec
 UPDATE workflows.policy SET updated_by = NULL WHERE updated_by = $1
 `
@@ -363,6 +497,62 @@ UPDATE workflows.versions SET created_by = NULL WHERE created_by = $1
 func (q *Queries) UnnameVersions(ctx context.Context, createdBy *uuid.UUID) error {
 	_, err := q.db.Exec(ctx, unnameVersions, createdBy)
 	return err
+}
+
+const updateChannelLimits = `-- name: UpdateChannelLimits :execrows
+UPDATE workflows.channel_limits SET version = $1,
+    workflows_per_channel = $2, runs_per_hour = $3,
+    runs_at_once = $4, failures_before_pause = $5,
+    run_depth = $6, steps_per_definition = $7,
+    branches_per_parallel = $8, min_interval_minutes = $9,
+    data_per_run = $10, retention_days = $11, updated_by = $12,
+    updated_at = $13
+WHERE channel_id = $14 AND version = $15
+`
+
+type UpdateChannelLimitsParams struct {
+	Version             int32
+	WorkflowsPerChannel pgtype.Int4
+	RunsPerHour         pgtype.Int4
+	RunsAtOnce          pgtype.Int4
+	FailuresBeforePause pgtype.Int4
+	RunDepth            pgtype.Int4
+	StepsPerDefinition  pgtype.Int4
+	BranchesPerParallel pgtype.Int4
+	MinIntervalMinutes  pgtype.Int4
+	DataPerRun          pgtype.Int4
+	RetentionDays       pgtype.Int4
+	UpdatedBy           *uuid.UUID
+	UpdatedAt           time.Time
+	ChannelID           uuid.UUID
+	FromVersion         int32
+}
+
+// A channel's later limits, only while the stored ones are still at
+// from_version: under the row's lock, so of two changes of one version
+// the second finds none.
+func (q *Queries) UpdateChannelLimits(ctx context.Context, arg UpdateChannelLimitsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateChannelLimits,
+		arg.Version,
+		arg.WorkflowsPerChannel,
+		arg.RunsPerHour,
+		arg.RunsAtOnce,
+		arg.FailuresBeforePause,
+		arg.RunDepth,
+		arg.StepsPerDefinition,
+		arg.BranchesPerParallel,
+		arg.MinIntervalMinutes,
+		arg.DataPerRun,
+		arg.RetentionDays,
+		arg.UpdatedBy,
+		arg.UpdatedAt,
+		arg.ChannelID,
+		arg.FromVersion,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const updatePolicy = `-- name: UpdatePolicy :execrows

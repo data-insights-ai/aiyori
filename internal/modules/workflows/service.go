@@ -133,7 +133,7 @@ func (s *Service) Validate(ctx context.Context, r Request) (Validation, error) {
 		return Validation{}, err
 	}
 	v.Problems = append(v.Problems, more...)
-	pol, err := s.Effective(ctx)
+	pol, err := s.ForChannel(ctx, r.ChannelID)
 	if err != nil {
 		return Validation{}, err
 	}
@@ -153,7 +153,7 @@ func (s *Service) Create(ctx context.Context, r Request) (Workflow, error) {
 	if err != nil {
 		return Workflow{}, err
 	}
-	pol, err := s.mayWrite(ctx, p)
+	pol, err := s.mayWrite(ctx, p, r.ChannelID)
 	if err != nil {
 		return Workflow{}, err
 	}
@@ -190,7 +190,7 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, ch Change) (Workflow
 		return Workflow{}, fmt.Errorf("%w: the workflow is at version %d", ErrConflict, w.Version)
 	}
 	if takesOver(w, ch) {
-		if _, err := s.mayWrite(ctx, p); err != nil {
+		if _, err := s.mayWrite(ctx, p, w.ChannelID); err != nil {
 			return Workflow{}, err
 		}
 	}

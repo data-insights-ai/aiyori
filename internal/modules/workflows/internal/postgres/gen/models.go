@@ -7,12 +7,30 @@ package gen
 import (
 	"time"
 
+	"github.com/jackc/pgx/v5/pgtype"
 	"uuid"
 )
 
 type WorkflowsAccountPlace struct {
 	AccountID uuid.UUID
 	ChannelID uuid.UUID
+}
+
+type WorkflowsChannelLimit struct {
+	ChannelID           uuid.UUID
+	Version             int32
+	WorkflowsPerChannel pgtype.Int4
+	RunsPerHour         pgtype.Int4
+	RunsAtOnce          pgtype.Int4
+	FailuresBeforePause pgtype.Int4
+	RunDepth            pgtype.Int4
+	StepsPerDefinition  pgtype.Int4
+	BranchesPerParallel pgtype.Int4
+	MinIntervalMinutes  pgtype.Int4
+	DataPerRun          pgtype.Int4
+	RetentionDays       pgtype.Int4
+	UpdatedBy           *uuid.UUID
+	UpdatedAt           time.Time
 }
 
 type WorkflowsPolicy struct {
