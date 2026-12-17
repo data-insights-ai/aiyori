@@ -70,6 +70,26 @@ test('a manager starts a command workflow with its input, and its run opens', as
   ).toBeInTheDocument();
 });
 
+test('a manager creates a workflow in the editor, and the list shows it', async () => {
+  const tab = await openTab();
+  await userEvent.click(within(tab).getByRole('button', { name: 'New workflow' }));
+  const editor = await screen.findByRole('dialog', { name: /New workflow/ });
+  await userEvent.type(within(editor).getByRole('textbox', { name: 'Name' }), 'Greet');
+  await userEvent.selectOptions(
+    await within(editor).findByRole('combobox', { name: 'Starts' }),
+    'New member',
+  );
+  await userEvent.selectOptions(
+    within(editor).getByRole('combobox', { name: 'Kind of the next step' }),
+    'Post',
+  );
+  await userEvent.click(within(editor).getByRole('button', { name: 'Add step' }));
+  await userEvent.type(within(editor).getByRole('textbox', { name: 'Text' }), 'Welcome!');
+  await userEvent.click(within(editor).getByRole('button', { name: 'Create workflow' }));
+  expect(await within(tab).findByRole('button', { name: /Greet/ })).toBeInTheDocument();
+  expect(editor).not.toBeInTheDocument();
+});
+
 test('a manager deletes a workflow after confirming', async () => {
   const dialog = await openWorkflow(/Ask for help/);
   await userEvent.click(within(dialog).getByRole('button', { name: 'Delete workflow' }));

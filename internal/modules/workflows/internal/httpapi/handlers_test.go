@@ -3,9 +3,13 @@
 package httpapi
 
 import (
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
+	"reflect"
 	"testing"
 
 	"github.com/data-insights-ai/aiyori/internal/api"
@@ -45,5 +49,34 @@ func TestTheCatalogListsTriggersThenSteps(t *testing.T) {
 	items := answer.(api.ListWorkflowKinds200JSONResponse).Items
 	if len(items) < 2 || items[0].Role != api.WorkflowKindRoleTrigger || items[len(items)-1].Role != api.WorkflowKindRoleStep {
 		t.Errorf("catalog: %+v", items)
+	}
+}
+
+// The web app's mock serves the catalog as the server does, so the editor
+// and its tests build their forms from the real kinds; a changed kind
+// changes the mock's copy with it.
+func TestTheWebMockServesTheCatalog(t *testing.T) {
+	h := NewHandlers(workflows.NewService(workflows.Ports{}), nil)
+	answer, err := h.ListWorkflowKinds(t.Context(), api.ListWorkflowKindsRequestObject{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	apitest.Answer(t, answer)
+	served, err := json.Marshal(answer.(api.ListWorkflowKinds200JSONResponse).Items, jsontext.WithIndent("  "))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const mock = "../../../../../web/src/features/workflows/mocks/kinds.json"
+	kept, err := os.ReadFile(mock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want, got any
+	if err := json.Unmarshal(served, &want); err != nil {
+		t.Fatal(err)
+	}
+	err = json.Unmarshal(kept, &got)
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("%s differs from the catalog (%v); the catalog is:\n%s", mock, err, served)
 	}
 }

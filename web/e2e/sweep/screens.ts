@@ -177,6 +177,30 @@ export const screens: Screen[] = [
       await expect(page.getByRole('list', { name: de('Steps') })).toBeVisible();
     },
   },
+  {
+    // The list editor on the standup: its trigger and steps as cards.
+    name: 'dialog-workflow-editor',
+    path: generalWorkflows,
+    open: async (page) => {
+      await page.getByRole('button', { name: 'Daily standup' }).click();
+      await page
+        .getByRole('dialog')
+        .getByRole('button', { name: de('Edit'), exact: true })
+        .click();
+      await expect(page.getByRole('button', { name: de('Add step') }).first()).toBeVisible();
+    },
+  },
+  {
+    name: 'dialog-workflow-new',
+    path: generalWorkflows,
+    open: async (page) => {
+      await page
+        .getByRole('button', { name: de('New workflow') })
+        .first()
+        .click();
+      await expect(page.getByRole('button', { name: de('Add step') }).first()).toBeVisible();
+    },
+  },
   { name: 'details-integrations', path: detailsTab('integrations') },
   { name: 'details-agents', path: detailsTab('agents') },
   { name: 'details-retention', path: detailsTab('retention') },

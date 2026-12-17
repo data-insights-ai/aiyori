@@ -13173,7 +13173,7 @@ type WorkflowExampleType string
 
 // WorkflowKind defines model for WorkflowKind.
 type WorkflowKind struct {
-	// Fields The JSON Schema of the kind's fields.
+	// Fields The JSON Schema of the kind's fields. Each field's x-field-type names how it is written (text, place, person, steps, …) and its x-order its place in a form, as JSON Schema's properties have no order.
 	Fields map[string]interface{} `json:"fields"`
 	Kind   string                 `json:"kind"`
 

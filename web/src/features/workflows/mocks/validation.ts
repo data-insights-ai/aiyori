@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+import type { components } from '../../../api/schema.gen';
+import kindsJson from './kinds.json';
+import { mockAllowance } from './policy';
+
+type WorkflowKind = components['schemas']['WorkflowKind'];
+type WorkflowNode = components['schemas']['WorkflowNode'];
+type WorkflowProblem = components['schemas']['WorkflowProblem'];
+type WorkflowRequest = components['schemas']['WorkflowRequest'];
+
+/** The catalog as the server gives it; a Go test keeps the copy equal
+ * (httpapi, TestTheWebMockServesTheCatalog). */
+export const mockKinds = kindsJson as WorkflowKind[];
+
+interface Schema {
+  required?: string[];
+  properties?: Record<string, { 'x-field-type'?: string }>;
+}
+
+const schemaOf = (kind: string, role: WorkflowKind['role']) =>
+  mockKinds.find((k) => k.kind === kind && k.role === role)?.fields as Schema | undefined;
+
+/**
+ * The problems the editor shows on its fields, as validateWorkflow finds
+ * them: a kind the catalog lacks or the policy does not allow, a field
+ * that is needed and absent, at every depth. The server checks more
+ * (values, references, ids); the mock checks only these.
+ */
+export function mockProblems(body: WorkflowRequest): WorkflowProblem[] {
+  const problems: WorkflowProblem[] = [];
+  const allowed = mockAllowance().stepKinds;
+  const node = (path: string, n: WorkflowNode, role: WorkflowKind['role']) => {
+    const schema = schemaOf(n.kind, role);
+    if (!schema) {
+      problems.push({ path: `${path}/kind`, message: `a ${role} kind of listWorkflowKinds` });
+      return;
+    }
+    if (role === 'step' && allowed && !allowed.includes(n.kind))
+      problems.push({ path: `${path}/kind`, message: 'a step kind the policy does not allow' });
+    for (const name of schema.required ?? []) {
+      if (n[name] === undefined || n[name] === '')
+        problems.push({ path: `${path}/${name}`, message: 'is needed' });
+    }
+    for (const [name, field] of Object.entries(schema.properties ?? {})) {
+      const value = n[name];
+      if (field['x-field-type'] === 'steps' && Array.isArray(value))
+        steps(`${path}/${name}`, value as WorkflowNode[]);
+    }
+  };
+  const steps = (path: string, list: WorkflowNode[]) => {
+    if (list.length === 0) problems.push({ path, message: 'a list of at least one step' });
+    list.forEach((s, i) => {
+      node(`${path}/${String(i)}`, s, 'step');
+    });
+  };
+  node('/definition/trigger', body.definition.trigger, 'trigger');
+  steps('/definition/steps', body.definition.steps);
+  return problems;
+}

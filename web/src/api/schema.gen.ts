@@ -14816,7 +14816,7 @@ export interface components {
              * @enum {string}
              */
             role: "trigger" | "step";
-            /** @description The JSON Schema of the kind's fields. */
+            /** @description The JSON Schema of the kind's fields. Each field's x-field-type names how it is written (text, place, person, steps, …) and its x-order its place in a form, as JSON Schema's properties have no order. */
             fields: {
                 [key: string]: unknown;
             };

@@ -1,0 +1,216 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+import { Loading, Section, TextField } from '@data-insights-ai/ui';
+import { useId, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import { ErrorText } from '../../../ui/ErrorText';
+import { useKeptState } from '../../../ui/keptState';
+import { FormDialog } from '../../../ui/page/dialogs';
+import { SaveProblem } from '../conflict';
+import { type Workflow, type WorkflowKind, useWorkflowKinds } from '../queries';
+import { type Editing, EditingContext } from './context';
+import type { Definition } from './draft';
+import { type WorkflowRequest, useSaveWorkflow, useStoredWorkflow, useValidation } from './queries';
+import { StepList, TriggerCard } from './StepCards';
+import './editor.css';
+
+const firstDraft = (kinds: readonly WorkflowKind[]): Definition => ({
+  trigger: { kind: kinds.find((k) => k.role === 'trigger')?.kind ?? 'command' },
+  steps: [],
+});
+
+/** The draft and what goes with it: its name and definition, the version
+ * it was read from (a conflict's reload replaces it), validateWorkflow's
+ * answer and what the cards read (`editing`, once the catalog is there). */
+function useDraft(channelId: string, workflow: Workflow | undefined) {
+  const kinds = useWorkflowKinds();
+  // Kept beyond the dialog: the phone and desk layouts mount it anew as
+  // a window resizes or a phone turns, and the draft stays.
+  const [kept, keep] = useKeptState<Kept>(draftKey(channelId, workflow));
+  const held: Kept = kept ?? { base: workflow, name: workflow?.name ?? '', edited: undefined };
+  const { base, name } = held;
+  const [said, setSaid] = useState('');
+  const definition = held.edited ?? base?.definition ?? (kinds.data && firstDraft(kinds.data));
+  const setName = (next: string) => {
+    keep({ ...held, name: next });
+  };
+  const request: WorkflowRequest | undefined = definition && {
+    scope: 'channel',
+    channelId,
+    name,
+    definition,
+  };
+  const validation = useValidation(request);
+  const problems = validation.data?.problems;
+  const stepKinds = validation.data?.allowed.stepKinds;
+  const editing: Editing | undefined = kinds.data &&
+    definition && {
+      kinds: kinds.data,
+      definition,
+      change: (update) => {
+        keep({ ...held, edited: update(definition) });
+      },
+      problemsAt: (at, below = false) =>
+        (problems ?? [])
+          .filter((p) => p.path === at || (below && p.path.startsWith(`${at}/`)))
+          .map((p) => p.message),
+      stepKinds,
+      announce: setSaid,
+    };
+  const restart = (w: Workflow) => {
+    keep({ base: w, name: w.name, edited: undefined });
+  };
+  const forget = () => {
+    keep(undefined);
+  };
+  return { kinds, base, name, setName, request, validation, editing, said, restart, forget };
+}
+
+/** A draft as it is kept: the version it was read from, its name, and
+ * its definition once changed. */
+interface Kept {
+  base: Workflow | undefined;
+  name: string;
+  edited: Definition | undefined;
+}
+
+const draftKey = (channelId: string, w: Workflow | undefined) =>
+  `workflows.draft.${w?.id ?? `new.${channelId}`}`;
+
+/**
+ * The list editor (ADR 0037, "Authoring"): a workflow's name, then
+ * "When" (its trigger) and "Then" (its steps) as cards in one column,
+ * each a form built from the catalog. validateWorkflow runs as the draft
+ * changes and marks each problem on its field; what the policy allows
+ * limits the step kinds offered. Saving creates the workflow, or writes
+ * a new version from the version read (a 409 offers to reload it).
+ */
+export function WorkflowEditor({
+  channelId,
+  workflow,
+  onClose,
+}: {
+  channelId: string;
+  /** The workflow to change; none creates one. */
+  workflow?: Workflow;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const draft = useDraft(channelId, workflow);
+  const save = useSaveWorkflow(draft.base);
+  const close = () => {
+    draft.forget();
+    onClose();
+  };
+  return (
+    <FormDialog
+      title={
+        workflow
+          ? t('workflows.editor.editTitle', { name: workflow.name })
+          : t('workflows.editor.newTitle')
+      }
+      eyebrow={t('workflows.record.eyebrow')}
+      submitLabel={draft.base ? t('workflows.editor.save') : t('workflows.editor.create')}
+      pending={save.isPending}
+      canSubmit={draft.request !== undefined && draft.name.trim() !== ''}
+      onSubmit={() => {
+        if (draft.request) save.mutate(draft.request, { onSuccess: close });
+      }}
+      onClose={close}
+    >
+      {draft.editing ? (
+        <EditingContext value={draft.editing}>
+          <Fields draft={draft} />
+          <SaveError
+            base={draft.base}
+            error={save.error}
+            restart={(w) => {
+              draft.restart(w);
+              save.reset();
+            }}
+          />
+        </EditingContext>
+      ) : draft.kinds.error ? (
+        <ErrorText error={draft.kinds.error} />
+      ) : (
+        <Loading label={t('ui.loading')} />
+      )}
+    </FormDialog>
+  );
+}
+
+function Fields({ draft }: { draft: ReturnType<typeof useDraft> }) {
+  const { t } = useTranslation();
+  const nameId = useId();
+  const editing = draft.editing;
+  if (!editing) return null;
+  const nameProblems = editing.problemsAt('/name');
+  const listProblems = editing.problemsAt('/definition/steps');
+  const count = draft.validation.data?.problems.length ?? 0;
+  return (
+    <>
+      <TextField
+        id={nameId}
+        label={t('workflows.editor.name')}
+        required
+        maxLength={80}
+        value={draft.name}
+        {...(nameProblems.length > 0
+          ? { hint: nameProblems.join(' '), hintTone: 'error' as const }
+          : {})}
+        onChange={(e) => {
+          draft.setName(e.target.value);
+        }}
+      />
+      <Section title={t('workflows.editor.when')} heading={3}>
+        <TriggerCard />
+      </Section>
+      <Section title={t('workflows.editor.then')} heading={3}>
+        {listProblems.length > 0 && (
+          <p className="workflow-editor-problem">{listProblems.join(' ')}</p>
+        )}
+        <StepList list={['steps']} depth={0} />
+      </Section>
+      <p role="status" className="visually-hidden">
+        {[draft.said, count > 0 ? t('workflows.editor.problems', { count }) : '']
+          .filter(Boolean)
+          .join(' ')}
+      </p>
+      <ErrorText error={draft.validation.error} />
+    </>
+  );
+}
+
+/** Why the last save failed: a version written meanwhile offers to
+ * reload it; a new workflow's 409 is a taken name or a full channel. */
+function SaveError({
+  base,
+  error,
+  restart,
+}: {
+  base: Workflow | undefined;
+  error: Error | null;
+  restart: (w: Workflow) => void;
+}) {
+  const { t } = useTranslation();
+  const stored = useStoredWorkflow(base?.id);
+  if (!base) {
+    return (
+      <ErrorText
+        error={error}
+        invalid={t('workflows.editor.invalid')}
+        conflict={t('workflows.editor.nameTaken')}
+        forbidden={t('workflows.editor.forbidden')}
+      />
+    );
+  }
+  return (
+    <SaveProblem
+      error={error}
+      conflict={t('workflows.editor.conflict')}
+      invalid={t('workflows.editor.invalid')}
+      reload={stored.refetch}
+      restart={restart}
+    />
+  );
+}

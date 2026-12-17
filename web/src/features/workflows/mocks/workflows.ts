@@ -4,24 +4,17 @@ import { me, state as chat } from '../../chat/mocks/chatState';
 import { http } from '../../../mocks/http';
 import { problem } from '../../../mocks/problem';
 import { mockAllowance } from './policy';
+import { mockKinds, mockProblems } from './validation';
 import { changed, current, ownedByCaller, state, viewed } from './workflowState';
 
 type Workflow = components['schemas']['Workflow'];
-type WorkflowKind = components['schemas']['WorkflowKind'];
 type WorkflowRequest = components['schemas']['WorkflowRequest'];
 
-// A channel's workflows as the server keeps them, with a small catalog.
-// The mock checks no definition; the server's validateWorkflow does.
+// A channel's workflows as the server keeps them, with its catalog. The
+// mock checks what the editor marks on its fields (mockProblems) and
+// refuses to store a definition with a problem, as the server does.
 
-const kinds: WorkflowKind[] = [
-  { kind: 'member', role: 'trigger', fields: { type: 'object', properties: {} }, results: {} },
-  {
-    kind: 'post',
-    role: 'step',
-    fields: { type: 'object', required: ['kind', 'id', 'text'] },
-    results: {},
-  },
-];
+const invalid = () => problem(422, 'the definition has problems');
 
 function created(body: WorkflowRequest): Workflow {
   const now = new Date().toISOString();
@@ -43,6 +36,23 @@ function created(body: WorkflowRequest): Workflow {
 
 const forbidden = () => problem(403);
 
+/** The workflow with a change applied, as updateWorkflow stores it. */
+function applied(w: Workflow, change: components['schemas']['WorkflowChange']): Workflow {
+  const { pausedReason, ...rest } = w;
+  return {
+    ...rest,
+    // A person's choice ends the engine's pause and its reason.
+    ...(change.enabled === undefined && pausedReason ? { pausedReason } : {}),
+    name: change.name ?? w.name,
+    enabled: change.enabled ?? w.enabled,
+    definition: change.definition ?? w.definition,
+    autonomy: change.autonomy ?? w.autonomy,
+    version: change.definition ? w.version + 1 : w.version,
+    ...(change.definition || (change.enabled === true && !w.enabled) ? ownedByCaller() : {}),
+    updatedAt: new Date().toISOString(),
+  };
+}
+
 /** Whether the caller reads a channel, as chat lets them: an admin too
  * only a private channel they are in. */
 const readable = (channelId: string) =>
@@ -62,7 +72,7 @@ function page(cursor: string | null, limit: number) {
 }
 
 export const workflowsHandlers = [
-  http.get('/workflow-kinds', ({ response }) => response(200).json({ items: kinds })),
+  http.get('/workflow-kinds', ({ response }) => response(200).json({ items: mockKinds })),
   http.get('/workflows', ({ query, response }) => {
     const channelId = query.get('channelId');
     if (!channelId) {
@@ -78,6 +88,8 @@ export const workflowsHandlers = [
   http.post('/workflows', async ({ request, response }) => {
     const body = await request.json();
     const { workflows } = current();
+    if (!state.manageable) return response('default').json(forbidden(), { status: 403 });
+    if (mockProblems(body).length > 0) return response('default').json(invalid(), { status: 422 });
     if (workflows.some((w) => w.channelId === body.channelId && w.name === body.name))
       return response('default').json(problem(409), { status: 409 });
     const w = created(body);
@@ -87,9 +99,10 @@ export const workflowsHandlers = [
   }),
   http.post('/workflow-validations', async ({ request, response }) => {
     const body = await request.json();
+    const problems = mockProblems(body);
     return response(200).json({
-      valid: true,
-      problems: [],
+      valid: problems.length === 0,
+      problems,
       places: [body.channelId],
       payers: [],
       allowed: mockAllowance(),
@@ -110,19 +123,9 @@ export const workflowsHandlers = [
     const change = await request.json();
     if (change.version !== w.version)
       return response('default').json(problem(409), { status: 409 });
-    const { pausedReason, ...rest } = w;
-    const next: Workflow = {
-      ...rest,
-      // A person's choice ends the engine's pause and its reason.
-      ...(change.enabled === undefined && pausedReason ? { pausedReason } : {}),
-      name: change.name ?? w.name,
-      enabled: change.enabled ?? w.enabled,
-      definition: change.definition ?? w.definition,
-      autonomy: change.autonomy ?? w.autonomy,
-      version: change.definition ? w.version + 1 : w.version,
-      ...(change.definition || (change.enabled === true && !w.enabled) ? ownedByCaller() : {}),
-      updatedAt: new Date().toISOString(),
-    };
+    if (change.definition && mockProblems({ ...w, definition: change.definition }).length > 0)
+      return response('default').json(invalid(), { status: 422 });
+    const next = applied(w, change);
     workflows[i] = next;
     changed(next);
     return response(200).json(next);

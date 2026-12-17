@@ -18,7 +18,9 @@ versions, checks them against the catalog of kinds, and runs them.
 | `wire/` | the module's composition root: the round every 30 seconds in each api replica, the queue, the events heard; `wire/wiretest` builds it on `workflowstest` |
 
 - A definition is JSON: `trigger` and `steps`, each with a `kind` and
-  the fields `listWorkflowKinds` gives for it. A text field names a
+  the fields `listWorkflowKinds` gives for it, each field with its type
+  (`x-field-type`) and its place in a form (`x-order`), from which the
+  web app's list editor builds its forms. A text field names a
   value of the trigger or an earlier step between double braces; a
   field that names a place, a person or an assistant takes an id, or a
   whole-value reference to one the engine produced, never text.

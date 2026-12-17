@@ -152,6 +152,30 @@ func TestTheCatalogDescribesEveryKind(t *testing.T) {
 	}
 }
 
+// JSON Schema's properties have no order, so each field says its place
+// (x-order): an editor shows a post's place before its text, and the
+// shared failure fields last, as the catalog lists them.
+func TestTheCatalogKeepsTheOrderOfTheFields(t *testing.T) {
+	_, steps := definition.Catalog()
+	i := slices.IndexFunc(steps, func(s definition.Schema) bool { return s.Kind == "post" })
+	if i < 0 {
+		t.Fatal("no post step")
+	}
+	props, _ := steps[i].Fields["properties"].(map[string]any)
+	order := func(name string) int {
+		f, _ := props[name].(map[string]any)
+		n, ok := f["x-order"].(int)
+		if !ok {
+			t.Fatalf("%s has no x-order: %v", name, f)
+		}
+		return n
+	}
+	got := []int{order("id"), order("place"), order("text"), order("thread"), order("onFailure"), order("recover")}
+	if !slices.IsSorted(got) || len(slices.Compact(slices.Clone(got))) != len(got) {
+		t.Errorf("post's fields in the order %v", got)
+	}
+}
+
 // A result that is a choice lists its values, so a condition on it can be
 // written: an entry step's decision is accepted or rejected, and absent
 // when it timed out.

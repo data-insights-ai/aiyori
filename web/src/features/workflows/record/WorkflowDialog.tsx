@@ -33,12 +33,15 @@ export function WorkflowDialog({
   channel,
   onRun,
   onStart,
+  onEdit,
   onClose,
 }: {
   workflow: Workflow;
   channel?: ReactNode;
   onRun: (runId: string) => void;
   onStart: () => void;
+  /** Opens the editor of its trigger and steps. */
+  onEdit: () => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
@@ -67,7 +70,7 @@ export function WorkflowDialog({
           )}
           <Fact label={t('workflows.record.version')}>{workflow.version}</Fact>
         </FactList>
-        <WorkflowActions workflow={workflow} onStart={onStart} />
+        <WorkflowActions workflow={workflow} onStart={onStart} onEdit={onEdit} />
         <Runs workflow={workflow} onRun={onRun} />
         {workflow.manageable && <DeleteWorkflow workflow={workflow} onDeleted={onClose} />}
       </Stack>
@@ -75,10 +78,18 @@ export function WorkflowDialog({
   );
 }
 
-/** Turn on, resume or turn off for the managers; start for anyone where
- * the trigger is a command and the workflow is on, as the server lets
- * whoever may post there start it. */
-function WorkflowActions({ workflow, onStart }: { workflow: Workflow; onStart: () => void }) {
+/** Edit and turn on, resume or turn off for the managers; start for
+ * anyone where the trigger is a command and the workflow is on, as the
+ * server lets whoever may post there start it. */
+function WorkflowActions({
+  workflow,
+  onStart,
+  onEdit,
+}: {
+  workflow: Workflow;
+  onStart: () => void;
+  onEdit: () => void;
+}) {
   const { t } = useTranslation();
   const setEnabled = useSetEnabled(workflow);
   const state = stateOf(workflow);
@@ -88,6 +99,11 @@ function WorkflowActions({ workflow, onStart }: { workflow: Workflow; onStart: (
   return (
     <Stack gap={8}>
       <Toolbar>
+        {workflow.manageable && (
+          <Button variant="secondary" onClick={onEdit}>
+            {t('workflows.record.edit')}
+          </Button>
+        )}
         {workflow.manageable && (
           <Button
             variant="secondary"

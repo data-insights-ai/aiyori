@@ -28,6 +28,7 @@ export function PeoplePicker({
   onChange,
   exclude = [],
   hint,
+  invalid = false,
   peopleOnly = false,
   direct = false,
   also = [],
@@ -38,6 +39,8 @@ export function PeoplePicker({
   onChange: (values: string[]) => void;
   exclude?: readonly string[];
   hint?: string;
+  /** The hint says what is wrong with the choice, and marks the field. */
+  invalid?: boolean;
   peopleOnly?: boolean;
   direct?: boolean;
   also?: readonly MultiComboBoxOption[];
@@ -75,7 +78,7 @@ export function PeoplePicker({
       removeLabel={(name) => t('people.remove', { name })}
       placeholder={t('people.placeholder')}
       hint={search.error ? t('people.failed') : (hint ?? t('people.hint'))}
-      hintTone={search.error ? 'error' : 'neutral'}
+      hintTone={search.error || invalid ? 'error' : 'neutral'}
     />
   );
 }

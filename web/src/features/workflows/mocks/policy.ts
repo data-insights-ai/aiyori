@@ -77,6 +77,11 @@ export function bumpWorkflowPolicyMock() {
   policy = { ...policy, version: policy.version + 1 };
 }
 
+/** An admin allows only these step kinds. */
+export function allowWorkflowStepKindsMock(stepKinds: string[]) {
+  policy = { ...policy, stepKinds, version: policy.version + 1 };
+}
+
 export const workflowPolicyHandlers = [
   http.get('/workflow-policy', ({ response }) => response(200).json(policy)),
   http.put('/workflow-policy', async ({ request, response }) => {
