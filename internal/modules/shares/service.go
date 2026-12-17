@@ -169,7 +169,7 @@ func (s *Service) outcome(a egress.Attempt, created time.Time, status int, err e
 }
 
 func notFound(err error) bool {
-	return errors.Is(err, chat.ErrNotFound) || errors.Is(err, chat.ErrForbidden) || errors.Is(err, ErrNotFound)
+	return chat.Unreadable(err) || errors.Is(err, ErrNotFound)
 }
 
 // maxURL bounds the other side's address.

@@ -113,7 +113,7 @@ func (s *Service) remind(ctx context.Context, r Rule, e memory.Entry, now time.T
 	}
 	_, err = s.chat.Channel(actingAs(ctx, e.OwnerID), r.ChannelID)
 	switch {
-	case errors.Is(err, chat.ErrNotFound) || errors.Is(err, chat.ErrForbidden):
+	case chat.Unreadable(err):
 		return nil
 	case err != nil:
 		return errors.Join(err, s.store.Unfire(ctx, r.ID, e.ID))

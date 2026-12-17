@@ -38,7 +38,7 @@ func (s *Service) decides(ctx context.Context, p identity.Principal, c runs.Conf
 	// Someone who left the conversation, or lost it, no longer decides
 	// what an assistant does there.
 	if _, err := s.channels.Channel(ctx, c.Job.ChannelID); err != nil {
-		if errors.Is(err, chat.ErrNotFound) || errors.Is(err, chat.ErrForbidden) {
+		if chat.Unreadable(err) {
 			return assistant.ErrNotFound
 		}
 		return err

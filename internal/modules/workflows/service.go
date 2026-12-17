@@ -4,7 +4,6 @@ package workflows
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -305,7 +304,7 @@ func (s *Service) reader(ctx context.Context, channelID uuid.UUID) (identity.Pri
 		return identity.Principal{}, chat.ChannelView{}, err
 	}
 	c, err := s.p.Chat.Channel(ctx, channelID)
-	if errors.Is(err, chat.ErrNotFound) || errors.Is(err, chat.ErrForbidden) {
+	if chat.Unreadable(err) {
 		return identity.Principal{}, chat.ChannelView{}, ErrNotFound
 	}
 	return p, c, err

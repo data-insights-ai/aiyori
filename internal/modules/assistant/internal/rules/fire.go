@@ -109,7 +109,7 @@ func (s *Service) readMessage(ctx context.Context, r Rule, messageID uuid.UUID) 
 	}
 	as := actingAs(ctx, r.AssistantID)
 	m, err := s.chat.Message(as, messageID)
-	if errors.Is(err, chat.ErrNotFound) || errors.Is(err, chat.ErrForbidden) {
+	if chat.Unreadable(err) {
 		return chat.MessageView{}, "", false, nil
 	}
 	if err != nil {

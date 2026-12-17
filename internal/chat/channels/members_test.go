@@ -219,7 +219,7 @@ func TestOnlyMembersAddToAnEncryptedChannel(t *testing.T) {
 // refused is the answer to someone outside a private channel: it is not
 // there for them, or they may not.
 func refused(err error) bool {
-	return errors.Is(err, chat.ErrForbidden) || errors.Is(err, chat.ErrNotFound)
+	return chat.Unreadable(err)
 }
 
 // A join, an add or an invitation checks the channel again in its

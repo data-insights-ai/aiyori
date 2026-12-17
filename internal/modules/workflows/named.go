@@ -7,7 +7,6 @@ package workflows
 
 import (
 	"context"
-	"errors"
 	"slices"
 	"uuid"
 
@@ -24,7 +23,7 @@ func (s *Service) checkNamed(ctx context.Context, c definition.Checked) ([]Probl
 	for _, n := range c.Places {
 		ch, err := s.p.Chat.Channel(ctx, n.ID)
 		switch {
-		case errors.Is(err, chat.ErrNotFound) || errors.Is(err, chat.ErrForbidden):
+		case chat.Unreadable(err):
 			out = append(out, problem("/definition"+n.Path, definition.CodePlaceUnreadable, nil))
 		case err != nil:
 			return nil, err

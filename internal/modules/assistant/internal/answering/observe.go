@@ -146,7 +146,7 @@ func (a *Answerer) pause(ctx context.Context, channelID uuid.UUID, p chat.Observ
 		}
 	}
 	err := a.turn.Chat.PauseObserving(ctx, channelID, p, admins)
-	if errors.Is(err, chat.ErrForbidden) || errors.Is(err, chat.ErrNotFound) {
+	if chat.Unreadable(err) {
 		return nil
 	}
 	return err
@@ -324,7 +324,7 @@ func (a *Answerer) act(ctx context.Context, j chat.ObserveJob, d decision) error
 	default:
 		return nil
 	}
-	if errors.Is(err, chat.ErrInvalidInput) || errors.Is(err, chat.ErrNotFound) || errors.Is(err, chat.ErrForbidden) ||
+	if errors.Is(err, chat.ErrInvalidInput) || chat.Unreadable(err) ||
 		errors.Is(err, chat.ErrConflict) || errors.Is(err, chat.ErrEncrypted) {
 		return nil
 	}

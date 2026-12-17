@@ -347,7 +347,7 @@ func (s *Service) manages(ctx context.Context, scope Scope, owner uuid.UUID) (uu
 // runs are the person's, an encrypted one's never reach a model.
 func (s *Service) managesChannel(ctx context.Context, p identity.Principal, id uuid.UUID) error {
 	c, err := s.channels.Channel(ctx, id)
-	if errors.Is(err, chat.ErrNotFound) || errors.Is(err, chat.ErrForbidden) {
+	if chat.Unreadable(err) {
 		return assistant.ErrNotFound
 	}
 	if err != nil {

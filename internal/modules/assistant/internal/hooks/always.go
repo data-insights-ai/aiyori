@@ -4,7 +4,6 @@ package hooks
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -73,7 +72,7 @@ func (s *Service) member(ctx context.Context, p identity.Principal, h Hook) erro
 		return nil
 	}
 	v, err := s.channels.Channel(ctx, h.Trust.ChannelID)
-	if errors.Is(err, chat.ErrNotFound) || errors.Is(err, chat.ErrForbidden) || err == nil && (v.Role == "" || h.OwnerID != p.UserID) {
+	if chat.Unreadable(err) || err == nil && (v.Role == "" || h.OwnerID != p.UserID) {
 		return invalid("trust.channelId", "a conversation you are in")
 	}
 	return err
