@@ -41,9 +41,10 @@
  * gives way to its action, which stays inside the card. The design
  * system's minimum title width beside a labelled action wins over its own
  * narrow rule and pushes the action past the card's edge; workaround for
- * https://github.com/data-insights-ai/storybook/issues/7. */
+ * https://github.com/data-insights-ai/storybook/issues/7. Only its own
+ * header: a Panel nested in it keeps its minimum. */
 @media (max-width: 600px) {
-  .collection {
+  .collection > .di-panel-header {
     --di-panel-title-min: 0px;
   }
 }
