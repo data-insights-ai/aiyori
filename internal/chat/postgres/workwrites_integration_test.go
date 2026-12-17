@@ -39,6 +39,12 @@ func TestTheWorkRoleWritesOnlyAnswers(t *testing.T) {
 			ID: uuid.NewV7(), ChannelID: n.channelID, AuthorID: bot, CreatedAt: at, ThreadRootID: said, AlsoInChannel: true,
 			Answer: chat.Answer{State: chat.AnswerWriting, For: n.reader},
 		},
+		// A long job's reply claiming what a call read: only the call's
+		// opening in the api names that (its "read: …" line).
+		{
+			ID: uuid.NewV7(), ChannelID: n.channelID, AuthorID: bot, CreatedAt: at, ThreadRootID: said,
+			Answer: chat.Answer{State: chat.AnswerWriting, For: n.reader}, ReadGrant: chat.Grant{Reach: chat.ReachMessage},
+		},
 	}
 	for i, m := range forged {
 		if err := n.work.InsertMessage(ctx, m); err == nil {
