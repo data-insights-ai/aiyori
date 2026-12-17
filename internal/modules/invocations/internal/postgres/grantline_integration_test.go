@@ -74,27 +74,31 @@ func TestAGrantAndAMentionInOneChannelNeverDeadlock(t *testing.T) {
 }
 
 // mentionWorld is chat and the module on one test database: Ada's private
-// channel, and the organization's outside agent, opted in with a webhook
-// to agent.example, the workspace's switch on; a post that asks the agent
-// stops after its Invoke until resume.
+// channel and her direct conversation with Bob, and the organization's
+// outside agent, opted in with a webhook to agent.example, the
+// workspace's switch on; a post that asks the agent stops after its
+// Invoke until resume. Admin is an admin's session.
 type mentionWorld struct {
-	pool     *pgxbackend.Pool
-	s        *invocations.Service
-	store    *postgres.Store
-	messages *messages.Service
-	port     *pausedInvocations
-	resume   func()
-	ada      context.Context
-	adaID    uuid.UUID
-	agent    uuid.UUID
-	channel  uuid.UUID
+	pool            *pgxbackend.Pool
+	s               *invocations.Service
+	store           *postgres.Store
+	messages        *messages.Service
+	port            *pausedInvocations
+	resume          func()
+	ada, admin      context.Context
+	adaID, bob      uuid.UUID
+	agent           uuid.UUID
+	channel, direct uuid.UUID
 }
 
 func mentioning(t *testing.T) mentionWorld {
 	t.Helper()
 	pool, _ := testdb.New(t)
-	w := mentionWorld{pool: pool, adaID: uuid.NewV7(), agent: uuid.NewV7()}
-	w.ada = identity.WithPrincipal(t.Context(), identity.Principal{UserID: w.adaID, Role: identity.RoleMember, SessionID: uuid.NewV7()})
+	w := mentionWorld{pool: pool, adaID: uuid.NewV7(), bob: uuid.NewV7(), agent: uuid.NewV7()}
+	session := func(id uuid.UUID, role identity.Role) context.Context {
+		return identity.WithPrincipal(t.Context(), identity.Principal{UserID: id, Role: role, SessionID: uuid.NewV7()})
+	}
+	w.ada, w.admin = session(w.adaID, identity.RoleMember), session(uuid.NewV7(), identity.RoleAdmin)
 	core := testdb.ChatStore(pool)
 	chatStore, ok := core.(interface {
 		channels.Store
@@ -104,17 +108,30 @@ func mentioning(t *testing.T) mentionWorld {
 		t.Fatalf("the chat store %T", core)
 	}
 	accounts := chattest.AssistantAccounts{
-		Accounts: chattest.Accounts{w.adaID: true, w.agent: true}, Assistants: map[uuid.UUID]bool{},
+		Accounts: chattest.Accounts{w.adaID: true, w.bob: true, w.agent: true}, Assistants: map[uuid.UUID]bool{},
 		Owners: map[uuid.UUID]uuid.UUID{}, Services: map[uuid.UUID]bool{w.agent: true}, GuestIDs: map[uuid.UUID]bool{},
 	}
 	chats := chat.NewService(chatStore, accounts, membackend.New())
-	c, err := channels.New(chats, chatStore).CreateChannel(w.ada, channels.NewChannel{Name: "room", Kind: chat.KindPrivate})
+	rooms := channels.New(chats, chatStore)
+	c, err := rooms.CreateChannel(w.ada, channels.NewChannel{Name: "room", Kind: chat.KindPrivate})
 	if err != nil {
 		t.Fatal(err)
 	}
-	w.channel, w.messages = c.ID, messages.New(chats, chatStore)
-	w.store = postgres.NewStore(pool, outbox.NewWriter(outbox.Table(pool), nil))
-	err = w.store.InTx(t.Context(), func(ctx context.Context, tx invocations.Store) error {
+	d, err := rooms.OpenDirect(w.ada, []uuid.UUID{w.bob})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.channel, w.direct, w.messages = c.ID, d.ID, messages.New(chats, chatStore)
+	w.withModule(t, chats)
+	return w
+}
+
+// withModule builds the module on w's database with chat as its
+// conversations, and makes it chat's port of invocations.
+func (w *mentionWorld) withModule(t *testing.T, chats *chat.Service) {
+	t.Helper()
+	w.store = postgres.NewStore(w.pool, outbox.NewWriter(outbox.Table(w.pool), nil))
+	err := w.store.InTx(t.Context(), func(ctx context.Context, tx invocations.Store) error {
 		if err := tx.SetWorkspace(ctx, true, time.Now()); err != nil {
 			return err
 		}
@@ -134,5 +151,4 @@ func mentioning(t *testing.T) mentionWorld {
 	chats.SetInvocations(w.port)
 	w.resume = sync.OnceFunc(func() { close(w.port.resume) })
 	t.Cleanup(w.resume)
-	return w
 }
