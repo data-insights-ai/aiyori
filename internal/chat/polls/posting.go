@@ -51,8 +51,9 @@ func Prepare(ctx context.Context, k chat.Kernel, in *chat.NewMessage) error {
 	ui := form(question, *p)
 	if ui.Check() != nil {
 		// The question's first line makes no label (a format character):
-		// the form is named plainly; the message shows the question.
-		ui = formNamed("Poll", *p)
+		// the form is named by its options, in no one language, whose
+		// labels passed the check; the message shows the question.
+		ui = form(strings.Join(p.Options, " / "), *p)
 	}
 	if err := ui.Check(); err != nil {
 		return err

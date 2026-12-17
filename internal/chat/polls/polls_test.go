@@ -124,6 +124,17 @@ func TestAPollIsAFormEveryClientVotesOn(t *testing.T) {
 	}
 }
 
+// A question whose first line makes no label (a bidi mark) names the form
+// by its options, in no one language, as each reader reads them.
+func TestAFormIsNamedByItsOptionsWhenTheQuestionCannot(t *testing.T) {
+	h := newHarness(t)
+	m := h.poll(h.ada, "‎Wo?", chat.NewPoll{Options: []string{"Wien", "Graz"}})
+	idx := slices.IndexFunc(m.Interaction.UI.Components, func(c rich.Component) bool { return c.Name == chat.PollField })
+	if idx < 0 || m.Interaction.UI.Components[idx].Label != "Wien / Graz" {
+		t.Errorf("form %+v, want the choice named by its options", m.Interaction.UI.Components)
+	}
+}
+
 func TestAChangeableVoteIsReplacedOnlyOnRequest(t *testing.T) {
 	h := newHarness(t)
 	m := h.poll(h.ada, "Lunch?", chat.NewPoll{Options: []string{"Pizza", "Sushi", "Salad"}, Multiple: true})
