@@ -192,7 +192,7 @@ func (w *CommandWorker) prepareRun(ctx context.Context, r runs.Run, req assistan
 	caller := identity.WithPrincipal(ctx, principal)
 	view, err := w.chat.Channel(caller, r.ChannelID)
 	switch {
-	case errors.Is(err, chat.ErrNotFound), errors.Is(err, chat.ErrForbidden):
+	case chat.Unreadable(err):
 		return prepared{}, string(chat.ProblemNoAccess), nil
 	case err != nil:
 		return prepared{}, "", err

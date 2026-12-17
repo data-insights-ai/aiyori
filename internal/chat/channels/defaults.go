@@ -77,7 +77,7 @@ func (s *Service) join(ctx context.Context, userID uuid.UUID, channels []chat.Ch
 		switch err := s.addMember(ctx, a, m, may); {
 		// Refused, or gone (ErrNotFound) in the transaction: left out as
 		// the channels may refused before.
-		case errors.Is(err, chat.ErrForbidden), errors.Is(err, chat.ErrNotFound):
+		case chat.Unreadable(err):
 			continue
 		case err != nil:
 			return fmt.Errorf("join %s: %w", c.ID, err)

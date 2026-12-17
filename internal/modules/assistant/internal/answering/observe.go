@@ -192,7 +192,7 @@ func (a *Answerer) pauseForBilling(ctx context.Context, channelID uuid.UUID, pro
 func (a *Answerer) observing(ctx context.Context, j chat.ObserveJob) (assistant.Settings, runs.Call, bool, error) {
 	c, err := a.turn.Chat.Channel(ctx, j.ChannelID)
 	switch {
-	case errors.Is(err, chat.ErrNotFound), errors.Is(err, chat.ErrForbidden):
+	case chat.Unreadable(err):
 		return assistant.Settings{}, runs.Call{}, false, nil
 	case err != nil:
 		return assistant.Settings{}, runs.Call{}, false, err
@@ -214,7 +214,7 @@ func (a *Answerer) observing(ctx context.Context, j chat.ObserveJob) (assistant.
 		MessageID: j.MessageID, ChannelID: j.ChannelID, ThreadRootID: j.ThreadRootID, AssistantID: j.AssistantID,
 	}, limit)
 	switch {
-	case errors.Is(err, reading.ErrNoTrigger), errors.Is(err, chat.ErrNotFound), errors.Is(err, chat.ErrForbidden), errors.Is(err, chat.ErrEncrypted):
+	case errors.Is(err, reading.ErrNoTrigger), chat.Unreadable(err), errors.Is(err, chat.ErrEncrypted):
 		return assistant.Settings{}, runs.Call{}, false, nil
 	case err != nil:
 		return assistant.Settings{}, runs.Call{}, false, err

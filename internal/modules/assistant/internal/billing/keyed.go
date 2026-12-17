@@ -4,7 +4,6 @@ package billing
 
 import (
 	"context"
-	"errors"
 	"log/slog"
 	"uuid"
 
@@ -67,7 +66,7 @@ func (s *Service) addReadableChannels(ctx context.Context, out map[string]bool) 
 		switch {
 		case err == nil:
 			out[k.Provider] = true
-		case !errors.Is(err, chat.ErrNotFound) && !errors.Is(err, chat.ErrForbidden):
+		case !chat.Unreadable(err):
 			return err
 		}
 	}

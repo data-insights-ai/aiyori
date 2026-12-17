@@ -17,7 +17,7 @@ It owns the schema `identity`.
 | `webauthn/` | `Authenticator`; `webauthn/webauthntest` is a software authenticator |
 | `accounts/` | registration, passkey sign-in, roles, disabling and enabling, creating accounts: the transactions spanning parts |
 | `passkeys/` | a person's passkeys and removing one |
-| `waysin/` | the ways in a removal must keep: an account's passkeys and links (`Of`), the last admin, the emergency accounts under SSO only |
+| `waysin/` | the check that one way in remains: an account's passkeys and links (`Of`), the last admin, an emergency account under SSO only |
 | `emergency/` | the emergency accounts under SSO only, and what turning SSO only on ends (ADR 0015) |
 | `provisioning/` | accounts an identity provider manages over SCIM (ADR 0020); the scim module speaks the protocol |
 | `signon/` | single sign-on: providers, links, rules, the flow, SAML, back-channel logout; `oidc/` and `saml/` are its flows on rho-kit |
