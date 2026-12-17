@@ -166,6 +166,18 @@ test('Administration → Agents holds every assistant and service account, and t
   });
 });
 
+test.each(['/settings/agents', '/admin/agents'])(
+  '%s lists the assistants before the service accounts',
+  async (path) => {
+    renderApp(path);
+    const agents = await screen.findByRole('region', { name: 'Agents' });
+    const assistants = await within(agents).findByRole('button', { name: 'New assistant' });
+    const accounts = await within(agents).findByRole('button', { name: 'New service account' });
+    const order = assistants.compareDocumentPosition(accounts);
+    expect(order & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  },
+);
+
 // What Aiyori enforces only for an agent it runs (taint, confirmations,
 // trust rules, held answers; ADR 0040) is never offered for an outside
 // one: its record holds its keys, webhook, envelope opt-in and log.
