@@ -27,11 +27,23 @@ import (
 )
 
 // pausedInvocations is the module's chat port that stops a post right
-// after its Invoke took the rules' lock, until resume closes.
+// after its Invoke took the rules' lock, until resume closes. With
+// closed set it also stops an answer right after its Closed took the
+// invocation's and the handle's rows, until release closes.
 type pausedInvocations struct {
 	invocations.Chat
-	invoked, resume chan struct{}
-	once            sync.Once
+	invoked, resume  chan struct{}
+	closed, release  chan struct{}
+	once, closedOnce sync.Once
+}
+
+func (p *pausedInvocations) Closed(ctx context.Context, replyID uuid.UUID, a chat.Answer) error {
+	err := p.Chat.Closed(ctx, replyID, a)
+	if p.closed != nil {
+		p.closedOnce.Do(func() { close(p.closed) })
+		<-p.release
+	}
+	return err
 }
 
 func (p *pausedInvocations) Invoke(ctx context.Context, in chat.Invoke) (chat.Invoked, error) {

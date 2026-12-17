@@ -201,33 +201,42 @@ func (s *Service) RemovePolicy(ctx context.Context, channel, agent uuid.UUID) er
 
 // withLine changes the agent's grant in channel by change, ends its open
 // handles there and posts the line of the grant it now has, all in one
-// transaction (ADR 0018: chat joins it through the context). The rules'
-// lock comes first: a message's post takes it shared in Chat.Invoke and
-// the channel's head only when it flushes, and the line takes the head
-// as it flushes, so taking the rules before the line keeps one order
-// and never deadlocks. A removal of no grant posts none.
+// transaction (ADR 0018: chat joins it through the context). Every path
+// takes its locks in one order, rules, then the invocation's and handle's
+// rows, then the channel's head, so none deadlocks: a message's post
+// takes the rules shared in Chat.Invoke and the head as it flushes; an
+// outside agent's answer closes its invocation and handle (Chat.Closed)
+// and then takes the head as it flushes. So the grant takes the rules,
+// ends the handles (revokeIn) and only then posts its line, which takes
+// the head. A removal of no grant posts none.
 func (s *Service) withLine(ctx context.Context, channel, agent uuid.UUID, grant string, change func(context.Context, Store) error) error {
 	e := HandleEvent{Reason: EndPolicyOff, Agent: agent, Channel: channel}
 	return s.p.Store.InTx(ctx, func(ctx context.Context, tx Store) error {
 		if err := s.lockRules(ctx, tx, e); err != nil {
 			return err
 		}
-		post := grant != ""
-		if !post {
-			policies, err := tx.PoliciesIn(ctx, channel)
-			if err != nil {
-				return err
-			}
-			post = slices.ContainsFunc(policies, func(p Policy) bool { return p.AgentID == agent })
+		post, err := s.hadGrant(ctx, tx, channel, agent, grant)
+		if err != nil {
+			return err
 		}
-		if post {
-			if err := s.line(ctx, channel, agent, grant); err != nil {
-				return err
-			}
+		if _, err := s.revokeIn(ctx, tx, e, change); err != nil || !post {
+			return err
 		}
-		_, err := s.revokeIn(ctx, tx, e, change)
-		return err
+		return s.line(ctx, channel, agent, grant)
 	})
+}
+
+// hadGrant is whether withLine posts a line: for a grant set, or for a
+// removal of a grant the agent has, read before the change removes it.
+func (s *Service) hadGrant(ctx context.Context, tx Store, channel, agent uuid.UUID, grant string) (bool, error) {
+	if grant != "" {
+		return true, nil
+	}
+	policies, err := tx.PoliciesIn(ctx, channel)
+	if err != nil {
+		return false, err
+	}
+	return slices.ContainsFunc(policies, func(p Policy) bool { return p.AgentID == agent }), nil
 }
 
 // outsider refuses a grant for what is no active agent outside channel:
