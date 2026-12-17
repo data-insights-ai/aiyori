@@ -194,7 +194,8 @@ func rejectedBefore(ctx context.Context, tx memory.Store, in memory.Proposal, id
 		return false, nil
 	case err != nil:
 		return false, err
-	case r.ChannelID != in.ChannelID:
+	case r.ChannelID != in.ChannelID || r.WorkflowRunID != in.WorkflowRunID:
+		// Only the run that proposed it proposes the id again.
 		return false, fmt.Errorf("%w: the id is taken", memory.ErrConflict)
 	}
 	return true, nil

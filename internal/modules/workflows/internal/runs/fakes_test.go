@@ -170,12 +170,14 @@ func (f *fakeRecord) store(ctx context.Context, in memory.Proposal) ([]memory.En
 }
 
 // Decided is what became of a run's proposal: confirmed, rejected, or
-// still open, also once it went without a decision, as the memory module
-// holds.
-func (f *fakeRecord) Decided(_ context.Context, id, _ uuid.UUID) (memory.Decision, error) {
+// still open, also once it went without a decision; another run's entry
+// is a conflict, as the memory module holds.
+func (f *fakeRecord) Decided(_ context.Context, id, workflowRunID uuid.UUID) (memory.Decision, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	switch {
+	switch e, ok := f.entries[id]; {
+	case ok && e.By.RunID != workflowRunID:
+		return memory.DecisionOpen, memory.ErrConflict
 	case f.rejected[id]:
 		return memory.DecisionRejected, nil
 	case f.entries[id].State == memory.StateConfirmed:

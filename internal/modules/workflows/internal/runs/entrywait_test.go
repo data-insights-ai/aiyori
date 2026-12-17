@@ -131,6 +131,26 @@ func TestARejectionWhileTheStepActsStaysARejection(t *testing.T) {
 	}
 }
 
+// A proposal the record says is not the run's (a conflict) fails the
+// waiting step instead of being asked again and again.
+func TestAWaitingStepWhoseProposalIsNotItsRunsFails(t *testing.T) {
+	w := newWorld(t)
+	run, msg := w.startWaiting(waitingEntry)
+	w.record.mu.Lock()
+	for id, e := range w.record.entries {
+		e.By.RunID = uuid.NewV7()
+		w.record.entries[id] = e
+	}
+	w.record.mu.Unlock()
+	if err := w.runs.Decided(context.Background(), msg); err != nil {
+		t.Fatal(err)
+	}
+	w.work()
+	if d := w.run(run); d.State != workflows.RunFailed || d.Error != workflows.ErrorStepFailed {
+		t.Errorf("run %s %s; want the step failed", d.State, d.Error)
+	}
+}
+
 // A wake before the decision (memory's event of another change) keeps
 // the step waiting; at its deadline it goes on as timed out, its proposal
 // still open.

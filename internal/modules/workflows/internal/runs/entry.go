@@ -137,6 +137,10 @@ func (s *Service) awaitDecision(ctx context.Context, a act) (outcome, error) {
 		return outcome{failed: workflows.ErrorStepFailed}, nil //nolint:nilerr // a run whose entry is unreadable cannot go on with it
 	}
 	decision, err := s.p.Record.Decided(ctx, id, a.r.ID)
+	if errors.Is(err, memory.ErrConflict) {
+		// Not the run's proposal: asking again would not change that.
+		return outcome{failed: workflows.ErrorStepFailed}, nil
+	}
 	if err != nil {
 		return outcome{}, err
 	}

@@ -4,6 +4,7 @@ package record_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 	"uuid"
@@ -80,7 +81,7 @@ func decidedPayload(e memory.Entry) string {
 // The decision on a workflow's proposal is an event for the modules alone,
 // with its message, which the workflow engine wakes the waiting step by:
 // confirming it accepts it, rejecting it or deleting its message rejects
-// it. Decided reads it, and the entry of another run counts as rejected.
+// it. Decided reads it; asked by another run, it is a conflict.
 func TestADecisionOnAWorkflowsProposalIsAnEvent(t *testing.T) {
 	r := newWorkflowRecord(t)
 	accepted, rejected, gone := r.propose(), r.propose(), r.propose()
@@ -116,9 +117,33 @@ func TestADecisionOnAWorkflowsProposalIsAnEvent(t *testing.T) {
 			t.Errorf("decided %v: %q, %v; want %q", e, got, err, want)
 		}
 	}
-	other, err := r.h.Service.Decided(r.ada, accepted.ID, uuid.NewV7())
-	if err != nil || other != memory.DecisionRejected {
-		t.Errorf("another run's entry: %q, %v; want rejected", other, err)
+	for _, e := range []uuid.UUID{accepted.ID, rejected.ID} {
+		_, err := r.h.Service.Decided(r.ada, e, uuid.NewV7())
+		if !errors.Is(err, memory.ErrConflict) {
+			t.Errorf("another run's entry %v: %v; want a conflict", e, err)
+		}
+	}
+}
+
+// A rejection is its run's: another run that proposes the same id gets a
+// conflict, as an id of another channel does, and nothing is stored.
+func TestARejectionIsItsRunsOnly(t *testing.T) {
+	r := newWorkflowRecord(t)
+	e := r.propose()
+	if err := r.h.Record.Delete(r.ada, e.ID); err != nil {
+		t.Fatal(err)
+	}
+	other := r
+	other.runID = uuid.NewV7()
+	_, err := r.h.Record.Propose(r.flow, memory.Proposal{
+		ChannelID: r.channel, WorkflowRunID: other.runID, Propose: true,
+		Entries: []memory.NewEntry{{ID: e.ID, Kind: memory.KindDecision, Text: "We ship on Friday", MessageID: e.MessageID}},
+	})
+	if !errors.Is(err, memory.ErrConflict) {
+		t.Errorf("another run proposing a rejected id: %v; want a conflict", err)
+	}
+	if _, err := r.h.Store.Entry(r.ada, e.ID); err == nil {
+		t.Error("the rejected proposal came back for another run")
 	}
 }
 

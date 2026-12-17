@@ -53,13 +53,17 @@ run, as data (`docs/explanation/assistants.md`, "Record and notes").
   deleted, by anyone and however (`ForgetMessage`), which takes the
   proposal with it. The workflows module wakes the entry step that waits
   on it. A rejection and a deleted message also keep a `Rejection` (the
-  table `rejected_proposals`, by the entry's id, 31 days,
-  `KeepRejections`, pruned by `Expire`): the run that proposes the id
+  table `rejected_proposals`, by the entry's id; every retention sweep
+  prunes those older than `KeepRejections`, 31 days, with
+  `PruneRejections`, apart from any channel's period and also on a host
+  without one): the run that proposes the id
   again (a job that runs again) gets it back marked `Rejected`, not
   stored. `Decided` reads the decision: accepted once confirmed,
   rejected with a `Rejection`, else open, also for a proposal that went
   without anyone's decision (retention, an erasure). It checks no
-  caller.
+  caller. A rejection is its run's: another run proposing its id, or
+  asking `Decided` of an entry or rejection not its own, gets
+  `ErrConflict`, as an id of another channel does.
 - Compliance exports, erases and expires entries (`AllOf`,
   `ErasePerson`, `Expire`; `docs/adr/0016-retention-and-personal-data.md`).
   An erasure leaves the names on the entries of messages a legal hold
