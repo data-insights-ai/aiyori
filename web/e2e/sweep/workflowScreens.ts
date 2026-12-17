@@ -19,6 +19,9 @@ async function editStandup(page: Page) {
     .click();
 }
 
+/** The first branch of the condition the nested screen adds. */
+const branch = (page: Page) => page.getByRole('dialog').locator('.workflow-editor-branch').first();
+
 export const workflowScreens: Screen[] = [
   { name: 'details-workflows', path: generalWorkflows },
   {
@@ -65,9 +68,23 @@ export const workflowScreens: Screen[] = [
         .getByRole('button', { name: de('Add step') })
         .last()
         .click();
-      const branch = dialog.locator('.workflow-editor-branch').first();
-      await branch.getByRole('button', { name: de('Add step') }).click();
-      await branch.getByRole('button', { name: de('Move up') }).scrollIntoViewIfNeeded();
+      await branch(page)
+        .getByRole('button', { name: de('Add step') })
+        .click();
+    },
+    // The dialog's body scrolled to the branch, its heading at the top,
+    // until it stays there: the phone layout mounts the dialog anew.
+    shown: async (page) => {
+      await expect(async () => {
+        const offset = await branch(page).evaluate(async (e) => {
+          const body = e.closest('.di-dialog-body');
+          if (!body) return Infinity;
+          body.scrollTop += e.getBoundingClientRect().top - body.getBoundingClientRect().top;
+          await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+          return e.getBoundingClientRect().top - body.getBoundingClientRect().top;
+        });
+        expect(Math.abs(offset)).toBeLessThan(2);
+      }).toPass();
     },
   },
   {

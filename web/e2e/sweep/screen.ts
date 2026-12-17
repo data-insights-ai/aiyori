@@ -20,4 +20,8 @@ export interface Screen {
   /** Waits until the page shows what it is about; by default its h1. */
   ready?: (page: Page) => Promise<void>;
   open?: (page: Page) => Promise<void>;
+  /** Brings what the screen is about into view at each width, before its
+   * shot, such as a part further down a dialog: a new width lays the
+   * page out anew. */
+  shown?: (page: Page) => Promise<void>;
 }
