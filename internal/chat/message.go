@@ -195,12 +195,22 @@ type NewMessage struct {
 	// Interaction gives the message buttons and a form; its text may then
 	// be empty.
 	Interaction *NewInteraction
+	// Poll makes the message a poll whose question is its text; the
+	// polls part derives Interaction from it (polls.Prepare).
+	Poll *NewPoll
 	// Priority marks a thread's first message important or urgent and may
 	// ask its readers to acknowledge it; a reply takes none.
 	Priority Priority
 	// Sealed is the message of an end-to-end encrypted channel, which
 	// then has no Markdown, interaction or cards; nil elsewhere.
 	Sealed *Sealed
+}
+
+// Structured reports whether n carries more than text and files that the
+// server builds or shows: a form, a poll or cards. Sealed polls come with
+// ADR 0038's phase for them.
+func (n NewMessage) Structured() bool {
+	return n.Interaction != nil || n.Poll != nil || len(n.Cards) > 0
 }
 
 // Sealed is a message of an end-to-end encrypted channel as its author's

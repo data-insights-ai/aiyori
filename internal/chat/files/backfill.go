@@ -46,11 +46,6 @@ func storedBlockedLine(n int) notify.Line {
 	}
 }
 
-// scanningChanged is the scanning module's realtime event: a copy on
-// each admin's own topic says how many stored files wait changed, so their
-// settings page refetches (getScanningSettings, backfillWaiting).
-const scanningChanged chat.EventType = "scanning.changed"
-
 // progressEvery is how often at most the admins hear that the count of
 // stored files still to check changed: each event has every admin page
 // count them anew.
@@ -131,7 +126,7 @@ func (s *Service) showProgress(ctx context.Context) error {
 	}
 	return chat.InTxAs(ctx, s.k, func(_ context.Context, _ Store, events *chat.Events) error {
 		for _, admin := range admins {
-			events.Add(chat.Event{Type: scanningChanged, Topic: chat.UserTopic(admin), UserID: admin})
+			events.Add(chat.Event{Type: chat.ScanningChanged, Topic: chat.UserTopic(admin), UserID: admin})
 		}
 		return nil
 	})

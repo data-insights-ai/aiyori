@@ -8,6 +8,7 @@ columns chat.labels: UPDATE (name)
 columns chat.members: UPDATE (hidden_at, last_read_id, read_at, read_seq, role)
 columns chat.message_versions: UPDATE (markdown)
 columns chat.messages: UPDATE (answer_closed_at, answer_held_for, answer_place, answer_problem, answer_state, answer_steps, answer_stopped_by, answer_waiting_for, cards, deleted_at, edited_at, no_previews, origin_author_id, origin_author_name, origin_changed_at, quote_of, seq)
+columns chat.polls: UPDATE (closed_at, reminded_at)
 columns chat.sidebars: UPDATE (sections, updated_at)
 columns chat.statuses: UPDATE (emoji, expires_at, text, updated_at)
 columns chat.thread_heads: UPDATE (seq, xid)
@@ -181,6 +182,7 @@ table chat.held_acknowledgements: DELETE, INSERT, SELECT
 table chat.held_answers: DELETE, INSERT, SELECT
 table chat.held_messages: DELETE, INSERT, SELECT
 table chat.held_reactions: DELETE, INSERT, SELECT
+table chat.held_replaced_answers: DELETE, INSERT, SELECT
 table chat.held_versions: DELETE, INSERT, SELECT
 table chat.interaction_answers: DELETE, INSERT, SELECT
 table chat.interactions: DELETE, INSERT, SELECT
@@ -193,6 +195,7 @@ table chat.message_search: SELECT
 table chat.message_versions: DELETE, INSERT, SELECT
 table chat.messages: DELETE, INSERT, SELECT
 table chat.pins: DELETE, INSERT, SELECT
+table chat.polls: INSERT, SELECT
 table chat.reactions: DELETE, INSERT, SELECT
 table chat.saved_messages: DELETE, INSERT, SELECT
 table chat.sidebars: DELETE, INSERT, SELECT

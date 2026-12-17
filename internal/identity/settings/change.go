@@ -36,6 +36,8 @@ type Change struct {
 	MCPOwnerReading                             *bool
 	DefaultAutonomy                             *identity.Autonomy
 	AutonomyHeld                                *bool
+	PollOptions                                 *int
+	PollCreation                                *identity.Who
 }
 
 // change is one field of a Change: whether it is set and how it
@@ -99,7 +101,7 @@ func (c Change) changes(l identity.Limits) []change {
 		}},
 		{"linkPreviews", c.LinkPreviews != nil, func(w *identity.Workspace) error { w.LinkPreviews = *c.LinkPreviews; return nil }},
 		{"encryptedChannels", c.EncryptedChannels != nil, func(w *identity.Workspace) error { w.EncryptedChannels = *c.EncryptedChannels; return nil }},
-	}, append(c.autonomyChanges(), c.mcpChanges()...)...)
+	}, slices.Concat(c.autonomyChanges(), c.mcpChanges(), c.pollChanges())...)
 }
 
 // autonomyChanges are the channels' default autonomy and the hold of
@@ -129,6 +131,20 @@ func (c Change) mcpChanges() []change {
 		}},
 		{"mcpOAuthHosts", c.MCPOAuthHosts != nil, func(w *identity.Workspace) (err error) { w.MCPOAuthHosts, err = hosts(*c.MCPOAuthHosts); return err }},
 		{"mcpOwnerReading", c.MCPOwnerReading != nil, func(w *identity.Workspace) error { w.MCPOwnerReading = *c.MCPOwnerReading; return nil }},
+	}
+}
+
+// pollChanges are the polls' settings (ADR 0038).
+func (c Change) pollChanges() []change {
+	return []change{
+		{"pollOptions", c.PollOptions != nil, func(w *identity.Workspace) (err error) {
+			w.PollOptions, err = bounded("pollOptions", c.PollOptions, 2, identity.MaxPollOptions)
+			return err
+		}},
+		{"pollCreation", c.PollCreation != nil, func(w *identity.Workspace) (err error) {
+			w.PollCreation, err = who("pollCreation", c.PollCreation)
+			return err
+		}},
 	}
 }
 

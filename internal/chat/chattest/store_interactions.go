@@ -5,6 +5,7 @@ package chattest
 import (
 	"context"
 	"slices"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
@@ -119,4 +120,143 @@ func (s *Store) DeleteInteraction(_ context.Context, messageID uuid.UUID) error 
 
 func answerOf(messageID, userID uuid.UUID) func(chat.InteractionAnswer) bool {
 	return func(a chat.InteractionAnswer) bool { return a.MessageID == messageID && a.UserID == userID }
+}
+
+// InsertPoll implements chat.Store.
+func (s *Store) InsertPoll(_ context.Context, p chat.Poll) error {
+	defer s.lock()()
+	if _, ok := s.data.interactions[p.MessageID]; !ok {
+		return chat.ErrNotFound
+	}
+	if _, ok := s.data.polls[p.MessageID]; ok {
+		return chat.ErrConflict
+	}
+	s.data.polls[p.MessageID] = p
+	return nil
+}
+
+// PollsOf implements chat.Store.
+func (s *Store) PollsOf(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]chat.Poll, error) {
+	defer s.lock()()
+	out := map[uuid.UUID]chat.Poll{}
+	for _, id := range ids {
+		if p, ok := s.data.polls[id]; ok {
+			out[id] = p
+		}
+	}
+	return out, nil
+}
+
+// PollCounts implements chat.Store.
+func (s *Store) PollCounts(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]map[string]int, error) {
+	defer s.lock()()
+	out := map[uuid.UUID]map[string]int{}
+	for _, a := range s.data.answers {
+		if _, ok := s.data.polls[a.MessageID]; !ok || !slices.Contains(ids, a.MessageID) {
+			continue
+		}
+		if out[a.MessageID] == nil {
+			out[a.MessageID] = map[string]int{}
+		}
+		for _, v := range a.Values[chat.PollField].Selected {
+			out[a.MessageID][v]++
+		}
+	}
+	return out, nil
+}
+
+// PollForUpdate implements polls.Store.
+func (s *Store) PollForUpdate(_ context.Context, messageID uuid.UUID) (chat.Poll, error) {
+	defer s.lock()()
+	p, ok := s.data.polls[messageID]
+	if !ok {
+		return chat.Poll{}, chat.ErrNotFound
+	}
+	return p, nil
+}
+
+// MarkPollClosed implements polls.Store.
+func (s *Store) MarkPollClosed(_ context.Context, messageID uuid.UUID, at time.Time) error {
+	return s.changePoll(messageID, func(p *chat.Poll) { p.ClosedAt = &at })
+}
+
+// MarkPollReminded implements polls.Store.
+func (s *Store) MarkPollReminded(_ context.Context, messageID uuid.UUID, at time.Time) error {
+	return s.changePoll(messageID, func(p *chat.Poll) { p.RemindedAt = &at })
+}
+
+func (s *Store) changePoll(messageID uuid.UUID, change func(*chat.Poll)) error {
+	defer s.lock()()
+	p, ok := s.data.polls[messageID]
+	if !ok {
+		return chat.ErrNotFound
+	}
+	change(&p)
+	s.data.polls[messageID] = p
+	return nil
+}
+
+// DuePolls implements polls.Store.
+func (s *Store) DuePolls(_ context.Context, now time.Time, limit int) ([]uuid.UUID, error) {
+	defer s.lock()()
+	var out []uuid.UUID
+	for id, p := range s.data.polls {
+		if p.ClosedAt != nil {
+			continue
+		}
+		reminds := p.RemindAt != nil && !now.Before(*p.RemindAt) && p.RemindedAt == nil
+		if p.Due(now) || reminds {
+			out = append(out, id)
+		}
+	}
+	slices.SortFunc(out, uuid.UUID.Compare)
+	return out[:min(limit, len(out))], nil
+}
+
+// PollsClosedAsForms implements polls.Store.
+func (s *Store) PollsClosedAsForms(_ context.Context, limit int) ([]uuid.UUID, error) {
+	defer s.lock()()
+	var out []uuid.UUID
+	for id, p := range s.data.polls {
+		if p.ClosedAt == nil && s.data.interactions[id].Closed() {
+			out = append(out, id)
+		}
+	}
+	slices.SortFunc(out, uuid.UUID.Compare)
+	return out[:min(limit, len(out))], nil
+}
+
+// PollAbstainers implements polls.Store.
+func (s *Store) PollAbstainers(_ context.Context, messageID uuid.UUID) ([]uuid.UUID, error) {
+	defer s.lock()()
+	m, ok := s.data.messages[messageID]
+	if !ok {
+		return nil, chat.ErrNotFound
+	}
+	var out []uuid.UUID
+	for key := range s.data.members {
+		if key[0] == m.ChannelID && !slices.ContainsFunc(s.data.answers, answerOf(messageID, key[1])) {
+			out = append(out, key[1])
+		}
+	}
+	slices.SortFunc(out, uuid.UUID.Compare)
+	return out, nil
+}
+
+// ReplaceInteractionAnswer implements forms.Store.
+func (s *Store) ReplaceInteractionAnswer(_ context.Context, a chat.InteractionAnswer, keep bool) error {
+	defer s.lock()()
+	n := slices.IndexFunc(s.data.answers, answerOf(a.MessageID, a.UserID))
+	if n < 0 {
+		s.data.answers = append(s.data.answers, a)
+		return nil
+	}
+	if keep {
+		old := s.data.answers[n]
+		old.ReplacedAt = a.AnsweredAt
+		s.data.kept.answers = append(s.data.kept.answers, old)
+	}
+	s.data.answers = slices.Delete(s.data.answers, n, n+1)
+	s.data.answers = append(s.data.answers, a)
+	return nil
 }

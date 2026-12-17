@@ -55,6 +55,7 @@ func toWorkspace(w gen.WorkspaceRow, err error) (identity.Workspace, error) {
 		EncryptedChannels: w.EncryptedChannels,
 		MCPOAuth:          identity.MCPOAuth(w.McpOauth), MCPOAuthHosts: w.McpOauthHosts, MCPOwnerReading: w.McpOwnerReading,
 		DefaultAutonomy: identity.Autonomy(w.DefaultAutonomy), AutonomyHeld: w.AutonomyHeld,
+		PollOptions: int(w.PollOptions), PollCreation: identity.Who(w.PollCreation),
 		LogoUpdatedAt: w.LogoUpdatedAt, UpdatedAt: w.UpdatedAt,
 	}, nil
 }
@@ -74,6 +75,7 @@ func (s *Store) UpdateWorkspace(ctx context.Context, w identity.Workspace) error
 		EncryptedChannels: w.EncryptedChannels,
 		McpOauth:          string(w.MCPOAuth), McpOauthHosts: w.MCPOAuthHosts, McpOwnerReading: w.MCPOwnerReading,
 		DefaultAutonomy: string(cmp.Or(w.DefaultAutonomy, identity.AutonomyAct)), AutonomyHeld: w.AutonomyHeld,
+		PollOptions: safecast.IntToInt32(w.PollOptions), PollCreation: string(w.PollCreation),
 		UpdatedAt: w.UpdatedAt,
 	})
 }

@@ -26,6 +26,8 @@ interface Draft {
   invitations: Who;
   emojiCreation: Who;
   serviceAccountCreation: Who;
+  pollCreation: Who;
+  pollOptions: string;
   notifyAll: string;
   edit: string;
   remove: string;
@@ -42,6 +44,8 @@ function draftOf(s: WorkspaceSettings): Draft {
     invitations: s.invitations,
     emojiCreation: s.emojiCreation,
     serviceAccountCreation: s.serviceAccountCreation,
+    pollCreation: s.pollCreation,
+    pollOptions: String(s.pollOptions),
     notifyAll: String(s.notifyAllMembers),
     edit: String(s.editWindowMinutes),
     remove: String(s.deleteWindowMinutes),
@@ -59,6 +63,8 @@ function changeOf(d: Draft): WorkspaceChange {
     invitations: d.invitations,
     emojiCreation: d.emojiCreation,
     serviceAccountCreation: d.serviceAccountCreation,
+    pollCreation: d.pollCreation,
+    pollOptions: Number(d.pollOptions),
     notifyAllMembers: Number(d.notifyAll),
     editWindowMinutes: Number(d.edit),
     deleteWindowMinutes: Number(d.remove),
@@ -69,8 +75,9 @@ function changeOf(d: Draft): WorkspaceChange {
   };
 }
 
-/** The rules the server enforces: who creates channels and groups, invites,
- * adds custom emoji and notifies a whole channel, the edit and delete windows, link previews,
+/** The rules the server enforces: who creates channels, groups and polls,
+ * invites, adds custom emoji and notifies a whole channel, a poll's most
+ * options, the edit and delete windows, link previews,
  * whether members may create end-to-end encrypted channels, and the upload
  * limits within the server's bounds. */
 export function RulesForm({ settings }: { settings: WorkspaceSettings }) {
@@ -108,6 +115,8 @@ function RuleFacts({ settings }: { settings: WorkspaceSettings }) {
       <Fact label={t('workspace.rules.serviceAccountCreation')}>
         {who(settings.serviceAccountCreation)}
       </Fact>
+      <Fact label={t('workspace.rules.pollCreation')}>{who(settings.pollCreation)}</Fact>
+      <Fact label={t('workspace.rules.pollOptions')}>{settings.pollOptions}</Fact>
       <Fact label={t('workspace.rules.notifyAll')}>{settings.notifyAllMembers}</Fact>
       <Fact label={t('workspace.rules.editWindow')}>{settings.editWindowMinutes}</Fact>
       <Fact label={t('workspace.rules.deleteWindow')}>{settings.deleteWindowMinutes}</Fact>
@@ -186,6 +195,12 @@ function WhoFields({ draft, set }: FieldsProps) {
         value={draft.serviceAccountCreation}
         onChange={set('serviceAccountCreation')}
       />
+      <WhoChoice
+        name="poll-creation"
+        legend={t('workspace.rules.pollCreation')}
+        value={draft.pollCreation}
+        onChange={set('pollCreation')}
+      />
     </Stack>
   );
 }
@@ -217,6 +232,15 @@ function MessageFields({ draft, set }: FieldsProps) {
         value={draft.remove}
         max={525600}
         onChange={set('remove')}
+      />
+      <NumberField
+        id="poll-options"
+        label={t('workspace.rules.pollOptions')}
+        hint={t('workspace.rules.pollOptionsHint')}
+        value={draft.pollOptions}
+        min={2}
+        max={20}
+        onChange={set('pollOptions')}
       />
       <Checkbox
         id="link-previews"

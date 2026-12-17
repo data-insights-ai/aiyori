@@ -12,6 +12,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/polls"
 )
 
 // Store is what forms keep in chat's database: chat's store with the
@@ -25,6 +26,12 @@ type Store interface {
 	UpdateInteraction(ctx context.Context, i chat.Interaction) error
 	// InsertInteractionAnswer stores a; false when that person answered.
 	InsertInteractionAnswer(ctx context.Context, a chat.InteractionAnswer) (bool, error)
+	// ReplaceInteractionAnswer stores a in place of that person's answer,
+	// if any; with keep, the replaced one leaves the chat for the legal
+	// holds, replaced at a.AnsweredAt.
+	ReplaceInteractionAnswer(ctx context.Context, a chat.InteractionAnswer, keep bool) error
+	// A poll's closing is told with its form's (polls.Closed).
+	polls.Closing
 	// InteractionAnswerOf is one person's answer; ErrNotFound without one.
 	InteractionAnswerOf(ctx context.Context, messageID, userID uuid.UUID) (chat.InteractionAnswer, error)
 	// InteractionAnswers lists a message's answers after the cursor

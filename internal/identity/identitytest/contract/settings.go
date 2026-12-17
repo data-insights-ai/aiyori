@@ -35,6 +35,7 @@ func workspaceSettings(t *testing.T, s Store) {
 		MaxUploadSize: 2 << 20, MaxAttachments: 2, LinkPreviews: false, EncryptedChannels: true, UpdatedAt: at(1),
 		MCPOAuth: identity.MCPOAuthHosts, MCPOAuthHosts: []string{"claude.ai", "localhost"}, MCPOwnerReading: false,
 		DefaultAutonomy: identity.AutonomyPropose, AutonomyHeld: true,
+		PollOptions: 4, PollCreation: identity.WhoAdmins,
 	}
 	if err := s.UpdateWorkspace(ctx, w); err != nil {
 		t.Fatal(err)

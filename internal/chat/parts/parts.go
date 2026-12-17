@@ -19,6 +19,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/messages"
 	"github.com/data-insights-ai/aiyori/internal/chat/observing"
 	"github.com/data-insights-ai/aiyori/internal/chat/organizing"
+	"github.com/data-insights-ai/aiyori/internal/chat/polls"
 	"github.com/data-insights-ai/aiyori/internal/chat/presence"
 	"github.com/data-insights-ai/aiyori/internal/chat/reactions"
 	"github.com/data-insights-ai/aiyori/internal/chat/reading"
@@ -47,6 +48,7 @@ type Parts struct {
 	Answers    *answers.Service
 	Observing  *observing.Service
 	Forms      *forms.Service
+	Polls      *polls.Service
 	Wake       *wake.Service
 	Channels   *channels.Service
 	GroupLinks *grouplinks.Service

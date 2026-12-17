@@ -13,6 +13,7 @@ import {
   MessagesSquare,
   SmilePlus,
   Users,
+  Vote,
 } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -32,6 +33,7 @@ const icons: Record<Kind, ReactNode> = {
   reminder: <AlarmClock />,
   assistant: <Bot />,
   actionItem: <ListChecks />,
+  poll: <Vote />,
   channel: <Hash />,
   membership: <Users />,
   reaction: <SmilePlus />,

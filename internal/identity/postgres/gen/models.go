@@ -307,4 +307,6 @@ type IdentityWorkspace struct {
 	McpOwnerReading        bool
 	DefaultAutonomy        string
 	AutonomyHeld           bool
+	PollOptions            int32
+	PollCreation           string
 }

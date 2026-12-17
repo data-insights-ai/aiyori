@@ -3062,7 +3062,9 @@ paths:
         integrations and assistants at any time. Closing is always allowed,
         and a closed message takes no more answers. Earlier versions are not
         kept. Audited as interaction.updated; readers hear
-        interaction.updated.
+        interaction.updated. A poll's form is derived from the poll and
+        not changed (422); its sender or a channel owner closes it, and
+        readers hear poll.closed too.
       tags: [chat]
       x-guests: true
       x-permission: author
@@ -3091,7 +3093,8 @@ paths:
       description: >-
         Only the sender, while a member of the channel, reads the values.
         Other readers see how many answered and who answered last
-        (Message.interaction). Sorted by account.
+        (Message.interaction). On a poll with open ballots every reader
+        of the channel lists the votes. Sorted by account.
       tags: [chat]
       x-guests: true
       x-permission: author
@@ -3119,7 +3122,8 @@ paths:
         none; an assistant's form names only the person who asked it. Each
         person answers once, and unless the message takes one answer per
         person (perPerson) the first answer closes it; a closed message or a
-        second answer is 409. The answer goes to the sender: it wakes an
+        second answer is 409. On a poll whose votes are changeable, replace
+        replaces the caller's vote; a poll takes no vote after closesAt. The answer goes to the sender: it wakes an
         assistant in its thread, or is delivered signed to a webhook's
         action URL. Audited as interaction.answered; readers hear
         interaction.answered.
@@ -5144,7 +5148,7 @@ components:
       type: string
       pattern: "^[a-z][A-Za-z]{0,39}$"
       maxLength: 40
-      description: "What a notification is about: mention and keyword of a message; reaction, the one entry about the reactions to the caller's own message (reactions; actorId: the latest reactor who still counts), which a newer reaction replaces by an unread one under a new id, so it comes first, which reading the conversation does not read, and which goes once no reaction is left, the caller leaves the conversation or mutes it, or turns reactions off; any other is named by the part of Aiyori that asks for it, so the list grows with them. A direct message or a thread reply is no notification: the inbox lists its conversation or thread (directMessages, threads). Today: reminder, a reminder that is due (subject reminder); assistant, an assistant's answer that waits for the person or failed (answer); observerPaused tells the workspace's admins that billing refused the calls of a channel's observer, which pauses observing there (ADR 0005); actionItem tells a person that a confirmed action item of a channel is theirs, and is read once it is done, handed over or removed (subject actionItem); groupJoined and groupLeft tell a person that a group linked to the channel added them or took them out, and groupUnlinked tells a channel's owner that the link they made as the group's manager went with that right (ADR 0014; subject group); skillProposal tells whoever may write a skill (its person, a channel's owners, an assistant's owner, else the admins) that an assistant (actorId) proposed a change to it or a new skill, which they accept or reject (listSkillProposals), of no conversation; it is read once the proposal is decided or its skill deleted (subject skillProposal); attachmentBlocked tells an uploader that the malware scanner blocked their file (subject attachment); storedFilesBlocked tells the admins how many files stored before they were scanned the malware scanner blocked (link /admin/scanning); webhookPaused tells the other owners of a channel that a webhook paused because its creator's account was disabled or left the channel, until one of them resumes it (resumeWebhook), which reads it for everyone it told, owner still or not (subject webhook); workflowPaused tells a workflow's owner that the engine paused it (its runs failed 5 times in a row, or its owner lost access, a place or its account), and workflowRunFailed that a run of it failed, each once per cause and day (subject workflow); when the cause is that the owner can no longer reach the workflow's channel (ownerLost), it is of no conversation and names neither the channel nor the workflow."
+      description: "What a notification is about: mention and keyword of a message; reaction, the one entry about the reactions to the caller's own message (reactions; actorId: the latest reactor who still counts), which a newer reaction replaces by an unread one under a new id, so it comes first, which reading the conversation does not read, and which goes once no reaction is left, the caller leaves the conversation or mutes it, or turns reactions off; any other is named by the part of Aiyori that asks for it, so the list grows with them. A direct message or a thread reply is no notification: the inbox lists its conversation or thread (directMessages, threads). Today: reminder, a reminder that is due (subject reminder); poll, a poll the person may vote on and has not, at its remindAt (once); assistant, an assistant's answer that waits for the person or failed (answer); observerPaused tells the workspace's admins that billing refused the calls of a channel's observer, which pauses observing there (ADR 0005); actionItem tells a person that a confirmed action item of a channel is theirs, and is read once it is done, handed over or removed (subject actionItem); groupJoined and groupLeft tell a person that a group linked to the channel added them or took them out, and groupUnlinked tells a channel's owner that the link they made as the group's manager went with that right (ADR 0014; subject group); skillProposal tells whoever may write a skill (its person, a channel's owners, an assistant's owner, else the admins) that an assistant (actorId) proposed a change to it or a new skill, which they accept or reject (listSkillProposals), of no conversation; it is read once the proposal is decided or its skill deleted (subject skillProposal); attachmentBlocked tells an uploader that the malware scanner blocked their file (subject attachment); storedFilesBlocked tells the admins how many files stored before they were scanned the malware scanner blocked (link /admin/scanning); webhookPaused tells the other owners of a channel that a webhook paused because its creator's account was disabled or left the channel, until one of them resumes it (resumeWebhook), which reads it for everyone it told, owner still or not (subject webhook); workflowPaused tells a workflow's owner that the engine paused it (its runs failed 5 times in a row, or its owner lost access, a place or its account), and workflowRunFailed that a run of it failed, each once per cause and day (subject workflow); when the cause is that the owner can no longer reach the workflow's channel (ownerLost), it is of no conversation and names neither the channel nor the workflow."
     NotificationSubject:
       type: object
       additionalProperties: false
@@ -7064,6 +7068,100 @@ components:
         perPerson:
           type: boolean
           description: Each of them answers once and the sender closes it (updateInteraction); otherwise the first answer closes it.
+    NewPoll:
+      type: object
+      additionalProperties: false
+      required: [options]
+      description: >-
+        A poll (ADR 0038). Its form is derived from it: a ChoicePicker
+        named choice with the options, whose values are their positions
+        from "1", and a button with the action vote, so a client that
+        knows forms votes with answerInteraction.
+      properties:
+        options:
+          type: array
+          minItems: 2
+          maxItems: 20
+          description: The choices in order, each once; at most the workspace's pollOptions.
+          items:
+            type: string
+            minLength: 1
+            maxLength: 80
+        multiple:
+          type: boolean
+          description: Whether a vote may choose several options; one by default.
+        closesAt:
+          type: string
+          format: date-time
+          description: When the poll closes by itself; in the future. Absent, its sender or a channel owner closes it.
+        remindAt:
+          type: string
+          format: date-time
+          description: When those who may vote and have not are reminded, once; in the future and before closesAt.
+        votes:
+          $ref: "#/components/schemas/PollVotes"
+        ballot:
+          $ref: "#/components/schemas/PollBallot"
+        recordsDecision:
+          type: boolean
+          description: Whether closing adds the winning option to the channel's record as a decision; on by default.
+    PollVotes:
+      type: string
+      enum: [changeable, final]
+      description: changeable (default) - a voter replaces their vote until the poll closes (answerInteraction with replace); final - the first vote stays.
+    PollBallot:
+      type: string
+      enum: [open]
+      description: open (default) - every reader sees who chose what (listInteractionAnswers).
+    Poll:
+      type: object
+      additionalProperties: false
+      required: [options, multiple, votes, ballot, recordsDecision, voters, canChange]
+      description: A poll's modes and results as the caller sees them; the question is the message's text.
+      properties:
+        options:
+          type: array
+          items:
+            $ref: "#/components/schemas/PollOption"
+        multiple:
+          type: boolean
+        closesAt:
+          type: string
+          format: date-time
+        remindAt:
+          type: string
+          format: date-time
+        votes:
+          $ref: "#/components/schemas/PollVotes"
+        ballot:
+          $ref: "#/components/schemas/PollBallot"
+        recordsDecision:
+          type: boolean
+        voters:
+          type: integer
+          minimum: 0
+          description: How many people voted.
+        myChoice:
+          type: array
+          description: The values of the options the caller chose; absent before they vote.
+          items:
+            type: string
+        canChange:
+          type: boolean
+          description: Whether the caller voted and may replace the vote now (answerInteraction with replace); a first vote goes by the interaction's canAnswer.
+    PollOption:
+      type: object
+      additionalProperties: false
+      required: [value, label, votes]
+      properties:
+        value:
+          type: string
+          description: What a vote selects (values.choice.selected).
+        label:
+          type: string
+        votes:
+          type: integer
+          minimum: 0
     Interaction:
       type: object
       additionalProperties: false
@@ -7092,7 +7190,10 @@ components:
           $ref: "#/components/schemas/InteractionAnswer"
         canAnswer:
           type: boolean
-          description: Whether the caller may answer now (answerInteraction).
+          description: Whether the caller may answer now without replacing an answer (answerInteraction); changing a vote is the poll's canChange.
+        poll:
+          $ref: "#/components/schemas/Poll"
+          description: Present when the message is a poll.
     InteractionAnswerSummary:
       type: object
       additionalProperties: false
@@ -7154,6 +7255,9 @@ components:
           pattern: "^[A-Za-z0-9_.:-]{1,64}$"
         values:
           $ref: "#/components/schemas/InteractionValues"
+        replace:
+          type: boolean
+          description: Replaces the caller's earlier vote on a poll whose votes are changeable; 409 on any other message.
     InteractionChange:
       type: object
       additionalProperties: false
@@ -7441,6 +7545,12 @@ components:
         interaction:
           $ref: "#/components/schemas/NewInteraction"
           description: Buttons and a form for the message, which may then have no text.
+        poll:
+          $ref: "#/components/schemas/NewPoll"
+          description: >-
+            Makes the message a poll whose question is its text (required
+            then); not with interaction, and not in an end-to-end encrypted
+            channel. Only who may create polls (pollCreation) posts one.
         attachmentIds:
           $ref: "#/components/schemas/AttachmentIds"
         agentHops:
@@ -9330,7 +9440,7 @@ components:
     WorkspaceSettings:
       type: object
       additionalProperties: false
-      required: [name, defaultLanguage, timeZone, channelCreation, groupCreation, invitations, emojiCreation, serviceAccountCreation, notifyAllMembers, editWindowMinutes, deleteWindowMinutes, maxUploadSize, maxAttachmentsPerMessage, linkPreviews, encryptedChannels, mcpOAuth, mcpOAuthHosts, mcpOwnerReading, defaultAutonomy, autonomyHeld, limits]
+      required: [name, defaultLanguage, timeZone, channelCreation, groupCreation, invitations, emojiCreation, serviceAccountCreation, notifyAllMembers, editWindowMinutes, deleteWindowMinutes, maxUploadSize, maxAttachmentsPerMessage, linkPreviews, encryptedChannels, mcpOAuth, mcpOAuthHosts, mcpOwnerReading, defaultAutonomy, autonomyHeld, pollOptions, pollCreation, limits]
       properties:
         name:
           type: string
@@ -9389,6 +9499,12 @@ components:
         autonomyHeld:
           type: boolean
           description: Every channel proposes, whatever its owners chose; off by default.
+        pollOptions:
+          type: integer
+          description: The most options a poll offers, 2 to 20; 20 by default.
+        pollCreation:
+          $ref: "#/components/schemas/Who"
+          description: Who may post a poll, where they may post; everyone by default.
         limits:
           $ref: "#/components/schemas/WorkspaceLimits"
     WorkspaceLimits:
@@ -9466,6 +9582,12 @@ components:
           $ref: "#/components/schemas/Autonomy"
         autonomyHeld:
           type: boolean
+        pollOptions:
+          type: integer
+          minimum: 2
+          maximum: 20
+        pollCreation:
+          $ref: "#/components/schemas/Who"
     Autonomy:
       type: string
       enum: [act, propose]

@@ -204,7 +204,7 @@ exact keys of each event and fails for an event from
 |---|---|
 | a conversation's messages, files, link previews, a file's malware scan; search results | `message.posted`, `message.edited`, `message.deleted`, `message.previewed`, `attachment.scanned`, `messages.expired`, `messages.imported` |
 | a thread and the followed threads | a message event with `threadRootId`, `thread.advanced`, `thread.read`, `thread.followed`, `thread.unfollowed` |
-| reactions, acknowledgements, buttons and forms | `reaction.*`, `message.acknowledged`, `message.unacknowledged`, `interaction.*` |
+| reactions, acknowledgements, buttons and forms, polls and their results | `reaction.*`, `message.acknowledged`, `message.unacknowledged`, `interaction.*`, `poll.closed` |
 | an assistant's streaming answer | `answer.updated` |
 | pins, saved messages | `message.pinned`, `message.unpinned`, `message.saved`, `message.unsaved` |
 | the conversation list, unread and mentions, the channel browser | `channel.advanced`, `channels.changed`, `channel.updated`, `channel.read`, `mention.added`, `message.posted`, `message.deleted` |

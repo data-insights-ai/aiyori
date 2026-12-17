@@ -173,8 +173,9 @@ test('each event makes exactly its queries stale', () => {
     ['chat', 'threads'],
   ]);
   expect(keysFor({ type: 'reaction.removed', channelId: c })).toEqual([]);
-  // An answer to a form, or its sender's change, changes how it shows for everyone.
-  for (const type of ['interaction.answered', 'interaction.updated'])
+  // An answer to a form, its sender's change or a poll's closing changes
+  // how it shows for everyone.
+  for (const type of ['interaction.answered', 'interaction.updated', 'poll.closed'])
     expect(keysFor({ type, channelId: c, messageId: 'f1', userId: 'u1' })).toEqual([
       ['chat', 'messages', c],
       ['chat', 'message', 'f1'],

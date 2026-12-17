@@ -21,13 +21,18 @@ import (
 // calls them a realtime event. The web app's everyEvent test holds a row
 // for each, so a new event without a handler fails there.
 func ServerEvents(root *os.Root) ([]string, error) {
+	return EventsUnder(root, "internal/")
+}
+
+// EventsUnder is ServerEvents of the source below dir, such as one core's.
+func EventsUnder(root *os.Root, dir string) ([]string, error) {
 	files, err := SourceFiles(root, ".go")
 	if err != nil {
 		return nil, err
 	}
 	var events []string
 	for _, f := range files {
-		if f.Generated || !strings.HasPrefix(f.Path, "internal/") || strings.HasSuffix(f.Path, "_test.go") {
+		if f.Generated || !strings.HasPrefix(f.Path, dir) || strings.HasSuffix(f.Path, "_test.go") {
 			continue
 		}
 		src, err := root.ReadFile(f.Path)

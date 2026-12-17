@@ -192,6 +192,7 @@ function reactionAndThreadKeys(event: RealtimeEvent): QueryKey[] | undefined {
   const shown =
     event.type.startsWith('reaction.') ||
     event.type.startsWith('interaction.') ||
+    event.type === 'poll.closed' ||
     acknowledgements.has(event.type);
   if (!shown) return undefined;
   if (!channelId || !messageId) return [];

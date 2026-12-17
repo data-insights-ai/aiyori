@@ -93,6 +93,7 @@ export const serverEvents: readonly string[] = [
   'notifications.read',
   'owner_access.changed',
   'passkey.removed',
+  'poll.closed',
   'preferences.changed',
   'profile.updated',
   'reaction.added',

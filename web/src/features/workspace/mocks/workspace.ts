@@ -33,6 +33,8 @@ const initial: Settings = {
   mcpOwnerReading: true,
   defaultAutonomy: 'act',
   autonomyHeld: false,
+  pollOptions: 20,
+  pollCreation: 'everyone',
   limits: { maxUploadSize: 25 * mib, maxAttachmentsPerMessage: 10 },
 };
 

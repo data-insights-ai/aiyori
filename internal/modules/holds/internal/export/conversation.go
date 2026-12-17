@@ -107,6 +107,9 @@ type Answer struct {
 	Action     string                     `json:"action"`
 	Values     map[string]rich.FieldValue `json:"values,omitempty"`
 	AnsweredAt time.Time                  `json:"answeredAt"`
+	// ReplacedAt is when a later vote on the poll replaced it; the hold
+	// keeps every vote of the sequence, the chat only the current one.
+	ReplacedAt time.Time `json:"replacedAt,omitzero"`
 	// Kept marks an answer that left the chat, with its deleted message or
 	// its erased author, and only the hold keeps.
 	Kept bool `json:"kept,omitzero"`
@@ -279,7 +282,9 @@ func messageOf(m records.HeldMessage) Message {
 		out.Reactions = append(out.Reactions, Reaction{Emoji: r.Emoji, UserID: r.UserID, CreatedAt: r.CreatedAt, WithdrawnAt: r.WithdrawnAt})
 	}
 	for _, a := range m.Answers {
-		out.Answers = append(out.Answers, Answer{UserID: a.UserID, Action: a.Action, Values: a.Values, AnsweredAt: a.AnsweredAt, Kept: a.Kept})
+		out.Answers = append(out.Answers, Answer{
+			UserID: a.UserID, Action: a.Action, Values: a.Values, AnsweredAt: a.AnsweredAt, ReplacedAt: a.ReplacedAt, Kept: a.Kept,
+		})
 	}
 	for _, a := range m.Attachments {
 		out.Attachments = append(out.Attachments, Attachment{

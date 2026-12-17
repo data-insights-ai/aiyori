@@ -60,7 +60,9 @@ The export is a zip file with:
   and forms, and files, and each conversation's members over time; an
   acknowledgement or reaction taken back while the hold kept the message
   is there with `withdrawnAt`, and an answer that left the chat with its
-  deleted message or its erased author is marked `kept`;
+  deleted message or its erased author is marked `kept`; a vote on a
+  poll that the voter replaced while the hold kept the poll is there
+  with `replacedAt`, beside the vote that replaced it;
 - the files as they were uploaded, each with its malware check (`state`,
   `scan` and `threat`) in its message;
 - under `quarantine/`, the files the malware scanner blocked, kept as

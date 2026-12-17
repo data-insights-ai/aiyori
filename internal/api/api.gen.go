@@ -3865,6 +3865,39 @@ func (e OwnerAccessRequestState) Valid() bool {
 	}
 }
 
+// Defines values for PollBallot.
+const (
+	PollBallotOpen PollBallot = "open"
+)
+
+// Valid indicates whether the value is a known member of the PollBallot enum.
+func (e PollBallot) Valid() bool {
+	switch e {
+	case PollBallotOpen:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PollVotes.
+const (
+	PollVotesChangeable PollVotes = "changeable"
+	PollVotesFinal      PollVotes = "final"
+)
+
+// Valid indicates whether the value is a known member of the PollVotes enum.
+func (e PollVotes) Valid() bool {
+	switch e {
+	case PollVotesChangeable:
+		return true
+	case PollVotesFinal:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PresenceState.
 const (
 	PresenceStateAway    PresenceState = "away"
@@ -8703,7 +8736,7 @@ type ExportedNotification struct {
 	MessageId *openapi_types.UUID `json:"messageId,omitempty"`
 	ReadAt    *time.Time          `json:"readAt,omitempty"`
 
-	// Source What a notification is about: mention and keyword of a message; reaction, the one entry about the reactions to the caller's own message (reactions; actorId: the latest reactor who still counts), which a newer reaction replaces by an unread one under a new id, so it comes first, which reading the conversation does not read, and which goes once no reaction is left, the caller leaves the conversation or mutes it, or turns reactions off; any other is named by the part of Aiyori that asks for it, so the list grows with them. A direct message or a thread reply is no notification: the inbox lists its conversation or thread (directMessages, threads). Today: reminder, a reminder that is due (subject reminder); assistant, an assistant's answer that waits for the person or failed (answer); observerPaused tells the workspace's admins that billing refused the calls of a channel's observer, which pauses observing there (ADR 0005); actionItem tells a person that a confirmed action item of a channel is theirs, and is read once it is done, handed over or removed (subject actionItem); groupJoined and groupLeft tell a person that a group linked to the channel added them or took them out, and groupUnlinked tells a channel's owner that the link they made as the group's manager went with that right (ADR 0014; subject group); skillProposal tells whoever may write a skill (its person, a channel's owners, an assistant's owner, else the admins) that an assistant (actorId) proposed a change to it or a new skill, which they accept or reject (listSkillProposals), of no conversation; it is read once the proposal is decided or its skill deleted (subject skillProposal); attachmentBlocked tells an uploader that the malware scanner blocked their file (subject attachment); storedFilesBlocked tells the admins how many files stored before they were scanned the malware scanner blocked (link /admin/scanning); webhookPaused tells the other owners of a channel that a webhook paused because its creator's account was disabled or left the channel, until one of them resumes it (resumeWebhook), which reads it for everyone it told, owner still or not (subject webhook); workflowPaused tells a workflow's owner that the engine paused it (its runs failed 5 times in a row, or its owner lost access, a place or its account), and workflowRunFailed that a run of it failed, each once per cause and day (subject workflow); when the cause is that the owner can no longer reach the workflow's channel (ownerLost), it is of no conversation and names neither the channel nor the workflow.
+	// Source What a notification is about: mention and keyword of a message; reaction, the one entry about the reactions to the caller's own message (reactions; actorId: the latest reactor who still counts), which a newer reaction replaces by an unread one under a new id, so it comes first, which reading the conversation does not read, and which goes once no reaction is left, the caller leaves the conversation or mutes it, or turns reactions off; any other is named by the part of Aiyori that asks for it, so the list grows with them. A direct message or a thread reply is no notification: the inbox lists its conversation or thread (directMessages, threads). Today: reminder, a reminder that is due (subject reminder); poll, a poll the person may vote on and has not, at its remindAt (once); assistant, an assistant's answer that waits for the person or failed (answer); observerPaused tells the workspace's admins that billing refused the calls of a channel's observer, which pauses observing there (ADR 0005); actionItem tells a person that a confirmed action item of a channel is theirs, and is read once it is done, handed over or removed (subject actionItem); groupJoined and groupLeft tell a person that a group linked to the channel added them or took them out, and groupUnlinked tells a channel's owner that the link they made as the group's manager went with that right (ADR 0014; subject group); skillProposal tells whoever may write a skill (its person, a channel's owners, an assistant's owner, else the admins) that an assistant (actorId) proposed a change to it or a new skill, which they accept or reject (listSkillProposals), of no conversation; it is read once the proposal is decided or its skill deleted (subject skillProposal); attachmentBlocked tells an uploader that the malware scanner blocked their file (subject attachment); storedFilesBlocked tells the admins how many files stored before they were scanned the malware scanner blocked (link /admin/scanning); webhookPaused tells the other owners of a channel that a webhook paused because its creator's account was disabled or left the channel, until one of them resumes it (resumeWebhook), which reads it for everyone it told, owner still or not (subject webhook); workflowPaused tells a workflow's owner that the engine paused it (its runs failed 5 times in a row, or its owner lost access, a place or its account), and workflowRunFailed that a run of it failed, each once per cause and day (subject workflow); when the cause is that the owner can no longer reach the workflow's channel (ownerLost), it is of no conversation and names neither the channel nor the workflow.
 	Source NotificationSource `json:"source"`
 }
 
@@ -9512,7 +9545,7 @@ type IntegrationReply struct {
 type Interaction struct {
 	AnswerCount int `json:"answerCount"`
 
-	// CanAnswer Whether the caller may answer now (answerInteraction).
+	// CanAnswer Whether the caller may answer now without replacing an answer (answerInteraction); changing a vote is the poll's canChange.
 	CanAnswer bool `json:"canAnswer"`
 
 	// ClosedAt When it closed; absent while it takes answers.
@@ -9525,6 +9558,9 @@ type Interaction struct {
 	// People Who may answer; empty for every member who may post. An assistant's form names only the person who asked it.
 	People    []openapi_types.UUID `json:"people"`
 	PerPerson bool                 `json:"perPerson"`
+
+	// Poll Present when the message is a poll.
+	Poll *Poll `json:"poll,omitempty"`
 
 	// Ui The buttons and form of a message, in A2UI's component model (the
 	// declarative agent-to-user interface format): data that names
@@ -9563,6 +9599,9 @@ type InteractionAnswerList struct {
 // InteractionAnswerRequest defines model for InteractionAnswerRequest.
 type InteractionAnswerRequest struct {
 	Action string `json:"action"`
+
+	// Replace Replaces the caller's earlier vote on a poll whose votes are changeable; 409 on any other message.
+	Replace *bool `json:"replace,omitempty"`
 
 	// Values The fields' answers by their name.
 	Values *InteractionValues `json:"values,omitempty"`
@@ -10705,11 +10744,38 @@ type NewMessage struct {
 	// Markdown Markdown, up to 40000 characters; empty only when the message attaches a file. Empty in an end-to-end encrypted channel, which takes ciphertext instead. Lines show as written: a line break is a new line (not a space), a blank line parts two paragraphs or other blocks, and each further blank line is an empty line, at most 2 in a row; blank lines at the start and end are dropped, and blank lines inside a code block are code. A mention is the token <@user-id> in text (not in code): the server stores who it mentions among those who may read the channel, at most 50, and ignores the rest. <@channel> mentions every member, <@here> every member online; a caller who may not (mayNotifyAll) gets 403 and the message is not posted.
 	Markdown string `json:"markdown"`
 
+	// Poll Makes the message a poll whose question is its text (required then); not with interaction, and not in an end-to-end encrypted channel. Only who may create polls (pollCreation) posts one.
+	Poll *NewPoll `json:"poll,omitempty"`
+
 	// Priority Marks the message important or urgent and may ask its readers to acknowledge it, as in Mattermost; only for a thread's first message (422 with threadRootId). It is fixed once posted.
 	Priority *MessagePriority `json:"priority,omitempty"`
 
 	// ThreadRootId Reply in the thread of this message of the channel; threads have one level.
 	ThreadRootId *openapi_types.UUID `json:"threadRootId,omitempty"`
+}
+
+// NewPoll A poll (ADR 0038). Its form is derived from it: a ChoicePicker named choice with the options, whose values are their positions from "1", and a button with the action vote, so a client that knows forms votes with answerInteraction.
+type NewPoll struct {
+	// Ballot open (default) - every reader sees who chose what (listInteractionAnswers).
+	Ballot *PollBallot `json:"ballot,omitempty"`
+
+	// ClosesAt When the poll closes by itself; in the future. Absent, its sender or a channel owner closes it.
+	ClosesAt *time.Time `json:"closesAt,omitempty"`
+
+	// Multiple Whether a vote may choose several options; one by default.
+	Multiple *bool `json:"multiple,omitempty"`
+
+	// Options The choices in order, each once; at most the workspace's pollOptions.
+	Options []string `json:"options"`
+
+	// RecordsDecision Whether closing adds the winning option to the channel's record as a decision; on by default.
+	RecordsDecision *bool `json:"recordsDecision,omitempty"`
+
+	// RemindAt When those who may vote and have not are reminded, once; in the future and before closesAt.
+	RemindAt *time.Time `json:"remindAt,omitempty"`
+
+	// Votes changeable (default) - a voter replaces their vote until the poll closes (answerInteraction with replace); final - the first vote stays.
+	Votes *PollVotes `json:"votes,omitempty"`
 }
 
 // NotAskedAssistant defines model for NotAskedAssistant.
@@ -10749,7 +10815,7 @@ type Notification struct {
 	// SilencedBy Why it did not alert; absent when it did.
 	SilencedBy *NotificationSilencedBy `json:"silencedBy,omitempty"`
 
-	// Source What a notification is about: mention and keyword of a message; reaction, the one entry about the reactions to the caller's own message (reactions; actorId: the latest reactor who still counts), which a newer reaction replaces by an unread one under a new id, so it comes first, which reading the conversation does not read, and which goes once no reaction is left, the caller leaves the conversation or mutes it, or turns reactions off; any other is named by the part of Aiyori that asks for it, so the list grows with them. A direct message or a thread reply is no notification: the inbox lists its conversation or thread (directMessages, threads). Today: reminder, a reminder that is due (subject reminder); assistant, an assistant's answer that waits for the person or failed (answer); observerPaused tells the workspace's admins that billing refused the calls of a channel's observer, which pauses observing there (ADR 0005); actionItem tells a person that a confirmed action item of a channel is theirs, and is read once it is done, handed over or removed (subject actionItem); groupJoined and groupLeft tell a person that a group linked to the channel added them or took them out, and groupUnlinked tells a channel's owner that the link they made as the group's manager went with that right (ADR 0014; subject group); skillProposal tells whoever may write a skill (its person, a channel's owners, an assistant's owner, else the admins) that an assistant (actorId) proposed a change to it or a new skill, which they accept or reject (listSkillProposals), of no conversation; it is read once the proposal is decided or its skill deleted (subject skillProposal); attachmentBlocked tells an uploader that the malware scanner blocked their file (subject attachment); storedFilesBlocked tells the admins how many files stored before they were scanned the malware scanner blocked (link /admin/scanning); webhookPaused tells the other owners of a channel that a webhook paused because its creator's account was disabled or left the channel, until one of them resumes it (resumeWebhook), which reads it for everyone it told, owner still or not (subject webhook); workflowPaused tells a workflow's owner that the engine paused it (its runs failed 5 times in a row, or its owner lost access, a place or its account), and workflowRunFailed that a run of it failed, each once per cause and day (subject workflow); when the cause is that the owner can no longer reach the workflow's channel (ownerLost), it is of no conversation and names neither the channel nor the workflow.
+	// Source What a notification is about: mention and keyword of a message; reaction, the one entry about the reactions to the caller's own message (reactions; actorId: the latest reactor who still counts), which a newer reaction replaces by an unread one under a new id, so it comes first, which reading the conversation does not read, and which goes once no reaction is left, the caller leaves the conversation or mutes it, or turns reactions off; any other is named by the part of Aiyori that asks for it, so the list grows with them. A direct message or a thread reply is no notification: the inbox lists its conversation or thread (directMessages, threads). Today: reminder, a reminder that is due (subject reminder); poll, a poll the person may vote on and has not, at its remindAt (once); assistant, an assistant's answer that waits for the person or failed (answer); observerPaused tells the workspace's admins that billing refused the calls of a channel's observer, which pauses observing there (ADR 0005); actionItem tells a person that a confirmed action item of a channel is theirs, and is read once it is done, handed over or removed (subject actionItem); groupJoined and groupLeft tell a person that a group linked to the channel added them or took them out, and groupUnlinked tells a channel's owner that the link they made as the group's manager went with that right (ADR 0014; subject group); skillProposal tells whoever may write a skill (its person, a channel's owners, an assistant's owner, else the admins) that an assistant (actorId) proposed a change to it or a new skill, which they accept or reject (listSkillProposals), of no conversation; it is read once the proposal is decided or its skill deleted (subject skillProposal); attachmentBlocked tells an uploader that the malware scanner blocked their file (subject attachment); storedFilesBlocked tells the admins how many files stored before they were scanned the malware scanner blocked (link /admin/scanning); webhookPaused tells the other owners of a channel that a webhook paused because its creator's account was disabled or left the channel, until one of them resumes it (resumeWebhook), which reads it for everyone it told, owner still or not (subject webhook); workflowPaused tells a workflow's owner that the engine paused it (its runs failed 5 times in a row, or its owner lost access, a place or its account), and workflowRunFailed that a run of it failed, each once per cause and day (subject workflow); when the cause is that the owner can no longer reach the workflow's channel (ownerLost), it is of no conversation and names neither the channel nor the workflow.
 	Source NotificationSource `json:"source"`
 
 	// Subject What a notification is about beyond a message, by the kind its producer names (group, reminder, actionItem, skillProposal, webhook, workflow) and its id. Reading the message does not read such a notification, and deleting the message does not end it.
@@ -10864,7 +10930,7 @@ type NotificationSettingsUpdate struct {
 	TimeZone string `json:"timeZone"`
 }
 
-// NotificationSource What a notification is about: mention and keyword of a message; reaction, the one entry about the reactions to the caller's own message (reactions; actorId: the latest reactor who still counts), which a newer reaction replaces by an unread one under a new id, so it comes first, which reading the conversation does not read, and which goes once no reaction is left, the caller leaves the conversation or mutes it, or turns reactions off; any other is named by the part of Aiyori that asks for it, so the list grows with them. A direct message or a thread reply is no notification: the inbox lists its conversation or thread (directMessages, threads). Today: reminder, a reminder that is due (subject reminder); assistant, an assistant's answer that waits for the person or failed (answer); observerPaused tells the workspace's admins that billing refused the calls of a channel's observer, which pauses observing there (ADR 0005); actionItem tells a person that a confirmed action item of a channel is theirs, and is read once it is done, handed over or removed (subject actionItem); groupJoined and groupLeft tell a person that a group linked to the channel added them or took them out, and groupUnlinked tells a channel's owner that the link they made as the group's manager went with that right (ADR 0014; subject group); skillProposal tells whoever may write a skill (its person, a channel's owners, an assistant's owner, else the admins) that an assistant (actorId) proposed a change to it or a new skill, which they accept or reject (listSkillProposals), of no conversation; it is read once the proposal is decided or its skill deleted (subject skillProposal); attachmentBlocked tells an uploader that the malware scanner blocked their file (subject attachment); storedFilesBlocked tells the admins how many files stored before they were scanned the malware scanner blocked (link /admin/scanning); webhookPaused tells the other owners of a channel that a webhook paused because its creator's account was disabled or left the channel, until one of them resumes it (resumeWebhook), which reads it for everyone it told, owner still or not (subject webhook); workflowPaused tells a workflow's owner that the engine paused it (its runs failed 5 times in a row, or its owner lost access, a place or its account), and workflowRunFailed that a run of it failed, each once per cause and day (subject workflow); when the cause is that the owner can no longer reach the workflow's channel (ownerLost), it is of no conversation and names neither the channel nor the workflow.
+// NotificationSource What a notification is about: mention and keyword of a message; reaction, the one entry about the reactions to the caller's own message (reactions; actorId: the latest reactor who still counts), which a newer reaction replaces by an unread one under a new id, so it comes first, which reading the conversation does not read, and which goes once no reaction is left, the caller leaves the conversation or mutes it, or turns reactions off; any other is named by the part of Aiyori that asks for it, so the list grows with them. A direct message or a thread reply is no notification: the inbox lists its conversation or thread (directMessages, threads). Today: reminder, a reminder that is due (subject reminder); poll, a poll the person may vote on and has not, at its remindAt (once); assistant, an assistant's answer that waits for the person or failed (answer); observerPaused tells the workspace's admins that billing refused the calls of a channel's observer, which pauses observing there (ADR 0005); actionItem tells a person that a confirmed action item of a channel is theirs, and is read once it is done, handed over or removed (subject actionItem); groupJoined and groupLeft tell a person that a group linked to the channel added them or took them out, and groupUnlinked tells a channel's owner that the link they made as the group's manager went with that right (ADR 0014; subject group); skillProposal tells whoever may write a skill (its person, a channel's owners, an assistant's owner, else the admins) that an assistant (actorId) proposed a change to it or a new skill, which they accept or reject (listSkillProposals), of no conversation; it is read once the proposal is decided or its skill deleted (subject skillProposal); attachmentBlocked tells an uploader that the malware scanner blocked their file (subject attachment); storedFilesBlocked tells the admins how many files stored before they were scanned the malware scanner blocked (link /admin/scanning); webhookPaused tells the other owners of a channel that a webhook paused because its creator's account was disabled or left the channel, until one of them resumes it (resumeWebhook), which reads it for everyone it told, owner still or not (subject webhook); workflowPaused tells a workflow's owner that the engine paused it (its runs failed 5 times in a row, or its owner lost access, a place or its account), and workflowRunFailed that a run of it failed, each once per cause and day (subject workflow); when the cause is that the owner can no longer reach the workflow's channel (ownerLost), it is of no conversation and names neither the channel nor the workflow.
 type NotificationSource = string
 
 // NotificationSubject What a notification is about beyond a message, by the kind its producer names (group, reminder, actionItem, skillProposal, webhook, workflow) and its id. Reading the message does not read such a notification, and deleting the message does not end it.
@@ -11311,6 +11377,44 @@ type PinList struct {
 	// NextCursor Absent after the last page.
 	NextCursor *string `json:"nextCursor,omitempty"`
 }
+
+// Poll A poll's modes and results as the caller sees them; the question is the message's text.
+type Poll struct {
+	// Ballot open (default) - every reader sees who chose what (listInteractionAnswers).
+	Ballot PollBallot `json:"ballot"`
+
+	// CanChange Whether the caller voted and may replace the vote now (answerInteraction with replace); a first vote goes by the interaction's canAnswer.
+	CanChange bool       `json:"canChange"`
+	ClosesAt  *time.Time `json:"closesAt,omitempty"`
+	Multiple  bool       `json:"multiple"`
+
+	// MyChoice The values of the options the caller chose; absent before they vote.
+	MyChoice        *[]string    `json:"myChoice,omitempty"`
+	Options         []PollOption `json:"options"`
+	RecordsDecision bool         `json:"recordsDecision"`
+	RemindAt        *time.Time   `json:"remindAt,omitempty"`
+
+	// Voters How many people voted.
+	Voters int `json:"voters"`
+
+	// Votes changeable (default) - a voter replaces their vote until the poll closes (answerInteraction with replace); final - the first vote stays.
+	Votes PollVotes `json:"votes"`
+}
+
+// PollBallot open (default) - every reader sees who chose what (listInteractionAnswers).
+type PollBallot string
+
+// PollOption defines model for PollOption.
+type PollOption struct {
+	Label string `json:"label"`
+
+	// Value What a vote selects (values.choice.selected).
+	Value string `json:"value"`
+	Votes int    `json:"votes"`
+}
+
+// PollVotes changeable (default) - a voter replaces their vote until the poll closes (answerInteraction with replace); final - the first vote stays.
+type PollVotes string
 
 // Preferences defines model for Preferences.
 type Preferences struct {
@@ -13411,6 +13515,12 @@ type WorkspaceSettings struct {
 	// NotifyAllMembers The largest channel whose members may notify all of it at once; its owners and admins may in any channel, so 0 leaves it to them.
 	NotifyAllMembers int `json:"notifyAllMembers"`
 
+	// PollCreation Who may post a poll, where they may post; everyone by default.
+	PollCreation Who `json:"pollCreation"`
+
+	// PollOptions The most options a poll offers, 2 to 20; 20 by default.
+	PollOptions int `json:"pollOptions"`
+
 	// ServiceAccountCreation Who may create service accounts; with everyone, each person their own (createServiceAccount, personal). Admins always may. Switching to admins keeps the accounts there are.
 	ServiceAccountCreation Who    `json:"serviceAccountCreation"`
 	TimeZone               string `json:"timeZone"`
@@ -13454,6 +13564,10 @@ type WorkspaceSettingsChange struct {
 	McpOwnerReading  *bool     `json:"mcpOwnerReading,omitempty"`
 	Name             *string   `json:"name,omitempty"`
 	NotifyAllMembers *int      `json:"notifyAllMembers,omitempty"`
+
+	// PollCreation Who may do it; "everyone" means every member, admins included.
+	PollCreation *Who `json:"pollCreation,omitempty"`
+	PollOptions  *int `json:"pollOptions,omitempty"`
 
 	// ServiceAccountCreation Who may do it; "everyone" means every member, admins included.
 	ServiceAccountCreation *Who    `json:"serviceAccountCreation,omitempty"`

@@ -24,6 +24,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/messages"
 	"github.com/data-insights-ai/aiyori/internal/chat/observing"
 	"github.com/data-insights-ai/aiyori/internal/chat/organizing"
+	"github.com/data-insights-ai/aiyori/internal/chat/polls"
 	"github.com/data-insights-ai/aiyori/internal/chat/presence"
 	"github.com/data-insights-ai/aiyori/internal/chat/reactions"
 	"github.com/data-insights-ai/aiyori/internal/chat/reading"
@@ -55,6 +56,7 @@ type ChatStore interface {
 	answers.Store
 	observing.Store
 	forms.Store
+	polls.Store
 	grouplinks.Store
 	labels.Store
 	history.Store
@@ -94,6 +96,7 @@ func Chat(store ChatStore, accounts ChatAccounts, blobs chat.BlobStore, opts Cha
 		Relayed:    relayed.New(core, store),
 		Observing:  observing.New(core, store),
 		Forms:      forms.New(core, store),
+		Polls:      polls.New(core, store),
 		Wake:       wake.New(core, store),
 		Channels:   channels.New(core, store),
 		GroupLinks: grouplinks.New(core, store),

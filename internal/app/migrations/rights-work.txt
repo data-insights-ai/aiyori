@@ -38,6 +38,7 @@ table chat.members: SELECT
 table chat.mentions: INSERT
 table chat.message_versions: INSERT, SELECT
 table chat.messages: INSERT, SELECT
+table chat.polls: SELECT
 table chat.reactions: INSERT, SELECT
 table chat.saved_messages: SELECT
 table chat.thread_heads: INSERT, SELECT

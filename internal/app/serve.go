@@ -34,6 +34,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/app/switches"
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat/files"
+	"github.com/data-insights-ai/aiyori/internal/chat/polls"
 	chatpostgres "github.com/data-insights-ai/aiyori/internal/chat/postgres"
 	"github.com/data-insights-ai/aiyori/internal/chat/presence"
 	chatredis "github.com/data-insights-ai/aiyori/internal/chat/redis"
@@ -289,8 +290,9 @@ func reportLimits(infra kitapp.Infrastructure) clienterrors.Limits {
 }
 
 // startRounds starts serve's periodic work: retention, the guests whose
-// access ended, notify's announcements of availability and the SAML
-// providers' metadata.
+// access ended, notify's announcements of availability, the SAML
+// providers' metadata, the malware scans and the polls' closing and
+// reminders.
 func (cfg serveConfig) startRounds(background func(string, func(context.Context) error), logger *slog.Logger,
 	m modules, policies *compliance.Service,
 ) {
@@ -302,6 +304,8 @@ func (cfg serveConfig) startRounds(background func(string, func(context.Context)
 	// The api alone holds the blob store's key, so it sends uploads to the
 	// malware scanner (ADR 0013).
 	background("attachment-scans", m.chatParts.Files.RunScans(logger, files.ScanInterval))
+	// Polls close at their time and remind once (ADR 0038).
+	background("poll-round", m.chatParts.Polls.Run(logger, polls.RoundInterval))
 }
 
 // stopWith stops the api at start with err, as the task name: the router

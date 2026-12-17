@@ -43,22 +43,47 @@ export const formHandlers = [
       values: body.values ?? {},
       answeredAt: new Date().toISOString(),
     };
-    if (!answerForm(m.id, answer)) return response('default').json(problem(409), { status: 409 });
+    if (!answerForm(m.id, answer, body.replace ?? false))
+      return response('default').json(problem(409), { status: 409 });
     emitMessageEvent('interaction.answered', m.id, me());
     return response(200).json(viewMessage(m));
   }),
   http.get('/messages/{messageId}/interaction/answers', ({ params, response }) => {
-    const s = sentForm(params.messageId);
+    const open = forms.get(params.messageId)?.poll?.ballot === 'open';
+    const s = open ? readForm(params.messageId) : sentForm(params.messageId);
     if ('refused' in s) return response('default').json(problem(s.refused), { status: s.refused });
     return response(200).json({ items: s.f.answers });
   }),
   http.patch('/messages/{messageId}/interaction', async ({ params, request, response }) => {
-    const s = sentForm(params.messageId);
-    if ('refused' in s) return response('default').json(problem(s.refused), { status: s.refused });
     const body = await request.json();
+    const s = body.ui ? sentForm(params.messageId) : closingForm(params.messageId);
+    if ('refused' in s) return response('default').json(problem(s.refused), { status: s.refused });
+    if (body.ui && s.f.poll) return response('default').json(problem(422), { status: 422 });
     if (body.ui) s.f.ui = body.ui;
+    const closing = body.closed === true && s.f.closedAt === undefined;
     if (body.closed === true) s.f.closedAt ??= new Date().toISOString();
     emitMessageEvent('interaction.updated', s.m.id, me());
+    if (closing && s.f.poll) emitMessageEvent('poll.closed', s.m.id, me());
     return response(200).json(viewMessage(s.m));
   }),
 ];
+
+/** A poll with open ballots, whose votes every reader of its channel
+ * lists. */
+function readForm(messageId: string) {
+  const m = findMessage(messageId);
+  const f = forms.get(messageId);
+  if (!m || !f || m.deleted) return { refused: 404 as const };
+  return { m, f };
+}
+
+/** The form the caller may close: their own, or a poll in a channel
+ * they own. */
+function closingForm(messageId: string) {
+  const s = sentForm(messageId);
+  if (!('refused' in s) || s.refused !== 403) return s;
+  const m = findMessage(messageId);
+  const f = forms.get(messageId);
+  const owner = m && state.channels.find((c) => c.id === m.channelId)?.createdBy === me();
+  return m && f?.poll && owner ? { m, f } : s;
+}

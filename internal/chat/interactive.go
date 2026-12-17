@@ -71,9 +71,21 @@ type InteractionAnswer struct {
 	Action     string
 	Values     map[string]rich.FieldValue
 	AnsweredAt time.Time
+	// ReplacedAt is when a later vote on a poll replaced it, for an answer
+	// only a legal hold keeps (ADR 0023); zero for any other.
+	ReplacedAt time.Time
 	// Kept marks an answer that left the chat, with its message or its
 	// erased author, and only a legal hold keeps (records.HeldMessage).
 	Kept bool
+}
+
+// Answering is what a person answers: one of the Buttons' actions with
+// the fields' values, and Replace to replace their vote on a changeable
+// poll.
+type Answering struct {
+	Action  string
+	Values  map[string]rich.FieldValue
+	Replace bool
 }
 
 // AnswerSummary is what readers see of a message's answers: how many,
@@ -88,8 +100,12 @@ type AnswerSummary struct {
 type InteractionView struct {
 	Interaction
 	Answers AnswerSummary
-	// CanAnswer: the caller may answer now.
+	// CanAnswer: the caller may answer now without replacing an answer;
+	// changing a vote is the poll's CanChange, so a client that knows only
+	// forms never offers an answer the server refuses.
 	CanAnswer bool
+	// Poll is set when the message is a poll.
+	Poll *PollView
 }
 
 // InteractionStore keeps interactions and their answers.
@@ -165,18 +181,42 @@ func (s *Service) withInteractions(ctx context.Context, c Channel, views []Messa
 	if err != nil {
 		return err
 	}
+	polls, counts, err := s.pollsOf(ctx, slices.Collect(maps.Keys(found)))
+	if err != nil {
+		return err
+	}
+	now := s.now()
 	for n := range views {
-		i, ok := found[views[n].ID]
-		if !ok {
-			continue
-		}
-		sum := summaries[i.MessageID]
-		views[n].Interaction = &InteractionView{
-			Interaction: i, Answers: sum,
-			CanAnswer: member && !i.Closed() && i.May(caller) && sum.Mine == nil,
+		if i, ok := found[views[n].ID]; ok {
+			views[n].Interaction = viewOf(i, summaries[i.MessageID], polls, counts, member && i.May(caller), now)
 		}
 	}
 	return nil
+}
+
+// viewOf is i as a caller sees it who may answer it while it is open
+// (may): the answers, a poll's results, whether they may answer now (once,
+// a poll until its time) and change their vote on a changeable poll.
+func viewOf(i Interaction, sum AnswerSummary, polls map[uuid.UUID]Poll, counts map[uuid.UUID]map[string]int, may bool, now time.Time) *InteractionView {
+	v := &InteractionView{Interaction: i, Answers: sum}
+	open := may && !i.Closed()
+	if p, ok := polls[i.MessageID]; ok {
+		v.Poll = PollViewOf(p, i, counts[i.MessageID], sum)
+		open = open && !p.Due(now)
+		v.Poll.CanChange = open && sum.Mine != nil && p.Changeable()
+	}
+	v.CanAnswer = open && sum.Mine == nil
+	return v
+}
+
+// pollsOf reads which of ids are polls and their counts.
+func (s *Service) pollsOf(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]Poll, map[uuid.UUID]map[string]int, error) {
+	polls, err := s.store.PollsOf(ctx, ids)
+	if err != nil || len(polls) == 0 {
+		return nil, nil, err
+	}
+	counts, err := s.store.PollCounts(ctx, slices.Collect(maps.Keys(polls)))
+	return polls, counts, err
 }
 
 // postsIn reports whether userID is a member of the writable channel c.
@@ -189,4 +229,115 @@ func (s *Service) postsIn(ctx context.Context, c Channel, userID uuid.UUID) (boo
 		return false, nil
 	}
 	return err == nil, err
+}
+
+// A poll (ADR 0038) is a message with a form: its question is the
+// message's text, its form a ChoicePicker of the options that the polls
+// part derives from it, so its votes are the form's answers and are
+// kept, exported, erased and held as those are. The poll adds its modes,
+// its times and whether its closing was told (internal/chat/polls).
+
+// PollVotes says whether a voter may replace their vote.
+type PollVotes string
+
+// The vote modes: replaceable until the poll closes, or the first vote
+// stays.
+const (
+	VotesChangeable PollVotes = "changeable"
+	VotesFinal      PollVotes = "final"
+)
+
+// PollBallot says who sees who chose what.
+type PollBallot string
+
+// BallotOpen: every reader of the conversation sees who chose what.
+const BallotOpen PollBallot = "open"
+
+// Poll is what a poll adds to its message's interaction.
+type Poll struct {
+	MessageID       uuid.UUID
+	Multiple        bool
+	Votes           PollVotes
+	Ballot          PollBallot
+	ClosesAt        *time.Time
+	RemindAt        *time.Time
+	RecordsDecision bool
+	// RemindedAt is when the reminder went, ClosedAt when poll.closed was
+	// written: each happens once.
+	RemindedAt *time.Time
+	ClosedAt   *time.Time
+}
+
+// Due reports whether the poll's closing time has come at now: it takes
+// no vote from then, whether or not the poll round closed it yet.
+func (p Poll) Due(now time.Time) bool { return p.ClosesAt != nil && !now.Before(*p.ClosesAt) }
+
+// Changeable reports whether a vote may be replaced.
+func (p Poll) Changeable() bool { return p.Votes == VotesChangeable }
+
+// NewPoll is what a message is posted with to be a poll.
+type NewPoll struct {
+	Options  []string
+	Multiple bool
+	ClosesAt *time.Time
+	RemindAt *time.Time
+	// Votes and Ballot take their defaults (changeable, open) when empty,
+	// RecordsDecision when nil (on).
+	Votes           PollVotes
+	Ballot          PollBallot
+	RecordsDecision *bool
+}
+
+// PollOption is one option of a poll as readers see it.
+type PollOption struct {
+	Value string
+	Label string
+	Votes int
+}
+
+// PollView is a poll as the caller sees it: its options with their
+// counts, how many voted and the caller's own choice.
+type PollView struct {
+	Poll
+	Options []PollOption
+	Voters  int
+	Mine    []string
+	// CanChange: the caller voted and may replace the vote now; a first
+	// vote goes by the form's CanAnswer.
+	CanChange bool
+}
+
+// PollField and PollAction are the field and the button of a poll's
+// derived form: a vote is the action PollAction with the chosen options'
+// values selected in PollField.
+const (
+	PollField  = "choice"
+	PollAction = "vote"
+)
+
+// PollViewOf is p as the caller sees it: the options of its form i with
+// their counts, the voters and the caller's own vote.
+func PollViewOf(p Poll, i Interaction, counts map[string]int, sum AnswerSummary) *PollView {
+	v := &PollView{Poll: p, Voters: sum.Count}
+	for _, c := range i.UI.Components {
+		if c.Name != PollField {
+			continue
+		}
+		for _, o := range c.Options {
+			v.Options = append(v.Options, PollOption{Value: o.Value, Label: o.Label, Votes: counts[o.Value]})
+		}
+	}
+	if sum.Mine != nil {
+		v.Mine = sum.Mine.Values[PollField].Selected
+	}
+	return v
+}
+
+// PollStore keeps polls beside their interactions.
+type PollStore interface {
+	InsertPoll(ctx context.Context, p Poll) error
+	// PollsOf returns the polls of those of ids that are one.
+	PollsOf(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]Poll, error)
+	// PollCounts counts the votes of each option value of the polls.
+	PollCounts(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]map[string]int, error)
 }

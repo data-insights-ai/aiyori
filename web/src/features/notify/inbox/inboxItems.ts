@@ -25,15 +25,16 @@ export type Kind =
   | 'reminder'
   | 'assistant'
   | 'actionItem'
+  | 'poll'
   | 'channel'
   | 'membership'
   | 'reaction';
 
 /** The kind of a notification besides a mention, by its source: a reminder,
- * an action item, a change of a membership through a linked group, and news
- * of an assistant for any other. */
+ * an action item, a poll that waits for a vote, a change of a membership
+ * through a linked group, and news of an assistant for any other. */
 function kindOf(n: Notification): Kind {
-  if (n.source === 'reminder' || n.source === 'actionItem') return n.source;
+  if (n.source === 'reminder' || n.source === 'actionItem' || n.source === 'poll') return n.source;
   return n.source.startsWith('group') ? 'membership' : 'assistant';
 }
 

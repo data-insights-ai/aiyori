@@ -47,6 +47,7 @@ func (h *Handlers) UpdateWorkspaceSettings(ctx context.Context, r api.UpdateWork
 		EncryptedChannels: b.EncryptedChannels,
 		MCPOAuth:          (*identity.MCPOAuth)(b.McpOAuth), MCPOAuthHosts: b.McpOAuthHosts, MCPOwnerReading: b.McpOwnerReading,
 		DefaultAutonomy: (*identity.Autonomy)(b.DefaultAutonomy), AutonomyHeld: b.AutonomyHeld,
+		PollOptions: b.PollOptions, PollCreation: (*identity.Who)(b.PollCreation),
 	})
 	if err != nil {
 		return nil, err
@@ -107,6 +108,7 @@ func toSettings(w identity.Workspace, l identity.Limits) api.WorkspaceSettings {
 		EncryptedChannels: w.EncryptedChannels,
 		McpOAuth:          api.McpOAuth(w.MCPOAuth), McpOAuthHosts: nonNil(w.MCPOAuthHosts), McpOwnerReading: w.MCPOwnerReading,
 		DefaultAutonomy: api.Autonomy(cmp.Or(w.DefaultAutonomy, identity.AutonomyAct)), AutonomyHeld: w.AutonomyHeld,
+		PollOptions: w.PollOptions, PollCreation: api.Who(w.PollCreation),
 		Limits: api.WorkspaceLimits{MaxUploadSize: l.MaxUploadSize, MaxAttachmentsPerMessage: l.MaxAttachments},
 	}
 }

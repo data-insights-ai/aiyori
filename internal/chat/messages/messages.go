@@ -16,6 +16,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/forms"
 	"github.com/data-insights-ai/aiyori/internal/chat/mentions"
 	"github.com/data-insights-ai/aiyori/internal/chat/notices"
+	"github.com/data-insights-ai/aiyori/internal/chat/polls"
 	"github.com/data-insights-ai/aiyori/internal/chat/reading"
 	"github.com/data-insights-ai/aiyori/internal/chat/rich"
 	"github.com/data-insights-ai/aiyori/internal/identity"
@@ -32,6 +33,10 @@ func (s *Service) Post(ctx context.Context, channelID uuid.UUID, in chat.NewMess
 	}
 	var err error
 	if in.Cards, err = rich.CheckCards(in.Cards); err != nil {
+		return chat.MessageView{}, err
+	}
+	// A poll's form is derived before the post, which stores both.
+	if err := polls.Prepare(ctx, s.k, &in); err != nil {
 		return chat.MessageView{}, err
 	}
 	return s.post(ctx, channelID, in, chat.Quote{})
@@ -94,7 +99,7 @@ func (s *Service) post(ctx context.Context, channelID uuid.UUID, in chat.NewMess
 		Message: m, AuthorKind: kind, Markdown: text, Attachments: attached, NotAsked: append(asked.NotAsked, notAsked...), Answers: idsOf(replies),
 		// The author of a first message follows its thread from its first reply on.
 		Following:   !m.Reply(),
-		Interaction: forms.Posted(m, in.Interaction),
+		Interaction: polls.Posted(m, in, forms.Posted(m, in.Interaction)),
 	}, nil
 }
 

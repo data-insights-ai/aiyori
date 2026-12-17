@@ -420,11 +420,13 @@ test('appearing offline is a setting beside do not disturb', async () => {
   ).toBeInTheDocument();
 });
 
+// A poll's reminder waits beside them, naming the poll's sender.
 test('the inbox tells an answer that waits for the person from one that failed', async () => {
   const helper = mockReleaseHelper()?.id ?? '';
   const where = { channelId: engineering, messageId: releaseThread, actorId: helper };
   notifyMe('assistant', { ...where, answer: 'waiting' });
   notifyMe('assistant', { ...where, answer: 'failed' });
+  notifyMe('poll', where);
   renderAt('/');
   await userEvent.click(await screen.findByRole('tab', { name: /^Reminders and tasks/ }));
   const assistants = screen.getByRole('list', { name: 'What needs you' });
@@ -435,6 +437,9 @@ test('the inbox tells an answer that waits for the person from one that failed',
   ).toBeInTheDocument();
   expect(
     within(assistants).getByRole('link', { name: /Release Helper could not answer/ }),
+  ).toBeInTheDocument();
+  expect(
+    within(assistants).getByRole('link', { name: /Release Helper asks for your vote/ }),
   ).toBeInTheDocument();
 });
 
