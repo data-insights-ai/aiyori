@@ -134,6 +134,7 @@ func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
 			return err
 		}
 		events.Add(memory.EntryEvent(e))
+		events.AddDecided(e)
 		return tx.DeleteEntry(ctx, id)
 	})
 	if err != nil {

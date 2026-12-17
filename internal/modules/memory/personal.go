@@ -95,6 +95,9 @@ func (s *Service) ForgetMessage(ctx context.Context, messageID uuid.UUID) error 
 		for _, e := range append(dropped, unlinked...) {
 			events.Add(EntryEvent(e))
 		}
+		for _, e := range dropped {
+			events.AddDecided(e)
+		}
 		return err
 	})
 }

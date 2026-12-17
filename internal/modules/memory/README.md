@@ -9,7 +9,7 @@ run, as data (`docs/explanation/assistants.md`, "Record and notes").
 
 | Path | Holds |
 |---|---|
-| `*.go` | the root: `Service` (`memory.go`), the facade the assistant and workflows modules call (`facade.go`: `Propose` and `Remembered`, which the record answers through the port `Record`, `FollowUpsDue`, `NotesFor`), the entries' and notes' types (`entry.go`, `note.go`), ports in `ports.go` (`Store`, `Chat`, `Accounts`, `Reminders`), errors, events, compliance in `personal.go` and `visitor.go` |
+| `*.go` | the root: `Service` (`memory.go`), the facade the assistant and workflows modules call (`facade.go`: `Propose` and `Remembered`, which the record answers through the port `Record`, `Decided`, `FollowUpsDue`, `NotesFor`), the entries' and notes' types (`entry.go`, `note.go`), ports in `ports.go` (`Store`, `Chat`, `Accounts`, `Reminders`), errors, events, compliance in `personal.go` and `visitor.go` |
 | `internal/record/` | the channels' record on the root: proposing and listing (`entries.go`), whether automation's entries are in effect (`autonomy.go`), confirming, editing and removing (`changes.go`), an action item's owner (`actionitems.go`) and what a run reads (`remembered.go`) |
 | `internal/notes/` | a person's notes for their own assistants on the root (`notes.go`) |
 | `internal/postgres/` | `Store` on the schema `memory`; migrations, its logins' rights (`rights.txt`, `rights-work.txt`), sqlc queries, generated `gen/` |
@@ -46,6 +46,13 @@ run, as data (`docs/explanation/assistants.md`, "Record and notes").
 - Every change sends an event with identifiers only:
   `channel-entries.changed` to the channel, `assistant-notes.changed` to
   the person.
+- A person's decision on a workflow's proposal (confirming it, rejecting
+  it, deleting its message) also writes `channel-entry.decided`, with
+  the proposal's message, for the modules alone (`identity.ServerTopic`,
+  `module.Provides.Emits`): the workflows module wakes the entry step
+  that waits on it, which reads the decision with `Decided` (accepted,
+  rejected once the proposal is gone, or open). `Decided` checks no
+  caller; the entry of another workflow run counts as gone.
 - Compliance exports, erases and expires entries (`AllOf`,
   `ErasePerson`, `Expire`; `docs/adr/0016-retention-and-personal-data.md`).
   An erasure leaves the names on the entries of messages a legal hold

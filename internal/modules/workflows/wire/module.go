@@ -110,6 +110,11 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 			module.CoreEvent(chat.AnswerUpdated): onIDs(func(ctx context.Context, e module.EventIDs) error {
 				return r.AnswerChanged(ctx, e.MessageID)
 			}),
+			// A person's decision on a proposal wakes the run whose entry step
+			// waits on it, by the proposal's message.
+			module.CoreEvent(memory.EntryDecided): onIDs(func(ctx context.Context, e module.EventIDs) error {
+				return r.Decided(ctx, e.MessageID)
+			}),
 			module.CoreEvent(chat.MemberAdded): onIDs(func(ctx context.Context, e module.EventIDs) error {
 				return r.MemberAdded(ctx, e.ChannelID, e.UserID)
 			}),

@@ -109,7 +109,11 @@ var Steps = []Kind{
 		{Name: "entryKind", Type: FieldChoice, Required: true, Values: []string{"decision", "question", "actionItem"}},
 		{Name: "text", Type: FieldText, Required: true, Max: 2000},
 		{Name: "ownerId", Type: FieldPerson, Doc: "who an action item or question is for"},
-	}, Results: map[string]ValueType{"entry": ValueEntry, "message": ValueMessage, "inEffect": ValueYesNo}},
+		{Name: "wait", Type: FieldBoolean, Doc: "wait until a person accepts or rejects the proposal; an entry in effect does not wait"},
+		{Name: "deadlineMinutes", Type: FieldNumber, Min: 5, Max: 43200, Doc: "with wait, stop waiting after N minutes; 7 days when absent"},
+	}, Results: map[string]ValueType{
+		"entry": ValueEntry, "message": ValueMessage, "inEffect": ValueYesNo, "decision": ValueChoice, "timedOut": ValueYesNo,
+	}, check: checkEntry},
 	{Name: "remind", Fields: []Field{
 		{Name: "personId", Type: FieldPerson, Required: true},
 		{Name: "text", Type: FieldText, Required: true, Max: 500},
@@ -177,6 +181,15 @@ func checkSchedule(n node, c *checker) {
 	}
 	if iv, ok := scheduleInterval(n); ok {
 		c.out.Interval = iv
+	}
+}
+
+// checkEntry allows a deadline only on an entry step that waits: one that
+// does not would never reach it, and its writer would think it does.
+func checkEntry(n node, c *checker) {
+	_, deadline := n.fields["deadlineMinutes"]
+	if waits, _ := n.fields["wait"].(bool); deadline && !waits {
+		c.add(n.path+"/deadlineMinutes", "goes with wait")
 	}
 }
 

@@ -79,6 +79,18 @@ func (e Entry) Closed() bool { return !e.ClosedAt.IsZero() }
 // State keeps its meaning (ADR 0038, "The record keeps its states").
 func (e Entry) InEffect() bool { return e.State == StateConfirmed || e.Acting }
 
+// Decision is what a person made of a workflow's proposal
+// (Service.Decided): an entry step that waits goes on with it.
+type Decision string
+
+// The decisions: none yet, confirmed, or rejected, which removes the
+// proposal (as its message's deletion does).
+const (
+	DecisionOpen     Decision = ""
+	DecisionAccepted Decision = "accepted"
+	DecisionRejected Decision = "rejected"
+)
+
 // ByKind is what proposed an entry.
 type ByKind string
 

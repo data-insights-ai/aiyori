@@ -145,12 +145,41 @@ func (f *fakeRecord) Propose(ctx context.Context, in memory.Proposal) ([]memory.
 			e = memory.Entry{
 				ID: n.ID, ChannelID: in.ChannelID, Kind: n.Kind, State: memory.StateProposed, Text: n.Text, MessageID: n.MessageID,
 				OwnerID: n.OwnerID, ProposedBy: p.UserID, RequestedBy: in.For, Acting: !in.Propose,
+				By: memory.By{Kind: memory.ByWorkflow, RunID: in.WorkflowRunID},
 			}
 			f.entries[n.ID] = e
 		}
 		out = append(out, e)
 	}
 	return out, nil
+}
+
+// Decided is what became of a run's proposal: confirmed, gone (rejected)
+// or still open; another run's entry is gone, as the memory module holds.
+func (f *fakeRecord) Decided(_ context.Context, id, workflowRunID uuid.UUID) (memory.Decision, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	e, ok := f.entries[id]
+	switch {
+	case !ok || e.By.RunID != workflowRunID:
+		return memory.DecisionRejected, nil
+	case e.State == memory.StateConfirmed:
+		return memory.DecisionAccepted, nil
+	}
+	return memory.DecisionOpen, nil
+}
+
+// decide has a person confirm the entry, or reject it, which removes it.
+func (f *fakeRecord) decide(id uuid.UUID, accept bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if !accept {
+		delete(f.entries, id)
+		return
+	}
+	e := f.entries[id]
+	e.State = memory.StateConfirmed
+	f.entries[id] = e
 }
 
 // last is the proposal the record was handed last.

@@ -33,6 +33,26 @@ func (s *Service) Remembered(ctx context.Context, channelID uuid.UUID) ([]Entry,
 	return s.record.Remembered(ctx, channelID)
 }
 
+// Decided is what a person made of the proposal id of a workflow's run:
+// accepted once confirmed, rejected once gone (rejected, or its message
+// deleted), else open. It checks no caller: the workflows module asks it
+// of the proposal its own step made, whose id it fixed; an entry of
+// another run counts as gone.
+func (s *Service) Decided(ctx context.Context, id, workflowRunID uuid.UUID) (Decision, error) {
+	e, err := s.p.Store.Entry(ctx, id)
+	switch {
+	case errors.Is(err, ErrNotFound):
+		return DecisionRejected, nil
+	case err != nil:
+		return DecisionOpen, err
+	case e.By.Kind != ByWorkflow || e.By.RunID != workflowRunID:
+		return DecisionRejected, nil
+	case e.State == StateConfirmed:
+		return DecisionAccepted, nil
+	}
+	return DecisionOpen, nil
+}
+
 // FollowUpsDue lists up to limit of a channel's confirmed, open entries
 // of kind that name a person, whose time came in [from, to): a question's
 // confirmation, an action item's due date. It checks no caller: the

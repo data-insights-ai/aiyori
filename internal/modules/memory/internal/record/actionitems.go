@@ -48,6 +48,9 @@ func (s *Service) change(ctx context.Context, id uuid.UUID, mutate func(identity
 			return err
 		}
 		events.Add(memory.EntryEvent(next))
+		if next.State == memory.StateConfirmed {
+			events.AddDecided(read)
+		}
 		return tx.UpdateEntry(ctx, next)
 	})
 	if err != nil {
