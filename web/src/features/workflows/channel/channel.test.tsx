@@ -45,13 +45,6 @@ test('the editor and the start of a run go back to the button that opened them, 
   await userEvent.keyboard('{Enter}');
   const record = () => screen.findByRole('dialog', { name: /Ask for help/ });
   const button = async (name: string) => within(await record()).findByRole('button', { name });
-  (await button('Edit')).focus();
-  await userEvent.keyboard('{Enter}');
-  await screen.findByRole('dialog', { name: /Edit Ask for help/ });
-  await userEvent.keyboard('{Escape}');
-  await waitFor(async () => {
-    expect(await button('Edit')).toHaveFocus();
-  });
   (await button('Start')).focus();
   await userEvent.keyboard('{Enter}');
   await screen.findByRole('dialog', { name: /Start Ask for help/ });
@@ -59,11 +52,28 @@ test('the editor and the start of a run go back to the button that opened them, 
   await waitFor(async () => {
     expect(await button('Start')).toHaveFocus();
   });
+  (await button('Edit')).focus();
+  await userEvent.keyboard('{Enter}');
+  await screen.findByRole('dialog', { name: /Edit Ask for help/ });
+  await userEvent.keyboard('{Escape}');
+  await waitFor(async () => {
+    expect(await button('Edit')).toHaveFocus();
+  });
   await userEvent.keyboard('{Escape}');
   await waitFor(() => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
   expect(within(tab).getByRole('button', { name: /Ask for help/ })).toHaveFocus();
+  // The next workflow opens as any record does, not on its Edit button.
+  within(tab)
+    .getByRole('button', { name: /Daily standup/ })
+    .focus();
+  await userEvent.keyboard('{Enter}');
+  const next = await screen.findByRole('dialog', { name: /Daily standup/ });
+  await waitFor(() => {
+    expect(next).toContainElement(document.activeElement as HTMLElement);
+  });
+  expect(within(next).getByRole('button', { name: 'Edit' })).not.toHaveFocus();
 });
 
 test('a member reads a workflow and its runs but changes nothing', async () => {

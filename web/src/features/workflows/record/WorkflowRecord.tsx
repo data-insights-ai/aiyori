@@ -31,12 +31,19 @@ export function WorkflowRecord({
 }) {
   const opened = useOpenedWorkflow();
   const [starting, setStarting] = useState(false);
-  const [back, setBack] = useState<Back>();
+  // The action whose dialog closed last, of the workflow it was taken on:
+  // another workflow, opened from its row, starts without it.
+  const [closed, setBack] = useState<{ workflow: string; action: Back }>();
   // Kept beyond this part, which the phone and desk layouts mount anew.
   const [editing, setEditing] = useKeptState<string>('workflows.editing');
   const workflow = workflows?.find((w) => w.id === opened.workflow);
   useReturnFocus(workflow?.id);
   if (!workflow) return null;
+  // Closing the record and taking the next action forget it too.
+  const close = () => {
+    setBack(undefined);
+    opened.close();
+  };
   if (editing === workflow.id) {
     return (
       <WorkflowEditor
@@ -44,7 +51,7 @@ export function WorkflowRecord({
         workflow={workflow}
         onClose={() => {
           setEditing(undefined);
-          setBack('edit');
+          setBack({ workflow: workflow.id, action: 'edit' });
         }}
       />
     );
@@ -57,7 +64,7 @@ export function WorkflowRecord({
         onBack={() => {
           opened.open(workflow.id);
         }}
-        onClose={opened.close}
+        onClose={close}
       />
     );
   }
@@ -71,7 +78,7 @@ export function WorkflowRecord({
         }}
         onClose={() => {
           setStarting(false);
-          setBack('start');
+          setBack({ workflow: workflow.id, action: 'start' });
         }}
       />
     );
@@ -80,18 +87,20 @@ export function WorkflowRecord({
     <WorkflowDialog
       workflow={workflow}
       channel={channelOf?.(workflow)}
-      back={back}
+      back={closed?.workflow === workflow.id ? closed.action : undefined}
       onRun={(runId) => {
         setBack(undefined);
         opened.open(workflow.id, runId);
       }}
       onStart={() => {
+        setBack(undefined);
         setStarting(true);
       }}
       onEdit={() => {
+        setBack(undefined);
         setEditing(workflow.id);
       }}
-      onClose={opened.close}
+      onClose={close}
     />
   );
 }
