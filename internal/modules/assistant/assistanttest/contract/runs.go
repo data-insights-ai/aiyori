@@ -11,6 +11,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/records"
+	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/commands"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/feedback"
@@ -23,7 +24,7 @@ type Runs interface {
 	commands.CommandRuns
 	sandbox.RunHistory
 	feedback.OpenRuns
-	assistant.RunCosts
+	module.RunCosts
 	Run(ctx context.Context, id uuid.UUID) (runs.Run, error)
 }
 

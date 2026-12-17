@@ -58,7 +58,7 @@ func (r *Runs) keep(run runs.Run) runs.Run {
 	return run
 }
 
-// WorkflowRunCosts implements assistant.RunCosts.
+// WorkflowRunCosts implements module.RunCosts.
 func (r *Runs) WorkflowRunCosts(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]float64, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()

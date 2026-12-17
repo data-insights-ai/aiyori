@@ -18,15 +18,6 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
 )
 
-// RunCosts tells what the assistant runs of workflow runs cost, each
-// workflow run's summed in US dollars (rho-llm's estimate); a workflow
-// run without such a run is left out. The module provides it to the
-// core (module.Provides.RunCosts), through which the workflows module's
-// run history reads it; it checks no caller.
-type RunCosts interface {
-	WorkflowRunCosts(ctx context.Context, workflowRunIDs []uuid.UUID) (map[uuid.UUID]float64, error)
-}
-
 // maxInstructions bounds the system prompt, in characters.
 const maxInstructions = 20000
 

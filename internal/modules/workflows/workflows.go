@@ -56,6 +56,16 @@ type Workflow struct {
 	Manageable bool
 }
 
+// Stored is w as a store reads it: an enabled workflow is paused for no
+// reason, though the release before, which knows none, enables one
+// without clearing it.
+func Stored(w Workflow) Workflow {
+	if w.Enabled {
+		w.PausedReason = ""
+	}
+	return w
+}
+
 // Version is one version of a workflow's definition. A workflow run
 // finishes on the version it started with.
 type Version struct {

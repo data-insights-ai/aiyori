@@ -214,6 +214,15 @@ type Ports struct {
 	Now      func() time.Time
 	// Ceilings are the operator's (WORKFLOWS_MAX_*); DefaultCeilings when zero.
 	Ceilings Limits
+	// Cursors seals the admins' overview's page cursors (ListAll).
+	Cursors Sealer
+}
+
+// Sealer seals a value bound to its use, so the caller can neither read
+// nor make it: rho-kit's envelope.Box under SECRETS_KEK answers it.
+type Sealer interface {
+	Seal(ctx context.Context, plain []byte, binding ...string) ([]byte, error)
+	Open(ctx context.Context, sealed []byte, binding ...string) ([]byte, error)
 }
 
 // Fire is what a due schedule does: given the workflow, the time due and

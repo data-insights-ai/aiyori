@@ -302,7 +302,7 @@ func (s *Store) index(id uuid.UUID) int {
 
 func clone(w workflows.Workflow) workflows.Workflow {
 	w.Definition = bytes.Clone(w.Definition)
-	return w
+	return workflows.Stored(w)
 }
 
 // Notices are the notices the store would have written with its events,

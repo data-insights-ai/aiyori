@@ -106,7 +106,7 @@ func (s *Store) usageChanged(ctx context.Context, r runs.Run) assistant.Event {
 	return ev
 }
 
-// WorkflowRunCosts implements assistant.RunCosts.
+// WorkflowRunCosts implements module.RunCosts.
 func (s *Store) WorkflowRunCosts(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]float64, error) {
 	rows, err := s.q(ctx).WorkflowRunCosts(ctx, ids)
 	out := make(map[uuid.UUID]float64, len(rows))

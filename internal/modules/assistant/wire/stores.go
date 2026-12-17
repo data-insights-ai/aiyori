@@ -59,7 +59,9 @@ type APIStores struct {
 // a person's for their export, and what workflow runs' steps cost.
 type RunStore interface {
 	runs.Runs
-	assistant.RunCosts
+	// What workflow runs' steps cost, which the module provides to the
+	// core (module.Provides.RunCosts).
+	module.RunCosts
 	moduletools.Runs
 	workfiles.Runs
 	sandbox.RunHistory

@@ -75,11 +75,12 @@ func TestRunCostsComeFromTheModuleThatIsOn(t *testing.T) {
 		{Name: "workflows"},
 		{Name: "assistant", RunCosts: fixedCosts(0.5)},
 	}
-	got, err := runCosts(t.Context(), built, func(string) bool { return true }, []uuid.UUID{run})
+	got, err := runCosts{&built, func(string) bool { return true }}.WorkflowRunCosts(t.Context(), []uuid.UUID{run})
 	if err != nil || got[run] != 0.5 {
 		t.Errorf("with the assistant module on: %v %v", got, err)
 	}
-	got, err = runCosts(t.Context(), built, func(name string) bool { return name != "assistant" }, []uuid.UUID{run})
+	off := runCosts{&built, func(name string) bool { return name != "assistant" }}
+	got, err = off.WorkflowRunCosts(t.Context(), []uuid.UUID{run})
 	if err != nil || len(got) != 0 {
 		t.Errorf("with it switched off: %v %v", got, err)
 	}

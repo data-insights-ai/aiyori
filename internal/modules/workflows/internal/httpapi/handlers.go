@@ -67,21 +67,17 @@ func (h *Handlers) ListWorkflowKinds(context.Context, api.ListWorkflowKindsReque
 
 // ListWorkflows implements api.WorkflowsOperations.
 // Without a channel it pages through the workspace's workflows for
-// admins; the cursor is the id of the last workflow of the page before.
+// admins, with the opaque cursor ListAll seals.
 func (h *Handlers) ListWorkflows(ctx context.Context, r api.ListWorkflowsRequestObject) (api.ListWorkflowsResponseObject, error) {
 	var (
 		list []workflows.Workflow
-		next uuid.UUID
+		next string
 		err  error
 	)
 	if r.Params.ChannelId != nil {
 		list, err = h.service.List(ctx, uuid.UUID(*r.Params.ChannelId))
 	} else {
-		after, cerr := paging.Cursor(r.Params.Cursor, workflows.ErrInvalidInput)
-		if cerr != nil {
-			return nil, cerr
-		}
-		list, next, err = h.service.ListAll(ctx, after, paging.Limit(deref(r.Params.Limit)))
+		list, next, err = h.service.ListAll(ctx, deref(r.Params.Cursor), paging.Limit(deref(r.Params.Limit)))
 	}
 	if err != nil {
 		return nil, err
@@ -95,8 +91,8 @@ func (h *Handlers) ListWorkflows(ctx context.Context, r api.ListWorkflowsRequest
 		items = append(items, out)
 	}
 	out := api.ListWorkflows200JSONResponse{Items: items}
-	if next != (uuid.UUID{}) {
-		out.NextCursor = new(next.String())
+	if next != "" {
+		out.NextCursor = &next
 	}
 	return out, nil
 }

@@ -43,11 +43,13 @@ paths:
         (the channel's owners and the workspace's admins). Without it,
         admins page through the workflows of every channel they read, each
         with its channel and owner (the admins' overview), as chat keeps
-        a private channel's from an admin who is not in it; 403 for anyone
-        else.
-        A key limited to channels gets only the workflows whose every place
-        is one of them, so a page may hold fewer items than limit, or none,
-        while nextCursor is set.
+        a private channel's from an admin who is not in it, and none of an
+        end-to-end encrypted channel; 403 for anyone else, a key limited to
+        channels too. A page may hold fewer items than limit, or none,
+        while nextCursor is set; the cursor is opaque and opens only for
+        the admin it was given to.
+        A key limited to channels gets, with channelId, only the workflows
+        whose every place is one of them.
       tags: [workflow]
       x-permission: signed-in; without channelId an admin
       x-channels: true

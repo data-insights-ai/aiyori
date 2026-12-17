@@ -105,9 +105,9 @@ func (cfg serveConfig) withCores(core module.Core, m *modules) module.Core {
 	core.Message = chathttp.ToMessage
 	core.SlashCommands = func() []module.SlashCommands { return commandSources(m.features, core.On) }
 	core.AssistantTools = func() []module.AssistantTools { return toolSources(m.features, core.On) }
-	core.RunCosts = func(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]float64, error) {
-		return runCosts(ctx, m.features, core.On, ids)
-	}
+	// on reads core when asked, as the slots above do: its switches are
+	// set after.
+	core.RunCosts = runCosts{built: &m.features, on: func(name string) bool { return core.On(name) }}
 	core.Identity, core.IdentityParts = m.identities, m.identityParts
 	core.Chat, core.ChatParts = m.chats, m.chatParts
 	core.Audit, core.Notify, core.NotifyParts = m.audits, m.notifications, m.notifyParts

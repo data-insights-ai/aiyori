@@ -4,9 +4,13 @@ package httpapi
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 	"uuid"
+
+	"github.com/bds421/rho-kit/crypto/v2/envelope"
+	"github.com/bds421/rho-kit/crypto/v2/envelope/kekstatic"
 
 	"github.com/data-insights-ai/aiyori/internal/api"
 	"github.com/data-insights-ai/aiyori/internal/api/apitest"
@@ -32,7 +36,12 @@ func TestAnAdminPagesThroughTheWorkspacesWorkflows(t *testing.T) {
 		}
 		ids = append(ids, w.ID)
 	}
-	h := NewHandlers(workflows.NewService(workflows.Ports{Store: store, Chat: ownedChannel{}}), nil)
+	kek, err := kekstatic.NewKEK("test", make([]byte, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ports := workflows.Ports{Store: store, Chat: ownedChannel{}, Cursors: envelope.NewBox(kek, "test")}
+	h := NewHandlers(workflows.NewService(ports), nil)
 	admin := identity.WithPrincipal(context.Background(), identity.Principal{UserID: uuid.NewV7(), Role: identity.RoleAdmin})
 	limit := 1
 	answer, err := h.ListWorkflows(admin, api.ListWorkflowsRequestObject{Params: api.ListWorkflowsParams{Limit: &limit}})
@@ -41,8 +50,23 @@ func TestAnAdminPagesThroughTheWorkspacesWorkflows(t *testing.T) {
 	}
 	apitest.Answer(t, answer)
 	page := answer.(api.ListWorkflows200JSONResponse)
-	if len(page.Items) != 1 || uuid.UUID(page.Items[0].Id) != ids[0] || page.NextCursor == nil || *page.NextCursor != ids[0].String() ||
+	if len(page.Items) != 1 || uuid.UUID(page.Items[0].Id) != ids[0] || page.NextCursor == nil ||
 		page.Items[0].PausedReason == nil || *page.Items[0].PausedReason != workflows.PauseFailures {
-		t.Errorf("the first page: %+v", page)
+		t.Fatalf("the first page: %+v", page)
+	}
+	answer, err = h.ListWorkflows(admin, api.ListWorkflowsRequestObject{Params: api.ListWorkflowsParams{Limit: &limit, Cursor: page.NextCursor}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	apitest.Answer(t, answer)
+	page = answer.(api.ListWorkflows200JSONResponse)
+	if len(page.Items) != 1 || uuid.UUID(page.Items[0].Id) != ids[1] {
+		t.Errorf("the page after its cursor: %+v", page)
+	}
+	bad := ids[0].String()
+	refused, err := h.ListWorkflows(admin, api.ListWorkflowsRequestObject{Params: api.ListWorkflowsParams{Cursor: &bad}})
+	apitest.Answer(t, refused)
+	if !errors.Is(err, workflows.ErrInvalidInput) {
+		t.Errorf("an id as the cursor: %v", err)
 	}
 }

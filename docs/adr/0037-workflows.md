@@ -219,8 +219,8 @@ project channel.
   channel owner's webhook does: on `account.disabled`, on
   `member.removed`, and in a round for what those missed. A step whose
   place the owner no longer reaches fails that run and pauses the
-  workflow. The channel's other owners are told; who resumes it becomes
-  its owner. A workspace workflow acts within what admins may do and
+  workflow. The channel's other owners are told; who resumes it (enables
+  it again, `updateWorkflow`) becomes its owner. A workspace workflow acts within what admins may do and
   does not pause with a person; a person's workflow is erased with the
   account.
 - **Who writes a version or enables a channel's or a person's workflow
@@ -400,7 +400,8 @@ either: they would carry who talks when out of the channel.
 ### Audit and observability
 
 - Audit, by identifiers only: `workflow.created`, `.changed`,
-  `.enabled`, `.paused`, `.resumed`, `.deleted`, `workflow_run.started`
+  `.enabled` (resuming a paused workflow is enabling it), `.paused`,
+  `.deleted`, `workflow_run.started`
   (trigger kind, who or what), `workflow_run.canceled`, `workflow_run.retried`,
   `workflow_step.acted` for each post,
   proposal, call and start, `workflow.approval.decided` by the person,
@@ -409,10 +410,15 @@ either: they would carry who talks when out of the channel.
   they used.
   Assistant runs keep their own entries and name the workflow run.
 - `listWorkflowRuns` and `getWorkflowRun`: trigger, each step's state,
-  times, error code, cost, links to its messages. A failed or paused
-  workflow notifies its owner (channel: its owners), once per cause and
-  day. `workflow.changed` and `workflow_run.changed` go to the place's
-  or the person's topic; clients refetch.
+  times, error code, the message a step posted (`messageId`) and, for
+  the channel's owners and admins only, what its assistant steps cost
+  (`costUsd`, which the assistant module hands on through the core). A
+  workflow the engine paused says why (`pausedReason`) until a person
+  enables or disables it; enabling it again resumes it. A failed or
+  paused workflow notifies its owner (channel: its owners), once per
+  cause and day. `workflow.changed` and `workflow_run.changed` go to the
+  place's or the person's topic, `workflow_overview.changed` without ids
+  to every admin; clients refetch.
 - Metrics: runs by outcome, step duration, waiting runs, queue age;
   alerts for a stuck queue and a failure rate, generated like the
   others.
@@ -424,7 +430,10 @@ Tag `workflow`: scopes `workflow:read`, `workflow:write`,
 `x-channels: true`: a key limited to channels writes and reads only
 workflows whose every place is one of its channels, and of
 them only the versions and runs whose own version stays within them.
-`listWorkflowKinds`, `listWorkflows`,
+`listWorkflowKinds`, `listWorkflows` (without `channelId` the admins'
+overview: the workflows of every channel the admin reads, none of an
+end-to-end encrypted one, with an opaque cursor sealed to the admin;
+refused to a key limited to channels),
 `createWorkflow`, `getWorkflow`, `updateWorkflow`, `deleteWorkflow`,
 `validateWorkflow` (the same body as create; stores nothing; a place,
 person or assistant may be an example value marked as one,
@@ -433,7 +442,7 @@ with its type, so a shipped template is tested without a workspace;
 `createWorkflow` and `updateWorkflow` refuse it, since a stored workflow
 acts; returns every problem, the places, who pays each assistant
 step, and what the policy allows),
-`listWorkflowVersions`, `resumeWorkflow`, `startWorkflowRun`,
+`listWorkflowVersions`, `startWorkflowRun`,
 `listWorkflowRuns`, `getWorkflowRun`, `cancelWorkflowRun`,
 `retryWorkflowRun`, `getChannelWorkflowLimits` (the channel's members)
 and `setChannelWorkflowLimits` (its owners and admins), and

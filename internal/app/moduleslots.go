@@ -23,12 +23,18 @@ func commandSources(built []module.Built, on func(string) bool) []module.SlashCo
 	return out
 }
 
-// runCosts is what the assistant runs of workflow runs cost, from the first
-// module that is on and provides it (the assistant module); without one, a
-// run cost nothing.
-func runCosts(ctx context.Context, built []module.Built, on func(string) bool, ids []uuid.UUID) (map[uuid.UUID]float64, error) {
-	for _, b := range built {
-		if b.RunCosts != nil && on(b.Name) {
+// runCosts is Core.RunCosts, bound late: what the assistant runs of
+// workflow runs cost, from the first module that is on and provides it
+// (the assistant module); without one, a run cost nothing. built is read
+// when it is asked, after the modules were built.
+type runCosts struct {
+	built *[]module.Built
+	on    func(string) bool
+}
+
+func (c runCosts) WorkflowRunCosts(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]float64, error) {
+	for _, b := range *c.built {
+		if b.RunCosts != nil && c.on(b.Name) {
 			return b.RunCosts.WorkflowRunCosts(ctx, ids)
 		}
 	}

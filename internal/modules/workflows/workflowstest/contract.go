@@ -191,6 +191,21 @@ func pausedReason(t *testing.T, s workflows.Store, newWorkflow maker) {
 	if err != nil || got.PausedReason != "" {
 		t.Errorf("after enabling it again: %+v %v", got, err)
 	}
+	// The release before knows no reason and enables a workflow without
+	// clearing it: an enabled workflow reads as paused for none.
+	lingering := got
+	lingering.PausedReason = workflows.PauseFailures
+	if err := s.Update(t.Context(), lingering, got, false, w.OwnerID, workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	got, err = s.Workflow(t.Context(), w.ID)
+	if err != nil || !got.Enabled || got.PausedReason != "" {
+		t.Errorf("an enabled workflow with a reason left: %+v %v", got, err)
+	}
+	listed, err = s.All(t.Context(), uuid.UUID{}, 10)
+	if err != nil || len(listed) == 0 || listed[0].PausedReason != "" {
+		t.Errorf("the workspace's list of it: %+v %v", listed, err)
+	}
 	erased, err := s.ErasePerson(t.Context(), w.OwnerID, w.UpdatedAt.Add(time.Hour))
 	if err != nil || len(erased) != 1 {
 		t.Fatal(erased, err)

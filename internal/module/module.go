@@ -203,7 +203,7 @@ type Core struct {
 	// for the workflows module, which so needs no edge to the generic
 	// assistant module; bound late as SlashCommands, it knows none while
 	// that module is not built or switched off.
-	RunCosts func(ctx context.Context, workflowRunIDs []uuid.UUID) (map[uuid.UUID]float64, error)
+	RunCosts RunCosts
 	// MCPTools are every module's MCP tools (Module.MCPTools), for the
 	// mcp module's endpoint.
 	MCPTools []MCPTool
