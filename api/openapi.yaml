@@ -25677,7 +25677,6 @@ components:
         - duplicateId
         - example
         - exampleValue
-        - fewOptions
         - intervalAlone
         - limitCeiling
         - limitFloor

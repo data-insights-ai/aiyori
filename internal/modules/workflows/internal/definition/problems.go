@@ -61,7 +61,6 @@ const (
 	CodeWeekdaysOrDay    Code = "weekdaysOrDay"
 	CodeSameTime         Code = "sameTime"
 	CodeDeadlineWithWait Code = "deadlineWithWait"
-	CodeFewOptions       Code = "fewOptions"
 	CodeSameOption       Code = "sameOption"
 	// CodeRemindBeforeDeadline: a reminder at or after the deadline, given
 	// in minutes (7 days when the step names none).
@@ -128,7 +127,6 @@ var texts = map[Code]string{
 	CodeWeekdaysOrDay:        "either weekdays or dayOfMonth",
 	CodeSameTime:             "the same time twice",
 	CodeDeadlineWithWait:     "goes with wait",
-	CodeFewOptions:           "at least {min} options",
 	CodeSameOption:           "the same option twice",
 	CodeRemindBeforeDeadline: "fewer minutes than the deadline's {deadline}",
 	CodeMinutesOrUntil:       "either minutes or until",

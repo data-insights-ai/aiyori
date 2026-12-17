@@ -419,7 +419,7 @@
           "x-field-type": "labels",
           "description": "the options, 2 to 20 labels, each once",
           "type": "array",
-          "minItems": 1,
+          "minItems": 2,
           "maxItems": 20,
           "items": { "type": "string", "minLength": 1, "maxLength": 40 },
           "x-order": 3

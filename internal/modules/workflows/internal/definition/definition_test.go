@@ -172,7 +172,7 @@ func TestAPollStepAsksAChoice(t *testing.T) {
 		params      definition.Params
 	}{
 		"no options":      {``, "/steps/0/options", definition.CodeNeeded, nil},
-		"one option":      {`,"options":["Pizza"]`, "/steps/0/options", definition.CodeFewOptions, definition.Params{"min": 2}},
+		"one option":      {`,"options":["Pizza"]`, "/steps/0/options", definition.CodeList, definition.Params{"min": 2, "max": 20}},
 		"an option twice": {`,"options":["Pizza"," Pizza"]`, "/steps/0/options/1", definition.CodeSameOption, nil},
 		"21 options":      {`,"options":["` + strings.Repeat(`o","`, 20) + `o21"]`, "/steps/0/options", definition.CodeList, nil},
 		"a reminder too late": {`,"options":["Pizza","Sushi"],"remindMinutes":120,"deadlineMinutes":120`, "/steps/0/remindMinutes",
@@ -198,6 +198,10 @@ func TestAPollStepAsksAChoice(t *testing.T) {
 	i := slices.IndexFunc(steps, func(s definition.Schema) bool { return s.Kind == "poll" })
 	if i < 0 {
 		t.Fatal("the catalog lists no poll step")
+	}
+	fields, _ := steps[i].Fields["properties"].(map[string]any)
+	if options, _ := fields["options"].(map[string]any); options["minItems"] != 2 {
+		t.Errorf("options %v; want at least 2 items", options)
 	}
 	results, _ := steps[i].Results["properties"].(map[string]any)
 	for _, name := range []string{"message", "options", "counts", "voters", "winner", "tie"} {

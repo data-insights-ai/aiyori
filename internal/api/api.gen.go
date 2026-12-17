@@ -4659,7 +4659,6 @@ const (
 	WorkflowProblemCodeDuplicateId          WorkflowProblemCode = "duplicateId"
 	WorkflowProblemCodeExample              WorkflowProblemCode = "example"
 	WorkflowProblemCodeExampleValue         WorkflowProblemCode = "exampleValue"
-	WorkflowProblemCodeFewOptions           WorkflowProblemCode = "fewOptions"
 	WorkflowProblemCodeIntervalAlone        WorkflowProblemCode = "intervalAlone"
 	WorkflowProblemCodeLimitCeiling         WorkflowProblemCode = "limitCeiling"
 	WorkflowProblemCodeLimitFloor           WorkflowProblemCode = "limitFloor"
@@ -4737,8 +4736,6 @@ func (e WorkflowProblemCode) Valid() bool {
 	case WorkflowProblemCodeExample:
 		return true
 	case WorkflowProblemCodeExampleValue:
-		return true
-	case WorkflowProblemCodeFewOptions:
 		return true
 	case WorkflowProblemCodeIntervalAlone:
 		return true

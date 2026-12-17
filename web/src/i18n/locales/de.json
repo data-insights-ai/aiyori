@@ -4987,7 +4987,6 @@
       "duplicateId": "Ein anderer Schritt hat die ID {{id}}.",
       "example": "Eine ID, eine {{open}}Referenz{{close}} oder ein Beispiel mit 1 bis {{max}} Zeichen.",
       "exampleValue": "Ein Beispielwert; wählen Sie hier einen echten.",
-      "fewOptions": "Mindestens {{min}} Optionen.",
       "sameOption": "Diese Option steht zweimal in der Liste.",
       "remindBeforeDeadline": "Weniger Minuten als die Frist von {{deadline}} Minuten.",
       "pollsNotAllowed": "In diesem Arbeitsbereich erstellen nur Admins Umfragen, daher fügt nur ein Admin einen Umfrage-Schritt hinzu.",

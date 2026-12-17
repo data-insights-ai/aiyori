@@ -103,7 +103,7 @@ var Steps = []Kind{
 	{Name: "poll", Fields: []Field{
 		placeField,
 		{Name: "question", Type: FieldText, Required: true, Max: 2000, Doc: "the question, in Markdown"},
-		{Name: "options", Type: FieldLabels, Required: true, Max: MaxPollOptions, Doc: "the options, 2 to 20 labels, each once"},
+		{Name: "options", Type: FieldLabels, Required: true, Min: 2, Max: MaxPollOptions, Doc: "the options, 2 to 20 labels, each once"},
 		{Name: "multiple", Type: FieldBoolean, Doc: "people choose several options; one when absent"},
 		{Name: "votes", Type: FieldChoice, Values: []string{"changeable", "final"},
 			Doc: "a vote may change until the poll closes (the default), or is final"},
@@ -220,14 +220,12 @@ func checkEntry(n node, c *checker) {
 	}
 }
 
-// checkPoll holds a poll's options to chat's rules (at least two, each
-// once, as chat trims them) and its reminder before its deadline, which
-// chat refuses otherwise: the run would fail only when it posts.
+// checkPoll holds a poll's options to chat's rules (each once, as chat
+// trims them; how many is the field's list bound) and its reminder before
+// its deadline, which chat refuses otherwise: the run would fail only
+// when it posts.
 func checkPoll(n node, c *checker) {
 	options, _ := n.fields["options"].([]any)
-	if _, ok := n.fields["options"]; ok && len(options) < 2 {
-		c.add(n.path+"/options", CodeFewOptions, Params{"min": 2})
-	}
 	seen := map[string]bool{}
 	for i, o := range options {
 		s, ok := o.(string)

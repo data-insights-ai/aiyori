@@ -4987,7 +4987,6 @@
       "duplicateId": "Another step has the id {{id}}.",
       "example": "An id, a {{open}}reference{{close}} or an example of 1 to {{max}} characters.",
       "exampleValue": "An example value; choose a real one here.",
-      "fewOptions": "At least {{min}} options.",
       "sameOption": "This option is listed twice.",
       "remindBeforeDeadline": "Fewer minutes than the deadline of {{deadline}} minutes.",
       "pollsNotAllowed": "Only admins create polls in this workspace, so only an admin adds a poll step.",

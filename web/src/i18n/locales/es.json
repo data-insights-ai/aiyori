@@ -4987,7 +4987,6 @@
       "duplicateId": "Otro paso tiene el id {{id}}.",
       "example": "Un id, una {{open}}referencia{{close}} o un ejemplo de 1 a {{max}} caracteres.",
       "exampleValue": "Un valor de ejemplo; elija aquí uno real.",
-      "fewOptions": "Al menos {{min}} opciones.",
       "sameOption": "Esta opción aparece dos veces.",
       "remindBeforeDeadline": "Menos minutos que el plazo de {{deadline}} minutos.",
       "pollsNotAllowed": "En este espacio de trabajo solo los administradores crean encuestas, por lo que solo un administrador añade un paso de encuesta.",
