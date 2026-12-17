@@ -3,6 +3,7 @@
 package records
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"time"
@@ -188,6 +189,13 @@ func (s *Store) HeldPartsOf(ctx context.Context, ids []uuid.UUID) (records.HeldP
 		}
 		as[0].ReplacedAt = r.ReplacedAt
 		out.Answers[r.MessageID] = append(out.Answers[r.MessageID], as[0])
+	}
+	// Each list comes oldest first; the replaced votes join the kept answers
+	// in that order.
+	for _, answers := range out.Answers {
+		slices.SortStableFunc(answers, func(a, b chat.InteractionAnswer) int {
+			return cmp.Or(a.AnsweredAt.Compare(b.AnsweredAt), a.UserID.Compare(b.UserID))
+		})
 	}
 	return out, nil
 }

@@ -109,6 +109,27 @@ func TestPollVotesAgainstPostgreSQL(t *testing.T) {
 	}
 }
 
+// A held poll deleted keeps its votes apart, the replaced ones among them,
+// oldest first.
+func TestAHeldDeletedPollKeepsItsVotesOldestFirst(t *testing.T) {
+	w := newPollWorld(t)
+	m := must(w.posts.Post(w.as(w.ada), w.channel, chat.NewMessage{Markdown: "Lunch?", Poll: &chat.NewPoll{
+		Options: []string{"Pizza", "Sushi"},
+	}}))(t)
+	w.vote(t, m, false, "1")
+	*w.now = w.now.Add(time.Minute)
+	w.vote(t, m, true, "2")
+	if err := w.posts.Delete(w.as(w.ada), m.ID); err != nil {
+		t.Fatal(err)
+	}
+	parts := must(w.store.HeldPartsOf(context.Background(), []uuid.UUID{m.ID}))(t)
+	answers := parts.Answers[m.ID]
+	oldestFirst := slices.IsSortedFunc(answers, func(a, b chat.InteractionAnswer) int { return a.AnsweredAt.Compare(b.AnsweredAt) })
+	if len(answers) != 2 || !oldestFirst || answers[0].ReplacedAt.IsZero() {
+		t.Errorf("kept %+v, want the replaced vote, then the last one", answers)
+	}
+}
+
 // The round reminds once, closes at the time once, and finds those who
 // have not voted.
 func TestThePollRoundAgainstPostgreSQL(t *testing.T) {

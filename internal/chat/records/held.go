@@ -35,10 +35,11 @@ type HoldStore interface {
 	// HeldAttachmentsOf lists the files of the messages: those not
 	// deleted, and those of deleted messages a hold kept.
 	HeldAttachmentsOf(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID][]chat.Attachment, error)
-	// HeldPartsOf lists what the holds keep apart of those of ids, oldest
-	// first: the reactions and acknowledgements taken back while held
-	// (WithdrawnAt), and the reactions, acknowledgements and answers of
-	// deleted messages and of erased people.
+	// HeldPartsOf lists what the holds keep apart of those of ids, each
+	// list oldest first: the reactions and acknowledgements taken back
+	// while held (WithdrawnAt), the votes later votes replaced on a held
+	// poll (ReplacedAt), and the reactions, acknowledgements and answers
+	// of deleted messages and of erased people.
 	HeldPartsOf(ctx context.Context, ids []uuid.UUID) (HeldParts, error)
 	// AnswersOfMessages lists the answers to those of ids, oldest first.
 	AnswersOfMessages(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID][]chat.InteractionAnswer, error)
