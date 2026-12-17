@@ -251,7 +251,7 @@ func TestTheSenderOrAnOwnerClosesAPollOnce(t *testing.T) {
 	if _, err := h.forms.UpdateInteraction(h.bob, bobs.ID, chat.InteractionChange{Close: true}); err != nil {
 		t.Fatalf("the sender closes again: %v", err)
 	}
-	if events := h.Store.Events(); chattest.CountEvents(events, polls.EventClosed) != 1 {
+	if events := h.Store.Events(); chattest.CountEvents(events, chat.PollClosed) != 1 {
 		t.Errorf("events %v, want one poll.closed", chattest.Topics(events))
 	}
 	if _, err := h.vote(h.cyd, bobs, false, "1"); !errors.Is(err, chat.ErrConflict) {
@@ -280,14 +280,14 @@ func TestTheRoundClosesAPollAtItsTime(t *testing.T) {
 		t.Fatalf("round: %d, %v", n, err)
 	}
 	events := h.Store.Events()
-	closed := slices.IndexFunc(events, func(e chat.Event) bool { return e.Type == polls.EventClosed })
+	closed := slices.IndexFunc(events, func(e chat.Event) bool { return e.Type == chat.PollClosed })
 	if closed < 0 || events[closed].MessageID != m.ID || events[closed].Topic != chat.ChannelTopic(h.channel) {
 		t.Fatalf("events %v, want poll.closed of the poll to its conversation", chattest.Topics(events))
 	}
 	if v, err := h.Service.Message(h.bob, m.ID); err != nil || !v.Interaction.Closed() || v.Interaction.CanAnswer {
 		t.Errorf("after the round: %+v, %v", v.Interaction, err)
 	}
-	if n, err := h.polls.Round(t.Context()); err != nil || n != 0 || chattest.CountEvents(h.Store.Events(), polls.EventClosed) != 0 {
+	if n, err := h.polls.Round(t.Context()); err != nil || n != 0 || chattest.CountEvents(h.Store.Events(), chat.PollClosed) != 0 {
 		t.Errorf("a second round: %d, %v; want none", n, err)
 	}
 }
@@ -307,7 +307,7 @@ func TestTheRoundTellsAPollClosedThatAnOlderReleaseClosed(t *testing.T) {
 	}
 	h.Store.Events()
 	n, err := h.polls.Round(t.Context())
-	if err != nil || n != 1 || chattest.CountEvents(h.Store.Events(), polls.EventClosed) != 1 {
+	if err != nil || n != 1 || chattest.CountEvents(h.Store.Events(), chat.PollClosed) != 1 {
 		t.Errorf("round: %d, %v; want poll.closed once", n, err)
 	}
 }

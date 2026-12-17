@@ -22,11 +22,6 @@ const RoundInterval = 30 * time.Second
 // roundBatch bounds the polls one pass of the round reads.
 const roundBatch = 100
 
-// EventClosed is the realtime event that a poll closed, by hand or at its
-// closesAt, with the message's id; written once per poll, which memory
-// and the workflow engine hear.
-const EventClosed chat.EventType = "poll.closed"
-
 // SourcePoll is the notification that a poll waits for the person's
 // vote, at its remindAt.
 const SourcePoll notify.Source = "poll"
@@ -38,7 +33,7 @@ var reminderLine = notify.Line{
 	"es": "Una encuesta en {place} espera su voto",
 }
 
-// Closed writes poll.closed for the poll of m in the transaction that
+// Closed writes chat.PollClosed for the poll of m in the transaction that
 // closes its form, once: a poll closed again, or a message that is no
 // poll, adds nothing.
 func Closed(ctx context.Context, tx Closing, events *chat.Events, m chat.Message, at time.Time) error {
@@ -52,7 +47,7 @@ func Closed(ctx context.Context, tx Closing, events *chat.Events, m chat.Message
 	if err := tx.MarkPollClosed(ctx, m.ID, at); err != nil {
 		return err
 	}
-	events.Add(chat.MessageEvent(EventClosed, m))
+	events.Add(chat.MessageEvent(chat.PollClosed, m))
 	return nil
 }
 

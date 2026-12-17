@@ -88,6 +88,9 @@ const (
 	InteractionAnswered EventType = "interaction.answered"
 	// InteractionUpdated: the sender changed or closed the interaction.
 	InteractionUpdated EventType = "interaction.updated"
+	// PollClosed: a poll closed, by hand or at its time; it goes out once,
+	// so memory and workflows hear the result (ADR 0038).
+	PollClosed EventType = "poll.closed"
 	// MessageAcknowledged and MessageUnacknowledged: someone (userId)
 	// acknowledged a message that asks for it, or took that back.
 	MessageAcknowledged   EventType = "message.acknowledged"
@@ -95,6 +98,10 @@ const (
 	// AttachmentScanned: the malware scanner is done with a file (attachmentId);
 	// its uploader alone hears it while no message holds the file.
 	AttachmentScanned EventType = "attachment.scanned"
+	// ScanningChanged: how many stored files wait for the scanner changed;
+	// a copy on each admin's own topic has their settings page refetch
+	// (getScanningSettings, backfillWaiting).
+	ScanningChanged EventType = "scanning.changed"
 )
 
 // PublicChannels is the realtime channel everyone signed in may follow:
@@ -290,9 +297,9 @@ func (e Event) Payload() ([]byte, error) {
 
 // Emitted are the outbox events chat writes, each by the kind of topic of
 // its one canonical copy (a topic's name up to its colon); copies on other
-// topics, such as a new member's own, are not it. ChannelsChanged goes to
-// every member it concerns with no canonical copy, so no module hears it
-// (module.CoreEvents). Presence states and typing go out without the outbox.
+// topics, such as a new member's own, are not it. ChannelsChanged and
+// ScanningChanged go to every person they concern with no canonical copy,
+// so no module hears them (module.CoreEvents). Presence states and typing go out without the outbox.
 var Emitted = map[EventType]string{
 	MessagePosted: "channel", MessageEdited: "channel", MessageDeleted: "channel", ChannelUpdated: "channel",
 	MemberAdded: "channel", MemberRemoved: "channel", ChannelsChanged: "", ChannelRead: "user",
@@ -302,8 +309,8 @@ var Emitted = map[EventType]string{
 	MessageSaved: "user", MessageUnsaved: "user", StatusChanged: identity.ServerTopic, SidebarChanged: "user",
 	StatisticsChanged: identity.AdminsTopic, GroupLinksChanged: "channel",
 	AnswerUpdated: "channel", MessagesExpired: "channel", MessagesImported: "channel",
-	InteractionAnswered: "channel", InteractionUpdated: "channel", MessageAcknowledged: "channel", MessageUnacknowledged: "channel",
-	AttachmentScanned: "channel",
+	InteractionAnswered: "channel", InteractionUpdated: "channel", PollClosed: "channel",
+	MessageAcknowledged: "channel", MessageUnacknowledged: "channel", AttachmentScanned: "channel", ScanningChanged: "",
 }
 
 // inLockOrder is the events as they are written: those that take a
