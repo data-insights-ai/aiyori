@@ -128,8 +128,7 @@ func TestThePolicysRetentionEmptiesRunData(t *testing.T) {
 
 // The policy's data per run holds at its value; one past it fails the
 // run as dataLimit, at the step whose results would pass it, and the
-// values it would add are not kept. Trigger values past it fail the run
-// before its first step.
+// values it would add are not kept.
 func TestThePolicysDataPerRunHolds(t *testing.T) {
 	w := newWorld(t)
 	wf := w.create(commandPost)
@@ -175,13 +174,21 @@ func TestThePolicysDataPerRunHolds(t *testing.T) {
 	if _, kept := d.Data["steps.more.message"]; kept {
 		t.Errorf("past the limit: kept %v", d.Data)
 	}
+}
+
+// Trigger values past the data per run fail the run before its first
+// step.
+func TestTriggerValuesPastTheDataPerRunFailTheRun(t *testing.T) {
+	w := newWorld(t)
+	wf := w.create(commandPost)
+	text := strings.Repeat("x", 1200)
 	w.policy(func(p *workflows.Policy) { p.Limits.DataPerRun = len(text) })
 	early, err := w.runs.Start(w.as(w.member), wf.ID, text)
 	if err != nil {
 		t.Fatal(err)
 	}
 	w.work()
-	d = w.run(early.ID)
+	d := w.run(early.ID)
 	if d.State != workflows.RunFailed || d.Error != workflows.ErrorDataLimit || len(d.Steps) != 0 {
 		t.Errorf("trigger values past the limit: run %s %s, steps %+v", d.State, d.Error, d.Steps)
 	}
