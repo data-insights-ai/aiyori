@@ -9,6 +9,7 @@ import {
   Stack,
 } from '@data-insights-ai/ui';
 import { type ReactNode, type SyntheticEvent, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
 /**
@@ -97,7 +98,7 @@ export function FormDialog({
             onSubmit: (event: SyntheticEvent) => {
               // A question in the fields (ConfirmedRemoval's ConfirmDialog)
               // is a form of its own, whose submit bubbles here through
-              // React: it is not this form's.
+              // React, through its portal too: it is not this form's.
               if (event.target !== event.currentTarget) return;
               event.preventDefault();
               onSubmit();
@@ -283,19 +284,26 @@ export function ConfirmedRemoval({
       ]}
     >
       {error}
-      <ConfirmDialog
-        open={asking}
-        tone="danger"
-        title={title}
-        body={body}
-        confirmLabel={confirmLabel}
-        cancelLabel={t('ui.cancel')}
-        busy={pending}
-        onConfirm={() => {
-          remove(close);
-        }}
-        onClose={close}
-      />
+      {/* The question is a form of its own and may be opened from a
+          record's form (FormDialog): the portal keeps it out of that form
+          until ConfirmDialog portals itself
+          (https://github.com/data-insights-ai/storybook/issues/8). */}
+      {createPortal(
+        <ConfirmDialog
+          open={asking}
+          tone="danger"
+          title={title}
+          body={body}
+          confirmLabel={confirmLabel}
+          cancelLabel={t('ui.cancel')}
+          busy={pending}
+          onConfirm={() => {
+            remove(close);
+          }}
+          onClose={close}
+        />,
+        document.body,
+      )}
     </DangerPanel>
   );
 }
