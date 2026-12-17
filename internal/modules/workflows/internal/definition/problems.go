@@ -82,6 +82,7 @@ const (
 	CodePolicySteps          Code = "policySteps"
 	CodePolicyInterval       Code = "policyInterval"
 	CodeStepNotAllowed       Code = "stepNotAllowed"
+	CodePollsNotAllowed      Code = "pollsNotAllowed"
 	CodePlaceUnreadable      Code = "placeUnreadable"
 	CodePlaceEncrypted       Code = "placeEncrypted"
 	CodePerson               Code = "person"
@@ -146,6 +147,7 @@ var texts = map[Code]string{
 	CodePolicySteps:          "at most {max} steps, nested ones included, as the policy and the channel's limits allow",
 	CodePolicyInterval:       "at least {min} minutes apart, as the policy and the channel's limits allow",
 	CodeStepNotAllowed:       "a step kind the workspace's policy allows",
+	CodePollsNotAllowed:      "a poll step only by someone the workspace lets post polls; here only admins do",
 	CodePlaceUnreadable:      "a channel you read",
 	CodePlaceEncrypted:       "a channel that is not end-to-end encrypted",
 	CodePerson:               "a person",

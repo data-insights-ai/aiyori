@@ -41,6 +41,9 @@ type Chat interface {
 	Messages(ctx context.Context, channelID, before uuid.UUID, limit int) (chat.Page[chat.MessageView], error)
 	Replies(ctx context.Context, rootID, before uuid.UUID, limit int) (chat.Page[chat.MessageView], error)
 	CanPost(ctx context.Context, channelID uuid.UUID, in chat.NewMessage) error
+	// MayCreatePolls is nil when the workspace lets the poll creator of ctx
+	// (chat.PollsFor, else the caller) post polls.
+	MayCreatePolls(ctx context.Context) error
 	// Readable is nil when the person may read the channel, checking no
 	// caller.
 	Readable(ctx context.Context, userID, channelID uuid.UUID) error

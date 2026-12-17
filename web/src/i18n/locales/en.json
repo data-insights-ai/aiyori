@@ -4990,6 +4990,7 @@
       "fewOptions": "At least {{min}} options.",
       "sameOption": "This option is listed twice.",
       "remindBeforeDeadline": "Fewer minutes than the deadline of {{deadline}} minutes.",
+      "pollsNotAllowed": "Only admins create polls in this workspace, so only an admin adds a poll step.",
       "intervalAlone": "An interval stands alone, without weekdays, day of the month or time zone.",
       "limitCeiling": "{{min}} to {{max}}, the operator's ceiling.",
       "limitFloor": "{{min}} to {{max}}, the operator's floor.",

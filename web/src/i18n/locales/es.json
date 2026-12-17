@@ -4990,6 +4990,7 @@
       "fewOptions": "Al menos {{min}} opciones.",
       "sameOption": "Esta opción aparece dos veces.",
       "remindBeforeDeadline": "Menos minutos que el plazo de {{deadline}} minutos.",
+      "pollsNotAllowed": "En este espacio de trabajo solo los administradores crean encuestas, por lo que solo un administrador añade un paso de encuesta.",
       "intervalAlone": "Un intervalo va solo, sin días de la semana, día del mes ni zona horaria.",
       "limitCeiling": "De {{min}} a {{max}}, el límite superior del operador.",
       "limitFloor": "De {{min}} a {{max}}, el límite inferior del operador.",

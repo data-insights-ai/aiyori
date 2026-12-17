@@ -895,6 +895,7 @@ components:
         - plainText
         - policyInterval
         - policySteps
+        - pollsNotAllowed
         - recover
         - reference
         - remindBeforeDeadline

@@ -49,6 +49,7 @@ func newWorld(t *testing.T) *world {
 		w.second:  {w.owner: chat.RoleMember},
 	}, encrypted: map[uuid.UUID]bool{}, bodies: map[uuid.UUID]string{}, messages: map[uuid.UUID]chat.MessageView{}}
 	w.store.Audit = w.audit
+	w.chat.now = func() time.Time { return w.now }
 	w.record = &fakeRecord{chat: w.chat}
 	w.accounts = &fakeAccounts{kinds: map[uuid.UUID]identity.Kind{
 		w.owner: identity.KindPerson, w.member: identity.KindPerson, w.other: identity.KindPerson, w.bot: identity.KindAssistant,
@@ -118,8 +119,12 @@ type fakeChat struct {
 	posts     []post
 	// asks are the posted messages' buttons, by message.
 	asks map[uuid.UUID]*fakeAsk
-	// polls are the posted messages' polls, by message.
-	polls map[uuid.UUID]*fakePoll
+	// polls are the posted messages' polls, by message; with adminPolls
+	// only admins create polls; now is chat's clock, which a poll's times
+	// are checked against.
+	polls      map[uuid.UUID]*fakePoll
+	adminPolls bool
+	now        func() time.Time
 	// listing, when set, runs once right after the sender next read a
 	// message's answers, as an answer may come meanwhile.
 	listing func(messageID uuid.UUID)
@@ -212,6 +217,11 @@ func (c *fakeChat) CanPost(ctx context.Context, channelID uuid.UUID, _ chat.NewM
 }
 
 func (c *fakeChat) Post(ctx context.Context, channelID uuid.UUID, in chat.NewMessage) (chat.MessageView, error) {
+	// A poll is checked before the post looks for its id, as chat's
+	// polls.Prepare is.
+	if err := c.preparePoll(ctx, in.Poll); err != nil {
+		return chat.MessageView{}, err
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	author := c.caller(ctx)
@@ -289,7 +299,9 @@ type fakeAccounts struct {
 	mu       sync.Mutex
 	kinds    map[uuid.UUID]identity.Kind
 	disabled map[uuid.UUID]bool
-	made     []uuid.UUID
+	// admins are the accounts that are admins.
+	admins map[uuid.UUID]bool
+	made   []uuid.UUID
 	// created runs after an account was made, as another request would
 	// meanwhile.
 	created func()
@@ -302,6 +314,9 @@ func (a *fakeAccounts) PrincipalOf(_ context.Context, userID, _ uuid.UUID) (iden
 	defer a.mu.Unlock()
 	if a.disabled[userID] {
 		return identity.Principal{}, identity.ErrNotFound
+	}
+	if a.admins[userID] {
+		return identity.Principal{UserID: userID, Role: identity.RoleAdmin}, nil
 	}
 	return identity.Principal{UserID: userID, Role: identity.RoleMember}, nil
 }

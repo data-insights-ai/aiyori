@@ -201,9 +201,17 @@ versions, checks them against the catalog of kinds, and runs them.
   counted at closing: `options` and `counts` as text, `voters`, and
   `winner`, the option with the most votes, or `tie` true when several
   share them; with no vote neither. The engine counts nothing itself.
-  The message's id is the step's effect id, so a job that runs twice
-  posts one poll; a job after the deadline posts it without a closing
-  time, which chat would refuse, and closes it itself.
+  The message's id is the step's effect id: woken, or run again, the step
+  first reads the message it posted and posts only when there is none, so
+  a job that runs twice posts one poll and a rule changed since (who
+  creates polls, how many options) does not fail a poll already posted.
+  A job after the deadline posts it without a closing time, which chat
+  would refuse, and closes it itself. A poll is its owner's to create:
+  where only admins create polls (the workspace's `pollCreation`), a
+  writer who is no admin gets `pollsNotAllowed` on the step from
+  `validateWorkflow`, and chat checks that rule for the owner when the
+  account posts (`chat.PollsFor`, which moves only that rule to the
+  owner); an owner who lost the right fails the step.
 - `assistant` runs its assistant in its place through chat's wake
   (`WakeAssistant`, asked as `workflow`), once the owner may post there
   (`ownerPosts`, as every step that acts in a place) and the assistant

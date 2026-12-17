@@ -12,6 +12,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
 
@@ -32,6 +33,41 @@ func (c *fakeChat) poll(id, sender uuid.UUID, in chat.NewPoll) {
 		c.polls = map[uuid.UUID]*fakePoll{}
 	}
 	c.polls[id] = &fakePoll{sender: sender, in: in, votes: map[string]int{}}
+}
+
+// MayCreatePolls holds the creator of ctx (chat.PollCreator) to the
+// workspace's rule: with adminPolls only admins create polls.
+func (c *fakeChat) MayCreatePolls(ctx context.Context) error {
+	creator, err := chat.PollCreator(ctx)
+	if err != nil {
+		return err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.adminPolls && !creator.ActsAsAdmin() {
+		return chat.ErrForbidden
+	}
+	return nil
+}
+
+// preparePoll checks a poll as chat's polls.Prepare does, before the post
+// looks for its id: the rule on who creates polls, 2 to 20 options, and
+// times still to come.
+func (c *fakeChat) preparePoll(ctx context.Context, p *chat.NewPoll) error {
+	if p == nil {
+		return nil
+	}
+	if err := c.MayCreatePolls(ctx); err != nil {
+		return err
+	}
+	now := c.now()
+	switch {
+	case len(p.Options) < 2 || len(p.Options) > identity.MaxPollOptions:
+		return chat.ErrInvalidInput
+	case p.ClosesAt != nil && !p.ClosesAt.After(now), p.RemindAt != nil && !p.RemindAt.After(now):
+		return chat.ErrInvalidInput
+	}
+	return nil
 }
 
 // view is the poll as a reader of its message sees it, with its counts.
@@ -193,6 +229,58 @@ func TestAPollStepClosesThePollAtItsDeadline(t *testing.T) {
 	}
 	if want := "; tie false; 0 voted; Pizza 0, Sushi 0, Tacos 0"; posts[1].text != want {
 		t.Errorf("text %q, want %q", posts[1].text, want)
+	}
+}
+
+// A poll posted before only admins created polls goes on to its close:
+// woken, the step reads its message and posts nothing again, so the new
+// rule does not fail it.
+func TestAPollStepGoesOnWhenTheRulesChangeMidPoll(t *testing.T) {
+	w := newWorld(t)
+	run, msg := w.startAsk(pollThen)
+	w.chat.mu.Lock()
+	w.chat.adminPolls = true
+	w.chat.mu.Unlock()
+	w.chat.vote(msg, 2)
+	w.chat.closedByPerson(msg)
+	w.pollClosed(msg)
+	posts := w.chat.posted()
+	if d := w.run(run); d.State != workflows.RunSucceeded || len(posts) != 2 {
+		t.Fatalf("run %s %s, posts %+v; want it on after the poll", d.State, d.Error, posts)
+	}
+	if want := "Sushi; tie false; 1 voted; Pizza 0, Sushi 1, Tacos 0"; posts[1].text != want {
+		t.Errorf("text %q, want %q", posts[1].text, want)
+	}
+}
+
+// Where only admins create polls, the workflow's account, no admin, posts
+// the poll of an owner who is one: the owner's rights decide (ADR 0037,
+// "Identity"); for an owner who is no admin the step fails, posting
+// nothing.
+func TestAPollStepPostsWhereItsOwnerMayCreatePolls(t *testing.T) {
+	for name, admin := range map[string]bool{"an admin": true, "a member": false} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t)
+			wf := w.create(pollThen)
+			w.accounts.mu.Lock()
+			w.accounts.admins = map[uuid.UUID]bool{w.owner: admin}
+			w.accounts.mu.Unlock()
+			w.chat.mu.Lock()
+			w.chat.adminPolls = true
+			w.chat.mu.Unlock()
+			started, err := w.runs.Start(w.as(w.member), wf.ID, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			w.work()
+			d, posts := w.run(started.ID), w.chat.posted()
+			switch {
+			case admin && (d.State != workflows.RunWaiting || len(posts) != 1 || w.chat.pollOf(posts[0].id).sender == w.owner):
+				t.Errorf("run %s %s, posts %+v; want the account's poll, waiting", d.State, d.Error, posts)
+			case !admin && (d.State != workflows.RunFailed || d.Error != workflows.ErrorStepFailed || len(posts) != 0):
+				t.Errorf("run %s %s, posts %+v; want the step failed, nothing posted", d.State, d.Error, posts)
+			}
+		})
 	}
 }
 

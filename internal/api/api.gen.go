@@ -4680,6 +4680,7 @@ const (
 	WorkflowProblemCodePlainText            WorkflowProblemCode = "plainText"
 	WorkflowProblemCodePolicyInterval       WorkflowProblemCode = "policyInterval"
 	WorkflowProblemCodePolicySteps          WorkflowProblemCode = "policySteps"
+	WorkflowProblemCodePollsNotAllowed      WorkflowProblemCode = "pollsNotAllowed"
 	WorkflowProblemCodeRecover              WorkflowProblemCode = "recover"
 	WorkflowProblemCodeReference            WorkflowProblemCode = "reference"
 	WorkflowProblemCodeRemindBeforeDeadline WorkflowProblemCode = "remindBeforeDeadline"
@@ -4778,6 +4779,8 @@ func (e WorkflowProblemCode) Valid() bool {
 	case WorkflowProblemCodePolicyInterval:
 		return true
 	case WorkflowProblemCodePolicySteps:
+		return true
+	case WorkflowProblemCodePollsNotAllowed:
 		return true
 	case WorkflowProblemCodeRecover:
 		return true
