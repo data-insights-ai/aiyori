@@ -18,7 +18,7 @@ import (
 
 // An admin's enabling and a provider's change of the same account lock
 // the account's row before its managed one, in that order both: while a
-// change holds the account (as identity.WaysIn locks it), the enabling
+// change holds the account (as waysin.Of locks it), the enabling
 // waits, and the change then updates the managed row and commits. In the
 // opposite order the enabling would hold the managed row while it waits,
 // and the change's update of it would deadlock.

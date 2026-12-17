@@ -17,6 +17,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity/sessions"
 	"github.com/data-insights-ai/aiyori/internal/identity/signon"
 	"github.com/data-insights-ai/aiyori/internal/identity/signon/signontest"
+	"github.com/data-insights-ai/aiyori/internal/identity/waysin"
 )
 
 const issuer = "https://login.example.org"
@@ -300,7 +301,7 @@ func TestSSOOnlyNeedsAnEmergencyAccountWithAPasskey(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = s.signOns.UpdateSignOnRules(grace, identity.SignOnRules{SSOOnly: true})
-	if !errors.Is(err, identity.ErrNoEmergencyAccess) || !errors.Is(err, identity.ErrConflict) {
+	if !errors.Is(err, waysin.ErrNoEmergencyAccess) || !errors.Is(err, identity.ErrConflict) {
 		t.Fatalf("SSO only with no admin passkey left: %v", err)
 	}
 	if rules, _ := s.signOns.SignOnRules(grace); rules.SSOOnly {

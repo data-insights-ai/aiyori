@@ -9,6 +9,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/identity/waysin"
 )
 
 // Mine lists the caller's passkeys, oldest first.
@@ -81,17 +82,17 @@ func (s *Service) remove(ctx context.Context, p identity.Principal, userID, id u
 
 // removeIn removes the passkey in tx. The last way in stays: the last
 // passkey of an account without a sign-on link that signs in would leave
-// it unable to sign in again; identity.WaysIn locks the account, as
-// Unlink does, so it waits for any such removal still running. Under
-// "SSO only" an emergency account's passkey also keeps an enabled
-// emergency account with one (identity.KeepsEmergencyAccess). It locks
+// it unable to sign in again; waysin.Of locks the account, as Unlink
+// does, so it waits for any such removal still running. Under "SSO
+// only" an emergency account's passkey also keeps an enabled emergency
+// account with one (waysin.KeepsEmergencyAccess). It locks
 // first and decides then. The passkey first, as a sign-in with it does
 // (it updates the row, then starts a session that needs the account): a
 // sign-in still running commits first and its session ends too, and an
 // unknown id is refused before anything else is held. Then the admins,
 // as turning "SSO only" on locks them before it checks for emergency
 // access, so the two wait for each other and each sees the other's
-// outcome; then the account (WaysIn).
+// outcome; then the account (waysin.Of).
 func (s *Service) removeIn(ctx context.Context, tx Store, userID, id uuid.UUID) ([]identity.Session, error) {
 	if err := tx.LockPasskey(ctx, id, userID); err != nil {
 		return nil, err
@@ -99,7 +100,7 @@ func (s *Service) removeIn(ctx context.Context, tx Store, userID, id uuid.UUID) 
 	if _, err := tx.LockAdmins(ctx); err != nil {
 		return nil, fmt.Errorf("lock the admins: %w", err)
 	}
-	passkeys, links, err := identity.WaysIn(ctx, tx, userID)
+	passkeys, links, err := waysin.Of(ctx, tx, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -118,7 +119,7 @@ func (s *Service) removeIn(ctx context.Context, tx Store, userID, id uuid.UUID) 
 	if err := tx.DeletePasskey(ctx, id, userID); err != nil {
 		return nil, err
 	}
-	if err := identity.KeepsEmergencyAccess(ctx, tx, uuid.Nil()); err != nil {
+	if err := waysin.KeepsEmergencyAccess(ctx, tx, uuid.Nil()); err != nil {
 		return nil, err
 	}
 	return ended, tx.Emit(ctx, identity.PasskeyRemovedEvent(userID))

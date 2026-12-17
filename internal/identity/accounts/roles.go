@@ -11,6 +11,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/identity/emergency"
+	"github.com/data-insights-ai/aiyori/internal/identity/waysin"
 )
 
 // SetRole changes a person's role; only admins may, from a browser
@@ -75,7 +76,7 @@ func (s *Service) changeRole(ctx context.Context, tx identity.Store, caller uuid
 		return emergency.Ended{}, err
 	}
 	if h.SSOOnly && target.Role == identity.RoleAdmin {
-		if err := identity.EmergencyAccess(ctx, tx, target.ID); err != nil {
+		if err := waysin.EmergencyAccess(ctx, tx, target.ID); err != nil {
 			return emergency.Ended{}, err
 		}
 	}

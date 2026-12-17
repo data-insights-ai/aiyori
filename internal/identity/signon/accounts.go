@@ -15,6 +15,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity/accounts"
 	"github.com/data-insights-ai/aiyori/internal/identity/emergency"
 	"github.com/data-insights-ai/aiyori/internal/identity/invitations"
+	"github.com/data-insights-ai/aiyori/internal/identity/waysin"
 )
 
 // signInFromFlow signs in the account linked to the provider's subject,
@@ -217,7 +218,7 @@ func (s *Service) SignOnLinks(ctx context.Context) ([]identity.SignOnLink, error
 // gave. Taking access away works with a key too. The last way in stays: without a passkey or another link the
 // account could not sign in again. Under SSO only a member's passkeys
 // sign nobody in, so for a member only links count. It counts through
-// identity.WaysIn, which locks the account as removing a passkey does, so
+// waysin.Of, which locks the account as removing a passkey does, so
 // the two at once cannot both remove the last way in.
 func (s *Service) Unlink(ctx context.Context, id uuid.UUID) error {
 	p, err := identity.PrincipalFrom(ctx)
@@ -251,10 +252,10 @@ func (s *Service) Unlink(ctx context.Context, id uuid.UUID) error {
 
 // keepsAWayIn refuses to unlink id unless it is one of p's links and p
 // keeps a way in without it. A link whose provider was removed signs
-// nobody in: it may go, and it keeps nobody in (identity.WaysIn counts
-// only the others).
+// nobody in: it may go, and it keeps nobody in (waysin.Of counts only
+// the others).
 func keepsAWayIn(ctx context.Context, tx Store, p identity.Principal, id uuid.UUID) error {
-	all, usable, err := identity.WaysIn(ctx, tx, p.UserID)
+	all, usable, err := waysin.Of(ctx, tx, p.UserID)
 	if err != nil {
 		return err
 	}

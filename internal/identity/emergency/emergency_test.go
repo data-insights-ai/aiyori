@@ -18,6 +18,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity/invitations"
 	"github.com/data-insights-ai/aiyori/internal/identity/records"
 	"github.com/data-insights-ai/aiyori/internal/identity/signon"
+	"github.com/data-insights-ai/aiyori/internal/identity/waysin"
 )
 
 type harness struct {
@@ -165,7 +166,7 @@ func TestTurningSSOOnlyOnLeavesOnlyEmergencyAndGuestPasskeys(t *testing.T) {
 // lock order, and refuses without an emergency account.
 func TestSSOOnlyNeedsAnEmergencyAccountAndKeepsTheLockOrder(t *testing.T) {
 	h := newHarness(t)
-	if _, err := h.signOns.UpdateSignOnRules(h.asAda, identity.SignOnRules{SSOOnly: true}); !errors.Is(err, identity.ErrNoEmergencyAccess) {
+	if _, err := h.signOns.UpdateSignOnRules(h.asAda, identity.SignOnRules{SSOOnly: true}); !errors.Is(err, waysin.ErrNoEmergencyAccess) {
 		t.Fatalf("SSO only without emergency accounts: %v", err)
 	}
 	h.set(h.ada.User.ID)
@@ -188,16 +189,16 @@ func TestTheLastEmergencyAccountStays(t *testing.T) {
 	h.set(h.ada.User.ID)
 	h.ssoOnly()
 	ada := h.ada.User.ID
-	if _, err := h.Accounts.SetRole(asGrace, ada, identity.RoleMember); !errors.Is(err, identity.ErrNoEmergencyAccess) {
+	if _, err := h.Accounts.SetRole(asGrace, ada, identity.RoleMember); !errors.Is(err, waysin.ErrNoEmergencyAccess) {
 		t.Errorf("demoting the last one: %v", err)
 	}
-	if _, err := h.Accounts.DisableUser(asGrace, ada); !errors.Is(err, identity.ErrNoEmergencyAccess) {
+	if _, err := h.Accounts.DisableUser(asGrace, ada); !errors.Is(err, waysin.ErrNoEmergencyAccess) {
 		t.Errorf("disabling the last one: %v", err)
 	}
-	if err := records.New(h.Service, h.Store).EraseAccount(asGrace, ada); !errors.Is(err, identity.ErrNoEmergencyAccess) {
+	if err := records.New(h.Service, h.Store).EraseAccount(asGrace, ada); !errors.Is(err, waysin.ErrNoEmergencyAccess) {
 		t.Errorf("erasing the last one: %v", err)
 	}
-	if _, err := h.emergency.Set(h.asAda, nil); !errors.Is(err, identity.ErrNoEmergencyAccess) {
+	if _, err := h.emergency.Set(h.asAda, nil); !errors.Is(err, waysin.ErrNoEmergencyAccess) {
 		t.Errorf("emptying the list: %v", err)
 	}
 }

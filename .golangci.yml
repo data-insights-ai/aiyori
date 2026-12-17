@@ -208,6 +208,7 @@ linters:
             - "**/internal/identity/provisioning/*.go"
             - "**/internal/identity/oauth/*.go"
             - "**/internal/identity/parts/*.go"
+            - "**/internal/identity/waysin/*.go"
             - "**/internal/notify/inbox/*.go"
             - "**/internal/notify/preferences/*.go"
             - "**/internal/notify/availability/*.go"

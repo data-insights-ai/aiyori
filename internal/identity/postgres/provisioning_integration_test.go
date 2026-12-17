@@ -108,7 +108,7 @@ func TestADeactivationRacingTheOtherAdminsDisablingKeepsAnAdmin(t *testing.T) {
 }
 
 // A provider's change of an account waits on the account's lock
-// (identity.WaysIn), which a registration through an invitation and a
+// (waysin.Of), which a registration through an invitation and a
 // sign-on claiming the account hold while they add a way in. The change
 // here writes only the links and the mark, no row a registration writes,
 // so it waits only because held takes the account lock: without it,

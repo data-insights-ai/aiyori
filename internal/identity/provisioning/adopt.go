@@ -11,6 +11,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/identity/waysin"
 )
 
 // Adopt hands an existing person's account to a provider's provisioning
@@ -42,7 +43,7 @@ func (s *Service) Adopt(ctx context.Context, providerID, userID uuid.UUID, exter
 		if err := refuseEmergency(ctx, tx, userID); err != nil {
 			return err
 		}
-		if _, _, err := identity.WaysIn(ctx, tx, userID); err != nil {
+		if _, _, err := waysin.Of(ctx, tx, userID); err != nil {
 			return err
 		}
 		u, err := tx.UserByID(ctx, userID)

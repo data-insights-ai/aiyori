@@ -1,20 +1,26 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-package identity
+// Package waysin holds the ways into an account that a removal must
+// keep: its passkeys and sign-on links, the workspace's last admin, and
+// the emergency accounts under "SSO only". Each check runs in the
+// caller's transaction and takes the locks the removals queue on.
+package waysin
 
 import (
 	"context"
 	"fmt"
 	"slices"
 	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/identity"
 )
 
-// WaysIn locks the account (Store.LockUser) and returns its passkeys and
+// Of locks the account (Store.LockUser) and returns its passkeys and
 // the sign-on links that still sign in (UsableSignOnLinksOfUser), in tx,
 // for a removal of one of them that must keep the last: every such
 // removal (passkeys.Service, signon.Service.Unlink) counts through it, so
 // two at once see each other.
-func WaysIn(ctx context.Context, tx Store, userID uuid.UUID) ([]Passkey, []SignOnLink, error) {
+func Of(ctx context.Context, tx identity.Store, userID uuid.UUID) ([]identity.Passkey, []identity.SignOnLink, error) {
 	if err := tx.LockUser(ctx, userID); err != nil {
 		return nil, nil, fmt.Errorf("lock the account: %w", err)
 	}
@@ -33,7 +39,7 @@ func WaysIn(ctx context.Context, tx Store, userID uuid.UUID) ([]Passkey, []SignO
 // account with a passkey while "SSO only" is on: a broken provider would
 // then lock everyone out.
 var ErrNoEmergencyAccess = fmt.Errorf("%w: ssoOnly needs an enabled emergency account with a passkey; "+
-	"name an admin with a passkey one first (setEmergencyAccounts)", ErrConflict)
+	"name an admin with a passkey one first (setEmergencyAccounts)", identity.ErrConflict)
 
 // EmergencyAccess checks in tx, with the admins locked so none is demoted,
 // disabled or loses a passkey meanwhile, that an emergency account other
@@ -41,7 +47,7 @@ var ErrNoEmergencyAccess = fmt.Errorf("%w: ssoOnly needs an enabled emergency ac
 // turned on, and, while it is on, after an emergency account's passkey is
 // removed or the list changes, and before one is demoted, disabled or
 // erased (except).
-func EmergencyAccess(ctx context.Context, tx Store, except uuid.UUID) error {
+func EmergencyAccess(ctx context.Context, tx identity.Store, except uuid.UUID) error {
 	admins, err := tx.LockAdmins(ctx)
 	if err != nil {
 		return fmt.Errorf("lock the admins: %w", err)
@@ -68,7 +74,7 @@ func EmergencyAccess(ctx context.Context, tx Store, except uuid.UUID) error {
 // KeepsEmergencyAccess is EmergencyAccess while "SSO only" is on. It locks
 // the admins before it reads the rules, as changing them does, so the
 // rules stay as read until tx ends.
-func KeepsEmergencyAccess(ctx context.Context, tx Store, except uuid.UUID) error {
+func KeepsEmergencyAccess(ctx context.Context, tx identity.Store, except uuid.UUID) error {
 	if _, err := tx.LockAdmins(ctx); err != nil {
 		return fmt.Errorf("lock the admins: %w", err)
 	}
@@ -86,8 +92,8 @@ func KeepsEmergencyAccess(ctx context.Context, tx Store, except uuid.UUID) error
 // disabling, an erasure) when no other admin would be left, or, under
 // "SSO only", no emergency account (KeepsEmergencyAccess). It locks the
 // admins.
-func KeepsAnotherAdmin(ctx context.Context, tx Store, u User) error {
-	if u.Role != RoleAdmin || u.Disabled {
+func KeepsAnotherAdmin(ctx context.Context, tx identity.Store, u identity.User) error {
+	if u.Role != identity.RoleAdmin || u.Disabled {
 		return nil
 	}
 	admins, err := tx.LockAdmins(ctx)
@@ -95,7 +101,7 @@ func KeepsAnotherAdmin(ctx context.Context, tx Store, u User) error {
 		return fmt.Errorf("lock the admins: %w", err)
 	}
 	if len(slices.DeleteFunc(admins, func(id uuid.UUID) bool { return id == u.ID })) == 0 {
-		return fmt.Errorf("%w: userId: the workspace keeps at least one admin; make someone else admin first", ErrInvalidInput)
+		return fmt.Errorf("%w: userId: the workspace keeps at least one admin; make someone else admin first", identity.ErrInvalidInput)
 	}
 	return KeepsEmergencyAccess(ctx, tx, u.ID)
 }

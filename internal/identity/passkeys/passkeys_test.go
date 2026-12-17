@@ -16,6 +16,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity/keys"
 	"github.com/data-insights-ai/aiyori/internal/identity/passkeys"
 	"github.com/data-insights-ai/aiyori/internal/identity/signon"
+	"github.com/data-insights-ai/aiyori/internal/identity/waysin"
 )
 
 type harness struct {
@@ -265,7 +266,7 @@ func TestUnderSSOOnlyTheLastEmergencyPasskeyStays(t *testing.T) {
 		t.Fatal(err)
 	}
 	passkey := h.only(asAda)
-	if err := h.passkeys.RemoveMine(asAda, passkey.ID); !errors.Is(err, identity.ErrNoEmergencyAccess) {
+	if err := h.passkeys.RemoveMine(asAda, passkey.ID); !errors.Is(err, waysin.ErrNoEmergencyAccess) {
 		t.Fatalf("removing the last emergency passkey under SSO only: %v", err)
 	}
 	if mine, _ := h.passkeys.Mine(asAda); len(mine) != 1 {

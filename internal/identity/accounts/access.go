@@ -11,6 +11,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/identity/waysin"
 )
 
 // DisableUser takes every access away from an account at once: its
@@ -32,7 +33,7 @@ func (s *Service) DisableUser(ctx context.Context, userID uuid.UUID) (identity.U
 			if err := keepsAnAdmin(ctx, tx, p.UserID, userID, identity.RoleMember); err != nil {
 				return err
 			}
-			return identity.KeepsEmergencyAccess(ctx, tx, userID)
+			return waysin.KeepsEmergencyAccess(ctx, tx, userID)
 		}
 	}
 	u, err := Disable(ctx, s.kernel, userID, guard)
@@ -80,7 +81,7 @@ func Disable(ctx context.Context, k identity.Kernel, userID uuid.UUID, guard fun
 		if ended, err = DisableIn(ctx, tx, userID, k.Now()); err != nil {
 			return err
 		}
-		// After the account's row, as SCIM's change locks it (identity.WaysIn).
+		// After the account's row, as SCIM's change locks it (waysin.Of).
 		return tx.ClearDisabledByProvider(ctx, userID)
 	})
 	if err != nil {
@@ -202,7 +203,7 @@ func EnableIn(ctx context.Context, tx identity.Store, userID uuid.UUID) error {
 // longer an admin is refused and an admin always remains, so admins
 // disabling or demoting each other at the same moment leave one, and
 // under "SSO only" an enabled emergency account with a passkey remains
-// (identity.KeepsEmergencyAccess).
+// (waysin.KeepsEmergencyAccess).
 func (s *Service) checkDisable(ctx context.Context, p identity.Principal, userID uuid.UUID) (identity.User, error) {
 	if userID == p.UserID {
 		return identity.User{}, fmt.Errorf("%w: userId: an admin cannot disable their own account", identity.ErrInvalidInput)
