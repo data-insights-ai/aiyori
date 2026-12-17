@@ -9,7 +9,11 @@ export default defineConfig({
   fullyParallel: true,
   workers: 2,
   reporter: 'list',
-  timeout: 120_000,
+  // Deadlines that only catch a hang (AGENTS.md, Tests): Vite compiles a
+  // screen's modules on its first request, which on a busy machine takes
+  // longer than Playwright's 5 s for a wait.
+  timeout: 300_000,
+  expect: { timeout: 120_000 },
   use: { baseURL: 'http://localhost:5175', locale: 'de-DE' },
   projects: [
     { name: 'light', use: { ...devices['Desktop Chrome'], colorScheme: 'light' } },
