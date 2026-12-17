@@ -175,7 +175,24 @@ func urlsOf(text string) []string {
 			out = append(out, u)
 		}
 	}
-	src := []byte(blankLines(text))
+	// Where goldmark's reading and the web app's may differ (lines of only
+	// Unicode whitespace, which lines.ts blanks outside fences only), both
+	// readings count: a disagreement can only add links.
+	linksOf(text, add)
+	if blanked := blankLines(text); blanked != text {
+		linksOf(blanked, add)
+	}
+	scan(text, add)
+	if plain := decoded(text); plain != text {
+		scan(plain, add)
+	}
+	return out
+}
+
+// linksOf calls add with every link destination of text as goldmark
+// parses it: autolinks, links and images.
+func linksOf(text string, add func(string)) {
+	src := []byte(text)
 	doc := markdown.Parser().Parse(mdtext.NewReader(src))
 	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
 		if !entering {
@@ -189,12 +206,28 @@ func urlsOf(text string) []string {
 			}
 			add(u)
 		case *ast.Link:
-			add(destination(n.Destination))
+			addDestination(n.Destination, add)
 		case *ast.Image:
-			add(destination(n.Destination))
+			addDestination(n.Destination, add)
 		}
 		return ast.WalkContinue, nil
 	})
+}
+
+// addDestination adds a link's destination as the browser opens it, and,
+// where decoding changed it, as written too: should the decoding here and
+// the renderer's ever differ, the written one still counts.
+func addDestination(raw []byte, add func(string)) {
+	plain := decoded(string(raw))
+	add(plain)
+	if plain != string(raw) {
+		add(string(raw))
+	}
+}
+
+// scan calls add with what the patterns find in the raw text: URLs with a
+// scheme or www., protocol-relative links and email addresses.
+func scan(text string, add func(string)) {
 	for _, raw := range urlPattern.FindAllString(text, -1) {
 		add(trimURL(raw))
 	}
@@ -204,7 +237,6 @@ func urlsOf(text string) []string {
 	for _, addr := range emailPattern.FindAllString(text, -1) {
 		add("mailto:" + trimURL(addr))
 	}
-	return out
 }
 
 // blankLines is text with each line of only whitespace, Unicode's
@@ -221,19 +253,36 @@ func blankLines(text string) string {
 	return strings.Join(lines, "\n")
 }
 
-// destination is a link's destination as the browser opens it: goldmark
-// keeps it as written, so its backslash escapes and entities are resolved
-// here, or every encoded URL would compare as the same few characters.
-func destination(raw []byte) string {
+// decoded is text as CommonMark decodes a destination: goldmark keeps it
+// as written, so its backslash escapes and entities are resolved here, or
+// every encoded URL would compare as the same few characters. An escaped
+// character stays literal and starts no entity, and an entity counts only
+// with its ";" (entityPattern), as the web app's renderer reads them.
+func decoded(text string) string {
 	var b strings.Builder
-	for i := 0; i < len(raw); i++ {
-		if raw[i] == '\\' && i+1 < len(raw) && strings.IndexByte(asciiPunctuation, raw[i+1]) >= 0 {
+	for i := 0; i < len(text); {
+		switch {
+		case text[i] == '\\' && i+1 < len(text) && strings.IndexByte(asciiPunctuation, text[i+1]) >= 0:
+			b.WriteByte(text[i+1])
+			i += 2
+		case text[i] == '&':
+			entity := entityPattern.FindString(text[i:])
+			if entity == "" {
+				entity = "&"
+			}
+			b.WriteString(html.UnescapeString(entity))
+			i += len(entity)
+		default:
+			b.WriteByte(text[i])
 			i++
 		}
-		b.WriteByte(raw[i])
 	}
-	return html.UnescapeString(b.String())
+	return b.String()
 }
+
+// entityPattern is an entity CommonMark resolves: a decimal or hex
+// character reference, or a name, each ended by ";".
+var entityPattern = regexp.MustCompile(`^&(?:#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6}|[A-Za-z][A-Za-z0-9]{1,31});`)
 
 // byteOrderMark is whitespace to JavaScript's trim, as lines.ts reads a
 // blank line, though not to unicode.IsSpace.

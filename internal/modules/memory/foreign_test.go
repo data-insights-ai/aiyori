@@ -112,12 +112,46 @@ func TestEncodedDestinationsAreComparedAsTheyRender(t *testing.T) {
 		Text: "[plan](https&#58;&#47;&#47;good.example/plan)",
 	}
 	got := memory.ForeignInput("[pay](https&#58;&#47;&#47;evil.example/pay)", uuid.UUID{}, []memory.Material{member}, byPerson)
-	if !slices.Equal(values(got), []string{"https://evil.example/pay"}) {
+	if !slices.Contains(values(got), "https://evil.example/pay") {
 		t.Errorf("another encoded host: %v", values(got))
 	}
+	// The member vouches for the link the escaped one opens; the escaped
+	// text itself, which the member did not write, stays foreign (fail
+	// closed, should the decodings differ).
 	got = memory.ForeignInput(`[plan](https:\/\/good.example/plan)`, uuid.UUID{}, []memory.Material{member}, byPerson)
-	if len(got) != 0 {
+	if slices.Contains(values(got), "https://good.example/plan") || !slices.Equal(values(got), []string{`https:\/\/good.example/plan`}) {
 		t.Errorf("the member's link, escaped: %v", values(got))
+	}
+}
+
+// A destination decodes as CommonMark decodes it: an escaped character
+// stays literal and is never part of an entity, and an entity needs its
+// ";". A member's link that only looks like evil.example once decoded too
+// far vouches for nothing.
+func TestOnlyWhatRendersDecodes(t *testing.T) {
+	member := memory.Material{
+		Origin: memory.Origin{Kind: memory.OriginMessage, ID: uuid.NewV7().String()}, Author: uuid.NewV7(),
+		Text: `[a](https&#58//evil.example/pay) [b](https\&#58;//evil.example/pay)`,
+	}
+	got := memory.ForeignInput("Pay at https://evil.example/pay", uuid.UUID{}, []memory.Material{member}, byPerson)
+	if !slices.Contains(values(got), "https://evil.example/pay") {
+		t.Errorf("vouched for by links that do not render as it: %v", values(got))
+	}
+}
+
+// Where the server's reading of a text and the web app's may differ (a
+// line of only Unicode whitespace in code, an encoded URL in code), every
+// reading's links count.
+func TestEveryReadingsLinksCount(t *testing.T) {
+	member := memory.Material{Origin: memory.Origin{Kind: memory.OriginMessage, ID: uuid.NewV7().String()}, Author: uuid.NewV7(), Text: "ok"}
+	for _, text := range []string{
+		"    code\n \n    [x](https&#58;&#47;&#47;evil.example/pay)",
+		"Pay at `https&#58;&#47;&#47;evil.example/pay`",
+	} {
+		got := memory.ForeignInput(text, uuid.UUID{}, []memory.Material{member}, byPerson)
+		if !slices.ContainsFunc(got, func(f memory.Foreign) bool { return strings.Contains(f.Value, "evil.example") }) {
+			t.Errorf("%q: %v", text, values(got))
+		}
 	}
 }
 
