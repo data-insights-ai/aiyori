@@ -54,13 +54,6 @@
   border: 0;
 }
 
-.workflow-editor-group > legend {
-  padding: 0;
-  margin-block-end: var(--di-space-4);
-  font-size: var(--di-font-size-200);
-  color: var(--di-text-muted);
-}
-
 .workflow-editor-row,
 .workflow-editor-add {
   display: flex;

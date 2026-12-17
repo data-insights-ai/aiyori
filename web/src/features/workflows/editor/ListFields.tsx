@@ -2,6 +2,7 @@
 import {
   Button,
   FieldHint,
+  FieldLabel,
   MultiComboBox,
   Select,
   Stack,
@@ -71,8 +72,12 @@ export function LabelsField({ id, field, value, set, text }: FieldProps) {
   const room = items.length < (field.schema.maxItems ?? 20);
   const shown = items.length === 0 ? [''] : items;
   return (
-    <fieldset className="workflow-editor-group" aria-describedby={`${id}-hint`}>
-      <legend>{text.label}</legend>
+    <fieldset
+      className="workflow-editor-group"
+      aria-labelledby={`${id}-label`}
+      aria-describedby={`${id}-hint`}
+    >
+      <FieldLabel id={`${id}-label`} label={text.label} required={field.required} />
       <Stack gap={8}>
         {shown.map((item, i) => (
           <div key={i} className="workflow-editor-row">
@@ -80,6 +85,10 @@ export function LabelsField({ id, field, value, set, text }: FieldProps) {
               id={`${id}-${String(i)}`}
               label={t('workflows.editor.item', { name: text.label, n: i + 1 })}
               hideLabel
+              required={field.required}
+              // The group's problem marks each label as invalid; its text
+              // is the one line under the group.
+              hintTone={text.hintTone}
               value={item}
               maxLength={field.schema.items?.maxLength}
               onChange={(e) => {
@@ -148,8 +157,12 @@ export function ComparisonsField({ id, field, value, set, text, references }: Fi
     set(items.map((x, j) => (j === i ? c : x)));
   };
   return (
-    <fieldset className="workflow-editor-group" aria-describedby={`${id}-hint`}>
-      <legend>{text.label}</legend>
+    <fieldset
+      className="workflow-editor-group"
+      aria-labelledby={`${id}-label`}
+      aria-describedby={`${id}-hint`}
+    >
+      <FieldLabel id={`${id}-label`} label={text.label} required={field.required} />
       <Stack gap={12}>
         {items.map((c, i) => (
           <Comparing
@@ -215,6 +228,7 @@ function Comparing({
       <Select
         id={`${id}-value`}
         label={t('workflows.editor.compareValue')}
+        required
         value={c.value ?? ''}
         onChange={(e) => {
           onChange({ ...c, value: e.target.value });
@@ -231,6 +245,7 @@ function Comparing({
       <Select
         id={`${id}-op`}
         label={t('workflows.editor.compareOp')}
+        required
         value={c.op ?? ''}
         onChange={(e) => {
           const op = e.target.value;
