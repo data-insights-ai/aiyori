@@ -24,6 +24,10 @@ func (w Who) Valid() bool { return w == WhoEveryone || w == WhoAdmins }
 // Allows reports whether p may do what w guards.
 func (w Who) Allows(p Principal) bool { return w == WhoEveryone || p.ActsAsAdmin() }
 
+// MaxPollOptions is the ceiling of a poll's options: the most a form's
+// choice offers (chat's catalog).
+const MaxPollOptions = 20
+
 // Languages are the languages the web app speaks; a workspace's default is
 // one of them.
 var Languages = []string{"en", "de", "es"}
@@ -77,6 +81,11 @@ type Workspace struct {
 	// MCPOwnerReading lets a connected tool read with its owner's
 	// memberships when its owner asks (ADR 0035); on by default.
 	MCPOwnerReading bool
+	// PollOptions is the most options a poll offers (chat, ADR 0038), 2
+	// to MaxPollOptions; PollCreation says who posts polls where they
+	// post. Chat reads 0 and "" as the defaults, 20 and everyone.
+	PollOptions  int
+	PollCreation Who
 	// LogoUpdatedAt is set when the workspace has a logo.
 	LogoUpdatedAt *time.Time
 	UpdatedAt     time.Time

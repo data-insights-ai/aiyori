@@ -231,6 +231,7 @@ const updates: Record<string, QueryKey[]> = {
   'import.updated': [['imports']],
   'interaction.answered': onTheMessage,
   'interaction.updated': onTheMessage,
+  'poll.closed': onTheMessage,
   'meeting_apps.changed': [['integrations', 'meeting-apps']],
   'meeting_feeds.changed': [['integrations', 'meeting-feeds', 'c1']],
   'meeting_import.updated': [['integrations', 'meeting-imports', 'f1']],

@@ -117,6 +117,31 @@ func TestAdminsDecideWhoAddsCustomEmoji(t *testing.T) {
 	}
 }
 
+// A poll offers up to 20 options and everyone creates polls in a new
+// workspace; admins narrow both, never past 20 options (ADR 0038).
+func TestAdminsSetThePollsOptionsAndWhoCreatesThem(t *testing.T) {
+	log := &audittest.Recorder{}
+	h := identitytest.NewStack(t, identity.WithAudit(log))
+	workspace := settings.New(h.Service, h.Store)
+	admin := h.As(h.Admin().Token)
+	w, err := h.Service.Workspace(context.Background())
+	if err != nil || w.PollOptions != identity.MaxPollOptions || w.PollCreation != identity.WhoEveryone {
+		t.Errorf("a new workspace: %d options, %q create, %v", w.PollOptions, w.PollCreation, err)
+	}
+	for _, n := range []int{1, identity.MaxPollOptions + 1} {
+		if _, err := workspace.UpdateWorkspace(admin, settings.Change{PollOptions: new(n)}); !errors.Is(err, identity.ErrInvalidInput) {
+			t.Errorf("%d options: %v, want ErrInvalidInput", n, err)
+		}
+	}
+	w, err = workspace.UpdateWorkspace(admin, settings.Change{PollOptions: new(5), PollCreation: new(identity.WhoAdmins)})
+	if err != nil || w.PollOptions != 5 || w.PollCreation != identity.WhoAdmins {
+		t.Fatalf("narrow: %+v, %v", w, err)
+	}
+	if e := log.Last(t); e.Details["fields"] != "pollOptions,pollCreation" {
+		t.Errorf("audit %+v", e)
+	}
+}
+
 // End-to-end encrypted channels are off in a new workspace; an admin turns
 // them on, which is audited.
 func TestAdminsTurnOnEncryptedChannels(t *testing.T) {

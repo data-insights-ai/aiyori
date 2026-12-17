@@ -1722,7 +1722,7 @@ export interface paths {
         head?: never;
         /**
          * Change or close the buttons and form of the caller's own message.
-         * @description Only the sender, while they may post in the channel. A person changes them only within the workspace's edit window (403 after it); integrations and assistants at any time. Closing is always allowed, and a closed message takes no more answers. Earlier versions are not kept. Audited as interaction.updated; readers hear interaction.updated.
+         * @description Only the sender, while they may post in the channel. A person changes them only within the workspace's edit window (403 after it); integrations and assistants at any time. Closing is always allowed, and a closed message takes no more answers. Earlier versions are not kept. Audited as interaction.updated; readers hear interaction.updated. A poll's form is derived from the poll and not changed (422); its sender or a channel owner closes it, and readers hear poll.closed too.
          */
         patch: operations["updateInteraction"];
         trace?: never;
@@ -1738,13 +1738,13 @@ export interface paths {
         };
         /**
          * List the answers to the caller's message with buttons and a form, with their values.
-         * @description Only the sender, while a member of the channel, reads the values. Other readers see how many answered and who answered last (Message.interaction). Sorted by account.
+         * @description Only the sender, while a member of the channel, reads the values. Other readers see how many answered and who answered last (Message.interaction). On a poll with open ballots every reader of the channel lists the votes. Sorted by account.
          */
         get: operations["listInteractionAnswers"];
         put?: never;
         /**
          * Answer a message's buttons and form.
-         * @description action is one of the message's buttons; values hold every required field's answer by its name. The caller must be a member who may post and one of the people the message names, or any member if it names none; an assistant's form names only the person who asked it. Each person answers once, and unless the message takes one answer per person (perPerson) the first answer closes it; a closed message or a second answer is 409. The answer goes to the sender: it wakes an assistant in its thread, or is delivered signed to a webhook's action URL. Audited as interaction.answered; readers hear interaction.answered.
+         * @description action is one of the message's buttons; values hold every required field's answer by its name. The caller must be a member who may post and one of the people the message names, or any member if it names none; an assistant's form names only the person who asked it. Each person answers once, and unless the message takes one answer per person (perPerson) the first answer closes it; a closed message or a second answer is 409. On a poll whose votes are changeable, replace replaces the caller's vote; a poll takes no vote after closesAt. The answer goes to the sender: it wakes an assistant in its thread, or is delivered signed to a webhook's action URL. Audited as interaction.answered; readers hear interaction.answered.
          */
         post: operations["answerInteraction"];
         delete?: never;
@@ -7468,7 +7468,7 @@ export interface components {
          * @enum {string}
          */
         NotificationLevel: "all" | "mentions" | "nothing";
-        /** @description What a notification is about: mention and keyword of a message; reaction, the one entry about the reactions to the caller's own message (reactions; actorId: the latest reactor who still counts), which a newer reaction replaces by an unread one under a new id, so it comes first, which reading the conversation does not read, and which goes once no reaction is left, the caller leaves the conversation or mutes it, or turns reactions off; any other is named by the part of Aiyori that asks for it, so the list grows with them. A direct message or a thread reply is no notification: the inbox lists its conversation or thread (directMessages, threads). Today: reminder, a reminder that is due (subject reminder); assistant, an assistant's answer that waits for the person or failed (answer); observerPaused tells the workspace's admins that billing refused the calls of a channel's observer, which pauses observing there (ADR 0005); actionItem tells a person that a confirmed action item of a channel is theirs, and is read once it is done, handed over or removed (subject actionItem); groupJoined and groupLeft tell a person that a group linked to the channel added them or took them out, and groupUnlinked tells a channel's owner that the link they made as the group's manager went with that right (ADR 0014; subject group); skillProposal tells whoever may write a skill (its person, a channel's owners, an assistant's owner, else the admins) that an assistant (actorId) proposed a change to it or a new skill, which they accept or reject (listSkillProposals), of no conversation; it is read once the proposal is decided or its skill deleted (subject skillProposal); attachmentBlocked tells an uploader that the malware scanner blocked their file (subject attachment); storedFilesBlocked tells the admins how many files stored before they were scanned the malware scanner blocked (link /admin/scanning); webhookPaused tells the other owners of a channel that a webhook paused because its creator's account was disabled or left the channel, until one of them resumes it (resumeWebhook), which reads it for everyone it told, owner still or not (subject webhook); workflowPaused tells a workflow's owner that the engine paused it (its runs failed 5 times in a row, or its owner lost access, a place or its account), and workflowRunFailed that a run of it failed, each once per cause and day (subject workflow); when the cause is that the owner can no longer reach the workflow's channel (ownerLost), it is of no conversation and names neither the channel nor the workflow. */
+        /** @description What a notification is about: mention and keyword of a message; reaction, the one entry about the reactions to the caller's own message (reactions; actorId: the latest reactor who still counts), which a newer reaction replaces by an unread one under a new id, so it comes first, which reading the conversation does not read, and which goes once no reaction is left, the caller leaves the conversation or mutes it, or turns reactions off; any other is named by the part of Aiyori that asks for it, so the list grows with them. A direct message or a thread reply is no notification: the inbox lists its conversation or thread (directMessages, threads). Today: reminder, a reminder that is due (subject reminder); poll, a poll the person may vote on and has not, at its remindAt (once); assistant, an assistant's answer that waits for the person or failed (answer); observerPaused tells the workspace's admins that billing refused the calls of a channel's observer, which pauses observing there (ADR 0005); actionItem tells a person that a confirmed action item of a channel is theirs, and is read once it is done, handed over or removed (subject actionItem); groupJoined and groupLeft tell a person that a group linked to the channel added them or took them out, and groupUnlinked tells a channel's owner that the link they made as the group's manager went with that right (ADR 0014; subject group); skillProposal tells whoever may write a skill (its person, a channel's owners, an assistant's owner, else the admins) that an assistant (actorId) proposed a change to it or a new skill, which they accept or reject (listSkillProposals), of no conversation; it is read once the proposal is decided or its skill deleted (subject skillProposal); attachmentBlocked tells an uploader that the malware scanner blocked their file (subject attachment); storedFilesBlocked tells the admins how many files stored before they were scanned the malware scanner blocked (link /admin/scanning); webhookPaused tells the other owners of a channel that a webhook paused because its creator's account was disabled or left the channel, until one of them resumes it (resumeWebhook), which reads it for everyone it told, owner still or not (subject webhook); workflowPaused tells a workflow's owner that the engine paused it (its runs failed 5 times in a row, or its owner lost access, a place or its account), and workflowRunFailed that a run of it failed, each once per cause and day (subject workflow); when the cause is that the owner can no longer reach the workflow's channel (ownerLost), it is of no conversation and names neither the channel nor the workflow. */
         NotificationSource: string;
         /** @description What a notification is about beyond a message, by the kind its producer names (group, reminder, actionItem, skillProposal, webhook, workflow) and its id. Reading the message does not read such a notification, and deleting the message does not end it. */
         NotificationSubject: {
@@ -8474,6 +8474,59 @@ export interface components {
             /** @description Each of them answers once and the sender closes it (updateInteraction); otherwise the first answer closes it. */
             perPerson?: boolean;
         };
+        /** @description A poll (ADR 0038). Its form is derived from it: a ChoicePicker named choice with the options, whose values are their positions from "1", and a button with the action vote, so a client that knows forms votes with answerInteraction. */
+        NewPoll: {
+            /** @description The choices in order, each once; at most the workspace's pollOptions. */
+            options: string[];
+            /** @description Whether a vote may choose several options; one by default. */
+            multiple?: boolean;
+            /**
+             * Format: date-time
+             * @description When the poll closes by itself; in the future. Absent, its sender or a channel owner closes it.
+             */
+            closesAt?: string;
+            /**
+             * Format: date-time
+             * @description When those who may vote and have not are reminded, once; in the future and before closesAt.
+             */
+            remindAt?: string;
+            votes?: components["schemas"]["PollVotes"];
+            ballot?: components["schemas"]["PollBallot"];
+            /** @description Whether closing adds the winning option to the channel's record as a decision; on by default. */
+            recordsDecision?: boolean;
+        };
+        /**
+         * @description changeable (default) - a voter replaces their vote until the poll closes (answerInteraction with replace); final - the first vote stays.
+         * @enum {string}
+         */
+        PollVotes: "changeable" | "final";
+        /**
+         * @description open (default) - every reader sees who chose what (listInteractionAnswers).
+         * @enum {string}
+         */
+        PollBallot: "open";
+        /** @description A poll's modes and results as the caller sees them; the question is the message's text. */
+        Poll: {
+            options: components["schemas"]["PollOption"][];
+            multiple: boolean;
+            /** Format: date-time */
+            closesAt?: string;
+            /** Format: date-time */
+            remindAt?: string;
+            votes: components["schemas"]["PollVotes"];
+            ballot: components["schemas"]["PollBallot"];
+            recordsDecision: boolean;
+            /** @description How many people voted. */
+            voters: number;
+            /** @description The values of the options the caller chose; absent before they vote. */
+            myChoice?: string[];
+        };
+        PollOption: {
+            /** @description What a vote selects (values.choice.selected). */
+            value: string;
+            label: string;
+            votes: number;
+        };
         Interaction: {
             ui: components["schemas"]["InteractiveUI"];
             /** @description Who may answer; empty for every member who may post. An assistant's form names only the person who asked it. */
@@ -8487,8 +8540,10 @@ export interface components {
             answerCount: number;
             lastAnswer?: components["schemas"]["InteractionAnswerSummary"];
             myAnswer?: components["schemas"]["InteractionAnswer"];
-            /** @description Whether the caller may answer now (answerInteraction). */
+            /** @description Whether the caller may answer now (answerInteraction); on a changeable poll they voted on, whether they may replace their vote. */
             canAnswer: boolean;
+            /** @description Present when the message is a poll. */
+            poll?: components["schemas"]["Poll"];
         };
         /** @description The newest answer, without its values. */
         InteractionAnswerSummary: {
@@ -8519,6 +8574,8 @@ export interface components {
         InteractionAnswerRequest: {
             action: string;
             values?: components["schemas"]["InteractionValues"];
+            /** @description Replaces the caller's earlier vote on a poll whose votes are changeable; 409 on any other message. */
+            replace?: boolean;
         };
         InteractionChange: {
             ui?: components["schemas"]["InteractiveUI"];
@@ -8640,6 +8697,8 @@ export interface components {
             alsoInChannel?: boolean;
             /** @description Buttons and a form for the message, which may then have no text. */
             interaction?: components["schemas"]["NewInteraction"];
+            /** @description Makes the message a poll whose question is its text (required then); not with interaction, and not in an end-to-end encrypted channel. Only who may create polls (pollCreation) posts one. */
+            poll?: components["schemas"]["NewPoll"];
             attachmentIds?: components["schemas"]["AttachmentIds"];
             /** @description How many outside agents (A2A) the message came through before it was posted, for a client that relays an agent's request; 0 for a person's. An agent it asks runs one hop deeper, and none is asked past 3 hops, so agents that call each other back through Aiyori stop: a message that declares 3 posts, and each answer it asks closes at once with the problem agentUnreachable. */
             agentHops?: number;
@@ -9747,6 +9806,10 @@ export interface components {
             mcpOAuthHosts: string[];
             /** @description Whether a connected MCP tool may read with its owner's memberships when its owner asks (ADR 0035); on by default. Turning it off ends every open delegation. */
             mcpOwnerReading: boolean;
+            /** @description The most options a poll offers, 2 to 20; 20 by default. */
+            pollOptions: number;
+            /** @description Who may post a poll, where they may post; everyone by default. */
+            pollCreation: components["schemas"]["Who"];
             limits: components["schemas"]["WorkspaceLimits"];
         };
         /** @description The server's bounds; a setting never exceeds them. */
@@ -9779,6 +9842,8 @@ export interface components {
             /** @description Host names, lower case, without scheme or port. */
             mcpOAuthHosts?: string[];
             mcpOwnerReading?: boolean;
+            pollOptions?: number;
+            pollCreation?: components["schemas"]["Who"];
         };
         /** @description The MCP client an OAuth grant was given to (ADR 0035); a key without one is an API key. */
         OAuthClientSummary: {
@@ -27467,6 +27532,8 @@ export const assistantModeValues: ReadonlyArray<FlattenedDeepRequired<components
 export const systemEventKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SystemEvent"]["kind"]> = ["joined", "left", "added", "removed", "renamed", "topic", "description", "archived", "unarchived", "owner", "agentGrant"];
 export const interactiveComponentComponentValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["InteractiveComponent"]["component"]> = ["Column", "Row", "Text", "Divider", "Table", "Button", "TextField", "CheckBox", "ChoicePicker"];
 export const interactiveComponentVariantValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["InteractiveComponent"]["variant"]> = ["body", "caption", "heading", "primary", "secondary", "danger"];
+export const pollVotesValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PollVotes"]> = ["changeable", "final"];
+export const pollBallotValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PollBallot"]> = ["open"];
 export const notAskedAssistantReasonValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["NotAskedAssistant"]["reason"]> = ["notMember", "disabled", "limit", "off", "notPoster"];
 export const answerStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Answer"]["state"]> = ["queued", "writing", "waiting", "done", "failed"];
 export const answerWaitingForValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Answer"]["waitingFor"]> = ["confirmation", "sandbox", "review"];

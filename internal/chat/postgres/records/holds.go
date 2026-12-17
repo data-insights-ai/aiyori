@@ -126,6 +126,10 @@ func (s *Store) ReleaseUnheld(ctx context.Context, h chat.Held) (int, error) {
 	if err := s.q(ctx).ReleaseHeldAnswers(ctx, answers); err != nil {
 		return 0, err
 	}
+	replaced := gen.ReleaseReplacedAnswersParams{Kinds: a.kinds, Ids: a.ids, Froms: a.froms, Tos: a.tos}
+	if err := s.q(ctx).ReleaseReplacedAnswers(ctx, replaced); err != nil {
+		return 0, err
+	}
 	ids, err := s.q(ctx).ReleaseUnheld(ctx, gen.ReleaseUnheldParams{Kinds: a.kinds, Ids: a.ids, Froms: a.froms, Tos: a.tos})
 	if err != nil || len(ids) == 0 {
 		return 0, err
@@ -167,8 +171,25 @@ func (s *Store) HeldPartsOf(ctx context.Context, ids []uuid.UUID) (records.HeldP
 	for i, a := range kept {
 		live[i] = gen.ChatInteractionAnswer(a)
 	}
-	out.Answers, err = answersByMessage(live)
-	return out, err
+	if out.Answers, err = answersByMessage(live); err != nil {
+		return out, err
+	}
+	// The votes later votes replaced on held polls, with when.
+	replaced, err := s.q(ctx).ReplacedAnswersOf(ctx, ids)
+	if err != nil {
+		return out, err
+	}
+	for _, r := range replaced {
+		as, err := schema.InteractionAnswers([]gen.ChatInteractionAnswer{{
+			MessageID: r.MessageID, UserID: r.UserID, Action: r.Action, Values: r.Values, AnsweredAt: r.AnsweredAt,
+		}})
+		if err != nil {
+			return out, err
+		}
+		as[0].ReplacedAt = r.ReplacedAt
+		out.Answers[r.MessageID] = append(out.Answers[r.MessageID], as[0])
+	}
+	return out, nil
 }
 
 // AnswersOfMessages implements chat.Store.

@@ -24,7 +24,9 @@ func (h *Handlers) AnswerInteraction(ctx context.Context, r api.AnswerInteractio
 			return nil, err
 		}
 	}
-	m, err := h.parts.Forms.AnswerInteraction(ctx, uuid.UUID(r.MessageId), r.Body.Action, values)
+	m, err := h.parts.Forms.Answer(ctx, uuid.UUID(r.MessageId), chat.Answering{
+		Action: r.Body.Action, Values: values, Replace: r.Body.Replace != nil && *r.Body.Replace,
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -97,7 +99,7 @@ func toInteraction(v *chat.InteractionView) *api.Interaction {
 	}
 	out := &api.Interaction{
 		People: make([]types.UUID, len(v.People)), PerPerson: v.PerPerson, ClosedAt: v.ClosedAt,
-		AnswerCount: v.Answers.Count, CanAnswer: v.CanAnswer,
+		AnswerCount: v.Answers.Count, CanAnswer: v.CanAnswer, Poll: toPoll(v.Poll),
 	}
 	for i, id := range v.People {
 		out.People[i] = types.UUID(id)

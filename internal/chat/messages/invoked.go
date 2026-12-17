@@ -88,7 +88,7 @@ func (s *Service) postAnswer(ctx context.Context, a chat.Access, inv chat.Invoca
 // answerText is the text of an answer of an agent that is no member,
 // which is text alone, in the thread of root.
 func answerText(in chat.NewMessage, root uuid.UUID) (string, error) {
-	if in.Sealed != nil || len(in.AttachmentIDs) > 0 || in.Interaction != nil || len(in.Cards) > 0 || in.AlsoInChannel ||
+	if in.Sealed != nil || len(in.AttachmentIDs) > 0 || in.Structured() || in.AlsoInChannel ||
 		in.ThreadRootID != (uuid.UUID{}) && in.ThreadRootID != root || root == (uuid.UUID{}) {
 		return "", fmt.Errorf("%w: an agent that is no member answers with text into its reply only", chat.ErrInvalidInput)
 	}

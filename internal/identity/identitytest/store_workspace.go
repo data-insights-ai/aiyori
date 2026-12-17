@@ -23,6 +23,7 @@ func DefaultWorkspace() identity.Workspace {
 		EmojiCreation: identity.WhoEveryone, ServiceAccountCreation: identity.WhoEveryone, NotifyAllMembers: 20,
 		LinkPreviews: true,
 		MCPOAuth:     identity.MCPOAuthOn, MCPOwnerReading: true,
+		PollOptions: identity.MaxPollOptions, PollCreation: identity.WhoEveryone,
 	}
 }
 

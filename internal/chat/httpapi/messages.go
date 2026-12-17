@@ -99,7 +99,7 @@ func (h *Handlers) PostMessage(ctx context.Context, r api.PostMessageRequestObje
 	if in.ID, err = sealedID(in.Sealed, r.Body.Id); err != nil {
 		return nil, err
 	}
-	in.Interaction = interaction
+	in.Interaction, in.Poll = interaction, toNewPoll(r.Body.Poll)
 	m, err := h.parts.Messages.Post(ctx, uuid.UUID(r.ChannelId), in)
 	if err != nil {
 		return nil, err

@@ -11,7 +11,7 @@ import { mockRealtime } from '../../../mocks/realtime';
 import { forgetMessage, resetMemoryMock } from '../../memory/mocks/memory';
 import { resetNotifyState, seen, withIgnored } from '../../notify/mocks/notifyState';
 import { resetExtraState } from './chatExtraState';
-import { addForm, resetForms } from './formState';
+import { addForm, addPoll, resetForms } from './formState';
 import { seedChat } from './chatSeed';
 import { seedLargeChat } from './chatSeedLarge';
 import { seededLarge } from '../../../mocks/scale';
@@ -314,6 +314,7 @@ const messageHandlers = [
       ...(body.priority ? { priority: body.priority } : {}),
     });
     if (body.interaction) addForm(m.id, body.interaction);
+    if (body.poll) addPoll(m.id, m.markdown, body.poll);
     const notAsked = answerMentions(m);
     return response(201).json({
       ...viewMessage(m),

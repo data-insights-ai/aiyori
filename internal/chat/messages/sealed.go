@@ -110,7 +110,7 @@ func (s *Service) sealable(ctx context.Context, channelID uuid.UUID, in chat.New
 	switch {
 	case strings.TrimSpace(in.Markdown) != "":
 		return chat.Access{}, "", fmt.Errorf("%w: markdown: empty in an end-to-end encrypted channel; the text goes into ciphertext", chat.ErrInvalidInput)
-	case in.Interaction != nil || len(in.Cards) > 0 || in.Persona != nil || in.Origin != (chat.Origin{}) || in.AgentDepth != 0:
+	case in.Structured() || in.Persona != nil || in.Origin != (chat.Origin{}) || in.AgentDepth != 0:
 		return chat.Access{}, "", fmt.Errorf("%w: an end-to-end encrypted message carries only ciphertext and files", chat.ErrInvalidInput)
 	case in.AlsoInChannel && in.ThreadRootID == (uuid.UUID{}):
 		return chat.Access{}, "", fmt.Errorf("%w: alsoInChannel: only for a reply", chat.ErrInvalidInput)

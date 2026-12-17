@@ -1,0 +1,57 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+// Package polls is chat's part for polls (ADR 0038): a message with a
+// form derived from the poll, posted in the message's transaction
+// (Prepare, Attach), voted on as the form is answered (chat/forms), and
+// closed by its sender, a channel owner (chat/forms) or the api's poll
+// round at its time, which also reminds those who have not voted. It
+// builds on chat's kernel (chat.Kernel).
+package polls
+
+import (
+	"context"
+	"time"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/chat"
+)
+
+// Closing is what closing a poll needs of a transaction.
+type Closing interface {
+	// PollForUpdate reads a message's poll and locks it until the end of
+	// the transaction; ErrNotFound for a message that is no poll.
+	PollForUpdate(ctx context.Context, messageID uuid.UUID) (chat.Poll, error)
+	// MarkPollClosed notes that poll.closed was written.
+	MarkPollClosed(ctx context.Context, messageID uuid.UUID, at time.Time) error
+}
+
+// Store is what the poll round keeps in chat's database; chat's postgres
+// store implements it.
+type Store interface {
+	chat.Store
+	Closing
+	InteractionForUpdate(ctx context.Context, messageID uuid.UUID) (chat.Interaction, error)
+	UpdateInteraction(ctx context.Context, i chat.Interaction) error
+	// MarkPollReminded notes that the reminder went.
+	MarkPollReminded(ctx context.Context, messageID uuid.UUID, at time.Time) error
+	// DuePolls lists up to limit polls not told closed whose closing or
+	// reminder is due at now, or whose form closed otherwise (a release
+	// that knows no polls closed it).
+	DuePolls(ctx context.Context, now time.Time, limit int) ([]uuid.UUID, error)
+	// PollAbstainers lists the members of the poll's conversation who have
+	// not voted.
+	PollAbstainers(ctx context.Context, messageID uuid.UUID) ([]uuid.UUID, error)
+	// Large reports whether the conversation is large (ADR 0032).
+	Large(ctx context.Context, channelID uuid.UUID) (bool, error)
+}
+
+// Service is the polls' round.
+type Service struct {
+	k     chat.Kernel
+	store Store
+}
+
+// New builds the polls on chat's core and store.
+func New(core *chat.Service, store Store) *Service {
+	return &Service{k: core.Kernel(), store: store}
+}

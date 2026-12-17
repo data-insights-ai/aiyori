@@ -34,6 +34,8 @@ type Change struct {
 	MCPOAuth                                    *identity.MCPOAuth
 	MCPOAuthHosts                               *[]string
 	MCPOwnerReading                             *bool
+	PollOptions                                 *int
+	PollCreation                                *identity.Who
 }
 
 // change is one field of a Change: whether it is set and how it
@@ -100,7 +102,8 @@ func (c Change) changes(l identity.Limits) []change {
 	}, c.mcpChanges()...)
 }
 
-// mcpChanges are the settings of MCP clients' OAuth sign-in (ADR 0035).
+// mcpChanges are the settings of MCP clients' OAuth sign-in (ADR 0035),
+// and the polls' (ADR 0038).
 func (c Change) mcpChanges() []change {
 	return []change{
 		{"mcpOAuth", c.MCPOAuth != nil, func(w *identity.Workspace) error {
@@ -112,6 +115,14 @@ func (c Change) mcpChanges() []change {
 		}},
 		{"mcpOAuthHosts", c.MCPOAuthHosts != nil, func(w *identity.Workspace) (err error) { w.MCPOAuthHosts, err = hosts(*c.MCPOAuthHosts); return err }},
 		{"mcpOwnerReading", c.MCPOwnerReading != nil, func(w *identity.Workspace) error { w.MCPOwnerReading = *c.MCPOwnerReading; return nil }},
+		{"pollOptions", c.PollOptions != nil, func(w *identity.Workspace) (err error) {
+			w.PollOptions, err = bounded("pollOptions", c.PollOptions, 2, identity.MaxPollOptions)
+			return err
+		}},
+		{"pollCreation", c.PollCreation != nil, func(w *identity.Workspace) (err error) {
+			w.PollCreation, err = who("pollCreation", c.PollCreation)
+			return err
+		}},
 	}
 }
 

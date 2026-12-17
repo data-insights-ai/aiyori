@@ -8,6 +8,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/files"
+	"github.com/data-insights-ai/aiyori/internal/chat/polls"
 )
 
 // Posted is the view of the interaction a message was just
@@ -32,8 +33,9 @@ func DeleteParts(ctx context.Context, tx chat.Store, messageID uuid.UUID) error 
 }
 
 // AttachParts stores what a new message is posted with besides its text:
-// its files and its buttons and form, held to their rules (the post's
-// response shows the form as stored, so in.Interaction takes the result).
+// its files, its buttons and form, held to their rules (the post's
+// response shows the form as stored, so in.Interaction takes the result),
+// and the poll that form is derived from (polls.Prepare).
 func AttachParts(ctx context.Context, tx chat.Store, a chat.Access, m chat.Message, in chat.NewMessage) ([]chat.Attachment, error) {
 	files, err := files.Attach(ctx, tx, a, m.ID, in.AttachmentIDs)
 	if err != nil || in.Interaction == nil {
@@ -44,7 +46,11 @@ func AttachParts(ctx context.Context, tx chat.Store, a chat.Access, m chat.Messa
 		return nil, err
 	}
 	*in.Interaction = n
-	return files, tx.InsertInteraction(ctx, chat.Interaction{
+	err = tx.InsertInteraction(ctx, chat.Interaction{
 		MessageID: m.ID, UI: n.UI, People: n.People, PerPerson: n.PerPerson, UpdatedAt: m.CreatedAt,
 	})
+	if err != nil {
+		return nil, err
+	}
+	return files, polls.Attach(ctx, tx, m, in)
 }

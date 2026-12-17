@@ -74,6 +74,12 @@ test('an admin changes the rules within the server bounds', async () => {
   const notify = screen.getByLabelText('Notify a whole channel (@channel) up to (members)');
   await userEvent.clear(notify);
   await userEvent.type(notify, '50');
+  const polls = within(rules).getByRole('group', { name: 'Who may create polls' });
+  await userEvent.click(within(polls).getByRole('radio', { name: 'Admins only' }));
+  const options = screen.getByLabelText('Options per poll');
+  expect(options).toHaveAttribute('max', '20');
+  await userEvent.clear(options);
+  await userEvent.type(options, '6');
   await userEvent.click(within(rules).getByRole('button', { name: 'Save' }));
   expect(await within(rules).findByText('15')).toBeInTheDocument();
   const { data } = await api.GET('/workspace/settings');
@@ -82,6 +88,8 @@ test('an admin changes the rules within the server bounds', async () => {
     editWindowMinutes: 15,
     notifyAllMembers: 50,
     encryptedChannels: true,
+    pollCreation: 'admins',
+    pollOptions: 6,
   });
 });
 

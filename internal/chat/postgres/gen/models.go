@@ -149,6 +149,15 @@ type ChatHeldReaction struct {
 	WithdrawnAt *time.Time
 }
 
+type ChatHeldReplacedAnswer struct {
+	MessageID  uuid.UUID
+	UserID     uuid.UUID
+	Action     string
+	Values     []byte
+	AnsweredAt time.Time
+	ReplacedAt time.Time
+}
+
 type ChatHeldVersion struct {
 	MessageID uuid.UUID
 	Version   int32
@@ -264,6 +273,18 @@ type ChatPin struct {
 	ChannelID uuid.UUID
 	PinnedBy  uuid.UUID
 	PinnedAt  time.Time
+}
+
+type ChatPoll struct {
+	MessageID       uuid.UUID
+	Multiple        bool
+	Votes           string
+	Ballot          string
+	ClosesAt        *time.Time
+	RemindAt        *time.Time
+	RecordsDecision bool
+	RemindedAt      *time.Time
+	ClosedAt        *time.Time
 }
 
 type ChatReaction struct {
