@@ -210,13 +210,13 @@ func TestErrorsAreProblemDetails(t *testing.T) {
 // typing is a module that owns errs at status and names every error it
 // is asked about as claim, a type it declares.
 func typing(status int, claim api.ProblemType, errs ...error) module.Built {
-	return module.Built{Provides: module.Provides{
+	return module.Built{
 		Status: func(err error) (int, bool) {
 			return status, slices.ContainsFunc(errs, func(e error) bool { return errors.Is(err, e) })
 		},
 		Types: []api.ProblemType{claim},
 		Type:  func(error) (api.ProblemType, bool) { return claim, true },
-	}}
+	}
 }
 
 // answered is the status and type the problem writer of p answers err with.
@@ -243,7 +243,7 @@ func TestAModuleNamesTheTypeOfItsOwnProblemsOnly(t *testing.T) {
 	p, err := problemsOf([]module.Built{
 		typing(http.StatusConflict, api.ProblemNameTaken, mine),
 		typing(http.StatusUnprocessableEntity, api.ProblemVersionStale, invalid),
-		{Provides: module.Provides{Status: func(err error) (int, bool) { return http.StatusConflict, errors.Is(err, theirs) }}},
+		{Status: func(err error) (int, bool) { return http.StatusConflict, errors.Is(err, theirs) }},
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -118,10 +118,8 @@ type modules struct {
 func routes(
 	logger *slog.Logger, version, publicOrigin string, m modules, scopes *identityhttp.Scopes, rt realtime.Routes, trusted []*net.IPNet,
 ) (http.Handler, []internalRoute, error) {
-	answers, err := problemsOf(m.features)
-	if err != nil {
-		return nil, nil, err
-	}
+	features := m.features
+	answers, typesErr := problemsOf(features)
 	problem := problemWriter(logger, answers)
 	handlers := server{
 		system{version: version, reports: clienterrors.New(logger, m.reports)},
@@ -129,9 +127,8 @@ func routes(
 		cores.NotifyHandlers(m.notifyParts), audithttp.NewHandlers(m.audits),
 		compliancehttp.NewHandlers(m.compliance), switches.NewHandlers(m.switching), realtime.Handler{Tokens: rt.Tokens},
 	}
-	features := m.features
 	parts, err := api.Assemble(apiParts(handlers, features)...)
-	if err != nil {
+	if err = errors.Join(typesErr, err); err != nil {
 		return nil, nil, err
 	}
 	owners, err := switches.Operations(features)
