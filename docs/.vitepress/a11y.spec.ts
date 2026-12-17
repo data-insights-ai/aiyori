@@ -39,9 +39,6 @@ for (const theme of ['light', 'dark'] as const) {
     test.use({ colorScheme: theme });
     for (const route of routes) {
       test(route, async ({ page }) => {
-        // The schemas page holds every schema of the contract; axe needs
-        // longer than 30 s for it on a CI runner.
-        if (route.endsWith('/schemas')) test.slow();
         // As in web/e2e: no transitions, so axe measures the final colours.
         await page.emulateMedia({ reducedMotion: 'reduce' });
         const response = await page.goto(base + route.slice(1));

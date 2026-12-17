@@ -193,7 +193,7 @@ export const screens: Screen[] = [
       // The receipt goes by itself; it would stand over the phone's header.
       const receipt = page.getByText(de('Pinned to the channel'));
       await expect(receipt).toBeVisible();
-      await expect(receipt).toBeHidden({ timeout: 20_000 });
+      await expect(receipt).toBeHidden();
       // The header's quick icon, whose name begins with its count.
       await header(page)
         .getByRole('button', { name: /^\d+ angeheftete Nachricht/ })
