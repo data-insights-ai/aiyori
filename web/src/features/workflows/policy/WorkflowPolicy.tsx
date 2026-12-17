@@ -25,6 +25,11 @@ import {
 
 const creatorModes = ['managers', 'admins'] as const;
 
+/** The text key of a limit's name in the workspace's policy: the
+ * channel's own names the number of workflows for "this channel". */
+const labelOf = (n: WorkflowLimitName) =>
+  n === 'workflowsPerChannel' ? 'workflows.policy.workflowsPerChannel' : `workflows.limits.${n}`;
+
 /** The fields as typed; stepKinds undefined while every kind is allowed. */
 interface Draft {
   creators: Policy['creators'];
@@ -145,7 +150,7 @@ function PolicyFacts({ policy }: { policy: Policy }) {
           : t('workflows.policy.everyKind')}
       </Fact>
       {limitNames.map((n) => (
-        <Fact key={n} label={t(`workflows.limits.${n}`)}>
+        <Fact key={n} label={t(labelOf(n))}>
           {policy.limits[n]}
         </Fact>
       ))}
@@ -189,7 +194,7 @@ function PolicyFields({
           <NumberField
             key={n}
             id={`${id}-${n}`}
-            label={t(`workflows.limits.${n}`)}
+            label={t(labelOf(n))}
             hint={t('workflows.policy.between', bounds(stored, n))}
             error={wrong && t('workflows.policy.between', wrong)}
             value={draft.limits[n]}

@@ -4869,7 +4869,7 @@
       "steps": "Steps",
       "noSteps": "No step has run yet.",
       "openMessage": "Open message",
-      "openMessageOf": "Open the message of step {{step}}",
+      "openMessageOf": "Open message of step {{step}}",
       "cancel": "Cancel run",
       "retry": "Retry",
       "conflict": "The run changed meanwhile."
@@ -4894,6 +4894,7 @@
     },
     "policy": {
       "title": "Workflow policy",
+      "workflowsPerChannel": "Workflows per channel",
       "creators": "Who creates workflows",
       "creatorsMode": {
         "managers": "Channel owners and admins",

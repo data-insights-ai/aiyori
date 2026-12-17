@@ -63,12 +63,16 @@ export function ownedByCaller(): { ownerId?: string } {
   return id ? { ownerId: id } : {};
 }
 
+/** A workflow changed: its channel hears of it with its ids, the admin
+ * (the mock's caller) without any, as the server tells every admin. */
 export function changed(w: Workflow) {
   mockRealtime.emit(`channel:${w.channelId}`, {
     type: 'workflow.changed',
     channelId: w.channelId,
     workflowId: w.id,
   });
+  const admin = mockAccounts()[0]?.id;
+  if (admin) mockRealtime.emit(`user:${admin}`, { type: 'workflow_overview.changed' });
 }
 
 export function runChanged(r: WorkflowRun) {

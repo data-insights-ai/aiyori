@@ -27,8 +27,10 @@ test('a run lists its steps with their state, the message one posted, and its co
   const [ask, sum] = steps.getAllByRole('listitem').filter((li) => li.dataset.depth);
   expect(ask).toHaveTextContent(/^ask.*Succeeded/);
   expect(sum).toHaveTextContent(/^sum.*Assistant.*Succeeded/);
-  const link = within(run).getByRole('link', { name: 'Open the message of step ask' });
+  const link = within(run).getByRole('link', { name: 'Open message of step ask' });
   expect(link.getAttribute('href')).toMatch(/^\/messages\//);
+  // Its name begins with what it shows (WCAG 2.5.3, label in name).
+  expect(link.getAttribute('aria-label')?.startsWith(link.textContent)).toBe(true);
   expect(within(run).getByText('$0.0123')).toBeInTheDocument();
   expect(within(run).queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
 });

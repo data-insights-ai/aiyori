@@ -4869,7 +4869,7 @@
       "steps": "Schritte",
       "noSteps": "Noch kein Schritt ist gelaufen.",
       "openMessage": "Nachricht öffnen",
-      "openMessageOf": "Die Nachricht von Schritt {{step}} öffnen",
+      "openMessageOf": "Nachricht öffnen (Schritt {{step}})",
       "cancel": "Lauf abbrechen",
       "retry": "Erneut versuchen",
       "conflict": "Der Lauf hat sich inzwischen geändert."
@@ -4894,6 +4894,7 @@
     },
     "policy": {
       "title": "Workflow-Richtlinie",
+      "workflowsPerChannel": "Workflows pro Kanal",
       "creators": "Wer Workflows anlegt",
       "creatorsMode": {
         "managers": "Kanaleigentümer und Admins",

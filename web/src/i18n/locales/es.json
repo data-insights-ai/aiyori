@@ -4869,7 +4869,7 @@
       "steps": "Pasos",
       "noSteps": "Aún no se ha ejecutado ningún paso.",
       "openMessage": "Abrir mensaje",
-      "openMessageOf": "Abrir el mensaje del paso {{step}}",
+      "openMessageOf": "Abrir mensaje del paso {{step}}",
       "cancel": "Cancelar ejecución",
       "retry": "Reintentar",
       "conflict": "La ejecución ha cambiado mientras tanto."
@@ -4894,6 +4894,7 @@
     },
     "policy": {
       "title": "Política de flujos de trabajo",
+      "workflowsPerChannel": "Flujos de trabajo por canal",
       "creators": "Quién crea flujos de trabajo",
       "creatorsMode": {
         "managers": "Propietarios de canales y administradores",
