@@ -165,8 +165,11 @@ export function composerActions(sealed = false): readonly ComposerAction[] {
 }
 
 /** Loads the parts pages show (notices, tabs, message and header parts,
- * the composer's actions), which come in chunks of their own, so a page shows
- * them at once; the signed-in frame waits for it once. */
+ * a service account's dialog, the composer's actions), which come in
+ * chunks of their own, so a page shows them at once: a part without its
+ * chunk suspends up to the router's boundary, which hides the whole page.
+ * The signed-in frame waits for it once; slots.test.ts finds a slot left
+ * out. */
 export function preloadSlots(): Promise<unknown> {
   const parts = [
     ...slot('notices'),
@@ -176,6 +179,7 @@ export function preloadSlots(): Promise<unknown> {
     ...slot('agentsTabParts').map((p) => p.Part),
     ...slot('agentOptIn'),
     ...slot('agentLists').map((l) => l.Part),
+    ...slot('serviceAccountParts'),
     ...slot('channelSettings'),
     ...slot('builtinConnectors').map((p) => p.Part),
     ...slot('messageParts').map((p) => p.Part),
