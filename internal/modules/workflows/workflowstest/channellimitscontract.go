@@ -38,6 +38,7 @@ func channelLimits(t *testing.T, s workflows.Store, at time.Time) {
 		{"the first", first, 0, true},
 		{"again from version 0", first, 0, false},
 		{"a later one", second, 1, true},
+		{"from a version no longer stored", second, 1, false},
 	} {
 		err := s.SetChannelLimits(t.Context(), c.l, c.from, workflows.Event{ChannelID: channel})
 		if c.ok != (err == nil) || (!c.ok && !errors.Is(err, workflows.ErrConflict)) {
