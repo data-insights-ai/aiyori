@@ -35,7 +35,7 @@ func toPoll(v *chat.PollView) *api.Poll {
 	out := &api.Poll{
 		Multiple: v.Multiple, Votes: api.PollVotes(v.Votes), Ballot: api.PollBallot(v.Ballot),
 		ClosesAt: v.ClosesAt, RemindAt: v.RemindAt, RecordsDecision: v.RecordsDecision, Voters: v.Voters,
-		Options: make([]api.PollOption, len(v.Options)),
+		CanChange: v.CanChange, Options: make([]api.PollOption, len(v.Options)),
 	}
 	for i, o := range v.Options {
 		out.Options[i] = api.PollOption{Value: o.Value, Label: o.Label, Votes: o.Votes}

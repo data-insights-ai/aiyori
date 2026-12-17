@@ -8520,6 +8520,8 @@ export interface components {
             voters: number;
             /** @description The values of the options the caller chose; absent before they vote. */
             myChoice?: string[];
+            /** @description Whether the caller voted and may replace the vote now (answerInteraction with replace); a first vote goes by the interaction's canAnswer. */
+            canChange: boolean;
         };
         PollOption: {
             /** @description What a vote selects (values.choice.selected). */
@@ -8540,7 +8542,7 @@ export interface components {
             answerCount: number;
             lastAnswer?: components["schemas"]["InteractionAnswerSummary"];
             myAnswer?: components["schemas"]["InteractionAnswer"];
-            /** @description Whether the caller may answer now (answerInteraction); on a changeable poll they voted on, whether they may replace their vote. */
+            /** @description Whether the caller may answer now without replacing an answer (answerInteraction); changing a vote is the poll's canChange. */
             canAnswer: boolean;
             /** @description Present when the message is a poll. */
             poll?: components["schemas"]["Poll"];

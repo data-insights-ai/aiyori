@@ -42,14 +42,18 @@ func TestAPollOverHTTP(t *testing.T) {
 		}
 		return new(decode[api.Message](t, rec))
 	}
-	if m := vote("1", false); m == nil || m.Interaction.Poll.Voters != 1 || !slices.Equal(*m.Interaction.Poll.MyChoice, []string{"1"}) {
+	m := vote("1", false)
+	if m == nil || m.Interaction.Poll.Voters != 1 || !slices.Equal(*m.Interaction.Poll.MyChoice, []string{"1"}) {
 		t.Fatalf("vote: %+v", m)
+	}
+	if m.Interaction.CanAnswer || !m.Interaction.Poll.CanChange {
+		t.Errorf("after the vote: canAnswer %v, canChange %v; want false, true", m.Interaction.CanAnswer, m.Interaction.Poll.CanChange)
 	}
 	second := map[string]any{"action": "vote", "values": map[string]any{"choice": map[string]any{"selected": []string{"2"}}}}
 	if rec := c.do(http.MethodPost, answers, second); rec.Code != http.StatusConflict {
 		t.Errorf("a second vote: %d, want 409", rec.Code)
 	}
-	m := vote("2", true)
+	m = vote("2", true)
 	if m == nil || m.Interaction.Poll.Options[0].Votes != 0 || m.Interaction.Poll.Options[1].Votes != 1 {
 		t.Errorf("replaced: %+v", m)
 	}

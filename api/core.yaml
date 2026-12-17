@@ -6901,7 +6901,7 @@ components:
     Poll:
       type: object
       additionalProperties: false
-      required: [options, multiple, votes, ballot, recordsDecision, voters]
+      required: [options, multiple, votes, ballot, recordsDecision, voters, canChange]
       description: A poll's modes and results as the caller sees them; the question is the message's text.
       properties:
         options:
@@ -6931,6 +6931,9 @@ components:
           description: The values of the options the caller chose; absent before they vote.
           items:
             type: string
+        canChange:
+          type: boolean
+          description: Whether the caller voted and may replace the vote now (answerInteraction with replace); a first vote goes by the interaction's canAnswer.
     PollOption:
       type: object
       additionalProperties: false
@@ -6972,7 +6975,7 @@ components:
           $ref: "#/components/schemas/InteractionAnswer"
         canAnswer:
           type: boolean
-          description: Whether the caller may answer now (answerInteraction); on a changeable poll they voted on, whether they may replace their vote.
+          description: Whether the caller may answer now without replacing an answer (answerInteraction); changing a vote is the poll's canChange.
         poll:
           $ref: "#/components/schemas/Poll"
           description: Present when the message is a poll.

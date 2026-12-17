@@ -99,8 +99,13 @@ func TestAPollIsAFormEveryClientVotesOn(t *testing.T) {
 		t.Errorf("two choices on a single choice poll: %v", err)
 	}
 	got, err := h.vote(h.bob, m, false, "2")
-	if err != nil || got.Interaction.Poll.Voters != 1 || !slices.Equal(got.Interaction.Poll.Mine, []string{"2"}) || !got.Interaction.CanAnswer {
+	if err != nil || got.Interaction.Poll.Voters != 1 || !slices.Equal(got.Interaction.Poll.Mine, []string{"2"}) {
 		t.Fatalf("bob's vote: %+v, %v", got.Interaction, err)
+	}
+	// A client that knows only forms shows no second answer; one that knows
+	// polls offers to change the vote.
+	if got.Interaction.CanAnswer || !got.Interaction.Poll.CanChange {
+		t.Errorf("after the vote: canAnswer %v, canChange %v; want false, true", got.Interaction.CanAnswer, got.Interaction.Poll.CanChange)
 	}
 	if _, err := h.vote(h.cyd, m, false, "2"); err != nil {
 		t.Fatal(err)
@@ -149,7 +154,7 @@ func TestAFinalVoteAndAFormAreNotReplaced(t *testing.T) {
 	h := newHarness(t)
 	m := h.poll(h.ada, "Ship it?", chat.NewPoll{Options: []string{"Yes", "No"}, Votes: chat.VotesFinal})
 	got, err := h.vote(h.bob, m, false, "1")
-	if err != nil || got.Interaction.CanAnswer {
+	if err != nil || got.Interaction.CanAnswer || got.Interaction.Poll.CanChange {
 		t.Fatalf("vote: %+v, %v; want no further answer", got.Interaction, err)
 	}
 	if _, err := h.vote(h.bob, m, true, "2"); !errors.Is(err, chat.ErrConflict) {
@@ -284,7 +289,7 @@ func TestTheRoundClosesAPollAtItsTime(t *testing.T) {
 	if closed < 0 || events[closed].MessageID != m.ID || events[closed].Topic != chat.ChannelTopic(h.channel) {
 		t.Fatalf("events %v, want poll.closed of the poll to its conversation", chattest.Topics(events))
 	}
-	if v, err := h.Service.Message(h.bob, m.ID); err != nil || !v.Interaction.Closed() || v.Interaction.CanAnswer {
+	if v, err := h.Service.Message(h.bob, m.ID); err != nil || !v.Interaction.Closed() || v.Interaction.CanAnswer || v.Interaction.Poll.CanChange {
 		t.Errorf("after the round: %+v, %v", v.Interaction, err)
 	}
 	if n, err := h.polls.Round(t.Context()); err != nil || n != 0 || chattest.CountEvents(h.Store.Events(), chat.PollClosed) != 0 {

@@ -18,7 +18,7 @@ interface Form {
   /** Oldest first, one per person. */
   answers: Answer[];
   /** Set when the message is a poll, whose form is derived from it. */
-  poll?: Omit<Poll, 'options' | 'voters' | 'myChoice'>;
+  poll?: Omit<Poll, 'options' | 'voters' | 'myChoice' | 'canChange'>;
 }
 
 /** Stores a poll as the server does: a form of one choice of the options,
@@ -54,14 +54,16 @@ export function addPoll(messageId: string, question: string, p: NewPoll) {
   });
 }
 
-/** The poll of a form with its counts and the caller's choice. */
-function pollView(f: Form, mine: Answer | undefined): Poll | undefined {
+/** The poll of a form with its counts and the caller's choice; `may` is
+ * whether the caller may answer the open form. */
+function pollView(f: Form, mine: Answer | undefined, may: boolean): Poll | undefined {
   if (!f.poll) return undefined;
   const choice = f.ui.components.find((c) => c.name === 'choice');
   const chosen = (a: Answer) => a.values.choice?.selected ?? [];
   return {
     ...f.poll,
     voters: f.answers.length,
+    canChange: may && mine !== undefined && f.poll.votes === 'changeable',
     options: (choice?.options ?? []).map((o) => ({
       ...o,
       votes: f.answers.filter((a) => chosen(a).includes(o.value)).length,
@@ -92,15 +94,15 @@ export function formView(messageId: string, me: string, member: boolean): Intera
   if (!f) return undefined;
   const mine = f.answers.find((a) => a.userId === me);
   const last = f.answers.at(-1);
-  const open = f.closedAt === undefined;
-  const again = !mine || f.poll?.votes === 'changeable';
-  const poll = pollView(f, mine);
+  const may =
+    member && f.closedAt === undefined && (f.people.length === 0 || f.people.includes(me));
+  const poll = pollView(f, mine, may);
   return {
     ui: f.ui,
     people: f.people,
     perPerson: f.perPerson,
     answerCount: f.answers.length,
-    canAnswer: member && open && again && (f.people.length === 0 || f.people.includes(me)),
+    canAnswer: may && !mine,
     ...(poll ? { poll } : {}),
     ...(f.closedAt === undefined ? {} : { closedAt: f.closedAt }),
     ...(last

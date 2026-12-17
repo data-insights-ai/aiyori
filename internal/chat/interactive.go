@@ -100,8 +100,9 @@ type AnswerSummary struct {
 type InteractionView struct {
 	Interaction
 	Answers AnswerSummary
-	// CanAnswer: the caller may answer now, or replace their vote on a
-	// changeable poll.
+	// CanAnswer: the caller may answer now without replacing an answer;
+	// changing a vote is the poll's CanChange, so a client that knows only
+	// forms never offers an answer the server refuses.
 	CanAnswer bool
 	// Poll is set when the message is a poll.
 	Poll *PollView
@@ -194,16 +195,17 @@ func (s *Service) withInteractions(ctx context.Context, c Channel, views []Messa
 }
 
 // viewOf is i as a caller sees it who may answer it while it is open
-// (may): the answers, a poll's results, and whether they may answer now:
-// once, or again on a changeable poll until its time.
+// (may): the answers, a poll's results, whether they may answer now (once,
+// a poll until its time) and change their vote on a changeable poll.
 func viewOf(i Interaction, sum AnswerSummary, polls map[uuid.UUID]Poll, counts map[uuid.UUID]map[string]int, may bool, now time.Time) *InteractionView {
 	v := &InteractionView{Interaction: i, Answers: sum}
-	again := sum.Mine == nil
+	open := may && !i.Closed()
 	if p, ok := polls[i.MessageID]; ok {
 		v.Poll = PollViewOf(p, i, counts[i.MessageID], sum)
-		again = (again || p.Changeable()) && !p.Due(now)
+		open = open && !p.Due(now)
+		v.Poll.CanChange = open && sum.Mine != nil && p.Changeable()
 	}
-	v.CanAnswer = may && !i.Closed() && again
+	v.CanAnswer = open && sum.Mine == nil
 	return v
 }
 
@@ -300,6 +302,9 @@ type PollView struct {
 	Options []PollOption
 	Voters  int
 	Mine    []string
+	// CanChange: the caller voted and may replace the vote now; a first
+	// vote goes by the form's CanAnswer.
+	CanChange bool
 }
 
 // PollField and PollAction are the field and the button of a poll's

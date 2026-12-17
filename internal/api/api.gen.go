@@ -9393,7 +9393,7 @@ type IntegrationReply struct {
 type Interaction struct {
 	AnswerCount int `json:"answerCount"`
 
-	// CanAnswer Whether the caller may answer now (answerInteraction); on a changeable poll they voted on, whether they may replace their vote.
+	// CanAnswer Whether the caller may answer now without replacing an answer (answerInteraction); changing a vote is the poll's canChange.
 	CanAnswer bool `json:"canAnswer"`
 
 	// ClosedAt When it closed; absent while it takes answers.
@@ -11207,9 +11207,12 @@ type PinList struct {
 // Poll A poll's modes and results as the caller sees them; the question is the message's text.
 type Poll struct {
 	// Ballot open (default) - every reader sees who chose what (listInteractionAnswers).
-	Ballot   PollBallot `json:"ballot"`
-	ClosesAt *time.Time `json:"closesAt,omitempty"`
-	Multiple bool       `json:"multiple"`
+	Ballot PollBallot `json:"ballot"`
+
+	// CanChange Whether the caller voted and may replace the vote now (answerInteraction with replace); a first vote goes by the interaction's canAnswer.
+	CanChange bool       `json:"canChange"`
+	ClosesAt  *time.Time `json:"closesAt,omitempty"`
+	Multiple  bool       `json:"multiple"`
 
 	// MyChoice The values of the options the caller chose; absent before they vote.
 	MyChoice        *[]string    `json:"myChoice,omitempty"`
