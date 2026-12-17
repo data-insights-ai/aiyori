@@ -8,6 +8,8 @@ export interface Ids {
   general: string;
   engineering: string;
   company: string;
+  /** #agents-at-work, with an outside agent's and an assistant's answers. */
+  agents: string;
   releaseRoot: string;
   bob: string;
 }
@@ -96,6 +98,27 @@ const directDetails = async (page: Page) => {
 const feedReady = async (page: Page) => {
   await expect(feed(page).getByRole('article').first()).toBeVisible();
 };
+/** The composer's notice of the host an outside agent sends to: the
+ * workspace lets people ask agents that are no member, and a draft in
+ * #engineering mentions the seeded one. */
+const agentNotice = async (page: Page) => {
+  await page.evaluate(async () => {
+    await fetch('/api/v1/agent-settings', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mentionWithoutMembership: true }),
+    });
+  });
+  const composer = page.getByRole('textbox', {
+    name: de('Message {{place}}', { place: '#engineering' }),
+  });
+  await composer.pressSequentially('@Rese');
+  await page
+    .getByRole('listbox', { name: de('People to mention') })
+    .getByRole('option', { name: /Research agent/ })
+    .click();
+  await expect(page.getByRole('status').filter({ hasText: /Research agent/ })).toBeVisible();
+};
 
 /** Every route, every tab and every dialog, in German. */
 export const screens: Screen[] = [
@@ -129,6 +152,8 @@ export const screens: Screen[] = [
   { name: 'details-agents', path: detailsTab('agents') },
   { name: 'details-retention', path: detailsTab('retention') },
   { name: 'details-direct', path: direct, ready: feedReady, open: directDetails },
+  { name: 'agent-badges', path: (ids) => `/channels/${ids.agents}`, ready: feedReady },
+  { name: 'composer-agent-notice', path: channel, ready: feedReady, open: agentNotice },
   { name: 'drafts', path: () => '/drafts' },
   { name: 'scheduled', path: () => '/scheduled' },
   { name: 'reminders', path: () => '/reminders' },
