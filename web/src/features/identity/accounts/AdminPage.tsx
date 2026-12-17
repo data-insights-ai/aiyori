@@ -8,19 +8,13 @@ import { StatisticsPanel } from '../../workspace/statistics';
 import { ErrorText } from '../../../ui/ErrorText';
 import { People } from './People';
 import { McpClients } from '../mcpclients';
-import { ServiceAccounts } from '../serviceaccounts';
 
-// The administration's people, service accounts and workspace sections; the API refuses all of
-// it to anyone but admins.
+// The administration's people and workspace sections; the API refuses all
+// of it to anyone but admins.
 
 /** /admin/people: the accounts, with inviting people. */
 export function PeopleAdminPage() {
   return <People />;
-}
-
-/** /admin/service-accounts: the accounts of scripts and integrations. */
-export function ServiceAccountsAdminPage() {
-  return <ServiceAccounts />;
 }
 
 /** /admin/workspace: the workspace's name and logo, its rules, the sign-in

@@ -6,8 +6,8 @@ import { useTranslation } from 'react-i18next';
 
 import { useChannelChoices } from './channelChoices';
 
-/** Where a channel's AI settings are: its AI tab, the one place for them.
- * For a person, a link to the AI tab of each channel they own; an admin
+/** Where a channel's AI settings are: its Agents tab, the one place for
+ * them. For a person, a link to the Agents tab of each channel they own; an admin
  * opens any channel's. */
 export function ChannelsNote({ admin }: { admin: boolean }) {
   const { t } = useTranslation();
@@ -25,7 +25,7 @@ export function ChannelsNote({ admin }: { admin: boolean }) {
               {i > 0 && ', '}
               <Link
                 to="/channels/$channelId/details/$tab"
-                params={{ channelId: c.id, tab: 'ai' }}
+                params={{ channelId: c.id, tab: 'agents' }}
                 aria-label={t('assistants.channelsNote.link', { channel: c.name })}
               >
                 {c.name}

@@ -60,8 +60,8 @@ func On(store Store) module.Module {
 			// Unset, it follows ASSISTANT_RUN_RETENTION, which the core
 			// hands the build.
 			retention := env.Duration("AGENT_INVOCATION_RETENTION", 0)
-			limits.Declared(env)
-			return func(core module.Core) (module.Provides, error) { return build(core, store, retention) }
+			sizes := limits.SizesOf(env)
+			return func(core module.Core) (module.Provides, error) { return build(core, store, retention, sizes) }
 		},
 		// The work role opens and closes answers too (wakes, observers, a
 		// run's close), and reads as the agent: chat asks the port there. A
@@ -83,7 +83,7 @@ func On(store Store) module.Module {
 	}
 }
 
-func build(core module.Core, store Store, retention time.Duration) (module.Provides, error) {
+func build(core module.Core, store Store, retention time.Duration, sizes invocations.CapSizes) (module.Provides, error) {
 	if retention <= 0 {
 		retention = core.RunRetention
 	}
@@ -100,7 +100,7 @@ func build(core module.Core, store Store, retention time.Duration) (module.Provi
 	if err != nil {
 		return module.Provides{}, err
 	}
-	ports := invocations.Ports{Store: store(core), Owners: o, Caps: caps}
+	ports := invocations.Ports{Store: store(core), Owners: o, Caps: caps, CapSizes: sizes}
 	conversations(core, &ports)
 	if core.ChatParts.Records != nil {
 		ports.Holds = core.ChatParts.Records.HeldScope

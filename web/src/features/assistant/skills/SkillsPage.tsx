@@ -9,7 +9,7 @@ import { ProposalsNote } from './proposals';
 import { useNames } from '../../people/directory';
 
 /** /settings/ai/skills: the caller's own skills and those of their own
- * assistants, one assistant at a time; a channel's are on its AI tab. */
+ * assistants, one assistant at a time; a channel's are on its Agents tab. */
 export function MySkillsPage() {
   const { t } = useTranslation();
   const { me, assistants } = useOwnAssistants();
@@ -51,7 +51,7 @@ export function MySkillsPage() {
 }
 
 /** /admin/ai/skills: the organization's skills, every assistant's and
- * every person's; a channel's are on its AI tab. */
+ * every person's; a channel's are on its Agents tab. */
 export function OrganizationSkillsPage() {
   const { t } = useTranslation();
   const person = useNames();

@@ -4976,6 +4976,18 @@ type AgentSettings struct {
 	MentionWithoutMembership bool `json:"mentionWithoutMembership"`
 }
 
+// AgentWorkspaceSettings The workspace's switch, and the caps the operator set for every runtime (ADR 0040, "Cost"): how many invocations one person and one conversation start in an hour. A delivery to an agent that is a member, an outgoing webhook's firing and a slash command are not counted.
+type AgentWorkspaceSettings struct {
+	// InvocationsPerAskerPerHour AGENT_INVOCATIONS_PER_ASKER_PER_HOUR.
+	InvocationsPerAskerPerHour int `json:"invocationsPerAskerPerHour"`
+
+	// InvocationsPerChannelPerHour AGENT_INVOCATIONS_PER_CHANNEL_PER_HOUR.
+	InvocationsPerChannelPerHour int `json:"invocationsPerChannelPerHour"`
+
+	// MentionWithoutMembership Agents may be mentioned where they are no member; off by default.
+	MentionWithoutMembership bool `json:"mentionWithoutMembership"`
+}
+
 // AiBilling defines model for AiBilling.
 type AiBilling struct {
 	// Policy Which keys pay: `organization` the organization's for both sides; `channel_and_user` the channel's for mentions, the person's for their own use; `mixed` the channel's, else the organization's, for mentions and the person's for their own use.
@@ -15351,7 +15363,7 @@ type ServerInterface interface {
 	// ListAgentInvocations List every agent's invocations, newest first, by ids.
 	// (GET /agent-invocations)
 	ListAgentInvocations(w http.ResponseWriter, r *http.Request, params ListAgentInvocationsParams)
-	// GetAgentSettings Whether the workspace lets agents be mentioned where they are no member.
+	// GetAgentSettings Whether the workspace lets agents be mentioned where they are no member, and the caps of every agent's invocations.
 	// (GET /agent-settings)
 	GetAgentSettings(w http.ResponseWriter, r *http.Request)
 	// UpdateAgentSettings Turn mention without membership on or off for the workspace.
@@ -31830,7 +31842,7 @@ type GetAgentSettingsResponseObject interface {
 	VisitGetAgentSettingsResponse(w http.ResponseWriter) error
 }
 
-type GetAgentSettings200JSONResponse AgentSettings
+type GetAgentSettings200JSONResponse AgentWorkspaceSettings
 
 func (response GetAgentSettings200JSONResponse) VisitGetAgentSettingsResponse(w http.ResponseWriter) error {
 
@@ -31894,7 +31906,7 @@ type UpdateAgentSettingsResponseObject interface {
 	VisitUpdateAgentSettingsResponse(w http.ResponseWriter) error
 }
 
-type UpdateAgentSettings200JSONResponse AgentSettings
+type UpdateAgentSettings200JSONResponse AgentWorkspaceSettings
 
 func (response UpdateAgentSettings200JSONResponse) VisitUpdateAgentSettingsResponse(w http.ResponseWriter) error {
 
@@ -63861,7 +63873,7 @@ type StrictServerInterface interface {
 	// ListAgentInvocations List every agent's invocations, newest first, by ids.
 	// (GET /agent-invocations)
 	ListAgentInvocations(ctx context.Context, request ListAgentInvocationsRequestObject) (ListAgentInvocationsResponseObject, error)
-	// GetAgentSettings Whether the workspace lets agents be mentioned where they are no member.
+	// GetAgentSettings Whether the workspace lets agents be mentioned where they are no member, and the caps of every agent's invocations.
 	// (GET /agent-settings)
 	GetAgentSettings(ctx context.Context, request GetAgentSettingsRequestObject) (GetAgentSettingsResponseObject, error)
 	// UpdateAgentSettings Turn mention without membership on or off for the workspace.

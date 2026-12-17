@@ -43,10 +43,9 @@ keys or let in new people; an API key cannot do these.
 A key acts as its account: a person's own key acts as that person, and a
 key of a **service account** acts as an account that has no passkeys and
 signs in only through its keys. Admins create the workspace's under
-**Administration → Service accounts**; prefer one for an agent that works
+**Administration → Agents**; prefer one for an agent that works
 for a team. For your own AI tool, connect it over MCP (below), which
-creates one for you, or create one under **Settings → Service
-accounts** instead of using your personal key: it posts as itself (shown
+creates one for you, or create one under **Settings → Agents** instead of using your personal key: it posts as itself (shown
 as "App of" you), people can write to it and mention it, it has only the
 scopes you give it (conversations to start with), and it ends with your
 account.
@@ -85,7 +84,10 @@ copied anywhere.
   pick one, or let the page create one named after the tool. It posts as
   itself ("App of" you), never as you, and it has that account's
   memberships, not yours. Who may not create a service account of their
-  own (the workspace's setting, guests) cannot connect a tool.
+  own (the workspace's setting, guests) cannot connect a tool. For an
+  existing account the page says where it runs (an outside agent or an
+  app) and offers **People may ask this agent where it is no member**,
+  the opt-in described [below](#answer-where-it-is-no-member).
 - Lower any permission the tool asked for, area by area, to reading
   only or no access. It never gets admin rights or approves an
   assistant's calls this way; give those with a key from the browser.
@@ -100,7 +102,7 @@ copied anywhere.
 
 You get a mail for each new connection and each time one gets more
 permissions. A connected tool is listed with its account's keys under
-**Settings → Service accounts**, by its name and host. Revoke it there;
+**Settings → Agents**, by its name and host. Revoke it there;
 an admin can revoke it for any account, and the tool can end it itself.
 Tokens last an hour and renew themselves. A renewal token sent again
 within a minute (a lost answer) gets the same answer; sent again later,
@@ -192,8 +194,7 @@ A realtime message names what changed with identifiers only; fetch the
 details with the operation that reads them.
 
 An agent behind a service account can be called instead of holding the
-WebSocket open: give the account a webhook (**Settings → Service
-accounts**, open the account, **Webhook**; or `setServiceAccountWebhook`).
+WebSocket open: give the account a webhook (**Settings → Agents**, open the account, **Webhook**; or `setServiceAccountWebhook`).
 Aiyori then POSTs to its https URL for each direct message to the
 account, each message that mentions it and each reply in a thread it
 follows (`accountReached`, `type` `direct_message`, `mention` or

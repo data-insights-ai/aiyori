@@ -23,7 +23,7 @@ Work through this list once, in this order, before you invite everyone.
 5. **AI keys and costs.** Under **Administration → AI → Keys and usage**,
    choose who pays, add the organization's AI key and set limits
    ([AI](ai.md)).
-6. **Assistants.** Under **Administration → AI → Assistants**, create the
+6. **Assistants.** Under **Administration → Agents**, create the
    assistants everyone may use ([AI](ai.md#create-assistants-for-everyone)).
 7. **Integrations.** Set up slash commands, meeting tools and GIF search
    ([Integrations](integrations.md)).

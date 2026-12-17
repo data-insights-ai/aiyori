@@ -58,7 +58,7 @@ promised to come back to. See
 
 ## Decide on a message your AI tool proposes
 
-A service account of your own (Settings → Service accounts) can propose
+A service account of your own (Settings → Agents) can propose
 a message instead of posting it. The proposal appears at the top of
 Aiyori for you alone, with the conversation it is meant for.
 

@@ -12,9 +12,8 @@ const tabs: [string, { role: 'heading' | 'list' | 'region'; name: string }][] = 
   ['Members', { role: 'list', name: 'Members' }],
   ['Files', { role: 'list', name: 'Files' }],
   ['Record', { role: 'heading', name: 'Decisions' }],
-  ['AI', { role: 'heading', name: 'Event rules' }],
   ['Integrations', { role: 'heading', name: 'Webhooks' }],
-  ['Agents', { role: 'heading', name: 'What agents read here' }],
+  ['Agents', { role: 'heading', name: 'Event rules' }],
   ['Retention', { role: 'heading', name: 'Message retention' }],
 ];
 

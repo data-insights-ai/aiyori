@@ -17,7 +17,7 @@ import { ServerCatalog } from './ServerCatalog';
 
 /** /settings/connectors: the caller's accounts at built-in connectors, their own
  * connectors and sign-ins, and those of their own assistants; a channel's
- * are on its AI tab. */
+ * are on its Agents tab. */
 export function MyConnectorsPage() {
   const { t } = useTranslation();
   const { me, assistants } = useOwnAssistants();
@@ -53,7 +53,7 @@ export function MyConnectorsPage() {
 }
 
 /** /admin/ai/connectors: the catalog, the organization's connectors and
- * sign-ins, and every assistant's; a channel's are on its AI tab. */
+ * sign-ins, and every assistant's; a channel's are on its Agents tab. */
 export function OrganizationConnectorsPage() {
   const { t } = useTranslation();
   const assistants = (useAssistants().data ?? []).map((a) => ({ id: a.id, name: a.displayName }));

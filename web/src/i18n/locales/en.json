@@ -480,6 +480,10 @@
       "refuse": "Refuse",
       "account": "Service account",
       "accountHint": "The tool posts as this account, with its memberships, not yours.",
+      "runtime": {
+        "external": "Runs as: an outside agent, which people may ask where it is no member",
+        "none": "Runs as: an app, reached only where it is a member"
+      },
       "newAccount": "Create a new one",
       "accountName": "Name of the new service account",
       "scopes": "What the tool may do",
@@ -962,7 +966,6 @@
       "nameTaken": "That name is taken.",
       "record": "Record",
       "edit": "Edit",
-      "ai": "AI",
       "facts": "Name, topic and description",
       "integrations": "Integrations"
     },
@@ -1396,6 +1399,10 @@
     }
   },
   "assistants": {
+    "hosted": {
+      "title": "Runs in Aiyori",
+      "intro": "Only an agent that runs in Aiyori has these, each on its own page. Marking outside content, confirmations and held answers also apply only here."
+    },
     "draftHelp": {
       "button": "Revise with assistant…",
       "menu": "Revise the draft",
@@ -1588,9 +1595,9 @@
     },
     "created": "{{name}} was created.",
     "channelsNote": {
-      "title": "A channel's AI settings are on its AI tab",
-      "body": "Open a channel’s details, then AI: its skills, rules, connectors and keys. Your channels:",
-      "admin": "Open a channel’s details, then AI: what assistants do there, its skills, rules, connectors and keys.",
+      "title": "A channel's AI settings are on its Agents tab",
+      "body": "Open a channel’s details, then Agents: its skills, rules, connectors and keys. Your channels:",
+      "admin": "Open a channel’s details, then Agents: what assistants do there, its skills, rules, connectors and keys.",
       "link": "AI settings of {{channel}}"
     },
     "connectors": {
@@ -2324,6 +2331,14 @@
   },
   "invocations": {
     "tab": "Agents",
+    "runtime": {
+      "hosted": "Runs in Aiyori",
+      "external": "Outside agent",
+      "none": "App"
+    },
+    "settings": {
+      "intro": "Agents are the accounts that answer for people. Assistants run in Aiyori; service accounts are outside tools that reach Aiyori with their own keys. Every call of an agent is logged."
+    },
     "banner_one": "{{names}} reads more here than the message that asks it.",
     "banner_other": "{{names}} read more here than the message that asks them.",
     "grant": {
@@ -2339,6 +2354,9 @@
       "none": "App"
     },
     "access": {
+      "membersTitle": "Agents that are members",
+      "noMembers": "No agent is a member here.",
+      "memberLogged": "Reads here as a member; every call is logged",
       "intro": "Agents that are no member can answer here when someone asks them. They read only what this conversation allows, and never more than the person who asks.",
       "publicNote": "In a public channel the grant limits what a call reads. The agent’s own key may read the channel as before, as every account but a guest.",
       "switch": "Agents that are no member may be asked here",
@@ -2413,11 +2431,15 @@
       "refused": "Refused"
     },
     "admin": {
-      "title": "Agents",
-      "intro": "Agents are assistants and service accounts. Here you decide whether people may ask agents where they are no member, and see every call of an agent.",
+      "intro": "Agents are assistants and service accounts. Here you decide whether people may ask agents where they are no member, see the caps, manage the organization's and people's assistants and every service account, and see every call of an agent.",
       "switchTitle": "Mention without membership",
       "switch": "People may ask agents where they are no member",
       "switchHint": "Off by default. Each conversation can still turn it off. Turning it off here ends every open call of an outside agent at once.",
+      "capsTitle": "Caps",
+      "capsHint": "How often agents of every kind may be asked, as the operator set it. A delivery to an agent that is a member, an outgoing webhook and a slash command are not counted.",
+      "perAsker": "Per person",
+      "perChannel": "Per conversation",
+      "perHour": "{{count}} an hour",
       "logTitle": "Invocations"
     }
   },
@@ -3127,6 +3149,7 @@
       "title": "{{account}} proposes a message in {{place}}",
       "text": "Message",
       "targets": "Links and mentions in this message",
+      "outside": "{{account}} is an outside agent: this text was written outside Aiyori, which did not check it.",
       "privately": "Only you see this. Send posts it as {{account}}. The text comes from your tool, which may have read text written to steer it: read it before you send it.",
       "send": "Send",
       "edit": "Edit",
@@ -3754,7 +3777,7 @@
   },
   "sections": {
     "ai": "AI",
-    "assistants": "Assistants",
+    "agents": "Agents",
     "aiBilling": "Keys and usage",
     "aiHooks": "Rules",
     "skills": "Skills",
@@ -3774,8 +3797,7 @@
       "groups": "Groups",
       "privacy": "Privacy",
       "emoji": "Custom emoji",
-      "encryption": "Encryption",
-      "serviceAccounts": "Service accounts"
+      "encryption": "Encryption"
     },
     "admin": {
       "label": "Administration sections",

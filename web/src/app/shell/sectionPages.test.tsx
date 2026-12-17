@@ -27,9 +27,9 @@ test('the settings name their sections in groups, and the first one opens beside
   expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
   const nav = screen.getByRole('navigation', { name: 'Settings sections' });
   expect(groupsOf(nav)).toEqual([
-    ['Account', ['Profile', 'Preferences', 'Notifications', 'AI', 'Connectors']],
+    ['Account', ['Profile', 'Preferences', 'Notifications', 'Agents', 'AI', 'Connectors']],
     ['Workspace', ['Groups', 'Custom emoji']],
-    ['Security and privacy', ['Devices', 'API keys', 'Service accounts', 'Privacy', 'Encryption']],
+    ['Security and privacy', ['Devices', 'API keys', 'Privacy', 'Encryption']],
   ]);
   // The page's own address shows the first section on a wide page.
   expect(within(nav).getByRole('link', { name: 'Profile' })).toHaveAttribute(
@@ -70,13 +70,12 @@ test('the administration opens at People, and the sidebar names only its two pag
       'Organization',
       [
         'People',
-        'Service accounts',
+        'Agents',
         'Workspace',
         'Single sign-on',
         'Internal hosts',
         'Kill switches',
         'Provisioning (SCIM)',
-        'Agents',
         'Retention',
         'Import from Mattermost',
         'AI',
@@ -110,7 +109,7 @@ test('Administration → AI is one section whose pages each have an address', as
   const nav = await screen.findByRole('navigation', { name: 'Administration sections' });
   await userEvent.click(within(nav).getByRole('link', { name: 'AI' }));
   await waitFor(() => {
-    expect(router.state.location.pathname).toBe('/admin/ai/assistants');
+    expect(router.state.location.pathname).toBe('/admin/ai/instructions');
   });
   const ai = await screen.findByRole('region', { name: 'AI' });
   const pages = within(ai).getByRole('navigation', { name: 'Pages of AI' });
@@ -118,7 +117,7 @@ test('Administration → AI is one section whose pages each have an address', as
     within(pages)
       .getAllByRole('link')
       .map((l) => l.textContent),
-  ).toEqual(['Assistants', 'Instructions', 'Skills', 'Rules', 'Connectors', 'Keys and usage']);
+  ).toEqual(['Instructions', 'Skills', 'Rules', 'Connectors', 'Keys and usage']);
   await userEvent.click(within(pages).getByRole('link', { name: 'Rules' }));
   await waitFor(() => {
     expect(router.state.location.pathname).toBe('/admin/ai/rules');
@@ -130,6 +129,77 @@ test('Administration → AI is one section whose pages each have an address', as
   // The section stays the one open in the navigation.
   expect(within(nav).getByRole('link', { name: 'AI' })).toHaveAttribute('aria-current', 'page');
   expect(screen.getByRole('heading', { name: 'AI', level: 2 })).toBeInTheDocument();
+});
+
+test('Settings → Agents holds the assistants and the service accounts, and their old addresses lead there', async () => {
+  const router = renderApp('/settings/ai/assistants');
+  await waitFor(() => {
+    expect(router.state.location.pathname).toBe('/settings/agents');
+  });
+  const agents = await screen.findByRole('region', { name: 'Agents' });
+  expect(await within(agents).findByRole('button', { name: 'New assistant' })).toBeInTheDocument();
+  expect(
+    await within(agents).findByRole('button', { name: 'New service account' }),
+  ).toBeInTheDocument();
+  router.history.push('/settings/service-accounts');
+  await waitFor(() => {
+    expect(router.state.location.pathname).toBe('/settings/agents');
+  });
+});
+
+test('Administration → Agents holds every assistant and service account, and their old addresses lead there', async () => {
+  const router = renderApp('/admin/ai/assistants');
+  await waitFor(() => {
+    expect(router.state.location.pathname).toBe('/admin/agents');
+  });
+  const agents = await screen.findByRole('region', { name: 'Agents' });
+  expect(
+    await within(agents).findByRole('switch', { name: /People may ask agents/ }),
+  ).toBeInTheDocument();
+  expect(await within(agents).findByRole('tab', { name: "People's" })).toBeInTheDocument();
+  expect(within(agents).getByRole('button', { name: 'New assistant' })).toBeInTheDocument();
+  expect(within(agents).getByRole('button', { name: 'New service account' })).toBeInTheDocument();
+  expect(within(agents).getByRole('heading', { name: 'Invocations' })).toBeInTheDocument();
+  router.history.push('/admin/service-accounts');
+  await waitFor(() => {
+    expect(router.state.location.pathname).toBe('/admin/agents');
+  });
+});
+
+test.each(['/settings/agents', '/admin/agents'])(
+  '%s lists the assistants before the service accounts',
+  async (path) => {
+    renderApp(path);
+    const agents = await screen.findByRole('region', { name: 'Agents' });
+    const assistants = await within(agents).findByRole('button', { name: 'New assistant' });
+    const accounts = await within(agents).findByRole('button', { name: 'New service account' });
+    const order = assistants.compareDocumentPosition(accounts);
+    expect(order & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  },
+);
+
+// What Aiyori enforces only for an agent it runs (taint, confirmations,
+// trust rules, held answers; ADR 0040) is never offered for an outside
+// one: its record holds its keys, webhook, envelope opt-in and log.
+const hostedOnly = /Runs in Aiyori|Rules|Skills|Confirm|Trust|Always allow|Review|Held|Taint/i;
+
+test('an outside agent’s record on Administration → Agents shows no hosted-only control', async () => {
+  renderApp('/admin/agents');
+  const agents = await screen.findByRole('region', { name: 'Agents' });
+  await userEvent.click(await within(agents).findByRole('button', { name: /^Research agent/ }));
+  const dialog = within(await screen.findByRole('dialog', { name: 'Research agent' }));
+  expect(
+    await dialog.findByRole('switch', { name: /People may ask this agent where it is no member/ }),
+  ).toBeInTheDocument();
+  expect(dialog.queryByRole('region', { name: 'Runs in Aiyori' })).not.toBeInTheDocument();
+  for (const control of [
+    ...dialog.queryAllByRole('button'),
+    ...dialog.queryAllByRole('link'),
+    ...dialog.queryAllByRole('switch'),
+    ...dialog.queryAllByRole('checkbox'),
+    ...dialog.queryAllByRole('heading'),
+  ])
+    expect(control.textContent).not.toMatch(hostedOnly);
 });
 
 /** Signs in as Bob, a member; becomes changes his role on the server. */

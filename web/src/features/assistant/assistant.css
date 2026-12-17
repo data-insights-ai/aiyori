@@ -22,3 +22,20 @@
 .msg-answer-confirm p {
   margin: 0;
 }
+
+/* The AI pages an assistant runs with, on its record; each link a
+ * touch target of its own on a phone. */
+.assistant-hosted {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--di-space-8) var(--di-space-16);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.assistant-hosted a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+}

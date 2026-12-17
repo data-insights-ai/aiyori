@@ -12,7 +12,7 @@ import { KeyDialog } from './KeyDialog';
 import { LimitFields, limitsOf, type LimitText, SecretField } from './LimitFields';
 
 /** The keys of one scope the caller manages, for a channel's those of
- * channelId (its AI tab). "Add key" stores another; each row opens its
+ * channelId (its Agents tab). "Add key" stores another; each row opens its
  * key. */
 export function KeyPanel({
   label,

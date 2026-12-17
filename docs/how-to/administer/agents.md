@@ -6,6 +6,13 @@ can ask an agent in a conversation it is not in ("mention without
 membership") only where you allow it. How people use it:
 [Agents](../use/agents.md).
 
+**Administration → Agents** is the one page for all of them: the switch
+and the caps below, the organization's and people's assistants, every
+service account with its keys, webhook and log, and the log of every
+call. Skills, rules, instructions, connectors and AI keys stay under
+**Administration → AI**. Members find their own agents under
+**Settings → Agents**; their API keys stay under **Settings → API keys**.
+
 ## Turn mention without membership on or off
 
 **Administration → Agents**, **People may ask agents where they are no
@@ -54,7 +61,9 @@ legal hold.
 Your operator sets how often agents may be asked per hour, per person
 (`AGENT_INVOCATIONS_PER_ASKER_PER_HOUR`, default 30) and per conversation
 (`AGENT_INVOCATIONS_PER_CHANNEL_PER_HOUR`, default 60), for every kind of
-agent. Messages to a service account that is a member are not counted.
+agent. **Administration → Agents**, **Caps** shows both (or
+`getAgentSettings`). A delivery to an agent that is a member, an
+outgoing webhook's firing and a slash command are not counted.
 A chain of agents asking each other stops after 3.
 
 ## Stop agents in an emergency

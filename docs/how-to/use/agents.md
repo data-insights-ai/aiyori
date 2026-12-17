@@ -55,8 +55,10 @@ host changes.
 
 ## Decide what agents read in a channel
 
-Open the channel's details, **Agents**. The owners of the channel and
-the admins decide here:
+Open the channel's details, **Agents**. It names the agents that are
+members, each by where it runs, and holds the channel's AI settings
+(what assistants do there, its skills, rules, connectors and keys). The
+owners of the channel and the admins decide here:
 
 - **Agents that are no member may be asked here** turns it off for this
   channel. Turning it off ends the outside agents' open calls here at
@@ -93,7 +95,7 @@ here.
 Your own service account becomes an outside agent once it has a webhook
 and you opt in:
 
-1. **Settings → Service accounts**, open the account.
+1. **Settings → Agents**, open the account.
 2. Under **Webhook**, set the URL of your tool
    ([Build an agent](../build-an-agent.md#answer-where-it-is-no-member)).
 3. Under **Mention without membership**, turn on **People may ask this

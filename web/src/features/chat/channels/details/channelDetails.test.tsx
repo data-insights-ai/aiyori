@@ -122,10 +122,10 @@ test('the files tab lists the channel files by kind', async () => {
   expect(await screen.findByText('No files here yet')).toBeInTheDocument();
 });
 
-/** Opens the channel's AI tab from its page. */
+/** Opens the channel's Agents tab, where its AI settings are, from its page. */
 async function openAiTab() {
   await userEvent.click(screen.getByRole('link', { name: 'Details' }));
-  await userEvent.click(await screen.findByRole('link', { name: 'AI' }));
+  await userEvent.click(await screen.findByRole('link', { name: 'Agents' }));
   return within(await screen.findByRole('region', { name: 'What assistants do here' }));
 }
 
