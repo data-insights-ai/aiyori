@@ -1,0 +1,72 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package runs
+
+import (
+	"context"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/audit"
+	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/wake"
+	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+)
+
+// Definitions are the workflows the runs belong to; the module's
+// workflows.Service answers it.
+type Definitions interface {
+	// Access returns a workflow the caller reads and whether they manage it.
+	Access(ctx context.Context, id uuid.UUID) (workflows.Workflow, identity.Principal, bool, error)
+	// Pause disables a workflow without a caller.
+	Pause(ctx context.Context, w workflows.Workflow, reason string) error
+	// Effective is the workspace's policy as it applies, checking no caller.
+	Effective(ctx context.Context) (workflows.Policy, error)
+}
+
+// Chat is what runs need of conversations, for the caller in the context;
+// chat's service and its messages and channels parts answer it.
+type Chat interface {
+	Channel(ctx context.Context, id uuid.UUID) (chat.ChannelView, error)
+	// Message gives a message's metadata; its text comes from Bodies.
+	Message(ctx context.Context, id uuid.UUID) (chat.MessageView, error)
+	Bodies(ctx context.Context, channelID uuid.UUID, messageIDs []uuid.UUID) (map[uuid.UUID]string, error)
+	CanPost(ctx context.Context, channelID uuid.UUID, in chat.NewMessage) error
+	// Readable is nil when the person may read the channel, checking no
+	// caller.
+	Readable(ctx context.Context, userID, channelID uuid.UUID) error
+	// InteractionAnswers lists the answers to the caller's own message's
+	// buttons; UpdateInteraction closes them.
+	InteractionAnswers(ctx context.Context, messageID, after uuid.UUID, limit int) (chat.Page[chat.InteractionAnswer], error)
+	UpdateInteraction(ctx context.Context, messageID uuid.UUID, change chat.InteractionChange) (chat.MessageView, error)
+	Post(ctx context.Context, channelID uuid.UUID, in chat.NewMessage) (chat.MessageView, error)
+	AddMember(ctx context.Context, channelID, userID uuid.UUID) (chat.Member, error)
+	// DropMember takes an account out of a channel, checking no caller.
+	DropMember(ctx context.Context, channelID, userID uuid.UUID) error
+	// WakeAssistant opens an assistant's answer no message asked for,
+	// checking no caller (chat's wake).
+	WakeAssistant(ctx context.Context, r wake.Request) error
+	// CancelAnswer ends the open answer a run's assistant step opened,
+	// checking no caller; ErrForbidden for any other answer.
+	CancelAnswer(ctx context.Context, replyID, runID, by uuid.UUID) (chat.Message, error)
+}
+
+// Accounts rebuilds a workflow's owner as they are now and keeps the
+// service accounts workflows post as; identity answers it.
+type Accounts interface {
+	// PrincipalOf returns the account as it would authenticate now, an
+	// error when it is disabled.
+	PrincipalOf(ctx context.Context, userID, keyID uuid.UUID) (identity.Principal, error)
+	Kinds(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]identity.Kind, error)
+	// ActiveOf returns those of ids whose accounts are enabled.
+	ActiveOf(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error)
+	// CreateWorkflowAccount makes a service account that never holds a
+	// key, by the caller, which only the module acts as.
+	CreateWorkflowAccount(ctx context.Context, displayName string) (identity.User, error)
+	DisableIntegrationAccount(ctx context.Context, accountID uuid.UUID) error
+}
+
+// Audit records what runs did; the audit service is one.
+type Audit interface {
+	Record(ctx context.Context, e audit.Entry)
+}
