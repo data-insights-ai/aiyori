@@ -211,6 +211,24 @@ func TestDecisionsProposesForTheCaller(t *testing.T) {
 	}
 }
 
+// /decisions hands the record the conversation it read, so a URL a member
+// wrote there is no foreign input: its entry is in effect where the
+// channel acts.
+func TestDecisionsHandsTheConversationItRead(t *testing.T) {
+	r := newRemembering(t)
+	r.markDefault(r.admin, r.helper.ID, true)
+	said := r.post(r.ada, r.general, "We release on Monday, the plan is at https://docs.example/plan")
+	r.writer.Rounds = []assistanttest.Round{{Calls: []runs.ToolCall{{ID: "c1", Name: "propose_entries", Input: map[string]any{"entries": []any{
+		map[string]any{"kind": "decision", "text": "We release on Monday, see https://docs.example/plan", "message": said.ID.String()},
+	}}}}}}
+	if _, ok, err := r.run(r.ada, r.general, module.SlashRun{Name: "decisions"}); err != nil || !ok {
+		t.Fatalf("run: %v, %v", ok, err)
+	}
+	if got := r.proposals(); len(got) != 1 || !got[0].InEffect() || len(got[0].Foreign) != 0 {
+		t.Errorf("entries %+v", got)
+	}
+}
+
 // /decisions reads the channel's record but not the owner's notes, which
 // the other commands of the owner's own assistant read.
 func TestDecisionsReadsNoNotes(t *testing.T) {

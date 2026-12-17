@@ -194,7 +194,8 @@ var commandTasks = map[string]string{
 		`in the question's language; say so when neither answers it.`,
 	"decisions": `find the decisions, open questions and action items in the conversation that are not in "record" yet, ` +
 		`and propose them with propose_entries, each linked to the message it comes from; ` +
-		`then tell the person briefly what you proposed, and that people in the channel confirm or reject each.`,
+		`then tell the person briefly what you proposed, which entries count now and which wait until people in the channel confirm them, ` +
+		`as propose_entries answered.`,
 }
 
 // commandCall builds the model call of a command from what it read,
