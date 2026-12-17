@@ -133,6 +133,15 @@ export const screens: Screen[] = [
     },
   },
   {
+    // An assistant's record, with what only hosted agents have.
+    name: 'dialog-assistant',
+    path: () => '/settings/agents',
+    open: async (page) => {
+      await page.getByRole('button', { name: 'Research Aid' }).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+    },
+  },
+  {
     name: 'dialog-skill-proposal',
     path: () => '/settings/ai/skill-proposals',
     open: async (page) => {
