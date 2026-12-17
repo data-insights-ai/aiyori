@@ -111,36 +111,41 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 			Queue: jobs.QueueName, MaxWorkers: 4, Use: queue.Use,
 			Register: func(reg *periodic.Registry) { jobs.AddWorker(reg, r) },
 		}},
-		Hears: map[module.CoreEvent]module.Hear{
-			module.CoreEvent(chat.MessagePosted): onIDs(func(ctx context.Context, e module.EventIDs) error {
-				return r.MessagePosted(ctx, e.ChannelID, e.MessageID)
-			}),
-			// An answer to an ask's buttons wakes the run that waits for it.
-			module.CoreEvent(chat.InteractionAnswered): onIDs(func(ctx context.Context, e module.EventIDs) error {
-				return r.Answered(ctx, e.MessageID)
-			}),
-			// A deleted poll ends the poll step that waits on it.
-			module.CoreEvent(chat.MessageDeleted): onIDs(func(ctx context.Context, e module.EventIDs) error {
-				return r.MessageDeleted(ctx, e.MessageID)
-			}),
-			// A poll that closed wakes the run whose poll step waits on it.
-			module.CoreEvent(chat.PollClosed): onIDs(func(ctx context.Context, e module.EventIDs) error {
-				return r.PollClosed(ctx, e.MessageID)
-			}),
-			// An answer that closed wakes the run whose assistant step waits on it.
-			module.CoreEvent(chat.AnswerUpdated): onIDs(func(ctx context.Context, e module.EventIDs) error {
-				return r.AnswerChanged(ctx, e.MessageID)
-			}),
-			// A person's decision on a proposal wakes the run whose entry step
-			// waits on it, by the proposal's message.
-			module.CoreEvent(memory.EntryDecided): onIDs(func(ctx context.Context, e module.EventIDs) error {
-				return r.Decided(ctx, e.MessageID)
-			}),
-			module.CoreEvent(chat.MemberAdded): onIDs(func(ctx context.Context, e module.EventIDs) error {
-				return r.MemberAdded(ctx, e.ChannelID, e.UserID)
-			}),
-		},
+		Hears: hears(r),
 	}, nil
+}
+
+// hears are the events that start runs and wake the steps that wait.
+func hears(r *runs.Service) map[module.CoreEvent]module.Hear {
+	return map[module.CoreEvent]module.Hear{
+		module.CoreEvent(chat.MessagePosted): onIDs(func(ctx context.Context, e module.EventIDs) error {
+			return r.MessagePosted(ctx, e.ChannelID, e.MessageID)
+		}),
+		// An answer to an ask's buttons wakes the run that waits for it.
+		module.CoreEvent(chat.InteractionAnswered): onIDs(func(ctx context.Context, e module.EventIDs) error {
+			return r.Answered(ctx, e.MessageID)
+		}),
+		// A deleted poll ends the poll step that waits on it.
+		module.CoreEvent(chat.MessageDeleted): onIDs(func(ctx context.Context, e module.EventIDs) error {
+			return r.MessageDeleted(ctx, e.MessageID)
+		}),
+		// A poll that closed wakes the run whose poll step waits on it.
+		module.CoreEvent(chat.PollClosed): onIDs(func(ctx context.Context, e module.EventIDs) error {
+			return r.PollClosed(ctx, e.MessageID)
+		}),
+		// An answer that closed wakes the run whose assistant step waits on it.
+		module.CoreEvent(chat.AnswerUpdated): onIDs(func(ctx context.Context, e module.EventIDs) error {
+			return r.AnswerChanged(ctx, e.MessageID)
+		}),
+		// A person's decision on a proposal wakes the run whose entry step
+		// waits on it, by the proposal's message.
+		module.CoreEvent(memory.EntryDecided): onIDs(func(ctx context.Context, e module.EventIDs) error {
+			return r.Decided(ctx, e.MessageID)
+		}),
+		module.CoreEvent(chat.MemberAdded): onIDs(func(ctx context.Context, e module.EventIDs) error {
+			return r.MemberAdded(ctx, e.ChannelID, e.UserID)
+		}),
+	}
 }
 
 // onIDs hears an event by the ids of its payload.
