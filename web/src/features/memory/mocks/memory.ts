@@ -343,6 +343,26 @@ function automationEntries(now: string): Entry[] {
 
 /** As the server does for a deleted message: its proposals go, and the
  * confirmed entries stay without the link. */
+/** Adds count entries a workflow wrote in effect from a message, newer
+ * than every entry so far: a channel with many pages of them. */
+export function mockAutomationEntries(channelId: string, messageId: string, count: number) {
+  const now = new Date().toISOString();
+  for (let i = 0; i < count; i++)
+    state.entries.push({
+      id: id(),
+      channelId,
+      kind: 'decision',
+      state: 'proposed',
+      inEffect: true,
+      by: { kind: 'workflow', runId: crypto.randomUUID() },
+      text: `Standup note ${String(i + 1)}`,
+      messageId,
+      closed: false,
+      createdAt: now,
+      updatedAt: now,
+    });
+}
+
 export function forgetMessage(messageId: string) {
   const linked = state.entries.filter((e) => e.messageId === messageId);
   state.entries = state.entries

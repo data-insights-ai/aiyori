@@ -1,45 +1,44 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { Button, Toolbar } from '@data-insights-ai/ui';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ErrorText } from '../../ui/ErrorText';
 import { type Message, useChannel } from '../chat';
 import { EntryDialog, type EntryMode } from './EntryDialog';
 import { ConfirmButton, useEntryFacts, useMayKeep } from './EntryRecord';
-import {
-  type ChannelEntry,
-  useAutomationEntries,
-  useDeleteEntry,
-  useMessageAutomationEntries,
-} from './queries';
+import { type ChannelEntry, useAutomationEntries, useDeleteEntry } from './queries';
 
 /**
  * Under a message, the entries of the record that an assistant or a
  * workflow wrote from it (ADR 0038, "Autonomy"), each marked with who
  * wrote it and whether it counts, with what whoever may post there does
  * with it: confirm or reject a proposal, undo one in effect. The channel's
- * newest 200 such entries are one query; a message older than them asks
- * for its own. channel-entries.changed refreshes both. A direct or an end-to-end
+ * such entries are one listing, newest first; a message older than the
+ * oldest loaded pages it further back, never a request of its own.
+ * channel-entries.changed refreshes it. A direct or an end-to-end
  * encrypted conversation has none.
  */
 export function MessageEntries({ message }: { message: Message }) {
   const channel = useChannel(message.channelId).data;
   const recordable =
     channel !== undefined && channel.kind !== 'direct' && !channel.encrypted && !message.deleted;
-  const recent = useAutomationEntries(message.channelId, recordable);
-  const window = recent.data;
-  // A message from before the oldest of the newest entries may have
-  // entries past them.
-  const oldest = window?.items.at(-1);
-  const older =
-    window !== undefined &&
-    !window.complete &&
+  const listing = useAutomationEntries(message.channelId, recordable);
+  const items = listing.data?.pages.flatMap((p) => p.items) ?? [];
+  // An entry is written after its message: one older than the oldest
+  // loaded entry may have entries on the next page.
+  const oldest = items.at(-1);
+  const further =
+    recordable &&
+    listing.hasNextPage &&
     oldest !== undefined &&
-    message.createdAt < oldest.createdAt;
-  const own = useMessageAutomationEntries(message.channelId, message.id, recordable && older);
-  const items = older ? own.data : window?.items;
-  const here = (items ?? []).filter((e) => e.messageId === message.id);
+    Date.parse(message.createdAt) < Date.parse(oldest.createdAt);
+  const { fetchNextPage, isFetchingNextPage } = listing;
+  useEffect(() => {
+    // Every older message asks; the one page in flight serves them all.
+    if (further && !isFetchingNextPage) void fetchNextPage({ cancelRefetch: false });
+  }, [further, isFetchingNextPage, fetchNextPage]);
+  const here = items.filter((e) => e.messageId === message.id);
   if (!recordable || here.length === 0) return null;
   return <Entries entries={here} />;
 }
@@ -47,7 +46,7 @@ export function MessageEntries({ message }: { message: Message }) {
 function Entries({ entries }: { entries: ChannelEntry[] }) {
   const { t } = useTranslation();
   // The newest listing gives them newest first; they read in order.
-  const ordered = [...entries].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const ordered = [...entries].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
   return (
     <ul className="link-cards" aria-label={t('memory.message.label')}>
       {ordered.map((e) => (

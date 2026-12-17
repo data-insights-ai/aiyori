@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api } from '../../api/client';
 import { fail } from '../../api/problem';
@@ -17,8 +17,6 @@ export type AssistantNote = components['schemas']['AssistantNote'];
 export const memoryKeys = {
   entries: (channelId: string) => ['memory', 'entries', channelId] as const,
   automation: (channelId: string) => ['memory', 'entries', channelId, 'automation'] as const,
-  ofMessage: (channelId: string, messageId: string) =>
-    ['memory', 'entries', channelId, 'message', messageId] as const,
   notes: (assistantId: string) => ['memory', 'notes', assistantId] as const,
   allNotes: ['memory', 'notes'] as const,
 };
@@ -53,30 +51,22 @@ export function useChannelEntries(channelId: string) {
   });
 }
 
-/** The newest 200 entries automation wrote in a channel, and whether they
- * are all of them: what the messages show under them. */
+/** The entries automation wrote in a channel, newest first, 200 a page:
+ * what the messages show under them. A message older than the oldest
+ * loaded asks for the next page (MessageEntries), so the listing reaches
+ * back only as far as the messages shown. */
 export function useAutomationEntries(channelId: string, enabled: boolean) {
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: memoryKeys.automation(channelId),
     enabled,
-    queryFn: async () => {
-      const page = await entriesPage(channelId, { by: 'automation', order: 'newest' });
-      return { items: page.items, complete: page.nextCursor === undefined };
-    },
-  });
-}
-
-/** The entries automation wrote from one message, for a message older
- * than the newest 200 of them. */
-export function useMessageAutomationEntries(
-  channelId: string,
-  messageId: string,
-  enabled: boolean,
-) {
-  return useQuery({
-    queryKey: memoryKeys.ofMessage(channelId, messageId),
-    enabled,
-    queryFn: async () => (await entriesPage(channelId, { by: 'automation', messageId })).items,
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) =>
+      entriesPage(channelId, {
+        by: 'automation',
+        order: 'newest',
+        ...(pageParam ? { cursor: pageParam } : {}),
+      }),
+    getNextPageParam: (page) => page.nextCursor,
   });
 }
 

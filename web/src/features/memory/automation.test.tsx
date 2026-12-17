@@ -6,6 +6,7 @@ import { api } from '../../api/client';
 import type { components } from '../../api/schema.gen';
 import { server } from '../../mocks/server';
 import { mockAccounts } from '../identity/mocks/identity';
+import { mockAutomationEntries } from './mocks/memory';
 import { channelDetailsPage, chatPages, engineering, renderChat } from '../chat/testing';
 import { state } from '../chat/mocks/chatState';
 
@@ -29,6 +30,15 @@ async function openRecord() {
     proposed: await screen.findByRole('region', { name: 'Proposed' }),
     decisions: screen.getByRole('region', { name: 'Decisions' }),
   };
+}
+
+/** Opens the workflow's decision from its row in the record. */
+async function openDecision() {
+  const { decisions } = await openRecord();
+  await userEvent.click(
+    await within(decisions).findByRole('button', { name: startsWith(decision) }),
+  );
+  return screen.findByRole('dialog', { name: decision });
 }
 
 test('an entry in effect by a workflow says so in the record, and a person undoes it', async () => {
@@ -102,11 +112,7 @@ test.each([
 test('the record of a channel one may not post in offers no action on an entry', async () => {
   const restore = engineeringAs({ postingMode: 'announcement' }, 'member');
   try {
-    const { decisions } = await openRecord();
-    await userEvent.click(
-      await within(decisions).findByRole('button', { name: startsWith(decision) }),
-    );
-    const entry = await screen.findByRole('dialog', { name: decision });
+    const entry = await openDecision();
     for (const name of ['Undo', 'Edit', /^Confirm/])
       expect(within(entry).queryByRole('button', { name })).not.toBeInTheDocument();
   } finally {
@@ -114,18 +120,41 @@ test('the record of a channel one may not post in offers no action on an entry',
   }
 });
 
-test('the channel reads only automation’s entries, not the whole record', async () => {
-  const listed: string[] = [];
+test('every action of an entry is a touch-sized target', async () => {
+  const entry = await openDecision();
+  const actions = [
+    ...['Undo', 'Edit'].map((name) => within(entry).getByRole('button', { name })),
+    within(entry).getByRole('button', { name: `Confirm: ${decision}` }),
+    within(entry).getByRole('link', { name: 'Go to message' }),
+  ];
+  // record.css makes .entry-action 44 px on a phone (frontend.md, Touch).
+  for (const action of actions) expect(action).toHaveClass('entry-action');
+});
+
+// The channel reads only automation's listing, never the whole record nor
+// one message's entries.
+test('older messages page the channel’s automation entries further back, never one request a message', async () => {
+  // 205 newer entries from the newest message push the seeded ones to a
+  // second page.
+  const newest = state.messages
+    .filter((m) => m.channelId === engineering && !m.threadRootId)
+    .at(-1);
+  mockAutomationEntries(engineering, newest?.id ?? '', 205);
+  const listed: URLSearchParams[] = [];
   const hear = ({ request }: { request: Request }) => {
     const url = new URL(request.url);
-    if (url.pathname.endsWith(`/channels/${engineering}/entries`)) listed.push(url.search);
+    if (url.pathname.endsWith(`/channels/${engineering}/entries`)) listed.push(url.searchParams);
   };
   server.events.on('request:start', hear);
   try {
     renderChat(`/channels/${engineering}`);
-    await screen.findByText(decision);
-    expect(listed.length).toBeGreaterThan(0);
-    for (const search of listed) expect(search).toContain('by=automation');
+    expect(await screen.findByRole('button', { name: `Undo: ${decision}` })).toBeInTheDocument();
+    expect(listed.some((q) => q.has('cursor'))).toBe(true);
+    for (const q of listed) {
+      expect(q.get('by')).toBe('automation');
+      expect(q.get('order')).toBe('newest');
+      expect(q.has('messageId')).toBe(false);
+    }
   } finally {
     server.events.removeListener('request:start', hear);
   }
