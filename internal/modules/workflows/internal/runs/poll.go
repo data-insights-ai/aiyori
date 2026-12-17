@@ -1,0 +1,128 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package runs
+
+import (
+	"context"
+	"strconv"
+	"strings"
+	"time"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+)
+
+// PollClosed wakes the run whose poll step posted messageID: the poll
+// closed (chat's poll.closed). A message no run waits on wakes nothing.
+func (s *Service) PollClosed(ctx context.Context, messageID uuid.UUID) error {
+	_, err := s.p.Store.WakeStep(ctx, messageID, s.p.Now())
+	return err
+}
+
+// poll asks the channel: it posts the step's question with a poll of its
+// options, as a post does, closing at the step's deadline, and waits
+// without a process until poll.closed or the round at the deadline wakes
+// it. Each time it reads the poll as the workflow's account, which sent
+// it; once closed, it gives the counts as chat has them at closing and
+// the winner or the tie. The engine counts nothing itself (ADR 0038). At
+// the deadline a poll chat's poll round has not closed yet the step
+// closes, as its sender.
+func (s *Service) poll(ctx context.Context, a act) (outcome, error) {
+	deadline := deadlineOf(a)
+	p, failed, err := s.postStep(ctx, a, "question", func(m *chat.NewMessage) {
+		m.Poll = newPoll(a, deadline)
+	})
+	if err != nil || failed != nil {
+		return deref(failed), err
+	}
+	m, err := s.p.Chat.Message(p.as, p.m.ID)
+	switch {
+	case refused(err):
+		return outcome{failed: workflows.ErrorStepFailed}, nil
+	case err != nil:
+		return outcome{}, err
+	}
+	v := pollOf(m)
+	if v != nil && v.ClosedAt == nil {
+		if a.now.Before(deadline) {
+			return outcome{waitUntil: deadline, values: p.values}, nil
+		}
+		m, err = s.p.Chat.UpdateInteraction(p.as, p.m.ID, chat.InteractionChange{Close: true})
+		switch {
+		case refused(err):
+			return outcome{failed: workflows.ErrorStepFailed}, nil
+		case err != nil:
+			return outcome{}, err
+		}
+		v = pollOf(m)
+	}
+	if v == nil {
+		// The message is no poll (deleted, or its poll gone): nothing to read.
+		return outcome{failed: workflows.ErrorStepFailed}, nil
+	}
+	polled(p.values, "steps."+a.step.ID+".", *v)
+	return outcome{values: p.values, acted: acted(a, p.place, map[string]string{
+		"messageId": p.m.ID.String(), "voters": strconv.Itoa(v.Voters),
+	})}, nil
+}
+
+// newPoll is the poll the step posts. A time already past is left out,
+// as chat refuses it: a job that runs again after the deadline gets the
+// poll it posted before, by its id, and closes it itself.
+func newPoll(a act, deadline time.Time) *chat.NewPoll {
+	labels, _ := a.step.Fields["options"].([]any)
+	options := make([]string, 0, len(labels))
+	for _, l := range labels {
+		label, _ := l.(string)
+		options = append(options, label)
+	}
+	multiple, _ := a.step.Fields["multiple"].(bool)
+	votes, _ := a.step.Fields["votes"].(string)
+	in := &chat.NewPoll{Options: options, Multiple: multiple, Votes: chat.PollVotes(votes)}
+	if a.now.Before(deadline) {
+		in.ClosesAt = &deadline
+	}
+	if minutes, ok := a.step.Fields["remindMinutes"].(float64); ok {
+		if at := a.claim.StartedAt.Add(time.Duration(minutes) * time.Minute); a.now.Before(at) {
+			in.RemindAt = &at
+		}
+	}
+	return in
+}
+
+// pollOf is the poll of a message as its reader sees it, nil for a
+// message that is none.
+func pollOf(m chat.MessageView) *chat.PollView {
+	if m.Interaction == nil {
+		return nil
+	}
+	return m.Interaction.Poll
+}
+
+// polled puts a closed poll's outcome into the step's results: its
+// options and their counts as text, who voted, and the option with the
+// most votes, or a tie when several share them. With no vote there is
+// neither.
+func polled(values map[string]string, key string, v chat.PollView) {
+	labels := make([]string, len(v.Options))
+	counts := make([]string, len(v.Options))
+	most, winners := 0, []string{}
+	for i, o := range v.Options {
+		labels[i] = o.Label
+		counts[i] = o.Label + " " + strconv.Itoa(o.Votes)
+		switch {
+		case o.Votes > most:
+			most, winners = o.Votes, []string{o.Label}
+		case o.Votes == most && most > 0:
+			winners = append(winners, o.Label)
+		}
+	}
+	values[key+"options"] = strings.Join(labels, ", ")
+	values[key+"counts"] = strings.Join(counts, ", ")
+	values[key+"voters"] = strconv.Itoa(v.Voters)
+	values[key+"tie"] = strconv.FormatBool(len(winners) > 1)
+	if len(winners) == 1 {
+		values[key+"winner"] = winners[0]
+	}
+}

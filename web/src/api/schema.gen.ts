@@ -14947,7 +14947,7 @@ export interface components {
             error?: string;
             /**
              * Format: uuid
-             * @description The message the step posted (post, ask, entry, an assistant's answer), once it acted; absent for any other step. The caller opens it only where they read.
+             * @description The message the step posted (post, ask, poll, entry, an assistant's answer), once it acted; absent for any other step. The caller opens it only where they read.
              */
             messageId?: string;
             /** Format: date-time */

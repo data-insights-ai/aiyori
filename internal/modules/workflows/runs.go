@@ -67,9 +67,9 @@ type Run struct {
 func (st StepRun) Acted() bool { return st.State == StepFailed && st.Error == ErrorDataLimit }
 
 // postingKinds are the step kinds that post a message under their effect
-// id: the post, the ask with its buttons, the entry's message and the
-// assistant's answer.
-var postingKinds = map[string]bool{"post": true, "ask": true, "entry": true, "assistant": true}
+// id: the post, the ask with its buttons, the poll, the entry's message
+// and the assistant's answer.
+var postingKinds = map[string]bool{"post": true, "ask": true, "poll": true, "entry": true, "assistant": true}
 
 // MessageID is the message st posted, which the run's history links to:
 // its effect id once it acted (succeeded, or Acted); zero for a step that

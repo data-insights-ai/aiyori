@@ -1,0 +1,215 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package runs_test
+
+import (
+	"context"
+	"slices"
+	"strconv"
+	"testing"
+	"time"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/audit"
+	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+)
+
+// fakePoll is a message's poll as chat keeps it: who sent it, what it was
+// posted with, the votes of each option's value (its position from 1),
+// how many voted, and when it closed.
+type fakePoll struct {
+	sender uuid.UUID
+	in     chat.NewPoll
+	votes  map[string]int
+	voters int
+	closed *time.Time
+}
+
+// poll keeps a posted message's poll; the caller holds c.mu.
+func (c *fakeChat) poll(id, sender uuid.UUID, in chat.NewPoll) {
+	if c.polls == nil {
+		c.polls = map[uuid.UUID]*fakePoll{}
+	}
+	c.polls[id] = &fakePoll{sender: sender, in: in, votes: map[string]int{}}
+}
+
+// view is the poll as a reader of its message sees it, with its counts.
+func (p *fakePoll) view(id uuid.UUID) *chat.InteractionView {
+	v := &chat.PollView{MessageID: id, Multiple: p.in.Multiple, ClosesAt: p.in.ClosesAt, ClosedAt: p.closed, Voters: p.voters}
+	for i, o := range p.in.Options {
+		value := strconv.Itoa(i + 1)
+		v.Options = append(v.Options, chat.PollOption{Value: value, Label: o, Votes: p.votes[value]})
+	}
+	return &chat.InteractionView{MessageID: id, ClosedAt: p.closed, Poll: v}
+}
+
+// closePoll closes a poll for its sender, as chat does, once; the caller
+// holds c.mu.
+func (c *fakeChat) closePoll(ctx context.Context, id uuid.UUID, p *fakePoll, change chat.InteractionChange) (chat.MessageView, error) {
+	if p.sender != c.caller(ctx) {
+		return chat.MessageView{}, chat.ErrForbidden
+	}
+	if change.Close && p.closed == nil {
+		p.closed = new(time.Unix(0, 0))
+	}
+	m := c.messages[id]
+	m.Interaction = p.view(id)
+	return m, nil
+}
+
+// vote has a person vote for the options at their positions from 1.
+func (c *fakeChat) vote(id uuid.UUID, positions ...int) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	p := c.polls[id]
+	for _, n := range positions {
+		p.votes[strconv.Itoa(n)]++
+	}
+	p.voters++
+}
+
+// closedByPerson closes a poll as its channel's owner does.
+func (c *fakeChat) closedByPerson(id uuid.UUID) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.polls[id].closed = new(time.Unix(0, 0))
+}
+
+// pollOf is the poll of a message.
+func (c *fakeChat) pollOf(id uuid.UUID) fakePoll {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if p, ok := c.polls[id]; ok {
+		return *p
+	}
+	return fakePoll{}
+}
+
+// pollThen is a poll of three options and a post of its results.
+const pollThen = `{"trigger":{"kind":"command","command":"lunch"},"steps":[
+  {"id":"p","kind":"poll","question":"Where do we eat?","options":["Pizza","Sushi","Tacos"],"deadlineMinutes":120},
+  {"id":"say","kind":"post","text":"{{steps.p.winner}}; tie {{steps.p.tie}}; {{steps.p.voters}} voted; {{steps.p.counts}}"}]}`
+
+// pollClosed tells the engine that the poll of msg closed, as chat's
+// poll.closed does, and works the jobs.
+func (w *world) pollClosed(msg uuid.UUID) {
+	w.t.Helper()
+	if err := w.runs.PollClosed(context.Background(), msg); err != nil {
+		w.t.Fatal(err)
+	}
+	w.work()
+}
+
+// A poll step posts its question with the options as the workflow's
+// account and waits without a process; a wake before the poll closed
+// keeps it waiting. Once a person closed it, poll.closed wakes the run,
+// which reads the counts from chat and goes on with the winner.
+func TestAPollStepWaitsUntilThePollClosed(t *testing.T) {
+	w := newWorld(t)
+	start := w.now
+	run, msg := w.startAsk(pollThen)
+	poll := w.chat.pollOf(msg)
+	wf := w.run(run)
+	if poll.sender == w.owner || poll.sender == (uuid.UUID{}) || !slices.Equal(poll.in.Options, []string{"Pizza", "Sushi", "Tacos"}) {
+		t.Fatalf("poll %+v; want the three options, sent by the workflow's account", poll)
+	}
+	if poll.in.ClosesAt == nil || !poll.in.ClosesAt.Equal(start.Add(2*time.Hour)) || !wf.WaitUntil.Equal(start.Add(2*time.Hour)) {
+		t.Errorf("poll closes at %v, run waits until %v; want both at the deadline", poll.in.ClosesAt, wf.WaitUntil)
+	}
+	if posts := w.chat.posted(); posts[0].text != "Where do we eat?" {
+		t.Errorf("question %q", posts[0].text)
+	}
+	w.chat.vote(msg, 1)
+	w.chat.vote(msg, 1)
+	w.chat.vote(msg, 2)
+	w.pollClosed(msg)
+	if d := w.run(run); d.State != workflows.RunWaiting {
+		t.Fatalf("woken while open: run %s %s; want it waiting", d.State, d.Error)
+	}
+	w.chat.closedByPerson(msg)
+	w.pollClosed(msg)
+	posts := w.chat.posted()
+	if d := w.run(run); d.State != workflows.RunSucceeded || len(posts) != 2 {
+		t.Fatalf("run %s %s, posts %+v; want it on after the poll", d.State, d.Error, posts)
+	}
+	if want := "Pizza; tie false; 3 voted; Pizza 2, Sushi 1, Tacos 0"; posts[1].text != want {
+		t.Errorf("text %q, want %q", posts[1].text, want)
+	}
+	if n := w.audit.count(audit.WorkflowStepActed); n != 2 {
+		t.Errorf("audited %d times; want the poll step and the post once each", n)
+	}
+	if d := w.run(run); d.Steps[0].MessageID() != msg {
+		t.Errorf("the poll step links %v; want its message", d.Steps[0].MessageID())
+	}
+}
+
+// Options that share the most votes are a tie: no winner, and tie true;
+// a condition reads it.
+func TestAPollStepGivesATie(t *testing.T) {
+	w := newWorld(t)
+	run, msg := w.startAsk(`{"trigger":{"kind":"command","command":"lunch"},"steps":[
+	  {"id":"p","kind":"poll","question":"Where do we eat?","options":["Pizza","Sushi","Tacos"],"multiple":true},
+	  {"id":"c","kind":"condition","comparisons":[{"value":"{{steps.p.tie}}","op":"equals","operand":"true"}],
+	   "then":[{"id":"again","kind":"post","text":"A tie: {{steps.p.options}}"}],
+	   "otherwise":[{"id":"won","kind":"post","text":"{{steps.p.winner}}"}]}]}`)
+	if !w.chat.pollOf(msg).in.Multiple {
+		t.Error("the poll is not multiple choice")
+	}
+	w.chat.vote(msg, 1, 2)
+	w.chat.vote(msg, 2, 1, 3)
+	w.chat.closedByPerson(msg)
+	w.pollClosed(msg)
+	posts := w.chat.posted()
+	if d := w.run(run); d.State != workflows.RunSucceeded || len(posts) != 2 {
+		t.Fatalf("run %s %s, posts %+v", d.State, d.Error, posts)
+	}
+	if want := "A tie: Pizza, Sushi, Tacos"; posts[1].text != want {
+		t.Errorf("text %q, want %q", posts[1].text, want)
+	}
+	if d := w.run(run); d.Data["steps.p.winner"] != "" {
+		t.Errorf("winner %q on a tie", d.Data["steps.p.winner"])
+	}
+}
+
+// At its deadline the round wakes the step, which closes the poll itself
+// when chat's poll round has not yet, as its sender, and goes on with
+// the counts at closing; with no vote there is neither winner nor tie.
+func TestAPollStepClosesThePollAtItsDeadline(t *testing.T) {
+	w := newWorld(t)
+	start := w.now
+	run, msg := w.startAsk(pollThen)
+	w.now = start.Add(2 * time.Hour)
+	if err := w.runs.Round(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	w.work()
+	if w.chat.pollOf(msg).closed == nil {
+		t.Error("the poll stays open past the step's deadline")
+	}
+	posts := w.chat.posted()
+	if d := w.run(run); d.State != workflows.RunSucceeded || len(posts) != 2 {
+		t.Fatalf("run %s %s, posts %+v", d.State, d.Error, posts)
+	}
+	if want := "; tie false; 0 voted; Pizza 0, Sushi 0, Tacos 0"; posts[1].text != want {
+		t.Errorf("text %q, want %q", posts[1].text, want)
+	}
+}
+
+// A job that runs again after its move failed posts the same poll: the
+// message's id is the step's effect id, and chat is idempotent on it.
+func TestAPollStepThatRunsTwicePostsOnePoll(t *testing.T) {
+	w := newWorld(t)
+	lost := &movesLost{Store: w.store, fails: 1}
+	w.onStore(lost)
+	wf := w.create(pollThen)
+	started, err := w.runs.Start(w.as(w.member), wf.ID, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.workAgain()
+	posts := w.chat.posted()
+	if d := w.run(started.ID); d.State != workflows.RunWaiting || len(posts) != 1 || len(w.chat.polls) != 1 {
+		t.Errorf("run %s %s, posts %+v; want one poll, waiting", d.State, d.Error, posts)
+	}
+}

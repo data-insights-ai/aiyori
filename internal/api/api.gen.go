@@ -13466,7 +13466,7 @@ type WorkflowRunStep struct {
 	Error *string `json:"error,omitempty"`
 	Kind  string  `json:"kind"`
 
-	// MessageId The message the step posted (post, ask, entry, an assistant's answer), once it acted; absent for any other step. The caller opens it only where they read.
+	// MessageId The message the step posted (post, ask, poll, entry, an assistant's answer), once it acted; absent for any other step. The caller opens it only where they read.
 	MessageId *openapi_types.UUID `json:"messageId,omitempty"`
 
 	// Path The step's place in the definition, as a JSON pointer (/steps/1/then/0).

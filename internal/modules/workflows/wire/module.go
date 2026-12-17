@@ -117,6 +117,10 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 			module.CoreEvent(chat.InteractionAnswered): onIDs(func(ctx context.Context, e module.EventIDs) error {
 				return r.Answered(ctx, e.MessageID)
 			}),
+			// A poll that closed wakes the run whose poll step waits on it.
+			module.CoreEvent(chat.PollClosed): onIDs(func(ctx context.Context, e module.EventIDs) error {
+				return r.PollClosed(ctx, e.MessageID)
+			}),
 			// An answer that closed wakes the run whose assistant step waits on it.
 			module.CoreEvent(chat.AnswerUpdated): onIDs(func(ctx context.Context, e module.EventIDs) error {
 				return r.AnswerChanged(ctx, e.MessageID)

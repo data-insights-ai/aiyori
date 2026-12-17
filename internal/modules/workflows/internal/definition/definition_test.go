@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
 )
 
@@ -148,6 +149,50 @@ func TestTheCatalogDescribesEveryKind(t *testing.T) {
 			if _, ok := props[name]; !ok {
 				t.Errorf("%s requires %s, which it does not describe", k.Kind, name)
 			}
+		}
+	}
+}
+
+// A poll step asks the channel a choice of 2 to 20 options, each once,
+// and reminds before its deadline; later steps read the winner or the
+// tie, the counts and who voted.
+func TestAPollStepAsksAChoice(t *testing.T) {
+	poll := func(extra string) string {
+		return def(member, `{"id":"p","kind":"poll","question":"Where do we eat?"`+extra+`}`,
+			`{"id":"say","kind":"post","text":"{{steps.p.winner}} {{steps.p.tie}} {{steps.p.counts}} {{steps.p.voters}} {{steps.p.options}} {{steps.p.message}}"}`)
+	}
+	got := definition.Check([]byte(poll(`,"options":["Pizza","Sushi"],"multiple":true,"votes":"final","remindMinutes":60,"deadlineMinutes":120`)))
+	if len(got.Problems) != 0 {
+		t.Fatalf("problems: %+v", got.Problems)
+	}
+	cases := map[string]struct{ extra, path string }{
+		"no options":           {``, "/steps/0/options"},
+		"one option":           {`,"options":["Pizza"]`, "/steps/0/options"},
+		"an option twice":      {`,"options":["Pizza","Pizza"]`, "/steps/0/options/1"},
+		"21 options":           {`,"options":["` + strings.Repeat(`o","`, 20) + `o21"]`, "/steps/0/options"},
+		"a reminder too late":  {`,"options":["Pizza","Sushi"],"remindMinutes":120,"deadlineMinutes":120`, "/steps/0/remindMinutes"},
+		"past the 7 days":      {`,"options":["Pizza","Sushi"],"remindMinutes":10080`, "/steps/0/remindMinutes"},
+		"an anonymous ballot":  {`,"options":["Pizza","Sushi"],"ballot":"anonymous"`, "/steps/0/ballot"},
+		"another votes' value": {`,"options":["Pizza","Sushi"],"votes":"often"`, "/steps/0/votes"},
+	}
+	for name, c := range cases {
+		got := definition.Check([]byte(poll(c.extra)))
+		if !slices.ContainsFunc(got.Problems, func(p definition.Problem) bool { return p.Path == c.path }) {
+			t.Errorf("%s: problems %+v; want one at %s", name, got.Problems, c.path)
+		}
+	}
+	if definition.MaxPollOptions != identity.MaxPollOptions {
+		t.Errorf("a poll step takes %d options, chat %d", definition.MaxPollOptions, identity.MaxPollOptions)
+	}
+	_, steps := definition.Catalog()
+	i := slices.IndexFunc(steps, func(s definition.Schema) bool { return s.Kind == "poll" })
+	if i < 0 {
+		t.Fatal("the catalog lists no poll step")
+	}
+	results, _ := steps[i].Results["properties"].(map[string]any)
+	for _, name := range []string{"message", "options", "counts", "voters", "winner", "tie"} {
+		if _, ok := results[name]; !ok {
+			t.Errorf("the poll step gives no %s: %v", name, results)
 		}
 	}
 }

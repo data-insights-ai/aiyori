@@ -9,6 +9,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/module/moduletest"
 	"github.com/data-insights-ai/aiyori/internal/modules/memory"
@@ -52,24 +53,29 @@ func (w *wakes) WakeStep(ctx context.Context, effectID uuid.UUID, now time.Time)
 	return w.Store.WakeStep(ctx, effectID, now)
 }
 
-// A decision on a proposal (memory's event) reaches the engine, which
-// wakes the entry step that waits on it by the proposal's message, the
-// step's effect id.
-func TestTheModuleHearsAProposalsDecision(t *testing.T) {
-	store := &wakes{Store: &workflowstest.Store{}}
-	m := wire.On(func(module.Core, *jobs.Queue) workflows.Store { return store })
-	p, err := m.Configure(&module.Env{})(core(t))
-	if err != nil {
-		t.Fatal(err)
-	}
-	hear := p.Hears[module.CoreEvent(memory.EntryDecided)]
-	if hear == nil {
-		t.Fatal("the module does not hear channel-entry.decided")
-	}
-	message := uuid.NewV7()
-	err = hear(t.Context(), []byte(`{"type":"channel-entry.decided","entryId":"`+uuid.NewV7().String()+`","messageId":"`+message.String()+`"}`))
-	if err != nil || len(store.woken) != 1 || store.woken[0] != message {
-		t.Errorf("hear: %v, woken %v; want the step of message %v", err, store.woken, message)
+// What a waiting step waits for reaches the engine, which wakes the step
+// by its message, the step's effect id: a decision on an entry step's
+// proposal (memory's event), a poll step's poll that closed (chat's).
+func TestTheModuleHearsWhatAWaitingStepWaitsFor(t *testing.T) {
+	for event, other := range map[string]string{
+		memory.EntryDecided:     `"entryId":"` + uuid.NewV7().String() + `"`,
+		string(chat.PollClosed): `"channelId":"` + uuid.NewV7().String() + `"`,
+	} {
+		store := &wakes{Store: &workflowstest.Store{}}
+		m := wire.On(func(module.Core, *jobs.Queue) workflows.Store { return store })
+		p, err := m.Configure(&module.Env{})(core(t))
+		if err != nil {
+			t.Fatal(err)
+		}
+		hear := p.Hears[module.CoreEvent(event)]
+		if hear == nil {
+			t.Fatalf("the module does not hear %s", event)
+		}
+		message := uuid.NewV7()
+		err = hear(t.Context(), []byte(`{"type":"`+event+`",`+other+`,"messageId":"`+message.String()+`"}`))
+		if err != nil || len(store.woken) != 1 || store.woken[0] != message {
+			t.Errorf("%s: %v, woken %v; want the step of message %v", event, err, store.woken, message)
+		}
 	}
 }
 

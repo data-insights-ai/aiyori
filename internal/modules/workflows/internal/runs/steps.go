@@ -41,6 +41,8 @@ func (s *Service) act(ctx context.Context, a act) (outcome, error) {
 		return s.post(ctx, a)
 	case "ask":
 		return s.ask(ctx, a)
+	case "poll":
+		return s.poll(ctx, a)
 	case "entry":
 		return s.entry(ctx, a)
 	case "remind":

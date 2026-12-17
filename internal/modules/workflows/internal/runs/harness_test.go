@@ -118,6 +118,8 @@ type fakeChat struct {
 	posts     []post
 	// asks are the posted messages' buttons, by message.
 	asks map[uuid.UUID]*fakeAsk
+	// polls are the posted messages' polls, by message.
+	polls map[uuid.UUID]*fakePoll
 	// listing, when set, runs once right after the sender next read a
 	// message's answers, as an answer may come meanwhile.
 	listing func(messageID uuid.UUID)
@@ -175,6 +177,9 @@ func (c *fakeChat) Message(ctx context.Context, id uuid.UUID) (chat.MessageView,
 	}
 	hook := c.reading
 	c.reading = nil
+	if p, ok := c.polls[id]; ok {
+		m.Interaction = p.view(id)
+	}
 	c.mu.Unlock()
 	if hook != nil {
 		hook(id)
@@ -222,6 +227,9 @@ func (c *fakeChat) Post(ctx context.Context, channelID uuid.UUID, in chat.NewMes
 	c.posts = append(c.posts, post{channel: channelID, author: author, id: in.ID, root: in.ThreadRootID, text: in.Markdown})
 	if in.Interaction != nil {
 		c.ask(in.ID, author, *in.Interaction)
+	}
+	if in.Poll != nil {
+		c.poll(in.ID, author, *in.Poll)
 	}
 	return m, nil
 }
