@@ -165,6 +165,9 @@ func Open(ctx context.Context, k chat.Kernel, tx chat.Store, events *chat.Events
 	case !in.Admitted():
 		reply.Answer.State, reply.Answer.Problem, reply.Answer.ClosedAt = chat.AnswerFailed, in.Problem, at
 	}
+	// Without membership the reply shows what its call reads; a member's
+	// has no grant.
+	reply.ReadGrant = in.Invocation.Grant
 	if err := tx.InsertMessage(ctx, reply); err != nil {
 		return err
 	}

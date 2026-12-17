@@ -3,7 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 
 import { chatPages, renderChat } from '../chat/testing';
-import { ServiceAccounts } from '../identity/serviceaccounts';
+import { AgentsAdminPage } from '../invocations/admin';
 import { ScimAdminPage } from './ScimAdmin';
 
 // The provisioning mock (src/features/scim/mocks/scim.ts) starts without
@@ -43,7 +43,7 @@ test('an admin connects a provider, sees its token once, rotates it and removes 
 test("the connection's service account is read-only and links to its provisioning", async () => {
   const router = renderChat('/admin/provisioning', [
     ...pages,
-    { path: '/admin/agents', component: ServiceAccounts },
+    { path: '/admin/agents', component: AgentsAdminPage },
   ]);
   await userEvent.click(await screen.findByRole('button', { name: 'Connect a provider' }));
   const form = within(await screen.findByRole('dialog', { name: 'Connect a provider' }));

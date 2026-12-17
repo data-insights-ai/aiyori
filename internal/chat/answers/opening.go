@@ -121,6 +121,9 @@ func (o *opening) invoke(ctx context.Context, id uuid.UUID, kind identity.Kind, 
 	if !in.Admitted() {
 		reply.Answer.State, reply.Answer.Problem, reply.Answer.ClosedAt = chat.AnswerFailed, in.Problem, o.at
 	}
+	// A member's invocation has no grant; one without membership shows
+	// what it reads beside its reply.
+	reply.ReadGrant = in.Invocation.Grant
 	if err := o.tx.InsertMessage(ctx, reply); err != nil {
 		return reply, in, err
 	}

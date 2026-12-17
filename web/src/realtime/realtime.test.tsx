@@ -6,6 +6,7 @@ test('each event makes exactly its queries stale', () => {
   expect(keysFor({ type: 'role.changed', userId: 'u1' })).toEqual([
     ['identity', 'me'],
     ['identity', 'users'],
+    ['invocations', 'agents'],
   ]);
   expect(keysFor({ type: 'passkey.removed', userId: 'u1' })).toEqual([
     ['identity', 'passkeys'],
@@ -25,6 +26,7 @@ test('each event makes exactly its queries stale', () => {
     ['~holding', 'u1', 'identity', 'me'],
     ['profiles', 'u1'],
     ['~holding', 'u1', 'assistant', 'list'],
+    ['~holding', 'u1', 'invocations', 'agents'],
   ]);
   // An agent's runtime: the lists that show it, and its entry; without
   // the agent, nothing.
@@ -33,6 +35,7 @@ test('each event makes exactly its queries stale', () => {
     ['~holding', 'a1', 'identity', 'my-service-accounts'],
     ['~holding', 'a1', 'identity', 'directory'],
     ['profiles', 'a1'],
+    ['~holding', 'a1', 'invocations', 'agents'],
   ]);
   expect(keysFor({ type: 'agent_runtime.changed' })).toEqual([]);
   const person = [
@@ -44,6 +47,7 @@ test('each event makes exactly its queries stale', () => {
   ];
   expect(keysFor({ type: 'account.created', userId: 'u1' })).toEqual([
     ...person,
+    ['invocations', 'agents'],
     ['workspace', 'statistics'],
   ]);
   expect(keysFor({ type: 'group.updated', groupId: 'g1' })).toEqual([['groups']]);

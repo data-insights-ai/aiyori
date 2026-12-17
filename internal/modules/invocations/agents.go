@@ -22,6 +22,21 @@ const EnvelopeVersion = 1
 // cannot be handed over the other way round.
 func (s *Service) UseWebhooks(w Webhooks) { s.p.Webhooks = w }
 
+// UseAssistants lets the list of every agent show the assistants. The
+// assistant module calls it once it is built, before either serves, as
+// integrations calls UseWebhooks.
+func (s *Service) UseAssistants(a Assistants) { s.p.Assistants = a }
+
+// VisibleAssistants are the assistants the caller sees (Assistants);
+// false when the assistant module handed none over.
+func (s *Service) VisibleAssistants(ctx context.Context) ([]Hosted, bool, error) {
+	if s.p.Assistants == nil {
+		return nil, false, nil
+	}
+	out, err := s.p.Assistants.Visible(ctx)
+	return out, true, err
+}
+
 // Described is an agent as an invocation needs it: its runtime, its
 // owner (Nobody for the organization's) and the host an external one's
 // webhook sends to.

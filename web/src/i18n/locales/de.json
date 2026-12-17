@@ -2366,13 +2366,30 @@
   },
   "invocations": {
     "tab": "Agenten",
-    "runtime": {
-      "hosted": "Läuft in Aiyori",
-      "external": "Externer Agent",
-      "none": "App"
-    },
     "settings": {
       "intro": "Agenten sind die Konten, die für Menschen antworten. Assistenten laufen in Aiyori; Dienstkonten sind externe Werkzeuge, die Aiyori mit eigenen Schlüsseln erreichen. Jeder Aufruf eines Agenten wird protokolliert."
+    },
+    "list": {
+      "mine": "Ihre Agenten",
+      "organization": "Agenten der Organisation",
+      "people": "Agenten der Personen",
+      "note": {
+        "mine": "Die Assistenten und Dienstkonten, die Ihnen gehören.",
+        "organization": "Für alle. Admins verwalten sie.",
+        "people": "Die eigenen Agenten der Personen im Arbeitsbereich."
+      },
+      "empty": {
+        "mine": "Noch keine eigenen Agenten",
+        "organization": "Die Organisation hat noch keine Agenten",
+        "people": "Noch niemand hat einen eigenen Agenten"
+      },
+      "emptyBody": "Ein Assistent läuft in Aiyori; ein Dienstkonto verbindet ein externes Werkzeug.",
+      "reads": "Liest ohne Mitgliedschaft: {{grant}}",
+      "membersOnly": "Nur, wo er Mitglied ist",
+      "disabled": "Deaktiviert"
+    },
+    "reply": {
+      "read": "Gelesen: {{grant}}"
     },
     "banner_one": "{{names}} liest hier mehr als die Nachricht, die ihn fragt.",
     "banner_other": "{{names}} lesen hier mehr als die Nachricht, die sie fragt.",

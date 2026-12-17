@@ -16,14 +16,63 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/maybe"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/personal"
+	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/roster"
 	"github.com/data-insights-ai/aiyori/internal/paging"
 )
 
-// Handlers implement api.InvocationsOperations on the service.
-type Handlers struct{ s *invocations.Service }
+// Handlers implement api.InvocationsOperations on the service and the
+// list of every agent.
+type Handlers struct {
+	s      *invocations.Service
+	agents *roster.Service
+}
 
-// NewHandlers returns the handlers on s.
-func NewHandlers(s *invocations.Service) *Handlers { return &Handlers{s: s} }
+// NewHandlers returns the handlers on s and agents.
+func NewHandlers(s *invocations.Service, agents *roster.Service) *Handlers {
+	return &Handlers{s: s, agents: agents}
+}
+
+// ListAgents implements api.InvocationsOperations.
+func (h *Handlers) ListAgents(ctx context.Context, _ api.ListAgentsRequestObject) (api.ListAgentsResponseObject, error) {
+	all, err := h.agents.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]api.Agent, len(all))
+	for i, a := range all {
+		items[i] = toAgent(a)
+	}
+	return api.ListAgents200JSONResponse{Items: items}, nil
+}
+
+// GetAgent implements api.InvocationsOperations.
+func (h *Handlers) GetAgent(ctx context.Context, r api.GetAgentRequestObject) (api.GetAgentResponseObject, error) {
+	a, err := h.agents.Get(ctx, uuid.UUID(r.AgentId))
+	if err != nil {
+		return nil, err
+	}
+	return api.GetAgent200JSONResponse(toAgent(a)), nil
+}
+
+func toAgent(a roster.Agent) api.Agent {
+	out := api.Agent{
+		Id: types.UUID(a.ID), Kind: api.Kind(a.Kind), DisplayName: a.DisplayName, Disabled: a.Disabled,
+		Runtime: api.AgentRuntime(a.Runtime), Addressing: make([]api.AgentAddressing, len(a.Addressing)), LogVisible: a.LogVisible,
+	}
+	for i, way := range a.Addressing {
+		out.Addressing[i] = api.AgentAddressing(way)
+	}
+	if a.Initials != "" {
+		out.Initials = &a.Initials
+	}
+	if a.Owner != invocations.Nobody {
+		out.OwnerId = new(types.UUID(a.Owner))
+	}
+	if a.Grant != nil {
+		out.Grant = new(api.InvocationGrant(a.Grant.Reach))
+	}
+	return out
+}
 
 var _ api.InvocationsOperations = (*Handlers)(nil)
 

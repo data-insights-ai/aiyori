@@ -14,12 +14,14 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/api"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	peoplepkg "github.com/data-insights-ai/aiyori/internal/identity/people"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/httpapi"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/limits"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/personal"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/postgres"
+	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/roster"
 )
 
 // Name is the module's name: its schema and fragment.
@@ -32,6 +34,10 @@ const lapseEvery = time.Minute
 // integrationsName is the module whose switch ends every external
 // agent's handles.
 const integrationsName = "integrations"
+
+// assistantName is the module whose switch leaves its assistants out of
+// the list of every agent, as it answers listAssistants no more.
+const assistantName = "assistant"
 
 // Store builds the module's store on the core; wiretest passes an
 // in-memory one.
@@ -121,7 +127,7 @@ func build(core module.Core, store Store, retention time.Duration, sizes invocat
 		core.Background("invocation-integrations-off", integrationsOff(core, svc))
 	}
 	return module.Provides{
-		API:    api.InvocationsPart{InvocationsOperations: httpapi.NewHandlers(svc)},
+		API:    api.InvocationsPart{InvocationsOperations: httpapi.NewHandlers(svc, roster.New(sources(core, svc)))},
 		Status: httpapi.Status, Detail: httpapi.Detail,
 		Hears:    hears(svc),
 		Personal: personal.Part(svc, retention),
@@ -130,6 +136,38 @@ func build(core module.Core, store Store, retention time.Duration, sizes invocat
 		Offers: svc,
 	}, nil
 }
+
+// sources are the old operations' services the list of every agent
+// composes: the assistant module's (handed over late, and none while it
+// is switched off) and identity's. A core without identity's parts (a
+// test's) lists no service account.
+func sources(core module.Core, svc *invocations.Service) roster.Sources {
+	src := roster.Sources{
+		Assistants: func(ctx context.Context) ([]invocations.Hosted, bool, error) {
+			if !core.On(assistantName) {
+				return nil, false, nil
+			}
+			return svc.VisibleAssistants(ctx)
+		},
+		Own:      func(context.Context) ([]identity.User, error) { return nil, nil },
+		Every:    func(context.Context, string) ([]identity.User, string, error) { return nil, "", nil },
+		Runtimes: svc.ServiceRuntimes,
+	}
+	if accounts := core.IdentityParts.ServiceAccounts; accounts != nil {
+		src.Own = accounts.MyServiceAccounts
+	}
+	if people := core.IdentityParts.People; people != nil {
+		src.Every = func(ctx context.Context, cursor string) ([]identity.User, string, error) {
+			page, err := people.Users(ctx, peoplepkg.UserQuery{Kind: identity.KindService, Cursor: cursor, Limit: everyPage})
+			return page.Items, page.Next, err
+		}
+	}
+	return src
+}
+
+// everyPage is how many service accounts one read of identity's list
+// takes, its most.
+const everyPage = 200
 
 // owners is identity as the module asks it: a person's own service
 // accounts and assistants.

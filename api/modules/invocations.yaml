@@ -83,6 +83,50 @@ paths:
                 $ref: "#/components/schemas/AgentInvocationList"
         default:
           $ref: "#/components/responses/Problem"
+  /agents:
+    get:
+      operationId: listAgents
+      summary: List every agent the caller sees, whatever its runtime, with its addressing, context grant and runtime.
+      description: >-
+        One list of what listAssistants, listMyServiceAccounts and, for an
+        admin, listUsers with kind service show the caller, and nothing
+        more: the assistants the caller sees (the organization's and their
+        own, every one for an admin) and their own service accounts, every
+        service account for an admin. Each part counts only where the
+        caller may call its operation: an API key needs assistant:read for
+        the assistants and identity:read for the service accounts
+        (identity:admin-read for everyone's), and the assistants are left
+        out while the assistant module is switched off. Assistants first,
+        each part by display name; one page.
+      tags: [agent]
+      x-permission: signed-in
+      responses:
+        "200":
+          description: The agents.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentList"
+        default:
+          $ref: "#/components/responses/Problem"
+  /agents/{agentId}:
+    parameters:
+      - $ref: "#/components/parameters/AgentId"
+    get:
+      operationId: getAgent
+      summary: Get one agent the caller sees, as listAgents shows it.
+      description: 404 for an agent listAgents does not show the caller.
+      tags: [agent]
+      x-permission: signed-in
+      responses:
+        "200":
+          description: The agent.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Agent"
+        default:
+          $ref: "#/components/responses/Problem"
   /agents/{agentId}/invocations:
     parameters:
       - $ref: "#/components/parameters/AgentId"
@@ -356,6 +400,74 @@ components:
         type: string
         format: uuid
   schemas:
+    AgentList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Agent"
+        nextCursor:
+          type: string
+          description: Absent; the list is one page.
+    Agent:
+      type: object
+      additionalProperties: false
+      required: [id, kind, displayName, disabled, runtime, addressing, logVisible]
+      description: >-
+        An agent (ADR 0040): an assistant (kind assistant, runtime hosted)
+        or a service account (kind service, runtime external or none). Its
+        settings are its kind's: getAssistant for an assistant, the service
+        account's keys and webhook for a service account.
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          $ref: "#/components/schemas/Kind"
+        displayName:
+          type: string
+        initials:
+          type: string
+          description: An assistant's avatar initials; absent for a service account.
+        ownerId:
+          type: string
+          format: uuid
+          description: The person it belongs to; absent for the organization's.
+        disabled:
+          type: boolean
+        runtime:
+          type: string
+          enum: [hosted, external, none]
+          description: As User's runtime, derived and never set.
+        addressing:
+          type: array
+          description: >-
+            How it is asked while it is enabled: as a member wherever it is
+            one (every agent), in a direct conversation with it (an
+            assistant answers every message there), and by a mention where
+            it is no member (hosted and external, as far as the workspace's
+            and the conversation's switches let it).
+          items:
+            type: string
+            enum: [membership, direct, mention]
+        grant:
+          $ref: "#/components/schemas/InvocationGrant"
+          description: >-
+            What a call where it is no member reads by default, without a
+            channel's grant or every person's yes: the thread for an
+            assistant, the asking message for an outside agent; never more
+            than the asker reads. Absent for runtime none, which is never
+            asked where it is no member.
+        logVisible:
+          type: boolean
+          description: >-
+            The caller reads its invocations: an admin every agent's
+            (listAgentInvocations), an owner their own's
+            (listMyAgentInvocations). Every agent's invocations are logged,
+            whoever reads them.
     AgentSettings:
       type: object
       additionalProperties: false
@@ -509,10 +621,6 @@ components:
         saidAt:
           type: string
           format: date-time
-    InvocationGrant:
-      type: string
-      description: How much of the conversation an invocation may read; documents adds what it reaches of ADR 0038's documents.
-      enum: [ids, message, thread, conversation]
     ExportedInvocation:
       type: object
       additionalProperties: false

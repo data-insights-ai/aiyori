@@ -6342,6 +6342,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/agents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List every agent the caller sees, whatever its runtime, with its addressing, context grant and runtime.
+         * @description One list of what listAssistants, listMyServiceAccounts and, for an admin, listUsers with kind service show the caller, and nothing more: the assistants the caller sees (the organization's and their own, every one for an admin) and their own service accounts, every service account for an admin. Each part counts only where the caller may call its operation: an API key needs assistant:read for the assistants and identity:read for the service accounts (identity:admin-read for everyone's), and the assistants are left out while the assistant module is switched off. Assistants first, each part by display name; one page.
+         */
+        get: operations["listAgents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agents/{agentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agentId: components["parameters"]["AgentId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get one agent the caller sees, as listAgents shows it.
+         * @description 404 for an agent listAgents does not show the caller.
+         */
+        get: operations["getAgent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/agents/{agentId}/invocations": {
         parameters: {
             query?: never;
@@ -8531,6 +8573,8 @@ export interface components {
             /** @description Who acknowledged it (acknowledgeMessage), the first first; only for a message whose priority has requestAck, absent when deleted. */
             acknowledgements?: components["schemas"]["Acknowledgement"][];
             answer?: components["schemas"]["Answer"];
+            /** @description On the reply of an agent that was asked where it is no member, an assistant's (with its answer) or an outside agent's (which has no answer): what that call could read, for every reader of the conversation. Absent on every other message, a member's reply among them. */
+            readGrant?: components["schemas"]["ReplyGrant"];
             quote?: components["schemas"]["MessageQuote"];
             /** @description For a message relayed from the other workspace of a shared channel, posted here by that workspace's account. */
             origin?: components["schemas"]["MessageOrigin"];
@@ -8773,6 +8817,16 @@ export interface components {
              * @enum {string}
              */
             problem?: "disabled" | "noOrganizationKey" | "noChannelKey" | "noPersonalKey" | "wrongProvider" | "organizationLimit" | "channelLimit" | "personalLimit" | "personLimit" | "unpriced" | "keyRejected" | "unavailable" | "timedOut" | "cutOff" | "noAccess" | "rateLimited" | "notConfirmed" | "canceled" | "takenOver" | "keptPrivate" | "agentUnreachable" | "failed";
+        };
+        /**
+         * @description How much of the conversation an invocation may read; documents adds what it reaches of ADR 0038's documents.
+         * @enum {string}
+         */
+        InvocationGrant: "ids" | "message" | "thread" | "conversation";
+        /** @description What the call of an agent that is no member of the conversation could read there to write this reply (ADR 0040, "The context grant"): the grant it was admitted with, never more than the person who asked reads. */
+        ReplyGrant: {
+            grant: components["schemas"]["InvocationGrant"];
+            documents: boolean;
         };
         /** @description One step of an answer's run: when, and the assistant's own words of what it does (`text`, its tool report_progress) or the tool it used (`tool`). A tool an always-allow rule let run without asking names the rule (`rule`, which the person may revoke with deleteAssistantHook) and where the call sent (`to`): a receipt, for the person the answer is for alone; anyone else reads only that a rule allowed it (`ruled`). */
         AnswerStep: {
@@ -13626,6 +13680,37 @@ export interface components {
             allowOverrides?: components["schemas"]["AllowOverrides"];
             bearerToken?: components["schemas"]["BearerToken"];
         };
+        AgentList: {
+            items: components["schemas"]["Agent"][];
+            /** @description Absent; the list is one page. */
+            nextCursor?: string;
+        };
+        /** @description An agent (ADR 0040): an assistant (kind assistant, runtime hosted) or a service account (kind service, runtime external or none). Its settings are its kind's: getAssistant for an assistant, the service account's keys and webhook for a service account. */
+        Agent: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["Kind"];
+            displayName: string;
+            /** @description An assistant's avatar initials; absent for a service account. */
+            initials?: string;
+            /**
+             * Format: uuid
+             * @description The person it belongs to; absent for the organization's.
+             */
+            ownerId?: string;
+            disabled: boolean;
+            /**
+             * @description As User's runtime, derived and never set.
+             * @enum {string}
+             */
+            runtime: "hosted" | "external" | "none";
+            /** @description How it is asked while it is enabled: as a member wherever it is one (every agent), in a direct conversation with it (an assistant answers every message there), and by a mention where it is no member (hosted and external, as far as the workspace's and the conversation's switches let it). */
+            addressing: ("membership" | "direct" | "mention")[];
+            /** @description What a call where it is no member reads by default, without a channel's grant or every person's yes: the thread for an assistant, the asking message for an outside agent; never more than the asker reads. Absent for runtime none, which is never asked where it is no member. */
+            grant?: components["schemas"]["InvocationGrant"];
+            /** @description The caller reads its invocations: an admin every agent's (listAgentInvocations), an owner their own's (listMyAgentInvocations). Every agent's invocations are logged, whoever reads them. */
+            logVisible: boolean;
+        };
         AgentSettings: {
             /** @description Agents may be mentioned where they are no member; off by default. */
             mentionWithoutMembership: boolean;
@@ -13698,11 +13783,6 @@ export interface components {
             /** Format: date-time */
             saidAt: string;
         };
-        /**
-         * @description How much of the conversation an invocation may read; documents adds what it reaches of ADR 0038's documents.
-         * @enum {string}
-         */
-        InvocationGrant: "ids" | "message" | "thread" | "conversation";
         ExportedInvocation: {
             /** Format: uuid */
             id: string;
@@ -25640,6 +25720,52 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    listAgents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The agents. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentList"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getAgent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agentId: components["parameters"]["AgentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The agent. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Agent"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
     listMyAgentInvocations: {
         parameters: {
             query?: {
@@ -27914,6 +28040,7 @@ export const notAskedAssistantReasonValues: ReadonlyArray<FlattenedDeepRequired<
 export const answerStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Answer"]["state"]> = ["queued", "writing", "waiting", "done", "failed"];
 export const answerWaitingForValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Answer"]["waitingFor"]> = ["confirmation", "sandbox", "review"];
 export const answerProblemValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Answer"]["problem"]> = ["disabled", "noOrganizationKey", "noChannelKey", "noPersonalKey", "wrongProvider", "organizationLimit", "channelLimit", "personalLimit", "personLimit", "unpriced", "keyRejected", "unavailable", "timedOut", "cutOff", "noAccess", "rateLimited", "notConfirmed", "canceled", "takenOver", "keptPrivate", "agentUnreachable", "failed"];
+export const invocationGrantValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["InvocationGrant"]> = ["ids", "message", "thread", "conversation"];
 export const messagePriorityLevelValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["MessagePriority"]["level"]> = ["standard", "important", "urgent"];
 export const channelFileKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ChannelFileKind"]> = ["image", "video", "audio", "document", "other"];
 export const attachmentStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AttachmentState"]> = ["scanning", "ready", "blocked"];
@@ -28026,7 +28153,8 @@ export const commandSourceValues: ReadonlyArray<FlattenedDeepRequired<components
 export const commandVisibilityValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["CommandVisibility"]> = ["public", "private"];
 export const deliveryStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DeliveryStatus"]> = ["pending", "delivered", "failed", "skipped"];
 export const webhookKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WebhookKind"]> = ["incoming", "outgoing"];
-export const invocationGrantValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["InvocationGrant"]> = ["ids", "message", "thread", "conversation"];
+export const agentRuntimeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Agent"]["runtime"]> = ["hosted", "external", "none"];
+export const agentAddressingValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Agent"]["addressing"]> = ["membership", "direct", "mention"];
 export const exportedInvocationTriggerValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ExportedInvocation"]["trigger"]> = ["mention", "direct", "membership", "observe", "eventRule", "workflow", "command", "outgoingWebhook"];
 export const exportedInvocationRuntimeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ExportedInvocation"]["runtime"]> = ["hosted", "external", "none"];
 export const exportedInvocationOutcomeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ExportedInvocation"]["outcome"]> = ["answered", "delivered", "failed", "stopped", "timedOut", "agentUnreachable", "refused"];

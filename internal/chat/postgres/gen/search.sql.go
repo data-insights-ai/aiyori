@@ -37,7 +37,7 @@ func (q *Queries) ChannelIDsByName(ctx context.Context, names []string) ([]uuid.
 }
 
 const searchFiltered = `-- name: SearchFiltered :many
-SELECT m.id, m.channel_id, m.author_id, m.created_at, m.edited_at, m.deleted_at, m.thread_root_id, m.also_in_channel, m.answer_state, m.answer_problem, m.answer_for, m.answer_to, m.quote_of, m.quote_author_id, m.quote_created_at, m.answer_waiting_for, m.answer_place, m.answer_steps, m.answer_closed_at, m.answer_stopped_by, m.answer_event_rule, m.agent_depth, m.origin_id, m.origin_author_id, m.origin_author_name, m.origin_changed_at, m.imported, m.priority, m.request_ack, m.system, m.persona, m.cards, m.last_reply_id, m.answer_held_for, m.seq, m.no_previews, m.answer_workflow_run
+SELECT m.id, m.channel_id, m.author_id, m.created_at, m.edited_at, m.deleted_at, m.thread_root_id, m.also_in_channel, m.answer_state, m.answer_problem, m.answer_for, m.answer_to, m.quote_of, m.quote_author_id, m.quote_created_at, m.answer_waiting_for, m.answer_place, m.answer_steps, m.answer_closed_at, m.answer_stopped_by, m.answer_event_rule, m.agent_depth, m.origin_id, m.origin_author_id, m.origin_author_name, m.origin_changed_at, m.imported, m.priority, m.request_ack, m.system, m.persona, m.cards, m.last_reply_id, m.answer_held_for, m.seq, m.no_previews, m.answer_workflow_run, m.read_grant, m.read_grant_documents
 FROM chat.messages m
 JOIN chat.channels c ON c.id = m.channel_id
 WHERE m.id < $1::uuid
@@ -130,6 +130,8 @@ func (q *Queries) SearchFiltered(ctx context.Context, arg SearchFilteredParams) 
 			&i.Seq,
 			&i.NoPreviews,
 			&i.AnswerWorkflowRun,
+			&i.ReadGrant,
+			&i.ReadGrantDocuments,
 		); err != nil {
 			return nil, err
 		}
@@ -143,7 +145,7 @@ func (q *Queries) SearchFiltered(ctx context.Context, arg SearchFilteredParams) 
 
 const searchText = `-- name: SearchText :many
 
-SELECT m.id, m.channel_id, m.author_id, m.created_at, m.edited_at, m.deleted_at, m.thread_root_id, m.also_in_channel, m.answer_state, m.answer_problem, m.answer_for, m.answer_to, m.quote_of, m.quote_author_id, m.quote_created_at, m.answer_waiting_for, m.answer_place, m.answer_steps, m.answer_closed_at, m.answer_stopped_by, m.answer_event_rule, m.agent_depth, m.origin_id, m.origin_author_id, m.origin_author_name, m.origin_changed_at, m.imported, m.priority, m.request_ack, m.system, m.persona, m.cards, m.last_reply_id, m.answer_held_for, m.seq, m.no_previews, m.answer_workflow_run,
+SELECT m.id, m.channel_id, m.author_id, m.created_at, m.edited_at, m.deleted_at, m.thread_root_id, m.also_in_channel, m.answer_state, m.answer_problem, m.answer_for, m.answer_to, m.quote_of, m.quote_author_id, m.quote_created_at, m.answer_waiting_for, m.answer_place, m.answer_steps, m.answer_closed_at, m.answer_stopped_by, m.answer_event_rule, m.agent_depth, m.origin_id, m.origin_author_id, m.origin_author_name, m.origin_changed_at, m.imported, m.priority, m.request_ack, m.system, m.persona, m.cards, m.last_reply_id, m.answer_held_for, m.seq, m.no_previews, m.answer_workflow_run, m.read_grant, m.read_grant_documents,
        ts_rank(s.document, to_tsquery('chat.search'::regconfig, $1::text))::real AS rank
 FROM chat.message_search s
 JOIN chat.messages m ON m.id = s.message_id
@@ -259,6 +261,8 @@ func (q *Queries) SearchText(ctx context.Context, arg SearchTextParams) ([]Searc
 			&i.ChatMessage.Seq,
 			&i.ChatMessage.NoPreviews,
 			&i.ChatMessage.AnswerWorkflowRun,
+			&i.ChatMessage.ReadGrant,
+			&i.ChatMessage.ReadGrantDocuments,
 			&i.Rank,
 		); err != nil {
 			return nil, err

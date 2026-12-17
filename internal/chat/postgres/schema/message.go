@@ -23,6 +23,9 @@ func Message(m gen.ChatMessage) chat.Message {
 		out.Priority.Level = chat.PriorityLevel(*m.Priority)
 	}
 	out.Priority.RequestAck = m.RequestAck
+	if m.ReadGrant != nil {
+		out.ReadGrant = chat.Grant{Reach: chat.Reach(*m.ReadGrant), Documents: m.ReadGrantDocuments.Bool}
+	}
 	if m.ThreadRootID != nil {
 		out.ThreadRootID = *m.ThreadRootID
 	}

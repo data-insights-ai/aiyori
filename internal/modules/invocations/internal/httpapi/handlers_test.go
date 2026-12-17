@@ -18,6 +18,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/httpapi"
+	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/roster"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/invocationstest"
 )
 
@@ -58,7 +59,17 @@ func newWorld(t *testing.T) world {
 		return identity.WithPrincipal(t.Context(), identity.Principal{UserID: id, Role: role, SessionID: uuid.NewV7()})
 	}
 	return world{
-		h: httpapi.NewHandlers(s), byAdmin: as(admin, identity.RoleAdmin), byOwner: as(owner, identity.RoleMember), byAda: as(ada, identity.RoleMember),
+		h: httpapi.NewHandlers(s, roster.New(roster.Sources{
+			Assistants: func(context.Context) ([]invocations.Hosted, bool, error) {
+				return []invocations.Hosted{{ID: uuid.NewV7(), DisplayName: "Research", Initials: "RE", Owner: invocations.Nobody}}, true, nil
+			},
+			Own: func(context.Context) ([]identity.User, error) {
+				return []identity.User{{ID: agent, Kind: identity.KindService, DisplayName: "Tool", OwnerID: &owner}}, nil
+			},
+			Every:    func(context.Context, string) ([]identity.User, string, error) { return nil, "", identity.ErrForbidden },
+			Runtimes: s.ServiceRuntimes,
+		})),
+		byAdmin: as(admin, identity.RoleAdmin), byOwner: as(owner, identity.RoleMember), byAda: as(ada, identity.RoleMember),
 		channel: types.UUID(channel), direct: types.UUID(direct), agent: types.UUID(agent),
 	}
 }
@@ -155,6 +166,27 @@ func TestTheAgentsOperationsAnswerAsTheContractSays(t *testing.T) {
 	out, err := h.OptOutOfAgentEnvelope(w.byOwner, api.OptOutOfAgentEnvelopeRequestObject{AgentId: ag})
 	must(t, err)
 	apitest.Answer(t, out)
+}
+
+// The list of every agent and one agent answer as the contract says, the
+// assistant with its default grant, the service account without one
+// while it is no outside agent.
+func TestTheAgentListAnswersAsTheContractSays(t *testing.T) {
+	w := newWorld(t)
+	list, err := w.h.ListAgents(w.byOwner, api.ListAgentsRequestObject{})
+	must(t, err)
+	apitest.Answer(t, list)
+	items := list.(api.ListAgents200JSONResponse).Items
+	if len(items) != 2 || items[0].Runtime != api.AgentRuntimeHosted || items[0].Grant == nil || *items[0].Grant != api.InvocationGrantThread ||
+		items[1].Id != w.agent || items[1].Grant != nil || !items[1].LogVisible || items[1].OwnerId == nil {
+		t.Fatalf("listed %+v", items)
+	}
+	one, err := w.h.GetAgent(w.byOwner, api.GetAgentRequestObject{AgentId: w.agent})
+	must(t, err)
+	apitest.Answer(t, one)
+	if got := api.Agent(one.(api.GetAgent200JSONResponse)); got.Id != w.agent || got.Kind != api.KindService {
+		t.Errorf("read %+v", got)
+	}
 }
 
 // The module's errors answer as their problems: a missing row 404, a

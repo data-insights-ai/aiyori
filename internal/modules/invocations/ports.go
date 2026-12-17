@@ -195,6 +195,23 @@ type Webhooks interface {
 	WebhooksOf(ctx context.Context, accounts []uuid.UUID) (map[uuid.UUID]Webhook, error)
 }
 
+// Assistants list the assistants the caller sees, by the assistant
+// module's own rule (listAssistants), for the list of every agent.
+// The assistant module needs this module, so it hands them over once it
+// is built (Service.UseAssistants); without them no assistant is listed.
+type Assistants interface {
+	Visible(ctx context.Context) ([]Hosted, error)
+}
+
+// Hosted is an assistant as Assistants give it: Owner is Nobody for the
+// organization's.
+type Hosted struct {
+	ID                    uuid.UUID
+	DisplayName, Initials string
+	Owner                 uuid.UUID
+	Disabled              bool
+}
+
 // Webhook is an account's webhook: the host it sends to, empty without
 // one, and whether the account is an integration's.
 type Webhook struct {
@@ -234,6 +251,8 @@ type Ports struct {
 	Lines Lines
 	// Webhooks are set late, by integrations (UseWebhooks).
 	Webhooks Webhooks
+	// Assistants are set late, by the assistant module (UseAssistants).
+	Assistants Assistants
 	// Erasures tell the retention sweep which accounts are erased
 	// (identity's records); without them ForgetErased refuses.
 	Erasures identity.Erasures

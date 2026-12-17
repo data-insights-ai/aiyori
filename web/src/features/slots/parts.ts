@@ -199,17 +199,30 @@ export interface AgentsTabPart {
   Part: Part<{ channel: Channel; admin: boolean }>;
 }
 
-/** One kind of agent's records on the Agents pages (ADR 0040): in the
- * person's settings (their own and the organization's) or in the
- * administration (every one); assistants (hosted) and service accounts
- * (external or none). */
-export interface AgentList {
-  place: 'settings' | 'admin';
-  /** What it lists: the hosted agents come first, as most agents are
-   * assistants, then the service accounts. */
-  kind: 'assistants' | 'serviceAccounts';
-  Part: Part<object>;
+/** One kind of agent on the Agents pages (ADR 0040), whose rows the
+ * invocations feature lists from listAgents: assistants (hosted) and
+ * service accounts (external or none), each with its own dialog and
+ * "New …". */
+export interface AgentKind {
+  /** The agents' kind it handles, as listAgents names it. */
+  kind: 'assistant' | 'service';
+  /** One agent's record, opened from its row: its kind's own settings,
+   * as the caller manages them on that page. */
+  Dialog: Part<{ agentId: string; place: AgentPlace; onClose: () => void }>;
+  /** Its "New …" action and dialog, where the caller creates one: their
+   * own in the settings, the organization's in the administration.
+   * `onCreated` hears of the new agent. */
+  New?: Part<{ place: AgentPlace; onCreated: () => void }>;
+  /** What a row says of the agent beyond its runtime and grant (an
+   * assistant's model), if anything. */
+  Detail?: Part<{ agentId: string }>;
+  /** What its kind says above the list on the page (the organization's
+   * instructions, a missing AI key), if anything. */
+  Lead?: Part<{ place: AgentPlace }>;
 }
+
+/** The Agents page of the settings or of the administration. */
+export type AgentPlace = 'settings' | 'admin';
 
 /** An image a message's Markdown shows as one, where every other image is
  * a link, so a message loads no tracking pixel: one a feature passes on

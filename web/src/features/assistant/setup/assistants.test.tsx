@@ -7,11 +7,15 @@ import { http } from '../../../mocks/http';
 import { mockAccounts } from '../../identity/mocks/identity';
 import { server } from '../../../mocks/server';
 import { openRecord } from '../../../test/dialogs';
-import { MyAssistantsPage, OrganizationAssistantsPage } from './AssistantsPage';
+import { AgentsAdminPage } from '../../invocations/admin';
+import { AgentsSettingsPage } from '../../invocations/settings';
+
+// The assistants on the Agents pages, which list every agent
+// (listAgents) and open an assistant's own dialog.
 
 /** Renders a section of assistants, signed in as Ada, an admin. */
 test('the settings show my own assistants, then the organization’s read-only', async () => {
-  renderPage(MyAssistantsPage);
+  renderPage(AgentsSettingsPage);
   expect(await screen.findByText('No AI key is in place')).toBeInTheDocument();
   expect(await screen.findByRole('tab', { name: 'Yours', selected: true })).toBeInTheDocument();
   expect(await screen.findByRole('heading', { name: 'Research Aid' })).toBeInTheDocument();
@@ -24,7 +28,7 @@ test('the settings show my own assistants, then the organization’s read-only',
 });
 
 test('an assistant’s hosted section links to the AI pages it runs with', async () => {
-  renderPage(MyAssistantsPage);
+  renderPage(AgentsSettingsPage);
   const aid = await openRecord('Research Aid');
   const hosted = aid.getByRole('region', { name: 'Runs in Aiyori' });
   const links = within(hosted).getAllByRole('link');
@@ -41,7 +45,7 @@ test('a member opening an organization assistant sees no hosted section, as they
   const bob = mockAccounts()[1];
   if (!bob) throw new Error('the mock has Bob');
   server.use(http.get('/me', ({ response }) => response(200).json(bob)));
-  renderPage(MyAssistantsPage);
+  renderPage(AgentsSettingsPage);
   await userEvent.click(await screen.findByRole('tab', { name: 'Organization' }));
   const helper = await openRecord('Release Helper');
   expect(helper.getByText(/You help the engineering team release/)).toBeVisible();
@@ -49,7 +53,7 @@ test('a member opening an organization assistant sees no hosted section, as they
 });
 
 test('an organization assistant’s hosted section links to the administration’s AI pages', async () => {
-  renderPage(OrganizationAssistantsPage);
+  renderPage(AgentsAdminPage);
   const helper = await openRecord('Release Helper');
   const hosted = helper.getByRole('region', { name: 'Runs in Aiyori' });
   const links = within(hosted).getAllByRole('link');
@@ -63,7 +67,7 @@ test('an organization assistant’s hosted section links to the administration�
 });
 
 test('the administration shows the organization’s and other people’s assistants', async () => {
-  renderPage(OrganizationAssistantsPage);
+  renderPage(AgentsAdminPage);
   expect(await screen.findByRole('heading', { name: 'Release Helper' })).toBeInTheDocument();
   await userEvent.click(screen.getByRole('tab', { name: "People's" }));
   const others = screen.getByRole('tabpanel', { name: "People's" });
@@ -71,7 +75,7 @@ test('the administration shows the organization’s and other people’s assista
 });
 
 test('an admin creates an organization assistant, changes and disables it', async () => {
-  renderPage(OrganizationAssistantsPage);
+  renderPage(AgentsAdminPage);
   await userEvent.click(await screen.findByRole('button', { name: 'New assistant' }));
   const create = within(await screen.findByRole('dialog', { name: 'New assistant' }));
   await userEvent.type(create.getByLabelText('Name'), 'Support Desk');
@@ -101,7 +105,7 @@ test('an admin creates an organization assistant, changes and disables it', asyn
 });
 
 test('an admin clears the organization’s default for slash commands', async () => {
-  renderPage(OrganizationAssistantsPage);
+  renderPage(AgentsAdminPage);
   // Release Helper is the organization's only assistant.
   const helper = await openRecord('Release Helper');
   expect(helper.getByText('Answers slash commands')).toBeInTheDocument();
@@ -117,7 +121,7 @@ test('an admin clears the organization’s default for slash commands', async ()
 });
 
 test('an assistant’s owner sees another person’s item withheld and can cancel it', async () => {
-  renderPage(MyAssistantsPage);
+  renderPage(AgentsSettingsPage);
   const aid = await openRecord('Research Aid');
   await userEvent.click(aid.getByRole('button', { name: 'Tasks of Research Aid' }));
   expect(await aid.findByText('An item of Bob')).toBeInTheDocument();
@@ -128,7 +132,7 @@ test('an assistant’s owner sees another person’s item withheld and can cance
 });
 
 test('an assistant’s owner keeps notes for it, which only they see', async () => {
-  renderPage(MyAssistantsPage);
+  renderPage(AgentsSettingsPage);
   const aid = await openRecord('Research Aid');
   await userEvent.click(aid.getByRole('button', { name: 'Notes for Research Aid' }));
   await userEvent.click(await aid.findByRole('button', { name: 'Add note' }));
@@ -149,7 +153,7 @@ test('an assistant’s owner keeps notes for it, which only they see', async () 
   });
 });
 
-test('a list that did not load says so and is not shown as empty', async () => {
+test('an assistant whose record did not load says so in place of its dialog', async () => {
   server.use(
     http.get('/assistants', ({ response }) =>
       response('default').json(
@@ -158,9 +162,9 @@ test('a list that did not load says so and is not shown as empty', async () => {
       ),
     ),
   );
-  renderPage(MyAssistantsPage);
+  renderPage(AgentsSettingsPage);
+  await userEvent.click(await screen.findByRole('button', { name: /^Research Aid/ }));
   expect(await screen.findByText('Something went wrong. Please try again.')).toBeInTheDocument();
-  expect(screen.queryByText('No assistants of your own yet')).not.toBeInTheDocument();
 });
 
 /** Limits Research Aid, open in aid, to the connector Wiki. */
@@ -173,7 +177,7 @@ async function limitToWiki(aid: Awaited<ReturnType<typeof openRecord>>) {
 }
 
 test('an owner limits the connectors their assistant may use, and lifts the limit again', async () => {
-  renderPage(MyAssistantsPage);
+  renderPage(AgentsSettingsPage);
   const aid = await openRecord('Research Aid');
   expect(
     await aid.findByText('Every connector the person who asks connected', { selector: 'dd' }),
@@ -190,7 +194,7 @@ test('an owner limits the connectors their assistant may use, and lifts the limi
 });
 
 test('an owner sees what their assistant can do, and why a connector is not used', async () => {
-  renderPage(MyAssistantsPage);
+  renderPage(AgentsSettingsPage);
   const aid = await openRecord('Research Aid');
   await limitToWiki(aid);
   await aid.findByText('Wiki', { selector: 'dd' });
@@ -229,7 +233,7 @@ test('a rule of a scope I do not manage shows what it does, not its name, and Ai
       }),
     ),
   );
-  renderPage(MyAssistantsPage);
+  renderPage(AgentsSettingsPage);
   const aid = await openRecord('Research Aid');
   await userEvent.click(aid.getByRole('button', { name: 'What Research Aid can do' }));
   const rules = (await aid.findByRole('heading', { name: 'Rules' })).closest('section');

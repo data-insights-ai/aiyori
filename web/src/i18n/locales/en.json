@@ -2366,13 +2366,30 @@
   },
   "invocations": {
     "tab": "Agents",
-    "runtime": {
-      "hosted": "Runs in Aiyori",
-      "external": "Outside agent",
-      "none": "App"
-    },
     "settings": {
       "intro": "Agents are the accounts that answer for people. Assistants run in Aiyori; service accounts are outside tools that reach Aiyori with their own keys. Every call of an agent is logged."
+    },
+    "list": {
+      "mine": "Your agents",
+      "organization": "The organization’s agents",
+      "people": "People’s agents",
+      "note": {
+        "mine": "The assistants and service accounts that belong to you.",
+        "organization": "Shared by everyone. Admins manage them.",
+        "people": "The agents people in the workspace have of their own."
+      },
+      "empty": {
+        "mine": "No agents of your own yet",
+        "organization": "The organization has no agents yet",
+        "people": "Nobody has an agent of their own yet"
+      },
+      "emptyBody": "An assistant runs in Aiyori; a service account connects an outside tool.",
+      "reads": "Reads where it is no member: {{grant}}",
+      "membersOnly": "Only where it is a member",
+      "disabled": "Disabled"
+    },
+    "reply": {
+      "read": "Read: {{grant}}"
     },
     "banner_one": "{{names}} reads more here than the message that asks it.",
     "banner_other": "{{names}} read more here than the message that asks them.",

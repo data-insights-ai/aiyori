@@ -2366,13 +2366,30 @@
   },
   "invocations": {
     "tab": "Agentes",
-    "runtime": {
-      "hosted": "Se ejecuta en Aiyori",
-      "external": "Agente externo",
-      "none": "App"
-    },
     "settings": {
       "intro": "Los agentes son las cuentas que responden por las personas. Los asistentes se ejecutan en Aiyori; las cuentas de servicio son herramientas externas que llegan a Aiyori con sus propias claves. Cada llamada a un agente queda registrada."
+    },
+    "list": {
+      "mine": "Sus agentes",
+      "organization": "Agentes de la organización",
+      "people": "Agentes de las personas",
+      "note": {
+        "mine": "Los asistentes y las cuentas de servicio que le pertenecen.",
+        "organization": "Para todos. Los administradores los gestionan.",
+        "people": "Los agentes propios de las personas del espacio de trabajo."
+      },
+      "empty": {
+        "mine": "Aún no tiene agentes propios",
+        "organization": "La organización aún no tiene agentes",
+        "people": "Nadie tiene aún un agente propio"
+      },
+      "emptyBody": "Un asistente se ejecuta en Aiyori; una cuenta de servicio conecta una herramienta externa.",
+      "reads": "Lee sin ser miembro: {{grant}}",
+      "membersOnly": "Solo donde es miembro",
+      "disabled": "Desactivado"
+    },
+    "reply": {
+      "read": "Leído: {{grant}}"
     },
     "banner_one": "{{names}} lee aquí más que el mensaje que le pregunta.",
     "banner_other": "{{names}} leen aquí más que el mensaje que les pregunta.",

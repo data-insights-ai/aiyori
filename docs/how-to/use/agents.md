@@ -25,7 +25,9 @@ not in, without adding it:
 The agent answers in the thread of your message. It reads only what the
 conversation allows, never more than you read, and it does not join.
 An assistant reads the thread, an outside agent only your message,
-unless the conversation allows more (below).
+unless the conversation allows more (below). Under its answer everyone
+in the conversation sees what it read, for example **Read: The
+thread**.
 
 The list offers no agent that is not a member when:
 
@@ -89,6 +91,16 @@ any time; the agent's open calls in the conversation end.
 
 Anyone in the conversation can also turn agents that are no member off
 here.
+
+## See your agents
+
+**Settings → Agents** lists your own agents under **Yours** and the
+organization's under **Organization**, each with its badge and what it
+reads where it is no member. Open one for its settings: an assistant's
+model and instructions, a service account's keys and webhook. **New
+assistant** and **New service account** create one of your own. Over the
+API, `listAgents` and `getAgent` give the same list for every kind of
+agent; `listAssistants` and `listMyServiceAccounts` stay as they were.
 
 ## Let people ask your outside agent
 

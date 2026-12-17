@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { RecordDetail, TextField } from '@data-insights-ai/ui';
-import { type ReactNode, useState } from 'react';
+import { TextField } from '@data-insights-ai/ui';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { components } from '../../../api/schema.gen';
-import { Collection, RecordRow } from '../../../ui/lists/collection';
-import { ErrorText } from '../../../ui/ErrorText';
+import { Collection } from '../../../ui/lists/collection';
 import { PartBoundary } from '../../../ui/PartBoundary';
 import { slot } from '../../slots';
 import {
@@ -17,58 +16,6 @@ import {
 } from '../keys';
 
 type User = components['schemas']['User'];
-
-/** A list of service accounts, the workspace's or one's own: each row
- * opens its account, detail says what it is; New only with onNew. */
-export function AccountList({
-  title,
-  note,
-  noneBody,
-  accounts,
-  list,
-  onNew,
-  onOpen,
-  detail,
-  children,
-}: {
-  title: string;
-  note: string;
-  noneBody: string;
-  accounts: User[];
-  list: { error: Error | null; isPending: boolean; isSuccess: boolean };
-  onNew?: () => void;
-  onOpen: (id: string) => void;
-  detail: (a: User) => ReactNode;
-  children?: ReactNode;
-}) {
-  const { t } = useTranslation();
-  return (
-    <Collection
-      error={<ErrorText error={list.error} />}
-      title={title}
-      note={note}
-      {...(onNew ? { newLabel: t('identity.service.new'), onNew } : {})}
-      pending={list.isPending}
-      empty={
-        list.isSuccess &&
-        accounts.length === 0 && { title: t('identity.service.none'), body: noneBody }
-      }
-    >
-      {accounts.map((a) => (
-        <RecordRow
-          key={a.id}
-          title={a.displayName}
-          onOpen={() => {
-            onOpen(a.id);
-          }}
-        >
-          <RecordDetail>{detail(a)}</RecordDetail>
-        </RecordRow>
-      ))}
-      {children}
-    </Collection>
-  );
-}
 
 /** The name of a new service account. */
 export function AccountNameField({
