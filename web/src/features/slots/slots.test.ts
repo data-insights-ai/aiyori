@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 
-import { installedFeatures, preloadSlots } from '.';
+import type { FeatureManifest } from '.';
 
 // The pages come with the router, which shows them once loaded.
 const pages = new Set(['routes', 'standalone', 'settings', 'admin']);
@@ -14,12 +14,9 @@ function waiting(part: unknown): boolean {
   );
 }
 
-// A part that loads only as it first renders has no Suspense of its own:
-// it hides the whole page until its chunk is there (the router's boundary
-// holds it). Opening a service account blanked Administration → Agents.
-test('every part a feature plugs into a slot is loaded with the signed-in frame', async () => {
-  await preloadSlots();
-  const notLoaded = installedFeatures().flatMap((feature) =>
+/** The slots whose parts, or parts' fields, still wait for their chunk. */
+function notLoaded(features: readonly FeatureManifest[]): string[] {
+  return features.flatMap((feature) =>
     Object.entries(feature as Record<string, unknown>)
       .filter(([key, entries]) => !pages.has(key) && Array.isArray(entries))
       .flatMap(([key, entries]) =>
@@ -34,5 +31,18 @@ test('every part a feature plugs into a slot is loaded with the signed-in frame'
           .map(() => key),
       ),
   );
-  expect(notLoaded).toEqual([]);
+}
+
+// A part that loads only as it first renders waits in its own empty
+// boundary (PartBoundary); preloaded, it shows with the page. Opening a
+// service account once hid all of Administration → Agents.
+test('every part a feature plugs into a slot is loaded with the signed-in frame', async () => {
+  // Fresh manifests, whose parts no earlier test file in this worker has
+  // rendered and so loaded (vite.config.ts, isolate).
+  vi.resetModules();
+  await import('../../app/features');
+  const slots = await import('.');
+  expect(notLoaded(slots.installedFeatures())).not.toEqual([]);
+  await slots.preloadSlots();
+  expect(notLoaded(slots.installedFeatures())).toEqual([]);
 });
