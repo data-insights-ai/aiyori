@@ -287,6 +287,12 @@ func (s *Store) CloseInvocation(ctx context.Context, id uuid.UUID, outcome invoc
 	return n > 0, err
 }
 
+// CloseOpenOf implements invocations.Store.
+func (s *Store) CloseOpenOf(ctx context.Context, agent uuid.UUID, outcome invocations.Outcome, at time.Time) (int, error) {
+	n, err := s.q(ctx).CloseOpenOf(ctx, gen.CloseOpenOfParams{Agent: agent, Outcome: nullText(string(outcome)), At: at})
+	return int(n), err
+}
+
 // OpenHops implements invocations.Store.
 func (s *Store) OpenHops(ctx context.Context, agent, channel uuid.UUID) ([]int, error) {
 	rows, err := s.q(ctx).OpenHops(ctx, gen.OpenHopsParams{Agent: agent, Channel: channel})

@@ -2523,7 +2523,7 @@
       "paused": "En pausa",
       "pausedBody": "Quien lo creó perdió el acceso a este canal, por eso no envía nada ni acepta mensajes. Reanúdelo y desde entonces funcionará con su acceso.",
       "resume": "Reanudar webhook",
-      "intro": "Los webhooks entrantes permiten que otras herramientas publiquen aquí; los salientes envían los mensajes de este canal a una URL.",
+      "intro": "Los webhooks entrantes permiten que otras herramientas publiquen aquí; los salientes envían los mensajes de este canal a una URL, cada uno como disparador de su propio agente.",
       "none": "Aún no hay webhooks",
       "new": "Nuevo webhook",
       "kind": "Tipo",
@@ -2558,7 +2558,7 @@
     },
     "command": {
       "title": "Comandos de barra",
-      "intro": "Un comando de barra llama a una URL externa con una solicitud firmada y publica su respuesta en el canal, o la muestra solo a quien lo ejecutó.",
+      "intro": "Un comando de barra es un disparador de su propio agente: llama a una URL externa con una solicitud firmada y publica su respuesta en el canal, o la muestra solo a quien lo ejecutó.",
       "none": "Aún no hay comandos de barra",
       "new": "Registrar un comando de barra",
       "name": "Nombre",
@@ -2583,6 +2583,11 @@
     },
     "channel": {
       "notHere": "Las integraciones no están disponibles en conversaciones directas ni cifradas."
+    },
+    "trigger": {
+      "on": "Disparador del agente {{agent}}",
+      "agent": "Disparador de",
+      "agentFact": "{{agent}}, sin entorno de ejecución propio. Los administradores ven cada una de sus llamadas en el registro de los agentes."
     },
     "admin": {},
     "save": "Guardar",

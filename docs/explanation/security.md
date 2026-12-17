@@ -192,7 +192,12 @@ Annex A 5.15, 5.17, 8.5. Details: [ADR 0009](../adr/0009-api-keys-and-scopes.md)
   envelope (given from a browser session, ADR 0009); `none` for every
   other account (an integration's, a workflow's, a provisioning
   connection's, one without webhook or opt-in), whatever keys it holds.
-  A `none` account is never asked where it is no member. Removing the
+  A `none` account is never asked where it is no member. An outgoing
+  webhook and a slash command are triggers on their integration's
+  `none` account: each firing is an invocation of it (trigger
+  `outgoingWebhook` or `command`, the message's author or the caller as
+  asker) with today's payload, never an envelope, limited in hops and
+  not capped. Removing the
   webhook or the opt-out closes the agent's open invocations as
   `agentUnreachable` and ends their handles; every runtime change is
   told to everyone signed in, so badges and mention lists follow.
@@ -238,7 +243,9 @@ Annex A 5.15, 5.17, 8.5. Details: [ADR 0009](../adr/0009-api-keys-and-scopes.md)
     `AGENT_INVOCATIONS_PER_CHANNEL_PER_HOUR`, for every runtime, in the
     api and the work role alike; a delivery to a member and an
     integration's firing are not capped. A chain past 3 hops
-    (`chat.MaxAgentDepth`) is refused. A refused invocation still posts
+    (`chat.MaxAgentDepth`) is refused, an outgoing webhook's firing and
+    a slash command's call too: the delivery is skipped and the call
+    refused. A refused invocation still posts
     the message; its reply closes as `agentUnreachable` (a module off, a
     chain too deep, an agent that cannot be reached) or `rateLimited`.
   - **Inside and outside.** What an outside agent received is beyond

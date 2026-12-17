@@ -29,6 +29,19 @@ func (s *Store) CloseInvocation(_ context.Context, id uuid.UUID, outcome invocat
 	return false, nil
 }
 
+// CloseOpenOf implements invocations.Store.
+func (s *Store) CloseOpenOf(_ context.Context, agent uuid.UUID, outcome invocations.Outcome, at time.Time) (int, error) {
+	defer s.lock()()
+	n := 0
+	for i, inv := range s.data().invocations {
+		if inv.AgentID == agent && inv.Outcome == "" {
+			s.data().invocations[i].Outcome, s.data().invocations[i].ClosedAt = outcome, at
+			n++
+		}
+	}
+	return n, nil
+}
+
 // OpenHops implements invocations.Store.
 func (s *Store) OpenHops(_ context.Context, agent, channel uuid.UUID) ([]int, error) {
 	defer s.lock()()

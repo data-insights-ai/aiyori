@@ -26,6 +26,9 @@ type Store interface {
 	// CloseInvocation closes an open invocation with outcome at at; false
 	// when it was closed or is none.
 	CloseInvocation(ctx context.Context, id uuid.UUID, outcome Outcome, at time.Time) (bool, error)
+	// CloseOpenOf closes every open invocation of agent with outcome at
+	// at and says how many.
+	CloseOpenOf(ctx context.Context, agent uuid.UUID, outcome Outcome, at time.Time) (int, error)
 	// OpenHops are the hops of the agent's open invocations in channel.
 	OpenHops(ctx context.Context, agent, channel uuid.UUID) ([]int, error)
 	// OpenWithoutMembership are the agent's open invocations in channel

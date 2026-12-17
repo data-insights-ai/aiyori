@@ -5,16 +5,17 @@ import { useTranslation } from 'react-i18next';
 import { Collection, RecordRow, useCreating, useOpened } from '../../../ui/lists/collection';
 import type { Channel } from '../../chat';
 import { ErrorText } from '../../../ui/ErrorText';
-import { integrable, useWebhooks } from '..';
+import { integrable, useTriggerLine, useWebhooks } from '..';
 import { NewWebhookDialog } from './NewWebhookDialog';
 import { WebhookDialog } from './WebhookDialog';
 
 /** A channel's webhooks in its details, for its owners and admins (the
  * API refuses everyone else): "New webhook" creates one, each row opens
- * its webhook. */
+ * its webhook; an outgoing one shows as a trigger on its agent. */
 export function ChannelWebhooks({ channel }: { channel: Channel }) {
   const { t } = useTranslation();
   const webhooks = useWebhooks(channel.id);
+  const triggerLine = useTriggerLine();
   const creating = useCreating();
   const opened = useOpened<string>();
   const open = webhooks.data?.find((w) => w.id === opened.opened);
@@ -51,6 +52,7 @@ export function ChannelWebhooks({ channel }: { channel: Channel }) {
             <RecordDetail>
               {[
                 t(`integrations.webhook.${hook.kind}`),
+                hook.kind === 'outgoing' ? triggerLine(hook.accountId) : undefined,
                 hook.privileged ? t('integrations.webhook.privileged') : undefined,
                 hook.pausedAt !== undefined ? t('integrations.webhook.paused') : undefined,
               ]

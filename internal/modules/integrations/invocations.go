@@ -43,11 +43,14 @@ func (s *Service) WebhooksOf(ctx context.Context, accounts []uuid.UUID) (map[uui
 // Invocations is the invocations module as a service account's webhook
 // needs it (ADR 0040): a delivery to a member is logged as an invocation
 // with trigger membership, an external agent that is no member gets its
-// envelope with a read handle, and either closes once its delivery ended
-// for good. Without it (WithInvocations) no delivery is logged and no
-// envelope is sent.
+// envelope with a read handle, an outgoing webhook's or a slash command's
+// firing is an invocation of its account (Fire), and each closes once its
+// delivery ended for good. Without it (WithInvocations) no delivery is
+// logged and no envelope is sent.
 type Invocations interface {
 	Reached(ctx context.Context, id, account, asker, channel, message uuid.UUID) error
+	Fire(ctx context.Context, f invocations.Firing) (bool, error)
+	Removed(ctx context.Context, agent uuid.UUID) error
 	ExternalOf(ctx context.Context, message uuid.UUID) ([]invocations.Invocation, error)
 	Hand(ctx context.Context, id uuid.UUID) (invocations.Handed, bool, error)
 	Delivered(ctx context.Context, id uuid.UUID, delivered bool) error
@@ -64,6 +67,13 @@ type noInvocations struct{}
 func (noInvocations) Reached(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID) error {
 	return nil
 }
+
+// Fire lets every firing out but one too deep, as the module would.
+func (noInvocations) Fire(_ context.Context, f invocations.Firing) (bool, error) {
+	return f.Message == (uuid.UUID{}) || !invocations.TooDeep(f.Depth), nil
+}
+
+func (noInvocations) Removed(context.Context, uuid.UUID) error { return nil }
 
 func (noInvocations) ExternalOf(context.Context, uuid.UUID) ([]invocations.Invocation, error) {
 	return nil, nil

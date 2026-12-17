@@ -13453,7 +13453,7 @@ export interface components {
             visibility: components["schemas"]["CommandVisibility"];
             /**
              * Format: uuid
-             * @description The integration account that posts public answers.
+             * @description The agent the command is a trigger on, of runtime none (ADR 0040), which posts public answers; each call is an invocation of it with trigger command (listAgentInvocations).
              */
             accountId: string;
             bearerTokenSet: components["schemas"]["BearerTokenSet"];
@@ -13516,7 +13516,7 @@ export interface components {
             name: string;
             /**
              * Format: uuid
-             * @description The integration account that posts for the webhook.
+             * @description The integration account that posts for the webhook. An outgoing webhook is a trigger on it, an agent of runtime none (ADR 0040), and each message it sends an invocation of it with trigger outgoingWebhook (listAgentInvocations).
              */
             accountId: string;
             /** @description Where an outgoing webhook sends, or where an incoming one sends the answers to its messages' buttons and forms; absent for an incoming one without. */
@@ -25086,6 +25086,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CommandResult"];
+                };
+            };
+            /** @description An agent calls an integration's command while its own calls in the conversation are already as deep as a chain of agents may go (3, ADR 0040): nothing is sent, and the refused call is logged as the command agent's invocation. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             429: components["responses"]["TooManyRequests"];

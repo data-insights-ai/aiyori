@@ -4,6 +4,17 @@ Integrations connect Aiyori with other tools. Integrations never reach
 addresses inside your network unless you allow them under **Allowed
 hosts**.
 
+A slash command and an outgoing webhook are each a trigger on an agent
+of their own: the account that posts their answers, which has no
+runtime of its own and is never asked any other way. Every call of a
+command and every message an outgoing webhook sends is a call of that
+agent in the log under **Administration → Agents**
+([Agents](./agents.md#read-the-log)), with who asked and where, and how
+it ended. Neither is counted against the agents' caps, and what your
+service receives is the same as before. A message that comes from a
+chain of agents three deep sets off no outgoing webhook, and an agent
+that deep in a conversation calls no command there.
+
 ## Add a slash command
 
 People call one of your services by typing `/name`.

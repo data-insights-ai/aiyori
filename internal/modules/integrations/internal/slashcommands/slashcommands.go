@@ -17,6 +17,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/egress"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations/internal/webhooks"
+	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
 )
 
 // CreateCommand registers a slash command; only admins may. The returned
@@ -169,7 +170,7 @@ func (s *Service) DeleteCommand(ctx context.Context, id uuid.UUID) error {
 	if err != nil {
 		return err
 	}
-	if err := s.Delete(ctx, integrations.CommandsEvent(), i.ID); err != nil {
+	if err := s.Delete(ctx, integrations.CommandsEvent(), i); err != nil {
 		return err
 	}
 	if err := s.DropAccount(ctx, i); err != nil {
@@ -236,41 +237,82 @@ func (r registered) Run(ctx context.Context, at module.SlashContext, run module.
 	if err := r.s.Chat.CanPost(ctx, at.Channel.ID, chat.NewMessage{ThreadRootID: run.ThreadRootID}); err != nil {
 		return module.SlashResult{}, true, err
 	}
-	answer, err := r.call(ctx, at, i, run)
+	// The call is an invocation of the command's agent (ADR 0040): open
+	// while its answer posts, so the answer counts its hops.
+	invocation := uuid.NewV7()
+	fired, err := r.s.Invocations.Fire(ctx, invocations.Firing{
+		ID: invocation, Agent: i.AccountID, Asker: at.Caller.UserID, Channel: at.Channel.ID, Trigger: invocations.TriggerCommand,
+	})
 	if err != nil {
 		return module.SlashResult{}, true, err
 	}
-	result, err := r.answer(ctx, at, i, run, answer)
+	if !fired {
+		return module.SlashResult{}, true, fmt.Errorf("%w: /%s: the chain of agents is too deep", integrations.ErrConflict, i.Name)
+	}
+	result, err := r.callAndAnswer(ctx, at, i, run, invocation)
 	return result, true, err
 }
 
-// call sends the signed request and records it in the command's log.
-func (r registered) call(ctx context.Context, at module.SlashContext, i integrations.Integration, run module.SlashRun) (string, error) {
+// callAndAnswer calls the command's service and posts its answer, then
+// closes its invocation: delivered once the call reached the service,
+// whatever became of its answer, else failed. The close is deferred, so
+// it runs on a panic too, and it outlives a canceled request: an open
+// firing would raise the depth of the command's messages for good.
+func (r registered) callAndAnswer(
+	ctx context.Context, at module.SlashContext, i integrations.Integration, run module.SlashRun, invocation uuid.UUID,
+) (result module.SlashResult, err error) {
+	var answer called
+	defer func() {
+		err = errors.Join(err, r.s.Invocations.Delivered(context.WithoutCancel(ctx), invocation, answer.delivered))
+	}()
+	answer, err = r.call(ctx, at, i, run, invocation)
+	if err != nil {
+		return module.SlashResult{}, err
+	}
+	return r.answer(ctx, at, i, run, answer.markdown)
+}
+
+// called is what a command's service answered, and whether its call was
+// delivered.
+type called struct {
+	markdown  string
+	delivered bool
+}
+
+// call sends the signed request and records it in the command's log
+// under its invocation.
+func (r registered) call(
+	ctx context.Context, at module.SlashContext, i integrations.Integration, run module.SlashRun, invocation uuid.UUID,
+) (called, error) {
 	now := r.s.Now()
-	d := integrations.Delivery{ID: uuid.NewV7(), IntegrationID: i.ID, ChannelID: at.Channel.ID, Attempts: 1, CreatedAt: now, UpdatedAt: now}
+	d := integrations.Delivery{
+		ID: uuid.NewV7(), IntegrationID: i.ID, ChannelID: at.Channel.ID, InvocationID: invocation, Attempts: 1, CreatedAt: now, UpdatedAt: now,
+	}
 	body, err := json.Marshal(commandPayload{
 		Type: "command", DeliveryID: d.ID, Command: i.Name, Arguments: run.Arguments, ChannelID: at.Channel.ID,
 		ChannelName: at.Channel.Name, UserID: at.Caller.UserID, ThreadRootID: run.ThreadRootID, Visibility: string(i.Visibility),
 	})
 	if err != nil {
-		return "", err
+		return called{}, err
 	}
 	resp, err := r.s.hooks.Send(ctx, i, body, d.ID)
 	d.Status, d.StatusCode = egress.DeliveryDelivered, resp.Status
 	if err != nil {
 		d.Status, d.Error = egress.DeliveryFailed, egress.Failure(resp.Status, err)
 	}
+	out := called{delivered: err == nil}
 	if _, logErr := r.s.Store.InsertDelivery(ctx, d); logErr != nil {
-		return "", logErr
+		return out, logErr
 	}
 	if err != nil {
-		return "", fmt.Errorf("%w: /%s: %s", integrations.ErrUnavailable, i.Name, d.Error)
+		return out, fmt.Errorf("%w: /%s: %s", integrations.ErrUnavailable, i.Name, d.Error)
 	}
 	var rep webhooks.Reply
 	if len(resp.Body) > 0 && json.Unmarshal(resp.Body, &rep) != nil {
-		return "", fmt.Errorf("%w: /%s: the answer is not JSON", integrations.ErrUnavailable, i.Name)
+		return out, fmt.Errorf("%w: /%s: the answer is not JSON", integrations.ErrUnavailable, i.Name)
 	}
-	return rep.Body(), nil
+	out.markdown = rep.Body()
+	return out, nil
 }
 
 // answer posts a public answer as the command's account, which joins the

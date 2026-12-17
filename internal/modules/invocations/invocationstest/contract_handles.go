@@ -42,6 +42,35 @@ func closing(t *testing.T, s invocations.Store) {
 	}
 }
 
+// retiring closes every open invocation of one agent, in each
+// conversation, and nothing of another agent or already closed.
+func retiring(t *testing.T, s invocations.Store) {
+	ctx := t.Context()
+	agent, other, channel := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	open, elsewhere := invocation(agent, uuid.NewV7(), channel, 1), invocation(agent, uuid.NewV7(), uuid.NewV7(), 2)
+	done, others := invocation(agent, uuid.NewV7(), channel, 3), invocation(other, uuid.NewV7(), channel, 4)
+	open.Member, open.Trigger, open.Runtime = true, invocations.TriggerOutgoingWebhook, invocations.RuntimeNone
+	for _, i := range []invocations.Invocation{open, elsewhere, done, others} {
+		must(t, s.OpenInvocation(ctx, i))
+	}
+	_, err := s.CloseInvocation(ctx, done.ID, invocations.OutcomeDelivered, at(5))
+	must(t, err)
+	n, err := s.CloseOpenOf(ctx, agent, invocations.OutcomeAgentUnreachable, at(6))
+	if err != nil || n != 2 {
+		t.Fatalf("closed %d, %v", n, err)
+	}
+	for id, want := range map[uuid.UUID]invocations.Outcome{
+		open.ID: invocations.OutcomeAgentUnreachable, elsewhere.ID: invocations.OutcomeAgentUnreachable,
+		done.ID: invocations.OutcomeDelivered, others.ID: "",
+	} {
+		got, err := s.Invocation(ctx, id)
+		if err != nil || got.Outcome != want {
+			t.Errorf("%v: %q, %v; want %q", id, got.Outcome, err, want)
+		}
+	}
+	openHops(t, s, agent, channel)
+}
+
 func openHops(t *testing.T, s invocations.Store, agent, channel uuid.UUID, want ...int) {
 	t.Helper()
 	hops, err := s.OpenHops(t.Context(), agent, channel)

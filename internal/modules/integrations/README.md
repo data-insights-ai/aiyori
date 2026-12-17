@@ -45,6 +45,19 @@ composer (`docs/adr/0013-egress.md` for the way out).
   worked by rho-kit's `batchworker`; a delivery may arrive twice, so
   receivers deduplicate by `X-Aiyori-Delivery`. Message text comes from
   `BodyReader`, so an encrypted channel sends nothing.
+- An outgoing webhook and a slash command are triggers on their
+  integration's account, an agent of runtime `none` (ADR 0040, step 3):
+  each firing is an invocation of it (`Invocations.Fire`), with its
+  asker, conversation and trigger, logged as its delivery is queued
+  (`webhooks/outgoing.go`) or before its call (`slashcommands`) and
+  closed as delivered or failed when that ends; a command's close is
+  deferred, so a panic closes it too. Deleting the integration
+  (`Service.Delete`) takes its queued deliveries and closes its open
+  firings as agentUnreachable in the same transaction
+  (`Invocations.Removed`). It sends today's payload,
+  never an envelope, and is not capped; a message as deep in a chain of
+  agents as `chat.MaxAgentDepth` fires nothing (its delivery is skipped,
+  its invocation refused), nor does a command an agent calls that deep.
 - A service account's webhook (kind `account`, no channel, one per
   account) is set by the owner of a person's account or by an admin for
   the workspace's, as its keys are; it posts nothing. Each new message

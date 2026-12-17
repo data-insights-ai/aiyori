@@ -21,7 +21,14 @@ import {
   useSlashCommandDeliveries,
   useUpdateSlashCommand,
 } from './commandQueries';
-import { BearerTokenFact, DeliveryLog, IssuedSecret, noBearerEdit, RotateSecretDialog } from '..';
+import {
+  BearerTokenFact,
+  DeliveryLog,
+  IssuedSecret,
+  noBearerEdit,
+  RotateSecretDialog,
+  TriggerAgentFact,
+} from '..';
 import { CommandFieldset, commandBody, type CommandFields } from './NewCommandDialog';
 
 /** One registered command, opened from its row: what it does, changed
@@ -166,6 +173,7 @@ function Settings({ command }: { command: SlashCommand }) {
             <Fact label={t('integrations.command.visibility')}>
               {t(`integrations.command.${command.visibility}`)}
             </Fact>
+            <TriggerAgentFact accountId={command.accountId} />
           </FactList>
         </>
       }

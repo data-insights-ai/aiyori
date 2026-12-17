@@ -43,7 +43,7 @@ func (s *Service) RemoveWebhooksOf(ctx context.Context, creatorID uuid.UUID) err
 			s.RecordIntegration(ctx, audit.WebhookDeleted, i)
 			continue
 		}
-		if err := s.Delete(ctx, WebhooksEvent(i.ChannelID), i.ID); err != nil {
+		if err := s.Delete(ctx, WebhooksEvent(i.ChannelID), i); err != nil {
 			return err
 		}
 		if err := s.p.Chat.DropMember(ctx, i.ChannelID, i.AccountID); err != nil && !errors.Is(err, chat.ErrNotFound) {

@@ -21,17 +21,24 @@ import (
 // envelope, with a read handle instead of the message.
 
 // reachedLogged queues d for a member service account and logs it as the
-// account's invocation, asked by the message's author. The delivery goes
-// first: an outbox event that comes twice queues nothing the second time
-// and logs nothing either. A delivery stored failed for a full queue
-// closes its invocation at once.
+// account's invocation, asked by the message's author.
 func (s *Service) reachedLogged(ctx context.Context, h integrations.Integration, author uuid.UUID, d integrations.Delivery) (bool, error) {
 	d.InvocationID = uuid.NewV7()
+	return s.logged(ctx, d, func(ctx context.Context) error {
+		return s.Invocations.Reached(ctx, d.InvocationID, h.AccountID, author, d.ChannelID, d.MessageID)
+	})
+}
+
+// logged queues d and, once it is queued, logs its invocation d.InvocationID.
+// The delivery goes first: an outbox event that comes twice queues
+// nothing the second time and logs nothing either. A delivery stored
+// failed for a full queue closes its invocation at once.
+func (s *Service) logged(ctx context.Context, d integrations.Delivery, log func(context.Context) error) (bool, error) {
 	inserted, full, err := queueOn(ctx, s.Store, d)
 	if err != nil || !inserted {
 		return inserted, err
 	}
-	if err := s.Invocations.Reached(ctx, d.InvocationID, h.AccountID, author, d.ChannelID, d.MessageID); err != nil {
+	if err := log(ctx); err != nil {
 		return inserted, err
 	}
 	if full {

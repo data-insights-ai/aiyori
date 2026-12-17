@@ -207,9 +207,16 @@ func (s *Service) Update(ctx context.Context, e Event, i Integration) error {
 	return s.Emit(ctx, e, func(ctx context.Context, tx Store) error { return tx.UpdateIntegration(ctx, i) })
 }
 
-// Delete removes the integration id with its event e in one transaction.
-func (s *Service) Delete(ctx context.Context, e Event, id uuid.UUID) error {
-	return s.Emit(ctx, e, func(ctx context.Context, tx Store) error { return tx.DeleteIntegration(ctx, id) })
+// Delete removes the webhook or command i with its event e in one
+// transaction, which also closes its agent's firings still open
+// (Invocations.Removed): its queued deliveries go with it.
+func (s *Service) Delete(ctx context.Context, e Event, i Integration) error {
+	return s.Emit(ctx, e, func(ctx context.Context, tx Store) error {
+		if err := tx.DeleteIntegration(ctx, i.ID); err != nil {
+			return err
+		}
+		return s.p.Invocations.Removed(ctx, i.AccountID)
+	})
 }
 
 // Issue gives a new integration of kind its secret: a token for an

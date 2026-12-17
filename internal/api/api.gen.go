@@ -12597,7 +12597,7 @@ type SkippedCommit struct {
 
 // SlashCommand defines model for SlashCommand.
 type SlashCommand struct {
-	// AccountId The integration account that posts public answers.
+	// AccountId The agent the command is a trigger on, of runtime none (ADR 0040), which posts public answers; each call is an invocation of it with trigger command (listAgentInvocations).
 	AccountId    openapi_types.UUID `json:"accountId"`
 	ArgumentHint string             `json:"argumentHint"`
 
@@ -12900,7 +12900,7 @@ type WebAuthnJSON map[string]interface{}
 
 // Webhook defines model for Webhook.
 type Webhook struct {
-	// AccountId The integration account that posts for the webhook.
+	// AccountId The integration account that posts for the webhook. An outgoing webhook is a trigger on it, an agent of runtime none (ADR 0040), and each message it sends an invocation of it with trigger outgoingWebhook (listAgentInvocations).
 	AccountId openapi_types.UUID `json:"accountId"`
 
 	// AllowOverrides An incoming webhook's messages may name the display name (username) and emoji icon (icon_emoji) they show under, as in Mattermost and Slack. Set by whoever manages the webhook (the channel's owners and admins); off by default.
@@ -38905,6 +38905,20 @@ func (response RunCommand200JSONResponse) VisitRunCommandResponse(w http.Respons
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RunCommand409ApplicationProblemPlusJSONResponse Problem
+
+func (response RunCommand409ApplicationProblemPlusJSONResponse) VisitRunCommandResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
 	_, err := buf.WriteTo(w)
 	return err
 }

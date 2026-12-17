@@ -48,7 +48,7 @@ what an outside agent received.
 **Administration → Agents**, **Invocations** (or `listAgentInvocations`)
 lists every call of every agent, newest first: the agent, who asked, the
 conversation, how it was asked (mention, direct message, as a member, a
-workflow), how many agents' messages led to it, what it read, the host,
+workflow, a slash command, an outgoing webhook), how many agents' messages led to it, what it read, the host,
 how it ended and, for assistants, the cost. It never holds message text.
 Over the API, `listAgentInvocations` filters by agent or conversation.
 

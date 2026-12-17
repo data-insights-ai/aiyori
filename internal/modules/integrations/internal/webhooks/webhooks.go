@@ -207,7 +207,7 @@ func (s *Service) DeleteWebhook(ctx context.Context, id uuid.UUID) error {
 	if err != nil {
 		return err
 	}
-	if err := s.Delete(ctx, integrations.WebhooksEvent(i.ChannelID), i.ID); err != nil {
+	if err := s.Delete(ctx, integrations.WebhooksEvent(i.ChannelID), i); err != nil {
 		return err
 	}
 	if err := s.DropAccount(ctx, i); err != nil {

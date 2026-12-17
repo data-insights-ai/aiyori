@@ -195,6 +195,27 @@ func (q *Queries) CloseOpenExternal(ctx context.Context, arg CloseOpenExternalPa
 	return items, nil
 }
 
+const closeOpenOf = `-- name: CloseOpenOf :execrows
+UPDATE invocations.invocations SET outcome = $1, closed_at = $2::timestamptz
+WHERE agent_id = $3 AND closed_at IS NULL
+`
+
+type CloseOpenOfParams struct {
+	Outcome *string
+	At      time.Time
+	Agent   uuid.UUID
+}
+
+// Every open invocation of an agent whose integration went
+// (invocations_open).
+func (q *Queries) CloseOpenOf(ctx context.Context, arg CloseOpenOfParams) (int64, error) {
+	result, err := q.db.Exec(ctx, closeOpenOf, arg.Outcome, arg.At, arg.Agent)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const consentsOf = `-- name: ConsentsOf :many
 SELECT channel_id, agent_id, member_id, said_at, erased_at FROM invocations.consents WHERE member_id = $1 ORDER BY said_at, channel_id, agent_id
 `
