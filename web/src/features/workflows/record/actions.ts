@@ -37,6 +37,23 @@ export function useSetEnabled(w: Workflow) {
   });
 }
 
+/** Sets a workflow's own autonomy from the version the page shows; it
+ * keeps the owner, as renaming does. */
+export function useSetAutonomy(w: Workflow) {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: async (autonomy: Workflow['autonomy']) => {
+      const { data, error, response } = await api.PATCH('/workflows/{workflowId}', {
+        params: { path: { workflowId: w.id } },
+        body: { version: w.version, autonomy },
+      });
+      if (error) fail(error, response);
+      return data;
+    },
+    onSuccess: () => refresh(w),
+  });
+}
+
 export function useDeleteWorkflow(w: Workflow) {
   const refresh = useRefresh();
   return useMutation({

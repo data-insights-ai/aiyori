@@ -6769,7 +6769,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List a channel's decisions, open questions and action items, proposed and confirmed, oldest first.
+         * List a channel's decisions, open questions and action items, proposed and confirmed, oldest or newest first, all or automation's or one message's.
          * @description Entries in effect count (inEffect): those a person confirmed, and automation's in a channel that acts; any other proposal waits for a person to confirm or reject it. Changes reach channel:<id> as channel-entries.changed.
          */
         get: operations["listChannelEntries"];
@@ -26438,6 +26438,12 @@ export interface operations {
             query?: {
                 state?: components["schemas"]["ChannelEntryState"];
                 kind?: components["schemas"]["ChannelEntryKind"];
+                /** @description automation keeps the entries an assistant or a workflow wrote (ChannelEntry.by). */
+                by?: "automation";
+                /** @description Only the entries that come from this message. */
+                messageId?: string;
+                /** @description oldest first (the default) or newest first; nextCursor leads on in the same order. */
+                order?: "oldest" | "newest";
                 /** @description The nextCursor of the previous page; absent for the first. It is opaque: where a list is sorted by more than its id, it carries the last item's place in that order, and a cursor made for another order or list is refused with 422. */
                 cursor?: components["parameters"]["Cursor"];
                 limit?: components["parameters"]["Limit"];
@@ -28040,6 +28046,8 @@ export const pathsAiUsageGetParametersQueryByValues: ReadonlyArray<FlattenedDeep
 export const pathsEmojiNameImageGetResponses200HeadersXContentTypeOptionsValues: ReadonlyArray<FlattenedDeepRequired<paths>["/emoji/{name}/image"]["get"]["responses"]["200"]["headers"]["X-Content-Type-Options"]> = ["nosniff"];
 export const pathsEncryptionKeysRecoveredPostRequestBodyContentApplicationJsonMethodValues: ReadonlyArray<FlattenedDeepRequired<paths>["/encryption/keys/recovered"]["post"]["requestBody"]["content"]["application/json"]["method"]> = ["passkey", "recoveryCode"];
 export const pathsGifsGifIdImageGetResponses200HeadersXContentTypeOptionsValues: ReadonlyArray<FlattenedDeepRequired<paths>["/gifs/{gifId}/image"]["get"]["responses"]["200"]["headers"]["X-Content-Type-Options"]> = ["nosniff"];
+export const pathsChannelsChannelIdEntriesGetParametersQueryByValues: ReadonlyArray<FlattenedDeepRequired<paths>["/channels/{channelId}/entries"]["get"]["parameters"]["query"]["by"]> = ["automation"];
+export const pathsChannelsChannelIdEntriesGetParametersQueryOrderValues: ReadonlyArray<FlattenedDeepRequired<paths>["/channels/{channelId}/entries"]["get"]["parameters"]["query"]["order"]> = ["oldest", "newest"];
 export const notificationLevelValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["NotificationLevel"]> = ["all", "mentions", "nothing"];
 export const notificationSilencedByValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Notification"]["silencedBy"]> = ["doNotDisturb", "muted", "level"];
 export const notificationAnswerValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Notification"]["answer"]> = ["waiting", "failed"];

@@ -553,7 +553,7 @@ A channel's decisions, open questions and action items, which assistants propose
 - `deleteAssistantNote` (DELETE /api/v1/assistant-notes/{noteId}, memory:write): Remove one of the caller's notes.
 - `deleteChannelEntry` (DELETE /api/v1/channel-entries/{entryId}, memory:write): Reject a proposal, or remove a confirmed entry.
 - `listAssistantNotes` (GET /api/v1/assistants/{assistantId}/notes, memory:read): List the caller's notes for one of their own assistants, oldest first.
-- `listChannelEntries` (GET /api/v1/channels/{channelId}/entries, memory:read): List a channel's decisions, open questions and action items, proposed and confirmed, oldest first.
+- `listChannelEntries` (GET /api/v1/channels/{channelId}/entries, memory:read): List a channel's decisions, open questions and action items, proposed and confirmed, oldest or newest first, all or automation's or one message's.
 - `proposeChannelEntries` (POST /api/v1/channels/{channelId}/entries, memory:write): Propose entries for a channel's record, each linked to a message of the channel.
 - `updateAssistantNote` (PATCH /api/v1/assistant-notes/{noteId}, memory:write): Change the text of one of the caller's notes.
 - `updateChannelEntry` (PATCH /api/v1/channel-entries/{entryId}, memory:write): Change an entry's text, owner or due date, or close or reopen a question or action item in effect.

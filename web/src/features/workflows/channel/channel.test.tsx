@@ -121,6 +121,31 @@ test('a member reads a workflow and its runs but changes nothing', async () => {
   expect(within(dialog).queryByRole('button', { name: /Delete/ })).not.toBeInTheDocument();
 });
 
+test('a member reads a workflow’s own autonomy but cannot change it', async () => {
+  setWorkflowsManageable(false);
+  const dialog = await openWorkflow(/Daily standup/);
+  const autonomy = within(within(dialog).getByRole('region', { name: 'Autonomy' }));
+  expect(autonomy.getByText('Follows the channel')).toBeInTheDocument();
+  expect(autonomy.queryByRole('button', { name: 'Edit autonomy' })).not.toBeInTheDocument();
+});
+
+test('a manager makes a workflow propose in every channel', async () => {
+  const dialog = await openWorkflow(/Daily standup/);
+  const autonomy = within(within(dialog).getByRole('region', { name: 'Autonomy' }));
+  // Its own Edit, beside the workflow's.
+  await userEvent.click(autonomy.getByRole('button', { name: 'Edit autonomy' }));
+  await userEvent.click(autonomy.getByRole('radio', { name: /^Propose/ }));
+  await userEvent.click(autonomy.getByRole('button', { name: 'Save' }));
+  // The dialog renders again once the workflow refetches.
+  const saved = () => within(screen.getByRole('region', { name: 'Autonomy' }));
+  await waitFor(() => {
+    expect(saved().getByText('Propose')).toBeInTheDocument();
+  });
+  expect(
+    saved().getByText(/waits until a person confirms it, in every channel/),
+  ).toBeInTheDocument();
+});
+
 test('a manager resumes a paused workflow, which then says no reason', async () => {
   const dialog = await openWorkflow(/Welcome new members/);
   await userEvent.click(within(dialog).getByRole('button', { name: 'Resume' }));

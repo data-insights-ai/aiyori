@@ -11,7 +11,7 @@ paths:
       - $ref: "#/components/parameters/ChannelId"
     get:
       operationId: listChannelEntries
-      summary: List a channel's decisions, open questions and action items, proposed and confirmed, oldest first.
+      summary: List a channel's decisions, open questions and action items, proposed and confirmed, oldest or newest first, all or automation's or one message's.
       description: >-
         Entries in effect count (inEffect): those a person confirmed, and
         automation's in a channel that acts; any other proposal waits for
@@ -32,6 +32,27 @@ paths:
           required: false
           schema:
             $ref: "#/components/schemas/ChannelEntryKind"
+        - name: by
+          in: query
+          required: false
+          description: automation keeps the entries an assistant or a workflow wrote (ChannelEntry.by).
+          schema:
+            type: string
+            enum: [automation]
+        - name: messageId
+          in: query
+          required: false
+          description: Only the entries that come from this message.
+          schema:
+            type: string
+            format: uuid
+        - name: order
+          in: query
+          required: false
+          description: oldest first (the default) or newest first; nextCursor leads on in the same order.
+          schema:
+            type: string
+            enum: [oldest, newest]
         - $ref: "#/components/parameters/Cursor"
         - $ref: "#/components/parameters/Limit"
       responses:
