@@ -13,6 +13,34 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
 )
 
+// A hosted assistant asked in a channel it is no member of reads the
+// thread alone (ReachThread), so it may not search the workspace for the
+// channel's people (chat.Access.SearchesFor): it is not offered
+// search_workspace (tools.ForVisitor), whose every call would fail.
+func TestAnAssistantWithAThreadGrantIsOfferedNoWorkspaceSearch(t *testing.T) {
+	s := newSearchingAnswers(t, runs.DefaultLimits)
+	plans, err := s.chats.CreateChannel(s.ada, channels.NewChannel{Name: "plans", Kind: chat.KindPrivate})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.invocations.SetMentionWithoutMembership(true)
+	if _, err := s.chats.Post(s.ada, plans.ID, chat.NewMessage{Markdown: mention(s.helper.ID) + " summarize"}); err != nil {
+		t.Fatal(err)
+	}
+	jobs := s.chatStore.Jobs()
+	if len(jobs) != 1 {
+		t.Fatalf("jobs %+v", jobs)
+	}
+	err = s.answerer().Answer(t.Context(), jobs[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	calls := s.writer.Calls()
+	if len(calls) == 0 || offersTool(calls[0], "search_workspace") {
+		t.Errorf("%d calls, the first offers search_workspace", len(calls))
+	}
+}
+
 // A hosted assistant that is no member of a channel answers a mention
 // there only once the workspace allows mention without membership (ADR
 // 0040). Its run is paid by the channel side, as a member's mention is
