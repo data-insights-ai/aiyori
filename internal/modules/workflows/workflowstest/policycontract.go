@@ -24,7 +24,8 @@ func policy(t *testing.T, s workflows.Store) {
 	at := time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC)
 	first := workflows.Policy{
 		Version: 1, Creators: workflows.CreatorsAdmins, StepKinds: []string{"post", "wait"},
-		Limits:        workflows.Limits{WorkflowsPerChannel: 7, RunsPerHour: 60, RunsAtOnce: 2, FailuresBeforePause: 3, RunDepth: 0},
+		Limits: workflows.Limits{WorkflowsPerChannel: 7, RunsPerHour: 60, RunsAtOnce: 2, FailuresBeforePause: 3, RunDepth: 0,
+			StepsPerDefinition: 40, BranchesPerParallel: 3, MinIntervalMinutes: 15, DataPerRun: 4096},
 		RetentionDays: 30, UpdatedBy: admin, UpdatedAt: at,
 	}
 	second := first

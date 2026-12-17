@@ -38,6 +38,10 @@ type Checked struct {
 	AssistantSteps []string
 	// StepKinds are the steps' kinds with their fields, for the policy.
 	StepKinds []StepKind
+	// Steps counts the steps, nested ones included, and Interval is the
+	// schedule's shortest (zero without one): the policy bounds both.
+	Steps    int
+	Interval Interval
 	// Examples are the example values where a target goes.
 	Examples []Example
 	Problems []Problem
@@ -96,6 +100,7 @@ func Check(raw []byte) Checked {
 	}
 	trigger := c.trigger(def["trigger"])
 	c.steps("/steps", def["steps"], scope{values: trigger})
+	c.out.Steps = c.count
 	if c.count > MaxSteps {
 		c.addf("/steps", "at most %d steps, nested ones included", MaxSteps)
 	}

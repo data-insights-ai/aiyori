@@ -54,6 +54,8 @@ func toLimits(l workflows.Limits) api.WorkflowLimits {
 	return api.WorkflowLimits{
 		WorkflowsPerChannel: l.WorkflowsPerChannel, RunsPerHour: l.RunsPerHour, RunsAtOnce: l.RunsAtOnce,
 		FailuresBeforePause: l.FailuresBeforePause, RunDepth: l.RunDepth,
+		StepsPerDefinition: l.StepsPerDefinition, BranchesPerParallel: l.BranchesPerParallel,
+		MinIntervalMinutes: l.MinIntervalMinutes, DataPerRun: l.DataPerRun,
 	}
 }
 
@@ -61,6 +63,8 @@ func fromLimits(l api.WorkflowLimits) workflows.Limits {
 	return workflows.Limits{
 		WorkflowsPerChannel: l.WorkflowsPerChannel, RunsPerHour: l.RunsPerHour, RunsAtOnce: l.RunsAtOnce,
 		FailuresBeforePause: l.FailuresBeforePause, RunDepth: l.RunDepth,
+		StepsPerDefinition: l.StepsPerDefinition, BranchesPerParallel: l.BranchesPerParallel,
+		MinIntervalMinutes: l.MinIntervalMinutes, DataPerRun: l.DataPerRun,
 	}
 }
 

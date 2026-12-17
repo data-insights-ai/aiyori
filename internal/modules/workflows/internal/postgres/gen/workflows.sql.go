@@ -90,8 +90,9 @@ func (q *Queries) DeleteWorkflow(ctx context.Context, id uuid.UUID) (*uuid.UUID,
 
 const insertPolicy = `-- name: InsertPolicy :execrows
 INSERT INTO workflows.policy (id, version, creators, step_kinds, workflows_per_channel, runs_per_hour, runs_at_once,
-    failures_before_pause, run_depth, retention_days, updated_by, updated_at)
-VALUES (true, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+    failures_before_pause, run_depth, steps_per_definition, branches_per_parallel, min_interval_minutes, data_per_run,
+    retention_days, updated_by, updated_at)
+VALUES (true, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
 ON CONFLICT (id) DO NOTHING
 `
 
@@ -104,6 +105,10 @@ type InsertPolicyParams struct {
 	RunsAtOnce          int32
 	FailuresBeforePause int32
 	RunDepth            int32
+	StepsPerDefinition  int32
+	BranchesPerParallel int32
+	MinIntervalMinutes  int32
+	DataPerRun          int32
 	RetentionDays       int32
 	UpdatedBy           *uuid.UUID
 	UpdatedAt           time.Time
@@ -121,6 +126,10 @@ func (q *Queries) InsertPolicy(ctx context.Context, arg InsertPolicyParams) (int
 		arg.RunsAtOnce,
 		arg.FailuresBeforePause,
 		arg.RunDepth,
+		arg.StepsPerDefinition,
+		arg.BranchesPerParallel,
+		arg.MinIntervalMinutes,
+		arg.DataPerRun,
 		arg.RetentionDays,
 		arg.UpdatedBy,
 		arg.UpdatedAt,
@@ -296,7 +305,7 @@ func (q *Queries) PauseOwned(ctx context.Context, arg PauseOwnedParams) ([]Pause
 }
 
 const policy = `-- name: Policy :many
-SELECT id, version, creators, step_kinds, workflows_per_channel, runs_per_hour, runs_at_once, failures_before_pause, run_depth, retention_days, updated_by, updated_at FROM workflows.policy
+SELECT id, version, creators, step_kinds, workflows_per_channel, runs_per_hour, runs_at_once, failures_before_pause, run_depth, retention_days, updated_by, updated_at, steps_per_definition, branches_per_parallel, min_interval_minutes, data_per_run FROM workflows.policy
 `
 
 // The workspace's policy: no row while the defaults hold.
@@ -322,6 +331,10 @@ func (q *Queries) Policy(ctx context.Context) ([]WorkflowsPolicy, error) {
 			&i.RetentionDays,
 			&i.UpdatedBy,
 			&i.UpdatedAt,
+			&i.StepsPerDefinition,
+			&i.BranchesPerParallel,
+			&i.MinIntervalMinutes,
+			&i.DataPerRun,
 		); err != nil {
 			return nil, err
 		}
@@ -356,9 +369,11 @@ const updatePolicy = `-- name: UpdatePolicy :execrows
 UPDATE workflows.policy SET version = $1, creators = $2, step_kinds = $3,
     workflows_per_channel = $4, runs_per_hour = $5,
     runs_at_once = $6, failures_before_pause = $7,
-    run_depth = $8, retention_days = $9, updated_by = $10,
-    updated_at = $11
-WHERE version = $12
+    run_depth = $8, steps_per_definition = $9,
+    branches_per_parallel = $10, min_interval_minutes = $11,
+    data_per_run = $12, retention_days = $13, updated_by = $14,
+    updated_at = $15
+WHERE version = $16
 `
 
 type UpdatePolicyParams struct {
@@ -370,6 +385,10 @@ type UpdatePolicyParams struct {
 	RunsAtOnce          int32
 	FailuresBeforePause int32
 	RunDepth            int32
+	StepsPerDefinition  int32
+	BranchesPerParallel int32
+	MinIntervalMinutes  int32
+	DataPerRun          int32
 	RetentionDays       int32
 	UpdatedBy           *uuid.UUID
 	UpdatedAt           time.Time
@@ -389,6 +408,10 @@ func (q *Queries) UpdatePolicy(ctx context.Context, arg UpdatePolicyParams) (int
 		arg.RunsAtOnce,
 		arg.FailuresBeforePause,
 		arg.RunDepth,
+		arg.StepsPerDefinition,
+		arg.BranchesPerParallel,
+		arg.MinIntervalMinutes,
+		arg.DataPerRun,
 		arg.RetentionDays,
 		arg.UpdatedBy,
 		arg.UpdatedAt,

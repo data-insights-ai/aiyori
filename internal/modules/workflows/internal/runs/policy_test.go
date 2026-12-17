@@ -5,9 +5,11 @@ package runs_test
 import (
 	"context"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat/records"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
@@ -121,5 +123,108 @@ func TestThePolicysRetentionEmptiesRunData(t *testing.T) {
 	removed, err = w.runs.Retain(context.Background(), sweep)
 	if err != nil || removed["workflowRunData"] != 1 || len(w.run(started.ID).Data) != 0 {
 		t.Errorf("after a day: removed %v, %v", removed, err)
+	}
+}
+
+// The policy's data per run holds at its value; one past it fails the
+// run as dataLimit, at the step whose results would pass it, and the
+// values it would add are not kept.
+func TestThePolicysDataPerRunHolds(t *testing.T) {
+	w := newWorld(t)
+	wf := w.create(commandPost)
+	text := strings.Repeat("x", 1200)
+	first, err := w.runs.Start(w.as(w.member), wf.ID, text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.work()
+	full := w.run(first.ID)
+	size := workflows.DataSize(full.Data)
+	if full.State != workflows.RunSucceeded || size < 1024 {
+		t.Fatalf("unbounded run %s with %d bytes", full.State, size)
+	}
+	w.policy(func(p *workflows.Policy) { p.Limits.DataPerRun = size })
+	at, err := w.runs.Start(w.as(w.member), wf.ID, text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.work()
+	if d := w.run(at.ID); d.State != workflows.RunSucceeded {
+		t.Errorf("at the limit: run %s %s", d.State, d.Error)
+	}
+	w.policy(func(p *workflows.Policy) { p.Limits.DataPerRun = size - 1 })
+	actedBefore := w.audit.count(audit.WorkflowStepActed)
+	past, err := w.runs.Start(w.as(w.member), wf.ID, text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.work()
+	// The refused step posted before its results were refused: its effect
+	// is audited like the step's before it.
+	if n := w.audit.count(audit.WorkflowStepActed) - actedBefore; n != 2 {
+		t.Errorf("past the limit: %d steps audited as acted; want 2", n)
+	}
+	d := w.run(past.ID)
+	if d.State != workflows.RunFailed || d.Error != workflows.ErrorDataLimit || d.Position != "/steps/1" {
+		t.Errorf("past the limit: run %s %s at %s; want failed as dataLimit at /steps/1", d.State, d.Error, d.Position)
+	}
+	if n := len(d.Steps); n == 0 || d.Steps[n-1].StepID != "more" || d.Steps[n-1].Error != workflows.ErrorDataLimit {
+		t.Errorf("past the limit: steps %+v; want more failed as dataLimit", d.Steps)
+	}
+	if _, kept := d.Data["steps.more.message"]; kept {
+		t.Errorf("past the limit: kept %v", d.Data)
+	}
+}
+
+// Trigger values past the data per run fail the run before its first
+// step.
+func TestTriggerValuesPastTheDataPerRunFailTheRun(t *testing.T) {
+	w := newWorld(t)
+	wf := w.create(commandPost)
+	text := strings.Repeat("x", 1200)
+	w.policy(func(p *workflows.Policy) { p.Limits.DataPerRun = len(text) })
+	early, err := w.runs.Start(w.as(w.member), wf.ID, text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.work()
+	d := w.run(early.ID)
+	if d.State != workflows.RunFailed || d.Error != workflows.ErrorDataLimit || len(d.Steps) != 0 {
+		t.Errorf("trigger values past the limit: run %s %s, steps %+v", d.State, d.Error, d.Steps)
+	}
+}
+
+// A step that acted and then failed as dataLimit keeps its effect id when
+// its run is retried: what it posted is not posted again, however often
+// the retry fails the same way.
+func TestARetryAfterTheDataLimitPostsOnce(t *testing.T) {
+	w := newWorld(t)
+	wf := w.create(commandPost)
+	text := strings.Repeat("x", 1200)
+	first, err := w.runs.Start(w.as(w.member), wf.ID, text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.work()
+	w.policy(func(p *workflows.Policy) { p.Limits.DataPerRun = workflows.DataSize(w.run(first.ID).Data) - 1 })
+	before := len(w.chat.posted())
+	past, err := w.runs.Start(w.as(w.member), wf.ID, text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.work()
+	for i := range 2 {
+		_, err := w.runs.Retry(w.as(w.owner), past.ID)
+		if err != nil {
+			t.Fatalf("retry %d: %v", i, err)
+		}
+		w.work()
+	}
+	d := w.run(past.ID)
+	if d.State != workflows.RunFailed || d.Error != workflows.ErrorDataLimit {
+		t.Errorf("after two retries: run %s %s; want failed as dataLimit", d.State, d.Error)
+	}
+	if n := len(w.chat.posted()) - before; n != 2 {
+		t.Errorf("posted %d messages; want say and more once each", n)
 	}
 }

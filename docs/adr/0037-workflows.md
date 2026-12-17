@@ -363,7 +363,10 @@ Every limit is a default. Admins change it for the workspace in the
 policy, a channel's owners for their channel within the workspace's
 value, and the operator sets a ceiling in the configuration
 (`WORKFLOWS_MAX_*`) that no policy passes; the ceilings protect the
-server, not people from their own workflows.
+server, not people from their own workflows. The shortest interval of
+`schedule` and `repeat` has a floor instead (`WORKFLOWS_MIN_INTERVAL_MINUTES`),
+which no policy goes below: a shorter interval fires more often, so the
+server is protected by its lower bound, not its upper one.
 
 | Limit | Default |
 |---|---|

@@ -28,6 +28,10 @@ type WorkflowsPolicy struct {
 	RetentionDays       int32
 	UpdatedBy           *uuid.UUID
 	UpdatedAt           time.Time
+	StepsPerDefinition  int32
+	BranchesPerParallel int32
+	MinIntervalMinutes  int32
+	DataPerRun          int32
 }
 
 type WorkflowsRun struct {

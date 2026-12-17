@@ -48,7 +48,8 @@ var Triggers = []Kind{
 		{Name: "weekdays", Type: FieldWeekdays, Doc: "the weekdays it fires on; every day when absent"},
 		{Name: "dayOfMonth", Type: FieldNumber, Min: 1, Max: 31, Doc: "the day of the month it fires on, instead of weekdays"},
 		{Name: "timeZone", Type: FieldTimeZone, Doc: "an IANA time zone, needed with times"},
-		{Name: "everyMinutes", Type: FieldNumber, Min: MinIntervalMinutes, Max: 1440, Doc: "fire every N minutes instead of at times"},
+		{Name: "everyMinutes", Type: FieldNumber, Min: 1, Max: MaxIntervalMinutes,
+			Doc: "fire every N minutes instead of at times, at least the policy's shortest interval"},
 	}, Results: map[string]ValueType{"time": ValueTime}, check: checkSchedule},
 	{Name: "message", Fields: []Field{
 		placeField,
@@ -120,12 +121,15 @@ var Steps = []Kind{
 var threadField = Field{Name: "thread", Type: FieldChoice, Values: []string{"none", "trigger", "run"},
 	Doc: "none: in the place; trigger: in the thread of the trigger's message; run: in one thread of this run (the default)"}
 
-// The fixed bounds of this release. The policy's limits (ADR 0037,
-// "Limits") narrow them later; these protect the server.
+// The fixed bounds of this release, which protect the server whatever the
+// operator configures. The policy's limits (ADR 0037, "Limits") on
+// steps and intervals are checked against a definition by the module
+// (Checked.Steps, Checked.Interval): MaxSteps bounds their ceiling, and a
+// schedule fires at least daily.
 const (
-	MaxSteps           = 100
+	MaxSteps           = 1000
 	MaxDepth           = 4
-	MinIntervalMinutes = 5
+	MaxIntervalMinutes = 1440
 	MaxAnswerers       = 50
 )
 
@@ -139,7 +143,8 @@ func kindOf(kinds []Kind, name string) (Kind, bool) {
 }
 
 // checkSchedule allows times (on weekdays or a day of the month) or an
-// interval, and needs a time zone with times.
+// interval, and needs a time zone with times; it records the shortest
+// interval for the policy.
 func checkSchedule(n node, c *checker) {
 	_, times := n.fields["times"]
 	_, every := n.fields["everyMinutes"]
@@ -155,6 +160,23 @@ func checkSchedule(n node, c *checker) {
 		c.add(n.path+"/timeZone", "is needed with times")
 	case weekdays && day:
 		c.add(n.path+"/dayOfMonth", "either weekdays or dayOfMonth")
+	}
+	// Only valid times are compared: any other item is a problem of its
+	// field already, and an object or a list cannot be compared at all.
+	items, _ := n.fields["times"].([]any)
+	seen := map[string]bool{}
+	for i, it := range items {
+		s, ok := it.(string)
+		if !ok || !timeOfDay.MatchString(s) {
+			continue
+		}
+		if seen[s] {
+			c.add(itemPath(n.path+"/times", i), "the same time twice")
+		}
+		seen[s] = true
+	}
+	if iv, ok := scheduleInterval(n); ok {
+		c.out.Interval = iv
 	}
 }
 

@@ -161,8 +161,12 @@ func (s *Store) ClaimStep(_ context.Context, runID uuid.UUID, step workflows.Ste
 		return workflows.StepRun{}, fmt.Errorf("%w: the run moved on", workflows.ErrConflict)
 	}
 	if j := s.stepIndex(runID, step.Path); j >= 0 {
-		if had := s.steps[runID][j]; had.State == workflows.StepRunning {
+		had := s.steps[runID][j]
+		if had.State == workflows.StepRunning {
 			return had, nil
+		}
+		if had.Acted() {
+			step.EffectID = had.EffectID
 		}
 		s.steps[runID][j] = step
 		return step, nil

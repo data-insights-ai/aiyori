@@ -4,6 +4,7 @@ package workflows
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -36,20 +37,43 @@ type Limits struct {
 	// RunDepth is how deep what runs cause may go: a run a run caused is
 	// one deeper, and past it nothing fires.
 	RunDepth int
+	// StepsPerDefinition counts nested steps too.
+	StepsPerDefinition int
+	// BranchesPerParallel holds a parallel step's branches; the kind comes
+	// with 0.6.0, until then the policy only keeps the value.
+	BranchesPerParallel int
+	// MinIntervalMinutes is the shortest interval of a schedule (and of
+	// repeat, from 0.6.0). Its ceiling is a floor: no policy goes below.
+	MinIntervalMinutes int
+	// DataPerRun bounds a run's data in bytes (DataSize): the trigger's
+	// values and the steps' results.
+	DataPerRun int
 }
 
 // DefaultLimits are a policy's until an admin sets one.
 var DefaultLimits = Limits{
 	WorkflowsPerChannel: 50, RunsPerHour: 120, RunsAtOnce: 10, FailuresBeforePause: 5, RunDepth: 3,
+	StepsPerDefinition: 100, BranchesPerParallel: 5, MinIntervalMinutes: 5, DataPerRun: 1 << 20,
 }
 
-// DefaultCeilings are the operator's ceilings (WORKFLOWS_MAX_*) unless
-// the configuration sets others: no policy passes them.
+// DefaultCeilings are the operator's ceilings (WORKFLOWS_MAX_*, and the
+// floor WORKFLOWS_MIN_INTERVAL_MINUTES) unless the configuration sets
+// others: no policy passes them.
 var DefaultCeilings = Limits{
 	WorkflowsPerChannel: 200, RunsPerHour: 1000, RunsAtOnce: 50, FailuresBeforePause: 20, RunDepth: 5,
+	StepsPerDefinition: 500, BranchesPerParallel: 20, MinIntervalMinutes: 1, DataPerRun: 8 << 20,
 }
 
-// Within is l with every limit held to its ceiling.
+// The bounds of the definition limits that hold whatever the ceilings
+// say: a parallel step has two branches at least, and a run holds at
+// least its trigger's ids.
+const (
+	minBranches   = 2
+	minDataPerRun = 1 << 10
+)
+
+// Within is l with every limit held to its ceiling, the shortest
+// interval to its floor.
 func (l Limits) Within(c Limits) Limits {
 	return Limits{
 		WorkflowsPerChannel: min(l.WorkflowsPerChannel, c.WorkflowsPerChannel),
@@ -57,7 +81,45 @@ func (l Limits) Within(c Limits) Limits {
 		RunsAtOnce:          min(l.RunsAtOnce, c.RunsAtOnce),
 		FailuresBeforePause: min(l.FailuresBeforePause, c.FailuresBeforePause),
 		RunDepth:            min(l.RunDepth, c.RunDepth),
+		StepsPerDefinition:  min(l.StepsPerDefinition, c.StepsPerDefinition),
+		BranchesPerParallel: min(l.BranchesPerParallel, c.BranchesPerParallel),
+		MinIntervalMinutes:  max(l.MinIntervalMinutes, c.MinIntervalMinutes),
+		DataPerRun:          min(l.DataPerRun, c.DataPerRun),
 	}
+}
+
+// maxDataPerRun is the largest data per run a ceiling allows: the
+// contract's bound, and far below what a run's row holds.
+const maxDataPerRun = 1 << 30
+
+// CheckCeilings reports operator ceilings c that the release cannot keep:
+// more steps than a definition holds, a floor of more than a day, fewer
+// than two branches or more data per run than maxDataPerRun.
+func (c Limits) CheckCeilings() error {
+	var errs []error
+	if c.StepsPerDefinition > definition.MaxSteps {
+		errs = append(errs, fmt.Errorf("WORKFLOWS_MAX_STEPS must be at most %d", definition.MaxSteps))
+	}
+	if c.BranchesPerParallel < minBranches {
+		errs = append(errs, fmt.Errorf("WORKFLOWS_MAX_BRANCHES must be at least %d", minBranches))
+	}
+	if c.MinIntervalMinutes > definition.MaxIntervalMinutes {
+		errs = append(errs, fmt.Errorf("WORKFLOWS_MIN_INTERVAL_MINUTES must be at most %d", definition.MaxIntervalMinutes))
+	}
+	if c.DataPerRun < minDataPerRun || c.DataPerRun > maxDataPerRun {
+		errs = append(errs, fmt.Errorf("WORKFLOWS_MAX_DATA_PER_RUN must be %d to %d bytes", minDataPerRun, maxDataPerRun))
+	}
+	return errors.Join(errs...)
+}
+
+// DataSize is the bytes of a run's data as DataPerRun counts them: its
+// names and values.
+func DataSize(data map[string]string) int {
+	n := 0
+	for k, v := range data {
+		n += len(k) + len(v)
+	}
+	return n
 }
 
 // Runs are the limits a new run is held to.
@@ -134,9 +196,17 @@ func (p Policy) check(c Limits) []Problem {
 		{"runsAtOnce", p.Limits.RunsAtOnce, 1, c.RunsAtOnce},
 		{"failuresBeforePause", p.Limits.FailuresBeforePause, 1, c.FailuresBeforePause},
 		{"runDepth", p.Limits.RunDepth, 0, c.RunDepth},
+		{"stepsPerDefinition", p.Limits.StepsPerDefinition, 1, c.StepsPerDefinition},
+		{"branchesPerParallel", p.Limits.BranchesPerParallel, minBranches, c.BranchesPerParallel},
+		{"minIntervalMinutes", p.Limits.MinIntervalMinutes, c.MinIntervalMinutes, definition.MaxIntervalMinutes},
+		{"dataPerRun", p.Limits.DataPerRun, minDataPerRun, c.DataPerRun},
 	} {
 		if l.v < l.lo || l.v > l.max {
-			out = append(out, Problem{Path: "/limits/" + l.name, Message: fmt.Sprintf("%d to %d, the operator's ceiling", l.lo, l.max)})
+			bound := "ceiling"
+			if l.name == "minIntervalMinutes" {
+				bound = "floor"
+			}
+			out = append(out, Problem{Path: "/limits/" + l.name, Message: fmt.Sprintf("%d to %d, the operator's %s", l.lo, l.max, bound)})
 		}
 	}
 	if p.RetentionDays < 0 || p.RetentionDays > MaxRetentionDays {
@@ -197,7 +267,9 @@ func (s *Service) SetPolicy(ctx context.Context, in Policy) (Policy, error) {
 			"version": strconv.Itoa(in.Version), "creators": string(in.Creators), "stepKinds": kinds,
 			"workflowsPerChannel": strconv.Itoa(in.Limits.WorkflowsPerChannel), "runsPerHour": strconv.Itoa(in.Limits.RunsPerHour),
 			"runsAtOnce": strconv.Itoa(in.Limits.RunsAtOnce), "failuresBeforePause": strconv.Itoa(in.Limits.FailuresBeforePause),
-			"runDepth": strconv.Itoa(in.Limits.RunDepth), "retentionDays": strconv.Itoa(in.RetentionDays),
+			"runDepth": strconv.Itoa(in.Limits.RunDepth), "stepsPerDefinition": strconv.Itoa(in.Limits.StepsPerDefinition),
+			"branchesPerParallel": strconv.Itoa(in.Limits.BranchesPerParallel), "minIntervalMinutes": strconv.Itoa(in.Limits.MinIntervalMinutes),
+			"dataPerRun": strconv.Itoa(in.Limits.DataPerRun), "retentionDays": strconv.Itoa(in.RetentionDays),
 		},
 	})
 	return in, nil
@@ -216,9 +288,19 @@ func (s *Service) mayWrite(ctx context.Context, p identity.Principal) (Policy, e
 	return pol, nil
 }
 
-// notAllowed lists the steps of a kind pol does not allow.
+// notAllowed lists what of a definition pol does not allow: a step of a
+// kind it leaves out, more steps than it holds, a schedule that fires
+// more often than its shortest interval.
 func notAllowed(pol Policy, checked definition.Checked) []Problem {
 	var out []Problem
+	if checked.Steps > pol.Limits.StepsPerDefinition {
+		out = append(out, Problem{Path: "/definition/steps",
+			Message: fmt.Sprintf("at most %d steps, nested ones included, as the workspace's policy allows", pol.Limits.StepsPerDefinition)})
+	}
+	if iv := checked.Interval; iv.Path != "" && iv.Minutes < pol.Limits.MinIntervalMinutes {
+		out = append(out, Problem{Path: "/definition" + iv.Path,
+			Message: fmt.Sprintf("at least %d minutes apart, as the workspace's policy allows", pol.Limits.MinIntervalMinutes)})
+	}
 	for _, k := range checked.StepKinds {
 		if !pol.Allows(k.Kind) {
 			out = append(out, Problem{Path: "/definition" + k.Path, Message: "a step kind the workspace's policy allows"})

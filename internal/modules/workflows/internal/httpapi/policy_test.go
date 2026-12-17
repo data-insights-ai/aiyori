@@ -23,7 +23,10 @@ func policyHandlers() (*Handlers, context.Context) {
 	return NewHandlers(s, nil), admin
 }
 
-var defaultLimits = api.WorkflowLimits{WorkflowsPerChannel: 50, RunsPerHour: 120, RunsAtOnce: 10, FailuresBeforePause: 5, RunDepth: 3}
+var defaultLimits = api.WorkflowLimits{
+	WorkflowsPerChannel: 50, RunsPerHour: 120, RunsAtOnce: 10, FailuresBeforePause: 5, RunDepth: 3,
+	StepsPerDefinition: 100, BranchesPerParallel: 5, MinIntervalMinutes: 5, DataPerRun: 1 << 20,
+}
 
 func change(version int, kinds *[]string, limits api.WorkflowLimits) api.SetWorkflowPolicyRequestObject {
 	return api.SetWorkflowPolicyRequestObject{Body: &api.WorkflowPolicyChange{

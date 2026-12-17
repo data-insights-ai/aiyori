@@ -16,6 +16,10 @@ const defaultLimits: Limits = {
   runsAtOnce: 10,
   failuresBeforePause: 5,
   runDepth: 3,
+  stepsPerDefinition: 100,
+  branchesPerParallel: 5,
+  minIntervalMinutes: 5,
+  dataPerRun: 1 << 20,
 };
 
 const ceilings: Limits = {
@@ -24,7 +28,33 @@ const ceilings: Limits = {
   runsAtOnce: 50,
   failuresBeforePause: 20,
   runDepth: 5,
+  stepsPerDefinition: 500,
+  branchesPerParallel: 20,
+  minIntervalMinutes: 1,
+  dataPerRun: 8 << 20,
 };
+
+const lowest: Limits = {
+  workflowsPerChannel: 1,
+  runsPerHour: 1,
+  runsAtOnce: 1,
+  failuresBeforePause: 1,
+  runDepth: 0,
+  stepsPerDefinition: 1,
+  branchesPerParallel: 2,
+  minIntervalMinutes: 1,
+  dataPerRun: 1024,
+};
+
+const keys = Object.keys(ceilings) as (keyof Limits)[];
+
+// The shortest interval's ceiling is a floor: no policy goes below it.
+const within = (l: Limits) =>
+  keys.every((k) =>
+    k === 'minIntervalMinutes'
+      ? l[k] >= ceilings[k] && l[k] <= 1440
+      : l[k] >= lowest[k] && l[k] <= ceilings[k],
+  );
 
 const defaults = (): Policy => ({
   version: 0,
@@ -40,11 +70,6 @@ let policy = defaults();
 export function resetWorkflowPolicyMock() {
   policy = defaults();
 }
-
-const within = (l: Limits) =>
-  (Object.keys(ceilings) as (keyof Limits)[]).every(
-    (k) => l[k] >= (k === 'runDepth' ? 0 : 1) && l[k] <= ceilings[k],
-  );
 
 export const workflowPolicyHandlers = [
   http.get('/workflow-policy', ({ response }) => response(200).json(policy)),
@@ -67,11 +92,18 @@ export const workflowPolicyHandlers = [
  * gives it: who may create, the step kinds and the limits, never the
  * ceilings or who set it. */
 export function mockAllowance(): components['schemas']['WorkflowAllowance'] {
+  const stored = policy.limits;
   return {
     creators: policy.creators,
-    limits: (Object.keys(ceilings) as (keyof Limits)[]).reduce(
-      (out, k) => ({ ...out, [k]: Math.min(policy.limits[k], ceilings[k]) }),
-      { ...policy.limits },
+    limits: keys.reduce(
+      (out, k) => ({
+        ...out,
+        [k]:
+          k === 'minIntervalMinutes'
+            ? Math.max(stored[k], ceilings[k])
+            : Math.min(stored[k], ceilings[k]),
+      }),
+      { ...stored },
     ),
     ...(policy.stepKinds ? { stepKinds: [...policy.stepKinds] } : {}),
   };

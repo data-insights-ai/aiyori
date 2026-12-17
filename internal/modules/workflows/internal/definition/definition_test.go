@@ -5,6 +5,7 @@ package definition_test
 import (
 	"encoding/json/v2"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -58,7 +59,7 @@ func TestEveryProblemIsReportedWithItsPath(t *testing.T) {
 		"an unknown trigger":    {def(`{"kind":"rain"}`, wait), "/trigger/kind"},
 		"an unknown field":      {def(`{"kind":"member","color":1}`, wait), "/trigger/color"},
 		"times and an interval": {def(`{"kind":"schedule","everyMinutes":5,"times":["09:00"]}`, wait), "/trigger"},
-		"an interval below 5":   {def(`{"kind":"schedule","everyMinutes":4}`, wait), "/trigger/everyMinutes"},
+		"an interval below 1":   {def(`{"kind":"schedule","everyMinutes":0}`, wait), "/trigger/everyMinutes"},
 		"times without a zone":  {def(`{"kind":"schedule","times":["09:00"]}`, wait), "/trigger/timeZone"},
 		"no steps":              {def(member), "/steps"},
 		"a step without id":     {def(member, `{"kind":"wait","minutes":1}`), "/steps/0/id"},
@@ -102,7 +103,7 @@ func TestATargetTakesAnIdTheEngineProduced(t *testing.T) {
 	}
 }
 
-func TestStepsNestFourLevelsAndAtMostAHundred(t *testing.T) {
+func TestStepsNestFourLevelsAndAtMostAThousand(t *testing.T) {
 	nest := func(levels int) string {
 		inner := `[{"id":"leaf","kind":"wait","minutes":1}]`
 		for i := range levels - 1 {
@@ -118,12 +119,13 @@ func TestStepsNestFourLevelsAndAtMostAHundred(t *testing.T) {
 	}
 	var steps []string
 	for i := range definition.MaxSteps + 1 {
-		steps = append(steps, `{"id":"s`+strings.Repeat("a", i%30)+string(rune('a'+i/30))+`","kind":"wait","minutes":1}`)
+		steps = append(steps, `{"id":"s`+strconv.Itoa(i)+`","kind":"wait","minutes":1}`)
 	}
 	big := `{"trigger":{"kind":"member"},"steps":[` + strings.Join(steps, ",") + `]}`
 	got := definition.Check([]byte(big))
-	if !slices.ContainsFunc(got.Problems, func(p definition.Problem) bool { return strings.Contains(p.Message, "at most 100 steps") }) {
-		t.Errorf("101 steps: %+v", got.Problems)
+	bounded := slices.ContainsFunc(got.Problems, func(p definition.Problem) bool { return strings.Contains(p.Message, "at most 1000 steps") })
+	if !bounded || got.Steps != definition.MaxSteps+1 {
+		t.Errorf("1001 steps: %+v", got.Problems)
 	}
 }
 

@@ -189,8 +189,12 @@ func (s *Store) ClaimStep(ctx context.Context, runID uuid.UUID, step workflows.S
 			out = toStep(had)
 			return nil
 		case err == nil:
-			// A step a retry runs again: a new attempt with a new effect id.
-			return q.UpdateRunStep(ctx, stepUpdate(runID, step))
+			// A step a retry runs again: a new attempt, with a new effect id
+			// unless the step acted before it failed.
+			if toStep(had).Acted() {
+				out.EffectID = had.EffectID
+			}
+			return q.UpdateRunStep(ctx, stepUpdate(runID, out))
 		case !errors.Is(err, pgx.ErrNoRows):
 			return err
 		}
