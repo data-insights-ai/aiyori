@@ -5,13 +5,9 @@ status: open
 depends: [AGT-1]
 ---
 
-Step 2 of ADR 0040, the part that is left. Settings → Agents,
-Administration → Agents (with the switch, the caps and the log), the
-channel's Agents tab, the hosted section's links, `/connect`, the
-proposal cards and the external agent's record without hosted-only
-controls are done. Every function is an API operation (AI first), the
+Step 2 of ADR 0040. Every function is an API operation (AI first), the
 old operations stay beside the new ones (ADR 0033), and the mocks are
-updated.
+updated with them.
 
 Done when:
 
