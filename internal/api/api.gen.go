@@ -6662,7 +6662,7 @@ type ChannelEntryByKind string
 
 // ChannelEntryChange What changes; each absent field stays.
 type ChannelEntryChange struct {
-	// Closed Close or reopen a confirmed question or action item; reopening an action item needs a due date after now.
+	// Closed Close or reopen a question or action item in effect; reopening an action item needs a due date after now.
 	Closed  *bool               `json:"closed,omitempty"`
 	DueAt   *time.Time          `json:"dueAt,omitempty"`
 	OwnerId *openapi_types.UUID `json:"ownerId,omitempty"`
@@ -15750,7 +15750,7 @@ type ServerInterface interface {
 	// DeleteChannelEntry Reject a proposal, or remove a confirmed entry.
 	// (DELETE /channel-entries/{entryId})
 	DeleteChannelEntry(w http.ResponseWriter, r *http.Request, entryId EntryId)
-	// UpdateChannelEntry Change an entry's text, owner or due date, or close or reopen a confirmed question or action item.
+	// UpdateChannelEntry Change an entry's text, owner or due date, or close or reopen a question or action item in effect.
 	// (PATCH /channel-entries/{entryId})
 	UpdateChannelEntry(w http.ResponseWriter, r *http.Request, entryId EntryId)
 	// ConfirmChannelEntry Confirm a proposal, with edits.
@@ -64260,7 +64260,7 @@ type StrictServerInterface interface {
 	// DeleteChannelEntry Reject a proposal, or remove a confirmed entry.
 	// (DELETE /channel-entries/{entryId})
 	DeleteChannelEntry(ctx context.Context, request DeleteChannelEntryRequestObject) (DeleteChannelEntryResponseObject, error)
-	// UpdateChannelEntry Change an entry's text, owner or due date, or close or reopen a confirmed question or action item.
+	// UpdateChannelEntry Change an entry's text, owner or due date, or close or reopen a question or action item in effect.
 	// (PATCH /channel-entries/{entryId})
 	UpdateChannelEntry(ctx context.Context, request UpdateChannelEntryRequestObject) (UpdateChannelEntryResponseObject, error)
 	// ConfirmChannelEntry Confirm a proposal, with edits.

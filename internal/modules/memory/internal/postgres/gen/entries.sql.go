@@ -111,10 +111,11 @@ func (q *Queries) DeleteVisitorEntries(ctx context.Context, arg DeleteVisitorEnt
 }
 
 const dropProposalsOf = `-- name: DropProposalsOf :many
-DELETE FROM memory.entries WHERE message_id = $1 AND state = 'proposed' RETURNING id, channel_id, kind, state, text, message_id, message_at, owner_id, due_at, reminder_id, proposed_by, requested_by, confirmed_by, confirmed_at, closed_at, created_at, updated_at, by_kind, by_run, acting, foreign_input
+DELETE FROM memory.entries WHERE message_id = $1 AND state = 'proposed' AND NOT acting RETURNING id, channel_id, kind, state, text, message_id, message_at, owner_id, due_at, reminder_id, proposed_by, requested_by, confirmed_by, confirmed_at, closed_at, created_at, updated_at, by_kind, by_run, acting, foreign_input
 `
 
-// A deleted message takes the proposals linked to it.
+// A deleted message takes the proposals linked to it that are not in
+// effect.
 func (q *Queries) DropProposalsOf(ctx context.Context, messageID *uuid.UUID) ([]MemoryEntry, error) {
 	rows, err := q.db.Query(ctx, dropProposalsOf, messageID)
 	if err != nil {
@@ -447,9 +448,9 @@ func (q *Queries) ExpiringMessages(ctx context.Context, arg ExpiringMessagesPara
 const followUpsDue = `-- name: FollowUpsDue :many
 SELECT id, channel_id, kind, state, text, message_id, message_at, owner_id, due_at, reminder_id, proposed_by, requested_by, confirmed_by, confirmed_at, closed_at, created_at, updated_at, by_kind, by_run, acting, foreign_input
 FROM memory.entries
-WHERE channel_id = $1 AND kind = $2 AND state = 'confirmed' AND closed_at IS NULL AND owner_id IS NOT NULL
-    AND CASE WHEN kind = 'question' THEN confirmed_at ELSE due_at END >= $3::timestamptz
-    AND CASE WHEN kind = 'question' THEN confirmed_at ELSE due_at END < $4::timestamptz
+WHERE channel_id = $1 AND kind = $2 AND (state = 'confirmed' OR acting) AND closed_at IS NULL AND owner_id IS NOT NULL
+    AND CASE WHEN kind = 'question' THEN coalesce(confirmed_at, created_at) ELSE due_at END >= $3::timestamptz
+    AND CASE WHEN kind = 'question' THEN coalesce(confirmed_at, created_at) ELSE due_at END < $4::timestamptz
 ORDER BY id LIMIT $5
 `
 
@@ -461,9 +462,10 @@ type FollowUpsDueParams struct {
 	Lim       int32
 }
 
-// A channel's confirmed, open entries of a kind that name a person, whose
-// time came in [from, to): a question's confirmation, an action item's
-// due date. Event rules remind that person of them.
+// A channel's open entries in effect (confirmed, or acting) of a kind that
+// name a person, whose time came in [from, to): a question's
+// confirmation, or its creation when automation's took effect at once;
+// an action item's due date. Event rules remind that person of them.
 func (q *Queries) FollowUpsDue(ctx context.Context, arg FollowUpsDueParams) ([]MemoryEntry, error) {
 	rows, err := q.db.Query(ctx, followUpsDue,
 		arg.ChannelID,
@@ -775,7 +777,7 @@ func (q *Queries) Remembered(ctx context.Context, arg RememberedParams) ([]Memor
 }
 
 const unlinkMessage = `-- name: UnlinkMessage :many
-UPDATE memory.entries SET message_id = NULL, updated_at = $2 WHERE message_id = $1 AND state = 'confirmed' RETURNING id, channel_id, kind, state, text, message_id, message_at, owner_id, due_at, reminder_id, proposed_by, requested_by, confirmed_by, confirmed_at, closed_at, created_at, updated_at, by_kind, by_run, acting, foreign_input
+UPDATE memory.entries SET message_id = NULL, updated_at = $2 WHERE message_id = $1 AND (state = 'confirmed' OR acting) RETURNING id, channel_id, kind, state, text, message_id, message_at, owner_id, due_at, reminder_id, proposed_by, requested_by, confirmed_by, confirmed_at, closed_at, created_at, updated_at, by_kind, by_run, acting, foreign_input
 `
 
 type UnlinkMessageParams struct {
@@ -783,8 +785,9 @@ type UnlinkMessageParams struct {
 	UpdatedAt time.Time
 }
 
-// A deleted message leaves the confirmed entries linked to it without the
-// link: people confirmed them as the channel's record.
+// A deleted message leaves the entries in effect linked to it without the
+// link: people confirmed them, or automation wrote them where the channel
+// acts, as the channel's record.
 func (q *Queries) UnlinkMessage(ctx context.Context, arg UnlinkMessageParams) ([]MemoryEntry, error) {
 	rows, err := q.db.Query(ctx, unlinkMessage, arg.MessageID, arg.UpdatedAt)
 	if err != nil {

@@ -181,9 +181,9 @@ func (s *Store) FollowUpsDue(_ context.Context, channelID uuid.UUID, kind memory
 	out := s.sorted(func(e memory.Entry) bool {
 		at := e.DueAt
 		if kind == memory.KindQuestion {
-			at = e.ConfirmedAt
+			at = cmp.Or(e.ConfirmedAt, e.CreatedAt)
 		}
-		return e.ChannelID == channelID && e.Kind == kind && e.State == memory.StateConfirmed && !e.Closed() &&
+		return e.ChannelID == channelID && e.Kind == kind && e.InEffect() && !e.Closed() &&
 			e.OwnerID != (uuid.UUID{}) && !at.IsZero() && !at.Before(from) && at.Before(to)
 	})
 	return out[:min(limit, len(out))], nil
@@ -337,7 +337,7 @@ func (s *Store) NamingMessages(_ context.Context, people []uuid.UUID) ([]uuid.UU
 func (s *Store) ForgetMessage(_ context.Context, messageID uuid.UUID, at time.Time) (dropped, unlinked []memory.Entry, err error) {
 	defer s.lock()()
 	for _, e := range s.sorted(func(e memory.Entry) bool { return e.MessageID == messageID }) {
-		if e.State == memory.StateProposed {
+		if !e.InEffect() {
 			delete(s.data().entries, e.ID)
 			dropped = append(dropped, e)
 			continue

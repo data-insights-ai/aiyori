@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -18,10 +19,11 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/paging"
 )
 
-// reminded reports whether the entry keeps its owner reminded: a
-// confirmed, open action item.
+// reminded reports whether the entry keeps its owner reminded: an open
+// action item in effect (confirmed, or by automation where the channel
+// acts) with an owner and a due date; only a confirmed one must have both.
 func reminded(e memory.Entry) bool {
-	return e.Kind == memory.KindActionItem && e.State == memory.StateConfirmed && !e.Closed() && e.OwnerID != (uuid.UUID{})
+	return e.Kind == memory.KindActionItem && e.InEffect() && !e.Closed() && e.OwnerID != (uuid.UUID{}) && !e.DueAt.IsZero()
 }
 
 func validKind(k memory.Kind) bool {
@@ -51,7 +53,27 @@ func (s *Service) Propose(ctx context.Context, in memory.Proposal) ([]memory.Ent
 	if err != nil {
 		return nil, err
 	}
-	err = s.InTx(ctx, func(ctx context.Context, tx memory.Store, events *memory.Emitter) error {
+	set, err := s.remindAll(ctx, entries)
+	if err != nil {
+		return nil, err
+	}
+	inserted, err := s.insert(ctx, p.UserID, in, entries)
+	// A reminder set for an entry that was not stored goes; one stored
+	// before under the same id (proposedBefore) keeps its own.
+	for i, e := range set {
+		if err != nil || !slices.Contains(inserted, i) {
+			s.DropReminder(ctx, e)
+		}
+	}
+	return entries, err
+}
+
+// insert stores the entries not proposed before, within the channel's
+// bounds, and tells the owner of each action item in effect, in one
+// transaction; it returns the indexes it stored.
+func (s *Service) insert(ctx context.Context, actor uuid.UUID, in memory.Proposal, entries []memory.Entry) ([]int, error) {
+	var inserted []int
+	err := s.InTx(ctx, func(ctx context.Context, tx memory.Store, events *memory.Emitter) error {
 		fresh, err := proposedBefore(ctx, tx, in, entries)
 		if err != nil {
 			return err
@@ -69,11 +91,36 @@ func (s *Service) Propose(ctx context.Context, in memory.Proposal) ([]memory.Ent
 			if err := tx.InsertEntry(ctx, entries[i]); err != nil {
 				return err
 			}
+			if err := tellOwner(ctx, tx, actor, memory.Entry{}, entries[i]); err != nil {
+				return err
+			}
 			events.Add(memory.EntryEvent(entries[i]))
 		}
+		inserted = fresh
 		return nil
 	})
-	return entries, err
+	return inserted, err
+}
+
+// remindAll sets the owner's reminder of each action item in effect
+// (reminded) before the entries are stored, as change does for a
+// confirmed one, and returns those it set by index; a failure drops them.
+func (s *Service) remindAll(ctx context.Context, entries []memory.Entry) (map[int]memory.Entry, error) {
+	set := map[int]memory.Entry{}
+	for i, e := range entries {
+		if !reminded(e) || !e.DueAt.After(s.Now()) {
+			continue
+		}
+		withReminder, err := s.remind(ctx, e)
+		if err != nil {
+			for _, e := range set {
+				s.DropReminder(ctx, e)
+			}
+			return nil, err
+		}
+		entries[i], set[i] = withReminder, withReminder
+	}
+	return set, nil
 }
 
 // newEntries are in's entries, checked, by their proposer, each in effect

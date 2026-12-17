@@ -140,7 +140,7 @@ type Proposal struct {
 }
 
 // Change is what an edit changes; nil keeps a field. Closed applies to a
-// confirmed question or action item only.
+// question or action item in effect only.
 type Change struct {
 	Text    *string
 	OwnerID *uuid.UUID

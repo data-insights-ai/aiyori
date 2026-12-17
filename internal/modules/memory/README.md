@@ -27,14 +27,19 @@ run, as data (`docs/explanation/assistants.md`, "Record and notes").
   or an action item's owner automation chose, that the run's material
   (`Proposal.Material`) carries only in text no person who may post
   there wrote (`ForeignInput`, `record/autonomy.go`; ADR 0038). The
-  entry names where those came from (`Entry.Foreign`). A run reads the
-  entries in effect (`Remembered`), each with its state.
+  entry names where those came from (`Entry.Foreign`). An entry in
+  effect counts as a confirmed one does: its owner is told and reminded
+  from the start, it comes due for the event rules (`FollowUpsDue`, a
+  question from its creation), whoever may post closes it, and a deleted
+  message unlinks it. A run reads the entries in effect (`Remembered`),
+  each with its state.
 - A workflow's account proposes entries from the messages it posts. A
   module that may propose twice (a retried job) fixes the entry's id
   first (`NewEntry.ID`) and gets the entry it proposed.
 - End-to-end encrypted channels keep no record (ADR 0006).
-- An action item's owner is notified and reminded in the change's
-  transaction (`notify.Request`, `reminders.Service.RemindOf`).
+- An action item's owner is notified in the transaction of the change or
+  proposal that puts it in effect, and reminded from before it
+  (`notify.Request`, `reminders.Service.RemindOf`).
 - Every change sends an event with identifiers only:
   `channel-entries.changed` to the channel, `assistant-notes.changed` to
   the person.

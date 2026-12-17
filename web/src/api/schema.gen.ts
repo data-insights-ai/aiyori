@@ -6663,8 +6663,8 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Change an entry's text, owner or due date, or close or reopen a confirmed question or action item.
-         * @description Assistants and service accounts get 403. For a confirmed action item, a new owner or date replaces the owner's reminder and tells them in their inbox; closing it removes both.
+         * Change an entry's text, owner or due date, or close or reopen a question or action item in effect.
+         * @description Assistants and service accounts get 403. For an action item in effect (confirmed, or by automation where the channel acts), a new owner or date replaces the owner's reminder and tells them in their inbox; closing it removes both.
          */
         patch: operations["updateChannelEntry"];
         trace?: never;
@@ -13982,7 +13982,7 @@ export interface components {
             ownerId?: string;
             /** Format: date-time */
             dueAt?: string;
-            /** @description Close or reopen a confirmed question or action item; reopening an action item needs a due date after now. */
+            /** @description Close or reopen a question or action item in effect; reopening an action item needs a due date after now. */
             closed?: boolean;
         };
         AssistantNote: {

@@ -59,7 +59,7 @@ function assignable(e: Entry): boolean {
 const told = new Map<string, string>();
 function tellOwner(before: Entry | undefined, after: Entry | undefined) {
   const reminds = (e?: Entry) =>
-    e?.kind === 'actionItem' && e.state === 'confirmed' && !e.closed && e.ownerId === me();
+    e?.kind === 'actionItem' && e.inEffect && !e.closed && e.ownerId === me();
   const id = before?.id ?? after?.id ?? '';
   const was = told.get(id);
   if (reminds(before) && was !== undefined) {
@@ -82,7 +82,7 @@ function apply(e: Entry, change: Change): Entry | undefined {
     return undefined;
   if (change.dueAt !== undefined && !future(change.dueAt)) return undefined;
   if (change.closed !== undefined) {
-    if (e.state !== 'confirmed' || e.kind === 'decision') return undefined;
+    if (!e.inEffect || e.kind === 'decision') return undefined;
     delete next.closedAt;
     if (change.closed) next.closedAt = new Date().toISOString();
     if (!change.closed && e.kind === 'actionItem' && !future(next.dueAt ?? '')) return undefined;

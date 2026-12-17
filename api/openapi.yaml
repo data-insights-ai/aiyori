@@ -10676,9 +10676,9 @@ paths:
       - $ref: "#/components/parameters/EntryId"
     patch:
       operationId: updateChannelEntry
-      summary: Change an entry's text, owner or due date, or close or reopen a confirmed question or action item.
+      summary: Change an entry's text, owner or due date, or close or reopen a question or action item in effect.
       description: >-
-        Assistants and service accounts get 403. For a confirmed action item, a new owner or date replaces the owner's reminder and tells them in their inbox; closing it removes both.
+        Assistants and service accounts get 403. For an action item in effect (confirmed, or by automation where the channel acts), a new owner or date replaces the owner's reminder and tells them in their inbox; closing it removes both.
       tags: [memory]
       x-permission: channel member, a person
       x-channels: true
@@ -24152,7 +24152,7 @@ components:
           format: date-time
         closed:
           type: boolean
-          description: Close or reopen a confirmed question or action item; reopening an action item needs a due date after now.
+          description: Close or reopen a question or action item in effect; reopening an action item needs a due date after now.
     AssistantNote:
       type: object
       additionalProperties: false
