@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 // Agents (the invocations module, ADR 0040): Settings → Agents and
-// Administration → Agents, which every kind of agent fills (slot
-// agentLists), and the addresses they replaced; a conversation's Agents
-// tab and the banner above its messages, the agents its mention list
-// offers, the notice of an outside agent's host in the composer, a
-// service account's opt-in and log in its dialog, and their events.
+// Administration → Agents, which list every agent (listAgents) and open
+// each in its kind's dialog (slot agentKinds), and the addresses they
+// replaced; a conversation's Agents tab and the banner above its
+// messages, the agents its mention list offers, the notice of an outside
+// agent's host in the composer, the "read: …" line of a reply without
+// membership, a service account's opt-in and log in its dialog, and
+// their events.
 import { createRoute, lazyRouteComponent, redirect } from '@tanstack/react-router';
 
 import { adminRoute, settingsRoute, signedInRoute } from '../../app/baseRoutes';
@@ -77,6 +79,13 @@ export const invocations = {
     },
   ],
   channelNotices: [lazyRouteComponent(access, 'AgentsBanner')],
+  // The "read: …" line of a reply without membership, first under its text.
+  messageParts: [
+    {
+      place: 'lead',
+      Part: lazyRouteComponent(() => import('./reply'), 'ReadGrantLine'),
+    },
+  ],
   mentionAgents: [mentionAgents],
   serviceAccountParts: [lazyRouteComponent(() => import('./envelope'), 'AgentEnvelopeSection')],
   agentOptIn: [lazyRouteComponent(() => import('./envelope'), 'OptIn')],

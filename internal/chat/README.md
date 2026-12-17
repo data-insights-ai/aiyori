@@ -88,7 +88,9 @@ Each part is a package on the kernel; a part with tables has its own `Store`.
   agent a reply closed at once with the problem, the message posting all
   the same; an admitted external agent no reply chat opens. Closing an
   answer closes its invocation. The assistant alone writes its open
-  answer.
+  answer. The reply of an agent that is no member keeps the grant it was
+  admitted with (`Message.ReadGrant`, stored as the reply is), which
+  every reader gets ("read: …").
 - **Agents that are no member** read and write only by their open
   invocations (`Access.Invocations`), never by an open answer: a
   conversation grant reads as a member (`CanRead`), a narrower one only

@@ -72,7 +72,7 @@ func (s *Service) postAnswer(ctx context.Context, a chat.Access, inv chat.Invoca
 	if err != nil {
 		return chat.MessageView{}, err
 	}
-	m := chat.Message{ID: in.ID, ChannelID: a.Channel.ID, AuthorID: a.Caller.UserID, CreatedAt: s.k.Now(), ThreadRootID: root}
+	m := chat.Message{ID: in.ID, ChannelID: a.Channel.ID, AuthorID: a.Caller.UserID, CreatedAt: s.k.Now(), ThreadRootID: root, ReadGrant: inv.Grant}
 	if m.AgentDepth, err = s.k.AgentDepth(ctx, kind, m); err != nil {
 		return chat.MessageView{}, err
 	}

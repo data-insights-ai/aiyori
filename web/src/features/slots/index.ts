@@ -27,7 +27,7 @@ import type {
   ChannelNoticePart,
   MentionAgents,
   ServiceAccountPart,
-  AgentList,
+  AgentKind,
   AgentsTabPart,
   MessageMenuPart,
   MessagePart,
@@ -63,9 +63,10 @@ export interface FeatureManifest {
   channelSettings?: readonly ChannelSettingsPart[];
   /** Sections of a service account's dialog, after its keys. */
   serviceAccountParts?: readonly ServiceAccountPart[];
-  /** Its kind of agent's records on the Agents pages of the settings and
-   * the administration, assistants first. */
-  agentLists?: readonly AgentList[];
+  /** Its kind of agent on the Agents pages of the settings and the
+   * administration: the dialog a row opens, its "New …" and what a row
+   * adds of it. */
+  agentKinds?: readonly AgentKind[];
   /** The owner's opt-in of a service account to being asked where it is
    * no member, on the page that connects a tool as it (/connect). */
   agentOptIn?: readonly ServiceAccountPart[];

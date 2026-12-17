@@ -159,6 +159,10 @@ func TestTheChatPortLogsAMemberAndRefusesAChainTooDeep(t *testing.T) {
 		if err != nil || !got.Admitted() {
 			t.Fatalf("a member: %+v, %v", got, err)
 		}
+		// A member's reply shows no "read: …" line: it reads as a member.
+		if got.Invocation.Grant != (chat.Grant{}) {
+			t.Errorf("a member's reply names the grant %+v", got.Invocation.Grant)
+		}
 	}
 	if open, err := port.Open(t.Context(), member.AgentID, member.Channel.ID); err != nil || len(open) != 0 {
 		t.Errorf("a member's call read by a grant: %+v, %v", open, err)

@@ -9,7 +9,7 @@ import { openNew, openRecord } from '../../../test/dialogs';
 import { http } from '../../../mocks/http';
 import { resetIdentityMock } from '../../identity/mocks/identity';
 import { server } from '../../../mocks/server';
-import { OrganizationAssistantsPage } from '../setup/AssistantsPage';
+import { AgentsAdminPage as OrganizationAssistantsPage } from '../../invocations/admin';
 import { scrollToEnds } from '../../../test/intersection';
 import { renderPage } from '../../chat/testing';
 import { RateAnswer } from './RateAnswer';

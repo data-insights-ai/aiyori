@@ -40,6 +40,48 @@ func (e AccountReachedReason) Valid() bool {
 	}
 }
 
+// Defines values for AgentAddressing.
+const (
+	AgentAddressingDirect     AgentAddressing = "direct"
+	AgentAddressingMembership AgentAddressing = "membership"
+	AgentAddressingMention    AgentAddressing = "mention"
+)
+
+// Valid indicates whether the value is a known member of the AgentAddressing enum.
+func (e AgentAddressing) Valid() bool {
+	switch e {
+	case AgentAddressingDirect:
+		return true
+	case AgentAddressingMembership:
+		return true
+	case AgentAddressingMention:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentRuntime.
+const (
+	AgentRuntimeExternal AgentRuntime = "external"
+	AgentRuntimeHosted   AgentRuntime = "hosted"
+	AgentRuntimeNone     AgentRuntime = "none"
+)
+
+// Valid indicates whether the value is a known member of the AgentRuntime enum.
+func (e AgentRuntime) Valid() bool {
+	switch e {
+	case AgentRuntimeExternal:
+		return true
+	case AgentRuntimeHosted:
+		return true
+	case AgentRuntimeNone:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AiBillingPolicy.
 const (
 	AiBillingPolicyChannelAndUser AiBillingPolicy = "channel_and_user"
@@ -5229,6 +5271,37 @@ type ActivityReport struct {
 	Focused bool `json:"focused"`
 }
 
+// Agent An agent (ADR 0040): an assistant (kind assistant, runtime hosted) or a service account (kind service, runtime external or none). Its settings are its kind's: getAssistant for an assistant, the service account's keys and webhook for a service account.
+type Agent struct {
+	// Addressing How it is asked while it is enabled: as a member wherever it is one (every agent), in a direct conversation with it (an assistant answers every message there), and by a mention where it is no member (hosted and external, as far as the workspace's and the conversation's switches let it).
+	Addressing  []AgentAddressing `json:"addressing"`
+	Disabled    bool              `json:"disabled"`
+	DisplayName string            `json:"displayName"`
+
+	// Grant What a call where it is no member reads by default, without a channel's grant or every person's yes: the thread for an assistant, the asking message for an outside agent; never more than the asker reads. Absent for runtime none, which is never asked where it is no member.
+	Grant *InvocationGrant   `json:"grant,omitempty"`
+	Id    openapi_types.UUID `json:"id"`
+
+	// Initials An assistant's avatar initials; absent for a service account.
+	Initials *string `json:"initials,omitempty"`
+	Kind     Kind    `json:"kind"`
+
+	// LogVisible The caller reads its invocations: an admin every agent's (listAgentInvocations), an owner their own's (listMyAgentInvocations). Every agent's invocations are logged, whoever reads them.
+	LogVisible bool `json:"logVisible"`
+
+	// OwnerId The person it belongs to; absent for the organization's.
+	OwnerId *openapi_types.UUID `json:"ownerId,omitempty"`
+
+	// Runtime As User's runtime, derived and never set.
+	Runtime AgentRuntime `json:"runtime"`
+}
+
+// AgentAddressing defines model for Agent.Addressing.
+type AgentAddressing string
+
+// AgentRuntime As User's runtime, derived and never set.
+type AgentRuntime string
+
 // AgentConsent defines model for AgentConsent.
 type AgentConsent struct {
 	AgentId  openapi_types.UUID `json:"agentId"`
@@ -5252,6 +5325,14 @@ type AgentEnvelopeInput struct {
 type AgentInvocationList struct {
 	Items      []ExportedInvocation `json:"items"`
 	NextCursor *string              `json:"nextCursor,omitempty"`
+}
+
+// AgentList defines model for AgentList.
+type AgentList struct {
+	Items []Agent `json:"items"`
+
+	// NextCursor Absent; the list is one page.
+	NextCursor *string `json:"nextCursor,omitempty"`
 }
 
 // AgentNotice defines model for AgentNotice.
@@ -10488,6 +10569,9 @@ type Message struct {
 	// Reactions The emoji reacted with, the first reacted first; none when deleted.
 	Reactions []Reaction `json:"reactions"`
 
+	// ReadGrant On the reply of an agent that was asked where it is no member, an assistant's (with its answer) or an outside agent's (which has no answer): what that call could read, for every reader of the conversation. Absent on every other message, a member's reply among them.
+	ReadGrant *ReplyGrant `json:"readGrant,omitempty"`
+
 	// ReplyCount Replies in its thread that are not deleted; 0 for a reply.
 	ReplyCount int `json:"replyCount"`
 
@@ -11953,6 +12037,14 @@ type ReminderRequest struct {
 	// RemindAt After now and within a year.
 	RemindAt time.Time `json:"remindAt"`
 	Text     *string   `json:"text,omitempty"`
+}
+
+// ReplyGrant What the call of an agent that is no member of the conversation could read there to write this reply (ADR 0040, "The context grant"): the grant it was admitted with, never more than the person who asked reads.
+type ReplyGrant struct {
+	Documents bool `json:"documents"`
+
+	// Grant How much of the conversation an invocation may read; documents adds what it reaches of ADR 0038's documents.
+	Grant InvocationGrant `json:"grant"`
 }
 
 // RetentionPolicy defines model for RetentionPolicy.
@@ -14042,6 +14134,13 @@ type ListAgentInvocationsParams struct {
 	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// ListAgentsParams defines parameters for ListAgents.
+type ListAgentsParams struct {
+	// Cursor The nextCursor of the previous page; absent for the first. It is opaque: where a list is sorted by more than its id, it carries the last item's place in that order, and a cursor made for another order or list is refused with 422.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // ListMyAgentInvocationsParams defines parameters for ListMyAgentInvocations.
 type ListMyAgentInvocationsParams struct {
 	// Cursor The nextCursor of the previous page; absent for the first. It is opaque: where a list is sorted by more than its id, it carries the last item's place in that order, and a cursor made for another order or list is refused with 422.
@@ -15901,6 +16000,12 @@ type ServerInterface interface {
 	// UpdateAgentSettings Turn mention without membership on or off for the workspace.
 	// (PUT /agent-settings)
 	UpdateAgentSettings(w http.ResponseWriter, r *http.Request)
+	// ListAgents List every agent the caller sees, whatever its runtime, with its addressing, context grant and runtime.
+	// (GET /agents)
+	ListAgents(w http.ResponseWriter, r *http.Request, params ListAgentsParams)
+	// GetAgent Get one agent the caller sees, as listAgents shows it.
+	// (GET /agents/{agentId})
+	GetAgent(w http.ResponseWriter, r *http.Request, agentId AgentId)
 	// OptOutOfAgentEnvelope Withdraw a service account's opt-in to the invocation envelope.
 	// (DELETE /agents/{agentId}/envelope)
 	OptOutOfAgentEnvelope(w http.ResponseWriter, r *http.Request, agentId AgentId)
@@ -17455,6 +17560,78 @@ func (siw *ServerInterfaceWrapper) UpdateAgentSettings(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateAgentSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAgents operation middleware
+func (siw *ServerInterfaceWrapper) ListAgents(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAgentsParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAgents(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAgent operation middleware
+func (siw *ServerInterfaceWrapper) GetAgent(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "agentId" -------------
+	var agentId AgentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "agentId", r.PathValue("agentId"), &agentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAgent(w, r, agentId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -32009,6 +32186,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/agent-settings", wrapper.GetAgentSettings)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/agent-settings", wrapper.UpdateAgentSettings)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/agent-invocations", wrapper.ListAgentInvocations)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/agents", wrapper.ListAgents)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/agents/{agentId}", wrapper.GetAgent)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/agents/{agentId}/invocations", wrapper.ListMyAgentInvocations)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/agents/{agentId}/notice", wrapper.GetAgentNotice)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/agents/{agentId}/notice", wrapper.AcknowledgeAgentNotice)
@@ -32783,6 +32962,134 @@ type UpdateAgentSettingsdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response UpdateAgentSettingsdefaultApplicationProblemPlusJSONResponse) VisitUpdateAgentSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAgentsRequestObject struct {
+	Params ListAgentsParams
+}
+
+type ListAgentsResponseObject interface {
+	VisitListAgentsResponse(w http.ResponseWriter) error
+}
+
+type ListAgents200JSONResponse AgentList
+
+func (response ListAgents200JSONResponse) VisitListAgentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAgents429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListAgents429ApplicationProblemPlusJSONResponse) VisitListAgentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAgentsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListAgentsdefaultApplicationProblemPlusJSONResponse) VisitListAgentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAgentRequestObject struct {
+	AgentId AgentId `json:"agentId"`
+}
+
+type GetAgentResponseObject interface {
+	VisitGetAgentResponse(w http.ResponseWriter) error
+}
+
+type GetAgent200JSONResponse Agent
+
+func (response GetAgent200JSONResponse) VisitGetAgentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAgent429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetAgent429ApplicationProblemPlusJSONResponse) VisitGetAgentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAgentdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetAgentdefaultApplicationProblemPlusJSONResponse) VisitGetAgentResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -65286,6 +65593,12 @@ type StrictServerInterface interface {
 	// UpdateAgentSettings Turn mention without membership on or off for the workspace.
 	// (PUT /agent-settings)
 	UpdateAgentSettings(ctx context.Context, request UpdateAgentSettingsRequestObject) (UpdateAgentSettingsResponseObject, error)
+	// ListAgents List every agent the caller sees, whatever its runtime, with its addressing, context grant and runtime.
+	// (GET /agents)
+	ListAgents(ctx context.Context, request ListAgentsRequestObject) (ListAgentsResponseObject, error)
+	// GetAgent Get one agent the caller sees, as listAgents shows it.
+	// (GET /agents/{agentId})
+	GetAgent(ctx context.Context, request GetAgentRequestObject) (GetAgentResponseObject, error)
 	// OptOutOfAgentEnvelope Withdraw a service account's opt-in to the invocation envelope.
 	// (DELETE /agents/{agentId}/envelope)
 	OptOutOfAgentEnvelope(ctx context.Context, request OptOutOfAgentEnvelopeRequestObject) (OptOutOfAgentEnvelopeResponseObject, error)
@@ -66853,6 +67166,58 @@ func (sh *strictHandler) UpdateAgentSettings(w http.ResponseWriter, r *http.Requ
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateAgentSettingsResponseObject); ok {
 		if err := validResponse.VisitUpdateAgentSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAgents operation middleware
+func (sh *strictHandler) ListAgents(w http.ResponseWriter, r *http.Request, params ListAgentsParams) {
+	var request ListAgentsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListAgents(ctx, request.(ListAgentsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAgents")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAgentsResponseObject); ok {
+		if err := validResponse.VisitListAgentsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAgent operation middleware
+func (sh *strictHandler) GetAgent(w http.ResponseWriter, r *http.Request, agentId AgentId) {
+	var request GetAgentRequestObject
+
+	request.AgentId = agentId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAgent(ctx, request.(GetAgentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAgent")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAgentResponseObject); ok {
+		if err := validResponse.VisitGetAgentResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

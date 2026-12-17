@@ -155,7 +155,7 @@ func external(r Request) Decision {
 	if d := switches(r); !d.Admitted() {
 		return d
 	}
-	g := Grant{Reach: Message}
+	g, _ := Default(runtime.External)
 	switch {
 	case r.Kind == Channel && r.Policy != nil:
 		g = *r.Policy
@@ -183,7 +183,23 @@ func hosted(r Request) Decision {
 	if r.Policy != nil {
 		return Decision{Grant: *r.Policy}
 	}
-	return Decision{Grant: Grant{Reach: Thread}}
+	g, _ := Default(runtime.Hosted)
+	return Decision{Grant: g}
+}
+
+// Default is what an agent of rt reads where it is no member without a
+// channel's policy or everyone's yes (ADR 0040, "The context grant"): the
+// thread for a hosted agent, the asking message for an external one;
+// false for none, which is never asked there.
+func Default(rt runtime.Runtime) (Grant, bool) {
+	switch rt {
+	case runtime.Hosted:
+		return Grant{Reach: Thread}, true
+	case runtime.External:
+		return Grant{Reach: Message}, true
+	default:
+		return Grant{}, false
+	}
 }
 
 // switches refuses while the workspace's switch is off or the

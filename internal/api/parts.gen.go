@@ -552,6 +552,8 @@ type InvocationsOperations interface {
 	GetAgentSettings(ctx context.Context, request GetAgentSettingsRequestObject) (GetAgentSettingsResponseObject, error)
 	UpdateAgentSettings(ctx context.Context, request UpdateAgentSettingsRequestObject) (UpdateAgentSettingsResponseObject, error)
 	ListAgentInvocations(ctx context.Context, request ListAgentInvocationsRequestObject) (ListAgentInvocationsResponseObject, error)
+	ListAgents(ctx context.Context, request ListAgentsRequestObject) (ListAgentsResponseObject, error)
+	GetAgent(ctx context.Context, request GetAgentRequestObject) (GetAgentResponseObject, error)
 	ListMyAgentInvocations(ctx context.Context, request ListMyAgentInvocationsRequestObject) (ListMyAgentInvocationsResponseObject, error)
 	GetAgentNotice(ctx context.Context, request GetAgentNoticeRequestObject) (GetAgentNoticeResponseObject, error)
 	AcknowledgeAgentNotice(ctx context.Context, request AcknowledgeAgentNoticeRequestObject) (AcknowledgeAgentNoticeResponseObject, error)

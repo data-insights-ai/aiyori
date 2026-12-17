@@ -9,6 +9,7 @@ import (
 	"uuid"
 
 	"github.com/bds421/rho-kit/core/v2/safecast"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/postgres/gen"
@@ -27,7 +28,14 @@ func (s *Store) InsertMessage(ctx context.Context, m chat.Message) error {
 		OriginChangedAt: originChangedAt(m.Origin), EditedAt: m.EditedAt, Imported: m.Imported, System: toJSON(m.System), Persona: toJSON(m.Persona),
 		Cards: cardsJSON(m.Cards), Priority: ptr(string(m.Priority.Level)), RequestAck: m.Priority.RequestAck,
 		NoPreviews: m.NoPreviews, AnswerWorkflowRun: nullable(m.Answer.WorkflowRun),
+		ReadGrant: ptr(string(m.ReadGrant.Reach)), ReadGrantDocuments: readGrantDocuments(m.ReadGrant),
 	}))
+}
+
+// readGrantDocuments is whether a reply's grant reads documents; NULL
+// without a grant, as the column's check wants.
+func readGrantDocuments(g chat.Grant) pgtype.Bool {
+	return pgtype.Bool{Bool: g.Documents, Valid: g.Reach != ""}
 }
 
 // toJSON is an object column; nil for NULL.
