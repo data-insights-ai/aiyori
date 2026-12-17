@@ -81,7 +81,7 @@ Take screenshots of every screen the change touches, against the mock
 dev server (`make dev`): desktop (1440 px) and
 phone (390 px), light and dark. Look at each in crops at full size and go
 through the list in `docs/explanation/frontend.md` (Visual check): gaps,
-alignment, 44 px touch targets on a phone, nothing overlapping or cut
+alignment, a 44 px hit area for every control on a touch screen, nothing overlapping or cut
 off, one title and no navigation or action twice, sentences in the body
 font. Each miss is a finding with the screen and the crop.
 

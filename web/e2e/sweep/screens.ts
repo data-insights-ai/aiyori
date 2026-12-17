@@ -135,6 +135,19 @@ export const screens: Screen[] = [
     },
   },
   { name: 'details-about', path: details },
+  {
+    // On a phone the details show the list of sections; this is the About
+    // section itself, scrolled to the channel's danger panel at its end.
+    name: 'details-about-section',
+    path: detailsTab('about'),
+    shown: async (page) => {
+      // The section renders again as its queries settle, which can take
+      // the panel out of the page while it scrolls.
+      await expect(async () => {
+        await page.getByRole('region', { name: de('Danger zone') }).scrollIntoViewIfNeeded();
+      }).toPass();
+    },
+  },
   { name: 'details-members', path: detailsTab('members') },
   { name: 'details-files', path: detailsTab('files') },
   { name: 'details-record', path: generalRecord },
