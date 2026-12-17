@@ -61,7 +61,7 @@ func (s *Service) decide(ctx context.Context, in memory.Proposal, by memory.By, 
 		// The material is read only for an entry that has something to
 		// compare: most have no URL, mention or chosen owner.
 		if !resolved && len(memory.ForeignInput(e.Text, owner, nil, trusted)) > 0 {
-			if material, err = s.resolved(ctx, in.Material); err != nil {
+			if material, err = s.resolved(ctx, in.ChannelID, in.Material); err != nil {
 				return err
 			}
 			resolved = true
@@ -76,11 +76,19 @@ func (s *Service) decide(ctx context.Context, in memory.Proposal, by memory.By, 
 // current text, and its author only when a person wrote it here, never a
 // relayed copy, an integration's persona, an assistant or a service
 // account. A message the caller cannot read carries nothing.
-func (s *Service) resolved(ctx context.Context, material []memory.Material) ([]memory.Material, error) {
+//
+// Each origin keeps only what every reader of the channel may see, since
+// the entry names it to them, in exports and to assistants: a message of
+// the channel its id, anything else its kind alone. A run reads beyond
+// the channel (another channel's message or file through the asker's
+// access, a private connector's result, a workflow's step), and its id or
+// name would tell the channel's readers of something they cannot open.
+func (s *Service) resolved(ctx context.Context, channelID uuid.UUID, material []memory.Material) ([]memory.Material, error) {
 	out := slices.Clone(material)
 	at := map[uuid.UUID][]int{}
 	var ids []uuid.UUID
 	for i, m := range out {
+		out[i].Origin = memory.Origin{Kind: m.Origin.Kind}
 		if m.Origin.Kind != memory.OriginMessage {
 			continue
 		}
@@ -100,15 +108,25 @@ func (s *Service) resolved(ctx context.Context, material []memory.Material) ([]m
 			return nil, err
 		}
 		for _, v := range views {
+			read := readAgain(v, channelID)
 			for _, i := range at[v.ID] {
-				out[i].Text = v.Markdown
-				if v.AuthorKind == identity.KindPerson && !v.Relayed() && v.Persona == nil && !v.Deleted() {
-					out[i].Author = v.AuthorID
-				}
+				out[i] = read
 			}
 		}
 	}
 	return out, nil
+}
+
+// readAgain is a message of a run's material as resolved reads it.
+func readAgain(v chat.MessageView, channelID uuid.UUID) memory.Material {
+	m := memory.Material{Origin: memory.Origin{Kind: memory.OriginMessage}, Text: v.Markdown}
+	if v.ChannelID == channelID {
+		m.Origin.ID = v.ID.String()
+	}
+	if v.AuthorKind == identity.KindPerson && !v.Relayed() && v.Persona == nil && !v.Deleted() {
+		m.Author = v.AuthorID
+	}
+	return m
 }
 
 // posters says whether a text's author is a person who may post in the

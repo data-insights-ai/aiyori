@@ -132,17 +132,16 @@ func Proposing(m Memory, people runs.Directory, members ChannelMembers, f Propos
 
 // ResultsRead is what the tool calls of turns returned, as material no
 // person wrote, which propose_entries hands the record (memory.Material):
-// each result named by its tool, or by the file a module's tool read.
+// each a tool's result, or a file where a module's tool read one. Neither
+// is named: the record shows the channel's readers where foreign input
+// came from, and a tool or file of the asker's is none of theirs.
 func ResultsRead(turns []runs.Turn) []memory.Material {
 	var out []memory.Material
 	for _, t := range turns {
 		for _, res := range t.Results {
 			origin := memory.Origin{Kind: memory.OriginToolResult}
-			if c, ok := t.CallOf(res.CallID); ok {
-				origin.Name = c.Name
-			}
 			if len(res.Read) > 0 {
-				origin = memory.Origin{Kind: memory.OriginFile, ID: res.Read[0].Link, Name: res.Read[0].Name}
+				origin.Kind = memory.OriginFile
 			}
 			out = append(out, memory.Material{Origin: origin, Text: res.Content})
 		}

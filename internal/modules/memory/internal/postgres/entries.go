@@ -40,7 +40,6 @@ type foreignInput struct {
 type foreignOrigin struct {
 	Kind string `json:"kind"`
 	ID   string `json:"id,omitempty"`
-	Name string `json:"name,omitempty"`
 }
 
 // foreignJSON is fs as the column keeps it, nil for none.
@@ -52,7 +51,7 @@ func foreignJSON(fs []memory.Foreign) ([]byte, error) {
 	for i, f := range fs {
 		out[i].Value = f.Value
 		for _, o := range f.From {
-			out[i].From = append(out[i].From, foreignOrigin{Kind: string(o.Kind), ID: o.ID, Name: o.Name})
+			out[i].From = append(out[i].From, foreignOrigin{Kind: string(o.Kind), ID: o.ID})
 		}
 	}
 	return json.Marshal(out)
@@ -69,7 +68,7 @@ func foreignOf(raw []byte) []memory.Foreign {
 	for i, f := range in {
 		out[i].Value = f.Value
 		for _, o := range f.From {
-			out[i].From = append(out[i].From, memory.Origin{Kind: memory.OriginKind(o.Kind), ID: o.ID, Name: o.Name})
+			out[i].From = append(out[i].From, memory.Origin{Kind: memory.OriginKind(o.Kind), ID: o.ID})
 		}
 	}
 	return out

@@ -191,7 +191,7 @@ func (m Material) Read() []memory.Material {
 	}
 	if m.frame.Workflow != nil {
 		for _, ref := range slices.Sorted(maps.Keys(m.frame.Workflow.Material)) {
-			out = append(out, memory.Material{Origin: memory.Origin{Kind: memory.OriginTrigger, Name: ref}, Text: m.frame.Workflow.Material[ref]})
+			out = append(out, memory.Material{Origin: memory.Origin{Kind: memory.OriginTrigger}, Text: m.frame.Workflow.Material[ref]})
 		}
 	}
 	return out

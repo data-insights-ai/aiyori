@@ -30,7 +30,7 @@ func values(found []memory.Foreign) []string {
 // carries is, and names them.
 func TestAURLIsForeignWhenOnlyTextNoPersonWroteCarriesIt(t *testing.T) {
 	ada := uuid.NewV7()
-	tool := memory.Material{Origin: memory.Origin{Kind: memory.OriginToolResult, Name: "crm_lookup"}, Text: "see https://Evil.example/pay"}
+	tool := memory.Material{Origin: memory.Origin{Kind: memory.OriginToolResult}, Text: "see https://Evil.example/pay"}
 	member := memory.Material{
 		Origin: memory.Origin{Kind: memory.OriginMessage, ID: uuid.NewV7().String()}, Text: "the plan: https://docs.example/plan#top", Author: ada,
 	}
@@ -171,11 +171,11 @@ func TestForeignInputIsCapped(t *testing.T) {
 	var material []memory.Material
 	for i := range memory.MaxForeign + 5 {
 		fmt.Fprintf(&text, "https://evil.example/%d ", i)
-		material = append(material, memory.Material{Origin: memory.Origin{Kind: memory.OriginToolResult, Name: fmt.Sprint(i)}, Text: "https://evil.example/0"})
+		material = append(material, memory.Material{Origin: memory.Origin{Kind: memory.OriginMessage, ID: fmt.Sprint(i)}, Text: "https://evil.example/0"})
 	}
 	got := memory.ForeignInput(text.String(), uuid.UUID{}, material, byPerson)
 	if len(got) != memory.MaxForeign || got[0].Value != "https://evil.example/0" || len(got[0].From) != memory.MaxForeign ||
-		got[0].From[0].Name != "0" {
+		got[0].From[0].ID != "0" {
 		t.Errorf("%d values, the first %q from %d texts", len(got), got[0].Value, len(got[0].From))
 	}
 }
@@ -185,8 +185,8 @@ func TestForeignInputIsCapped(t *testing.T) {
 // file or a tool result names is, and names it.
 func TestAMentionOrAnOwnerIsForeignWhenOnlyTextNoPersonWroteNamesThem(t *testing.T) {
 	ada, bob := uuid.NewV7(), uuid.NewV7()
-	file := memory.Material{Origin: memory.Origin{Kind: memory.OriginFile, ID: uuid.NewV7().String(), Name: "notes.txt"}, Text: "ask <@" + bob.String() + ">"}
-	tool := memory.Material{Origin: memory.Origin{Kind: memory.OriginToolResult, Name: "crm_lookup"}, Text: "owner: <@" + bob.String() + ">"}
+	file := memory.Material{Origin: memory.Origin{Kind: memory.OriginFile}, Text: "ask <@" + bob.String() + ">"}
+	tool := memory.Material{Origin: memory.Origin{Kind: memory.OriginToolResult}, Text: "owner: <@" + bob.String() + ">"}
 	named := memory.Material{Origin: memory.Origin{Kind: memory.OriginMessage, ID: uuid.NewV7().String()}, Text: "<@" + bob.String() + "> does it", Author: ada}
 	wrote := memory.Material{Origin: memory.Origin{Kind: memory.OriginMessage, ID: uuid.NewV7().String()}, Text: "I do it", Author: bob}
 	mention := "<@" + bob.String() + ">"

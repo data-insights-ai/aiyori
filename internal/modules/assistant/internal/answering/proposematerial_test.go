@@ -26,8 +26,8 @@ func TestProposeEntriesGetsWhatTheRunRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := append(slices.Clone(read),
-		memory.Material{Origin: memory.Origin{Kind: memory.OriginToolResult, Name: "web_search"}, Text: "https://pay.example"},
-		memory.Material{Origin: memory.Origin{Kind: memory.OriginToolResult, Name: "drive_read"}, Text: "<@x>"})
+		memory.Material{Origin: memory.Origin{Kind: memory.OriginToolResult}, Text: "https://pay.example"},
+		memory.Material{Origin: memory.Origin{Kind: memory.OriginToolResult}, Text: "<@x>"})
 	if !slices.Equal(p.Material, want) {
 		t.Errorf("material %+v, want %+v", p.Material, want)
 	}
