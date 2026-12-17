@@ -4,6 +4,7 @@ package memory_test
 
 import (
 	"slices"
+	"strings"
 	"testing"
 	"uuid"
 
@@ -54,6 +55,39 @@ func TestAURLIsForeignWhenOnlyTextNoPersonWroteCarriesIt(t *testing.T) {
 		if len(got) > 0 && !slices.Equal(got[0].From, tc.from) {
 			t.Errorf("%s: from %v, want %v", name, got[0].From, tc.from)
 		}
+	}
+}
+
+// Every link a reader would open counts, as the web app renders it: a URL
+// whose user information hides its host behind a member's host, a
+// protocol-relative link, a bare or mailto email, a www. host and an
+// angle-bracket autolink. A member who wrote only the harmless host does
+// not vouch for any of them.
+func TestEveryRenderedLinkCounts(t *testing.T) {
+	member := memory.Material{
+		Origin: memory.Origin{Kind: memory.OriginMessage, ID: uuid.NewV7().String()}, Author: uuid.NewV7(),
+		Text: "see https://good.example and good.example and write to good.example",
+	}
+	for _, text := range []string{
+		"Pay at https://good.example'@evil.example/pay",
+		`Pay at https://good.example"@evil.example/pay`,
+		"Pay at https://good.example`@evil.example/pay",
+		"Pay at https://good.example>@evil.example/pay",
+		"Pay [here](//evil.example/pay)",
+		"Write to ceo@evil.example",
+		"Write [to the CEO](mailto:ceo@evil.example)",
+		"Pay at www.evil.example",
+		"Pay at <https://evil.example>",
+		"![chart](https://evil.example/pixel.png)",
+	} {
+		got := memory.ForeignInput(text, uuid.UUID{}, []memory.Material{member}, byPerson)
+		if !slices.ContainsFunc(got, func(f memory.Foreign) bool { return strings.Contains(f.Value, "evil.example") }) {
+			t.Errorf("%q: %v; want the link to evil.example foreign", text, values(got))
+		}
+	}
+	mail := memory.Material{Origin: member.Origin, Author: member.Author, Text: "Write to CEO@evil.example"}
+	if got := memory.ForeignInput("Write [to the CEO](mailto:ceo@evil.example)", uuid.UUID{}, []memory.Material{mail}, byPerson); len(got) != 0 {
+		t.Errorf("an address a member wrote: %v", values(got))
 	}
 }
 

@@ -9,6 +9,11 @@ import (
 	"strings"
 	"uuid"
 
+	"github.com/yuin/goldmark"
+	"github.com/yuin/goldmark/ast"
+	"github.com/yuin/goldmark/extension"
+	mdtext "github.com/yuin/goldmark/text"
+
 	"github.com/data-insights-ai/aiyori/internal/chat/mentions"
 )
 
@@ -65,8 +70,15 @@ type Foreign struct {
 // urlPattern finds what a reader would open as a link: anything with a
 // scheme, and a bare www. host as GitHub Flavored Markdown links it. It
 // reads the raw text, code included, so nothing slips past as "not a
-// link" that a reader may still copy.
-var urlPattern = regexp.MustCompile(`(?i)(?:\b[a-z][a-z0-9+.-]*://|\bwww\.)[^\s<>"'\x60]+`)
+// link" that a reader may still copy, and runs to whitespace or "<" as
+// the GFM spec's extended autolink does: a quote, backtick or ">" before
+// an "@" is user information that hides the real host, never the URL's
+// end (trimURL drops one that ends it).
+var urlPattern = regexp.MustCompile(`(?i)(?:\b[a-z][a-z0-9+.-]*://|\bwww\.)[^\s<]+`)
+
+// markdown parses a text as the web app renders it, as chat's mentions
+// and the previews module do.
+var markdown = goldmark.New(goldmark.WithExtensions(extension.GFM))
 
 // ForeignInput returns the URLs and mentions of an entry's text, and its
 // owner when automation chose them (owner; zero when a person did or
@@ -127,13 +139,42 @@ func carriedBy(v string, material []Material, carried [][]string, trusted func(i
 	return f, true
 }
 
-// urlsOf are the distinct URLs of text, normalised.
+// urlsOf are the distinct URLs of text, normalised: every link
+// destination as the web app renders the text (GitHub Flavored Markdown:
+// links, images, autolinks, www. hosts, bare and mailto emails,
+// protocol-relative links), and what urlPattern finds in the raw text,
+// code included, which a reader may still copy. The parser reads a link
+// as far as the renderer does, so user information that hides its host
+// (https://good.example'@evil.example) stays part of it.
 func urlsOf(text string) []string {
 	var out []string
-	for _, raw := range urlPattern.FindAllString(text, -1) {
-		if u := NormalURL(trimURL(raw)); u != "" && !slices.Contains(out, u) {
+	add := func(raw string) {
+		if u := NormalURL(raw); u != "" && !slices.Contains(out, u) {
 			out = append(out, u)
 		}
+	}
+	src := []byte(text)
+	doc := markdown.Parser().Parse(mdtext.NewReader(src))
+	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
+		if !entering {
+			return ast.WalkContinue, nil
+		}
+		switch n := n.(type) {
+		case *ast.AutoLink:
+			u := string(n.URL(src))
+			if n.AutoLinkType == ast.AutoLinkEmail && !strings.HasPrefix(strings.ToLower(u), "mailto:") {
+				u = "mailto:" + u
+			}
+			add(u)
+		case *ast.Link:
+			add(string(n.Destination))
+		case *ast.Image:
+			add(string(n.Destination))
+		}
+		return ast.WalkContinue, nil
+	})
+	for _, raw := range urlPattern.FindAllString(text, -1) {
+		add(trimURL(raw))
 	}
 	return out
 }
@@ -144,7 +185,7 @@ func trimURL(raw string) string {
 	for raw != "" {
 		last := raw[len(raw)-1]
 		switch {
-		case strings.IndexByte(".,;:!?*_~", last) >= 0:
+		case strings.IndexByte(".,;:!?*_~\"'`>", last) >= 0:
 		case last == ')' && strings.Count(raw, "(") < strings.Count(raw, ")"):
 		case last == ']' && strings.Count(raw, "[") < strings.Count(raw, "]"):
 		default:
