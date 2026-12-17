@@ -1200,7 +1200,7 @@
       "workspace_act": "Workspace default: act",
       "workspace_propose": "Workspace default: propose",
       "actHint": "Their entries and edits count at once, marked with who made them; anyone who may post here can undo them.",
-      "proposeHint": "Their entries and edits wait until a person here accepts them.",
+      "proposeHint": "Their entries and edits wait until a person here confirms them.",
       "workspaceHint": "Follows the default the administrators set for the workspace.",
       "held": "The administrators hold every channel of the workspace to propose; they change that in the workspace settings."
     }
@@ -1385,7 +1385,9 @@
       "title": "Autonomy",
       "default": "Default for channels",
       "held": "Hold every channel to propose",
-      "heldHint": "Every channel then proposes, whatever its owners chose."
+      "heldHint": "Every channel then proposes, whatever its owners chose.",
+      "actHint": "Entries and edits by assistants and workflows count at once in the channel, marked with who made them; anyone who may post there can undo them.",
+      "proposeHint": "Entries and edits by assistants and workflows wait in the channel until a person there confirms them."
     },
     "mcp": {
       "title": "AI tools over MCP",
@@ -3838,6 +3840,7 @@
       "short": "Carries text no one here wrote",
       "from": "from",
       "message": "a message in this channel",
+      "messageElsewhere": "a message elsewhere",
       "trigger": "what started the workflow",
       "toolResult": "a tool’s result",
       "file": "a file",
@@ -4927,7 +4930,7 @@
       "act": "Follows the channel",
       "propose": "Propose",
       "actHint": "What it writes counts at once or waits for a person, as the autonomy of the channel it writes in says.",
-      "proposeHint": "What it writes waits until a person accepts it, in every channel."
+      "proposeHint": "What it writes waits until a person confirms it, in every channel."
     },
     "runs": {
       "title": "Latest runs",

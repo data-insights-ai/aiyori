@@ -49,7 +49,7 @@ test('an owner sets the channel to propose, and back to the workspace default', 
   await waitFor(() => {
     expect(section.getByText('Propose')).toBeInTheDocument();
   });
-  expect(section.getByText(/wait until a person here accepts/)).toBeInTheDocument();
+  expect(section.getByText(/wait until a person here confirms/)).toBeInTheDocument();
   await userEvent.click(section.getByRole('button', { name: 'Edit' }));
   await userEvent.click(section.getByRole('radio', { name: /^Workspace default/ }));
   await userEvent.click(section.getByRole('button', { name: 'Save' }));

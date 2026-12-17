@@ -4,35 +4,53 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ErrorText } from '../../ui/ErrorText';
-import type { Message } from '../chat';
+import { type Message, useChannel } from '../chat';
 import { EntryDialog, type EntryMode } from './EntryDialog';
-import { ConfirmButton, useEntryFacts } from './EntryRecord';
-import './messageEntries.css';
-import { type ChannelEntry, useChannelEntries, useDeleteEntry } from './queries';
-
-const byAutomation = (e: ChannelEntry) => e.by?.kind === 'assistant' || e.by?.kind === 'workflow';
+import { ConfirmButton, useEntryFacts, useMayKeep } from './EntryRecord';
+import {
+  type ChannelEntry,
+  useAutomationEntries,
+  useDeleteEntry,
+  useMessageAutomationEntries,
+} from './queries';
 
 /**
  * Under a message, the entries of the record that an assistant or a
  * workflow wrote from it (ADR 0038, "Autonomy"), each marked with who
- * wrote it and whether it counts, with what a person does with it there:
- * confirm or reject a proposal, undo one in effect. The channel's record
- * is one query, which channel-entries.changed refreshes; an end-to-end
- * encrypted channel keeps none.
+ * wrote it and whether it counts, with what whoever may post there does
+ * with it: confirm or reject a proposal, undo one in effect. The channel's
+ * newest 200 such entries are one query; a message older than them asks
+ * for its own. channel-entries.changed refreshes both. A direct or an end-to-end
+ * encrypted conversation has none.
  */
 export function MessageEntries({ message }: { message: Message }) {
-  if (message.deleted || message.ciphertext !== undefined) return null;
-  return <Entries message={message} />;
+  const channel = useChannel(message.channelId).data;
+  const recordable =
+    channel !== undefined && channel.kind !== 'direct' && !channel.encrypted && !message.deleted;
+  const recent = useAutomationEntries(message.channelId, recordable);
+  const window = recent.data;
+  // A message from before the oldest of the newest entries may have
+  // entries past them.
+  const oldest = window?.items.at(-1);
+  const older =
+    window !== undefined &&
+    !window.complete &&
+    oldest !== undefined &&
+    message.createdAt < oldest.createdAt;
+  const own = useMessageAutomationEntries(message.channelId, message.id, recordable && older);
+  const items = older ? own.data : window?.items;
+  const here = (items ?? []).filter((e) => e.messageId === message.id);
+  if (!recordable || here.length === 0) return null;
+  return <Entries entries={here} />;
 }
 
-function Entries({ message }: { message: Message }) {
+function Entries({ entries }: { entries: ChannelEntry[] }) {
   const { t } = useTranslation();
-  const entries = useChannelEntries(message.channelId);
-  const here = (entries.data ?? []).filter((e) => e.messageId === message.id && byAutomation(e));
-  if (here.length === 0) return null;
+  // The newest listing gives them newest first; they read in order.
+  const ordered = [...entries].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   return (
     <ul className="link-cards" aria-label={t('memory.message.label')}>
-      {here.map((e) => (
+      {ordered.map((e) => (
         <MessageEntry key={e.id} entry={e} />
       ))}
     </ul>
@@ -44,6 +62,7 @@ function MessageEntry({ entry: e }: { entry: ChannelEntry }) {
   // The record shows a proposal under its heading; here the line says it.
   const facts = useEntryFacts(e);
   const detail = (e.inEffect ? facts : [...facts, t('memory.record.proposed')]).join(' · ');
+  const keeps = useMayKeep(e.channelId);
   const [editing, setEditing] = useState<EntryMode>();
   return (
     <li className="link-card message-entry">
@@ -56,13 +75,13 @@ function MessageEntry({ entry: e }: { entry: ChannelEntry }) {
             {e.foreignInput.map((f, i) => (
               <span key={f.value}>
                 {i > 0 && ', '}
-                <code>{f.value}</code>
+                <code className="foreign-value">{f.value}</code>
               </span>
             ))}
           </span>
         ) : null}
       </div>
-      <EntryActions entry={e} onEdit={setEditing} />
+      {keeps && <EntryActions entry={e} onEdit={setEditing} />}
       {editing && (
         <EntryDialog
           entry={e}
@@ -96,6 +115,7 @@ function EntryActions({
         <Button
           size="sm"
           variant="secondary"
+          className="entry-action"
           aria-label={t(`memory.record.${label}Named`, { name: e.text })}
           loading={remove.isPending}
           onClick={() => {

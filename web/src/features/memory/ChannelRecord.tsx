@@ -13,7 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { RecordRow, useOpened } from '../../ui/lists/collection';
 import { ErrorText } from '../../ui/ErrorText';
 import { EntryDialog, type EntryMode } from './EntryDialog';
-import { ConfirmButton, EntryRecord, useEntryFacts } from './EntryRecord';
+import { ConfirmButton, EntryRecord, useEntryFacts, useMayKeep } from './EntryRecord';
 import { type ChannelEntry, useChannelEntries } from './queries';
 
 type Editing = { entry: ChannelEntry; mode: EntryMode } | null;
@@ -113,10 +113,11 @@ function EntryRow({
   onEdit: (mode: EntryMode) => void;
 }) {
   const detail = useEntryFacts(e).join(' · ');
+  const keeps = useMayKeep(e.channelId);
   return (
     <RecordRow title={e.text} onOpen={onOpen}>
       <RecordDetail>{detail}</RecordDetail>
-      {!e.inEffect && (
+      {keeps && !e.inEffect && (
         <RecordActions>
           <ConfirmButton entry={e} onEdit={onEdit} />
         </RecordActions>

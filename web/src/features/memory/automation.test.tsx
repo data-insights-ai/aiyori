@@ -2,8 +2,14 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 
+import { api } from '../../api/client';
+import type { components } from '../../api/schema.gen';
+import { server } from '../../mocks/server';
+import { mockAccounts } from '../identity/mocks/identity';
 import { channelDetailsPage, chatPages, engineering, renderChat } from '../chat/testing';
 import { state } from '../chat/mocks/chatState';
+
+type Channel = components['schemas']['Channel'];
 
 // What automation wrote in #engineering's record on the mocks, a channel
 // that acts (ADR 0038): the daily standup's decision from the deploy
@@ -54,15 +60,96 @@ test('a proposal from foreign input names where its URL came from, and a person 
     `/messages/${deployed?.id ?? ''}`,
   );
   expect(why.getByText(/a tool’s result/)).toBeInTheDocument();
+  // A message of another channel is named by its kind alone, not linked.
+  expect(why.getByText(/a message elsewhere/)).toBeInTheDocument();
+  expect(why.getAllByRole('link')).toHaveLength(1);
   await userEvent.click(within(entry).getByRole('button', { name: `Confirm: ${question}` }));
   const questions = screen.getByRole('region', { name: 'Open questions' });
   expect(await within(questions).findByText(question)).toBeInTheDocument();
 });
 
+/** Changes #engineering as the test needs it, until the returned
+ * function restores it; Ada stays its member. */
+function engineeringAs(change: Partial<Channel>, adaRole?: 'member'): () => void {
+  const channel = state.channels.find((c) => c.id === engineering);
+  const [ada, bob] = mockAccounts();
+  if (!channel || !ada || !bob) throw new Error('no seed');
+  const before = { ...channel };
+  Object.assign(channel, { createdBy: bob.id, ...change });
+  if (adaRole) ada.role = adaRole;
+  return () => {
+    Object.assign(channel, before);
+    ada.role = 'admin';
+  };
+}
+
+test.each([
+  ['a reader of an announcement channel', { postingMode: 'announcement' as const }],
+  ['a member of an archived channel', { archived: true }],
+])('%s sees automation’s entries but cannot act on them', async (_, change) => {
+  const restore = engineeringAs(change, 'member');
+  try {
+    renderChat(`/channels/${engineering}`);
+    expect(await screen.findByText(decision)).toBeInTheDocument();
+    expect(screen.getByText(question)).toBeInTheDocument();
+    for (const name of [`Undo: ${decision}`, `Confirm: ${question}`, `Reject: ${question}`])
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+  } finally {
+    restore();
+  }
+});
+
+test('the record of a channel one may not post in offers no action on an entry', async () => {
+  const restore = engineeringAs({ postingMode: 'announcement' }, 'member');
+  try {
+    const { decisions } = await openRecord();
+    await userEvent.click(
+      await within(decisions).findByRole('button', { name: startsWith(decision) }),
+    );
+    const entry = await screen.findByRole('dialog', { name: decision });
+    for (const name of ['Undo', 'Edit', /^Confirm/])
+      expect(within(entry).queryByRole('button', { name })).not.toBeInTheDocument();
+  } finally {
+    restore();
+  }
+});
+
+test('the channel reads only automation’s entries, not the whole record', async () => {
+  const listed: string[] = [];
+  const hear = ({ request }: { request: Request }) => {
+    const url = new URL(request.url);
+    if (url.pathname.endsWith(`/channels/${engineering}/entries`)) listed.push(url.search);
+  };
+  server.events.on('request:start', hear);
+  try {
+    renderChat(`/channels/${engineering}`);
+    await screen.findByText(decision);
+    expect(listed.length).toBeGreaterThan(0);
+    for (const search of listed) expect(search).toContain('by=automation');
+  } finally {
+    server.events.removeListener('request:start', hear);
+  }
+});
+
+test('the record pages through a channel with more than one page of entries', async () => {
+  const message = state.messages.find((m) => m.channelId === engineering);
+  const entries = Array.from({ length: 205 }, (_, i) => ({
+    kind: 'decision' as const,
+    text: `Decision ${String(i + 1)}`,
+    messageId: message?.id ?? '',
+  }));
+  await api.POST('/channels/{channelId}/entries', {
+    params: { path: { channelId: engineering } },
+    body: { entries },
+  });
+  const { proposed } = await openRecord();
+  expect(await within(proposed).findByText('Decision 205')).toBeInTheDocument();
+});
+
 test('in the channel, an entry by automation shows under its message with its actions', async () => {
   renderChat(`/channels/${engineering}`);
   const undo = await screen.findByRole('button', { name: `Undo: ${decision}` });
-  expect(screen.getByText(/by Workflow: Daily standup/)).toBeInTheDocument();
+  expect(await screen.findByText(/by Workflow: Daily standup/)).toBeInTheDocument();
   expect(screen.getByText(url)).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: `Reject: ${question}` }));
   await waitFor(() => {

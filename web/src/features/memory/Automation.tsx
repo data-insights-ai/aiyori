@@ -5,6 +5,7 @@ import { Fragment } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useNames } from '../people/directory';
+import './record.css';
 import type { ChannelEntry } from './queries';
 
 type Origin = NonNullable<ChannelEntry['foreignInput']>[number]['from'][number];
@@ -39,7 +40,7 @@ export function ForeignInput({ entry }: { entry: ChannelEntry }) {
       <ul>
         {entry.foreignInput.map((f) => (
           <li key={f.value}>
-            <code>{f.value}</code> <Origins from={f.from} />
+            <code className="foreign-value">{f.value}</code> <Origins from={f.from} />
           </li>
         ))}
       </ul>
@@ -62,7 +63,8 @@ function Origins({ from }: { from: readonly Origin[] }) {
               {t('memory.foreign.message')}
             </Link>
           ) : (
-            t(`memory.foreign.${o.kind}`)
+            // A message without an id is of another channel (ADR 0038).
+            t(o.kind === 'message' ? 'memory.foreign.messageElsewhere' : `memory.foreign.${o.kind}`)
           )}
         </Fragment>
       ))}

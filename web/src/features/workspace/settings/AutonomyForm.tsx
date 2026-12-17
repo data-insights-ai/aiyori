@@ -41,7 +41,7 @@ export function AutonomyForm({ settings }: { settings: WorkspaceSettings }) {
           name="default-autonomy"
           legend={t('workspace.autonomy.default')}
           label={(m) => t(`chat.autonomy.${m}`)}
-          hint={(m) => t(`chat.autonomy.${m}Hint`)}
+          hint={(m) => t(`workspace.autonomy.${m}Hint`)}
           modes={modes}
           value={draft.mode}
           onChange={(mode) => {

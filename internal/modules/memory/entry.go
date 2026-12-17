@@ -199,3 +199,12 @@ func (f Filter) Keeps(e Entry) bool {
 		(!f.Automation || e.By.Kind == ByAssistant || e.By.Kind == ByWorkflow) &&
 		(f.MessageID == (uuid.UUID{}) || f.MessageID == e.MessageID)
 }
+
+// Past reports whether id comes after the cursor in f's order; a zero
+// cursor starts at the first.
+func (f Filter) Past(id, cursor uuid.UUID) bool {
+	if f.Newest {
+		return cursor == (uuid.UUID{}) || id.Compare(cursor) < 0
+	}
+	return id.Compare(cursor) > 0
+}

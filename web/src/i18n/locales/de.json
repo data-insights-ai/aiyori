@@ -1200,7 +1200,7 @@
       "workspace_act": "Standard des Arbeitsbereichs: handeln",
       "workspace_propose": "Standard des Arbeitsbereichs: vorschlagen",
       "actHint": "Ihre Einträge und Änderungen gelten sofort, gekennzeichnet mit ihrem Urheber; wer hier schreiben darf, kann sie rückgängig machen.",
-      "proposeHint": "Ihre Einträge und Änderungen warten, bis eine Person hier sie annimmt.",
+      "proposeHint": "Ihre Einträge und Änderungen warten, bis eine Person hier sie bestätigt.",
       "workspaceHint": "Folgt dem Standard, den die Administratoren für den Arbeitsbereich festlegen.",
       "held": "Die Administratoren halten jeden Kanal des Arbeitsbereichs beim Vorschlagen; sie ändern das in den Einstellungen des Arbeitsbereichs."
     }
@@ -1385,7 +1385,9 @@
       "title": "Autonomie",
       "default": "Standard für Kanäle",
       "held": "Jeden Kanal beim Vorschlagen halten",
-      "heldHint": "Jeder Kanal schlägt dann vor, gleich was seine Eigentümer gewählt haben."
+      "heldHint": "Jeder Kanal schlägt dann vor, gleich was seine Eigentümer gewählt haben.",
+      "actHint": "Einträge und Änderungen von Assistenten und Workflows gelten im Kanal sofort, gekennzeichnet mit ihrem Urheber; wer dort schreiben darf, kann sie rückgängig machen.",
+      "proposeHint": "Einträge und Änderungen von Assistenten und Workflows warten im Kanal, bis eine Person dort sie bestätigt."
     },
     "mcp": {
       "title": "KI-Werkzeuge über MCP",
@@ -3838,6 +3840,7 @@
       "short": "Enthält Text, den niemand hier geschrieben hat",
       "from": "aus",
       "message": "einer Nachricht in diesem Kanal",
+      "messageElsewhere": "einer Nachricht an anderer Stelle",
       "trigger": "dem Auslöser des Workflows",
       "toolResult": "dem Ergebnis eines Werkzeugs",
       "file": "einer Datei",
@@ -4927,7 +4930,7 @@
       "act": "Folgt dem Kanal",
       "propose": "Vorschlagen",
       "actHint": "Was er schreibt, gilt sofort oder wartet auf eine Person, wie es die Autonomie des Kanals festlegt, in dem er schreibt.",
-      "proposeHint": "Was er schreibt, wartet in jedem Kanal, bis eine Person es annimmt."
+      "proposeHint": "Was er schreibt, wartet in jedem Kanal, bis eine Person es bestätigt."
     },
     "runs": {
       "title": "Letzte Läufe",

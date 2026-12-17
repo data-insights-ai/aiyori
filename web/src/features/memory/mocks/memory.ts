@@ -119,13 +119,27 @@ export const memoryHandlers = [
       return response('default').json(problem(404), { status: 404 });
     const kind = query.get('kind');
     const wanted = query.get('state');
-    const items = state.entries.filter(
-      (e) =>
-        e.channelId === params.channelId &&
-        (kind === null || e.kind === kind) &&
-        (wanted === null || e.state === wanted),
-    );
-    return response(200).json({ items });
+    const messageId = query.get('messageId');
+    const automation = query.get('by') === 'automation';
+    // By id as the server orders them: the mock's ids grow with each entry.
+    const all = state.entries
+      .filter(
+        (e) =>
+          e.channelId === params.channelId &&
+          (kind === null || e.kind === kind) &&
+          (wanted === null || e.state === wanted) &&
+          (messageId === null || e.messageId === messageId) &&
+          (!automation || e.by?.kind === 'assistant' || e.by?.kind === 'workflow'),
+      )
+      .sort((a, b) => a.id.localeCompare(b.id));
+    const newest = query.get('order') === 'newest';
+    if (newest) all.reverse();
+    const cursor = query.get('cursor');
+    const rest = cursor ? all.filter((e) => (newest ? e.id < cursor : e.id > cursor)) : all;
+    const limit = Number(query.get('limit') ?? 50);
+    const items = rest.slice(0, limit);
+    const next = rest.length > limit ? items.at(-1)?.id : undefined;
+    return response(200).json({ items, ...(next ? { nextCursor: next } : {}) });
   }),
   http.post('/channels/{channelId}/entries', async ({ params, request, response }) => {
     if (!recordable(params.channelId))
@@ -319,7 +333,8 @@ function automationEntries(now: string): Entry[] {
       foreignInput: [
         {
           value: 'https://example.org/releases/v0.4',
-          from: [{ kind: 'message', id: deployed.id }, { kind: 'toolResult' }],
+          // A message of another channel is named by its kind alone (#71).
+          from: [{ kind: 'message', id: deployed.id }, { kind: 'message' }, { kind: 'toolResult' }],
         },
       ],
     },

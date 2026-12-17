@@ -67,7 +67,7 @@ test('a manager makes a workflow propose in every channel', async () => {
     expect(saved().getByText('Propose')).toBeInTheDocument();
   });
   expect(
-    saved().getByText(/waits until a person accepts it, in every channel/),
+    saved().getByText(/waits until a person confirms it, in every channel/),
   ).toBeInTheDocument();
 });
 

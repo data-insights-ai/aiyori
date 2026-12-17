@@ -1200,7 +1200,7 @@
       "workspace_act": "Valor predeterminado del espacio de trabajo: actuar",
       "workspace_propose": "Valor predeterminado del espacio de trabajo: proponer",
       "actHint": "Sus entradas y cambios cuentan de inmediato, marcados con quién los hizo; quien pueda publicar aquí puede deshacerlos.",
-      "proposeHint": "Sus entradas y cambios esperan hasta que una persona de aquí los acepte.",
+      "proposeHint": "Sus entradas y cambios esperan hasta que una persona de aquí los confirme.",
       "workspaceHint": "Sigue el valor predeterminado que los administradores fijan para el espacio de trabajo.",
       "held": "Los administradores mantienen todos los canales del espacio de trabajo en proponer; lo cambian en la configuración del espacio de trabajo."
     }
@@ -1385,7 +1385,9 @@
       "title": "Autonomía",
       "default": "Valor predeterminado para los canales",
       "held": "Mantener todos los canales en proponer",
-      "heldHint": "Todos los canales proponen entonces, sea cual sea la elección de sus propietarios."
+      "heldHint": "Todos los canales proponen entonces, sea cual sea la elección de sus propietarios.",
+      "actHint": "Las entradas y los cambios de asistentes y flujos de trabajo cuentan de inmediato en el canal, marcados con quién los hizo; quien pueda publicar allí puede deshacerlos.",
+      "proposeHint": "Las entradas y los cambios de asistentes y flujos de trabajo esperan en el canal hasta que una persona de allí los confirme."
     },
     "mcp": {
       "title": "Herramientas de IA mediante MCP",
@@ -3838,6 +3840,7 @@
       "short": "Contiene texto que nadie de aquí escribió",
       "from": "de",
       "message": "un mensaje de este canal",
+      "messageElsewhere": "un mensaje de otro lugar",
       "trigger": "lo que inició el flujo de trabajo",
       "toolResult": "un resultado de una herramienta",
       "file": "un archivo",
@@ -4927,7 +4930,7 @@
       "act": "Sigue al canal",
       "propose": "Proponer",
       "actHint": "Lo que escribe cuenta de inmediato o espera a una persona, según la autonomía del canal en el que escribe.",
-      "proposeHint": "Lo que escribe espera, en todos los canales, hasta que una persona lo acepte."
+      "proposeHint": "Lo que escribe espera, en todos los canales, hasta que una persona lo confirme."
     },
     "runs": {
       "title": "Últimas ejecuciones",

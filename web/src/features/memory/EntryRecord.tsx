@@ -6,6 +6,8 @@ import { useTranslation } from 'react-i18next';
 import { DangerPanel, SideDialog } from '../../ui/page/dialogs';
 import { zoned } from '../../ui/when';
 import { ErrorText } from '../../ui/ErrorText';
+import { useChannel } from '../chat';
+import { voiceIn } from '../chat/channels';
 import { useTimeZone } from '../people';
 import { useNames } from '../people/directory';
 import { ForeignInput, useBy } from './Automation';
@@ -62,6 +64,7 @@ export function ConfirmButton({
     <>
       <Button
         size="sm"
+        className="entry-action"
         aria-label={t('memory.record.confirmNamed', { name: e.text })}
         loading={save.isPending}
         onClick={() => {
@@ -96,6 +99,7 @@ export function EntryRecord({
   // The eyebrow names the kind; the lede says the rest.
   const detail = useEntryFacts(e).slice(1).join(' · ');
   const remove = useDeleteEntry(e.channelId);
+  const keeps = useMayKeep(e.channelId);
   return (
     <SideDialog
       eyebrow={t(`memory.kind.${e.kind}`)}
@@ -106,7 +110,9 @@ export function EntryRecord({
       <Stack gap={16}>
         <EntryActions entry={e} remove={remove} onEdit={onEdit} onClose={onClose} />
         <ForeignInput entry={e} />
-        {e.state === 'confirmed' && <RemoveEntry entry={e} remove={remove} onRemoved={onClose} />}
+        {keeps && e.state === 'confirmed' && (
+          <RemoveEntry entry={e} remove={remove} onRemoved={onClose} />
+        )}
       </Stack>
     </SideDialog>
   );
@@ -129,31 +135,12 @@ function EntryActions({
 }) {
   const { t } = useTranslation();
   const save = useSaveEntry(e.channelId);
-  const proposed = !e.inEffect;
-  const unconfirmed = e.state === 'proposed';
+  const keeps = useMayKeep(e.channelId);
   return (
     <>
       <Toolbar>
-        {unconfirmed && <ConfirmButton entry={e} onEdit={onEdit} />}
-        <Button
-          variant="secondary"
-          onClick={() => {
-            onEdit('edit');
-          }}
-        >
-          {t('memory.record.edit')}
-        </Button>
-        {!proposed && e.kind !== 'decision' && (
-          <Button
-            variant="secondary"
-            loading={save.isPending}
-            onClick={() => {
-              if (e.closed && e.kind === 'actionItem') onEdit('reopen');
-              else save.mutate({ id: e.id, confirm: false, change: { closed: !e.closed } });
-            }}
-          >
-            {t(closeLabel(e))}
-          </Button>
+        {keeps && (
+          <KeeperActions entry={e} save={save} remove={remove} onEdit={onEdit} onClose={onClose} />
         )}
         {e.messageId && (
           <Button
@@ -163,20 +150,77 @@ function EntryActions({
             {t('memory.record.open')}
           </Button>
         )}
-        {unconfirmed && (
-          <Button
-            variant="danger"
-            loading={remove.isPending}
-            onClick={() => {
-              remove.mutate(e.id, { onSuccess: onClose });
-            }}
-          >
-            {t(proposed ? 'memory.record.reject' : 'memory.record.undo')}
-          </Button>
-        )}
       </Toolbar>
-      <ErrorText error={save.error ?? (unconfirmed ? remove.error : null)} />
+      <ErrorText error={save.error ?? (e.state === 'proposed' ? remove.error : null)} />
     </>
+  );
+}
+
+/** What whoever may post in the channel does with an entry; the server
+ * refuses everyone else (CanPost), an archived channel's members too. */
+function KeeperActions({
+  entry: e,
+  save,
+  remove,
+  onEdit,
+  onClose,
+}: {
+  entry: ChannelEntry;
+  save: ReturnType<typeof useSaveEntry>;
+  remove: ReturnType<typeof useDeleteEntry>;
+  onEdit: (mode: EntryMode) => void;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const proposed = !e.inEffect;
+  const unconfirmed = e.state === 'proposed';
+  return (
+    <>
+      {unconfirmed && <ConfirmButton entry={e} onEdit={onEdit} />}
+      <Button
+        variant="secondary"
+        onClick={() => {
+          onEdit('edit');
+        }}
+      >
+        {t('memory.record.edit')}
+      </Button>
+      {!proposed && e.kind !== 'decision' && (
+        <Button
+          variant="secondary"
+          loading={save.isPending}
+          onClick={() => {
+            if (e.closed && e.kind === 'actionItem') onEdit('reopen');
+            else save.mutate({ id: e.id, confirm: false, change: { closed: !e.closed } });
+          }}
+        >
+          {t(closeLabel(e))}
+        </Button>
+      )}
+      {unconfirmed && (
+        <Button
+          variant="danger"
+          loading={remove.isPending}
+          onClick={() => {
+            remove.mutate(e.id, { onSuccess: onClose });
+          }}
+        >
+          {t(proposed ? 'memory.record.reject' : 'memory.record.undo')}
+        </Button>
+      )}
+    </>
+  );
+}
+
+/** Whether the reader may confirm, change or remove a channel's entries:
+ * whoever may post there (voiceIn), not in an archived channel. */
+export function useMayKeep(channelId: string): boolean {
+  const channel = useChannel(channelId).data;
+  return (
+    channel !== undefined &&
+    channel.role !== undefined &&
+    !channel.archived &&
+    voiceIn(channel).post
   );
 }
 

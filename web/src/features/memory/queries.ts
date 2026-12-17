@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api } from '../../api/client';
 import { fail } from '../../api/problem';
-import type { components } from '../../api/schema.gen';
+import type { components, operations } from '../../api/schema.gen';
 import { plainOnly } from '../chat';
 
 export type ChannelEntry = components['schemas']['ChannelEntry'];
@@ -12,24 +12,71 @@ export type AssistantNote = components['schemas']['AssistantNote'];
 
 // channel-entries.changed on the channel's topic and assistant-notes.changed
 // on the person's own invalidate these keys (the feature's realtime.ts).
+// The listings of one channel share its entries' key, so its event makes
+// each stale.
 export const memoryKeys = {
   entries: (channelId: string) => ['memory', 'entries', channelId] as const,
+  automation: (channelId: string) => ['memory', 'entries', channelId, 'automation'] as const,
+  ofMessage: (channelId: string, messageId: string) =>
+    ['memory', 'entries', channelId, 'message', messageId] as const,
   notes: (assistantId: string) => ['memory', 'notes', assistantId] as const,
   allNotes: ['memory', 'notes'] as const,
 };
 
-/** A channel's entries, proposed and confirmed: one page of 200, as the
- * server bounds the proposals (200) and a page. */
+type EntryQuery = NonNullable<NonNullable<operations['listChannelEntries']['parameters']['query']>>;
+
+/** One page of a channel's entries. */
+async function entriesPage(channelId: string, query: EntryQuery) {
+  const { data, error, response } = await api.GET('/channels/{channelId}/entries', {
+    params: { path: { channelId }, query: { limit: 200, ...query } },
+  });
+  if (error) fail(error, response);
+  return data;
+}
+
+/** A channel's entries, proposed and confirmed, every page of them: the
+ * record shows them grouped, so it needs them all (a channel keeps at
+ * most 200 proposals, but more confirmed entries). */
 export function useChannelEntries(channelId: string) {
   return useQuery({
     queryKey: memoryKeys.entries(channelId),
     queryFn: async () => {
-      const { data, error, response } = await api.GET('/channels/{channelId}/entries', {
-        params: { path: { channelId }, query: { limit: 200 } },
-      });
-      if (error) fail(error, response);
-      return data.items;
+      const items: ChannelEntry[] = [];
+      let cursor: string | undefined;
+      do {
+        const page = await entriesPage(channelId, cursor ? { cursor } : {});
+        items.push(...page.items);
+        cursor = page.nextCursor;
+      } while (cursor);
+      return items;
     },
+  });
+}
+
+/** The newest 200 entries automation wrote in a channel, and whether they
+ * are all of them: what the messages show under them. */
+export function useAutomationEntries(channelId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: memoryKeys.automation(channelId),
+    enabled,
+    queryFn: async () => {
+      const page = await entriesPage(channelId, { by: 'automation', order: 'newest' });
+      return { items: page.items, complete: page.nextCursor === undefined };
+    },
+  });
+}
+
+/** The entries automation wrote from one message, for a message older
+ * than the newest 200 of them. */
+export function useMessageAutomationEntries(
+  channelId: string,
+  messageId: string,
+  enabled: boolean,
+) {
+  return useQuery({
+    queryKey: memoryKeys.ofMessage(channelId, messageId),
+    enabled,
+    queryFn: async () => (await entriesPage(channelId, { by: 'automation', messageId })).items,
   });
 }
 
