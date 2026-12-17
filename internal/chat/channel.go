@@ -17,6 +17,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/identity"
 )
 
 // Kind is what a conversation is.
@@ -65,11 +67,14 @@ type Channel struct {
 	// LinkPreviews: the links posted here get previews, as far as the
 	// workspace and their author allow; off, new links get none.
 	LinkPreviews bool
-	DirectKey    string
-	Encrypted    bool
-	CreatedBy    uuid.UUID
-	CreatedAt    time.Time
-	ArchivedAt   *time.Time
+	// Autonomy is the channel's own autonomy, empty while it follows the
+	// workspace's (Service.Autonomy).
+	Autonomy   identity.Autonomy
+	DirectKey  string
+	Encrypted  bool
+	CreatedBy  uuid.UUID
+	CreatedAt  time.Time
+	ArchivedAt *time.Time
 }
 
 // Archived reports whether the channel takes no new messages.
@@ -228,6 +233,22 @@ func (s *Service) Channel(ctx context.Context, id uuid.UUID) (ChannelView, error
 		return ChannelView{}, err
 	}
 	return v[0], s.markDeactivated(ctx, a.Caller.UserID, v)
+}
+
+// Autonomy is the autonomy in effect in a channel the caller may read:
+// its own, or the workspace's default, and propose wherever the
+// workspace holds every channel to it (identity.Workspace.AutonomyOf).
+// The modules whose automation writes there read it (ADR 0038).
+func (s *Service) Autonomy(ctx context.Context, channelID uuid.UUID) (identity.Autonomy, error) {
+	a, err := s.introduced(ctx, channelID)
+	if err != nil {
+		return "", err
+	}
+	w, err := s.rules(ctx)
+	if err != nil {
+		return "", err
+	}
+	return w.AutonomyOf(a.Channel.Autonomy), nil
 }
 
 // View is the channel as the caller sees it, with their role and read

@@ -64,6 +64,7 @@ type ChatChannel struct {
 	ReaderReactions      bool
 	ReaderReplies        bool
 	LinkPreviews         bool
+	Autonomy             *string
 }
 
 type ChatChannelChange struct {

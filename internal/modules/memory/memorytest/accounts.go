@@ -12,12 +12,16 @@ import (
 
 // Accounts is identity's answer to the module: the reminders module's fake
 // (enabled accounts, keys, assistants with their owners), and the kinds,
-// each account a person unless it is an assistant there.
-type Accounts struct{ moduletest.Accounts }
+// each account a person unless it is an assistant there or a service
+// account (Services: an integration's, a workflow's).
+type Accounts struct {
+	moduletest.Accounts
+	Services map[uuid.UUID]bool
+}
 
 // NewAccounts returns accounts with the given ones enabled.
 func NewAccounts(enabled ...uuid.UUID) Accounts {
-	return Accounts{moduletest.NewAccounts(enabled...)}
+	return Accounts{Accounts: moduletest.NewAccounts(enabled...), Services: map[uuid.UUID]bool{}}
 }
 
 // Kinds implements memory.Accounts.
@@ -27,6 +31,9 @@ func (a Accounts) Kinds(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]ident
 		out[id] = identity.KindPerson
 		if _, ok := a.Assistants[id]; ok {
 			out[id] = identity.KindAssistant
+		}
+		if a.Services[id] {
+			out[id] = identity.KindService
 		}
 	}
 	return out, nil

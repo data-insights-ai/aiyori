@@ -167,7 +167,8 @@ func (s *Service) Create(ctx context.Context, r Request) (Workflow, error) {
 	now := s.p.Now()
 	w := Workflow{
 		ID: uuid.NewV7(), Scope: r.Scope, ChannelID: r.ChannelID, OwnerID: p.UserID, Name: strings.TrimSpace(r.Name),
-		Enabled: r.Enabled == nil || *r.Enabled, Version: 1, Definition: r.Definition, CreatedAt: now, UpdatedAt: now, Manageable: true,
+		Enabled: r.Enabled == nil || *r.Enabled, Version: 1, Definition: r.Definition, Autonomy: identity.AutonomyAct,
+		CreatedAt: now, UpdatedAt: now, Manageable: true,
 	}
 	if err := s.p.Store.Insert(ctx, w, pol.Limits.WorkflowsPerChannel, eventOf(w)); err != nil {
 		return Workflow{}, err
@@ -241,6 +242,12 @@ func (s *Service) changed(ctx context.Context, w Workflow, ch Change, full bool)
 	}
 	if ch.Definition != nil {
 		next.Definition = ch.Definition
+	}
+	if a := ch.Autonomy; a != nil {
+		if !a.Valid() {
+			return Workflow{}, &Invalid{Problems: []Problem{{Path: "/autonomy", Message: "act or propose"}}}
+		}
+		next.Autonomy = *a
 	}
 	if !full {
 		if n := utf8.RuneCountInString(next.Name); n == 0 || n > MaxNameLen {
@@ -355,7 +362,7 @@ func (s *Service) record(ctx context.Context, p identity.Principal, action audit
 
 // recordChange audits a new version or name, and a change of state.
 func (s *Service) recordChange(ctx context.Context, p identity.Principal, before, after Workflow) {
-	if before.Version != after.Version || before.Name != after.Name {
+	if before.Version != after.Version || before.Name != after.Name || before.Autonomy != after.Autonomy {
 		s.record(ctx, p, audit.WorkflowChanged, after)
 	}
 	switch {

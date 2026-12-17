@@ -55,7 +55,7 @@ func (s *Store) UpdateChannel(ctx context.Context, c chat.Channel) error {
 		ObservePauseReason:   ptr(string(c.ObservePause.Reason)),
 		ObservePauseLiftedAt: ptr(c.ObservePauseLiftedAt),
 		PostingMode:          string(c.Posting.Mode), ReaderReactions: c.Posting.ReaderReactions, ReaderReplies: c.Posting.ReaderReplies,
-		LinkPreviews: c.LinkPreviews,
+		LinkPreviews: c.LinkPreviews, Autonomy: ptr(string(c.Autonomy)),
 	}))
 }
 

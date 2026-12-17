@@ -27,9 +27,10 @@ type Memory interface {
 	NotesFor(ctx context.Context, assistantID, ownerID uuid.UUID) ([]memory.Note, error)
 }
 
-// ProposeTool proposes entries for the channel's record. It only
-// proposes: nothing counts until a person in the channel confirms it, so
-// it does not count as writing and an observer's answer may call it too.
+// ProposeTool proposes entries for the channel's record. Where the channel
+// acts, an entry counts at once for the person who asked, as far as they
+// may post there and it carries no foreign input; an observer's run acts
+// for nobody, so its entries wait for a person and it may call it too.
 const ProposeTool = "propose_entries"
 
 // proposeSpec is the tool's name, description and input. The MCP task tool
@@ -38,7 +39,8 @@ const ProposeTool = "propose_entries"
 var proposeSpec = runs.ToolSpec{
 	Name: ProposeTool,
 	Description: "Propose decisions, open questions and action items of this conversation for the channel's record, each linked to " +
-		"the message it comes from. People in the channel confirm, edit or reject each; only confirmed ones are kept. " +
+		"the message it comes from. Where the channel acts, an entry counts at once unless a link or mention in it comes only from " +
+		"a tool result, a file or what no member wrote; every other entry waits until people in the channel confirm, edit or reject it. " +
 		"Give an action item's owner, or the person a question is asked, by their ref from \"people\", and an action item's due date, " +
 		"when the conversation says them; leave the owner out when the conversation does not make clear which person it is.",
 	Schema: ObjectSchema(map[string]any{
@@ -111,13 +113,41 @@ func Proposing(m Memory, people runs.Directory, members ChannelMembers, f Propos
 			return ToolArgs{entries: entries, Targets: targets}, err
 		},
 		Run: func(ctx context.Context, p ToolArgs) (ToolOutput, error) {
-			entries, err := m.Propose(ctx, memory.Proposal{ChannelID: channelID, Assistant: f.Assistant, For: f.Asked, RunID: f.RunID, Entries: p.entries})
+			entries, err := m.Propose(ctx, memory.Proposal{
+				ChannelID: channelID, Assistant: f.Assistant, For: f.Asked, RunID: f.RunID, Material: p.Material, Entries: p.entries,
+			})
 			if err != nil {
 				return ToolOutput{}, memoryError(err)
 			}
-			return Plain(fmt.Sprintf("Proposed %d entries; people in the channel confirm or reject them.", len(entries))), nil
+			acting := 0
+			for _, e := range entries {
+				if e.InEffect() {
+					acting++
+				}
+			}
+			return Plain(fmt.Sprintf("%d entries count now; %d wait until people in the channel confirm or reject them.", acting, len(entries)-acting)), nil
 		},
 	}
+}
+
+// ResultsRead is what the tool calls of turns returned, as material no
+// person wrote, which propose_entries hands the record (memory.Material):
+// each result named by its tool, or by the file a module's tool read.
+func ResultsRead(turns []runs.Turn) []memory.Material {
+	var out []memory.Material
+	for _, t := range turns {
+		for _, res := range t.Results {
+			origin := memory.Origin{Kind: memory.OriginToolResult}
+			if c, ok := t.CallOf(res.CallID); ok {
+				origin.Name = c.Name
+			}
+			if len(res.Read) > 0 {
+				origin = memory.Origin{Kind: memory.OriginFile, ID: res.Read[0].Link, Name: res.Read[0].Name}
+			}
+			out = append(out, memory.Material{Origin: origin, Text: res.Content})
+		}
+	}
+	return out
 }
 
 // rosterOf reads, once a call needs it, the directory as the conversation

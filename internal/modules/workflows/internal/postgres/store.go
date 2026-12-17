@@ -7,6 +7,7 @@
 package postgres
 
 import (
+	"cmp"
 	"context"
 	"embed"
 	"errors"
@@ -20,6 +21,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/postgres/gen"
 	"github.com/data-insights-ai/aiyori/internal/outbox"
@@ -158,12 +160,13 @@ func (s *Store) Update(ctx context.Context, w, read workflows.Workflow, newVersi
 				return workflows.ErrNotFound
 			case err != nil:
 				return err
-			case int(at.Version) != read.Version || at.Enabled != read.Enabled || orZero(at.OwnerID) != read.OwnerID || at.Name != read.Name:
+			case int(at.Version) != read.Version || at.Enabled != read.Enabled || orZero(at.OwnerID) != read.OwnerID || at.Name != read.Name ||
+				identity.Autonomy(at.Autonomy) != autonomyOf(read):
 				return fmt.Errorf("%w: version: the workflow changed meanwhile; read it again", workflows.ErrConflict)
 			}
 			err = q.UpdateWorkflow(ctx, gen.UpdateWorkflowParams{
 				ID: w.ID, OwnerID: nullable(w.OwnerID), Name: w.Name, Enabled: w.Enabled,
-				Version: safecast.IntToInt32(w.Version), UpdatedAt: w.UpdatedAt,
+				Version: safecast.IntToInt32(w.Version), UpdatedAt: w.UpdatedAt, Autonomy: string(autonomyOf(w)),
 			})
 			if err != nil {
 				return nameTaken(err)
@@ -325,8 +328,14 @@ func toWorkflow(r gen.WorkflowRow) workflows.Workflow {
 	return workflows.Workflow{
 		ID: r.ID, Scope: workflows.Scope(r.Scope), ChannelID: r.ChannelID, OwnerID: orZero(r.OwnerID), Name: r.Name,
 		Enabled: r.Enabled, Version: int(r.Version), Definition: r.Definition, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
-		AccountID: orZero(r.AccountID),
+		AccountID: orZero(r.AccountID), Autonomy: identity.Autonomy(r.Autonomy),
 	}
+}
+
+// autonomyOf is w's autonomy as the column holds it: act unless it says
+// propose, as for a row the release before wrote.
+func autonomyOf(w workflows.Workflow) identity.Autonomy {
+	return cmp.Or(w.Autonomy, identity.AutonomyAct)
 }
 
 // nameTaken is the unique name of a channel's workflows as a conflict.

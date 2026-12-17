@@ -4,6 +4,7 @@ package postgres
 
 import (
 	"context"
+	"encoding/json/v2"
 	"errors"
 	"time"
 	"uuid"
@@ -17,12 +18,61 @@ import (
 
 // InsertEntry implements memory.Store.
 func (s *Store) InsertEntry(ctx context.Context, e memory.Entry) error {
+	foreign, err := foreignJSON(e.Foreign)
+	if err != nil {
+		return err
+	}
 	return s.q(ctx).InsertEntry(ctx, gen.InsertEntryParams{
 		ID: e.ID, ChannelID: e.ChannelID, Kind: string(e.Kind), State: string(e.State), Text: e.Text, MessageID: idPtr(e.MessageID), MessageAt: e.MessageAt,
 		OwnerID: idPtr(e.OwnerID), DueAt: timePtr(e.DueAt), ReminderID: idPtr(e.ReminderID), ProposedBy: idPtr(e.ProposedBy),
 		RequestedBy: idPtr(e.RequestedBy), ConfirmedBy: idPtr(e.ConfirmedBy), ConfirmedAt: timePtr(e.ConfirmedAt),
 		ClosedAt: timePtr(e.ClosedAt), CreatedAt: e.CreatedAt, UpdatedAt: e.UpdatedAt,
+		ByKind: maybe.Of(string(e.By.Kind)), ByRun: idPtr(e.By.RunID), Acting: e.Acting, ForeignInput: foreign,
 	})
+}
+
+// foreignInput is an entry's foreign input as the column keeps it.
+type foreignInput struct {
+	Value string          `json:"value"`
+	From  []foreignOrigin `json:"from,omitempty"`
+}
+
+type foreignOrigin struct {
+	Kind string `json:"kind"`
+	ID   string `json:"id,omitempty"`
+	Name string `json:"name,omitempty"`
+}
+
+// foreignJSON is fs as the column keeps it, nil for none.
+func foreignJSON(fs []memory.Foreign) ([]byte, error) {
+	if len(fs) == 0 {
+		return nil, nil
+	}
+	out := make([]foreignInput, len(fs))
+	for i, f := range fs {
+		out[i].Value = f.Value
+		for _, o := range f.From {
+			out[i].From = append(out[i].From, foreignOrigin{Kind: string(o.Kind), ID: o.ID, Name: o.Name})
+		}
+	}
+	return json.Marshal(out)
+}
+
+// foreignOf reads the column; what it cannot read is no foreign input
+// named, as the entry stays what its acting says.
+func foreignOf(raw []byte) []memory.Foreign {
+	var in []foreignInput
+	if len(raw) == 0 || json.Unmarshal(raw, &in) != nil {
+		return nil
+	}
+	out := make([]memory.Foreign, len(in))
+	for i, f := range in {
+		out[i].Value = f.Value
+		for _, o := range f.From {
+			out[i].From = append(out[i].From, memory.Origin{Kind: memory.OriginKind(o.Kind), ID: o.ID, Name: o.Name})
+		}
+	}
+	return out
 }
 
 // Entry implements memory.Store.
@@ -107,6 +157,7 @@ func entryOf(r gen.MemoryEntry) memory.Entry {
 		OwnerID: maybe.Value(r.OwnerID), DueAt: maybe.Value(r.DueAt), ReminderID: maybe.Value(r.ReminderID),
 		ProposedBy: maybe.Value(r.ProposedBy), RequestedBy: maybe.Value(r.RequestedBy), ConfirmedBy: maybe.Value(r.ConfirmedBy),
 		ConfirmedAt: maybe.Value(r.ConfirmedAt), ClosedAt: maybe.Value(r.ClosedAt), CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
+		By: memory.By{Kind: memory.ByKind(maybe.Value(r.ByKind)), RunID: maybe.Value(r.ByRun)}, Acting: r.Acting, Foreign: foreignOf(r.ForeignInput),
 	}
 }
 

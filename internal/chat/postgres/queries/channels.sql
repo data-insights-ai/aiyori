@@ -22,7 +22,7 @@ SELECT * FROM chat.channels WHERE direct_key = $1;
 -- name: UpdateChannel :execrows
 UPDATE chat.channels SET name = $2, topic = $3, archived_at = $4, kind = $5, description = $6, is_default = $7,
     assistant_mode = $8, observer_id = $9, observe_paused_until = $10, observe_pause_reason = $11, observe_pause_lifted_at = $12,
-    posting_mode = $13, reader_reactions = $14, reader_replies = $15, link_previews = $16
+    posting_mode = $13, reader_reactions = $14, reader_replies = $15, link_previews = $16, autonomy = $17
 WHERE id = $1;
 
 -- name: ChannelsObservedBy :many

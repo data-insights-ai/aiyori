@@ -59,7 +59,7 @@ function assignable(e: Entry): boolean {
 const told = new Map<string, string>();
 function tellOwner(before: Entry | undefined, after: Entry | undefined) {
   const reminds = (e?: Entry) =>
-    e?.kind === 'actionItem' && e.state === 'confirmed' && !e.closed && e.ownerId === me();
+    e?.kind === 'actionItem' && e.inEffect && !e.closed && e.ownerId === me();
   const id = before?.id ?? after?.id ?? '';
   const was = told.get(id);
   if (reminds(before) && was !== undefined) {
@@ -82,7 +82,7 @@ function apply(e: Entry, change: Change): Entry | undefined {
     return undefined;
   if (change.dueAt !== undefined && !future(change.dueAt)) return undefined;
   if (change.closed !== undefined) {
-    if (e.state !== 'confirmed' || e.kind === 'decision') return undefined;
+    if (!e.inEffect || e.kind === 'decision') return undefined;
     delete next.closedAt;
     if (change.closed) next.closedAt = new Date().toISOString();
     if (!change.closed && e.kind === 'actionItem' && !future(next.dueAt ?? '')) return undefined;
@@ -96,7 +96,13 @@ function change(entryId: string, edit: Change, confirm: boolean): Entry | 404 | 
   if (!e || !recordable(e.channelId)) return 404;
   if (confirm !== (e.state === 'proposed') || (confirm && edit.closed !== undefined)) return 409;
   const base: Entry = confirm
-    ? { ...e, state: 'confirmed', confirmedBy: me(), confirmedAt: new Date().toISOString() }
+    ? {
+        ...e,
+        state: 'confirmed',
+        inEffect: true,
+        confirmedBy: me(),
+        confirmedAt: new Date().toISOString(),
+      }
     : e;
   const next = apply(base, edit);
   if (!next) return 422;
@@ -130,6 +136,9 @@ export const memoryHandlers = [
       id: id(),
       channelId: params.channelId,
       state: 'proposed',
+      // A person's proposal waits for a confirmation, as on the server.
+      inEffect: false,
+      by: { kind: 'person' },
       closed: false,
       proposedBy: me(),
       createdAt: now,
@@ -214,6 +223,8 @@ export function resetMemoryMock() {
     id: id(),
     channelId: general.id,
     state: 'confirmed',
+    inEffect: true,
+    by: { kind: 'assistant' },
     closed: false,
     proposedBy: mockReleaseHelper()?.id ?? me(),
     createdAt: now,
@@ -235,6 +246,7 @@ export function resetMemoryMock() {
       text: 'Who writes the release notes?',
       messageId: question.id,
       state: 'proposed',
+      inEffect: false,
     }),
     entry({
       kind: 'decision',

@@ -12,7 +12,7 @@ import (
 )
 
 const sharedChannels = `-- name: SharedChannels :many
-SELECT c.id, c.kind, c.name, c.topic, c.direct_key, c.encrypted, c.created_by, c.created_at, c.archived_at, c.description, c.is_default, c.assistant_mode, c.observer_id, c.observe_paused_until, c.observe_pause_reason, c.observe_pause_lifted_at, c.posting_mode, c.reader_reactions, c.reader_replies, c.link_previews FROM chat.channels c
+SELECT c.id, c.kind, c.name, c.topic, c.direct_key, c.encrypted, c.created_by, c.created_at, c.archived_at, c.description, c.is_default, c.assistant_mode, c.observer_id, c.observe_paused_until, c.observe_pause_reason, c.observe_pause_lifted_at, c.posting_mode, c.reader_reactions, c.reader_replies, c.link_previews, c.autonomy FROM chat.channels c
 JOIN chat.members a ON a.channel_id = c.id AND a.user_id = $1
 JOIN chat.members b ON b.channel_id = c.id AND b.user_id = $2
 WHERE c.kind <> 'direct' AND c.archived_at IS NULL AND c.id > $3
@@ -68,6 +68,7 @@ func (q *Queries) SharedChannels(ctx context.Context, arg SharedChannelsParams) 
 			&i.ReaderReactions,
 			&i.ReaderReplies,
 			&i.LinkPreviews,
+			&i.Autonomy,
 		); err != nil {
 			return nil, err
 		}

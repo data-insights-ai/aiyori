@@ -95,6 +95,13 @@ func (s *Store) Insert(_ context.Context, w workflows.Workflow, limit int, ev wo
 	return nil
 }
 
+// changedSince reports whether at differs from read in a field a change
+// writes, as postgres' WorkflowForUpdate compares them.
+func changedSince(at, read workflows.Workflow) bool {
+	return at.Version != read.Version || at.Enabled != read.Enabled || at.OwnerID != read.OwnerID || at.Name != read.Name ||
+		at.Autonomy != read.Autonomy
+}
+
 // Update implements workflows.Store.
 func (s *Store) Update(_ context.Context, w, read workflows.Workflow, newVersion bool, by uuid.UUID, ev workflows.Event) error {
 	s.mu.Lock()
@@ -103,7 +110,7 @@ func (s *Store) Update(_ context.Context, w, read workflows.Workflow, newVersion
 	if i < 0 {
 		return workflows.ErrNotFound
 	}
-	if at := s.workflows[i]; at.Version != read.Version || at.Enabled != read.Enabled || at.OwnerID != read.OwnerID || at.Name != read.Name {
+	if changedSince(s.workflows[i], read) {
 		return fmt.Errorf("%w: the workflow changed", workflows.ErrConflict)
 	}
 	for _, o := range s.workflows {

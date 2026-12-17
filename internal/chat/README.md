@@ -12,6 +12,7 @@ message text is kept apart: `docs/adr/0006-end-to-end-encryption.md`.
 | `*.go` | the kernel (`Service`, `Kernel`), shared types, errors, read helpers (`reads.go`), the ports (`ports.go`), who may post where (`postable.go`), end-to-end encryption's checks (`encryption.go`) |
 | `rich/` | what a message carries besides Markdown: A2UI components and cards; imports nothing of chat |
 | `messages/` | posting, editing, deleting, quoting; composes the one transaction of a post |
+| `markdown/` | a message's Markdown read as the web app renders it, which mentions, previews and the record's foreign-input check parse with |
 | `mentions/` | the mention tokens, whom they reach, the text helpers |
 | `notices/` | what chat asks notify to tell, in the change's transaction |
 | `postgres/` | `Store` on the schema `chat`, with `postgres/search` and `postgres/records`; migrations, queries, `gen/` |

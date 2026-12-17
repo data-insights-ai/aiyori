@@ -13,7 +13,7 @@ import (
 )
 
 const channelByDirectKey = `-- name: ChannelByDirectKey :one
-SELECT id, kind, name, topic, direct_key, encrypted, created_by, created_at, archived_at, description, is_default, assistant_mode, observer_id, observe_paused_until, observe_pause_reason, observe_pause_lifted_at, posting_mode, reader_reactions, reader_replies, link_previews FROM chat.channels WHERE direct_key = $1
+SELECT id, kind, name, topic, direct_key, encrypted, created_by, created_at, archived_at, description, is_default, assistant_mode, observer_id, observe_paused_until, observe_pause_reason, observe_pause_lifted_at, posting_mode, reader_reactions, reader_replies, link_previews, autonomy FROM chat.channels WHERE direct_key = $1
 `
 
 func (q *Queries) ChannelByDirectKey(ctx context.Context, directKey *string) (ChatChannel, error) {
@@ -40,12 +40,13 @@ func (q *Queries) ChannelByDirectKey(ctx context.Context, directKey *string) (Ch
 		&i.ReaderReactions,
 		&i.ReaderReplies,
 		&i.LinkPreviews,
+		&i.Autonomy,
 	)
 	return i, err
 }
 
 const channelByID = `-- name: ChannelByID :one
-SELECT id, kind, name, topic, direct_key, encrypted, created_by, created_at, archived_at, description, is_default, assistant_mode, observer_id, observe_paused_until, observe_pause_reason, observe_pause_lifted_at, posting_mode, reader_reactions, reader_replies, link_previews FROM chat.channels WHERE id = $1
+SELECT id, kind, name, topic, direct_key, encrypted, created_by, created_at, archived_at, description, is_default, assistant_mode, observer_id, observe_paused_until, observe_pause_reason, observe_pause_lifted_at, posting_mode, reader_reactions, reader_replies, link_previews, autonomy FROM chat.channels WHERE id = $1
 `
 
 func (q *Queries) ChannelByID(ctx context.Context, id uuid.UUID) (ChatChannel, error) {
@@ -72,12 +73,13 @@ func (q *Queries) ChannelByID(ctx context.Context, id uuid.UUID) (ChatChannel, e
 		&i.ReaderReactions,
 		&i.ReaderReplies,
 		&i.LinkPreviews,
+		&i.Autonomy,
 	)
 	return i, err
 }
 
 const channelForKeyShare = `-- name: ChannelForKeyShare :one
-SELECT id, kind, name, topic, direct_key, encrypted, created_by, created_at, archived_at, description, is_default, assistant_mode, observer_id, observe_paused_until, observe_pause_reason, observe_pause_lifted_at, posting_mode, reader_reactions, reader_replies, link_previews FROM chat.channels WHERE id = $1 FOR KEY SHARE
+SELECT id, kind, name, topic, direct_key, encrypted, created_by, created_at, archived_at, description, is_default, assistant_mode, observer_id, observe_paused_until, observe_pause_reason, observe_pause_lifted_at, posting_mode, reader_reactions, reader_replies, link_previews, autonomy FROM chat.channels WHERE id = $1 FOR KEY SHARE
 `
 
 // A write holds its channel so; a removal or archiving, which locks it
@@ -106,12 +108,13 @@ func (q *Queries) ChannelForKeyShare(ctx context.Context, id uuid.UUID) (ChatCha
 		&i.ReaderReactions,
 		&i.ReaderReplies,
 		&i.LinkPreviews,
+		&i.Autonomy,
 	)
 	return i, err
 }
 
 const channelForUpdate = `-- name: ChannelForUpdate :one
-SELECT id, kind, name, topic, direct_key, encrypted, created_by, created_at, archived_at, description, is_default, assistant_mode, observer_id, observe_paused_until, observe_pause_reason, observe_pause_lifted_at, posting_mode, reader_reactions, reader_replies, link_previews FROM chat.channels WHERE id = $1 FOR UPDATE
+SELECT id, kind, name, topic, direct_key, encrypted, created_by, created_at, archived_at, description, is_default, assistant_mode, observer_id, observe_paused_until, observe_pause_reason, observe_pause_lifted_at, posting_mode, reader_reactions, reader_replies, link_previews, autonomy FROM chat.channels WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) ChannelForUpdate(ctx context.Context, id uuid.UUID) (ChatChannel, error) {
@@ -138,12 +141,13 @@ func (q *Queries) ChannelForUpdate(ctx context.Context, id uuid.UUID) (ChatChann
 		&i.ReaderReactions,
 		&i.ReaderReplies,
 		&i.LinkPreviews,
+		&i.Autonomy,
 	)
 	return i, err
 }
 
 const channelsObservedBy = `-- name: ChannelsObservedBy :many
-SELECT id, kind, name, topic, direct_key, encrypted, created_by, created_at, archived_at, description, is_default, assistant_mode, observer_id, observe_paused_until, observe_pause_reason, observe_pause_lifted_at, posting_mode, reader_reactions, reader_replies, link_previews FROM chat.channels WHERE observer_id = $1 ORDER BY id
+SELECT id, kind, name, topic, direct_key, encrypted, created_by, created_at, archived_at, description, is_default, assistant_mode, observer_id, observe_paused_until, observe_pause_reason, observe_pause_lifted_at, posting_mode, reader_reactions, reader_replies, link_previews, autonomy FROM chat.channels WHERE observer_id = $1 ORDER BY id
 `
 
 func (q *Queries) ChannelsObservedBy(ctx context.Context, observerID *uuid.UUID) ([]ChatChannel, error) {
@@ -176,6 +180,7 @@ func (q *Queries) ChannelsObservedBy(ctx context.Context, observerID *uuid.UUID)
 			&i.ReaderReactions,
 			&i.ReaderReplies,
 			&i.LinkPreviews,
+			&i.Autonomy,
 		); err != nil {
 			return nil, err
 		}
@@ -188,7 +193,7 @@ func (q *Queries) ChannelsObservedBy(ctx context.Context, observerID *uuid.UUID)
 }
 
 const channelsOfUser = `-- name: ChannelsOfUser :many
-SELECT c.id, c.kind, c.name, c.topic, c.direct_key, c.encrypted, c.created_by, c.created_at, c.archived_at, c.description, c.is_default, c.assistant_mode, c.observer_id, c.observe_paused_until, c.observe_pause_reason, c.observe_pause_lifted_at, c.posting_mode, c.reader_reactions, c.reader_replies, c.link_previews, m.role, m.hidden_at,
+SELECT c.id, c.kind, c.name, c.topic, c.direct_key, c.encrypted, c.created_by, c.created_at, c.archived_at, c.description, c.is_default, c.assistant_mode, c.observer_id, c.observe_paused_until, c.observe_pause_reason, c.observe_pause_lifted_at, c.posting_mode, c.reader_reactions, c.reader_replies, c.link_previews, c.autonomy, m.role, m.hidden_at,
     coalesce(h.seq, 0)::bigint AS seq, coalesce(h.last_msg_seq, 0)::bigint AS last_msg_seq,
     coalesce(h.last_broadcast_seq, 0)::bigint AS last_broadcast_seq, coalesce(h.last_meta_seq, 0)::bigint AS last_meta_seq, m.read_seq,
     coalesce(g.may AND c.kind <> 'direct' AND ((
@@ -344,6 +349,7 @@ func (q *Queries) ChannelsOfUser(ctx context.Context, arg ChannelsOfUserParams) 
 			&i.ChatChannel.ReaderReactions,
 			&i.ChatChannel.ReaderReplies,
 			&i.ChatChannel.LinkPreviews,
+			&i.ChatChannel.Autonomy,
 			&i.Role,
 			&i.HiddenAt,
 			&i.Seq,
@@ -368,7 +374,7 @@ func (q *Queries) ChannelsOfUser(ctx context.Context, arg ChannelsOfUserParams) 
 }
 
 const channelsPausedForBilling = `-- name: ChannelsPausedForBilling :many
-SELECT id, kind, name, topic, direct_key, encrypted, created_by, created_at, archived_at, description, is_default, assistant_mode, observer_id, observe_paused_until, observe_pause_reason, observe_pause_lifted_at, posting_mode, reader_reactions, reader_replies, link_previews FROM chat.channels
+SELECT id, kind, name, topic, direct_key, encrypted, created_by, created_at, archived_at, description, is_default, assistant_mode, observer_id, observe_paused_until, observe_pause_reason, observe_pause_lifted_at, posting_mode, reader_reactions, reader_replies, link_previews, autonomy FROM chat.channels
 WHERE observe_pause_reason IN ('spendingLimit', 'billing') AND observe_paused_until > $1
 ORDER BY id
 `
@@ -403,6 +409,7 @@ func (q *Queries) ChannelsPausedForBilling(ctx context.Context, observePausedUnt
 			&i.ReaderReactions,
 			&i.ReaderReplies,
 			&i.LinkPreviews,
+			&i.Autonomy,
 		); err != nil {
 			return nil, err
 		}
@@ -415,7 +422,7 @@ func (q *Queries) ChannelsPausedForBilling(ctx context.Context, observePausedUnt
 }
 
 const defaultChannels = `-- name: DefaultChannels :many
-SELECT id, kind, name, topic, direct_key, encrypted, created_by, created_at, archived_at, description, is_default, assistant_mode, observer_id, observe_paused_until, observe_pause_reason, observe_pause_lifted_at, posting_mode, reader_reactions, reader_replies, link_previews FROM chat.channels WHERE is_default AND archived_at IS NULL ORDER BY id
+SELECT id, kind, name, topic, direct_key, encrypted, created_by, created_at, archived_at, description, is_default, assistant_mode, observer_id, observe_paused_until, observe_pause_reason, observe_pause_lifted_at, posting_mode, reader_reactions, reader_replies, link_previews, autonomy FROM chat.channels WHERE is_default AND archived_at IS NULL ORDER BY id
 `
 
 // The channels every new member joins, by id; archived ones join nobody.
@@ -449,6 +456,7 @@ func (q *Queries) DefaultChannels(ctx context.Context) ([]ChatChannel, error) {
 			&i.ReaderReactions,
 			&i.ReaderReplies,
 			&i.LinkPreviews,
+			&i.Autonomy,
 		); err != nil {
 			return nil, err
 		}
@@ -461,7 +469,7 @@ func (q *Queries) DefaultChannels(ctx context.Context) ([]ChatChannel, error) {
 }
 
 const directChannelsOf = `-- name: DirectChannelsOf :many
-SELECT id, kind, name, topic, direct_key, encrypted, created_by, created_at, archived_at, description, is_default, assistant_mode, observer_id, observe_paused_until, observe_pause_reason, observe_pause_lifted_at, posting_mode, reader_reactions, reader_replies, link_previews FROM chat.channels c
+SELECT id, kind, name, topic, direct_key, encrypted, created_by, created_at, archived_at, description, is_default, assistant_mode, observer_id, observe_paused_until, observe_pause_reason, observe_pause_lifted_at, posting_mode, reader_reactions, reader_replies, link_previews, autonomy FROM chat.channels c
 WHERE c.kind = 'direct' AND EXISTS (SELECT 1 FROM chat.members m WHERE m.channel_id = c.id AND m.user_id = $1)
 ORDER BY c.id
 `
@@ -496,6 +504,7 @@ func (q *Queries) DirectChannelsOf(ctx context.Context, userID uuid.UUID) ([]Cha
 			&i.ReaderReactions,
 			&i.ReaderReplies,
 			&i.LinkPreviews,
+			&i.Autonomy,
 		); err != nil {
 			return nil, err
 		}
@@ -508,7 +517,7 @@ func (q *Queries) DirectChannelsOf(ctx context.Context, userID uuid.UUID) ([]Cha
 }
 
 const directoryByMembers = `-- name: DirectoryByMembers :many
-SELECT c.id, c.kind, c.name, c.topic, c.direct_key, c.encrypted, c.created_by, c.created_at, c.archived_at, c.description, c.is_default, c.assistant_mode, c.observer_id, c.observe_paused_until, c.observe_pause_reason, c.observe_pause_lifted_at, c.posting_mode, c.reader_reactions, c.reader_replies, c.link_previews,
+SELECT c.id, c.kind, c.name, c.topic, c.direct_key, c.encrypted, c.created_by, c.created_at, c.archived_at, c.description, c.is_default, c.assistant_mode, c.observer_id, c.observe_paused_until, c.observe_pause_reason, c.observe_pause_lifted_at, c.posting_mode, c.reader_reactions, c.reader_replies, c.link_previews, c.autonomy,
     n.members AS member_count,
     coalesce(m.role, '')::text AS caller_role
 FROM chat.channels c
@@ -603,6 +612,7 @@ func (q *Queries) DirectoryByMembers(ctx context.Context, arg DirectoryByMembers
 			&i.ChatChannel.ReaderReactions,
 			&i.ChatChannel.ReaderReplies,
 			&i.ChatChannel.LinkPreviews,
+			&i.ChatChannel.Autonomy,
 			&i.MemberCount,
 			&i.CallerRole,
 		); err != nil {
@@ -617,7 +627,7 @@ func (q *Queries) DirectoryByMembers(ctx context.Context, arg DirectoryByMembers
 }
 
 const directoryByName = `-- name: DirectoryByName :many
-SELECT c.id, c.kind, c.name, c.topic, c.direct_key, c.encrypted, c.created_by, c.created_at, c.archived_at, c.description, c.is_default, c.assistant_mode, c.observer_id, c.observe_paused_until, c.observe_pause_reason, c.observe_pause_lifted_at, c.posting_mode, c.reader_reactions, c.reader_replies, c.link_previews,
+SELECT c.id, c.kind, c.name, c.topic, c.direct_key, c.encrypted, c.created_by, c.created_at, c.archived_at, c.description, c.is_default, c.assistant_mode, c.observer_id, c.observe_paused_until, c.observe_pause_reason, c.observe_pause_lifted_at, c.posting_mode, c.reader_reactions, c.reader_replies, c.link_previews, c.autonomy,
     n.members AS member_count,
     coalesce(m.role, '')::text AS caller_role
 FROM chat.channels c
@@ -715,6 +725,7 @@ func (q *Queries) DirectoryByName(ctx context.Context, arg DirectoryByNameParams
 			&i.ChatChannel.ReaderReactions,
 			&i.ChatChannel.ReaderReplies,
 			&i.ChatChannel.LinkPreviews,
+			&i.ChatChannel.Autonomy,
 			&i.MemberCount,
 			&i.CallerRole,
 		); err != nil {
@@ -729,7 +740,7 @@ func (q *Queries) DirectoryByName(ctx context.Context, arg DirectoryByNameParams
 }
 
 const directoryNewest = `-- name: DirectoryNewest :many
-SELECT c.id, c.kind, c.name, c.topic, c.direct_key, c.encrypted, c.created_by, c.created_at, c.archived_at, c.description, c.is_default, c.assistant_mode, c.observer_id, c.observe_paused_until, c.observe_pause_reason, c.observe_pause_lifted_at, c.posting_mode, c.reader_reactions, c.reader_replies, c.link_previews,
+SELECT c.id, c.kind, c.name, c.topic, c.direct_key, c.encrypted, c.created_by, c.created_at, c.archived_at, c.description, c.is_default, c.assistant_mode, c.observer_id, c.observe_paused_until, c.observe_pause_reason, c.observe_pause_lifted_at, c.posting_mode, c.reader_reactions, c.reader_replies, c.link_previews, c.autonomy,
     n.members AS member_count,
     coalesce(m.role, '')::text AS caller_role
 FROM chat.channels c
@@ -818,6 +829,7 @@ func (q *Queries) DirectoryNewest(ctx context.Context, arg DirectoryNewestParams
 			&i.ChatChannel.ReaderReactions,
 			&i.ChatChannel.ReaderReplies,
 			&i.ChatChannel.LinkPreviews,
+			&i.ChatChannel.Autonomy,
 			&i.MemberCount,
 			&i.CallerRole,
 		); err != nil {
@@ -879,7 +891,7 @@ func (q *Queries) LiftObservePause(ctx context.Context, arg LiftObservePausePara
 }
 
 const readableChannels = `-- name: ReadableChannels :many
-SELECT c.id, c.kind, c.name, c.topic, c.direct_key, c.encrypted, c.created_by, c.created_at, c.archived_at, c.description, c.is_default, c.assistant_mode, c.observer_id, c.observe_paused_until, c.observe_pause_reason, c.observe_pause_lifted_at, c.posting_mode, c.reader_reactions, c.reader_replies, c.link_previews, coalesce(m.role, '')::text AS caller_role
+SELECT c.id, c.kind, c.name, c.topic, c.direct_key, c.encrypted, c.created_by, c.created_at, c.archived_at, c.description, c.is_default, c.assistant_mode, c.observer_id, c.observe_paused_until, c.observe_pause_reason, c.observe_pause_lifted_at, c.posting_mode, c.reader_reactions, c.reader_replies, c.link_previews, c.autonomy, coalesce(m.role, '')::text AS caller_role
 FROM chat.channels c
 LEFT JOIN chat.members m ON m.channel_id = c.id AND m.user_id = $1
 WHERE c.id = ANY($2::uuid[])
@@ -930,6 +942,7 @@ func (q *Queries) ReadableChannels(ctx context.Context, arg ReadableChannelsPara
 			&i.ChatChannel.ReaderReactions,
 			&i.ChatChannel.ReaderReplies,
 			&i.ChatChannel.LinkPreviews,
+			&i.ChatChannel.Autonomy,
 			&i.CallerRole,
 		); err != nil {
 			return nil, err
@@ -960,7 +973,7 @@ func (q *Queries) SetObservePause(ctx context.Context, arg SetObservePauseParams
 const updateChannel = `-- name: UpdateChannel :execrows
 UPDATE chat.channels SET name = $2, topic = $3, archived_at = $4, kind = $5, description = $6, is_default = $7,
     assistant_mode = $8, observer_id = $9, observe_paused_until = $10, observe_pause_reason = $11, observe_pause_lifted_at = $12,
-    posting_mode = $13, reader_reactions = $14, reader_replies = $15, link_previews = $16
+    posting_mode = $13, reader_reactions = $14, reader_replies = $15, link_previews = $16, autonomy = $17
 WHERE id = $1
 `
 
@@ -981,6 +994,7 @@ type UpdateChannelParams struct {
 	ReaderReactions      bool
 	ReaderReplies        bool
 	LinkPreviews         bool
+	Autonomy             *string
 }
 
 func (q *Queries) UpdateChannel(ctx context.Context, arg UpdateChannelParams) (int64, error) {
@@ -1001,6 +1015,7 @@ func (q *Queries) UpdateChannel(ctx context.Context, arg UpdateChannelParams) (i
 		arg.ReaderReactions,
 		arg.ReaderReplies,
 		arg.LinkPreviews,
+		arg.Autonomy,
 	)
 	if err != nil {
 		return 0, err

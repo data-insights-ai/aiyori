@@ -2353,7 +2353,7 @@ paths:
     patch:
       operationId: updateChannel
       x-channels: true
-      summary: Change a channel's name, topic or description, archive it, make it private or a default channel, or set its assistant mode, posting mode or link previews of new links.
+      summary: Change a channel's name, topic or description, archive it, make it private or a default channel, or set its assistant mode, posting mode, link previews of new links or autonomy.
       description: >-
         Making a channel private is 409, naming the groups, while a group is linked that the caller could not link to a private channel (one they do not manage). The caller unlinks it first, or an admin makes the change.
       tags: [chat]
@@ -10791,7 +10791,7 @@ paths:
       operationId: listChannelEntries
       summary: List a channel's decisions, open questions and action items, proposed and confirmed, oldest first.
       description: >-
-        Only confirmed entries count; a proposal waits for a person to confirm or reject it. Changes reach channel:<id> as channel-entries.changed.
+        Entries in effect count (inEffect): those a person confirmed, and automation's in a channel that acts; any other proposal waits for a person to confirm or reject it. Changes reach channel:<id> as channel-entries.changed.
       tags: [memory]
       x-guests: true
       x-permission: channel reader
@@ -10850,9 +10850,9 @@ paths:
       - $ref: "#/components/parameters/EntryId"
     patch:
       operationId: updateChannelEntry
-      summary: Change an entry's text, owner or due date, or close or reopen a confirmed question or action item.
+      summary: Change an entry's text, owner or due date, or close or reopen a question or action item in effect.
       description: >-
-        Assistants and service accounts get 403. For a confirmed action item, a new owner or date replaces the owner's reminder and tells them in their inbox; closing it removes both.
+        Assistants and service accounts get 403. For an action item in effect (confirmed, or by automation where the channel acts), a new owner or date replaces the owner's reminder and tells them in their inbox; closing it removes both.
       tags: [memory]
       x-permission: channel member, a person
       x-channels: true
@@ -11825,7 +11825,7 @@ paths:
       x-body-limit: 294912
       summary: Change, enable or disable a workflow of a channel the caller manages.
       description: >-
-        Only the fields sent change. A new definition is a new version; a run finishes on the version it started with. 409 when the workflow is no longer at `version`, and when enabling a workflow whose service account an admin disabled: an admin enables the account again first. Disabling starts no new run. Whoever sends a new definition or enables a disabled workflow becomes its owner, and the definition is checked against their rights; renaming and disabling keep the owner. Sending a definition or enabling is 403 for a channel's owner when the policy lets admins alone create workflows.
+        Only the fields sent change. A new definition is a new version; a run finishes on the version it started with. 409 when the workflow is no longer at `version`, and when enabling a workflow whose service account an admin disabled: an admin enables the account again first. Disabling starts no new run. Whoever sends a new definition or enables a disabled workflow becomes its owner, and the definition is checked against their rights; renaming, disabling and setting its autonomy keep the owner. Sending a definition or enabling is 403 for a channel's owner when the policy lets admins alone create workflows.
       tags: [workflow]
       x-permission: an owner of the channel, or an admin
       x-channels: true
@@ -14101,6 +14101,10 @@ components:
           type: boolean
           description: >-
             The links posted here from now on get previews, as far as the workspace (linkPreviews of WorkspaceSettings) and their author (previewMyLinks of Preferences) allow; true for a new channel. Turning it off fetches none for new links and keeps the previews there are; turning it on fetches none for links posted before. An end-to-end encrypted channel gets none either way.
+        autonomy:
+          $ref: "#/components/schemas/Autonomy"
+          description: >-
+            The channel's own autonomy, absent while it follows the workspace's default (defaultAutonomy of WorkspaceSettings). A workspace held to propose (autonomyHeld) makes it propose whatever it says; a workflow that proposes does so here too.
         mayPost:
           type: boolean
           description: >-
@@ -14287,6 +14291,10 @@ components:
         linkPreviews:
           type: boolean
           description: Previews of the links posted from now on (Channel.linkPreviews); owners and admins.
+        autonomy:
+          type: string
+          enum: [act, propose, workspace]
+          description: The channel's autonomy (Channel.autonomy), or workspace to follow the workspace's default again; owners and admins, not in a direct conversation.
     ChannelAssistant:
       type: object
       additionalProperties: false
@@ -16868,7 +16876,7 @@ components:
     WorkspaceSettings:
       type: object
       additionalProperties: false
-      required: [name, defaultLanguage, timeZone, channelCreation, groupCreation, invitations, emojiCreation, serviceAccountCreation, notifyAllMembers, editWindowMinutes, deleteWindowMinutes, maxUploadSize, maxAttachmentsPerMessage, linkPreviews, encryptedChannels, mcpOAuth, mcpOAuthHosts, mcpOwnerReading, limits]
+      required: [name, defaultLanguage, timeZone, channelCreation, groupCreation, invitations, emojiCreation, serviceAccountCreation, notifyAllMembers, editWindowMinutes, deleteWindowMinutes, maxUploadSize, maxAttachmentsPerMessage, linkPreviews, encryptedChannels, mcpOAuth, mcpOAuthHosts, mcpOwnerReading, defaultAutonomy, autonomyHeld, limits]
       properties:
         name:
           type: string
@@ -16921,6 +16929,12 @@ components:
         mcpOwnerReading:
           type: boolean
           description: Whether a connected MCP tool may read with its owner's memberships when its owner asks (ADR 0035); on by default. Turning it off ends every open delegation.
+        defaultAutonomy:
+          $ref: "#/components/schemas/Autonomy"
+          description: The autonomy of a channel whose owners chose none (Channel.autonomy); act by default.
+        autonomyHeld:
+          type: boolean
+          description: Every channel proposes, whatever its owners chose; off by default.
         limits:
           $ref: "#/components/schemas/WorkspaceLimits"
     WorkspaceLimits:
@@ -16994,6 +17008,15 @@ components:
           description: Host names, lower case, without scheme or port.
         mcpOwnerReading:
           type: boolean
+        defaultAutonomy:
+          $ref: "#/components/schemas/Autonomy"
+        autonomyHeld:
+          type: boolean
+    Autonomy:
+      type: string
+      enum: [act, propose]
+      description: >-
+        Whether what assistants and workflows change in a channel counts at once (act: marked with who did it, and whoever may post there undoes it) or waits for a person to accept it (propose). An entry from foreign input waits in every channel (ADR 0038).
     OAuthClientSummary:
       type: object
       additionalProperties: false
@@ -24177,11 +24200,12 @@ components:
     ChannelEntryState:
       type: string
       enum: [proposed, confirmed]
-      description: Proposed until a person confirms it; only confirmed entries count and reach assistants.
+      description: >-
+        Proposed until a person confirms it. Entries in effect count and reach assistants, marked whether a person confirmed them: confirmed ones, and automation's still proposed in a channel that acts.
     ChannelEntry:
       type: object
       additionalProperties: false
-      required: [id, channelId, kind, state, text, closed, createdAt, updatedAt]
+      required: [id, channelId, kind, state, inEffect, text, closed, createdAt, updatedAt]
       properties:
         id:
           type: string
@@ -24193,6 +24217,19 @@ components:
           $ref: "#/components/schemas/ChannelEntryKind"
         state:
           $ref: "#/components/schemas/ChannelEntryState"
+        inEffect:
+          type: boolean
+          description: >-
+            Whether the entry counts: a person confirmed it, or an assistant or a workflow wrote it in a channel that acts (Channel.autonomy), from no foreign input, while its state stays proposed. Whoever may post in the channel confirms, changes or removes it.
+        by:
+          $ref: "#/components/schemas/ChannelEntryBy"
+        foreignInput:
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/ChannelEntryForeignInput"
+          description: >-
+            The URLs and mentions that made an assistant's or a workflow's entry a proposal in a channel that acts: what its run read carried them only in text no person who may post in the channel wrote (ADR 0038). Absent when there were none.
         text:
           type: string
           maxLength: 500
@@ -24234,6 +24271,48 @@ components:
         updatedAt:
           type: string
           format: date-time
+    ChannelEntryBy:
+      type: object
+      additionalProperties: false
+      required: [kind]
+      description: What proposed the entry (proposedBy is the account); absent on an entry from before it was kept.
+      properties:
+        kind:
+          type: string
+          enum: [person, assistant, workflow]
+        runId:
+          type: string
+          format: uuid
+          description: The assistant's answer or the workflow run that wrote it.
+    ChannelEntryForeignInput:
+      type: object
+      additionalProperties: false
+      required: [value, from]
+      properties:
+        value:
+          type: string
+          description: The URL, normalised (scheme and host in lower case, no fragment or trailing slash), or the mention's token.
+        from:
+          type: array
+          maxItems: 50
+          description: The texts the run read that carry it; empty when only the run itself wrote it.
+          items:
+            $ref: "#/components/schemas/ChannelEntryInputOrigin"
+    ChannelEntryInputOrigin:
+      type: object
+      additionalProperties: false
+      required: [kind]
+      description: A text a run read, which carried foreign input.
+      properties:
+        kind:
+          type: string
+          enum: [message, trigger, toolResult, file, instruction]
+        id:
+          type: string
+          description: A message's or a file's id.
+        name:
+          type: string
+          description: A tool's or a file's name.
     ChannelEntryList:
       type: object
       additionalProperties: false
@@ -24311,7 +24390,7 @@ components:
           format: date-time
         closed:
           type: boolean
-          description: Close or reopen a confirmed question or action item; reopening an action item needs a due date after now.
+          description: Close or reopen a question or action item in effect; reopening an action item needs a due date after now.
     AssistantNote:
       type: object
       additionalProperties: false
@@ -25239,7 +25318,7 @@ components:
     Workflow:
       type: object
       additionalProperties: false
-      required: [id, scope, channelId, name, enabled, version, definition, manageable, createdAt, updatedAt]
+      required: [id, scope, channelId, name, enabled, version, definition, autonomy, manageable, createdAt, updatedAt]
       properties:
         id:
           type: string
@@ -25259,6 +25338,10 @@ components:
           minimum: 1
         definition:
           $ref: "#/components/schemas/WorkflowDefinition"
+        autonomy:
+          $ref: "#/components/schemas/Autonomy"
+          description: >-
+            The workflow's own autonomy: act follows the channel a run writes in (Channel.autonomy), propose makes what it writes there a proposal whatever the channel says. act for a new workflow.
         ownerId:
           type: string
           format: uuid
@@ -25320,6 +25403,9 @@ components:
           type: boolean
         definition:
           $ref: "#/components/schemas/WorkflowDefinition"
+        autonomy:
+          $ref: "#/components/schemas/Autonomy"
+          description: The workflow's own autonomy (Workflow.autonomy); it keeps the owner, as renaming does.
     WorkflowProblem:
       type: object
       additionalProperties: false

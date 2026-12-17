@@ -147,6 +147,9 @@ func toChannel(c chat.ChannelView) api.Channel {
 	if c.ObserverID != (uuid.UUID{}) {
 		out.ObserverId = new(types.UUID(c.ObserverID))
 	}
+	if c.Autonomy != "" {
+		out.Autonomy = new(api.Autonomy(c.Autonomy))
+	}
 	if c.ObservePause.Paused(time.Now()) {
 		out.ObservePausedUntil = new(c.ObservePause.Until)
 		out.ObservePauseReason = new(api.ChannelObservePauseReason(c.ObservePause.Reason))

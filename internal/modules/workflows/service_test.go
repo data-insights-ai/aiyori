@@ -157,6 +157,36 @@ func TestAnUpdateIsANewVersionFromTheVersionRead(t *testing.T) {
 	}
 }
 
+// A workflow acts by the autonomy of its channel until its managers make
+// it propose; that keeps its owner and version, a member may not, and the
+// audit names the change.
+func TestManagersMakeAWorkflowPropose(t *testing.T) {
+	w := newWorld(t)
+	created, err := w.s.Create(w.as(w.owner), w.request(w.welcome()))
+	if err != nil || created.Autonomy != identity.AutonomyAct {
+		t.Fatalf("created: %+v, %v", created, err)
+	}
+	next, err := w.s.Update(w.as(w.coowner), created.ID, workflows.Change{Version: 1, Autonomy: new(identity.AutonomyPropose)})
+	if err != nil || next.Autonomy != identity.AutonomyPropose || next.Version != 1 || next.OwnerID != w.owner {
+		t.Fatalf("propose: %+v, %v", next, err)
+	}
+	if got, _ := w.s.Get(w.as(w.member), created.ID); got.Autonomy != identity.AutonomyPropose {
+		t.Errorf("read back: %+v", got)
+	}
+	if !slices.Contains(w.audit.actions(), audit.WorkflowChanged) {
+		t.Errorf("audit: %v", w.audit.actions())
+	}
+	_, err = w.s.Update(w.as(w.member), created.ID, workflows.Change{Version: 1, Autonomy: new(identity.AutonomyAct)})
+	if !errors.Is(err, workflows.ErrForbidden) {
+		t.Errorf("a member: %v", err)
+	}
+	_, err = w.s.Update(w.as(w.owner), created.ID, workflows.Change{Version: 1, Autonomy: new(identity.Autonomy("maybe"))})
+	var invalid *workflows.Invalid
+	if !errors.As(err, &invalid) || invalid.Problems[0].Path != "/autonomy" {
+		t.Errorf("an unknown choice: %v", err)
+	}
+}
+
 func TestErasingTheOwnerPausesTheWorkflowUntilSomeoneResumesIt(t *testing.T) {
 	w := newWorld(t)
 	created, err := w.s.Create(w.as(w.owner), w.request(w.welcome()))

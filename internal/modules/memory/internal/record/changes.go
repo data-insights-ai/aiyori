@@ -46,7 +46,7 @@ func (s *Service) Confirm(ctx context.Context, id uuid.UUID, edit memory.Change)
 }
 
 // Update changes an entry: its text, an action item's owner or due date,
-// and whether a confirmed question or action item is closed.
+// and whether a question or action item in effect is closed.
 func (s *Service) Update(ctx context.Context, id uuid.UUID, edit memory.Change) (memory.Entry, error) {
 	if edit.Text == nil && edit.OwnerID == nil && edit.DueAt == nil && edit.Closed == nil {
 		return memory.Entry{}, fmt.Errorf("%w: a change changes at least one field", memory.ErrInvalidInput)
@@ -67,8 +67,8 @@ func (s *Service) updated(ctx context.Context, e memory.Entry, edit memory.Chang
 		return e, err
 	}
 	switch {
-	case e.State != memory.StateConfirmed || e.Kind == memory.KindDecision:
-		return memory.Entry{}, fmt.Errorf("%w: closed: a confirmed question or action item only", memory.ErrInvalidInput)
+	case !e.InEffect() || e.Kind == memory.KindDecision:
+		return memory.Entry{}, fmt.Errorf("%w: closed: a question or action item in effect only", memory.ErrInvalidInput)
 	case *edit.Closed && !e.Closed():
 		e.ClosedAt = s.Now()
 	case !*edit.Closed && e.Closed():

@@ -109,7 +109,7 @@ var Steps = []Kind{
 		{Name: "entryKind", Type: FieldChoice, Required: true, Values: []string{"decision", "question", "actionItem"}},
 		{Name: "text", Type: FieldText, Required: true, Max: 2000},
 		{Name: "ownerId", Type: FieldPerson, Doc: "who an action item or question is for"},
-	}, Results: map[string]ValueType{"entry": ValueEntry, "message": ValueMessage}},
+	}, Results: map[string]ValueType{"entry": ValueEntry, "message": ValueMessage, "inEffect": ValueYesNo}},
 	{Name: "remind", Fields: []Field{
 		{Name: "personId", Type: FieldPerson, Required: true},
 		{Name: "text", Type: FieldText, Required: true, Max: 500},

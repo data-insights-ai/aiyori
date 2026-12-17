@@ -80,8 +80,12 @@ versions, checks them against the catalog of kinds, and runs them.
   is not done again.
 - Who writes a new version or enables a workflow becomes its owner, and
   the version is checked against their rights: a workflow never acts
-  with rights its writer lacks. Renaming and disabling keep the owner
-  and need no access to its places.
+  with rights its writer lacks. Renaming, disabling and setting its
+  autonomy keep the owner and need no access to its places.
+- A workflow's autonomy (`act`, the default, or `propose`) is its
+  managers' to set with `updateWorkflow`, audited as a change; with
+  `propose`, what it writes is a proposal in every channel, as in a
+  channel that proposes (ADR 0037, "Autonomy").
 - Erasing the owner pauses the workflow and takes the person's id off it
   and the versions they wrote; who enables it again owns it.
 - Every change sends `workflow.changed`, every run's change
@@ -207,12 +211,21 @@ versions, checks them against the catalog of kinds, and runs them.
   audited as `assistant.answer_stopped` by the owner): by the failing
   step itself, or by the round for a run another path ended
   (`AbandonedSteps`, which then ends the step with its run).
-- `entry` posts its text as a `post` does and proposes it to the
+- `entry` posts its text as a `post` does and writes it to the
   channel's record (the memory module) as an entry linked to that
-  message, by the workflow's account for its owner; whoever may post
-  there confirms or rejects it. An action item or a question may name
-  its owner, as `remind` names a person. The entry's id derives from the
-  step's effect id, so a job that runs again proposes once.
+  message, by the workflow's account for its owner, with its workflow
+  run: in effect where the channel acts and the workflow does not
+  propose, else a proposal, which whoever may post there confirms or
+  rejects; the step's result `inEffect` says which. It hands the record
+  the run's material (`runMaterial`): the step's text as the owner wrote
+  it, every message the run holds, the messages before each assistant
+  step's answer, which its assistant read, and the run's other values;
+  an entry with a URL or mention only those carry where no person who
+  may post there wrote it is a proposal in every channel (ADR 0038). An
+  action item or a question may name its owner, as `remind` names a
+  person; the definition chose it, not automation. The entry's id
+  derives from the step's effect id, so a job that runs again proposes
+  once.
 - A step's effect is audited (`workflow_step.acted`) in the transaction
   of the move that keeps its outcome (`RunEvent.Acted`): a job that runs
   again after a move that failed acts once and is audited once.

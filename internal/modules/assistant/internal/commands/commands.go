@@ -14,6 +14,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
+	"github.com/data-insights-ai/aiyori/internal/modules/memory"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/identity"
@@ -245,6 +246,10 @@ type prepared struct {
 	show func(string) string
 	// asking is the command's arguments, the caller's own words in it.
 	asking string
+	// read are the messages the command read, by id: propose_entries
+	// hands them to the record, which reads again who wrote each
+	// (answering.Rounds.Read).
+	read []memory.Material
 }
 
 // charging resolves the key that pays a call: Checker's in serve,
@@ -297,6 +302,9 @@ func (c *commandBase) prepare(ctx context.Context, who identity.User, sc scope, 
 	call.MaxTokens, call.Provider, call.Secret = c.limits.MaxOutputTokens, settings.Provider, paid.Secret
 	leftOut := sc.command == assistant.TranslateCommand && (more || cut)
 	out := prepared{call: call, charge: paid, version: settings.Version, limit: settings.Connectors, people: people, leftOut: leftOut}
+	for _, m := range messages {
+		out.read = append(out.read, memory.Material{Origin: memory.Origin{Kind: memory.OriginMessage, ID: m.ID.String()}})
+	}
 	if sc.command == assistant.DraftCommand {
 		out.show = keptMentions(sc.draft.Text)
 	}
