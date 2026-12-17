@@ -11,13 +11,14 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/channels"
 	"github.com/data-insights-ai/aiyori/internal/chat/chattest"
+	"github.com/data-insights-ai/aiyori/internal/chat/chattest/assistants"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 )
 
 // A message tells its author which assistants it names but did not ask,
 // and why, so a mention is never ignored without a word.
 func TestAMessageTellsItsAuthorWhichAssistantsItDidNotAsk(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	m := a.Post(t, a.Ada, a.General, chattest.Mention(a.Other)+" and "+chattest.Mention(a.Bot)+" and "+chattest.Mention(a.BobID), uuid.UUID{})
 	want := []chat.NotAsked{{AssistantID: a.Other, Reason: chat.NotAskedNotMember, Addable: true}}
 	if !slices.Equal(m.NotAsked, want) {
@@ -35,7 +36,7 @@ func TestAMessageTellsItsAuthorWhichAssistantsItDidNotAsk(t *testing.T) {
 // A disabled assistant is reported only to whoever manages it: its owner
 // and admins. To everyone else it is as unknown as an id nobody has.
 func TestADisabledAssistantIsReportedOnlyToWhoManagesIt(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	a.Accounts.Owners[a.Bot] = a.AdaID
 	a.Accounts.Accounts[a.Bot] = false
 	a.Accounts.Accounts[a.Other] = false
@@ -61,7 +62,7 @@ func TestADisabledAssistantIsReportedOnlyToWhoManagesIt(t *testing.T) {
 // Someone else's personal assistant that is not in the channel gets no
 // entry, the same as an unknown id: its owner alone brings it in.
 func TestSomeoneElsesAssistantIsNeverReported(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	bobs := uuid.NewV7()
 	a.Accounts.Accounts[bobs] = true
 	a.Accounts.Assistants[bobs] = true
@@ -86,7 +87,7 @@ func TestSomeoneElsesAssistantIsNeverReported(t *testing.T) {
 // the message's thread and reads the conversation only while that answer
 // is open (chat.Access.Invocations).
 func TestADirectConversationAsksAnAssistantThatIsNoMember(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	direct, err := a.Channels.OpenDirect(a.Ada, []uuid.UUID{a.BobID})
 	if err != nil {
 		t.Fatal(err)
@@ -111,7 +112,7 @@ func TestADirectConversationAsksAnAssistantThatIsNoMember(t *testing.T) {
 }
 
 func TestAMessageOverTheLimitTellsWhichItDidNotAsk(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	var text string
 	var ids []uuid.UUID
 	for range chat.MaxAssistantMentions + 1 {
@@ -134,7 +135,7 @@ func TestAMessageOverTheLimitTellsWhichItDidNotAsk(t *testing.T) {
 // After adding an assistant, the message's author asks it again; it
 // answers in the message's thread as the mention would have.
 func TestTheAuthorAsksAnAssistantAgainOnceItIsAMember(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	m := a.Post(t, a.Ada, a.General, "What does "+chattest.Mention(a.Other)+" think?", uuid.UUID{})
 	if _, err := a.Writing.Ask(a.Ada, m.ID, a.Other); !errors.Is(err, chat.ErrConflict) {
 		t.Errorf("not yet a member: %v", err)
@@ -177,7 +178,7 @@ func TestTheAuthorAsksAnAssistantAgainOnceItIsAMember(t *testing.T) {
 // message of the person asks it, mention or not, answered in the
 // conversation itself; a conversation with more people asks by mention.
 func TestADirectConversationWithAnAssistantAsksItWithEveryMessage(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	a.Accounts.Owners[a.Bot] = a.AdaID
 	direct, err := a.Channels.OpenDirect(a.Ada, []uuid.UUID{a.Bot})
 	if err != nil {
@@ -222,7 +223,7 @@ func TestADirectConversationWithAnAssistantAsksItWithEveryMessage(t *testing.T) 
 // with a disabled person; once it is enabled, a message there asks it
 // without a mention again.
 func TestADisabledDirectAssistantIsWrittenToOnceEnabled(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	a.Accounts.Owners[a.Bot] = a.AdaID
 	direct, err := a.Channels.OpenDirect(a.Ada, []uuid.UUID{a.Bot})
 	if err != nil {
@@ -242,7 +243,7 @@ func TestADisabledDirectAssistantIsWrittenToOnceEnabled(t *testing.T) {
 // A system line asks no assistant, nor does a message in a direct
 // conversation that takes none.
 func TestNoAskOnASystemLineOrInAReadOnlyConversation(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	plans, err := a.Channels.CreateChannel(a.Bob, channels.NewChannel{Name: "plans", Kind: chat.KindPublic})
 	if err != nil {
 		t.Fatal(err)

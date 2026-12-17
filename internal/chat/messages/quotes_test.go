@@ -9,6 +9,7 @@ import (
 	"testing"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/chat/chattest/assistants"
 	"github.com/data-insights-ai/aiyori/internal/chat/messages"
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
@@ -167,7 +168,7 @@ func TestMarkingUnreadMovesTheReadPositionBack(t *testing.T) {
 // original held, in code or not, the quote mentions nobody, broadcasts
 // nothing and asks no assistant.
 func TestAQuoteMentionsNobodyHoweverItsOriginalParses(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	bot := chattest.Mention(a.Bot)
 	for _, original := range []string{
 		"\t<@channel> <@here> " + bot,
@@ -203,7 +204,7 @@ func TestAQuoteMentionsNobodyHoweverItsOriginalParses(t *testing.T) {
 
 // The caller's own words after the quote mention as in any message.
 func TestTheCommentAfterAQuoteStillMentions(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	m := a.Post(t, a.Ada, a.General, "plain", uuid.UUID{})
 	q, err := a.Messages.Quote(a.Ada, m.ID, messages.QuoteRequest{ChannelID: a.General, Markdown: "see " + chattest.Mention(a.BobID)})
 	if err != nil {

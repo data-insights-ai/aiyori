@@ -10,6 +10,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/chattest"
+	"github.com/data-insights-ai/aiyori/internal/chat/chattest/assistants"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 )
 
@@ -17,7 +18,7 @@ import (
 // channel's owner, and not with a key limited to channels, since observe
 // mode sends every message to a provider at the channel side's cost.
 func TestOnlyAWorkspaceAdminSetsTheAssistantMode(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	observe := chat.AssistantSetting{Mode: chat.AssistantObserve, ObserverID: a.Bot}
 	if _, err := a.SetMode(a.Ada, observe); !errors.Is(err, chat.ErrForbidden) {
 		t.Errorf("the owner: %v", err)
@@ -43,7 +44,7 @@ func TestOnlyAWorkspaceAdminSetsTheAssistantMode(t *testing.T) {
 // The observer is an enabled assistant that is a member of the channel,
 // named in observe mode and only there.
 func TestTheObserverIsAnEnabledAssistantInTheChannel(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	admin := a.WorkspaceAdmin(t)
 	for name, c := range map[string]struct {
 		set  chat.AssistantSetting
@@ -69,7 +70,7 @@ func TestTheObserverIsAnEnabledAssistantInTheChannel(t *testing.T) {
 // observer, in the message's transaction; an assistant's message never
 // is, and a message that mentions the observer is answered as a mention.
 func TestObserveModeEnqueuesTheObserverForEachNewMessageOfAPerson(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	if _, err := a.SetMode(a.WorkspaceAdmin(t), chat.AssistantSetting{Mode: chat.AssistantObserve, ObserverID: a.Bot}); err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +94,7 @@ func TestObserveModeEnqueuesTheObserverForEachNewMessageOfAPerson(t *testing.T) 
 // The observer opens its answer to a message it chose to answer, once,
 // and only while it observes the channel.
 func TestTheObserverOpensItsAnswerOnce(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	m := a.Post(t, a.Ada, a.General, "Who has the keys?", uuid.UUID{})
 	if _, err := a.Writing.ObserveAnswer(a.As(a.Bot), m.ID); !errors.Is(err, chat.ErrForbidden) {
 		t.Errorf("not observing: %v", err)
@@ -118,7 +119,7 @@ func TestTheObserverOpensItsAnswerOnce(t *testing.T) {
 
 // The observer answers no system line: "Ada added Bob" asks nothing.
 func TestTheObserverAnswersNoSystemLine(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	if _, err := a.SetMode(a.WorkspaceAdmin(t), chat.AssistantSetting{Mode: chat.AssistantObserve, ObserverID: a.Bot}); err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +134,7 @@ func TestTheObserverAnswersNoSystemLine(t *testing.T) {
 
 // With the mode off no assistant answers, and the author learns why.
 func TestWithTheModeOffAMentionAsksNoAssistant(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	if _, err := a.SetMode(a.WorkspaceAdmin(t), chat.AssistantSetting{Mode: chat.AssistantOff}); err != nil {
 		t.Fatal(err)
 	}
@@ -149,7 +150,7 @@ func TestWithTheModeOffAMentionAsksNoAssistant(t *testing.T) {
 // Removing the observer from the channel ends observe mode, so the
 // channel never shows an assistant reading that cannot.
 func TestRemovingTheObserverEndsObserveMode(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	if _, err := a.SetMode(a.WorkspaceAdmin(t), chat.AssistantSetting{Mode: chat.AssistantObserve, ObserverID: a.Bot}); err != nil {
 		t.Fatal(err)
 	}
@@ -167,7 +168,7 @@ func TestRemovingTheObserverEndsObserveMode(t *testing.T) {
 // port decides the observer, a member, before it reads the asker; this
 // keeps chat.Invoke true for a port or a path that reads it.
 func TestTheObserverTellsThePortNothingOfTheAuthorsAccess(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	m := a.Post(t, a.Ada, a.General, "Who has the keys?", uuid.UUID{})
 	if _, err := a.SetMode(a.WorkspaceAdmin(t), chat.AssistantSetting{Mode: chat.AssistantObserve, ObserverID: a.Bot}); err != nil {
 		t.Fatal(err)

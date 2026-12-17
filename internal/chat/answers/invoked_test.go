@@ -10,6 +10,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/chattest"
+	"github.com/data-insights-ai/aiyori/internal/chat/chattest/assistants"
 )
 
 // An external agent that is no member answers by posting its reply under
@@ -17,7 +18,7 @@ import (
 // which closes the invocation; any other message of it, a second answer
 // and one with a file are refused, and a member's post is unchanged.
 func TestAnExternalAgentAnswersIntoItsReplyOnly(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	agent := uuid.NewV7()
 	a.Accounts.Accounts[agent], a.Accounts.Services[agent] = true, true
 	a.Invocations.External = &chat.Grant{Reach: chat.ReachMessage}
@@ -53,7 +54,7 @@ func TestAnExternalAgentAnswersIntoItsReplyOnly(t *testing.T) {
 // other answer does (mentions.OfAnswer): each is recorded and told of it,
 // and one who does not read the conversation is not.
 func TestAnExternalAgentsAnswerMentionsWhoItNames(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	agent := uuid.NewV7()
 	a.Accounts.Accounts[agent], a.Accounts.Services[agent] = true, true
 	a.Invocations.External = &chat.Grant{Reach: chat.ReachMessage}

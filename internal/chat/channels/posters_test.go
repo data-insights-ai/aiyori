@@ -15,6 +15,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/channels"
 	"github.com/data-insights-ai/aiyori/internal/chat/chattest"
+	"github.com/data-insights-ai/aiyori/internal/chat/chattest/assistants"
 	"github.com/data-insights-ai/aiyori/internal/chat/grouplinks"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 )
@@ -128,7 +129,7 @@ func TestThePosterList(t *testing.T) {
 // owner adds or removes someone else.
 func TestAPosterNamedBeforeDoesNotBlockAChange(t *testing.T) {
 	ada, admin, bob, carla, gone, bot := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
-	accounts := chattest.AssistantAccounts{
+	accounts := assistants.AssistantAccounts{
 		Accounts:   chattest.Accounts{ada: true, admin: true, bob: true, carla: true, gone: true, bot: true},
 		Assistants: map[uuid.UUID]bool{bot: true},
 		Owners:     map[uuid.UUID]uuid.UUID{bot: carla},

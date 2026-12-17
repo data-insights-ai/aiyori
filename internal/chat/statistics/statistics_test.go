@@ -9,6 +9,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/chat/chattest/assistants"
 	"github.com/data-insights-ai/aiyori/internal/chat/messages"
 
 	"github.com/bds421/rho-kit/infra/v2/storage/membackend"
@@ -51,7 +52,7 @@ func TestStatisticsAreAggregatesForAdmins(t *testing.T) {
 
 func TestStatisticsCountPeopleInPublicChannelsOnly(t *testing.T) {
 	ada, bot := uuid.NewV7(), uuid.NewV7()
-	accounts := chattest.AssistantAccounts{Accounts: chattest.Accounts{ada: true, bot: true}, Assistants: map[uuid.UUID]bool{bot: true}}
+	accounts := assistants.AssistantAccounts{Accounts: chattest.Accounts{ada: true, bot: true}, Assistants: map[uuid.UUID]bool{bot: true}}
 	now := time.Date(2026, 11, 23, 12, 0, 0, 0, time.UTC)
 	store := chattest.NewStore()
 	service := chat.NewService(store, accounts, membackend.New(), chat.WithClock(func() time.Time { return now }))

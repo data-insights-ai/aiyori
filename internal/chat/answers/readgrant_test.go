@@ -8,6 +8,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/chattest"
+	"github.com/data-insights-ai/aiyori/internal/chat/chattest/assistants"
 	"github.com/data-insights-ai/aiyori/internal/chat/wake"
 )
 
@@ -16,7 +17,7 @@ import (
 // outside agent's as it answers, an assistant's as its answer opens. A
 // member's reply carries none.
 func TestAReplyWithoutMembershipCarriesItsGrant(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	agent := uuid.NewV7()
 	a.Accounts.Accounts[agent], a.Accounts.Services[agent] = true, true
 	a.Invocations.External = &chat.Grant{Reach: chat.ReachThread, Documents: true}
@@ -50,7 +51,7 @@ func TestAReplyWithoutMembershipCarriesItsGrant(t *testing.T) {
 
 // A wake's reply where the assistant is no member carries its grant too.
 func TestAWakesReplyWithoutMembershipCarriesItsGrant(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	direct, err := a.Channels.OpenDirect(a.Ada, []uuid.UUID{a.BobID})
 	if err != nil {
 		t.Fatal(err)

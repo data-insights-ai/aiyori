@@ -9,11 +9,12 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/chattest"
+	"github.com/data-insights-ai/aiyori/internal/chat/chattest/assistants"
 	"github.com/data-insights-ai/aiyori/internal/chat/wake"
 )
 
 func TestAWakeOpensAQueuedAnswerOnceWithoutAMessageThatAsked(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	root, err := a.Messages.Post(a.Ada, a.General, chat.NewMessage{Markdown: "check back"})
 	if err != nil {
 		t.Fatal(err)
@@ -50,7 +51,7 @@ func TestAWakeOpensAQueuedAnswerOnceWithoutAMessageThatAsked(t *testing.T) {
 // for a member assistant only, and none beside an answer held for its
 // person, whose run read their own data.
 func TestATaskAnswerOpensForAMemberAssistantOnly(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	a.Post(t, a.Ada, a.General, chattest.Mention(a.Bot)+" convert the report", uuid.UUID{})
 	run := a.Store.Jobs()[0].ReplyID
 	reply, err := a.Wakes.OpenTaskAnswer(a.As(a.Bot), run, a.General, uuid.UUID{}, a.AdaID)
@@ -79,7 +80,7 @@ func TestATaskAnswerOpensForAMemberAssistantOnly(t *testing.T) {
 // the assistant is its requester and nobody its For. Its asking and its
 // kind go together.
 func TestAnEventRulesWakeAnswersItsMessageOnce(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	m, err := a.Messages.Post(a.Ada, a.General, chat.NewMessage{Markdown: "alert"})
 	if err != nil {
 		t.Fatal(err)

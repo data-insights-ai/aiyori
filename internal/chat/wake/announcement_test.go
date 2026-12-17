@@ -10,6 +10,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/channels"
 	"github.com/data-insights-ai/aiyori/internal/chat/chattest"
+	"github.com/data-insights-ai/aiyori/internal/chat/chattest/assistants"
 	"github.com/data-insights-ai/aiyori/internal/chat/wake"
 )
 
@@ -18,7 +19,7 @@ import (
 // rule, meeting) opens no answer, a long job's answer opens none, and one
 // taken off the list stops writing its open answer.
 func TestAnAssistantWritesInAnAnnouncementChannelOnlyAsAPoster(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	if _, err := a.Channels.UpdateChannel(a.Ada, a.General, channels.ChannelChange{PostingMode: new(chat.PostingAnnouncement)}); err != nil {
 		t.Fatal(err)
 	}

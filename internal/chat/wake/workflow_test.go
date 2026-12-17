@@ -9,6 +9,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/chattest"
+	"github.com/data-insights-ai/aiyori/internal/chat/chattest/assistants"
 	"github.com/data-insights-ai/aiyori/internal/chat/wake"
 )
 
@@ -17,7 +18,7 @@ import (
 // it. Its asking and its kind go together, and it names its owner and no
 // message, and the channel that pays.
 func TestAWorkflowsWakeOpensAnAnswerForItsOwner(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	run := uuid.NewV7()
 	woken := chat.Wake{
 		Kind: chat.WakeWorkflow, ItemID: run, Instruction: "Summarize {{trigger.person}}", Material: map[string]string{"trigger.person": "p"},
@@ -66,7 +67,7 @@ func TestAWorkflowsWakeOpensAnAnswerForItsOwner(t *testing.T) {
 // runs; another run's answer and a person's are not the module's to
 // cancel, and a closed one stays as it is.
 func TestAWorkflowsAnswerIsCanceledByItsModule(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	req := wake.Request{
 		ReplyID: uuid.NewV7(), AssistantID: a.Bot, For: a.AdaID, ChannelID: a.General, Asked: chat.AskedByWorkflow,
 		Wake: chat.Wake{Kind: chat.WakeWorkflow, ItemID: uuid.NewV7(), Instruction: "x", BilledChannelID: a.General},

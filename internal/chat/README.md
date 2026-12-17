@@ -41,7 +41,7 @@ message text is kept apart: `docs/adr/0006-end-to-end-encryption.md`.
 | `redis/` | `presence.Live` and the replicas' presence states |
 | `parts/` | `Parts`, the services the modules call |
 | `httpapi/` | the operations tagged `chat` |
-| `chattest/` | in-memory fakes and `Stack`, the core the parts' tests build on; `contract/` holds what a fake and the postgres store both pass |
+| `chattest/` | in-memory fakes and `Stack`, the core the parts' tests build on; `contract/` holds what a fake and the postgres store both pass; `assistants/` is chat with assistants that answer (`AssistantAccounts`, `NewAnswers`) |
 
 Each part is a package on the kernel; a part with tables has its own `Store`.
 

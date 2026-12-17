@@ -10,12 +10,13 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/chattest"
+	"github.com/data-insights-ai/aiyori/internal/chat/chattest/assistants"
 	"github.com/data-insights-ai/aiyori/internal/chat/reading"
 	"github.com/data-insights-ai/aiyori/internal/notify"
 )
 
 func TestADoneAnswerTellsWhoAskedAndTheThreadOnce(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	root := a.Post(t, a.Bob, a.General, "Release today?", uuid.UUID{})
 	a.Post(t, a.Ada, a.General, chattest.Mention(a.Bot)+" what is left?", root.ID)
 	reply := a.Store.Jobs()[0].ReplyID
@@ -38,7 +39,7 @@ func TestADoneAnswerTellsWhoAskedAndTheThreadOnce(t *testing.T) {
 }
 
 func TestAFailedAnswerTellsOnlyWhoAskedAsNewsOfAnAssistant(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	root := a.Post(t, a.Bob, a.General, "Release today?", uuid.UUID{})
 	a.Post(t, a.Ada, a.General, chattest.Mention(a.Bot)+" what is left?", root.ID)
 	reply := a.Store.Jobs()[0].ReplyID
@@ -52,7 +53,7 @@ func TestAFailedAnswerTellsOnlyWhoAskedAsNewsOfAnAssistant(t *testing.T) {
 }
 
 func TestAWaitingAnswerTellsWhoAskedUntilItGoesOn(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	a.Post(t, a.Ada, a.General, chattest.Mention(a.Bot)+" react, please", uuid.UUID{})
 	reply := a.Store.Jobs()[0].ReplyID
 	a.Store.Notices()
@@ -86,7 +87,7 @@ func TestAWaitingAnswerTellsWhoAskedUntilItGoesOn(t *testing.T) {
 
 // toldOf is who the committed notify requests of reply tell, as
 // "recipient source", each request checked to be one person's.
-func toldOf(t *testing.T, a *chattest.Answers, reply uuid.UUID) []string {
+func toldOf(t *testing.T, a *assistants.Answers, reply uuid.UUID) []string {
 	t.Helper()
 	var out []string
 	for _, n := range a.Store.Notices() {
@@ -106,7 +107,7 @@ func toldOf(t *testing.T, a *chattest.Answers, reply uuid.UUID) []string {
 // told of it as a reply again. Groups, the channel and code mention
 // nobody.
 func TestADoneAnswerMentionsThePeopleItNames(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	root := a.Post(t, a.Ada, a.General, "Release today?", uuid.UUID{})
 	a.Post(t, a.Ada, a.General, chattest.Mention(a.Bot)+" who reviews?", root.ID)
 	reply := a.Store.Jobs()[0].ReplyID
@@ -138,7 +139,7 @@ func TestADoneAnswerMentionsThePeopleItNames(t *testing.T) {
 
 // An answer in a private channel mentions nobody who cannot read it.
 func TestAnAnswerMentionsOnlyWhoReadsTheChannel(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	a.Post(t, a.Ada, a.Design, chattest.Mention(a.Bot)+" who reviews?", uuid.UUID{})
 	reply := a.Store.Jobs()[0].ReplyID
 	err := a.Writing.WriteAnswer(a.As(a.Bot), reply, chattest.Mention(a.BobID)+" and "+chattest.Mention(a.AdaID), chat.Answer{State: chat.AnswerDone})
@@ -155,7 +156,7 @@ func TestAnAnswerMentionsOnlyWhoReadsTheChannel(t *testing.T) {
 // so an answer that took 20 minutes still pushes, naming the assistant.
 func TestALongAnswerIsNewsWhenItCloses(t *testing.T) {
 	now := time.Date(2026, 12, 1, 13, 0, 0, 0, time.UTC)
-	a := chattest.NewAnswers(t, chat.WithClock(func() time.Time { return now }))
+	a := assistants.NewAnswers(t, chat.WithClock(func() time.Time { return now }))
 	a.Post(t, a.Ada, a.General, chattest.Mention(a.Bot)+" sum up the week", uuid.UUID{})
 	reply := a.Store.Jobs()[0].ReplyID
 	open, err := a.Messages.Posted(t.Context(), reply)
@@ -239,9 +240,9 @@ func TestAReplyReadWhileAnAnswerWasOpenStaysRead(t *testing.T) {
 
 // answerNews is chat at a clock the test moves (now), with the reading
 // part that marks, and whether Ada has not read a message.
-func answerNews(t *testing.T) (*chattest.Answers, *reading.Service, *time.Time, func(channelID, rootID, id uuid.UUID) bool) {
+func answerNews(t *testing.T) (*assistants.Answers, *reading.Service, *time.Time, func(channelID, rootID, id uuid.UUID) bool) {
 	now := time.Date(2026, 11, 27, 9, 0, 0, 0, time.UTC)
-	a := chattest.NewAnswers(t, chat.WithClock(func() time.Time { return now }))
+	a := assistants.NewAnswers(t, chat.WithClock(func() time.Time { return now }))
 	a.Accounts.Owners[a.Bot] = a.AdaID
 	unread := func(channelID, rootID, id uuid.UUID) bool {
 		t.Helper()

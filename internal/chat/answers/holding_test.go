@@ -11,6 +11,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/chattest"
+	"github.com/data-insights-ai/aiyori/internal/chat/chattest/assistants"
 	"github.com/data-insights-ai/aiyori/internal/notify"
 )
 
@@ -18,7 +19,7 @@ import (
 // assistant; it waits for their review, and they post the text they saw
 // (the thread hears of it) or keep it (nobody else hears of it).
 func TestAHeldAnswerReachesTheConversationOnlyAsItsPersonPostsIt(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	root := a.Post(t, a.Bob, a.General, "Release today?", uuid.UUID{})
 	a.Post(t, a.Ada, a.General, chattest.Mention(a.Bot)+" what did Grace write me?", root.ID)
 	reply := a.Store.Jobs()[0].ReplyID
@@ -58,7 +59,7 @@ func TestAHeldAnswerReachesTheConversationOnlyAsItsPersonPostsIt(t *testing.T) {
 }
 
 func TestAKeptAnswerTellsNobody(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	root := a.Post(t, a.Bob, a.General, "Release today?", uuid.UUID{})
 	a.Post(t, a.Ada, a.General, chattest.Mention(a.Bot)+" what did Grace write me?", root.ID)
 	reply := a.Store.Jobs()[0].ReplyID
@@ -84,7 +85,7 @@ func TestAKeptAnswerTellsNobody(t *testing.T) {
 // A held answer shows nothing more to the conversation: no step, which
 // everyone reads, and no file.
 func TestAHeldAnswerTakesNoStepNorFile(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	a.Post(t, a.Ada, a.General, chattest.Mention(a.Bot)+" what did Grace write me?", uuid.UUID{})
 	reply := a.Store.Jobs()[0].ReplyID
 	bot := a.As(a.Bot)

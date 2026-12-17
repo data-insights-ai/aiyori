@@ -11,6 +11,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/chattest"
+	"github.com/data-insights-ai/aiyori/internal/chat/chattest/assistants"
 	"github.com/data-insights-ai/aiyori/internal/chat/wake"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 )
@@ -20,7 +21,7 @@ import (
 // a direct conversation of people, and reads nothing there; a member
 // answers as before.
 func TestWithoutTheModuleNoAgentAnswersWhereItIsNoMember(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	a.Service.SetInvocations(chat.NoInvocations{})
 	direct, err := a.Channels.OpenDirect(a.Ada, []uuid.UUID{a.BobID})
 	if err != nil {
@@ -54,7 +55,7 @@ func TestWithoutTheModuleNoAgentAnswersWhereItIsNoMember(t *testing.T) {
 // its grant, the thread up to the message, and nothing else: not the
 // channel, not another thread, not what came after.
 func TestAnAssistantThatIsNoMemberReadsItsGrantOnly(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	other := a.As(a.Other)
 	elsewhere := a.Post(t, a.Ada, a.Design, "elsewhere", uuid.UUID{})
 	root := a.Post(t, a.Ada, a.Design, "the plan", uuid.UUID{})
@@ -97,7 +98,7 @@ func TestAnAssistantThatIsNoMemberReadsItsGrantOnly(t *testing.T) {
 // An agent that is no member writes only its invocation's reply, never
 // another message, and nothing once the reply closed.
 func TestAnAgentThatIsNoMemberWritesOnlyItsReply(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	a.Invocations.Channels = true
 	other := a.As(a.Other)
 	asked := a.Post(t, a.Ada, a.Design, chattest.Mention(a.Other), uuid.UUID{})
@@ -134,7 +135,7 @@ func TestAnAgentThatIsNoMemberWritesOnlyItsReply(t *testing.T) {
 // open answer by the agent in the channel), so a rollback widens no
 // access (ADR 0040, "Rollback"). It reads only its grant.
 func TestAnExternalInvocationOpensNoAnswer(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	agent := uuid.NewV7()
 	a.Accounts.Accounts[agent], a.Accounts.Services[agent] = true, true
 	a.Invocations.External = &chat.Grant{Reach: chat.ReachMessage}
@@ -176,7 +177,7 @@ func TestAnExternalInvocationOpensNoAnswer(t *testing.T) {
 // A refused invocation never refuses the message: it posts, and the
 // answer closes at once with the problem the asker sees; no job runs.
 func TestARefusedInvocationStillPosts(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	a.Invocations.Refuse = chat.ProblemAgentUnreachable
 	direct, err := a.Channels.OpenDirect(a.Ada, []uuid.UUID{a.BobID})
 	if err != nil {
@@ -198,7 +199,7 @@ func TestARefusedInvocationStillPosts(t *testing.T) {
 // A guest asks no agent that is no member (ADR 0019): the check refuses
 // it, and the guest hears no more than that it is no member.
 func TestAGuestAsksNoAgentThatIsNoMember(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	direct, err := a.Channels.OpenDirect(a.Ada, []uuid.UUID{a.BobID})
 	if err != nil {
 		t.Fatal(err)
@@ -217,7 +218,7 @@ func TestAGuestAsksNoAgentThatIsNoMember(t *testing.T) {
 // and loops"), whatever its client declared, so its answers run one hop
 // further down the chain; a person's keeps what it declared.
 func TestAnAgentsMessageIsAtLeastOneDeep(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	agent := uuid.NewV7()
 	a.Accounts.Accounts[agent], a.Accounts.Services[agent] = true, true
 	if _, err := a.Channels.AddMember(a.Ada, a.General, agent); err != nil {
@@ -240,7 +241,7 @@ func TestAnAgentsMessageIsAtLeastOneDeep(t *testing.T) {
 // an assistant that is no member reads nothing by it, not even in a
 // direct conversation of people, where a person's mention would let it.
 func TestAWakeWithNoPersonAdmitsNoAgentThatIsNoMember(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	direct, err := a.Channels.OpenDirect(a.Ada, []uuid.UUID{a.BobID})
 	if err != nil {
 		t.Fatal(err)
@@ -266,7 +267,7 @@ func TestAWakeWithNoPersonAdmitsNoAgentThatIsNoMember(t *testing.T) {
 // may not read chat reads nothing but ids, and the port is told so; a
 // browser session reads the conversation it is a member of.
 func TestTheAskersReadsAreToldToThePort(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	direct, err := a.Channels.OpenDirect(a.Ada, []uuid.UUID{a.BobID})
 	if err != nil {
 		t.Fatal(err)
@@ -287,7 +288,7 @@ func TestTheAskersReadsAreToldToThePort(t *testing.T) {
 // alone, since the key's scopes are not at hand to say more (no assistant
 // that is no member answered in a channel before invocations).
 func TestAFollowUpReadsWhatItsPersonReads(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	for _, key := range []uuid.UUID{{}, uuid.NewV7()} {
 		err := a.Wakes.WakeAssistant(t.Context(), wake.Request{
 			ReplyID: uuid.NewV7(), AssistantID: a.Other, For: a.AdaID, KeyID: key, ChannelID: a.Design, Asked: chat.AskedByMention,
@@ -307,7 +308,7 @@ func TestAFollowUpReadsWhatItsPersonReads(t *testing.T) {
 // not its members, not a message; a message grant knows the channel it
 // answers in.
 func TestAnIDsGrantReadsNoChannel(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	agent := uuid.NewV7()
 	a.Accounts.Accounts[agent], a.Accounts.Services[agent] = true, true
 	a.Invocations.External = &chat.Grant{Reach: chat.ReachIDs}
@@ -333,7 +334,7 @@ func TestAnIDsGrantReadsNoChannel(t *testing.T) {
 // a guest, so an assistant that is no member never answers it, as a
 // guest's mention never asks one (ADR 0019).
 func TestAWakeForAGuestTellsThePortSo(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	direct, err := a.Channels.OpenDirect(a.Ada, []uuid.UUID{a.BobID})
 	if err != nil {
 		t.Fatal(err)
@@ -356,7 +357,7 @@ func TestAWakeForAGuestTellsThePortSo(t *testing.T) {
 // posts, and its reply closes at once with agentUnreachable, which the
 // asker sees; the reply is closed, so it is no open answer of the agent.
 func TestARefusedExternalInvocationStillPosts(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	agent := uuid.NewV7()
 	a.Accounts.Accounts[agent], a.Accounts.Services[agent] = true, true
 	a.Invocations.Refuse = chat.ProblemAgentUnreachable
@@ -397,7 +398,7 @@ func TestAFollowUpInADirectConversationReadsWhatItsPersonReads(t *testing.T) {
 		"a key nobody rebuilt":     {key: key, want: ids},
 		"a key for other channels": {key: key, person: limited, want: ids},
 	} {
-		a := chattest.NewAnswers(t)
+		a := assistants.NewAnswers(t)
 		direct, err := a.Channels.OpenDirect(a.Ada, []uuid.UUID{a.BobID})
 		if err != nil {
 			t.Fatal(err)
