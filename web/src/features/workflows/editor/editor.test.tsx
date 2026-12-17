@@ -2,9 +2,16 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 
+import { workflowProblemCodeValues } from '../../../api/schema.gen';
+import de from '../../../i18n/locales/de.json';
+import en from '../../../i18n/locales/en.json';
+import es from '../../../i18n/locales/es.json';
+import { http } from '../../../mocks/http';
+import { server } from '../../../mocks/server';
 import { general, renderPage } from '../../chat/testing';
 import { mockAccounts } from '../../identity/mocks/identity';
 import { allowWorkflowStepKindsMock } from '../mocks/policy';
+import { mockKinds } from '../mocks/validation';
 import { bumpWorkflowMock, resetWorkflowsMock, state } from '../mocks/workflowState';
 import type { Workflow } from '../queries';
 import type { Definition } from './draft';
@@ -173,24 +180,149 @@ test('a condition: comparisons on earlier values, its steps indented under its b
   ]);
 });
 
-test('a kind or a field the editor does not know is shown as it is and kept', async () => {
+test('a kind, a field type and a field the editor does not know are shown as they are and saved', async () => {
+  // A newer server: post has a field of a type this release lacks, and
+  // its updateWorkflow takes what it is sent.
+  const kinds = mockKinds.map((k) =>
+    k.kind === 'post' && k.role === 'step'
+      ? {
+          ...k,
+          fields: {
+            ...k.fields,
+            properties: {
+              ...(k.fields.properties as object),
+              color: { type: 'string', 'x-field-type': 'color', 'x-order': 99 },
+            },
+          },
+        }
+      : k,
+  );
+  let sent: unknown;
+  server.use(
+    http.get('/workflow-kinds', ({ response }) => response(200).json({ items: kinds })),
+    http.patch('/workflows/{workflowId}', async ({ request, response }) => {
+      const change = await request.json();
+      sent = change.definition;
+      const w = state.workflows[0];
+      if (!w) throw new Error('no workflow');
+      return response(200).json({ ...w, version: w.version + 1 });
+    }),
+  );
   const dialog = await edit({
     trigger: member,
     steps: [
       { id: 'later', kind: 'poll', question: 'Lunch?' },
-      { id: 'hi', kind: 'post', text: 'Hi', color: 'blue' },
+      { id: 'hi', kind: 'post', text: 'Hi', color: 'blue', size: 3 },
     ],
   });
   expect(
     within(step(dialog, 1)).getByRole('region', { name: /poll, which this release cannot edit/ }),
   ).toHaveTextContent('Lunch?');
   expect(within(step(dialog, 2)).getByRole('region', { name: 'color' })).toHaveTextContent('blue');
+  expect(within(step(dialog, 2)).getByRole('region', { name: 'size' })).toHaveTextContent('3');
   await userEvent.type(within(step(dialog, 2)).getByRole('textbox', { name: 'Text' }), '!');
-  // The mock refuses a kind it does not know, as the server does.
   await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-  expect(await within(dialog).findByText(/a step kind of listWorkflowKinds/)).toBeInTheDocument();
-  const sent = state.workflows[0]?.definition;
-  expect(sent?.steps[0]).toEqual({ id: 'later', kind: 'poll', question: 'Lunch?' });
+  await waitFor(() => {
+    expect(sent).toBeDefined();
+  });
+  expect(sent).toEqual({
+    trigger: member,
+    steps: [
+      { id: 'later', kind: 'poll', question: 'Lunch?' },
+      { id: 'hi', kind: 'post', text: 'Hi!', color: 'blue', size: 3 },
+    ],
+  });
+});
+
+test("a message's words and pattern, and a wait until a time of day in a time zone", async () => {
+  const dialog = await edit({
+    trigger: { kind: 'message', words: ['help'] },
+    steps: [{ id: 'later', kind: 'wait', until: '09:00', timeZone: 'Europe/Vienna' }],
+  });
+  await userEvent.type(within(dialog).getByRole('textbox', { name: 'Words' }), 'urgent{Enter}');
+  await userEvent.type(within(dialog).getByRole('textbox', { name: 'Pattern' }), '^bug');
+  const card = step(dialog, 1);
+  const [hours, minutes] = within(within(card).getByRole('group', { name: 'Until' })).getAllByRole(
+    'spinbutton',
+  );
+  if (!hours || !minutes) throw new Error('no time segments');
+  // English writes 12 hours: 5 stays in the morning 09:00 is in.
+  await userEvent.click(hours);
+  await userEvent.keyboard('5');
+  await userEvent.click(minutes);
+  await userEvent.keyboard('30');
+  const zone = within(card).getByRole('combobox', { name: 'Time zone' });
+  await userEvent.clear(zone);
+  await userEvent.type(zone, 'Europe/Berl');
+  await userEvent.click(await screen.findByRole('option', { name: 'Europe/Berlin' }));
+  const def = await save(dialog);
+  expect(def?.trigger).toEqual({ kind: 'message', words: ['help', 'urgent'], pattern: '^bug' });
+  expect(def?.steps[0]).toEqual({
+    id: 'later',
+    kind: 'wait',
+    until: '05:30',
+    timeZone: 'Europe/Berlin',
+  });
+});
+
+test("a command's name", async () => {
+  const dialog = await edit({
+    trigger: { kind: 'command', command: 'standup' },
+    steps: [{ id: 'hi', kind: 'post', text: 'Hi' }],
+  });
+  const command = within(dialog).getByRole('textbox', { name: 'Command' });
+  await userEvent.clear(command);
+  await userEvent.type(command, 'daily');
+  const def = await save(dialog);
+  expect(def?.trigger).toEqual({ kind: 'command', command: 'daily' });
+});
+
+test('a name another workflow of the channel has is marked on the name, and the draft stays', async () => {
+  const w = stored({ trigger: member, steps: [{ id: 'hi', kind: 'post', text: 'Hi' }] });
+  resetWorkflowsMock([w, { ...stored(w.definition), name: 'Standup' }]);
+  renderPage(() => <WorkflowEditor channelId={general} workflow={w} onClose={() => {}} />);
+  const dialog = await screen.findByRole('dialog', { name: /Edit Greeting/ });
+  const name = await within(dialog).findByRole('textbox', { name: 'Name' });
+  await userEvent.type(within(dialog).getByRole('textbox', { name: 'Text' }), '!');
+  await userEvent.clear(name);
+  await userEvent.type(name, 'Standup');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+  await waitFor(() => {
+    expect(name).toHaveAccessibleDescription('Another workflow of this channel has this name.');
+  });
+  expect(within(dialog).queryByRole('button', { name: 'Reload' })).not.toBeInTheDocument();
+  expect(within(dialog).getByRole('textbox', { name: 'Text' })).toHaveValue('Hi!');
+  await userEvent.type(name, ' daily');
+  const def = await save(dialog);
+  expect(def?.steps[0]).toMatchObject({ text: 'Hi!' });
+});
+
+test('a rename alone keeps the version and the owner; changed steps say saving takes it over', async () => {
+  const dialog = await edit({ trigger: member, steps: [{ id: 'hi', kind: 'post', text: 'Hi' }] });
+  const takesOver = /Saving the changed steps makes you this workflow's owner/;
+  const name = within(dialog).getByRole('textbox', { name: 'Name' });
+  await userEvent.type(name, ' daily');
+  expect(within(dialog).queryByText(takesOver)).not.toBeInTheDocument();
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+  await waitFor(() => {
+    expect(state.workflows[0]?.name).toBe('Greeting daily');
+  });
+  expect(state.workflows[0]).toMatchObject({ version: 1 });
+  expect(state.workflows[0]?.ownerId).toBeUndefined();
+  cleanup();
+  const again = await edit({ trigger: member, steps: [{ id: 'hi', kind: 'post', text: 'Hi' }] });
+  await userEvent.type(within(again).getByRole('textbox', { name: 'Text' }), '!');
+  expect(within(again).getByText(takesOver)).toBeInTheDocument();
+  await save(again);
+  expect(state.workflows[0]?.ownerId).toBeDefined();
+});
+
+test('every problem code has a text in every language', () => {
+  for (const [lang, texts] of Object.entries({ en, de, es })) {
+    const known = (texts as { workflows: { problem: Record<string, unknown> } }).workflows.problem;
+    const missing = workflowProblemCodeValues.filter((c) => typeof known[c] !== 'string');
+    expect(missing, lang).toEqual([]);
+  }
 });
 
 test('steps move with Move up and Move down, the focus staying on the moved step', async () => {
@@ -204,7 +336,10 @@ test('steps move with Move up and Move down, the focus staying on the moved step
   });
   expect(within(step(dialog, 1)).getByRole('button', { name: 'Move up' })).toBeDisabled();
   expect(within(step(dialog, 3)).getByRole('button', { name: 'Move down' })).toBeDisabled();
-  await userEvent.click(within(step(dialog, 1)).getByRole('button', { name: 'Move down' }));
+  // A card is its step's: it moves with it, and what it holds goes along.
+  const first = step(dialog, 1);
+  await userEvent.click(within(first).getByRole('button', { name: 'Move down' }));
+  expect(step(dialog, 2)).toBe(first);
   expect(step(dialog, 2)).toHaveTextContent(/Step 2: Post/);
   expect(within(step(dialog, 2)).getByRole('button', { name: 'Move down' })).toHaveFocus();
   expect(within(dialog).getByText('Post moved to position 2.')).toHaveRole('status');

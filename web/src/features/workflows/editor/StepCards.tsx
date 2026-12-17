@@ -82,13 +82,21 @@ function NodeBody({ path, role, depth }: { path: Path; role: 'trigger' | 'step';
 
 function Problems({ texts }: { texts: string[] }) {
   const id = useId();
-  const { t } = useTranslation();
   if (texts.length === 0) return null;
-  const words = texts.map((p) => (p === 'is needed' ? t('workflows.editor.needed') : p));
   return (
     <FieldHint id={id} tone="error">
-      {words.join(' ')}
+      {texts.join(' ')}
     </FieldHint>
+  );
+}
+
+/** A key for each step that stays with it as it moves: its id, and its
+ * place beside the id for an id that is missing or given twice (which
+ * validateWorkflow marks). */
+function stepKeys(steps: WorkflowNode[]): string[] {
+  const ids = steps.map((s) => (typeof s.id === 'string' ? s.id : ''));
+  return ids.map((id, i) =>
+    id !== '' && ids.indexOf(id) === ids.lastIndexOf(id) ? id : `${id}#${String(i)}`,
   );
 }
 
@@ -178,6 +186,7 @@ export function StepList({ list, depth }: { list: Path; depth: number }) {
   const label = useKindLabel();
   const { definition, change, announce } = useEditing();
   const steps = (at(definition, list) as WorkflowNode[] | undefined) ?? [];
+  const keys = stepKeys(steps);
   const ref = useRef<HTMLOListElement>(null);
   // The move the next render shows; its effect hands the focus on once.
   const moved = useRef<Moved>(null);
@@ -205,7 +214,7 @@ export function StepList({ list, depth }: { list: Path; depth: number }) {
       {steps.length > 0 && (
         <ol ref={ref} className="workflow-editor-steps" data-depth={depth}>
           {steps.map((step, i) => (
-            <li key={i}>
+            <li key={keys[i]}>
               <StepCard
                 path={[...list, i]}
                 n={i + 1}

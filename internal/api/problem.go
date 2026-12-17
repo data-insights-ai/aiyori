@@ -73,6 +73,12 @@ var (
 	// something by a caller whose rights do not take in reading it: the
 	// replay answers its id, as the first answer did, and no more.
 	ProblemCreatedUnreadable = ProblemType{"created-unreadable", http.StatusForbidden, "Created, not readable"}
+	// ProblemNameTaken is a name another resource of its place has: the
+	// client asks for another name and keeps the rest of the request.
+	ProblemNameTaken = ProblemType{"name-taken", http.StatusConflict, "Name taken"}
+	// ProblemVersionStale is a change of a resource that changed since the
+	// version the request names: the client reads it again.
+	ProblemVersionStale = ProblemType{"version-stale", http.StatusConflict, "Version stale"}
 	// ProblemSwitchedOff is an operation of a module an admin or the
 	// operator switched off (listSwitches): retry once it is on again.
 	ProblemSwitchedOff = ProblemType{"switched-off", http.StatusServiceUnavailable, "Switched off"}
@@ -85,7 +91,7 @@ func ProblemTypes() []ProblemType {
 		ProblemTimeout, ProblemConflict, ProblemGone, ProblemTooLarge, ProblemUnprocessable, ProblemRateLimited,
 		ProblemInternal, ProblemUpstream, ProblemUnavailable, ProblemStorageFull,
 		ProblemIdempotencyInFlight, ProblemIdempotencyReused, ProblemMessageDeleted, ProblemMessageEdited,
-		ProblemCreatedGone, ProblemCreatedUnreadable, ProblemSwitchedOff,
+		ProblemCreatedGone, ProblemCreatedUnreadable, ProblemSwitchedOff, ProblemNameTaken, ProblemVersionStale,
 	}
 }
 

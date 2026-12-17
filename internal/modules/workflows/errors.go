@@ -22,6 +22,12 @@ var (
 	// limit of workflows, the workflow is no longer at the version read, or
 	// it is enabled while an admin has disabled its account.
 	ErrConflict = errors.New("workflows: conflict")
+	// ErrNameTaken is ErrConflict for a name another workflow of the
+	// channel has: the client asks for another name and keeps the rest.
+	ErrNameTaken = fmt.Errorf("%w: name: the channel has a workflow of this name", ErrConflict)
+	// ErrStale is ErrConflict for a workflow that is no longer as read (at
+	// the version, state, owner and name): the client reads it again.
+	ErrStale = fmt.Errorf("%w: version: the workflow changed meanwhile; read it again", ErrConflict)
 	// ErrDataExpired is ErrConflict for a failed run whose data its
 	// channel's retention emptied: retried, its steps would read nothing.
 	ErrDataExpired = fmt.Errorf("%w: the run's data went with its channel's retention; start a new run", ErrConflict)

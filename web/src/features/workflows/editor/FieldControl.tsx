@@ -28,9 +28,7 @@ export function useFieldText(field: Field, path: Path) {
   const known = i18n.exists(`workflows.field.${field.name}`);
   const hintKey = `workflows.fieldHint.${field.name}`;
   const hint = i18n.exists(hintKey) ? t(hintKey) : known ? '' : (field.schema.description ?? '');
-  const problems = problemsAt(pointer(path), field.control !== 'steps').map((p) =>
-    p === 'is needed' ? t('workflows.editor.needed') : p,
-  );
+  const problems = problemsAt(pointer(path), field.control !== 'steps');
   return {
     label: t(`workflows.field.${field.name}`),
     ...(problems.length > 0

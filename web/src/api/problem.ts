@@ -1,15 +1,22 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
 /** An API error as problem details; `status` drives what the page shows,
- * `requestId` (the answer's X-Request-Id) finds the call in the server's
- * log. */
+ * `type` tells apart the refusals a page acts on in ways of their own (a
+ * taken name, a stale version), `requestId` (the answer's X-Request-Id)
+ * finds the call in the server's log. */
 export class ProblemError extends Error {
   constructor(
     readonly status: number,
     title: string,
     readonly requestId?: string,
+    readonly type?: string,
   ) {
     super(title);
+  }
+
+  /** Whether the problem is of the type named `name`. */
+  is(name: string): boolean {
+    return this.type === problemType(name);
   }
 }
 
@@ -23,11 +30,15 @@ export class Explained extends Error {
 }
 
 /** Throws the problem an API call answered, for TanStack Query to hold. */
-export function fail(error: { status: number; title: string }, response: Response): never {
+export function fail(
+  error: { status: number; title: string; type?: string },
+  response: Response,
+): never {
   throw new ProblemError(
     error.status || response.status,
     error.title,
     response.headers.get('X-Request-Id') ?? undefined,
+    error.type,
   );
 }
 

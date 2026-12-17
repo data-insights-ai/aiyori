@@ -7261,7 +7261,7 @@ export interface paths {
         put?: never;
         /**
          * Create a workflow of a channel the caller manages.
-         * @description The caller becomes its owner: it may do what the owner may, in the places the owner reaches. Refused (422 with every problem, as validateWorkflow lists them) for a definition that does not hold, a place the caller does not read or that is end-to-end encrypted, and a direct conversation as the workflow's channel. A step of a kind the workspace's policy does not allow is a problem too. A name taken in the channel, or a channel at the policy's limit of workflows, is 409; 403 for a channel's owner when the policy lets admins alone create workflows.
+         * @description The caller becomes its owner: it may do what the owner may, in the places the owner reaches. Refused (422 with every problem, as validateWorkflow lists them) for a definition that does not hold, a place the caller does not read or that is end-to-end encrypted, and a direct conversation as the workflow's channel. A step of a kind the workspace's policy does not allow is a problem too. A name taken in the channel is 409 of type name-taken, a channel at the policy's limit of workflows 409 too; 403 for a channel's owner when the policy lets admins alone create workflows.
          */
         post: operations["createWorkflow"];
         delete?: never;
@@ -7309,7 +7309,7 @@ export interface paths {
         head?: never;
         /**
          * Change, enable or disable a workflow of a channel the caller manages.
-         * @description Only the fields sent change. A new definition is a new version; a run finishes on the version it started with. 409 when the workflow is no longer at `version`, and when enabling a workflow whose service account an admin disabled: an admin enables the account again first. Disabling starts no new run. Whoever sends a new definition or enables a disabled workflow becomes its owner, and the definition is checked against their rights; renaming, disabling and setting its autonomy keep the owner. Sending a definition or enabling is 403 for a channel's owner when the policy lets admins alone create workflows.
+         * @description Only the fields sent change. A new definition is a new version; a run finishes on the version it started with. 409 of type version-stale when the workflow is no longer at `version`, of type name-taken for a name another workflow of the channel has, and when enabling a workflow whose service account an admin disabled: an admin enables the account again first. Disabling starts no new run. Whoever sends a new definition or enables a disabled workflow becomes its owner, and the definition is checked against their rights; renaming, disabling and setting its autonomy keep the owner. Sending a definition or enabling is 403 for a channel's owner when the policy lets admins alone create workflows.
          */
         patch: operations["updateWorkflow"];
         trace?: never;
@@ -14772,8 +14772,19 @@ export interface components {
         WorkflowProblem: {
             /** @description The field, as a JSON pointer into the request (/definition/steps/2/text). */
             path: string;
+            code: components["schemas"]["WorkflowProblemCode"];
+            /** @description The values the problem names, by name, as its message puts them in: max and min (numbers), values (a list as text), ref (a reference without braces), type (place, person or assistant), id (a step's id), of (what has no such field), error (why a pattern does not compile). */
+            params?: {
+                [key: string]: unknown;
+            };
+            /** @description The problem in English, with its params put in. */
             message: string;
         };
+        /**
+         * @description What is wrong, for a client to say in its own language with params; a later release may add codes, and a client shows the message of one it does not know.
+         * @enum {string}
+         */
+        WorkflowProblemCode: "assistant" | "autonomy" | "boolean" | "channel" | "command" | "comparison" | "creators" | "deadlineWithWait" | "definition" | "duplicateId" | "example" | "exampleValue" | "intervalAlone" | "limitCeiling" | "limitFloor" | "limitWorkspace" | "list" | "minutesOrUntil" | "name" | "needed" | "node" | "number" | "oneOf" | "operandWithEmpty" | "patternInvalid" | "patternLength" | "person" | "placeEncrypted" | "placeUnreadable" | "plainText" | "policyInterval" | "policySteps" | "recover" | "reference" | "retention" | "retentionWithin" | "sameTime" | "scope" | "stepId" | "stepKind" | "stepNotAllowed" | "steps" | "targetId" | "targetReference" | "targetValue" | "text" | "timeOfDay" | "timesOrInterval" | "timeZone" | "tooDeep" | "tooLarge" | "tooManySteps" | "triggerKind" | "unknownField" | "unknownReference" | "weekdaysOrDay" | "zoneWithTimes" | "zoneWithUntil";
         WorkflowPayer: {
             stepId: string;
             /**
@@ -28062,6 +28073,7 @@ export const scheduledMessageFailureValues: ReadonlyArray<FlattenedDeepRequired<
 export const channelShareStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ChannelShare"]["state"]> = ["invited", "active"];
 export const workflowCreatorsValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowCreators"]> = ["managers", "admins"];
 export const workflowScopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowScope"]> = ["channel"];
+export const workflowProblemCodeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowProblemCode"]> = ["assistant", "autonomy", "boolean", "channel", "command", "comparison", "creators", "deadlineWithWait", "definition", "duplicateId", "example", "exampleValue", "intervalAlone", "limitCeiling", "limitFloor", "limitWorkspace", "list", "minutesOrUntil", "name", "needed", "node", "number", "oneOf", "operandWithEmpty", "patternInvalid", "patternLength", "person", "placeEncrypted", "placeUnreadable", "plainText", "policyInterval", "policySteps", "recover", "reference", "retention", "retentionWithin", "sameTime", "scope", "stepId", "stepKind", "stepNotAllowed", "steps", "targetId", "targetReference", "targetValue", "text", "timeOfDay", "timesOrInterval", "timeZone", "tooDeep", "tooLarge", "tooManySteps", "triggerKind", "unknownField", "unknownReference", "weekdaysOrDay", "zoneWithTimes", "zoneWithUntil"];
 export const workflowPayerSideValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowPayer"]["side"]> = ["channel"];
 export const workflowExampleTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowExample"]["type"]> = ["place", "person", "assistant"];
 export const workflowKindRoleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowKind"]["role"]> = ["trigger", "step"];

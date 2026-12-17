@@ -160,13 +160,13 @@ func checkSchedule(n node, c *checker) {
 	_, zone := n.fields["timeZone"]
 	switch {
 	case times == every:
-		c.add(n.path, "either times or everyMinutes")
+		c.add(n.path, CodeTimesOrInterval, nil)
 	case every && (weekdays || day || zone):
-		c.add(n.path+"/everyMinutes", "stands alone, without weekdays, dayOfMonth or timeZone")
+		c.add(n.path+"/everyMinutes", CodeIntervalAlone, nil)
 	case times && !zone:
-		c.add(n.path+"/timeZone", "is needed with times")
+		c.add(n.path+"/timeZone", CodeZoneWithTimes, nil)
 	case weekdays && day:
-		c.add(n.path+"/dayOfMonth", "either weekdays or dayOfMonth")
+		c.add(n.path+"/dayOfMonth", CodeWeekdaysOrDay, nil)
 	}
 	// Only valid times are compared: any other item is a problem of its
 	// field already, and an object or a list cannot be compared at all.
@@ -178,7 +178,7 @@ func checkSchedule(n node, c *checker) {
 			continue
 		}
 		if seen[s] {
-			c.add(itemPath(n.path+"/times", i), "the same time twice")
+			c.add(itemPath(n.path+"/times", i), CodeSameTime, nil)
 		}
 		seen[s] = true
 	}
@@ -192,7 +192,7 @@ func checkSchedule(n node, c *checker) {
 func checkEntry(n node, c *checker) {
 	_, deadline := n.fields["deadlineMinutes"]
 	if waits, _ := n.fields["wait"].(bool); deadline && !waits {
-		c.add(n.path+"/deadlineMinutes", "goes with wait")
+		c.add(n.path+"/deadlineMinutes", CodeDeadlineWithWait, nil)
 	}
 }
 
@@ -203,8 +203,8 @@ func checkWait(n node, c *checker) {
 	_, zone := n.fields["timeZone"]
 	switch {
 	case minutes == until:
-		c.add(n.path, "either minutes or until")
+		c.add(n.path, CodeMinutesOrUntil, nil)
 	case until != zone:
-		c.add(n.path+"/timeZone", "goes with until, and only with it")
+		c.add(n.path+"/timeZone", CodeZoneWithUntil, nil)
 	}
 }

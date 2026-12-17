@@ -51,6 +51,32 @@ func Status(err error) (int, bool) {
 	return 0, false
 }
 
+// Type names the conflicts a client acts on in ways of their own: a
+// taken name (ask for another, keep the draft) and a stale version (read
+// it again).
+func Type(err error) (api.ProblemType, bool) {
+	switch {
+	case errors.Is(err, workflows.ErrNameTaken):
+		return api.ProblemNameTaken, true
+	case errors.Is(err, workflows.ErrStale):
+		return api.ProblemVersionStale, true
+	}
+	return api.ProblemType{}, false
+}
+
+// toProblems are problems as the contract carries them: the code and
+// params for a client's own language, the message for everyone else.
+func toProblems(problems []workflows.Problem) []api.WorkflowProblem {
+	out := make([]api.WorkflowProblem, len(problems))
+	for i, p := range problems {
+		out[i] = api.WorkflowProblem{Path: p.Path, Code: api.WorkflowProblemCode(p.Code), Message: p.Message}
+		if len(p.Params) > 0 {
+			out[i].Params = &p.Params
+		}
+	}
+	return out
+}
+
 // Detail reports whether err's text may go to the client: it names a
 // field and what it must be, a bound or the version that clashed, never
 // a stored value.
@@ -131,12 +157,9 @@ func (h *Handlers) ValidateWorkflow(ctx context.Context, r api.ValidateWorkflowR
 		return nil, err
 	}
 	out := api.ValidateWorkflow200JSONResponse{
-		Valid: len(v.Problems) == 0, Problems: make([]api.WorkflowProblem, len(v.Problems)),
+		Valid: len(v.Problems) == 0, Problems: toProblems(v.Problems),
 		Places: make([]types.UUID, len(v.Places)), Payers: make([]api.WorkflowPayer, len(v.Payers)),
 		Allowed: toAllowance(v.Allowed),
-	}
-	for i, p := range v.Problems {
-		out.Problems[i] = api.WorkflowProblem{Path: p.Path, Message: p.Message}
 	}
 	for i, id := range v.Places {
 		out.Places[i] = types.UUID(id)

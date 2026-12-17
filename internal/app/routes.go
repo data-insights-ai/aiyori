@@ -214,7 +214,7 @@ func problemWriter(logger *slog.Logger, p problems) func(http.ResponseWriter, *h
 			// long as a switched-off module's own jobs do.
 			w.Header().Set("Retry-After", strconv.Itoa(int(switches.OffWait.Seconds())))
 		}
-		api.WriteProblem(w, problemType(err, status), p.detail(err))
+		api.WriteProblem(w, p.problemType(err, status), p.detail(err))
 	}
 }
 
@@ -232,6 +232,7 @@ func (p problems) detail(err error) string {
 type problems struct {
 	statuses []func(error) (int, bool)
 	details  []func(error) bool
+	types    []func(error) (api.ProblemType, bool)
 }
 
 func problemsOf(features []module.Built) problems {
@@ -249,6 +250,9 @@ func problemsOf(features []module.Built) problems {
 		}
 		if f.Detail != nil {
 			p.details = append(p.details, f.Detail)
+		}
+		if f.Type != nil {
+			p.types = append(p.types, f.Type)
 		}
 	}
 	return p
@@ -271,8 +275,13 @@ func (p problems) shown(err error) bool {
 
 // problemType is the type of a module error's problem: the general type
 // of its status, but for the errors a client acts on in a way of their
-// own (sign in again).
-func problemType(err error, status int) api.ProblemType {
+// own (sign in again; a module's, such as a taken name).
+func (p problems) problemType(err error, status int) api.ProblemType {
+	for _, typeOf := range p.types {
+		if t, ok := typeOf(err); ok {
+			return t
+		}
+	}
 	if errors.Is(err, identity.ErrSignInAgain) {
 		return api.ProblemSignInAgain
 	}

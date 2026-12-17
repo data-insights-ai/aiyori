@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 
 import { api } from '../../../api/client';
 import { fail } from '../../../api/problem';
 import type { components } from '../../../api/schema.gen';
 import { useSettled } from '../../../ui/settled';
 import { type Workflow, workflowKeys } from '../queries';
+import type { Definition } from './draft';
 
 export type WorkflowRequest = components['schemas']['WorkflowRequest'];
 
@@ -31,8 +33,37 @@ export function useValidation(request: WorkflowRequest | undefined) {
   });
 }
 
-/** Creates the workflow, or writes a new version of `workflow` from the
- * version read: a 409 when someone wrote one meanwhile. */
+type WorkflowProblem = components['schemas']['WorkflowProblem'];
+
+/** A problem in the reader's language, by its code and params; the
+ * server's English message for a code a later release added. A reference
+ * comes in braces, as it is written. */
+export function useProblemText() {
+  const { t, i18n } = useTranslation();
+  return (p: WorkflowProblem) => {
+    const key = `workflows.problem.${p.code}`;
+    if (!i18n.exists(key)) return p.message;
+    const params = p.params ?? {};
+    return t(key, {
+      ...params,
+      ...(typeof params.ref === 'string' ? { ref: `{{${params.ref}}}` } : {}),
+      open: '{{',
+      close: '}}',
+    });
+  };
+}
+
+/** Whether saving `definition` writes a new version of `workflow`: it
+ * differs from the version read. Such a save makes the saver the owner,
+ * a rename does not (updateWorkflow). */
+export function changesDefinition(workflow: Workflow, definition: Definition): boolean {
+  return JSON.stringify(definition) !== JSON.stringify(workflow.definition);
+}
+
+/** Creates the workflow, or changes `workflow` from the version read,
+ * sending its definition only when it changed: a 409 of type
+ * version-stale when someone changed it meanwhile, name-taken for a name
+ * another workflow of the channel has. */
 export function useSaveWorkflow(workflow: Workflow | undefined) {
   const client = useQueryClient();
   return useMutation({
@@ -44,7 +75,13 @@ export function useSaveWorkflow(workflow: Workflow | undefined) {
       }
       const { data, error, response } = await api.PATCH('/workflows/{workflowId}', {
         params: { path: { workflowId: workflow.id } },
-        body: { version: workflow.version, name: request.name, definition: request.definition },
+        body: {
+          version: workflow.version,
+          name: request.name,
+          ...(changesDefinition(workflow, request.definition)
+            ? { definition: request.definition }
+            : {}),
+        },
       });
       if (error) fail(error, response);
       return data;

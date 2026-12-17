@@ -2,7 +2,7 @@
 import type { components } from '../../../api/schema.gen';
 import { me, state as chat } from '../../chat/mocks/chatState';
 import { http } from '../../../mocks/http';
-import { problem } from '../../../mocks/problem';
+import { nameTaken, problem, versionStale } from '../../../mocks/problem';
 import { mockAllowance } from './policy';
 import { mockKinds, mockProblems } from './validation';
 import { changed, current, ownedByCaller, state, viewed } from './workflowState';
@@ -91,7 +91,7 @@ export const workflowsHandlers = [
     if (!state.manageable) return response('default').json(forbidden(), { status: 403 });
     if (mockProblems(body).length > 0) return response('default').json(invalid(), { status: 422 });
     if (workflows.some((w) => w.channelId === body.channelId && w.name === body.name))
-      return response('default').json(problem(409), { status: 409 });
+      return response('default').json(nameTaken(), { status: 409 });
     const w = created(body);
     workflows.push(w);
     changed(w);
@@ -122,9 +122,12 @@ export const workflowsHandlers = [
     if (!state.manageable) return response('default').json(forbidden(), { status: 403 });
     const change = await request.json();
     if (change.version !== w.version)
-      return response('default').json(problem(409), { status: 409 });
+      return response('default').json(versionStale(), { status: 409 });
     if (change.definition && mockProblems({ ...w, definition: change.definition }).length > 0)
       return response('default').json(invalid(), { status: 422 });
+    const taken = (o: Workflow) => o.id !== w.id && o.channelId === w.channelId;
+    if (change.name !== undefined && workflows.some((o) => taken(o) && o.name === change.name))
+      return response('default').json(nameTaken(), { status: 409 });
     const next = applied(w, change);
     workflows[i] = next;
     changed(next);

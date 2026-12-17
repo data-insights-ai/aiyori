@@ -76,7 +76,9 @@ export interface Field {
  * allows, else none (kept as it is, shown read-only). */
 export function controlOf(s: FieldSchema): Control {
   const named = s['x-field-type'];
-  if (named !== undefined && controls.has(named)) return named as Control;
+  // A field type this release does not know may hold anything its JSON
+  // type allows; it is kept as it is, never edited as a plain value.
+  if (named !== undefined) return controls.has(named) ? (named as Control) : 'unknown';
   if (s.type === 'string') return s.enum ? 'choice' : 'text';
   if (s.type === 'integer' || s.type === 'number') return 'number';
   if (s.type === 'boolean') return 'boolean';

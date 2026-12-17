@@ -22,9 +22,10 @@ const schemaOf = (kind: string, role: WorkflowKind['role']) =>
 
 /**
  * The problems the editor shows on its fields, as validateWorkflow finds
- * them: a kind the catalog lacks or the policy does not allow, a field
- * that is needed and absent, at every depth. The server checks more
- * (values, references, ids); the mock checks only these.
+ * them, with the server's codes and messages: a kind the catalog lacks
+ * or the policy does not allow, a field that is needed and absent, at
+ * every depth. The server checks more (values, references, ids); the
+ * mock checks only these.
  */
 export function mockProblems(body: WorkflowRequest): WorkflowProblem[] {
   const problems: WorkflowProblem[] = [];
@@ -32,14 +33,22 @@ export function mockProblems(body: WorkflowRequest): WorkflowProblem[] {
   const node = (path: string, n: WorkflowNode, role: WorkflowKind['role']) => {
     const schema = schemaOf(n.kind, role);
     if (!schema) {
-      problems.push({ path: `${path}/kind`, message: `a ${role} kind of listWorkflowKinds` });
+      problems.push({
+        path: `${path}/kind`,
+        code: role === 'step' ? 'stepKind' : 'triggerKind',
+        message: `a ${role} kind of listWorkflowKinds`,
+      });
       return;
     }
     if (role === 'step' && allowed && !allowed.includes(n.kind))
-      problems.push({ path: `${path}/kind`, message: 'a step kind the policy does not allow' });
+      problems.push({
+        path: `${path}/kind`,
+        code: 'stepNotAllowed',
+        message: "a step kind the workspace's policy allows",
+      });
     for (const name of schema.required ?? []) {
       if (n[name] === undefined || n[name] === '')
-        problems.push({ path: `${path}/${name}`, message: 'is needed' });
+        problems.push({ path: `${path}/${name}`, code: 'needed', message: 'is needed' });
     }
     for (const [name, field] of Object.entries(schema.properties ?? {})) {
       const value = n[name];
@@ -48,7 +57,8 @@ export function mockProblems(body: WorkflowRequest): WorkflowProblem[] {
     }
   };
   const steps = (path: string, list: WorkflowNode[]) => {
-    if (list.length === 0) problems.push({ path, message: 'a list of at least one step' });
+    if (list.length === 0)
+      problems.push({ path, code: 'steps', message: 'a list of at least one step' });
     list.forEach((s, i) => {
       node(`${path}/${String(i)}`, s, 'step');
     });

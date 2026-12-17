@@ -5,6 +5,7 @@ package app
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -201,6 +202,28 @@ func TestErrorsAreProblemDetails(t *testing.T) {
 				t.Errorf("%d %s %s, want %d problem+json", rec.Code, rec.Header().Get("Content-Type"), body, c.want)
 			}
 		})
+	}
+}
+
+// A module's error with a type of its own is answered as that type, its
+// other errors as the general type of their status.
+func TestAModuleNamesTheTypeOfItsProblems(t *testing.T) {
+	t.Parallel()
+	typed, other := io.ErrUnexpectedEOF, io.ErrClosedPipe
+	p := problemsOf([]module.Built{{
+		Status: func(error) (int, bool) { return http.StatusConflict, true },
+		Type: func(err error) (api.ProblemType, bool) {
+			return api.ProblemNameTaken, errors.Is(err, typed)
+		},
+	}})
+	write := problemWriter(slog.New(slog.DiscardHandler), p)
+	for err, want := range map[error]api.ProblemType{typed: api.ProblemNameTaken, other: api.ProblemConflict} {
+		rec := httptest.NewRecorder()
+		write(rec, httptest.NewRequestWithContext(t.Context(), http.MethodPatch, "/api/v1/things/x", nil), err)
+		body := rec.Body.String()
+		if rec.Code != http.StatusConflict || !strings.Contains(body, `"type":"`+api.ProblemTypeBase+want.Name+`"`) {
+			t.Errorf("%v: %d %s", err, rec.Code, body)
+		}
 	}
 }
 

@@ -192,7 +192,7 @@ func (s *Store) Update(ctx context.Context, w, read workflows.Workflow, newVersi
 				return err
 			case int(at.Version) != read.Version || at.Enabled != read.Enabled || orZero(at.OwnerID) != read.OwnerID || at.Name != read.Name ||
 				identity.Autonomy(at.Autonomy) != autonomyOf(read):
-				return fmt.Errorf("%w: version: the workflow changed meanwhile; read it again", workflows.ErrConflict)
+				return workflows.ErrStale
 			}
 			err = q.UpdateWorkflow(ctx, gen.UpdateWorkflowParams{
 				ID: w.ID, OwnerID: nullable(w.OwnerID), Name: w.Name, Enabled: w.Enabled,
@@ -372,7 +372,7 @@ func autonomyOf(w workflows.Workflow) identity.Autonomy {
 // nameTaken is the unique name of a channel's workflows as a conflict.
 func nameTaken(err error) error {
 	if pg, ok := errors.AsType[*pgconn.PgError](err); ok && pg.Code == "23505" {
-		return fmt.Errorf("%w: name: the channel has a workflow of this name", workflows.ErrConflict)
+		return workflows.ErrNameTaken
 	}
 	return err
 }

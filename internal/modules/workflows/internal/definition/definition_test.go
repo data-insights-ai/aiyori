@@ -4,6 +4,7 @@ package definition_test
 
 import (
 	"encoding/json/v2"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -148,6 +149,40 @@ func TestTheCatalogDescribesEveryKind(t *testing.T) {
 			if _, ok := props[name]; !ok {
 				t.Errorf("%s requires %s, which it does not describe", k.Kind, name)
 			}
+		}
+	}
+}
+
+// A problem names its code and the values its text names, so a client
+// says it in its own language; the message says it in English.
+func TestAProblemNamesItsCodeAndValues(t *testing.T) {
+	got := definition.Check([]byte(`{"trigger": {"kind": "member"}, "steps": [
+	  {"id": "hi", "kind": "post", "text": "Hi {{steps.nope.text}}", "thread": "x"},
+	  {"id": "hi", "kind": "remind", "text": "later"}]}`))
+	want := map[string]definition.Problem{
+		"/steps/0/text": {Code: definition.CodeUnknownReference, Params: definition.Params{"ref": "steps.nope.text"},
+			Message: "names {{steps.nope.text}}, which the trigger or an earlier step does not give"},
+		"/steps/0/thread":   {Code: definition.CodeOneOf, Params: definition.Params{"values": "none, trigger, run"}, Message: "one of none, trigger, run"},
+		"/steps/1/id":       {Code: definition.CodeDuplicateID, Params: definition.Params{"id": "hi"}, Message: "hi is the id of another step"},
+		"/steps/1/personId": {Code: definition.CodeNeeded, Message: "is needed"},
+	}
+	if len(got.Problems) != len(want) {
+		t.Fatalf("problems %+v", got.Problems)
+	}
+	for _, p := range got.Problems {
+		w := want[p.Path]
+		if p.Code != w.Code || p.Message != w.Message || len(p.Params) != len(w.Params) || fmt.Sprint(p.Params) != fmt.Sprint(w.Params) {
+			t.Errorf("%s: %+v, want %+v", p.Path, p, w)
+		}
+	}
+}
+
+// Every code has its English text.
+func TestEveryCodeHasItsText(t *testing.T) {
+	for _, c := range definition.Codes() {
+		p := definition.NewProblem("/x", c, nil)
+		if p.Message == "" {
+			t.Errorf("%s has no text", c)
 		}
 	}
 }

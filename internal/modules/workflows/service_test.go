@@ -145,7 +145,7 @@ func TestAnUpdateIsANewVersionFromTheVersionRead(t *testing.T) {
 	if next.Version != 2 || next.Enabled {
 		t.Errorf("updated: %+v", next)
 	}
-	if _, err := w.s.Update(w.as(w.owner), created.ID, workflows.Change{Version: 1, Name: new("Hello")}); !errors.Is(err, workflows.ErrConflict) {
+	if _, err := w.s.Update(w.as(w.owner), created.ID, workflows.Change{Version: 1, Name: new("Hello")}); !errors.Is(err, workflows.ErrStale) {
 		t.Errorf("a stale version: %v", err)
 	}
 	versions, _, err := w.s.Versions(w.as(w.member), created.ID, 0, 10)

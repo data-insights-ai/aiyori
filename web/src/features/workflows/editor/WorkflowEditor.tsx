@@ -3,6 +3,7 @@ import { Loading, Section, TextField } from '@data-insights-ai/ui';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { ProblemError } from '../../../api/problem';
 import { ErrorText } from '../../../ui/ErrorText';
 import { useKeptState } from '../../../ui/keptState';
 import { FormDialog } from '../../../ui/page/dialogs';
@@ -10,7 +11,14 @@ import { SaveProblem } from '../conflict';
 import { type Workflow, type WorkflowKind, useWorkflowKinds } from '../queries';
 import { type Editing, EditingContext } from './context';
 import type { Definition } from './draft';
-import { type WorkflowRequest, useSaveWorkflow, useStoredWorkflow, useValidation } from './queries';
+import {
+  type WorkflowRequest,
+  changesDefinition,
+  useProblemText,
+  useSaveWorkflow,
+  useStoredWorkflow,
+  useValidation,
+} from './queries';
 import { StepList, TriggerCard } from './StepCards';
 import './editor.css';
 
@@ -41,6 +49,7 @@ function useDraft(channelId: string, workflow: Workflow | undefined) {
     definition,
   };
   const validation = useValidation(request);
+  const problemText = useProblemText();
   const problems = validation.data?.problems;
   const stepKinds = validation.data?.allowed.stepKinds;
   const editing: Editing | undefined = kinds.data &&
@@ -53,7 +62,7 @@ function useDraft(channelId: string, workflow: Workflow | undefined) {
       problemsAt: (at, below = false) =>
         (problems ?? [])
           .filter((p) => p.path === at || (below && p.path.startsWith(`${at}/`)))
-          .map((p) => p.message),
+          .map(problemText),
       stepKinds,
       announce: setSaid,
     };
@@ -98,6 +107,8 @@ export function WorkflowEditor({
   const { t } = useTranslation();
   const draft = useDraft(channelId, workflow);
   const save = useSaveWorkflow(draft.base);
+  // A taken name is the name field's problem; the draft stays as it is.
+  const nameTaken = save.error instanceof ProblemError && save.error.is('name-taken');
   const close = () => {
     draft.forget();
     onClose();
@@ -120,10 +131,16 @@ export function WorkflowEditor({
     >
       {draft.editing ? (
         <EditingContext value={draft.editing}>
-          <Fields draft={draft} />
+          <Fields
+            draft={draft}
+            nameTaken={nameTaken}
+            onName={() => {
+              if (nameTaken) save.reset();
+            }}
+          />
           <SaveError
             base={draft.base}
-            error={save.error}
+            error={nameTaken ? null : save.error}
             restart={(w) => {
               draft.restart(w);
               save.reset();
@@ -139,14 +156,25 @@ export function WorkflowEditor({
   );
 }
 
-function Fields({ draft }: { draft: ReturnType<typeof useDraft> }) {
+function Fields({
+  draft,
+  nameTaken,
+  onName,
+}: {
+  draft: ReturnType<typeof useDraft>;
+  /** The last save met another workflow of this name. */
+  nameTaken: boolean;
+  onName: () => void;
+}) {
   const { t } = useTranslation();
   const nameId = useId();
   const editing = draft.editing;
   if (!editing) return null;
-  const nameProblems = editing.problemsAt('/name');
+  const taken = nameTaken ? t('workflows.editor.nameTaken') : '';
+  const nameProblems = [...editing.problemsAt('/name'), ...(taken ? [taken] : [])];
   const listProblems = editing.problemsAt('/definition/steps');
   const count = draft.validation.data?.problems.length ?? 0;
+  const takesOver = draft.base !== undefined && changesDefinition(draft.base, editing.definition);
   return (
     <>
       <TextField
@@ -160,6 +188,7 @@ function Fields({ draft }: { draft: ReturnType<typeof useDraft> }) {
           : {})}
         onChange={(e) => {
           draft.setName(e.target.value);
+          onName();
         }}
       />
       <Section title={t('workflows.editor.when')} heading={3}>
@@ -171,8 +200,9 @@ function Fields({ draft }: { draft: ReturnType<typeof useDraft> }) {
         )}
         <StepList list={['steps']} depth={0} />
       </Section>
+      {takesOver && <p className="workflow-editor-note">{t('workflows.editor.takesOver')}</p>}
       <p role="status" className="visually-hidden">
-        {[draft.said, count > 0 ? t('workflows.editor.problems', { count }) : '']
+        {[draft.said, taken, count > 0 ? t('workflows.editor.problems', { count }) : '']
           .filter(Boolean)
           .join(' ')}
       </p>
@@ -181,8 +211,9 @@ function Fields({ draft }: { draft: ReturnType<typeof useDraft> }) {
   );
 }
 
-/** Why the last save failed: a version written meanwhile offers to
- * reload it; a new workflow's 409 is a taken name or a full channel. */
+/** Why the last save failed (a taken name the name field says): a
+ * version written meanwhile offers to reload it; a new workflow's other
+ * 409 is a full channel. */
 function SaveError({
   base,
   error,
@@ -199,7 +230,7 @@ function SaveError({
       <ErrorText
         error={error}
         invalid={t('workflows.editor.invalid')}
-        conflict={t('workflows.editor.nameTaken')}
+        conflict={t('workflows.editor.channelFull')}
         forbidden={t('workflows.editor.forbidden')}
       />
     );
