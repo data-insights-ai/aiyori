@@ -43,7 +43,10 @@ func (s *Service) decide(ctx context.Context, in memory.Proposal, by memory.By, 
 	if err != nil {
 		return err
 	}
-	if in.Propose {
+	// Automation acts for a person, within what they may do: for nobody
+	// (an observer's run), or for one who may no longer post here (left,
+	// disabled, a reader), it only proposes.
+	if in.Propose || !s.mayPost(ctx, entries[0].RequestedBy, in.ChannelID) {
 		autonomy = identity.AutonomyPropose
 	}
 	var material []memory.Material
@@ -127,8 +130,11 @@ func (s *Service) posters(ctx context.Context, channelID uuid.UUID) func(memory.
 }
 
 // mayPost reports whether the account is a person who may post in the
-// channel as they sign in now; any failure counts as no.
+// channel as they sign in now; nobody, and any failure, counts as no.
 func (s *Service) mayPost(ctx context.Context, userID, channelID uuid.UUID) bool {
+	if userID == (uuid.UUID{}) {
+		return false
+	}
 	kinds, err := s.Accounts.Kinds(ctx, []uuid.UUID{userID})
 	if err != nil || kinds[userID] != identity.KindPerson {
 		return false

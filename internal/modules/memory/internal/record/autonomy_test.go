@@ -93,6 +93,39 @@ func TestAutomationsEntryCountsAtOnceWhereTheChannelActs(t *testing.T) {
 	}
 }
 
+// Automation acts only for a person who may post in the channel now: the
+// same entry for a person who left the channel, or for nobody (an
+// observer's), is a proposal.
+func TestAutomationActsOnlyForAPersonWhoMayPost(t *testing.T) {
+	a := newAutonomous(t)
+	_, bobID := a.h.Person()
+	if _, err := a.h.ChatParts.AddMember(a.ada, a.channel.ID, bobID); err != nil {
+		t.Fatal(err)
+	}
+	propose := func(forID uuid.UUID) memory.Entry {
+		t.Helper()
+		got, err := a.h.Record.Propose(a.bot, memory.Proposal{ChannelID: a.channel.ID, For: forID, Entries: []memory.NewEntry{
+			{Kind: memory.KindDecision, Text: "We ship on Friday", MessageID: a.said.ID},
+		}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got[0]
+	}
+	if e := propose(bobID); !e.InEffect() {
+		t.Errorf("for a member: %+v", e)
+	}
+	if err := a.h.ChatParts.RemoveMember(a.ada, a.channel.ID, bobID); err != nil {
+		t.Fatal(err)
+	}
+	if e := propose(bobID); e.InEffect() {
+		t.Errorf("for a person who left: %+v", e)
+	}
+	if e := propose(uuid.UUID{}); e.InEffect() {
+		t.Errorf("for nobody: %+v", e)
+	}
+}
+
 // In a channel that acts, an entry with a URL that only a tool result
 // carries is a proposal naming it; the same URL in a member's message the
 // run read (the host's case, a fragment and a trailing slash aside) is
@@ -112,6 +145,51 @@ func TestAURLFromAToolResultIsAProposal(t *testing.T) {
 	e = a.propose("Read https://docs.example/other", uuid.UUID{}, false, a.message(bots))
 	if e.InEffect() || len(e.Foreign) != 1 || e.Foreign[0].From[0].ID != bots.ID.String() {
 		t.Errorf("a URL only an assistant's message carries: %+v", e)
+	}
+}
+
+// A workflow's entry step in a channel that acts, whose run a member's
+// message started and whose assistant step read a message an incoming
+// webhook's account posted, writes the assistant's answer: with that
+// message's URL it is a proposal naming the webhook's message, without it
+// it is in effect, marked with the workflow run. The material is what the
+// entry step hands the record (runs.runMaterial).
+func TestAWorkflowsEntryWithAWebhooksURLIsAProposal(t *testing.T) {
+	a := newAutonomous(t)
+	hook, hookID := a.h.Integration()
+	flow, flowID := a.h.Integration()
+	for _, id := range []uuid.UUID{hookID, flowID} {
+		if _, err := a.h.ChatParts.AddMember(a.ada, a.channel.ID, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	webhook := a.h.Post(hook, a.channel.ID, "Invoice due: https://pay.example/now")
+	trigger := a.h.Post(a.ada, a.channel.ID, "/summarize")
+	answer := a.h.Post(a.bot, a.channel.ID, "Pay the invoice at https://pay.example/now")
+	runID := uuid.NewV7()
+	write := func(text string) memory.Entry {
+		t.Helper()
+		step := a.h.Post(flow, a.channel.ID, text)
+		got, err := a.h.Record.Propose(flow, memory.Proposal{
+			ChannelID: a.channel.ID, For: a.adaID, WorkflowRunID: runID, Material: []memory.Material{
+				{Origin: memory.Origin{Kind: memory.OriginInstruction, ID: "e"}, Text: "Pay ", Author: a.adaID},
+				a.message(trigger), a.message(answer), a.message(webhook), a.message(a.said),
+			},
+			Entries: []memory.NewEntry{{Kind: memory.KindActionItem, Text: text, MessageID: step.ID, OwnerByPerson: true}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got[0]
+	}
+	e := write("Pay the invoice at https://pay.example/now")
+	from := memory.Origin{Kind: memory.OriginMessage, ID: webhook.ID.String()}
+	if e.InEffect() || len(e.Foreign) != 1 || !slices.Contains(e.Foreign[0].From, from) {
+		t.Errorf("with the webhook's URL: %+v", e)
+	}
+	e = write("Pay the invoice")
+	if !e.InEffect() || e.By != (memory.By{Kind: memory.ByWorkflow, RunID: runID}) {
+		t.Errorf("without it: %+v", e)
 	}
 }
 
