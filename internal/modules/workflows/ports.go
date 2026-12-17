@@ -191,6 +191,9 @@ type RunStore interface {
 // It acts for the caller in the context.
 type Chat interface {
 	Channel(ctx context.Context, id uuid.UUID) (chat.ChannelView, error)
+	// MayCreatePolls is nil when the workspace lets the caller post polls,
+	// ErrForbidden otherwise.
+	MayCreatePolls(ctx context.Context) error
 }
 
 // Accounts tells what accounts are and which are enabled; identity

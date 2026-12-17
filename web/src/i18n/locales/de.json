@@ -4895,6 +4895,7 @@
       "assistant": "Assistent",
       "post": "Posten",
       "ask": "Fragen",
+      "poll": "Umfrage",
       "wait": "Warten",
       "condition": "Bedingung",
       "entry": "Eintrag",
@@ -5047,6 +5048,10 @@
       "duplicateId": "Ein anderer Schritt hat die ID {{id}}.",
       "example": "Eine ID, eine {{open}}Referenz{{close}} oder ein Beispiel mit 1 bis {{max}} Zeichen.",
       "exampleValue": "Ein Beispielwert; wählen Sie hier einen echten.",
+      "sameOption": "Diese Option steht zweimal in der Liste.",
+      "optionComma": "Eine Option ohne Komma: Die Ergebnisse des Schritts trennen die Optionen mit Kommas.",
+      "remindBeforeDeadline": "Weniger Minuten als die Frist von {{deadline}} Minuten.",
+      "pollsNotAllowed": "In diesem Arbeitsbereich erstellen nur Admins Umfragen, daher fügt nur ein Admin einen Umfrage-Schritt hinzu.",
       "intervalAlone": "Ein Intervall steht allein, ohne Wochentage, Tag des Monats oder Zeitzone.",
       "limitCeiling": "{{min}} bis {{max}}, die Obergrenze des Betreibers.",
       "limitFloor": "{{min}} bis {{max}}, die Untergrenze des Betreibers.",
@@ -5116,6 +5121,9 @@
       "text": "Text",
       "people": "Personen",
       "question": "Frage",
+      "options": "Optionen",
+      "multiple": "Mehrere Optionen wählbar",
+      "votes": "Stimmen",
       "actions": "Schaltflächen",
       "mode": "Weiter",
       "remindMinutes": "Erinnern nach … Minuten",
@@ -5146,7 +5154,9 @@
       "until": "Statt Minuten, mit einer Zeitzone.",
       "wait": "Ein wirksamer Eintrag wartet nicht.",
       "deadlineMinutes": "Leer: 7 Tage.",
-      "inMinutes": "Leer: sofort."
+      "inMinutes": "Leer: sofort.",
+      "options": "2 bis 20, jede einmal.",
+      "votes": "Leer: änderbar, bis die Umfrage endet."
     },
     "choice": {
       "thread": {
@@ -5162,6 +5172,10 @@
       "mode": {
         "first": "Bei der ersten Antwort",
         "all": "Wenn alle geantwortet haben"
+      },
+      "votes": {
+        "changeable": "Änderbar, bis die Umfrage endet",
+        "final": "Endgültig nach der Abgabe"
       },
       "match": {
         "all": "Alle Vergleiche treffen zu",
@@ -5201,7 +5215,13 @@
       "timedOut": "abgelaufen",
       "entry": "Eintrag",
       "inEffect": "wirksam",
-      "decision": "Entscheidung"
+      "decision": "Entscheidung",
+      "options": "Optionen",
+      "counts": "Stimmen je Option",
+      "voters": "Anzahl der Abstimmenden",
+      "winner": "Option mit den meisten Stimmen",
+      "tie": "Gleichstand",
+      "deleted": "gelöscht"
     },
     "overview": {
       "title": "Workflows",

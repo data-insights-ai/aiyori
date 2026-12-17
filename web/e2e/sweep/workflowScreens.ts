@@ -19,6 +19,21 @@ async function editStandup(page: Page) {
     .click();
 }
 
+/** Opens the standup's editor and adds a step of the kind with the
+ * English label at its end. */
+async function addLastStep(page: Page, kind: string) {
+  await editStandup(page);
+  const dialog = page.getByRole('dialog');
+  await dialog
+    .getByRole('combobox', { name: de('Kind of the next step') })
+    .last()
+    .selectOption({ label: de(kind) });
+  await dialog
+    .getByRole('button', { name: de('Add step') })
+    .last()
+    .click();
+}
+
 /** The first branch of the condition the nested screen adds. */
 const branch = (page: Page) => page.getByRole('dialog').locator('.workflow-editor-branch').first();
 
@@ -58,16 +73,7 @@ export const workflowScreens: Screen[] = [
     name: 'dialog-workflow-editor-nested',
     path: generalWorkflows,
     open: async (page) => {
-      await editStandup(page);
-      const dialog = page.getByRole('dialog');
-      await dialog
-        .getByRole('combobox', { name: de('Kind of the next step') })
-        .last()
-        .selectOption({ label: de('Condition') });
-      await dialog
-        .getByRole('button', { name: de('Add step') })
-        .last()
-        .click();
+      await addLastStep(page, 'Condition');
       await branch(page)
         .getByRole('button', { name: de('Add step') })
         .click();
@@ -85,6 +91,24 @@ export const workflowScreens: Screen[] = [
         });
         expect(Math.abs(offset)).toBeLessThan(2);
       }).toPass();
+    },
+  },
+  {
+    // A poll step added last: its question, its options as a list, its
+    // votes as a choice, and its results offered to later steps.
+    name: 'dialog-workflow-editor-poll',
+    path: generalWorkflows,
+    open: async (page) => {
+      await addLastStep(page, 'Poll');
+      await expect(
+        page.getByRole('dialog').getByRole('combobox', { name: de('Votes') }),
+      ).toBeVisible();
+    },
+    shown: async (page) => {
+      await page
+        .getByRole('dialog')
+        .getByRole('combobox', { name: de('Votes') })
+        .scrollIntoViewIfNeeded();
     },
   },
   {

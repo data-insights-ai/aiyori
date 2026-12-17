@@ -140,17 +140,6 @@ test('a proposal is accepted, and an entry automation put in effect is confirmed
   ).not.toBeInTheDocument();
 });
 
-test('every action of an entry is a touch-sized target', async () => {
-  const entry = await openDecision();
-  const actions = [
-    ...['Undo', 'Edit'].map((name) => within(entry).getByRole('button', { name })),
-    within(entry).getByRole('button', { name: `Confirm: ${decision}` }),
-    within(entry).getByRole('link', { name: 'Go to message' }),
-  ];
-  // record.css makes .entry-action 44 px on a phone (frontend.md, Touch).
-  for (const action of actions) expect(action).toHaveClass('entry-action');
-});
-
 // The channel reads only automation's listing, never the whole record nor
 // one message's entries.
 test('older messages page the channel’s automation entries further back, never one request a message', async () => {

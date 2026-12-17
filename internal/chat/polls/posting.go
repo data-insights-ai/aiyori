@@ -27,10 +27,6 @@ func Prepare(ctx context.Context, k chat.Kernel, in *chat.NewMessage) error {
 	if p == nil {
 		return nil
 	}
-	caller, err := identity.PrincipalFrom(ctx)
-	if err != nil {
-		return err
-	}
 	if in.Interaction != nil {
 		return fmt.Errorf("%w: poll: not with interaction", chat.ErrInvalidInput)
 	}
@@ -42,8 +38,9 @@ func Prepare(ctx context.Context, k chat.Kernel, in *chat.NewMessage) error {
 	if err != nil {
 		return err
 	}
-	if rules.PollCreation != "" && !rules.PollCreation.Allows(caller) {
-		return fmt.Errorf("%w: only admins create polls here", chat.ErrForbidden)
+	// Checked for whom the post is for: a workflow's owner (chat.PollsFor).
+	if err := chat.MayCreatePolls(ctx, rules); err != nil {
+		return err
 	}
 	if err := checkPoll(p, k, optionLimit(rules)); err != nil {
 		return err

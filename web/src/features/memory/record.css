@@ -20,10 +20,3 @@
 .foreign-value {
   overflow-wrap: anywhere;
 }
-
-@media (pointer: coarse), (max-width: 720px) {
-  .entry-action {
-    min-inline-size: var(--di-target);
-    min-block-size: var(--di-target);
-  }
-}

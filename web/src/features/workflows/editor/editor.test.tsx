@@ -159,6 +159,34 @@ const checking = (post: Record<string, unknown>): Definition => ({
   ],
 });
 
+/** The label row of a group of fields, as every field draws it. */
+const labelOf = (group: HTMLElement) => group.querySelector('.di-field-label');
+
+test('a list a step needs is marked as needed, as every needed field is: labels and comparisons', async () => {
+  const dialog = await edit({
+    trigger: member,
+    steps: [
+      { id: 'p', kind: 'poll', question: 'Lunch?', options: ['Pizza', 'Sushi'] },
+      { id: 'q', kind: 'ask', people: [], question: 'Ready?', actions: ['Yes'] },
+      ...checking({ text: 'Nobody' }).steps,
+    ],
+  });
+  const card = (name: string) => within(dialog).getByRole('group', { name });
+  for (const [kind, name] of [
+    ['Step 1: Poll', 'Options'],
+    ['Step 2: Ask', 'Buttons'],
+  ] as const) {
+    const group = within(card(kind)).getByRole('group', { name });
+    expect(labelOf(group)).toHaveClass('is-required');
+    for (const box of within(group).getAllByRole('textbox')) expect(box).toBeRequired();
+  }
+  const comparisons = within(card('Step 3: Condition')).getByRole('group', { name: 'Comparisons' });
+  expect(labelOf(comparisons)).toHaveClass('is-required');
+  const first = within(comparisons).getByRole('group', { name: 'Comparison 1' });
+  expect(within(first).getByRole('combobox', { name: 'Value' })).toBeRequired();
+  expect(within(first).getByRole('combobox', { name: 'Compared' })).toBeRequired();
+});
+
 test('a condition: comparisons on earlier values, its steps indented under its branches', async () => {
   const dialog = await edit(checking({ text: 'Nobody' }));
   const branch = within(dialog).getByRole('region', { name: 'Branch 1 of 2: If it holds' });
@@ -211,12 +239,14 @@ test('a kind, a field type and a field the editor does not know are shown as the
   const dialog = await edit({
     trigger: member,
     steps: [
-      { id: 'later', kind: 'poll', question: 'Lunch?' },
+      { id: 'later', kind: 'document', title: 'Lunch?' },
       { id: 'hi', kind: 'post', text: 'Hi', color: 'blue', size: 3 },
     ],
   });
   expect(
-    within(step(dialog, 1)).getByRole('region', { name: /poll, which this release cannot edit/ }),
+    within(step(dialog, 1)).getByRole('region', {
+      name: /document, which this release cannot edit/,
+    }),
   ).toHaveTextContent('Lunch?');
   expect(within(step(dialog, 2)).getByRole('region', { name: 'color' })).toHaveTextContent('blue');
   expect(within(step(dialog, 2)).getByRole('region', { name: 'size' })).toHaveTextContent('3');
@@ -228,7 +258,7 @@ test('a kind, a field type and a field the editor does not know are shown as the
   expect(sent).toEqual({
     trigger: member,
     steps: [
-      { id: 'later', kind: 'poll', question: 'Lunch?' },
+      { id: 'later', kind: 'document', title: 'Lunch?' },
       { id: 'hi', kind: 'post', text: 'Hi!', color: 'blue', size: 3 },
     ],
   });

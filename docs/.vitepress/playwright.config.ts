@@ -12,6 +12,9 @@ export default defineConfig({
   workers: process.env.CI ? '50%' : 2,
   forbidOnly: !!process.env.CI,
   reporter: 'dot',
+  // A deadline that only catches a hang (AGENTS.md, Tests): axe over a
+  // large page, such as the schemas', takes minutes on a busy machine.
+  timeout: 600_000,
   use: { baseURL: 'http://localhost:4175' },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
