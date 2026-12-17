@@ -3,3 +3,4 @@
 # and address of your Signed-off-by, added in a signed-off commit of your
 # first pull request. `make lint-commits` checks every commit against it.
 Markus Nissl <markus.nissl@data-insights.ai>
+Markus Nissl <markus@markusnissl.com>
