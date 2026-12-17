@@ -53,6 +53,10 @@ func Personal(s *memory.Service, log *slog.Logger, people memory.Identity) modul
 			}
 			err := s.ForgetErased(ctx, people)
 			errs = append(errs, err)
+			// Apart from the expiries: a host without a retention period
+			// has none, and its rejections must go all the same.
+			err = s.PruneRejections(ctx, r.Now)
+			errs = append(errs, err)
 			return out, errors.Join(errs...)
 		},
 	}

@@ -3,7 +3,8 @@
 -- it again under that fixed id (a job that runs again) gets it as
 -- rejected instead of bringing it back, and its waiting entry step reads
 -- it as rejected (docs/adr/0037-workflows.md, "Once"). The rows name no
--- person and go after 31 days, when no run is open that could read them.
+-- person; every retention sweep removes those older than 31 days, when
+-- no run is open that could read them, whatever the channels' periods.
 -- The release before neither reads nor writes the table.
 
 -- +goose Up

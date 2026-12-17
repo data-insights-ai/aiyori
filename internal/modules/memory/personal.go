@@ -58,11 +58,6 @@ type Expiry struct {
 // batch tells its channels (channel-entries.changed), and an expired action item's
 // reminder goes too. It checks no caller; compliance does.
 func (s *Service) Expire(ctx context.Context, e Expiry) (int, error) {
-	// Rejections outlive every run that could read them, whatever the
-	// channel's retention; they name no person.
-	if err := s.p.Store.ForgetRejections(ctx, s.p.Now().Add(-KeepRejections)); err != nil {
-		return 0, err
-	}
 	n := 0
 	for {
 		expired, err := s.expireOnce(ctx, e)
@@ -77,6 +72,14 @@ func (s *Service) Expire(ctx context.Context, e Expiry) (int, error) {
 			return n, ctx.Err()
 		}
 	}
+}
+
+// PruneRejections removes the rejections kept longer than KeepRejections
+// before now, which no open run can read any more. They name no person
+// and follow no channel's retention, so the sweep prunes them on every
+// host, once per sweep. It checks no caller; compliance does.
+func (s *Service) PruneRejections(ctx context.Context, now time.Time) error {
+	return s.p.Store.ForgetRejections(ctx, now.Add(-KeepRejections))
 }
 
 // ForgetMessage follows a deleted message: the proposals linked to it go,
