@@ -128,13 +128,13 @@ const dueCandidates = 10
 // workflow lock before its row, in the order InsertRun and the owner's
 // change take them, and reads it again under both: another round that
 // fired it meanwhile has moved its next time, so it is no longer due.
-func (s *Store) DueSchedule(ctx context.Context, now time.Time, l workflows.RunLimits, fire workflows.Fire) (bool, workflows.Run, error) {
+func (s *Store) DueSchedule(ctx context.Context, now time.Time, fire workflows.Fire) (bool, workflows.Run, error) {
 	ids, err := s.q(ctx).DueSchedules(ctx, gen.DueSchedulesParams{Now: now, MaxWorkflows: dueCandidates})
 	if err != nil {
 		return false, workflows.Run{}, err
 	}
 	for _, id := range ids {
-		claimed, started, err := s.dueSchedule(ctx, id, now, l, fire)
+		claimed, started, err := s.dueSchedule(ctx, id, now, fire)
 		if err != nil || claimed {
 			return claimed, started, err
 		}
@@ -142,7 +142,7 @@ func (s *Store) DueSchedule(ctx context.Context, now time.Time, l workflows.RunL
 	return false, workflows.Run{}, nil
 }
 
-func (s *Store) dueSchedule(ctx context.Context, id uuid.UUID, now time.Time, l workflows.RunLimits, fire workflows.Fire) (bool, workflows.Run, error) {
+func (s *Store) dueSchedule(ctx context.Context, id uuid.UUID, now time.Time, fire workflows.Fire) (bool, workflows.Run, error) {
 	claimed := false
 	var started workflows.Run
 	err := s.pool.InTx(ctx, func(ctx context.Context) error {
@@ -169,7 +169,7 @@ func (s *Store) dueSchedule(ctx context.Context, id uuid.UUID, now time.Time, l 
 		// A time of an older version, or one that passed while the
 		// workflow was disabled (it changed after it), fires nothing.
 		current := row.DueAt != nil && row.DueVersion.Valid && int(row.DueVersion.Int32) == w.Version && !due.Before(w.UpdatedAt)
-		next, start, err := fire(w, due, current)
+		next, start, l, err := fire(w, due, current)
 		if err != nil {
 			return err
 		}

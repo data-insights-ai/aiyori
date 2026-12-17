@@ -268,6 +268,18 @@ func (s *Store) VersionsBy(ctx context.Context, userID uuid.UUID) ([]workflows.W
 	return out, err
 }
 
+// unname takes an erased person's id off the versions they wrote, the
+// policy and the channels' limits they set.
+func unname(ctx context.Context, q *gen.Queries, userID uuid.UUID) error {
+	if err := q.UnnameVersions(ctx, &userID); err != nil {
+		return err
+	}
+	if err := q.UnnamePolicy(ctx, &userID); err != nil {
+		return err
+	}
+	return q.UnnameChannelLimits(ctx, &userID)
+}
+
 // ErasePerson implements workflows.Store: the pause, the unnaming and
 // every changed workflow's event commit together. It first takes the
 // runs lock of every workflow it changes, in the order of their ids, as
@@ -298,10 +310,7 @@ func (s *Store) ErasePerson(ctx context.Context, userID uuid.UUID, at time.Time)
 			}
 			paused = append(paused, workflows.Workflow{ID: r.ID, ChannelID: r.ChannelID, Scope: workflows.ScopeChannel})
 		}
-		if err := q.UnnameVersions(ctx, &userID); err != nil {
-			return err
-		}
-		if err := q.UnnamePolicy(ctx, &userID); err != nil {
+		if err := unname(ctx, q, userID); err != nil {
 			return err
 		}
 		if err := q.EraseRunsOf(ctx, gen.EraseRunsOfParams{UserID: userID, At: at}); err != nil {

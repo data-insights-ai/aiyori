@@ -105,3 +105,40 @@ WHERE version = sqlc.arg(from_version);
 -- name: UnnamePolicy :exec
 -- An erased admin is no longer named as who set the policy.
 UPDATE workflows.policy SET updated_by = NULL WHERE updated_by = $1;
+
+-- name: ChannelLimits :many
+-- A channel's own limits: no row while its owners set none.
+SELECT * FROM workflows.channel_limits WHERE channel_id = $1;
+
+-- name: InsertChannelLimits :execrows
+-- A channel's first limits, from version 0; of two at once the second
+-- finds the row and stores nothing.
+INSERT INTO workflows.channel_limits (channel_id, version, workflows_per_channel, runs_per_hour, runs_at_once,
+    failures_before_pause, run_depth, steps_per_definition, branches_per_parallel, min_interval_minutes, data_per_run,
+    retention_days, updated_by, updated_at)
+VALUES (sqlc.arg(channel_id), sqlc.arg(version), sqlc.narg(workflows_per_channel), sqlc.narg(runs_per_hour),
+    sqlc.narg(runs_at_once), sqlc.narg(failures_before_pause), sqlc.narg(run_depth), sqlc.narg(steps_per_definition),
+    sqlc.narg(branches_per_parallel), sqlc.narg(min_interval_minutes), sqlc.narg(data_per_run), sqlc.narg(retention_days),
+    sqlc.narg(updated_by), sqlc.arg(updated_at))
+ON CONFLICT (channel_id) DO NOTHING;
+
+-- name: UpdateChannelLimits :execrows
+-- A channel's later limits, only while the stored ones are still at
+-- from_version: under the row's lock, so of two changes of one version
+-- the second finds none.
+UPDATE workflows.channel_limits SET version = sqlc.arg(version),
+    workflows_per_channel = sqlc.narg(workflows_per_channel), runs_per_hour = sqlc.narg(runs_per_hour),
+    runs_at_once = sqlc.narg(runs_at_once), failures_before_pause = sqlc.narg(failures_before_pause),
+    run_depth = sqlc.narg(run_depth), steps_per_definition = sqlc.narg(steps_per_definition),
+    branches_per_parallel = sqlc.narg(branches_per_parallel), min_interval_minutes = sqlc.narg(min_interval_minutes),
+    data_per_run = sqlc.narg(data_per_run), retention_days = sqlc.narg(retention_days), updated_by = sqlc.narg(updated_by),
+    updated_at = sqlc.arg(updated_at)
+WHERE channel_id = sqlc.arg(channel_id) AND version = sqlc.arg(from_version);
+
+-- name: ChannelRetentions :many
+-- The channels whose owners set their own period for run data.
+SELECT channel_id, retention_days::integer AS retention_days FROM workflows.channel_limits WHERE retention_days IS NOT NULL;
+
+-- name: UnnameChannelLimits :exec
+-- An erased person is no longer named as who set a channel's limits.
+UPDATE workflows.channel_limits SET updated_by = NULL WHERE updated_by = $1;

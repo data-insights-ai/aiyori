@@ -216,15 +216,11 @@ func (s *Service) Round(ctx context.Context) error {
 
 // fireDue fires the schedules that are due, up to maxPerRound.
 func (s *Service) fireDue(ctx context.Context, now time.Time) error {
-	pol, err := s.p.Definitions.Effective(ctx)
-	if err != nil {
-		return err
-	}
 	for range maxPerRound {
-		fire := func(w workflows.Workflow, due time.Time, current bool) (time.Time, *workflows.Run, error) {
+		fire := func(w workflows.Workflow, due time.Time, current bool) (time.Time, *workflows.Run, workflows.RunLimits, error) {
 			return s.fire(ctx, w, due, current, now)
 		}
-		claimed, started, err := s.p.Store.DueSchedule(ctx, now, pol.Limits.Runs(), fire)
+		claimed, started, err := s.p.Store.DueSchedule(ctx, now, fire)
 		if err != nil || !claimed {
 			return err
 		}
@@ -273,25 +269,32 @@ const maxPerRound = 100
 // is the current version's, the run it starts. After downtime the missed
 // times fire once (ADR 0037, "Triggers"). An owner who cannot act starts
 // nothing.
-func (s *Service) fire(ctx context.Context, w workflows.Workflow, due time.Time, current bool, now time.Time) (time.Time, *workflows.Run, error) {
+func (s *Service) fire(
+	ctx context.Context, w workflows.Workflow, due time.Time, current bool, now time.Time,
+) (time.Time, *workflows.Run, workflows.RunLimits, error) {
 	next := now.AddDate(1, 0, 0)
 	prog, err := engine.Parse(w.Definition)
 	if err != nil {
-		return next, nil, nil //nolint:nilerr // a stored definition the engine cannot read fires nothing
+		return next, nil, workflows.RunLimits{}, nil //nolint:nilerr // a stored definition the engine cannot read fires nothing
 	}
 	if at, ok := engine.NextFire(prog.Trigger(), now); ok {
 		next = at
 	}
 	if !current {
-		return next, nil, nil
+		return next, nil, workflows.RunLimits{}, nil
 	}
 	if _, err := s.owner(ctx, w); err != nil {
-		return next, nil, nil //nolint:nilerr // as placeOfOwner
+		return next, nil, workflows.RunLimits{}, nil //nolint:nilerr // as placeOfOwner
+	}
+	// The channel's runs are counted with its own limits.
+	pol, err := s.p.Definitions.ForChannel(ctx, w.ChannelID)
+	if err != nil {
+		return next, nil, workflows.RunLimits{}, err
 	}
 	r := s.newRun(w, workflows.Started{Trigger: "schedule", TriggerKey: "schedule:" + due.UTC().Format(time.RFC3339), Data: map[string]string{
 		"trigger.time": due.UTC().Format(time.RFC3339),
 	}})
-	return next, &r, nil
+	return next, &r, pol.Limits.Runs(), nil
 }
 
 // active reports whether a person's account is enabled. An event the

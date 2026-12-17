@@ -88,6 +88,11 @@ export const workflowPolicyHandlers = [
   }),
 ];
 
+/** The workspace's period for run data; 0 for none. */
+export function mockWorkspaceRetentionDays(): number {
+  return policy.retentionDays;
+}
+
 /** What the policy allows whoever writes a workflow, as validateWorkflow
  * gives it: who may create, the step kinds and the limits, never the
  * ceilings or who set it. */

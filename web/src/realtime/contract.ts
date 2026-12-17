@@ -55,7 +55,8 @@ export interface RealtimeEvent {
   answerId?: string;
   /** The caller's confirmation that changed (assistant.confirmation.updated). */
   confirmationId?: string;
-  /** The workflow that changed (workflow.changed), or whose run did
+  /** The workflow that changed (workflow.changed; absent when the
+   * channel's own limits changed), or whose run did
    * (workflow_run.changed). */
   workflowId?: string;
   /** The skill that changed (skill.updated). */

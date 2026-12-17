@@ -5,7 +5,9 @@ package runs
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
+	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat/records"
 
@@ -22,21 +24,28 @@ var errNoHolds = errors.New("workflows: the legal holds are not wired; run data 
 
 // Retain empties the data of runs that ended before their channel's
 // retention, for the compliance sweep (ADR 0037, "Retention"): a run's
-// data follows the retention of the channel it belongs to, or the
-// policy's shorter period for workflows; its state,
-// times and steps stay, and a legal hold keeps its data. Each expiry is
-// worked a batch at a time until none is left.
+// data follows the shortest of the retention of the channel it belongs
+// to, the policy's period for workflows and the channel owners' period
+// for them; its state, times and steps stay, and a legal hold keeps its
+// data. Each expiry is worked a batch at a time until none is left.
 func (s *Service) Retain(ctx context.Context, r module.Retention) (module.Removed, error) {
 	out := module.Removed{}
 	pol, err := s.p.Definitions.Effective(ctx)
 	if err != nil {
 		return out, err
 	}
-	expiries := r.Expiries
+	own, err := s.p.Store.ChannelRetentions(ctx)
+	if err != nil {
+		return out, err
+	}
+	// Every period empties what ended before it, so together the
+	// shortest one holds for each run.
+	expiries := slices.Clone(r.Expiries)
 	if before := pol.RetainedBefore(r.Now); !before.IsZero() {
-		// The workflows' own period, for every channel: the shorter of it
-		// and the channel's empties a run's data.
-		expiries = append(slices.Clone(expiries), records.Expiry{Before: before})
+		expiries = append(expiries, records.Expiry{Before: before})
+	}
+	for _, channelID := range slices.SortedFunc(maps.Keys(own), func(a, b uuid.UUID) int { return a.Compare(b) }) {
+		expiries = append(expiries, records.Expiry{Channel: channelID, Before: r.Now.AddDate(0, 0, -own[channelID])})
 	}
 	if len(expiries) == 0 {
 		return out, nil

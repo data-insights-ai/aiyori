@@ -57,6 +57,16 @@ type Store interface {
 	// SetPolicy stores p if the stored policy is still at version from,
 	// checked under its row's lock; ErrConflict otherwise.
 	SetPolicy(ctx context.Context, p Policy, from int) error
+	// ChannelLimits returns a channel's own limits; at version 0, with
+	// none set, while its owners set none.
+	ChannelLimits(ctx context.Context, channelID uuid.UUID) (ChannelLimits, error)
+	// SetChannelLimits stores l if the channel's are still at version
+	// from, checked under their row's lock, and writes ev; ErrConflict
+	// otherwise.
+	SetChannelLimits(ctx context.Context, l ChannelLimits, from int, ev Event) error
+	// ChannelRetentions returns the channels whose owners set their own
+	// period for run data, with it in days.
+	ChannelRetentions(ctx context.Context) (map[uuid.UUID]int, error)
 	RunStore
 }
 
@@ -147,9 +157,9 @@ type RunStore interface {
 	// workflow's lock, and calls fire with it, the due time and whether
 	// that time is the current version's and passed while the workflow
 	// was enabled. It stores the next time fire returns and inserts the
-	// run it returns, as InsertRun does, returning it when it was added.
-	// False when none was due.
-	DueSchedule(ctx context.Context, now time.Time, l RunLimits, fire Fire) (bool, Run, error)
+	// run it returns within the limits it returns, as InsertRun does,
+	// returning it when it was added. False when none was due.
+	DueSchedule(ctx context.Context, now time.Time, fire Fire) (bool, Run, error)
 	// SetAccount gives the workflow its service account unless it has one,
 	// and returns the one it has; ErrNotFound when the workflow is gone.
 	SetAccount(ctx context.Context, workflowID, accountID uuid.UUID) (uuid.UUID, error)
@@ -205,8 +215,9 @@ type Ports struct {
 
 // Fire is what a due schedule does: given the workflow, the time due and
 // whether it is the current version's and passed while the workflow was
-// enabled, the schedule's next time and the run to start, if any.
-type Fire func(w Workflow, due time.Time, current bool) (next time.Time, start *Run, err error)
+// enabled, the schedule's next time and the run to start, if any, with
+// the limits of its channel's runs.
+type Fire func(w Workflow, due time.Time, current bool) (next time.Time, start *Run, l RunLimits, err error)
 
 // Holds reads the legal holds in force (chat's records.HeldScope); the
 // caller holds chat's holds lock.

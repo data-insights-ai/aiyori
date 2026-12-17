@@ -36,6 +36,8 @@ type Store struct {
 	places    map[uuid.UUID][]uuid.UUID
 	// policy is the stored policy; nil while the defaults hold.
 	policy *workflows.Policy
+	// channelLimits are the channels' own limits.
+	channelLimits map[uuid.UUID]workflows.ChannelLimits
 	// Audit, when set, records what a move's event audits, as the
 	// database store records it in the move's transaction.
 	Audit workflows.Audit
@@ -225,9 +227,7 @@ func (s *Store) VersionsBy(_ context.Context, userID uuid.UUID) ([]workflows.Wri
 func (s *Store) ErasePerson(_ context.Context, userID uuid.UUID, at time.Time) ([]workflows.Workflow, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.policy != nil && s.policy.UpdatedBy == userID {
-		s.policy.UpdatedBy = uuid.UUID{}
-	}
+	s.unnameLimits(userID)
 	for i, r := range s.runs {
 		if !names(r, userID) {
 			continue

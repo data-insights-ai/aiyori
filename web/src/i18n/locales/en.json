@@ -2067,6 +2067,9 @@
       "workflow_policy": {
         "updated": "Workflow policy changed"
       },
+      "workflow_limits": {
+        "updated": "Channel's workflow limits changed"
+      },
       "workflow_run": {
         "started": "Workflow run started",
         "canceled": "Workflow run canceled",
@@ -4688,6 +4691,37 @@
       "backfillDone": "None",
       "backfillLeft_one": "{{count}} file",
       "backfillLeft_other": "{{count}} files"
+    }
+  },
+  "workflows": {
+    "limits": {
+      "title": "Workflow limits",
+      "hint": "The channel's workflows stay within these limits. Each holds within the workspace's value; leave a field empty to follow the workspace.",
+      "workflowsPerChannel": "Workflows in this channel",
+      "runsPerHour": "Runs of one workflow per hour",
+      "runsAtOnce": "Runs of one workflow at once",
+      "failuresBeforePause": "Failed runs in a row before a pause",
+      "runDepth": "Depth of what runs cause",
+      "stepsPerDefinition": "Steps per workflow",
+      "branchesPerParallel": "Branches per parallel step",
+      "minIntervalMinutes": "Shortest schedule interval (minutes)",
+      "dataPerRun": "Data per run (bytes)",
+      "retentionDays": "Keep run data (days)",
+      "ownValue": "{{value}} (workspace: {{workspace}})",
+      "workspaceValue": "{{value}}, as the workspace",
+      "channelRetention": "As the channel's retention",
+      "atMost": "At most {{value}}, the workspace's value.",
+      "atLeast": "At least {{value}}, the workspace's value.",
+      "above": "Above the workspace's value of {{value}}.",
+      "below": "Below the workspace's value of {{value}}.",
+      "tooLow": "At least {{value}}.",
+      "tooHigh": "At most {{value}}.",
+      "retentionAtMost": "At most {{value}} days, the workspace's period.",
+      "retentionHint": "Empty follows the channel's retention.",
+      "retentionAbove": "Longer than the workspace's period of {{value}} days.",
+      "invalid": "A value lies outside the workspace's limits.",
+      "conflict": "Someone changed these limits meanwhile. Reload them and make your change again.",
+      "reload": "Reload"
     }
   }
 }

@@ -130,10 +130,10 @@ func TestTwoRoundsFireAScheduleOnce(t *testing.T) {
 	var claimed bool
 	var err error
 	waitFor(t, pool, first, func() {
-		claimed, _, err = store.DueSchedule(ctx, runsAt.Add(time.Minute), workflows.RunLimits{PerHour: 10, AtOnce: 10},
-			func(workflows.Workflow, time.Time, bool) (time.Time, *workflows.Run, error) {
+		claimed, _, err = store.DueSchedule(ctx, runsAt.Add(time.Minute),
+			func(workflows.Workflow, time.Time, bool) (time.Time, *workflows.Run, workflows.RunLimits, error) {
 				fired++
-				return runsAt.Add(10 * time.Minute), nil, nil
+				return runsAt.Add(10 * time.Minute), nil, workflows.RunLimits{}, nil
 			})
 	})
 	if err != nil || claimed || fired != 0 {
