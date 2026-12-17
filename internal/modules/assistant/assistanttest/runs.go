@@ -58,6 +58,19 @@ func (r *Runs) keep(run runs.Run) runs.Run {
 	return run
 }
 
+// WorkflowRunCosts implements assistant.RunCosts.
+func (r *Runs) WorkflowRunCosts(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]float64, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	out := map[uuid.UUID]float64{}
+	for _, run := range r.runs {
+		if run.WorkflowRunID != (uuid.UUID{}) && slices.Contains(ids, run.WorkflowRunID) {
+			out[run.WorkflowRunID] += run.Usage.CostUSD
+		}
+	}
+	return out, nil
+}
+
 // FinishRun implements assistant.Runs: usage adds up.
 func (r *Runs) FinishRun(_ context.Context, run runs.Run) error {
 	r.mu.Lock()

@@ -99,16 +99,17 @@ type WorkflowsVersion struct {
 }
 
 type WorkflowsWorkflow struct {
-	ID        uuid.UUID
-	Scope     string
-	ChannelID uuid.UUID
-	OwnerID   *uuid.UUID
-	Name      string
-	Enabled   bool
-	Version   int32
-	CreatedAt time.Time
-	UpdatedAt time.Time
-	AccountID *uuid.UUID
-	EnabledAt *time.Time
-	Autonomy  string
+	ID           uuid.UUID
+	Scope        string
+	ChannelID    uuid.UUID
+	OwnerID      *uuid.UUID
+	Name         string
+	Enabled      bool
+	Version      int32
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	AccountID    *uuid.UUID
+	EnabledAt    *time.Time
+	Autonomy     string
+	PausedReason *string
 }

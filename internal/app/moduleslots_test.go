@@ -3,12 +3,16 @@
 package app
 
 import (
+	"context"
 	"crypto/tls"
 	"crypto/x509"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"testing"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/module"
 )
 
 // peerRequest is a request on the internal port from the certificate of
@@ -47,5 +51,36 @@ func TestOnlyTheWorkRoleReachesTheModulesInternalRoutes(t *testing.T) {
 		if w.Code != c.want {
 			t.Errorf("%s %s %s: %d, want %d", c.peer, c.method, c.path, w.Code, c.want)
 		}
+	}
+}
+
+// fixedCosts says every workflow run asked of it cost the same.
+type fixedCosts float64
+
+func (c fixedCosts) WorkflowRunCosts(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]float64, error) {
+	out := map[uuid.UUID]float64{}
+	for _, id := range ids {
+		out[id] = float64(c)
+	}
+	return out, nil
+}
+
+// The workflows' run history reads what assistant steps cost from the
+// module that provides it while that module is on; without it a run cost
+// nothing.
+func TestRunCostsComeFromTheModuleThatIsOn(t *testing.T) {
+	t.Parallel()
+	run := uuid.NewV7()
+	built := []module.Built{
+		{Name: "workflows"},
+		{Name: "assistant", RunCosts: fixedCosts(0.5)},
+	}
+	got, err := runCosts(t.Context(), built, func(string) bool { return true }, []uuid.UUID{run})
+	if err != nil || got[run] != 0.5 {
+		t.Errorf("with the assistant module on: %v %v", got, err)
+	}
+	got, err = runCosts(t.Context(), built, func(name string) bool { return name != "assistant" }, []uuid.UUID{run})
+	if err != nil || len(got) != 0 {
+		t.Errorf("with it switched off: %v %v", got, err)
 	}
 }

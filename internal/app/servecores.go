@@ -105,6 +105,9 @@ func (cfg serveConfig) withCores(core module.Core, m *modules) module.Core {
 	core.Message = chathttp.ToMessage
 	core.SlashCommands = func() []module.SlashCommands { return commandSources(m.features, core.On) }
 	core.AssistantTools = func() []module.AssistantTools { return toolSources(m.features, core.On) }
+	core.RunCosts = func(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]float64, error) {
+		return runCosts(ctx, m.features, core.On, ids)
+	}
 	core.Identity, core.IdentityParts = m.identities, m.identityParts
 	core.Chat, core.ChatParts = m.chats, m.chatParts
 	core.Audit, core.Notify, core.NotifyParts = m.audits, m.notifications, m.notifyParts

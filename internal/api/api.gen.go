@@ -12998,6 +12998,9 @@ type Workflow struct {
 	// OwnerId The person it acts for; absent once they were deleted, which pauses it until someone resumes it.
 	OwnerId *openapi_types.UUID `json:"ownerId,omitempty"`
 
+	// PausedReason Why the engine paused it, while it stays disabled: failures (its runs failed in a row), ownerLost, placeLost, accountLost, assistantLost, assistantLimit or stepNotAllowed, as a run's error names them. Absent while it is enabled or a person disabled it; enabling it again (updateWorkflow) resumes it.
+	PausedReason *string `json:"pausedReason,omitempty"`
+
 	// Scope Whose the workflow is. channel the channel's (its side pays, its owners manage).
 	Scope     WorkflowScope `json:"scope"`
 	UpdatedAt time.Time     `json:"updatedAt"`
@@ -13208,7 +13211,10 @@ type WorkflowRequest struct {
 type WorkflowRun struct {
 	// ChannelId The run's channel, whose side pays.
 	ChannelId openapi_types.UUID `json:"channelId"`
-	CreatedAt time.Time          `json:"createdAt"`
+
+	// CostUsd What its assistant steps cost so far, rho-llm's estimate in US dollars, paid by its channel's side; only for the channel's owners and admins, as `data`.
+	CostUsd   *float64  `json:"costUsd,omitempty"`
+	CreatedAt time.Time `json:"createdAt"`
 
 	// Data The values its trigger and steps gave, by reference name (ids, and the command's text); only for the channel's owners and admins. A message's text is never kept here.
 	Data    *map[string]string `json:"data,omitempty"`
@@ -13263,6 +13269,9 @@ type WorkflowRunStep struct {
 	// Error Why the step failed, as a code.
 	Error *string `json:"error,omitempty"`
 	Kind  string  `json:"kind"`
+
+	// MessageId The message the step posted (post, ask, entry, an assistant's answer), once it acted; absent for any other step. The caller opens it only where they read.
+	MessageId *openapi_types.UUID `json:"messageId,omitempty"`
 
 	// Path The step's place in the definition, as a JSON pointer (/steps/1/then/0).
 	Path      string               `json:"path"`
@@ -14634,7 +14643,12 @@ type ListWebhookDeliveriesParams struct {
 
 // ListWorkflowsParams defines parameters for ListWorkflows.
 type ListWorkflowsParams struct {
-	ChannelId openapi_types.UUID `form:"channelId" json:"channelId"`
+	// ChannelId The channel whose workflows to list; absent, the workspace's, for admins.
+	ChannelId *openapi_types.UUID `form:"channelId,omitempty" json:"channelId,omitempty"`
+
+	// Cursor The nextCursor of the previous page; absent for the first. It is opaque: where a list is sorted by more than its id, it carries the last item's place in that order, and a cursor made for another order or list is refused with 422.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // CreateWorkflowParams defines parameters for CreateWorkflow.
@@ -16963,7 +16977,7 @@ type ServerInterface interface {
 	// ValidateWorkflow Check a workflow without storing it.
 	// (POST /workflow-validations)
 	ValidateWorkflow(w http.ResponseWriter, r *http.Request)
-	// ListWorkflows List the workflows of a channel the caller reads, oldest first.
+	// ListWorkflows List the workflows of a channel the caller reads, or every workflow of the workspace for admins, oldest first.
 	// (GET /workflows)
 	ListWorkflows(w http.ResponseWriter, r *http.Request, params ListWorkflowsParams)
 	// CreateWorkflow Create a workflow of a channel the caller manages.
@@ -30483,15 +30497,41 @@ func (siw *ServerInterfaceWrapper) ListWorkflows(w http.ResponseWriter, r *http.
 	// Parameter object where we will unmarshal all parameters from the context
 	var params ListWorkflowsParams
 
-	// ------------- Required query parameter "channelId" -------------
+	// ------------- Optional query parameter "channelId" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, true, "channelId", r.URL.Query(), &params.ChannelId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "channelId", r.URL.Query(), &params.ChannelId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "channelId"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "channelId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
 		}
 		return
 	}
@@ -66308,7 +66348,7 @@ type StrictServerInterface interface {
 	// ValidateWorkflow Check a workflow without storing it.
 	// (POST /workflow-validations)
 	ValidateWorkflow(ctx context.Context, request ValidateWorkflowRequestObject) (ValidateWorkflowResponseObject, error)
-	// ListWorkflows List the workflows of a channel the caller reads, oldest first.
+	// ListWorkflows List the workflows of a channel the caller reads, or every workflow of the workspace for admins, oldest first.
 	// (GET /workflows)
 	ListWorkflows(ctx context.Context, request ListWorkflowsRequestObject) (ListWorkflowsResponseObject, error)
 	// CreateWorkflow Create a workflow of a channel the caller manages.

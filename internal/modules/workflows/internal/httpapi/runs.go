@@ -91,10 +91,13 @@ func toRun(d runs.Detail) api.WorkflowRun {
 	if d.Data != nil {
 		out.Data = new(d.Data)
 	}
+	if d.CostUSD != nil {
+		out.CostUsd = new(*d.CostUSD)
+	}
 	for i, st := range d.Steps {
 		out.Steps[i] = api.WorkflowRunStep{
 			Path: st.Path, StepId: st.StepID, Kind: st.Kind, State: api.WorkflowRunStepState(st.State), Error: optionalText(st.Error),
-			StartedAt: st.StartedAt, EndedAt: optionalTime(st.EndedAt),
+			MessageId: optionalID(st.MessageID()), StartedAt: st.StartedAt, EndedAt: optionalTime(st.EndedAt),
 		}
 	}
 	return out

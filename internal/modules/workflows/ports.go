@@ -20,6 +20,9 @@ type Store interface {
 	// Workflows returns a channel's workflows, oldest first.
 	Workflows(ctx context.Context, channelID uuid.UUID) ([]Workflow, error)
 	Workflow(ctx context.Context, id uuid.UUID) (Workflow, error)
+	// All returns up to limit of the workspace's workflows with an id
+	// above after, by id.
+	All(ctx context.Context, after uuid.UUID, limit int) ([]Workflow, error)
 	// Insert stores w at version 1, written by w.OwnerID; ErrConflict when
 	// its channel has a workflow of that name or limit workflows already,
 	// counted with the insert.

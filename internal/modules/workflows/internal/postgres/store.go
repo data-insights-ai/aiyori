@@ -22,6 +22,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/maybe"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/postgres/gen"
 	"github.com/data-insights-ai/aiyori/internal/outbox"
@@ -105,6 +106,16 @@ func (s *Store) Workflows(ctx context.Context, channelID uuid.UUID) ([]workflows
 	return out, err
 }
 
+// All implements workflows.Store.
+func (s *Store) All(ctx context.Context, after uuid.UUID, limit int) ([]workflows.Workflow, error) {
+	rows, err := s.q(ctx).AllWorkflows(ctx, gen.AllWorkflowsParams{After: after, MaxWorkflows: safecast.IntToInt32(limit)})
+	out := make([]workflows.Workflow, len(rows))
+	for i, r := range rows {
+		out[i] = toWorkflow(gen.WorkflowRow(r))
+	}
+	return out, err
+}
+
 // Workflow implements workflows.Store.
 func (s *Store) Workflow(ctx context.Context, id uuid.UUID) (workflows.Workflow, error) {
 	r, err := s.q(ctx).Workflow(ctx, id)
@@ -167,6 +178,7 @@ func (s *Store) Update(ctx context.Context, w, read workflows.Workflow, newVersi
 			err = q.UpdateWorkflow(ctx, gen.UpdateWorkflowParams{
 				ID: w.ID, OwnerID: nullable(w.OwnerID), Name: w.Name, Enabled: w.Enabled,
 				Version: safecast.IntToInt32(w.Version), UpdatedAt: w.UpdatedAt, Autonomy: string(autonomyOf(w)),
+				PausedReason: maybe.Of(w.PausedReason),
 			})
 			if err != nil {
 				return nameTaken(err)
@@ -328,7 +340,7 @@ func toWorkflow(r gen.WorkflowRow) workflows.Workflow {
 	return workflows.Workflow{
 		ID: r.ID, Scope: workflows.Scope(r.Scope), ChannelID: r.ChannelID, OwnerID: orZero(r.OwnerID), Name: r.Name,
 		Enabled: r.Enabled, Version: int(r.Version), Definition: r.Definition, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
-		AccountID: orZero(r.AccountID), Autonomy: identity.Autonomy(r.Autonomy),
+		AccountID: orZero(r.AccountID), Autonomy: identity.Autonomy(r.Autonomy), PausedReason: maybe.Value(r.PausedReason),
 	}
 }
 

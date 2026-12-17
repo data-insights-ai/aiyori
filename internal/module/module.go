@@ -198,6 +198,12 @@ type Core struct {
 	// (Provides.AssistantTools), for the assistant module's internal route
 	// that its work role calls; bound late as SlashCommands.
 	AssistantTools func() []AssistantTools
+	// RunCosts tells what the assistant runs of workflow runs cost, each
+	// workflow run's summed (the assistant module's Provides.RunCosts),
+	// for the workflows module, which so needs no edge to the generic
+	// assistant module; bound late as SlashCommands, it knows none while
+	// that module is not built or switched off.
+	RunCosts func(ctx context.Context, workflowRunIDs []uuid.UUID) (map[uuid.UUID]float64, error)
 	// MCPTools are every module's MCP tools (Module.MCPTools), for the
 	// mcp module's endpoint.
 	MCPTools []MCPTool
@@ -263,6 +269,9 @@ type Provides struct {
 	// Endpoint answers its routes outside the contract (x-endpoints): for
 	// API keys, signed by their sender, or on the internal port; nil for none.
 	Endpoint *Endpoint
+	// RunCosts tells what the assistant runs of workflow runs cost
+	// (assistant module), which Core.RunCosts hands the workflows module.
+	RunCosts RunCosts
 	// Offers is the service the modules that need this one call, of a type
 	// of its root package; their wire asserts that type and fails without it.
 	Offers any

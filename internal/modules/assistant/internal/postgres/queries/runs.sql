@@ -60,6 +60,12 @@ SELECT id, assistant_id, channel_id, message_id, requested_by, trigger, payer, s
     compaction_failed, assistant_version, skills, tools, event_rule_id, workflow_run_id, billed_channel_id
 FROM assistant.runs WHERE id = $1;
 
+-- name: WorkflowRunCosts :many
+-- What the assistant steps of workflow runs cost, each run's summed.
+SELECT workflow_run_id::uuid AS workflow_run_id, sum(cost_usd)::float8 AS cost_usd
+FROM assistant.runs WHERE workflow_run_id = ANY(@ids::uuid[])
+GROUP BY workflow_run_id;
+
 -- name: RunsByRequester :many
 -- A person's runs older than the cursor, newest first, for their export.
 SELECT id, assistant_id, channel_id, message_id, trigger, payer, state, model, input_tokens, output_tokens,

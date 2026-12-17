@@ -641,3 +641,35 @@ func (q *Queries) ToolGrant(ctx context.Context, runID uuid.UUID) (ToolGrantRow,
 	)
 	return i, err
 }
+
+const workflowRunCosts = `-- name: WorkflowRunCosts :many
+SELECT workflow_run_id::uuid AS workflow_run_id, sum(cost_usd)::float8 AS cost_usd
+FROM assistant.runs WHERE workflow_run_id = ANY($1::uuid[])
+GROUP BY workflow_run_id
+`
+
+type WorkflowRunCostsRow struct {
+	WorkflowRunID uuid.UUID
+	CostUsd       float64
+}
+
+// What the assistant steps of workflow runs cost, each run's summed.
+func (q *Queries) WorkflowRunCosts(ctx context.Context, ids []uuid.UUID) ([]WorkflowRunCostsRow, error) {
+	rows, err := q.db.Query(ctx, workflowRunCosts, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []WorkflowRunCostsRow{}
+	for rows.Next() {
+		var i WorkflowRunCostsRow
+		if err := rows.Scan(&i.WorkflowRunID, &i.CostUsd); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

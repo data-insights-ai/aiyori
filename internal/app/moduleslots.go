@@ -3,8 +3,10 @@
 package app
 
 import (
+	"context"
 	"net/http"
 	"net/url"
+	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/module"
 )
@@ -19,6 +21,18 @@ func commandSources(built []module.Built, on func(string) bool) []module.SlashCo
 		}
 	}
 	return out
+}
+
+// runCosts is what the assistant runs of workflow runs cost, from the first
+// module that is on and provides it (the assistant module); without one, a
+// run cost nothing.
+func runCosts(ctx context.Context, built []module.Built, on func(string) bool, ids []uuid.UUID) (map[uuid.UUID]float64, error) {
+	for _, b := range built {
+		if b.RunCosts != nil && on(b.Name) {
+			return b.RunCosts.WorkflowRunCosts(ctx, ids)
+		}
+	}
+	return map[uuid.UUID]float64{}, nil
 }
 
 // toolSources are the assistant tools of the modules that are on, which the

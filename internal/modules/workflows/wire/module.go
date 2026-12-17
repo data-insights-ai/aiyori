@@ -12,6 +12,7 @@ import (
 	"context"
 	"errors"
 	"time"
+	"uuid"
 
 	"github.com/bds421/rho-kit/data/queue/riverqueue/v2/periodic"
 
@@ -83,6 +84,7 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 			core.ChatParts.History,
 		},
 		Accounts: core.Accounts(), Audit: core.Audit, Reminders: reminding, Record: record, Logger: core.Logger, Held: held(core),
+		Costs: costs(core),
 	})
 	if core.Background != nil {
 		core.Background("workflows", module.Round(core.Logger, "workflows round", roundEvery, func(ctx context.Context) (int, error) {
@@ -149,6 +151,23 @@ type chats struct {
 	*wakePart
 	*answersPart
 	*historyPart
+}
+
+// costs is what workflow runs' assistant steps cost, as the core hands
+// it on from the assistant module (Core.RunCosts); nil without it, so a
+// run costs nothing.
+func costs(core module.Core) runs.Costs {
+	if core.RunCosts == nil {
+		return nil
+	}
+	return costsFunc(core.RunCosts)
+}
+
+// costsFunc is a function as runs.Costs.
+type costsFunc func(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]float64, error)
+
+func (f costsFunc) WorkflowRunCosts(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]float64, error) {
+	return f(ctx, ids)
 }
 
 // held is chat's reading of the legal holds, when chat's records are

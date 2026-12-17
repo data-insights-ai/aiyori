@@ -106,6 +106,16 @@ func (s *Store) usageChanged(ctx context.Context, r runs.Run) assistant.Event {
 	return ev
 }
 
+// WorkflowRunCosts implements assistant.RunCosts.
+func (s *Store) WorkflowRunCosts(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]float64, error) {
+	rows, err := s.q(ctx).WorkflowRunCosts(ctx, ids)
+	out := make(map[uuid.UUID]float64, len(rows))
+	for _, r := range rows {
+		out[r.WorkflowRunID] = r.CostUsd
+	}
+	return out, err
+}
+
 // Run returns a recorded run; assistant.ErrNotFound when there is none.
 func (s *Store) Run(ctx context.Context, id uuid.UUID) (runs.Run, error) {
 	row, err := s.q(ctx).Run(ctx, id)

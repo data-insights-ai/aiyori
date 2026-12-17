@@ -150,7 +150,7 @@ func (q *Queries) DeleteAccountPlace(ctx context.Context, arg DeleteAccountPlace
 
 const dueSchedule = `-- name: DueSchedule :one
 SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
-    s.due_at AS due_at, s.version AS due_version
+    w.paused_reason, s.due_at AS due_at, s.version AS due_version
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 LEFT JOIN workflows.schedules s ON s.workflow_id = w.id
@@ -165,20 +165,21 @@ type DueScheduleParams struct {
 }
 
 type DueScheduleRow struct {
-	ID         uuid.UUID
-	Scope      string
-	ChannelID  uuid.UUID
-	OwnerID    *uuid.UUID
-	Name       string
-	Enabled    bool
-	Version    int32
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
-	Definition []byte
-	AccountID  *uuid.UUID
-	Autonomy   string
-	DueAt      *time.Time
-	DueVersion pgtype.Int4
+	ID           uuid.UUID
+	Scope        string
+	ChannelID    uuid.UUID
+	OwnerID      *uuid.UUID
+	Name         string
+	Enabled      bool
+	Version      int32
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	Definition   []byte
+	AccountID    *uuid.UUID
+	Autonomy     string
+	PausedReason *string
+	DueAt        *time.Time
+	DueVersion   pgtype.Int4
 }
 
 // One candidate of DueSchedules, read again under the workflow's lock,
@@ -199,6 +200,7 @@ func (q *Queries) DueSchedule(ctx context.Context, arg DueScheduleParams) (DueSc
 		&i.Definition,
 		&i.AccountID,
 		&i.Autonomy,
+		&i.PausedReason,
 		&i.DueAt,
 		&i.DueVersion,
 	)
@@ -1050,7 +1052,8 @@ func (q *Queries) StartQueued(ctx context.Context, arg StartQueuedParams) (Workf
 }
 
 const triggered = `-- name: Triggered :many
-SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy
+SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
+    w.paused_reason
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 WHERE w.enabled AND w.owner_id IS NOT NULL
@@ -1065,18 +1068,19 @@ type TriggeredParams struct {
 }
 
 type TriggeredRow struct {
-	ID         uuid.UUID
-	Scope      string
-	ChannelID  uuid.UUID
-	OwnerID    *uuid.UUID
-	Name       string
-	Enabled    bool
-	Version    int32
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
-	Definition []byte
-	AccountID  *uuid.UUID
-	Autonomy   string
+	ID           uuid.UUID
+	Scope        string
+	ChannelID    uuid.UUID
+	OwnerID      *uuid.UUID
+	Name         string
+	Enabled      bool
+	Version      int32
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	Definition   []byte
+	AccountID    *uuid.UUID
+	Autonomy     string
+	PausedReason *string
 }
 
 // The enabled workflows with an owner whose current trigger is of a kind
@@ -1103,6 +1107,7 @@ func (q *Queries) Triggered(ctx context.Context, arg TriggeredParams) ([]Trigger
 			&i.Definition,
 			&i.AccountID,
 			&i.Autonomy,
+			&i.PausedReason,
 		); err != nil {
 			return nil, err
 		}

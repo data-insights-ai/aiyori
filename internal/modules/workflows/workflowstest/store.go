@@ -58,6 +58,20 @@ func (s *Store) Workflows(_ context.Context, channelID uuid.UUID) ([]workflows.W
 	return out, nil
 }
 
+// All implements workflows.Store.
+func (s *Store) All(_ context.Context, after uuid.UUID, limit int) ([]workflows.Workflow, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	sorted := slices.SortedFunc(slices.Values(s.workflows), func(a, b workflows.Workflow) int { return a.ID.Compare(b.ID) })
+	var out []workflows.Workflow
+	for _, w := range sorted {
+		if w.ID.Compare(after) > 0 && len(out) < limit {
+			out = append(out, clone(w))
+		}
+	}
+	return out, nil
+}
+
 // Workflow implements workflows.Store.
 func (s *Store) Workflow(_ context.Context, id uuid.UUID) (workflows.Workflow, error) {
 	s.mu.Lock()
@@ -256,6 +270,9 @@ func (s *Store) ErasePerson(_ context.Context, userID uuid.UUID, at time.Time) (
 		}
 		was := w.Enabled
 		w.OwnerID, w.Enabled, w.UpdatedAt = uuid.UUID{}, false, at
+		if was {
+			w.PausedReason = workflows.ErrorOwnerLost
+		}
 		s.workflows[i] = w
 		s.events = append(s.events, workflows.Event{ChannelID: w.ChannelID, WorkflowID: w.ID})
 		if was {

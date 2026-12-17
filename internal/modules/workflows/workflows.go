@@ -45,9 +45,13 @@ type Workflow struct {
 	// Autonomy is the workflow's own: act follows the autonomy of the
 	// channel a run writes in, propose makes what it writes a proposal
 	// there whatever that says (ADR 0037, "Autonomy").
-	Autonomy  identity.Autonomy
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	Autonomy identity.Autonomy
+	// PausedReason is why the engine paused it (PauseFailures, a run's
+	// error code), kept while it stays disabled; empty while enabled or
+	// after a person enabled or disabled it.
+	PausedReason string
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
 	// Manageable: the caller may change it; set by the service.
 	Manageable bool
 }
