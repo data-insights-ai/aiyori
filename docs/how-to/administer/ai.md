@@ -3,7 +3,7 @@
 **Administration → AI** is one section with a page each: **Assistants**,
 **Instructions**, **Skills**, **Rules**, **Connectors** and **Keys and
 usage**. A channel's own AI settings (what assistants do there, its
-skills, rules, connectors and keys) are on the channel's **Details → AI**.
+skills, rules, connectors and keys) are on the channel's **Details → Agents**.
 
 ## Choose who pays
 
@@ -123,7 +123,7 @@ a mention in its channel.
 - **Rules** allow, deny or ask to confirm the tools assistants call,
   hide text that matches a pattern, and cut long results. The
   organization's rules apply first, everywhere; a channel's rules are on
-  its **Details → AI**. An assistant asks the person before it changes
+  its **Details → Agents**. An assistant asks the person before it changes
   something in their Google account (an event, a file, a document, a
   mail). **Run without asking**, a rule of the organization only, lets the
   tools it names (`calendar_*`, `my_mail_modify`; at least one, never a

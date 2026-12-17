@@ -195,7 +195,7 @@ works in an end-to-end encrypted conversation.
 
 ## Let assistants act on their own
 
-A channel's AI settings are all on its **Details → AI**, the one place
+A channel's AI settings are all on its **Details → Agents**, the one place
 for them. Channel owners set **event rules** there.
 A rule can, for example, answer every message with certain words, or
 remind someone of an unanswered question or an overdue action item.
@@ -277,7 +277,7 @@ the conversation's files it gets.
 | **Keys and usage** | your own AI provider key and what your questions cost, if your organization lets people pay for their own |
 
 **Settings → Connectors** holds your Google accounts and the outside
-services you connected. A channel's settings are on its **Details → AI**;
+services you connected. A channel's settings are on its **Details → Agents**;
 the AI pages link to those of the channels you own.
 
 If an assistant says it cannot answer because you have no key, add one

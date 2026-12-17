@@ -144,7 +144,6 @@ export const screens: Screen[] = [
   { name: 'details-members', path: detailsTab('members') },
   { name: 'details-files', path: detailsTab('files') },
   { name: 'details-record', path: generalRecord },
-  { name: 'details-ai', path: detailsTab('ai') },
   { name: 'details-integrations', path: detailsTab('integrations') },
   { name: 'details-agents', path: detailsTab('agents') },
   { name: 'details-retention', path: detailsTab('retention') },

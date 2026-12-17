@@ -55,8 +55,10 @@ host changes.
 
 ## Decide what agents read in a channel
 
-Open the channel's details, **Agents**. The owners of the channel and
-the admins decide here:
+Open the channel's details, **Agents**. It names the agents that are
+members, each by where it runs, and holds the channel's AI settings
+(what assistants do there, its skills, rules, connectors and keys). The
+owners of the channel and the admins decide here:
 
 - **Agents that are no member may be asked here** turns it off for this
   channel. Turning it off ends the outside agents' open calls here at

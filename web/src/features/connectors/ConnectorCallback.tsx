@@ -60,7 +60,7 @@ export function ConnectorCallbackPage() {
 }
 
 /** Back to where the connection is listed: the organization's under
- * Administration → AI, a channel's on its AI tab, one's own under
+ * Administration → AI, a channel's on its Agents tab, one's own under
  * Settings → Connectors. */
 function BackLink({ connection }: { connection: Connection | undefined }) {
   const { t } = useTranslation();
@@ -70,7 +70,7 @@ function BackLink({ connection }: { connection: Connection | undefined }) {
     return (
       <Link
         to="/channels/$channelId/details/$tab"
-        params={{ channelId: connection.ownerId, tab: 'ai' }}
+        params={{ channelId: connection.ownerId, tab: 'agents' }}
       >
         {label}
       </Link>

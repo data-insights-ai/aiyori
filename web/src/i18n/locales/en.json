@@ -962,7 +962,6 @@
       "nameTaken": "That name is taken.",
       "record": "Record",
       "edit": "Edit",
-      "ai": "AI",
       "facts": "Name, topic and description",
       "integrations": "Integrations"
     },
@@ -1588,9 +1587,9 @@
     },
     "created": "{{name}} was created.",
     "channelsNote": {
-      "title": "A channel's AI settings are on its AI tab",
-      "body": "Open a channel’s details, then AI: its skills, rules, connectors and keys. Your channels:",
-      "admin": "Open a channel’s details, then AI: what assistants do there, its skills, rules, connectors and keys.",
+      "title": "A channel's AI settings are on its Agents tab",
+      "body": "Open a channel’s details, then Agents: its skills, rules, connectors and keys. Your channels:",
+      "admin": "Open a channel’s details, then Agents: what assistants do there, its skills, rules, connectors and keys.",
       "link": "AI settings of {{channel}}"
     },
     "connectors": {
@@ -2321,6 +2320,11 @@
   },
   "invocations": {
     "tab": "Agents",
+    "runtime": {
+      "hosted": "Runs in Aiyori",
+      "external": "Outside agent",
+      "none": "App"
+    },
     "settings": {
       "intro": "Agents are the accounts that answer for people. Assistants run in Aiyori; service accounts are outside tools that reach Aiyori with their own keys. Every call of an agent is logged."
     },
@@ -2339,6 +2343,9 @@
       "none": "App"
     },
     "access": {
+      "membersTitle": "Agents that are members",
+      "noMembers": "No agent is a member here.",
+      "memberLogged": "Reads here as a member; every call is logged",
       "intro": "Agents that are no member can answer here when someone asks them. They read only what this conversation allows, and never more than the person who asks.",
       "publicNote": "In a public channel the grant limits what a call reads. The agent’s own key may read the channel as before, as every account but a guest.",
       "switch": "Agents that are no member may be asked here",

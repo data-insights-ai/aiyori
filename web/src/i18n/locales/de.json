@@ -962,7 +962,6 @@
       "nameTaken": "Dieser Name ist vergeben.",
       "record": "Protokoll",
       "edit": "Bearbeiten",
-      "ai": "KI",
       "facts": "Name, Thema und Beschreibung",
       "integrations": "Integrationen"
     },
@@ -1588,9 +1587,9 @@
     },
     "created": "{{name}} wurde angelegt.",
     "channelsNote": {
-      "title": "Die KI-Einstellungen eines Kanals stehen in seinem Tab KI",
-      "body": "Öffnen Sie die Details eines Kanals, dann KI: seine Skills, Regeln, Konnektoren und Schlüssel. Ihre Kanäle:",
-      "admin": "Öffnen Sie die Details eines Kanals, dann KI: was Assistenten dort tun, seine Skills, Regeln, Konnektoren und Schlüssel.",
+      "title": "Die KI-Einstellungen eines Kanals stehen in seinem Tab Agenten",
+      "body": "Öffnen Sie die Details eines Kanals, dann Agenten: seine Skills, Regeln, Konnektoren und Schlüssel. Ihre Kanäle:",
+      "admin": "Öffnen Sie die Details eines Kanals, dann Agenten: was Assistenten dort tun, seine Skills, Regeln, Konnektoren und Schlüssel.",
       "link": "KI-Einstellungen von {{channel}}"
     },
     "connectors": {
@@ -2321,6 +2320,11 @@
   },
   "invocations": {
     "tab": "Agenten",
+    "runtime": {
+      "hosted": "Läuft in Aiyori",
+      "external": "Externer Agent",
+      "none": "App"
+    },
     "settings": {
       "intro": "Agenten sind die Konten, die für Menschen antworten. Assistenten laufen in Aiyori; Dienstkonten sind externe Werkzeuge, die Aiyori mit eigenen Schlüsseln erreichen. Jeder Aufruf eines Agenten wird protokolliert."
     },
@@ -2339,6 +2343,9 @@
       "none": "App"
     },
     "access": {
+      "membersTitle": "Agenten, die Mitglied sind",
+      "noMembers": "Hier ist kein Agent Mitglied.",
+      "memberLogged": "Liest hier als Mitglied; jeder Aufruf wird protokolliert",
       "intro": "Agenten, die nicht Mitglied sind, können hier antworten, wenn jemand sie fragt. Sie lesen nur, was diese Unterhaltung erlaubt, und nie mehr als die Person, die fragt.",
       "publicNote": "In einem öffentlichen Kanal begrenzt die Freigabe, was ein Aufruf liest. Der eigene Schlüssel des Agenten darf den Kanal weiter lesen, wie jedes Konto außer einem Gast.",
       "switch": "Agenten, die nicht Mitglied sind, dürfen hier gefragt werden",

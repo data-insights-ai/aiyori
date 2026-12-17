@@ -10,7 +10,7 @@ import { HookPanel } from './HookPanel';
 
 /** /settings/ai/rules: the caller's own rules, which hold in their
  * direct conversations with assistants, and those of their own
- * assistants; a channel's are on its AI tab. */
+ * assistants; a channel's are on its Agents tab. */
 export function MyAiHooksPage() {
   const { t } = useTranslation();
   const me = useMe().data?.id;
@@ -34,7 +34,7 @@ export function MyAiHooksPage() {
 }
 
 /** /admin/ai/rules: the organization's rules, which run first in every
- * run, and those of every assistant; a channel's are on its AI tab. */
+ * run, and those of every assistant; a channel's are on its Agents tab. */
 export function OrganizationAiHooksPage() {
   const { t } = useTranslation();
   const all = useAssistants().data ?? [];

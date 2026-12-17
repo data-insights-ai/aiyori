@@ -68,9 +68,11 @@ export const invocations = {
       label: 'invocations.tab',
       // Every conversation that is not end-to-end encrypted, direct and
       // group ones too, where their people give, see and withdraw their
-      // yes (ADR 0040, "Where it shows"); the AI tab shows only where
-      // integrations may act.
+      // yes (ADR 0040, "Where it shows"); the assistants' settings in it
+      // show only where integrations may act (agentsTabParts).
       shown: (channel) => !channel.encrypted,
+      // It replaced the AI tab.
+      formerly: ['ai'],
       Tab: lazyRouteComponent(access, 'AgentsTab'),
     },
   ],

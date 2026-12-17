@@ -80,7 +80,7 @@ export function AssistantModeField({
 }
 
 /** What assistants do in the channel, read first and changed with Edit,
- * for admins: the first setting of a channel's AI tab. */
+ * for admins: the first of a channel's AI settings on its Agents tab. */
 export function AssistantModeSection({ channel }: { channel: Channel }) {
   const { t } = useTranslation();
   const update = useUpdateChannel(channel.id);

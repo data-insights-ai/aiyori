@@ -962,7 +962,6 @@
       "nameTaken": "Ese nombre ya está en uso.",
       "record": "Registro",
       "edit": "Editar",
-      "ai": "IA",
       "facts": "Nombre, tema y descripción",
       "integrations": "Integraciones"
     },
@@ -1588,9 +1587,9 @@
     },
     "created": "Se ha creado {{name}}.",
     "channelsNote": {
-      "title": "Los ajustes de IA de un canal están en su pestaña IA",
-      "body": "Abra los detalles de un canal y luego IA: sus habilidades, reglas, conectores y claves. Sus canales:",
-      "admin": "Abra los detalles de un canal y luego IA: qué hacen allí los asistentes, sus habilidades, reglas, conectores y claves.",
+      "title": "Los ajustes de IA de un canal están en su pestaña Agentes",
+      "body": "Abra los detalles de un canal y luego Agentes: sus habilidades, reglas, conectores y claves. Sus canales:",
+      "admin": "Abra los detalles de un canal y luego Agentes: qué hacen allí los asistentes, sus habilidades, reglas, conectores y claves.",
       "link": "Ajustes de IA de {{channel}}"
     },
     "connectors": {
@@ -2321,6 +2320,11 @@
   },
   "invocations": {
     "tab": "Agentes",
+    "runtime": {
+      "hosted": "Se ejecuta en Aiyori",
+      "external": "Agente externo",
+      "none": "App"
+    },
     "settings": {
       "intro": "Los agentes son las cuentas que responden por las personas. Los asistentes se ejecutan en Aiyori; las cuentas de servicio son herramientas externas que llegan a Aiyori con sus propias claves. Cada llamada a un agente queda registrada."
     },
@@ -2339,6 +2343,9 @@
       "none": "App"
     },
     "access": {
+      "membersTitle": "Agentes que son miembros",
+      "noMembers": "Aquí ningún agente es miembro.",
+      "memberLogged": "Lee aquí como miembro; cada llamada queda registrada",
       "intro": "Los agentes que no son miembros pueden responder aquí cuando alguien les pregunta. Solo leen lo que esta conversación permite, y nunca más que la persona que pregunta.",
       "publicNote": "En un canal público, el permiso limita lo que lee una llamada. La propia clave del agente puede seguir leyendo el canal, como cualquier cuenta salvo un invitado.",
       "switch": "Se puede preguntar aquí a agentes que no son miembros",

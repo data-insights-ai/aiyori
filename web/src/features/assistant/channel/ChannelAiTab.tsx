@@ -7,8 +7,8 @@ import { useMe } from '../../identity';
 import { EventRules } from '../rules';
 import { ChannelAiSettings } from './ChannelAiSettings';
 
-/** A conversation's AI tab in its details, the one place of its AI
- * settings: for admins what assistants do there (off, mentions, an
+/** A conversation's AI settings on its Agents tab, the one place of
+ * them: for admins what assistants do there (off, mentions, an
  * observer), for everyone what starts its assistants and, for its owners
  * and admins, its skills, rules, connectors and keys. */
 export function ChannelAiTab({ channel, admin }: { channel: Channel; admin: boolean }) {

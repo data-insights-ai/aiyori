@@ -6,11 +6,11 @@ import { openNew, openRecord } from '../../../test/dialogs';
 import { channelDetailsPage, chatPages, general, renderChat, renderPage } from '../../chat/testing';
 import { MyAiHooksPage } from '../aihooks/HooksPage';
 
-// A channel's AI tab is the one place of its AI settings; the settings
-// link there. Signed in as Ada, an admin who owns #general.
+// A channel's Agents tab is the one place of its AI settings; the
+// settings link there. Signed in as Ada, an admin who owns #general.
 
-test('an owner keeps a channel’s keys on its AI tab, beside its mode, skills and rules', async () => {
-  renderChat(`/channels/${general}/details/ai`, [...chatPages, channelDetailsPage]);
+test('an owner keeps a channel’s keys on its Agents tab, beside its mode, skills and rules', async () => {
+  renderChat(`/channels/${general}/details/agents`, [...chatPages, channelDetailsPage]);
   expect(
     await screen.findByRole('region', { name: 'What assistants do here' }),
   ).toBeInTheDocument();
@@ -26,12 +26,12 @@ test('an owner keeps a channel’s keys on its AI tab, beside its mode, skills a
   expect(await openRecord('anthropic key ending in 7777')).toBeTruthy();
 });
 
-test('the settings’ AI pages name no channel scope and link to the AI tab of each channel one owns', async () => {
+test('the settings’ AI pages name no channel scope and link to the Agents tab of each channel one owns', async () => {
   renderPage(MyAiHooksPage);
   const tabs = await screen.findByRole('tablist', { name: 'Whose' });
   expect(within(tabs).queryByRole('tab', { name: /Channels/ })).not.toBeInTheDocument();
   expect(await screen.findByRole('link', { name: 'AI settings of #general' })).toHaveAttribute(
     'href',
-    `/channels/${general}/details/ai`,
+    `/channels/${general}/details/agents`,
   );
 });

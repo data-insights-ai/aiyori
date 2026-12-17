@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 // Assistants in the app: their records on the Agents pages, the pages of
-// Settings → AI and Administration → AI, a conversation's AI tab, the mark on an answer an event rule
+// Settings → AI and Administration → AI, a conversation's AI settings on
+// its Agents tab, the mark on an answer an event rule
 // started, translating a message, draft help in the composer, and their
 // events.
 import { createRoute, lazyRouteComponent } from '@tanstack/react-router';
@@ -128,12 +129,12 @@ export const assistant = {
     { place: 'admin', Part: lazyRouteComponent(assistantsPage, 'OrganizationAssistantsPage') },
   ],
   admin,
-  channelTabs: [
+  // A conversation's AI settings, on its Agents tab where integrations
+  // may act.
+  agentsTabParts: [
     {
-      id: 'ai',
-      label: 'chat.details.ai',
       shown: (channel) => integrable(channel),
-      Tab: lazyRouteComponent(() => import('./channel/ChannelAiTab'), 'ChannelAiTab'),
+      Part: lazyRouteComponent(() => import('./channel/ChannelAiTab'), 'ChannelAiTab'),
     },
   ],
   messageParts: [
