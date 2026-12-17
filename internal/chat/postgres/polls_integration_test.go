@@ -14,6 +14,7 @@ import (
 	"time"
 	"uuid"
 
+	pgxbackend "github.com/bds421/rho-kit/infra/sqldb/pgx/v2"
 	"github.com/bds421/rho-kit/infra/v2/storage/membackend"
 	"github.com/jackc/pgx/v5"
 
@@ -34,6 +35,7 @@ import (
 // pollWorld is a channel of ada, bob and cyd that a hold covers, on the
 // real schema as the app login, with a clock the test moves.
 type pollWorld struct {
+	pool          *pgxbackend.Pool
 	store         *postgres.Store
 	service       *chat.Service
 	posts         *messages.Service
@@ -51,7 +53,7 @@ func newPollWorld(t *testing.T) *pollWorld {
 	pool, _ := testdb.New(t)
 	now := time.Date(2026, 11, 27, 9, 0, 0, 0, time.UTC)
 	w := &pollWorld{now: &now, ada: uuid.NewV7(), bob: uuid.NewV7(), cyd: uuid.NewV7(), holds: &chattest.HeldNow{}}
-	w.store = postgres.NewStore(pool, outbox.NewWriter(outbox.Table(pool), nil))
+	w.pool, w.store = pool, postgres.NewStore(pool, outbox.NewWriter(outbox.Table(pool), nil))
 	w.service = chat.NewService(w.store, chattest.Accounts{w.ada: true, w.bob: true, w.cyd: true}, membackend.New(),
 		chat.WithClock(func() time.Time { return *w.now }))
 	w.service.SetHolds(w.holds)
