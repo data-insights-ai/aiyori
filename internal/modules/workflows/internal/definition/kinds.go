@@ -2,6 +2,8 @@
 
 package definition
 
+import "strings"
+
 // ValueType is the type of a value a trigger or step gives later steps.
 type ValueType string
 
@@ -74,7 +76,7 @@ var Triggers = []Kind{
 }
 
 // Steps are the step kinds of this release whose owning module exists;
-// poll and document follow with ADR 0038's polls and documents.
+// document follows with ADR 0038's documents.
 var Steps = []Kind{
 	{Name: "assistant", Fields: []Field{
 		{Name: "assistantId", Type: FieldAssistant, Required: true, Doc: "the assistant that answers"},
@@ -96,6 +98,22 @@ var Steps = []Kind{
 		{Name: "remindMinutes", Type: FieldNumber, Min: 15, Max: 10080, Doc: "remind who has not answered after N minutes"},
 		{Name: "deadlineMinutes", Type: FieldNumber, Min: 5, Max: 43200, Doc: "stop waiting after N minutes; 7 days when absent"},
 	}, Results: map[string]ValueType{"answeredBy": ValuePerson, "action": ValueChoice, "timedOut": ValueYesNo}},
+	// A poll asks the channel (ADR 0038, "In a workflow"): its question is
+	// the message's text, its ballot always open, as chat's polls are.
+	{Name: "poll", Fields: []Field{
+		placeField,
+		{Name: "question", Type: FieldText, Required: true, Max: 2000, Doc: "the question, in Markdown"},
+		{Name: "options", Type: FieldLabels, Required: true, Min: 2, Max: MaxPollOptions, Doc: "the options, 2 to 20 labels, each once"},
+		{Name: "multiple", Type: FieldBoolean, Doc: "people choose several options; one when absent"},
+		{Name: "votes", Type: FieldChoice, Values: []string{"changeable", "final"},
+			Doc: "a vote may change until the poll closes (the default), or is final"},
+		{Name: "remindMinutes", Type: FieldNumber, Min: 15, Max: 43199, Doc: "remind who has not voted after N minutes, before the deadline"},
+		{Name: "deadlineMinutes", Type: FieldNumber, Min: 5, Max: 43200, Doc: "close the poll after N minutes; 7 days when absent"},
+		threadField,
+	}, Results: map[string]ValueType{
+		"message": ValueMessage, "options": ValueText, "counts": ValueText, "voters": ValueNumber, "winner": ValueChoice, "tie": ValueYesNo,
+		"deleted": ValueYesNo,
+	}, check: checkPoll},
 	{Name: "wait", Fields: []Field{
 		{Name: "minutes", Type: FieldNumber, Min: 1, Max: 43200, Doc: "wait N minutes"},
 		{Name: "until", Type: FieldTimeOfDay, Doc: "wait until the next HH:MM, instead of minutes"},
@@ -138,6 +156,13 @@ const (
 	MaxDepth           = 4
 	MaxIntervalMinutes = 1440
 	MaxAnswerers       = 50
+	// MaxPollOptions is chat's most options of a poll
+	// (identity.MaxPollOptions); a workspace that allows fewer refuses the
+	// post, which fails the step.
+	MaxPollOptions = 20
+	// defaultDeadlineMinutes is a waiting step's deadline when it names
+	// none: 7 days.
+	defaultDeadlineMinutes = 7 * 24 * 60
 )
 
 func kindOf(kinds []Kind, name string) (Kind, bool) {
@@ -193,6 +218,42 @@ func checkEntry(n node, c *checker) {
 	_, deadline := n.fields["deadlineMinutes"]
 	if waits, _ := n.fields["wait"].(bool); deadline && !waits {
 		c.add(n.path+"/deadlineMinutes", CodeDeadlineWithWait, nil)
+	}
+}
+
+// checkPoll holds a poll's options to chat's rules (each once, as chat
+// trims them; how many is the field's list bound) and its reminder before
+// its deadline, which chat refuses otherwise: the run would fail only
+// when it posts.
+func checkPoll(n node, c *checker) {
+	options, _ := n.fields["options"].([]any)
+	seen := map[string]bool{}
+	for i, o := range options {
+		s, ok := o.(string)
+		if !ok {
+			continue
+		}
+		s = strings.TrimSpace(s)
+		switch {
+		case seen[s]:
+			c.add(itemPath(n.path+"/options", i), CodeSameOption, nil)
+		case strings.Contains(s, ","):
+			// The results list the options and their counts as text, a
+			// comma between two: a comma in a label would split it.
+			c.add(itemPath(n.path+"/options", i), CodeOptionComma, nil)
+		}
+		seen[s] = true
+	}
+	remind, ok := n.fields["remindMinutes"].(float64)
+	if !ok {
+		return
+	}
+	deadline, ok := n.fields["deadlineMinutes"].(float64)
+	if !ok {
+		deadline = defaultDeadlineMinutes
+	}
+	if remind >= deadline {
+		c.add(n.path+"/remindMinutes", CodeRemindBeforeDeadline, Params{"deadline": int(deadline)})
 	}
 }
 

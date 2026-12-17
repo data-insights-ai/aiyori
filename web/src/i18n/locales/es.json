@@ -4891,6 +4891,7 @@
       "assistant": "Asistente",
       "post": "Publicar",
       "ask": "Preguntar",
+      "poll": "Encuesta",
       "wait": "Esperar",
       "condition": "Condición",
       "entry": "Entrada",
@@ -5043,6 +5044,10 @@
       "duplicateId": "Otro paso tiene el id {{id}}.",
       "example": "Un id, una {{open}}referencia{{close}} o un ejemplo de 1 a {{max}} caracteres.",
       "exampleValue": "Un valor de ejemplo; elija aquí uno real.",
+      "sameOption": "Esta opción aparece dos veces.",
+      "optionComma": "Una opción sin coma: los resultados del paso separan las opciones con comas.",
+      "remindBeforeDeadline": "Menos minutos que el plazo de {{deadline}} minutos.",
+      "pollsNotAllowed": "En este espacio de trabajo solo los administradores crean encuestas, por lo que solo un administrador añade un paso de encuesta.",
       "intervalAlone": "Un intervalo va solo, sin días de la semana, día del mes ni zona horaria.",
       "limitCeiling": "De {{min}} a {{max}}, el límite superior del operador.",
       "limitFloor": "De {{min}} a {{max}}, el límite inferior del operador.",
@@ -5112,6 +5117,9 @@
       "text": "Texto",
       "people": "Personas",
       "question": "Pregunta",
+      "options": "Opciones",
+      "multiple": "Se pueden elegir varias opciones",
+      "votes": "Votos",
       "actions": "Botones",
       "mode": "Continuar",
       "remindMinutes": "Recordar tras … minutos",
@@ -5142,7 +5150,9 @@
       "until": "En lugar de minutos, con una zona horaria.",
       "wait": "Una entrada en vigor no espera.",
       "deadlineMinutes": "Vacío: 7 días.",
-      "inMinutes": "Vacío: de inmediato."
+      "inMinutes": "Vacío: de inmediato.",
+      "options": "De 2 a 20, cada una una vez.",
+      "votes": "Vacío: modificable hasta que se cierre la encuesta."
     },
     "choice": {
       "thread": {
@@ -5158,6 +5168,10 @@
       "mode": {
         "first": "Con la primera respuesta",
         "all": "Cuando todos hayan respondido"
+      },
+      "votes": {
+        "changeable": "Modificable hasta que se cierre la encuesta",
+        "final": "Definitivo una vez emitido"
       },
       "match": {
         "all": "Se cumplen todas las comparaciones",
@@ -5197,7 +5211,13 @@
       "timedOut": "tiempo agotado",
       "entry": "entrada",
       "inEffect": "en vigor",
-      "decision": "decisión"
+      "decision": "decisión",
+      "options": "opciones",
+      "counts": "votos por opción",
+      "voters": "número de votantes",
+      "winner": "opción ganadora",
+      "tie": "empate",
+      "deleted": "eliminada"
     },
     "overview": {
       "title": "Flujos de trabajo",

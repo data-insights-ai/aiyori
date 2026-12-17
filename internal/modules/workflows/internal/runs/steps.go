@@ -5,6 +5,7 @@ package runs
 import (
 	"cmp"
 	"context"
+	"errors"
 	"maps"
 	"strings"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/mentions"
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/engine"
@@ -41,6 +43,8 @@ func (s *Service) act(ctx context.Context, a act) (outcome, error) {
 		return s.post(ctx, a)
 	case "ask":
 		return s.ask(ctx, a)
+	case "poll":
+		return s.poll(ctx, a)
 	case "entry":
 		return s.entry(ctx, a)
 	case "remind":
@@ -120,7 +124,7 @@ func (s *Service) postStep(ctx context.Context, a act, field string, with func(*
 	if with != nil {
 		with(&msg)
 	}
-	m, err := s.p.Chat.Post(as, place, msg)
+	m, err := s.postOnce(as, a, place, msg)
 	if refused(err) {
 		return posted{}, &outcome{failed: workflows.ErrorStepFailed}, nil
 	}
@@ -132,6 +136,31 @@ func (s *Service) postStep(ctx context.Context, a act, field string, with func(*
 		values[runThread(place)] = m.ID.String()
 	}
 	return posted{place: place, as: as, m: m, values: values}, nil, nil
+}
+
+// postOnce posts msg as the workflow's account (as). A poll is posted
+// once, for the owner: chat checks a poll's rules before it looks for the
+// message's id, so a step woken, or a job run again, first reads the
+// message it posted, and a rule changed since does not fail it. A new poll
+// is the owner's to create (ADR 0037, "Identity"): the workspace's rule
+// on who creates polls is checked for the owner (chat.PollsFor), whose
+// rights the step acts with; posting there stays the account's.
+func (s *Service) postOnce(as context.Context, a act, place uuid.UUID, msg chat.NewMessage) (chat.MessageView, error) {
+	if msg.Poll == nil {
+		return s.p.Chat.Post(as, place, msg)
+	}
+	m, err := s.p.Chat.Message(as, msg.ID)
+	if err == nil {
+		return m, nil
+	}
+	if !errors.Is(err, chat.ErrNotFound) {
+		return chat.MessageView{}, err
+	}
+	owner, err := identity.PrincipalFrom(a.owner)
+	if err != nil {
+		return chat.MessageView{}, err
+	}
+	return s.p.Chat.Post(chat.PollsFor(as, owner), place, msg)
 }
 
 // message is the post a step makes of its field's text in its place,
