@@ -12846,6 +12846,9 @@ type Who string
 
 // Workflow defines model for Workflow.
 type Workflow struct {
+	// Autonomy The workflow's own autonomy: act follows the channel a run writes in (Channel.autonomy), propose makes what it writes there a proposal whatever the channel says. act for a new workflow.
+	Autonomy Autonomy `json:"autonomy"`
+
 	// ChannelId The channel the workflow belongs to.
 	ChannelId  openapi_types.UUID `json:"channelId"`
 	CreatedAt  time.Time          `json:"createdAt"`
@@ -12878,6 +12881,8 @@ type WorkflowAllowance struct {
 
 // WorkflowChange defines model for WorkflowChange.
 type WorkflowChange struct {
+	// Autonomy The workflow's own autonomy (Workflow.autonomy); it keeps the owner, as renaming does.
+	Autonomy   *Autonomy           `json:"autonomy,omitempty"`
 	Definition *WorkflowDefinition `json:"definition,omitempty"`
 	Enabled    *bool               `json:"enabled,omitempty"`
 	Name       *string             `json:"name,omitempty"`

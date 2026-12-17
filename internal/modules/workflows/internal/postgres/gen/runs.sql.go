@@ -149,7 +149,7 @@ func (q *Queries) DeleteAccountPlace(ctx context.Context, arg DeleteAccountPlace
 }
 
 const dueSchedule = `-- name: DueSchedule :one
-SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id,
+SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
     s.due_at AS due_at, s.version AS due_version
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
@@ -176,6 +176,7 @@ type DueScheduleRow struct {
 	UpdatedAt  time.Time
 	Definition []byte
 	AccountID  *uuid.UUID
+	Autonomy   string
 	DueAt      *time.Time
 	DueVersion pgtype.Int4
 }
@@ -197,6 +198,7 @@ func (q *Queries) DueSchedule(ctx context.Context, arg DueScheduleParams) (DueSc
 		&i.UpdatedAt,
 		&i.Definition,
 		&i.AccountID,
+		&i.Autonomy,
 		&i.DueAt,
 		&i.DueVersion,
 	)
@@ -1048,7 +1050,7 @@ func (q *Queries) StartQueued(ctx context.Context, arg StartQueuedParams) (Workf
 }
 
 const triggered = `-- name: Triggered :many
-SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id
+SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 WHERE w.enabled AND w.owner_id IS NOT NULL
@@ -1074,6 +1076,7 @@ type TriggeredRow struct {
 	UpdatedAt  time.Time
 	Definition []byte
 	AccountID  *uuid.UUID
+	Autonomy   string
 }
 
 // The enabled workflows with an owner whose current trigger is of a kind
@@ -1099,6 +1102,7 @@ func (q *Queries) Triggered(ctx context.Context, arg TriggeredParams) ([]Trigger
 			&i.UpdatedAt,
 			&i.Definition,
 			&i.AccountID,
+			&i.Autonomy,
 		); err != nil {
 			return nil, err
 		}

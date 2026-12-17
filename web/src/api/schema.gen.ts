@@ -7212,7 +7212,7 @@ export interface paths {
         head?: never;
         /**
          * Change, enable or disable a workflow of a channel the caller manages.
-         * @description Only the fields sent change. A new definition is a new version; a run finishes on the version it started with. 409 when the workflow is no longer at `version`, and when enabling a workflow whose service account an admin disabled: an admin enables the account again first. Disabling starts no new run. Whoever sends a new definition or enables a disabled workflow becomes its owner, and the definition is checked against their rights; renaming and disabling keep the owner. Sending a definition or enabling is 403 for a channel's owner when the policy lets admins alone create workflows.
+         * @description Only the fields sent change. A new definition is a new version; a run finishes on the version it started with. 409 when the workflow is no longer at `version`, and when enabling a workflow whose service account an admin disabled: an admin enables the account again first. Disabling starts no new run. Whoever sends a new definition or enables a disabled workflow becomes its owner, and the definition is checked against their rights; renaming, disabling and setting its autonomy keep the owner. Sending a definition or enabling is 403 for a channel's owner when the policy lets admins alone create workflows.
          */
         patch: operations["updateWorkflow"];
         trace?: never;
@@ -14514,6 +14514,8 @@ export interface components {
             enabled: boolean;
             version: number;
             definition: components["schemas"]["WorkflowDefinition"];
+            /** @description The workflow's own autonomy: act follows the channel a run writes in (Channel.autonomy), propose makes what it writes there a proposal whatever the channel says. act for a new workflow. */
+            autonomy: components["schemas"]["Autonomy"];
             /**
              * Format: uuid
              * @description The person it acts for; absent once they were deleted, which pauses it until someone resumes it.
@@ -14546,6 +14548,8 @@ export interface components {
             name?: string;
             enabled?: boolean;
             definition?: components["schemas"]["WorkflowDefinition"];
+            /** @description The workflow's own autonomy (Workflow.autonomy); it keeps the owner, as renaming does. */
+            autonomy?: components["schemas"]["Autonomy"];
         };
         WorkflowProblem: {
             /** @description The field, as a JSON pointer into the request (/definition/steps/2/text). */

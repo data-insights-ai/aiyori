@@ -110,4 +110,5 @@ type WorkflowsWorkflow struct {
 	UpdatedAt time.Time
 	AccountID *uuid.UUID
 	EnabledAt *time.Time
+	Autonomy  string
 }

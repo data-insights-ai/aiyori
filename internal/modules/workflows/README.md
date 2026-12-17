@@ -80,8 +80,12 @@ versions, checks them against the catalog of kinds, and runs them.
   is not done again.
 - Who writes a new version or enables a workflow becomes its owner, and
   the version is checked against their rights: a workflow never acts
-  with rights its writer lacks. Renaming and disabling keep the owner
-  and need no access to its places.
+  with rights its writer lacks. Renaming, disabling and setting its
+  autonomy keep the owner and need no access to its places.
+- A workflow's autonomy (`act`, the default, or `propose`) is its
+  managers' to set with `updateWorkflow`, audited as a change; with
+  `propose`, what it writes is a proposal in every channel, as in a
+  channel that proposes (ADR 0037, "Autonomy").
 - Erasing the owner pauses the workflow and takes the person's id off it
   and the versions they wrote; who enables it again owns it.
 - Every change sends `workflow.changed`, every run's change
