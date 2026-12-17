@@ -2053,6 +2053,9 @@
       "workflow_policy": {
         "updated": "Workflow-Richtlinie geändert"
       },
+      "workflow_limits": {
+        "updated": "Grenzen für Workflows eines Kanals geändert"
+      },
       "workflow_run": {
         "started": "Workflow-Lauf gestartet",
         "canceled": "Workflow-Lauf abgebrochen",
@@ -4575,6 +4578,35 @@
       "backfillDone": "Keine",
       "backfillLeft_one": "{{count}} Datei",
       "backfillLeft_other": "{{count}} Dateien"
+    }
+  },
+  "workflows": {
+    "limits": {
+      "title": "Grenzen für Workflows",
+      "hint": "Die Workflows des Kanals bleiben in diesen Grenzen. Jede liegt innerhalb des Werts des Arbeitsbereichs; lassen Sie ein Feld leer, um dem Arbeitsbereich zu folgen.",
+      "workflowsPerChannel": "Workflows in diesem Kanal",
+      "runsPerHour": "Läufe eines Workflows pro Stunde",
+      "runsAtOnce": "Gleichzeitige Läufe eines Workflows",
+      "failuresBeforePause": "Fehlgeschlagene Läufe in Folge bis zur Pause",
+      "runDepth": "Tiefe dessen, was Läufe auslösen",
+      "stepsPerDefinition": "Schritte pro Workflow",
+      "branchesPerParallel": "Zweige pro parallelem Schritt",
+      "minIntervalMinutes": "Kürzester Abstand eines Zeitplans (Minuten)",
+      "dataPerRun": "Daten pro Lauf (Bytes)",
+      "retentionDays": "Daten der Läufe aufbewahren (Tage)",
+      "ownValue": "{{value}} (Arbeitsbereich: {{workspace}})",
+      "workspaceValue": "{{value}}, wie im Arbeitsbereich",
+      "channelRetention": "Wie die Aufbewahrung des Kanals",
+      "atMost": "Höchstens {{value}}, der Wert des Arbeitsbereichs.",
+      "atLeast": "Mindestens {{value}}, der Wert des Arbeitsbereichs.",
+      "above": "Über dem Wert des Arbeitsbereichs von {{value}}.",
+      "below": "Unter dem Wert des Arbeitsbereichs von {{value}}.",
+      "retentionAtMost": "Höchstens {{value}} Tage, die Frist des Arbeitsbereichs.",
+      "retentionHint": "Leer folgt der Aufbewahrung des Kanals.",
+      "retentionAbove": "Länger als die Frist des Arbeitsbereichs von {{value}} Tagen.",
+      "invalid": "Ein Wert liegt außerhalb der Grenzen des Arbeitsbereichs.",
+      "conflict": "Jemand hat diese Grenzen inzwischen geändert. Laden Sie sie neu und nehmen Sie Ihre Änderung erneut vor.",
+      "reload": "Neu laden"
     }
   }
 }

@@ -123,7 +123,7 @@ func (s *Store) FailedInARow(_ context.Context, workflowID uuid.UUID, n int) (in
 }
 
 // DueSchedule implements workflows.RunStore.
-func (s *Store) DueSchedule(_ context.Context, now time.Time, l workflows.RunLimits, fire workflows.Fire) (bool, workflows.Run, error) {
+func (s *Store) DueSchedule(_ context.Context, now time.Time, fire workflows.Fire) (bool, workflows.Run, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, w := range s.workflows {
@@ -135,7 +135,13 @@ func (s *Store) DueSchedule(_ context.Context, now time.Time, l workflows.RunLim
 			continue
 		}
 		current := known && sc.version == w.Version && !sc.due.Before(w.UpdatedAt)
-		next, start, err := fire(clone(w), sc.due, current)
+		// fire reads the store (the channel's limits), as the database
+		// store's does on another connection; the fake's lock is not
+		// reentrant, so it is let go meanwhile. Its tests run one round
+		// at a time.
+		s.mu.Unlock()
+		next, start, l, err := fire(clone(w), sc.due, current)
+		s.mu.Lock()
 		if err != nil {
 			return true, workflows.Run{}, err
 		}

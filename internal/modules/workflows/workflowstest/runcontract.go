@@ -261,41 +261,40 @@ type fired struct {
 // firing is a workflows.Fire for w at now that records what it was given
 // and starts a run of a current time.
 func firing(t *testing.T, w workflows.Workflow, now time.Time, calls *[]fired) workflows.Fire {
-	return func(got workflows.Workflow, due time.Time, current bool) (time.Time, *workflows.Run, error) {
+	return func(got workflows.Workflow, due time.Time, current bool) (time.Time, *workflows.Run, workflows.RunLimits, error) {
 		if got.ID != w.ID {
 			t.Errorf("fired %v", got.ID)
 		}
 		*calls = append(*calls, fired{due, current})
 		if !current {
-			return now.Add(5 * time.Minute), nil, nil
+			return now.Add(5 * time.Minute), nil, workflows.RunLimits{}, nil
 		}
 		r := newRun(w, "schedule:"+due.Format(time.RFC3339), now)
 		r.Trigger = "schedule"
-		return now.Add(5 * time.Minute), &r, nil
+		return now.Add(5 * time.Minute), &r, workflows.RunLimits{PerHour: 10, AtOnce: 10}, nil
 	}
 }
 
 func schedules(t *testing.T, s workflows.Store) {
 	w := enabledWorkflow(t, s, `{"trigger":{"kind":"schedule","everyMinutes":5},"steps":[{"id":"a","kind":"wait","minutes":1}]}`)
-	l := workflows.RunLimits{PerHour: 10, AtOnce: 10}
 	var calls []fired
-	claimed, started, err := s.DueSchedule(t.Context(), runAt, l, firing(t, w, runAt, &calls))
+	claimed, started, err := s.DueSchedule(t.Context(), runAt, firing(t, w, runAt, &calls))
 	if err != nil || !claimed || started.ID != (uuid.UUID{}) || len(calls) != 1 || calls[0].current {
 		t.Fatalf("the first round sets the time: %v %+v %v %+v", claimed, started, err, calls)
 	}
 	early := runAt.Add(time.Minute)
-	if claimed, _, err := s.DueSchedule(t.Context(), early, l, firing(t, w, early, &calls)); err != nil || claimed {
+	if claimed, _, err := s.DueSchedule(t.Context(), early, firing(t, w, early, &calls)); err != nil || claimed {
 		t.Errorf("before the time: %v %v", claimed, err)
 	}
 	later := runAt.Add(5 * time.Minute)
-	claimed, started, err = s.DueSchedule(t.Context(), later, l, firing(t, w, later, &calls))
+	claimed, started, err = s.DueSchedule(t.Context(), later, firing(t, w, later, &calls))
 	if err != nil || !claimed || started.State != workflows.RunRunning {
 		t.Errorf("at the time: %v %+v %v", claimed, started, err)
 	}
 	if len(calls) != 2 || !calls[1].current {
 		t.Errorf("calls %+v", calls)
 	}
-	if claimed, _, err := s.DueSchedule(t.Context(), later, l, firing(t, w, later, &calls)); err != nil || claimed {
+	if claimed, _, err := s.DueSchedule(t.Context(), later, firing(t, w, later, &calls)); err != nil || claimed {
 		t.Errorf("again at the same time: %v %v", claimed, err)
 	}
 }

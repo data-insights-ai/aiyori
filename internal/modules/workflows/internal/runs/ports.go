@@ -22,6 +22,9 @@ type Definitions interface {
 	Pause(ctx context.Context, w workflows.Workflow, reason string) error
 	// Effective is the workspace's policy as it applies, checking no caller.
 	Effective(ctx context.Context) (workflows.Policy, error)
+	// ForChannel is the policy as it applies in a channel, its limits
+	// narrowed by the channel's own, checking no caller.
+	ForChannel(ctx context.Context, channelID uuid.UUID) (workflows.Policy, error)
 }
 
 // Chat is what runs need of conversations, for the caller in the context;

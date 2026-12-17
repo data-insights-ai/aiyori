@@ -29,11 +29,14 @@ type Event struct {
 func (e Event) Topic() string { return chat.ChannelTopic(e.ChannelID) }
 
 // Payload is the event as the browser receives it:
-// {"type":"workflow.changed","channelId":"…","workflowId":"…"}.
+// {"type":"workflow.changed","channelId":"…","workflowId":"…"}, without
+// workflowId when the channel's own limits changed.
 func (e Event) Payload() ([]byte, error) {
-	return json.Marshal(map[string]string{
-		"type": EventChanged, "channelId": e.ChannelID.String(), "workflowId": e.WorkflowID.String(),
-	}, json.Deterministic(true))
+	out := map[string]string{"type": EventChanged, "channelId": e.ChannelID.String()}
+	if e.WorkflowID != (uuid.UUID{}) {
+		out["workflowId"] = e.WorkflowID.String()
+	}
+	return json.Marshal(out, json.Deterministic(true))
 }
 
 func eventOf(w Workflow) Event { return Event{ChannelID: w.ChannelID, WorkflowID: w.ID} }

@@ -679,6 +679,8 @@ type WorkflowsOperations interface {
 	RetryWorkflowRun(ctx context.Context, request RetryWorkflowRunRequestObject) (RetryWorkflowRunResponseObject, error)
 	GetWorkflowPolicy(ctx context.Context, request GetWorkflowPolicyRequestObject) (GetWorkflowPolicyResponseObject, error)
 	SetWorkflowPolicy(ctx context.Context, request SetWorkflowPolicyRequestObject) (SetWorkflowPolicyResponseObject, error)
+	GetChannelWorkflowLimits(ctx context.Context, request GetChannelWorkflowLimitsRequestObject) (GetChannelWorkflowLimitsResponseObject, error)
+	SetChannelWorkflowLimits(ctx context.Context, request SetChannelWorkflowLimitsRequestObject) (SetChannelWorkflowLimitsResponseObject, error)
 }
 
 // WorkflowsPart answers the operations of api/modules/workflows.yaml.

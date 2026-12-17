@@ -2,4 +2,4 @@
 # while a line below is left (dev/release.sh, unfinished): a release never
 # ships a feature in a half state. A line names the feature, what it still
 # lacks and where it is decided; the change that completes it deletes it.
-workflows: a channel's owners' own limits and retention within the policy's, the autonomy setting (act or propose) of a channel and a workflow, workspace workflows with labels, the editor and the handbook page (ADR 0037, 0.5.0)
+workflows: the autonomy setting (act or propose) of a channel and a workflow, workspace workflows with labels, the editor and the handbook page (ADR 0037, 0.5.0)

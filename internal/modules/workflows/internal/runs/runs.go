@@ -96,7 +96,7 @@ func (s *Service) Start(ctx context.Context, workflowID uuid.UUID, text string) 
 
 // start inserts a new run of w's current version and audits it.
 func (s *Service) start(ctx context.Context, w workflows.Workflow, st workflows.Started) (workflows.Run, error) {
-	pol, err := s.p.Definitions.Effective(ctx)
+	pol, err := s.p.Definitions.ForChannel(ctx, w.ChannelID)
 	if err != nil || st.Depth > pol.Limits.RunDepth {
 		return workflows.Run{}, err
 	}
@@ -284,7 +284,7 @@ func (s *Service) Retry(ctx context.Context, runID uuid.UUID) (Detail, error) {
 	}
 	next := r
 	next.Error, next.UpdatedAt, next.EndedAt = "", s.p.Now(), time.Time{}
-	pol, err := s.p.Definitions.Effective(ctx)
+	pol, err := s.p.Definitions.ForChannel(ctx, w.ChannelID)
 	if err != nil {
 		return Detail{}, err
 	}

@@ -404,7 +404,9 @@ either: they would carry who talks when out of the channel.
   (trigger kind, who or what), `workflow_run.canceled`, `workflow_run.retried`,
   `workflow_step.acted` for each post,
   proposal, call and start, `workflow.approval.decided` by the person,
-  `workflow_policy.updated` by the admin and the key they used.
+  `workflow_policy.updated` by the admin and the key they used,
+  `workflow_limits.updated` by a channel's owner or an admin and the key
+  they used.
   Assistant runs keep their own entries and name the workflow run.
 - `listWorkflowRuns` and `getWorkflowRun`: trigger, each step's state,
   times, error code, cost, links to its messages. A failed or paused
@@ -433,8 +435,10 @@ acts; returns every problem, the places, who pays each assistant
 step, and what the policy allows),
 `listWorkflowVersions`, `resumeWorkflow`, `startWorkflowRun`,
 `listWorkflowRuns`, `getWorkflowRun`, `cancelWorkflowRun`,
-`retryWorkflowRun`, `getWorkflowPolicy` and `setWorkflowPolicy` (admins
-only, not `x-channels`). MCP task tools
+`retryWorkflowRun`, `getChannelWorkflowLimits` (the channel's members)
+and `setChannelWorkflowLimits` (its owners and admins), and
+`getWorkflowPolicy` and `setWorkflowPolicy` (admins only, not
+`x-channels`). MCP task tools
 `list_workflows` and `start_workflow`; the rest through `call_api`.
 Assistants get `propose_workflow`: it stores a disabled workflow the
 asker reviews and enables.

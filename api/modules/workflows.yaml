@@ -385,6 +385,61 @@ paths:
                 $ref: "#/components/schemas/WorkflowPolicy"
         default:
           $ref: "#/components/responses/Problem"
+  /channels/{channelId}/workflow-limits:
+    parameters:
+      - $ref: "#/components/parameters/ChannelId"
+    get:
+      operationId: getChannelWorkflowLimits
+      summary: Get a channel's own workflow limits and run-data retention, with the workspace's.
+      description: >-
+        A channel's owners narrow each limit of the workspace's policy and
+        the retention of run data for their channel (ADR 0037, "Limits",
+        "Retention"); a value they did not set follows the workspace's.
+        `effective` is what the channel's workflows and runs are held to:
+        each of the channel's values within the workspace's, so a
+        workspace value lowered below a channel's holds at once. Every
+        member of the channel reads them; `manageable` says whether the
+        caller may change them.
+      tags: [workflow]
+      x-permission: whoever reads the channel
+      x-channels: true
+      responses:
+        "200":
+          description: The channel's limits.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChannelWorkflowLimits"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: setChannelWorkflowLimits
+      summary: Replace a channel's own workflow limits and run-data retention.
+      description: >-
+        409 when the channel's limits are no longer at `version`; 422 for
+        a value above the workspace's (a shortest interval below it) or a
+        retention longer than the workspace's for workflows, each problem
+        naming its field. A value left out follows the workspace's. It
+        applies from the next check, as setWorkflowPolicy's does, and
+        sends workflow.changed with the channel's id alone.
+      tags: [workflow]
+      x-permission: an owner of the channel, or an admin
+      x-channels: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChannelWorkflowLimitsChange"
+      responses:
+        "200":
+          description: The channel's limits now.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChannelWorkflowLimits"
+        default:
+          $ref: "#/components/responses/Problem"
 components:
   parameters:
     WorkflowId:
@@ -523,6 +578,105 @@ components:
           type: string
           format: uuid
           description: The admin who set it last; absent for the defaults or once they were erased.
+        updatedAt:
+          type: string
+          format: date-time
+    WorkflowChannelLimitValues:
+      type: object
+      additionalProperties: false
+      description: >-
+        A channel's own limits, each as WorkflowLimits describes it; one
+        left out follows the workspace's.
+      properties:
+        workflowsPerChannel:
+          type: integer
+          minimum: 1
+          maximum: 100000
+        runsPerHour:
+          type: integer
+          minimum: 1
+          maximum: 100000
+        runsAtOnce:
+          type: integer
+          minimum: 1
+          maximum: 100000
+        failuresBeforePause:
+          type: integer
+          minimum: 1
+          maximum: 100000
+        runDepth:
+          type: integer
+          minimum: 0
+          maximum: 100000
+        stepsPerDefinition:
+          type: integer
+          minimum: 1
+          maximum: 1000
+        branchesPerParallel:
+          type: integer
+          minimum: 2
+          maximum: 100000
+        minIntervalMinutes:
+          type: integer
+          minimum: 1
+          maximum: 1440
+          description: At least the workspace's.
+        dataPerRun:
+          type: integer
+          minimum: 1024
+          maximum: 1073741824
+    ChannelWorkflowLimitsChange:
+      type: object
+      additionalProperties: false
+      required: [version, limits]
+      properties:
+        version:
+          type: integer
+          minimum: 0
+          description: The version as read; 0 while the channel's owners set none.
+        limits:
+          $ref: "#/components/schemas/WorkflowChannelLimitValues"
+        retentionDays:
+          type: integer
+          minimum: 1
+          maximum: 36500
+          description: >-
+            Days after its end a run's data is kept, at most the workspace's
+            for workflows (`workspaceRetentionDays`) when it sets one;
+            absent, the workspace's.
+    ChannelWorkflowLimits:
+      type: object
+      additionalProperties: false
+      required: [channelId, version, limits, workspace, effective, workspaceRetentionDays, manageable]
+      properties:
+        channelId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          minimum: 0
+          description: Sent back with a change; 0 while the channel's owners set none.
+        limits:
+          $ref: "#/components/schemas/WorkflowChannelLimitValues"
+        retentionDays:
+          type: integer
+          minimum: 1
+          description: The channel's own period for run data; absent, the workspace's.
+        workspace:
+          $ref: "#/components/schemas/WorkflowLimits"
+        workspaceRetentionDays:
+          type: integer
+          minimum: 0
+          description: The workspace's period for run data; 0 follows the channel's retention alone.
+        effective:
+          $ref: "#/components/schemas/WorkflowLimits"
+        manageable:
+          type: boolean
+          description: Whether the caller may change them, an owner of the channel or an admin.
+        updatedBy:
+          type: string
+          format: uuid
+          description: Who set them last; absent until set or once they were erased.
         updatedAt:
           type: string
           format: date-time
@@ -708,7 +862,9 @@ components:
       required: [creators, limits]
       description: >-
         What the workspace's policy allows whoever writes a workflow, as it
-        applies now (getWorkflowPolicy is the admins').
+        applies now, with the limits as they apply in the workflow's
+        channel (getWorkflowPolicy is the admins',
+        getChannelWorkflowLimits the channel's).
       properties:
         stepKinds:
           type: array
@@ -981,6 +1137,7 @@ x-audit-actions:
   workflow_run.retried: a person let a failed workflow run go on from the step that failed.
   workflow_step.acted: a step of a workflow run acted for the workflow's owner, its actor (details workflowId, runId, step, kind, place and the message it posted).
   workflow_policy.updated: an admin changed the workspace's policy for workflows (target workflow-policy; details version, creators, stepKinds, the limits and retentionDays).
+  workflow_limits.updated: a channel's owner or an admin changed the channel's own workflow limits (target channels/<id>; details version, each limit the channel sets and retentionDays).
 x-personal-data:
   workflowRuns:
     type: array

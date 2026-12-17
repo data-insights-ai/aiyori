@@ -187,26 +187,14 @@ func (p Policy) check(c Limits) []Problem {
 			out = append(out, Problem{Path: "/stepKinds/" + strconv.Itoa(i), Message: "a step kind of listWorkflowKinds"})
 		}
 	}
-	for _, l := range []struct {
-		name       string
-		v, lo, max int
-	}{
-		{"workflowsPerChannel", p.Limits.WorkflowsPerChannel, 1, c.WorkflowsPerChannel},
-		{"runsPerHour", p.Limits.RunsPerHour, 1, c.RunsPerHour},
-		{"runsAtOnce", p.Limits.RunsAtOnce, 1, c.RunsAtOnce},
-		{"failuresBeforePause", p.Limits.FailuresBeforePause, 1, c.FailuresBeforePause},
-		{"runDepth", p.Limits.RunDepth, 0, c.RunDepth},
-		{"stepsPerDefinition", p.Limits.StepsPerDefinition, 1, c.StepsPerDefinition},
-		{"branchesPerParallel", p.Limits.BranchesPerParallel, minBranches, c.BranchesPerParallel},
-		{"minIntervalMinutes", p.Limits.MinIntervalMinutes, c.MinIntervalMinutes, definition.MaxIntervalMinutes},
-		{"dataPerRun", p.Limits.DataPerRun, minDataPerRun, c.DataPerRun},
-	} {
-		if l.v < l.lo || l.v > l.max {
-			bound := "ceiling"
-			if l.name == "minIntervalMinutes" {
-				bound = "floor"
-			}
-			out = append(out, Problem{Path: "/limits/" + l.name, Message: fmt.Sprintf("%d to %d, the operator's %s", l.lo, l.max, bound)})
+	for _, l := range limitFields {
+		v, lo, hi := *l.of(&p.Limits), *l.of(&lowestLimits), *l.of(&c)
+		bound := "ceiling"
+		if l.floor {
+			lo, hi, bound = hi, definition.MaxIntervalMinutes, "floor"
+		}
+		if v < lo || v > hi {
+			out = append(out, Problem{Path: "/limits/" + l.name, Message: fmt.Sprintf("%d to %d, the operator's %s", lo, hi, bound)})
 		}
 	}
 	if p.RetentionDays < 0 || p.RetentionDays > MaxRetentionDays {
@@ -261,24 +249,24 @@ func (s *Service) SetPolicy(ctx context.Context, in Policy) (Policy, error) {
 	if in.StepKinds != nil {
 		kinds = strings.Join(in.StepKinds, ",")
 	}
+	details := map[string]string{
+		"version": strconv.Itoa(in.Version), "creators": string(in.Creators), "stepKinds": kinds, "retentionDays": strconv.Itoa(in.RetentionDays),
+	}
+	for _, l := range limitFields {
+		details[l.name] = strconv.Itoa(*l.of(&in.Limits))
+	}
 	s.p.Audit.Record(ctx, audit.Entry{
 		Action: audit.WorkflowPolicyUpdated, Target: "workflow-policy", Actor: p.UserID, KeyID: p.KeyID, Outcome: audit.OutcomeSuccess,
-		Details: map[string]string{
-			"version": strconv.Itoa(in.Version), "creators": string(in.Creators), "stepKinds": kinds,
-			"workflowsPerChannel": strconv.Itoa(in.Limits.WorkflowsPerChannel), "runsPerHour": strconv.Itoa(in.Limits.RunsPerHour),
-			"runsAtOnce": strconv.Itoa(in.Limits.RunsAtOnce), "failuresBeforePause": strconv.Itoa(in.Limits.FailuresBeforePause),
-			"runDepth": strconv.Itoa(in.Limits.RunDepth), "stepsPerDefinition": strconv.Itoa(in.Limits.StepsPerDefinition),
-			"branchesPerParallel": strconv.Itoa(in.Limits.BranchesPerParallel), "minIntervalMinutes": strconv.Itoa(in.Limits.MinIntervalMinutes),
-			"dataPerRun": strconv.Itoa(in.Limits.DataPerRun), "retentionDays": strconv.Itoa(in.RetentionDays),
-		},
+		Details: details,
 	})
 	return in, nil
 }
 
-// mayWrite is the policy as it applies, once it lets p create, write a
-// version or enable a workflow, which makes them its owner.
-func (s *Service) mayWrite(ctx context.Context, p identity.Principal) (Policy, error) {
-	pol, err := s.Effective(ctx)
+// mayWrite is the policy as it applies in a channel, once it lets p
+// create, write a version or enable a workflow there, which makes them
+// its owner.
+func (s *Service) mayWrite(ctx context.Context, p identity.Principal, channelID uuid.UUID) (Policy, error) {
+	pol, err := s.ForChannel(ctx, channelID)
 	if err != nil {
 		return Policy{}, err
 	}
@@ -295,11 +283,11 @@ func notAllowed(pol Policy, checked definition.Checked) []Problem {
 	var out []Problem
 	if checked.Steps > pol.Limits.StepsPerDefinition {
 		out = append(out, Problem{Path: "/definition/steps",
-			Message: fmt.Sprintf("at most %d steps, nested ones included, as the workspace's policy allows", pol.Limits.StepsPerDefinition)})
+			Message: fmt.Sprintf("at most %d steps, nested ones included, as the policy and the channel's limits allow", pol.Limits.StepsPerDefinition)})
 	}
 	if iv := checked.Interval; iv.Path != "" && iv.Minutes < pol.Limits.MinIntervalMinutes {
 		out = append(out, Problem{Path: "/definition" + iv.Path,
-			Message: fmt.Sprintf("at least %d minutes apart, as the workspace's policy allows", pol.Limits.MinIntervalMinutes)})
+			Message: fmt.Sprintf("at least %d minutes apart, as the policy and the channel's limits allow", pol.Limits.MinIntervalMinutes)})
 	}
 	for _, k := range checked.StepKinds {
 		if !pol.Allows(k.Kind) {
