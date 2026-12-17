@@ -365,6 +365,24 @@ test('a command is edited, its calls are listed and it is removed', async () => 
   });
 });
 
+test('outgoing webhooks and commands show as triggers on their agent', async () => {
+  renderAt(webhooksAt);
+  const row = async (name: string) =>
+    (await screen.findByRole('heading', { name })).closest('.di-record') ?? document.body;
+  expect(await row('CI')).toHaveTextContent('Trigger on the agent CI');
+  expect(await row('Deploy bot')).not.toHaveTextContent('Trigger on');
+  const hook = await openRecord('CI');
+  expect(hook.getByText(/^CI, which has no runtime of its own/)).toBeInTheDocument();
+});
+
+test('a slash command shows as a trigger on its agent', async () => {
+  renderAt('/admin/commands');
+  const row = (await screen.findByRole('heading', { name: '/deploy' })).closest('.di-record');
+  expect(row).toHaveTextContent('Trigger on the agent Deploy');
+  const command = await openRecord('/deploy');
+  expect(command.getByText(/^Deploy, which has no runtime of its own/)).toBeInTheDocument();
+});
+
 test('a webhook an admin set up is marked; an outgoing URL must be https', async () => {
   renderAt(webhooksAt);
   const row = async (name: string) =>

@@ -11,6 +11,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/egress"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
+	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
 )
 
 // MessagePosted queues the message for the webhook of each service
@@ -39,21 +40,9 @@ func (s *Service) MessagePosted(ctx context.Context, channelID, messageID uuid.U
 	if err != nil || len(hooks) == 0 {
 		return err
 	}
-	now := s.Now()
 	queued = false
 	for _, h := range hooks {
-		text, skip, err := s.triggerText(ctx, h, channelID, messageID)
-		if err != nil {
-			return err
-		}
-		if skip || h.PausedAt != nil || !integrations.Triggers(h.TriggerWords, text) {
-			continue
-		}
-		d := integrations.Delivery{
-			ID: uuid.NewV7(), IntegrationID: h.ID, ChannelID: channelID, MessageID: messageID,
-			Status: egress.DeliveryPending, NextAttemptAt: &now, CreatedAt: now, UpdatedAt: now,
-		}
-		inserted, err := s.queue(ctx, d)
+		inserted, err := s.fire(ctx, h, channelID, messageID)
 		if err != nil {
 			return err
 		}
@@ -65,27 +54,53 @@ func (s *Service) MessagePosted(ctx context.Context, channelID, messageID uuid.U
 	return nil
 }
 
-// triggerText is the message's text, or skip when nothing may fire: its
-// author is an integration, it is gone or not readable for h's account,
-// or its channel is encrypted.
-func (s *Service) triggerText(ctx context.Context, h integrations.Integration, channelID, messageID uuid.UUID) (string, bool, error) {
+// fire queues the message for the outgoing webhook h when it triggers h,
+// as an invocation of h's account (ADR 0040, step 3), and says whether it
+// queued it. A message too deep in a chain of agents is stored skipped
+// and its invocation refused, so a second event queues nothing either.
+func (s *Service) fire(ctx context.Context, h integrations.Integration, channelID, messageID uuid.UUID) (bool, error) {
+	m, text, skip, err := s.triggerText(ctx, h, channelID, messageID)
+	if err != nil || skip || h.PausedAt != nil || !integrations.Triggers(h.TriggerWords, text) {
+		return false, err
+	}
+	now := s.Now()
+	d := integrations.Delivery{
+		ID: uuid.NewV7(), IntegrationID: h.ID, ChannelID: channelID, MessageID: messageID, InvocationID: uuid.NewV7(),
+		Status: egress.DeliveryPending, NextAttemptAt: &now, CreatedAt: now, UpdatedAt: now,
+	}
+	if invocations.TooDeep(m.AgentDepth) {
+		d.Status, d.NextAttemptAt, d.Error = egress.DeliverySkipped, nil, "the chain of agents is too deep"
+	}
+	return s.logged(ctx, d, func(ctx context.Context) error {
+		_, err := s.Invocations.Fire(ctx, invocations.Firing{
+			ID: d.InvocationID, Agent: h.AccountID, Asker: m.AuthorID, Channel: channelID, Message: messageID,
+			Trigger: invocations.TriggerOutgoingWebhook, Depth: m.AgentDepth,
+		})
+		return err
+	})
+}
+
+// triggerText is the message and its text, or skip when nothing may fire:
+// its author is an integration, it is gone or not readable for h's
+// account, or its channel is encrypted.
+func (s *Service) triggerText(ctx context.Context, h integrations.Integration, channelID, messageID uuid.UUID) (chat.MessageView, string, bool, error) {
 	as := integrations.AsAccount(ctx, h.AccountID)
 	m, err := s.Chat.Message(as, messageID)
 	if integrations.NotFound(err) {
-		return "", true, nil
+		return chat.MessageView{}, "", true, nil
 	}
 	if err != nil {
-		return "", false, err
+		return chat.MessageView{}, "", false, err
 	}
 	bot, err := s.Store.IsIntegrationAccount(ctx, m.AuthorID)
 	if err != nil || bot || m.Deleted() {
-		return "", true, err
+		return chat.MessageView{}, "", true, err
 	}
 	bodies, err := s.Bodies.Bodies(as, channelID, []uuid.UUID{messageID})
 	if errors.Is(err, chat.ErrEncrypted) {
-		return "", true, nil
+		return chat.MessageView{}, "", true, nil
 	}
-	return bodies[messageID], false, err
+	return m, bodies[messageID], false, err
 }
 
 // Wake makes the delivery worker look for due deliveries now.

@@ -120,6 +120,9 @@ use.
   clock.
 - **Deliveries** of outgoing webhooks and shared channels have their own
   queues, taken with a lease and retried with backoff (`internal/egress`).
+  An outgoing webhook's delivery and a slash command's call are also an
+  invocation of the integration's agent in the one log of agents' calls
+  (ADR 0040, module `invocations`).
 - **Notifications**: a producer writes a request into the outbox in the
   transaction of its change; the relay hands it to notify, which stores
   one per person (ADR 0012).

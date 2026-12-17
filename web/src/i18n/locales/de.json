@@ -2523,7 +2523,7 @@
       "paused": "Pausiert",
       "pausedBody": "Die Person, die ihn erstellt hat, hat keinen Zugang mehr zu diesem Kanal. Deshalb sendet er nichts und nimmt keine Nachrichten an. Setzen Sie ihn fort, dann arbeitet er ab dann mit Ihrem Zugang.",
       "resume": "Webhook fortsetzen",
-      "intro": "Über eingehende Webhooks schreiben andere Werkzeuge hier; ausgehende Webhooks senden die Nachrichten dieses Kanals an eine URL.",
+      "intro": "Über eingehende Webhooks schreiben andere Werkzeuge hier; ausgehende Webhooks senden die Nachrichten dieses Kanals an eine URL, jeder als Auslöser seines eigenen Agenten.",
       "none": "Noch keine Webhooks",
       "new": "Neuer Webhook",
       "kind": "Art",
@@ -2558,7 +2558,7 @@
     },
     "command": {
       "title": "Slash-Befehle",
-      "intro": "Ein Slash-Befehl ruft eine externe URL mit einer signierten Anfrage auf und schreibt die Antwort in den Kanal oder zeigt sie nur der Person, die ihn ausgeführt hat.",
+      "intro": "Ein Slash-Befehl ist ein Auslöser seines eigenen Agenten: Er ruft eine externe URL mit einer signierten Anfrage auf und schreibt die Antwort in den Kanal oder zeigt sie nur der Person, die ihn ausgeführt hat.",
       "none": "Noch keine Slash-Befehle",
       "new": "Slash-Befehl registrieren",
       "name": "Name",
@@ -2583,6 +2583,11 @@
     },
     "channel": {
       "notHere": "In Direkt- und verschlüsselten Unterhaltungen gibt es keine Integrationen."
+    },
+    "trigger": {
+      "on": "Auslöser des Agenten {{agent}}",
+      "agent": "Auslöser von",
+      "agentFact": "{{agent}}, ohne eigene Laufzeit. Jeder Aufruf steht im Protokoll der Agenten (Verwaltung → Agenten)."
     },
     "admin": {},
     "save": "Speichern",

@@ -4,15 +4,18 @@ import { useTranslation } from 'react-i18next';
 
 import { Collection, RecordRow, useCreating, useOpened } from '../../../ui/lists/collection';
 import { ErrorText } from '../../../ui/ErrorText';
+import { useTriggerLine } from '..';
 import { useSlashCommands, NewCommandDialog, SlashCommandDialog } from '../commands';
 
 // The administration's integration section; the API refuses each to
 // anyone but admins.
 
-/** /admin/commands: the workspace's slash commands. */
+/** /admin/commands: the workspace's slash commands, each a trigger on its
+ * agent. */
 export function SlashCommandsAdminPage() {
   const { t } = useTranslation();
   const commands = useSlashCommands();
+  const triggerLine = useTriggerLine();
   const creating = useCreating();
   const opened = useOpened<string>();
   const open = commands.data?.find((c) => c.id === opened.opened);
@@ -41,7 +44,11 @@ export function SlashCommandsAdminPage() {
             }}
           >
             <RecordDetail>
-              {[c.description, t(`integrations.command.${c.visibility}`)].join(' · ')}
+              {[
+                c.description,
+                t(`integrations.command.${c.visibility}`),
+                triggerLine(c.accountId),
+              ].join(' · ')}
             </RecordDetail>
           </RecordRow>
         ))}

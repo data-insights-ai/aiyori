@@ -2523,7 +2523,7 @@
       "paused": "Paused",
       "pausedBody": "Its creator lost access to this channel, so it sends nothing and takes no posts. Resume it and it works on your access from then on.",
       "resume": "Resume webhook",
-      "intro": "Incoming webhooks let other tools post here; outgoing webhooks send this channel's messages to a URL.",
+      "intro": "Incoming webhooks let other tools post here. Outgoing webhooks send this channel's messages to a URL; each is a trigger on its own agent.",
       "none": "No webhooks yet",
       "new": "New webhook",
       "kind": "Kind",
@@ -2558,7 +2558,7 @@
     },
     "command": {
       "title": "Slash commands",
-      "intro": "A slash command calls an outside URL with a signed request and posts its answer in the channel, or shows it only to the person who ran it.",
+      "intro": "A slash command is a trigger on its own agent: it calls an outside URL with a signed request and posts its answer in the channel, or shows it only to the person who ran it.",
       "none": "No slash commands yet",
       "new": "Register a slash command",
       "name": "Name",
@@ -2583,6 +2583,11 @@
     },
     "channel": {
       "notHere": "Integrations are not available in direct or encrypted conversations."
+    },
+    "trigger": {
+      "on": "Trigger on the agent {{agent}}",
+      "agent": "Trigger on",
+      "agentFact": "{{agent}}, which has no runtime of its own. Each call is in the agents' log (Administration → Agents)."
     },
     "admin": {},
     "save": "Save",

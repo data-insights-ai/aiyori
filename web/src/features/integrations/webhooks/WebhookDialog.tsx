@@ -28,6 +28,7 @@ import {
   IssuedSecret,
   noBearerEdit,
   RotateSecretDialog,
+  TriggerAgentFact,
   webhookSecrets,
   parseWords,
   useDeleteWebhook,
@@ -158,6 +159,7 @@ function Target({ hook }: { hook: Webhook }) {
                 )}
               </Fact>
             )}
+            {outgoing && <TriggerAgentFact accountId={hook.accountId} />}
           </FactList>
         </>
       }
