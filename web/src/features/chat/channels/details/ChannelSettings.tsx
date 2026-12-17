@@ -14,13 +14,15 @@ import { PostingSettings } from './posting';
 import { type Channel, useTitle } from '../..';
 import { useUpdateChannel } from './settingsQueries';
 import { PartBoundary } from '../../../../ui/PartBoundary';
+import { ChannelLabels } from '../../labels';
 
 /**
  * A channel's settings, as far as the reader may change them: owners and
  * admins make a public channel private (after a confirmation: it cannot
  * be undone, since making it public again would open its history) and
  * archive or unarchive it, set who posts in it (PostingSettings) and
- * whether new links get previews (LinkPreviewSetting);
+ * whether new links get previews (LinkPreviewSetting) and its labels
+ * (ChannelLabels);
  * admins make a public channel a default one, which every new member
  * joins; features add sections of their own (sharing it with another
  * organization, slot channelSettings); members leave. What assistants do
@@ -32,6 +34,7 @@ export function ChannelSettings({ channel, admin }: { channel: Channel; admin: b
       <ChannelOptions channel={channel} admin={admin} />
       <PostingSettings channel={channel} manage={manages(channel, admin)} />
       <LinkPreviewSetting channel={channel} manage={manages(channel, admin)} />
+      <ChannelLabels channel={channel} manage={manages(channel, admin)} />
       {slot('channelSettings').map((Part, i) => (
         <PartBoundary key={i}>
           <Part channel={channel} admin={admin} />

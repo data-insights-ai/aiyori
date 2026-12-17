@@ -21,6 +21,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/grouplinks"
 	"github.com/data-insights-ai/aiyori/internal/chat/history"
 	"github.com/data-insights-ai/aiyori/internal/chat/importing"
+	"github.com/data-insights-ai/aiyori/internal/chat/labels"
 	"github.com/data-insights-ai/aiyori/internal/chat/observing"
 	"github.com/data-insights-ai/aiyori/internal/chat/organizing"
 	"github.com/data-insights-ai/aiyori/internal/chat/presence"
@@ -53,6 +54,7 @@ type Store interface {
 	changes.Store
 	presence.Store
 	grouplinks.Store
+	labels.Store
 	search.Store
 	importing.Store
 }
@@ -96,6 +98,7 @@ func Run(t *testing.T, open func(t *testing.T) Stores) {
 		{"changes", changesCases},
 		{"presence", presenceCases},
 		{"grouplinks", grouplinksCases},
+		{"labels", labelsCases},
 		{"search", searchCases},
 		{"importing", importingCases},
 	} {

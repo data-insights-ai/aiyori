@@ -96,6 +96,12 @@ type ChatChannelHead struct {
 	LargeSince       *time.Time
 }
 
+type ChatChannelLabel struct {
+	ChannelID uuid.UUID
+	LabelID   uuid.UUID
+	AddedAt   time.Time
+}
+
 type ChatChannelPoster struct {
 	ChannelID uuid.UUID
 	PosterID  uuid.UUID
@@ -174,6 +180,12 @@ type ChatInteractionAnswer struct {
 	Action     string
 	Values     []byte
 	AnsweredAt time.Time
+}
+
+type ChatLabel struct {
+	ID        uuid.UUID
+	Name      string
+	CreatedAt time.Time
 }
 
 type ChatMember struct {

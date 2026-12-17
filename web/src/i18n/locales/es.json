@@ -1055,6 +1055,30 @@
       "link": "Vincular grupo",
       "through": "a través de {{groups}}"
     },
+    "labels": {
+      "title": "Etiquetas de canal",
+      "intro": "Las etiquetas como «cliente» o «proyecto» marcan tipos de canales. Los propietarios de un canal se las asignan, y los flujos de trabajo del espacio de trabajo que nombran una etiqueta se ejecutan en cada canal que la tiene.",
+      "new": "Nueva etiqueta",
+      "none": "Aún no hay etiquetas",
+      "noneBody": "Cree una etiqueta para que los propietarios de canales puedan asignarla a sus canales.",
+      "name": "Nombre",
+      "nameHint": "Hasta 40 caracteres; única en el espacio de trabajo.",
+      "create": "Crear",
+      "rename": "Guardar",
+      "taken": "Otra etiqueta ya tiene este nombre.",
+      "delete": "Eliminar {{name}}",
+      "deleteBody": "La etiqueta se quita de todos los canales. Los flujos de trabajo que la nombran ya no inician ejecuciones allí.",
+      "deleteAction": "Eliminar etiqueta",
+      "channelTitle": "Etiquetas",
+      "channelHint": "Los flujos de trabajo del espacio de trabajo que nombran una de estas etiquetas se ejecutan en este canal.",
+      "channelNone": "Sin etiquetas",
+      "channelNoneBody": "Los propietarios y administradores asignan a este canal las etiquetas del espacio de trabajo.",
+      "add": "Añadir etiqueta",
+      "addSubmit": "Añadir",
+      "label": "Etiqueta",
+      "noneLeft": "Este canal ya tiene todas las etiquetas del espacio de trabajo.",
+      "remove": "Quitar {{name}} de este canal"
+    },
     "posting": {
       "title": "Publicación",
       "mode": "Quién puede publicar",
@@ -1918,7 +1942,14 @@
         "retention_updated": "Conservación del canal modificada",
         "group_linked": "Grupo vinculado al canal",
         "group_unlinked": "Grupo desvinculado del canal",
-        "posters_changed": "Autores del canal cambiados"
+        "posters_changed": "Autores del canal cambiados",
+        "label_added": "Etiqueta asignada al canal",
+        "label_removed": "Etiqueta quitada del canal"
+      },
+      "label": {
+        "created": "Etiqueta de canal creada",
+        "renamed": "Etiqueta de canal renombrada",
+        "deleted": "Etiqueta de canal eliminada"
       },
       "message": {
         "deleted": "Mensaje eliminado",

@@ -148,6 +148,7 @@ Channels, direct conversations, their members and messages; pins, saved messages
 
 - `acknowledgeMessage` (PUT /api/v1/messages/{messageId}/acknowledgement, chat:write): Acknowledge a message that asks for it.
 - `addChannelGroup` (POST /api/v1/channels/{channelId}/groups, chat:write): Add a group's current members to a channel, once.
+- `addChannelLabel` (PUT /api/v1/channels/{channelId}/labels/{labelId}, chat:write): Put a label on a channel.
 - `addChannelMember` (POST /api/v1/channels/{channelId}/members, chat:write): Add an account to a channel.
 - `addCustomEmoji` (PUT /api/v1/emoji/{name}, chat:write): Add a custom emoji under a name.
 - `addReaction` (PUT /api/v1/messages/{messageId}/reactions/{emoji}, chat:write): React to a message with an emoji.
@@ -155,8 +156,10 @@ Channels, direct conversations, their members and messages; pins, saved messages
 - `askAssistant` (POST /api/v1/messages/{messageId}/answers, chat:write): Ask an assistant that a message names but did not ask.
 - `clearMyStatus` (DELETE /api/v1/me/status, chat:write): Clear the caller's custom status.
 - `createChannel` (POST /api/v1/channels, chat:write): Create a public or private channel owned by the caller.
+- `createLabel` (POST /api/v1/labels, chat:admin-write): Create a channel label.
 - `deleteAttachment` (DELETE /api/v1/attachments/{attachmentId}, chat:write): Delete one of the caller's uploads that is not attached yet.
 - `deleteCustomEmoji` (DELETE /api/v1/emoji/{name}, chat:write): Delete a custom emoji.
+- `deleteLabel` (DELETE /api/v1/labels/{labelId}, chat:admin-write): Delete a channel label.
 - `deleteMessage` (DELETE /api/v1/messages/{messageId}, chat:write): Delete a message's text and its history for good.
 - `editMessage` (PATCH /api/v1/messages/{messageId}, chat:write): Change a message's text or attach more files.
 - `followThread` (PUT /api/v1/messages/{messageId}/follow, chat:write): Follow a thread by choice.
@@ -166,6 +169,7 @@ Channels, direct conversations, their members and messages; pins, saved messages
 - `getChannel` (GET /api/v1/channels/{channelId}, chat:read): Get one channel.
 - `getChannels` (GET /api/v1/channels/by-id, chat:read): Get several channels by id.
 - `getCustomEmojiImage` (GET /api/v1/emoji/{name}/image, chat:read): Get a custom emoji's image.
+- `getLabel` (GET /api/v1/labels/{labelId}, chat:read): Get one channel label.
 - `getMessage` (GET /api/v1/messages/{messageId}, chat:read): Get one message with its text and thread.
 - `getMessages` (GET /api/v1/messages, chat:read): Get several messages by id.
 - `getMySidebar` (GET /api/v1/me/sidebar, chat:read): Get how the caller arranged the conversations in their sidebar.
@@ -177,10 +181,12 @@ Channels, direct conversations, their members and messages; pins, saved messages
 - `listChannelDirectory` (GET /api/v1/channel-directory, chat:read): Browse the channels, with their member counts and the caller's role; the open public ones and the caller's private ones unless `type` or `show` asks otherwise.
 - `listChannelFiles` (GET /api/v1/channels/{channelId}/files, chat:read): List the files of a channel's messages, newest first or by name or size.
 - `listChannelGroups` (GET /api/v1/channels/{channelId}/groups, chat:read): List the groups a channel follows.
+- `listChannelLabels` (GET /api/v1/channels/{channelId}/labels, chat:read): List a channel's labels.
 - `listChannelMembers` (GET /api/v1/channels/{channelId}/members, chat:read): List a channel's members.
 - `listChannelPosters` (GET /api/v1/channels/{channelId}/posters, chat:read): List who may post in a channel as an announcement channel.
 - `listCustomEmoji` (GET /api/v1/emoji, chat:read): List the workspace's custom emoji, by name.
 - `listInteractionAnswers` (GET /api/v1/messages/{messageId}/interaction/answers, chat:read): List the answers to the caller's message with buttons and a form, with their values.
+- `listLabels` (GET /api/v1/labels, chat:read): List the workspace's channel labels.
 - `listMessageVersions` (GET /api/v1/messages/{messageId}/versions, chat:read): List every text a message had, oldest first.
 - `listMessages` (GET /api/v1/channels/{channelId}/messages, chat:read): List a channel's messages, newest first.
 - `listMyChannels` (GET /api/v1/channels, chat:read): List the caller's channels and direct conversations.
@@ -198,6 +204,7 @@ Channels, direct conversations, their members and messages; pins, saved messages
 - `pinMessage` (PUT /api/v1/messages/{messageId}/pin, chat:write): Pin a message to its channel.
 - `postMessage` (POST /api/v1/channels/{channelId}/messages, chat:write): Post a message to a channel, or a reply in one of its threads.
 - `quoteMessage` (POST /api/v1/messages/{messageId}/quotes, chat:write): Quote a message in a new one, to reply to it or forward it.
+- `removeChannelLabel` (DELETE /api/v1/channels/{channelId}/labels/{labelId}, chat:write): Take a label off a channel.
 - `removeChannelMember` (DELETE /api/v1/channels/{channelId}/members/{userId}, chat:write): Leave a channel, or remove a member from it.
 - `removeLinkPreview` (DELETE /api/v1/messages/{messageId}/previews/{position}, chat:write): Remove a link's preview from a message.
 - `removeReaction` (DELETE /api/v1/messages/{messageId}/reactions/{emoji}, chat:write): Remove the caller's reaction with this emoji.
@@ -217,6 +224,7 @@ Channels, direct conversations, their members and messages; pins, saved messages
 - `unsaveMessage` (DELETE /api/v1/saved-messages/{messageId}, chat:write): Remove a message from the caller's saved messages.
 - `updateChannel` (PATCH /api/v1/channels/{channelId}, chat:write): Change a channel's name, topic or description, archive it, make it private or a default channel, or set its assistant mode, posting mode or link previews of new links.
 - `updateInteraction` (PATCH /api/v1/messages/{messageId}/interaction, chat:write): Change or close the buttons and form of the caller's own message.
+- `updateLabel` (PATCH /api/v1/labels/{labelId}, chat:admin-write): Rename a channel label.
 - `uploadAttachment` (POST /api/v1/channels/{channelId}/attachments, chat:write): Upload a file to attach to a message.
 - `watchPresence` (PUT /api/v1/presence/watched, chat:write): Name the people a realtime connection shows, and get how they stand.
 

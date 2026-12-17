@@ -3,6 +3,7 @@ import type { components } from '../../../api/schema.gen';
 import { mockIsGuest } from '../../identity/mocks/identity';
 import { problem } from '../../../mocks/problem';
 import { state, viewChannel } from './chatState';
+import { channelHasLabel } from './labels';
 import { http } from '../../../mocks/http';
 
 type Channel = components['schemas']['Channel'];
@@ -40,13 +41,16 @@ export const directoryHandlers = [
     const q = (query.get('q') ?? '').trim().toLowerCase();
     const sort: Sort = query.get('sort') ?? 'name';
     const filter = { type: query.get('type') ?? 'all', show: query.get('show') ?? 'all' };
+    const label = query.get('label');
     const limit = Number(query.get('limit') ?? 50);
     const cursor = query.get('cursor');
     const compare = order(sort);
     const found = state.channels
       .filter(
         (c) =>
-          listed(c, filter) && ((c.name ?? '').includes(q) || c.topic.toLowerCase().includes(q)),
+          listed(c, filter) &&
+          (!label || channelHasLabel(c.id, label)) &&
+          ((c.name ?? '').includes(q) || c.topic.toLowerCase().includes(q)),
       )
       .sort(compare);
     const after = state.channels.find((c) => c.id === cursor);

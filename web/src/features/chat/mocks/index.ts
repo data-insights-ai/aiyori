@@ -11,6 +11,7 @@ import { organizingHandlers } from './organizing';
 import { directoryHandlers } from './channelDirectory';
 import { reactionHandlers } from './reactions';
 import { channelSettingsHandlers } from './channelSettings';
+import { labelHandlers, resetLabelsMock } from './labels';
 import { threadHandlers } from './threads';
 import { hiddenHandlers, resetSidebarMock, sidebarHandlers } from './sidebar';
 import { resetMockChanges } from '../../../mocks/realtime';
@@ -20,6 +21,7 @@ export const handlers = [
   ...directoryHandlers,
   ...reactionHandlers,
   ...channelSettingsHandlers,
+  ...labelHandlers,
   ...threadHandlers,
   ...formHandlers,
   ...messageActionHandlers,
@@ -34,5 +36,6 @@ export const handlers = [
 export function reset() {
   resetChatMock();
   resetSidebarMock();
+  resetLabelsMock();
   resetMockChanges();
 }

@@ -108,23 +108,26 @@ func (s *Store) Directory(ctx context.Context, l channels.DirectoryListing) ([]c
 	}
 	f := directoryFilter{caller: l.Caller, reach: l.Reach, reads: l.PublicReads, pattern: pattern, kind: string(l.Type), show: string(l.Show),
 		limit: safecast.IntToInt32(min(l.Limit, 1000)), continues: l.After != nil}
+	if l.Label != (uuid.UUID{}) {
+		f.label = &l.Label
+	}
 	switch l.Sort {
 	case channels.SortNewest:
 		rows, err := s.q(ctx).DirectoryNewest(ctx, gen.DirectoryNewestParams{
 			Caller: f.caller, Reach: f.reach, PublicReads: f.reads, Pattern: f.pattern, ChannelType: f.kind, Show: f.show, RowLimit: f.limit,
-			Continues: f.continues, AfterID: after.ID,
+			Continues: f.continues, AfterID: after.ID, Label: f.label,
 		})
 		return toListed(rows), err
 	case channels.SortByMembers:
 		rows, err := s.q(ctx).DirectoryByMembers(ctx, gen.DirectoryByMembersParams{
 			Caller: f.caller, Reach: f.reach, PublicReads: f.reads, Pattern: f.pattern, ChannelType: f.kind, Show: f.show, RowLimit: f.limit,
-			Continues: f.continues, AfterName: after.Name, AfterMembers: safecast.IntToInt32(min(after.Members, 1<<30)),
+			Continues: f.continues, AfterName: after.Name, AfterMembers: safecast.IntToInt32(min(after.Members, 1<<30)), Label: f.label,
 		})
 		return toListed(rows), err
 	default:
 		rows, err := s.q(ctx).DirectoryByName(ctx, gen.DirectoryByNameParams{
 			Caller: f.caller, Reach: f.reach, PublicReads: f.reads, Pattern: f.pattern, ChannelType: f.kind, Show: f.show, RowLimit: f.limit,
-			Continues: f.continues, AfterName: after.Name,
+			Continues: f.continues, AfterName: after.Name, Label: f.label,
 		})
 		return toListed(rows), err
 	}
@@ -140,6 +143,7 @@ type directoryFilter struct {
 	show      string
 	limit     int32
 	continues bool
+	label     *uuid.UUID
 }
 
 // toListed converts the rows of any order of the directory, which

@@ -28,6 +28,9 @@ func Err(err error) error {
 		if pg.ConstraintName == "channels_name" {
 			return fmt.Errorf("%w: name: taken by another channel", chat.ErrConflict)
 		}
+		if pg.ConstraintName == "labels_name" {
+			return fmt.Errorf("%w: name: taken by another label", chat.ErrConflict)
+		}
 		if pg.ConstraintName == "messages_answer_once" {
 			return chat.ErrAnsweredOnce
 		}

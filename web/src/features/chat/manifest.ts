@@ -2,7 +2,7 @@
 // Chat in the app: its pages and its events.
 import { createRoute, lazyRouteComponent } from '@tanstack/react-router';
 
-import { signedInRoute } from '../../app/baseRoutes';
+import { adminRoute, signedInRoute } from '../../app/baseRoutes';
 import type { FeatureManifest } from '../slots';
 import { channelSearch } from './conversation';
 import { chatEventKeys } from './realtime';
@@ -74,7 +74,15 @@ const savedRoute = createRoute({
   component: lazyRouteComponent(() => import('./organizing/SavedPage'), 'SavedPage'),
 });
 
+// The admins' channel labels (ADR 0037).
+const labelsRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: 'labels',
+  component: lazyRouteComponent(() => import('./labels/LabelsPanel'), 'LabelsPanel'),
+});
+
 export const chat = {
+  admin: [{ group: 'organization', label: 'chat.labels.title', route: labelsRoute }],
   routes: [
     channelsRoute,
     channelRoute,
