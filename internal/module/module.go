@@ -244,10 +244,13 @@ type Provides struct {
 	// whether an error's text may reach the client.
 	Status func(error) (int, bool)
 	Detail func(error) bool
-	// Type names the problem type of an error a client acts on in a way
-	// of its own (a taken name, a stale version); the others get the
-	// general type of their status.
-	Type func(error) (api.ProblemType, bool)
+	// Types are the problem types of the module's errors a client acts on
+	// in a way of their own (a taken name, a stale version): no core type
+	// and none another module declares. Type names one of them for an
+	// error of the module, with the status Status gives it; the others
+	// get the general type of their status.
+	Types []api.ProblemType
+	Type  func(error) (api.ProblemType, bool)
 	// Jobs are the River queues the api works for the module.
 	Jobs []Jobs
 	// Ports are its implementations of ports a core service defines and

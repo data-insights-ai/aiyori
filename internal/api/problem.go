@@ -86,12 +86,18 @@ var (
 
 // ProblemTypes are every problem type, for the handbook's check.
 func ProblemTypes() []ProblemType {
+	return append(CoreProblemTypes(), ProblemNameTaken, ProblemVersionStale)
+}
+
+// CoreProblemTypes are the types the core answers with; a module declares
+// none of them for its errors (module.Provides.Types), only the others.
+func CoreProblemTypes() []ProblemType {
 	return []ProblemType{
 		ProblemInvalidRequest, ProblemUnauthenticated, ProblemForbidden, ProblemSignInAgain, ProblemNotFound,
 		ProblemTimeout, ProblemConflict, ProblemGone, ProblemTooLarge, ProblemUnprocessable, ProblemRateLimited,
 		ProblemInternal, ProblemUpstream, ProblemUnavailable, ProblemStorageFull,
 		ProblemIdempotencyInFlight, ProblemIdempotencyReused, ProblemMessageDeleted, ProblemMessageEdited,
-		ProblemCreatedGone, ProblemCreatedUnreadable, ProblemSwitchedOff, ProblemNameTaken, ProblemVersionStale,
+		ProblemCreatedGone, ProblemCreatedUnreadable, ProblemSwitchedOff,
 	}
 }
 

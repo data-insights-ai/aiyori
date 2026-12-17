@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/data-insights-ai/aiyori/internal/api"
@@ -46,7 +47,7 @@ func TestATakenNameAndAStaleVersionHaveTypesOfTheirOwn(t *testing.T) {
 		workflows.ErrNameTaken: api.ProblemNameTaken, workflows.ErrStale: api.ProblemVersionStale,
 	} {
 		got, ok := Type(fmt.Errorf("x: %w", err))
-		if !ok || got != want {
+		if !ok || got != want || !slices.Contains(Types, got) {
 			t.Errorf("%v: %v", err, got)
 		}
 		status, _ := Status(err)

@@ -51,6 +51,9 @@ func Status(err error) (int, bool) {
 	return 0, false
 }
 
+// Types are the problem types of the module's own (module.Provides.Types).
+var Types = []api.ProblemType{api.ProblemNameTaken, api.ProblemVersionStale}
+
 // Type names the conflicts a client acts on in ways of their own: a
 // taken name (ask for another, keep the draft) and a stale version (read
 // it again).
