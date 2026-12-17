@@ -117,8 +117,8 @@ Open **Administration → Google Workspace**:
    the push service account from step 1. Save.
 3. **Assistants:** an assistant uses Google with whatever the person
    who asks connected. To keep an assistant away from Google, open it
-   under **Administration → AI → Assistants** (its owner under
-   **Settings → AI → Assistants**), choose **Edit**, turn on **Limit the
+   under **Administration → Agents** (its owner under
+   **Settings → Agents**), choose **Edit**, turn on **Limit the
    connectors it may use** and leave **Google** out.
 
 ### 4. Google Admin console

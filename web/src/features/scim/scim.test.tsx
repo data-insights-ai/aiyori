@@ -3,7 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 
 import { chatPages, renderChat } from '../chat/testing';
-import { ServiceAccountsAdminPage } from '../identity/accounts/AdminPage';
+import { ServiceAccounts } from '../identity/serviceaccounts';
 import { ScimAdminPage } from './ScimAdmin';
 
 // The provisioning mock (src/features/scim/mocks/scim.ts) starts without
@@ -43,13 +43,13 @@ test('an admin connects a provider, sees its token once, rotates it and removes 
 test("the connection's service account is read-only and links to its provisioning", async () => {
   const router = renderChat('/admin/provisioning', [
     ...pages,
-    { path: '/admin/service-accounts', component: ServiceAccountsAdminPage },
+    { path: '/admin/agents', component: ServiceAccounts },
   ]);
   await userEvent.click(await screen.findByRole('button', { name: 'Connect a provider' }));
   const form = within(await screen.findByRole('dialog', { name: 'Connect a provider' }));
   await userEvent.click(form.getByRole('button', { name: 'Connect' }));
   await screen.findByRole('dialog', { name: 'Example SSO' });
-  await router.navigate({ to: '/admin/service-accounts' });
+  await router.navigate({ to: '/admin/agents' });
   await userEvent.click(await screen.findByRole('button', { name: /^SCIM: Example SSO/ }));
   const account = within(await screen.findByRole('dialog', { name: 'SCIM: Example SSO' }));
   expect(account.getByText(/Its token belongs to the connection/)).toBeInTheDocument();

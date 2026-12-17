@@ -2321,6 +2321,9 @@
   },
   "invocations": {
     "tab": "Agenten",
+    "settings": {
+      "intro": "Agenten sind die Konten, die für Menschen antworten. Assistenten laufen in Aiyori; Dienstkonten sind externe Werkzeuge, die Aiyori mit eigenen Schlüsseln erreichen. Jeder Aufruf eines Agenten wird protokolliert."
+    },
     "banner_one": "{{names}} liest hier mehr als die Nachricht, die ihn fragt.",
     "banner_other": "{{names}} lesen hier mehr als die Nachricht, die sie fragt.",
     "grant": {
@@ -2410,7 +2413,6 @@
       "refused": "Abgelehnt"
     },
     "admin": {
-      "title": "Agenten",
       "intro": "Agenten sind Assistenten und Dienstkonten. Hier entscheiden Sie, ob Agenten gefragt werden dürfen, wo sie nicht Mitglied sind, und sehen jeden Aufruf eines Agenten.",
       "switchTitle": "Erwähnung ohne Mitgliedschaft",
       "switch": "Agenten dürfen gefragt werden, wo sie nicht Mitglied sind",
@@ -3756,7 +3758,7 @@
   },
   "sections": {
     "ai": "KI",
-    "assistants": "Assistenten",
+    "agents": "Agenten",
     "aiBilling": "Schlüssel und Nutzung",
     "aiHooks": "Regeln",
     "skills": "Skills",
@@ -3776,8 +3778,7 @@
       "groups": "Gruppen",
       "privacy": "Datenschutz",
       "emoji": "Eigene Emojis",
-      "encryption": "Verschlüsselung",
-      "serviceAccounts": "Dienstkonten"
+      "encryption": "Verschlüsselung"
     },
     "admin": {
       "label": "Bereiche der Verwaltung",

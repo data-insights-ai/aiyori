@@ -6,6 +6,13 @@ can ask an agent in a conversation it is not in ("mention without
 membership") only where you allow it. How people use it:
 [Agents](../use/agents.md).
 
+**Administration → Agents** is the one page for all of them: the switch
+and the caps below, the organization's and people's assistants, every
+service account with its keys, webhook and log, and the log of every
+call. Skills, rules, instructions, connectors and AI keys stay under
+**Administration → AI**. Members find their own agents under
+**Settings → Agents**; their API keys stay under **Settings → API keys**.
+
 ## Turn mention without membership on or off
 
 **Administration → Agents**, **People may ask agents where they are no

@@ -2321,6 +2321,9 @@
   },
   "invocations": {
     "tab": "Agents",
+    "settings": {
+      "intro": "Agents are the accounts that answer for people. Assistants run in Aiyori; service accounts are outside tools that reach Aiyori with their own keys. Every call of an agent is logged."
+    },
     "banner_one": "{{names}} reads more here than the message that asks it.",
     "banner_other": "{{names}} read more here than the message that asks them.",
     "grant": {
@@ -2410,7 +2413,6 @@
       "refused": "Refused"
     },
     "admin": {
-      "title": "Agents",
       "intro": "Agents are assistants and service accounts. Here you decide whether people may ask agents where they are no member, and see every call of an agent.",
       "switchTitle": "Mention without membership",
       "switch": "People may ask agents where they are no member",
@@ -3756,7 +3758,7 @@
   },
   "sections": {
     "ai": "AI",
-    "assistants": "Assistants",
+    "agents": "Agents",
     "aiBilling": "Keys and usage",
     "aiHooks": "Rules",
     "skills": "Skills",
@@ -3776,8 +3778,7 @@
       "groups": "Groups",
       "privacy": "Privacy",
       "emoji": "Custom emoji",
-      "encryption": "Encryption",
-      "serviceAccounts": "Service accounts"
+      "encryption": "Encryption"
     },
     "admin": {
       "label": "Administration sections",

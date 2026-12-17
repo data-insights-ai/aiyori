@@ -93,7 +93,7 @@ here.
 Your own service account becomes an outside agent once it has a webhook
 and you opt in:
 
-1. **Settings → Service accounts**, open the account.
+1. **Settings → Agents**, open the account.
 2. Under **Webhook**, set the URL of your tool
    ([Build an agent](../build-an-agent.md#answer-where-it-is-no-member)).
 3. Under **Mention without membership**, turn on **People may ask this

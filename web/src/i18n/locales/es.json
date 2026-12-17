@@ -2321,6 +2321,9 @@
   },
   "invocations": {
     "tab": "Agentes",
+    "settings": {
+      "intro": "Los agentes son las cuentas que responden por las personas. Los asistentes se ejecutan en Aiyori; las cuentas de servicio son herramientas externas que llegan a Aiyori con sus propias claves. Cada llamada a un agente queda registrada."
+    },
     "banner_one": "{{names}} lee aquí más que el mensaje que le pregunta.",
     "banner_other": "{{names}} leen aquí más que el mensaje que les pregunta.",
     "grant": {
@@ -2410,7 +2413,6 @@
       "refused": "Rechazada"
     },
     "admin": {
-      "title": "Agentes",
       "intro": "Los agentes son asistentes y cuentas de servicio. Aquí decide si se puede preguntar a agentes donde no son miembros, y ve cada llamada a un agente.",
       "switchTitle": "Mención sin ser miembro",
       "switch": "Se puede preguntar a agentes donde no son miembros",
@@ -3756,7 +3758,7 @@
   },
   "sections": {
     "ai": "IA",
-    "assistants": "Asistentes",
+    "agents": "Agentes",
     "aiBilling": "Claves y uso",
     "aiHooks": "Reglas",
     "skills": "Habilidades",
@@ -3776,8 +3778,7 @@
       "groups": "Grupos",
       "privacy": "Privacidad",
       "emoji": "Emojis propios",
-      "encryption": "Cifrado",
-      "serviceAccounts": "Cuentas de servicio"
+      "encryption": "Cifrado"
     },
     "admin": {
       "label": "Secciones de la administración",

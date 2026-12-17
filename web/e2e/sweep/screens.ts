@@ -43,8 +43,7 @@ const settings = [
   'notifications',
   'devices',
   'api-keys',
-  'service-accounts',
-  'ai/assistants',
+  'agents',
   'ai/skills',
   'ai/skill-proposals',
   'ai/rules',
@@ -56,13 +55,11 @@ const settings = [
 ];
 const admin = [
   'people',
-  'service-accounts',
   'workspace',
   'sign-on',
   'agents',
   'retention',
   'imports',
-  'ai/assistants',
   'ai/instructions',
   'ai/skills',
   'ai/rules',

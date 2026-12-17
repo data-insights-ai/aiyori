@@ -169,7 +169,7 @@ Annex A 5.15, 5.17, 8.5. Details: [ADR 0009](../adr/0009-api-keys-and-scopes.md)
   working: their accounts stay enabled, their keys and OAuth grants
   keep acting (refreshing too), their webhooks keep delivering, and
   their tools keep proposing. To stop that as well, an admin disables
-  each such account (**Administration → Service accounts**, or
+  each such account (**Administration → Agents**, or
   `disableUser`): its keys and grants end at once, its webhook sends
   nothing more, and its waiting proposals go within a round.
 - **Trust boundaries of a person's service account.** Anyone may open a

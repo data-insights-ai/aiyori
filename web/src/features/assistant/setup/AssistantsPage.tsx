@@ -50,7 +50,7 @@ function useAssistantsView() {
   };
 }
 
-/** /settings/ai/assistants: the caller's own assistants, created, changed
+/** The assistants on Settings → Agents: the caller's own, created, changed
  * and disabled here, and the organization's, read-only, so a member sees
  * their model and instructions before mentioning one. Above them the
  * organization's instructions, read-only. */
@@ -84,7 +84,7 @@ export function MyAssistantsPage() {
   );
 }
 
-/** /admin/ai/assistants: the organization's assistants and every
+/** The assistants on Administration → Agents: the organization's and every
  * person's, for admins, who manage them all; the organization's
  * instructions have their own page (/admin/ai/instructions). */
 export function OrganizationAssistantsPage() {

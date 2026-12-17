@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-// Agents asked where they are no member (the invocations module, ADR 0040):
-// a conversation's Agents tab and the banner above its messages, the
-// agents its mention list offers, the notice of an outside agent's host
-// in the composer, a service account's opt-in and log in its dialog,
-// Administration → Agents, and their events.
-import { createRoute, lazyRouteComponent } from '@tanstack/react-router';
+// Agents (the invocations module, ADR 0040): Settings → Agents and
+// Administration → Agents, which every kind of agent fills (slot
+// agentLists), and the addresses they replaced; a conversation's Agents
+// tab and the banner above its messages, the agents its mention list
+// offers, the notice of an outside agent's host in the composer, a
+// service account's opt-in and log in its dialog, and their events.
+import { createRoute, lazyRouteComponent, redirect } from '@tanstack/react-router';
 
-import { adminRoute } from '../../app/baseRoutes';
+import { adminRoute, settingsRoute, signedInRoute } from '../../app/baseRoutes';
 import type { FeatureManifest } from '../slots';
 import { mentionAgents } from './access/mentionable';
 import { invocationEventKeys } from './realtime';
@@ -19,8 +20,48 @@ const agentsRoute = createRoute({
   component: lazyRouteComponent(() => import('./admin'), 'AgentsAdminPage'),
 });
 
+const mySettingsRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: 'agents',
+  component: lazyRouteComponent(() => import('./settings'), 'AgentsSettingsPage'),
+});
+
+/** An address the Agents pages replaced, which leads there (a bookmark,
+ * a link in a mail or the handbook of an older release). */
+function moved(from: string, to: '/settings/agents' | '/admin/agents') {
+  return createRoute({
+    getParentRoute: () => signedInRoute,
+    path: from,
+    beforeLoad: () => {
+      // eslint-disable-next-line @typescript-eslint/only-throw-error -- the router's redirect is thrown
+      throw redirect({ to, replace: true });
+    },
+  });
+}
+
 export const invocations = {
-  admin: [{ group: 'organization', label: 'invocations.admin.title', route: agentsRoute }],
+  routes: [
+    moved('/settings/ai/assistants', '/settings/agents'),
+    moved('/settings/service-accounts', '/settings/agents'),
+    moved('/admin/ai/assistants', '/admin/agents'),
+    moved('/admin/service-accounts', '/admin/agents'),
+  ],
+  settings: [
+    {
+      group: 'account',
+      label: 'sections.agents',
+      after: 'sections.settings.notifications',
+      route: mySettingsRoute,
+    },
+  ],
+  admin: [
+    {
+      group: 'organization',
+      label: 'sections.agents',
+      after: 'sections.admin.people',
+      route: agentsRoute,
+    },
+  ],
   channelTabs: [
     {
       id: 'agents',

@@ -31,7 +31,7 @@ or model.
 
 ## Create assistants for everyone
 
-1. Go to **Administration → AI → Assistants** and choose **New assistant**.
+1. Go to **Administration → Agents** and choose **New assistant**.
 2. Enter a **Name**, choose a **Model** and write the **Instructions**:
    what it should do and how it should answer.
 3. Choose **Create assistant**.
@@ -102,7 +102,7 @@ Every assistant follows them from its next run on: answers, mentions,
 observing, event rules, meetings, follow-ups, tasks, slash commands and
 the comparison of versions. They come after Aiyori's own rules and before
 each assistant's instructions, which may refine them but never override
-them. Members see them on **Settings → AI → Assistants** and cannot change
+them. Members see them on **Settings → Agents** and cannot change
 them. Each change goes to the audit log, with the length of the new text,
 not the text.
 

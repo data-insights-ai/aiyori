@@ -40,15 +40,6 @@ const devicesRoute = createRoute({
   component: lazyRouteComponent(() => import('./devices/DevicesPage'), 'DevicesPage'),
 });
 
-const myServiceAccountsRoute = createRoute({
-  getParentRoute: () => settingsRoute,
-  path: 'service-accounts',
-  component: lazyRouteComponent(
-    () => import('./serviceaccounts/MyServiceAccounts'),
-    'MyServiceAccounts',
-  ),
-});
-
 const apiKeysRoute = createRoute({
   getParentRoute: () => settingsRoute,
   path: 'api-keys',
@@ -59,12 +50,6 @@ const peopleRoute = createRoute({
   getParentRoute: () => adminRoute,
   path: 'people',
   component: lazyRouteComponent(() => import('./accounts/AdminPage'), 'PeopleAdminPage'),
-});
-
-const serviceAccountsRoute = createRoute({
-  getParentRoute: () => adminRoute,
-  path: 'service-accounts',
-  component: lazyRouteComponent(() => import('./accounts/AdminPage'), 'ServiceAccountsAdminPage'),
 });
 
 const workspaceRoute = createRoute({
@@ -85,15 +70,20 @@ export const identity = {
   settings: [
     { group: 'security', label: 'sections.settings.devices', route: devicesRoute, guests: true },
     { group: 'security', label: 'sections.settings.apiKeys', route: apiKeysRoute },
+  ],
+  // The service accounts, on the Agents pages.
+  agentLists: [
     {
-      group: 'security',
-      label: 'sections.settings.serviceAccounts',
-      route: myServiceAccountsRoute,
+      place: 'settings',
+      Part: lazyRouteComponent(() => import('./serviceaccounts'), 'MyServiceAccounts'),
+    },
+    {
+      place: 'admin',
+      Part: lazyRouteComponent(() => import('./serviceaccounts'), 'ServiceAccounts'),
     },
   ],
   admin: [
     { group: 'organization', label: 'sections.admin.people', route: peopleRoute },
-    { group: 'organization', label: 'identity.service.title', route: serviceAccountsRoute },
     { group: 'organization', label: 'sections.admin.workspace', route: workspaceRoute },
     { group: 'organization', label: 'identity.signOn.admin.title', route: signOnRoute },
   ],

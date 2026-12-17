@@ -29,7 +29,7 @@ test('an admin sets the policy, adds a write-only key and reads the usage', asyn
   await expectAccessible(page);
 
   // The model list now marks anthropic as having a key.
-  await openTab(page, 'Administration', 'AI', 'Assistants');
+  await openTab(page, 'Administration', 'Agents');
   await expect(page.getByText('No AI key is in place')).toHaveCount(0);
 });
 

@@ -11,7 +11,7 @@ steps for any agent are in [Build an agent](build-an-agent.md).
 
 The routine acts as a service account, never as you.
 
-- For yourself: **Settings → Service accounts**, **New service account**,
+- For yourself: **Settings → Agents**, **New service account**,
   for example "Grok". It shows as "App of" you and ends with your
   account. The workspace's `serviceAccountCreation` setting decides
   whether you may create one.

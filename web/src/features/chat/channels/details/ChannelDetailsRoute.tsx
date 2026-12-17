@@ -169,7 +169,8 @@ function DetailsHead({
   );
 }
 
-/** The tab the address names, the first one the reader has without one or
+/** The tab the address names, also by an id it had before
+ * (`ChannelTab.formerly`), the first one the reader has without one or
  * with one they do not have. */
 function useOpenTab(channel: Channel | undefined, role: Role | undefined): Tab | undefined {
   const params = useParams({ strict: false });
@@ -180,7 +181,10 @@ function useOpenTab(channel: Channel | undefined, role: Role | undefined): Tab |
   });
   if (!channel || asked.some((q) => q.isPending && q.fetchStatus !== 'idle')) return undefined;
   const tabs = tabsOf(channel, role);
-  return tabs.find((t) => t === params.tab) ?? tabs[0];
+  const named =
+    slot('channelTabs').find((t) => t.formerly?.includes(params.tab ?? '') === true)?.id ??
+    params.tab;
+  return tabs.find((t) => t === named) ?? tabs[0];
 }
 
 /** The open tab's content. */
