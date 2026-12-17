@@ -42,8 +42,9 @@ func TestAnEntryInEffectCountsAsAConfirmedOne(t *testing.T) {
 	if len(asked) != 1 || asked[0].Recipients[0].UserID != bobID {
 		t.Errorf("inbox requests %+v", asked)
 	}
-	if page, _ := h.Reminders.Reminders(bob, reminders.ReminderQuery{Limit: 10}); len(page.Items) != 1 || !page.Items[0].RemindAt.Equal(due) {
-		t.Errorf("Bob's reminders %+v", page.Items)
+	page, err := h.Reminders.Reminders(bob, reminders.ReminderQuery{Limit: 10})
+	if err != nil || len(page.Items) != 1 || !page.Items[0].RemindAt.Equal(due) {
+		t.Errorf("Bob's reminders %+v, %v", page.Items, err)
 	}
 	questions, err := h.Record.FollowUpsDue(t.Context(), general.ID, memory.KindQuestion, h.Now.Add(-time.Hour), h.Now.Add(time.Minute), 10)
 	if err != nil || len(questions) != 1 || questions[0].ID != question.ID {
@@ -60,8 +61,8 @@ func TestAnEntryInEffectCountsAsAConfirmedOne(t *testing.T) {
 	if err := h.Record.ForgetMessage(t.Context(), said.ID); err != nil {
 		t.Fatal(err)
 	}
-	page, _ := h.Record.Entries(ada, general.ID, memory.Filter{}, uuid.UUID{}, 0)
-	if len(page.Items) != 2 || page.Items[0].MessageID != (uuid.UUID{}) || page.Items[1].MessageID != (uuid.UUID{}) {
-		t.Errorf("after the message went: %+v", page.Items)
+	entries, err := h.Record.Entries(ada, general.ID, memory.Filter{}, uuid.UUID{}, 0)
+	if err != nil || len(entries.Items) != 2 || entries.Items[0].MessageID != (uuid.UUID{}) || entries.Items[1].MessageID != (uuid.UUID{}) {
+		t.Errorf("after the message went: %+v, %v", entries.Items, err)
 	}
 }
