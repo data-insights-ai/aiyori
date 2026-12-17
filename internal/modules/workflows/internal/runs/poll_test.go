@@ -37,7 +37,8 @@ func (c *fakeChat) poll(id, sender uuid.UUID, in chat.NewPoll) {
 
 // MayCreatePolls holds the poll creator of ctx (chat.PollsFor) to the
 // workspace's rule, as chat does: with adminPolls only admins create
-// polls.
+// polls. It answers workflows.Chat, which checks a writer's poll steps,
+// and the fake's posting of a poll.
 func (c *fakeChat) MayCreatePolls(ctx context.Context) error {
 	c.mu.Lock()
 	rules := identity.Workspace{}
