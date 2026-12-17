@@ -267,11 +267,11 @@ the conversation's files it gets.
 
 ## Your own assistants, keys and rules
 
-**Settings → AI** has a page each for what is yours:
+You create and change your own assistants on **Settings → Agents**.
+**Settings → AI** has a page each for the rest of what is yours:
 
 | Page | For |
 |---|---|
-| **Assistants** | creating and changing your own assistants |
 | **Skills** | knowledge and scripts for you and your assistants |
 | **Rules** | allowing, denying or **Ask to confirm** for the tools assistants call for you and your assistants |
 | **Keys and usage** | your own AI provider key and what your questions cost, if your organization lets people pay for their own |

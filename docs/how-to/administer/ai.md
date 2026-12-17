@@ -1,8 +1,9 @@
 # AI
 
-**Administration → AI** is one section with a page each: **Assistants**,
+**Administration → AI** is one section with a page each:
 **Instructions**, **Skills**, **Rules**, **Connectors** and **Keys and
-usage**. A channel's own AI settings (what assistants do there, its
+usage**. The workspace's assistants are on **Administration → Agents**
+([Agents](agents.md)). A channel's own AI settings (what assistants do there, its
 skills, rules, connectors and keys) are on the channel's **Details → Agents**.
 
 ## Choose who pays

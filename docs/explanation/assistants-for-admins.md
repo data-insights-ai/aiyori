@@ -142,7 +142,7 @@ Every tool call is in the audit log.
 | Scope | How |
 |---|---|
 | One channel | the channel's **Assistants** setting **Off: no AI in this channel**: no mention, observing or slash command there |
-| One assistant | an admin or its owner disables it on **Assistants**; its API keys end at once |
+| One assistant | an admin or its owner disables it on **Agents**; its API keys end at once |
 | The workspace search | **Workspace search** **None: find by words alone**; no message goes to an embedding model |
 | The whole workspace | **The organization pays everything** with no organization key; on a test host also an empty `AI_ORGANIZATION_KEY` |
 

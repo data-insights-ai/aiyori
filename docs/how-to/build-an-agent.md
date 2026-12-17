@@ -45,8 +45,7 @@ key of a **service account** acts as an account that has no passkeys and
 signs in only through its keys. Admins create the workspace's under
 **Administration → Agents**; prefer one for an agent that works
 for a team. For your own AI tool, connect it over MCP (below), which
-creates one for you, or create one under **Settings → Service
-accounts** instead of using your personal key: it posts as itself (shown
+creates one for you, or create one under **Settings → Agents** instead of using your personal key: it posts as itself (shown
 as "App of" you), people can write to it and mention it, it has only the
 scopes you give it (conversations to start with), and it ends with your
 account.
@@ -195,8 +194,7 @@ A realtime message names what changed with identifiers only; fetch the
 details with the operation that reads them.
 
 An agent behind a service account can be called instead of holding the
-WebSocket open: give the account a webhook (**Settings → Service
-accounts**, open the account, **Webhook**; or `setServiceAccountWebhook`).
+WebSocket open: give the account a webhook (**Settings → Agents**, open the account, **Webhook**; or `setServiceAccountWebhook`).
 Aiyori then POSTs to its https URL for each direct message to the
 account, each message that mentions it and each reply in a thread it
 follows (`accountReached`, `type` `direct_message`, `mention` or
