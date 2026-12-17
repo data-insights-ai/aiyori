@@ -140,6 +140,8 @@ func buildAPI(core module.Core, s settings, st APIStores) (module.Provides, erro
 		SlashCommands: p.commands,
 		Endpoint:      runFiles(core, st, s.workspace, files, p.rules),
 		Ports:         module.Ports{Answers: answers, WorkspaceSearch: p.assistants, AuditRuns: auditRuns{st.Grants}},
+		// The workflows module shows what its runs' assistant steps cost.
+		RunCosts: st.Runs,
 	}, nil
 }
 

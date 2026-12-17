@@ -66,6 +66,21 @@ type Run struct {
 // twice; any other failed step gets a new attempt with a new id.
 func (st StepRun) Acted() bool { return st.State == StepFailed && st.Error == ErrorDataLimit }
 
+// postingKinds are the step kinds that post a message under their effect
+// id: the post, the ask with its buttons, the entry's message and the
+// assistant's answer.
+var postingKinds = map[string]bool{"post": true, "ask": true, "entry": true, "assistant": true}
+
+// MessageID is the message st posted, which the run's history links to:
+// its effect id once it acted (succeeded, or Acted); zero for a step that
+// posts nothing or has not posted yet.
+func (st StepRun) MessageID() uuid.UUID {
+	if !postingKinds[st.Kind] || (st.State != StepSucceeded && !st.Acted()) {
+		return uuid.UUID{}
+	}
+	return st.EffectID
+}
+
 // StepState is how far a step of a run got.
 type StepState string
 

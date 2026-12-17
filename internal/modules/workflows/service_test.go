@@ -48,7 +48,7 @@ func newWorld(t *testing.T) world {
 		},
 		active: []uuid.UUID{w.owner, w.member, w.bot},
 	}
-	w.s = workflows.NewService(workflows.Ports{Store: w.store, Chat: c, Accounts: accounts, Audit: w.audit})
+	w.s = workflows.NewService(workflows.Ports{Store: w.store, Chat: c, Accounts: accounts, Audit: w.audit, Cursors: cursors(t)})
 	return w
 }
 

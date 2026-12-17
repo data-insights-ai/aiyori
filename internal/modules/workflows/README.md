@@ -7,7 +7,7 @@ versions, checks them against the catalog of kinds, and runs them.
 
 | Path | Holds |
 |---|---|
-| `*.go` | the root: `Service` (`service.go`: `Kinds`, `List`, `Get`, `Validate`, `Create`, `Update`, `Delete`, `Versions`, and `Access` and `Pause` for the runs; `personal.go`: a person's data; `policy.go`: `Policy`, `SetPolicy` and `Effective`, the workspace's policy and its limits; `channellimits.go`: `ChannelLimits`, `SetChannelLimits` and `ForChannel`, a channel's own limits within them), the runs' types (`runs.go`), ports in `ports.go` (`Store` with its `RunStore`, `Chat`, `Accounts`, `Audit`), types, errors and the realtime events `workflow.changed` and `workflow_run.changed` |
+| `*.go` | the root: `Service` (`service.go`: `Kinds`, `List`, `ListAll` (`overview.go`: the admins' overview, of the channels they read and none end-to-end encrypted, as chat keeps a private channel's from an admin who is not in it; its cursor sealed with `Ports.Cursors` to the admin), `Get`, `Validate`, `Create`, `Update`, `Delete`, `Versions`, and `Access` and `Pause` for the runs; `personal.go`: a person's data; `policy.go`: `Policy`, `SetPolicy` and `Effective`, the workspace's policy and its limits; `channellimits.go`: `ChannelLimits`, `SetChannelLimits` and `ForChannel`, a channel's own limits within them), the runs' types (`runs.go`), ports in `ports.go` (`Store` with its `RunStore`, `Chat`, `Accounts`, `Audit`), types, errors and the realtime events `workflow.changed`, `workflow_run.changed` and, to every admin without ids, `workflow_overview.changed` |
 | `internal/definition/` | the catalog of trigger and step kinds with their fields and results (`kinds.go`), the check of a definition (`definition.go`, `fields.go`, a schedule's shortest interval in `interval.go`) and the catalog as JSON Schema (`schema.go`) |
 | `internal/engine/` | a checked definition as a run reads it: paths of steps and which comes next (`program.go`), values between steps and conditions (`values.go`), a schedule's next time and a wait's end (`timing.go`); no state, no calls |
 | `internal/runs/` | `Service` on the root: starting runs (`runs.go`: `Start`, and `List`, `Get`, `Cancel`, `Retry`), the triggers (`triggers.go`: `MessagePosted`, `MemberAdded`, `Round` for waits and schedules; `ask.go`: `Answered`; `assistant.go`: `AnswerChanged`; `entry.go`: `Decided`), the job's step (`advance.go`: `Advance`) and the steps (`steps.go`, `assistant.go`, `ask.go`, `entry.go`, `remind.go`), the workflow's account (`accounts.go`: `Retire`), with its ports `Definitions`, `Chat`, `Accounts`, `Audit`, `Reminders`, `Record` |
@@ -88,6 +88,9 @@ versions, checks them against the catalog of kinds, and runs them.
   channel that proposes (ADR 0037, "Autonomy").
 - Erasing the owner pauses the workflow and takes the person's id off it
   and the versions they wrote; who enables it again owns it.
+- A workflow the engine paused keeps why (`PausedReason`: `failures` or
+  a run's error code, `ownerLost` for an erased owner) until a person
+  enables or disables it; enabling it again is resuming it.
 - Every change sends `workflow.changed`, every run's change
   `workflow_run.changed`, with ids only to the channel's topic, in the
   change's transaction.
@@ -124,6 +127,12 @@ versions, checks them against the catalog of kinds, and runs them.
   notice is of no conversation, since notify tells a person of a
   conversation only while they may read it, and names neither the
   channel nor the workflow.
+- A run's history links each step that posted (`post`, `ask`, `entry`,
+  `assistant`) to its message, whose id is the step's effect id
+  (`StepRun.MessageID`), and tells its managers what its assistant steps
+  cost: the assistant module sums its runs by workflow run and the core
+  hands that on (`Core.RunCosts`), so no edge ties the two modules; without
+  the assistant module a run costs nothing.
 - The engine counts runs started and ended, steps and pauses, and the
   round measures the runs not ended (`workflows.Measures`); the alerts on
   stuck runs, failing runs and many pauses read them (deploy/OPERATIONS.md,

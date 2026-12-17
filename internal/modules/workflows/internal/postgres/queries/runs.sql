@@ -4,7 +4,8 @@ SELECT definition FROM workflows.versions WHERE workflow_id = $1 AND version = $
 -- name: Triggered :many
 -- The enabled workflows with an owner whose current trigger is of a kind
 -- and listens in a channel: the place it names, else its own channel.
-SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy
+SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
+    w.paused_reason
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 WHERE w.enabled AND w.owner_id IS NOT NULL
@@ -175,7 +176,7 @@ LIMIT sqlc.arg(max_workflows);
 -- One candidate of DueSchedules, read again under the workflow's lock,
 -- if it is still due.
 SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
-    s.due_at AS due_at, s.version AS due_version
+    w.paused_reason, s.due_at AS due_at, s.version AS due_version
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 LEFT JOIN workflows.schedules s ON s.workflow_id = w.id

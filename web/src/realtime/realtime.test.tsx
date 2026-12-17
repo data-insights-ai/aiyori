@@ -206,7 +206,8 @@ test('each event makes exactly its queries stale', () => {
   ]);
   expect(keysFor({ type: 'share.changed', channelId: c })).toEqual([['integrations', 'share', c]]);
   // A workflow's change leaves the channel's limits; one without a
-  // workflow is a change of the limits.
+  // workflow is a change of the limits. The admins' overview hears of it
+  // by its own event (workflow_overview.changed).
   expect(keysFor({ type: 'workflow.changed', channelId: c, workflowId: 'wf1' })).toEqual([
     ['workflows', 'channel', c],
     ['workflows', 'workflow', 'wf1'],

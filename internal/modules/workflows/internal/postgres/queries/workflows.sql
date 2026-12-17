@@ -1,15 +1,27 @@
 -- name: ChannelWorkflows :many
-SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy
+SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
+    w.paused_reason
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 WHERE w.channel_id = $1
 ORDER BY w.created_at, w.id;
 
 -- name: Workflow :one
-SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy
+SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
+    w.paused_reason
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 WHERE w.id = $1;
+
+-- name: AllWorkflows :many
+-- The workspace's workflows for its admins, by id after a cursor.
+SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
+    w.paused_reason
+FROM workflows.workflows w
+JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
+WHERE w.id > sqlc.arg(after)::uuid
+ORDER BY w.id
+LIMIT sqlc.arg(max_workflows);
 
 -- name: WorkflowForUpdate :one
 -- Locks the row until the transaction ends and reads every field a
@@ -18,7 +30,8 @@ WHERE w.id = $1;
 SELECT version, enabled, owner_id, name, autonomy FROM workflows.workflows WHERE id = $1 FOR UPDATE;
 
 -- name: OwnedWorkflows :many
-SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy
+SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
+    w.paused_reason
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 WHERE w.owner_id = $1
@@ -38,7 +51,7 @@ VALUES ($1, $2, $3, $4, $5);
 -- name: UpdateWorkflow :exec
 -- Enabling a disabled workflow records when (enabled_at, FailedInARow).
 UPDATE workflows.workflows
-SET owner_id = $2, name = $3, enabled = $4, version = $5, updated_at = $6, autonomy = $7,
+SET owner_id = $2, name = $3, enabled = $4, version = $5, updated_at = $6, autonomy = $7, paused_reason = sqlc.narg(paused_reason),
     enabled_at = CASE WHEN $4 AND NOT enabled THEN $6 ELSE enabled_at END
 WHERE id = $1;
 
@@ -59,7 +72,8 @@ LIMIT $2;
 WITH owned AS (
     SELECT o.id, o.enabled FROM workflows.workflows o WHERE o.owner_id = sqlc.arg(owner_id) FOR UPDATE
 )
-UPDATE workflows.workflows w SET owner_id = NULL, enabled = false, updated_at = sqlc.arg(at)
+UPDATE workflows.workflows w SET owner_id = NULL, enabled = false, updated_at = sqlc.arg(at),
+    paused_reason = CASE WHEN owned.enabled THEN 'ownerLost' ELSE w.paused_reason END
 FROM owned WHERE w.id = owned.id
 RETURNING w.id, w.channel_id, owned.enabled AS was_enabled;
 

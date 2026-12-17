@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+import type { components } from '../../../api/schema.gen';
+import { mockAccounts } from '../../identity/mocks/identity';
+import { mockRealtime } from '../../../mocks/realtime';
+import { seedWorkflows } from './seed';
+
+type Workflow = components['schemas']['Workflow'];
+type WorkflowRun = components['schemas']['WorkflowRun'];
+
+// The workflows and their runs as the server keeps them. The mock's
+// caller manages every channel's workflows, as an owner or admin would,
+// unless a test says otherwise; #general holds a few until a test starts
+// over with its own.
+
+export const state: {
+  workflows: Workflow[];
+  runs: WorkflowRun[];
+  manageable: boolean;
+  seeded: boolean;
+} = { workflows: [], runs: [], manageable: true, seeded: false };
+
+/** Starts the mock with the seed, or with the workflows and runs given;
+ * the caller manages them. */
+export function resetWorkflowsMock(workflows?: Workflow[], runs: WorkflowRun[] = []) {
+  state.workflows = [...(workflows ?? [])];
+  state.runs = [...runs];
+  state.manageable = true;
+  state.seeded = workflows !== undefined;
+}
+
+/** Whether the caller manages the workflows (a member does not). */
+export function setWorkflowsManageable(manageable: boolean) {
+  state.manageable = manageable;
+}
+
+/** The state, seeded on first use: chat's channels exist by then. */
+export function current() {
+  if (!state.seeded) {
+    state.seeded = true;
+    const seed = seedWorkflows();
+    state.workflows.push(...seed.workflows);
+    state.runs.push(...seed.runs);
+  }
+  return state;
+}
+
+/** A workflow as the caller reads it. */
+export const viewed = (w: Workflow): Workflow => ({ ...w, manageable: state.manageable });
+
+/** A run as the caller reads it: its data and cost only for a manager. */
+export function viewedRun(r: WorkflowRun): WorkflowRun {
+  if (state.manageable) return r;
+  const shown = { ...r };
+  delete shown.data;
+  delete shown.costUsd;
+  return shown;
+}
+
+// The signed-in person: who creates, writes a version or enables a
+// workflow owns it, as the server makes them.
+export function ownedByCaller(): { ownerId?: string } {
+  const id = mockAccounts()[0]?.id;
+  return id ? { ownerId: id } : {};
+}
+
+/** A workflow changed: its channel hears of it with its ids, the admin
+ * (the mock's caller) without any, as the server tells every admin. */
+export function changed(w: Workflow) {
+  mockRealtime.emit(`channel:${w.channelId}`, {
+    type: 'workflow.changed',
+    channelId: w.channelId,
+    workflowId: w.id,
+  });
+  const admin = mockAccounts()[0]?.id;
+  if (admin) mockRealtime.emit(`user:${admin}`, { type: 'workflow_overview.changed' });
+}
+
+export function runChanged(r: WorkflowRun) {
+  mockRealtime.emit(`channel:${r.channelId}`, {
+    type: 'workflow_run.changed',
+    channelId: r.channelId,
+    workflowId: r.workflowId,
+    runId: r.id,
+  });
+}

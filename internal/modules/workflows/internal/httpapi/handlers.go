@@ -66,8 +66,19 @@ func (h *Handlers) ListWorkflowKinds(context.Context, api.ListWorkflowKindsReque
 }
 
 // ListWorkflows implements api.WorkflowsOperations.
+// Without a channel it pages through the workspace's workflows for
+// admins, with the opaque cursor ListAll seals.
 func (h *Handlers) ListWorkflows(ctx context.Context, r api.ListWorkflowsRequestObject) (api.ListWorkflowsResponseObject, error) {
-	list, err := h.service.List(ctx, uuid.UUID(r.Params.ChannelId))
+	var (
+		list []workflows.Workflow
+		next string
+		err  error
+	)
+	if r.Params.ChannelId != nil {
+		list, err = h.service.List(ctx, uuid.UUID(*r.Params.ChannelId))
+	} else {
+		list, next, err = h.service.ListAll(ctx, deref(r.Params.Cursor), paging.Limit(deref(r.Params.Limit)))
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -79,7 +90,20 @@ func (h *Handlers) ListWorkflows(ctx context.Context, r api.ListWorkflowsRequest
 		}
 		items = append(items, out)
 	}
-	return api.ListWorkflows200JSONResponse{Items: items}, nil
+	out := api.ListWorkflows200JSONResponse{Items: items}
+	if next != "" {
+		out.NextCursor = &next
+	}
+	return out, nil
+}
+
+// deref is the value p points to, or its zero value.
+func deref[T any](p *T) T {
+	var zero T
+	if p == nil {
+		return zero
+	}
+	return *p
 }
 
 // CreateWorkflow implements api.WorkflowsOperations.
@@ -215,7 +239,7 @@ func toWorkflow(w workflows.Workflow) (api.Workflow, error) {
 	return api.Workflow{
 		Id: types.UUID(w.ID), Scope: api.WorkflowScope(w.Scope), ChannelId: types.UUID(w.ChannelID), OwnerId: optionalID(w.OwnerID),
 		Name: w.Name, Enabled: w.Enabled, Version: w.Version, Definition: def, Manageable: w.Manageable,
-		Autonomy: api.Autonomy(cmp.Or(w.Autonomy, identity.AutonomyAct)), CreatedAt: w.CreatedAt, UpdatedAt: w.UpdatedAt,
+		PausedReason: optionalText(w.PausedReason), Autonomy: api.Autonomy(cmp.Or(w.Autonomy, identity.AutonomyAct)), CreatedAt: w.CreatedAt, UpdatedAt: w.UpdatedAt,
 	}, err
 }
 

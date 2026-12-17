@@ -60,6 +60,7 @@ const admin = [
   'agents',
   'retention',
   'labels',
+  'workflows',
   'imports',
   'ai/instructions',
   'ai/skills',
@@ -80,7 +81,9 @@ const channel = (ids: Ids) => `/channels/${ids.engineering}`;
 const details = (ids: Ids) => `/channels/${ids.engineering}/details`;
 const detailsTab = (tab: string) => (ids: Ids) => `${details(ids)}/${tab}`;
 const generalRecord = (ids: Ids) => `/channels/${ids.general}/details/record`;
-// The record's seed is in #general (src/features/memory/mocks/memory.ts).
+// The record's seed is in #general (src/features/memory/mocks/memory.ts),
+// and so are the workflows' (src/features/workflows/mocks/seed.ts).
+const generalWorkflows = (ids: Ids) => `/channels/${ids.general}/details/workflows`;
 const direct = (ids: Ids) => `/direct/${ids.bob}`;
 /** A direct conversation's details, opened from its header as a person
  * does; they open on the members, whose link is the current one. */
@@ -154,6 +157,26 @@ export const screens: Screen[] = [
   { name: 'details-members', path: detailsTab('members') },
   { name: 'details-files', path: detailsTab('files') },
   { name: 'details-record', path: generalRecord },
+  { name: 'details-workflows', path: generalWorkflows },
+  {
+    // A workflow with its runs, then a run with its steps.
+    name: 'dialog-workflow',
+    path: generalWorkflows,
+    open: async (page) => {
+      await page.getByRole('button', { name: 'Daily standup' }).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+    },
+  },
+  {
+    name: 'dialog-workflow-run',
+    path: generalWorkflows,
+    open: async (page) => {
+      await page.getByRole('button', { name: 'Daily standup' }).click();
+      const runs = page.getByRole('region', { name: de('Latest runs') });
+      await runs.getByRole('button').first().click();
+      await expect(page.getByRole('list', { name: de('Steps') })).toBeVisible();
+    },
+  },
   { name: 'details-integrations', path: detailsTab('integrations') },
   { name: 'details-agents', path: detailsTab('agents') },
   { name: 'details-retention', path: detailsTab('retention') },

@@ -13,6 +13,72 @@ import (
 	"uuid"
 )
 
+const allWorkflows = `-- name: AllWorkflows :many
+SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
+    w.paused_reason
+FROM workflows.workflows w
+JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
+WHERE w.id > $1::uuid
+ORDER BY w.id
+LIMIT $2
+`
+
+type AllWorkflowsParams struct {
+	After        uuid.UUID
+	MaxWorkflows int32
+}
+
+type AllWorkflowsRow struct {
+	ID           uuid.UUID
+	Scope        string
+	ChannelID    uuid.UUID
+	OwnerID      *uuid.UUID
+	Name         string
+	Enabled      bool
+	Version      int32
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	Definition   []byte
+	AccountID    *uuid.UUID
+	Autonomy     string
+	PausedReason *string
+}
+
+// The workspace's workflows for its admins, by id after a cursor.
+func (q *Queries) AllWorkflows(ctx context.Context, arg AllWorkflowsParams) ([]AllWorkflowsRow, error) {
+	rows, err := q.db.Query(ctx, allWorkflows, arg.After, arg.MaxWorkflows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AllWorkflowsRow{}
+	for rows.Next() {
+		var i AllWorkflowsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Scope,
+			&i.ChannelID,
+			&i.OwnerID,
+			&i.Name,
+			&i.Enabled,
+			&i.Version,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.Definition,
+			&i.AccountID,
+			&i.Autonomy,
+			&i.PausedReason,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const channelLimits = `-- name: ChannelLimits :many
 SELECT channel_id, version, workflows_per_channel, runs_per_hour, runs_at_once, failures_before_pause, run_depth, steps_per_definition, branches_per_parallel, min_interval_minutes, data_per_run, retention_days, updated_by, updated_at FROM workflows.channel_limits WHERE channel_id = $1
 `
@@ -84,7 +150,8 @@ func (q *Queries) ChannelRetentions(ctx context.Context) ([]ChannelRetentionsRow
 }
 
 const channelWorkflows = `-- name: ChannelWorkflows :many
-SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy
+SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
+    w.paused_reason
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 WHERE w.channel_id = $1
@@ -92,18 +159,19 @@ ORDER BY w.created_at, w.id
 `
 
 type ChannelWorkflowsRow struct {
-	ID         uuid.UUID
-	Scope      string
-	ChannelID  uuid.UUID
-	OwnerID    *uuid.UUID
-	Name       string
-	Enabled    bool
-	Version    int32
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
-	Definition []byte
-	AccountID  *uuid.UUID
-	Autonomy   string
+	ID           uuid.UUID
+	Scope        string
+	ChannelID    uuid.UUID
+	OwnerID      *uuid.UUID
+	Name         string
+	Enabled      bool
+	Version      int32
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	Definition   []byte
+	AccountID    *uuid.UUID
+	Autonomy     string
+	PausedReason *string
 }
 
 func (q *Queries) ChannelWorkflows(ctx context.Context, channelID uuid.UUID) ([]ChannelWorkflowsRow, error) {
@@ -128,6 +196,7 @@ func (q *Queries) ChannelWorkflows(ctx context.Context, channelID uuid.UUID) ([]
 			&i.Definition,
 			&i.AccountID,
 			&i.Autonomy,
+			&i.PausedReason,
 		); err != nil {
 			return nil, err
 		}
@@ -334,7 +403,8 @@ func (q *Queries) LockChannelWorkflows(ctx context.Context, channelID uuid.UUID)
 }
 
 const ownedWorkflows = `-- name: OwnedWorkflows :many
-SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy
+SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
+    w.paused_reason
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 WHERE w.owner_id = $1
@@ -342,18 +412,19 @@ ORDER BY w.created_at, w.id
 `
 
 type OwnedWorkflowsRow struct {
-	ID         uuid.UUID
-	Scope      string
-	ChannelID  uuid.UUID
-	OwnerID    *uuid.UUID
-	Name       string
-	Enabled    bool
-	Version    int32
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
-	Definition []byte
-	AccountID  *uuid.UUID
-	Autonomy   string
+	ID           uuid.UUID
+	Scope        string
+	ChannelID    uuid.UUID
+	OwnerID      *uuid.UUID
+	Name         string
+	Enabled      bool
+	Version      int32
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	Definition   []byte
+	AccountID    *uuid.UUID
+	Autonomy     string
+	PausedReason *string
 }
 
 func (q *Queries) OwnedWorkflows(ctx context.Context, ownerID *uuid.UUID) ([]OwnedWorkflowsRow, error) {
@@ -378,6 +449,7 @@ func (q *Queries) OwnedWorkflows(ctx context.Context, ownerID *uuid.UUID) ([]Own
 			&i.Definition,
 			&i.AccountID,
 			&i.Autonomy,
+			&i.PausedReason,
 		); err != nil {
 			return nil, err
 		}
@@ -393,7 +465,8 @@ const pauseOwned = `-- name: PauseOwned :many
 WITH owned AS (
     SELECT o.id, o.enabled FROM workflows.workflows o WHERE o.owner_id = $2 FOR UPDATE
 )
-UPDATE workflows.workflows w SET owner_id = NULL, enabled = false, updated_at = $1
+UPDATE workflows.workflows w SET owner_id = NULL, enabled = false, updated_at = $1,
+    paused_reason = CASE WHEN owned.enabled THEN 'ownerLost' ELSE w.paused_reason END
 FROM owned WHERE w.id = owned.id
 RETURNING w.id, w.channel_id, owned.enabled AS was_enabled
 `
@@ -619,19 +692,20 @@ func (q *Queries) UpdatePolicy(ctx context.Context, arg UpdatePolicyParams) (int
 
 const updateWorkflow = `-- name: UpdateWorkflow :exec
 UPDATE workflows.workflows
-SET owner_id = $2, name = $3, enabled = $4, version = $5, updated_at = $6, autonomy = $7,
+SET owner_id = $2, name = $3, enabled = $4, version = $5, updated_at = $6, autonomy = $7, paused_reason = $8,
     enabled_at = CASE WHEN $4 AND NOT enabled THEN $6 ELSE enabled_at END
 WHERE id = $1
 `
 
 type UpdateWorkflowParams struct {
-	ID        uuid.UUID
-	OwnerID   *uuid.UUID
-	Name      string
-	Enabled   bool
-	Version   int32
-	UpdatedAt time.Time
-	Autonomy  string
+	ID           uuid.UUID
+	OwnerID      *uuid.UUID
+	Name         string
+	Enabled      bool
+	Version      int32
+	UpdatedAt    time.Time
+	Autonomy     string
+	PausedReason *string
 }
 
 // Enabling a disabled workflow records when (enabled_at, FailedInARow).
@@ -644,6 +718,7 @@ func (q *Queries) UpdateWorkflow(ctx context.Context, arg UpdateWorkflowParams) 
 		arg.Version,
 		arg.UpdatedAt,
 		arg.Autonomy,
+		arg.PausedReason,
 	)
 	return err
 }
@@ -727,25 +802,27 @@ func (q *Queries) VersionsBy(ctx context.Context, createdBy *uuid.UUID) ([]Versi
 }
 
 const workflow = `-- name: Workflow :one
-SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy
+SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
+    w.paused_reason
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 WHERE w.id = $1
 `
 
 type WorkflowRow struct {
-	ID         uuid.UUID
-	Scope      string
-	ChannelID  uuid.UUID
-	OwnerID    *uuid.UUID
-	Name       string
-	Enabled    bool
-	Version    int32
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
-	Definition []byte
-	AccountID  *uuid.UUID
-	Autonomy   string
+	ID           uuid.UUID
+	Scope        string
+	ChannelID    uuid.UUID
+	OwnerID      *uuid.UUID
+	Name         string
+	Enabled      bool
+	Version      int32
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	Definition   []byte
+	AccountID    *uuid.UUID
+	Autonomy     string
+	PausedReason *string
 }
 
 func (q *Queries) Workflow(ctx context.Context, id uuid.UUID) (WorkflowRow, error) {
@@ -764,6 +841,7 @@ func (q *Queries) Workflow(ctx context.Context, id uuid.UUID) (WorkflowRow, erro
 		&i.Definition,
 		&i.AccountID,
 		&i.Autonomy,
+		&i.PausedReason,
 	)
 	return i, err
 }

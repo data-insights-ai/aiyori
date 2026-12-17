@@ -20,6 +20,9 @@ type Store interface {
 	// Workflows returns a channel's workflows, oldest first.
 	Workflows(ctx context.Context, channelID uuid.UUID) ([]Workflow, error)
 	Workflow(ctx context.Context, id uuid.UUID) (Workflow, error)
+	// All returns up to limit of the workspace's workflows with an id
+	// above after, by id.
+	All(ctx context.Context, after uuid.UUID, limit int) ([]Workflow, error)
 	// Insert stores w at version 1, written by w.OwnerID; ErrConflict when
 	// its channel has a workflow of that name or limit workflows already,
 	// counted with the insert.
@@ -211,6 +214,15 @@ type Ports struct {
 	Now      func() time.Time
 	// Ceilings are the operator's (WORKFLOWS_MAX_*); DefaultCeilings when zero.
 	Ceilings Limits
+	// Cursors seals the admins' overview's page cursors (ListAll).
+	Cursors Sealer
+}
+
+// Sealer seals a value bound to its use, so the caller can neither read
+// nor make it: rho-kit's envelope.Box under SECRETS_KEK answers it.
+type Sealer interface {
+	Seal(ctx context.Context, plain []byte, binding ...string) ([]byte, error)
+	Open(ctx context.Context, sealed []byte, binding ...string) ([]byte, error)
 }
 
 // Fire is what a due schedule does: given the workflow, the time due and

@@ -161,6 +161,7 @@ func (s *Store) dueSchedule(ctx context.Context, id uuid.UUID, now time.Time, fi
 		w := toWorkflow(gen.WorkflowRow{
 			ID: row.ID, Scope: row.Scope, ChannelID: row.ChannelID, OwnerID: row.OwnerID, Name: row.Name, Enabled: row.Enabled,
 			Version: row.Version, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, Definition: row.Definition, AccountID: row.AccountID,
+			Autonomy: row.Autonomy, PausedReason: row.PausedReason,
 		})
 		var due time.Time
 		if row.DueAt != nil {

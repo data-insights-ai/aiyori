@@ -511,6 +511,24 @@ test.each([
   },
 );
 
+test.each([
+  ['workflowPaused', /A workflow you own paused/],
+  ['workflowRunFailed', /A run of a workflow you own failed/],
+] as const)(
+  'a %s notice of a channel leads to the workflow on its Workflows tab',
+  async (source, title) => {
+    const workflow = crypto.randomUUID();
+    notifyMe(source, { channelId: engineering, subject: { kind: 'workflow', id: workflow } });
+    renderAt('/');
+    const list = await screen.findByRole('list', { name: 'What needs you' });
+    const [link] = await within(list).findAllByRole('link', { name: title });
+    expect(link).toHaveAttribute(
+      'href',
+      `/channels/${engineering}/details/workflows?workflow=${workflow}`,
+    );
+  },
+);
+
 test('a reaction to my message shows in Activity once per message, and no badge counts it', async () => {
   const ada = mockAccounts()[0]?.id ?? '';
   const mine = addMessage(engineering, ada, 'Shipped the release.');
