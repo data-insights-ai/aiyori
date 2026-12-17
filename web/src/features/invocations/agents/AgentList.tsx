@@ -17,6 +17,7 @@ import { AutoLoad, type Pages } from '../../../ui/lists/LoadMore';
 import { ScopeTabs } from '../../../ui/lists/ScopeTabs';
 import { useMe } from '../../identity';
 import { useNames } from '../../people/directory';
+import { Avatar } from '../../people/profile';
 import { type AgentKind, type AgentPlace, slot } from '../../slots';
 import { grantKey } from '../grants';
 import { type Agent, invocationKeys, useAgents } from '../queries';
@@ -188,14 +189,12 @@ function AgentRow({
   ];
   return (
     <RecordRow title={a.displayName} onOpen={onOpen}>
-      {a.initials && (
-        <RecordMark>
-          {/* Its own initials; decoration, the name stands beside it. */}
-          <span className="avatar" aria-hidden="true">
-            {a.initials}
-          </span>
-        </RecordMark>
-      )}
+      <RecordMark>
+        {/* Every row has one, so the names line up: an assistant's own
+            initials, any other agent's from its name; decoration, the
+            name stands beside it. */}
+        <Avatar name={a.displayName} initials={a.initials} />
+      </RecordMark>
       <RecordDetail>
         {facts.filter(Boolean).join(' · ')}
         {Detail && (

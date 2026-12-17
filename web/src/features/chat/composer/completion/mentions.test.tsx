@@ -237,13 +237,13 @@ test('in a direct conversation @ offers the assistants one may ask there, which 
     'RAResearch Aidassistant, answers here without joining',
   ]);
   await userEvent.keyboard('{Enter}{Enter}');
-  // The assistant answers in the message's thread, though it is no member.
+  // The assistant answers in the message's thread, though it is no member,
+  // and its reply says what it read there.
   await waitFor(() => {
     const asked = state.messages.find(
       (m) => m.channelId === dm.id && m.markdown.startsWith('Summarize <@'),
     );
-    expect(state.messages.some((m) => asked !== undefined && m.threadRootId === asked.id)).toBe(
-      true,
-    );
+    const reply = state.messages.find((m) => asked !== undefined && m.threadRootId === asked.id);
+    expect(reply?.readGrant).toEqual({ grant: 'conversation', documents: false });
   });
 });

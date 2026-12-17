@@ -37,7 +37,12 @@ test('the settings list one’s own agents and the organization’s, each by how
 
 test('the administration lists the people’s agents with their owners, and an app only as a member', async () => {
   renderPage(AgentsAdminPage);
-  expect(await row('Deploy bot')).toHaveTextContent('App · Only where it is a member');
+  const app = await row('Deploy bot');
+  expect(app).toHaveTextContent('App · Only where it is a member');
+  // Every row has its mark, so the names line up: a service account's
+  // from its name, an assistant's own initials.
+  expect(app.querySelector('.avatar')).toHaveTextContent('DB');
+  expect((await row('Release Helper')).querySelector('.avatar')).toHaveTextContent('RH');
   await userEvent.click(screen.getByRole('tab', { name: "People's" }));
   expect(await row('Research Aid')).toHaveTextContent('Ada Admin');
 });
