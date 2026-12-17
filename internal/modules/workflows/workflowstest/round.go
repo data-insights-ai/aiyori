@@ -135,10 +135,13 @@ func (s *Store) DueSchedule(_ context.Context, now time.Time, fire workflows.Fir
 			continue
 		}
 		current := known && sc.version == w.Version && !sc.due.Before(w.UpdatedAt)
-		// fire reads the store (the channel's limits), as the database
-		// store's does on another connection; the fake's lock is not
-		// reentrant, so it is let go meanwhile. Its tests run one round
-		// at a time.
+		// fire reads the store (the channel's limits) and the fake's lock
+		// is not reentrant, so it is let go while fire runs. The fake is
+		// therefore not atomic across fire, unlike the database store,
+		// which holds the workflow's lock: two rounds at once may both
+		// fire the same time, and only insertRun's dedupe on the trigger
+		// key keeps that to one run. A test of concurrent rounds needs the
+		// database store.
 		s.mu.Unlock()
 		next, start, l, err := fire(clone(w), sc.due, current)
 		s.mu.Lock()
