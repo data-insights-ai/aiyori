@@ -171,7 +171,7 @@ func (s *Service) Channels(ctx context.Context, ids []uuid.UUID) ([]chat.Channel
 	if len(reached) == 0 {
 		return []chat.ChannelView{}, nil
 	}
-	return s.store.ReadableChannels(ctx, p.UserID, reached, !p.Guest())
+	return s.store.ReadableChannels(ctx, p.UserID, reached, p.ReadsPublic())
 }
 
 // MyChannels lists the conversations the caller is in; with readableBy

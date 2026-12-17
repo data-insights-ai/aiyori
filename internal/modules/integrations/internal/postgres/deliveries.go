@@ -23,7 +23,7 @@ import (
 func toDelivery(r gen.IntegrationsDelivery) integrations.Delivery {
 	return integrations.Delivery{
 		ID: r.ID, IntegrationID: r.IntegrationID, ChannelID: maybe.Value(r.ChannelID),
-		MessageID: cmp.Or(maybe.Value(r.MessageID), maybe.Value(r.AnswerMessageID)), AnsweredBy: maybe.Value(r.AnsweredBy),
+		MessageID: cmp.Or(maybe.Value(r.MessageID), maybe.Value(r.AnswerMessageID)), AnsweredBy: maybe.Value(r.AnsweredBy), InvocationID: maybe.Value(r.InvocationID),
 		Status: egress.DeliveryStatus(r.Status), Attempts: int(r.Attempts), StatusCode: int(r.StatusCode.Int32),
 		Error: maybe.Value(r.Error), NextAttemptAt: r.NextAttemptAt, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
 	}
@@ -56,7 +56,7 @@ func (s *Store) InsertDelivery(ctx context.Context, d integrations.Delivery) (bo
 	n, err := s.q(ctx).InsertDelivery(ctx, gen.InsertDeliveryParams{
 		ID: d.ID, IntegrationID: d.IntegrationID, ChannelID: ptr(d.ChannelID), MessageID: ptr(d.MessageID),
 		Status: string(d.Status), Attempts: safecast.IntToInt32(min(d.Attempts, 1<<20)), StatusCode: statusCode(d.StatusCode),
-		Error: ptr(d.Error), NextAttemptAt: d.NextAttemptAt, CreatedAt: d.CreatedAt,
+		Error: ptr(d.Error), NextAttemptAt: d.NextAttemptAt, CreatedAt: d.CreatedAt, InvocationID: ptr(d.InvocationID),
 	})
 	return n == 1, mapErr(err)
 }

@@ -25,6 +25,7 @@ import (
 	holds "github.com/data-insights-ai/aiyori/internal/modules/holds/wire/wiretest"
 	imports "github.com/data-insights-ai/aiyori/internal/modules/imports/wire/wiretest"
 	integrations "github.com/data-insights-ai/aiyori/internal/modules/integrations/wire/wiretest"
+	invocations "github.com/data-insights-ai/aiyori/internal/modules/invocations/wire/wiretest"
 	meetings "github.com/data-insights-ai/aiyori/internal/modules/meetings/wire/wiretest"
 	memory "github.com/data-insights-ai/aiyori/internal/modules/memory/wire/wiretest"
 	previews "github.com/data-insights-ai/aiyori/internal/modules/previews/wire/wiretest"
@@ -53,6 +54,7 @@ func inMemory() []module.Module {
 		meetings.Module(),
 		shares.Module(),
 		holds.Module(),
+		invocations.Module(),
 		encryption.Module(),
 		connectors.Module(),
 		imports.Module(),

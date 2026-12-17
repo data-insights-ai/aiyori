@@ -19,3 +19,8 @@ func (s *Store) InsertKeylessAccount(ctx context.Context, userID uuid.UUID, at t
 func (s *Store) Keyless(ctx context.Context, userID uuid.UUID) (bool, error) {
 	return s.q(ctx).KeylessAccount(ctx, userID)
 }
+
+// KeylessAmong implements serviceaccounts.Store.
+func (s *Store) KeylessAmong(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
+	return s.q(ctx).KeylessAmong(ctx, ids)
+}

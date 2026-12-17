@@ -18,9 +18,10 @@ import (
 // (docs/adr/0018-feature-modules.md). An edge nobody uses any more is
 // deleted from it.
 var moduleEdges = map[string][]string{
-	"assistant":         {"connectors", "memory", "reminders"},
+	"assistant":         {"connectors", "invocations", "memory", "reminders"},
 	"google":            {"connectors"},
 	"imports":           {"emoji"},
+	"integrations":      {"invocations"},
 	"meetings":          {"connectors", "google"},
 	"memory":            {"reminders"},
 	"scheduledmessages": {"drafts", "reminders"},

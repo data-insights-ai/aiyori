@@ -16,6 +16,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/postgres"
 	"github.com/data-insights-ai/aiyori/internal/modules/connectors"
+	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
 	"github.com/data-insights-ai/aiyori/internal/modules/memory"
 	"github.com/data-insights-ai/aiyori/internal/modules/reminders"
 )
@@ -45,7 +46,9 @@ func On(stores APIStoresOf) module.Module {
 			s := workSettings(env)
 			return func(core module.Core) (module.Work, error) { return buildWork(core, s) }
 		},
-		Needs:    []string{memory.ModuleName, reminders.ModuleName, connectors.ModuleName},
+		// invocations: every answer is logged, admitted and closed there
+		// (chat.Invocations, ADR 0040).
+		Needs:    []string{memory.ModuleName, reminders.ModuleName, connectors.ModuleName, invocations.ModuleName},
 		Switches: assistant.Switches,
 		Commands: []module.Command{
 			{Name: "sandbox-proxy", Usage: "the only way out of internet skills' sandboxes: public addresses only", Standalone: true, Run: standalone(sandboxProxy)},

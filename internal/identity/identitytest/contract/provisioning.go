@@ -20,6 +20,30 @@ var provisioningCases = cases{
 	{"a provider's accounts are paged by creation and filtered by address or id", managedPages},
 	{"an address changes unless another account has it", userEmail},
 	{"removing a provider or erasing an account takes its marks and connection", provisioningRemovals},
+	{"the connections and the keyless accounts among ids come in one read each", agentReads},
+}
+
+func agentReads(t *testing.T, s Store) {
+	ctx := t.Context()
+	okta := oidc(t, s, "Okta", "https://okta.example", "aiyori")
+	scim := connect(t, s, okta.ID, 1)
+	workflow, tool := serviceAccount(t, s, "Workflow", 2), serviceAccount(t, s, "Tool", 3)
+	if err := s.InsertKeylessAccount(ctx, workflow.ID, at(2)); err != nil {
+		t.Fatal(err)
+	}
+	ids := []uuid.UUID{scim.AccountID, workflow.ID, tool.ID, uuid.NewV7()}
+	connections := must(s.ProvisioningAccountsAmong(ctx, ids))(t)
+	if len(connections) != 1 || connections[0].AccountID != scim.AccountID || connections[0].ProviderName != "Okta" {
+		t.Errorf("the connections among %v: %+v", ids, connections)
+	}
+	keyless := must(s.KeylessAmong(ctx, ids))(t)
+	if !slices.Equal(keyless, []uuid.UUID{workflow.ID}) {
+		t.Errorf("the keyless among %v: %v", ids, keyless)
+	}
+	none := must(s.KeylessAmong(ctx, nil))(t)
+	if len(none) != 0 {
+		t.Errorf("the keyless among none: %v", none)
+	}
 }
 
 // serviceAccount stores a service account named name.

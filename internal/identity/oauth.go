@@ -198,6 +198,10 @@ type OwnerReading struct {
 // reads for its owner with.
 const OwnerAccessHeader = "Aiyori-Owner-Access"
 
+// InvocationHeader is where an external agent presents the read handle
+// of its invocation (the envelope's handle) beside its own key or grant.
+const InvocationHeader = "Aiyori-Invocation"
+
 // ErrOwnerHandle refuses a call whose handle does not let its grant read
 // for the owner now: unknown, another grant's, not granted, or over.
 var ErrOwnerHandle = fmt.Errorf("%w: the %s handle does not let this tool read for its owner now", ErrForbidden, OwnerAccessHeader)

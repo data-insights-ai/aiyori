@@ -15,7 +15,9 @@ import (
 // A message keeps the A2A hops its client declared, and every answer it
 // opens carries them: a mention's and, later, the observer's; a wake
 // carries the depth of the run that set it. More hops than a chain may
-// have are refused.
+// have are refused, and so is an invocation one hop past
+// chat.MaxAgentDepth, for every runtime (ADR 0040): the message posts,
+// and the answer closes at once as agentUnreachable.
 func TestAnAgentsMessageHandsItsDepthToItsAnswers(t *testing.T) {
 	a := chattest.NewAnswers(t)
 	if _, err := a.Messages.Post(a.Ada, a.General, chat.NewMessage{Markdown: "hi", AgentDepth: chat.MaxAgentDepth + 1}); !errors.Is(err, chat.ErrInvalidInput) {
@@ -30,7 +32,7 @@ func TestAnAgentsMessageHandsItsDepthToItsAnswers(t *testing.T) {
 	if _, err := a.SetMode(a.WorkspaceAdmin(t), chat.AssistantSetting{Mode: chat.AssistantObserve, ObserverID: a.Bot}); err != nil {
 		t.Fatal(err)
 	}
-	m, err := a.Messages.Post(a.Ada, a.General, chat.NewMessage{Markdown: "who books it?", AgentDepth: 3})
+	m, err := a.Messages.Post(a.Ada, a.General, chat.NewMessage{Markdown: "who books it?", AgentDepth: 2})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +40,7 @@ func TestAnAgentsMessageHandsItsDepthToItsAnswers(t *testing.T) {
 	if _, err := a.Writing.ObserveAnswer(a.As(a.Bot), m.ID); err != nil {
 		t.Fatal(err)
 	}
-	if jobs := a.Store.Jobs(); len(jobs) != 1 || jobs[0].AgentDepth != 3 {
+	if jobs := a.Store.Jobs(); len(jobs) != 1 || jobs[0].AgentDepth != 2 {
 		t.Fatalf("the observer's job %+v", jobs)
 	}
 	err = a.Wakes.WakeAssistant(t.Context(), wake.Request{
@@ -59,7 +61,35 @@ func TestAnAgentsMessageHandsItsDepthToItsAnswers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if jobs := a.Store.Jobs(); len(jobs) != 1 || jobs[0].AgentDepth != 3 || jobs[0].Wake.AgentDepth != 3 {
+	if jobs := a.Store.Jobs(); len(jobs) != 1 || jobs[0].AgentDepth != 2 || jobs[0].Wake.AgentDepth != 2 {
 		t.Fatalf("the event rule's job %+v", jobs)
+	}
+}
+
+// One hop past chat.MaxAgentDepth an invocation is refused for every
+// runtime (ADR 0040): the message posts, and the answer closes at once
+// as agentUnreachable, a mention's and an event rule's alike.
+func TestAMessageAtTheChainsEndAsksNoAgent(t *testing.T) {
+	a := chattest.NewAnswers(t)
+	deep, err := a.Messages.Post(a.Ada, a.General, chat.NewMessage{Markdown: chattest.Mention(a.Bot) + " and who pays?", AgentDepth: chat.MaxAgentDepth})
+	if err != nil {
+		t.Fatalf("a message too deep to ask is refused: %v", err)
+	}
+	if len(deep.Answers) != 1 {
+		t.Fatalf("the deep message's answers %+v", deep.Answers)
+	}
+	reply, err := a.Service.Message(a.Ada, deep.Answers[0])
+	if err != nil || reply.Answer.State != chat.AnswerFailed || reply.Answer.Problem != chat.ProblemAgentUnreachable {
+		t.Errorf("the answer one hop past the chain %+v, %v", reply.Answer, err)
+	}
+	err = a.Wakes.WakeAssistant(t.Context(), wake.Request{
+		ReplyID: uuid.NewV7(), AssistantID: a.Other, ChannelID: a.General, ThreadRootID: deep.ID, MessageID: deep.ID,
+		Asked: chat.AskedByEventRule, Wake: chat.Wake{Kind: chat.WakeEventRule, ItemID: uuid.NewV7(), Instruction: "Summarize."},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if jobs := a.Store.Jobs(); len(jobs) != 0 {
+		t.Errorf("jobs %+v", jobs)
 	}
 }

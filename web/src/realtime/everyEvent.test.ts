@@ -70,6 +70,20 @@ const membership = [
 const updates: Record<string, QueryKey[]> = {
   'account.created': [...account, ['workspace', 'statistics']],
   'account_webhook.changed': [['integrations', 'account-webhook', 'sa1']],
+  'agent_access.changed': [['invocations', 'access', 'c1']],
+  // Only the lists that show the agent (holdingKey), and its entry, whose
+  // badge and mention list name its runtime.
+  'agent_runtime.changed': [
+    ['~holding', 'u1', 'identity', 'users'],
+    ['~holding', 'u1', 'identity', 'my-service-accounts'],
+    ['~holding', 'u1', 'identity', 'directory'],
+    ['profiles', 'u1'],
+  ],
+  'agent_settings.changed': [
+    ['invocations', 'settings'],
+    // Every conversation's rules carry the workspace's switch.
+    ['invocations', 'access'],
+  ],
   'ai_key.updated': [
     ['billing', 'keys'],
     ['assistant', 'models'],
@@ -392,6 +406,7 @@ test('a conversation nobody shows any more is stale in every feature that showed
     ['billing', 'keys'],
     ['assistant', 'models'],
     ['integrations', 'webhooks', 'c1'],
+    ['invocations', 'access', 'c1'],
     ['integrations', 'meeting-feeds', 'c1'],
     ['integrations', 'share', 'c1'],
     ['compliance', 'channel', 'c1'],

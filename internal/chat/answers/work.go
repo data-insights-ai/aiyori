@@ -99,6 +99,9 @@ func (s *Service) StopAnswer(ctx context.Context, replyID uuid.UUID, problem cha
 		if err := tx.StopAnswer(ctx, replyID, problem, a.Caller.UserID, at); err != nil {
 			return err
 		}
+		if err := s.k.AnswerClosed(ctx, replyID, chat.Answer{State: chat.AnswerFailed, Problem: problem}); err != nil {
+			return err
+		}
 		reply.Answer.ClosedAt = at
 		events.Add(chat.AnswerClosedEvent(reply))
 		if err := tx.EnqueueStop(ctx, StopJob{ReplyID: replyID, AssistantID: reply.AuthorID}); err != nil {
@@ -160,6 +163,9 @@ func (s *Service) CancelAnswer(ctx context.Context, replyID, runID, by uuid.UUID
 		at := s.k.Now()
 		canceled = reply
 		if err := tx.StopAnswer(ctx, replyID, chat.ProblemCanceled, by, at); err != nil {
+			return err
+		}
+		if err := s.k.AnswerClosed(ctx, replyID, chat.Answer{State: chat.AnswerFailed, Problem: chat.ProblemCanceled}); err != nil {
 			return err
 		}
 		reply.Answer.ClosedAt = at

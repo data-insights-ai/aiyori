@@ -24,6 +24,11 @@ import (
 // channel learns nothing of it.
 func (s *Service) MessagePosted(ctx context.Context, channelID, messageID uuid.UUID) error {
 	queued, err := s.accountsReached(ctx, channelID, messageID)
+	if err == nil {
+		var asked bool
+		asked, err = s.envelopes(ctx, channelID, messageID)
+		queued = queued || asked
+	}
 	if queued {
 		s.Wake()
 	}
@@ -97,15 +102,24 @@ const maxPending = 500
 // delivery is stored failed, so the log shows it, and an answer's is
 // dropped. False when nothing was queued.
 func (s *Service) queue(ctx context.Context, d integrations.Delivery) (bool, error) {
-	n, err := s.Store.PendingDeliveries(ctx, d.IntegrationID)
+	inserted, _, err := queueOn(ctx, s.Store, d)
+	return inserted, err
+}
+
+// queueOn is queue on store, which also says whether the delivery was
+// stored failed for its full queue.
+func queueOn(ctx context.Context, store integrations.Store, d integrations.Delivery) (bool, bool, error) {
+	n, err := store.PendingDeliveries(ctx, d.IntegrationID)
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
 	if n >= maxPending && d.AnsweredBy != (uuid.UUID{}) {
-		return false, nil
+		return false, false, nil
 	}
-	if n >= maxPending {
+	full := n >= maxPending
+	if full {
 		d.Status, d.NextAttemptAt, d.Error = egress.DeliveryFailed, nil, "too many deliveries wait for the receiver"
 	}
-	return s.Store.InsertDelivery(ctx, d)
+	inserted, err := store.InsertDelivery(ctx, d)
+	return inserted, full, err
 }

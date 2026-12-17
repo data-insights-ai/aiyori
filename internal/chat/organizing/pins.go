@@ -5,6 +5,7 @@ package organizing
 import (
 	"context"
 	"fmt"
+	"slices"
 	"time"
 	"uuid"
 
@@ -109,9 +110,10 @@ func (s *Service) pinAccess(ctx context.Context, messageID uuid.UUID) (chat.Mess
 }
 
 // Pins lists a channel's pinned messages, last pinned first, to whoever
-// reads the channel; deleted messages are left out.
+// reads the channel; deleted messages are left out. An agent that is no
+// member gets the pins of messages its grant reads (Access.Reads).
 func (s *Service) Pins(ctx context.Context, channelID uuid.UUID) ([]PinView, error) {
-	a, err := s.k.AccessTo(ctx, channelID)
+	a, err := s.k.ReadAccess(ctx, channelID)
 	if err != nil {
 		return nil, err
 	}
@@ -119,6 +121,7 @@ func (s *Service) Pins(ctx context.Context, channelID uuid.UUID) ([]PinView, err
 	if err != nil {
 		return nil, err
 	}
+	pins = slices.DeleteFunc(pins, func(p Pin) bool { return !a.Reads(p.Message) })
 	messages := make([]chat.Message, len(pins))
 	for i, p := range pins {
 		messages[i] = p.Message

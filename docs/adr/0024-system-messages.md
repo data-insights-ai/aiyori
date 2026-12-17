@@ -22,6 +22,16 @@ removals and channel changes; they do not read the audit log.
   and the erasure of an account (`records.EraseMember`), which hands its
   channels over or archives them.
   Direct conversations get none.
+- **`agentGrant`** (ADR 0040): a channel's owner set what an agent that
+  is no member reads there when it is asked. `userId` names the agent,
+  `to` the grant as `InvocationGrant` names it (`ids`, `message`,
+  `thread`, `conversation`, with `+documents` when it reads documents too; empty
+  for the default again). `chat.PostAgentGrant` writes it for the
+  invocations module, which checked the caller, right after that
+  module stored the grant; a direct or group conversation gets none,
+  since its people decide by their yeses. It is a channel change for
+  the history, like a rename: the conversation's banner names the
+  agents that read more than the asking message.
 - No `message.posted`: the change's own event (`member.added`,
   `member.removed`, `channel.updated`) makes readers refetch.
 - Unread counts, last activity, statistics and filtered search leave it

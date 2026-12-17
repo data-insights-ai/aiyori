@@ -223,6 +223,8 @@ exact keys of each event and fails for an event from
 | sign-on providers and provisioning | `sign_on.changed` |
 | the internal hosts | `hosts.changed` |
 | the kill switches | `switches.changed` |
+| what a conversation allows agents that are no member (its Agents tab and banner), the workspace's switch | `agent_access.changed`, `agent_settings.changed` |
+| an agent's runtime in its badge, the mention list and the lists of accounts | `agent_runtime.changed` |
 | groups | `group.updated`, `group.member_added`, `group.member_removed` |
 | reminders, scheduled messages, message proposals, drafts | `reminders.changed`, `reminder.due`, `scheduled-messages.changed`, `message-proposals.changed`, `drafts.changed` |
 | encryption groups, keys, devices and welcomes | `encryption.committed`, `encryption.devices_changed`, `encryption.keys_changed`, `encryption.welcomed`, `member.added`, `member.removed` |

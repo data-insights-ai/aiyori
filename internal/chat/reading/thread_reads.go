@@ -194,7 +194,7 @@ func markRead(ctx context.Context, tx Store, userID uuid.UUID, root chat.Message
 // threadsOf is the query of the principal's followed threads, in the
 // conversations they may read.
 func threadsOf(p identity.Principal, unreadOnly bool, before uuid.UUID, limit int) ThreadsQuery {
-	return ThreadsQuery{UserID: p.UserID, Reach: p.Channels, PublicReads: !p.Guest(), UnreadOnly: unreadOnly, Before: before, Limit: limit}
+	return ThreadsQuery{UserID: p.UserID, Reach: p.Channels, PublicReads: p.ReadsPublic(), UnreadOnly: unreadOnly, Before: before, Limit: limit}
 }
 
 // rootViews loads the first messages of threads as views, one channel at a

@@ -39,7 +39,7 @@ func (s *Service) Post(ctx context.Context, channelID uuid.UUID, in chat.NewMess
 
 // post is Post, for a message that may quote another (Service.Quote).
 func (s *Service) post(ctx context.Context, channelID uuid.UUID, in chat.NewMessage, quote chat.Quote) (chat.MessageView, error) {
-	if done, ok, err := s.posted(ctx, channelID, in.ID); err != nil || ok {
+	if done, ok, err := s.settled(ctx, channelID, in); err != nil || ok {
 		return done, err
 	}
 	a, text, err := s.postable(ctx, channelID, in)
@@ -61,12 +61,13 @@ func (s *Service) post(ctx context.Context, channelID uuid.UUID, in chat.NewMess
 	if err != nil {
 		return chat.MessageView{}, err
 	}
-	m, err := s.newMessage(ctx, a, in, quote)
+	m, err := s.newMessage(ctx, a, kind, in, quote)
 	if err != nil {
 		return chat.MessageView{}, err
 	}
 	var attached []chat.Attachment
 	var replies []chat.Message
+	var notAsked []chat.NotAsked
 	err = s.k.InTx(ctx, func(ctx context.Context, tx chat.Store, events *chat.Events) error {
 		if err := insertPosted(ctx, tx, events, a, m); err != nil {
 			return err
@@ -81,7 +82,7 @@ func (s *Service) post(ctx context.Context, channelID uuid.UUID, in chat.NewMess
 		if err := notices.Posted(ctx, tx, a.Channel, m, mentioned); err != nil {
 			return err
 		}
-		if replies, err = answers.Open(ctx, tx, events, m, asked, m.CreatedAt); err != nil {
+		if replies, notAsked, err = answers.Open(ctx, s.k, tx, events, a, m, asked, m.CreatedAt); err != nil {
 			return err
 		}
 		return answers.Observe(ctx, tx, a.Channel, m, kind, text, asked)
@@ -90,7 +91,7 @@ func (s *Service) post(ctx context.Context, channelID uuid.UUID, in chat.NewMess
 		return s.postedMeanwhile(ctx, channelID, in.ID, err)
 	}
 	return chat.MessageView{
-		Message: m, AuthorKind: kind, Markdown: text, Attachments: attached, NotAsked: asked.NotAsked, Answers: idsOf(replies),
+		Message: m, AuthorKind: kind, Markdown: text, Attachments: attached, NotAsked: append(asked.NotAsked, notAsked...), Answers: idsOf(replies),
 		// The author of a first message follows its thread from its first reply on.
 		Following:   !m.Reply(),
 		Interaction: forms.Posted(m, in.Interaction),

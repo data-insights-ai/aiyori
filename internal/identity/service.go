@@ -94,6 +94,9 @@ type Service struct {
 	// accountMail mails people at their address (SetAccountMail); nil: no
 	// mail.
 	accountMail AccountMail
+	// runtimes derive service accounts' runtimes (SetRuntimes); nil: every
+	// one is none.
+	runtimes Runtimes
 }
 
 // Option changes how a Service is built; tests use them.
@@ -148,6 +151,10 @@ func WithStartLimits(perPrefix, inAll Limiter) Option {
 // SetAccountMail hands the service the module that mails people at their
 // account's address (module.Ports.AccountMail), before it serves.
 func (s *Service) SetAccountMail(m AccountMail) { s.accountMail = m }
+
+// SetRuntimes hands the service the module that derives service
+// accounts' runtimes (module.Ports.Runtimes), before it serves.
+func (s *Service) SetRuntimes(r Runtimes) { s.runtimes = r }
 
 // NewService builds the service.
 func NewService(store Store, ceremonies Ceremonies, passkeys Authenticator, settings Settings, opts ...Option) (*Service, error) {

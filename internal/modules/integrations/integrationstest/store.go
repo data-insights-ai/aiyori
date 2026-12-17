@@ -257,29 +257,6 @@ func (s *Store) DeleteIntegration(_ context.Context, id uuid.UUID) error {
 	return nil
 }
 
-// IsIntegrationAccount implements integrations.Store.
-func (s *Store) IsIntegrationAccount(_ context.Context, accountID uuid.UUID) (bool, error) {
-	return len(s.list(func(i integrations.Integration) bool {
-		return i.AccountID == accountID && i.Kind != integrations.KindAccount
-	}, byID)) > 0, nil
-}
-
-// AccountWebhooks implements integrations.Store.
-func (s *Store) AccountWebhooks(context.Context) ([]integrations.Integration, error) {
-	return s.list(func(i integrations.Integration) bool { return i.Kind == integrations.KindAccount }, byID), nil
-}
-
-// AccountWebhookOf implements integrations.Store.
-func (s *Store) AccountWebhookOf(_ context.Context, accountID uuid.UUID) (integrations.Integration, error) {
-	found := s.list(func(i integrations.Integration) bool {
-		return i.Kind == integrations.KindAccount && i.AccountID == accountID
-	}, byID)
-	if len(found) == 0 {
-		return integrations.Integration{}, integrations.ErrNotFound
-	}
-	return found[0], nil
-}
-
 // errNoIntegration is the fake's answer to a delivery of no integration,
 // which the table's foreign key refuses.
 var errNoIntegration = errors.New("integrationstest: no such integration")

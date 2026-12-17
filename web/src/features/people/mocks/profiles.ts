@@ -159,6 +159,7 @@ function entryOf(u: User) {
     ...(title ? { title } : {}),
     ...(avatar ? { avatarVersion: avatar.version } : {}),
     ...(disabled ? { disabled } : {}),
+    ...(u.runtime ? { runtime: u.runtime } : {}),
   };
 }
 

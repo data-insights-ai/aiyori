@@ -47,6 +47,8 @@ type Answers struct {
 	// As is the context of a member.
 	As       func(uuid.UUID) context.Context
 	Accounts AssistantAccounts
+	// Invocations are the invocations module's fake (SetInvocations).
+	Invocations *Invocations
 }
 
 // NewAnswers is Answers with the core's opts, its events drained.
@@ -57,9 +59,13 @@ func NewAnswers(t *testing.T, opts ...chat.Option) *Answers {
 		Accounts:   Accounts{ada: true, bob: true, bot: true, other: true},
 		Assistants: map[uuid.UUID]bool{bot: true, other: true},
 		Owners:     map[uuid.UUID]uuid.UUID{},
+		Services:   map[uuid.UUID]bool{},
+		GuestIDs:   map[uuid.UUID]bool{},
 	}
 	store := NewStore()
 	service := chat.NewService(store, accounts, membackend.New(), opts...)
+	invocations := &Invocations{}
+	service.SetInvocations(invocations)
 	rooms := channels.New(service, store)
 	as := func(id uuid.UUID) context.Context {
 		return identity.WithPrincipal(t.Context(), identity.Principal{UserID: id, Role: identity.RoleMember})
@@ -83,7 +89,7 @@ func NewAnswers(t *testing.T, opts ...chat.Option) *Answers {
 		Observing: observing.New(service, store), Forms: forms.New(service, store), Wakes: wake.New(service, store), Channels: rooms,
 		History: history.New(service, store), Messages: messages.New(service, store),
 		Ada: as(ada), Bob: as(bob), AdaID: ada, BobID: bob, Bot: bot, Other: other,
-		General: general.ID, Design: design.ID, As: as, Accounts: accounts,
+		General: general.ID, Design: design.ID, As: as, Accounts: accounts, Invocations: invocations,
 	}
 }
 

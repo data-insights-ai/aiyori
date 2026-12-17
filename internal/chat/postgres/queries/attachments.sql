@@ -79,6 +79,12 @@ WHERE a.channel_id = sqlc.arg(channel_id) AND a.message_id IS NOT NULL AND a.del
         WHEN a.content_type = 'application/pdf' OR a.content_type LIKE 'text/%' THEN 'document'
         ELSE 'other' END)
     AND (sqlc.arg(pattern)::text = '' OR a.name ILIKE sqlc.arg(pattern))
+    AND (NOT sqlc.arg(bounded)::boolean
+        OR m.id = ANY(sqlc.arg(read_ids)::uuid[])
+        OR m.id <= sqlc.narg(read_up_to)::uuid
+        OR EXISTS (SELECT 1 FROM unnest(sqlc.arg(thread_roots)::uuid[]) WITH ORDINALITY AS r(root, n)
+            JOIN unnest(sqlc.arg(thread_up_tos)::uuid[]) WITH ORDINALITY AS u(up_to, n) USING (n)
+            WHERE (m.id = r.root OR m.thread_root_id = r.root) AND m.id <= u.up_to))
     AND (NOT sqlc.arg(continues)::boolean OR a.id < sqlc.arg(after_id)::uuid)
 ORDER BY a.id DESC
 LIMIT sqlc.arg(row_limit);
@@ -87,8 +93,10 @@ LIMIT sqlc.arg(row_limit);
 -- A channel's files by name, bytewise, then id: the attached files of
 -- messages that are not deleted, of one kind when kind is set (the API's
 -- ChannelFileKind, by the type detected from the content), whose name is
--- like pattern when it is not empty; with continues, behind the cursor's
--- key. Each order has a query and an index of its own
+-- like pattern when it is not empty; with bounded, only of messages an
+-- invocation's grant reads (chat.ReadBounds: read_ids, up to read_up_to,
+-- the threads up to theirs), so a page holds only what an agent that is
+-- no member reads; with continues, behind the cursor's key. Each order has a query and an index of its own
 -- (attachments_channel, attachments_channel_name, attachments_channel_size).
 SELECT a.* FROM chat.attachments a JOIN chat.messages m ON m.id = a.message_id
 WHERE a.channel_id = sqlc.arg(channel_id) AND a.message_id IS NOT NULL AND a.deleted_at IS NULL
@@ -100,6 +108,12 @@ WHERE a.channel_id = sqlc.arg(channel_id) AND a.message_id IS NOT NULL AND a.del
         WHEN a.content_type = 'application/pdf' OR a.content_type LIKE 'text/%' THEN 'document'
         ELSE 'other' END)
     AND (sqlc.arg(pattern)::text = '' OR a.name ILIKE sqlc.arg(pattern))
+    AND (NOT sqlc.arg(bounded)::boolean
+        OR m.id = ANY(sqlc.arg(read_ids)::uuid[])
+        OR m.id <= sqlc.narg(read_up_to)::uuid
+        OR EXISTS (SELECT 1 FROM unnest(sqlc.arg(thread_roots)::uuid[]) WITH ORDINALITY AS r(root, n)
+            JOIN unnest(sqlc.arg(thread_up_tos)::uuid[]) WITH ORDINALITY AS u(up_to, n) USING (n)
+            WHERE (m.id = r.root OR m.thread_root_id = r.root) AND m.id <= u.up_to))
     AND (NOT sqlc.arg(continues)::boolean
         OR (a.name COLLATE "C", a.id) > (sqlc.arg(after_name)::text COLLATE "C", sqlc.arg(after_id)::uuid))
 ORDER BY a.name COLLATE "C", a.id
@@ -118,6 +132,12 @@ WHERE a.channel_id = sqlc.arg(channel_id) AND a.message_id IS NOT NULL AND a.del
         WHEN a.content_type = 'application/pdf' OR a.content_type LIKE 'text/%' THEN 'document'
         ELSE 'other' END)
     AND (sqlc.arg(pattern)::text = '' OR a.name ILIKE sqlc.arg(pattern))
+    AND (NOT sqlc.arg(bounded)::boolean
+        OR m.id = ANY(sqlc.arg(read_ids)::uuid[])
+        OR m.id <= sqlc.narg(read_up_to)::uuid
+        OR EXISTS (SELECT 1 FROM unnest(sqlc.arg(thread_roots)::uuid[]) WITH ORDINALITY AS r(root, n)
+            JOIN unnest(sqlc.arg(thread_up_tos)::uuid[]) WITH ORDINALITY AS u(up_to, n) USING (n)
+            WHERE (m.id = r.root OR m.thread_root_id = r.root) AND m.id <= u.up_to))
     AND (NOT sqlc.arg(continues)::boolean
         OR (a.size, a.id) < (sqlc.arg(after_size)::bigint, sqlc.arg(after_id)::uuid))
 ORDER BY a.size DESC, a.id DESC

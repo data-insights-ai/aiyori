@@ -79,6 +79,10 @@ const (
 	// reviewing it (state done): it read their own data where others read
 	// (Answer.HeldFor), and they did not post it.
 	ProblemKeptPrivate AnswerProblem = "keptPrivate"
+	// ProblemAgentUnreachable: the agent could not be reached: its module
+	// is switched off, or the chain of agents that asked it is too deep
+	// (ADR 0040). The message that asked posts all the same.
+	ProblemAgentUnreachable AnswerProblem = "agentUnreachable"
 	// ProblemFailed: anything else.
 	ProblemFailed AnswerProblem = "failed"
 )
@@ -170,10 +174,10 @@ type AnswerJob struct {
 }
 
 // mayWrite checks that the caller is enabled and may still write in the
-// reply's channel: as a member, or as an assistant answering in a direct
-// conversation while its answer is open (Access.Answering).
+// reply's channel: as a member, or as an agent that is no member into its
+// open invocation's reply alone (Access.Writes, ADR 0040).
 func (s *Service) mayWrite(ctx context.Context, replyID uuid.UUID) error {
-	_, a, err := s.message(ctx, replyID)
+	_, a, err := s.readMessage(ctx, replyID)
 	if err != nil {
 		return err
 	}
@@ -181,7 +185,7 @@ func (s *Service) mayWrite(ctx context.Context, replyID uuid.UUID) error {
 	if err != nil {
 		return fmt.Errorf("look up the author: %w", err)
 	}
-	if !a.Joined() && !a.Answering || len(active) == 0 {
+	if !a.Writes(replyID) || len(active) == 0 {
 		return ErrForbidden
 	}
 	if err := Writable(a.Channel); err != nil {

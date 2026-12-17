@@ -140,6 +140,7 @@ export function assistantAccounts(): User[] {
   return state.assistants.map(({ id, displayName, initials, ownerId, createdAt, disabled }) => ({
     id,
     kind: 'assistant',
+    runtime: 'hosted',
     displayName,
     initials,
     ...(ownerId === undefined ? {} : { ownerId }),

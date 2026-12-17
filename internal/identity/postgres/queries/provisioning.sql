@@ -11,6 +11,12 @@ SELECT a.account_id, a.provider_id, p.name AS provider_name, a.created_at, a.las
 FROM identity.provisioning_accounts a JOIN identity.sign_on_providers p ON p.id = a.provider_id
 WHERE a.account_id = $1;
 
+-- name: ProvisioningAccountsAmong :many
+SELECT a.account_id, a.provider_id, p.name AS provider_name, a.created_at, a.last_sync_at, a.last_error_at, a.last_error
+FROM identity.provisioning_accounts a JOIN identity.sign_on_providers p ON p.id = a.provider_id
+WHERE a.account_id = ANY(sqlc.arg(ids)::uuid[])
+ORDER BY a.account_id;
+
 -- name: RecordProvisioningSync :exec
 UPDATE identity.provisioning_accounts SET last_sync_at = @at,
     last_error_at = CASE WHEN sqlc.narg(error)::text IS NULL THEN last_error_at ELSE @at END,

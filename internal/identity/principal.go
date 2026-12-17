@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 	"time"
 	"uuid"
 
@@ -40,6 +39,11 @@ type Principal struct {
 	// for, and Handle the owner access it reads under; zero otherwise.
 	ReadsFor uuid.UUID
 	Handle   uuid.UUID
+	// Invocation is the read handle of an external agent's invocation the
+	// call presents (InvocationHeader, ADR 0040), with an API key or an
+	// OAuth grant only; the invocations module checks it where the agent
+	// reads as no member. Empty otherwise.
+	Invocation string
 	// Until is when what the caller signed in with stops working, the
 	// first of its session's or key's expiry and a guest's end of access;
 	// a realtime token lasts no longer. Zero for work rebuilt later
@@ -58,6 +62,13 @@ type Principal struct {
 // public channel, sees only the people it shares a channel with and
 // reaches only the operations open to guests.
 func (p Principal) Guest() bool { return p.Role == RoleGuest }
+
+// ReadsPublic reports whether the caller reads public channels it is no
+// member of: everyone signed in but a guest (ADR 0019), except a call
+// that presents an invocation's read handle, which reads only within the
+// invocation's grant, in public channels too (ADR 0040). The agent's own
+// key without the handle reads them as before.
+func (p Principal) ReadsPublic() bool { return !p.Guest() && p.Invocation == "" }
 
 // ViaKey reports whether the caller authenticated with an API key.
 func (p Principal) ViaKey() bool { return p.KeyID != uuid.UUID{} }
@@ -246,20 +257,6 @@ func earliest(expires, end time.Time) time.Time {
 func (s *Service) live(session Session, now time.Time) bool {
 	return !session.Revoked && now.Before(session.ExpiresAt) && now.Sub(session.LastSeenAt) < s.settings.IdleTimeout
 }
-
-// Truncate cuts s to at most n bytes of valid UTF-8.
-func Truncate(s string, n int) string {
-	s = strings.ToValidUTF8(s, "")
-	if len(s) <= n {
-		return s
-	}
-	for n > 0 && !utf8Start(s[n]) {
-		n--
-	}
-	return s[:n]
-}
-
-func utf8Start(b byte) bool { return b&0xC0 != 0x80 }
 
 // AuthenticateKey returns the caller a token belongs to. Every failure is
 // ErrUnauthenticated, so the answer tells nothing about which keys exist.

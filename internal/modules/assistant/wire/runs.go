@@ -111,7 +111,7 @@ func newAnswerer(pool *pgxbackend.Pool, events *outbox.Writer, cfg aiConfig, cha
 			Search: chats, Questions: questions(later.workspace), Handbook: later.handbook,
 			On: later.on,
 		},
-		Spend: answering.SpendPorts{Billing: bills, Slots: cfg.slots},
+		Spend: answering.SpendPorts{Billing: bills, Slots: cfg.slots, Spent: later.spent},
 		Waits: answering.WaitPorts{Confirmations: bound, SandboxRuns: scripts, Sandbox: sandbox.limits, Stops: cfg.stops, Held: assistantpostgres.NewStore(pool)},
 		Log:   logger,
 	}, cfg.limits)
@@ -179,6 +179,9 @@ type laterPorts struct {
 	// on says whether an admin left a part of the outside work on
 	// (assistant.Switches); nil leaves every one on.
 	on func(part string) bool
+	// spent records what a run cost on its invocation
+	// (invocations.Service.Spent); nil records none.
+	spent func(ctx context.Context, reply uuid.UUID, cost float64) error
 }
 
 // newLongJobs follows the long jobs of connectors in the work role: their

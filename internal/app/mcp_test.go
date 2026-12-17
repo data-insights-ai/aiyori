@@ -30,6 +30,13 @@ import (
 // authorization given and returns the HTTP status and the decoded answer.
 func (w keyWorld) rpc(t *testing.T, authorization, method string, params any) (int, map[string]any) {
 	t.Helper()
+	return w.rpcWith(t, authorization, "", method, params)
+}
+
+// rpcWith is rpc presenting an invocation's read handle when it is not
+// empty (Aiyori-Invocation, ADR 0040).
+func (w keyWorld) rpcWith(t *testing.T, authorization, handle, method string, params any) (int, map[string]any) {
+	t.Helper()
 	raw, err := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 1, "method": method, "params": params})
 	if err != nil {
 		t.Fatal(err)
@@ -40,6 +47,9 @@ func (w keyWorld) rpc(t *testing.T, authorization, method string, params any) (i
 	req.Header.Set("Origin", "https://chat.example")
 	if authorization != "" {
 		req.Header.Set("Authorization", authorization)
+	}
+	if handle != "" {
+		req.Header.Set(identity.InvocationHeader, handle)
 	}
 	rec := httptest.NewRecorder()
 	requestid.WithRequestID(w.app.handler).ServeHTTP(rec, req)

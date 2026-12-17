@@ -320,32 +320,50 @@ WHERE a.channel_id = $1 AND a.message_id IS NOT NULL AND a.deleted_at IS NULL
         ELSE 'other' END)
     AND ($3::text = '' OR a.name ILIKE $3)
     AND (NOT $4::boolean
-        OR (a.name COLLATE "C", a.id) > ($5::text COLLATE "C", $6::uuid))
+        OR m.id = ANY($5::uuid[])
+        OR m.id <= $6::uuid
+        OR EXISTS (SELECT 1 FROM unnest($7::uuid[]) WITH ORDINALITY AS r(root, n)
+            JOIN unnest($8::uuid[]) WITH ORDINALITY AS u(up_to, n) USING (n)
+            WHERE (m.id = r.root OR m.thread_root_id = r.root) AND m.id <= u.up_to))
+    AND (NOT $9::boolean
+        OR (a.name COLLATE "C", a.id) > ($10::text COLLATE "C", $11::uuid))
 ORDER BY a.name COLLATE "C", a.id
-LIMIT $7
+LIMIT $12
 `
 
 type FilesOfChannelByNameParams struct {
-	ChannelID uuid.UUID
-	Kind      *string
-	Pattern   string
-	Continues bool
-	AfterName string
-	AfterID   uuid.UUID
-	RowLimit  int32
+	ChannelID   uuid.UUID
+	Kind        *string
+	Pattern     string
+	Bounded     bool
+	ReadIds     []uuid.UUID
+	ReadUpTo    *uuid.UUID
+	ThreadRoots []uuid.UUID
+	ThreadUpTos []uuid.UUID
+	Continues   bool
+	AfterName   string
+	AfterID     uuid.UUID
+	RowLimit    int32
 }
 
 // A channel's files by name, bytewise, then id: the attached files of
 // messages that are not deleted, of one kind when kind is set (the API's
 // ChannelFileKind, by the type detected from the content), whose name is
-// like pattern when it is not empty; with continues, behind the cursor's
-// key. Each order has a query and an index of its own
+// like pattern when it is not empty; with bounded, only of messages an
+// invocation's grant reads (chat.ReadBounds: read_ids, up to read_up_to,
+// the threads up to theirs), so a page holds only what an agent that is
+// no member reads; with continues, behind the cursor's key. Each order has a query and an index of its own
 // (attachments_channel, attachments_channel_name, attachments_channel_size).
 func (q *Queries) FilesOfChannelByName(ctx context.Context, arg FilesOfChannelByNameParams) ([]ChatAttachment, error) {
 	rows, err := q.db.Query(ctx, filesOfChannelByName,
 		arg.ChannelID,
 		arg.Kind,
 		arg.Pattern,
+		arg.Bounded,
+		arg.ReadIds,
+		arg.ReadUpTo,
+		arg.ThreadRoots,
+		arg.ThreadUpTos,
 		arg.Continues,
 		arg.AfterName,
 		arg.AfterID,
@@ -399,19 +417,30 @@ WHERE a.channel_id = $1 AND a.message_id IS NOT NULL AND a.deleted_at IS NULL
         ELSE 'other' END)
     AND ($3::text = '' OR a.name ILIKE $3)
     AND (NOT $4::boolean
-        OR (a.size, a.id) < ($5::bigint, $6::uuid))
+        OR m.id = ANY($5::uuid[])
+        OR m.id <= $6::uuid
+        OR EXISTS (SELECT 1 FROM unnest($7::uuid[]) WITH ORDINALITY AS r(root, n)
+            JOIN unnest($8::uuid[]) WITH ORDINALITY AS u(up_to, n) USING (n)
+            WHERE (m.id = r.root OR m.thread_root_id = r.root) AND m.id <= u.up_to))
+    AND (NOT $9::boolean
+        OR (a.size, a.id) < ($10::bigint, $11::uuid))
 ORDER BY a.size DESC, a.id DESC
-LIMIT $7
+LIMIT $12
 `
 
 type FilesOfChannelBySizeParams struct {
-	ChannelID uuid.UUID
-	Kind      *string
-	Pattern   string
-	Continues bool
-	AfterSize int64
-	AfterID   uuid.UUID
-	RowLimit  int32
+	ChannelID   uuid.UUID
+	Kind        *string
+	Pattern     string
+	Bounded     bool
+	ReadIds     []uuid.UUID
+	ReadUpTo    *uuid.UUID
+	ThreadRoots []uuid.UUID
+	ThreadUpTos []uuid.UUID
+	Continues   bool
+	AfterSize   int64
+	AfterID     uuid.UUID
+	RowLimit    int32
 }
 
 // A channel's files largest first, then newest; the filters and the
@@ -421,6 +450,11 @@ func (q *Queries) FilesOfChannelBySize(ctx context.Context, arg FilesOfChannelBy
 		arg.ChannelID,
 		arg.Kind,
 		arg.Pattern,
+		arg.Bounded,
+		arg.ReadIds,
+		arg.ReadUpTo,
+		arg.ThreadRoots,
+		arg.ThreadUpTos,
 		arg.Continues,
 		arg.AfterSize,
 		arg.AfterID,
@@ -473,18 +507,29 @@ WHERE a.channel_id = $1 AND a.message_id IS NOT NULL AND a.deleted_at IS NULL
         WHEN a.content_type = 'application/pdf' OR a.content_type LIKE 'text/%' THEN 'document'
         ELSE 'other' END)
     AND ($3::text = '' OR a.name ILIKE $3)
-    AND (NOT $4::boolean OR a.id < $5::uuid)
+    AND (NOT $4::boolean
+        OR m.id = ANY($5::uuid[])
+        OR m.id <= $6::uuid
+        OR EXISTS (SELECT 1 FROM unnest($7::uuid[]) WITH ORDINALITY AS r(root, n)
+            JOIN unnest($8::uuid[]) WITH ORDINALITY AS u(up_to, n) USING (n)
+            WHERE (m.id = r.root OR m.thread_root_id = r.root) AND m.id <= u.up_to))
+    AND (NOT $9::boolean OR a.id < $10::uuid)
 ORDER BY a.id DESC
-LIMIT $6
+LIMIT $11
 `
 
 type FilesOfChannelNewestParams struct {
-	ChannelID uuid.UUID
-	Kind      *string
-	Pattern   string
-	Continues bool
-	AfterID   uuid.UUID
-	RowLimit  int32
+	ChannelID   uuid.UUID
+	Kind        *string
+	Pattern     string
+	Bounded     bool
+	ReadIds     []uuid.UUID
+	ReadUpTo    *uuid.UUID
+	ThreadRoots []uuid.UUID
+	ThreadUpTos []uuid.UUID
+	Continues   bool
+	AfterID     uuid.UUID
+	RowLimit    int32
 }
 
 // A channel's files newest first, by id (a UUIDv7); the filters and the
@@ -494,6 +539,11 @@ func (q *Queries) FilesOfChannelNewest(ctx context.Context, arg FilesOfChannelNe
 		arg.ChannelID,
 		arg.Kind,
 		arg.Pattern,
+		arg.Bounded,
+		arg.ReadIds,
+		arg.ReadUpTo,
+		arg.ThreadRoots,
+		arg.ThreadUpTos,
 		arg.Continues,
 		arg.AfterID,
 		arg.RowLimit,

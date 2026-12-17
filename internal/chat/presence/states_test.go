@@ -173,3 +173,24 @@ func TestAKeyLimitedToChannelsSeesPresenceOnlyOfTheirPeople(t *testing.T) {
 		t.Errorf("a session's watch is limited to %+v", w.Reach)
 	}
 }
+
+// A call that presents an invocation's read handle reads no more than its
+// grant (identity.Principal.ReadsPublic): of people it shares no
+// conversation with it sees nothing, as a guest. The agent's key without
+// the handle sees their status and do not disturb as before.
+func TestAHandleSeesNothingOfPeopleItSharesNoConversationWith(t *testing.T) {
+	h := newHarness(t, presence.WithDoNotDisturb(away{}))
+	_, carlaID := h.Member()
+	agent := uuid.NewV7()
+	h.Accounts[agent] = true
+	key := identity.Principal{UserID: agent, Role: identity.RoleMember, KeyID: uuid.NewV7()}
+	views, err := h.service.ListPresence(identity.WithPrincipal(t.Context(), key), []uuid.UUID{carlaID})
+	if err != nil || len(views) != 1 {
+		t.Fatalf("the key alone sees %+v, %v", views, err)
+	}
+	key.Invocation = "handle"
+	views, err = h.service.ListPresence(identity.WithPrincipal(t.Context(), key), []uuid.UUID{carlaID})
+	if err != nil || len(views) != 0 {
+		t.Errorf("with the handle it sees %+v, %v", views, err)
+	}
+}

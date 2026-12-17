@@ -11,6 +11,20 @@ first release they are the whole section.
 
 ## [Unreleased]
 
+### Changed
+
+- A chain of agents stops at 3 hops, for members and every other agent
+  alike: a person's message is 0 hops deep, and an agent it asks runs
+  one deeper. A message that declares `agentHops: 3`, such as an
+  integration relaying an agent's request, still posts, but an agent it
+  mentions is no longer asked: its answer closes at once with the
+  problem `agentUnreachable`.
+- A mention of an assistant in a direct conversation it is no member of
+  now counts against the asker's cap of 30 agent invocations per hour
+  (`AGENT_INVOCATIONS_PER_ASKER_PER_HOUR`), as every invocation of an
+  agent that is no member does; past it the reply closes as
+  `rateLimited`.
+
 ## [0.4.7] - 2026-12-16
 
 A hotfix of v0.4.6, which was tagged but never released: the release

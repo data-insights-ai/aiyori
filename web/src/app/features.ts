@@ -14,6 +14,7 @@ import { holds } from '../features/holds/manifest';
 import { identity } from '../features/identity/manifest';
 import { imports } from '../features/imports/manifest';
 import { integrations } from '../features/integrations/manifest';
+import { invocations } from '../features/invocations/manifest';
 import { memory } from '../features/memory/manifest';
 import { notify } from '../features/notify/manifest';
 import { previews } from '../features/previews/manifest';
@@ -51,6 +52,7 @@ export const features = [
   connectors,
   assistant,
   integrations,
+  invocations,
   gifs,
   dictation,
   scanning,

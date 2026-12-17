@@ -194,7 +194,7 @@ func (s *Service) Search(ctx context.Context, q string, order Order, cursor stri
 func (s *Service) searchParams(ctx context.Context, p identity.Principal, q SearchQuery) (SearchParams, bool, error) {
 	inSome := len(q.ChannelIDs)+len(q.ChannelNames) > 0
 	params := SearchParams{
-		Words: q.Words, ChannelIDs: q.ChannelIDs, AuthorIDs: q.AuthorIDs, UserID: p.UserID, PublicReads: !p.Guest(),
+		Words: q.Words, ChannelIDs: q.ChannelIDs, AuthorIDs: q.AuthorIDs, UserID: p.UserID, PublicReads: p.ReadsPublic(),
 		Since: q.Since, Until: q.Until, HasFile: q.HasFile, InThread: q.InThread,
 	}
 	if len(q.ChannelNames) > 0 {

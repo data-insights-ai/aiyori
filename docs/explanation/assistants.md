@@ -13,9 +13,10 @@ web) and [ADR 0031](../adr/0031-always-allow.md) (trust rules). The
 module's packages and the path of one tool call are in
 `internal/modules/assistant/README.md`; variables in
 [Configuration](../reference/configuration.md).
-[ADR 0040](../adr/0040-one-participant-model-for-agents.md) decides one
-participant model for every non-human account; until it is built, this
-page holds.
+[ADR 0040](../adr/0040-one-participant-model-for-agents.md) makes every
+non-human account an agent with a runtime; step 1 (invocations, grants,
+read handles, mention without membership) is built, the common settings
+page and integrations as triggers are AGT-2 and AGT-3.
 
 ## Rules no tool checks
 
@@ -113,16 +114,25 @@ id, whose text the run reads as the owner when it starts.
 
 ## Answering
 
-Chat opens a reply in state `queued` for each asked assistant (at most
-three per message; an assistant's message asks none) and enqueues
-`assistant.answer`. The job reads through chat (`Messages`, `Replies`),
+Chat asks the invocations module (`chat.Invocations`, ADR 0040) about
+each asked assistant in the message's transaction, which logs the call
+and admits it, then opens a reply in state `queued` (at most three per
+message; an assistant's message asks none) and enqueues
+`assistant.answer`. A refused call still posts the message; its reply
+closes at once with the problem (`agentUnreachable` for a module
+switched off or a chain past `chat.MaxAgentDepth`, `rateLimited` past a
+cap). The job reads through chat (`Messages`, `Replies`),
 has billing resolve and check the key, then streams rounds of model
 calls and tool calls into the reply. Every write checks again that the
-assistant is enabled and a member; in a direct conversation of people it
-is not a member and writes under `chat.Access.Answering` while its
-answer is open. The answer closes `done` or `failed` with a
-`chat.AnswerProblem`; the run goes to `assistant.runs` with usage and
-cost, the audit gets `assistant.answered`. Stopping or taking over
+assistant is enabled and a member, or, where it is no member (a direct
+conversation of people, or a channel once the workspace allows mention
+without membership), that its reply is its open invocation's
+(`chat.Access.Invocations`): it reads only that invocation's grant, the
+conversation or the thread up to the message, and writes only that
+reply. In such a channel it is paid by the channel side and offered the
+channel's connectors only. The answer closes `done` or `failed` with a
+`chat.AnswerProblem`, which closes its invocation; the run goes to
+`assistant.runs` with usage and cost, the audit gets `assistant.answered`. Stopping or taking over
 enqueues `assistant.stop`, which ends the model call and sandbox runs. A
 sweep closes answers left open past `AI_STALE_ANSWER_AFTER`. Slots and
 rate limits: `AI_MAX_RUNS`, `AI_MAX_RUNS_PER_PERSON` (Redis leases),
@@ -393,3 +403,67 @@ inside the api. The agents module serves A2A 1.0 and AG-UI; a request
 posts a message that mentions the assistant, so the run is a mention's.
 A run declares its hops (`aiyori.hops`); at `MaxAgentDepth` it is
 offered no agent. Details: `internal/modules/agents/README.md`.
+
+## Invocations
+
+The module `invocations` (`internal/modules/invocations/README.md`,
+`AlwaysOn`; `assistant` and `integrations` need it) is the one log of
+every agent call and decides what an agent reads where it is no member.
+Chat calls its port `chat.Invocations` in the transaction that stores
+the message or the wake; without the module chat's default refuses
+every mention without membership.
+
+| Runtime | Account | Where it is no member |
+|---|---|---|
+| `hosted` | an assistant | answers in a direct conversation of people as before (the conversation); in a channel only behind the workspace's and the conversation's switch, with the thread, paid by the channel side and with only the connectors ADR 0010 allows that channel |
+| `external` | a service account of a person or the organization with a webhook and its owner's opt-in | gets the webhook `accountInvoked` with an `InvocationEnvelope` (ids, grant, read handle, never text), reads its grant with the handle and its own key or OAuth grant, and answers by posting its reply; a person's only where its owner is a member |
+| `none` | every other account, whatever keys it holds | never asked; reached as a member as before |
+
+- **A member** answers as before and is logged with trigger
+  `membership`, uncapped; a service account that is a member gets
+  `accountReached` as before, never an envelope.
+- **The grant** defaults to the thread (hosted) or the message
+  (external). A channel's owners set it per agent (`agentGrant` system
+  line, ADR 0024; a banner names agents that read more than the
+  message); in a direct or group conversation it grows past the message
+  only with every person's yes. It is capped by what the asker reads,
+  for a person's external agent by what its owner reads, and where a
+  guest is a member by what the guest reads. Encrypted conversations
+  and guest askers admit none.
+- **Depth and caps.** A message an agent posts is as deep as the highest
+  hops of its open invocations there; past `chat.MaxAgentDepth` (3) the
+  invocation is refused. `AGENT_INVOCATIONS_PER_ASKER_PER_HOUR` and
+  `AGENT_INVOCATIONS_PER_CHANNEL_PER_HOUR` cap every runtime, counted
+  in the api for a mention and in the work role for a wake; a hosted
+  run keeps `AI_RUNS_PER_PERSON_PER_HOUR` and the keys' budgets too.
+  A mention of an assistant in a direct conversation it is no member of
+  is such an invocation, so it counts against the asker's 30 per hour
+  as well. The conversation is counted first, so a mention it refuses
+  takes nothing of the asker's; a wake no person asked counts against
+  its agent.
+- **Refusals.** A refused call posts the message all the same; its reply
+  closes as `agentUnreachable` (a module switched off, a chain too deep,
+  an outside agent that cannot be reached) or `rateLimited`. The other
+  refusals (switches, guest, encryption, policy) ask no agent, as a
+  mention of one that is no member did before.
+- **The read handle** lasts 15 minutes from the envelope and ends with
+  the reply and every event ADR 0040 lists (`ends.go`); an external
+  reply still open then fails as `timedOut`.
+- **Switches.** The workspace's switch (Administration → Agents) ends
+  every outside agent's handle; switching off `integrations` ends them
+  and refuses new external calls, `assistant` refuses assistants in
+  channels they are not in. Member deliveries, member assistants and
+  assistants in direct conversations wait in the paused queues.
+- **The log** holds asker, agent, conversation, trigger, hops, grant,
+  runtime, host, outcome and cost, never text; a hosted run adds its
+  cost to its invocation. Admins read all of it (`listAgentInvocations`),
+  an owner their agent's where they read (`listMyAgentInvocations`).
+  The asker is forgotten after `AGENT_INVOCATION_RETENTION` and on
+  erasure, except under a legal hold; every person column is in the
+  export (`agentInvocations` and the rest, `x-personal-data`).
+- **What the asker sees.** The badge names the runtime and that a log
+  exists; the first use of an external agent, and a new host of its
+  webhook, show a notice naming the host. An outside agent gets none of
+  the hosted safeguards (taint, confirmations, held answers); its
+  answer, like any text the asker did not write, taints a run that
+  reads it (Rules no tool checks).

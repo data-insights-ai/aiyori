@@ -30,6 +30,7 @@ func StoreContract(t *testing.T, open func(t *testing.T) integrations.Store) {
 	t.Run("a delivery's outcome, the log and the cleanup", func(t *testing.T) { finished(t, open(t)) })
 	t.Run("events only in a transaction, which keeps nothing when it fails", func(t *testing.T) { transactions(t, open(t)) })
 	t.Run("a service account's webhook, one per account", func(t *testing.T) { accounts(t, open(t)) })
+	t.Run("the webhooks and integrations' accounts among a list", func(t *testing.T) { accountsAmong(t, open(t)) })
 }
 
 // now is a time the database keeps exactly: microseconds, UTC.
@@ -237,6 +238,7 @@ func queued(t *testing.T, s integrations.Store) {
 	insert(t, s, hook)
 	message, answered, ada := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	second := delivery(hook, message, now.Add(time.Second))
+	second.InvocationID = uuid.NewV7()
 	if !deliver(t, s, second) || deliver(t, s, delivery(hook, message, now)) {
 		t.Error("a message was queued twice for the webhook")
 	}
@@ -270,7 +272,7 @@ func queued(t *testing.T, s integrations.Store) {
 		}
 	}
 	next, _ := s.ClaimDue(ctx, now.Add(time.Second), now.Add(time.Minute), 10, nil)
-	if len(next) != 1 || next[0].ID != second.ID || !next[0].UpdatedAt.Equal(second.CreatedAt) {
+	if len(next) != 1 || next[0].ID != second.ID || !next[0].UpdatedAt.Equal(second.CreatedAt) || next[0].InvocationID != second.InvocationID {
 		t.Errorf("the message's, changed when created: %+v", next)
 	}
 	if again, _ := s.ClaimDue(ctx, now.Add(30*time.Second), now.Add(2*time.Minute), 10, nil); len(again) != 0 {
@@ -354,45 +356,5 @@ func transactions(t *testing.T, s integrations.Store) {
 	}
 	if _, err := s.IntegrationByID(ctx, hook.ID); !errors.Is(err, integrations.ErrNotFound) {
 		t.Errorf("the failed transaction's webhook: %v", err)
-	}
-}
-
-// accounts holds a service account's webhook: one per account, no
-// channel, listed apart from the channels' webhooks, and its account no
-// integration's.
-func accounts(t *testing.T, s integrations.Store) {
-	ctx := t.Context()
-	ada, grok := uuid.NewV7(), uuid.NewV7()
-	hook := integrations.Integration{
-		ID: uuid.NewV7(), Kind: integrations.KindAccount, Name: "Grok", AccountID: grok, URL: "https://tool.example.org/",
-		SecretSalt: bytes.Repeat([]byte{3}, 16), CreatedBy: ada, CreatedAt: now,
-	}
-	channel := webhook(integrations.KindOutgoing, uuid.NewV7(), ada)
-	insert(t, s, hook, channel)
-	again := hook
-	again.ID = uuid.NewV7()
-	err := s.InsertIntegration(ctx, again)
-	if !errors.Is(err, integrations.ErrConflict) {
-		t.Errorf("a second webhook of the account: %v", err)
-	}
-	got, err := s.AccountWebhookOf(ctx, grok)
-	if err != nil || got.ID != hook.ID || got.ChannelID != (uuid.UUID{}) || got.URL != hook.URL {
-		t.Errorf("the account's: %+v, %v", got, err)
-	}
-	_, err = s.AccountWebhookOf(ctx, uuid.NewV7())
-	if !errors.Is(err, integrations.ErrNotFound) {
-		t.Errorf("an account without: %v", err)
-	}
-	list, err := s.AccountWebhooks(ctx)
-	if err != nil || !slices.Equal(ids(list), []uuid.UUID{hook.ID}) {
-		t.Errorf("the accounts' webhooks: %+v, %v", list, err)
-	}
-	yes, err := s.IsIntegrationAccount(ctx, grok)
-	if err != nil || yes {
-		t.Errorf("the account is an integration's: %v, %v", yes, err)
-	}
-	working, err := s.WorkingWebhooks(ctx)
-	if err != nil || !slices.Equal(ids(working), []uuid.UUID{channel.ID}) {
-		t.Errorf("working webhooks: %+v, %v", working, err)
 	}
 }

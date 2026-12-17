@@ -24,6 +24,8 @@ import type {
   ChannelHeaderPart,
   ChannelMenuPart,
   ChannelTab,
+  ChannelNoticePart,
+  MentionAgents,
   ServiceAccountPart,
   MessageMenuPart,
   MessagePart,
@@ -91,6 +93,11 @@ export interface FeatureManifest {
   messageMenu?: readonly MessageMenuPart[];
   /** A mark after a conversation's name. */
   channelHeader?: readonly ChannelHeaderPart[];
+  /** Notices above a conversation's messages, after chat's own. */
+  channelNotices?: readonly ChannelNoticePart[];
+  /** Which agents that are no member the mention list offers; the first
+   * installed serves. */
+  mentionAgents?: readonly MentionAgents[];
   /** Items of a conversation's menu. */
   channelMenu?: readonly ChannelMenuPart[];
   /** End-to-end encryption of conversations (ADR 0006); the first
@@ -164,6 +171,7 @@ export function preloadSlots(): Promise<unknown> {
     ...slot('customEmoji').map((s) => s.Image),
     ...slot('messageMenu').map((p) => p.Part),
     ...slot('channelHeader').map((p) => p.Part),
+    ...slot('channelNotices'),
     ...slot('channelMenu').map((p) => p.Part),
   ];
   const actions = installed.flatMap((f) => f.composerActions ?? []);

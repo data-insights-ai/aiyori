@@ -6,7 +6,6 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -91,7 +90,7 @@ func (s *Service) SearchWorkspace(ctx context.Context, q WorkspaceQuery) (Search
 		return SearchPage{}, err
 	}
 	empty := SearchPage{Items: []SearchResult{}, Channels: []chat.ChannelView{}}
-	audience, err := s.audience(ctx, p, q.Within)
+	audience, within, err := s.audience(ctx, p, q.Within)
 	if err != nil || len(audience.IDs) == 0 {
 		return empty, err
 	}
@@ -114,50 +113,12 @@ func (s *Service) SearchWorkspace(ctx context.Context, q WorkspaceQuery) (Search
 	if err != nil {
 		return SearchPage{}, err
 	}
-	hits := fused(limit, byWords, byMeaning)
+	hits := fused(limit, readHits(within, byWords), readHits(within, byMeaning))
 	page := empty
 	if q.Within == (uuid.UUID{}) {
 		return page, s.results(ctx, &page, hits, query.Words)
 	}
 	return page, s.audienceResults(ctx, &page, hits, query.Words)
-}
-
-// audience is who must read a hit: the caller, or every account in the
-// conversation within but its assistants, which the caller must read: a
-// service account in it reads the answer too, so it is asked like a
-// person (its key may read on). Nobody is asked when only assistants are
-// in it.
-// Anyone but a guest may read a public conversation, members or not, so
-// an answer there reads public channels alone, never a private one,
-// whoever its members are. A guest reads no public channel it is not in,
-// so with a guest in the conversation only the public channels every
-// member is in count.
-func (s *Service) audience(ctx context.Context, p identity.Principal, within uuid.UUID) (Audience, error) {
-	if within == (uuid.UUID{}) {
-		return Audience{IDs: []uuid.UUID{p.UserID}, PublicReads: !p.Guest()}, nil
-	}
-	a, err := s.k.AccessTo(ctx, within)
-	if err != nil {
-		return Audience{}, err
-	}
-	members, err := s.k.Store().MembersOfChannel(ctx, within)
-	if err != nil {
-		return Audience{}, err
-	}
-	ids := make([]uuid.UUID, len(members))
-	for i, m := range members {
-		ids[i] = m.UserID
-	}
-	kinds, err := s.k.Accounts().Kinds(ctx, ids)
-	if err != nil {
-		return Audience{}, err
-	}
-	ids = slices.DeleteFunc(ids, func(id uuid.UUID) bool { return kinds[id] == identity.KindAssistant })
-	guests, err := s.k.Accounts().Guests(ctx, ids)
-	if err != nil {
-		return Audience{}, fmt.Errorf("check guests: %w", err)
-	}
-	return Audience{IDs: ids, PublicOnly: a.Channel.Kind == chat.KindPublic, PublicReads: len(guests) == 0}, nil
 }
 
 // fused ranks the hits of both lists by reciprocal rank fusion, best
@@ -234,7 +195,7 @@ func (s *Service) Citable(ctx context.Context, within uuid.UUID, ids []uuid.UUID
 	if len(ids) == 0 {
 		return nil, nil
 	}
-	audience, err := s.audience(ctx, p, within)
+	audience, a, err := s.audience(ctx, p, within)
 	if errors.Is(err, chat.ErrNotFound) || len(audience.IDs) == 0 {
 		return nil, nil
 	}
@@ -244,6 +205,11 @@ func (s *Service) Citable(ctx context.Context, within uuid.UUID, ids []uuid.UUID
 	citable, err := s.store.CitableMessages(ctx, audience, ids)
 	if err != nil {
 		return nil, err
+	}
+	if within != (uuid.UUID{}) && !a.CanRead() {
+		if citable, err = s.readable(ctx, a, citable); err != nil {
+			return nil, err
+		}
 	}
 	if p.Limited() {
 		citable, err = s.reachable(ctx, p, citable)

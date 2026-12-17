@@ -173,7 +173,9 @@ func (s *Service) ListPresence(ctx context.Context, ids []uuid.UUID) ([]View, er
 	if len(ids) == 0 {
 		return nil, fmt.Errorf("%w: userIds: 1 to %d", chat.ErrInvalidInput, MaxWatched)
 	}
-	grants, err := s.Grants(ctx, p.UserID, p.Guest(), ReachOf(p), ids)
+	// A call with an invocation's read handle sees as a guest does: no
+	// more than its grant (identity.Principal.ReadsPublic).
+	grants, err := s.Grants(ctx, p.UserID, !p.ReadsPublic(), ReachOf(p), ids)
 	if err != nil {
 		return nil, err
 	}
@@ -196,7 +198,7 @@ func (s *Service) Watch(ctx context.Context, connection string, ids []uuid.UUID)
 	if connection == "" || len(connection) > maxConnectionID {
 		return nil, fmt.Errorf("%w: connectionId: the realtime connection's client id", chat.ErrInvalidInput)
 	}
-	grants, err := s.Grants(ctx, p.UserID, p.Guest(), ReachOf(p), ids)
+	grants, err := s.Grants(ctx, p.UserID, !p.ReadsPublic(), ReachOf(p), ids)
 	if err != nil {
 		return nil, err
 	}

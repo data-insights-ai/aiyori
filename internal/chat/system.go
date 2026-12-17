@@ -31,6 +31,10 @@ const (
 	// (System.Owner); the store keeps it as added, which its check on the
 	// kinds admits, so no migration and no release before need to know it.
 	SystemOwner SystemKind = "owner"
+	// SystemAgentGrant: the channel's owners set what an agent that is no
+	// member reads there (ADR 0040, "In a channel"); UserID is the agent,
+	// To the grant, empty for the default again.
+	SystemAgentGrant SystemKind = "agentGrant"
 )
 
 // System is a system message's record: who was added, removed or
@@ -75,6 +79,27 @@ func Membership(ctx context.Context, userID uuid.UUID, in bool) (uuid.UUID, Syst
 	default:
 		return p.UserID, System{Kind: SystemRemoved, UserID: userID}
 	}
+}
+
+// PostAgentGrant records in a channel that the caller set what the agent
+// that is no member there reads (grant, "thread" or "conversation+documents"
+// as the invocations module names it; empty for the default again), with
+// channel.updated so its readers refetch (ADR 0040, "In a channel"). The
+// invocations module checked the caller; a direct or group conversation
+// gets none, as it decides by its people's yeses.
+func (s *Service) PostAgentGrant(ctx context.Context, channelID, agentID uuid.UUID, grant string) error {
+	p, err := identity.PrincipalFrom(ctx)
+	if err != nil {
+		return err
+	}
+	return s.inTx(ctx, func(ctx context.Context, tx Store, events *Events) error {
+		err := PostSystem(ctx, tx, channelID, p.UserID, s.now(), System{Kind: SystemAgentGrant, UserID: agentID, To: grant})
+		if err != nil {
+			return err
+		}
+		events.Add(ChannelEvent(ChannelUpdated, channelID))
+		return nil
+	})
 }
 
 // PostSystem stores a system message in tx: no text, so search,

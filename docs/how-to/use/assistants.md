@@ -8,7 +8,9 @@ answers, or you do with your own key, as your admins decide.
 
 Everyone in the channel sees the answer.
 
-1. Make sure the assistant is a member of the channel.
+1. Make sure the assistant is a member of the channel, or that the
+   channel lets you ask agents that are no member
+   ([Agents](agents.md#ask-an-agent-that-is-not-a-member)).
 2. Write `@`, its name and your question.
 
 The assistant reads the thread or channel and answers in the thread.

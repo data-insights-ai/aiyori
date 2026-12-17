@@ -107,6 +107,16 @@ func (s *Store) IsIntegrationAccount(ctx context.Context, accountID uuid.UUID) (
 	return s.q(ctx).IsIntegrationAccount(ctx, accountID)
 }
 
+// IntegrationAccountsAmong implements integrations.Store.
+func (s *Store) IntegrationAccountsAmong(ctx context.Context, accountIDs []uuid.UUID) ([]uuid.UUID, error) {
+	return s.q(ctx).IntegrationAccountsAmong(ctx, accountIDs)
+}
+
+// AccountWebhooksOf implements integrations.Store.
+func (s *Store) AccountWebhooksOf(ctx context.Context, accountIDs []uuid.UUID) ([]integrations.Integration, error) {
+	return toIntegrations(s.q(ctx).AccountWebhooksOf(ctx, accountIDs))
+}
+
 // WebhooksCreatedBy implements integrations.Store.
 func (s *Store) WebhooksCreatedBy(ctx context.Context, creatorID uuid.UUID) ([]integrations.Integration, error) {
 	return toIntegrations(s.q(ctx).WebhooksCreatedBy(ctx, creatorID))

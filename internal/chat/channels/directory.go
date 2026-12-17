@@ -123,7 +123,7 @@ func (s *Service) Directory(ctx context.Context, q DirectoryQuery) (DirectoryPag
 		return DirectoryPage{}, err
 	}
 	limit := paging.Limit(q.Limit)
-	l.Limit, l.Caller, l.Reach, l.PublicReads = limit+1, p.UserID, p.Channels, !p.Guest()
+	l.Limit, l.Caller, l.Reach, l.PublicReads = limit+1, p.UserID, p.Channels, p.ReadsPublic()
 	channels, err := s.store.Directory(ctx, l)
 	if err != nil {
 		return DirectoryPage{}, err

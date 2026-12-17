@@ -61,6 +61,9 @@ type Ports struct {
 	// Keep is how long the delivery log is kept.
 	Keep  time.Duration
 	Waker func()
+	// Invocations log deliveries to agents and send envelopes
+	// (WithInvocations).
+	Invocations Invocations
 }
 
 // Service is what the integrations module does. Methods that manage
@@ -128,7 +131,8 @@ func NewService(d Deps, opts ...Option) (*Service, error) {
 	s := &Service{audit: noAudit{}, p: Ports{
 		Deps: d, Random: rand.Reader, Now: time.Now, Limiter: unlimited{},
 		Retry: egress.DefaultRetryPolicy, Lease: time.Minute, Keep: 30 * 24 * time.Hour, Waker: func() {},
-		Others: func() []module.SlashCommands { return nil },
+		Others:      func() []module.SlashCommands { return nil },
+		Invocations: noInvocations{},
 	}}
 	for _, opt := range opts {
 		opt(s)

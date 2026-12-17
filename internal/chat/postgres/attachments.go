@@ -172,6 +172,7 @@ func (s *Store) FilesOfChannel(ctx context.Context, channelID uuid.UUID, l files
 	if l.After != nil {
 		after = *l.After
 	}
+	b := readBounds(l.Within)
 	var (
 		rows []gen.ChatAttachment
 		err  error
@@ -180,20 +181,46 @@ func (s *Store) FilesOfChannel(ctx context.Context, channelID uuid.UUID, l files
 	case files.SortByName:
 		rows, err = s.q(ctx).FilesOfChannelByName(ctx, gen.FilesOfChannelByNameParams{
 			ChannelID: channelID, Kind: kind, Pattern: pattern, RowLimit: limit,
+			Bounded: b.bounded, ReadIds: b.ids, ReadUpTo: b.upTo, ThreadRoots: b.roots, ThreadUpTos: b.upTos,
 			Continues: l.After != nil, AfterName: after.Name, AfterID: after.ID,
 		})
 	case files.SortBySize:
 		rows, err = s.q(ctx).FilesOfChannelBySize(ctx, gen.FilesOfChannelBySizeParams{
 			ChannelID: channelID, Kind: kind, Pattern: pattern, RowLimit: limit,
+			Bounded: b.bounded, ReadIds: b.ids, ReadUpTo: b.upTo, ThreadRoots: b.roots, ThreadUpTos: b.upTos,
 			Continues: l.After != nil, AfterSize: after.Size, AfterID: after.ID,
 		})
 	default:
 		rows, err = s.q(ctx).FilesOfChannelNewest(ctx, gen.FilesOfChannelNewestParams{
 			ChannelID: channelID, Kind: kind, Pattern: pattern, RowLimit: limit,
+			Bounded: b.bounded, ReadIds: b.ids, ReadUpTo: b.upTo, ThreadRoots: b.roots, ThreadUpTos: b.upTos,
 			Continues: l.After != nil, AfterID: after.ID,
 		})
 	}
 	return schema.Attachments(rows), err
+}
+
+// queryBounds are chat.ReadBounds as the files' queries take them:
+// unbounded for nil, and the threads as two arrays of the same length.
+type queryBounds struct {
+	bounded           bool
+	ids, roots, upTos []uuid.UUID
+	upTo              *uuid.UUID
+}
+
+func readBounds(b *chat.ReadBounds) queryBounds {
+	q := queryBounds{ids: []uuid.UUID{}, roots: []uuid.UUID{}, upTos: []uuid.UUID{}}
+	if b == nil {
+		return q
+	}
+	q.bounded, q.ids = true, append(q.ids, b.Messages...)
+	if b.UpTo != (uuid.UUID{}) {
+		q.upTo = &b.UpTo
+	}
+	for _, t := range b.Threads {
+		q.roots, q.upTos = append(q.roots, t.Root), append(q.upTos, t.UpTo)
+	}
+	return q
 }
 
 // UploadedBytesOf implements files.Store.

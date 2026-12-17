@@ -297,8 +297,3 @@ func (s *Store) SetObservePause(ctx context.Context, channelID uuid.UUID, p chat
 func (s *Store) ChannelsPausedForBilling(ctx context.Context, now time.Time) ([]chat.Channel, error) {
 	return schema.Channels(s.q(ctx).ChannelsPausedForBilling(ctx, &now))
 }
-
-// AnswersIn implements chat.Store.
-func (s *Store) AnswersIn(ctx context.Context, channelID, authorID uuid.UUID) (bool, error) {
-	return s.q(ctx).AnswersIn(ctx, gen.AnswersInParams{ChannelID: channelID, AuthorID: authorID})
-}

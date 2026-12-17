@@ -25,6 +25,7 @@ type IntegrationsDelivery struct {
 	UpdatedAt       time.Time
 	AnswerMessageID *uuid.UUID
 	AnsweredBy      *uuid.UUID
+	InvocationID    *uuid.UUID
 }
 
 type IntegrationsIntegration struct {

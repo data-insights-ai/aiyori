@@ -539,6 +539,30 @@ type IntegrationsPart struct{ IntegrationsOperations }
 
 func (IntegrationsPart) fragment() string { return "api/modules/integrations.yaml" }
 
+// InvocationsOperations are the operations of api/modules/invocations.yaml.
+type InvocationsOperations interface {
+	GetAgentSettings(ctx context.Context, request GetAgentSettingsRequestObject) (GetAgentSettingsResponseObject, error)
+	UpdateAgentSettings(ctx context.Context, request UpdateAgentSettingsRequestObject) (UpdateAgentSettingsResponseObject, error)
+	ListAgentInvocations(ctx context.Context, request ListAgentInvocationsRequestObject) (ListAgentInvocationsResponseObject, error)
+	ListMyAgentInvocations(ctx context.Context, request ListMyAgentInvocationsRequestObject) (ListMyAgentInvocationsResponseObject, error)
+	GetAgentNotice(ctx context.Context, request GetAgentNoticeRequestObject) (GetAgentNoticeResponseObject, error)
+	AcknowledgeAgentNotice(ctx context.Context, request AcknowledgeAgentNoticeRequestObject) (AcknowledgeAgentNoticeResponseObject, error)
+	GetAgentEnvelope(ctx context.Context, request GetAgentEnvelopeRequestObject) (GetAgentEnvelopeResponseObject, error)
+	OptInToAgentEnvelope(ctx context.Context, request OptInToAgentEnvelopeRequestObject) (OptInToAgentEnvelopeResponseObject, error)
+	OptOutOfAgentEnvelope(ctx context.Context, request OptOutOfAgentEnvelopeRequestObject) (OptOutOfAgentEnvelopeResponseObject, error)
+	GetChannelAgentAccess(ctx context.Context, request GetChannelAgentAccessRequestObject) (GetChannelAgentAccessResponseObject, error)
+	UpdateChannelAgentSwitch(ctx context.Context, request UpdateChannelAgentSwitchRequestObject) (UpdateChannelAgentSwitchResponseObject, error)
+	SetChannelAgentPolicy(ctx context.Context, request SetChannelAgentPolicyRequestObject) (SetChannelAgentPolicyResponseObject, error)
+	DeleteChannelAgentPolicy(ctx context.Context, request DeleteChannelAgentPolicyRequestObject) (DeleteChannelAgentPolicyResponseObject, error)
+	GiveAgentConsent(ctx context.Context, request GiveAgentConsentRequestObject) (GiveAgentConsentResponseObject, error)
+	WithdrawAgentConsent(ctx context.Context, request WithdrawAgentConsentRequestObject) (WithdrawAgentConsentResponseObject, error)
+}
+
+// InvocationsPart answers the operations of api/modules/invocations.yaml.
+type InvocationsPart struct{ InvocationsOperations }
+
+func (InvocationsPart) fragment() string { return "api/modules/invocations.yaml" }
+
 // MeetingsOperations are the operations of api/modules/meetings.yaml.
 type MeetingsOperations interface {
 	ListMeetingApps(ctx context.Context, request ListMeetingAppsRequestObject) (ListMeetingAppsResponseObject, error)
@@ -704,6 +728,7 @@ var PersonalFields = map[string][]string{
 	"holds":             {"legalHolds"},
 	"imports":           {"importedAccounts"},
 	"integrations":      {"serviceAccountWebhooks"},
+	"invocations":       {"agentInvocations", "ownedAgentInvocations", "agentConsents", "agentPolicies", "agentSwitches", "agentNotices", "agentEnvelopeOptIns"},
 	"mcp":               {},
 	"meetings":          {"meetingFeeds", "followedCalls"},
 	"memory":            {"assistantNotes", "channelEntries"},
@@ -737,6 +762,7 @@ type assembled struct {
 	HoldsOperations
 	ImportsOperations
 	IntegrationsOperations
+	InvocationsOperations
 	MeetingsOperations
 	MemoryOperations
 	PreviewsOperations
@@ -830,6 +856,11 @@ func Assemble(parts ...Part) (StrictServerInterface, error) {
 				errs = append(errs, fmt.Errorf("api: api/modules/integrations.yaml needs exactly one part"))
 			}
 			s.IntegrationsOperations = p.IntegrationsOperations
+		case InvocationsPart:
+			if s.InvocationsOperations != nil || p.InvocationsOperations == nil {
+				errs = append(errs, fmt.Errorf("api: api/modules/invocations.yaml needs exactly one part"))
+			}
+			s.InvocationsOperations = p.InvocationsOperations
 		case MeetingsPart:
 			if s.MeetingsOperations != nil || p.MeetingsOperations == nil {
 				errs = append(errs, fmt.Errorf("api: api/modules/meetings.yaml needs exactly one part"))
@@ -921,6 +952,9 @@ func Assemble(parts ...Part) (StrictServerInterface, error) {
 	}
 	if s.IntegrationsOperations == nil {
 		errs = append(errs, errors.New("api: no part answers api/modules/integrations.yaml"))
+	}
+	if s.InvocationsOperations == nil {
+		errs = append(errs, errors.New("api: no part answers api/modules/invocations.yaml"))
 	}
 	if s.MeetingsOperations == nil {
 		errs = append(errs, errors.New("api: no part answers api/modules/meetings.yaml"))

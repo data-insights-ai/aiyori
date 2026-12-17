@@ -49,6 +49,9 @@ holds the value of `NAME`. `secrets.sh` creates what this page marks
 | `RETENTION_INTERVAL` | how often the retention sweep runs (default `1h`) |
 | `DRAFT_MAX_AGE` | how long a draft is kept after it was last saved (default `2160h`, 90 days) |
 | `ASSISTANT_RUN_RETENTION` | how long a run keeps who asked for it (default `87672h`) |
+| `AGENT_INVOCATION_RETENTION` | how long an agent invocation keeps who asked for it, outside conversations under a legal hold (default: `ASSISTANT_RUN_RETENTION`) |
+| `AGENT_INVOCATIONS_PER_ASKER_PER_HOUR` | agent invocations one person asks for per hour, every runtime; deliveries to a member and an integration's firings do not count (default `30`) |
+| `AGENT_INVOCATIONS_PER_CHANNEL_PER_HOUR` | agent invocations per conversation per hour, counted as above (default `60`) |
 | `SAML_METADATA_INTERVAL` | how often SAML metadata URLs are fetched (default `24h`) |
 | `NOTIFY_AVAILABILITY_INTERVAL` | how often automatic do-not-disturb changes are announced (default `1m`) |
 | `VAPID_PRIVATE_KEY` | PKCS #8 PEM P-256 key that signs web push (created); empty turns web push off |
@@ -100,7 +103,9 @@ Runs the background jobs. Reads like serve `INTERNAL_PORT`,
 `INTERNAL_HOST`, `TRACING_*`, `TLS_*`, `DATABASE_URL`, `DATABASE_TLS_*`,
 `MONITOR_CA_CERT`, `REDIS_ADDR`, `PUBLIC_URL`, the `STORAGE` variables
 except `STORAGE_ENCRYPTION_KEY`, `AUDIT_TARGET_KEY`, `AI_PROVIDER`, `AI_COMMAND_ANSWER_TTL`,
-`AI_SEARCH_WAIT`, `AI_WORKSPACE_MAX_MB`, `SWITCHED_OFF`, `SWITCHES_REREAD` and `LOG_LEVEL`, and:
+`AI_SEARCH_WAIT`, `AI_WORKSPACE_MAX_MB`, `AGENT_INVOCATIONS_PER_ASKER_PER_HOUR`,
+`AGENT_INVOCATIONS_PER_CHANNEL_PER_HOUR` (a wake of an agent that is no member
+counts in the same Redis keys as a message), `SWITCHED_OFF`, `SWITCHES_REREAD` and `LOG_LEVEL`, and:
 
 | Variable | Meaning |
 |---|---|

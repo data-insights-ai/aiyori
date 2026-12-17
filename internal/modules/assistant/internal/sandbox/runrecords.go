@@ -4,7 +4,6 @@ package sandbox
 
 import (
 	"context"
-	"errors"
 	"iter"
 	"time"
 	"uuid"
@@ -46,9 +45,6 @@ type RunHistory interface {
 // refuses to remove without it.
 type Holds func(ctx context.Context) (records.HeldScope, error)
 
-// errNoIdentity is a sweep that cannot tell which accounts are erased.
-var errNoIdentity = errors.New("assistant: no answer on erased accounts (identity's records)")
-
 // runPage is how many runs RunsBy reads, and ForgetBefore changes, at once.
 const runPage = 1000
 
@@ -67,12 +63,9 @@ type RunRecords struct {
 	page int
 }
 
-// Identity tells which accounts are erased: a page of them by id, and
-// which of some ids it knows; identity's records service is one.
-type Identity interface {
-	ErasedAfter(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error)
-	AccountsOf(ctx context.Context, ids []uuid.UUID) ([]identity.User, error)
-}
+// Identity tells the sweep which accounts are erased; identity's records
+// service is one.
+type Identity = identity.Erasures
 
 // NewRunRecords builds them on the store, keeping what held names; people
 // tells the sweep which accounts are erased, and demo says identity
@@ -125,61 +118,11 @@ func (r *RunRecords) ForgetBefore(ctx context.Context, before time.Time) (int, e
 }
 
 // ForgetErased finishes the erasures a legal hold held back: once no hold
-// keeps them, the runs of erased accounts name nobody. It reads identity's
-// erased accounts a page at a time and clears their runs by id, so a
-// sweep costs what the erasures cost, not what the runs do, and returns
-// how many runs it forgot.
+// keeps them, the runs of erased accounts name nobody (identity.ErasedSweep),
+// and it returns how many runs it forgot.
 func (r *RunRecords) ForgetErased(ctx context.Context) (int, error) {
-	if r.identity == nil {
-		return 0, errNoIdentity
-	}
-	n, err := r.forgetPages(ctx, r.identity.ErasedAfter, func(_ context.Context, ids []uuid.UUID) ([]uuid.UUID, error) { return ids, nil })
-	if err != nil || !r.demo {
-		return n, err
-	}
-	// Identity deletes an account's row for good only for an erased demo
-	// visitor (identity.forget_demo_visitor); every other erased account
-	// stays in its list. So only a demo instance, whose runs are few, also
-	// reads the requesters for the ids identity no longer knows.
-	m, err := r.forgetPages(ctx, r.history.Requesters, r.erased)
-	return n + m, err
-}
-
-// forgetPages reads ids a page at a time from list, and forgets the runs
-// of those erased says are erased accounts.
-func (r *RunRecords) forgetPages(
-	ctx context.Context, list func(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error),
-	erased func(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error),
-) (int, error) {
-	total := 0
-	for after := (uuid.UUID{}); ; {
-		page, err := list(ctx, after, r.page)
-		if err != nil || len(page) == 0 {
-			return total, err
-		}
-		gone, err := erased(ctx, page)
-		if err != nil {
-			return total, err
-		}
-		if len(gone) > 0 {
-			n, err := r.history.ForgetErased(ctx, gone, r.held)
-			total += n
-			if err != nil {
-				return total, err
-			}
-		}
-		if len(page) < r.page {
-			return total, nil
-		}
-		after = page[len(page)-1]
-	}
-}
-
-// erased are the erased accounts of ids (identity.ErasedAmong).
-func (r *RunRecords) erased(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
-	known, err := r.identity.AccountsOf(ctx, ids)
-	if err != nil {
-		return nil, err
-	}
-	return identity.ErasedAmong(ids, known), nil
+	sweep := identity.ErasedSweep{Erasures: r.identity, Named: r.history.Requesters, Demo: r.demo, Page: r.page}
+	return sweep.Forget(ctx, func(ctx context.Context, erased []uuid.UUID) (int, error) {
+		return r.history.ForgetErased(ctx, erased, r.held)
+	})
 }

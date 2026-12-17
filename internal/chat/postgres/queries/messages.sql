@@ -145,13 +145,3 @@ SELECT EXISTS (SELECT 1 FROM chat.expired_origins WHERE channel_id = $1 AND orig
 
 -- name: DeleteExpiredOrigins :exec
 DELETE FROM chat.expired_origins WHERE channel_id = $1;
-
--- name: AnswersIn :one
--- Whether the author has an open answer in the channel for someone who is
--- still its member: an assistant answering in a direct conversation it is
--- no member of reads and writes there only then (ADR 0005).
-SELECT EXISTS (
-    SELECT 1 FROM chat.messages m
-    JOIN chat.members mb ON mb.channel_id = m.channel_id AND mb.user_id = m.answer_for
-    WHERE m.channel_id = $1 AND m.author_id = $2 AND m.deleted_at IS NULL
-      AND m.answer_state IN ('queued', 'writing', 'waiting'));

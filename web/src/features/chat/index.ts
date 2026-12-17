@@ -6,7 +6,7 @@
 export { bothWays, oldest, openPagesAt } from './pages';
 export type { PageParam } from './pages';
 export { plainCached, plainOnly } from './encryptedHere';
-export { MessageParts, useKnownGroups } from './parts';
+export { ChannelNotices, MessageParts, useKnownGroups, useMentionAgents } from './parts';
 export { readsNewest, useReadingNewest } from './readingNewest';
 export { isolated, messageLink, placeLink, usePlaceName, useTitle } from './place';
 export {

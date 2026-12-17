@@ -113,9 +113,13 @@ type ToolPorts struct {
 	On func(part string) bool
 }
 
-// SpendPorts are who pays a run and how many run at once.
+// SpendPorts are who pays a run, how many run at once and where its cost
+// is logged.
 type SpendPorts struct {
 	Billing runs.Billing
+	// Spent adds a run's cost to the invocation of its reply (the
+	// invocations module, ADR 0040); nil logs none (tests).
+	Spent func(ctx context.Context, reply uuid.UUID, cost float64) error
 	// Slots bound the calls at once, shared with the other kind of run;
 	// nil gives this one its own, unbounded (tests).
 	Slots *runs.Slots

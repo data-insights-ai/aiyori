@@ -55,6 +55,8 @@ const (
 	ScopeScheduleWrite              = "schedule:write"
 	ScopeWorkflowRead               = "workflow:read"
 	ScopeWorkflowWrite              = "workflow:write"
+	ScopeAgentRead                  = "agent:read"
+	ScopeAgentWrite                 = "agent:write"
 	ScopeScimRead                   = "scim:read"
 	ScopeScimWrite                  = "scim:write"
 )
@@ -70,6 +72,8 @@ const (
 	ScopeIntegrationsAdminRead  = "integrations:admin-read"
 	ScopeIntegrationsAdminWrite = "integrations:admin-write"
 	ScopeComplianceAdminWrite   = "compliance:admin-write"
+	ScopeAgentAdminRead         = "agent:admin-read"
+	ScopeAgentAdminWrite        = "agent:admin-write"
 	ScopeAssistantAdminRead     = "assistant:admin-read"
 	ScopeAssistantAdminWrite    = "assistant:admin-write"
 	ScopeBillingAdminRead       = "billing:admin-read"

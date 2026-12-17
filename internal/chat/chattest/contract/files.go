@@ -20,6 +20,7 @@ var filesCases = cases{
 	{"an upload is stored, made ready and attached once", uploads},
 	{"a message's files are listed oldest upload first, without deleted ones", messageFiles},
 	{"a channel's files are listed by kind, name and order", channelFiles},
+	{"an invocation's bounds keep the files its grant reads", readBoundFiles},
 	{"a free upload is kept, released and marked stale", staleUploads},
 	{"the purge takes deleted files in the order deleted", purgeQueue},
 	{"the scan queue leases pending files, keeps a lease and records outcomes", scanQueue},

@@ -9,6 +9,20 @@ import (
 	"unicode/utf8"
 )
 
+// Truncate cuts s to at most n bytes of valid UTF-8.
+func Truncate(s string, n int) string {
+	s = strings.ToValidUTF8(s, "")
+	if len(s) <= n {
+		return s
+	}
+	for n > 0 && !utf8Start(s[n]) {
+		n--
+	}
+	return s[:n]
+}
+
+func utf8Start(b byte) bool { return b&0xC0 != 0x80 }
+
 // maxName is the longest name, in characters.
 const maxName = 100
 

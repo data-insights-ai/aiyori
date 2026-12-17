@@ -48,6 +48,19 @@ func (s *Store) ProvisioningAccountOf(_ context.Context, accountID uuid.UUID) (i
 	return found(a, ok)
 }
 
+// ProvisioningAccountsAmong implements serviceaccounts.Store.
+func (s *Store) ProvisioningAccountsAmong(_ context.Context, ids []uuid.UUID) ([]identity.ProvisioningAccount, error) {
+	defer s.lock()()
+	var out []identity.ProvisioningAccount
+	for _, id := range ids {
+		if a, ok := s.data.provisioning[id]; ok {
+			a.ProviderName = s.data.signOn.providers[a.ProviderID].Name
+			out = append(out, a)
+		}
+	}
+	return out, nil
+}
+
 // ProvisioningAccountsOfProvider implements signon.Store.
 func (s *Store) ProvisioningAccountsOfProvider(_ context.Context, providerID uuid.UUID) ([]uuid.UUID, error) {
 	defer s.lock()()

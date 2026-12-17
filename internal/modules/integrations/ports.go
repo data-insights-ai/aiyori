@@ -58,6 +58,10 @@ type Store interface {
 	// IsIntegrationAccount reports whether an account posts for an
 	// integration; an account webhook's account does not.
 	IsIntegrationAccount(ctx context.Context, accountID uuid.UUID) (bool, error)
+	// AccountWebhooksOf and IntegrationAccountsAmong are AccountWebhookOf
+	// and IsIntegrationAccount for a list of accounts, in one query each.
+	AccountWebhooksOf(ctx context.Context, accountIDs []uuid.UUID) ([]Integration, error)
+	IntegrationAccountsAmong(ctx context.Context, accountIDs []uuid.UUID) ([]uuid.UUID, error)
 
 	// InsertDelivery stores d; false when the message was queued for the
 	// integration before.
