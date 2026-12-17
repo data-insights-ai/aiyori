@@ -10,7 +10,6 @@ package capabilities
 
 import (
 	"context"
-	"errors"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
@@ -215,7 +214,7 @@ func (s *Service) member(ctx context.Context, channelID uuid.UUID) error {
 	}
 	c, err := s.p.Channels.Channel(ctx, channelID)
 	switch {
-	case errors.Is(err, chat.ErrNotFound), errors.Is(err, chat.ErrForbidden), err == nil && c.Role == "":
+	case chat.Unreadable(err), err == nil && c.Role == "":
 		return assistant.ErrNotFound
 	default:
 		return err

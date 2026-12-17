@@ -5,7 +5,6 @@ package workflows
 import (
 	"context"
 	"encoding/base64"
-	"errors"
 	"fmt"
 	"uuid"
 
@@ -109,7 +108,7 @@ func (s *Service) readable(ctx context.Context, seen map[uuid.UUID]*chat.Channel
 	}
 	c, err := s.p.Chat.Channel(ctx, id)
 	switch {
-	case errors.Is(err, chat.ErrNotFound) || errors.Is(err, chat.ErrForbidden):
+	case chat.Unreadable(err):
 		seen[id] = nil
 		return nil, nil
 	case err != nil:

@@ -11,6 +11,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/wakes"
 	"github.com/data-insights-ai/aiyori/internal/modules/meetings"
 	"github.com/data-insights-ai/aiyori/internal/modules/meetings/internal/calls"
 	"github.com/data-insights-ai/aiyori/internal/modules/meetings/meetingstest"
@@ -107,7 +108,7 @@ func TestAMeetCallsTranscriptArrivesInItsChannelAndIsSummarized(t *testing.T) {
 	}
 	jobs := m.chatData.Jobs()
 	if len(jobs) != 1 || jobs[0].AssistantID != m.assistant || jobs[0].RequestedBy != m.ownerID || jobs[0].ThreadRootID != root ||
-		jobs[0].Wake == nil || jobs[0].Wake.Kind != chat.WakeMeeting || jobs[0].Wake.ItemID != imports[0].ID {
+		jobs[0].Wake == nil || jobs[0].Wake.Kind != wakes.WakeMeeting || jobs[0].Wake.ItemID != imports[0].ID {
 		t.Fatalf("the observer's job %+v", jobs)
 	}
 }

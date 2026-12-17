@@ -4,7 +4,6 @@ package rules
 
 import (
 	"context"
-	"errors"
 	"slices"
 	"uuid"
 
@@ -26,7 +25,7 @@ func (s *Service) RulesOfPerson(ctx context.Context, userID uuid.UUID) ([]Rule, 
 	for i, r := range list {
 		_, err := s.chat.Channel(as, r.ChannelID)
 		switch {
-		case errors.Is(err, chat.ErrNotFound) || errors.Is(err, chat.ErrForbidden):
+		case chat.Unreadable(err):
 			list[i] = r.redacted()
 		case err != nil:
 			return nil, err

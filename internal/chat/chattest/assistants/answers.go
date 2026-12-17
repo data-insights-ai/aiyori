@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-package chattest
+package assistants
 
 import (
 	"context"
@@ -13,6 +13,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/answers"
 	"github.com/data-insights-ai/aiyori/internal/chat/channels"
+	"github.com/data-insights-ai/aiyori/internal/chat/chattest"
 	"github.com/data-insights-ai/aiyori/internal/chat/files"
 	"github.com/data-insights-ai/aiyori/internal/chat/forms"
 	"github.com/data-insights-ai/aiyori/internal/chat/history"
@@ -28,7 +29,7 @@ import (
 // core and the parts that answer, on one store; for the tests of
 // assistants' answers in chat and its parts.
 type Answers struct {
-	Store     *Store
+	Store     *chattest.Store
 	Service   *chat.Service
 	Writing   *answers.Service
 	Observing *observing.Service
@@ -48,7 +49,7 @@ type Answers struct {
 	As       func(uuid.UUID) context.Context
 	Accounts AssistantAccounts
 	// Invocations are the invocations module's fake (SetInvocations).
-	Invocations *Invocations
+	Invocations *chattest.Invocations
 }
 
 // NewAnswers is Answers with the core's opts, its events drained.
@@ -56,15 +57,15 @@ func NewAnswers(t *testing.T, opts ...chat.Option) *Answers {
 	t.Helper()
 	ada, bob, bot, other := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	accounts := AssistantAccounts{
-		Accounts:   Accounts{ada: true, bob: true, bot: true, other: true},
+		Accounts:   chattest.Accounts{ada: true, bob: true, bot: true, other: true},
 		Assistants: map[uuid.UUID]bool{bot: true, other: true},
 		Owners:     map[uuid.UUID]uuid.UUID{},
 		Services:   map[uuid.UUID]bool{},
 		GuestIDs:   map[uuid.UUID]bool{},
 	}
-	store := NewStore()
+	store := chattest.NewStore()
 	service := chat.NewService(store, accounts, membackend.New(), opts...)
-	invocations := &Invocations{}
+	invocations := &chattest.Invocations{}
 	service.SetInvocations(invocations)
 	rooms := channels.New(service, store)
 	as := func(id uuid.UUID) context.Context {

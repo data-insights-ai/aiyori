@@ -12,6 +12,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/identity/accounts"
+	"github.com/data-insights-ai/aiyori/internal/identity/waysin"
 )
 
 // signUp creates a member account for an unknown subject whose address
@@ -122,7 +123,7 @@ func (s *Service) refused(ctx context.Context, p SignOnProvider, account uuid.UU
 // none either, and an invitation recovers them (under "SSO only" accepted
 // through a provider, invitations.ssoOnlyLimits), never their address, so
 // no admin's provider takes an account over. The first session clears
-// the mark (sessions.Start). An admin's account is never claimed. WaysIn
+// the mark (sessions.Start). An admin's account is never claimed. waysin.Of
 // locks the account, as an invitation adding a passkey to it does, so of
 // two racing the second finds the first one's way in. Demo personas have
 // no way in either and are never claimed.
@@ -130,7 +131,7 @@ func (s *Service) claimable(ctx context.Context, tx Store, id uuid.UUID) (identi
 	if s.kernel.Demo() {
 		return identity.User{}, identity.ErrSignOnUnknown
 	}
-	passkeys, _, err := identity.WaysIn(ctx, tx, id)
+	passkeys, _, err := waysin.Of(ctx, tx, id)
 	if err != nil {
 		return identity.User{}, err
 	}

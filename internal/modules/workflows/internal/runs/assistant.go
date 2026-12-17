@@ -11,6 +11,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/wake"
+	"github.com/data-insights-ai/aiyori/internal/chat/wakes"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/engine"
@@ -139,8 +140,8 @@ func (s *Service) wakeAssistant(ctx context.Context, a act, assistantID, place, 
 	err = s.p.Chat.WakeAssistant(ctx, wake.Request{
 		ReplyID: a.claim.EffectID, AssistantID: assistantID, For: a.w.OwnerID, ChannelID: place, ThreadRootID: root,
 		Asked: chat.AskedByWorkflow,
-		Wake: chat.Wake{
-			Kind: chat.WakeWorkflow, ItemID: a.r.ID, Instruction: instruction, Material: material, Messages: messages,
+		Wake: wakes.Wake{
+			Kind: wakes.WakeWorkflow, ItemID: a.r.ID, Instruction: instruction, Material: material, Messages: messages,
 			BilledChannelID: a.r.ChannelID,
 		},
 	})

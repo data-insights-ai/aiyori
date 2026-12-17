@@ -12,6 +12,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/channels"
 	"github.com/data-insights-ai/aiyori/internal/chat/wake"
+	"github.com/data-insights-ai/aiyori/internal/chat/wakes"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/billing"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
 )
@@ -32,8 +33,8 @@ func (a *rig) flowRun(s step) chat.AnswerJob {
 	before := len(a.chatStore.Jobs())
 	err := a.chats.WakeAssistant(a.t.Context(), wake.Request{
 		ReplyID: uuid.NewV7(), AssistantID: a.helper.ID, For: a.adaID, ChannelID: s.place, Asked: chat.AskedByWorkflow,
-		Wake: chat.Wake{
-			Kind: chat.WakeWorkflow, ItemID: uuid.NewV7(), Instruction: s.instruction, Material: s.material, Messages: s.messages,
+		Wake: wakes.Wake{
+			Kind: wakes.WakeWorkflow, ItemID: uuid.NewV7(), Instruction: s.instruction, Material: s.material, Messages: s.messages,
 			BilledChannelID: s.billed,
 		},
 	})

@@ -8,6 +8,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/wakes"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/summaries"
@@ -70,7 +71,7 @@ func TestOnlyAConfirmedInstructionIsThePersonsWords(t *testing.T) {
 		"set by the model unasked":  {uuid.UUID{}, ""},
 		"confirmed by someone else": {uuid.NewV7(), ""},
 	} {
-		j := chat.AnswerJob{RequestedBy: ada, Wake: &chat.Wake{Kind: chat.WakeFollowUp, Instruction: "post the news", ConfirmedBy: tc.by}}
+		j := chat.AnswerJob{RequestedBy: ada, Wake: &wakes.Wake{Kind: wakes.WakeFollowUp, Instruction: "post the news", ConfirmedBy: tc.by}}
 		if got := confirmed(j); got != tc.want {
 			t.Errorf("%s: %q", name, got)
 		}

@@ -11,6 +11,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/wakes"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/assistanttest"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
@@ -247,7 +248,7 @@ func TestARecurringTaskRunsAndAnswersPrivately(t *testing.T) {
 	}
 
 	woken := l.due(time.Date(2026, 11, 28, 8, 0, 30, 0, time.UTC))
-	if len(woken) != 1 || woken[0].ChannelID != direct.ID || woken[0].Wake == nil || woken[0].Wake.Kind != chat.WakeTask {
+	if len(woken) != 1 || woken[0].ChannelID != direct.ID || woken[0].Wake == nil || woken[0].Wake.Kind != wakes.WakeTask {
 		t.Fatalf("woken %+v", woken)
 	}
 	calls = l.answerWith(woken[0])

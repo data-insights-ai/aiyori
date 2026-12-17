@@ -103,7 +103,7 @@ type Store interface {
 	// ShareSignOnRules reads the rules and holds them until the transaction
 	// ends, so they stay as read; LockSignOnRules holds them to change
 	// them, waiting for every holder. They come first in the lock order:
-	// the rules, the passkeys, the admins, the account (WaysIn). Who holds
+	// the rules, the passkeys, the admins, the account (waysin.Of). Who holds
 	// a passkey first (a sign-in, a passkey's removal) reads them without
 	// holding them; turning "SSO only" on waits on that passkey anyway.
 	ShareSignOnRules(ctx context.Context) (SignOnRules, error)
@@ -146,7 +146,7 @@ type Store interface {
 	EmergencyAccounts(ctx context.Context) ([]uuid.UUID, error)
 	DeleteEmergencyAccount(ctx context.Context, userID uuid.UUID) error
 	// LockPasskeys holds every passkey until the transaction ends: the
-	// first step of the lock order (WaysIn) for a change that ends the
+	// first step of the lock order (waysin.Of) for a change that ends the
 	// passkeys outside the emergency accounts.
 	LockPasskeys(ctx context.Context) error
 	// LockPasskeysOf holds an account's passkeys, ordered by id as

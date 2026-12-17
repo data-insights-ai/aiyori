@@ -38,7 +38,7 @@ and removes access (ADR 0009).
   hand since. Erasure stays an admin's (ADR 0016).
 - **Locks** as in `internal/identity/README.md`: sign-on rules, admins
   when disabling (the last admin stays), the account
-  (`identity.WaysIn`). An emergency account is refused while the
+  (`waysin.Of`). An emergency account is refused while the
   workspace is SSO only.
 - **Groups** from the provider are user groups (ADR 0014) marked
   `groups.groups.managed_by`, changed only through SCIM, with only its

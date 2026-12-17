@@ -8,6 +8,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/wakes"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/rules"
 )
 
@@ -34,7 +35,7 @@ func TestAMessageRuleStartsItsAssistantOnAMatchingMessageOnly(t *testing.T) {
 	}
 	j := jobs[0]
 	if j.AssistantID != w.botID || j.MessageID != m.ID || j.ThreadRootID != m.ID || j.RequestedBy != w.botID ||
-		j.Wake == nil || j.Wake.Kind != chat.WakeEventRule || j.Wake.ItemID != rule.ID || j.Wake.Instruction != alertInstruction {
+		j.Wake == nil || j.Wake.Kind != wakes.WakeEventRule || j.Wake.ItemID != rule.ID || j.Wake.Instruction != alertInstruction {
 		t.Errorf("the rule's job: %+v %+v", j, j.Wake)
 	}
 	reply, err := h.chats.Message(w.member, j.ReplyID)

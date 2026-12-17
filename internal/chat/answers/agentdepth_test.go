@@ -9,7 +9,9 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/chattest"
+	"github.com/data-insights-ai/aiyori/internal/chat/chattest/assistants"
 	"github.com/data-insights-ai/aiyori/internal/chat/wake"
+	"github.com/data-insights-ai/aiyori/internal/chat/wakes"
 )
 
 // A message keeps the A2A hops its client declared, and every answer it
@@ -19,7 +21,7 @@ import (
 // chat.MaxAgentDepth, for every runtime (ADR 0040): the message posts,
 // and the answer closes at once as agentUnreachable.
 func TestAnAgentsMessageHandsItsDepthToItsAnswers(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	if _, err := a.Messages.Post(a.Ada, a.General, chat.NewMessage{Markdown: "hi", AgentDepth: chat.MaxAgentDepth + 1}); !errors.Is(err, chat.ErrInvalidInput) {
 		t.Errorf("too many hops: %v", err)
 	}
@@ -45,7 +47,7 @@ func TestAnAgentsMessageHandsItsDepthToItsAnswers(t *testing.T) {
 	}
 	err = a.Wakes.WakeAssistant(t.Context(), wake.Request{
 		ReplyID: uuid.NewV7(), AssistantID: a.Bot, For: a.AdaID, ChannelID: a.General, Asked: chat.AskedByMention,
-		Wake: chat.Wake{Kind: chat.WakeFollowUp, ItemID: uuid.NewV7(), Instruction: "Look again.", Depth: 1, AgentDepth: 3},
+		Wake: wakes.Wake{Kind: wakes.WakeFollowUp, ItemID: uuid.NewV7(), Instruction: "Look again.", Depth: 1, AgentDepth: 3},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -56,7 +58,7 @@ func TestAnAgentsMessageHandsItsDepthToItsAnswers(t *testing.T) {
 	// An event rule that fires on an agent's message runs as deep as it.
 	err = a.Wakes.WakeAssistant(t.Context(), wake.Request{
 		ReplyID: uuid.NewV7(), AssistantID: a.Other, ChannelID: a.General, ThreadRootID: m.ID, MessageID: m.ID,
-		Asked: chat.AskedByEventRule, Wake: chat.Wake{Kind: chat.WakeEventRule, ItemID: uuid.NewV7(), Instruction: "Summarize."},
+		Asked: chat.AskedByEventRule, Wake: wakes.Wake{Kind: wakes.WakeEventRule, ItemID: uuid.NewV7(), Instruction: "Summarize."},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -70,7 +72,7 @@ func TestAnAgentsMessageHandsItsDepthToItsAnswers(t *testing.T) {
 // runtime (ADR 0040): the message posts, and the answer closes at once
 // as agentUnreachable, a mention's and an event rule's alike.
 func TestAMessageAtTheChainsEndAsksNoAgent(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	deep, err := a.Messages.Post(a.Ada, a.General, chat.NewMessage{Markdown: chattest.Mention(a.Bot) + " and who pays?", AgentDepth: chat.MaxAgentDepth})
 	if err != nil {
 		t.Fatalf("a message too deep to ask is refused: %v", err)
@@ -84,7 +86,7 @@ func TestAMessageAtTheChainsEndAsksNoAgent(t *testing.T) {
 	}
 	err = a.Wakes.WakeAssistant(t.Context(), wake.Request{
 		ReplyID: uuid.NewV7(), AssistantID: a.Other, ChannelID: a.General, ThreadRootID: deep.ID, MessageID: deep.ID,
-		Asked: chat.AskedByEventRule, Wake: chat.Wake{Kind: chat.WakeEventRule, ItemID: uuid.NewV7(), Instruction: "Summarize."},
+		Asked: chat.AskedByEventRule, Wake: wakes.Wake{Kind: wakes.WakeEventRule, ItemID: uuid.NewV7(), Instruction: "Summarize."},
 	})
 	if err != nil {
 		t.Fatal(err)

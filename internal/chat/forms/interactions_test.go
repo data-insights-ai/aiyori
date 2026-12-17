@@ -14,9 +14,11 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/chattest"
+	"github.com/data-insights-ai/aiyori/internal/chat/chattest/assistants"
 	"github.com/data-insights-ai/aiyori/internal/chat/forms"
 	"github.com/data-insights-ai/aiyori/internal/chat/records"
 	"github.com/data-insights-ai/aiyori/internal/chat/rich"
+	"github.com/data-insights-ai/aiyori/internal/chat/wakes"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 )
 
@@ -67,7 +69,7 @@ func TestAUIIsHeldToTheCatalog(t *testing.T) {
 }
 
 // postForm posts the approval form to #general as ada.
-func postForm(t *testing.T, a *chattest.Answers, n chat.NewInteraction) chat.MessageView {
+func postForm(t *testing.T, a *assistants.Answers, n chat.NewInteraction) chat.MessageView {
 	t.Helper()
 	n.UI = parsed(t, approval)
 	m, err := a.Messages.Post(a.Ada, a.General, chat.NewMessage{Interaction: &n})
@@ -79,7 +81,7 @@ func postForm(t *testing.T, a *chattest.Answers, n chat.NewInteraction) chat.Mes
 }
 
 func TestTheFirstAnswerClosesAMessageAndOnlyItsSenderReadsTheValues(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	m := postForm(t, a, chat.NewInteraction{})
 	if m.Interaction == nil || m.Markdown != "" {
 		t.Fatalf("posted %+v", m)
@@ -130,7 +132,7 @@ func TestTheFirstAnswerClosesAMessageAndOnlyItsSenderReadsTheValues(t *testing.T
 }
 
 func TestOnlyTheNamedPeopleAnswer(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	m := postForm(t, a, chat.NewInteraction{People: []uuid.UUID{a.AdaID}})
 	if seen, err := a.Service.Message(a.Bob, m.ID); err != nil || seen.Interaction.CanAnswer {
 		t.Errorf("bob may answer: %+v (%v)", seen.Interaction, err)
@@ -144,7 +146,7 @@ func TestOnlyTheNamedPeopleAnswer(t *testing.T) {
 }
 
 func TestEachAnswersOnceUntilTheSenderClosesIt(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	m := postForm(t, a, chat.NewInteraction{PerPerson: true})
 	answer := map[string]rich.FieldValue{"reason": {Text: "fine"}}
 	if _, err := a.Forms.AnswerInteraction(a.Ada, m.ID, "approve", answer); err != nil {
@@ -170,7 +172,7 @@ func TestEachAnswersOnceUntilTheSenderClosesIt(t *testing.T) {
 }
 
 func TestAnAnswerToAnAssistantsFormWakesItInTheThread(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	root := a.Post(t, a.Ada, a.General, "deploy? "+chattest.Mention(a.Bot), uuid.UUID{})
 	job := a.Store.Jobs()[0]
 	ui := parsed(t, approval)
@@ -200,7 +202,7 @@ func TestAnAnswerToAnAssistantsFormWakesItInTheThread(t *testing.T) {
 		t.Fatalf("answer: %v", err)
 	}
 	jobs := a.Store.Jobs()
-	if len(jobs) != 1 || jobs[0].Wake == nil || jobs[0].Wake.Kind != chat.WakeAnswer || jobs[0].Wake.ItemID != job.ReplyID ||
+	if len(jobs) != 1 || jobs[0].Wake == nil || jobs[0].Wake.Kind != wakes.WakeAnswer || jobs[0].Wake.ItemID != job.ReplyID ||
 		jobs[0].Wake.AnsweredBy != a.AdaID || jobs[0].RequestedBy != a.AdaID || jobs[0].ThreadRootID != root.ID || jobs[0].AssistantID != a.Bot {
 		t.Fatalf("jobs %+v, want the wake of ada's answer", jobs)
 	}
@@ -297,7 +299,7 @@ func (e editWindow) Workspace(context.Context) (identity.Workspace, error) {
 // A form on an answer held for the person who asked would show the
 // conversation what the run read: it is refused.
 func TestAHeldAnswerShowsNoForm(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	a.Post(t, a.Ada, a.General, "deploy? "+chattest.Mention(a.Bot), uuid.UUID{})
 	job := a.Store.Jobs()[0]
 	if err := a.Writing.HoldAnswer(t.Context(), job.ReplyID, a.AdaID); err != nil {

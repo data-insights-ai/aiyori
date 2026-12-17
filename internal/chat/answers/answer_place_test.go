@@ -9,13 +9,14 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/chattest"
+	"github.com/data-insights-ai/aiyori/internal/chat/chattest/assistants"
 )
 
 // An answer that waits for a sandbox shows its run's place, told to
 // readers; one that no longer waits for it keeps no place, and nobody but
 // its assistant places it.
 func TestAWaitingAnswerShowsItsPlaceInTheQueue(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	a.Post(t, a.Ada, a.General, chattest.Mention(a.Bot)+" convert this", uuid.UUID{})
 	reply := a.Store.Jobs()[0].ReplyID
 	bot := a.As(a.Bot)

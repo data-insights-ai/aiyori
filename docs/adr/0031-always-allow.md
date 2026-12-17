@@ -63,7 +63,7 @@ Each failure asks the person; none refuses.
    own answers, the asker's own files and notes are not foreign; a woken
    run's follow-up or task text counts as their words only when the
    person set it or confirmed the call that set it in a card
-   (`chat.Wake.ConfirmedBy`), never when a rule let it through or nobody
+   (`wakes.Wake.ConfirmedBy`), never when a rule let it through or nobody
    was asked. A slash command reads others' messages,
    so its calls are tainted the same way.
 2. **Destination check**, without a model. A destination is *known*

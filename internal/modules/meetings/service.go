@@ -230,7 +230,7 @@ var MeetingRef = regexp.MustCompile(`^[A-Za-z0-9+/=_-]{1,64}$`)
 
 // NotReadable reports chat's refusals of a lost access.
 func NotReadable(err error) bool {
-	return errors.Is(err, chat.ErrNotFound) || errors.Is(err, chat.ErrForbidden) || errors.Is(err, chat.ErrArchived)
+	return chat.Unreadable(err) || errors.Is(err, chat.ErrArchived)
 }
 
 // SessionCaller is the caller of a browser session: connecting a channel

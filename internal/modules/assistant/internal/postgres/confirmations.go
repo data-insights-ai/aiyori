@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/wakes"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/maybe"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
@@ -247,7 +248,7 @@ func value0(s *string) string {
 
 // wakeJSON is a woken run's wake as stored with its confirmation; nil
 // for a run a message asked.
-func wakeJSON(w *chat.Wake) ([]byte, error) {
+func wakeJSON(w *wakes.Wake) ([]byte, error) {
 	if w == nil {
 		return nil, nil
 	}
@@ -259,11 +260,11 @@ func wakeJSON(w *chat.Wake) ([]byte, error) {
 }
 
 // wakeOf reads a stored wake back.
-func wakeOf(b []byte) (*chat.Wake, error) {
+func wakeOf(b []byte) (*wakes.Wake, error) {
 	if len(b) == 0 {
 		return nil, nil
 	}
-	var w chat.Wake
+	var w wakes.Wake
 	if err := json.Unmarshal(b, &w); err != nil {
 		return nil, fmt.Errorf("the wake: %w", err)
 	}

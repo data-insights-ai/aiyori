@@ -11,12 +11,13 @@ It owns the schema `identity`.
 
 | Path | Holds |
 |---|---|
-| `*.go` | the root: `Kernel`, which the parts build on; `Service`; a request as a `Principal` (`principal.go`); an access token as a grant's caller (`oauth.go`); shared types; the reads every module asks (`users.go`); the ways in a removal must keep (`waysin.go`); demo mode's checks (`demo.go`); ports (`ports.go`) |
+| `*.go` | the root: `Kernel`, which the parts build on; `Service`; a request as a `Principal` (`principal.go`); an access token as a grant's caller (`oauth.go`); shared types; the reads every module asks (`users.go`); demo mode's checks (`demo.go`); ports (`ports.go`) |
 | `postgres/` | `Store` on the schema `identity`; migrations, queries, `gen/` |
 | `redis/` | `Ceremonies`: passkey challenges |
 | `webauthn/` | `Authenticator`; `webauthn/webauthntest` is a software authenticator |
 | `accounts/` | registration, passkey sign-in, roles, disabling and enabling, creating accounts: the transactions spanning parts |
 | `passkeys/` | a person's passkeys and removing one |
+| `waysin/` | the check that one way in remains: an account's passkeys and links (`Of`), the last admin, an emergency account under SSO only |
 | `emergency/` | the emergency accounts under SSO only, and what turning SSO only on ends (ADR 0015) |
 | `provisioning/` | accounts an identity provider manages over SCIM (ADR 0020); the scim module speaks the protocol |
 | `signon/` | single sign-on: providers, links, rules, the flow, SAML, back-channel logout; `oidc/` and `saml/` are its flows on rho-kit |
@@ -78,7 +79,7 @@ order, skipping those it does not need:
    `LockPasskey`). A passkey sign-in updates its passkey first and reads
    the rules after it without holding them.
 3. **The admins**, by id (`LockAdmins`).
-4. **The account** (`LockUser`, `identity.WaysIn`): every removal of a
+4. **The account** (`LockUser`, `waysin.Of`): every removal of a
    way in, a passkey or sign-on link added to an existing account, a
    provider's change of a managed account, an adoption.
 5. **A provider**: an unlinking shares the account's providers; deleting

@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-package chattest
+// Package assistants is chat with assistants that answer, on chattest's
+// fakes: the accounts that mark some as assistants, and Answers, the core
+// and the parts that answer on one store.
+package assistants
 
 import (
 	"context"
@@ -8,6 +11,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/chattest"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 )
 
@@ -15,7 +19,7 @@ import (
 // as a person's (Owners), which only their owner and admins add and
 // manage.
 type AssistantAccounts struct {
-	Accounts
+	chattest.Accounts
 	Assistants map[uuid.UUID]bool
 	Owners     map[uuid.UUID]uuid.UUID
 	// Services are service accounts: agents that are external or none.

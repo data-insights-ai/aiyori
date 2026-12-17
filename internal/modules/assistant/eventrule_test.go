@@ -8,6 +8,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat/wake"
+	"github.com/data-insights-ai/aiyori/internal/chat/wakes"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
@@ -19,7 +20,7 @@ func (l *later) ruleRun(m chat.MessageView, rule uuid.UUID, instruction string) 
 	l.t.Helper()
 	err := l.chats.WakeAssistant(l.t.Context(), wake.Request{
 		ReplyID: uuid.NewV7(), AssistantID: l.helper.ID, ChannelID: m.ChannelID, ThreadRootID: m.ID, MessageID: m.ID,
-		Asked: chat.AskedByEventRule, Wake: chat.Wake{Kind: chat.WakeEventRule, ItemID: rule, Instruction: instruction},
+		Asked: chat.AskedByEventRule, Wake: wakes.Wake{Kind: wakes.WakeEventRule, ItemID: rule, Instruction: instruction},
 	})
 	if err != nil {
 		l.t.Fatal(err)

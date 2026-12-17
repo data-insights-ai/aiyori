@@ -13,6 +13,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/answers"
 	"github.com/data-insights-ai/aiyori/internal/chat/chattest"
+	"github.com/data-insights-ai/aiyori/internal/chat/chattest/assistants"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/notify"
 )
@@ -20,7 +21,7 @@ import (
 // The assistant shows the steps of its run on its open answer: each once
 // in a row, the newest kept, nobody else's and none once it closed.
 func TestTheAssistantShowsTheStepsOfItsRun(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	a.Post(t, a.Ada, a.General, chattest.Mention(a.Bot)+" convert the report", uuid.UUID{})
 	reply := a.Store.Jobs()[0].ReplyID
 	bot := a.As(a.Bot)
@@ -64,7 +65,7 @@ func TestTheAssistantShowsTheStepsOfItsRun(t *testing.T) {
 // manage the channel; it closes, keeps what it has, and the work role is
 // told to end its run.
 func TestThePersonWhoAskedCancelsTheAnswer(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	a.Post(t, a.Ada, a.General, chattest.Mention(a.Bot)+" convert the report", uuid.UUID{})
 	j := a.Store.Jobs()[0]
 	if err := a.Writing.WriteAnswer(a.As(a.Bot), j.ReplyID, "Working on it", chat.Answer{State: chat.AnswerWriting}); err != nil {
@@ -99,7 +100,7 @@ func TestThePersonWhoAskedCancelsTheAnswer(t *testing.T) {
 // An owner of the channel takes over someone else's answer; the person it
 // was for hears that it ended.
 func TestAnOwnerOfTheChannelTakesOverAnAnswer(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	a.Post(t, a.Bob, a.General, chattest.Mention(a.Bot)+" convert the report", uuid.UUID{})
 	j := a.Store.Jobs()[0]
 	a.Store.Notices()
@@ -123,7 +124,7 @@ func TestAnOwnerOfTheChannelTakesOverAnAnswer(t *testing.T) {
 
 // A deleted answer keeps no steps of its run.
 func TestADeletedAnswerKeepsNoSteps(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	a.Post(t, a.Ada, a.General, chattest.Mention(a.Bot)+" convert the report", uuid.UUID{})
 	reply := a.Store.Jobs()[0].ReplyID
 	if err := a.Writing.StepAnswer(a.As(a.Bot), reply, chat.AnswerStep{Text: "Reading the report"}); err != nil {
@@ -140,7 +141,7 @@ func TestADeletedAnswerKeepsNoSteps(t *testing.T) {
 // A key limited to other channels finds no answer to stop, whether it
 // cancels or takes over, even one its person asked for.
 func TestAKeyLimitedToOtherChannelsCannotStopAnAnswer(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	a.Post(t, a.Ada, a.General, chattest.Mention(a.Bot)+" convert the report", uuid.UUID{})
 	reply := a.Store.Jobs()[0].ReplyID
 	key := identity.WithPrincipal(t.Context(), identity.Principal{UserID: a.AdaID, Role: identity.RoleMember, Channels: []uuid.UUID{a.Design}})
@@ -157,7 +158,7 @@ func TestAKeyLimitedToOtherChannelsCannotStopAnAnswer(t *testing.T) {
 // In a direct conversation only the person an answer is for stops it: an
 // admin of the workspace in it, or the assistant, does not.
 func TestInADirectConversationOnlyThePersonAskedStopsTheAnswer(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	group, err := a.Channels.OpenDirect(a.Ada, []uuid.UUID{a.Bot, a.BobID})
 	if err != nil {
 		t.Fatal(err)

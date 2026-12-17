@@ -4,7 +4,6 @@ package answers
 
 import (
 	"context"
-	"errors"
 	"time"
 	"uuid"
 
@@ -121,7 +120,7 @@ func (s *Service) mentioned(ctx context.Context, replyID uuid.UUID, text string,
 		return mentions.Set{}, nil
 	}
 	_, a, err := s.k.ReadMessage(ctx, replyID)
-	if errors.Is(err, chat.ErrNotFound) || errors.Is(err, chat.ErrForbidden) {
+	if chat.Unreadable(err) {
 		return mentions.Set{}, nil
 	} else if err != nil {
 		return mentions.Set{}, err

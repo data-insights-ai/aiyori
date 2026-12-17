@@ -8,14 +8,14 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/channels"
-	"github.com/data-insights-ai/aiyori/internal/chat/chattest"
+	"github.com/data-insights-ai/aiyori/internal/chat/chattest/assistants"
 	"github.com/data-insights-ai/aiyori/internal/chat/rich"
 )
 
 // A reader of an announcement channel answers the form a poster asks of
 // it, but posts none of its own.
 func TestReadersAnswerAFormButPostNone(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	_, err := a.Channels.UpdateChannel(a.Ada, a.General, channels.ChannelChange{PostingMode: new(chat.PostingAnnouncement), ReaderReplies: new(false)})
 	if err != nil {
 		t.Fatal(err)
@@ -34,7 +34,7 @@ func TestReadersAnswerAFormButPostNone(t *testing.T) {
 // A poster taken off the list replaces its buttons and forms no more,
 // but still closes them.
 func TestAPosterOffTheListClosesButReplacesNoForm(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	if _, err := a.Channels.UpdateChannel(a.Ada, a.General, channels.ChannelChange{PostingMode: new(chat.PostingAnnouncement)}); err != nil {
 		t.Fatal(err)
 	}

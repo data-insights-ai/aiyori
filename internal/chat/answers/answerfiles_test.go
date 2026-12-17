@@ -10,13 +10,14 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/chattest"
+	"github.com/data-insights-ai/aiyori/internal/chat/chattest/assistants"
 )
 
 // An assistant attaches a file its run made to its own open answer, which
 // readers then see with it; nobody else does, and a closed answer takes
 // none, its upload discarded.
 func TestAnAssistantAttachesAFileToItsOpenAnswer(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	a.Post(t, a.Ada, a.General, chattest.Mention(a.Bot)+" show me", uuid.UUID{})
 	reply := a.Store.Jobs()[0].ReplyID
 	bot := a.As(a.Bot)

@@ -10,6 +10,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/wakes"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 )
 
@@ -37,7 +38,7 @@ type Request struct {
 	// reads ids alone.
 	Person identity.Principal
 	Asked  chat.Asking
-	Wake   chat.Wake
+	Wake   wakes.Wake
 }
 
 // WakeAssistant opens a queued answer of an assistant where r says and
@@ -99,10 +100,10 @@ func (s *Service) WakeAssistant(ctx context.Context, r Request) error {
 // follow-up or a task as a mention or in a direct conversation, an event
 // rule and a workflow as themselves; a workflow's for its owner.
 func (r Request) check() error {
-	if r.Wake.Kind == chat.WakeWorkflow || r.Asked == chat.AskedByWorkflow {
+	if r.Wake.Kind == wakes.WakeWorkflow || r.Asked == chat.AskedByWorkflow {
 		return r.checkWorkflow()
 	}
-	rule := r.Wake.Kind == chat.WakeEventRule
+	rule := r.Wake.Kind == wakes.WakeEventRule
 	switch {
 	case rule != (r.Asked == chat.AskedByEventRule):
 		return fmt.Errorf("%w: an event rule's wake is asked as one, and only it", chat.ErrInvalidInput)
@@ -118,7 +119,7 @@ func (r Request) check() error {
 // for its owner and billed to a channel, or names a message.
 func (r Request) checkWorkflow() error {
 	switch {
-	case r.Wake.Kind != chat.WakeWorkflow || r.Asked != chat.AskedByWorkflow:
+	case r.Wake.Kind != wakes.WakeWorkflow || r.Asked != chat.AskedByWorkflow:
 		return fmt.Errorf("%w: a workflow's wake is asked as one, and only it", chat.ErrInvalidInput)
 	case r.For == (uuid.UUID{}) || r.MessageID != (uuid.UUID{}) || r.Wake.BilledChannelID == (uuid.UUID{}):
 		return fmt.Errorf("%w: a workflow's wake is for its owner, names the channel that pays and no message", chat.ErrInvalidInput)
@@ -289,7 +290,7 @@ func (s *Service) OpenTaskAnswer(ctx context.Context, runID, channelID, threadRo
 // the run that set it, or of the message an event rule acted on, if that
 // is deeper, so a rule that fires on an outside agent's message hands no
 // more to other agents than the chain allows.
-func wakeDepth(ctx context.Context, tx chat.Store, r Request) (chat.Wake, error) {
+func wakeDepth(ctx context.Context, tx chat.Store, r Request) (wakes.Wake, error) {
 	wake := r.Wake
 	if r.MessageID == (uuid.UUID{}) {
 		return wake, nil

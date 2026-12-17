@@ -52,3 +52,11 @@ var (
 	// Mattermost and Slack. It is an ErrConflict.
 	ErrDeactivated = fmt.Errorf("%w: the other members of the direct conversation are deactivated; it is read-only", ErrConflict)
 )
+
+// Unreadable reports whether err says the caller cannot reach the
+// conversation or message: it does not exist for them (ErrNotFound) or
+// they may not act there (ErrForbidden). Callers that act for someone
+// treat both alike, so neither tells what the other hides.
+func Unreadable(err error) bool {
+	return errors.Is(err, ErrNotFound) || errors.Is(err, ErrForbidden)
+}

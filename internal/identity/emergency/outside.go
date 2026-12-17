@@ -11,6 +11,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/identity/waysin"
 )
 
 // Locked is what a transaction locks for a change that can leave someone's
@@ -67,7 +68,7 @@ func TurnOn(ctx context.Context, tx identity.Store, now time.Time) (Ended, error
 	if err := tx.LockPasskeys(ctx); err != nil {
 		return Ended{}, fmt.Errorf("lock the passkeys: %w", err)
 	}
-	if err := identity.EmergencyAccess(ctx, tx, uuid.Nil()); err != nil {
+	if err := waysin.EmergencyAccess(ctx, tx, uuid.Nil()); err != nil {
 		return Ended{}, err
 	}
 	invites, err := tx.RevokeInvitesUnderSSOOnly(ctx, now)

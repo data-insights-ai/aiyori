@@ -9,11 +9,13 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/chattest"
+	"github.com/data-insights-ai/aiyori/internal/chat/chattest/assistants"
 	"github.com/data-insights-ai/aiyori/internal/chat/wake"
+	"github.com/data-insights-ai/aiyori/internal/chat/wakes"
 )
 
 func TestAWakeOpensAQueuedAnswerOnceWithoutAMessageThatAsked(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	root, err := a.Messages.Post(a.Ada, a.General, chat.NewMessage{Markdown: "check back"})
 	if err != nil {
 		t.Fatal(err)
@@ -22,7 +24,7 @@ func TestAWakeOpensAQueuedAnswerOnceWithoutAMessageThatAsked(t *testing.T) {
 	// the answerer closes it with noAccess, so the thread says why.
 	req := wake.Request{
 		ReplyID: uuid.NewV7(), AssistantID: a.Other, For: a.AdaID, ChannelID: a.General, ThreadRootID: root.ID,
-		Asked: chat.AskedByMention, Wake: chat.Wake{Kind: chat.WakeFollowUp, ItemID: uuid.NewV7(), Instruction: "look again"},
+		Asked: chat.AskedByMention, Wake: wakes.Wake{Kind: wakes.WakeFollowUp, ItemID: uuid.NewV7(), Instruction: "look again"},
 	}
 	for range 2 {
 		if err := a.Wakes.WakeAssistant(t.Context(), req); err != nil {
@@ -50,7 +52,7 @@ func TestAWakeOpensAQueuedAnswerOnceWithoutAMessageThatAsked(t *testing.T) {
 // for a member assistant only, and none beside an answer held for its
 // person, whose run read their own data.
 func TestATaskAnswerOpensForAMemberAssistantOnly(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	a.Post(t, a.Ada, a.General, chattest.Mention(a.Bot)+" convert the report", uuid.UUID{})
 	run := a.Store.Jobs()[0].ReplyID
 	reply, err := a.Wakes.OpenTaskAnswer(a.As(a.Bot), run, a.General, uuid.UUID{}, a.AdaID)
@@ -79,13 +81,13 @@ func TestATaskAnswerOpensForAMemberAssistantOnly(t *testing.T) {
 // the assistant is its requester and nobody its For. Its asking and its
 // kind go together.
 func TestAnEventRulesWakeAnswersItsMessageOnce(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	m, err := a.Messages.Post(a.Ada, a.General, chat.NewMessage{Markdown: "alert"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	rule := uuid.NewV7()
-	woken := chat.Wake{Kind: chat.WakeEventRule, ItemID: rule, Instruction: "Summarize."}
+	woken := wakes.Wake{Kind: wakes.WakeEventRule, ItemID: rule, Instruction: "Summarize."}
 	for range 2 {
 		req := wake.Request{
 			ReplyID: uuid.NewV7(), AssistantID: a.Other, ChannelID: a.General, ThreadRootID: m.ID, MessageID: m.ID,
@@ -105,8 +107,8 @@ func TestAnEventRulesWakeAnswersItsMessageOnce(t *testing.T) {
 	}
 	for _, bad := range []wake.Request{
 		{ReplyID: uuid.NewV7(), AssistantID: a.Other, ChannelID: a.General, Asked: chat.AskedByMention, Wake: woken},
-		{ReplyID: uuid.NewV7(), AssistantID: a.Other, ChannelID: a.General, Asked: chat.AskedByEventRule, Wake: chat.Wake{Kind: chat.WakeFollowUp}},
-		{ReplyID: uuid.NewV7(), AssistantID: a.Other, ChannelID: a.General, MessageID: m.ID, Asked: chat.AskedByMention, Wake: chat.Wake{Kind: chat.WakeFollowUp}},
+		{ReplyID: uuid.NewV7(), AssistantID: a.Other, ChannelID: a.General, Asked: chat.AskedByEventRule, Wake: wakes.Wake{Kind: wakes.WakeFollowUp}},
+		{ReplyID: uuid.NewV7(), AssistantID: a.Other, ChannelID: a.General, MessageID: m.ID, Asked: chat.AskedByMention, Wake: wakes.Wake{Kind: wakes.WakeFollowUp}},
 	} {
 		if err := a.Wakes.WakeAssistant(t.Context(), bad); !errors.Is(err, chat.ErrInvalidInput) {
 			t.Errorf("%+v: %v, want ErrInvalidInput", bad, err)

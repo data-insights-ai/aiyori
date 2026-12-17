@@ -10,6 +10,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/chat/chattest/assistants"
 	"github.com/data-insights-ai/aiyori/internal/chat/messages"
 
 	"github.com/bds421/rho-kit/infra/v2/storage/membackend"
@@ -124,7 +125,7 @@ func (failingAccounts) Manages(context.Context, []uuid.UUID) ([]uuid.UUID, error
 
 func TestAnAssistantIsAMemberWhoseMessagesCarryItsKind(t *testing.T) {
 	ada, bot := uuid.NewV7(), uuid.NewV7()
-	accounts := chattest.AssistantAccounts{Accounts: chattest.Accounts{ada: true, bot: true}, Assistants: map[uuid.UUID]bool{bot: true}}
+	accounts := assistants.AssistantAccounts{Accounts: chattest.Accounts{ada: true, bot: true}, Assistants: map[uuid.UUID]bool{bot: true}}
 	store := chattest.NewStore()
 	service := chat.NewService(store, accounts, membackend.New())
 	rooms := channels.New(service, store)
@@ -218,7 +219,7 @@ func TestOnlyMembersAddToAnEncryptedChannel(t *testing.T) {
 // refused is the answer to someone outside a private channel: it is not
 // there for them, or they may not.
 func refused(err error) bool {
-	return errors.Is(err, chat.ErrForbidden) || errors.Is(err, chat.ErrNotFound)
+	return chat.Unreadable(err)
 }
 
 // A join, an add or an invitation checks the channel again in its

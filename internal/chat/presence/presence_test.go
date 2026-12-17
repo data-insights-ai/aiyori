@@ -15,6 +15,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/channels"
 	"github.com/data-insights-ai/aiyori/internal/chat/chattest"
+	"github.com/data-insights-ai/aiyori/internal/chat/chattest/assistants"
 	"github.com/data-insights-ai/aiyori/internal/chat/presence"
 	"github.com/data-insights-ai/aiyori/internal/chat/presence/presencetest"
 	"github.com/data-insights-ai/aiyori/internal/identity"
@@ -353,7 +354,7 @@ func TestAPostNamesItsAuthorSoTypingStops(t *testing.T) {
 
 func TestAssistantsHaveNoPresenceAndOnlineAnswersHere(t *testing.T) {
 	ada, bob, bot := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
-	accounts := chattest.AssistantAccounts{Accounts: chattest.Accounts{ada: true, bob: true, bot: true}, Assistants: map[uuid.UUID]bool{bot: true}}
+	accounts := assistants.AssistantAccounts{Accounts: chattest.Accounts{ada: true, bob: true, bot: true}, Assistants: map[uuid.UUID]bool{bot: true}}
 	now := time.Date(2026, 11, 27, 9, 0, 0, 0, time.UTC)
 	clock := func() time.Time { return now }
 	store := chattest.NewStore()

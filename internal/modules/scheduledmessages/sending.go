@@ -165,7 +165,7 @@ func postFailure(err error) (Failure, error) {
 		return FailureNotifyAllRefused, nil
 	case errors.Is(err, chat.ErrNotPoster): // before ErrForbidden, which it wraps
 		return FailureNotPoster, nil
-	case errors.Is(err, chat.ErrNotFound), errors.Is(err, chat.ErrForbidden), errors.Is(err, chat.ErrEncrypted):
+	case chat.Unreadable(err), errors.Is(err, chat.ErrEncrypted):
 		return FailureAccessLost, nil
 	case errors.Is(err, chat.ErrUploadUnavailable): // before ErrInvalidInput, which it wraps
 		return FailureFilesUnavailable, nil

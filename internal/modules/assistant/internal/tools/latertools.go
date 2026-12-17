@@ -258,7 +258,7 @@ func laterError(err error) error {
 	case errors.Is(err, tasks.ErrInvalidInput), errors.Is(err, tasks.ErrConflict), errors.Is(err, tasks.ErrForbidden),
 		errors.Is(err, reminders.ErrInvalidInput), errors.Is(err, reminders.ErrConflict), errors.Is(err, reminders.ErrForbidden):
 		return refusal{err.Error()}
-	case errors.Is(err, chat.ErrNotFound), errors.Is(err, chat.ErrForbidden), errors.Is(err, chat.ErrEncrypted), errors.Is(err, chat.ErrArchived):
+	case chat.Unreadable(err), errors.Is(err, chat.ErrEncrypted), errors.Is(err, chat.ErrArchived):
 		return refusal{"Not possible there: no access, or a channel that takes no text."}
 	case errors.Is(err, chat.ErrAnswerHeld):
 		return refusal{"Not started: your answer is held for the person who asked, who sees it first, " +

@@ -279,7 +279,7 @@ func memoryError(err error) error {
 	switch {
 	case errors.Is(err, memory.ErrInvalidInput), errors.Is(err, memory.ErrConflict), errors.Is(err, memory.ErrForbidden):
 		return refusal{err.Error()}
-	case errors.Is(err, chat.ErrNotFound), errors.Is(err, chat.ErrForbidden), errors.Is(err, chat.ErrEncrypted):
+	case chat.Unreadable(err), errors.Is(err, chat.ErrEncrypted):
 		return refusal{"Not possible here: no access, or a channel that keeps no record."}
 	}
 	return err

@@ -15,12 +15,13 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/identity/accounts"
 	"github.com/data-insights-ai/aiyori/internal/identity/people"
+	"github.com/data-insights-ai/aiyori/internal/identity/waysin"
 )
 
 // locked runs fn on one of the caller's accounts in a transaction, under
 // the written lock order (internal/identity/README.md): the sign-on
 // rules shared, the admins when the change disables (so the last admin
-// stays), then the account itself (identity.WaysIn), as a sign-on
+// stays), then the account itself (waysin.Of), as a sign-on
 // claiming an account and an invitation adding a passkey take it. An
 // emergency account is refused while "SSO only" is on: it is the way in
 // when the provider fails, which the provider must not take away.
@@ -37,7 +38,7 @@ func (s *Service) locked(
 				return fmt.Errorf("lock the admins: %w", err)
 			}
 		}
-		if _, _, err := identity.WaysIn(ctx, tx, id); err != nil {
+		if _, _, err := waysin.Of(ctx, tx, id); err != nil {
 			return err
 		}
 		p, err := s.provisioned(ctx, tx, c, id)
@@ -48,7 +49,7 @@ func (s *Service) locked(
 			return err
 		}
 		if disabling {
-			if err := identity.KeepsAnotherAdmin(ctx, tx, p.User); err != nil {
+			if err := waysin.KeepsAnotherAdmin(ctx, tx, p.User); err != nil {
 				return err
 			}
 		}

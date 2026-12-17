@@ -12,6 +12,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat/mentions"
+	"github.com/data-insights-ai/aiyori/internal/chat/wakes"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/wake"
@@ -108,7 +109,7 @@ func (s *Service) readMessage(ctx context.Context, r Rule, messageID uuid.UUID) 
 	}
 	as := actingAs(ctx, r.AssistantID)
 	m, err := s.chat.Message(as, messageID)
-	if errors.Is(err, chat.ErrNotFound) || errors.Is(err, chat.ErrForbidden) {
+	if chat.Unreadable(err) {
 		return chat.MessageView{}, "", false, nil
 	}
 	if err != nil {
@@ -139,7 +140,7 @@ func (s *Service) fire(ctx context.Context, r Rule, m chat.Message) error {
 	}
 	return s.wake(ctx, wake.Request{
 		ReplyID: uuid.NewV7(), AssistantID: r.AssistantID, ChannelID: r.ChannelID, ThreadRootID: cmp.Or(m.ThreadRootID, m.ID),
-		MessageID: m.ID, Asked: chat.AskedByEventRule, Wake: chat.Wake{Kind: chat.WakeEventRule, ItemID: r.ID, Instruction: r.Instruction},
+		MessageID: m.ID, Asked: chat.AskedByEventRule, Wake: wakes.Wake{Kind: wakes.WakeEventRule, ItemID: r.ID, Instruction: r.Instruction},
 	})
 }
 
@@ -156,7 +157,7 @@ func (s *Service) fireOnce(ctx context.Context, r Rule, person uuid.UUID) error 
 	}
 	err = s.wake(ctx, wake.Request{
 		ReplyID: uuid.NewV7(), AssistantID: r.AssistantID, ChannelID: r.ChannelID, Asked: chat.AskedByEventRule,
-		Wake: chat.Wake{Kind: chat.WakeEventRule, ItemID: r.ID, Instruction: r.Instruction, Subject: person},
+		Wake: wakes.Wake{Kind: wakes.WakeEventRule, ItemID: r.ID, Instruction: r.Instruction, Subject: person},
 	})
 	if err != nil {
 		return errors.Join(err, s.store.Unfire(ctx, r.ID, person))

@@ -24,6 +24,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity/passkeys"
 	"github.com/data-insights-ai/aiyori/internal/identity/postgres"
 	"github.com/data-insights-ai/aiyori/internal/identity/signon"
+	"github.com/data-insights-ai/aiyori/internal/identity/waysin"
 	"github.com/data-insights-ai/aiyori/internal/outbox"
 )
 
@@ -82,7 +83,7 @@ func TestRemovingAPasskeyAgainstPostgreSQL(t *testing.T) {
 }
 
 // Removing the last passkey and unlinking the last link at once: with the
-// account held, both removals queue on its lock (identity.WaysIn); once it
+// account held, both removals queue on its lock (waysin.Of); once it
 // is released one goes and the other is refused, and the account keeps a
 // way in. Without the lock neither would wait, and AwaitLockWait fails.
 func TestConcurrentRemovalsKeepTheLastWayIn(t *testing.T) {
@@ -170,7 +171,7 @@ func TestRemovingAnEmergencyPasskeyWhileSSOOnlyIsTurnedOn(t *testing.T) {
 	}
 	done.Wait()
 
-	if (errs[0] == nil) == (errs[1] == nil) || (!errors.Is(errs[0], identity.ErrNoEmergencyAccess) && !errors.Is(errs[1], identity.ErrNoEmergencyAccess)) {
+	if (errs[0] == nil) == (errs[1] == nil) || (!errors.Is(errs[0], waysin.ErrNoEmergencyAccess) && !errors.Is(errs[1], waysin.ErrNoEmergencyAccess)) {
 		t.Fatalf("want one through and the other refused for the emergency passkey: %v", errs)
 	}
 	rules, err := store.SignOnRules(ctx)

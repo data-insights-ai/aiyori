@@ -22,7 +22,7 @@ import (
 
 // A sign-on claiming an imported account and an invitation adding a
 // passkey to it take the same account lock: while a claim holds it (here
-// a transaction that locked the account as identity.WaysIn does and links
+// a transaction that locked the account as waysin.Of does and links
 // it), the registration waits, and runs once the claim committed. Without
 // the lock in FinishRegistration it would not wait, and AwaitLockWait
 // fails.

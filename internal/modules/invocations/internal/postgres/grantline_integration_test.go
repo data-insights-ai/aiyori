@@ -18,6 +18,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/channels"
 	"github.com/data-insights-ai/aiyori/internal/chat/chattest"
+	"github.com/data-insights-ai/aiyori/internal/chat/chattest/assistants"
 	"github.com/data-insights-ai/aiyori/internal/chat/messages"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
@@ -119,7 +120,7 @@ func mentioning(t *testing.T) mentionWorld {
 	if !ok {
 		t.Fatalf("the chat store %T", core)
 	}
-	accounts := chattest.AssistantAccounts{
+	accounts := assistants.AssistantAccounts{
 		Accounts: chattest.Accounts{w.adaID: true, w.bob: true, w.agent: true}, Assistants: map[uuid.UUID]bool{},
 		Owners: map[uuid.UUID]uuid.UUID{}, Services: map[uuid.UUID]bool{w.agent: true}, GuestIDs: map[uuid.UUID]bool{},
 	}

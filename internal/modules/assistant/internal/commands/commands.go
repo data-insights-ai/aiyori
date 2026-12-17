@@ -270,7 +270,7 @@ func (c *commandBase) prepare(ctx context.Context, who identity.User, sc scope, 
 	}
 	messages, more, err := c.read(ctx, sc)
 	switch {
-	case errors.Is(err, chat.ErrNotFound), errors.Is(err, chat.ErrForbidden), errors.Is(err, chat.ErrEncrypted):
+	case chat.Unreadable(err), errors.Is(err, chat.ErrEncrypted):
 		return prepared{}, string(chat.ProblemNoAccess)
 	case err != nil:
 		return prepared{}, string(chat.ProblemFailed)

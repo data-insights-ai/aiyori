@@ -250,7 +250,7 @@ func (s *Service) hookURL(id uuid.UUID, token string) string {
 
 // NotFound turns chat's "not found" of a lost access into ours.
 func NotFound(err error) bool {
-	return errors.Is(err, chat.ErrNotFound) || errors.Is(err, chat.ErrForbidden) || errors.Is(err, ErrNotFound)
+	return chat.Unreadable(err) || errors.Is(err, ErrNotFound)
 }
 
 // Post posts as the integration's account, after integrations' own rule:

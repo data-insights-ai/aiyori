@@ -11,6 +11,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/channels"
 	"github.com/data-insights-ai/aiyori/internal/chat/chattest"
+	"github.com/data-insights-ai/aiyori/internal/chat/chattest/assistants"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/notify"
 )
@@ -18,7 +19,7 @@ import (
 // A disabled observer, alone or with its owner, ends observe mode in
 // every channel it observed, with channel.updated; others stay.
 func TestADisabledObserverEndsObserveMode(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	admin := a.WorkspaceAdmin(t)
 	if _, err := a.SetMode(admin, chat.AssistantSetting{Mode: chat.AssistantObserve, ObserverID: a.Bot}); err != nil {
 		t.Fatal(err)
@@ -57,7 +58,7 @@ func TestADisabledObserverEndsObserveMode(t *testing.T) {
 // pauses.
 func TestAPausedObserverReadsAgainWhenThePauseEnds(t *testing.T) {
 	now := time.Date(2026, 11, 27, 9, 0, 0, 0, time.UTC)
-	a := chattest.NewAnswers(t, chat.WithClock(func() time.Time { return now }))
+	a := assistants.NewAnswers(t, chat.WithClock(func() time.Time { return now }))
 	if _, err := a.SetMode(a.WorkspaceAdmin(t), chat.AssistantSetting{Mode: chat.AssistantObserve, ObserverID: a.Bot}); err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +92,7 @@ func TestAPausedObserverReadsAgainWhenThePauseEnds(t *testing.T) {
 }
 
 // pausedRequests are the requests to tell someone of a pause for billing.
-func pausedRequests(a *chattest.Answers) []notify.Request {
+func pausedRequests(a *assistants.Answers) []notify.Request {
 	var out []notify.Request
 	for _, m := range a.Store.Notices() {
 		if r, ok := m.(notify.Request); ok && r.Recipients[0].Source == notify.Source("observerPaused") {
@@ -106,7 +107,7 @@ func pausedRequests(a *chattest.Answers) []notify.Request {
 // pause at a cap tells no one.
 func TestABillingPauseTellsAdminsAndOwnersOfAPrivateChannel(t *testing.T) {
 	now := time.Date(2026, 11, 27, 9, 0, 0, 0, time.UTC)
-	a := chattest.NewAnswers(t, chat.WithClock(func() time.Time { return now }))
+	a := assistants.NewAnswers(t, chat.WithClock(func() time.Time { return now }))
 	// ada was an admin when she set it; the admin told now is not a member.
 	adaAdmin := identity.WithPrincipal(t.Context(), identity.Principal{UserID: a.AdaID, Role: identity.RoleAdmin, SessionID: uuid.NewV7()})
 	set := chat.AssistantSetting{Mode: chat.AssistantObserve, ObserverID: a.Bot}
@@ -141,7 +142,7 @@ func TestABillingPauseTellsAdminsAndOwnersOfAPrivateChannel(t *testing.T) {
 // a cap stays, and another channel's pause too.
 func TestLiftingEndsOnlyThePausesForBilling(t *testing.T) {
 	now := time.Date(2026, 11, 27, 9, 0, 0, 0, time.UTC)
-	a := chattest.NewAnswers(t, chat.WithClock(func() time.Time { return now }))
+	a := assistants.NewAnswers(t, chat.WithClock(func() time.Time { return now }))
 	if _, err := a.SetMode(a.WorkspaceAdmin(t), chat.AssistantSetting{Mode: chat.AssistantObserve, ObserverID: a.Bot}); err != nil {
 		t.Fatal(err)
 	}
@@ -178,7 +179,7 @@ func TestLiftingEndsOnlyThePausesForBilling(t *testing.T) {
 // whatever the lift.
 func TestARefusalFromBeforeALiftPausesNoMore(t *testing.T) {
 	now := time.Date(2026, 11, 27, 9, 0, 0, 0, time.UTC)
-	a := chattest.NewAnswers(t, chat.WithClock(func() time.Time { return now }))
+	a := assistants.NewAnswers(t, chat.WithClock(func() time.Time { return now }))
 	if _, err := a.SetMode(a.WorkspaceAdmin(t), chat.AssistantSetting{Mode: chat.AssistantObserve, ObserverID: a.Bot}); err != nil {
 		t.Fatal(err)
 	}

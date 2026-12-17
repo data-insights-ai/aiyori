@@ -13,13 +13,14 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	chatanswers "github.com/data-insights-ai/aiyori/internal/chat/answers"
 	"github.com/data-insights-ai/aiyori/internal/chat/chattest"
+	"github.com/data-insights-ai/aiyori/internal/chat/chattest/assistants"
 	"github.com/data-insights-ai/aiyori/internal/chat/presence"
 	"github.com/data-insights-ai/aiyori/internal/chat/presence/presencetest"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 )
 
 func TestAMentionOpensAQueuedAnswerInTheThreadAndEnqueuesItsJob(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	m := a.Post(t, a.Ada, a.General, "Hi "+chattest.Mention(a.Bot)+", and again "+chattest.Mention(a.Bot), uuid.UUID{})
 	jobs := a.Store.Jobs()
 	if len(jobs) != 1 {
@@ -52,7 +53,7 @@ func TestAMentionOpensAQueuedAnswerInTheThreadAndEnqueuesItsJob(t *testing.T) {
 }
 
 func TestOnlyMemberAssistantsAreAskedAndNeverByAnAssistant(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	a.Post(t, a.Ada, a.General, chattest.Mention(a.Other)+" "+chattest.Mention(a.AdaID)+" "+chattest.Mention(uuid.NewV7())+" `x`", uuid.UUID{})
 	if jobs := a.Store.Jobs(); len(jobs) != 0 {
 		t.Errorf("a non-member, a person and an unknown id were asked: %+v", jobs)
@@ -69,7 +70,7 @@ func TestOnlyMemberAssistantsAreAskedAndNeverByAnAssistant(t *testing.T) {
 }
 
 func TestAMessageAsksAtMostSoManyAssistants(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	var tokens []string
 	for range chat.MaxAssistantMentions + 2 {
 		id := uuid.NewV7()
@@ -87,7 +88,7 @@ func TestAMessageAsksAtMostSoManyAssistants(t *testing.T) {
 }
 
 func TestTheAssistantWritesItsOpenAnswerUntilItCloses(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	asked := a.Post(t, a.Ada, a.General, chattest.Mention(a.Bot)+" hello", uuid.UUID{})
 	reply := a.Store.Jobs()[0].ReplyID
 	bot := a.As(a.Bot)
@@ -124,7 +125,7 @@ func TestTheAssistantWritesItsOpenAnswerUntilItCloses(t *testing.T) {
 }
 
 func TestARemovedAssistantClosesItsAnswerWithoutText(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	a.Post(t, a.Ada, a.Design, chattest.Mention(a.Bot)+" summarize", uuid.UUID{})
 	reply := a.Store.Jobs()[0].ReplyID
 	if err := a.Channels.RemoveMember(a.Ada, a.Design, a.Bot); err != nil {
@@ -144,7 +145,7 @@ func TestARemovedAssistantClosesItsAnswerWithoutText(t *testing.T) {
 }
 
 func TestAnAnswerIsCutToTheLengthOfAMessage(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	a.Post(t, a.Ada, a.General, chattest.Mention(a.Bot), uuid.UUID{})
 	reply := a.Store.Jobs()[0].ReplyID
 	if err := a.Writing.WriteAnswer(a.As(a.Bot), reply, strings.Repeat("é", 40010), chat.Answer{State: chat.AnswerDone}); err != nil {
@@ -160,14 +161,14 @@ func TestAnAnswerIsCutToTheLengthOfAMessage(t *testing.T) {
 // and an assistant is never online.
 func TestABroadcastNeverAsksAnAssistant(t *testing.T) {
 	t.Run("without presence", func(t *testing.T) {
-		a := chattest.NewAnswers(t)
+		a := assistants.NewAnswers(t)
 		a.Post(t, a.Ada, a.General, "<@channel> release at noon", uuid.UUID{})
 		a.Post(t, a.Ada, a.General, "<@here> who is around?", uuid.UUID{})
 		noJobs(t, a)
 		asksTheNamedOne(t, a)
 	})
 	t.Run("with presence", func(t *testing.T) {
-		a := chattest.NewAnswers(t)
+		a := assistants.NewAnswers(t)
 		live := presence.New(a.Service, a.Store, presence.WithLive(presencetest.NewLive(time.Now), &presencetest.Publisher{}))
 		a.Service.SetPresence(live)
 		for _, id := range []uuid.UUID{a.BobID, a.Bot} {
@@ -185,7 +186,7 @@ func TestABroadcastNeverAsksAnAssistant(t *testing.T) {
 	})
 }
 
-func noJobs(t *testing.T, a *chattest.Answers) {
+func noJobs(t *testing.T, a *assistants.Answers) {
 	t.Helper()
 	if jobs := a.Store.Jobs(); len(jobs) != 0 {
 		t.Errorf("a broadcast asked an assistant: %+v", jobs)
@@ -193,7 +194,7 @@ func noJobs(t *testing.T, a *chattest.Answers) {
 }
 
 // asksTheNamedOne: an assistant named beside @here is asked, only it.
-func asksTheNamedOne(t *testing.T, a *chattest.Answers) {
+func asksTheNamedOne(t *testing.T, a *assistants.Answers) {
 	t.Helper()
 	a.Post(t, a.Ada, a.General, "<@here> and "+chattest.Mention(a.Bot), uuid.UUID{})
 	if jobs := a.Store.Jobs(); len(jobs) != 1 || jobs[0].AssistantID != a.Bot {
@@ -204,7 +205,7 @@ func asksTheNamedOne(t *testing.T, a *chattest.Answers) {
 // Disabling an assistant stops its running answer at the next write; it
 // may still close the answer, so the thread says why.
 func TestADisabledAssistantStopsAtItsNextWrite(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	a.Post(t, a.Ada, a.General, chattest.Mention(a.Bot)+" hello", uuid.UUID{})
 	reply := a.Store.Jobs()[0].ReplyID
 	bot := a.As(a.Bot)
@@ -227,7 +228,7 @@ func TestADisabledAssistantStopsAtItsNextWrite(t *testing.T) {
 }
 
 func TestStaleAnswersAreTheOpenOnesOpenedBefore(t *testing.T) {
-	a := chattest.NewAnswers(t)
+	a := assistants.NewAnswers(t)
 	a.Post(t, a.Ada, a.General, chattest.Mention(a.Bot)+" one", uuid.UUID{})
 	a.Post(t, a.Ada, a.General, chattest.Mention(a.Bot)+" two", uuid.UUID{})
 	jobs := a.Store.Jobs()

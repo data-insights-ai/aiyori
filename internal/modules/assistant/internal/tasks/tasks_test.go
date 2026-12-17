@@ -11,6 +11,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/channels"
 	"github.com/data-insights-ai/aiyori/internal/chat/chattest"
+	"github.com/data-insights-ai/aiyori/internal/chat/wakes"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/tasks"
 )
@@ -42,7 +43,7 @@ func TestAFollowUpWakesTheAssistantInItsThread(t *testing.T) {
 	}
 	j := jobs[0]
 	if j.AssistantID != botID || j.RequestedBy != adaID || j.ThreadRootID != root.ID || j.Wake == nil ||
-		j.Wake.Kind != chat.WakeFollowUp || j.Wake.Instruction != f.Instruction || j.Asked != chat.AskedByMention {
+		j.Wake.Kind != wakes.WakeFollowUp || j.Wake.Instruction != f.Instruction || j.Asked != chat.AskedByMention {
 		t.Fatalf("job = %+v", j)
 	}
 	if page, _ := h.Service.AssistantTasks(ada, uuid.UUID{}, uuid.UUID{}, 10); len(page.Items) != 0 {
@@ -103,7 +104,7 @@ func TestARecurringTaskRunsInItsOwnersDirectConversation(t *testing.T) {
 	h.Now = first.Add(time.Minute)
 	h.Run()
 	jobs := h.ChatStore.Jobs()
-	if len(jobs) != 1 || jobs[0].Wake == nil || jobs[0].Wake.Kind != chat.WakeTask || jobs[0].Wake.ScopeID != incidents.ID ||
+	if len(jobs) != 1 || jobs[0].Wake == nil || jobs[0].Wake.Kind != wakes.WakeTask || jobs[0].Wake.ScopeID != incidents.ID ||
 		jobs[0].Asked != chat.AskedByDirect || jobs[0].RequestedBy != adaID {
 		t.Fatalf("jobs = %+v", jobs)
 	}

@@ -12,6 +12,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/identity/accounts"
+	"github.com/data-insights-ai/aiyori/internal/identity/waysin"
 )
 
 // AccountData is what identity holds about a person, for their data export.
@@ -115,7 +116,7 @@ func (s *Service) EraseAccount(ctx context.Context, userID uuid.UUID) error {
 		if err := tx.LockPasskeysOf(ctx, userID); err != nil {
 			return fmt.Errorf("lock the passkeys: %w", err)
 		}
-		if err := identity.KeepsAnotherAdmin(ctx, tx, u); err != nil {
+		if err := waysin.KeepsAnotherAdmin(ctx, tx, u); err != nil {
 			return err
 		}
 		if err := tx.RevokeInvitesIssuedBy(ctx, userID, now); err != nil {

@@ -126,7 +126,7 @@ func (a *Answerer) close(ctx context.Context, replyID uuid.UUID, out *RunOutcome
 	if errors.Is(err, chat.ErrAnswerHeld) {
 		err = a.heldText(ctx, replyID, out)
 	}
-	if errors.Is(err, chat.ErrNotFound) || errors.Is(err, chat.ErrForbidden) || errors.Is(err, chat.ErrConflict) || errors.Is(err, chat.ErrEncrypted) {
+	if chat.Unreadable(err) || errors.Is(err, chat.ErrConflict) || errors.Is(err, chat.ErrEncrypted) {
 		out.Answer = Failed(chat.ProblemNoAccess).Answer
 		err = a.closeQuietly(ctx, replyID, out.Answer)
 	}

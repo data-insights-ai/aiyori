@@ -4,7 +4,6 @@ package rules
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -240,7 +239,7 @@ func (s *Service) reader(ctx context.Context, channelID uuid.UUID) (identity.Pri
 		return identity.Principal{}, chat.ChannelView{}, err
 	}
 	c, err := s.chat.Channel(ctx, channelID)
-	if errors.Is(err, chat.ErrNotFound) || errors.Is(err, chat.ErrForbidden) {
+	if chat.Unreadable(err) {
 		return identity.Principal{}, chat.ChannelView{}, assistant.ErrNotFound
 	}
 	return p, c, err

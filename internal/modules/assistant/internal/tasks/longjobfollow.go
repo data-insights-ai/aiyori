@@ -282,7 +282,7 @@ func (f *LongJobs) end(ctx context.Context, t AssistantTask, cancel bool, proble
 // answerGone says an answer can take nothing more: closed, deleted, or the
 // assistant may no longer write there.
 func answerGone(err error) bool {
-	return errors.Is(err, chat.ErrAnswerClosed) || errors.Is(err, chat.ErrNotFound) || errors.Is(err, chat.ErrForbidden) ||
+	return errors.Is(err, chat.ErrAnswerClosed) || chat.Unreadable(err) ||
 		errors.Is(err, chat.ErrArchived) || errors.Is(err, chat.ErrEncrypted)
 }
 

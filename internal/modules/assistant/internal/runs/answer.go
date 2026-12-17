@@ -15,6 +15,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/wakes"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 )
 
@@ -281,13 +282,13 @@ func TriggerOf(j chat.AnswerJob) (Trigger, Payer) {
 // and a follow-up as the run that set it.
 func wakeTrigger(j chat.AnswerJob) (Trigger, Payer) {
 	switch {
-	case j.Wake.Kind == chat.WakeEventRule:
+	case j.Wake.Kind == wakes.WakeEventRule:
 		return TriggerEventRule, PayerChannel
-	case j.Wake.Kind == chat.WakeTask:
+	case j.Wake.Kind == wakes.WakeTask:
 		return TriggerTask, PayerPersonal
-	case j.Wake.Kind == chat.WakeMeeting:
+	case j.Wake.Kind == wakes.WakeMeeting:
 		return TriggerMeeting, PayerChannel
-	case j.Wake.Kind == chat.WakeWorkflow:
+	case j.Wake.Kind == wakes.WakeWorkflow:
 		return TriggerWorkflow, PayerChannel
 	case j.Asked == chat.AskedByDirect:
 		return TriggerFollowUp, PayerPersonal

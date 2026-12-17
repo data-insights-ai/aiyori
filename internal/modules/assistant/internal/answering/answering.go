@@ -279,7 +279,7 @@ func (a *Answerer) answer(ctx context.Context, j chat.AnswerJob, run runs.Run, r
 	limit := reading.Budget(a.turn.Models.Catalog(), a.limits, settings.Provider, settings.Model)
 	m, direct, err := a.reader.Readable(ctx, j, limit)
 	switch {
-	case errors.Is(err, chat.ErrNotFound), errors.Is(err, chat.ErrForbidden), errors.Is(err, chat.ErrEncrypted):
+	case chat.Unreadable(err), errors.Is(err, chat.ErrEncrypted):
 		// An encrypted conversation is never sent to a model (ADR 0006).
 		return Failed(chat.ProblemNoAccess)
 	case err != nil:

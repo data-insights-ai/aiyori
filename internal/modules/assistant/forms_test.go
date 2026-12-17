@@ -12,6 +12,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/rich"
+	"github.com/data-insights-ai/aiyori/internal/chat/wakes"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/assistanttest"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
 	"github.com/data-insights-ai/aiyori/internal/modules/connectors"
@@ -74,7 +75,7 @@ func TestAnAssistantsFormWakesItWithTheAnswer(t *testing.T) {
 		t.Fatal(err)
 	}
 	woken := a.chatStore.Jobs()
-	if len(woken) != 1 || woken[0].Wake == nil || woken[0].Wake.Kind != chat.WakeAnswer || woken[0].RequestedBy != a.adaID {
+	if len(woken) != 1 || woken[0].Wake == nil || woken[0].Wake.Kind != wakes.WakeAnswer || woken[0].RequestedBy != a.adaID {
 		t.Fatalf("jobs %+v", woken)
 	}
 	calls = a.answerWith(woken[0])
