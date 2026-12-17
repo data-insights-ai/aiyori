@@ -22,6 +22,34 @@ test('the settings show my own assistants, then the organization’s read-only',
   expect(helper.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
 });
 
+test('an assistant’s hosted section links to the AI pages it runs with', async () => {
+  renderPage(MyAssistantsPage);
+  const aid = await openRecord('Research Aid');
+  const hosted = aid.getByRole('region', { name: 'Runs in Aiyori' });
+  const links = within(hosted).getAllByRole('link');
+  expect(links.map((l) => [l.textContent, l.getAttribute('href')])).toEqual([
+    ['Skills', '/settings/ai/skills'],
+    ['Skill proposals', '/settings/ai/skill-proposals'],
+    ['Rules', '/settings/ai/rules'],
+    ['Keys and usage', '/settings/ai/keys'],
+    ['Connectors', '/settings/connectors'],
+  ]);
+});
+
+test('an organization assistant’s hosted section links to the administration’s AI pages', async () => {
+  renderPage(OrganizationAssistantsPage);
+  const helper = await openRecord('Release Helper');
+  const hosted = helper.getByRole('region', { name: 'Runs in Aiyori' });
+  const links = within(hosted).getAllByRole('link');
+  expect(links.map((l) => [l.textContent, l.getAttribute('href')])).toEqual([
+    ['Instructions', '/admin/ai/instructions'],
+    ['Skills', '/admin/ai/skills'],
+    ['Rules', '/admin/ai/rules'],
+    ['Keys and usage', '/admin/ai/keys'],
+    ['Connectors', '/admin/ai/connectors'],
+  ]);
+});
+
 test('the administration shows the organization’s and other people’s assistants', async () => {
   renderPage(OrganizationAssistantsPage);
   expect(await screen.findByRole('heading', { name: 'Release Helper' })).toBeInTheDocument();

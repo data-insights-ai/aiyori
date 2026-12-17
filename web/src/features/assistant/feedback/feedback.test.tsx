@@ -11,6 +11,7 @@ import { resetIdentityMock } from '../../identity/mocks/identity';
 import { server } from '../../../mocks/server';
 import { OrganizationAssistantsPage } from '../setup/AssistantsPage';
 import { scrollToEnds } from '../../../test/intersection';
+import { renderPage } from '../../chat/testing';
 import { RateAnswer } from './RateAnswer';
 
 const helperId = '0193a5d0-0000-7000-8000-0000000000e1';
@@ -19,11 +20,8 @@ const helperId = '0193a5d0-0000-7000-8000-0000000000e1';
  * admin, who manages them: its dialog. */
 async function releaseHelper() {
   resetIdentityMock(true);
-  render(
-    <QueryClientProvider client={createQueryClient()}>
-      <OrganizationAssistantsPage />
-    </QueryClientProvider>,
-  );
+  // In a router: its record links to the AI pages it runs with.
+  renderPage(OrganizationAssistantsPage);
   await openRecord('Release Helper');
   return screen.getByRole('dialog', { name: 'Release Helper' });
 }

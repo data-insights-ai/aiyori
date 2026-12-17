@@ -69,6 +69,7 @@ export function MyAssistantsPage() {
               items={view.all.filter((a) => a.ownerId !== undefined && a.ownerId === me?.id)}
               models={view.models}
               manage
+              admin={false}
             />
           ) : (
             <AssistantList
@@ -76,6 +77,7 @@ export function MyAssistantsPage() {
               items={view.all.filter((a) => a.ownerId === undefined)}
               models={view.models}
               manage={false}
+              admin={false}
             />
           )
         }
@@ -102,6 +104,7 @@ export function OrganizationAssistantsPage() {
               items={view.all.filter((a) => a.ownerId === undefined)}
               models={view.models}
               manage
+              admin
             />
           ) : (
             <AssistantList
@@ -109,6 +112,7 @@ export function OrganizationAssistantsPage() {
               items={view.all.filter((a) => a.ownerId !== undefined && a.ownerId !== me?.id)}
               models={view.models}
               manage
+              admin
               ownerName={(a) => name(a.ownerId ?? '')}
             />
           )
@@ -153,6 +157,7 @@ function AssistantList({
   items,
   models,
   manage,
+  admin,
   ownerName,
 }: {
   list: List;
@@ -160,6 +165,8 @@ function AssistantList({
   items: Assistant[];
   models: Model[];
   manage: boolean;
+  /** On Administration → Agents. */
+  admin: boolean;
   ownerName?: (a: Assistant) => string;
 }) {
   const { t } = useTranslation();
@@ -198,6 +205,7 @@ function AssistantList({
           assistant={open}
           models={models}
           manage={manage}
+          admin={admin}
           onClose={opened.close}
           {...(ownerName ? { owner: ownerName(open) } : {})}
         />

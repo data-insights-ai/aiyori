@@ -480,6 +480,10 @@
       "refuse": "Refuse",
       "account": "Service account",
       "accountHint": "The tool posts as this account, with its memberships, not yours.",
+      "runtime": {
+        "external": "Runs as: an outside agent, which people may ask where it is no member",
+        "none": "Runs as: an app, reached only where it is a member"
+      },
       "newAccount": "Create a new one",
       "accountName": "Name of the new service account",
       "scopes": "What the tool may do",
@@ -1395,6 +1399,10 @@
     }
   },
   "assistants": {
+    "hosted": {
+      "title": "Runs in Aiyori",
+      "intro": "Only an agent that runs in Aiyori has these, each on its own page. Marking outside content, confirmations and held answers also apply only here."
+    },
     "draftHelp": {
       "button": "Revise with assistant…",
       "menu": "Revise the draft",
@@ -3138,6 +3146,7 @@
       "title": "{{account}} proposes a message in {{place}}",
       "text": "Message",
       "targets": "Links and mentions in this message",
+      "outside": "{{account}} is an outside agent: this text was written outside Aiyori, which did not check it.",
       "privately": "Only you see this. Send posts it as {{account}}. The text comes from your tool, which may have read text written to steer it: read it before you send it.",
       "send": "Send",
       "edit": "Edit",

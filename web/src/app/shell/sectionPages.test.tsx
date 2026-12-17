@@ -166,6 +166,30 @@ test('Administration → Agents holds every assistant and service account, and t
   });
 });
 
+// What Aiyori enforces only for an agent it runs (taint, confirmations,
+// trust rules, held answers; ADR 0040) is never offered for an outside
+// one: its record holds its keys, webhook, envelope opt-in and log.
+const hostedOnly = /Runs in Aiyori|Rules|Skills|Confirm|Trust|Always allow|Review|Held|Taint/i;
+
+test('an outside agent’s record on Administration → Agents shows no hosted-only control', async () => {
+  renderApp('/admin/agents');
+  const agents = await screen.findByRole('region', { name: 'Agents' });
+  await userEvent.click(await within(agents).findByRole('button', { name: /^Research agent/ }));
+  const dialog = within(await screen.findByRole('dialog', { name: 'Research agent' }));
+  expect(
+    await dialog.findByRole('switch', { name: /People may ask this agent where it is no member/ }),
+  ).toBeInTheDocument();
+  expect(dialog.queryByRole('region', { name: 'Runs in Aiyori' })).not.toBeInTheDocument();
+  for (const control of [
+    ...dialog.queryAllByRole('button'),
+    ...dialog.queryAllByRole('link'),
+    ...dialog.queryAllByRole('switch'),
+    ...dialog.queryAllByRole('checkbox'),
+    ...dialog.queryAllByRole('heading'),
+  ])
+    expect(control.textContent).not.toMatch(hostedOnly);
+});
+
 /** Signs in as Bob, a member; becomes changes his role on the server. */
 function signInAsBob() {
   const bob = mockAccounts().find((a) => a.role === 'member');

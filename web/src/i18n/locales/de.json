@@ -480,6 +480,10 @@
       "refuse": "Ablehnen",
       "account": "Dienstkonto",
       "accountHint": "Das Werkzeug schreibt als dieses Konto, mit dessen Mitgliedschaften, nicht mit Ihren.",
+      "runtime": {
+        "external": "Läuft als: externer Agent, den man auch fragen kann, wo er nicht Mitglied ist",
+        "none": "Läuft als: App, nur dort erreichbar, wo sie Mitglied ist"
+      },
       "newAccount": "Neues anlegen",
       "accountName": "Name des neuen Dienstkontos",
       "scopes": "Was das Werkzeug darf",
@@ -1395,6 +1399,10 @@
     }
   },
   "assistants": {
+    "hosted": {
+      "title": "Läuft in Aiyori",
+      "intro": "Nur ein Agent, der in Aiyori läuft, hat diese, jedes auf seiner eigenen Seite. Auch Markierung fremder Inhalte, Bestätigungen und zurückgehaltene Antworten gelten nur hier."
+    },
     "draftHelp": {
       "button": "Mit Assistent überarbeiten…",
       "menu": "Entwurf überarbeiten",
@@ -3138,6 +3146,7 @@
       "title": "{{account}} schlägt eine Nachricht in {{place}} vor",
       "text": "Nachricht",
       "targets": "Links und Erwähnungen in dieser Nachricht",
+      "outside": "{{account}} ist ein externer Agent: Dieser Text wurde außerhalb von Aiyori geschrieben, und Aiyori hat ihn nicht geprüft.",
       "privately": "Nur Sie sehen dies. „Senden“ veröffentlicht sie als {{account}}. Der Text stammt von Ihrem Werkzeug, das Text gelesen haben kann, der es lenken soll: Lesen Sie ihn, bevor Sie ihn senden.",
       "send": "Senden",
       "edit": "Bearbeiten",

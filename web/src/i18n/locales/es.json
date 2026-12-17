@@ -480,6 +480,10 @@
       "refuse": "Rechazar",
       "account": "Cuenta de servicio",
       "accountHint": "La herramienta publica como esta cuenta, con sus membresías, no con las suyas.",
+      "runtime": {
+        "external": "Se ejecuta como: agente externo, al que se puede preguntar donde no es miembro",
+        "none": "Se ejecuta como: app, solo accesible donde es miembro"
+      },
       "newAccount": "Crear una nueva",
       "accountName": "Nombre de la nueva cuenta de servicio",
       "scopes": "Qué puede hacer la herramienta",
@@ -1395,6 +1399,10 @@
     }
   },
   "assistants": {
+    "hosted": {
+      "title": "Se ejecuta en Aiyori",
+      "intro": "Solo un agente que se ejecuta en Aiyori tiene esto, cada cosa en su propia página. También el marcado de contenido ajeno, las confirmaciones y las respuestas retenidas valen solo aquí."
+    },
     "draftHelp": {
       "button": "Revisar con el asistente…",
       "menu": "Revisar el borrador",
@@ -3138,6 +3146,7 @@
       "title": "{{account}} propone un mensaje en {{place}}",
       "text": "Mensaje",
       "targets": "Enlaces y menciones de este mensaje",
+      "outside": "{{account}} es un agente externo: este texto se escribió fuera de Aiyori, que no lo revisó.",
       "privately": "Solo usted ve esto. «Enviar» lo publica como {{account}}. El texto viene de su herramienta, que puede haber leído texto escrito para dirigirla: léalo antes de enviarlo.",
       "send": "Enviar",
       "edit": "Editar",

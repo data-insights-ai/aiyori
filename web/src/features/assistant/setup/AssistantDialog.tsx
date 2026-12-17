@@ -21,6 +21,7 @@ import { AssistantTasks } from '../tasks';
 import { AssistantEvaluations, AssistantResults } from '../feedback';
 import { AssistantFieldset, useAssistantFields } from './AssistantForm';
 import { Capabilities } from './Capabilities';
+import { HostedSection } from './HostedSection';
 import { sameLimit, useLimitText } from './ConnectorLimit';
 import { type Assistant, useSetAssistantDisabled, useUpdateAssistant } from '..';
 import '../assistant.css';
@@ -37,7 +38,8 @@ export function modelLabel(assistant: Assistant, models: Model[]) {
 
 /**
  * One assistant, opened from its row: its state, its settings (changed
- * with Edit by whoever manages it), and for them marking it the default,
+ * with Edit by whoever manages it), links to the AI pages it runs with
+ * (hosted only, ADR 0040), and for them marking it the default,
  * disabling it, its results per version, its comparisons, its tasks and,
  * on one's own, its notes, each read once opened.
  */
@@ -46,6 +48,7 @@ export function AssistantDialog({
   models,
   owner,
   manage,
+  admin,
   onClose,
 }: {
   assistant: Assistant;
@@ -53,6 +56,9 @@ export function AssistantDialog({
   /** Whom it belongs to, in words; absent where the scope says it. */
   owner?: string;
   manage: boolean;
+  /** Opened on Administration → Agents: its hosted section links to the
+   * administration's AI pages. */
+  admin: boolean;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
@@ -73,6 +79,7 @@ export function AssistantDialog({
         )}
         {manage && <Actions assistant={assistant} />}
         <Settings assistant={assistant} models={models} manage={manage} />
+        <HostedSection admin={admin} />
         {manage && <Insights assistant={assistant} models={models} />}
       </Stack>
     </SideDialog>
