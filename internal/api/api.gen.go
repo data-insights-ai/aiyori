@@ -4671,6 +4671,7 @@ const (
 	WorkflowProblemCodeNumber               WorkflowProblemCode = "number"
 	WorkflowProblemCodeOneOf                WorkflowProblemCode = "oneOf"
 	WorkflowProblemCodeOperandWithEmpty     WorkflowProblemCode = "operandWithEmpty"
+	WorkflowProblemCodeOptionComma          WorkflowProblemCode = "optionComma"
 	WorkflowProblemCodePatternInvalid       WorkflowProblemCode = "patternInvalid"
 	WorkflowProblemCodePatternLength        WorkflowProblemCode = "patternLength"
 	WorkflowProblemCodePerson               WorkflowProblemCode = "person"
@@ -4760,6 +4761,8 @@ func (e WorkflowProblemCode) Valid() bool {
 	case WorkflowProblemCodeOneOf:
 		return true
 	case WorkflowProblemCodeOperandWithEmpty:
+		return true
+	case WorkflowProblemCodeOptionComma:
 		return true
 	case WorkflowProblemCodePatternInvalid:
 		return true

@@ -119,6 +119,10 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 			module.CoreEvent(chat.InteractionAnswered): onIDs(func(ctx context.Context, e module.EventIDs) error {
 				return r.Answered(ctx, e.MessageID)
 			}),
+			// A deleted poll ends the poll step that waits on it.
+			module.CoreEvent(chat.MessageDeleted): onIDs(func(ctx context.Context, e module.EventIDs) error {
+				return r.MessageDeleted(ctx, e.MessageID)
+			}),
 			// A poll that closed wakes the run whose poll step waits on it.
 			module.CoreEvent(chat.PollClosed): onIDs(func(ctx context.Context, e module.EventIDs) error {
 				return r.PollClosed(ctx, e.MessageID)

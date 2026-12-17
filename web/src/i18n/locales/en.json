@@ -4988,6 +4988,7 @@
       "example": "An id, a {{open}}reference{{close}} or an example of 1 to {{max}} characters.",
       "exampleValue": "An example value; choose a real one here.",
       "sameOption": "This option is listed twice.",
+      "optionComma": "An option without a comma: the step's results separate the options with commas.",
       "remindBeforeDeadline": "Fewer minutes than the deadline of {{deadline}} minutes.",
       "pollsNotAllowed": "Only admins create polls in this workspace, so only an admin adds a poll step.",
       "intervalAlone": "An interval stands alone, without weekdays, day of the month or time zone.",
@@ -5158,7 +5159,8 @@
       "counts": "counts",
       "voters": "number of voters",
       "winner": "winning option",
-      "tie": "tie"
+      "tie": "tie",
+      "deleted": "deleted"
     },
     "overview": {
       "title": "Workflows",

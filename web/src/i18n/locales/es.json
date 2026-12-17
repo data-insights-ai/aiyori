@@ -4988,6 +4988,7 @@
       "example": "Un id, una {{open}}referencia{{close}} o un ejemplo de 1 a {{max}} caracteres.",
       "exampleValue": "Un valor de ejemplo; elija aquí uno real.",
       "sameOption": "Esta opción aparece dos veces.",
+      "optionComma": "Una opción sin coma: los resultados del paso separan las opciones con comas.",
       "remindBeforeDeadline": "Menos minutos que el plazo de {{deadline}} minutos.",
       "pollsNotAllowed": "En este espacio de trabajo solo los administradores crean encuestas, por lo que solo un administrador añade un paso de encuesta.",
       "intervalAlone": "Un intervalo va solo, sin días de la semana, día del mes ni zona horaria.",
@@ -5158,7 +5159,8 @@
       "counts": "votos por opción",
       "voters": "número de votantes",
       "winner": "opción ganadora",
-      "tie": "empate"
+      "tie": "empate",
+      "deleted": "eliminada"
     },
     "overview": {
       "title": "Flujos de trabajo",

@@ -886,6 +886,7 @@ components:
         - number
         - oneOf
         - operandWithEmpty
+        - optionComma
         - patternInvalid
         - patternLength
         - person

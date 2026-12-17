@@ -171,10 +171,11 @@ func TestAPollStepAsksAChoice(t *testing.T) {
 		code        definition.Code
 		params      definition.Params
 	}{
-		"no options":      {``, "/steps/0/options", definition.CodeNeeded, nil},
-		"one option":      {`,"options":["Pizza"]`, "/steps/0/options", definition.CodeList, definition.Params{"min": 2, "max": 20}},
-		"an option twice": {`,"options":["Pizza"," Pizza"]`, "/steps/0/options/1", definition.CodeSameOption, nil},
-		"21 options":      {`,"options":["` + strings.Repeat(`o","`, 20) + `o21"]`, "/steps/0/options", definition.CodeList, nil},
+		"no options":           {``, "/steps/0/options", definition.CodeNeeded, nil},
+		"one option":           {`,"options":["Pizza"]`, "/steps/0/options", definition.CodeList, definition.Params{"min": 2, "max": 20}},
+		"a comma in an option": {`,"options":["Pizza","Salt, pepper"]`, "/steps/0/options/1", definition.CodeOptionComma, nil},
+		"an option twice":      {`,"options":["Pizza"," Pizza"]`, "/steps/0/options/1", definition.CodeSameOption, nil},
+		"21 options":           {`,"options":["` + strings.Repeat(`o","`, 20) + `o21"]`, "/steps/0/options", definition.CodeList, nil},
 		"a reminder too late": {`,"options":["Pizza","Sushi"],"remindMinutes":120,"deadlineMinutes":120`, "/steps/0/remindMinutes",
 			definition.CodeRemindBeforeDeadline, definition.Params{"deadline": 120}},
 		"past the 7 days": {`,"options":["Pizza","Sushi"],"remindMinutes":10080`, "/steps/0/remindMinutes",

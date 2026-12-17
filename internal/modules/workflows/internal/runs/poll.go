@@ -4,6 +4,8 @@ package runs
 
 import (
 	"context"
+	"errors"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -17,6 +19,28 @@ import (
 // closed (chat's poll.closed). A message no run waits on wakes nothing.
 func (s *Service) PollClosed(ctx context.Context, messageID uuid.UUID) error {
 	_, err := s.p.Store.WakeStep(ctx, messageID, s.p.Now())
+	return err
+}
+
+// MessageDeleted wakes the run whose poll step posted messageID: someone
+// deleted the poll (chat's message.deleted). Any other message, and the
+// message of another kind of step, wakes nothing.
+func (s *Service) MessageDeleted(ctx context.Context, messageID uuid.UUID) error {
+	r, err := s.p.Store.RunAtStep(ctx, messageID)
+	if errors.Is(err, workflows.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	steps, err := s.p.Store.RunSteps(ctx, r.ID)
+	if err != nil {
+		return err
+	}
+	if !slices.ContainsFunc(steps, func(st workflows.StepRun) bool { return st.EffectID == messageID && st.Kind == "poll" }) {
+		return nil
+	}
+	_, err = s.p.Store.WakeStep(ctx, messageID, s.p.Now())
 	return err
 }
 
@@ -43,6 +67,13 @@ func (s *Service) poll(ctx context.Context, a act) (outcome, error) {
 	case err != nil:
 		return outcome{}, err
 	}
+	key := "steps." + a.step.ID + "."
+	if m.Deleted() {
+		// Someone deleted the poll: there is nothing left to count, and
+		// posting it again would undo what they did.
+		p.values[key+"deleted"] = "true"
+		return outcome{values: p.values, acted: acted(a, p.place, map[string]string{"messageId": p.m.ID.String(), "deleted": "true"})}, nil
+	}
 	v := pollOf(m)
 	if v != nil && v.ClosedAt == nil {
 		if a.now.Before(deadline) {
@@ -58,10 +89,11 @@ func (s *Service) poll(ctx context.Context, a act) (outcome, error) {
 		v = pollOf(m)
 	}
 	if v == nil {
-		// The message is no poll (deleted, or its poll gone): nothing to read.
+		// The message is no poll (its poll gone): nothing to read.
 		return outcome{failed: workflows.ErrorStepFailed}, nil
 	}
-	polled(p.values, "steps."+a.step.ID+".", *v)
+	p.values[key+"deleted"] = "false"
+	polled(p.values, key, *v)
 	return outcome{values: p.values, acted: acted(a, p.place, map[string]string{
 		"messageId": p.m.ID.String(), "voters": strconv.Itoa(v.Voters),
 	})}, nil

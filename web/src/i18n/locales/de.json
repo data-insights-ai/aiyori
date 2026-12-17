@@ -4988,6 +4988,7 @@
       "example": "Eine ID, eine {{open}}Referenz{{close}} oder ein Beispiel mit 1 bis {{max}} Zeichen.",
       "exampleValue": "Ein Beispielwert; wählen Sie hier einen echten.",
       "sameOption": "Diese Option steht zweimal in der Liste.",
+      "optionComma": "Eine Option ohne Komma: Die Ergebnisse des Schritts trennen die Optionen mit Kommas.",
       "remindBeforeDeadline": "Weniger Minuten als die Frist von {{deadline}} Minuten.",
       "pollsNotAllowed": "In diesem Arbeitsbereich erstellen nur Admins Umfragen, daher fügt nur ein Admin einen Umfrage-Schritt hinzu.",
       "intervalAlone": "Ein Intervall steht allein, ohne Wochentage, Tag des Monats oder Zeitzone.",
@@ -5158,7 +5159,8 @@
       "counts": "Stimmen je Option",
       "voters": "Anzahl der Abstimmenden",
       "winner": "Option mit den meisten Stimmen",
-      "tie": "Gleichstand"
+      "tie": "Gleichstand",
+      "deleted": "gelöscht"
     },
     "overview": {
       "title": "Workflows",

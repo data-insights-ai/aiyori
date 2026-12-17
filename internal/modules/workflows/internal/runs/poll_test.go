@@ -284,6 +284,41 @@ func TestAPollStepPostsWhereItsOwnerMayCreatePolls(t *testing.T) {
 	}
 }
 
+// deleted deletes a message as its author or an owner does: it stays,
+// marked deleted, without its poll.
+func (c *fakeChat) deleted(id uuid.UUID, at time.Time) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	m := c.messages[id]
+	m.DeletedAt = &at
+	c.messages[id] = m
+	delete(c.polls, id)
+}
+
+// A poll whose message someone deleted wakes its step (chat's
+// message.deleted), which ends with deleted true and no winner, posting
+// nothing again; a later step reads it.
+func TestADeletedPollEndsItsStep(t *testing.T) {
+	w := newWorld(t)
+	run, msg := w.startAsk(pollThen)
+	w.chat.deleted(msg, w.now)
+	err := w.runs.MessageDeleted(context.Background(), msg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.work()
+	posts := w.chat.posted()
+	d := w.run(run)
+	if d.State != workflows.RunSucceeded || len(posts) != 2 || d.Data["steps.p.deleted"] != "true" || d.Data["steps.p.winner"] != "" {
+		t.Fatalf("run %s %s, data %v, posts %+v; want it on, the poll deleted", d.State, d.Error, d.Data, posts)
+	}
+	// A message of no poll step wakes nothing.
+	err = w.runs.MessageDeleted(context.Background(), uuid.NewV7())
+	if err != nil {
+		t.Error(err)
+	}
+}
+
 // A job that runs again after its move failed posts the same poll: the
 // message's id is the step's effect id, and chat is idempotent on it.
 func TestAPollStepThatRunsTwicePostsOnePoll(t *testing.T) {

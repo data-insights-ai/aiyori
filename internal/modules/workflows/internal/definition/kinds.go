@@ -112,6 +112,7 @@ var Steps = []Kind{
 		threadField,
 	}, Results: map[string]ValueType{
 		"message": ValueMessage, "options": ValueText, "counts": ValueText, "voters": ValueNumber, "winner": ValueChoice, "tie": ValueYesNo,
+		"deleted": ValueYesNo,
 	}, check: checkPoll},
 	{Name: "wait", Fields: []Field{
 		{Name: "minutes", Type: FieldNumber, Min: 1, Max: 43200, Doc: "wait N minutes"},
@@ -233,8 +234,13 @@ func checkPoll(n node, c *checker) {
 			continue
 		}
 		s = strings.TrimSpace(s)
-		if seen[s] {
+		switch {
+		case seen[s]:
 			c.add(itemPath(n.path+"/options", i), CodeSameOption, nil)
+		case strings.Contains(s, ","):
+			// The results list the options and their counts as text, a
+			// comma between two: a comma in a label would split it.
+			c.add(itemPath(n.path+"/options", i), CodeOptionComma, nil)
 		}
 		seen[s] = true
 	}

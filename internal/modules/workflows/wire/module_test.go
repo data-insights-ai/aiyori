@@ -79,6 +79,18 @@ func TestTheModuleHearsWhatAWaitingStepWaitsFor(t *testing.T) {
 	}
 }
 
+// A deleted message reaches the engine, which ends a poll step whose poll
+// it was (runs' tests).
+func TestTheModuleHearsADeletedMessage(t *testing.T) {
+	p, err := wire.Module().Configure(&module.Env{})(core(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Hears[module.CoreEvent(chat.MessageDeleted)] == nil {
+		t.Error("the module does not hear message.deleted")
+	}
+}
+
 // Without a module its steps need, the module does not start.
 func TestTheModuleNeedsTheModulesItsStepsUse(t *testing.T) {
 	m := wire.Module()

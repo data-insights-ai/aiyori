@@ -486,7 +486,8 @@
         "counts": { "x-value-type": "text" },
         "voters": { "x-value-type": "number" },
         "winner": { "x-value-type": "choice" },
-        "tie": { "x-value-type": "yesNo" }
+        "tie": { "x-value-type": "yesNo" },
+        "deleted": { "x-value-type": "yesNo" }
       }
     }
   },

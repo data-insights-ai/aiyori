@@ -62,6 +62,7 @@ const (
 	CodeSameTime         Code = "sameTime"
 	CodeDeadlineWithWait Code = "deadlineWithWait"
 	CodeSameOption       Code = "sameOption"
+	CodeOptionComma      Code = "optionComma"
 	// CodeRemindBeforeDeadline: a reminder at or after the deadline, given
 	// in minutes (7 days when the step names none).
 	CodeRemindBeforeDeadline Code = "remindBeforeDeadline"
@@ -128,6 +129,7 @@ var texts = map[Code]string{
 	CodeSameTime:             "the same time twice",
 	CodeDeadlineWithWait:     "goes with wait",
 	CodeSameOption:           "the same option twice",
+	CodeOptionComma:          "an option without a comma, which separates the options in the step's results",
 	CodeRemindBeforeDeadline: "fewer minutes than the deadline's {deadline}",
 	CodeMinutesOrUntil:       "either minutes or until",
 	CodeZoneWithUntil:        "goes with until, and only with it",
