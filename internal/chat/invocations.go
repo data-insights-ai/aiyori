@@ -110,6 +110,16 @@ func (a Access) CanRead() bool {
 	return a.readsAll()
 }
 
+// SearchesFor reports whether the caller may search the workspace for
+// the people of this conversation (search.SearchWorkspace with Within): as
+// one who reads it whole, or by an invocation whose grant is the
+// conversation, as an assistant asked in a direct conversation of people.
+// What it finds of the conversation itself it still reads only by Reads,
+// so never past the message that asked.
+func (a Access) SearchesFor() bool {
+	return a.readsAll() || slices.ContainsFunc(a.Invocations, func(i Invocation) bool { return i.Grant.Reach == ReachConversation })
+}
+
 // readsAll is whether the caller reads every message of the channel: as
 // a member, or as a public channel's reader.
 func (a Access) readsAll() bool {
