@@ -179,6 +179,7 @@ export function DangerPanel({
             {...(a.note ? { note: a.note } : {})}
           >
             <Button
+              className="danger-action"
               variant={a.variant ?? 'danger'}
               loading={a.pending ?? false}
               onClick={a.onClick}
