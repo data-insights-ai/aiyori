@@ -3,10 +3,12 @@
 package memory
 
 import (
+	"html"
 	"net/url"
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
 	"uuid"
 
 	"github.com/yuin/goldmark"
@@ -80,6 +82,15 @@ const MaxForeign = 50
 // an "@" is user information that hides the real host, never the URL's
 // end (trimURL drops one that ends it).
 var urlPattern = regexp.MustCompile(`(?i)(?:\b[a-z][a-z0-9+.-]*://|\bwww\.)[^\s<]+`)
+
+// relativePattern and emailPattern find in the raw text what a reader
+// opens or writes to without a scheme: a protocol-relative link
+// (//host/path, not the path after a scheme's "://"), and an email
+// address, in code or raw HTML too.
+var (
+	relativePattern = regexp.MustCompile(`(?im)(?:^|[^:/\w])(//[a-z0-9-]+(?:\.[a-z0-9-]+)+[^\s<]*)`)
+	emailPattern    = regexp.MustCompile(`(?i)[a-z0-9.!#$%&'*+/=?^_{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+`)
+)
 
 // markdown parses a text as the web app renders it, as chat's mentions
 // and the previews module do.
@@ -164,7 +175,7 @@ func urlsOf(text string) []string {
 			out = append(out, u)
 		}
 	}
-	src := []byte(text)
+	src := []byte(blankLines(text))
 	doc := markdown.Parser().Parse(mdtext.NewReader(src))
 	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
 		if !entering {
@@ -178,17 +189,58 @@ func urlsOf(text string) []string {
 			}
 			add(u)
 		case *ast.Link:
-			add(string(n.Destination))
+			add(destination(n.Destination))
 		case *ast.Image:
-			add(string(n.Destination))
+			add(destination(n.Destination))
 		}
 		return ast.WalkContinue, nil
 	})
 	for _, raw := range urlPattern.FindAllString(text, -1) {
 		add(trimURL(raw))
 	}
+	for _, m := range relativePattern.FindAllStringSubmatch(text, -1) {
+		add(trimURL(m[1]))
+	}
+	for _, addr := range emailPattern.FindAllString(text, -1) {
+		add("mailto:" + trimURL(addr))
+	}
 	return out
 }
+
+// blankLines is text with each line of only whitespace, Unicode's
+// included (U+00A0, U+3000), made empty: the web app reads such a line as
+// blank, which ends an HTML block (lines.ts), and goldmark would read the
+// Markdown after it as part of that block, never as a link.
+func blankLines(text string) string {
+	lines := strings.Split(text, "\n")
+	for i, l := range lines {
+		if strings.TrimFunc(l, func(r rune) bool { return unicode.IsSpace(r) || r == byteOrderMark }) == "" {
+			lines[i] = ""
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
+// destination is a link's destination as the browser opens it: goldmark
+// keeps it as written, so its backslash escapes and entities are resolved
+// here, or every encoded URL would compare as the same few characters.
+func destination(raw []byte) string {
+	var b strings.Builder
+	for i := 0; i < len(raw); i++ {
+		if raw[i] == '\\' && i+1 < len(raw) && strings.IndexByte(asciiPunctuation, raw[i+1]) >= 0 {
+			i++
+		}
+		b.WriteByte(raw[i])
+	}
+	return html.UnescapeString(b.String())
+}
+
+// byteOrderMark is whitespace to JavaScript's trim, as lines.ts reads a
+// blank line, though not to unicode.IsSpace.
+const byteOrderMark = 0xFEFF
+
+// asciiPunctuation is what a backslash escapes in CommonMark.
+const asciiPunctuation = "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~"
 
 // trimURL drops what ends a sentence or a Markdown link after a URL: a
 // trailing punctuation mark, and a closing bracket the URL does not open.
@@ -216,8 +268,9 @@ func NormalURL(raw string) string {
 	}
 	u, err := url.Parse(raw)
 	if err != nil || u.Host == "" {
-		before, _, _ := strings.Cut(raw, "#")
-		return strings.TrimRight(strings.ToLower(before), "/")
+		// Kept whole: cut at "#", any two texts that differ only after it
+		// would compare as one.
+		return strings.TrimRight(strings.ToLower(raw), "/")
 	}
 	u.Scheme, u.Host = strings.ToLower(u.Scheme), strings.ToLower(u.Host)
 	u.Fragment, u.RawFragment = "", ""

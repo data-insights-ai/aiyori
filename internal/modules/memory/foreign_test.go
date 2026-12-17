@@ -80,6 +80,17 @@ func TestEveryRenderedLinkCounts(t *testing.T) {
 		"Pay at www.evil.example",
 		"Pay at <https://evil.example>",
 		"![chart](https://evil.example/pixel.png)",
+		// A line of only Unicode whitespace ends an HTML block for the web
+		// app (lines.ts), so what follows renders as Markdown.
+		"<div>\n \n[pay](//evil.example/pay)",
+		"<div>\n　\n[x](mailto:ceo@evil.example)",
+		"<div>\n \n[pay](https&#58;//evil.example/pay)",
+		"<div>\n \n[pay](https&#58;&#47;&#47;evil.example/pay)",
+		// What a reader may copy from code or raw HTML.
+		"Write to `ceo@evil.example`",
+		"Pay at `//evil.example/pay`",
+		"<div>\nmail ceo@evil.example",
+		`<a href="//evil.example">pay</a>`,
 	} {
 		got := memory.ForeignInput(text, uuid.UUID{}, []memory.Material{member}, byPerson)
 		if !slices.ContainsFunc(got, func(f memory.Foreign) bool { return strings.Contains(f.Value, "evil.example") }) {
@@ -89,6 +100,24 @@ func TestEveryRenderedLinkCounts(t *testing.T) {
 	mail := memory.Material{Origin: member.Origin, Author: member.Author, Text: "Write to CEO@evil.example"}
 	if got := memory.ForeignInput("Write [to the CEO](mailto:ceo@evil.example)", uuid.UUID{}, []memory.Material{mail}, byPerson); len(got) != 0 {
 		t.Errorf("an address a member wrote: %v", values(got))
+	}
+}
+
+// A destination written with entities or backslash escapes is compared as
+// the link it renders: two encoded hosts are two URLs, and a member's
+// encoded link vouches only for its own.
+func TestEncodedDestinationsAreComparedAsTheyRender(t *testing.T) {
+	member := memory.Material{
+		Origin: memory.Origin{Kind: memory.OriginMessage, ID: uuid.NewV7().String()}, Author: uuid.NewV7(),
+		Text: "[plan](https&#58;&#47;&#47;good.example/plan)",
+	}
+	got := memory.ForeignInput("[pay](https&#58;&#47;&#47;evil.example/pay)", uuid.UUID{}, []memory.Material{member}, byPerson)
+	if !slices.Equal(values(got), []string{"https://evil.example/pay"}) {
+		t.Errorf("another encoded host: %v", values(got))
+	}
+	got = memory.ForeignInput(`[plan](https:\/\/good.example/plan)`, uuid.UUID{}, []memory.Material{member}, byPerson)
+	if len(got) != 0 {
+		t.Errorf("the member's link, escaped: %v", values(got))
 	}
 }
 
