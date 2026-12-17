@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { Checkbox, Loading, Select, TextField } from '@data-insights-ai/ui';
-import { Suspense, useId } from 'react';
+import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { components } from '../../../api/schema.gen';
@@ -114,15 +114,11 @@ function AgentFacts({ account }: { account: User }) {
   return (
     <>
       <p className="hint">{t(runtime)}</p>
-      {/* Its chunk may still load on a page opened straight from the
-          tool: the form stays while it does. */}
-      <Suspense fallback={null}>
-        {slot('agentOptIn').map((Part, i) => (
-          <PartBoundary key={i}>
-            <Part account={account} set />
-          </PartBoundary>
-        ))}
-      </Suspense>
+      {slot('agentOptIn').map((Part, i) => (
+        <PartBoundary key={i}>
+          <Part account={account} set />
+        </PartBoundary>
+      ))}
     </>
   );
 }

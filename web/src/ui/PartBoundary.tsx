@@ -11,7 +11,7 @@ import {
   TechnicalDetails,
   Toolbar,
 } from '@data-insights-ai/ui';
-import { type ReactNode, useId, useState } from 'react';
+import { type ReactNode, Suspense, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { partFailed, reloadLatest } from '../worker/register';
@@ -27,8 +27,10 @@ export function reportFailure(error: unknown): void {
 /**
  * Keeps the rest of the app usable when a page or a part fails while it
  * renders: data an old build does not expect from a newer server, a build
- * file that is gone. The part shows PartFailure instead; a new `resetKey`
- * tries it again. The router puts the same fallback around every page
+ * file that is gone. A part that fails shows PartFailure; a part whose code
+ * still loads shows nothing in its place, never hiding the page around it;
+ * a new `resetKey` tries a failed part again. The router puts the same
+ * fallback around every page
  * (router.tsx); the shell, chat and settings put this around each part a
  * feature plugs in. A `quiet` part, too small to hold the fallback (a
  * count in a tab), shows nothing instead: the page it leads to says it.
@@ -52,7 +54,11 @@ export function PartBoundary({
         reportFailure(caught);
       }}
     >
-      {children}
+      {/* A part whose chunk preloadSlots did not get (offline, a release
+          deployed in between) waits empty in its place; without this
+          boundary it would suspend up to the router's, which hides the
+          whole page until the chunk arrives. */}
+      <Suspense fallback={null}>{children}</Suspense>
     </RouteBoundary>
   );
 }
