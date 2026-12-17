@@ -372,7 +372,12 @@ test('outgoing webhooks and commands show as triggers on their agent', async () 
   expect(await row('CI')).toHaveTextContent('Trigger on the agent CI');
   expect(await row('Deploy bot')).not.toHaveTextContent('Trigger on');
   const hook = await openRecord('CI');
-  expect(hook.getByText(/^CI, which has no runtime of its own/)).toBeInTheDocument();
+  // A channel's owner reads it too: it names no page only admins open.
+  expect(
+    hook.getByText(
+      "CI, which has no runtime of its own. Admins see each of its calls in the agents' log.",
+    ),
+  ).toBeInTheDocument();
 });
 
 test('a slash command shows as a trigger on its agent', async () => {
@@ -380,7 +385,11 @@ test('a slash command shows as a trigger on its agent', async () => {
   const row = (await screen.findByRole('heading', { name: '/deploy' })).closest('.di-record');
   expect(row).toHaveTextContent('Trigger on the agent Deploy');
   const command = await openRecord('/deploy');
-  expect(command.getByText(/^Deploy, which has no runtime of its own/)).toBeInTheDocument();
+  expect(
+    command.getByText(
+      "Deploy, which has no runtime of its own. Admins see each of its calls in the agents' log.",
+    ),
+  ).toBeInTheDocument();
 });
 
 test('a webhook an admin set up is marked; an outgoing URL must be https', async () => {

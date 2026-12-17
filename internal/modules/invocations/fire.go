@@ -73,6 +73,18 @@ func (s *Service) Fire(ctx context.Context, f Firing) (bool, error) {
 	return !refused, nil
 }
 
+// Removed closes the open firings of the integration whose agent is
+// agent, as agentUnreachable, in ctx's transaction (the one that removes
+// the integration): its queued deliveries go with it, so nothing else
+// closes them, and open they would raise the depth of its messages.
+func (s *Service) Removed(ctx context.Context, agent uuid.UUID) error {
+	if agent == (uuid.UUID{}) {
+		return errors.New("invocations: no agent to close the firings of")
+	}
+	_, err := s.p.Store.CloseOpenOf(ctx, agent, OutcomeAgentUnreachable, s.p.Now())
+	return err
+}
+
 // TooDeep reports whether a message of depth may fire nothing more, as
 // Fire refuses it, for a caller that decides before it logs the firing.
 func TooDeep(d int) bool {

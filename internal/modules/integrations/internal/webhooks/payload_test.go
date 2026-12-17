@@ -10,6 +10,8 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/api"
+	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations/integrationstest"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations/internal/webhooks"
 )
@@ -34,21 +36,38 @@ func TestTheOutgoingPayloadMatchesTheContract(t *testing.T) {
 
 // What an outgoing webhook receives stays byte for byte what receivers
 // parse today (ADR 0033), whatever logs its firing.
+// So do its headers and signature: under a fixed secret and clock, the
+// exact header set, with the bearer token only where one is set.
 func TestTheOutgoingPayloadKeepsItsBytes(t *testing.T) {
-	h := integrationstest.NewHarness(t)
-	alice, c, w := outgoing(h)
-	m := h.Post(alice, c.ID, "hello CI")
-	h.Posted(m)
-	h.DeliverDue()
-	d := h.Store.AllDeliveries()
-	reqs := h.Sender.Requests()
-	if len(d) != 1 || len(reqs) != 1 {
-		t.Fatalf("deliveries %+v, requests %d", d, len(reqs))
-	}
-	want := fmt.Sprintf(`{"type":"message.posted","deliveryId":"%s","webhookId":"%s","channelId":"%s","channelName":"ops",`+
-		`"messageId":"%s","authorId":"%s","markdown":"hello CI","createdAt":"2026-11-27T09:00:00Z"}`,
-		d[0].ID, w.ID, c.ID, m.ID, m.AuthorID)
-	if got := string(reqs[0].Body); got != want {
-		t.Errorf("payload\n got %s\nwant %s", got, want)
+	for name, bearer := range map[string]string{"without a bearer token": "", "with one": "ci-key"} {
+		t.Run(name, func(t *testing.T) {
+			h := integrationstest.NewHarness(t, integrations.WithRandom(integrationstest.Zeros{}))
+			alice, _ := h.Member()
+			c := h.Channel(alice, "ops", chat.KindPublic)
+			in := integrations.NewWebhook{Kind: integrations.KindOutgoing, Name: "CI", URL: "https://ci.example.org/hook"}
+			if bearer != "" {
+				in.BearerToken = &bearer
+			}
+			w := h.Webhook(alice, c.ID, in)
+			if w.Secret != integrationstest.ZeroSaltSecret {
+				t.Fatalf("secret %s", w.Secret)
+			}
+			m := h.Post(alice, c.ID, "hello CI")
+			h.Posted(m)
+			h.DeliverDue()
+			d := h.Store.AllDeliveries()
+			reqs := h.Sender.Requests()
+			if len(d) != 1 || len(reqs) != 1 {
+				t.Fatalf("deliveries %+v, requests %d", d, len(reqs))
+			}
+			want := fmt.Sprintf(`{"type":"message.posted","deliveryId":"%s","webhookId":"%s","channelId":"%s","channelName":"ops",`+
+				`"messageId":"%s","authorId":"%s","markdown":"hello CI","createdAt":"2026-11-27T09:00:00Z"}`,
+				d[0].ID, w.ID, c.ID, m.ID, m.AuthorID)
+			got := string(reqs[0].Body)
+			if got != want {
+				t.Errorf("payload\n got %s\nwant %s", got, want)
+			}
+			integrationstest.PinnedHeaders(t, reqs[0], integrationstest.ZeroSaltSecret, d[0].ID.String(), 1795770000, bearer)
+		})
 	}
 }

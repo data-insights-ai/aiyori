@@ -38909,6 +38909,20 @@ func (response RunCommand200JSONResponse) VisitRunCommandResponse(w http.Respons
 	return err
 }
 
+type RunCommand409ApplicationProblemPlusJSONResponse Problem
+
+func (response RunCommand409ApplicationProblemPlusJSONResponse) VisitRunCommandResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type RunCommand429ApplicationProblemPlusJSONResponse struct {
 	TooManyRequestsApplicationProblemPlusJSONResponse
 }

@@ -51,11 +51,13 @@ func TestAnIntegrationsFiringIsAnUncappedInvocation(t *testing.T) {
 			got.Grant != (invocations.Grant{Reach: invocations.ReachMessage}) || got.Outcome != "" {
 			t.Errorf("logged %+v, %v", got, err)
 		}
-		if err := s.Delivered(ctx, hook.ID, true); err != nil {
+		err = s.Delivered(ctx, hook.ID, true)
+		if err != nil {
 			t.Fatal(err)
 		}
-		if got, _ := store.Invocation(ctx, hook.ID); got.Outcome != invocations.OutcomeDelivered {
-			t.Errorf("closed as %q", got.Outcome)
+		got, err = store.Invocation(ctx, hook.ID)
+		if err != nil || got.Outcome != invocations.OutcomeDelivered {
+			t.Errorf("closed as %q, %v", got.Outcome, err)
 		}
 	}
 	command := invocations.Firing{ID: uuid.NewV7(), Agent: uuid.NewV7(), Asker: person, Channel: channel, Trigger: invocations.TriggerCommand}
@@ -63,11 +65,13 @@ func TestAnIntegrationsFiringIsAnUncappedInvocation(t *testing.T) {
 	if err != nil || !fired {
 		t.Fatalf("the command fired %v, %v", fired, err)
 	}
-	if got, _ := store.Invocation(ctx, command.ID); got.Hops != 1 || got.MessageID != (uuid.UUID{}) || got.Trigger != invocations.TriggerCommand {
-		t.Errorf("a person's command logged %+v", got)
+	got, err := store.Invocation(ctx, command.ID)
+	if err != nil || got.Hops != 1 || got.MessageID != (uuid.UUID{}) || got.Trigger != invocations.TriggerCommand {
+		t.Errorf("a person's command logged %+v, %v", got, err)
 	}
-	if external, _ := s.ExternalOf(ctx, message); len(external) != 0 {
-		t.Errorf("envelopes for %+v", external)
+	external, err := s.ExternalOf(ctx, message)
+	if err != nil || len(external) != 0 {
+		t.Errorf("envelopes for %+v, %v", external, err)
 	}
 }
 
@@ -86,14 +90,16 @@ func TestAFiringTooDeepIsRefusedAndLogged(t *testing.T) {
 	if err != nil || fired {
 		t.Fatalf("fired %v, %v", fired, err)
 	}
-	if got, err := store.Invocation(ctx, hook.ID); err != nil || got.Outcome != invocations.OutcomeRefused || got.ClosedAt.IsZero() {
+	got, err := store.Invocation(ctx, hook.ID)
+	if err != nil || got.Outcome != invocations.OutcomeRefused || got.ClosedAt.IsZero() {
 		t.Errorf("logged %+v, %v", got, err)
 	}
 	deep := invocations.Invocation{
 		ID: uuid.NewV7(), AgentID: agent, AskerID: uuid.NewV7(), ChannelID: channel, Trigger: invocations.TriggerMention,
 		Hops: chat.MaxAgentDepth, Grant: invocations.Grant{Reach: invocations.ReachMessage}, Runtime: invocations.RuntimeExternal,
 	}
-	if err := store.OpenInvocation(ctx, deep); err != nil {
+	err = store.OpenInvocation(ctx, deep)
+	if err != nil {
 		t.Fatal(err)
 	}
 	command := invocations.Firing{ID: uuid.NewV7(), Agent: uuid.NewV7(), Asker: agent, Channel: channel, Trigger: invocations.TriggerCommand}
@@ -111,5 +117,33 @@ func TestFireTakesOnlyAnIntegrationsTrigger(t *testing.T) {
 	})
 	if err == nil {
 		t.Error("a mention fired")
+	}
+}
+
+// An integration that goes closes its agent's firings still open as
+// agentUnreachable: their deliveries go with it, so nothing else would
+// close them, and they would raise the depth of its messages forever.
+func TestARemovedIntegrationClosesItsOpenFirings(t *testing.T) {
+	s, store, person, _ := firing(t)
+	ctx := t.Context()
+	agent, channel := uuid.NewV7(), uuid.NewV7()
+	hook := invocations.Firing{
+		ID: uuid.NewV7(), Agent: agent, Asker: person, Channel: channel, Message: uuid.NewV7(), Trigger: invocations.TriggerOutgoingWebhook,
+	}
+	_, err := s.Fire(ctx, hook)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = s.Removed(ctx, agent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := store.Invocation(ctx, hook.ID)
+	if err != nil || got.Outcome != invocations.OutcomeAgentUnreachable {
+		t.Errorf("closed as %q, %v", got.Outcome, err)
+	}
+	hops, err := store.OpenHops(ctx, agent, channel)
+	if err != nil || len(hops) != 0 {
+		t.Errorf("open hops %v, %v", hops, err)
 	}
 }

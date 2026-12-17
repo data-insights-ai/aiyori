@@ -29,14 +29,17 @@ func TestAnOutgoingWebhooksFiringIsAnInvocationOfItsAgent(t *testing.T) {
 		fired.Trigger != invocations.TriggerOutgoingWebhook || fired.Runtime != invocations.RuntimeNone || fired.Hops != 1 || fired.Outcome != "" {
 		t.Errorf("logged %+v", fired)
 	}
-	if d := h.Store.AllDeliveries(); len(d) != 1 || d[0].InvocationID != fired.ID {
+	d := h.Store.AllDeliveries()
+	if len(d) != 1 || d[0].InvocationID != fired.ID {
 		t.Errorf("deliveries %+v", d)
 	}
 	h.DeliverDue()
-	if got := store.Invocations()[0]; got.Outcome != invocations.OutcomeDelivered {
-		t.Errorf("closed as %q", got.Outcome)
+	closed := store.Invocations()[0]
+	if closed.Outcome != invocations.OutcomeDelivered {
+		t.Errorf("closed as %q", closed.Outcome)
 	}
-	if reqs := h.Sender.Requests(); len(reqs) != 1 || string(reqs[0].Body[:25]) != `{"type":"message.posted",` {
+	reqs := h.Sender.Requests()
+	if len(reqs) != 1 || string(reqs[0].Body[:25]) != `{"type":"message.posted",` {
 		t.Errorf("requests %+v", reqs)
 	}
 }
@@ -53,13 +56,32 @@ func TestAMessageTooDeepFiresNoOutgoingWebhook(t *testing.T) {
 	h.Posted(m)
 	h.Posted(m)
 	h.DeliverDue()
-	if reqs := h.Sender.Requests(); len(reqs) != 0 {
+	reqs := h.Sender.Requests()
+	if len(reqs) != 0 {
 		t.Errorf("sent %d", len(reqs))
 	}
-	if logged := store.Invocations(); len(logged) != 1 || logged[0].Outcome != invocations.OutcomeRefused {
+	logged := store.Invocations()
+	if len(logged) != 1 || logged[0].Outcome != invocations.OutcomeRefused {
 		t.Errorf("logged %+v", logged)
 	}
-	if d := h.Store.AllDeliveries(); len(d) != 1 || d[0].Status != egress.DeliverySkipped {
+	d := h.Store.AllDeliveries()
+	if len(d) != 1 || d[0].Status != egress.DeliverySkipped {
 		t.Errorf("deliveries %+v", d)
+	}
+}
+
+// Deleting an outgoing webhook takes its queued deliveries with it, so
+// their invocations close as agentUnreachable in the same transaction.
+func TestADeletedOutgoingWebhookClosesItsOpenFirings(t *testing.T) {
+	h, _, store := invoking(t)
+	alice, c, w := outgoing(h)
+	h.Posted(h.Post(alice, c.ID, "hello CI"))
+	err := h.Webhooks.DeleteWebhook(alice, w.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	logged := store.Invocations()
+	if len(logged) != 1 || logged[0].Outcome != invocations.OutcomeAgentUnreachable {
+		t.Errorf("logged %+v", logged)
 	}
 }

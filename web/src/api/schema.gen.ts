@@ -25088,6 +25088,15 @@ export interface operations {
                     "application/json": components["schemas"]["CommandResult"];
                 };
             };
+            /** @description An agent calls an integration's command while its own calls in the conversation are already as deep as a chain of agents may go (3, ADR 0040): nothing is sent, and the refused call is logged as the command agent's invocation. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             429: components["responses"]["TooManyRequests"];
             default: components["responses"]["Problem"];
         };

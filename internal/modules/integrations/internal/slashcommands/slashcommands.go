@@ -170,7 +170,7 @@ func (s *Service) DeleteCommand(ctx context.Context, id uuid.UUID) error {
 	if err != nil {
 		return err
 	}
-	if err := s.Delete(ctx, integrations.CommandsEvent(), i.ID); err != nil {
+	if err := s.Delete(ctx, integrations.CommandsEvent(), i); err != nil {
 		return err
 	}
 	if err := s.DropAccount(ctx, i); err != nil {
@@ -249,15 +249,27 @@ func (r registered) Run(ctx context.Context, at module.SlashContext, run module.
 	if !fired {
 		return module.SlashResult{}, true, fmt.Errorf("%w: /%s: the chain of agents is too deep", integrations.ErrConflict, i.Name)
 	}
-	answer, err := r.call(ctx, at, i, run, invocation)
-	result := module.SlashResult{}
-	if err == nil {
-		result, err = r.answer(ctx, at, i, run, answer.markdown)
+	result, err := r.callAndAnswer(ctx, at, i, run, invocation)
+	return result, true, err
+}
+
+// callAndAnswer calls the command's service and posts its answer, then
+// closes its invocation: delivered once the call reached the service,
+// whatever became of its answer, else failed. The close is deferred, so
+// it runs on a panic too, and it outlives a canceled request: an open
+// firing would raise the depth of the command's messages for good.
+func (r registered) callAndAnswer(
+	ctx context.Context, at module.SlashContext, i integrations.Integration, run module.SlashRun, invocation uuid.UUID,
+) (result module.SlashResult, err error) {
+	var answer called
+	defer func() {
+		err = errors.Join(err, r.s.Invocations.Delivered(context.WithoutCancel(ctx), invocation, answer.delivered))
+	}()
+	answer, err = r.call(ctx, at, i, run, invocation)
+	if err != nil {
+		return module.SlashResult{}, err
 	}
-	// A call that reached the service was delivered, whatever became of
-	// its answer.
-	closeErr := r.s.Invocations.Delivered(context.WithoutCancel(ctx), invocation, answer.delivered)
-	return result, true, errors.Join(err, closeErr)
+	return r.answer(ctx, at, i, run, answer.markdown)
 }
 
 // called is what a command's service answered, and whether its call was

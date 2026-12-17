@@ -50,6 +50,7 @@ func (s *Service) WebhooksOf(ctx context.Context, accounts []uuid.UUID) (map[uui
 type Invocations interface {
 	Reached(ctx context.Context, id, account, asker, channel, message uuid.UUID) error
 	Fire(ctx context.Context, f invocations.Firing) (bool, error)
+	Removed(ctx context.Context, agent uuid.UUID) error
 	ExternalOf(ctx context.Context, message uuid.UUID) ([]invocations.Invocation, error)
 	Hand(ctx context.Context, id uuid.UUID) (invocations.Handed, bool, error)
 	Delivered(ctx context.Context, id uuid.UUID, delivered bool) error
@@ -71,6 +72,8 @@ func (noInvocations) Reached(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, u
 func (noInvocations) Fire(_ context.Context, f invocations.Firing) (bool, error) {
 	return f.Message == (uuid.UUID{}) || !invocations.TooDeep(f.Depth), nil
 }
+
+func (noInvocations) Removed(context.Context, uuid.UUID) error { return nil }
 
 func (noInvocations) ExternalOf(context.Context, uuid.UUID) ([]invocations.Invocation, error) {
 	return nil, nil

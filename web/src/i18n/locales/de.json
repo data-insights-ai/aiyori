@@ -2587,7 +2587,7 @@
     "trigger": {
       "on": "Auslöser des Agenten {{agent}}",
       "agent": "Auslöser von",
-      "agentFact": "{{agent}}, ohne eigene Laufzeit. Jeder Aufruf steht im Protokoll der Agenten (Verwaltung → Agenten)."
+      "agentFact": "{{agent}}, ohne eigene Laufzeit. Admins sehen jeden seiner Aufrufe im Protokoll der Agenten."
     },
     "admin": {},
     "save": "Speichern",

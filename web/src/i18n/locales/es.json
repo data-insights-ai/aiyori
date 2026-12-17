@@ -2587,7 +2587,7 @@
     "trigger": {
       "on": "Disparador del agente {{agent}}",
       "agent": "Disparador de",
-      "agentFact": "{{agent}}, sin entorno de ejecución propio. Cada llamada figura en el registro de los agentes (Administración → Agentes)."
+      "agentFact": "{{agent}}, sin entorno de ejecución propio. Los administradores ven cada una de sus llamadas en el registro de los agentes."
     },
     "admin": {},
     "save": "Guardar",

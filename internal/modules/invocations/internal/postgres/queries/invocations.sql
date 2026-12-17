@@ -116,6 +116,12 @@ WHERE opted_in_by = sqlc.arg(person);
 UPDATE invocations.invocations SET outcome = sqlc.arg(outcome), closed_at = sqlc.arg(at)::timestamptz
 WHERE id = sqlc.arg(id) AND closed_at IS NULL;
 
+-- name: CloseOpenOf :execrows
+-- Every open invocation of an agent whose integration went
+-- (invocations_open).
+UPDATE invocations.invocations SET outcome = sqlc.arg(outcome), closed_at = sqlc.arg(at)::timestamptz
+WHERE agent_id = sqlc.arg(agent) AND closed_at IS NULL;
+
 -- name: OpenHops :many
 SELECT hops FROM invocations.invocations
 WHERE agent_id = sqlc.arg(agent) AND channel_id = sqlc.arg(channel) AND closed_at IS NULL;

@@ -2587,7 +2587,7 @@
     "trigger": {
       "on": "Trigger on the agent {{agent}}",
       "agent": "Trigger on",
-      "agentFact": "{{agent}}, which has no runtime of its own. Each call is in the agents' log (Administration → Agents)."
+      "agentFact": "{{agent}}, which has no runtime of its own. Admins see each of its calls in the agents' log."
     },
     "admin": {},
     "save": "Save",
