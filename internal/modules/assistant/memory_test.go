@@ -12,6 +12,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/channels"
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/assistanttest"
@@ -77,7 +78,9 @@ func TestAnAssistantProposesEntriesOfItsConversationOnly(t *testing.T) {
 		t.Fatalf("tools %+v", calls[0].Tools)
 	}
 	results := calls[1].Turns[0].Results
-	if results[0].IsError || !strings.Contains(results[0].Content, "Proposed 2") || !results[1].IsError {
+	// The decision counts at once where the channel acts; the action item's
+	// owner, whom no member named, makes it wait.
+	if results[0].IsError || !strings.Contains(results[0].Content, "1 entries count now; 1 wait") || !results[1].IsError {
 		t.Fatalf("results %+v", results)
 	}
 	got := r.proposals()
@@ -99,10 +102,42 @@ func TestAnAssistantProposesEntriesOfItsConversationOnly(t *testing.T) {
 	}
 }
 
+// In a channel that acts, a later run reads the assistant's own entry in
+// effect marked as automation's, not as the people's confirmation; one a
+// person confirmed says so.
+func TestALaterRunTellsAutomationsEntriesFromConfirmedOnes(t *testing.T) {
+	r := newRemembering(t)
+	first := r.ask(mention(r.helper.ID)+" we decided to use Go and to ship Friday", uuid.UUID{})
+	r.chatStore.Jobs()
+	r.answerWith(first, runs.ToolCall{ID: "c1", Name: "propose_entries", Input: map[string]any{"entries": []any{
+		map[string]any{"kind": "decision", "text": "We use Go", "message": first.MessageID.String()},
+		map[string]any{"kind": "decision", "text": "We ship Friday", "message": first.MessageID.String()},
+	}}})
+	got := r.proposals()
+	if _, err := r.parts.Record.Confirm(r.ada, got[1].ID, memory.Change{}); err != nil {
+		t.Fatal(err)
+	}
+	later := r.ask(mention(r.helper.ID)+" what did we decide?", uuid.UUID{})
+	r.chatStore.Jobs()
+	calls := r.answerWith(later)
+	lead := calls[0].Messages[0].Text
+	if !strings.Contains(lead, `"text":"We use Go","message":"`+first.MessageID.String()+`","by":"assistant","confirmed":false`) ||
+		!strings.Contains(lead, `"text":"We ship Friday","message":"`+first.MessageID.String()+`","confirmed":true`) {
+		t.Errorf("record %s", lead)
+	}
+	if !strings.Contains(calls[0].System, "which a person confirmed") {
+		t.Errorf("the rules still call the record the people's: %s", calls[0].System)
+	}
+}
+
 // A later run reads the channel's confirmed entries as data, and none
-// that wait for a person.
+// that wait for a person: in a channel that proposes, the assistant's
+// entries wait until a person confirms them.
 func TestALaterRunReadsTheConfirmedRecord(t *testing.T) {
 	r := newRemembering(t)
+	if _, err := r.chats.UpdateChannel(r.ada, r.general, channels.ChannelChange{Autonomy: new(identity.AutonomyPropose)}); err != nil {
+		t.Fatal(err)
+	}
 	first := r.ask(mention(r.helper.ID)+" we decided to use Go", uuid.UUID{})
 	r.chatStore.Jobs()
 	before := r.answerWith(first, runs.ToolCall{ID: "c1", Name: "propose_entries", Input: map[string]any{"entries": []any{
@@ -173,6 +208,24 @@ func TestDecisionsProposesForTheCaller(t *testing.T) {
 	proposals := r.proposals()
 	if len(proposals) != 1 || proposals[0].ProposedBy != r.helper.ID || proposals[0].RequestedBy != r.adaID {
 		t.Fatalf("proposals %+v", proposals)
+	}
+}
+
+// /decisions hands the record the conversation it read, so a URL a member
+// wrote there is no foreign input: its entry is in effect where the
+// channel acts.
+func TestDecisionsHandsTheConversationItRead(t *testing.T) {
+	r := newRemembering(t)
+	r.markDefault(r.admin, r.helper.ID, true)
+	said := r.post(r.ada, r.general, "We release on Monday, the plan is at https://docs.example/plan")
+	r.writer.Rounds = []assistanttest.Round{{Calls: []runs.ToolCall{{ID: "c1", Name: "propose_entries", Input: map[string]any{"entries": []any{
+		map[string]any{"kind": "decision", "text": "We release on Monday, see https://docs.example/plan", "message": said.ID.String()},
+	}}}}}}
+	if _, ok, err := r.run(r.ada, r.general, module.SlashRun{Name: "decisions"}); err != nil || !ok {
+		t.Fatalf("run: %v, %v", ok, err)
+	}
+	if got := r.proposals(); len(got) != 1 || !got[0].InEffect() || len(got[0].Foreign) != 0 {
+		t.Errorf("entries %+v", got)
 	}
 }
 

@@ -4,6 +4,7 @@ package httpapi
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 
 	"github.com/data-insights-ai/aiyori/internal/api"
@@ -45,6 +46,7 @@ func (h *Handlers) UpdateWorkspaceSettings(ctx context.Context, r api.UpdateWork
 		MaxUploadSize: b.MaxUploadSize, MaxAttachments: b.MaxAttachmentsPerMessage, LinkPreviews: b.LinkPreviews,
 		EncryptedChannels: b.EncryptedChannels,
 		MCPOAuth:          (*identity.MCPOAuth)(b.McpOAuth), MCPOAuthHosts: b.McpOAuthHosts, MCPOwnerReading: b.McpOwnerReading,
+		DefaultAutonomy: (*identity.Autonomy)(b.DefaultAutonomy), AutonomyHeld: b.AutonomyHeld,
 	})
 	if err != nil {
 		return nil, err
@@ -104,6 +106,7 @@ func toSettings(w identity.Workspace, l identity.Limits) api.WorkspaceSettings {
 		MaxUploadSize: w.MaxUploadSize, MaxAttachmentsPerMessage: w.MaxAttachments, LinkPreviews: w.LinkPreviews,
 		EncryptedChannels: w.EncryptedChannels,
 		McpOAuth:          api.McpOAuth(w.MCPOAuth), McpOAuthHosts: nonNil(w.MCPOAuthHosts), McpOwnerReading: w.MCPOwnerReading,
+		DefaultAutonomy: api.Autonomy(cmp.Or(w.DefaultAutonomy, identity.AutonomyAct)), AutonomyHeld: w.AutonomyHeld,
 		Limits: api.WorkspaceLimits{MaxUploadSize: l.MaxUploadSize, MaxAttachmentsPerMessage: l.MaxAttachments},
 	}
 }

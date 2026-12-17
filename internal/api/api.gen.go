@@ -1564,6 +1564,24 @@ func (e AuditEventOutcome) Valid() bool {
 	}
 }
 
+// Defines values for Autonomy.
+const (
+	AutonomyAct     Autonomy = "act"
+	AutonomyPropose Autonomy = "propose"
+)
+
+// Valid indicates whether the value is a known member of the Autonomy enum.
+func (e Autonomy) Valid() bool {
+	switch e {
+	case AutonomyAct:
+		return true
+	case AutonomyPropose:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CapabilityConnectorKind.
 const (
 	CapabilityConnectorKindA2a     CapabilityConnectorKind = "a2a"
@@ -1717,6 +1735,75 @@ func (e ChannelObservePauseReason) Valid() bool {
 	case ChannelObservePauseReasonCap:
 		return true
 	case ChannelObservePauseReasonSpendingLimit:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ChannelChangeAutonomy.
+const (
+	ChannelChangeAutonomyAct       ChannelChangeAutonomy = "act"
+	ChannelChangeAutonomyPropose   ChannelChangeAutonomy = "propose"
+	ChannelChangeAutonomyWorkspace ChannelChangeAutonomy = "workspace"
+)
+
+// Valid indicates whether the value is a known member of the ChannelChangeAutonomy enum.
+func (e ChannelChangeAutonomy) Valid() bool {
+	switch e {
+	case ChannelChangeAutonomyAct:
+		return true
+	case ChannelChangeAutonomyPropose:
+		return true
+	case ChannelChangeAutonomyWorkspace:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ChannelEntryByKind.
+const (
+	ChannelEntryByKindAssistant ChannelEntryByKind = "assistant"
+	ChannelEntryByKindPerson    ChannelEntryByKind = "person"
+	ChannelEntryByKindWorkflow  ChannelEntryByKind = "workflow"
+)
+
+// Valid indicates whether the value is a known member of the ChannelEntryByKind enum.
+func (e ChannelEntryByKind) Valid() bool {
+	switch e {
+	case ChannelEntryByKindAssistant:
+		return true
+	case ChannelEntryByKindPerson:
+		return true
+	case ChannelEntryByKindWorkflow:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ChannelEntryInputOriginKind.
+const (
+	ChannelEntryInputOriginKindFile        ChannelEntryInputOriginKind = "file"
+	ChannelEntryInputOriginKindInstruction ChannelEntryInputOriginKind = "instruction"
+	ChannelEntryInputOriginKindMessage     ChannelEntryInputOriginKind = "message"
+	ChannelEntryInputOriginKindToolResult  ChannelEntryInputOriginKind = "toolResult"
+	ChannelEntryInputOriginKindTrigger     ChannelEntryInputOriginKind = "trigger"
+)
+
+// Valid indicates whether the value is a known member of the ChannelEntryInputOriginKind enum.
+func (e ChannelEntryInputOriginKind) Valid() bool {
+	switch e {
+	case ChannelEntryInputOriginKindFile:
+		return true
+	case ChannelEntryInputOriginKindInstruction:
+		return true
+	case ChannelEntryInputOriginKindMessage:
+		return true
+	case ChannelEntryInputOriginKindToolResult:
+		return true
+	case ChannelEntryInputOriginKindTrigger:
 		return true
 	default:
 		return false
@@ -6118,6 +6205,9 @@ type AuditEventList struct {
 	RetentionDays int `json:"retentionDays"`
 }
 
+// Autonomy Whether what assistants and workflows change in a channel counts at once (act: marked with who did it, and whoever may post there undoes it) or waits for a person to accept it (propose). An entry from foreign input waits in every channel (ADR 0038).
+type Autonomy string
+
 // Availability defines model for Availability.
 type Availability struct {
 	// DoNotDisturb The person does not want to be disturbed now. Only this yes or no; when it changes, their hours and time zone stay their own.
@@ -6354,6 +6444,9 @@ type Channel struct {
 	// AssistantMode off: no assistant answers, not even a mention. mention: an assistant answers the messages that name it. observe: mentions are answered, and the observer reads every new message of a person and may react or answer an open question; a small model decides first whether to act.
 	AssistantMode AssistantMode `json:"assistantMode"`
 
+	// Autonomy The channel's own autonomy, absent while it follows the workspace's default (defaultAutonomy of WorkspaceSettings). A workspace held to propose (autonomyHeld) makes it propose whatever it says; a workflow that proposes does so here too.
+	Autonomy *Autonomy `json:"autonomy,omitempty"`
+
 	// BroadcastCount The other messages after the caller's read position, shown in the channel, that mention the whole channel (<@channel>, <@here>), counted up to 100; only in listMyChannels. A message that mentions the caller too counts in mentionCount. Together they are the mentions of the caller; a rise of this one alerts, as a mention of everyone is no notification. 0 where the caller ignores them (ChannelNotificationSettings.ignoreBroadcasts).
 	BroadcastCount *int               `json:"broadcastCount,omitempty"`
 	CreatedAt      time.Time          `json:"createdAt"`
@@ -6469,8 +6562,11 @@ type ChannelChange struct {
 	Archived *bool `json:"archived,omitempty"`
 
 	// Assistant What assistants do in the channel; admins of the workspace only, not with a key limited to channels (403), since observe mode sends every message to a provider and spends the channel side's money (ADR 0005). An end-to-end encrypted channel answers mentions only (409). Setting it, even unchanged, ends a pause of the observer (Resume now in the web app); a change of a key, a limit or the policy that could pay ends a pause for billing by itself.
-	Assistant   *ChannelAssistant `json:"assistant,omitempty"`
-	Description *string           `json:"description,omitempty"`
+	Assistant *ChannelAssistant `json:"assistant,omitempty"`
+
+	// Autonomy The channel's autonomy (Channel.autonomy), or workspace to follow the workspace's default again; owners and admins, not in a direct conversation.
+	Autonomy    *ChannelChangeAutonomy `json:"autonomy,omitempty"`
+	Description *string                `json:"description,omitempty"`
 
 	// IsDefault Admins only, public channels only; a channel made private is no default any more.
 	IsDefault *bool `json:"isDefault,omitempty"`
@@ -6488,6 +6584,9 @@ type ChannelChange struct {
 	ReaderReplies   *bool               `json:"readerReplies,omitempty"`
 	Topic           *string             `json:"topic,omitempty"`
 }
+
+// ChannelChangeAutonomy The channel's autonomy (Channel.autonomy), or workspace to follow the workspace's default again; owners and admins, not in a direct conversation.
+type ChannelChangeAutonomy string
 
 // ChannelChangeEntry defines model for ChannelChangeEntry.
 type ChannelChangeEntry struct {
@@ -6520,6 +6619,8 @@ type ChannelChangeEntryList struct {
 
 // ChannelEntry defines model for ChannelEntry.
 type ChannelEntry struct {
+	// By What proposed the entry (proposedBy is the account); absent on an entry from before it was kept.
+	By        *ChannelEntryBy    `json:"by,omitempty"`
 	ChannelId openapi_types.UUID `json:"channelId"`
 
 	// Closed A question answered or an action item done.
@@ -6530,8 +6631,14 @@ type ChannelEntry struct {
 	CreatedAt   time.Time           `json:"createdAt"`
 
 	// DueAt When an action item is due; its owner is reminded then.
-	DueAt *time.Time         `json:"dueAt,omitempty"`
-	Id    openapi_types.UUID `json:"id"`
+	DueAt *time.Time `json:"dueAt,omitempty"`
+
+	// ForeignInput The URLs and mentions that made an assistant's or a workflow's entry a proposal in a channel that acts: what its run read carried them only in text no person who may post in the channel wrote (ADR 0038). Absent when there were none.
+	ForeignInput *[]ChannelEntryForeignInput `json:"foreignInput,omitempty"`
+	Id           openapi_types.UUID          `json:"id"`
+
+	// InEffect Whether the entry counts: a person confirmed it, or an assistant or a workflow wrote it in a channel that acts (Channel.autonomy), from no foreign input, while its state stays proposed. Whoever may post in the channel confirms, changes or removes it.
+	InEffect bool `json:"inEffect"`
 
 	// Kind A decision, an open question (closed once answered) or an action item (closed once done).
 	Kind ChannelEntryKind `json:"kind"`
@@ -6548,15 +6655,26 @@ type ChannelEntry struct {
 	// RequestedBy The person an assistant proposed it for, who asked it.
 	RequestedBy *openapi_types.UUID `json:"requestedBy,omitempty"`
 
-	// State Proposed until a person confirms it; only confirmed entries count and reach assistants.
+	// State Proposed until a person confirms it. Entries in effect count and reach assistants, marked whether a person confirmed them: confirmed ones, and automation's still proposed in a channel that acts.
 	State     ChannelEntryState `json:"state"`
 	Text      string            `json:"text"`
 	UpdatedAt time.Time         `json:"updatedAt"`
 }
 
+// ChannelEntryBy What proposed the entry (proposedBy is the account); absent on an entry from before it was kept.
+type ChannelEntryBy struct {
+	Kind ChannelEntryByKind `json:"kind"`
+
+	// RunId The assistant's answer or the workflow run that wrote it.
+	RunId *openapi_types.UUID `json:"runId,omitempty"`
+}
+
+// ChannelEntryByKind defines model for ChannelEntryBy.Kind.
+type ChannelEntryByKind string
+
 // ChannelEntryChange What changes; each absent field stays.
 type ChannelEntryChange struct {
-	// Closed Close or reopen a confirmed question or action item; reopening an action item needs a due date after now.
+	// Closed Close or reopen a question or action item in effect; reopening an action item needs a due date after now.
 	Closed  *bool               `json:"closed,omitempty"`
 	DueAt   *time.Time          `json:"dueAt,omitempty"`
 	OwnerId *openapi_types.UUID `json:"ownerId,omitempty"`
@@ -6569,6 +6687,28 @@ type ChannelEntryConfirmation struct {
 	OwnerId *openapi_types.UUID `json:"ownerId,omitempty"`
 	Text    *string             `json:"text,omitempty"`
 }
+
+// ChannelEntryForeignInput defines model for ChannelEntryForeignInput.
+type ChannelEntryForeignInput struct {
+	// From The texts the run read that carry it; empty when only the run itself wrote it.
+	From []ChannelEntryInputOrigin `json:"from"`
+
+	// Value The URL, normalised (scheme and host in lower case, no fragment or trailing slash), or the mention's token.
+	Value string `json:"value"`
+}
+
+// ChannelEntryInputOrigin A text a run read, which carried foreign input.
+type ChannelEntryInputOrigin struct {
+	// Id A message's or a file's id.
+	Id   *string                     `json:"id,omitempty"`
+	Kind ChannelEntryInputOriginKind `json:"kind"`
+
+	// Name A tool's or a file's name.
+	Name *string `json:"name,omitempty"`
+}
+
+// ChannelEntryInputOriginKind defines model for ChannelEntryInputOrigin.Kind.
+type ChannelEntryInputOriginKind string
 
 // ChannelEntryKind A decision, an open question (closed once answered) or an action item (closed once done).
 type ChannelEntryKind string
@@ -6586,7 +6726,7 @@ type ChannelEntryProposal struct {
 	Entries []NewChannelEntry `json:"entries"`
 }
 
-// ChannelEntryState Proposed until a person confirms it; only confirmed entries count and reach assistants.
+// ChannelEntryState Proposed until a person confirms it. Entries in effect count and reach assistants, marked whether a person confirmed them: confirmed ones, and automation's still proposed in a channel that acts.
 type ChannelEntryState string
 
 // ChannelFile defines model for ChannelFile.
@@ -12807,6 +12947,9 @@ type Who string
 
 // Workflow defines model for Workflow.
 type Workflow struct {
+	// Autonomy The workflow's own autonomy: act follows the channel a run writes in (Channel.autonomy), propose makes what it writes there a proposal whatever the channel says. act for a new workflow.
+	Autonomy Autonomy `json:"autonomy"`
+
 	// ChannelId The channel the workflow belongs to.
 	ChannelId  openapi_types.UUID `json:"channelId"`
 	CreatedAt  time.Time          `json:"createdAt"`
@@ -12839,6 +12982,8 @@ type WorkflowAllowance struct {
 
 // WorkflowChange defines model for WorkflowChange.
 type WorkflowChange struct {
+	// Autonomy The workflow's own autonomy (Workflow.autonomy); it keeps the owner, as renaming does.
+	Autonomy   *Autonomy           `json:"autonomy,omitempty"`
 	Definition *WorkflowDefinition `json:"definition,omitempty"`
 	Enabled    *bool               `json:"enabled,omitempty"`
 	Name       *string             `json:"name,omitempty"`
@@ -13178,8 +13323,14 @@ type WorkspaceSearchResults struct {
 
 // WorkspaceSettings defines model for WorkspaceSettings.
 type WorkspaceSettings struct {
+	// AutonomyHeld Every channel proposes, whatever its owners chose; off by default.
+	AutonomyHeld bool `json:"autonomyHeld"`
+
 	// ChannelCreation Who may do it; "everyone" means every member, admins included.
 	ChannelCreation Who `json:"channelCreation"`
+
+	// DefaultAutonomy The autonomy of a channel whose owners chose none (Channel.autonomy); act by default.
+	DefaultAutonomy Autonomy `json:"defaultAutonomy"`
 
 	// DefaultLanguage The workspace's default language, for a browser that asks for none of Aiyori's languages.
 	DefaultLanguage WorkspaceLanguage `json:"defaultLanguage"`
@@ -13233,8 +13384,13 @@ type WorkspaceSettings struct {
 
 // WorkspaceSettingsChange defines model for WorkspaceSettingsChange.
 type WorkspaceSettingsChange struct {
+	AutonomyHeld *bool `json:"autonomyHeld,omitempty"`
+
 	// ChannelCreation Who may do it; "everyone" means every member, admins included.
 	ChannelCreation *Who `json:"channelCreation,omitempty"`
+
+	// DefaultAutonomy Whether what assistants and workflows change in a channel counts at once (act: marked with who did it, and whoever may post there undoes it) or waits for a person to accept it (propose). An entry from foreign input waits in every channel (ADR 0038).
+	DefaultAutonomy *Autonomy `json:"defaultAutonomy,omitempty"`
 
 	// DefaultLanguage The workspace's default language, for a browser that asks for none of Aiyori's languages.
 	DefaultLanguage     *WorkspaceLanguage `json:"defaultLanguage,omitempty"`
@@ -15606,7 +15762,7 @@ type ServerInterface interface {
 	// DeleteChannelEntry Reject a proposal, or remove a confirmed entry.
 	// (DELETE /channel-entries/{entryId})
 	DeleteChannelEntry(w http.ResponseWriter, r *http.Request, entryId EntryId)
-	// UpdateChannelEntry Change an entry's text, owner or due date, or close or reopen a confirmed question or action item.
+	// UpdateChannelEntry Change an entry's text, owner or due date, or close or reopen a question or action item in effect.
 	// (PATCH /channel-entries/{entryId})
 	UpdateChannelEntry(w http.ResponseWriter, r *http.Request, entryId EntryId)
 	// ConfirmChannelEntry Confirm a proposal, with edits.
@@ -15627,7 +15783,7 @@ type ServerInterface interface {
 	// GetChannel Get one channel.
 	// (GET /channels/{channelId})
 	GetChannel(w http.ResponseWriter, r *http.Request, channelId ChannelId)
-	// UpdateChannel Change a channel's name, topic or description, archive it, make it private or a default channel, or set its assistant mode, posting mode or link previews of new links.
+	// UpdateChannel Change a channel's name, topic or description, archive it, make it private or a default channel, or set its assistant mode, posting mode, link previews of new links or autonomy.
 	// (PATCH /channels/{channelId})
 	UpdateChannel(w http.ResponseWriter, r *http.Request, channelId ChannelId)
 	// GetChannelAgentAccess What a conversation allows agents that are no member there.
@@ -64116,7 +64272,7 @@ type StrictServerInterface interface {
 	// DeleteChannelEntry Reject a proposal, or remove a confirmed entry.
 	// (DELETE /channel-entries/{entryId})
 	DeleteChannelEntry(ctx context.Context, request DeleteChannelEntryRequestObject) (DeleteChannelEntryResponseObject, error)
-	// UpdateChannelEntry Change an entry's text, owner or due date, or close or reopen a confirmed question or action item.
+	// UpdateChannelEntry Change an entry's text, owner or due date, or close or reopen a question or action item in effect.
 	// (PATCH /channel-entries/{entryId})
 	UpdateChannelEntry(ctx context.Context, request UpdateChannelEntryRequestObject) (UpdateChannelEntryResponseObject, error)
 	// ConfirmChannelEntry Confirm a proposal, with edits.
@@ -64137,7 +64293,7 @@ type StrictServerInterface interface {
 	// GetChannel Get one channel.
 	// (GET /channels/{channelId})
 	GetChannel(ctx context.Context, request GetChannelRequestObject) (GetChannelResponseObject, error)
-	// UpdateChannel Change a channel's name, topic or description, archive it, make it private or a default channel, or set its assistant mode, posting mode or link previews of new links.
+	// UpdateChannel Change a channel's name, topic or description, archive it, make it private or a default channel, or set its assistant mode, posting mode, link previews of new links or autonomy.
 	// (PATCH /channels/{channelId})
 	UpdateChannel(ctx context.Context, request UpdateChannelRequestObject) (UpdateChannelResponseObject, error)
 	// GetChannelAgentAccess What a conversation allows agents that are no member there.

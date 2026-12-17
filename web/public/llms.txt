@@ -215,7 +215,7 @@ Channels, direct conversations, their members and messages; pins, saved messages
 - `unlinkChannelGroup` (DELETE /api/v1/channels/{channelId}/groups/{groupId}, chat:write): Stop a channel following a group.
 - `unpinMessage` (DELETE /api/v1/messages/{messageId}/pin, chat:write): Unpin a message.
 - `unsaveMessage` (DELETE /api/v1/saved-messages/{messageId}, chat:write): Remove a message from the caller's saved messages.
-- `updateChannel` (PATCH /api/v1/channels/{channelId}, chat:write): Change a channel's name, topic or description, archive it, make it private or a default channel, or set its assistant mode, posting mode or link previews of new links.
+- `updateChannel` (PATCH /api/v1/channels/{channelId}, chat:write): Change a channel's name, topic or description, archive it, make it private or a default channel, or set its assistant mode, posting mode, link previews of new links or autonomy.
 - `updateInteraction` (PATCH /api/v1/messages/{messageId}/interaction, chat:write): Change or close the buttons and form of the caller's own message.
 - `uploadAttachment` (POST /api/v1/channels/{channelId}/attachments, chat:write): Upload a file to attach to a message.
 - `watchPresence` (PUT /api/v1/presence/watched, chat:write): Name the people a realtime connection shows, and get how they stand.
@@ -546,7 +546,7 @@ A channel's decisions, open questions and action items, which assistants propose
 - `listChannelEntries` (GET /api/v1/channels/{channelId}/entries, memory:read): List a channel's decisions, open questions and action items, proposed and confirmed, oldest first.
 - `proposeChannelEntries` (POST /api/v1/channels/{channelId}/entries, memory:write): Propose entries for a channel's record, each linked to a message of the channel.
 - `updateAssistantNote` (PATCH /api/v1/assistant-notes/{noteId}, memory:write): Change the text of one of the caller's notes.
-- `updateChannelEntry` (PATCH /api/v1/channel-entries/{entryId}, memory:write): Change an entry's text, owner or due date, or close or reopen a confirmed question or action item.
+- `updateChannelEntry` (PATCH /api/v1/channel-entries/{entryId}, memory:write): Change an entry's text, owner or due date, or close or reopen a question or action item in effect.
 
 ## API: scanning
 

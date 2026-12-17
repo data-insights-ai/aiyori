@@ -34,7 +34,7 @@ func (a *Answerer) compose(
 	system := runs.System(m.Name, runs.Instructions{Organization: org, Owner: s.Instructions}, trigger)
 	call := runs.Call{Provider: s.Provider, Model: s.Model, Secret: charge.Secret, System: system, MaxTokens: a.limits.MaxOutputTokens}
 	// Before compaction folds them: what others wrote taints the run.
-	foreign := m.Foreign(j.RequestedBy)
+	foreign := others{names: m.Foreign(j.RequestedBy), read: m.Read()}
 	m, folded, err := a.reader.Compact(ctx, j, call, m, limit)
 	if err != nil {
 		out := Failed(assistant.ProblemOf(ctx, err))

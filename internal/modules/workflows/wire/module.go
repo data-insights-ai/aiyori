@@ -20,6 +20,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/answers"
 	"github.com/data-insights-ai/aiyori/internal/chat/channels"
 	"github.com/data-insights-ai/aiyori/internal/chat/forms"
+	"github.com/data-insights-ai/aiyori/internal/chat/history"
 	"github.com/data-insights-ai/aiyori/internal/chat/messages"
 	"github.com/data-insights-ai/aiyori/internal/chat/wake"
 	"github.com/data-insights-ai/aiyori/internal/module"
@@ -77,7 +78,10 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 	s := workflows.NewService(workflows.Ports{Store: store, Chat: core.Chat, Accounts: core.Accounts(), Audit: core.Audit, Ceilings: ceilings})
 	r := runs.NewService(runs.Ports{
 		Store: store, Definitions: s,
-		Chat:     chats{core.Chat, core.ChatParts.Messages, core.ChatParts.Channels, core.ChatParts.Forms, core.ChatParts.Wake, core.ChatParts.Answers},
+		Chat: chats{
+			core.Chat, core.ChatParts.Messages, core.ChatParts.Channels, core.ChatParts.Forms, core.ChatParts.Wake, core.ChatParts.Answers,
+			core.ChatParts.History,
+		},
 		Accounts: core.Accounts(), Audit: core.Audit, Reminders: reminding, Record: record, Logger: core.Logger, Held: held(core),
 	})
 	if core.Background != nil {
@@ -133,6 +137,7 @@ type (
 	formsPart    = forms.Service
 	wakePart     = wake.Service
 	answersPart  = answers.Service
+	historyPart  = history.Service
 )
 
 // chats is chat's core with the parts the runs use: their runs.Chat port.
@@ -143,6 +148,7 @@ type chats struct {
 	*formsPart
 	*wakePart
 	*answersPart
+	*historyPart
 }
 
 // held is chat's reading of the legal holds, when chat's records are

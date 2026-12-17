@@ -31,6 +31,8 @@ const initial: Settings = {
   mcpOAuth: 'on',
   mcpOAuthHosts: [],
   mcpOwnerReading: true,
+  defaultAutonomy: 'act',
+  autonomyHeld: false,
   limits: { maxUploadSize: 25 * mib, maxAttachmentsPerMessage: 10 },
 };
 

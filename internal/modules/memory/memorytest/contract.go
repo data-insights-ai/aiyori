@@ -5,6 +5,7 @@ package memorytest
 import (
 	"context"
 	"errors"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -92,8 +93,11 @@ func entryStored(t *testing.T, s memory.Store) {
 	ctx := t.Context()
 	e := newEntry(uuid.NewV7(), day)
 	e.Kind, e.OwnerID, e.DueAt, e.RequestedBy = memory.KindActionItem, uuid.NewV7(), day.Add(48*time.Hour), uuid.NewV7()
+	e.By, e.Foreign = memory.By{Kind: memory.ByWorkflow, RunID: uuid.NewV7()}, []memory.Foreign{
+		{Value: "https://pay.example", From: []memory.Origin{{Kind: memory.OriginToolResult, Name: "crm_lookup"}}},
+	}
 	insert(t, s, e)
-	if got, err := s.Entry(ctx, e.ID); err != nil || utc(got) != e {
+	if got, err := s.Entry(ctx, e.ID); err != nil || !reflect.DeepEqual(utc(got), e) {
 		t.Errorf("read back: %+v, %v; want %+v", got, err, e)
 	}
 	if err := s.InsertEntry(ctx, e); err == nil {
@@ -108,6 +112,7 @@ func entryStored(t *testing.T, s memory.Store) {
 	change.State, change.Text = memory.StateConfirmed, "Ship it Friday"
 	change.OwnerID, change.DueAt, change.ReminderID = uuid.NewV7(), day.Add(72*time.Hour), uuid.NewV7()
 	change.ConfirmedBy, change.ConfirmedAt, change.ClosedAt, change.UpdatedAt = uuid.NewV7(), day.Add(2*time.Hour), day.Add(3*time.Hour), day.Add(3*time.Hour)
+	change.By, change.Acting, change.Foreign = memory.By{Kind: memory.ByPerson}, true, nil
 	err := s.InTx(ctx, func(ctx context.Context, tx memory.Store) error {
 		if _, err := tx.EntryForUpdate(ctx, e.ID); err != nil {
 			return err
@@ -120,7 +125,8 @@ func entryStored(t *testing.T, s memory.Store) {
 	want := change
 	want.ChannelID, want.Kind, want.MessageID, want.MessageAt, want.ProposedBy, want.RequestedBy, want.CreatedAt =
 		e.ChannelID, e.Kind, e.MessageID, e.MessageAt, e.ProposedBy, e.RequestedBy, e.CreatedAt
-	if got, err := s.Entry(ctx, e.ID); err != nil || utc(got) != want {
+	want.By, want.Acting, want.Foreign = e.By, e.Acting, e.Foreign
+	if got, err := s.Entry(ctx, e.ID); err != nil || !reflect.DeepEqual(utc(got), want) {
 		t.Errorf("after the change: %+v, %v; want %+v", got, err, want)
 	}
 	if err := s.UpdateEntry(ctx, newEntry(e.ChannelID, day)); !errors.Is(err, memory.ErrNotFound) {
@@ -147,11 +153,13 @@ func entriesListed(t *testing.T, s memory.Store) {
 	item, done := actionItem(general, uuid.NewV7(), day.Add(time.Hour)), actionItem(general, uuid.NewV7(), day.Add(time.Hour))
 	done.ClosedAt = day.Add(time.Hour)
 	elsewhere := confirmed(newEntry(random, day))
-	insert(t, s, done, elsewhere, item, decision, proposal)
-	if got, err := s.EntriesOf(ctx, general, memory.Filter{}, uuid.UUID{}, 10); err != nil || !slices.Equal(ids(got), sortedIDs(proposal, decision, item, done)) {
+	acting := newEntry(general, day)
+	acting.Acting, acting.By = true, memory.By{Kind: memory.ByAssistant, RunID: uuid.NewV7()}
+	insert(t, s, done, elsewhere, item, decision, proposal, acting)
+	first := sortedIDs(proposal, decision, item, done, acting)
+	if got, err := s.EntriesOf(ctx, general, memory.Filter{}, uuid.UUID{}, 10); err != nil || !slices.Equal(ids(got), first) {
 		t.Errorf("general's, by id: %v, %v", ids(got), err)
 	}
-	first := sortedIDs(proposal, decision, item, done)
 	if got, _ := s.EntriesOf(ctx, general, memory.Filter{}, first[1], 1); !slices.Equal(ids(got), first[2:3]) {
 		t.Errorf("one behind the second: %v", ids(got))
 	}
@@ -163,13 +171,15 @@ func entriesListed(t *testing.T, s memory.Store) {
 	if !slices.Equal(ids(got), sortedIDs(item, done)) {
 		t.Errorf("the confirmed action items: %v", ids(got))
 	}
-	if all, proposed, err := s.CountEntries(ctx, general); err != nil || all != 4 || proposed != 1 {
+	// An entry in effect waits for nobody: it counts as no proposal, and a
+	// run remembers it.
+	if all, proposed, err := s.CountEntries(ctx, general); err != nil || all != 5 || proposed != 1 {
 		t.Errorf("general's count: %d, %d, %v", all, proposed, err)
 	}
 	if all, proposed, _ := s.CountEntries(ctx, uuid.NewV7()); all != 0 || proposed != 0 {
 		t.Errorf("an empty channel's count: %d, %d", all, proposed)
 	}
-	want := sortedIDs(decision, item)
+	want := sortedIDs(decision, item, acting)
 	slices.Reverse(want)
 	if got, err := s.Remembered(ctx, general, 10); err != nil || !slices.Equal(ids(got), want) {
 		t.Errorf("remembered, newest first: %v, %v", ids(got), err)
@@ -192,26 +202,40 @@ func followUps(t *testing.T, s memory.Store) {
 	second := actionItem(general, uuid.NewV7(), to.Add(-time.Microsecond))
 	question := confirmed(newEntry(general, day))
 	question.Kind, question.OwnerID, question.ConfirmedAt = memory.KindQuestion, uuid.NewV7(), from
-	insert(t, s, second, question, due, early, late, done, unowned, elsewhere, proposed)
-	if got, err := s.FollowUpsDue(ctx, general, memory.KindActionItem, from, to, 10); err != nil || !slices.Equal(ids(got), sortedIDs(due, second)) {
+	// Automation's entries in effect count from their creation, reminded
+	// and closed as confirmed ones are.
+	acting, asked, actingDone := acted(actionItem(general, uuid.NewV7(), from)), acted(newEntry(general, day)), acted(actionItem(general, uuid.NewV7(), from))
+	asked.Kind, asked.OwnerID, asked.CreatedAt = memory.KindQuestion, uuid.NewV7(), from
+	actingDone.ClosedAt = from
+	insert(t, s, second, question, due, early, late, done, unowned, elsewhere, proposed, acting, asked, actingDone)
+	if got, err := s.FollowUpsDue(ctx, general, memory.KindActionItem, from, to, 10); err != nil || !slices.Equal(ids(got), sortedIDs(due, second, acting)) {
 		t.Errorf("the action items due in the hour: %v, %v", ids(got), err)
 	}
-	if got, _ := s.FollowUpsDue(ctx, general, memory.KindActionItem, from, to, 1); !slices.Equal(ids(got), sortedIDs(due, second)[:1]) {
+	if got, _ := s.FollowUpsDue(ctx, general, memory.KindActionItem, from, to, 1); !slices.Equal(ids(got), sortedIDs(due, second, acting)[:1]) {
 		t.Errorf("the first due: %v", ids(got))
 	}
-	if got, _ := s.FollowUpsDue(ctx, general, memory.KindQuestion, from, to, 10); !slices.Equal(ids(got), ids([]memory.Entry{question})) {
-		t.Errorf("the questions confirmed in the hour: %v", ids(got))
+	if got, _ := s.FollowUpsDue(ctx, general, memory.KindQuestion, from, to, 10); !slices.Equal(ids(got), sortedIDs(question, asked)) {
+		t.Errorf("the questions confirmed or in effect in the hour: %v", ids(got))
 	}
+}
+
+// acted is e as automation wrote it in effect: proposed, acting, never
+// confirmed.
+func acted(e memory.Entry) memory.Entry {
+	e.State, e.ConfirmedBy, e.ConfirmedAt, e.Acting = memory.StateProposed, uuid.UUID{}, time.Time{}, true
+	e.By = memory.By{Kind: memory.ByAssistant, RunID: uuid.NewV7()}
+	return e
 }
 
 func messagesForgotten(t *testing.T, s memory.Store) {
 	ctx := t.Context()
 	proposal, kept, other := newEntry(uuid.NewV7(), day), confirmed(newEntry(uuid.NewV7(), day)), confirmed(newEntry(uuid.NewV7(), day))
-	kept.MessageID = proposal.MessageID
-	insert(t, s, proposal, kept, other)
+	inEffect := acted(newEntry(uuid.NewV7(), day))
+	kept.MessageID, inEffect.MessageID = proposal.MessageID, proposal.MessageID
+	insert(t, s, proposal, kept, other, inEffect)
 	at := day.Add(time.Hour)
 	dropped, unlinked, err := s.ForgetMessage(ctx, proposal.MessageID, at)
-	if err != nil || !slices.Equal(ids(dropped), ids([]memory.Entry{proposal})) || len(unlinked) != 1 || unlinked[0].ID != kept.ID ||
+	if err != nil || !slices.Equal(ids(dropped), ids([]memory.Entry{proposal})) || !slices.Equal(sortedIDs(unlinked...), sortedIDs(kept, inEffect)) ||
 		unlinked[0].MessageID != (uuid.UUID{}) || !unlinked[0].UpdatedAt.Equal(at) {
 		t.Errorf("forgotten: %+v, %+v, %v", dropped, unlinked, err)
 	}

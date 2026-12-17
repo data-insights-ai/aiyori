@@ -5,6 +5,7 @@
 package httpapi
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/v2"
 	"errors"
@@ -16,6 +17,7 @@ import (
 	"github.com/oapi-codegen/runtime/types"
 
 	"github.com/data-insights-ai/aiyori/internal/api"
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/runs"
 	"github.com/data-insights-ai/aiyori/internal/paging"
@@ -140,7 +142,7 @@ func (h *Handlers) GetWorkflow(ctx context.Context, r api.GetWorkflowRequestObje
 
 // UpdateWorkflow implements api.WorkflowsOperations.
 func (h *Handlers) UpdateWorkflow(ctx context.Context, r api.UpdateWorkflowRequestObject) (api.UpdateWorkflowResponseObject, error) {
-	ch := workflows.Change{Version: r.Body.Version, Name: r.Body.Name, Enabled: r.Body.Enabled}
+	ch := workflows.Change{Version: r.Body.Version, Name: r.Body.Name, Enabled: r.Body.Enabled, Autonomy: (*identity.Autonomy)(r.Body.Autonomy)}
 	if r.Body.Definition != nil {
 		raw, err := json.Marshal(r.Body.Definition)
 		if err != nil {
@@ -213,7 +215,7 @@ func toWorkflow(w workflows.Workflow) (api.Workflow, error) {
 	return api.Workflow{
 		Id: types.UUID(w.ID), Scope: api.WorkflowScope(w.Scope), ChannelId: types.UUID(w.ChannelID), OwnerId: optionalID(w.OwnerID),
 		Name: w.Name, Enabled: w.Enabled, Version: w.Version, Definition: def, Manageable: w.Manageable,
-		CreatedAt: w.CreatedAt, UpdatedAt: w.UpdatedAt,
+		Autonomy: api.Autonomy(cmp.Or(w.Autonomy, identity.AutonomyAct)), CreatedAt: w.CreatedAt, UpdatedAt: w.UpdatedAt,
 	}, err
 }
 

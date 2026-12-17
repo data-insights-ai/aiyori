@@ -14,7 +14,16 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/sandbox"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/tools"
+	"github.com/data-insights-ai/aiyori/internal/modules/memory"
 )
+
+// others is what of a run's context others wrote, read before
+// compaction: names for the taint (Material.Foreign), the material for
+// the record (Material.Read).
+type others struct {
+	names []string
+	read  []memory.Material
+}
 
 // stream runs an answer's rounds within the run's time and stores the
 // text so far every FlushEvery, so readers see it grow. Each write checks
@@ -24,11 +33,12 @@ import (
 // the decided call's result. A woken run (a follow-up, a task) runs with
 // nobody there to ask: a call that needs a confirmation is refused. Every
 // text it stores mentions as say lets it (runs.Roster.Mentions). foreign
-// taints its calls (Rounds.Foreign); instructed, a woken run's task,
-// counts as the person's words.
+// taints its calls (Rounds.Foreign) and its material goes to
+// propose_entries (Rounds.Read); instructed, a woken run's task, counts as
+// the person's words.
 func (a *Answerer) stream(
 	ctx context.Context, j chat.AnswerJob, run runs.Run, call runs.Call, chain runs.Chain,
-	tools map[string]tools.Tool, resume *resumption, say func(string) string, foreign []string, instructed string,
+	tools map[string]tools.Tool, resume *resumption, say func(string) string, foreign others, instructed string,
 ) RunOutcome {
 	// Stopping the answer (StopAnswer) cancels the model call at once.
 	watched, unwatch := a.waits.Stops.Watch(ctx, j.ReplyID)
@@ -51,7 +61,7 @@ func (a *Answerer) stream(
 		},
 		step:   func(ctx context.Context, s chat.AnswerStep) { _ = a.turn.Chat.StepAnswer(ctx, j.ReplyID, s) },
 		Cancel: cancel, Uses: a.tools.uses(run.ID), Asking: strings.TrimSpace(a.tools.kit.AskingText(ctx, j) + "\n" + instructed),
-		Foreign: foreign,
+		Foreign: foreign.names, Read: foreign.read,
 	}
 	r := &looping{Rounds: rounds, RunState: rounds.Start(call)}
 	if resume != nil {

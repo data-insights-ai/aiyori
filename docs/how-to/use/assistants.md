@@ -60,8 +60,10 @@ items** (with an owner and a due date) from the conversation.
 2. Choose **Confirm** beside a proposal to keep it as it is, or open it and
    choose **Edit** or **Reject**.
 
-Only confirmed entries are kept. An action item goes to its owner's
-**Activity** and reminds them.
+Where the channel acts, an assistant's entry counts at once unless it
+carries a link or mention no member wrote; confirm it to make it the
+people's, or remove it. Elsewhere only confirmed entries count. An action
+item in effect goes to its owner's **Activity** and reminds them.
 
 ## Translate a message
 

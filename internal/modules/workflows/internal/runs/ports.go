@@ -34,6 +34,12 @@ type Chat interface {
 	// Message gives a message's metadata; its text comes from Bodies.
 	Message(ctx context.Context, id uuid.UUID) (chat.MessageView, error)
 	Bodies(ctx context.Context, channelID uuid.UUID, messageIDs []uuid.UUID) (map[uuid.UUID]string, error)
+	// Messages and Replies list a channel's messages and a thread's
+	// replies older than before, newest first: what an assistant step's
+	// assistant read before its answer, which an entry step hands the
+	// record as material.
+	Messages(ctx context.Context, channelID, before uuid.UUID, limit int) (chat.Page[chat.MessageView], error)
+	Replies(ctx context.Context, rootID, before uuid.UUID, limit int) (chat.Page[chat.MessageView], error)
 	CanPost(ctx context.Context, channelID uuid.UUID, in chat.NewMessage) error
 	// Readable is nil when the person may read the channel, checking no
 	// caller.

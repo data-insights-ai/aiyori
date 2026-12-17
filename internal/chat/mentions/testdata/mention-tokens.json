@@ -29,6 +29,7 @@
     { "name": "group", "markdown": "<@group:0193a5d0-0000-7000-8000-00000000c003> and <@0193a5d0-0000-7000-8000-00000000a001> <@group:0193a5d0-0000-7000-8000-00000000c003>", "people": ["0193a5d0-0000-7000-8000-00000000a001"], "groups": ["0193a5d0-0000-7000-8000-00000000c003"] },
     { "name": "group in code", "markdown": "`<@group:0193a5d0-0000-7000-8000-00000000c003>`", "people": [] },
     { "name": "group escaped", "markdown": "\\<@group:0193a5d0-0000-7000-8000-00000000c003>", "people": [] },
-    { "name": "group without an id", "markdown": "<@group:backend>", "people": [] }
+    { "name": "group without an id", "markdown": "<@group:backend>", "people": [] },
+    { "name": "in a footnote", "markdown": "See[^1]\n\n[^1]: <>\n\n    ask <@0193a5d0-0000-7000-8000-00000000a001>", "people": ["0193a5d0-0000-7000-8000-00000000a001"] }
   ]
 }

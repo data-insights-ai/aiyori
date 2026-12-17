@@ -103,8 +103,10 @@ type ToolArgs struct {
 	Text, Reply string
 	// form is the buttons and form of show_form.
 	form *chat.NewInteraction
-	// entries are the proposals of propose_entries.
-	entries []memory.NewEntry
+	// entries are the proposals of propose_entries; Material is what its
+	// run read and was given, which the answer loop sets (Read).
+	entries  []memory.NewEntry
+	Material []memory.Material
 	// query is the input of search_workspace.
 	query searchInput
 	// handbook is the input of search_handbook.

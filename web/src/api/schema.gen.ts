@@ -1418,7 +1418,7 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Change a channel's name, topic or description, archive it, make it private or a default channel, or set its assistant mode, posting mode or link previews of new links.
+         * Change a channel's name, topic or description, archive it, make it private or a default channel, or set its assistant mode, posting mode, link previews of new links or autonomy.
          * @description Making a channel private is 409, naming the groups, while a group is linked that the caller could not link to a private channel (one they do not manage). The caller unlinks it first, or an admin makes the change.
          */
         patch: operations["updateChannel"];
@@ -6631,7 +6631,7 @@ export interface paths {
         };
         /**
          * List a channel's decisions, open questions and action items, proposed and confirmed, oldest first.
-         * @description Only confirmed entries count; a proposal waits for a person to confirm or reject it. Changes reach channel:<id> as channel-entries.changed.
+         * @description Entries in effect count (inEffect): those a person confirmed, and automation's in a channel that acts; any other proposal waits for a person to confirm or reject it. Changes reach channel:<id> as channel-entries.changed.
          */
         get: operations["listChannelEntries"];
         put?: never;
@@ -6663,8 +6663,8 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Change an entry's text, owner or due date, or close or reopen a confirmed question or action item.
-         * @description Assistants and service accounts get 403. For a confirmed action item, a new owner or date replaces the owner's reminder and tells them in their inbox; closing it removes both.
+         * Change an entry's text, owner or due date, or close or reopen a question or action item in effect.
+         * @description Assistants and service accounts get 403. For an action item in effect (confirmed, or by automation where the channel acts), a new owner or date replaces the owner's reminder and tells them in their inbox; closing it removes both.
          */
         patch: operations["updateChannelEntry"];
         trace?: never;
@@ -7212,7 +7212,7 @@ export interface paths {
         head?: never;
         /**
          * Change, enable or disable a workflow of a channel the caller manages.
-         * @description Only the fields sent change. A new definition is a new version; a run finishes on the version it started with. 409 when the workflow is no longer at `version`, and when enabling a workflow whose service account an admin disabled: an admin enables the account again first. Disabling starts no new run. Whoever sends a new definition or enables a disabled workflow becomes its owner, and the definition is checked against their rights; renaming and disabling keep the owner. Sending a definition or enabling is 403 for a channel's owner when the policy lets admins alone create workflows.
+         * @description Only the fields sent change. A new definition is a new version; a run finishes on the version it started with. 409 when the workflow is no longer at `version`, and when enabling a workflow whose service account an admin disabled: an admin enables the account again first. Disabling starts no new run. Whoever sends a new definition or enables a disabled workflow becomes its owner, and the definition is checked against their rights; renaming, disabling and setting its autonomy keep the owner. Sending a definition or enabling is 403 for a channel's owner when the policy lets admins alone create workflows.
          */
         patch: operations["updateWorkflow"];
         trace?: never;
@@ -8142,6 +8142,8 @@ export interface components {
             readerReplies: boolean;
             /** @description The links posted here from now on get previews, as far as the workspace (linkPreviews of WorkspaceSettings) and their author (previewMyLinks of Preferences) allow; true for a new channel. Turning it off fetches none for new links and keeps the previews there are; turning it on fetches none for links posted before. An end-to-end encrypted channel gets none either way. */
             linkPreviews: boolean;
+            /** @description The channel's own autonomy, absent while it follows the workspace's default (defaultAutonomy of WorkspaceSettings). A workspace held to propose (autonomyHeld) makes it propose whatever it says; a workflow that proposes does so here too. */
+            autonomy?: components["schemas"]["Autonomy"];
             /** @description The caller may post messages here: a member of a channel that is no announcement channel, or of one where they are an owner, an admin or a poster; only in getChannel. The web app shows readers a note instead of the composer. */
             mayPost?: boolean;
             assistantMode: components["schemas"]["AssistantMode"];
@@ -8256,6 +8258,11 @@ export interface components {
             readerReplies?: boolean;
             /** @description Previews of the links posted from now on (Channel.linkPreviews); owners and admins. */
             linkPreviews?: boolean;
+            /**
+             * @description The channel's autonomy (Channel.autonomy), or workspace to follow the workspace's default again; owners and admins, not in a direct conversation.
+             * @enum {string}
+             */
+            autonomy?: "act" | "propose" | "workspace";
         };
         /** @description What assistants do in the channel; admins of the workspace only, not with a key limited to channels (403), since observe mode sends every message to a provider and spends the channel side's money (ADR 0005). An end-to-end encrypted channel answers mentions only (409). Setting it, even unchanged, ends a pause of the observer (Resume now in the web app); a change of a key, a limit or the policy that could pay ends a pause for billing by itself. */
         ChannelAssistant: {
@@ -9747,6 +9754,10 @@ export interface components {
             mcpOAuthHosts: string[];
             /** @description Whether a connected MCP tool may read with its owner's memberships when its owner asks (ADR 0035); on by default. Turning it off ends every open delegation. */
             mcpOwnerReading: boolean;
+            /** @description The autonomy of a channel whose owners chose none (Channel.autonomy); act by default. */
+            defaultAutonomy: components["schemas"]["Autonomy"];
+            /** @description Every channel proposes, whatever its owners chose; off by default. */
+            autonomyHeld: boolean;
             limits: components["schemas"]["WorkspaceLimits"];
         };
         /** @description The server's bounds; a setting never exceeds them. */
@@ -9779,7 +9790,14 @@ export interface components {
             /** @description Host names, lower case, without scheme or port. */
             mcpOAuthHosts?: string[];
             mcpOwnerReading?: boolean;
+            defaultAutonomy?: components["schemas"]["Autonomy"];
+            autonomyHeld?: boolean;
         };
+        /**
+         * @description Whether what assistants and workflows change in a channel counts at once (act: marked with who did it, and whoever may post there undoes it) or waits for a person to accept it (propose). An entry from foreign input waits in every channel (ADR 0038).
+         * @enum {string}
+         */
+        Autonomy: "act" | "propose";
         /** @description The MCP client an OAuth grant was given to (ADR 0035); a key without one is an API key. */
         OAuthClientSummary: {
             /** @description The client_id, an https URL for a client with a metadata document. */
@@ -13854,7 +13872,7 @@ export interface components {
          */
         ChannelEntryKind: "decision" | "question" | "actionItem";
         /**
-         * @description Proposed until a person confirms it; only confirmed entries count and reach assistants.
+         * @description Proposed until a person confirms it. Entries in effect count and reach assistants, marked whether a person confirmed them: confirmed ones, and automation's still proposed in a channel that acts.
          * @enum {string}
          */
         ChannelEntryState: "proposed" | "confirmed";
@@ -13865,6 +13883,11 @@ export interface components {
             channelId: string;
             kind: components["schemas"]["ChannelEntryKind"];
             state: components["schemas"]["ChannelEntryState"];
+            /** @description Whether the entry counts: a person confirmed it, or an assistant or a workflow wrote it in a channel that acts (Channel.autonomy), from no foreign input, while its state stays proposed. Whoever may post in the channel confirms, changes or removes it. */
+            inEffect: boolean;
+            by?: components["schemas"]["ChannelEntryBy"];
+            /** @description The URLs and mentions that made an assistant's or a workflow's entry a proposal in a channel that acts: what its run read carried them only in text no person who may post in the channel wrote (ADR 0038). Absent when there were none. */
+            foreignInput?: components["schemas"]["ChannelEntryForeignInput"][];
             text: string;
             /**
              * Format: uuid
@@ -13903,6 +13926,31 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        /** @description What proposed the entry (proposedBy is the account); absent on an entry from before it was kept. */
+        ChannelEntryBy: {
+            /** @enum {string} */
+            kind: "person" | "assistant" | "workflow";
+            /**
+             * Format: uuid
+             * @description The assistant's answer or the workflow run that wrote it.
+             */
+            runId?: string;
+        };
+        ChannelEntryForeignInput: {
+            /** @description The URL, normalised (scheme and host in lower case, no fragment or trailing slash), or the mention's token. */
+            value: string;
+            /** @description The texts the run read that carry it; empty when only the run itself wrote it. */
+            from: components["schemas"]["ChannelEntryInputOrigin"][];
+        };
+        /** @description A text a run read, which carried foreign input. */
+        ChannelEntryInputOrigin: {
+            /** @enum {string} */
+            kind: "message" | "trigger" | "toolResult" | "file" | "instruction";
+            /** @description A message's or a file's id. */
+            id?: string;
+            /** @description A tool's or a file's name. */
+            name?: string;
         };
         ChannelEntryList: {
             items: components["schemas"]["ChannelEntry"][];
@@ -13943,7 +13991,7 @@ export interface components {
             ownerId?: string;
             /** Format: date-time */
             dueAt?: string;
-            /** @description Close or reopen a confirmed question or action item; reopening an action item needs a due date after now. */
+            /** @description Close or reopen a question or action item in effect; reopening an action item needs a due date after now. */
             closed?: boolean;
         };
         AssistantNote: {
@@ -14505,6 +14553,8 @@ export interface components {
             enabled: boolean;
             version: number;
             definition: components["schemas"]["WorkflowDefinition"];
+            /** @description The workflow's own autonomy: act follows the channel a run writes in (Channel.autonomy), propose makes what it writes there a proposal whatever the channel says. act for a new workflow. */
+            autonomy: components["schemas"]["Autonomy"];
             /**
              * Format: uuid
              * @description The person it acts for; absent once they were deleted, which pauses it until someone resumes it.
@@ -14537,6 +14587,8 @@ export interface components {
             name?: string;
             enabled?: boolean;
             definition?: components["schemas"]["WorkflowDefinition"];
+            /** @description The workflow's own autonomy (Workflow.autonomy); it keeps the owner, as renaming does. */
+            autonomy?: components["schemas"]["Autonomy"];
         };
         WorkflowProblem: {
             /** @description The field, as a JSON pointer into the request (/definition/steps/2/text). */
@@ -27463,6 +27515,7 @@ export const channelObservePauseReasonValues: ReadonlyArray<FlattenedDeepRequire
 export const channelRequestKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ChannelRequest"]["kind"]> = ["public", "private"];
 export const channelPostingModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ChannelPostingMode"]> = ["everyone", "announcement"];
 export const channelPosterKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ChannelPoster"]["kind"]> = ["account", "group"];
+export const channelChangeAutonomyValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ChannelChange"]["autonomy"]> = ["act", "propose", "workspace"];
 export const assistantModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantMode"]> = ["off", "mention", "observe"];
 export const systemEventKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SystemEvent"]["kind"]> = ["joined", "left", "added", "removed", "renamed", "topic", "description", "archived", "unarchived", "owner", "agentGrant"];
 export const interactiveComponentComponentValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["InteractiveComponent"]["component"]> = ["Column", "Row", "Text", "Divider", "Table", "Button", "TextField", "CheckBox", "ChoicePicker"];
@@ -27499,6 +27552,7 @@ export const appManifestIconTypeValues: ReadonlyArray<FlattenedDeepRequired<comp
 export const appManifestIconPurposeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AppManifestIcon"]["purpose"]> = ["any", "maskable"];
 export const workspaceLanguageValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkspaceLanguage"]> = ["en", "de", "es"];
 export const whoValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Who"]> = ["everyone", "admins"];
+export const autonomyValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Autonomy"]> = ["act", "propose"];
 export const oAuthClientSummarySourceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["OAuthClientSummary"]["source"]> = ["registered", "metadata", "dynamic"];
 export const oAuthStartedRefusedValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["OAuthStarted"]["refused"]> = ["client", "redirect", "closed"];
 export const ownerAccessRequestStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["OwnerAccessRequest"]["state"]> = ["waiting", "granted", "refused", "ended"];
@@ -27592,6 +27646,8 @@ export const meetingToolNameValues: ReadonlyArray<FlattenedDeepRequired<componen
 export const meetingImportStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["MeetingImportStatus"]> = ["pending", "imported", "failed", "skipped"];
 export const channelEntryKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ChannelEntryKind"]> = ["decision", "question", "actionItem"];
 export const channelEntryStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ChannelEntryState"]> = ["proposed", "confirmed"];
+export const channelEntryByKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ChannelEntryBy"]["kind"]> = ["person", "assistant", "workflow"];
+export const channelEntryInputOriginKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ChannelEntryInputOrigin"]["kind"]> = ["message", "trigger", "toolResult", "file", "instruction"];
 export const scanningModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ScanningMode"]> = ["off", "icap"];
 export const scanningOverLimitValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ScanningOverLimit"]> = ["store", "refuse"];
 export const scanningUnreachableValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ScanningUnreachable"]> = ["hold", "release"];

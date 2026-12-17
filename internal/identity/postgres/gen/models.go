@@ -305,4 +305,6 @@ type IdentityWorkspace struct {
 	McpOauth               string
 	McpOauthHosts          []string
 	McpOwnerReading        bool
+	DefaultAutonomy        string
+	AutonomyHeld           bool
 }

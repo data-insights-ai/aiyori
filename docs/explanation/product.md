@@ -65,9 +65,11 @@ tasks. Assistants act in three ways:
 | Observe mode, set per channel | the channel | every message of that channel | the channel side of the billing policy |
 | A slash command (`/catchup`, `/summarize 24h`, `/ask …`, `/decisions`) or a personal task | only the person | only what that person may read | the personal side of the billing policy |
 
-Assistants propose a channel's decisions, open questions and action
-items. A person confirms, edits or rejects each one. Only confirmed items
-are kept, as the channel's record.
+Assistants and workflows write a channel's decisions, open questions and
+action items into its record. Where the channel acts (the default), an
+entry counts at once, marked as automation's, and a person confirms,
+edits or removes it; where it proposes, or when the entry carries a link
+or mention no member wrote, it waits until a person confirms it.
 
 - Questions to the whole workspace, answered only from what every reader
   of the answer may read, with links to the sources.

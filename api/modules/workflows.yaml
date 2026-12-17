@@ -151,7 +151,7 @@ paths:
         again first. Disabling starts no new run. Whoever
         sends a new definition or enables a disabled workflow becomes its
         owner, and the definition is checked against their rights;
-        renaming and disabling keep the owner. Sending a definition or enabling
+        renaming, disabling and setting its autonomy keep the owner. Sending a definition or enabling
         is 403 for a channel's owner when the policy lets admins alone
         create workflows.
       tags: [workflow]
@@ -718,7 +718,7 @@ components:
     Workflow:
       type: object
       additionalProperties: false
-      required: [id, scope, channelId, name, enabled, version, definition, manageable, createdAt, updatedAt]
+      required: [id, scope, channelId, name, enabled, version, definition, autonomy, manageable, createdAt, updatedAt]
       properties:
         id:
           type: string
@@ -738,6 +738,12 @@ components:
           minimum: 1
         definition:
           $ref: "#/components/schemas/WorkflowDefinition"
+        autonomy:
+          $ref: "#/components/schemas/Autonomy"
+          description: >-
+            The workflow's own autonomy: act follows the channel a run writes
+            in (Channel.autonomy), propose makes what it writes there a
+            proposal whatever the channel says. act for a new workflow.
         ownerId:
           type: string
           format: uuid
@@ -799,6 +805,9 @@ components:
           type: boolean
         definition:
           $ref: "#/components/schemas/WorkflowDefinition"
+        autonomy:
+          $ref: "#/components/schemas/Autonomy"
+          description: The workflow's own autonomy (Workflow.autonomy); it keeps the owner, as renaming does.
     WorkflowProblem:
       type: object
       additionalProperties: false

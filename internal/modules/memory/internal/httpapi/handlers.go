@@ -135,12 +135,36 @@ func toEntries(entries []memory.Entry) []api.ChannelEntry {
 }
 
 func toEntry(e memory.Entry) api.ChannelEntry {
-	return api.ChannelEntry{
+	out := api.ChannelEntry{
 		Id: types.UUID(e.ID), ChannelId: types.UUID(e.ChannelID), Kind: api.ChannelEntryKind(e.Kind), State: api.ChannelEntryState(e.State),
-		Text: e.Text, MessageId: optionalID(e.MessageID), OwnerId: optionalID(e.OwnerID), DueAt: optionalTime(e.DueAt),
+		InEffect: e.InEffect(), Text: e.Text, MessageId: optionalID(e.MessageID), OwnerId: optionalID(e.OwnerID), DueAt: optionalTime(e.DueAt),
 		Closed: e.Closed(), ClosedAt: optionalTime(e.ClosedAt), ProposedBy: optionalID(e.ProposedBy), RequestedBy: optionalID(e.RequestedBy),
 		ConfirmedBy: optionalID(e.ConfirmedBy), ConfirmedAt: optionalTime(e.ConfirmedAt), CreatedAt: e.CreatedAt, UpdatedAt: e.UpdatedAt,
 	}
+	if e.By.Kind != "" {
+		out.By = &api.ChannelEntryBy{Kind: api.ChannelEntryByKind(e.By.Kind), RunId: optionalID(e.By.RunID)}
+	}
+	if len(e.Foreign) == 0 {
+		return out
+	}
+	foreign := make([]api.ChannelEntryForeignInput, len(e.Foreign))
+	for i, f := range e.Foreign {
+		foreign[i] = api.ChannelEntryForeignInput{Value: f.Value, From: []api.ChannelEntryInputOrigin{}}
+		for _, o := range f.From {
+			foreign[i].From = append(foreign[i].From, api.ChannelEntryInputOrigin{
+				Kind: api.ChannelEntryInputOriginKind(o.Kind), Id: optionalText(o.ID), Name: optionalText(o.Name),
+			})
+		}
+	}
+	out.ForeignInput = &foreign
+	return out
+}
+
+func optionalText(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
 }
 
 func optionalPtr(id *types.UUID) *uuid.UUID {

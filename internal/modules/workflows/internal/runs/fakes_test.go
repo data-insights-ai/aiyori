@@ -114,11 +114,14 @@ func (w *world) workAgain() {
 
 // fakeRecord keeps the entries the steps propose, by id: a second one of
 // an id is the first. Only a member of the channel proposes, and a
-// decision names no owner, as the memory module holds.
+// decision names no owner, as the memory module holds. Its channels act:
+// an entry is in effect unless the proposal says propose; proposals are
+// the proposals it was handed.
 type fakeRecord struct {
-	chat    *fakeChat
-	mu      sync.Mutex
-	entries map[uuid.UUID]memory.Entry
+	chat      *fakeChat
+	mu        sync.Mutex
+	entries   map[uuid.UUID]memory.Entry
+	proposals []memory.Proposal
 }
 
 func (f *fakeRecord) Propose(ctx context.Context, in memory.Proposal) ([]memory.Entry, error) {
@@ -131,6 +134,7 @@ func (f *fakeRecord) Propose(ctx context.Context, in memory.Proposal) ([]memory.
 	if f.entries == nil {
 		f.entries = map[uuid.UUID]memory.Entry{}
 	}
+	f.proposals = append(f.proposals, in)
 	out := make([]memory.Entry, 0, len(in.Entries))
 	for _, n := range in.Entries {
 		if n.Kind == memory.KindDecision && n.OwnerID != (uuid.UUID{}) {
@@ -140,13 +144,63 @@ func (f *fakeRecord) Propose(ctx context.Context, in memory.Proposal) ([]memory.
 		if !ok {
 			e = memory.Entry{
 				ID: n.ID, ChannelID: in.ChannelID, Kind: n.Kind, State: memory.StateProposed, Text: n.Text, MessageID: n.MessageID,
-				OwnerID: n.OwnerID, ProposedBy: p.UserID, RequestedBy: in.For,
+				OwnerID: n.OwnerID, ProposedBy: p.UserID, RequestedBy: in.For, Acting: !in.Propose,
 			}
 			f.entries[n.ID] = e
 		}
 		out = append(out, e)
 	}
 	return out, nil
+}
+
+// last is the proposal the record was handed last.
+func (f *fakeRecord) last() memory.Proposal {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.proposals[len(f.proposals)-1]
+}
+
+// Messages lists a channel's messages older than before, newest first, as
+// history does; the caller must be a member.
+func (c *fakeChat) Messages(ctx context.Context, channelID, before uuid.UUID, limit int) (chat.Page[chat.MessageView], error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if _, member := c.members[channelID][c.caller(ctx)]; !member {
+		return chat.Page[chat.MessageView]{}, chat.ErrNotFound
+	}
+	var out []chat.MessageView
+	for _, m := range c.messages {
+		if m.ChannelID == channelID && m.ThreadRootID == (uuid.UUID{}) && m.ID.Compare(before) < 0 {
+			m.Markdown = c.bodies[m.ID]
+			out = append(out, m)
+		}
+	}
+	slices.SortFunc(out, func(a, b chat.MessageView) int { return b.ID.Compare(a.ID) })
+	return chat.Page[chat.MessageView]{Items: out[:min(limit, len(out))]}, nil
+}
+
+// Replies lists a thread's replies older than before, newest first.
+func (c *fakeChat) Replies(ctx context.Context, rootID, before uuid.UUID, limit int) (chat.Page[chat.MessageView], error) {
+	c.mu.Lock()
+	root, ok := c.messages[rootID]
+	c.mu.Unlock()
+	if !ok {
+		return chat.Page[chat.MessageView]{}, chat.ErrNotFound
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if _, member := c.members[root.ChannelID][c.caller(ctx)]; !member {
+		return chat.Page[chat.MessageView]{}, chat.ErrNotFound
+	}
+	var out []chat.MessageView
+	for _, m := range c.messages {
+		if m.ThreadRootID == rootID && m.ID != rootID && m.ID.Compare(before) < 0 {
+			m.Markdown = c.bodies[m.ID]
+			out = append(out, m)
+		}
+	}
+	slices.SortFunc(out, func(a, b chat.MessageView) int { return b.ID.Compare(a.ID) })
+	return chat.Page[chat.MessageView]{Items: out[:min(limit, len(out))]}, nil
 }
 
 func (f *fakeRecord) all() []memory.Entry {
