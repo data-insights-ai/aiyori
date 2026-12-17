@@ -32,12 +32,11 @@ test('the mock takes a poll as the server does: a form, votes, a replaced vote a
     ...path,
     body: choose(['2']),
   });
-  expect(voted.data?.interaction?.poll).toMatchObject({
-    voters: 1,
-    myChoice: ['2'],
-    canChange: true,
+  // A client that knows only forms offers no second vote.
+  expect(voted.data?.interaction).toMatchObject({
+    canAnswer: false,
+    poll: { voters: 1, myChoice: ['2'], canChange: true },
   });
-  expect(voted.data?.interaction?.canAnswer).toBe(false);
   const again = await api.POST('/messages/{messageId}/interaction/answers', {
     ...path,
     body: choose(['1']),
@@ -56,8 +55,10 @@ test('the mock takes a poll as the server does: a form, votes, a replaced vote a
     body: { closed: true },
   });
   stop();
-  expect(closed.data?.interaction?.closedAt).toBeDefined();
-  expect(closed.data?.interaction?.poll?.canChange).toBe(false);
+  expect(closed.data?.interaction).toMatchObject({
+    closedAt: expect.any(String) as unknown,
+    poll: { canChange: false },
+  });
   expect(heard).toContain('poll.closed');
   const late = await api.POST('/messages/{messageId}/interaction/answers', {
     ...path,
