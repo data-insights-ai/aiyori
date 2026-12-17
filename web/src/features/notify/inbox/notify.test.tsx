@@ -7,7 +7,7 @@ import { userEvent } from '@testing-library/user-event';
 import { mockReleaseHelper } from '../../assistant/mocks/assistants';
 import { mockMessageFromBob } from '../../chat/mocks/fromBob';
 import { mockGroups } from '../../groups/mocks/groups';
-import { addMessage, state as chatState } from '../../chat/mocks/chatState';
+import { addChannel, addMessage, state as chatState } from '../../chat/mocks/chatState';
 import { mockReactionFromBob } from '../../chat/mocks/reactions';
 import { mockAccounts, resetIdentityMock } from '../../identity/mocks/identity';
 import { mockAway } from '../mocks/notify';
@@ -545,40 +545,53 @@ function replacedMeanwhile(messageId: string) {
   entry.id = crypto.randomUUID();
 }
 
+const reacted = /Bob reacted 👍 to your message/;
+
 /** Activity with Bob's reaction to a message of Ada's, whose entry a new
- * reaction replaced since it was listed. */
+ * reaction replaced since it was listed. The message is in a channel with
+ * nothing unread: marking an unread conversation done marks all its
+ * notifications read, the new reaction's too. */
 async function showReplaced() {
-  const ada = mockAccounts()[0]?.id ?? '';
-  const mine = addMessage(engineering, ada, 'Shipped the release.');
+  const [ada, bob] = mockAccounts().map((a) => a.id);
+  if (!ada || !bob) throw new Error('no mock accounts');
+  const launch = addChannel('launch', ada, [ada, bob]);
+  const mine = addMessage(launch.id, ada, 'Shipped the release.');
   mockReactionFromBob(mine.id, '👍');
   renderAt('/');
   const list = await screen.findByRole('list', { name: 'What needs you' });
-  await within(list).findByRole('link', { name: /Bob reacted 👍 to your message/ });
+  const listed = await within(list).findByRole('link', { name: reacted });
   replacedMeanwhile(mine.id);
-  return list;
+  return listed;
+}
+
+/** The new entry, once marking done is over. Until the refetch the list
+ * still shows the old entry under the same title, so the check waits for
+ * the row of the new id; the mutation ends after its refetch, and only
+ * then would an error show. */
+async function newEntryAfterMarking(listed: HTMLElement) {
+  await waitFor(() => {
+    expect(screen.getByRole('link', { name: reacted })).not.toBe(listed);
+  });
+  await waitFor(() => {
+    expect(screen.getByRole('button', { name: 'Mark all done' })).not.toHaveAttribute('aria-busy');
+  });
+  return screen.getByRole('link', { name: reacted });
 }
 
 test('Mark all done marks the rest when an entry was replaced meanwhile, and the new one stays', async () => {
-  const list = await showReplaced();
+  const listed = await showReplaced();
   await userEvent.click(screen.getByRole('button', { name: 'Mark all done' }));
-  await waitFor(() => {
-    expect(notifyState.notifications.filter((n) => n.source !== 'reaction' && !n.readAt)).toEqual(
-      [],
-    );
-  });
-  expect(
-    await within(list).findByRole('link', { name: /Bob reacted 👍 to your message/ }),
-  ).toBeInTheDocument();
+  expect(await newEntryAfterMarking(listed)).toBeInTheDocument();
+  expect(notifyState.notifications.filter((n) => n.source !== 'reaction' && !n.readAt)).toEqual([]);
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 });
 
 test('Mark done on an entry replaced meanwhile shows no error, and the new one stays', async () => {
-  const list = await showReplaced();
-  const title = /Bob reacted 👍 to your message/;
-  await userEvent.click(within(list).getByRole('button', { name: /^Mark done: Bob reacted/ }));
-  await waitFor(() => {
-    expect(notifyState.notifications.find((n) => n.source === 'reaction')?.readAt).toBeUndefined();
-  });
-  expect(await within(list).findByRole('link', { name: title })).toBeInTheDocument();
+  const listed = await showReplaced();
+  const row = listed.closest('li');
+  if (!row) throw new Error('no row');
+  await userEvent.click(within(row).getByRole('button', { name: /^Mark done: Bob reacted/ }));
+  expect(await newEntryAfterMarking(listed)).toBeInTheDocument();
+  expect(notifyState.notifications.find((n) => n.source === 'reaction')?.readAt).toBeUndefined();
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 });
