@@ -32,6 +32,12 @@ type Store interface {
 	// and creation.
 	UpdateEntry(ctx context.Context, e Entry) error
 	DeleteEntry(ctx context.Context, id uuid.UUID) error
+	// InsertRejection keeps a rejected workflow proposal; a second one of
+	// an id changes nothing. Rejection reads one, ErrNotFound for none;
+	// ForgetRejections removes those from before.
+	InsertRejection(ctx context.Context, r Rejection) error
+	Rejection(ctx context.Context, entryID uuid.UUID) (Rejection, error)
+	ForgetRejections(ctx context.Context, before time.Time) error
 	// EntriesOf lists a channel's entries after the cursor id, by id,
 	// those of f only.
 	EntriesOf(ctx context.Context, channelID uuid.UUID, f Filter, after uuid.UUID, limit int) ([]Entry, error)

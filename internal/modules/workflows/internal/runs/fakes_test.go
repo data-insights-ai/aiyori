@@ -116,18 +116,31 @@ func (w *world) workAgain() {
 // an id is the first. Only a member of the channel proposes, and a
 // decision names no owner, as the memory module holds. Its channels act:
 // an entry is in effect unless the proposal says propose; proposals are
-// the proposals it was handed.
+// the proposals it was handed. A proposal a person rejected stays
+// rejected: proposed again under its id it comes back marked so, not
+// stored. proposed, when set, runs after each proposal, as a person
+// acting at once would.
 type fakeRecord struct {
 	chat      *fakeChat
 	mu        sync.Mutex
 	entries   map[uuid.UUID]memory.Entry
+	rejected  map[uuid.UUID]bool
 	proposals []memory.Proposal
+	proposed  func(memory.Entry)
 }
 
 func (f *fakeRecord) Propose(ctx context.Context, in memory.Proposal) ([]memory.Entry, error) {
 	if _, err := f.chat.Channel(ctx, in.ChannelID); err != nil {
 		return nil, err
 	}
+	out, err := f.store(ctx, in)
+	if err == nil && f.proposed != nil {
+		f.proposed(out[0])
+	}
+	return out, err
+}
+
+func (f *fakeRecord) store(ctx context.Context, in memory.Proposal) ([]memory.Entry, error) {
 	p, _ := identity.PrincipalFrom(ctx)
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -145,36 +158,43 @@ func (f *fakeRecord) Propose(ctx context.Context, in memory.Proposal) ([]memory.
 			e = memory.Entry{
 				ID: n.ID, ChannelID: in.ChannelID, Kind: n.Kind, State: memory.StateProposed, Text: n.Text, MessageID: n.MessageID,
 				OwnerID: n.OwnerID, ProposedBy: p.UserID, RequestedBy: in.For, Acting: !in.Propose,
-				By: memory.By{Kind: memory.ByWorkflow, RunID: in.WorkflowRunID},
+				By: memory.By{Kind: memory.ByWorkflow, RunID: in.WorkflowRunID}, Rejected: f.rejected[n.ID],
 			}
-			f.entries[n.ID] = e
+			if !e.Rejected {
+				f.entries[n.ID] = e
+			}
 		}
 		out = append(out, e)
 	}
 	return out, nil
 }
 
-// Decided is what became of a run's proposal: confirmed, gone (rejected)
-// or still open; another run's entry is gone, as the memory module holds.
-func (f *fakeRecord) Decided(_ context.Context, id, workflowRunID uuid.UUID) (memory.Decision, error) {
+// Decided is what became of a run's proposal: confirmed, rejected, or
+// still open, also once it went without a decision, as the memory module
+// holds.
+func (f *fakeRecord) Decided(_ context.Context, id, _ uuid.UUID) (memory.Decision, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	e, ok := f.entries[id]
 	switch {
-	case !ok || e.By.RunID != workflowRunID:
+	case f.rejected[id]:
 		return memory.DecisionRejected, nil
-	case e.State == memory.StateConfirmed:
+	case f.entries[id].State == memory.StateConfirmed:
 		return memory.DecisionAccepted, nil
 	}
 	return memory.DecisionOpen, nil
 }
 
-// decide has a person confirm the entry, or reject it, which removes it.
+// decide has a person confirm the entry, or reject it, which removes it
+// and keeps that it was rejected.
 func (f *fakeRecord) decide(id uuid.UUID, accept bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if !accept {
 		delete(f.entries, id)
+		if f.rejected == nil {
+			f.rejected = map[uuid.UUID]bool{}
+		}
+		f.rejected[id] = true
 		return
 	}
 	e := f.entries[id]

@@ -42,3 +42,10 @@ type MemoryNote struct {
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 }
+
+type MemoryRejectedProposal struct {
+	EntryID     uuid.UUID
+	WorkflowRun uuid.UUID
+	ChannelID   uuid.UUID
+	RejectedAt  time.Time
+}

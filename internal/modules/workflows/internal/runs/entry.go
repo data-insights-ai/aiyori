@@ -88,20 +88,29 @@ func (s *Service) entry(ctx context.Context, a act) (outcome, error) {
 	if err != nil {
 		return outcome{}, err
 	}
-	e, key := entries[0], "steps."+a.step.ID+"."
+	return proposed(a, p, entries[0]), nil
+}
+
+// proposed is how an entry step goes on from the entry the record gave
+// it: at once, or, set to wait for a proposal, waiting.
+func proposed(a act, p posted, e memory.Entry) outcome {
+	key := "steps." + a.step.ID + "."
 	p.values[key+"entry"] = e.ID.String()
 	p.values[key+"inEffect"] = strconv.FormatBool(e.InEffect())
 	effect := map[string]string{"messageId": p.m.ID.String(), "entryId": e.ID.String()}
+	// A job before this one proposed already, and its move failed: a
+	// person decided meanwhile.
 	switch {
-	case !waits(a) || e.Acting:
+	case e.Rejected && waits(a):
+		decided(p.values, key, memory.DecisionRejected, false, effect)
+	case !waits(a) || e.Acting || e.Rejected:
 	case e.State == memory.StateConfirmed:
-		// Confirmed while a job before this one acted, whose move failed.
 		decided(p.values, key, memory.DecisionAccepted, false, effect)
 	default:
 		// The step's acting is audited when it goes on (awaitDecision).
-		return outcome{waitUntil: deadlineOf(a), values: p.values}, nil
+		return outcome{waitUntil: deadlineOf(a), values: p.values}
 	}
-	return outcome{values: p.values, acted: acted(a, p.place, effect)}, nil
+	return outcome{values: p.values, acted: acted(a, p.place, effect)}
 }
 
 // recordRefused reports whether the record refused a proposal, which

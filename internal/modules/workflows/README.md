@@ -228,15 +228,20 @@ versions, checks them against the catalog of kinds, and runs them.
   once. A step with `wait` waits, after it proposed, for a person's
   decision, as an `ask` waits: no process holds it. Memory's
   `channel-entry.decided` (on the server topic, when a person confirms
-  the proposal, rejects it or deletes its message) wakes the run by the
-  message, the step's effect id (`WakeStep`); so does the round at its
-  deadline (`deadlineMinutes`, 7 days unless it says). Woken, the step
-  posts and proposes nothing again (a rejected proposal is gone, and
-  proposing it again would bring it back): it reads the decision
+  the proposal or rejects it, or its message is deleted) wakes the run
+  by the message, the step's effect id (`WakeStep`); so does the round
+  at its deadline (`deadlineMinutes`, 7 days unless it says). Woken, the
+  step posts and proposes nothing again: it reads the decision
   (`Record.Decided`) and gives `decision` `accepted` (and `inEffect`
-  true) or `rejected`, or at its deadline `timedOut`; before either it
-  waits on. An entry in effect does not wait. Its effect is audited
-  when it goes on.
+  true) or `rejected`; before either it waits on. At its deadline
+  `decision` stays absent and `timedOut` is true: the step stops
+  waiting, and the proposal stays open in the record for people to
+  decide. A job that runs again after a person rejected the proposal
+  meanwhile (its move to wait failed) proposes under the same id and
+  gets it back marked rejected: memory keeps the
+  rejection, so it does not come back, and the step gives `rejected`.
+  An entry in effect does not wait. Its effect is audited when it goes
+  on.
 - A step's effect is audited (`workflow_step.acted`) in the transaction
   of the move that keeps its outcome (`RunEvent.Acted`): a job that runs
   again after a move that failed acts once and is audited once.

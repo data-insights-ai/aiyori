@@ -3,3 +3,4 @@ columns memory.notes: UPDATE (text, updated_at)
 schema memory: USAGE
 table memory.entries: DELETE, INSERT, SELECT
 table memory.notes: DELETE, INSERT, SELECT
+table memory.rejected_proposals: DELETE, INSERT, SELECT

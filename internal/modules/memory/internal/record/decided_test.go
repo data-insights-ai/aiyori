@@ -5,6 +5,7 @@ package record_test
 import (
 	"context"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
@@ -36,9 +37,16 @@ func newWorkflowRecord(t *testing.T) workflowRecord {
 func (r workflowRecord) propose() memory.Entry {
 	r.h.T.Helper()
 	step := r.h.Post(r.flow, r.channel, "We ship on Friday")
+	return r.proposeAgain(memory.Entry{ID: uuid.NewV7(), MessageID: step.ID})
+}
+
+// proposeAgain has the run propose e's id from e's message once more, as
+// a job that runs again does.
+func (r workflowRecord) proposeAgain(e memory.Entry) memory.Entry {
+	r.h.T.Helper()
 	got, err := r.h.Record.Propose(r.flow, memory.Proposal{
 		ChannelID: r.channel, WorkflowRunID: r.runID, Propose: true,
-		Entries: []memory.NewEntry{{ID: uuid.NewV7(), Kind: memory.KindDecision, Text: "We ship on Friday", MessageID: step.ID}},
+		Entries: []memory.NewEntry{{ID: e.ID, Kind: memory.KindDecision, Text: "We ship on Friday", MessageID: e.MessageID}},
 	})
 	if err != nil {
 		r.h.T.Fatal(err)
@@ -111,6 +119,55 @@ func TestADecisionOnAWorkflowsProposalIsAnEvent(t *testing.T) {
 	other, err := r.h.Service.Decided(r.ada, accepted.ID, uuid.NewV7())
 	if err != nil || other != memory.DecisionRejected {
 		t.Errorf("another run's entry: %q, %v; want rejected", other, err)
+	}
+}
+
+// A workflow's proposal a person rejected, or whose message was deleted,
+// stays rejected: its run proposing it again under the same id (a job
+// that runs again) gets it as rejected, and it does not come back.
+func TestARejectedWorkflowProposalDoesNotComeBack(t *testing.T) {
+	r := newWorkflowRecord(t)
+	rejected, gone := r.propose(), r.propose()
+	if err := r.h.Record.Delete(r.ada, rejected.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.h.Service.ForgetMessage(r.ada, gone.MessageID); err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range []memory.Entry{rejected, gone} {
+		again := r.proposeAgain(e)
+		if !again.Rejected || again.ID != e.ID || again.InEffect() {
+			t.Errorf("proposed again: %+v; want it rejected", again)
+		}
+		if _, err := r.h.Store.Entry(r.ada, e.ID); err == nil {
+			t.Errorf("the rejected proposal %v came back", e.ID)
+		}
+		got, err := r.h.Service.Decided(r.ada, e.ID, r.runID)
+		if err != nil || got != memory.DecisionRejected {
+			t.Errorf("decided %v: %q, %v; want rejected", e.ID, got, err)
+		}
+	}
+}
+
+// A proposal removed without anyone's decision (its channel's retention)
+// is no rejection: Decided leaves it open, so a step waiting on it waits
+// for its deadline.
+func TestAProposalRemovedWithoutADecisionStaysOpen(t *testing.T) {
+	r := newWorkflowRecord(t)
+	e := r.propose()
+	r.h.Now = r.h.Now.Add(time.Hour)
+	if _, err := r.h.Service.Expire(r.ada, memory.Expiry{Before: r.h.Now, Channel: r.channel}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.h.Store.Entry(r.ada, e.ID); err == nil {
+		t.Fatal("the proposal did not expire")
+	}
+	got, err := r.h.Service.Decided(r.ada, e.ID, r.runID)
+	if err != nil || got != memory.DecisionOpen {
+		t.Errorf("decided: %q, %v; want open", got, err)
+	}
+	if events := r.decidedEvents(); len(events) != 0 {
+		t.Errorf("events %q; want none", events)
 	}
 }
 

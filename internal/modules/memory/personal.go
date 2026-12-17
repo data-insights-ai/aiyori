@@ -58,6 +58,11 @@ type Expiry struct {
 // batch tells its channels (channel-entries.changed), and an expired action item's
 // reminder goes too. It checks no caller; compliance does.
 func (s *Service) Expire(ctx context.Context, e Expiry) (int, error) {
+	// Rejections outlive every run that could read them, whatever the
+	// channel's retention; they name no person.
+	if err := s.p.Store.ForgetRejections(ctx, s.p.Now().Add(-KeepRejections)); err != nil {
+		return 0, err
+	}
 	n := 0
 	for {
 		expired, err := s.expireOnce(ctx, e)
@@ -92,13 +97,18 @@ func (s *Service) ForgetMessage(ctx context.Context, messageID uuid.UUID) error 
 			return err
 		}
 		dropped, unlinked, err := tx.ForgetMessage(ctx, messageID, s.p.Now())
+		if err != nil {
+			return err
+		}
 		for _, e := range append(dropped, unlinked...) {
 			events.Add(EntryEvent(e))
 		}
 		for _, e := range dropped {
-			events.AddDecided(e)
+			if err := TellDecided(ctx, tx, events, e, true, s.p.Now()); err != nil {
+				return err
+			}
 		}
-		return err
+		return nil
 	})
 }
 

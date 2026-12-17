@@ -46,13 +46,20 @@ run, as data (`docs/explanation/assistants.md`, "Record and notes").
 - Every change sends an event with identifiers only:
   `channel-entries.changed` to the channel, `assistant-notes.changed` to
   the person.
-- A person's decision on a workflow's proposal (confirming it, rejecting
-  it, deleting its message) also writes `channel-entry.decided`, with
-  the proposal's message, for the modules alone (`identity.ServerTopic`,
-  `module.Provides.Emits`): the workflows module wakes the entry step
-  that waits on it, which reads the decision with `Decided` (accepted,
-  rejected once the proposal is gone, or open). `Decided` checks no
-  caller; the entry of another workflow run counts as gone.
+- A workflow's proposal that is not in effect writes
+  `channel-entry.decided`, with its message, for the modules alone
+  (`identity.ServerTopic`, `module.Provides.Emits`) when a person
+  confirms it, when a person rejects it, and when its message is
+  deleted, by anyone and however (`ForgetMessage`), which takes the
+  proposal with it. The workflows module wakes the entry step that waits
+  on it. A rejection and a deleted message also keep a `Rejection` (the
+  table `rejected_proposals`, by the entry's id, 31 days,
+  `KeepRejections`, pruned by `Expire`): the run that proposes the id
+  again (a job that runs again) gets it back marked `Rejected`, not
+  stored. `Decided` reads the decision: accepted once confirmed,
+  rejected with a `Rejection`, else open, also for a proposal that went
+  without anyone's decision (retention, an erasure). It checks no
+  caller.
 - Compliance exports, erases and expires entries (`AllOf`,
   `ErasePerson`, `Expire`; `docs/adr/0016-retention-and-personal-data.md`).
   An erasure leaves the names on the entries of messages a legal hold

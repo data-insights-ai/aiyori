@@ -29,6 +29,7 @@ func StoreContract(t *testing.T, open func(t *testing.T) memory.Store) {
 	t.Run("the sweep clears the names of erased accounts no hold keeps", func(t *testing.T) { erasedForgotten(t, open(t)) })
 	t.Run("a deleted message and a visitor's erasure", func(t *testing.T) { messagesForgotten(t, open(t)) })
 	t.Run("expiry by the message's time, without what a hold keeps", func(t *testing.T) { expired(t, open(t)) })
+	t.Run("a rejection kept once, read, and forgotten by its time", func(t *testing.T) { rejections(t, open(t)) })
 	t.Run("events, notices and the holds lock only in a transaction, which keeps nothing when it fails", func(t *testing.T) {
 		transactions(t, open(t))
 	})
@@ -307,6 +308,37 @@ func expired(t *testing.T, s memory.Store) {
 		if _, err := s.Entry(ctx, e.ID); err != nil {
 			t.Errorf("an entry that stays: %v", err)
 		}
+	}
+}
+
+func rejections(t *testing.T, s memory.Store) {
+	ctx := t.Context()
+	old := memory.Rejection{EntryID: uuid.NewV7(), WorkflowRunID: uuid.NewV7(), ChannelID: uuid.NewV7(), At: day}
+	recent := memory.Rejection{EntryID: uuid.NewV7(), WorkflowRunID: uuid.NewV7(), ChannelID: uuid.NewV7(), At: day.Add(48 * time.Hour)}
+	for _, r := range []memory.Rejection{old, recent} {
+		if err := s.InsertRejection(ctx, r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	again := old
+	again.At = day.Add(time.Hour)
+	if err := s.InsertRejection(ctx, again); err != nil {
+		t.Errorf("a second rejection of one proposal: %v", err)
+	}
+	got, err := s.Rejection(ctx, old.EntryID)
+	if err != nil || got.WorkflowRunID != old.WorkflowRunID || got.ChannelID != old.ChannelID || !got.At.Equal(old.At) {
+		t.Errorf("rejection %+v, %v; want the first", got, err)
+	}
+	if err := s.ForgetRejections(ctx, day.Add(24*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	_, err = s.Rejection(ctx, old.EntryID)
+	if !errors.Is(err, memory.ErrNotFound) {
+		t.Errorf("an old rejection: %v; want it forgotten", err)
+	}
+	_, err = s.Rejection(ctx, recent.EntryID)
+	if err != nil {
+		t.Errorf("a recent rejection: %v; want it kept", err)
 	}
 }
 

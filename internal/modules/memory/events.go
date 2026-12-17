@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"slices"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
@@ -27,9 +28,11 @@ const (
 	NotesChanged EventType = "assistant-notes.changed"
 )
 
-// EntryDecided is the module event that a person decided a workflow's
-// proposal: confirmed it, rejected it, or deleted its message, which
-// rejects it (module.Provides.Emits). It goes on identity.ServerTopic
+// EntryDecided is the module event of a workflow's proposal not in
+// effect that a person confirmed or rejected, or whose message was
+// deleted, by anyone and however, which takes the proposal and counts as
+// its rejection (TellDecided; module.Provides.Emits). It goes on
+// identity.ServerTopic
 // alone, which no browser follows: the workflows module hears it and
 // wakes the entry step that waits on the proposal by its message. Screens
 // learn of the change from channel-entries.changed beside it.
@@ -99,12 +102,19 @@ func EntryEvent(e Entry) Event {
 	return Event{Type: EntriesChanged, ChannelID: e.ChannelID, EntryID: e.ID}
 }
 
-// AddDecided adds EntryDecided for a workflow's proposal before that a
-// person confirmed or rejected; any other entry waits for nobody.
-func (e *Emitter) AddDecided(before Entry) {
-	if before.By.Kind == ByWorkflow && before.State == StateProposed && !before.Acting {
-		e.Add(Event{Type: EntryDecided, ChannelID: before.ChannelID, EntryID: before.ID, MessageID: before.MessageID})
+// TellDecided writes EntryDecided in tx for a workflow's proposal before
+// that a person confirmed or rejected, or whose message was deleted, and
+// keeps a rejection (Rejection), so the run cannot propose it again. Any
+// other entry waits for nobody.
+func TellDecided(ctx context.Context, tx Store, events *Emitter, before Entry, rejected bool, at time.Time) error {
+	if before.By.Kind != ByWorkflow || before.State != StateProposed || before.Acting {
+		return nil
 	}
+	events.Add(Event{Type: EntryDecided, ChannelID: before.ChannelID, EntryID: before.ID, MessageID: before.MessageID})
+	if !rejected {
+		return nil
+	}
+	return tx.InsertRejection(ctx, Rejection{EntryID: before.ID, WorkflowRunID: before.By.RunID, ChannelID: before.ChannelID, At: at})
 }
 
 // tellChannels tells each channel of entries once that its entries

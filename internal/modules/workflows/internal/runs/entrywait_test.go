@@ -10,6 +10,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/modules/memory"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
 
@@ -93,6 +94,43 @@ func TestAWaitingEntryStepResumesOnReject(t *testing.T) {
 	}
 }
 
+// A person who rejects the proposal while the step still acts (after it
+// proposed, before its move to wait) makes the move fail, as the wake
+// moves the run first; the job that acts again proposes under the same
+// id and gets it back as rejected: the entry stays gone, and the step
+// goes on with rejected.
+func TestARejectionWhileTheStepActsStaysARejection(t *testing.T) {
+	w := newWorld(t)
+	wf := w.create(waitingEntry)
+	if _, err := w.defs.Update(w.as(w.owner), wf.ID, workflows.Change{Version: 1, Autonomy: new(identity.AutonomyPropose)}); err != nil {
+		t.Fatal(err)
+	}
+	w.record.proposed = func(e memory.Entry) {
+		if e.Rejected {
+			return
+		}
+		w.record.decide(e.ID, false)
+		if err := w.runs.Decided(context.Background(), e.MessageID); err != nil {
+			t.Error(err)
+		}
+	}
+	started, err := w.runs.Start(w.as(w.member), wf.ID, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.work()
+	if n := len(w.record.proposals); n != 2 {
+		t.Fatalf("proposed %d times; want again by the job the wake enqueued", n)
+	}
+	if entries := w.record.all(); len(entries) != 0 {
+		t.Errorf("entries %+v; want the rejected proposal gone", entries)
+	}
+	got := w.said(started.ID)
+	if want := "rejected, in effect false, timed out false"; got != want {
+		t.Errorf("text %q, want %q", got, want)
+	}
+}
+
 // A wake before the decision (memory's event of another change) keeps
 // the step waiting; at its deadline it goes on as timed out, its proposal
 // still open.
@@ -116,6 +154,10 @@ func TestAWaitingEntryStepResumesAtItsDeadline(t *testing.T) {
 	got := w.said(run)
 	if want := ", in effect false, timed out true"; got != want {
 		t.Errorf("text %q, want %q", got, want)
+	}
+	// The step stopped waiting; the proposal stays for people to decide.
+	if entries := w.record.all(); len(entries) != 1 || entries[0].State != memory.StateProposed {
+		t.Errorf("entries %+v; want the proposal still open", entries)
 	}
 }
 

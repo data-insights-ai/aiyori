@@ -1,3 +1,4 @@
 schema memory: USAGE
 table memory.entries: INSERT, SELECT
 table memory.notes: SELECT
+table memory.rejected_proposals: SELECT
