@@ -310,8 +310,10 @@ the work role.
 
 ## Record and notes
 
-`propose_entries` proposes decisions, open questions and action items;
-a person confirms each (`internal/modules/memory`). Notes are a
+`propose_entries` writes decisions, open questions and action items, in
+effect or as proposals by the channel's autonomy and the foreign-input
+rule (ADR 0038); a person confirms, rejects or undoes each
+(`internal/modules/memory`). Notes are a
 person's, per own assistant, read by nobody else.
 
 ## Asking the workspace

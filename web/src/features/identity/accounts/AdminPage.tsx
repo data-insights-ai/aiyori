@@ -3,7 +3,7 @@ import { Loading, Stack } from '@data-insights-ai/ui';
 import { useTranslation } from 'react-i18next';
 
 import { useWorkspaceSettings } from '../../workspace';
-import { McpSignInForm, RulesForm, WorkspaceForm } from '../../workspace/settings';
+import { AutonomyForm, McpSignInForm, RulesForm, WorkspaceForm } from '../../workspace/settings';
 import { StatisticsPanel } from '../../workspace/statistics';
 import { ErrorText } from '../../../ui/ErrorText';
 import { People } from './People';
@@ -17,7 +17,8 @@ export function PeopleAdminPage() {
   return <People />;
 }
 
-/** /admin/workspace: the workspace's name and logo, its rules, the sign-in
+/** /admin/workspace: the workspace's name and logo, its rules, the
+ * channels' autonomy, the sign-in
  * of MCP tools with the clients registered in advance, and its
  * statistics. The settings load first, so each starts from the stored
  * values. */
@@ -32,6 +33,7 @@ export function WorkspaceAdminPage() {
         <>
           <WorkspaceForm settings={settings.data} />
           <RulesForm settings={settings.data} />
+          <AutonomyForm settings={settings.data} />
           <McpSignInForm settings={settings.data} />
           <McpClients />
         </>

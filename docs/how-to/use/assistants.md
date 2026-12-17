@@ -53,17 +53,26 @@ The answer uses only what you may read.
 
 ## Confirm decisions and action items
 
-Assistants propose **decisions**, **open questions** and **action
-items** (with an owner and a due date) from the conversation.
+Assistants and workflows write **decisions**, **open questions** and
+**action items** (with an owner and a due date) from the conversation.
+Each is marked with who wrote it ("by assistant Ann's helper", "by
+Workflow: Standup") in the record and under the message it came from.
 
-1. Open the channel's **Details → Record**.
+1. Open the channel's **Details → Record**, or look under the message.
 2. Choose **Confirm** beside a proposal to keep it as it is, or open it and
-   choose **Edit** or **Reject**.
+   choose **Edit** or **Reject**; under the message choose **Confirm** or
+   **Reject**.
 
-Where the channel acts, an assistant's entry counts at once unless it
-carries a link or mention no member wrote; confirm it to make it the
-people's, or remove it. Elsewhere only confirmed entries count. An action
-item in effect goes to its owner's **Activity** and reminds them.
+The channel's **Details → Settings → Autonomy** says whether such an
+entry counts at once (**Act**) or waits as a proposal (**Propose**); its
+owners change it, and administrators set the workspace's default and may
+hold every channel to propose (**Administration → Workspace →
+Autonomy**). A workflow may propose everywhere (its **Autonomy** in the
+channel's **Workflows** tab). Where the channel acts, an entry in effect
+is marked **Not confirmed yet**: confirm it, or choose **Undo**. An entry
+that carries a link or mention no one who may post here wrote waits in
+every channel, and its **Why it waits** names where that came from. An
+action item in effect goes to its owner's **Activity** and reminds them.
 
 ## Translate a message
 
