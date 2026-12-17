@@ -10,6 +10,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/api"
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/changes"
 )
 
 // ListChannelChanges implements api.StrictServerInterface.
@@ -33,7 +34,7 @@ func (h *Handlers) ListChannelChanges(ctx context.Context, r api.ListChannelChan
 	return api.ListChannelChanges200JSONResponse(out), nil
 }
 
-func toChange(c chat.Change) api.ChannelChangeEntry {
+func toChange(c changes.Change) api.ChannelChangeEntry {
 	return api.ChannelChangeEntry{Seq: c.Seq, Kind: string(c.Kind), MessageId: idOrNil(c.MessageID), ThreadRootId: idOrNil(c.ThreadRootID)}
 }
 
