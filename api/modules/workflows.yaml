@@ -373,7 +373,7 @@ paths:
       operationId: setWorkflowPolicy
       summary: Replace the workspace's policy for workflows.
       description: >-
-        409 when the policy is no longer at `version`; 422 for a limit
+        409 of type version-stale when the policy is no longer at `version`; 422 for a limit
         above its ceiling (the shortest interval below its floor) or a
         step kind the catalog does not know. It applies from the next
         check: creating or writing a version (creators, step kinds,
@@ -431,8 +431,9 @@ paths:
       operationId: setChannelWorkflowLimits
       summary: Replace a channel's own workflow limits and run-data retention.
       description: >-
-        409 when the channel's limits are no longer at `version` or the
-        channel is archived, which leaves them read-only; 422 for
+        409 of type version-stale when the channel's limits are no longer
+        at `version`, 409 too when the channel is archived, which leaves
+        them read-only; 422 for
         a value above the workspace's (a shortest interval below it) or a
         retention longer than the workspace's for workflows, each problem
         naming its field. A value left out follows the workspace's. It

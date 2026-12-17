@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import type { components } from '../../../api/schema.gen';
 import { http } from '../../../mocks/http';
-import { problem } from '../../../mocks/problem';
+import { problem, versionStale } from '../../../mocks/problem';
 
 type Policy = components['schemas']['WorkflowPolicy'];
 type Limits = components['schemas']['WorkflowLimits'];
@@ -87,7 +87,7 @@ export const workflowPolicyHandlers = [
   http.put('/workflow-policy', async ({ request, response }) => {
     const body = await request.json();
     if (body.version !== policy.version)
-      return response('default').json(problem(409), { status: 409 });
+      return response('default').json(versionStale(), { status: 409 });
     if (!within(body.limits)) return response('default').json(problem(422), { status: 422 });
     policy = {
       ...body,

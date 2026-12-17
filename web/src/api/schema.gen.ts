@@ -7481,7 +7481,7 @@ export interface paths {
         get: operations["getWorkflowPolicy"];
         /**
          * Replace the workspace's policy for workflows.
-         * @description 409 when the policy is no longer at `version`; 422 for a limit above its ceiling (the shortest interval below its floor) or a step kind the catalog does not know. It applies from the next check: creating or writing a version (creators, step kinds, workflows per channel, steps per definition, the shortest interval), starting a run (runs per hour and at once, depth), a failed run (failures before a pause), a step (step kinds, data per run) and the compliance sweep (retention). A step of a kind the policy no longer allows fails its run and pauses the workflow as `stepNotAllowed`.
+         * @description 409 of type version-stale when the policy is no longer at `version`; 422 for a limit above its ceiling (the shortest interval below its floor) or a step kind the catalog does not know. It applies from the next check: creating or writing a version (creators, step kinds, workflows per channel, steps per definition, the shortest interval), starting a run (runs per hour and at once, depth), a failed run (failures before a pause), a step (step kinds, data per run) and the compliance sweep (retention). A step of a kind the policy no longer allows fails its run and pauses the workflow as `stepNotAllowed`.
          */
         put: operations["setWorkflowPolicy"];
         post?: never;
@@ -7507,7 +7507,7 @@ export interface paths {
         get: operations["getChannelWorkflowLimits"];
         /**
          * Replace a channel's own workflow limits and run-data retention.
-         * @description 409 when the channel's limits are no longer at `version` or the channel is archived, which leaves them read-only; 422 for a value above the workspace's (a shortest interval below it) or a retention longer than the workspace's for workflows, each problem naming its field. A value left out follows the workspace's. It applies from the next check, as setWorkflowPolicy's does, and sends workflow.changed with the channel's id alone.
+         * @description 409 of type version-stale when the channel's limits are no longer at `version`, 409 too when the channel is archived, which leaves them read-only; 422 for a value above the workspace's (a shortest interval below it) or a retention longer than the workspace's for workflows, each problem naming its field. A value left out follows the workspace's. It applies from the next check, as setWorkflowPolicy's does, and sends workflow.changed with the channel's id alone.
          */
         put: operations["setChannelWorkflowLimits"];
         post?: never;

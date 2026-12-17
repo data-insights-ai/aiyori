@@ -41,7 +41,7 @@ func channelLimits(t *testing.T, s workflows.Store, at time.Time) {
 		{"from a version no longer stored", second, 1, false},
 	} {
 		err := s.SetChannelLimits(t.Context(), c.l, c.from, workflows.Event{ChannelID: channel})
-		if c.ok != (err == nil) || (!c.ok && !errors.Is(err, workflows.ErrConflict)) {
+		if c.ok != (err == nil) || (!c.ok && !errors.Is(err, workflows.ErrStale)) {
 			t.Fatalf("%s: %v", c.name, err)
 		}
 		if c.ok {

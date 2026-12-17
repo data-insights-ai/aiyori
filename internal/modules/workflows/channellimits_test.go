@@ -85,7 +85,7 @@ func TestAChannelsOwnersSetItsLimitsMembersReadThem(t *testing.T) {
 		t.Fatalf("the owner set %+v, %v", set, err)
 	}
 	_, err = w.s.SetChannelLimits(owner, in)
-	if !errors.Is(err, workflows.ErrConflict) {
+	if !errors.Is(err, workflows.ErrStale) {
 		t.Errorf("from a version no longer stored: %v", err)
 	}
 	var entry audit.Entry
