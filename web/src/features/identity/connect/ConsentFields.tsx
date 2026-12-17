@@ -1,16 +1,20 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { Checkbox, Loading, Select, TextField } from '@data-insights-ai/ui';
-import { useId } from 'react';
+import { Suspense, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { components } from '../../../api/schema.gen';
+import { entryOf } from '../../../i18n/i18n';
 import { ErrorText } from '../../../ui/ErrorText';
+import { PartBoundary } from '../../../ui/PartBoundary';
+import { slot } from '../../slots';
 import { ChannelPicker } from '../../chat/channels';
 import { useMe } from '..';
 import { AreaChoice, areasOf, useScopes, useScopeWords } from '../keys';
 import { useMyServiceAccounts } from '../serviceaccounts';
 
 type OAuthRequest = components['schemas']['OAuthRequest'];
+type User = components['schemas']['User'];
 
 /** What the person chose on the consent page. */
 export interface Draft {
@@ -60,6 +64,7 @@ export function AccountField({
 }) {
   const { t } = useTranslation();
   const accounts = (useMyServiceAccounts().data ?? []).filter((a) => !a.disabled);
+  const chosen = accounts.find((a) => a.id === account);
   return (
     <>
       <Select
@@ -78,6 +83,7 @@ export function AccountField({
           </option>
         ))}
       </Select>
+      {chosen && <AgentFacts account={chosen} />}
       {account === newAccount && (
         <TextField
           id={`${id}-name`}
@@ -90,6 +96,33 @@ export function AccountField({
           }}
         />
       )}
+    </>
+  );
+}
+
+const runtimes = {
+  external: 'identity.connect.runtime.external',
+  none: 'identity.connect.runtime.none',
+} as const;
+
+/** The chosen account as an agent (ADR 0040): where its work runs, and
+ * its owner's opt-in to being asked where it is no member (slot
+ * agentOptIn), which a webhook then makes an outside agent. */
+function AgentFacts({ account }: { account: User }) {
+  const { t } = useTranslation();
+  const runtime = entryOf(runtimes, account.runtime ?? 'none') ?? runtimes.none;
+  return (
+    <>
+      <p className="hint">{t(runtime)}</p>
+      {/* Its chunk may still load on a page opened straight from the
+          tool: the form stays while it does. */}
+      <Suspense fallback={null}>
+        {slot('agentOptIn').map((Part, i) => (
+          <PartBoundary key={i}>
+            <Part account={account} set />
+          </PartBoundary>
+        ))}
+      </Suspense>
     </>
   );
 }

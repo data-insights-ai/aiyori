@@ -66,6 +66,9 @@ export interface FeatureManifest {
   /** Its kind of agent's records on the Agents pages of the settings and
    * the administration, in the features' order. */
   agentLists?: readonly AgentList[];
+  /** The owner's opt-in of a service account to being asked where it is
+   * no member, on the page that connects a tool as it (/connect). */
+  agentOptIn?: readonly ServiceAccountPart[];
   /** Parts of a conversation's Agents tab, after its own. */
   agentsTabParts?: readonly AgentsTabPart[];
   /** Notices at the top of every signed-in page, after the offline and
@@ -171,6 +174,8 @@ export function preloadSlots(): Promise<unknown> {
     ...slot('notificationSettings'),
     ...slot('channelTabs').map((t) => t.Tab),
     ...slot('agentsTabParts').map((p) => p.Part),
+    ...slot('agentOptIn'),
+    ...slot('agentLists').map((l) => l.Part),
     ...slot('channelSettings'),
     ...slot('builtinConnectors').map((p) => p.Part),
     ...slot('messageParts').map((p) => p.Part),

@@ -79,6 +79,7 @@ export const invocations = {
   channelNotices: [lazyRouteComponent(access, 'AgentsBanner')],
   mentionAgents: [mentionAgents],
   serviceAccountParts: [lazyRouteComponent(() => import('./envelope'), 'AgentEnvelopeSection')],
+  agentOptIn: [lazyRouteComponent(() => import('./envelope'), 'OptIn')],
   composerActions: [() => import('./notice').then((m) => m.agentNoticeAction)],
   realtime: { keys: invocationEventKeys },
   mocks: import.meta.env.MODE === 'production' ? undefined : () => import('./mocks'),

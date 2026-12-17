@@ -85,7 +85,10 @@ copied anywhere.
   pick one, or let the page create one named after the tool. It posts as
   itself ("App of" you), never as you, and it has that account's
   memberships, not yours. Who may not create a service account of their
-  own (the workspace's setting, guests) cannot connect a tool.
+  own (the workspace's setting, guests) cannot connect a tool. For an
+  existing account the page says where it runs (an outside agent or an
+  app) and offers **People may ask this agent where it is no member**,
+  the opt-in described [below](#answer-where-it-is-no-member).
 - Lower any permission the tool asked for, area by area, to reading
   only or no access. It never gets admin rights or approves an
   assistant's calls this way; give those with a key from the browser.
