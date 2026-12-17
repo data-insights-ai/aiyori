@@ -74,16 +74,28 @@ func (s *Service) revoke(ctx context.Context, e HandleEvent, change func(context
 	return n, err
 }
 
+// lockRules takes in tx the rules' locks e's revocation changes
+// (rulesLock); taking them again in the same transaction is no second
+// wait.
+func (s *Service) lockRules(ctx context.Context, tx Store, e HandleEvent) error {
+	scope, err := e.Scope()
+	if err != nil {
+		return err
+	}
+	if l, ok := rulesLock(scope); ok {
+		return tx.LockRules(ctx, l)
+	}
+	return nil
+}
+
 // revokeIn is revoke in the transaction tx.
 func (s *Service) revokeIn(ctx context.Context, tx Store, e HandleEvent, change func(context.Context, Store) error) (int, error) {
+	if err := s.lockRules(ctx, tx, e); err != nil {
+		return 0, err
+	}
 	scope, err := e.Scope()
 	if err != nil {
 		return 0, err
-	}
-	if l, ok := rulesLock(scope); ok {
-		if err := tx.LockRules(ctx, l); err != nil {
-			return 0, err
-		}
 	}
 	if change != nil {
 		if err := change(ctx, tx); err != nil {
