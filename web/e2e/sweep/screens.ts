@@ -191,6 +191,28 @@ export const screens: Screen[] = [
     },
   },
   {
+    // A condition's branch with a step in it: the indented cards, their
+    // headings and Move buttons at the narrowest widths.
+    name: 'dialog-workflow-editor-nested',
+    path: generalWorkflows,
+    open: async (page) => {
+      await page.getByRole('button', { name: 'Daily standup' }).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByRole('button', { name: de('Edit'), exact: true }).click();
+      await dialog
+        .getByRole('combobox', { name: de('Kind of the next step') })
+        .last()
+        .selectOption({ label: de('Condition') });
+      await dialog
+        .getByRole('button', { name: de('Add step') })
+        .last()
+        .click();
+      const branch = dialog.locator('.workflow-editor-branch').first();
+      await branch.getByRole('button', { name: de('Add step') }).click();
+      await branch.getByRole('button', { name: de('Move up') }).scrollIntoViewIfNeeded();
+    },
+  },
+  {
     name: 'dialog-workflow-new',
     path: generalWorkflows,
     open: async (page) => {
