@@ -95,6 +95,10 @@ export function FormDialog({
       {...(done === undefined
         ? {
             onSubmit: (event: SyntheticEvent) => {
+              // A question in the fields (ConfirmedRemoval's ConfirmDialog)
+              // is a form of its own, whose submit bubbles here through
+              // React: it is not this form's.
+              if (event.target !== event.currentTarget) return;
               event.preventDefault();
               onSubmit();
             },
@@ -238,13 +242,14 @@ export function RemovePanel({
 }
 
 /**
- * A danger panel whose one removal asks first: removing a meeting tool or
- * an OAuth client. `remove` gets what closes the question once it
- * settled; `error` says what went wrong.
+ * A danger panel whose one removal asks first: removing a meeting tool,
+ * an OAuth client, a label or a workflow. `remove` gets what closes the
+ * question once it settled; `error` says what went wrong.
  */
 export function ConfirmedRemoval({
   title,
   body,
+  label,
   confirmLabel,
   pending,
   error,
@@ -252,6 +257,8 @@ export function ConfirmedRemoval({
 }: {
   title: string;
   body: string;
+  /** The panel button's label when the title is too long for it. */
+  label?: string | undefined;
   confirmLabel: string;
   pending: boolean;
   error: ReactNode;
@@ -268,6 +275,7 @@ export function ConfirmedRemoval({
         {
           title,
           body,
+          label,
           onClick: () => {
             setAsking(true);
           },

@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { ConfirmDialog, TextField } from '@data-insights-ai/ui';
+import { TextField } from '@data-insights-ai/ui';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { type Label, useDeleteLabel, useLabels, useSaveLabel } from './labelQueries';
 import { ErrorText } from '../../../ui/ErrorText';
 import { Collection, RecordRow, useCreating, useOpened } from '../../../ui/lists/collection';
-import { DangerPanel, FormDialog } from '../../../ui/page/dialogs';
+import { ConfirmedRemoval, FormDialog } from '../../../ui/page/dialogs';
 
 /** /admin/labels: the workspace's channel labels ("customer", "project"),
  * which a channel's owners put on their channel and the workspace's
@@ -57,7 +57,6 @@ function LabelDialog({ label, onClose }: { label?: Label; onClose: () => void })
   const save = useSaveLabel();
   const remove = useDeleteLabel();
   const [name, setName] = useState(label?.name ?? '');
-  const [confirming, setConfirming] = useState(false);
   return (
     <FormDialog
       eyebrow={t('chat.labels.title')}
@@ -86,36 +85,16 @@ function LabelDialog({ label, onClose }: { label?: Label; onClose: () => void })
       />
       <ErrorText error={save.error} conflict={t('chat.labels.taken')} />
       {label && (
-        <DangerPanel
-          actions={[
-            {
-              title: t('chat.labels.delete', { name: label.name }),
-              body: t('chat.labels.deleteBody'),
-              onClick: () => {
-                setConfirming(true);
-              },
-            },
-          ]}
-        >
-          {confirming && (
-            <ConfirmDialog
-              open
-              tone="danger"
-              title={t('chat.labels.delete', { name: label.name })}
-              body={t('chat.labels.deleteBody')}
-              confirmLabel={t('chat.labels.deleteAction')}
-              cancelLabel={t('chat.message.cancel')}
-              busy={remove.isPending}
-              {...(remove.error ? { error: t('ui.error.unknown') } : {})}
-              onConfirm={() => {
-                remove.mutate(label.id, { onSuccess: onClose });
-              }}
-              onClose={() => {
-                setConfirming(false);
-              }}
-            />
-          )}
-        </DangerPanel>
+        <ConfirmedRemoval
+          title={t('chat.labels.delete', { name: label.name })}
+          body={t('chat.labels.deleteBody')}
+          confirmLabel={t('chat.labels.deleteAction')}
+          pending={remove.isPending}
+          error={<ErrorText error={remove.error} />}
+          remove={(close) => {
+            remove.mutate(label.id, { onSuccess: onClose, onSettled: close });
+          }}
+        />
       )}
     </FormDialog>
   );

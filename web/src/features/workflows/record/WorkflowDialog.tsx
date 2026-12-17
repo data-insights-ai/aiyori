@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import {
   Button,
-  ConfirmDialog,
   Fact,
   FactList,
   RecordDetail,
@@ -9,12 +8,12 @@ import {
   Stack,
   Toolbar,
 } from '@data-insights-ai/ui';
-import { type ReactNode, useState } from 'react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ErrorText } from '../../../ui/ErrorText';
 import { Collection, RecordRow } from '../../../ui/lists/collection';
-import { DangerPanel, SideDialog } from '../../../ui/page/dialogs';
+import { ConfirmedRemoval, SideDialog } from '../../../ui/page/dialogs';
 import { useListTime } from '../../people/preferences';
 import { type Workflow, useWorkflowRuns } from '../queries';
 import { useDeleteWorkflow, useSetEnabled } from './actions';
@@ -189,42 +188,17 @@ function Runs({ workflow, onRun }: { workflow: Workflow; onRun: (runId: string) 
 function DeleteWorkflow({ workflow, onDeleted }: { workflow: Workflow; onDeleted: () => void }) {
   const { t } = useTranslation();
   const remove = useDeleteWorkflow(workflow);
-  const [asking, setAsking] = useState(false);
-  const title = t('workflows.delete.title', { name: workflow.name });
   return (
-    <DangerPanel
-      actions={[
-        {
-          title,
-          body: t('workflows.delete.body'),
-          label: t('workflows.delete.action'),
-          onClick: () => {
-            setAsking(true);
-          },
-        },
-      ]}
-    >
-      <ErrorText error={remove.error} />
-      <ConfirmDialog
-        open={asking}
-        tone="danger"
-        title={title}
-        body={t('workflows.delete.body')}
-        confirmLabel={t('workflows.delete.action')}
-        cancelLabel={t('ui.cancel')}
-        busy={remove.isPending}
-        onConfirm={() => {
-          remove.mutate(undefined, {
-            onSuccess: onDeleted,
-            onSettled: () => {
-              setAsking(false);
-            },
-          });
-        }}
-        onClose={() => {
-          setAsking(false);
-        }}
-      />
-    </DangerPanel>
+    <ConfirmedRemoval
+      title={t('workflows.delete.title', { name: workflow.name })}
+      body={t('workflows.delete.body')}
+      label={t('workflows.delete.action')}
+      confirmLabel={t('workflows.delete.action')}
+      pending={remove.isPending}
+      error={<ErrorText error={remove.error} />}
+      remove={(close) => {
+        remove.mutate(undefined, { onSuccess: onDeleted, onSettled: close });
+      }}
+    />
   );
 }

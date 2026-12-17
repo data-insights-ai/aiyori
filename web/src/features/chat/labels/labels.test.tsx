@@ -12,6 +12,7 @@ import {
   renderPage,
 } from '../testing';
 import { http } from '../../../mocks/http';
+import { problem } from '../../../mocks/problem';
 import { server } from '../../../mocks/server';
 import { mockLabelOn } from '../mocks/labels';
 import { ChannelLabels } from './ChannelLabels';
@@ -104,6 +105,23 @@ test('admins create, rename and delete the labels', async () => {
   await waitFor(() => {
     expect(screen.queryByRole('button', { name: 'partner' })).not.toBeInTheDocument();
   });
+});
+
+test('a label that could not be deleted stays, and its dialog says why', async () => {
+  server.use(
+    http.delete('/labels/{labelId}', ({ response }) =>
+      response('default').json(problem(403), { status: 403 }),
+    ),
+  );
+  renderPage(LabelsPanel);
+  await userEvent.click(await screen.findByRole('button', { name: 'customer' }));
+  const dialog = await screen.findByRole('dialog', { name: 'customer' });
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Delete customer' }));
+  const confirm = await screen.findByRole('dialog', { name: 'Delete customer' });
+  await userEvent.click(within(confirm).getByRole('button', { name: 'Delete label' }));
+  expect(await within(dialog).findByText('You are not allowed to do this.')).toBeInTheDocument();
+  expect(screen.queryByRole('dialog', { name: 'Delete customer' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'customer' })).toBeInTheDocument();
 });
 
 test('a channel owner puts a label on the channel and takes it off', async () => {
