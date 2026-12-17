@@ -37,15 +37,19 @@ type Store interface {
 
 // MessageByOrigin returns the copy of the message originID names on the
 // other side of a shared channel, with its text, for whoever reads the
-// channel; ErrNotFound when it was not relayed.
+// channel, or an agent that is no member whose grant reads the copy;
+// ErrNotFound when it was not relayed or the caller does not read it.
 func (s *Service) MessageByOrigin(ctx context.Context, channelID, originID uuid.UUID) (chat.MessageView, error) {
-	a, err := s.k.AccessTo(ctx, channelID)
+	a, err := s.k.ReadAccess(ctx, channelID)
 	if err != nil {
 		return chat.MessageView{}, err
 	}
 	m, err := s.store.MessageByOrigin(ctx, channelID, originID)
 	if err != nil {
 		return chat.MessageView{}, err
+	}
+	if !a.Reads(m) {
+		return chat.MessageView{}, chat.ErrNotFound
 	}
 	views, err := s.k.WithText(ctx, a.Channel, []chat.Message{m})
 	if err != nil {

@@ -160,3 +160,26 @@ func TestRemovingTheObserverEndsObserveMode(t *testing.T) {
 		t.Errorf("after the removal: %+v", c.Channel)
 	}
 }
+
+// The observer asks for itself, not with the author's access: the port
+// hears of the author neither as a member, nor as a guest, nor what they
+// read, since the observer's membership says nothing of theirs. Today the
+// port decides the observer, a member, before it reads the asker; this
+// keeps chat.Invoke true for a port or a path that reads it.
+func TestTheObserverTellsThePortNothingOfTheAuthorsAccess(t *testing.T) {
+	a := chattest.NewAnswers(t)
+	m := a.Post(t, a.Ada, a.General, "Who has the keys?", uuid.UUID{})
+	if _, err := a.SetMode(a.WorkspaceAdmin(t), chat.AssistantSetting{Mode: chat.AssistantObserve, ObserverID: a.Bot}); err != nil {
+		t.Fatal(err)
+	}
+	before := len(a.Invocations.Calls)
+
+	_, err := a.Writing.ObserveAnswer(a.As(a.Bot), m.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	calls := a.Invocations.Calls[before:]
+	if len(calls) != 1 || calls[0].AskerID != a.AdaID || calls[0].AskerMember || calls[0].AskerGuest || calls[0].AskerReads.Reach != "" {
+		t.Errorf("the port was told %+v", calls)
+	}
+}

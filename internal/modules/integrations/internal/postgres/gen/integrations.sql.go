@@ -87,6 +87,50 @@ func (q *Queries) AccountWebhooks(ctx context.Context) ([]IntegrationsIntegratio
 	return items, nil
 }
 
+const accountWebhooksOf = `-- name: AccountWebhooksOf :many
+SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer FROM integrations.integrations WHERE kind = 'account' AND account_id = ANY($1::uuid[]) ORDER BY id
+`
+
+func (q *Queries) AccountWebhooksOf(ctx context.Context, ids []uuid.UUID) ([]IntegrationsIntegration, error) {
+	rows, err := q.db.Query(ctx, accountWebhooksOf, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []IntegrationsIntegration{}
+	for rows.Next() {
+		var i IntegrationsIntegration
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.Name,
+			&i.ChannelID,
+			&i.AccountID,
+			&i.Url,
+			&i.TriggerWords,
+			&i.Description,
+			&i.ArgumentHint,
+			&i.Visibility,
+			&i.TokenHash,
+			&i.SecretSalt,
+			&i.Privileged,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.Overrides,
+			&i.PausedAt,
+			&i.PausedNotified,
+			&i.Bearer,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const commandByName = `-- name: CommandByName :one
 SELECT id, kind, name, channel_id, account_id, url, trigger_words, description, argument_hint, visibility, token_hash, secret_salt, privileged, created_by, created_at, overrides, paused_at, paused_notified, bearer FROM integrations.integrations WHERE kind = 'command' AND name = $1
 `
@@ -221,6 +265,33 @@ func (q *Queries) InsertIntegration(ctx context.Context, arg InsertIntegrationPa
 		arg.Bearer,
 	)
 	return err
+}
+
+const integrationAccountsAmong = `-- name: IntegrationAccountsAmong :many
+SELECT DISTINCT account_id FROM integrations.integrations
+WHERE account_id = ANY($1::uuid[]) AND kind <> 'account'
+`
+
+// The accounts of ids that post for an integration (IsIntegrationAccount),
+// in one query for a list of users.
+func (q *Queries) IntegrationAccountsAmong(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, integrationAccountsAmong, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var account_id uuid.UUID
+		if err := rows.Scan(&account_id); err != nil {
+			return nil, err
+		}
+		items = append(items, account_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const integrationByID = `-- name: IntegrationByID :one

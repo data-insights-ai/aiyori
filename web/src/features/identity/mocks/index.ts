@@ -6,9 +6,11 @@ import { invitationHandlers } from './invitations';
 import { oauthHandlers, resetOAuthMock } from './oauth';
 import { passkeyHandlers, resetPasskeyMock } from './passkeys';
 import { signOnHandlers } from './signOn';
+import { userHandlers } from './users';
 
 export const handlers = [
   ...identityHandlers,
+  ...userHandlers,
   ...invitationHandlers,
   ...signOnHandlers,
   ...apiKeyHandlers,

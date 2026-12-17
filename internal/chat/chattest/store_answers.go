@@ -153,15 +153,3 @@ func (s *Store) Stops() []answers.StopJob {
 	s.data.stops = nil
 	return out
 }
-
-// AnswersIn implements chat.Store.
-func (s *Store) AnswersIn(_ context.Context, channelID, authorID uuid.UUID) (bool, error) {
-	defer s.lock()()
-	for _, m := range s.data.messages {
-		_, member := s.data.members[[2]uuid.UUID{channelID, m.Answer.For}]
-		if m.ChannelID == channelID && m.AuthorID == authorID && m.Answer.Open() && !m.Deleted() && member {
-			return true, nil
-		}
-	}
-	return false, nil
-}

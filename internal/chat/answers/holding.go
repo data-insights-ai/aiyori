@@ -70,7 +70,10 @@ func (s *Service) KeepAnswerPrivate(ctx context.Context, replyID, forID uuid.UUI
 		}
 		reply.Answer = chat.Answer{State: chat.AnswerDone, Problem: chat.ProblemKeptPrivate, ClosedAt: s.k.Now()}
 		events.Add(chat.AnswerClosedEvent(reply))
-		return tx.SetAnswer(ctx, reply.ID, reply.Answer)
+		if err := tx.SetAnswer(ctx, reply.ID, reply.Answer); err != nil {
+			return err
+		}
+		return s.k.AnswerClosed(ctx, reply.ID, reply.Answer)
 	})
 }
 

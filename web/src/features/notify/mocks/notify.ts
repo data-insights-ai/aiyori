@@ -69,10 +69,14 @@ const listHandlers = [
   http.post('/notifications/read', async ({ request, response }) => {
     const body = await request.json();
     const now = new Date().toISOString();
+    // As the server: a conversation or thread leaves its reactions, which
+    // are marked by their ids.
+    const scoped = Boolean(body.channelId || body.threadRootId);
     for (const n of notifyState.notifications)
       if (
         (!body.channelId || n.channelId === body.channelId) &&
-        (!body.threadRootId || n.threadRootId === body.threadRootId)
+        (!body.threadRootId || n.threadRootId === body.threadRootId) &&
+        !(scoped && n.source === 'reaction')
       )
         n.readAt ??= now;
     return response(204).empty();

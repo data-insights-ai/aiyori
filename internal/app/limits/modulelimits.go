@@ -42,3 +42,39 @@ func Keyed(infra kitapp.Infrastructure) func(string) module.Limiter {
 		return nil
 	}
 }
+
+// WorkLimiters are the modules' keyed limiters the work role counts too
+// (module.Limit.Work), registered in its own builder on the same Redis:
+// only these, as the work login's ACL grants exactly their keys
+// (WorkKeys).
+func WorkLimiters(modules []module.Module, opts ...kitratelimit.Option) []kitapp.Module {
+	var limiters []kitapp.Module
+	for _, l := range workLimits(modules) {
+		limiters = append(limiters, kitratelimit.Keyed(l.Name, l.Count, l.Window, opts...))
+	}
+	return limiters
+}
+
+// WorkKeys are the Redis key patterns of the work role's limiters, as
+// rho-kit's WithRedis names a keyed limiter's keys
+// (ratelimit:keyed:<name>:<key>): what the work login's ACL grants it of
+// the limiters' keys, and no other.
+func WorkKeys(modules []module.Module) []string {
+	var keys []string
+	for _, l := range workLimits(modules) {
+		keys = append(keys, "ratelimit:keyed:"+l.Name+":*")
+	}
+	return keys
+}
+
+func workLimits(modules []module.Module) []module.Limit {
+	var out []module.Limit
+	for _, m := range modules {
+		for _, l := range m.Limits {
+			if l.Work {
+				out = append(out, l)
+			}
+		}
+	}
+	return out
+}

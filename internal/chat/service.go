@@ -40,6 +40,9 @@ type Service struct {
 	previews Previews
 	// authors says whose links get no previews (WithAuthors); nil: nobody's.
 	authors Authors
+	// invocations admits agents that are no member and logs every call
+	// (SetInvocations); without it no agent that is no member answers.
+	invocations Invocations
 }
 
 // recordPorts are what chat keeps for compliance: the audit log
@@ -83,10 +86,11 @@ func WithLogger(l *slog.Logger) Option { return func(s *Service) { s.logger = l 
 func NewService(store Store, accounts Accounts, blobs BlobStore, opts ...Option) *Service {
 	s := &Service{
 		store: store, accounts: accounts, blobs: blobs, now: time.Now, logger: slog.New(slog.DiscardHandler),
-		records:   recordPorts{audit: noAudit{}, holds: noHolds{}, policy: noPolicy{}, epochs: noEpochs{}},
-		presence:  presencePorts{online: noPresence{}, ignorers: noIgnorers{}},
-		workspace: workspacePorts{rules: noRules{}, groups: noGroups{}},
-		previews:  noPreviews{},
+		records:     recordPorts{audit: noAudit{}, holds: noHolds{}, policy: noPolicy{}, epochs: noEpochs{}},
+		presence:    presencePorts{online: noPresence{}, ignorers: noIgnorers{}},
+		workspace:   workspacePorts{rules: noRules{}, groups: noGroups{}},
+		previews:    noPreviews{},
+		invocations: NoInvocations{},
 	}
 	for _, opt := range opts {
 		opt(s)
@@ -99,11 +103,12 @@ type Access struct {
 	Caller  identity.Principal
 	Channel Channel
 	Member  *Member
-	// Answering says the caller is an assistant that is no member of this
-	// direct conversation but answers a member who asked it there: it
-	// reads the conversation and writes its open answer, nothing else,
-	// and only while that answer is open (ADR 0005).
-	Answering bool
+	// Invocations are the caller's open invocations here when it is an
+	// agent that is no member (ADR 0040): it reads only within their
+	// grants (Reads) and writes only their replies (Writes), and only
+	// while they are open. Never an open answer alone (AnswersIn of the
+	// previous release): only the invocation and its grant are proof.
+	Invocations []Invocation
 	// maxFiles is how many files a message may have; Post and Edit set it
 	// from the workspace's rules before attaching.
 	maxFiles int
@@ -117,13 +122,6 @@ func (a Access) Owner() bool { return a.Member != nil && a.Member.Role == RoleOw
 
 // Joined tells whether the caller is a member of the channel.
 func (a Access) Joined() bool { return a.Member != nil }
-
-// CanRead: members read, and an assistant answering in a direct
-// conversation (Answering); everyone signed in but a guest reads public
-// channels (ADR 0019).
-func (a Access) CanRead() bool {
-	return a.Joined() || a.Answering || a.Channel.Kind == KindPublic && !a.Caller.Guest()
-}
 
 // Manage: owners and admins change a channel; nobody changes a direct one.
 func (a Access) Manage() error {
@@ -141,6 +139,19 @@ func (a Access) Manage() error {
 // is held to them by this one check; listings pass the same limit to the
 // store (Principal.Channels).
 func (s *Service) accessTo(ctx context.Context, channelID uuid.UUID) (Access, error) {
+	a, err := s.access(ctx, channelID)
+	if err == nil && !a.CanRead() {
+		return Access{}, ErrNotFound
+	}
+	return a, err
+}
+
+// access is accessTo for a caller that may read only some messages by an
+// invocation's grant: it is ErrNotFound only where the caller reads no
+// message, and Access.Reads decides each. Only the reads of messages and
+// the writing of a reply take it (Service.message, the lists of
+// history).
+func (s *Service) access(ctx context.Context, channelID uuid.UUID) (Access, error) {
 	p, err := identity.PrincipalFrom(ctx)
 	if err != nil {
 		return Access{}, err
@@ -159,12 +170,12 @@ func (s *Service) accessTo(ctx context.Context, channelID uuid.UUID) (Access, er
 		a.Member = &m
 	case !errors.Is(err, ErrNotFound):
 		return Access{}, err
-	case c.Kind == KindDirect:
-		if a.Answering, err = s.store.AnswersIn(ctx, channelID, p.UserID); err != nil {
-			return Access{}, err
+	default:
+		if a.Invocations, err = s.invocations.Open(ctx, p.UserID, channelID); err != nil {
+			return Access{}, fmt.Errorf("read invocations: %w", err)
 		}
 	}
-	if !a.CanRead() {
+	if !a.readsAll() && len(a.Invocations) == 0 {
 		return Access{}, ErrNotFound
 	}
 	return a, nil

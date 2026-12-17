@@ -97,6 +97,12 @@ tags:
   - name: holds
     description: Legal holds, which keep what a matter covers from retention, erasure and deletion, and their signed exports; only a compliance account uses them.
     x-scope-group: administration
+  - name: agent
+    description: >-
+      Agents asked where they are no member (ADR 0040): the workspace's switch, a conversation's switch, a channel's grants and the yeses of a direct or group conversation, the notice of where an outside agent sends to, its owner's envelope opt-in, and the invocation log.
+    x-scope-group: integrations
+    # Admins turn the workspace's switch and read every invocation.
+    x-admin-rights: [read, write]
   - name: meetings
     description: Video calls a person starts from a conversation (/meet), with the Google account they connected (Settings → Connectors).
     x-scope-group: conversations
@@ -3969,6 +3975,8 @@ paths:
     post:
       operationId: markNotificationsRead
       summary: "Mark the caller's notifications read: all, or those of one conversation or thread."
+      description: >-
+        Without fields every notification is marked read, the reactions to the caller's messages too. With a conversation or a thread, its notifications are marked read but those reactions, as reading the conversation leaves them: a reaction is marked read by its own id (markNotificationRead), so one that arrived after the caller's list was shown stays unread.
       tags: [notifications]
       x-guests: true
       x-permission: signed-in
@@ -9669,7 +9677,7 @@ paths:
       operationId: setServiceAccountWebhook
       summary: Create a service account's webhook, or change its URL.
       description: >-
-        The account's tool then gets a signed POST (accountReached) for each direct message to the account, each message that mentions it and each reply in a thread it follows, in conversations it is a member of; messages of service accounts and assistants send nothing, so two tools cannot answer each other forever. The payload names the message by id and carries its text only while one of the account's live API keys has chat:read for the conversation; the tool answers with that key, not in the response. Created (201) with its signing secret, which is shown only then; a change of the URL keeps the secret (200). Only the owner sets a person's account's webhook (403 for an admin, so it serves nobody else's tool), only an admin the workspace's; one an admin sets may call a host listed with allowInternalHost, every other URL is https to a public address. 409 while the account is disabled, and for an integration's account, whose webhook is its own. Like issuing the account a key it needs a browser session signed in within the last 10 minutes (403 otherwise; sign in again), so no tool redirects the account's messages with a key, and a person's own account's while the workspace's serviceAccountCreation lets them create one (403). bearerToken adds `Authorization: Bearer <token>` to each delivery, for a tool that takes a webhook only so; it is set, replaced and removed here under the same rules and never answered.
+        The account's tool then gets a signed POST (accountReached) for each direct message to the account, each message that mentions it and each reply in a thread it follows, in conversations it is a member of; where it is no member, an external agent whose owner opted in gets its calls instead (accountInvoked); messages of service accounts and assistants send nothing, so two tools cannot answer each other forever. The payload names the message by id and carries its text only while one of the account's live API keys has chat:read for the conversation; the tool answers with that key, not in the response. Created (201) with its signing secret, which is shown only then; a change of the URL keeps the secret (200). Only the owner sets a person's account's webhook (403 for an admin, so it serves nobody else's tool), only an admin the workspace's; one an admin sets may call a host listed with allowInternalHost, every other URL is https to a public address. 409 while the account is disabled, and for an integration's account, whose webhook is its own. Like issuing the account a key it needs a browser session signed in within the last 10 minutes (403 otherwise; sign in again), so no tool redirects the account's messages with a key, and a person's own account's while the workspace's serviceAccountCreation lets them create one (403). bearerToken adds `Authorization: Bearer <token>` to each delivery, for a tool that takes a webhook only so; it is set, replaced and removed here under the same rules and never answered.
       tags: [integrations]
       x-permission: admin for the workspace's; the owner for a person's own
       x-api-key: false
@@ -9976,6 +9984,337 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Webhook"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /agent-settings:
+    get:
+      operationId: getAgentSettings
+      summary: Whether the workspace lets agents be mentioned where they are no member.
+      tags: [agent]
+      x-permission: signed-in
+      responses:
+        "200":
+          description: The workspace's switch.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentSettings"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: updateAgentSettings
+      summary: Turn mention without membership on or off for the workspace.
+      description: >-
+        Off by default; for an admin who is a person, never a service account with the admin role (403). Off ends at once every outside agent's read handle and closes its open calls as stopped; no new call without membership starts until it is on again.
+      tags: [agent]
+      x-permission: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgentSettings"
+      responses:
+        "200":
+          description: The workspace's switch now.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentSettings"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /agent-invocations:
+    get:
+      operationId: listAgentInvocations
+      summary: List every agent's invocations, newest first, by ids.
+      tags: [agent]
+      x-permission: admin
+      parameters:
+        - name: agentId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: channelId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page; nextCursor leads to older invocations.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentInvocationList"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /agents/{agentId}/invocations:
+    parameters:
+      - $ref: "#/components/parameters/AgentId"
+    get:
+      operationId: listMyAgentInvocations
+      summary: List the invocations of an agent the caller owns, newest first.
+      description: >-
+        Only the invocations in conversations the caller is a member of; who else asked is left out. A page may hold fewer than the limit, and its cursor still leads on. 404 for an agent the caller does not own.
+      tags: [agent]
+      x-permission: owner
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page; nextCursor leads to older invocations.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentInvocationList"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /agents/{agentId}/notice:
+    parameters:
+      - $ref: "#/components/parameters/AgentId"
+    get:
+      operationId: getAgentNotice
+      summary: Where an outside agent sends what it reads, and whether the caller must be told before asking it.
+      tags: [agent]
+      x-permission: signed-in
+      responses:
+        "200":
+          description: The notice; due on the first use and again once the host changed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentNotice"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: acknowledgeAgentNotice
+      summary: Record that the caller was told the host an outside agent sends to.
+      description: >-
+        409 when the agent sends to another host now: the notice shown was not the current one. 404 for an agent that is no outside agent.
+      tags: [agent]
+      x-permission: signed-in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgentNoticeAcknowledgement"
+      responses:
+        "200":
+          description: The notice, no longer due.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentNotice"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /agents/{agentId}/envelope:
+    parameters:
+      - $ref: "#/components/parameters/AgentId"
+    get:
+      operationId: getAgentEnvelope
+      summary: The owner's opt-in of a service account to the invocation envelope.
+      description: 404 without one, and for an account the caller does not own.
+      tags: [agent]
+      x-permission: admin for the organization's, the owner for a person's
+      responses:
+        "200":
+          description: The opt-in.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentEnvelope"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: optInToAgentEnvelope
+      summary: Opt a service account in to the invocation envelope (accountInvoked).
+      description: >-
+        With its webhook the account becomes an outside agent (runtime external) that can be mentioned where it is no member. Only from a browser session, as it gives access; the version must be the envelope's current one (422 otherwise).
+      tags: [agent]
+      x-permission: admin for the organization's, the owner for a person's
+      x-api-key: false
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgentEnvelopeInput"
+      responses:
+        "200":
+          description: The opt-in.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentEnvelope"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: optOutOfAgentEnvelope
+      summary: Withdraw a service account's opt-in to the invocation envelope.
+      description: >-
+        Its runtime becomes none: its open calls where it is no member close as agentUnreachable and their read handles end at once, in the same transaction. Without an opt-in it still ends them (204), so a retry ends what is open.
+      tags: [agent]
+      x-permission: admin for the organization's, the owner for a person's
+      responses:
+        "204":
+          description: Opted out.
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /channels/{channelId}/agent-access:
+    parameters:
+      - $ref: "#/components/parameters/ChannelId"
+    get:
+      operationId: getChannelAgentAccess
+      summary: What a conversation allows agents that are no member there.
+      description: >-
+        The workspace's and the conversation's switches, a channel's grants per agent, and the yeses its people gave in a direct or group conversation. 409 for an end-to-end encrypted conversation, which admits no agent that is no member.
+      tags: [agent]
+      x-permission: whoever reads the channel
+      x-channels: true
+      responses:
+        "200":
+          description: The conversation's rules.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChannelAgentAccess"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /channels/{channelId}/agent-switch:
+    parameters:
+      - $ref: "#/components/parameters/ChannelId"
+    put:
+      operationId: updateChannelAgentSwitch
+      summary: Turn mention without membership off in a conversation, or back to the workspace's switch.
+      description: >-
+        For a channel's owners and admins, and the people of a direct or group conversation; never for a service account, even one that owns the channel or is in the conversation (403). Off ends the read handles of outside agents there at once and closes their calls.
+      tags: [agent]
+      x-permission: channel owner or admin
+      x-channels: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChannelAgentSwitch"
+      responses:
+        "200":
+          description: The conversation's rules now.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChannelAgentAccess"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /channels/{channelId}/agent-policies/{agentId}:
+    parameters:
+      - $ref: "#/components/parameters/ChannelId"
+      - $ref: "#/components/parameters/AgentId"
+    put:
+      operationId: setChannelAgentPolicy
+      summary: Set what an agent that is no member of a channel reads there.
+      description: >-
+        For the channel's owners and admins who are people, never a service account that owns it (403); a direct or group conversation decides by its people's yeses (409). The agent is an active service account or assistant that is no member of the channel (400 otherwise). The agent's open read handles there end, so its next call reads by the new grant, and the channel's line about it is posted in the same transaction. The grant never reaches beyond what the asker reads.
+      tags: [agent]
+      x-permission: channel owner or admin
+      x-channels: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgentPolicyInput"
+      responses:
+        "200":
+          description: The channel's grant for the agent.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentPolicy"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deleteChannelAgentPolicy
+      summary: Return an agent to the default grant in a channel.
+      description: >-
+        The agent's open read handles there end, in the same transaction. Without a grant it still ends them (204), so a retry ends what is open.
+      tags: [agent]
+      x-permission: channel owner or admin
+      x-channels: true
+      responses:
+        "204":
+          description: Removed.
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /channels/{channelId}/agent-consents/{agentId}:
+    parameters:
+      - $ref: "#/components/parameters/ChannelId"
+      - $ref: "#/components/parameters/AgentId"
+    put:
+      operationId: giveAgentConsent
+      summary: Say yes to an outside agent reading a direct or group conversation.
+      description: >-
+        The caller's yes, once; the agent reads more than the asking message only once every person there said yes. 409 in a channel, which decides by its owners' grant.
+      tags: [agent]
+      x-permission: the person of the direct conversation
+      x-channels: true
+      responses:
+        "200":
+          description: The caller's yes.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentConsent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: withdrawAgentConsent
+      summary: Withdraw the caller's yes to an agent in a direct or group conversation.
+      description: >-
+        The agent's open read handles there end at once, in the same transaction. Without a yes it still ends them (204), so a retry ends what is open.
+      tags: [agent]
+      x-permission: the person of the direct conversation
+      x-channels: true
+      responses:
+        "204":
+          description: Withdrawn.
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -11987,6 +12326,13 @@ components:
       schema:
         type: string
         format: uuid
+    AgentId:
+      name: agentId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     MeetingTool:
       name: tool
       in: path
@@ -12573,7 +12919,7 @@ components:
       type: object
       additionalProperties: false
       description: Everything the workspace keeps about one person. Ids name channels, messages and other accounts; a removed account's id resolves to nothing.
-      required: [exportedAt, account, preferences, sessions, passkeys, apiKeys, signOnLinks, notificationSettings, channelNotificationSettings, channelMemberships, channelRemovals, savedMessages, pins, files, interactionAnswers, messages, reactions, notifications, auditEvents, assistantRuns, answerRatings, assistantVersions, evaluationSets, evaluations, evaluationStarts, aiKeys, aiRules, aiEventRules, aiConfirmations, aiSummaries, skills, skillProposals, aiWorkspaceFiles, connectors, connectorConnections, connectorApps, deliveryChoice, pushSubscriptions, drafts, customEmoji, encryption, groups, legalHolds, importedAccounts, serviceAccountWebhooks, meetingFeeds, followedCalls, assistantNotes, channelEntries, reminders, scheduledMessages, messageProposals, workflowRuns, workflows, workflowVersions]
+      required: [exportedAt, account, preferences, sessions, passkeys, apiKeys, signOnLinks, notificationSettings, channelNotificationSettings, channelMemberships, channelRemovals, savedMessages, pins, files, interactionAnswers, messages, reactions, notifications, auditEvents, assistantRuns, answerRatings, assistantVersions, evaluationSets, evaluations, evaluationStarts, aiKeys, aiRules, aiEventRules, aiConfirmations, aiSummaries, skills, skillProposals, aiWorkspaceFiles, connectors, connectorConnections, connectorApps, deliveryChoice, pushSubscriptions, drafts, customEmoji, encryption, groups, legalHolds, importedAccounts, serviceAccountWebhooks, agentInvocations, ownedAgentInvocations, agentConsents, agentPolicies, agentSwitches, agentNotices, agentEnvelopeOptIns, meetingFeeds, followedCalls, assistantNotes, channelEntries, reminders, scheduledMessages, messageProposals, workflowRuns, workflows, workflowVersions]
       properties:
         exportedAt:
           type: string
@@ -12798,6 +13144,42 @@ components:
           description: The webhooks the person set for service accounts, by the account; never a secret.
           items:
             $ref: "#/components/schemas/ExportedAccountWebhook"
+        agentInvocations:
+          type: array
+          description: The agents this account asked, by ids, never text (ADR 0040).
+          items:
+            $ref: "#/components/schemas/ExportedInvocation"
+        ownedAgentInvocations:
+          type: array
+          description: >-
+            The invocations of the agents this account owns, in conversations it is a member of, without who else asked.
+          items:
+            $ref: "#/components/schemas/ExportedInvocation"
+        agentConsents:
+          type: array
+          description: The yeses this account gave agents in direct and group conversations.
+          items:
+            $ref: "#/components/schemas/ExportedInvocationConsent"
+        agentPolicies:
+          type: array
+          description: The channels' grants for agents this account set.
+          items:
+            $ref: "#/components/schemas/ExportedInvocationPolicy"
+        agentSwitches:
+          type: array
+          description: The conversations where this account turned mention without membership off.
+          items:
+            $ref: "#/components/schemas/ExportedInvocationSwitch"
+        agentNotices:
+          type: array
+          description: The notices of an external agent's host this account was shown.
+          items:
+            $ref: "#/components/schemas/ExportedInvocationNotice"
+        agentEnvelopeOptIns:
+          type: array
+          description: The invocation envelope opt-ins this account gave for its agents.
+          items:
+            $ref: "#/components/schemas/ExportedEnvelopeOptIn"
         meetingFeeds:
           type: array
           description: The channels the person connected to a meeting tool, never a token.
@@ -13907,22 +14289,22 @@ components:
       additionalProperties: false
       required: [kind]
       description: >-
-        What a system message records (docs/adr/0024-system-messages.md): a change of the channel's members, name, topic, description or archive state, made by the message's author, or the channel passing to a new owner (owner) because the account that alone owned it was deleted. A system message has no text (markdown is empty) and takes no replies, reactions or edits (409); search, unread counts and notifications leave it out, retention and legal holds keep it as any message.
+        What a system message records (docs/adr/0024-system-messages.md): a change of the channel's members, name, topic, description or archive state or of what an agent that is no member reads there, made by the message's author, or the channel passing to a new owner (owner) because the account that alone owned it was deleted. A system message has no text (markdown is empty) and takes no replies, reactions or edits (409); search, unread counts and notifications leave it out, retention and legal holds keep it as any message.
       properties:
         kind:
           type: string
-          enum: [joined, left, added, removed, renamed, topic, description, archived, unarchived, owner]
-          description: joined and left are the author's own; added and removed name the person (userId) the author added or removed; owner names the person (userId) who took the channel over from the author, whose account was deleted.
+          enum: [joined, left, added, removed, renamed, topic, description, archived, unarchived, owner, agentGrant]
+          description: joined and left are the author's own; added and removed name the person (userId) the author added or removed; owner names the person (userId) who took the channel over from the author, whose account was deleted; agentGrant names the agent (userId) that is no member and what it reads in the channel now (to, an InvocationGrant with "+documents" when it reads documents too, empty for the default again), as the channel's owner set it.
         userId:
           type: string
           format: uuid
-          description: Who was added, removed or made owner.
+          description: Who was added, removed or made owner; the agent of agentGrant.
         from:
           type: string
           description: The name, topic or description before a change of it.
         to:
           type: string
-          description: The name, topic or description after a change of it.
+          description: The name, topic or description after a change of it; the grant of agentGrant.
     Message:
       type: object
       additionalProperties: false
@@ -14370,9 +14752,9 @@ components:
           description: Who canceled it or took it over; absent otherwise.
         problem:
           type: string
-          enum: [disabled, noOrganizationKey, noChannelKey, noPersonalKey, wrongProvider, organizationLimit, channelLimit, personalLimit, personLimit, unpriced, keyRejected, unavailable, timedOut, cutOff, noAccess, rateLimited, notConfirmed, canceled, takenOver, keptPrivate, failed]
+          enum: [disabled, noOrganizationKey, noChannelKey, noPersonalKey, wrongProvider, organizationLimit, channelLimit, personalLimit, personLimit, unpriced, keyRejected, unavailable, timedOut, cutOff, noAccess, rateLimited, notConfirmed, canceled, takenOver, keptPrivate, agentUnreachable, failed]
           description: >-
-            Why it failed, or `cutOff` on a done answer that reached its token limit: the assistant is disabled; the billing policy names a key of the organization, the channel or the person and none is in place; the side that pays has keys of other providers only; the monthly limit of the organization's, the channel's or the personal key, or the person's own on the organization's key, is used up; a limit applies and the model has no known price; the provider refused the key, the provider was unavailable, the run took too long, the assistant may no longer read or write there, the person who asked started too many runs in the last hour, the person did not decide a confirmation in time (notConfirmed), someone canceled the answer or the long job of a connector it showed (canceled), someone took the work over (takenOver), or another failure; or `keptPrivate` on a done answer the person it is for reviewed and kept to themself, whose text nobody else reads.
+            Why it failed, or `cutOff` on a done answer that reached its token limit: the assistant is disabled; the billing policy names a key of the organization, the channel or the person and none is in place; the side that pays has keys of other providers only; the monthly limit of the organization's, the channel's or the personal key, or the person's own on the organization's key, is used up; a limit applies and the model has no known price; the provider refused the key, the provider was unavailable, the run took too long, the assistant may no longer read or write there, the person who asked started too many runs in the last hour, the person did not decide a confirmation in time (notConfirmed), someone canceled the answer or the long job of a connector it showed (canceled), someone took the work over (takenOver), the agent could not be reached: its module is switched off or the chain of agents is too deep (agentUnreachable), or another failure; or `keptPrivate` on a done answer the person it is for reviewed and kept to themself, whose text nobody else reads.
     AnswerStep:
       type: object
       additionalProperties: false
@@ -14467,7 +14849,7 @@ components:
           minimum: 0
           maximum: 3
           description: >-
-            How many outside agents (A2A) the message came through before it was posted, for a client that relays an agent's request; 0 for a person's. The assistants that answer it hand the task on to at most 3 minus that many further agents, so agents that call each other back through Aiyori stop.
+            How many outside agents (A2A) the message came through before it was posted, for a client that relays an agent's request; 0 for a person's. An agent it asks runs one hop deeper, and none is asked past 3 hops, so agents that call each other back through Aiyori stop: a message that declares 3 posts, and each answer it asks closes at once with the problem agentUnreachable.
         priority:
           $ref: "#/components/schemas/MessagePriority"
           description: >-
@@ -15392,6 +15774,12 @@ components:
           type: string
           format: uuid
           description: The person an assistant or a personal service account belongs to; absent for the organization's and for other kinds.
+        runtime:
+          type: string
+          enum: [hosted, external, none]
+          readOnly: true
+          description: >-
+            Where an agent's work runs (ADR 0040), derived and never set: an assistant is hosted; a person's or the organization's service account is external once it has a webhook and its owner opted in to the invocation envelope (optInToAgentEnvelope), and can then be mentioned where it is no member; every other service account, an integration's, a workflow's and a provisioning connection's among them, is none whatever keys it holds. It changes only when the webhook is set or removed or the owner opts in or out. Absent for a person.
         role:
           $ref: "#/components/schemas/Role"
         createdAt:
@@ -15459,6 +15847,12 @@ components:
         guest:
           type: boolean
           description: True for a guest from outside the organization (ADR 0019); absent otherwise.
+        runtime:
+          type: string
+          enum: [hosted, external, none]
+          readOnly: true
+          description: >-
+            Where an agent's work runs (ADR 0040), as User's runtime: hosted for an assistant, external for a service account that can be mentioned where it is no member, none for every other one. Absent for a person.
     Profile:
       type: object
       additionalProperties: false
@@ -22198,6 +22592,71 @@ components:
       enum: [direct_message, mention, thread_reply]
       description: >-
         How the message reached the account; a message that is more than one is the first that applies.
+    InvocationEnvelope:
+      type: object
+      additionalProperties: false
+      required: [type, version, deliveryId, webhookId, accountId, invocationId, channelId, messageId, replyId, askerId, grant, documents, hops, handle, handleExpiresAt, createdAt]
+      properties:
+        type:
+          type: string
+          enum: [invocation]
+        version:
+          type: integer
+          description: The envelope's version, the one the owner opted in to.
+        deliveryId:
+          type: string
+          format: uuid
+        webhookId:
+          type: string
+          format: uuid
+        accountId:
+          type: string
+          format: uuid
+          description: The agent's service account.
+        invocationId:
+          type: string
+          format: uuid
+        channelId:
+          type: string
+          format: uuid
+        messageId:
+          type: string
+          format: uuid
+          description: The message that asked the agent.
+        threadRootId:
+          type: string
+          format: uuid
+          description: The thread's first message, when the asking message is a reply.
+        replyId:
+          type: string
+          format: uuid
+          description: The id the agent posts its answer under (postMessage), into the thread of the asking message.
+        askerId:
+          type: string
+          format: uuid
+          description: The person whose message asked.
+        grant:
+          type: string
+          enum: [ids, message, thread, conversation]
+          description: >-
+            What the handle reads, up to the asking message: nothing but ids, the message, its thread, or the conversation.
+        documents:
+          type: boolean
+          description: The grant reads the documents (ADR 0038) of what it reaches too.
+        hops:
+          type: integer
+          description: How many agents' messages led to this call.
+        handle:
+          type: string
+          description: The read handle, sent as the Aiyori-Invocation header; a secret, kept only for the call.
+        handleExpiresAt:
+          type: string
+          format: date-time
+          description: When the handle ends at the latest.
+        createdAt:
+          type: string
+          format: date-time
+          description: When the call started.
     AccountReachedPayload:
       type: object
       additionalProperties: false
@@ -22818,6 +23277,271 @@ components:
           $ref: "#/components/schemas/AllowOverrides"
         bearerToken:
           $ref: "#/components/schemas/BearerToken"
+    AgentSettings:
+      type: object
+      additionalProperties: false
+      required: [mentionWithoutMembership]
+      properties:
+        mentionWithoutMembership:
+          type: boolean
+          description: Agents may be mentioned where they are no member; off by default.
+    AgentInvocationList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExportedInvocation"
+        nextCursor:
+          type: string
+    AgentNotice:
+      type: object
+      additionalProperties: false
+      required: [agentId, host, due]
+      properties:
+        agentId:
+          type: string
+          format: uuid
+        host:
+          type: string
+          description: The host the agent's webhook sends to; empty for an agent that is no outside agent.
+        shownHost:
+          type: string
+          description: The host the caller was last told; absent before the first notice.
+        due:
+          type: boolean
+          description: The caller must be told before asking the agent.
+    AgentNoticeAcknowledgement:
+      type: object
+      additionalProperties: false
+      required: [host]
+      properties:
+        host:
+          type: string
+          minLength: 1
+          maxLength: 255
+    AgentEnvelope:
+      type: object
+      additionalProperties: false
+      required: [agentId, version, optedInAt]
+      properties:
+        agentId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+        optedInAt:
+          type: string
+          format: date-time
+    AgentEnvelopeInput:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version:
+          type: integer
+          minimum: 1
+    ChannelAgentSwitch:
+      type: object
+      additionalProperties: false
+      required: [off]
+      properties:
+        off:
+          type: boolean
+    ChannelAgentAccess:
+      type: object
+      additionalProperties: false
+      required: [mentionWithoutMembership, switchedOff, policies, consents]
+      properties:
+        mentionWithoutMembership:
+          type: boolean
+          description: The workspace's switch.
+        switchedOff:
+          type: boolean
+          description: The conversation turned mention without membership off.
+        policies:
+          type: array
+          items:
+            $ref: "#/components/schemas/AgentPolicy"
+        consents:
+          type: array
+          items:
+            $ref: "#/components/schemas/AgentConsent"
+    AgentPolicyInput:
+      type: object
+      additionalProperties: false
+      required: [grant]
+      properties:
+        grant:
+          $ref: "#/components/schemas/InvocationGrant"
+        documents:
+          type: boolean
+          default: false
+    AgentPolicy:
+      type: object
+      additionalProperties: false
+      required: [agentId, grant, documents, setAt]
+      properties:
+        agentId:
+          type: string
+          format: uuid
+        grant:
+          $ref: "#/components/schemas/InvocationGrant"
+        documents:
+          type: boolean
+        setAt:
+          type: string
+          format: date-time
+    AgentConsent:
+      type: object
+      additionalProperties: false
+      required: [agentId, memberId, saidAt]
+      properties:
+        agentId:
+          type: string
+          format: uuid
+        memberId:
+          type: string
+          format: uuid
+        saidAt:
+          type: string
+          format: date-time
+    InvocationGrant:
+      type: string
+      description: How much of the conversation an invocation may read; documents adds what it reaches of ADR 0038's documents.
+      enum: [ids, message, thread, conversation]
+    ExportedInvocation:
+      type: object
+      additionalProperties: false
+      required: [id, agentId, trigger, hops, grant, documents, runtime, host, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        agentId:
+          type: string
+          format: uuid
+        askerId:
+          type: string
+          format: uuid
+          description: Who asked; absent when it was someone else, past AGENT_INVOCATION_RETENTION or once the asker was erased.
+        channelId:
+          type: string
+          format: uuid
+          description: Absent in an owner's export where the owner does not read the conversation; so are messageId and replyId.
+        messageId:
+          type: string
+          format: uuid
+          description: The message that asked; absent for a trigger without one.
+        replyId:
+          type: string
+          format: uuid
+          description: The agent's reply; absent while it has none.
+        trigger:
+          type: string
+          enum: [mention, direct, membership, observe, eventRule, workflow, command, outgoingWebhook]
+        hops:
+          type: integer
+          description: How many agents' messages led to it.
+        grant:
+          $ref: "#/components/schemas/InvocationGrant"
+        documents:
+          type: boolean
+        runtime:
+          type: string
+          enum: [hosted, external, none]
+        host:
+          type: string
+          description: The host an external agent's webhook sends to; empty for any other.
+        outcome:
+          type: string
+          description: How it ended; absent while it is open.
+          enum: [answered, delivered, failed, stopped, timedOut, agentUnreachable, refused]
+        costUsd:
+          type: number
+          format: double
+          description: What a hosted run cost; absent where Aiyori cannot know it.
+        createdAt:
+          type: string
+          format: date-time
+        closedAt:
+          type: string
+          format: date-time
+    ExportedInvocationConsent:
+      type: object
+      additionalProperties: false
+      required: [channelId, agentId, saidAt]
+      properties:
+        channelId:
+          type: string
+          format: uuid
+        agentId:
+          type: string
+          format: uuid
+        saidAt:
+          type: string
+          format: date-time
+        erasedAt:
+          type: string
+          format: date-time
+          description: Kept for a legal hold after the account's erasure; it counts as no yes.
+    ExportedInvocationPolicy:
+      type: object
+      additionalProperties: false
+      required: [channelId, agentId, grant, documents, setAt]
+      properties:
+        channelId:
+          type: string
+          format: uuid
+        agentId:
+          type: string
+          format: uuid
+        grant:
+          $ref: "#/components/schemas/InvocationGrant"
+        documents:
+          type: boolean
+        setAt:
+          type: string
+          format: date-time
+    ExportedInvocationSwitch:
+      type: object
+      additionalProperties: false
+      required: [channelId, offAt]
+      properties:
+        channelId:
+          type: string
+          format: uuid
+        offAt:
+          type: string
+          format: date-time
+    ExportedInvocationNotice:
+      type: object
+      additionalProperties: false
+      required: [agentId, host, shownAt]
+      properties:
+        agentId:
+          type: string
+          format: uuid
+        host:
+          type: string
+        shownAt:
+          type: string
+          format: date-time
+    ExportedEnvelopeOptIn:
+      type: object
+      additionalProperties: false
+      required: [agentId, version, optedInAt]
+      properties:
+        agentId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+        optedInAt:
+          type: string
+          format: date-time
     MeetingAppTool:
       type: string
       enum: [zoom]
@@ -25161,6 +25885,27 @@ x-endpoints:
           default:
             $ref: "#/components/responses/Problem"
 webhooks:
+  accountInvoked:
+    post:
+      operationId: receiveAccountInvoked
+      summary: Receive, at an external agent's webhook URL, each call of the agent where it is no member.
+      description: >-
+        Sent only once the agent's owner opted in to this envelope's version; without that the webhook gets accountReached alone. A member of the conversation is reached as today (accountReached), never by this. The envelope carries ids, the grant and a read handle, never text. The agent reads within the grant by sending the handle as the Aiyori-Invocation header beside its own API key or OAuth grant, never with Aiyori-Owner-Access; the handle works for 15 minutes at most and ends at once when the reply closes or an event of ADR 0040 ends it. The agent answers by posting its reply with postMessage and the envelope's replyId as the message's id, as text, which closes the call. Aiyori retries until a 2xx answer, 6 attempts within about half an hour; each attempt carries a new token of the same handle, so receivers deduplicate by `X-Aiyori-Delivery` and use the latest. An envelope that never arrives ends the call as agentUnreachable.
+      tags: [integrations]
+      parameters:
+        - $ref: "#/components/parameters/SignatureHeader"
+        - $ref: "#/components/parameters/TimestampHeader"
+        - $ref: "#/components/parameters/DeliveryHeader"
+        - $ref: "#/components/parameters/AuthorizationHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvocationEnvelope"
+      responses:
+        "204":
+          description: Received.
   accountReached:
     post:
       operationId: receiveAccountReached

@@ -25,6 +25,7 @@ import (
 	holds "github.com/data-insights-ai/aiyori/internal/modules/holds/wire"
 	imports "github.com/data-insights-ai/aiyori/internal/modules/imports/wire"
 	integrations "github.com/data-insights-ai/aiyori/internal/modules/integrations/wire"
+	invocations "github.com/data-insights-ai/aiyori/internal/modules/invocations/wire"
 	mcp "github.com/data-insights-ai/aiyori/internal/modules/mcp/wire"
 	meetings "github.com/data-insights-ai/aiyori/internal/modules/meetings/wire"
 	memory "github.com/data-insights-ai/aiyori/internal/modules/memory/wire"
@@ -44,6 +45,8 @@ func List() []module.Module {
 		reminders.Module(),
 		scheduledmessages.Module(),
 		memory.Module(),
+		// Before assistant and integrations, whose agents it logs and limits.
+		invocations.Module(),
 		assistant.Module(),
 		// After assistant: its first migration copies and freezes the
 		// assistant schema's old connector tables, which must exist by then,

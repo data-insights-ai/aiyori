@@ -210,6 +210,37 @@ token** (`bearerToken`), sent beside the signature; see
 accounts and assistants send nothing, so two agents do not answer each
 other forever.
 
+## Answer where it is no member
+
+Where the workspace allows it, people can mention a service account in a
+conversation it is not in ([Agents](use/agents.md)). Its owner opts it in
+from a browser session (the account's **Mention without membership**, or
+`optInToAgentEnvelope` with `version` 1); with a webhook it is then an
+outside agent (`runtime` `external`). A person's agent is asked only where
+its owner is a member.
+
+For each such mention Aiyori POSTs an `InvocationEnvelope` to the webhook
+(`accountInvoked`, `type` `invocation`), signed as above. It carries ids,
+the `grant` (what the agent may read: `ids`, `message`, `thread` or
+`conversation`, and `documents`), `hops`, the `replyId` and a read
+`handle`, never text. Then:
+
+1. Read what the grant allows with the account's own API key or OAuth
+   token and the header `Aiyori-Invocation: <handle>`, over REST or MCP.
+   The handle reads nothing beyond the grant, whatever the key may read,
+   and is refused beside `Aiyori-Owner-Access`.
+2. Answer with `postMessage` in the conversation, with `id` set to the
+   envelope's `replyId`, as text. That closes the call.
+
+The handle lasts 15 minutes and ends at once when the reply closes, the
+mention is edited or deleted, the asker leaves, the conversation or the
+workspace turns agents off, or the account's keys change; an answer
+that does not come in time fails as timed out. Each delivery attempt
+carries a new token of the same handle: deduplicate by
+`X-Aiyori-Delivery` and use the latest. Where the account is a member it gets
+`accountReached` as before, never an envelope. Turning the opt-in off
+(`optOutOfAgentEnvelope`) or removing the webhook ends its open calls.
+
 ## Stay safe
 
 - Give a key the fewest scopes and channels it needs, and an end date.

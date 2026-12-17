@@ -463,9 +463,10 @@ func (w keyWorld) bodies() map[string]string {
 		"AskAssistant":      `{"assistantId":"` + uuid.NewV7().String() + `"}`,
 		"OpenDirectChannel": `{"userIds":["` + w.bob.String() + `"]}`,
 		// A quote into the key's own channel of a message outside it.
-		"QuoteMessage":      `{"channelId":"` + w.allowed.String() + `"}`,
-		"AddChannelGroup":   `{"groupId":"` + uuid.NewV7().String() + `"}`,
-		"SetChannelPosters": `{"items":[]}`,
+		"QuoteMessage":             `{"channelId":"` + w.allowed.String() + `"}`,
+		"AddChannelGroup":          `{"groupId":"` + uuid.NewV7().String() + `"}`,
+		"SetChannelPosters":        `{"items":[]}`,
+		"UpdateChannelAgentSwitch": `{"off":true}`, "SetChannelAgentPolicy": `{"grant":"thread"}`,
 		"AnswerInteraction": `{"action":"ok"}`, "UpdateInteraction": `{"closed":true}`,
 		"ReviseDraft":           `{"draft":"x","preset":"improve"}`,
 		"PostCommit":            `{"deviceId":"` + uuid.NewV7().String() + `","epoch":0,"commit":"eA==","groupInfo":"eA=="}`,

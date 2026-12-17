@@ -37,6 +37,12 @@ const editProfileRoute = createRoute({
  * profile may show it. */
 function peopleEventKeys(event: RealtimeEvent): QueryKey[] | undefined {
   if (event.type === 'preferences.changed') return [identityKeys.preferences];
+  // An agent's runtime, which its badge and the mention list read from its
+  // entry, changed with its opt-in or webhook (ADR 0040).
+  if (event.type === 'agent_runtime.changed')
+    return event.userId
+      ? [holdingKey(identityKeys.directory, event.userId), profileKeys.profile(event.userId)]
+      : [];
   if (event.type === 'profile.updated' && event.userId)
     return [
       holdingKey(identityKeys.directory, event.userId),

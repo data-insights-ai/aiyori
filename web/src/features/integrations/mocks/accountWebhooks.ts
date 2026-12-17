@@ -5,6 +5,7 @@ import { problem } from '../../../mocks/problem';
 import { mockRealtime } from '../../../mocks/realtime';
 import { serviceAccounts } from '../../identity/mocks/apiKeys';
 import { mockAccounts } from '../../identity/mocks/identity';
+import { mockRuntimeChanged } from '../../invocations/mocks/agents';
 import { deliveryPage } from './webhooks';
 import { integrations, logDelivery, secret } from './integrationState';
 import { bearerAfter } from './bearer';
@@ -104,6 +105,7 @@ export const accountWebhookHandlers = [
     };
     hooks().set(params.userId, hook);
     changed(params.userId);
+    mockRuntimeChanged(params.userId);
     return response(201).json({ ...hook, secret: secret() });
   }),
   http.delete('/service-accounts/{userId}/webhook', ({ params, response }) => {
@@ -113,6 +115,7 @@ export const accountWebhookHandlers = [
     if (!hooks().delete(params.userId))
       return response('default').json(problem(404), { status: 404 });
     changed(params.userId);
+    mockRuntimeChanged(params.userId);
     return response(204).empty();
   }),
   http.post('/service-accounts/{userId}/webhook/secret', ({ params, response }) => {

@@ -4,6 +4,8 @@ import { mockAccounts, mockAllAccounts } from '../../identity/mocks/identity';
 import { notifyMe, notifyWorkflowPaused, reactedToMine } from '../../notify/mocks/notifyState';
 import { addReaction } from './chatExtraState';
 import { generatedName, sampleTexts } from '../../../mocks/scale';
+import { assistantAccounts } from '../../assistant/mocks/assistants';
+import { researchAgent } from '../../invocations/mocks/agents';
 
 const minute = 60_000;
 
@@ -43,6 +45,22 @@ export function seedLargeChat() {
     const direct = addDirect([ada.id, seed.someone(n * 7)]);
     addMessage(direct.id, seed.someone(n * 7), text(n), { createdAt: seed.at(3000 + n) });
   }
+  seedAgents(seed);
+}
+
+/** #agents-at-work: answers of an outside agent and of an assistant, for
+ * the sweep's look at their badges (ADR 0040, "Askers are told"). */
+function seedAgents({ me, at }: Seed) {
+  const assistant = assistantAccounts()[0];
+  const c = addChannel('agents-at-work', me, [me], { createdAt: at(3100) });
+  addMessage(c.id, me, `<@${researchAgent.id}> what changed in the release notes?`, {
+    createdAt: at(3101),
+  });
+  addMessage(c.id, researchAgent.id, 'Two fixes and the new export.', { createdAt: at(3102) });
+  if (assistant)
+    addMessage(c.id, assistant.id, 'The export is described in the handbook.', {
+      createdAt: at(3103),
+    });
 }
 
 function seedCompany({ me, people, someone, at }: Seed) {

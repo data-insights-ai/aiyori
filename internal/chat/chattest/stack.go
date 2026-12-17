@@ -51,7 +51,10 @@ type Stack struct {
 	Audit    *audittest.Recorder
 	// Holds are the legal holds in force, which the core reads (SetHolds).
 	Holds *HeldNow
-	Now   time.Time
+	// Invocations are the invocations module's fake, which the core asks
+	// (SetInvocations).
+	Invocations *Invocations
+	Now         time.Time
 }
 
 // HeldNow is a chat.Holds whose holds a test sets.
@@ -71,6 +74,8 @@ func NewStack(t *testing.T, opts ...chat.Option) *Stack {
 		append([]chat.Option{chat.WithClock(clock), chat.WithAudit(s.Audit)}, opts...)...)
 	s.Holds = &HeldNow{}
 	s.Service.SetHolds(s.Holds)
+	s.Invocations = &Invocations{}
+	s.Service.SetInvocations(s.Invocations)
 	s.Files = files.New(s.Service, s.Store)
 	s.Channels = channels.New(s.Service, s.Store)
 	s.History = history.New(s.Service, s.Store)
@@ -225,4 +230,20 @@ func (s *Stack) Announced(readers chat.Posting) (owner, reader context.Context, 
 		s.T.Fatalf("announcement: %v", err)
 	}
 	return owner, reader, c
+}
+
+// Workspace is a fake of chat.Workspace whose rules a test changes.
+type Workspace struct{ W identity.Workspace }
+
+// Workspace implements chat.Workspace.
+func (w *Workspace) Workspace(context.Context) (identity.Workspace, error) { return w.W, nil }
+
+// OpenWorkspace is a workspace where everyone creates channels and the
+// files per message follow chat's defaults; notifyAll is how many members
+// a channel has at most that its members may notify at once.
+func OpenWorkspace(notifyAll int) *Workspace {
+	return &Workspace{W: identity.Workspace{
+		TimeZone: "UTC", ChannelCreation: identity.WhoEveryone, NotifyAllMembers: notifyAll,
+		MaxUploadSize: chat.MaxAttachmentSize, MaxAttachments: chat.MaxAttachments,
+	}}
 }

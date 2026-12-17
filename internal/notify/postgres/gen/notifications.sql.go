@@ -240,6 +240,7 @@ UPDATE notify.notifications SET read_at = $2::timestamptz
 WHERE recipient_id = $1 AND read_at IS NULL
     AND ($3::uuid IS NULL OR channel_id = $3)
     AND ($4::uuid IS NULL OR thread_root_id = $4)
+    AND (($3::uuid IS NULL AND $4::uuid IS NULL) OR source <> 'reaction')
 `
 
 type MarkNotificationsReadParams struct {
@@ -250,7 +251,8 @@ type MarkNotificationsReadParams struct {
 }
 
 // Every unread notification of the recipient, or those of one
-// conversation or thread.
+// conversation or thread but its reactions, as MarkSeen: Activity marks
+// a reaction by its id, so one that came after its list stays.
 func (q *Queries) MarkNotificationsRead(ctx context.Context, arg MarkNotificationsReadParams) (int64, error) {
 	result, err := q.db.Exec(ctx, markNotificationsRead,
 		arg.RecipientID,

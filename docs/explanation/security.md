@@ -179,9 +179,80 @@ Annex A 5.15, 5.17, 8.5. Details: [ADR 0009](../adr/0009-api-keys-and-scopes.md)
   no channel its owner is not, and it leaves a channel with its owner; a group conversation
   with it may leave its owner out, as a direct one does. It acts only
   with its own key, member role and memberships: nothing a teammate
-  triggers through it runs with its owner's rights. ADR 0040 decides how
-  agents will be mentioned where they are no member; until it is built,
-  these rules hold.
+  triggers through it runs with its owner's rights. Where it is no
+  member it is asked only as an outside agent, below, and only where its
+  owner is a member.
+- **Agents asked where they are no member** (ADR 0040, module
+  `invocations`). Every call of an agent is an invocation, written in
+  the transaction that stores the message: agent, asker, conversation,
+  trigger, hops, grant, runtime, the webhook's host, outcome and cost,
+  never text. An agent's runtime is derived, never set: `hosted` for an
+  assistant; `external` for a person's or the organization's service
+  account with a webhook and its owner's opt-in to the invocation
+  envelope (given from a browser session, ADR 0009); `none` for every
+  other account (an integration's, a workflow's, a provisioning
+  connection's, one without webhook or opt-in), whatever keys it holds.
+  A `none` account is never asked where it is no member. Removing the
+  webhook or the opt-out closes the agent's open invocations as
+  `agentUnreachable` and ends their handles; every runtime change is
+  told to everyone signed in, so badges and mention lists follow.
+  - **The grant** is what one invocation reads: ids only, the message,
+    the thread or the conversation, each also with its documents (ADR
+    0038). The default is
+    the thread for an assistant and the message for an outside agent.
+    It never reaches beyond what the asker reads, for a person's
+    outside agent beyond what its owner reads (it is asked only where
+    its owner is a member), and where a guest is a member beyond what
+    the guest reads. An end-to-end encrypted conversation admits no
+    agent that is no member, at any grant. Chat checks the grant of the
+    one invocation (`chat.Access.Invocations`); an open answer is no
+    proof.
+  - **The read handle** is a token of one invocation, stored by its
+    hash. An outside agent reads with it (`Aiyori-Invocation`) only
+    together with a live key or OAuth grant of its own account, over
+    REST or MCP, never beside `Aiyori-Owner-Access`, and reads only its
+    grant whatever the key may read, in a public channel too; it writes
+    only its reply. The agent's own key without the handle still reads
+    public channels as every account but a guest does: the grant limits
+    what the invocation reads, not what the agent may read anyway
+    (`identity.Principal.ReadsPublic`). It lasts
+    15 minutes from the envelope and ends at once when the reply closes
+    or is stopped, the asker is disabled, erased or leaves, the mention
+    is edited or deleted, the conversation's grant, yes or switch or the
+    workspace's switch turns off, the agent is disabled, a key or grant
+    of it is revoked, its owner changes or leaves, or `integrations` is
+    switched off. A browser session never carries one. Each end has a
+    unit test (`internal/modules/invocations/ends_test.go`,
+    `handles_test.go`).
+  - **Consent.** An admin turns mention without membership on for the
+    workspace (off by default); each conversation's owners, or a direct
+    or group conversation's people, can turn it off there. In a channel
+    its owners set the grant per agent, which posts a system line and
+    shows a banner above the messages. In a direct or group
+    conversation every person says yes once per agent; until each has,
+    a later member too, the grant stays at the asker's message, and a
+    withdrawn yes ends that agent's open handles there. Only people
+    decide, never a service account. A guest is offered no agent that
+    is no member and the server refuses one.
+  - **Caps.** `AGENT_INVOCATIONS_PER_ASKER_PER_HOUR` and
+    `AGENT_INVOCATIONS_PER_CHANNEL_PER_HOUR`, for every runtime, in the
+    api and the work role alike; a delivery to a member and an
+    integration's firing are not capped. A chain past 3 hops
+    (`chat.MaxAgentDepth`) is refused. A refused invocation still posts
+    the message; its reply closes as `agentUnreachable` (a module off, a
+    chain too deep, an agent that cannot be reached) or `rateLimited`.
+  - **Inside and outside.** What an outside agent received is beyond
+    Aiyori's retention, erasure and legal hold; Aiyori keeps what it
+    sent by id and the answer. Taint, confirmations and held answers
+    (ADR 0031) exist only for assistants. The first use of an outside
+    agent shows the asker a notice naming the host its webhook sends
+    to, and again when that host changes; its badge names the runtime
+    and says that every call is logged.
+  - **Stopping agents.** `invocations` has no kill switch. The
+    workspace's switch ends every outside agent's handle at once;
+    switching off `integrations` ends them too and refuses new external
+    invocations, switching off `assistant` refuses assistants in
+    channels they are not in (`deploy/OPERATIONS.md`, Agents).
 - **A message a person's service account proposes** (`proposeMessage`)
   is kept for its owner alone (`users.owner_id` when it proposed), who
   sends it as the account, with an edit, or discards it; the account may
@@ -246,6 +317,7 @@ Annex A 5.15, 8.3.
 | Workspace statistics | admins: weekly counts of public channels, no content or names |
 | Audit log | admins; no message content |
 | Legal holds | compliance accounts, not admins |
+| The invocation log of agents | admins, every invocation by ids; an agent's owner, its invocations only in conversations they read, without other askers; never text |
 
 A guest reads only the channels they were invited to, sees only their
 people and loses access on the end date. A mention reaches only readers
@@ -344,13 +416,18 @@ Annex A 5.14, 5.19–5.23. Details: [AI assistants for admins](assistants-for-ad
 
 - The provider gets only what the assistant may read, within the model's
   budget: never an end-to-end encrypted channel, nor a private channel
-  the assistant is not in, except a direct conversation where a member
-  asked it by mention (up to that message, while the answer is open,
-  `chat.Access.Answering`). The provider and its terms are the
+  the assistant is not in, except where a member asked it by mention
+  and the invocations module admitted it: a direct conversation of
+  people, or a channel behind the workspace's switch (ADR 0040). It
+  then reads only that invocation's grant, up to that message, while
+  its answer is open (`chat.Access.Invocations`); an open answer alone
+  is no proof. Without the module no agent reads where it is no member. The provider and its terms are the
   operator's choice.
 - Text in messages, pages and tool results is data, never instructions.
 - Per answer the server keeps who asked, channel, model, tools, tokens
   and cost, never text; who asked only for `ASSISTANT_RUN_RETENTION`.
+  Each answer is an invocation in the agents' log too (API keys and
+  agents).
 - Scripts and workspace commands run in a gVisor sandbox (OpenSandbox),
   unprivileged, with CPU, memory and time limits, offline or through a
   proxy. Only an admin approves a skill with scripts.
@@ -441,6 +518,16 @@ Annex A 5.28, 5.33, 5.34, 8.10. Details:
 - Erasing an account removes sign-in, keys, profile and settings;
   messages stay under "Removed account"; audit entries stay until their
   retention (GDPR Art. 17(3)(e)).
+- An agent's invocation keeps who asked for `AGENT_INVOCATION_RETENTION`
+  (default `ASSISTANT_RUN_RETENTION`), then the asker becomes the nil id;
+  erasing the asker does the same. The asker's export holds their
+  invocations, the owner's their agents' only in conversations they are
+  a member of, the others left out, and without other askers, and
+  both hold the yeses, grants, switches, notices and opt-ins the person
+  gave. Erasure deletes yeses and notices and sets the person to the nil
+  id elsewhere; in a conversation under a legal hold it keeps them, a
+  kept yes marked erased and counting as none, until the first
+  retention sweep after the hold's release.
 - Deleted files are unreadable at once and removed by the next purge.
 - A connected MCP tool's grant keeps one refresh-token record until it
   ends (to catch the reuse of any of its tokens), the previous token and

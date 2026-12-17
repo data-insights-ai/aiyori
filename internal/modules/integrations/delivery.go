@@ -21,6 +21,10 @@ type Delivery struct {
 	// AnsweredBy is who answered the buttons or form of MessageID, for the
 	// delivery of an answer to an incoming webhook's action URL.
 	AnsweredBy uuid.UUID
+	// InvocationID is the agent's invocation a service account's delivery
+	// belongs to (ADR 0040): a member's delivery is logged as one, and an
+	// external agent's envelope brings one; zero for any other.
+	InvocationID uuid.UUID
 	egress.Attempt
 	CreatedAt time.Time
 	UpdatedAt time.Time

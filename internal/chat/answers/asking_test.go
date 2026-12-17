@@ -84,7 +84,7 @@ func TestSomeoneElsesAssistantIsNeverReported(t *testing.T) {
 // A direct conversation's members are fixed, so a mention there asks an
 // assistant its author may bring in without it joining; it answers in
 // the message's thread and reads the conversation only while that answer
-// is open (chat.Access.Answering).
+// is open (chat.Access.Invocations).
 func TestADirectConversationAsksAnAssistantThatIsNoMember(t *testing.T) {
 	a := chattest.NewAnswers(t)
 	direct, err := a.Channels.OpenDirect(a.Ada, []uuid.UUID{a.BobID})

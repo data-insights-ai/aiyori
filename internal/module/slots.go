@@ -137,11 +137,14 @@ type Limiter interface {
 
 // Limit is one keyed limiter a module declares (Module.Limits): at most
 // Count actions per Window for one key; more are answered 429. Its Name is
-// unique among all modules' limits.
+// unique among all modules' limits. Work: the work role counts it too, in
+// the same Redis, whose ACL grants the work login exactly the keys of
+// these limiters (deploy/compose/secrets.sh).
 type Limit struct {
 	Name   string
 	Count  int
 	Window time.Duration
+	Work   bool
 }
 
 // LimiterOf is the api's keyed limiter name (Core.Limiter): none in a core

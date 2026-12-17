@@ -88,6 +88,12 @@ func (s *Service) write(ctx context.Context, tx Store, events *chat.Events, repl
 	if err := tx.SetAnswer(ctx, reply.ID, answer); err != nil {
 		return err
 	}
+	if !answer.Open() {
+		// Its invocation closes with it (ADR 0040).
+		if err := s.k.AnswerClosed(ctx, reply.ID, answer); err != nil {
+			return err
+		}
+	}
 	told, err := mention(ctx, tx, events, reply, answer, set)
 	if err != nil {
 		return err
@@ -114,7 +120,7 @@ func (s *Service) mentioned(ctx context.Context, replyID uuid.UUID, text string,
 	if answer.State != chat.AnswerDone {
 		return mentions.Set{}, nil
 	}
-	_, a, err := s.k.Message(ctx, replyID)
+	_, a, err := s.k.ReadMessage(ctx, replyID)
 	if errors.Is(err, chat.ErrNotFound) || errors.Is(err, chat.ErrForbidden) {
 		return mentions.Set{}, nil
 	} else if err != nil {

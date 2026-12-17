@@ -105,7 +105,7 @@ func (s *Service) storeAnswer(ctx context.Context, tx Store, events *chat.Events
 	if err != nil {
 		return err
 	}
-	return wake.Open(ctx, tx, events, c, wake.Request{
+	return wake.Open(ctx, s.k, tx, events, c, wake.Request{
 		ReplyID: uuid.NewV7(), AssistantID: m.AuthorID, For: i.Wake.For, KeyID: i.Wake.KeyID, ChannelID: m.ChannelID,
 		ThreadRootID: m.ThreadRootID, Asked: i.Wake.Asked,
 		Wake: chat.Wake{Kind: chat.WakeAnswer, ItemID: m.ID, AnsweredBy: ans.UserID},

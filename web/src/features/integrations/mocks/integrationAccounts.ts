@@ -14,6 +14,7 @@ export function addIntegrationAccount(displayName: string): User {
   const user: User = {
     id: `0193a5d0-0000-7000-a000-${String(next++).padStart(12, '0')}`,
     kind: 'service',
+    runtime: 'none',
     displayName,
     role: 'member',
     createdAt: '2026-11-01T09:00:00Z',

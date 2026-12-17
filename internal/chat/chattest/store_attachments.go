@@ -193,12 +193,14 @@ func (s *Store) Attachments() []chat.Attachment {
 // and orders.
 func (s *Store) FilesOfChannel(_ context.Context, channelID uuid.UUID, l files.FileListing) ([]chat.Attachment, error) {
 	defer s.lock()()
+	s.data.fileQueries++
 	text := strings.ToLower(l.Text)
 	var out []chat.Attachment
 	for _, a := range s.data.files {
 		m, ok := s.data.messages[a.MessageID]
 		if a.ChannelID == channelID && a.DeletedAt == nil && a.Attached() && ok && !m.Deleted() &&
-			(l.Kind == "" || kindOf(a.ContentType) == l.Kind) && strings.Contains(strings.ToLower(a.Name), text) {
+			(l.Kind == "" || kindOf(a.ContentType) == l.Kind) && strings.Contains(strings.ToLower(a.Name), text) &&
+			(l.Within == nil || l.Within.Reads(m)) {
 			out = append(out, a)
 		}
 	}
@@ -209,6 +211,12 @@ func (s *Store) FilesOfChannel(_ context.Context, channelID uuid.UUID, l files.F
 		out = slices.DeleteFunc(out, func(a chat.Attachment) bool { return order(a, after) <= 0 })
 	}
 	return out[:min(l.Limit, len(out))], nil
+}
+
+// FileQueries is how often FilesOfChannel was asked.
+func (s *Store) FileQueries() int {
+	defer s.lock()()
+	return s.data.fileQueries
 }
 
 // fileOrder compares files in the order asked for, as the PostgreSQL store

@@ -178,6 +178,20 @@ test('a heading with a mention is a paragraph that may hold the mention card', a
   expect(container.querySelector('p, h1, h2, h3, h4, h5, h6')).toBeNull();
 });
 
+test('a public channel offers no agent that is no member while the workspace switch is off', async () => {
+  state.members.get(general)?.delete(people().carla.id);
+  renderChat(`/channels/${general}`);
+  const composer = await screen.findByLabelText('Message #general');
+  await userEvent.type(composer, '@re');
+  // The directory finds the agents with Carla, who is no member here now,
+  // but no mention of an agent that is no member would start (ADR 0040).
+  const list = await screen.findByRole('listbox', { name: 'People to mention' });
+  expect(await within(list).findByRole('option', { name: /Carla Reyes/ })).toHaveTextContent(
+    'not in the channel',
+  );
+  expect(within(list).queryAllByRole('option', { name: /Research|Release/ })).toEqual([]);
+});
+
 test('in a direct conversation @ offers the assistants one may ask there, which answer', async () => {
   const { ada, bob } = people();
   const dm = addDirect([ada.id, bob.id]);

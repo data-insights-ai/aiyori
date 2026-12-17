@@ -28,8 +28,17 @@ func (s *Service) RemoveWebhooksOf(ctx context.Context, creatorID uuid.UUID) err
 		if i.Kind == KindAccount {
 			// A service account's webhook goes alone: the account is
 			// identity's, which disables a person's accounts with them.
-			if err := s.p.Store.DeleteIntegration(ctx, i.ID); err != nil && !errors.Is(err, ErrNotFound) {
+			// Without it the account's runtime is none (ADR 0040): its
+			// open calls without membership close and everyone's badges
+			// refetch.
+			err := s.Emit(ctx, RuntimeEvent(i.AccountID), func(ctx context.Context, tx Store) error {
+				return tx.DeleteIntegration(ctx, i.ID)
+			})
+			if err != nil && !errors.Is(err, ErrNotFound) {
 				return err
+			}
+			if err := s.p.Invocations.Unreachable(ctx, i.AccountID); err != nil {
+				errs = append(errs, err)
 			}
 			s.RecordIntegration(ctx, audit.WebhookDeleted, i)
 			continue

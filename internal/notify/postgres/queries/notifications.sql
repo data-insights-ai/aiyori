@@ -30,11 +30,13 @@ WHERE id = $1 AND recipient_id = $2;
 
 -- name: MarkNotificationsRead :execrows
 -- Every unread notification of the recipient, or those of one
--- conversation or thread.
+-- conversation or thread but its reactions, as MarkSeen: Activity marks
+-- a reaction by its id, so one that came after its list stays.
 UPDATE notify.notifications SET read_at = sqlc.arg(at)::timestamptz
 WHERE recipient_id = $1 AND read_at IS NULL
     AND (sqlc.narg(channel_id)::uuid IS NULL OR channel_id = sqlc.narg(channel_id))
-    AND (sqlc.narg(thread_root_id)::uuid IS NULL OR thread_root_id = sqlc.narg(thread_root_id));
+    AND (sqlc.narg(thread_root_id)::uuid IS NULL OR thread_root_id = sqlc.narg(thread_root_id))
+    AND ((sqlc.narg(channel_id)::uuid IS NULL AND sqlc.narg(thread_root_id)::uuid IS NULL) OR source <> 'reaction');
 
 -- name: HasUnread :one
 -- Whether the recipient has an unread notification at all, or one of a

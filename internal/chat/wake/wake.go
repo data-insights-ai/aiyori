@@ -31,8 +31,13 @@ type Request struct {
 	// KeyID is the API key the person asked with, which the run keeps
 	// (chat.AnswerJob.KeyID); zero for a browser session.
 	KeyID uuid.UUID
-	Asked chat.Asking
-	Wake  chat.Wake
+	// Person is For as the caller rebuilt them (identity.Service.PrincipalOf
+	// with KeyID): their key's scopes and channel limit bound what an
+	// assistant that is no member reads for them. Unset, a wake with a key
+	// reads ids alone.
+	Person identity.Principal
+	Asked  chat.Asking
+	Wake   chat.Wake
 }
 
 // WakeAssistant opens a queued answer of an assistant where r says and
@@ -82,7 +87,7 @@ func (s *Service) WakeAssistant(ctx context.Context, r Request) error {
 		} else if !errors.Is(err, chat.ErrNotFound) {
 			return err
 		}
-		return Open(ctx, tx, events, c, r, s.k.Now())
+		return Open(ctx, s.k, tx, events, c, r, s.k.Now())
 	})
 	if errors.Is(err, chat.ErrAnsweredOnce) && r.Asked == chat.AskedByEventRule {
 		return nil
@@ -121,8 +126,11 @@ func (r Request) checkWorkflow() error {
 	return nil
 }
 
-// Open inserts the queued reply of r in c and enqueues its job.
-func Open(ctx context.Context, tx chat.Store, events *chat.Events, c chat.Channel, r Request, at time.Time) error {
+// Open inserts the queued reply of r in c and enqueues its job, once the
+// invocations port admitted it (chat.Kernel.Invoke, ADR 0040), which logs
+// it: a refused one closes the reply at once with the port's problem and
+// enqueues nothing.
+func Open(ctx context.Context, k chat.Kernel, tx chat.Store, events *chat.Events, c chat.Channel, r Request, at time.Time) error {
 	requested, key, answer := r.For, r.KeyID, chat.Answer{State: chat.AnswerQueued, For: r.For}
 	if r.Asked == chat.AskedByEventRule {
 		requested, key, answer = r.AssistantID, uuid.UUID{}, chat.Answer{State: chat.AnswerQueued, To: r.MessageID, EventRule: r.Wake.ItemID}
@@ -136,13 +144,33 @@ func Open(ctx context.Context, tx chat.Store, events *chat.Events, c chat.Channe
 		ID: r.ReplyID, ChannelID: c.ID, AuthorID: r.AssistantID, CreatedAt: at,
 		ThreadRootID: r.ThreadRootID, Answer: answer,
 	}
+	wake, err := wakeDepth(ctx, tx, r)
+	if err != nil {
+		return err
+	}
+	// A wake that a message set off (an event rule) is one more hop than
+	// that message; a follow-up, a task or a workflow goes on at its
+	// run's own depth.
+	depth := wake.AgentDepth
+	if r.MessageID == (uuid.UUID{}) {
+		depth = max(depth-1, 0)
+	}
+	in, err := invoke(ctx, k, tx, c, r, requested, depth)
+	switch {
+	case err != nil:
+		return err
+	case in.NotAsked:
+		// As before invocations: the job runs, and its answer closes as
+		// noAccess, since the assistant reads nothing there.
+	case !in.Admitted():
+		reply.Answer.State, reply.Answer.Problem, reply.Answer.ClosedAt = chat.AnswerFailed, in.Problem, at
+	}
 	if err := tx.InsertMessage(ctx, reply); err != nil {
 		return err
 	}
 	events.Add(chat.MessageEvent(chat.MessagePosted, reply))
-	wake, err := wakeDepth(ctx, tx, r)
-	if err != nil {
-		return err
+	if in.Problem != "" {
+		return nil
 	}
 	job := chat.AnswerJob{
 		ReplyID: reply.ID, MessageID: r.MessageID, ChannelID: c.ID, ThreadRootID: r.ThreadRootID,
@@ -152,6 +180,57 @@ func Open(ctx context.Context, tx chat.Store, events *chat.Events, c chat.Channe
 		return fmt.Errorf("enqueue answer: %w", err)
 	}
 	return nil
+}
+
+// invoke asks the invocations port about r's assistant in c, for the
+// person who asked (requested), at the wake's depth.
+func invoke(ctx context.Context, k chat.Kernel, tx chat.Store, c chat.Channel, r Request, requested uuid.UUID, depth int) (chat.Invoked, error) {
+	member, err := memberOf(ctx, tx, c.ID, r.AssistantID)
+	if err != nil {
+		return chat.Invoked{}, err
+	}
+	// A wake no person is behind (an event rule's) is asked by no member:
+	// only a member agent answers it. A person's reads what they read as
+	// the caller its asker rebuilt (Request.Person: their key's scopes and
+	// channel limit), as a message's author does (chat.AskerReadsOf).
+	// A guest asks no agent that is no member (ADR 0019), by a wake as by
+	// a mention.
+	askerMember, askerGuest := false, false
+	if r.For != (uuid.UUID{}) && r.Asked != chat.AskedByEventRule {
+		if askerMember, err = memberOf(ctx, tx, c.ID, r.For); err != nil {
+			return chat.Invoked{}, err
+		}
+	}
+	if askerMember {
+		guests, err := k.Accounts().Guests(ctx, []uuid.UUID{r.For})
+		if err != nil {
+			return chat.Invoked{}, fmt.Errorf("check guests: %w", err)
+		}
+		askerGuest = len(guests) > 0
+	}
+	reads := chat.AskerReadsOf(r.asker(), askerMember, c.ID)
+	members, err := chat.MembersFor(ctx, tx, c.ID, member)
+	if err != nil {
+		return chat.Invoked{}, err
+	}
+	return k.Invoke(ctx, chat.Invoke{
+		AgentID: r.AssistantID, AgentKind: identity.KindAssistant, Member: member, Channel: c, ReplyID: r.ReplyID,
+		Message: chat.Message{ID: r.MessageID, ChannelID: c.ID, ThreadRootID: r.ThreadRootID, AgentDepth: depth},
+		AskerID: requested, AskerGuest: askerGuest, AskerMember: askerMember, AskerReads: reads, Asked: r.Asked, Members: members,
+	})
+}
+
+// memberOf reports whether the account is a member of the channel.
+func memberOf(ctx context.Context, tx chat.Store, channelID, userID uuid.UUID) (bool, error) {
+	_, err := tx.Member(ctx, channelID, userID)
+	switch {
+	case err == nil:
+		return true, nil
+	case errors.Is(err, chat.ErrNotFound):
+		return false, nil
+	default:
+		return false, err
+	}
 }
 
 // OpenTaskAnswer opens, as the calling assistant, an answer that shows a
@@ -221,4 +300,14 @@ func wakeDepth(ctx context.Context, tx chat.Store, r Request) (chat.Wake, error)
 	}
 	wake.AgentDepth = max(wake.AgentDepth, m.AgentDepth)
 	return wake, nil
+}
+
+// asker is the person r is for as its caller rebuilt them (Person); one
+// it did not rebuild is a browser session without a key, and with a key a
+// caller with none of its scopes, which reads ids alone.
+func (r Request) asker() identity.Principal {
+	if r.Person.UserID == r.For && r.Person.KeyID == r.KeyID {
+		return r.Person
+	}
+	return identity.Principal{UserID: r.For, KeyID: r.KeyID}
 }

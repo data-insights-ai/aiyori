@@ -127,7 +127,8 @@ paths:
         The account's tool then gets a signed POST (accountReached) for each
         direct message to the account, each message that mentions it and
         each reply in a thread it follows, in conversations it is a member
-        of; messages of service accounts and assistants send nothing, so
+        of; where it is no member, an external agent whose owner opted
+        in gets its calls instead (accountInvoked); messages of service accounts and assistants send nothing, so
         two tools cannot answer each other forever. The payload names the
         message by id and carries its text only while one of the account's
         live API keys has chat:read for the conversation; the tool answers
@@ -486,6 +487,41 @@ x-endpoints:
         default:
           $ref: "#/components/responses/Problem"
 webhooks:
+  accountInvoked:
+    post:
+      operationId: receiveAccountInvoked
+      summary: Receive, at an external agent's webhook URL, each call of the agent where it is no member.
+      description: >-
+        Sent only once the agent's owner opted in to this envelope's
+        version; without that the webhook gets accountReached alone. A
+        member of the conversation is reached as today (accountReached),
+        never by this. The envelope carries ids, the grant and a read
+        handle, never text. The agent reads within the grant by sending the
+        handle as the Aiyori-Invocation header beside its own API key or
+        OAuth grant, never with Aiyori-Owner-Access; the handle works for
+        15 minutes at most and ends at once when the reply closes or an
+        event of ADR 0040 ends it. The agent answers by posting its reply
+        with postMessage and the envelope's replyId as the message's id,
+        as text, which closes the call. Aiyori retries until a 2xx answer,
+        6 attempts within about half an hour; each attempt carries a new
+        token of the same handle, so receivers deduplicate by
+        `X-Aiyori-Delivery` and use the latest. An envelope that never
+        arrives ends the call as agentUnreachable.
+      tags: [integrations]
+      parameters:
+        - $ref: "#/components/parameters/SignatureHeader"
+        - $ref: "#/components/parameters/TimestampHeader"
+        - $ref: "#/components/parameters/DeliveryHeader"
+        - $ref: "#/components/parameters/AuthorizationHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvocationEnvelope"
+      responses:
+        "204":
+          description: Received.
   accountReached:
     post:
       operationId: receiveAccountReached
@@ -688,6 +724,72 @@ components:
       description: >-
         How the message reached the account; a message that is more than
         one is the first that applies.
+    InvocationEnvelope:
+      type: object
+      additionalProperties: false
+      required: [type, version, deliveryId, webhookId, accountId, invocationId, channelId, messageId, replyId, askerId, grant, documents, hops, handle, handleExpiresAt, createdAt]
+      properties:
+        type:
+          type: string
+          enum: [invocation]
+        version:
+          type: integer
+          description: The envelope's version, the one the owner opted in to.
+        deliveryId:
+          type: string
+          format: uuid
+        webhookId:
+          type: string
+          format: uuid
+        accountId:
+          type: string
+          format: uuid
+          description: The agent's service account.
+        invocationId:
+          type: string
+          format: uuid
+        channelId:
+          type: string
+          format: uuid
+        messageId:
+          type: string
+          format: uuid
+          description: The message that asked the agent.
+        threadRootId:
+          type: string
+          format: uuid
+          description: The thread's first message, when the asking message is a reply.
+        replyId:
+          type: string
+          format: uuid
+          description: The id the agent posts its answer under (postMessage), into the thread of the asking message.
+        askerId:
+          type: string
+          format: uuid
+          description: The person whose message asked.
+        grant:
+          type: string
+          enum: [ids, message, thread, conversation]
+          description: >-
+            What the handle reads, up to the asking message: nothing but
+            ids, the message, its thread, or the conversation.
+        documents:
+          type: boolean
+          description: The grant reads the documents (ADR 0038) of what it reaches too.
+        hops:
+          type: integer
+          description: How many agents' messages led to this call.
+        handle:
+          type: string
+          description: The read handle, sent as the Aiyori-Invocation header; a secret, kept only for the call.
+        handleExpiresAt:
+          type: string
+          format: date-time
+          description: When the handle ends at the latest.
+        createdAt:
+          type: string
+          format: date-time
+          description: When the call started.
     AccountReachedPayload:
       type: object
       additionalProperties: false

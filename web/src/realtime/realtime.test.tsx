@@ -26,6 +26,15 @@ test('each event makes exactly its queries stale', () => {
     ['profiles', 'u1'],
     ['~holding', 'u1', 'assistant', 'list'],
   ]);
+  // An agent's runtime: the lists that show it, and its entry; without
+  // the agent, nothing.
+  expect(keysFor({ type: 'agent_runtime.changed', userId: 'a1' })).toEqual([
+    ['~holding', 'a1', 'identity', 'users'],
+    ['~holding', 'a1', 'identity', 'my-service-accounts'],
+    ['~holding', 'a1', 'identity', 'directory'],
+    ['profiles', 'a1'],
+  ]);
+  expect(keysFor({ type: 'agent_runtime.changed' })).toEqual([]);
   const person = [
     ['identity', 'users'],
     ['identity', 'directory'],
@@ -221,6 +230,7 @@ test('each event makes exactly its queries stale', () => {
     ['chat'],
     ['notify'],
     ['integrations'],
+    ['invocations'],
     ['workspace'],
     ['schedule'],
   ]);

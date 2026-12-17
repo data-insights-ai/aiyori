@@ -10,7 +10,7 @@ composer (`docs/adr/0013-egress.md` for the way out).
 
 | Path | Holds |
 |---|---|
-| `*.go` | the root: `Service`, the module's core both parts build on (posting as an integration's account, issuing secrets, dropping an account, listing deliveries), the save-time check of a URL against identity's internal hosts (`hosts.go`, `CheckTarget`), the integrations and their deliveries (`integration.go`, `delivery.go`), bearer tokens (`bearer.go`), a person's erasure (`erasure.go`); ports in `ports.go` (`Store`, `Chat`, `BodyReader`, `Accounts`, `Sender`, `Sealer`, `Fetcher`, `Hosts`, `Limiter`), `Audit` in `audit.go`, errors and events |
+| `*.go` | the root: `Service`, the module's core both parts build on (posting as an integration's account, issuing secrets, dropping an account, listing deliveries), the save-time check of a URL against identity's internal hosts (`hosts.go`, `CheckTarget`), the integrations and their deliveries (`integration.go`, `delivery.go`), bearer tokens (`bearer.go`), a person's erasure (`erasure.go`), an account's webhook as invocations derives its runtime from it (`invocations.go`, `WebhooksOf`, handed to invocations by `wire`); ports in `ports.go` (`Store`, `Chat`, `BodyReader`, `Accounts`, `Sender`, `Sealer`, `Fetcher`, `Hosts`, `Limiter`), `Audit` in `audit.go`, errors and events |
 | `internal/webhooks/` | `Service` on the root: incoming webhooks (`incoming.go`: `VerifyToken`, `Receive`), outgoing ones (`outgoing.go`: `MessagePosted`), their management (`webhooks.go`), service accounts' webhooks (`accounts.go`: who sets them; `reached.go`: which messages reach an account and what its payload carries), the delivery worker that signs, sends and retries (`worker.go`: `Work`, `DeliverDue`, `Send`), the action URLs' answers to buttons and forms (`answers.go`) and the core events it hears (`hears.go`) |
 | `internal/slashcommands/` | `Service` on the root and the webhooks' signed delivery: the menu and runs over the built-in commands, the registered ones and the other modules' (`commands.go`), and the registered commands (`slashcommands.go`) |
 | `internal/postgres/` | `Store` on the schema `integrations`; migrations, sqlc queries, generated `gen/`, `rights.txt` |
@@ -53,5 +53,16 @@ composer (`docs/adr/0013-egress.md` for the way out).
   service accounts and assistants reach none, and the text goes only
   while one of the account's keys reads the conversation
   (`Accounts.KeyReads`). Its events go to the owner's or the admins'
-  topic (`AccountTopic`), never the conversation's.
+  topic (`AccountTopic`), never the conversation's. Each such delivery
+  is an invocation (`webhooks/invoked.go`, `Invocations`): a member's
+  is logged with trigger membership, uncapped; an external agent that a
+  message asked where it is no member gets its envelope
+  (`accountInvoked`) instead, ids and a read handle with a new token
+  each attempt, never text, once the agent is still enabled and the
+  message still there (`stillAsked`). Removing the webhook closes the
+  agent's open calls as agentUnreachable (`Invocations.Unreachable`). A delivery that ends for good closes its
+  invocation; an envelope that never arrives as agentUnreachable.
 - Every change is audited with ids only, never a URL or secret.
+- It needs the module `invocations` (ADR 0040), which logs and admits
+  every call of an agent; an external agent is invoked without
+  membership only through it.

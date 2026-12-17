@@ -732,7 +732,10 @@
       "unpinned": "Ya no está fijado",
       "sealed": "Mensaje cifrado. Este navegador no puede abrirlo.",
       "sealedElsewhere": "Cifrado de extremo a extremo: el mensaje se abre en la conversación.",
-      "appOf": "App de {{name}}"
+      "appOf": "App de {{name}}",
+      "outsideAgent": "Agente externo",
+      "outsideAgentOf": "Agente externo de {{name}}",
+      "agentLogged": "Cada llamada a un agente queda registrada."
     },
     "day": {
       "today": "Hoy",
@@ -789,6 +792,7 @@
       "count_other": "{{count}} personas para mencionar",
       "notMember": "no está en el canal",
       "assistant": "asistente, responde aquí sin unirse",
+      "outsideAgent": "agente externo, responde aquí sin unirse",
       "channel": "avisar a todo el canal",
       "here": "avisar a quienes están conectados",
       "refused": "Solo los propietarios y administradores pueden avisar a todos en un canal tan grande. Quite @channel o @here para enviar el mensaje.",
@@ -839,7 +843,8 @@
         "canceled": "{{name}} se detuvo: el trabajo se canceló.",
         "takenOver": "{{name}} se detuvo: alguien asumió el trabajo.",
         "keptPrivate": "La persona que preguntó ha mantenido privada la respuesta de {{name}}.",
-        "keptPrivateMine": "Solo usted ve esta respuesta; la ha mantenido privada."
+        "keptPrivateMine": "Solo usted ve esta respuesta; la ha mantenido privada.",
+        "agentUnreachable": "{{name}} no está disponible en este momento y no responde. Inténtelo de nuevo más tarde."
       },
       "waiting": "{{name}} espera a la persona que preguntó",
       "sandboxQueued": "{{name}} está esperando un sandbox para ejecutar un script: puesto {{place}} en la cola",
@@ -1082,6 +1087,15 @@
       "archived": "{{actor}} archivó el canal.",
       "unarchived": "{{actor}} desarchivó el canal.",
       "owner": "{{name}} asumió el canal en lugar de {{actor}}.",
+      "agentGrant": "{{actor}} permitió que {{name}} lea {{grant}} cuando se le pregunte aquí.",
+      "agentGrantCleared": "{{actor}} devolvió a {{name}} a lo que un agente lee aquí por defecto.",
+      "grants": {
+        "ids": "solo los identificadores",
+        "message": "el mensaje que le pregunta",
+        "thread": "el hilo",
+        "conversation": "toda la conversación",
+        "documents": " y sus documentos"
+      },
       "label": "{{text}} A las {{time}}."
     },
     "cardTone": {
@@ -2306,6 +2320,105 @@
         "syntax": "is:thread",
         "text": "En un hilo: respuestas y mensajes con respuestas."
       }
+    }
+  },
+  "invocations": {
+    "tab": "Agentes",
+    "banner_one": "{{names}} lee aquí más que el mensaje que le pregunta.",
+    "banner_other": "{{names}} leen aquí más que el mensaje que les pregunta.",
+    "grant": {
+      "ids": "Solo los identificadores",
+      "message": "El mensaje que le pregunta",
+      "thread": "El hilo",
+      "conversation": "Toda la conversación",
+      "documents": ", con sus documentos"
+    },
+    "runtime": {
+      "hosted": "Asistente",
+      "external": "Agente externo",
+      "none": "App"
+    },
+    "access": {
+      "intro": "Los agentes que no son miembros pueden responder aquí cuando alguien les pregunta. Solo leen lo que esta conversación permite, y nunca más que la persona que pregunta.",
+      "publicNote": "En un canal público, el permiso limita lo que lee una llamada. La propia clave del agente puede seguir leyendo el canal, como cualquier cuenta salvo un invitado.",
+      "switch": "Se puede preguntar aquí a agentes que no son miembros",
+      "switchHint": "Al desactivarlo terminan al instante las llamadas de agentes externos aquí.",
+      "switchOthers": "Lo deciden los propietarios del canal y los administradores.",
+      "workspaceOff": "Desactivado para todo el espacio de trabajo. Un administrador puede activarlo.",
+      "grantsTitle": "Qué leen aquí los agentes",
+      "grantsIntro": "Sin un ajuste aquí, un agente externo lee el mensaje que le pregunta y un asistente el hilo. Cada cambio se publica en el canal.",
+      "reset": "Restablecer",
+      "resetFor": "Restablecer lo que lee {{name}}",
+      "agent": "Agente",
+      "agentHint": "Un agente externo o un asistente que no es miembro.",
+      "agentPlaceholder": "Buscar un agente",
+      "noAgent": "No se encontró ningún agente",
+      "reads": "Lee",
+      "documents": "Con sus documentos",
+      "setGrant": "Establecer",
+      "consentsTitle": "Quién dijo que sí",
+      "consentsIntro": "Un agente externo lee más que el mensaje que le pregunta solo cuando todos aquí dijeron que sí. Cualquiera puede retirar su sí en cualquier momento.",
+      "saidYes": "Sí: {{names}}",
+      "notYet": "Aún no: {{names}}",
+      "everyone": "Todos dijeron que sí",
+      "yes": "Decir que sí",
+      "yesFor": "Decir que sí a {{name}}",
+      "withdraw": "Retirar",
+      "withdrawFor": "Retirar su sí a {{name}}",
+      "yesTo": "Decir que sí a un agente externo",
+      "yesToHint": "Lee esta conversación cuando todos aquí hayan dicho que sí."
+    },
+    "notice": {
+      "first": "{{name}} envía lo que lee a {{host}}.",
+      "changed": "{{name}} ahora envía lo que lee a {{host}}.",
+      "body": "Ese servidor está fuera de Aiyori, que no puede borrar lo que se le envió. Cada llamada queda registrada.",
+      "understood": "Entendido",
+      "understoodFor": "Entendido: {{name}} envía a otro servidor"
+    },
+    "envelope": {
+      "title": "Mención sin ser miembro",
+      "switch": "Se puede preguntar a este agente donde no es miembro",
+      "hint": "Aiyori envía entonces a su webhook una llamada por cada mención así, con un acceso para leer lo que la conversación permite. Al desactivarlo terminan sus llamadas abiertas.",
+      "needsWebhook": "Aceptado. Se le preguntará en cuanto tenga un webhook.",
+      "log": "Llamadas a {{name}}"
+    },
+    "log": {
+      "label": "Llamadas",
+      "none": "Aún no hay llamadas",
+      "noneBody": "Cada llamada a un agente aparece aquí, con identificadores y sin el texto.",
+      "askedBy": "preguntó {{name}}",
+      "reads": "lee: {{grant}}",
+      "hops_one": "{{count}} salto",
+      "hops_other": "{{count}} saltos",
+      "host": "enviado a {{host}}"
+    },
+    "trigger": {
+      "mention": "Mención",
+      "direct": "Mensaje directo",
+      "membership": "Como miembro",
+      "observe": "Modo de observación",
+      "eventRule": "Regla de evento",
+      "workflow": "Flujo de trabajo",
+      "command": "Comando de barra",
+      "outgoingWebhook": "Webhook saliente"
+    },
+    "outcome": {
+      "open": "Abierta",
+      "answered": "Respondida",
+      "delivered": "Entregada",
+      "failed": "Fallida",
+      "stopped": "Detenida",
+      "timedOut": "Tiempo agotado",
+      "agentUnreachable": "Inalcanzable",
+      "refused": "Rechazada"
+    },
+    "admin": {
+      "title": "Agentes",
+      "intro": "Los agentes son asistentes y cuentas de servicio. Aquí decide si se puede preguntar a agentes donde no son miembros, y ve cada llamada a un agente.",
+      "switchTitle": "Mención sin ser miembro",
+      "switch": "Se puede preguntar a agentes donde no son miembros",
+      "switchHint": "Desactivado por defecto. Cada conversación puede seguir desactivándolo. Al desactivarlo aquí termina al instante cada llamada abierta de un agente externo.",
+      "logTitle": "Llamadas"
     }
   },
   "integrations": {

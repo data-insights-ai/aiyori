@@ -7,7 +7,7 @@ import { userEvent } from '@testing-library/user-event';
 import { mockReleaseHelper } from '../../assistant/mocks/assistants';
 import { mockMessageFromBob } from '../../chat/mocks/fromBob';
 import { mockGroups } from '../../groups/mocks/groups';
-import { addMessage, state as chatState } from '../../chat/mocks/chatState';
+import { addChannel, addMessage, state as chatState } from '../../chat/mocks/chatState';
 import { mockReactionFromBob } from '../../chat/mocks/reactions';
 import { mockAccounts, resetIdentityMock } from '../../identity/mocks/identity';
 import { mockAway } from '../mocks/notify';
@@ -545,40 +545,66 @@ function replacedMeanwhile(messageId: string) {
   entry.id = crypto.randomUUID();
 }
 
+const reacted = /Bob reacted 👍 to your message/;
+
+/** Where Ada's message is: in #engineering, which Activity also lists as
+ * unread, or in a channel of its own with nothing unread. */
+function channelOf(where: 'unread' | 'quiet'): string {
+  if (where === 'unread') return engineering;
+  const [ada, bob] = mockAccounts().map((a) => a.id);
+  if (!ada || !bob) throw new Error('no mock accounts');
+  return addChannel('launch', ada, [ada, bob]).id;
+}
+
 /** Activity with Bob's reaction to a message of Ada's, whose entry a new
  * reaction replaced since it was listed. */
-async function showReplaced() {
+async function showReplaced(where: 'unread' | 'quiet' = 'quiet') {
   const ada = mockAccounts()[0]?.id ?? '';
-  const mine = addMessage(engineering, ada, 'Shipped the release.');
+  const mine = addMessage(channelOf(where), ada, 'Shipped the release.');
   mockReactionFromBob(mine.id, '👍');
   renderAt('/');
   const list = await screen.findByRole('list', { name: 'What needs you' });
-  await within(list).findByRole('link', { name: /Bob reacted 👍 to your message/ });
+  const listed = await within(list).findByRole('link', { name: reacted });
   replacedMeanwhile(mine.id);
-  return list;
+  return listed;
 }
 
-test('Mark all done marks the rest when an entry was replaced meanwhile, and the new one stays', async () => {
-  const list = await showReplaced();
-  await userEvent.click(screen.getByRole('button', { name: 'Mark all done' }));
+/** The new entry, once marking done is over. Until the refetch the list
+ * still shows the old entry under the same title, so the check waits for
+ * the row of the new id; the mutation ends after its refetch, and only
+ * then would an error show. */
+async function newEntryAfterMarking(listed: HTMLElement) {
   await waitFor(() => {
+    expect(screen.getByRole('link', { name: reacted })).not.toBe(listed);
+  });
+  await waitFor(() => {
+    expect(screen.getByRole('button', { name: 'Mark all done' })).not.toHaveAttribute('aria-busy');
+  });
+  return screen.getByRole('link', { name: reacted });
+}
+
+// Marking the conversation done, in the same click, leaves the new
+// reaction: a reaction is marked by its id alone.
+test.each(['quiet', 'unread'] as const)(
+  'Mark all done marks the rest when an entry was replaced meanwhile, and the new one stays (%s channel)',
+  async (where) => {
+    const listed = await showReplaced(where);
+    await userEvent.click(screen.getByRole('button', { name: 'Mark all done' }));
+    expect(await newEntryAfterMarking(listed)).toBeInTheDocument();
     expect(notifyState.notifications.filter((n) => n.source !== 'reaction' && !n.readAt)).toEqual(
       [],
     );
-  });
-  expect(
-    await within(list).findByRole('link', { name: /Bob reacted 👍 to your message/ }),
-  ).toBeInTheDocument();
-  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-});
+    expect(notifyState.notifications.find((n) => n.source === 'reaction')?.readAt).toBeUndefined();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  },
+);
 
 test('Mark done on an entry replaced meanwhile shows no error, and the new one stays', async () => {
-  const list = await showReplaced();
-  const title = /Bob reacted 👍 to your message/;
-  await userEvent.click(within(list).getByRole('button', { name: /^Mark done: Bob reacted/ }));
-  await waitFor(() => {
-    expect(notifyState.notifications.find((n) => n.source === 'reaction')?.readAt).toBeUndefined();
-  });
-  expect(await within(list).findByRole('link', { name: title })).toBeInTheDocument();
+  const listed = await showReplaced();
+  const row = listed.closest('li');
+  if (!row) throw new Error('no row');
+  await userEvent.click(within(row).getByRole('button', { name: /^Mark done: Bob reacted/ }));
+  expect(await newEntryAfterMarking(listed)).toBeInTheDocument();
+  expect(notifyState.notifications.find((n) => n.source === 'reaction')?.readAt).toBeUndefined();
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 });

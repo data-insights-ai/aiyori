@@ -1,0 +1,160 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package httpapi_test
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"testing"
+	"time"
+	"uuid"
+
+	"github.com/oapi-codegen/runtime/types"
+
+	"github.com/data-insights-ai/aiyori/internal/api"
+	"github.com/data-insights-ai/aiyori/internal/api/apitest"
+	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
+	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/httpapi"
+	"github.com/data-insights-ai/aiyori/internal/modules/invocations/invocationstest"
+)
+
+// world is a public channel its owner owns, a direct conversation of ada
+// and bob, and the owner's outside agent with one logged call.
+type world struct {
+	h                       *httpapi.Handlers
+	byAdmin, byOwner, byAda context.Context
+	channel, direct, agent  types.UUID
+}
+
+func newWorld(t *testing.T) world {
+	t.Helper()
+	owner, admin, ada, bob, agent := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	channel, direct := uuid.NewV7(), uuid.NewV7()
+	channels := invocationstest.NewChannels()
+	channels.Add(chat.Channel{ID: channel, Kind: chat.KindPublic}, map[uuid.UUID]chat.Role{owner: chat.RoleOwner})
+	_, key := chat.DirectKey([]uuid.UUID{ada, bob})
+	channels.Add(chat.Channel{ID: direct, Kind: chat.KindDirect, DirectKey: key}, map[uuid.UUID]chat.Role{ada: chat.RoleMember, bob: chat.RoleMember})
+	store := invocationstest.NewStore()
+	s := invocations.NewService(invocations.Ports{
+		Store: store, Channels: channels, People: invocationstest.People{}, Members: invocationstest.Members{channel: {owner}},
+		Owners:   invocationstest.Owners{owner: {agent}},
+		Accounts: invocationstest.Accounts{Of: map[uuid.UUID]identity.Kind{agent: identity.KindService}},
+		Agents:   invocationstest.Agents{agent: {Account: invocations.Account{Kind: identity.KindService}, Owner: owner}},
+		Webhooks: invocationstest.Webhooks{Hosts: map[uuid.UUID]string{agent: "agent.example"}},
+	})
+	err := store.OpenInvocation(t.Context(), invocations.Invocation{
+		ID: uuid.NewV7(), AgentID: agent, AskerID: ada, ChannelID: channel, MessageID: uuid.NewV7(), Trigger: invocations.TriggerMention,
+		Hops: 1, Grant: invocations.Grant{Reach: invocations.ReachMessage}, Runtime: invocations.RuntimeExternal, Host: "agent.example",
+		CreatedAt: time.Now(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	as := func(id uuid.UUID, role identity.Role) context.Context {
+		return identity.WithPrincipal(t.Context(), identity.Principal{UserID: id, Role: role, SessionID: uuid.NewV7()})
+	}
+	return world{
+		h: httpapi.NewHandlers(s), byAdmin: as(admin, identity.RoleAdmin), byOwner: as(owner, identity.RoleMember), byAda: as(ada, identity.RoleMember),
+		channel: types.UUID(channel), direct: types.UUID(direct), agent: types.UUID(agent),
+	}
+}
+
+// must fails t on err; the answer was checked where it was received.
+func must(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A conversation's operations answer as the contract says: the
+// workspace's switch, a channel's switch and grant, a person's yes.
+func TestTheConversationsOperationsAnswerAsTheContractSays(t *testing.T) {
+	w := newWorld(t)
+	h, ch, ag := w.h, w.channel, w.agent
+	settings, err := h.UpdateAgentSettings(w.byAdmin, api.UpdateAgentSettingsRequestObject{Body: &api.AgentSettings{MentionWithoutMembership: true}})
+	must(t, err)
+	apitest.Answer(t, settings)
+	read, err := h.GetAgentSettings(w.byAda, api.GetAgentSettingsRequestObject{})
+	must(t, err)
+	apitest.Answer(t, read)
+	switched, err := h.UpdateChannelAgentSwitch(w.byOwner, api.UpdateChannelAgentSwitchRequestObject{ChannelId: ch, Body: &api.ChannelAgentSwitch{Off: true}})
+	must(t, err)
+	apitest.Answer(t, switched)
+	set, err := h.SetChannelAgentPolicy(w.byOwner, api.SetChannelAgentPolicyRequestObject{
+		ChannelId: ch, AgentId: ag, Body: &api.AgentPolicyInput{Grant: api.InvocationGrantThread},
+	})
+	must(t, err)
+	apitest.Answer(t, set)
+	access, err := h.GetChannelAgentAccess(w.byOwner, api.GetChannelAgentAccessRequestObject{ChannelId: ch})
+	must(t, err)
+	apitest.Answer(t, access)
+	removed, err := h.DeleteChannelAgentPolicy(w.byOwner, api.DeleteChannelAgentPolicyRequestObject{ChannelId: ch, AgentId: ag})
+	must(t, err)
+	apitest.Answer(t, removed)
+	yes, err := h.GiveAgentConsent(w.byAda, api.GiveAgentConsentRequestObject{ChannelId: w.direct, AgentId: ag})
+	must(t, err)
+	apitest.Answer(t, yes)
+	withdrawn, err := h.WithdrawAgentConsent(w.byAda, api.WithdrawAgentConsentRequestObject{ChannelId: w.direct, AgentId: ag})
+	must(t, err)
+	apitest.Answer(t, withdrawn)
+}
+
+// An agent's operations answer as the contract says: the owner's opt-in
+// and opt-out, the notice and both logs.
+func TestTheAgentsOperationsAnswerAsTheContractSays(t *testing.T) {
+	w := newWorld(t)
+	h, ag := w.h, w.agent
+	in, err := h.OptInToAgentEnvelope(w.byOwner, api.OptInToAgentEnvelopeRequestObject{
+		AgentId: ag, Body: &api.AgentEnvelopeInput{Version: invocations.EnvelopeVersion},
+	})
+	must(t, err)
+	apitest.Answer(t, in)
+	envelope, err := h.GetAgentEnvelope(w.byOwner, api.GetAgentEnvelopeRequestObject{AgentId: ag})
+	must(t, err)
+	apitest.Answer(t, envelope)
+	notice, err := h.GetAgentNotice(w.byAda, api.GetAgentNoticeRequestObject{AgentId: ag})
+	must(t, err)
+	apitest.Answer(t, notice)
+	shown, err := h.AcknowledgeAgentNotice(w.byAda, api.AcknowledgeAgentNoticeRequestObject{
+		AgentId: ag, Body: &api.AgentNoticeAcknowledgement{Host: "agent.example"},
+	})
+	must(t, err)
+	apitest.Answer(t, shown)
+	all, err := h.ListAgentInvocations(w.byAdmin, api.ListAgentInvocationsRequestObject{})
+	must(t, err)
+	apitest.Answer(t, all)
+	mine, err := h.ListMyAgentInvocations(w.byOwner, api.ListMyAgentInvocationsRequestObject{AgentId: ag})
+	must(t, err)
+	apitest.Answer(t, mine)
+	out, err := h.OptOutOfAgentEnvelope(w.byOwner, api.OptOutOfAgentEnvelopeRequestObject{AgentId: ag})
+	must(t, err)
+	apitest.Answer(t, out)
+}
+
+// The module's errors answer as their problems: a missing row 404, a
+// bad field 422, a state that clashes 409; others are left to the api.
+func TestTheErrorsAnswerTheirStatus(t *testing.T) {
+	for err, want := range map[error]int{
+		invocations.ErrNotFound: http.StatusNotFound, invocations.ErrInvalidInput: http.StatusUnprocessableEntity,
+		invocations.ErrConflict: http.StatusConflict,
+	} {
+		got, ok := httpapi.Status(err)
+		if !ok || got != want {
+			t.Errorf("%v: %d, %v", err, got, ok)
+		}
+	}
+	if httpapi.Detail(invocations.ErrNotFound) || !httpapi.Detail(invocations.ErrConflict) {
+		t.Error("only a field's or a clash's text goes out")
+	}
+	_, ok := httpapi.Status(errors.New("other"))
+	if ok {
+		t.Error("another error mapped")
+	}
+	if !errors.Is(invocations.ErrForbidden, identity.ErrForbidden) {
+		t.Error("forbidden is identity's, which the api answers 403")
+	}
+}

@@ -40,6 +40,16 @@ func TestAProvisioningAccountTakesNoKeyOfItsOwn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Who reads a service account learns it is a connection's, which the
+	// invocations module derives its runtime none from (ADR 0040).
+	got, err := h.accounts.ServiceAccount(t.Context(), c.AccountID)
+	if err != nil || got.Provisions == nil || got.Provisions.ID != provider.ID {
+		t.Errorf("the connection's account %+v, %v", got.Provisions, err)
+	}
+	got, err = h.accounts.ServiceAccount(t.Context(), other.ID)
+	if err != nil || got.Provisions != nil {
+		t.Errorf("another account provisions %+v, %v", got.Provisions, err)
+	}
 	if _, err := h.accounts.CreateServiceAccountKey(admin, other.ID, identity.NewAPIKey{Name: "ci", Scopes: []string{identity.ScopeIdentityRead}}); err != nil {
 		t.Errorf("another service account's key: %v", err)
 	}

@@ -1,0 +1,17 @@
+columns invocations.consents: UPDATE (erased_at)
+columns invocations.envelopes: UPDATE (opted_in_at, opted_in_by, version)
+columns invocations.handles: UPDATE (end_reason, ended_at, token_hash)
+columns invocations.invocations: UPDATE (asker_id, closed_at, outcome)
+columns invocations.notices: UPDATE (host, shown_at)
+columns invocations.policies: UPDATE (grant_documents, grant_reach, set_at, set_by)
+columns invocations.settings: UPDATE (mention_without_membership, updated_at)
+columns invocations.switches: UPDATE (off_by)
+schema invocations: USAGE
+table invocations.consents: DELETE, INSERT, SELECT
+table invocations.envelopes: DELETE, INSERT, SELECT
+table invocations.handles: INSERT, SELECT
+table invocations.invocations: INSERT, SELECT
+table invocations.notices: DELETE, INSERT, SELECT
+table invocations.policies: DELETE, INSERT, SELECT
+table invocations.settings: INSERT, SELECT
+table invocations.switches: DELETE, INSERT, SELECT

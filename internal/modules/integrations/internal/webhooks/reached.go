@@ -60,7 +60,7 @@ func (s *Service) accountsReached(ctx context.Context, channelID, messageID uuid
 		if r.reason == "" {
 			continue
 		}
-		inserted, err := s.queue(ctx, integrations.Delivery{
+		inserted, err := s.reachedLogged(ctx, h, r.message.AuthorID, integrations.Delivery{
 			ID: uuid.NewV7(), IntegrationID: h.ID, ChannelID: channelID, MessageID: messageID,
 			Status: egress.DeliveryPending, NextAttemptAt: &now, CreatedAt: now, UpdatedAt: now,
 		})
@@ -170,6 +170,11 @@ type accountPayload struct {
 // counts from the moment it happened. The answer's body is not read; the
 // tool posts through the API with the account's key.
 func (s *Service) attemptAccount(ctx context.Context, h integrations.Integration, d integrations.Delivery) integrations.Delivery {
+	if d.InvocationID != (uuid.UUID{}) {
+		if sent, ok := s.attemptEnvelope(ctx, h, d); ok {
+			return sent
+		}
+	}
 	r, err := s.reach(ctx, h, d.ChannelID, d.MessageID)
 	if err != nil {
 		return s.outcome(d, 0, err)

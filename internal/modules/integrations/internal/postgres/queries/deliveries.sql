@@ -1,8 +1,8 @@
 -- name: InsertDelivery :execrows
 -- An outbox event may come twice; a message is delivered once per webhook.
 INSERT INTO integrations.deliveries
-    (id, integration_id, channel_id, message_id, status, attempts, status_code, error, next_attempt_at, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)
+    (id, integration_id, channel_id, message_id, status, attempts, status_code, error, next_attempt_at, created_at, updated_at, invocation_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10, $11)
 ON CONFLICT (integration_id, message_id) WHERE message_id IS NOT NULL DO NOTHING;
 
 -- name: ClaimDueDeliveries :many

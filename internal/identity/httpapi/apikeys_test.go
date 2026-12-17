@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
@@ -125,13 +126,13 @@ func TestTheScopesComeFromTheContract(t *testing.T) {
 		"notifications:write integrations:read integrations:write compliance:read compliance:write assistant:read " +
 		"assistant:write billing:read billing:write skill:read skill:write assistant-confirmation:write connector:read connector:write " +
 		"dictation:read dictation:write encryption:read encryption:write calendar:read calendar:write drive:read drive:write " +
-		"documents:read documents:write my-mail:read my-mail:write holds:read holds:write meetings:write " +
+		"documents:read documents:write my-mail:read my-mail:write holds:read holds:write agent:read agent:write meetings:write " +
 		"memory:read memory:write scanning:read schedule:read schedule:write workflow:read workflow:write " +
 		"identity:admin-read identity:admin-write " +
 		"workspace:admin-read workspace:admin-write chat:admin-write audit:admin-read integrations:admin-read " +
 		"integrations:admin-write compliance:admin-write assistant:admin-read assistant:admin-write billing:admin-read " +
 		"billing:admin-write skill:admin-read skill:admin-write connector:admin-read connector:admin-write " +
-		"dictation:admin-write scanning:admin-write scim:admin-read scim:admin-write workflow:admin-read workflow:admin-write"
+		"dictation:admin-write agent:admin-read agent:admin-write scanning:admin-write scim:admin-read scim:admin-write workflow:admin-read workflow:admin-write"
 	if strings.Join(names, " ") != want {
 		t.Errorf("scopes %v", names)
 	}
@@ -214,5 +215,36 @@ func TestCommandAnswersTakeTheAssistantScopes(t *testing.T) {
 	}
 	if err := guest("ReviseDraft"); !errors.Is(err, httpapi.ErrGuestNotAllowed) {
 		t.Errorf("a guest revises a draft: %v", err)
+	}
+}
+
+// A key's call carries the read handle of an invocation it presents
+// (Aiyori-Invocation) for the invocations module to check; a browser
+// session's never does.
+func TestAKeysCallCarriesTheInvocationHandle(t *testing.T) {
+	c, service := newClient(t)
+	signUp(t, c, service)
+	key := c.withKey(identity.ScopeIdentityRead).bearer
+	var got []string
+	probe := httpapi.Authenticate(service, origin, func(w http.ResponseWriter, _ *http.Request, err error) {
+		t.Errorf("refused: %v", err)
+		w.WriteHeader(http.StatusInternalServerError)
+	})(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		p, _ := identity.PrincipalFrom(r.Context())
+		got = append(got, p.Invocation)
+	}))
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/v1/me", nil)
+	req.Header.Set("Authorization", "Bearer "+key)
+	req.Header.Set(identity.InvocationHeader, "the-handle")
+	probe.ServeHTTP(httptest.NewRecorder(), req)
+	if len(got) != 1 || got[0] != "the-handle" {
+		t.Errorf("the key's call carries %q", got)
+	}
+	session := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/v1/me", nil)
+	session.AddCookie(c.cookie)
+	session.Header.Set(identity.InvocationHeader, "the-handle")
+	probe.ServeHTTP(httptest.NewRecorder(), session)
+	if len(got) != 2 || got[1] != "" {
+		t.Errorf("a session's call carries %q", got)
 	}
 }

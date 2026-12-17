@@ -80,7 +80,7 @@ func WithHolds(held func(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, err
 // messages, accounts tells people from assistants, reminders reminds an
 // action item's owner.
 func NewService(store Store, chats Chat, accounts Accounts, reminders Reminders, opts ...Option) *Service {
-	s := &Service{p: Ports{Store: store, Chat: chats, Accounts: accounts, Reminders: reminders, Now: time.Now}, sweepPage: sweepPage}
+	s := &Service{p: Ports{Store: store, Chat: chats, Accounts: accounts, Reminders: reminders, Now: time.Now}, sweepPage: identity.ErasedPage}
 	for _, opt := range opts {
 		opt(s)
 	}

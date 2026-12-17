@@ -66,6 +66,17 @@ func (s *Service) DeliverDue(ctx context.Context) (int, error) {
 // without an event, so a receiver that stays down costs a claim a minute
 // and nothing more.
 func (s *Service) finish(ctx context.Context, claimed, d integrations.Delivery, lease time.Time) error {
+	if err := s.finishDelivery(ctx, claimed, d, lease); err != nil {
+		return err
+	}
+	// After the delivery's own outcome: a lost lease leaves the
+	// invocation to the worker that holds it.
+	return s.invocationEnded(ctx, d)
+}
+
+// finishDelivery stores d's outcome, with its event when it changed what
+// a person sees.
+func (s *Service) finishDelivery(ctx context.Context, claimed, d integrations.Delivery, lease time.Time) error {
 	d.UpdatedAt = s.Now()
 	if egress.Unchanged(claimed.Attempt, d.Attempt) {
 		return s.Store.FinishDelivery(ctx, d, lease)

@@ -6,9 +6,9 @@ import { assistantAccounts, resetAssistantMock } from '../../assistant/mocks/ass
 import { takeConnectorSignIn } from '../../connectors/mocks/connectors';
 import { generatedPeople, searchPeople } from '../../people/mocks/people';
 import { integrationAccounts } from '../../integrations/mocks/integrationAccounts';
+import { mockRuntimeOf, outsideAgents } from '../../invocations/mocks/agents';
 import { mockRealtime } from '../../../mocks/realtime';
 import { handOver, sessionKey, takeHandover, type SessionHandover } from '../../../mocks/nextLoad';
-import { keysetPage } from '../../../mocks/keyset';
 import { mockIsDemo, mockLink, resetSignOnMock } from './signOn';
 import { problem } from '../../../mocks/problem';
 
@@ -157,7 +157,8 @@ export function mockMeAs(role: User['role']) {
 const colleagues = generatedPeople(bob);
 
 /** Every account with its disabled flag: colleagues, service accounts,
- * assistants and integration accounts too. */
+ * assistants, integration accounts and outside agents too, each agent
+ * with the runtime the server derives. */
 export function mockAllAccounts(): User[] {
   return [
     ...mockAccounts(),
@@ -165,6 +166,7 @@ export function mockAllAccounts(): User[] {
     ...serviceAccounts(),
     ...assistantAccounts(),
     ...integrationAccounts(),
+    ...outsideAgents(),
   ]
     .filter((u) => !state.deleted.has(u.id))
     .map((u) =>
@@ -172,6 +174,7 @@ export function mockAllAccounts(): User[] {
         ...named(u),
         role: state.roles.get(u.id) ?? u.role,
         disabled: u.disabled || state.disabled.has(u.id),
+        ...mockRuntimeOf(u),
       }),
     );
 }
@@ -361,22 +364,6 @@ export const identityHandlers = [
     state.sessions = state.sessions.filter((s) => s.id !== params.sessionId);
     mockRealtime.emit(`user:${state.user.id}`, { type: 'session.ended', userId: state.user.id });
     return response(204).empty();
-  }),
-  // As the server: by name, searched by name or address, of one kind.
-  http.get('/users', ({ query, response }) => {
-    const q = (query.get('q') ?? '').trim().toLowerCase();
-    const kind = query.get('kind');
-    const role = query.get('role');
-    const found = mockAllAccounts().filter(
-      (u) =>
-        (kind === null || u.kind === kind) &&
-        (role === null || u.role === role) &&
-        (u.displayName.toLowerCase().includes(q) || (u.email ?? '').toLowerCase().includes(q)),
-    );
-    const page = keysetPage(found, (u) => u.displayName, query, { list: 'users' });
-    return page
-      ? response(200).json(page)
-      : response('default').json(problem(422), { status: 422 });
   }),
   http.post('/users/{userId}/disable', ({ params, response }) =>
     setDisabled(params.userId, true, response),

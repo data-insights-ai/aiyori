@@ -2417,7 +2417,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Mark the caller's notifications read: all, or those of one conversation or thread. */
+        /**
+         * Mark the caller's notifications read: all, or those of one conversation or thread.
+         * @description Without fields every notification is marked read, the reactions to the caller's messages too. With a conversation or a thread, its notifications are marked read but those reactions, as reading the conversation leaves them: a reaction is marked read by its own id (markNotificationRead), so one that arrived after the caller's list was shown stays unread.
+         */
         post: operations["markNotificationsRead"];
         delete?: never;
         options?: never;
@@ -5978,7 +5981,7 @@ export interface paths {
         get: operations["getServiceAccountWebhook"];
         /**
          * Create a service account's webhook, or change its URL.
-         * @description The account's tool then gets a signed POST (accountReached) for each direct message to the account, each message that mentions it and each reply in a thread it follows, in conversations it is a member of; messages of service accounts and assistants send nothing, so two tools cannot answer each other forever. The payload names the message by id and carries its text only while one of the account's live API keys has chat:read for the conversation; the tool answers with that key, not in the response. Created (201) with its signing secret, which is shown only then; a change of the URL keeps the secret (200). Only the owner sets a person's account's webhook (403 for an admin, so it serves nobody else's tool), only an admin the workspace's; one an admin sets may call a host listed with allowInternalHost, every other URL is https to a public address. 409 while the account is disabled, and for an integration's account, whose webhook is its own. Like issuing the account a key it needs a browser session signed in within the last 10 minutes (403 otherwise; sign in again), so no tool redirects the account's messages with a key, and a person's own account's while the workspace's serviceAccountCreation lets them create one (403). bearerToken adds `Authorization: Bearer <token>` to each delivery, for a tool that takes a webhook only so; it is set, replaced and removed here under the same rules and never answered.
+         * @description The account's tool then gets a signed POST (accountReached) for each direct message to the account, each message that mentions it and each reply in a thread it follows, in conversations it is a member of; where it is no member, an external agent whose owner opted in gets its calls instead (accountInvoked); messages of service accounts and assistants send nothing, so two tools cannot answer each other forever. The payload names the message by id and carries its text only while one of the account's live API keys has chat:read for the conversation; the tool answers with that key, not in the response. Created (201) with its signing secret, which is shown only then; a change of the URL keeps the secret (200). Only the owner sets a person's account's webhook (403 for an admin, so it serves nobody else's tool), only an admin the workspace's; one an admin sets may call a host listed with allowInternalHost, every other URL is https to a public address. 409 while the account is disabled, and for an integration's account, whose webhook is its own. Like issuing the account a key it needs a browser session signed in within the last 10 minutes (403 otherwise; sign in again), so no tool redirects the account's messages with a key, and a person's own account's while the workspace's serviceAccountCreation lets them create one (403). bearerToken adds `Authorization: Bearer <token>` to each delivery, for a tool that takes a webhook only so; it is set, replaced and removed here under the same rules and never answered.
          */
         put: operations["setServiceAccountWebhook"];
         post?: never;
@@ -6199,6 +6202,217 @@ export interface paths {
          */
         post: operations["resumeWebhook"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agent-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether the workspace lets agents be mentioned where they are no member. */
+        get: operations["getAgentSettings"];
+        /**
+         * Turn mention without membership on or off for the workspace.
+         * @description Off by default; for an admin who is a person, never a service account with the admin role (403). Off ends at once every outside agent's read handle and closes its open calls as stopped; no new call without membership starts until it is on again.
+         */
+        put: operations["updateAgentSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agent-invocations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List every agent's invocations, newest first, by ids. */
+        get: operations["listAgentInvocations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agents/{agentId}/invocations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agentId: components["parameters"]["AgentId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the invocations of an agent the caller owns, newest first.
+         * @description Only the invocations in conversations the caller is a member of; who else asked is left out. A page may hold fewer than the limit, and its cursor still leads on. 404 for an agent the caller does not own.
+         */
+        get: operations["listMyAgentInvocations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agents/{agentId}/notice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agentId: components["parameters"]["AgentId"];
+            };
+            cookie?: never;
+        };
+        /** Where an outside agent sends what it reads, and whether the caller must be told before asking it. */
+        get: operations["getAgentNotice"];
+        /**
+         * Record that the caller was told the host an outside agent sends to.
+         * @description 409 when the agent sends to another host now: the notice shown was not the current one. 404 for an agent that is no outside agent.
+         */
+        put: operations["acknowledgeAgentNotice"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agents/{agentId}/envelope": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agentId: components["parameters"]["AgentId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The owner's opt-in of a service account to the invocation envelope.
+         * @description 404 without one, and for an account the caller does not own.
+         */
+        get: operations["getAgentEnvelope"];
+        /**
+         * Opt a service account in to the invocation envelope (accountInvoked).
+         * @description With its webhook the account becomes an outside agent (runtime external) that can be mentioned where it is no member. Only from a browser session, as it gives access; the version must be the envelope's current one (422 otherwise).
+         */
+        put: operations["optInToAgentEnvelope"];
+        post?: never;
+        /**
+         * Withdraw a service account's opt-in to the invocation envelope.
+         * @description Its runtime becomes none: its open calls where it is no member close as agentUnreachable and their read handles end at once, in the same transaction. Without an opt-in it still ends them (204), so a retry ends what is open.
+         */
+        delete: operations["optOutOfAgentEnvelope"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/channels/{channelId}/agent-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * What a conversation allows agents that are no member there.
+         * @description The workspace's and the conversation's switches, a channel's grants per agent, and the yeses its people gave in a direct or group conversation. 409 for an end-to-end encrypted conversation, which admits no agent that is no member.
+         */
+        get: operations["getChannelAgentAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/channels/{channelId}/agent-switch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Turn mention without membership off in a conversation, or back to the workspace's switch.
+         * @description For a channel's owners and admins, and the people of a direct or group conversation; never for a service account, even one that owns the channel or is in the conversation (403). Off ends the read handles of outside agents there at once and closes their calls.
+         */
+        put: operations["updateChannelAgentSwitch"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/channels/{channelId}/agent-policies/{agentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+                agentId: components["parameters"]["AgentId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set what an agent that is no member of a channel reads there.
+         * @description For the channel's owners and admins who are people, never a service account that owns it (403); a direct or group conversation decides by its people's yeses (409). The agent is an active service account or assistant that is no member of the channel (400 otherwise). The agent's open read handles there end, so its next call reads by the new grant, and the channel's line about it is posted in the same transaction. The grant never reaches beyond what the asker reads.
+         */
+        put: operations["setChannelAgentPolicy"];
+        post?: never;
+        /**
+         * Return an agent to the default grant in a channel.
+         * @description The agent's open read handles there end, in the same transaction. Without a grant it still ends them (204), so a retry ends what is open.
+         */
+        delete: operations["deleteChannelAgentPolicy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/channels/{channelId}/agent-consents/{agentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+                agentId: components["parameters"]["AgentId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Say yes to an outside agent reading a direct or group conversation.
+         * @description The caller's yes, once; the agent reads more than the asking message only once every person there said yes. 409 in a channel, which decides by its owners' grant.
+         */
+        put: operations["giveAgentConsent"];
+        post?: never;
+        /**
+         * Withdraw the caller's yes to an agent in a direct or group conversation.
+         * @description The agent's open read handles there end at once, in the same transaction. Without a yes it still ends them (204), so a retry ends what is open.
+         */
+        delete: operations["withdrawAgentConsent"];
         options?: never;
         head?: never;
         patch?: never;
@@ -7166,6 +7380,26 @@ export interface paths {
     };
 }
 export interface webhooks {
+    accountInvoked: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive, at an external agent's webhook URL, each call of the agent where it is no member.
+         * @description Sent only once the agent's owner opted in to this envelope's version; without that the webhook gets accountReached alone. A member of the conversation is reached as today (accountReached), never by this. The envelope carries ids, the grant and a read handle, never text. The agent reads within the grant by sending the handle as the Aiyori-Invocation header beside its own API key or OAuth grant, never with Aiyori-Owner-Access; the handle works for 15 minutes at most and ends at once when the reply closes or an event of ADR 0040 ends it. The agent answers by posting its reply with postMessage and the envelope's replyId as the message's id, as text, which closes the call. Aiyori retries until a 2xx answer, 6 attempts within about half an hour; each attempt carries a new token of the same handle, so receivers deduplicate by `X-Aiyori-Delivery` and use the latest. An envelope that never arrives ends the call as agentUnreachable.
+         */
+        post: operations["receiveAccountInvoked"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     accountReached: {
         parameters: {
             query?: never;
@@ -7606,6 +7840,20 @@ export interface components {
             importedAccounts: components["schemas"]["ExportedImportedAccount"][];
             /** @description The webhooks the person set for service accounts, by the account; never a secret. */
             serviceAccountWebhooks: components["schemas"]["ExportedAccountWebhook"][];
+            /** @description The agents this account asked, by ids, never text (ADR 0040). */
+            agentInvocations: components["schemas"]["ExportedInvocation"][];
+            /** @description The invocations of the agents this account owns, in conversations it is a member of, without who else asked. */
+            ownedAgentInvocations: components["schemas"]["ExportedInvocation"][];
+            /** @description The yeses this account gave agents in direct and group conversations. */
+            agentConsents: components["schemas"]["ExportedInvocationConsent"][];
+            /** @description The channels' grants for agents this account set. */
+            agentPolicies: components["schemas"]["ExportedInvocationPolicy"][];
+            /** @description The conversations where this account turned mention without membership off. */
+            agentSwitches: components["schemas"]["ExportedInvocationSwitch"][];
+            /** @description The notices of an external agent's host this account was shown. */
+            agentNotices: components["schemas"]["ExportedInvocationNotice"][];
+            /** @description The invocation envelope opt-ins this account gave for its agents. */
+            agentEnvelopeOptIns: components["schemas"]["ExportedEnvelopeOptIn"][];
             /** @description The channels the person connected to a meeting tool, never a token. */
             meetingFeeds: components["schemas"]["ExportedMeetingFeed"][];
             /** @description The calls the person started in a channel whose transcripts still come into it. */
@@ -8097,21 +8345,21 @@ export interface components {
             /** @description The field may share its row with the next short one. */
             short: boolean;
         };
-        /** @description What a system message records (docs/adr/0024-system-messages.md): a change of the channel's members, name, topic, description or archive state, made by the message's author, or the channel passing to a new owner (owner) because the account that alone owned it was deleted. A system message has no text (markdown is empty) and takes no replies, reactions or edits (409); search, unread counts and notifications leave it out, retention and legal holds keep it as any message. */
+        /** @description What a system message records (docs/adr/0024-system-messages.md): a change of the channel's members, name, topic, description or archive state or of what an agent that is no member reads there, made by the message's author, or the channel passing to a new owner (owner) because the account that alone owned it was deleted. A system message has no text (markdown is empty) and takes no replies, reactions or edits (409); search, unread counts and notifications leave it out, retention and legal holds keep it as any message. */
         SystemEvent: {
             /**
-             * @description joined and left are the author's own; added and removed name the person (userId) the author added or removed; owner names the person (userId) who took the channel over from the author, whose account was deleted.
+             * @description joined and left are the author's own; added and removed name the person (userId) the author added or removed; owner names the person (userId) who took the channel over from the author, whose account was deleted; agentGrant names the agent (userId) that is no member and what it reads in the channel now (to, an InvocationGrant with "+documents" when it reads documents too, empty for the default again), as the channel's owner set it.
              * @enum {string}
              */
-            kind: "joined" | "left" | "added" | "removed" | "renamed" | "topic" | "description" | "archived" | "unarchived" | "owner";
+            kind: "joined" | "left" | "added" | "removed" | "renamed" | "topic" | "description" | "archived" | "unarchived" | "owner" | "agentGrant";
             /**
              * Format: uuid
-             * @description Who was added, removed or made owner.
+             * @description Who was added, removed or made owner; the agent of agentGrant.
              */
             userId?: string;
             /** @description The name, topic or description before a change of it. */
             from?: string;
-            /** @description The name, topic or description after a change of it. */
+            /** @description The name, topic or description after a change of it; the grant of agentGrant. */
             to?: string;
         };
         Message: {
@@ -8343,10 +8591,10 @@ export interface components {
              */
             stoppedBy?: string;
             /**
-             * @description Why it failed, or `cutOff` on a done answer that reached its token limit: the assistant is disabled; the billing policy names a key of the organization, the channel or the person and none is in place; the side that pays has keys of other providers only; the monthly limit of the organization's, the channel's or the personal key, or the person's own on the organization's key, is used up; a limit applies and the model has no known price; the provider refused the key, the provider was unavailable, the run took too long, the assistant may no longer read or write there, the person who asked started too many runs in the last hour, the person did not decide a confirmation in time (notConfirmed), someone canceled the answer or the long job of a connector it showed (canceled), someone took the work over (takenOver), or another failure; or `keptPrivate` on a done answer the person it is for reviewed and kept to themself, whose text nobody else reads.
+             * @description Why it failed, or `cutOff` on a done answer that reached its token limit: the assistant is disabled; the billing policy names a key of the organization, the channel or the person and none is in place; the side that pays has keys of other providers only; the monthly limit of the organization's, the channel's or the personal key, or the person's own on the organization's key, is used up; a limit applies and the model has no known price; the provider refused the key, the provider was unavailable, the run took too long, the assistant may no longer read or write there, the person who asked started too many runs in the last hour, the person did not decide a confirmation in time (notConfirmed), someone canceled the answer or the long job of a connector it showed (canceled), someone took the work over (takenOver), the agent could not be reached: its module is switched off or the chain of agents is too deep (agentUnreachable), or another failure; or `keptPrivate` on a done answer the person it is for reviewed and kept to themself, whose text nobody else reads.
              * @enum {string}
              */
-            problem?: "disabled" | "noOrganizationKey" | "noChannelKey" | "noPersonalKey" | "wrongProvider" | "organizationLimit" | "channelLimit" | "personalLimit" | "personLimit" | "unpriced" | "keyRejected" | "unavailable" | "timedOut" | "cutOff" | "noAccess" | "rateLimited" | "notConfirmed" | "canceled" | "takenOver" | "keptPrivate" | "failed";
+            problem?: "disabled" | "noOrganizationKey" | "noChannelKey" | "noPersonalKey" | "wrongProvider" | "organizationLimit" | "channelLimit" | "personalLimit" | "personLimit" | "unpriced" | "keyRejected" | "unavailable" | "timedOut" | "cutOff" | "noAccess" | "rateLimited" | "notConfirmed" | "canceled" | "takenOver" | "keptPrivate" | "agentUnreachable" | "failed";
         };
         /** @description One step of an answer's run: when, and the assistant's own words of what it does (`text`, its tool report_progress) or the tool it used (`tool`). A tool an always-allow rule let run without asking names the rule (`rule`, which the person may revoke with deleteAssistantHook) and where the call sent (`to`): a receipt, for the person the answer is for alone; anyone else reads only that a rule allowed it (`ruled`). */
         AnswerStep: {
@@ -8393,7 +8641,7 @@ export interface components {
             /** @description Buttons and a form for the message, which may then have no text. */
             interaction?: components["schemas"]["NewInteraction"];
             attachmentIds?: components["schemas"]["AttachmentIds"];
-            /** @description How many outside agents (A2A) the message came through before it was posted, for a client that relays an agent's request; 0 for a person's. The assistants that answer it hand the task on to at most 3 minus that many further agents, so agents that call each other back through Aiyori stop. */
+            /** @description How many outside agents (A2A) the message came through before it was posted, for a client that relays an agent's request; 0 for a person's. An agent it asks runs one hop deeper, and none is asked past 3 hops, so agents that call each other back through Aiyori stop: a message that declares 3 posts, and each answer it asks closes at once with the problem agentUnreachable. */
             agentHops?: number;
             /** @description Marks the message important or urgent and may ask its readers to acknowledge it, as in Mattermost; only for a thread's first message (422 with threadRootId). It is fixed once posted. */
             priority?: components["schemas"]["MessagePriority"];
@@ -8969,6 +9217,11 @@ export interface components {
              * @description The person an assistant or a personal service account belongs to; absent for the organization's and for other kinds.
              */
             ownerId?: string;
+            /**
+             * @description Where an agent's work runs (ADR 0040), derived and never set: an assistant is hosted; a person's or the organization's service account is external once it has a webhook and its owner opted in to the invocation envelope (optInToAgentEnvelope), and can then be mentioned where it is no member; every other service account, an integration's, a workflow's and a provisioning connection's among them, is none whatever keys it holds. It changes only when the webhook is set or removed or the owner opts in or out. Absent for a person.
+             * @enum {string}
+             */
+            readonly runtime?: "hosted" | "external" | "none";
             role: components["schemas"]["Role"];
             /** Format: date-time */
             createdAt: string;
@@ -9014,6 +9267,11 @@ export interface components {
             disabled?: boolean;
             /** @description True for a guest from outside the organization (ADR 0019); absent otherwise. */
             guest?: boolean;
+            /**
+             * @description Where an agent's work runs (ADR 0040), as User's runtime: hosted for an assistant, external for a service account that can be mentioned where it is no member, none for every other one. Absent for a person.
+             * @enum {string}
+             */
+            readonly runtime?: "hosted" | "external" | "none";
         };
         Profile: {
             /** Format: uuid */
@@ -12752,6 +13010,66 @@ export interface components {
          * @enum {string}
          */
         AccountReachedReason: "direct_message" | "mention" | "thread_reply";
+        InvocationEnvelope: {
+            /** @enum {string} */
+            type: "invocation";
+            /** @description The envelope's version, the one the owner opted in to. */
+            version: number;
+            /** Format: uuid */
+            deliveryId: string;
+            /** Format: uuid */
+            webhookId: string;
+            /**
+             * Format: uuid
+             * @description The agent's service account.
+             */
+            accountId: string;
+            /** Format: uuid */
+            invocationId: string;
+            /** Format: uuid */
+            channelId: string;
+            /**
+             * Format: uuid
+             * @description The message that asked the agent.
+             */
+            messageId: string;
+            /**
+             * Format: uuid
+             * @description The thread's first message, when the asking message is a reply.
+             */
+            threadRootId?: string;
+            /**
+             * Format: uuid
+             * @description The id the agent posts its answer under (postMessage), into the thread of the asking message.
+             */
+            replyId: string;
+            /**
+             * Format: uuid
+             * @description The person whose message asked.
+             */
+            askerId: string;
+            /**
+             * @description What the handle reads, up to the asking message: nothing but ids, the message, its thread, or the conversation.
+             * @enum {string}
+             */
+            grant: "ids" | "message" | "thread" | "conversation";
+            /** @description The grant reads the documents (ADR 0038) of what it reaches too. */
+            documents: boolean;
+            /** @description How many agents' messages led to this call. */
+            hops: number;
+            /** @description The read handle, sent as the Aiyori-Invocation header; a secret, kept only for the call. */
+            handle: string;
+            /**
+             * Format: date-time
+             * @description When the handle ends at the latest.
+             */
+            handleExpiresAt: string;
+            /**
+             * Format: date-time
+             * @description When the call started.
+             */
+            createdAt: string;
+        };
         AccountReachedPayload: {
             type: components["schemas"]["AccountReachedReason"];
             /** Format: uuid */
@@ -13110,6 +13428,167 @@ export interface components {
             triggerWords?: components["schemas"]["TriggerWords"];
             allowOverrides?: components["schemas"]["AllowOverrides"];
             bearerToken?: components["schemas"]["BearerToken"];
+        };
+        AgentSettings: {
+            /** @description Agents may be mentioned where they are no member; off by default. */
+            mentionWithoutMembership: boolean;
+        };
+        AgentInvocationList: {
+            items: components["schemas"]["ExportedInvocation"][];
+            nextCursor?: string;
+        };
+        AgentNotice: {
+            /** Format: uuid */
+            agentId: string;
+            /** @description The host the agent's webhook sends to; empty for an agent that is no outside agent. */
+            host: string;
+            /** @description The host the caller was last told; absent before the first notice. */
+            shownHost?: string;
+            /** @description The caller must be told before asking the agent. */
+            due: boolean;
+        };
+        AgentNoticeAcknowledgement: {
+            host: string;
+        };
+        AgentEnvelope: {
+            /** Format: uuid */
+            agentId: string;
+            version: number;
+            /** Format: date-time */
+            optedInAt: string;
+        };
+        AgentEnvelopeInput: {
+            version: number;
+        };
+        ChannelAgentSwitch: {
+            off: boolean;
+        };
+        ChannelAgentAccess: {
+            /** @description The workspace's switch. */
+            mentionWithoutMembership: boolean;
+            /** @description The conversation turned mention without membership off. */
+            switchedOff: boolean;
+            policies: components["schemas"]["AgentPolicy"][];
+            consents: components["schemas"]["AgentConsent"][];
+        };
+        AgentPolicyInput: {
+            grant: components["schemas"]["InvocationGrant"];
+            /** @default false */
+            documents: boolean;
+        };
+        AgentPolicy: {
+            /** Format: uuid */
+            agentId: string;
+            grant: components["schemas"]["InvocationGrant"];
+            documents: boolean;
+            /** Format: date-time */
+            setAt: string;
+        };
+        AgentConsent: {
+            /** Format: uuid */
+            agentId: string;
+            /** Format: uuid */
+            memberId: string;
+            /** Format: date-time */
+            saidAt: string;
+        };
+        /**
+         * @description How much of the conversation an invocation may read; documents adds what it reaches of ADR 0038's documents.
+         * @enum {string}
+         */
+        InvocationGrant: "ids" | "message" | "thread" | "conversation";
+        ExportedInvocation: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            agentId: string;
+            /**
+             * Format: uuid
+             * @description Who asked; absent when it was someone else, past AGENT_INVOCATION_RETENTION or once the asker was erased.
+             */
+            askerId?: string;
+            /**
+             * Format: uuid
+             * @description Absent in an owner's export where the owner does not read the conversation; so are messageId and replyId.
+             */
+            channelId?: string;
+            /**
+             * Format: uuid
+             * @description The message that asked; absent for a trigger without one.
+             */
+            messageId?: string;
+            /**
+             * Format: uuid
+             * @description The agent's reply; absent while it has none.
+             */
+            replyId?: string;
+            /** @enum {string} */
+            trigger: "mention" | "direct" | "membership" | "observe" | "eventRule" | "workflow" | "command" | "outgoingWebhook";
+            /** @description How many agents' messages led to it. */
+            hops: number;
+            grant: components["schemas"]["InvocationGrant"];
+            documents: boolean;
+            /** @enum {string} */
+            runtime: "hosted" | "external" | "none";
+            /** @description The host an external agent's webhook sends to; empty for any other. */
+            host: string;
+            /**
+             * @description How it ended; absent while it is open.
+             * @enum {string}
+             */
+            outcome?: "answered" | "delivered" | "failed" | "stopped" | "timedOut" | "agentUnreachable" | "refused";
+            /**
+             * Format: double
+             * @description What a hosted run cost; absent where Aiyori cannot know it.
+             */
+            costUsd?: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            closedAt?: string;
+        };
+        ExportedInvocationConsent: {
+            /** Format: uuid */
+            channelId: string;
+            /** Format: uuid */
+            agentId: string;
+            /** Format: date-time */
+            saidAt: string;
+            /**
+             * Format: date-time
+             * @description Kept for a legal hold after the account's erasure; it counts as no yes.
+             */
+            erasedAt?: string;
+        };
+        ExportedInvocationPolicy: {
+            /** Format: uuid */
+            channelId: string;
+            /** Format: uuid */
+            agentId: string;
+            grant: components["schemas"]["InvocationGrant"];
+            documents: boolean;
+            /** Format: date-time */
+            setAt: string;
+        };
+        ExportedInvocationSwitch: {
+            /** Format: uuid */
+            channelId: string;
+            /** Format: date-time */
+            offAt: string;
+        };
+        ExportedInvocationNotice: {
+            /** Format: uuid */
+            agentId: string;
+            host: string;
+            /** Format: date-time */
+            shownAt: string;
+        };
+        ExportedEnvelopeOptIn: {
+            /** Format: uuid */
+            agentId: string;
+            version: number;
+            /** Format: date-time */
+            optedInAt: string;
         };
         /**
          * @description A meeting tool whose transcripts come into channels, through an app of the workspace there.
@@ -14420,6 +14899,7 @@ export interface components {
         /** @description Unix seconds when the request was signed. */
         TimestampHeader: string;
         WebhookId: string;
+        AgentId: string;
         MeetingTool: components["schemas"]["MeetingAppTool"];
         MeetingCallTool: components["schemas"]["MeetingCallToolName"];
         FeedId: string;
@@ -24635,6 +25115,388 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    getAgentSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The workspace's switch. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentSettings"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateAgentSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentSettings"];
+            };
+        };
+        responses: {
+            /** @description The workspace's switch now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentSettings"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listAgentInvocations: {
+        parameters: {
+            query?: {
+                agentId?: string;
+                channelId?: string;
+                /** @description The nextCursor of the previous page; absent for the first. It is opaque: where a list is sorted by more than its id, it carries the last item's place in that order, and a cursor made for another order or list is refused with 422. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page; nextCursor leads to older invocations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentInvocationList"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listMyAgentInvocations: {
+        parameters: {
+            query?: {
+                /** @description The nextCursor of the previous page; absent for the first. It is opaque: where a list is sorted by more than its id, it carries the last item's place in that order, and a cursor made for another order or list is refused with 422. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                agentId: components["parameters"]["AgentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page; nextCursor leads to older invocations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentInvocationList"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getAgentNotice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agentId: components["parameters"]["AgentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The notice; due on the first use and again once the host changed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentNotice"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    acknowledgeAgentNotice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agentId: components["parameters"]["AgentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentNoticeAcknowledgement"];
+            };
+        };
+        responses: {
+            /** @description The notice, no longer due. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentNotice"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getAgentEnvelope: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agentId: components["parameters"]["AgentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The opt-in. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentEnvelope"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    optInToAgentEnvelope: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agentId: components["parameters"]["AgentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentEnvelopeInput"];
+            };
+        };
+        responses: {
+            /** @description The opt-in. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentEnvelope"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    optOutOfAgentEnvelope: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agentId: components["parameters"]["AgentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Opted out. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getChannelAgentAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The conversation's rules. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelAgentAccess"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateChannelAgentSwitch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChannelAgentSwitch"];
+            };
+        };
+        responses: {
+            /** @description The conversation's rules now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelAgentAccess"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    setChannelAgentPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+                agentId: components["parameters"]["AgentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentPolicyInput"];
+            };
+        };
+        responses: {
+            /** @description The channel's grant for the agent. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentPolicy"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteChannelAgentPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+                agentId: components["parameters"]["AgentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    giveAgentConsent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+                agentId: components["parameters"]["AgentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's yes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentConsent"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    withdrawAgentConsent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+                agentId: components["parameters"]["AgentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Withdrawn. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
     listMeetingApps: {
         parameters: {
             query?: never;
@@ -26392,6 +27254,41 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    receiveAccountInvoked: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description `sha256=` and the hex HMAC-SHA256 of `<timestamp>.<body>` with the
+                 *     integration's signing secret. Receivers compare it in constant time
+                 *     and refuse a timestamp older than 5 minutes.
+                 */
+                "X-Aiyori-Signature": components["parameters"]["SignatureHeader"];
+                /** @description Unix seconds when the request was signed. */
+                "X-Aiyori-Timestamp": components["parameters"]["TimestampHeader"];
+                /** @description The delivery's id, the same on every retry. */
+                "X-Aiyori-Delivery": components["parameters"]["DeliveryHeader"];
+                /** @description `Bearer <token>`, only when whoever manages the integration set a bearer token (BearerToken). It never follows a redirect to another host. */
+                Authorization?: components["parameters"]["AuthorizationHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvocationEnvelope"];
+            };
+        };
+        responses: {
+            /** @description Received. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     receiveAccountReached: {
         parameters: {
             query?: never;
@@ -26558,13 +27455,13 @@ export const channelRequestKindValues: ReadonlyArray<FlattenedDeepRequired<compo
 export const channelPostingModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ChannelPostingMode"]> = ["everyone", "announcement"];
 export const channelPosterKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ChannelPoster"]["kind"]> = ["account", "group"];
 export const assistantModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantMode"]> = ["off", "mention", "observe"];
-export const systemEventKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SystemEvent"]["kind"]> = ["joined", "left", "added", "removed", "renamed", "topic", "description", "archived", "unarchived", "owner"];
+export const systemEventKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SystemEvent"]["kind"]> = ["joined", "left", "added", "removed", "renamed", "topic", "description", "archived", "unarchived", "owner", "agentGrant"];
 export const interactiveComponentComponentValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["InteractiveComponent"]["component"]> = ["Column", "Row", "Text", "Divider", "Table", "Button", "TextField", "CheckBox", "ChoicePicker"];
 export const interactiveComponentVariantValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["InteractiveComponent"]["variant"]> = ["body", "caption", "heading", "primary", "secondary", "danger"];
 export const notAskedAssistantReasonValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["NotAskedAssistant"]["reason"]> = ["notMember", "disabled", "limit", "off", "notPoster"];
 export const answerStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Answer"]["state"]> = ["queued", "writing", "waiting", "done", "failed"];
 export const answerWaitingForValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Answer"]["waitingFor"]> = ["confirmation", "sandbox", "review"];
-export const answerProblemValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Answer"]["problem"]> = ["disabled", "noOrganizationKey", "noChannelKey", "noPersonalKey", "wrongProvider", "organizationLimit", "channelLimit", "personalLimit", "personLimit", "unpriced", "keyRejected", "unavailable", "timedOut", "cutOff", "noAccess", "rateLimited", "notConfirmed", "canceled", "takenOver", "keptPrivate", "failed"];
+export const answerProblemValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Answer"]["problem"]> = ["disabled", "noOrganizationKey", "noChannelKey", "noPersonalKey", "wrongProvider", "organizationLimit", "channelLimit", "personalLimit", "personLimit", "unpriced", "keyRejected", "unavailable", "timedOut", "cutOff", "noAccess", "rateLimited", "notConfirmed", "canceled", "takenOver", "keptPrivate", "agentUnreachable", "failed"];
 export const messagePriorityLevelValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["MessagePriority"]["level"]> = ["standard", "important", "urgent"];
 export const channelFileKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ChannelFileKind"]> = ["image", "video", "audio", "document", "other"];
 export const attachmentStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AttachmentState"]> = ["scanning", "ready", "blocked"];
@@ -26582,6 +27479,8 @@ export const languageValues: ReadonlyArray<FlattenedDeepRequired<components>["sc
 export const timeFormatValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["TimeFormat"]> = ["auto", "h12", "h24"];
 export const sendKeyValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SendKey"]> = ["enter", "modEnter"];
 export const kindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Kind"]> = ["person", "service", "assistant"];
+export const userRuntimeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["User"]["runtime"]> = ["hosted", "external", "none"];
+export const directoryEntryRuntimeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DirectoryEntry"]["runtime"]> = ["hosted", "external", "none"];
 export const profileAvatarSourceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Profile"]["avatarSource"]> = ["upload", "signOn"];
 export const signOnProviderKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SignOnProviderKind"]> = ["oidc", "google", "entra", "saml"];
 export const inviteProblemReasonValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["InviteProblem"]["reason"]> = ["accountDisabled", "operatorRecovers", "noMail", "mailFailed", "ssoOnly"];
@@ -26668,10 +27567,16 @@ export const importSkipValues: ReadonlyArray<FlattenedDeepRequired<components>["
 export const importPersonActionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ImportPersonAction"]> = ["account", "new", "skip"];
 export const importPersonMatchByValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ImportPersonMatch"]["by"]> = ["name", "address"];
 export const accountReachedReasonValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AccountReachedReason"]> = ["direct_message", "mention", "thread_reply"];
+export const invocationEnvelopeTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["InvocationEnvelope"]["type"]> = ["invocation"];
+export const invocationEnvelopeGrantValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["InvocationEnvelope"]["grant"]> = ["ids", "message", "thread", "conversation"];
 export const commandSourceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["CommandSource"]> = ["builtin", "integration", "assistant"];
 export const commandVisibilityValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["CommandVisibility"]> = ["public", "private"];
 export const deliveryStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DeliveryStatus"]> = ["pending", "delivered", "failed", "skipped"];
 export const webhookKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WebhookKind"]> = ["incoming", "outgoing"];
+export const invocationGrantValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["InvocationGrant"]> = ["ids", "message", "thread", "conversation"];
+export const exportedInvocationTriggerValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ExportedInvocation"]["trigger"]> = ["mention", "direct", "membership", "observe", "eventRule", "workflow", "command", "outgoingWebhook"];
+export const exportedInvocationRuntimeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ExportedInvocation"]["runtime"]> = ["hosted", "external", "none"];
+export const exportedInvocationOutcomeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ExportedInvocation"]["outcome"]> = ["answered", "delivered", "failed", "stopped", "timedOut", "agentUnreachable", "refused"];
 export const meetingAppToolValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["MeetingAppTool"]> = ["zoom"];
 export const meetingCallToolNameValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["MeetingCallToolName"]> = ["google"];
 export const meetingToolNameValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["MeetingToolName"]> = ["zoom", "google"];

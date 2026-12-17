@@ -67,6 +67,20 @@ func (k Kernel) Message(ctx context.Context, id uuid.UUID) (Message, Access, err
 	return k.s.message(ctx, id)
 }
 
+// ReadMessage is Message for a caller that reads it by any grant of its
+// invocations: the reads of a message or a thread, and the writing of a
+// reply.
+func (k Kernel) ReadMessage(ctx context.Context, id uuid.UUID) (Message, Access, error) {
+	return k.s.readMessage(ctx, id)
+}
+
+// ReadAccess is AccessTo for the lists of messages, which keep only what
+// the caller reads (Access.Within): an agent that is no member reads its
+// grant there.
+func (k Kernel) ReadAccess(ctx context.Context, channelID uuid.UUID) (Access, error) {
+	return k.s.access(ctx, channelID)
+}
+
 // Editable is the caller's own message and its access, if the caller may
 // still change it.
 func (k Kernel) Editable(ctx context.Context, messageID uuid.UUID) (Message, Access, error) {

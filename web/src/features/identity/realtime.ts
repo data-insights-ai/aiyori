@@ -3,13 +3,22 @@ import type { QueryKey } from '@tanstack/react-query';
 
 import type { RealtimeEvent } from '../../realtime/contract';
 import { holdingKey } from '../../realtime/holding';
-import { connectKeys, identityKeys, keyKeys, signOnKeys } from './queries';
+import { connectKeys, identityKeys, keyKeys, myServiceAccountKeys, signOnKeys } from './queries';
 
 /** The queries an identity event makes stale; undefined for other events. */
 export function identityEventKeys(event: RealtimeEvent): QueryKey[] | undefined {
   // A changed profile is news only to the lists of people that show it.
   if (event.type === 'profile.updated' && event.userId)
     return [holdingKey(identityKeys.users, event.userId)];
+  // An agent's runtime changed with its opt-in or webhook (ADR 0040): the
+  // lists of accounts that show it name its runtime.
+  if (event.type === 'agent_runtime.changed')
+    return event.userId
+      ? [
+          holdingKey(identityKeys.users, event.userId),
+          holdingKey(myServiceAccountKeys, event.userId),
+        ]
+      : [];
   return byType[event.type];
 }
 

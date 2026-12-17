@@ -112,7 +112,11 @@ func (h *Handlers) SetUserRole(ctx context.Context, r api.SetUserRoleRequestObje
 	if err != nil {
 		return nil, err
 	}
-	return api.SetUserRole200JSONResponse(toUser(u)), nil
+	out, err := h.user(ctx, u)
+	if err != nil {
+		return nil, err
+	}
+	return api.SetUserRole200JSONResponse(out), nil
 }
 
 // UpdateGuest implements api.StrictServerInterface.
@@ -121,5 +125,9 @@ func (h *Handlers) UpdateGuest(ctx context.Context, r api.UpdateGuestRequestObje
 	if err != nil {
 		return nil, err
 	}
-	return api.UpdateGuest200JSONResponse(toUser(u)), nil
+	out, err := h.user(ctx, u)
+	if err != nil {
+		return nil, err
+	}
+	return api.UpdateGuest200JSONResponse(out), nil
 }

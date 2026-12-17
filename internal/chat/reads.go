@@ -20,7 +20,7 @@ import (
 // Message returns one message with its text, thread and files, to a reader of
 // its channel.
 func (s *Service) Message(ctx context.Context, id uuid.UUID) (MessageView, error) {
-	m, a, err := s.message(ctx, id)
+	m, a, err := s.readMessage(ctx, id)
 	if err != nil {
 		return MessageView{}, err
 	}
@@ -54,13 +54,14 @@ func (s *Service) MessagesByID(ctx context.Context, ids []uuid.UUID) (views []Me
 	}
 	readable := make(map[uuid.UUID]MessageView, len(found))
 	for channelID, messages := range byChannel {
-		a, err := s.accessTo(ctx, channelID)
+		a, err := s.access(ctx, channelID)
 		if errors.Is(err, ErrNotFound) {
 			continue
 		}
 		if err != nil {
 			return nil, nil, err
 		}
+		messages = a.Within(messages)
 		page, err := s.page(ctx, a.Channel, messages, len(messages))
 		if err != nil {
 			return nil, nil, err

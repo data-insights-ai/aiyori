@@ -9,6 +9,8 @@ import (
 	"errors"
 	"log/slog"
 	"maps"
+	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -20,7 +22,9 @@ import (
 
 	"github.com/data-insights-ai/aiyori/deploy/compose/composefile"
 	"github.com/data-insights-ai/aiyori/internal/app/cores"
+	"github.com/data-insights-ai/aiyori/internal/app/features"
 	"github.com/data-insights-ai/aiyori/internal/app/keyring/keyringtest"
+	"github.com/data-insights-ai/aiyori/internal/app/limits"
 	"github.com/data-insights-ai/aiyori/internal/app/settings"
 )
 
@@ -175,5 +179,34 @@ func TestTheWorkRoleBuildsItsJobs(t *testing.T) {
 	}
 	if err := jobs(t.Context()); err == nil || !strings.Contains(err.Error(), "initial connection to database") {
 		t.Errorf("the job client's start: %v, want it to stop only at the database", err)
+	}
+}
+
+// The work login reaches of the keyed limiters' keys exactly those of the
+// limiters the work role counts too (module.Limit.Work): with fewer, its
+// limiters would count in each process's memory alone, with more it could
+// spend the api's other limits.
+func TestTheWorkLoginReachesExactlyTheKeysOfItsLimiters(t *testing.T) {
+	script, err := os.ReadFile("../../deploy/compose/secrets.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var granted []string
+	for line := range strings.Lines(string(script)) {
+		fields := strings.Fields(line)
+		if len(fields) < 2 || fields[0] != "user" || fields[1] != "work" {
+			continue
+		}
+		for _, rule := range fields[2:] {
+			if key, ok := strings.CutPrefix(rule, "~ratelimit:"); ok {
+				granted = append(granted, "ratelimit:"+key)
+			}
+		}
+	}
+	want := limits.WorkKeys(features.List())
+	slices.Sort(granted)
+	slices.Sort(want)
+	if len(want) == 0 || !slices.Equal(granted, want) {
+		t.Errorf("the work login reaches the limiters' keys %v, want %v", granted, want)
 	}
 }

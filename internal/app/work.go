@@ -13,6 +13,7 @@ import (
 	"time"
 
 	kitpostgres "github.com/bds421/rho-kit/app/postgres/v2"
+	kitratelimit "github.com/bds421/rho-kit/app/ratelimit/v2"
 	kitredis "github.com/bds421/rho-kit/app/redis/v2"
 	kitapp "github.com/bds421/rho-kit/app/v2"
 	"github.com/bds421/rho-kit/core/v2/config"
@@ -29,6 +30,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/app/auditing"
 	"github.com/data-insights-ai/aiyori/internal/app/cores"
 	"github.com/data-insights-ai/aiyori/internal/app/features"
+	"github.com/data-insights-ai/aiyori/internal/app/limits"
 	"github.com/data-insights-ai/aiyori/internal/app/migrations"
 	"github.com/data-insights-ai/aiyori/internal/app/settings"
 	"github.com/data-insights-ai/aiyori/internal/app/switches"
@@ -131,7 +133,7 @@ func work(logger *slog.Logger, version string) (err error) {
 	if err != nil {
 		return err
 	}
-	return cfg.telemetry.With(kitapp.New(settings.ServiceName, version, base), "work", version, base, certificates).WithoutPublicServer().
+	b := cfg.telemetry.With(kitapp.New(settings.ServiceName, version, base), "work", version, base, certificates).WithoutPublicServer().
 		// Prometheus scrapes the internal port (INTERNAL_HOST); it admits only
 		// Prometheus and the health check (internalTLS).
 		With(httpServer(internal)).
@@ -140,9 +142,13 @@ func work(logger *slog.Logger, version string) (err error) {
 		})).
 		With(kitredis.Module(&goredis.Options{
 			Addr: cfg.redisAddr, Username: cfg.redisUsername, Password: cfg.redisPassword, TLSConfig: redisTLS,
-		})).
-		Worker(cfg.wire(logger, blobs, newIdentity, apiTLS)).
-		Run()
+		}))
+	// The caps the work role counts too (module.Limit.Work), in the same
+	// Redis as the api's, so a wake counts against what messages counted.
+	for _, l := range limits.WorkLimiters(features.List(), kitratelimit.WithRedis()) {
+		b = b.With(l)
+	}
+	return b.Worker(cfg.wire(logger, blobs, newIdentity, apiTLS)).Run()
 }
 
 // A stop of the work role (a deploy, a rollout) lets the jobs it runs
@@ -174,6 +180,8 @@ func (cfg workConfig) wire(logger *slog.Logger, blobs storage.Storage,
 	return func(infra kitapp.Infrastructure) {
 		background := infra.Background
 		core, chatStore := cfg.core(logger, kitpostgres.Pool(infra), kitredis.Connection(infra).Client(), blobs, newIdentity, apiTLS, background)
+		// The limiters the work role counts too (limits.WorkLimiters).
+		core.Limiter = limits.Keyed(infra)
 		switched, err := startSwitches(infra, kitpostgres.Pool(infra), cfg.switches, logger)
 		if err != nil {
 			background("switches", func(context.Context) error { return err })

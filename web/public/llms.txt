@@ -509,6 +509,25 @@ Legal holds, which keep what a matter covers from retention, erasure and deletio
 - `setHoldSettings` (PUT /api/v1/hold-settings, holds:write): Change the settings for legal holds.
 - `updateHold` (PUT /api/v1/holds/{holdId}, holds:write): Change what an active hold covers.
 
+## API: agent
+
+Agents asked where they are no member (ADR 0040): the workspace's switch, a conversation's switch, a channel's grants and the yeses of a direct or group conversation, the notice of where an outside agent sends to, its owner's envelope opt-in, and the invocation log.
+
+- `acknowledgeAgentNotice` (PUT /api/v1/agents/{agentId}/notice, agent:write): Record that the caller was told the host an outside agent sends to.
+- `deleteChannelAgentPolicy` (DELETE /api/v1/channels/{channelId}/agent-policies/{agentId}, agent:write): Return an agent to the default grant in a channel.
+- `getAgentEnvelope` (GET /api/v1/agents/{agentId}/envelope, agent:read): The owner's opt-in of a service account to the invocation envelope.
+- `getAgentNotice` (GET /api/v1/agents/{agentId}/notice, agent:read): Where an outside agent sends what it reads, and whether the caller must be told before asking it.
+- `getAgentSettings` (GET /api/v1/agent-settings, agent:read): Whether the workspace lets agents be mentioned where they are no member.
+- `getChannelAgentAccess` (GET /api/v1/channels/{channelId}/agent-access, agent:read): What a conversation allows agents that are no member there.
+- `giveAgentConsent` (PUT /api/v1/channels/{channelId}/agent-consents/{agentId}, agent:write): Say yes to an outside agent reading a direct or group conversation.
+- `listAgentInvocations` (GET /api/v1/agent-invocations, agent:admin-read): List every agent's invocations, newest first, by ids.
+- `listMyAgentInvocations` (GET /api/v1/agents/{agentId}/invocations, agent:read): List the invocations of an agent the caller owns, newest first.
+- `optOutOfAgentEnvelope` (DELETE /api/v1/agents/{agentId}/envelope, agent:write): Withdraw a service account's opt-in to the invocation envelope.
+- `setChannelAgentPolicy` (PUT /api/v1/channels/{channelId}/agent-policies/{agentId}, agent:write): Set what an agent that is no member of a channel reads there.
+- `updateAgentSettings` (PUT /api/v1/agent-settings, agent:admin-write): Turn mention without membership on or off for the workspace.
+- `updateChannelAgentSwitch` (PUT /api/v1/channels/{channelId}/agent-switch, agent:write): Turn mention without membership off in a conversation, or back to the workspace's switch.
+- `withdrawAgentConsent` (DELETE /api/v1/channels/{channelId}/agent-consents/{agentId}, agent:write): Withdraw the caller's yes to an agent in a direct or group conversation.
+
 ## API: meetings
 
 Video calls a person starts from a conversation (/meet), with the Google account they connected (Settings → Connectors).

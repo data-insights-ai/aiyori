@@ -316,6 +316,51 @@ func (q *Queries) ProvisioningAccounts(ctx context.Context) ([]ProvisioningAccou
 	return items, nil
 }
 
+const provisioningAccountsAmong = `-- name: ProvisioningAccountsAmong :many
+SELECT a.account_id, a.provider_id, p.name AS provider_name, a.created_at, a.last_sync_at, a.last_error_at, a.last_error
+FROM identity.provisioning_accounts a JOIN identity.sign_on_providers p ON p.id = a.provider_id
+WHERE a.account_id = ANY($1::uuid[])
+ORDER BY a.account_id
+`
+
+type ProvisioningAccountsAmongRow struct {
+	AccountID    uuid.UUID
+	ProviderID   uuid.UUID
+	ProviderName string
+	CreatedAt    time.Time
+	LastSyncAt   *time.Time
+	LastErrorAt  *time.Time
+	LastError    *string
+}
+
+func (q *Queries) ProvisioningAccountsAmong(ctx context.Context, ids []uuid.UUID) ([]ProvisioningAccountsAmongRow, error) {
+	rows, err := q.db.Query(ctx, provisioningAccountsAmong, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ProvisioningAccountsAmongRow{}
+	for rows.Next() {
+		var i ProvisioningAccountsAmongRow
+		if err := rows.Scan(
+			&i.AccountID,
+			&i.ProviderID,
+			&i.ProviderName,
+			&i.CreatedAt,
+			&i.LastSyncAt,
+			&i.LastErrorAt,
+			&i.LastError,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const provisioningAccountsOfProvider = `-- name: ProvisioningAccountsOfProvider :many
 SELECT account_id FROM identity.provisioning_accounts WHERE provider_id = $1
 `

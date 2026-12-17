@@ -71,6 +71,9 @@ type FileListing struct {
 	Sort  FileSort
 	After *FileKey
 	Limit int
+	// Within keeps only files of messages the bounds read; nil keeps
+	// every file (chat.Access.Bounds).
+	Within *chat.ReadBounds
 }
 
 // FilePage is one page of a channel's files and the cursor of the next,
@@ -82,9 +85,14 @@ type FilePage struct {
 
 // Files lists the files attached to a channel's messages that are not
 // deleted, searched by name, of one kind, sorted, a page at a time:
-// whoever reads the channel may, as they download them.
+// whoever reads the channel may, as they download them. An agent that is
+// no member gets the files of messages its grant reads: the store's one
+// query leaves the others out (FileListing.Within), so its page is full
+// and its cursor comes from a file it reads, never carrying the name,
+// size or id of one it does not.
 func (s *Service) Files(ctx context.Context, channelID uuid.UUID, q FileQuery) (FilePage, error) {
-	if _, err := s.k.AccessTo(ctx, channelID); err != nil {
+	a, err := s.k.ReadAccess(ctx, channelID)
+	if err != nil {
 		return FilePage{}, err
 	}
 	l, err := fileListing(q)
@@ -92,7 +100,7 @@ func (s *Service) Files(ctx context.Context, channelID uuid.UUID, q FileQuery) (
 		return FilePage{}, err
 	}
 	limit := paging.Limit(q.Limit)
-	l.Limit = limit + 1
+	l.Limit, l.Within = limit+1, a.Bounds()
 	files, err := s.store.FilesOfChannel(ctx, channelID, l)
 	if err != nil {
 		return FilePage{}, err

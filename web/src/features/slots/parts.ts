@@ -85,6 +85,20 @@ export interface ChannelHeaderPart {
   Part: Part<{ channel: Channel; title: string; me: string }>;
 }
 
+/** A notice above a conversation's messages, after chat's own (archived,
+ * guests): which outside agents read more there than the asking message
+ * (invocations). It shows nothing when it has nothing to say. */
+export type ChannelNoticePart = Part<{ channel: Channel }>;
+
+/** Whether an agent that is no member of a conversation may be mentioned
+ * there by the reader (ADR 0040, mention without membership), given who
+ * is a member: a hook, called on every render of the mention list. The
+ * first installed serves; without one only chat's own rule holds (an
+ * assistant in a direct conversation). A guest is never offered one. */
+export type MentionAgents = (
+  channel: Channel | undefined,
+) => (agent: components['schemas']['DirectoryEntry'], memberIds: ReadonlySet<string>) => boolean;
+
 /** Items a feature adds to a conversation's menu, under its name in the
  * header (notify's notification levels, each a `MenuSubmenu`, and mute);
  * `close` closes it. */

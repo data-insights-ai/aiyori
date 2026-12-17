@@ -48,6 +48,7 @@ export const scimHandlers = [
     const account = {
       id: crypto.randomUUID(),
       kind: 'service' as const,
+      runtime: 'none' as const,
       displayName: `SCIM: ${provider.name}`,
       role: 'member' as const,
       createdAt: new Date().toISOString(),

@@ -42,6 +42,15 @@ func (s *Store) ProvisioningAccountOf(ctx context.Context, accountID uuid.UUID) 
 		LastSyncAt: r.LastSyncAt, LastErrorAt: r.LastErrorAt, LastError: maybe.Value(r.LastError)}, nil
 }
 
+// ProvisioningAccountsAmong implements serviceaccounts.Store.
+func (s *Store) ProvisioningAccountsAmong(ctx context.Context, ids []uuid.UUID) ([]identity.ProvisioningAccount, error) {
+	rows, err := s.q(ctx).ProvisioningAccountsAmong(ctx, ids)
+	return mapAll(rows, func(r gen.ProvisioningAccountsAmongRow) identity.ProvisioningAccount {
+		return identity.ProvisioningAccount{AccountID: r.AccountID, ProviderID: r.ProviderID, ProviderName: r.ProviderName, CreatedAt: r.CreatedAt,
+			LastSyncAt: r.LastSyncAt, LastErrorAt: r.LastErrorAt, LastError: maybe.Value(r.LastError)}
+	}), err
+}
+
 // RecordProvisioningSync implements provisioning.Store.
 func (s *Store) RecordProvisioningSync(ctx context.Context, accountID uuid.UUID, at time.Time, failure *string) error {
 	return s.q(ctx).RecordProvisioningSync(ctx, gen.RecordProvisioningSyncParams{AccountID: accountID, At: &at, Error: failure})

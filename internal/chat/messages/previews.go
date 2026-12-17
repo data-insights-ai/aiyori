@@ -8,21 +8,27 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/identity"
 )
 
 // newMessage is the message the caller posts with in, now, with whether
 // its links get no previews (chat.Message.NoPreviews): a relayed copy
-// takes what its origin decided, any other the switches as they are now.
-func (s *Service) newMessage(ctx context.Context, a chat.Access, in chat.NewMessage, quote chat.Quote) (chat.Message, error) {
+// takes what its origin decided, any other the switches as they are now;
+// one by an author of a kind that is no person is at least one deep.
+func (s *Service) newMessage(ctx context.Context, a chat.Access, kind identity.Kind, in chat.NewMessage, quote chat.Quote) (chat.Message, error) {
 	m := chat.Message{
 		ID: cmp.Or(in.ID, uuid.NewV7()), ChannelID: a.Channel.ID, AuthorID: a.Caller.UserID, CreatedAt: s.k.Now(),
 		ThreadRootID: in.ThreadRootID, AlsoInChannel: in.AlsoInChannel, Quote: quote, Origin: in.Origin, AgentDepth: in.AgentDepth, Persona: in.Persona,
 		Cards: in.Cards, Priority: in.Priority, NoPreviews: in.NoPreviews,
 	}
+	var err error
+	// An agent's message is at least as deep as its open invocations here.
+	if m.AgentDepth, err = s.k.AgentDepth(ctx, kind, m); err != nil {
+		return chat.Message{}, err
+	}
 	if m.Relayed() {
 		return m, nil
 	}
-	var err error
 	m.NoPreviews, err = s.k.PreviewsOff(ctx, a.Channel, m.AuthorID)
 	return m, err
 }

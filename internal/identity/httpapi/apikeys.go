@@ -70,7 +70,11 @@ func (h *Handlers) CreateServiceAccount(ctx context.Context, r api.CreateService
 	if err != nil {
 		return nil, err
 	}
-	return api.CreateServiceAccount201JSONResponse(toUser(account)), nil
+	out, err := h.user(ctx, account)
+	if err != nil {
+		return nil, err
+	}
+	return api.CreateServiceAccount201JSONResponse(out), nil
 }
 
 // ListMyServiceAccounts implements api.StrictServerInterface.
@@ -79,9 +83,9 @@ func (h *Handlers) ListMyServiceAccounts(ctx context.Context, _ api.ListMyServic
 	if err != nil {
 		return nil, err
 	}
-	items := make([]api.User, len(accounts))
-	for i, u := range accounts {
-		items[i] = toUser(u)
+	items, err := h.users(ctx, accounts...)
+	if err != nil {
+		return nil, err
 	}
 	return api.ListMyServiceAccounts200JSONResponse(api.UserList{Items: items}), nil
 }
@@ -94,7 +98,11 @@ func (h *Handlers) DisableMyServiceAccount(
 	if err != nil {
 		return nil, err
 	}
-	return api.DisableMyServiceAccount200JSONResponse(toUser(account)), nil
+	out, err := h.user(ctx, account)
+	if err != nil {
+		return nil, err
+	}
+	return api.DisableMyServiceAccount200JSONResponse(out), nil
 }
 
 // ListServiceAccountApiKeys implements api.StrictServerInterface.

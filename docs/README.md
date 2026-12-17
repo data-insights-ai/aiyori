@@ -11,7 +11,7 @@ For everyone who works in an Aiyori workspace:
 organize](how-to/use/write.md), [drafts, scheduled messages and
 reminders](how-to/use/later.md), [search](how-to/use/search.md),
 [notifications](how-to/use/notifications.md),
-[assistants](how-to/use/assistants.md), [profile, settings and
+[assistants](how-to/use/assistants.md), [agents](how-to/use/agents.md), [profile, settings and
 privacy](how-to/use/settings-and-privacy.md), and [problems and
 questions](how-to/use/problems.md).
 
@@ -22,7 +22,8 @@ workspace](how-to/administer/set-up.md), [people and
 accounts](how-to/administer/people.md), [workspace
 rules](how-to/administer/rules.md),
 [integrations](how-to/administer/integrations.md),
-[data](how-to/administer/data.md) and [AI](how-to/administer/ai.md).
+[data](how-to/administer/data.md), [AI](how-to/administer/ai.md) and
+[agents](how-to/administer/agents.md).
 
 The handbook is in English only.
 

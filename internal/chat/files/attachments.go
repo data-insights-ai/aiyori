@@ -250,12 +250,24 @@ func (s *Service) attachment(ctx context.Context, id uuid.UUID) (chat.Attachment
 	if att.DeletedAt != nil {
 		return chat.Attachment{}, chat.Access{}, chat.ErrNotFound
 	}
-	a, err := s.k.AccessTo(ctx, att.ChannelID)
+	a, err := s.k.ReadAccess(ctx, att.ChannelID)
 	if err != nil {
 		return chat.Attachment{}, chat.Access{}, err
 	}
 	if !att.Attached() && att.UploaderID != a.Caller.UserID {
 		return chat.Attachment{}, chat.Access{}, chat.ErrNotFound
+	}
+	if !a.CanRead() {
+		// An agent that is no member: only a file of a message its
+		// grant reads, and so never one posted after the message that
+		// asked it.
+		m, err := s.store.MessageByID(ctx, att.MessageID)
+		if err != nil {
+			return chat.Attachment{}, chat.Access{}, err
+		}
+		if !a.Reads(m) {
+			return chat.Attachment{}, chat.Access{}, chat.ErrNotFound
+		}
 	}
 	return att, a, nil
 }

@@ -186,6 +186,7 @@ export const serviceAccountHandlers = (signedIn: () => User) => [
     const account: User = {
       id: uuid(),
       kind: 'service',
+      runtime: 'none',
       displayName: body.displayName,
       role: body.role ?? 'member',
       createdAt: '2026-11-27T09:00:00Z',
@@ -223,6 +224,7 @@ export function connectTool(
     account = {
       id: uuid(),
       kind: 'service',
+      runtime: 'none',
       displayName: approval.newServiceAccount ?? client.name,
       role: 'member',
       createdAt: '2026-11-27T09:00:00Z',

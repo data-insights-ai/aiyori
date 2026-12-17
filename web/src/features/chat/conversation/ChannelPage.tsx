@@ -13,7 +13,15 @@ import { Composer } from '../composer';
 import { ChannelFeed } from './ChannelFeed';
 import { GuestsNotice } from './GuestsNotice';
 import { ThreadResizer, ThreadWidthMenu, useThreadWidth } from './ThreadResizer';
-import { useTitle, type Channel, type Message, useChannel, useJoinChannel, useMessages } from '..';
+import {
+  ChannelNotices,
+  useTitle,
+  type Channel,
+  type Message,
+  useChannel,
+  useJoinChannel,
+  useMessages,
+} from '..';
 import { ReaderNote, voiceIn } from '../channels';
 import { readMark, ThreadPanel, useMarkRead } from '../threads';
 import { typingEvent } from '../presence';
@@ -72,8 +80,7 @@ export function ChannelPage({
       <section className="chat-pane chat-main" aria-label={name} inert={covered}>
         {channel.data && <ChannelHeader channel={channel.data} title={name} me={me} />}
         <ErrorText error={channel.error ?? messages.error} inset="surface" />
-        {channel.data?.archived && <ArchivedNotice />}
-        <GuestsNotice channelId={channelId} me={me} />
+        <PageNotices channelId={channelId} channel={channel.data} me={me} />
         <ChannelFeed
           channelId={channelId}
           messages={messages}
@@ -107,6 +114,27 @@ export function ChannelPage({
         </>
       )}
     </div>
+  );
+}
+
+/** What the conversation tells before its messages: that it is archived,
+ * that guests read it, and the other features' notices (slot
+ * channelNotices). */
+function PageNotices({
+  channelId,
+  channel,
+  me,
+}: {
+  channelId: string;
+  channel: Channel | undefined;
+  me: string;
+}) {
+  return (
+    <>
+      {channel?.archived && <ArchivedNotice />}
+      <GuestsNotice channelId={channelId} me={me} />
+      {channel && <ChannelNotices channel={channel} />}
+    </>
   );
 }
 

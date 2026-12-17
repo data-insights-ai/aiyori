@@ -14,7 +14,7 @@ import (
 // The export has nothing of the module's, and erasing a person who
 // created no webhook succeeds.
 func TestThePersonalPartExportsNothing(t *testing.T) {
-	p, err := wiretest.Module().Configure(&module.Env{})(moduletest.Core(t))
+	p, err := wiretest.Module().Configure(&module.Env{})(wiretest.Needing(moduletest.Core(t)))
 	if err != nil {
 		t.Fatal(err)
 	}
