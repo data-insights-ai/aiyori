@@ -3,9 +3,11 @@
 package wire_test
 
 import (
+	"context"
 	"strings"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/module/moduletest"
@@ -38,11 +40,24 @@ func TestTheModuleAnswersItsOperationsAndKeepsWhatAPersonOwns(t *testing.T) {
 	}
 }
 
+// wakes is a store that records the steps it is asked to wake, by their
+// effect id.
+type wakes struct {
+	*workflowstest.Store
+	woken []uuid.UUID
+}
+
+func (w *wakes) WakeStep(ctx context.Context, effectID uuid.UUID, now time.Time) (bool, error) {
+	w.woken = append(w.woken, effectID)
+	return w.Store.WakeStep(ctx, effectID, now)
+}
+
 // A decision on a proposal (memory's event) reaches the engine, which
-// wakes the entry step that waits on it; a decision no run waits on
-// wakes nothing.
+// wakes the entry step that waits on it by the proposal's message, the
+// step's effect id.
 func TestTheModuleHearsAProposalsDecision(t *testing.T) {
-	m := wire.On(func(module.Core, *jobs.Queue) workflows.Store { return &workflowstest.Store{} })
+	store := &wakes{Store: &workflowstest.Store{}}
+	m := wire.On(func(module.Core, *jobs.Queue) workflows.Store { return store })
 	p, err := m.Configure(&module.Env{})(core(t))
 	if err != nil {
 		t.Fatal(err)
@@ -51,9 +66,10 @@ func TestTheModuleHearsAProposalsDecision(t *testing.T) {
 	if hear == nil {
 		t.Fatal("the module does not hear channel-entry.decided")
 	}
-	err = hear(t.Context(), []byte(`{"type":"channel-entry.decided","messageId":"0193f0a0-0000-7000-8000-000000000001"}`))
-	if err != nil {
-		t.Errorf("hear: %v", err)
+	message := uuid.NewV7()
+	err = hear(t.Context(), []byte(`{"type":"channel-entry.decided","entryId":"`+uuid.NewV7().String()+`","messageId":"`+message.String()+`"}`))
+	if err != nil || len(store.woken) != 1 || store.woken[0] != message {
+		t.Errorf("hear: %v, woken %v; want the step of message %v", err, store.woken, message)
 	}
 }
 

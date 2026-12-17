@@ -26,7 +26,10 @@ type Kind struct {
 	Name    string
 	Fields  []Field
 	Results map[string]ValueType
-	check   func(n node, c *checker)
+	// ResultValues are the values a choice result takes, when the kind
+	// fixes them (an ask's labels are the definition's own).
+	ResultValues map[string][]string
+	check        func(n node, c *checker)
 }
 
 // The steps' shared fields: what happens when a step fails (ADR 0037,
@@ -113,7 +116,7 @@ var Steps = []Kind{
 		{Name: "deadlineMinutes", Type: FieldNumber, Min: 5, Max: 43200, Doc: "with wait, stop waiting after N minutes; 7 days when absent"},
 	}, Results: map[string]ValueType{
 		"entry": ValueEntry, "message": ValueMessage, "inEffect": ValueYesNo, "decision": ValueChoice, "timedOut": ValueYesNo,
-	}, check: checkEntry},
+	}, ResultValues: map[string][]string{"decision": {"accepted", "rejected"}}, check: checkEntry},
 	{Name: "remind", Fields: []Field{
 		{Name: "personId", Type: FieldPerson, Required: true},
 		{Name: "text", Type: FieldText, Required: true, Max: 500},

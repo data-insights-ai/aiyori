@@ -152,6 +152,23 @@ func TestTheCatalogDescribesEveryKind(t *testing.T) {
 	}
 }
 
+// A result that is a choice lists its values, so a condition on it can be
+// written: an entry step's decision is accepted or rejected, and absent
+// when it timed out.
+func TestAChoiceResultListsItsValues(t *testing.T) {
+	_, steps := definition.Catalog()
+	i := slices.IndexFunc(steps, func(s definition.Schema) bool { return s.Kind == "entry" })
+	if i < 0 {
+		t.Fatal("no entry step")
+	}
+	props, _ := steps[i].Results["properties"].(map[string]any)
+	decision, _ := props["decision"].(map[string]any)
+	values, _ := decision["enum"].([]string)
+	if !slices.Equal(values, []string{"accepted", "rejected"}) {
+		t.Errorf("decision %v; want its values accepted and rejected", decision)
+	}
+}
+
 // A shipped template marks where its applier puts an id: the example is
 // checked for its form only and listed with its type; a malformed one is
 // a problem.

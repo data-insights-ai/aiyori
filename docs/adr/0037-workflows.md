@@ -79,7 +79,7 @@ read the same catalog.
 | `ask` | posts a form or buttons to named people or a group and waits: first answer or everyone's, with a reminder and a deadline | who answered, the action, the values, or `timedOut` |
 | `poll` | "ask the channel": a `post` with a poll that waits for `poll.closed` | options, counts, winner or tie |
 | `post` | posts a message in a place, a thread of the run, or to a person the trigger names; it may carry buttons, a form or a poll and goes on without waiting | the message |
-| `entry` | writes an entry of the record or a change of one (`memory`), in effect or as a proposal by the autonomy that applies | the entry, or the proposal and, if the step waits, accepted or rejected |
+| `entry` | writes an entry of the record or a change of one (`memory`), in effect or as a proposal by the autonomy that applies | the entry, or the proposal and, if the step waits, accepted or rejected; at the step's deadline neither, and the proposal stays open for people to decide |
 | `document` | creates a document in a place, or edits one through `documents`' `editDocument`, which names blocks and Markdown and has the server write the document update (clients send theirs with `sendDocumentUpdates`), in effect or as a suggestion by the autonomy that applies | the document, its message and position |
 | `remind` | sets a reminder for a person the trigger or an entry names | |
 | `connector` | calls one tool of a connector with fixed arguments | the tool's result |
