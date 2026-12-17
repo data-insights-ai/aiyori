@@ -44,7 +44,7 @@ func (q *Queries) AnswersOfMessages(ctx context.Context, ids []uuid.UUID) ([]Cha
 }
 
 const channelsByIDs = `-- name: ChannelsByIDs :many
-SELECT id, kind, name, topic, direct_key, encrypted, created_by, created_at, archived_at, description, is_default, assistant_mode, observer_id, observe_paused_until, observe_pause_reason, observe_pause_lifted_at, posting_mode, reader_reactions, reader_replies, link_previews FROM chat.channels WHERE id = ANY($1::uuid[]) ORDER BY id
+SELECT id, kind, name, topic, direct_key, encrypted, created_by, created_at, archived_at, description, is_default, assistant_mode, observer_id, observe_paused_until, observe_pause_reason, observe_pause_lifted_at, posting_mode, reader_reactions, reader_replies, link_previews, autonomy FROM chat.channels WHERE id = ANY($1::uuid[]) ORDER BY id
 `
 
 // The channels of ids that exist, whoever is in them: a hold's.
@@ -78,6 +78,7 @@ func (q *Queries) ChannelsByIDs(ctx context.Context, ids []uuid.UUID) ([]ChatCha
 			&i.ReaderReactions,
 			&i.ReaderReplies,
 			&i.LinkPreviews,
+			&i.Autonomy,
 		); err != nil {
 			return nil, err
 		}
@@ -90,7 +91,7 @@ func (q *Queries) ChannelsByIDs(ctx context.Context, ids []uuid.UUID) ([]ChatCha
 }
 
 const channelsNamed = `-- name: ChannelsNamed :many
-SELECT id, kind, name, topic, direct_key, encrypted, created_by, created_at, archived_at, description, is_default, assistant_mode, observer_id, observe_paused_until, observe_pause_reason, observe_pause_lifted_at, posting_mode, reader_reactions, reader_replies, link_previews FROM chat.channels
+SELECT id, kind, name, topic, direct_key, encrypted, created_by, created_at, archived_at, description, is_default, assistant_mode, observer_id, observe_paused_until, observe_pause_reason, observe_pause_lifted_at, posting_mode, reader_reactions, reader_replies, link_previews, autonomy FROM chat.channels
 WHERE kind <> 'direct' AND ($1::text = '' OR name ILIKE $1)
 ORDER BY name, id
 LIMIT $2
@@ -134,6 +135,7 @@ func (q *Queries) ChannelsNamed(ctx context.Context, arg ChannelsNamedParams) ([
 			&i.ReaderReactions,
 			&i.ReaderReplies,
 			&i.LinkPreviews,
+			&i.Autonomy,
 		); err != nil {
 			return nil, err
 		}

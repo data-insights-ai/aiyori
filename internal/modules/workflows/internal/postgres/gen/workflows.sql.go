@@ -84,7 +84,7 @@ func (q *Queries) ChannelRetentions(ctx context.Context) ([]ChannelRetentionsRow
 }
 
 const channelWorkflows = `-- name: ChannelWorkflows :many
-SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id
+SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 WHERE w.channel_id = $1
@@ -103,6 +103,7 @@ type ChannelWorkflowsRow struct {
 	UpdatedAt  time.Time
 	Definition []byte
 	AccountID  *uuid.UUID
+	Autonomy   string
 }
 
 func (q *Queries) ChannelWorkflows(ctx context.Context, channelID uuid.UUID) ([]ChannelWorkflowsRow, error) {
@@ -126,6 +127,7 @@ func (q *Queries) ChannelWorkflows(ctx context.Context, channelID uuid.UUID) ([]
 			&i.UpdatedAt,
 			&i.Definition,
 			&i.AccountID,
+			&i.Autonomy,
 		); err != nil {
 			return nil, err
 		}
@@ -332,7 +334,7 @@ func (q *Queries) LockChannelWorkflows(ctx context.Context, channelID uuid.UUID)
 }
 
 const ownedWorkflows = `-- name: OwnedWorkflows :many
-SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id
+SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 WHERE w.owner_id = $1
@@ -351,6 +353,7 @@ type OwnedWorkflowsRow struct {
 	UpdatedAt  time.Time
 	Definition []byte
 	AccountID  *uuid.UUID
+	Autonomy   string
 }
 
 func (q *Queries) OwnedWorkflows(ctx context.Context, ownerID *uuid.UUID) ([]OwnedWorkflowsRow, error) {
@@ -374,6 +377,7 @@ func (q *Queries) OwnedWorkflows(ctx context.Context, ownerID *uuid.UUID) ([]Own
 			&i.UpdatedAt,
 			&i.Definition,
 			&i.AccountID,
+			&i.Autonomy,
 		); err != nil {
 			return nil, err
 		}
@@ -615,7 +619,7 @@ func (q *Queries) UpdatePolicy(ctx context.Context, arg UpdatePolicyParams) (int
 
 const updateWorkflow = `-- name: UpdateWorkflow :exec
 UPDATE workflows.workflows
-SET owner_id = $2, name = $3, enabled = $4, version = $5, updated_at = $6,
+SET owner_id = $2, name = $3, enabled = $4, version = $5, updated_at = $6, autonomy = $7,
     enabled_at = CASE WHEN $4 AND NOT enabled THEN $6 ELSE enabled_at END
 WHERE id = $1
 `
@@ -627,6 +631,7 @@ type UpdateWorkflowParams struct {
 	Enabled   bool
 	Version   int32
 	UpdatedAt time.Time
+	Autonomy  string
 }
 
 // Enabling a disabled workflow records when (enabled_at, FailedInARow).
@@ -638,6 +643,7 @@ func (q *Queries) UpdateWorkflow(ctx context.Context, arg UpdateWorkflowParams) 
 		arg.Enabled,
 		arg.Version,
 		arg.UpdatedAt,
+		arg.Autonomy,
 	)
 	return err
 }
@@ -721,7 +727,7 @@ func (q *Queries) VersionsBy(ctx context.Context, createdBy *uuid.UUID) ([]Versi
 }
 
 const workflow = `-- name: Workflow :one
-SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id
+SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 WHERE w.id = $1
@@ -739,6 +745,7 @@ type WorkflowRow struct {
 	UpdatedAt  time.Time
 	Definition []byte
 	AccountID  *uuid.UUID
+	Autonomy   string
 }
 
 func (q *Queries) Workflow(ctx context.Context, id uuid.UUID) (WorkflowRow, error) {
@@ -756,19 +763,21 @@ func (q *Queries) Workflow(ctx context.Context, id uuid.UUID) (WorkflowRow, erro
 		&i.UpdatedAt,
 		&i.Definition,
 		&i.AccountID,
+		&i.Autonomy,
 	)
 	return i, err
 }
 
 const workflowForUpdate = `-- name: WorkflowForUpdate :one
-SELECT version, enabled, owner_id, name FROM workflows.workflows WHERE id = $1 FOR UPDATE
+SELECT version, enabled, owner_id, name, autonomy FROM workflows.workflows WHERE id = $1 FOR UPDATE
 `
 
 type WorkflowForUpdateRow struct {
-	Version int32
-	Enabled bool
-	OwnerID *uuid.UUID
-	Name    string
+	Version  int32
+	Enabled  bool
+	OwnerID  *uuid.UUID
+	Name     string
+	Autonomy string
 }
 
 // Locks the row until the transaction ends and reads every field a
@@ -782,6 +791,7 @@ func (q *Queries) WorkflowForUpdate(ctx context.Context, id uuid.UUID) (Workflow
 		&i.Enabled,
 		&i.OwnerID,
 		&i.Name,
+		&i.Autonomy,
 	)
 	return i, err
 }

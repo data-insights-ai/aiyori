@@ -81,6 +81,11 @@ type Workspace struct {
 	// MCPOwnerReading lets a connected tool read with its owner's
 	// memberships when its owner asks (ADR 0035); on by default.
 	MCPOwnerReading bool
+	// DefaultAutonomy is the autonomy of a channel whose owners chose none
+	// (act when empty); AutonomyHeld makes every channel propose, whatever
+	// it chose (AutonomyOf).
+	DefaultAutonomy Autonomy
+	AutonomyHeld    bool
 	// PollOptions is the most options a poll offers (chat, ADR 0038), 2
 	// to MaxPollOptions; PollCreation says who posts polls where they
 	// post. Chat reads 0 and "" as the defaults, 20 and everyone.
@@ -143,4 +148,45 @@ func (s *Service) WorkspaceSettings(ctx context.Context) (Workspace, Limits, err
 // then. It checks no caller; the statistics that ask check for admins.
 func (s *Service) MembersAt(ctx context.Context, at []time.Time) ([]int, error) {
 	return s.store.MembersAt(ctx, at)
+}
+
+// Autonomy says whether what automation (an assistant, a workflow)
+// changes in a channel counts at once or waits for a person
+// (docs/adr/0038-channel-document-and-polls.md, "Autonomy"). The
+// workspace holds the default and may hold every channel to propose; a
+// channel's own setting is chat's, a workflow's the workflows module's.
+type Autonomy string
+
+// The choices: act and notify (the default), or propose and wait for a
+// person.
+const (
+	AutonomyAct     Autonomy = "act"
+	AutonomyPropose Autonomy = "propose"
+)
+
+// Valid reports whether a is one of the choices.
+func (a Autonomy) Valid() bool { return a == AutonomyAct || a == AutonomyPropose }
+
+// AutonomyOf is the autonomy of a channel whose own setting is own (empty:
+// it follows the workspace): propose wherever the workspace holds every
+// channel to it, else the channel's own, else the workspace's default.
+func (w Workspace) AutonomyOf(own Autonomy) Autonomy {
+	switch {
+	case w.AutonomyHeld:
+		return AutonomyPropose
+	case own.Valid():
+		return own
+	case w.DefaultAutonomy.Valid():
+		return w.DefaultAutonomy
+	}
+	return AutonomyAct
+}
+
+// Stricter is propose when either says so: a channel's and a workflow's
+// setting together.
+func Stricter(a, b Autonomy) Autonomy {
+	if a == AutonomyPropose || b == AutonomyPropose {
+		return AutonomyPropose
+	}
+	return AutonomyAct
 }

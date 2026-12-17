@@ -2,6 +2,7 @@
 import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
+import { lazy } from 'react';
 
 import { installFeatures } from '../features/slots';
 import { server } from '../mocks/server';
@@ -50,6 +51,17 @@ test('a page that cannot read the server shows its fallback in the shell, which 
   await userEvent.click(within(nav).getByRole('link', { name: 'Settings' }));
   expect(await screen.findByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
   await updateStillOffered();
+});
+
+test('a part whose chunk has not loaded leaves the page and the shell', async () => {
+  // Offline, or a release deployed in between: preloadSlots did not get it.
+  const Waiting = lazy(() => new Promise<never>(() => undefined));
+  installFeatures([...features, { notices: [Waiting] }]);
+  renderApp('/settings');
+  expect(
+    await screen.findByRole('heading', { name: 'Settings', level: 1, hidden: true }),
+  ).toBeVisible();
+  expect(screen.getByRole('navigation', { name: 'Workspace' })).toBeVisible();
 });
 
 test('a part a feature plugs in that fails leaves the page and the shell', async () => {

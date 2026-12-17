@@ -161,6 +161,28 @@ func TestAdminsTurnOnEncryptedChannels(t *testing.T) {
 	}
 }
 
+// Automation acts in a new workspace; an admin sets the channels' default
+// to propose and holds every channel to it, which is audited.
+func TestAdminsSetTheDefaultAutonomyAndHoldIt(t *testing.T) {
+	log := &audittest.Recorder{}
+	h := identitytest.NewStack(t, identity.WithAudit(log))
+	workspace := settings.New(h.Service, h.Store)
+	admin := h.As(h.Admin().Token)
+	if w, _ := h.Service.Workspace(context.Background()); w.AutonomyOf("") != identity.AutonomyAct || w.AutonomyHeld {
+		t.Errorf("a new workspace: %q, held %v", w.DefaultAutonomy, w.AutonomyHeld)
+	}
+	w, err := workspace.UpdateWorkspace(admin, settings.Change{DefaultAutonomy: new(identity.AutonomyPropose), AutonomyHeld: new(true)})
+	if err != nil || w.DefaultAutonomy != identity.AutonomyPropose || !w.AutonomyHeld {
+		t.Fatalf("propose: %+v, %v", w, err)
+	}
+	if e := log.Last(t); e.Details["fields"] != "defaultAutonomy,autonomyHeld" {
+		t.Errorf("audit %+v", e)
+	}
+	if _, err := workspace.UpdateWorkspace(admin, settings.Change{DefaultAutonomy: new(identity.Autonomy("maybe"))}); !errors.Is(err, identity.ErrInvalidInput) {
+		t.Errorf("an unknown choice: %v, want ErrInvalidInput", err)
+	}
+}
+
 func TestMCPOAuthHostsAreDNSNamesKeptInOrder(t *testing.T) {
 	h := identitytest.NewStack(t)
 	workspace := settings.New(h.Service, h.Store)

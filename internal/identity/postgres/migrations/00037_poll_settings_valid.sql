@@ -1,4 +1,4 @@
--- The poll settings' checks 00034 added.
+-- The poll settings' checks 00036 added.
 
 -- +goose Up
 SET LOCAL lock_timeout = '5s';

@@ -23,6 +23,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/forms"
 	"github.com/data-insights-ai/aiyori/internal/chat/grouplinks"
 	"github.com/data-insights-ai/aiyori/internal/chat/history"
+	"github.com/data-insights-ai/aiyori/internal/chat/labels"
 	"github.com/data-insights-ai/aiyori/internal/chat/messages"
 	"github.com/data-insights-ai/aiyori/internal/chat/organizing"
 	"github.com/data-insights-ai/aiyori/internal/chat/presence"
@@ -56,6 +57,7 @@ type Parts struct {
 	Forms      *forms.Service
 	Channels   *channels.Service
 	GroupLinks *grouplinks.Service
+	Labels     *labels.Service
 	History    *history.Service
 	Changes    *changes.Service
 	Messages   *messages.Service
@@ -144,6 +146,9 @@ func toChannel(c chat.ChannelView) api.Channel {
 	}
 	if c.ObserverID != (uuid.UUID{}) {
 		out.ObserverId = new(types.UUID(c.ObserverID))
+	}
+	if c.Autonomy != "" {
+		out.Autonomy = new(api.Autonomy(c.Autonomy))
 	}
 	if c.ObservePause.Paused(time.Now()) {
 		out.ObservePausedUntil = new(c.ObservePause.Until)

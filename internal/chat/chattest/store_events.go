@@ -156,7 +156,7 @@ func (s *Store) seq(channelID uuid.UUID) int64 {
 }
 
 // ChangesSince implements changes.Store.
-func (s *Store) ChangesSince(_ context.Context, channelID uuid.UUID, since int64, limit int) (changes.Changes, error) {
+func (s *Store) ChangesSince(_ context.Context, channelID uuid.UUID, since int64, limit int) (changes.Since, error) {
 	defer s.lock()()
 	var items []changes.Change
 	for _, c := range s.data.log.of[channelID] {

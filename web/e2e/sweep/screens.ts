@@ -59,6 +59,7 @@ const admin = [
   'sign-on',
   'agents',
   'retention',
+  'labels',
   'imports',
   'ai/instructions',
   'ai/skills',

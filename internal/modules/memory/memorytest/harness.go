@@ -98,6 +98,14 @@ func (h *Harness) Assistant(owner uuid.UUID) (context.Context, uuid.UUID) {
 	return ctx, id
 }
 
+// Integration adds an enabled service account (an incoming webhook's, a
+// workflow's) and returns its context.
+func (h *Harness) Integration() (context.Context, uuid.UUID) {
+	ctx, id := h.Person()
+	h.Accounts.Services[id] = true
+	return ctx, id
+}
+
 // Channel creates a private channel as ctx with members in it.
 func (h *Harness) Channel(ctx context.Context, name string, members ...uuid.UUID) chat.ChannelView {
 	h.T.Helper()

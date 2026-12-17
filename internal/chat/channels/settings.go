@@ -14,6 +14,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/identity"
 )
 
 // ChannelChange is a change of a channel; nil fields stay as they are.
@@ -37,6 +38,9 @@ type ChannelChange struct {
 	// LinkPreviews turns link previews of the links posted from now on
 	// on or off (chat.Channel.LinkPreviews): owners and admins.
 	LinkPreviews *bool
+	// Autonomy sets the channel's own autonomy, the empty one to follow
+	// the workspace's again (chat.Channel.Autonomy): owners and admins.
+	Autonomy *identity.Autonomy
 }
 
 // UpdateChannel renames, sets the topic or description, archives or
@@ -269,6 +273,9 @@ func (change ChannelChange) apply(a chat.Access, s *Service) (chat.Channel, erro
 	if change.LinkPreviews != nil {
 		c.LinkPreviews = *change.LinkPreviews
 	}
+	if c.Autonomy, err = change.autonomy(c.Autonomy); err != nil {
+		return chat.Channel{}, err
+	}
 	if change.Default != nil {
 		return withDefault(c, a, *change.Default)
 	}
@@ -291,6 +298,19 @@ func (change ChannelChange) posting(p chat.Posting) (chat.Posting, error) {
 		p.ReaderReplies = *change.ReaderReplies
 	}
 	return p, nil
+}
+
+// autonomy is the channel's own autonomy as the change leaves it: act,
+// propose, or none to follow the workspace's.
+func (change ChannelChange) autonomy(own identity.Autonomy) (identity.Autonomy, error) {
+	a := change.Autonomy
+	switch {
+	case a == nil:
+		return own, nil
+	case *a != "" && !a.Valid():
+		return "", fmt.Errorf("%w: autonomy: act, propose or workspace", chat.ErrInvalidInput)
+	}
+	return *a, nil
 }
 
 // withKind makes a public channel private, the one change of kind there is.
@@ -359,6 +379,10 @@ func (change ChannelChange) details() map[string]string {
 			fields = append(fields, f.name)
 			d[f.name] = strconv.FormatBool(*f.to)
 		}
+	}
+	if change.Autonomy != nil {
+		fields = append(fields, "autonomy")
+		d["autonomy"] = string(cmp.Or(*change.Autonomy, "workspace"))
 	}
 	if change.Assistant != nil {
 		fields = append(fields, "assistantMode")

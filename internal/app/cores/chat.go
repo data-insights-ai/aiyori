@@ -20,6 +20,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/history"
 	chathttp "github.com/data-insights-ai/aiyori/internal/chat/httpapi"
 	"github.com/data-insights-ai/aiyori/internal/chat/importing"
+	"github.com/data-insights-ai/aiyori/internal/chat/labels"
 	"github.com/data-insights-ai/aiyori/internal/chat/messages"
 	"github.com/data-insights-ai/aiyori/internal/chat/observing"
 	"github.com/data-insights-ai/aiyori/internal/chat/organizing"
@@ -57,6 +58,7 @@ type ChatStore interface {
 	forms.Store
 	polls.Store
 	grouplinks.Store
+	labels.Store
 	history.Store
 	changes.Store
 }
@@ -98,6 +100,7 @@ func Chat(store ChatStore, accounts ChatAccounts, blobs chat.BlobStore, opts Cha
 		Wake:       wake.New(core, store),
 		Channels:   channels.New(core, store),
 		GroupLinks: grouplinks.New(core, store),
+		Labels:     labels.New(core, store),
 		History:    history.New(core, store),
 		Changes:    changes.New(core, store),
 		Messages:   messages.New(core, store),
@@ -120,7 +123,7 @@ func chatServed(p module.ChatParts) chathttp.Parts {
 	return chathttp.Parts{
 		Presence: p.Presence, Search: p.Search, Reactions: p.Reactions, Acks: p.Acks, Files: p.Files,
 		Statistics: p.Statistics, Organizing: p.Organizing, Sidebar: p.Sidebar, Reading: p.Reading,
-		Forms: p.Forms, Channels: p.Channels, GroupLinks: p.GroupLinks, History: p.History,
+		Forms: p.Forms, Channels: p.Channels, GroupLinks: p.GroupLinks, Labels: p.Labels, History: p.History,
 		Changes: p.Changes, Messages: p.Messages, Answers: p.Answers,
 	}
 }

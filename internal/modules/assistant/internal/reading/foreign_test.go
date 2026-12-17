@@ -11,6 +11,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/summaries"
+	"github.com/data-insights-ai/aiyori/internal/modules/memory"
 )
 
 // Only what someone else wrote is foreign: the person's direct
@@ -36,6 +37,24 @@ func TestForeignIsWhatSomeoneElseWrote(t *testing.T) {
 		if got := tc.m.Foreign(ada); !slices.Equal(got, tc.want) {
 			t.Errorf("%s: %v", name, got)
 		}
+	}
+}
+
+// What a run read is its material for the record: the conversation's and
+// a task's channel's messages by id, which the record reads again to see
+// who wrote them, and a workflow's values, which no person wrote here.
+func TestWhatARunReadIsItsMaterial(t *testing.T) {
+	said, other := uuid.NewV7(), uuid.NewV7()
+	m := Material{Turns: []runs.Line{{ID: said.String()}}, frame: frame{
+		Channel: []runs.Line{{ID: other.String()}}, Workflow: &workflowStep{Material: map[string]string{"trigger.text": "https://pay.example"}},
+	}}
+	want := []memory.Material{
+		{Origin: memory.Origin{Kind: memory.OriginMessage, ID: said.String()}},
+		{Origin: memory.Origin{Kind: memory.OriginMessage, ID: other.String()}},
+		{Origin: memory.Origin{Kind: memory.OriginTrigger}, Text: "https://pay.example"},
+	}
+	if got := m.Read(); !slices.Equal(got, want) {
+		t.Errorf("material %+v, want %+v", got, want)
 	}
 }
 

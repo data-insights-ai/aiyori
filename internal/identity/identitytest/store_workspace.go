@@ -22,7 +22,7 @@ func DefaultWorkspace() identity.Workspace {
 		ChannelCreation: identity.WhoEveryone, GroupCreation: identity.WhoAdmins, Invitations: identity.WhoAdmins,
 		EmojiCreation: identity.WhoEveryone, ServiceAccountCreation: identity.WhoEveryone, NotifyAllMembers: 20,
 		LinkPreviews: true,
-		MCPOAuth:     identity.MCPOAuthOn, MCPOwnerReading: true,
+		MCPOAuth:     identity.MCPOAuthOn, MCPOwnerReading: true, DefaultAutonomy: identity.AutonomyAct,
 		PollOptions: identity.MaxPollOptions, PollCreation: identity.WhoEveryone,
 	}
 }

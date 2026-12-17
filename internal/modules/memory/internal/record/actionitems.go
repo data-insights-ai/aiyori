@@ -63,18 +63,19 @@ func (s *Service) change(ctx context.Context, id uuid.UUID, mutate func(identity
 }
 
 // assigns reports whether a change gives an action item to someone: it
-// is confirmed, reopened, or gets a new owner or date while it reminds;
-// or asks a confirmed question of someone new.
+// comes into effect (confirmed), is reopened, or gets a new owner or date
+// while in effect; or asks a question in effect of someone new.
 // Closing it or editing its text checks nobody, so an item whose owner
 // was erased or left the channel can still be settled.
 func assigns(before, after memory.Entry) bool {
-	if after.Kind == memory.KindQuestion && after.State == memory.StateConfirmed && !after.Closed() && after.OwnerID != (uuid.UUID{}) {
-		return before.State != memory.StateConfirmed || before.OwnerID != after.OwnerID
+	if after.Kind == memory.KindQuestion && after.InEffect() && !after.Closed() && after.OwnerID != (uuid.UUID{}) {
+		return !before.InEffect() || before.OwnerID != after.OwnerID
 	}
-	if after.Kind != memory.KindActionItem || after.State != memory.StateConfirmed || after.Closed() {
+	if after.Kind != memory.KindActionItem || !after.InEffect() || after.Closed() {
 		return false
 	}
-	return before.State != memory.StateConfirmed || before.Closed() || before.OwnerID != after.OwnerID || !before.DueAt.Equal(after.DueAt)
+	return !before.InEffect() || before.Closed() || before.OwnerID != after.OwnerID || !before.DueAt.Equal(after.DueAt) ||
+		before.State != after.State
 }
 
 // reminding is what a change does to the owner's reminder: remind says
@@ -98,15 +99,18 @@ func sameAssignment(before, after memory.Entry) bool {
 	return reminded(before) && reminded(after) && before.OwnerID == after.OwnerID && before.DueAt.Equal(after.DueAt)
 }
 
-// assignable checks a confirmed action item: it has an owner, who reads
-// its channel now, and a due date; and the person a confirmed question is
-// asked, if it names one, who reads its channel too.
+// assignable checks an action item or question in effect: a confirmed
+// action item has an owner and a due date; an owner it names reads its
+// channel now.
 func (s *Service) assignable(ctx context.Context, e memory.Entry) error {
-	if e.State != memory.StateConfirmed || e.Kind == memory.KindDecision || (e.Kind == memory.KindQuestion && e.OwnerID == (uuid.UUID{})) {
+	if !e.InEffect() || e.Kind == memory.KindDecision {
 		return nil
 	}
-	if e.Kind == memory.KindActionItem && (e.OwnerID == (uuid.UUID{}) || e.DueAt.IsZero()) {
+	if e.State == memory.StateConfirmed && e.Kind == memory.KindActionItem && (e.OwnerID == (uuid.UUID{}) || e.DueAt.IsZero()) {
 		return fmt.Errorf("%w: ownerId and dueAt: a confirmed action item needs both", memory.ErrInvalidInput)
+	}
+	if e.OwnerID == (uuid.UUID{}) {
+		return nil
 	}
 	owner, err := s.Accounts.PrincipalOf(ctx, e.OwnerID, uuid.UUID{})
 	if err == nil {

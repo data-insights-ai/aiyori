@@ -256,7 +256,7 @@ func (w *CommandWorker) stream(ctx context.Context, r runs.Run, p prepared, answ
 		Cancel: cancel,
 		// A command reads a conversation of others: a call that sends out
 		// asks, and so is refused, unless it sends only the caller's words.
-		Asking: p.asking, Foreign: []string{"conversation"},
+		Asking: p.asking, Foreign: []string{"conversation"}, Read: p.read,
 	}
 	st := rs.Start(p.call)
 	r.AssistantVersion = p.version

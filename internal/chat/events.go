@@ -58,6 +58,14 @@ const (
 	// member came or stopped coming through one (Member.groups); its
 	// members refetch the links and the members.
 	GroupLinksChanged EventType = "group_links.changed"
+	// ChannelLabelsChanged: a label (labelId) was put on the channel or
+	// taken off; its readers refetch its labels, and the workflows module
+	// hears which channels a label's workflows reach.
+	ChannelLabelsChanged EventType = "channel_labels.changed"
+	// LabelsChanged: an admin created, renamed or deleted a label
+	// (labelId), to everyone signed in (PublicChannels); a label deleted
+	// also tells each channel it was on (ChannelLabelsChanged).
+	LabelsChanged EventType = "labels.changed"
 	// TypingStarted goes out at once through presence's Publisher, not the
 	// outbox: it is worth nothing later.
 	TypingStarted EventType = "typing.started"
@@ -129,6 +137,7 @@ type Event struct {
 	// ThreadRootID names the thread of a reply, so a client refetches it.
 	ThreadRootID uuid.UUID
 	AttachmentID uuid.UUID // a file whose state changed (AttachmentScanned)
+	LabelID      uuid.UUID // a label that changed or was put on or taken off
 	// Seq is the conversation's position the change took (ADR 0032); the
 	// store sets it when it writes a Positioned event, zero for the others.
 	Seq int64
@@ -287,6 +296,7 @@ func (e Event) Payload() ([]byte, error) {
 	}
 	for key, id := range map[string]uuid.UUID{
 		"channelId": e.ChannelID, "messageId": e.MessageID, "userId": e.UserID, "threadRootId": e.ThreadRootID, "attachmentId": e.AttachmentID,
+		"labelId": e.LabelID,
 	} {
 		if id != (uuid.UUID{}) {
 			out[key] = id.String()
@@ -311,6 +321,7 @@ var Emitted = map[EventType]string{
 	AnswerUpdated: "channel", MessagesExpired: "channel", MessagesImported: "channel",
 	InteractionAnswered: "channel", InteractionUpdated: "channel", PollClosed: "channel",
 	MessageAcknowledged: "channel", MessageUnacknowledged: "channel", AttachmentScanned: "channel", ScanningChanged: "",
+	ChannelLabelsChanged: "channel", LabelsChanged: PublicChannels,
 }
 
 // inLockOrder is the events as they are written: those that take a

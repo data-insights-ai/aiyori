@@ -64,6 +64,7 @@ type ChatChannel struct {
 	ReaderReactions      bool
 	ReaderReplies        bool
 	LinkPreviews         bool
+	Autonomy             *string
 }
 
 type ChatChannelChange struct {
@@ -94,6 +95,12 @@ type ChatChannelHead struct {
 	Xid              pgtype.Uint64
 	Large            bool
 	LargeSince       *time.Time
+}
+
+type ChatChannelLabel struct {
+	ChannelID uuid.UUID
+	LabelID   uuid.UUID
+	AddedAt   time.Time
 }
 
 type ChatChannelPoster struct {
@@ -183,6 +190,12 @@ type ChatInteractionAnswer struct {
 	Action     string
 	Values     []byte
 	AnsweredAt time.Time
+}
+
+type ChatLabel struct {
+	ID        uuid.UUID
+	Name      string
+	CreatedAt time.Time
 }
 
 type ChatMember struct {

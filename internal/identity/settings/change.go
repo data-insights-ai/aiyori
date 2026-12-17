@@ -34,6 +34,8 @@ type Change struct {
 	MCPOAuth                                    *identity.MCPOAuth
 	MCPOAuthHosts                               *[]string
 	MCPOwnerReading                             *bool
+	DefaultAutonomy                             *identity.Autonomy
+	AutonomyHeld                                *bool
 	PollOptions                                 *int
 	PollCreation                                *identity.Who
 }
@@ -99,7 +101,22 @@ func (c Change) changes(l identity.Limits) []change {
 		}},
 		{"linkPreviews", c.LinkPreviews != nil, func(w *identity.Workspace) error { w.LinkPreviews = *c.LinkPreviews; return nil }},
 		{"encryptedChannels", c.EncryptedChannels != nil, func(w *identity.Workspace) error { w.EncryptedChannels = *c.EncryptedChannels; return nil }},
-	}, slices.Concat(c.mcpChanges(), c.pollChanges())...)
+	}, slices.Concat(c.autonomyChanges(), c.mcpChanges(), c.pollChanges())...)
+}
+
+// autonomyChanges are the channels' default autonomy and the hold of
+// every channel to propose (ADR 0038, "Autonomy").
+func (c Change) autonomyChanges() []change {
+	return []change{
+		{"defaultAutonomy", c.DefaultAutonomy != nil, func(w *identity.Workspace) error {
+			if !c.DefaultAutonomy.Valid() {
+				return fmt.Errorf("%w: defaultAutonomy: act or propose", identity.ErrInvalidInput)
+			}
+			w.DefaultAutonomy = *c.DefaultAutonomy
+			return nil
+		}},
+		{"autonomyHeld", c.AutonomyHeld != nil, func(w *identity.Workspace) error { w.AutonomyHeld = *c.AutonomyHeld; return nil }},
+	}
 }
 
 // mcpChanges are the settings of MCP clients' OAuth sign-in (ADR 0035).

@@ -24,7 +24,8 @@ reads only what that account may read, at the moment it runs:
 The workspace search finds only messages everyone in the conversation
 may read, in a public channel only public channels, for admins too.
 
-Every run also reads the channel's confirmed record. A run for a person
+Every run also reads the channel's record in effect, each entry marked
+whether a person confirmed it or automation wrote it. A run for a person
 reads their notes for their own assistant, which nobody else reads,
 admins included.
 

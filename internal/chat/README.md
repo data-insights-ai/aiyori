@@ -12,6 +12,7 @@ message text is kept apart: `docs/adr/0006-end-to-end-encryption.md`.
 | `*.go` | the kernel (`Service`, `Kernel`), shared types, errors, read helpers (`reads.go`), the ports (`ports.go`), who may post where (`postable.go`), end-to-end encryption's checks (`encryption.go`) |
 | `rich/` | what a message carries besides Markdown: A2UI components and cards; imports nothing of chat |
 | `messages/` | posting, editing, deleting, quoting; composes the one transaction of a post |
+| `markdown/` | a message's Markdown read as the web app renders it, which mentions, previews and the record's foreign-input check parse with |
 | `mentions/` | the mention tokens, whom they reach, the text helpers |
 | `notices/` | what chat asks notify to tell, in the change's transaction |
 | `postgres/` | `Store` on the schema `chat`, with `postgres/search` and `postgres/records`; migrations, queries, `gen/` |
@@ -27,6 +28,7 @@ message text is kept apart: `docs/adr/0006-end-to-end-encryption.md`.
 | `history/` | a conversation's messages by page, and a message's versions |
 | `changes/` | what changed since a position (ADR 0032) and the outbox headers that say who is told |
 | `grouplinks/` | linked groups (ADR 0014) |
+| `labels/` | channel labels: the admins' set, and the labels a channel's owners put on it (ADR 0037) |
 | `channels/` | a conversation's life: creating, settings, members, default channels, the lists |
 | `forms/` | answering a message's buttons and forms, a poll's vote among them |
 | `polls/` | polls (ADR 0038): the form derived from a poll, its closing and the api's poll round, which closes polls at their time and reminds once |

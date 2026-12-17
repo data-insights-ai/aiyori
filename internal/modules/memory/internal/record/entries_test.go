@@ -12,19 +12,24 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/channels"
 	"github.com/data-insights-ai/aiyori/internal/chat/chattest"
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/memory"
 	"github.com/data-insights-ai/aiyori/internal/modules/memory/memorytest"
 	"github.com/data-insights-ai/aiyori/internal/modules/reminders"
 	"github.com/data-insights-ai/aiyori/internal/notify"
 )
 
-// An assistant proposes entries from a thread; nothing counts until a
-// person confirms it, a rejected one is gone, and only people confirm.
-func TestOnlyConfirmedEntriesAreKept(t *testing.T) {
+// In a channel that proposes, an assistant proposes entries from a
+// thread; nothing counts until a person confirms it, a rejected one is
+// gone, and only people confirm.
+func TestOnlyConfirmedEntriesAreKeptWhereTheChannelProposes(t *testing.T) {
 	h := memorytest.NewHarness(t)
 	ada, adaID := h.Person()
 	bot, botID := h.Assistant(uuid.UUID{})
 	general := h.Channel(ada, "general", botID)
+	if _, err := h.ChatParts.UpdateChannel(ada, general.ID, channels.ChannelChange{Autonomy: new(identity.AutonomyPropose)}); err != nil {
+		t.Fatal(err)
+	}
 	said := h.Post(ada, general.ID, "We ship on Friday. Who writes the notes?")
 
 	proposed, err := h.Record.Propose(bot, memory.Proposal{ChannelID: general.ID, For: adaID, Entries: []memory.NewEntry{

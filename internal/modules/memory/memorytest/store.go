@@ -118,6 +118,7 @@ func (s *Store) UpdateEntry(_ context.Context, e memory.Entry) error {
 	}
 	e.ChannelID, e.Kind, e.MessageID, e.MessageAt, e.ProposedBy, e.RequestedBy, e.CreatedAt =
 		old.ChannelID, old.Kind, old.MessageID, old.MessageAt, old.ProposedBy, old.RequestedBy, old.CreatedAt
+	e.By, e.Acting, e.Foreign = old.By, old.Acting, old.Foreign
 	s.data().entries[e.ID] = e
 	return nil
 }
@@ -156,7 +157,7 @@ func (s *Store) CountEntries(_ context.Context, channelID uuid.UUID) (all, propo
 	for _, e := range s.data().entries {
 		if e.ChannelID == channelID {
 			all++
-			if e.State == memory.StateProposed {
+			if !e.InEffect() {
 				proposed++
 			}
 		}
@@ -168,7 +169,7 @@ func (s *Store) CountEntries(_ context.Context, channelID uuid.UUID) (all, propo
 func (s *Store) Remembered(_ context.Context, channelID uuid.UUID, limit int) ([]memory.Entry, error) {
 	defer s.lock()()
 	out := s.sorted(func(e memory.Entry) bool {
-		return e.ChannelID == channelID && e.State == memory.StateConfirmed && !e.Closed()
+		return e.ChannelID == channelID && e.InEffect() && !e.Closed()
 	})
 	slices.Reverse(out)
 	return out[:min(limit, len(out))], nil
@@ -180,9 +181,9 @@ func (s *Store) FollowUpsDue(_ context.Context, channelID uuid.UUID, kind memory
 	out := s.sorted(func(e memory.Entry) bool {
 		at := e.DueAt
 		if kind == memory.KindQuestion {
-			at = e.ConfirmedAt
+			at = cmp.Or(e.ConfirmedAt, e.CreatedAt)
 		}
-		return e.ChannelID == channelID && e.Kind == kind && e.State == memory.StateConfirmed && !e.Closed() &&
+		return e.ChannelID == channelID && e.Kind == kind && e.InEffect() && !e.Closed() &&
 			e.OwnerID != (uuid.UUID{}) && !at.IsZero() && !at.Before(from) && at.Before(to)
 	})
 	return out[:min(limit, len(out))], nil
@@ -336,7 +337,7 @@ func (s *Store) NamingMessages(_ context.Context, people []uuid.UUID) ([]uuid.UU
 func (s *Store) ForgetMessage(_ context.Context, messageID uuid.UUID, at time.Time) (dropped, unlinked []memory.Entry, err error) {
 	defer s.lock()()
 	for _, e := range s.sorted(func(e memory.Entry) bool { return e.MessageID == messageID }) {
-		if e.State == memory.StateProposed {
+		if !e.InEffect() {
 			delete(s.data().entries, e.ID)
 			dropped = append(dropped, e)
 			continue

@@ -164,34 +164,48 @@ export function composerActions(sealed = false): readonly ComposerAction[] {
   return sealed ? sealedComposer : composer;
 }
 
-/** Loads the parts pages show (notices, tabs, message and header parts,
- * the composer's actions), which come in chunks of their own, so a page shows
- * them at once; the signed-in frame waits for it once. */
+/** What preloadSlots leaves out: the pages, which the router loads, and
+ * what holds no parts. */
+const notParts = new Set<keyof FeatureManifest>([
+  'routes',
+  'standalone',
+  'settings',
+  'admin',
+  'composerActions',
+  'sealedComposerActions',
+  'realtime',
+  'mocks',
+]);
+
+/** A part in a chunk of its own (lazyRouteComponent), until it loaded. */
+type Preloadable = { preload?: () => Promise<unknown> };
+
+/** Every part the features plug into a slot: the entry itself (a notice)
+ * or its fields (a tab's Tab, sealing's Body and Gate). */
+function parts(): unknown[] {
+  return installed.flatMap((feature) =>
+    Object.entries(feature as Record<string, unknown>)
+      .filter(([key]) => !notParts.has(key as keyof FeatureManifest))
+      .flatMap(([, entries]): unknown[] => (Array.isArray(entries) ? entries : []))
+      .flatMap((entry): unknown[] => [
+        entry,
+        ...(entry !== null && typeof entry === 'object'
+          ? Object.values(entry as Record<string, unknown>)
+          : []),
+      ]),
+  );
+}
+
+/** Loads every part the features plug into a slot (notices, tabs, message
+ * and header parts, a service account's dialog) and the composer's
+ * actions, which come in chunks of their own, so a page shows them at
+ * once: a part still loading shows nothing in its place (PartBoundary).
+ * The signed-in frame waits for it once. */
 export function preloadSlots(): Promise<unknown> {
-  const parts = [
-    ...slot('notices'),
-    ...slot('background'),
-    ...slot('notificationSettings'),
-    ...slot('channelTabs').map((t) => t.Tab),
-    ...slot('agentsTabParts').map((p) => p.Part),
-    ...slot('agentOptIn'),
-    ...slot('agentLists').map((l) => l.Part),
-    ...slot('channelSettings'),
-    ...slot('builtinConnectors').map((p) => p.Part),
-    ...slot('messageParts').map((p) => p.Part),
-    ...slot('answerParts').map((p) => p.Part),
-    ...slot('markdownImages').map((p) => p.Image),
-    ...slot('customEmoji').map((s) => s.Image),
-    ...slot('messageMenu').map((p) => p.Part),
-    ...slot('channelHeader').map((p) => p.Part),
-    ...slot('channelNotices'),
-    ...slot('channelMenu').map((p) => p.Part),
-  ];
   const actions = installed.flatMap((f) => f.composerActions ?? []);
   const sealed = installed.flatMap((f) => f.sealedComposerActions ?? []);
   preloading ??= Promise.all([
-    ...parts.flatMap((c) => c.preload?.() ?? []),
-    ...slot('sealing').flatMap((s) => [s.Body.preload?.(), s.Gate.preload?.()]),
+    ...parts().flatMap((p) => (typeof p === 'function' && (p as Preloadable).preload?.()) || []),
     Promise.all(actions.map((load) => load())).then((loaded) => {
       composer = loaded;
     }),

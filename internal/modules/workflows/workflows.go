@@ -10,6 +10,8 @@ package workflows
 import (
 	"time"
 	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/identity"
 )
 
 // ModuleName is the module's name: its schema, fragment and kill switch.
@@ -40,8 +42,12 @@ type Workflow struct {
 	Enabled    bool
 	Version    int
 	Definition []byte
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
+	// Autonomy is the workflow's own: act follows the autonomy of the
+	// channel a run writes in, propose makes what it writes a proposal
+	// there whatever that says (ADR 0037, "Autonomy").
+	Autonomy  identity.Autonomy
+	CreatedAt time.Time
+	UpdatedAt time.Time
 	// Manageable: the caller may change it; set by the service.
 	Manageable bool
 }
@@ -72,6 +78,10 @@ type Change struct {
 	Name       *string
 	Enabled    *bool
 	Definition []byte
+	// Autonomy keeps the owner, as a rename does: the workflow writes no
+	// more than before, only waits for a person or not (ADR 0037,
+	// "Autonomy": its managers set it).
+	Autonomy *identity.Autonomy
 }
 
 // Problem is one thing wrong with a request, at its JSON pointer

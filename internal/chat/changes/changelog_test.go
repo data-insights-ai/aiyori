@@ -9,7 +9,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/changes"
 )
 
-func TestAfterResetsAtAnyGap(t *testing.T) {
+func TestChangesAfterResetsAtAnyGap(t *testing.T) {
 	at := func(seqs ...int64) []changes.Change {
 		out := make([]changes.Change, len(seqs))
 		for i, s := range seqs {

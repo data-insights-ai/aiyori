@@ -76,6 +76,7 @@ test('the administration opens at People, and the sidebar names only its two pag
         'Internal hosts',
         'Kill switches',
         'Provisioning (SCIM)',
+        'Channel labels',
         'Retention',
         'Import from Mattermost',
         'AI',

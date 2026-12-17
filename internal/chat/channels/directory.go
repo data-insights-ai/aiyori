@@ -57,13 +57,14 @@ const maxDirectoryText = 80
 
 // DirectoryQuery asks for a page of the channel directory: the channels
 // whose name or topic contains Text (all when empty), of Type, as Show
-// picks by membership, in Sort's order, after Cursor (the Next of the page
-// before; empty for the first).
+// picks by membership, with Label when it is not zero, in Sort's order,
+// after Cursor (the Next of the page before; empty for the first).
 type DirectoryQuery struct {
 	Text   string
 	Sort   DirectorySort
 	Type   DirectoryType
 	Show   DirectoryShow
+	Label  uuid.UUID
 	Cursor string
 	Limit  int
 }
@@ -86,6 +87,7 @@ type DirectoryListing struct {
 	Sort   DirectorySort
 	Type   DirectoryType
 	Show   DirectoryShow
+	Label  uuid.UUID
 	After  *DirectoryKey
 	Limit  int
 	Caller uuid.UUID
@@ -137,13 +139,17 @@ func (s *Service) Directory(ctx context.Context, q DirectoryQuery) (DirectoryPag
 
 // choice names the order and the channels a cursor is made for.
 func (l DirectoryListing) choice() string {
-	return string(l.Sort) + "/" + string(l.Type) + "/" + string(l.Show)
+	choice := string(l.Sort) + "/" + string(l.Type) + "/" + string(l.Show)
+	if l.Label != (uuid.UUID{}) {
+		choice += "/" + l.Label.String()
+	}
+	return choice
 }
 
 // directoryChoices checks the order and which channels a query asks for,
 // and fills in the defaults: by name, the open ones, joined or not.
 func directoryChoices(q DirectoryQuery) (DirectoryListing, error) {
-	l := DirectoryListing{Sort: cmp.Or(q.Sort, SortByName), Type: cmp.Or(q.Type, TypeAll), Show: cmp.Or(q.Show, ShowAll)}
+	l := DirectoryListing{Sort: cmp.Or(q.Sort, SortByName), Type: cmp.Or(q.Type, TypeAll), Show: cmp.Or(q.Show, ShowAll), Label: q.Label}
 	switch {
 	case !slices.Contains([]DirectorySort{SortByName, SortNewest, SortByMembers}, l.Sort):
 		return l, fmt.Errorf("%w: sort: one of name, newest, members", chat.ErrInvalidInput)

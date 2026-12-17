@@ -14,6 +14,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"time"
 	"uuid"
@@ -175,6 +176,23 @@ func (m Material) Foreign(asker uuid.UUID) []string {
 	}
 	if other(m.frame.Channel) {
 		out = append(out, "taskChannel")
+	}
+	return out
+}
+
+// Read is what the run read, as material its entries are checked against
+// for foreign input (memory.ForeignInput): the conversation's messages
+// and a task's channel's by id, which the record reads again to see who
+// wrote each, and a workflow step's values, which no person wrote here.
+func (m Material) Read() []memory.Material {
+	var out []memory.Material
+	for _, l := range slices.Concat(m.Turns, m.frame.Channel) {
+		out = append(out, memory.Material{Origin: memory.Origin{Kind: memory.OriginMessage, ID: l.ID}})
+	}
+	if m.frame.Workflow != nil {
+		for _, ref := range slices.Sorted(maps.Keys(m.frame.Workflow.Material)) {
+			out = append(out, memory.Material{Origin: memory.Origin{Kind: memory.OriginTrigger}, Text: m.frame.Workflow.Material[ref]})
+		}
 	}
 	return out
 }

@@ -210,6 +210,7 @@ exact keys of each event and fails for an event from
 | the conversation list, unread and mentions, the channel browser | `channel.advanced`, `channels.changed`, `channel.updated`, `channel.read`, `mention.added`, `message.posted`, `message.deleted` |
 | a channel's members and member counts | `member.added`, `member.removed` |
 | a channel's linked groups | `group_links.changed` |
+| the channel labels, a channel's labels | `labels.changed`, `channel_labels.changed` |
 | presence, status, do not disturb | `presence.states` |
 | the sidebar's sections | `sidebar.changed` |
 | the bell, the inbox, notification settings | `notification.created`, `notification.changed`, `notifications.read`, `message.alerted`, `notification-settings.changed`, `thread.read` |

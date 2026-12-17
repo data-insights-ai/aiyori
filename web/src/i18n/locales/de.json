@@ -1055,6 +1055,31 @@
       "link": "Gruppe verknüpfen",
       "through": "über {{groups}}"
     },
+    "labels": {
+      "title": "Kanal-Labels",
+      "intro": "Labels wie „Kunde“ oder „Projekt“ kennzeichnen Arten von Kanälen. Die Eigentümer eines Kanals weisen sie ihm zu, und die Workflows des Workspace, die ein Label nennen, laufen in jedem Kanal mit diesem Label.",
+      "new": "Neues Label",
+      "none": "Noch keine Labels",
+      "noneBody": "Erstellen Sie ein Label, damit Kanaleigentümer es ihren Kanälen zuweisen können.",
+      "name": "Name",
+      "nameHint": "Bis zu 40 Zeichen; im Workspace eindeutig.",
+      "create": "Erstellen",
+      "rename": "Speichern",
+      "taken": "Ein anderes Label hat bereits diesen Namen.",
+      "delete": "{{name}} löschen",
+      "deleteBody": "Das Label wird von jedem Kanal entfernt. Workflows, die es nennen, starten dort keine neuen Läufe.",
+      "deleteAction": "Label löschen",
+      "channelTitle": "Labels",
+      "channelHint": "Workflows des Workspace, die eines dieser Labels nennen, laufen in diesem Kanal.",
+      "channelHintEncrypted": "In einem Ende-zu-Ende-verschlüsselten Kanal laufen nie Workflows, unabhängig von seinen Labels.",
+      "channelNone": "Keine Labels",
+      "channelNoneBody": "Eigentümer und Admins weisen diesem Kanal die Labels des Workspace zu.",
+      "add": "Label hinzufügen",
+      "addSubmit": "Hinzufügen",
+      "label": "Label",
+      "noneLeft": "Dieser Kanal hat bereits jedes Label des Workspace.",
+      "remove": "{{name}} von diesem Kanal entfernen"
+    },
     "posting": {
       "title": "Beiträge",
       "mode": "Wer schreiben darf",
@@ -1921,7 +1946,14 @@
         "retention_updated": "Aufbewahrung des Kanals geändert",
         "group_linked": "Gruppe mit Kanal verknüpft",
         "group_unlinked": "Gruppe vom Kanal gelöst",
-        "posters_changed": "Berechtigte des Kanals geändert"
+        "posters_changed": "Berechtigte des Kanals geändert",
+        "label_added": "Label dem Kanal zugewiesen",
+        "label_removed": "Label vom Kanal entfernt"
+      },
+      "label": {
+        "created": "Kanal-Label erstellt",
+        "renamed": "Kanal-Label umbenannt",
+        "deleted": "Kanal-Label gelöscht"
       },
       "message": {
         "deleted": "Nachricht gelöscht",

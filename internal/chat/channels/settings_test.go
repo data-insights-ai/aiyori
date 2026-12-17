@@ -220,6 +220,48 @@ func refusesBadFileQueries(t *testing.T, h *chattest.Stack, ctx context.Context,
 
 // A new channel has link previews of new links on; its owners turn them
 // off and on again, which is audited and announced; members may not.
+// A channel follows the workspace's autonomy until its owners choose
+// their own, which a member reads and the audit names; they may follow
+// the workspace again. A workspace held to propose makes the channel
+// propose whatever it chose.
+func TestOwnersSetTheirChannelsAutonomy(t *testing.T) {
+	rules := chattest.OpenWorkspace(20)
+	rules.W.DefaultAutonomy = identity.AutonomyPropose
+	h := chattest.NewStack(t, chat.WithWorkspace(rules))
+	ada, _ := h.Member()
+	bob, _ := h.Member()
+	c := h.Channel(ada, "auto", chat.KindPublic)
+	h.Channels.Join(bob, c.ID) //nolint:errcheck // a member who does not own it
+	if got, err := h.Service.Autonomy(bob, c.ID); err != nil || got != identity.AutonomyPropose || c.Autonomy != "" {
+		t.Fatalf("a new channel: %q (own %q), %v", got, c.Autonomy, err)
+	}
+	v, err := h.Channels.UpdateChannel(ada, c.ID, channels.ChannelChange{Autonomy: new(identity.AutonomyAct)})
+	if err != nil || v.Autonomy != identity.AutonomyAct {
+		t.Fatalf("act: %+v, %v", v.Channel, err)
+	}
+	last := h.Audit.Entries()[len(h.Audit.Entries())-1]
+	if last.Details["fields"] != "autonomy" || last.Details["autonomy"] != "act" {
+		t.Errorf("audit %+v", last)
+	}
+	if got, err := h.Service.Autonomy(bob, c.ID); err != nil || got != identity.AutonomyAct {
+		t.Errorf("the channel's own: %q, %v", got, err)
+	}
+	rules.W.AutonomyHeld = true
+	if got, err := h.Service.Autonomy(bob, c.ID); err != nil || got != identity.AutonomyPropose {
+		t.Errorf("held: %q, %v", got, err)
+	}
+	if _, err := h.Channels.UpdateChannel(bob, c.ID, channels.ChannelChange{Autonomy: new(identity.AutonomyAct)}); !errors.Is(err, chat.ErrForbidden) {
+		t.Errorf("a member: %v", err)
+	}
+	if _, err := h.Channels.UpdateChannel(ada, c.ID, channels.ChannelChange{Autonomy: new(identity.Autonomy("maybe"))}); !errors.Is(err, chat.ErrInvalidInput) {
+		t.Errorf("an unknown choice: %v", err)
+	}
+	v, err = h.Channels.UpdateChannel(ada, c.ID, channels.ChannelChange{Autonomy: new(identity.Autonomy(""))})
+	if err != nil || v.Autonomy != "" {
+		t.Errorf("follow the workspace: %+v, %v", v.Channel, err)
+	}
+}
+
 func TestOwnersTurnLinkPreviewsOfNewLinksOff(t *testing.T) {
 	h := newHarness(t)
 	ada, _ := h.Member()

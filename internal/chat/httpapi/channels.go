@@ -11,6 +11,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/api"
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/channels"
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/paging"
 )
 
@@ -76,6 +77,9 @@ func (h *Handlers) ListChannelDirectory(ctx context.Context, r api.ListChannelDi
 	}
 	if r.Params.Show != nil {
 		q.Show = channels.DirectoryShow(*r.Params.Show)
+	}
+	if r.Params.Label != nil {
+		q.Label = uuid.UUID(*r.Params.Label)
 	}
 	page, err := h.parts.Channels.Directory(ctx, q)
 	if err != nil {
@@ -152,6 +156,13 @@ func (h *Handlers) UpdateChannel(ctx context.Context, r api.UpdateChannelRequest
 		change.PostingMode = new(chat.PostingMode(*r.Body.PostingMode))
 	}
 	change.ReaderReactions, change.ReaderReplies, change.LinkPreviews = r.Body.ReaderReactions, r.Body.ReaderReplies, r.Body.LinkPreviews
+	if a := r.Body.Autonomy; a != nil {
+		// workspace follows the workspace's default: no setting of its own
+		change.Autonomy = new(identity.Autonomy(*a))
+		if *a == api.ChannelChangeAutonomyWorkspace {
+			change.Autonomy = new(identity.Autonomy(""))
+		}
+	}
 	if set := r.Body.Assistant; set != nil {
 		change.Assistant = &chat.AssistantSetting{Mode: chat.AssistantMode(set.Mode)}
 		if set.ObserverId != nil {

@@ -2284,6 +2284,14 @@ paths:
             type: string
             enum: [all, joined, notJoined]
             default: all
+        - name: label
+          in: query
+          description: >-
+            Only the channels with this label (listLabels). The cursor is
+            made for one label; another is refused with 422.
+          schema:
+            type: string
+            format: uuid
       responses:
         "200":
           description: One page, in the order asked for.
@@ -2377,7 +2385,7 @@ paths:
     patch:
       operationId: updateChannel
       x-channels: true
-      summary: Change a channel's name, topic or description, archive it, make it private or a default channel, or set its assistant mode, posting mode or link previews of new links.
+      summary: Change a channel's name, topic or description, archive it, make it private or a default channel, or set its assistant mode, posting mode, link previews of new links or autonomy.
       description: >-
         Making a channel private is 409, naming the groups, while a group is
         linked that the caller could not link to a private channel (one they
@@ -2638,6 +2646,157 @@ paths:
       responses:
         "204":
           description: The channel no longer follows the group.
+        default:
+          $ref: "#/components/responses/Problem"
+  /labels:
+    get:
+      operationId: listLabels
+      x-channels: true
+      summary: List the workspace's channel labels.
+      description: >-
+        Admins define the labels ("customer", "project"); a channel's owners
+        put them on their channel (addChannelLabel), and the workspace's
+        workflows that name a label reach every channel with it (ADR 0037).
+        At most 100, in one page. A guest reads none (403).
+      tags: [chat]
+      x-permission: signed-in, not a guest
+      responses:
+        "200":
+          description: Every label, by name.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LabelList"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createLabel
+      x-idempotent: get getLabel
+      summary: Create a channel label.
+      description: >-
+        A name another label has, ignoring case, is 409, and so is a 101st
+        label.
+      tags: [chat]
+      x-permission: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LabelRequest"
+      responses:
+        "201":
+          description: The new label.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Label"
+        default:
+          $ref: "#/components/responses/Problem"
+  /labels/{labelId}:
+    parameters:
+      - $ref: "#/components/parameters/LabelId"
+    get:
+      operationId: getLabel
+      x-channels: true
+      summary: Get one channel label.
+      tags: [chat]
+      x-permission: signed-in, not a guest
+      responses:
+        "200":
+          description: The label.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Label"
+        default:
+          $ref: "#/components/responses/Problem"
+    patch:
+      operationId: updateLabel
+      summary: Rename a channel label.
+      description: >-
+        The channels keep it under its new name. A name another label has,
+        ignoring case, is 409.
+      tags: [chat]
+      x-permission: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LabelRequest"
+      responses:
+        "200":
+          description: The renamed label.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Label"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deleteLabel
+      summary: Delete a channel label.
+      description: >-
+        It is taken off every channel, so the workspace's workflows that
+        name it start no new run there.
+      tags: [chat]
+      x-permission: admin
+      responses:
+        "204":
+          description: The label is gone.
+        default:
+          $ref: "#/components/responses/Problem"
+  /channels/{channelId}/labels:
+    parameters:
+      - $ref: "#/components/parameters/ChannelId"
+    get:
+      operationId: listChannelLabels
+      x-channels: true
+      summary: List a channel's labels.
+      tags: [chat]
+      x-permission: whoever reads the channel
+      responses:
+        "200":
+          description: The channel's labels, by name.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LabelList"
+        default:
+          $ref: "#/components/responses/Problem"
+  /channels/{channelId}/labels/{labelId}:
+    parameters:
+      - $ref: "#/components/parameters/ChannelId"
+      - $ref: "#/components/parameters/LabelId"
+    put:
+      operationId: addChannelLabel
+      x-channels: true
+      summary: Put a label on a channel.
+      description: >-
+        By it the workspace's workflows that name the label reach the
+        channel (ADR 0037); an end-to-end encrypted channel is never their
+        place, labelled or not. Putting it on again changes nothing. Not in
+        a direct conversation (403) nor an archived channel (409).
+      tags: [chat]
+      x-permission: channel owner or admin
+      responses:
+        "204":
+          description: The channel has the label.
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: removeChannelLabel
+      x-channels: true
+      summary: Take a label off a channel.
+      description: >-
+        The workspace's workflows that name the label start no new run in
+        the channel; open runs finish. Not in an archived channel (409).
+      tags: [chat]
+      x-permission: channel owner or admin
+      responses:
+        "204":
+          description: The channel does not have the label.
         default:
           $ref: "#/components/responses/Problem"
   /channels/{channelId}/messages:
@@ -4867,6 +5026,13 @@ components:
       schema:
         type: string
         format: uuid
+    LabelId:
+      name: labelId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     MessageId:
       name: messageId
       in: path
@@ -5966,7 +6132,7 @@ components:
           description: Whether the entry names the person as who acted or as what it was done to.
     AuditAction:
       type: string
-      description: What happened. session.sign_in_failed is a passkey or single sign-on that did not verify or was refused (details.method sso, details.reason); invite.accepted is an invitation turned into an account or a passkey; invite.mail_resent an admin's sending of a mailed invitation's link again (target invites/<id>). account_mail.failed is a notice about an account that its person did not get (target the account; details.mail passkey_added, api_key_created, sign_on_linked, address_changed or sign_on_refused, the mail every admin gets when a provider vouched for an address an account holds and the sign-on was refused; or invitation, a mailed invitation's link, target invites/<id>; details.reason send_failed after 5 attempts, no_recipient when the account has no address any more, or no_mail_server). sign_on.logged_out is a provider's back-channel logout (details.count, sessions and users; on failure details.reason invalid or replayed). passkey.removed names the passkey and the sessions it ended (details.passkey, details.sessions), its target the person. auditlog.chain_key_rotated is written by the audit log itself when a new chain key seals its first entry. internal_host.allowed and internal_host.removed are an admin's change of the internal hosts (target internal-hosts/<host:port>); integration_host.allowed and integration_host.removed are no longer written; they are the same change, recorded when the integrations module kept the list. attachment.blocked is an upload the malware scanner found something in (target attachments/<id>; details channelId, uploaderId and threat, the scanner's name for it); attachment.released_unscanned is a file released without a scan because the scanner could not check it within the time the admins chose (same details but threat); both have no actor. switch.changed is an admin's change of a kill switch (target switches/<name>, details.on true or false). oauth.consented is a person letting an MCP client act as their own service account (target the grant, the key it is listed as; details hold the account, client (its client_id, never the name it gives itself), redirectHost, scopes, channels, messageIsYes, added when a later consent added scopes, and created when the account was created on the way). oauth.refused is a person refusing a client at consent (target the client). oauth_client.registered, oauth_client.changed and oauth_client.deleted are an admin's change of a client registered in advance (target oauth-clients/<client_id>). oauth_grant.ended is a grant that stopped working (details.by person, admin, client, client_deleted, refresh_reuse, code_reuse when its code was redeemed twice by its client, account_disabled or expiry). oauth.owner_access_requested is a connected tool asking to read with its owner's memberships (details hold the scopes, channels, the owner's message it answers and the tool's reason). oauth.owner_access_decided is the owner's answer (details.decision request, standing, refused, message when the owner's message was the yes, or ended). oauth.owner_read is a call of a connected tool that read with its owner's memberships (details name the tool's account, the owner, the operation and the handle).
+      description: What happened. session.sign_in_failed is a passkey or single sign-on that did not verify or was refused (details.method sso, details.reason); invite.accepted is an invitation turned into an account or a passkey; invite.mail_resent an admin's sending of a mailed invitation's link again (target invites/<id>). account_mail.failed is a notice about an account that its person did not get (target the account; details.mail passkey_added, api_key_created, sign_on_linked, address_changed or sign_on_refused, the mail every admin gets when a provider vouched for an address an account holds and the sign-on was refused; or invitation, a mailed invitation's link, target invites/<id>; details.reason send_failed after 5 attempts, no_recipient when the account has no address any more, or no_mail_server). sign_on.logged_out is a provider's back-channel logout (details.count, sessions and users; on failure details.reason invalid or replayed). passkey.removed names the passkey and the sessions it ended (details.passkey, details.sessions), its target the person. auditlog.chain_key_rotated is written by the audit log itself when a new chain key seals its first entry. internal_host.allowed and internal_host.removed are an admin's change of the internal hosts (target internal-hosts/<host:port>); integration_host.allowed and integration_host.removed are no longer written; they are the same change, recorded when the integrations module kept the list. attachment.blocked is an upload the malware scanner found something in (target attachments/<id>; details channelId, uploaderId and threat, the scanner's name for it); attachment.released_unscanned is a file released without a scan because the scanner could not check it within the time the admins chose (same details but threat); both have no actor. switch.changed is an admin's change of a kill switch (target switches/<name>, details.on true or false). oauth.consented is a person letting an MCP client act as their own service account (target the grant, the key it is listed as; details hold the account, client (its client_id, never the name it gives itself), redirectHost, scopes, channels, messageIsYes, added when a later consent added scopes, and created when the account was created on the way). oauth.refused is a person refusing a client at consent (target the client). oauth_client.registered, oauth_client.changed and oauth_client.deleted are an admin's change of a client registered in advance (target oauth-clients/<client_id>). oauth_grant.ended is a grant that stopped working (details.by person, admin, client, client_deleted, refresh_reuse, code_reuse when its code was redeemed twice by its client, account_disabled or expiry). oauth.owner_access_requested is a connected tool asking to read with its owner's memberships (details hold the scopes, channels, the owner's message it answers and the tool's reason). oauth.owner_access_decided is the owner's answer (details.decision request, standing, refused, message when the owner's message was the yes, or ended). oauth.owner_read is a call of a connected tool that read with its owner's memberships (details name the tool's account, the owner, the operation and the handle). label.created, label.renamed and label.deleted are an admin's change of the channel labels (target labels/<id>; label.deleted details.channels, how many channels it was taken off); channel.label_added and channel.label_removed are a label put on a channel or taken off (target the channel; details.label).
       enum:
         - session.signed_in
         - session.sign_in_failed
@@ -5999,6 +6165,11 @@ components:
         - channel.group_linked
         - channel.group_unlinked
         - channel.posters_changed
+        - channel.label_added
+        - channel.label_removed
+        - label.created
+        - label.renamed
+        - label.deleted
         - message.deleted
         - message.forwarded
         - interaction.answered
@@ -6146,6 +6317,13 @@ components:
             Turning it off fetches none for new links and keeps the previews
             there are; turning it on fetches none for links posted before.
             An end-to-end encrypted channel gets none either way.
+        autonomy:
+          $ref: "#/components/schemas/Autonomy"
+          description: >-
+            The channel's own autonomy, absent while it follows the
+            workspace's default (defaultAutonomy of WorkspaceSettings). A
+            workspace held to propose (autonomyHeld) makes it propose
+            whatever it says; a workflow that proposes does so here too.
         mayPost:
           type: boolean
           description: >-
@@ -6368,6 +6546,10 @@ components:
         linkPreviews:
           type: boolean
           description: Previews of the links posted from now on (Channel.linkPreviews); owners and admins.
+        autonomy:
+          type: string
+          enum: [act, propose, workspace]
+          description: The channel's autonomy (Channel.autonomy), or workspace to follow the workspace's default again; owners and admins, not in a direct conversation.
     ChannelAssistant:
       type: object
       additionalProperties: false
@@ -6431,6 +6613,39 @@ components:
             type: string
             format: uuid
           description: The linked groups the member came through; absent for one who came by hand, who stays when leaving their groups. Only in listChannelMembers.
+    Label:
+      type: object
+      additionalProperties: false
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          description: Unique in the workspace, ignoring case.
+    LabelList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Label"
+        nextCursor:
+          type: string
+          description: Absent after the last page; listLabels and listChannelLabels answer in one page (ADR 0003 keeps the field so they can page later).
+    LabelRequest:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 40
+          description: 1 to 40 characters; spaces around it are dropped.
     ChannelGroupLinkRequest:
       type: object
       additionalProperties: false
@@ -9225,7 +9440,7 @@ components:
     WorkspaceSettings:
       type: object
       additionalProperties: false
-      required: [name, defaultLanguage, timeZone, channelCreation, groupCreation, invitations, emojiCreation, serviceAccountCreation, notifyAllMembers, editWindowMinutes, deleteWindowMinutes, maxUploadSize, maxAttachmentsPerMessage, linkPreviews, encryptedChannels, mcpOAuth, mcpOAuthHosts, mcpOwnerReading, pollOptions, pollCreation, limits]
+      required: [name, defaultLanguage, timeZone, channelCreation, groupCreation, invitations, emojiCreation, serviceAccountCreation, notifyAllMembers, editWindowMinutes, deleteWindowMinutes, maxUploadSize, maxAttachmentsPerMessage, linkPreviews, encryptedChannels, mcpOAuth, mcpOAuthHosts, mcpOwnerReading, defaultAutonomy, autonomyHeld, pollOptions, pollCreation, limits]
       properties:
         name:
           type: string
@@ -9278,6 +9493,12 @@ components:
         mcpOwnerReading:
           type: boolean
           description: Whether a connected MCP tool may read with its owner's memberships when its owner asks (ADR 0035); on by default. Turning it off ends every open delegation.
+        defaultAutonomy:
+          $ref: "#/components/schemas/Autonomy"
+          description: The autonomy of a channel whose owners chose none (Channel.autonomy); act by default.
+        autonomyHeld:
+          type: boolean
+          description: Every channel proposes, whatever its owners chose; off by default.
         pollOptions:
           type: integer
           description: The most options a poll offers, 2 to 20; 20 by default.
@@ -9357,12 +9578,24 @@ components:
           description: Host names, lower case, without scheme or port.
         mcpOwnerReading:
           type: boolean
+        defaultAutonomy:
+          $ref: "#/components/schemas/Autonomy"
+        autonomyHeld:
+          type: boolean
         pollOptions:
           type: integer
           minimum: 2
           maximum: 20
         pollCreation:
           $ref: "#/components/schemas/Who"
+    Autonomy:
+      type: string
+      enum: [act, propose]
+      description: >-
+        Whether what assistants and workflows change in a channel counts at
+        once (act: marked with who did it, and whoever may post there undoes
+        it) or waits for a person to accept it (propose). An entry from
+        foreign input waits in every channel (ADR 0038).
     OAuthClientSummary:
       type: object
       additionalProperties: false

@@ -4,6 +4,7 @@ import type { QueryKey } from '@tanstack/react-query';
 import type { RealtimeEvent } from '../../realtime/contract';
 import { notifyKeys } from '../notify';
 import { groupLinksKey } from './channels';
+import { labelKeys } from './labels';
 import { positionsKey, threadPositionsKey } from './positions';
 import { chatKeys, reactionKeys, savedKeys } from './queries';
 
@@ -17,8 +18,17 @@ export function chatEventKeys(event: RealtimeEvent): QueryKey[] | undefined {
     messageEvents(event) ??
     markKeys(event) ??
     reactionAndThreadKeys(event) ??
-    linkKeys(event)
+    linkKeys(event) ??
+    labelEventKeys(event)
   );
+}
+
+/** A label created, renamed or deleted: the set and every channel's list,
+ * which shows its name; one put on a channel or taken off: that channel's. */
+function labelEventKeys(event: RealtimeEvent): QueryKey[] | undefined {
+  if (event.type === 'labels.changed') return [labelKeys.all];
+  if (event.type !== 'channel_labels.changed') return undefined;
+  return event.channelId ? [labelKeys.channel(event.channelId)] : [];
 }
 
 // Events whose stale queries name nobody: news about anyone makes a list

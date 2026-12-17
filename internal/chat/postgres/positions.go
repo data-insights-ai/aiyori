@@ -75,12 +75,12 @@ func (s *Store) position(ctx context.Context, e chat.Event) (chat.Advance, error
 
 // ChangesSince implements changes.Store: the head and the changes in one
 // statement, so a prune between two reads cannot hide a gap.
-func (s *Store) ChangesSince(ctx context.Context, channelID uuid.UUID, since int64, limit int) (changes.Changes, error) {
+func (s *Store) ChangesSince(ctx context.Context, channelID uuid.UUID, since int64, limit int) (changes.Since, error) {
 	rows, err := s.q(ctx).ChannelChangesSince(ctx, gen.ChannelChangesSinceParams{
 		ChannelID: channelID, Since: since, MaxRows: safecast.IntToInt32(limit),
 	})
 	if err != nil {
-		return changes.Changes{}, err
+		return changes.Since{}, err
 	}
 	if len(rows) == 0 { // no head: the conversation never changed
 		return changes.After(since, 0, nil), nil

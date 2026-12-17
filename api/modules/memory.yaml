@@ -13,8 +13,9 @@ paths:
       operationId: listChannelEntries
       summary: List a channel's decisions, open questions and action items, proposed and confirmed, oldest first.
       description: >-
-        Only confirmed entries count; a proposal waits for a person to
-        confirm or reject it. Changes reach channel:<id> as
+        Entries in effect count (inEffect): those a person confirmed, and
+        automation's in a channel that acts; any other proposal waits for
+        a person to confirm or reject it. Changes reach channel:<id> as
         channel-entries.changed.
       tags: [memory]
       x-guests: true
@@ -73,11 +74,12 @@ paths:
       - $ref: "#/components/parameters/EntryId"
     patch:
       operationId: updateChannelEntry
-      summary: Change an entry's text, owner or due date, or close or reopen a confirmed question or action item.
+      summary: Change an entry's text, owner or due date, or close or reopen a question or action item in effect.
       description: >-
-        Assistants and service accounts get 403. For a confirmed action item,
-        a new owner or date replaces the owner's reminder and tells them in
-        their inbox; closing it removes both.
+        Assistants and service accounts get 403. For an action item in effect
+        (confirmed, or by automation where the channel acts), a new owner or
+        date replaces the owner's reminder and tells them in their inbox;
+        closing it removes both.
       tags: [memory]
       x-permission: channel member, a person
       x-channels: true
@@ -236,11 +238,14 @@ components:
     ChannelEntryState:
       type: string
       enum: [proposed, confirmed]
-      description: Proposed until a person confirms it; only confirmed entries count and reach assistants.
+      description: >-
+        Proposed until a person confirms it. Entries in effect count and
+        reach assistants, marked whether a person confirmed them: confirmed
+        ones, and automation's still proposed in a channel that acts.
     ChannelEntry:
       type: object
       additionalProperties: false
-      required: [id, channelId, kind, state, text, closed, createdAt, updatedAt]
+      required: [id, channelId, kind, state, inEffect, text, closed, createdAt, updatedAt]
       properties:
         id:
           type: string
@@ -252,6 +257,25 @@ components:
           $ref: "#/components/schemas/ChannelEntryKind"
         state:
           $ref: "#/components/schemas/ChannelEntryState"
+        inEffect:
+          type: boolean
+          description: >-
+            Whether the entry counts: a person confirmed it, or an assistant or
+            a workflow wrote it in a channel that acts (Channel.autonomy), from
+            no foreign input, while its state stays proposed. Whoever may post
+            in the channel confirms, changes or removes it.
+        by:
+          $ref: "#/components/schemas/ChannelEntryBy"
+        foreignInput:
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/ChannelEntryForeignInput"
+          description: >-
+            The URLs and mentions that made an assistant's or a workflow's
+            entry a proposal in a channel that acts: what its run read carried
+            them only in text no person who may post in the channel wrote
+            (ADR 0038). Absent when there were none.
         text:
           type: string
           maxLength: 500
@@ -293,6 +317,50 @@ components:
         updatedAt:
           type: string
           format: date-time
+    ChannelEntryBy:
+      type: object
+      additionalProperties: false
+      required: [kind]
+      description: What proposed the entry (proposedBy is the account); absent on an entry from before it was kept.
+      properties:
+        kind:
+          type: string
+          enum: [person, assistant, workflow]
+        runId:
+          type: string
+          format: uuid
+          description: The assistant's answer or the workflow run that wrote it.
+    ChannelEntryForeignInput:
+      type: object
+      additionalProperties: false
+      required: [value, from]
+      properties:
+        value:
+          type: string
+          description: The URL, normalised (scheme and host in lower case, no fragment or trailing slash), or the mention's token.
+        from:
+          type: array
+          maxItems: 50
+          description: The texts the run read that carry it, each origin named once; empty when only the run itself wrote it.
+          items:
+            $ref: "#/components/schemas/ChannelEntryInputOrigin"
+    ChannelEntryInputOrigin:
+      type: object
+      additionalProperties: false
+      required: [kind]
+      description: >-
+        A text a run read, which carried foreign input, named only as far as
+        every reader of the channel may see it: a run also reads what the
+        channel does not show (another channel's messages and files through
+        the asking person's access, their connectors' results, a workflow's
+        values and steps), which is named by its kind alone.
+      properties:
+        kind:
+          type: string
+          enum: [message, trigger, toolResult, file, instruction]
+        id:
+          type: string
+          description: The message's id, for a message of the entry's channel; absent for any other text.
     ChannelEntryList:
       type: object
       additionalProperties: false
@@ -370,7 +438,7 @@ components:
           format: date-time
         closed:
           type: boolean
-          description: Close or reopen a confirmed question or action item; reopening an action item needs a due date after now.
+          description: Close or reopen a question or action item in effect; reopening an action item needs a due date after now.
     AssistantNote:
       type: object
       additionalProperties: false

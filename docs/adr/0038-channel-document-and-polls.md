@@ -90,7 +90,12 @@ Four principles hold for this ADR and for ADR 0037 and ADR 0039:
   trailing slash. An action item's owner that automation chose counts
   as a mention. This holds for entries from 0.5.0 (an `entry` step,
   `propose_entries`) and for documents from 0.6.0. The proposal names
-  where the URL or mention came from. Text written by
+  where the URL or mention came from only as far as every reader of the
+  channel may see it: a message of the channel by its id, anything else
+  (another channel's message or file the run reached through the asking
+  person's access, a tool or connector result, a trigger's value, a
+  workflow's step) by its kind alone, since its name or id would tell the
+  channel's readers of what they cannot open. Text written by
   automation keeps a visible mark ("by assistant Ann's helper") in the
   rendered document until a person edits it.
 - **Posting, notifying and reminding** inside Aiyori count as
