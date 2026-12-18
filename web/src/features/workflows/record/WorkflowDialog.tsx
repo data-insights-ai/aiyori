@@ -17,7 +17,15 @@ import { ConfirmedRemoval, SideDialog } from '../../../ui/page/dialogs';
 import { useListTime } from '../../people/preferences';
 import { type Workflow, useWorkflowRuns } from '../queries';
 import { useDeleteWorkflow, useSetEnabled } from './actions';
-import { RunState, WorkflowState, stateOf, useOwner, useReason, useTrigger } from './describe';
+import {
+  RunState,
+  WorkflowState,
+  stateOf,
+  useLabelOf,
+  useOwner,
+  useReason,
+  useTrigger,
+} from './describe';
 import { WorkflowAutonomy } from './WorkflowAutonomy';
 
 /** An action of the record that opens a dialog in its place. */
@@ -55,6 +63,7 @@ export function WorkflowDialog({
   const trigger = useTrigger();
   const owner = useOwner();
   const reason = useReason();
+  const label = useLabelOf()(workflow);
   return (
     <SideDialog
       size="lg"
@@ -68,7 +77,10 @@ export function WorkflowDialog({
           <Fact label={t('workflows.record.state')}>
             <WorkflowState workflow={workflow} />
           </Fact>
-          {channel !== undefined && <Fact label={t('workflows.record.channel')}>{channel}</Fact>}
+          {label !== undefined && <Fact label={t('workflows.record.place')}>{label}</Fact>}
+          {label === undefined && channel !== undefined && (
+            <Fact label={t('workflows.record.channel')}>{channel}</Fact>
+          )}
           <Fact label={t('workflows.record.owner')}>{owner(workflow)}</Fact>
           {workflow.pausedReason && (
             <Fact label={t('workflows.record.pausedReason')} wide>
@@ -147,7 +159,7 @@ function WorkflowActions({
 /** The workflow's latest runs, the newest first; a row opens the run. */
 function Runs({ workflow, onRun }: { workflow: Workflow; onRun: (runId: string) => void }) {
   const { t } = useTranslation();
-  const runs = useWorkflowRuns(workflow.id);
+  const runs = useWorkflowRuns(workflow);
   const when = useListTime();
   const reason = useReason();
   return (

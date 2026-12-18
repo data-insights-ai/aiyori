@@ -79,7 +79,7 @@ func (s *Service) entry(ctx context.Context, a act) (outcome, error) {
 	// automation chose it (ADR 0038, "Foreign input does not act unseen").
 	in := memory.NewEntry{ID: entryID(a.claim.EffectID), Kind: memory.Kind(kind), Text: text, MessageID: p.m.ID, OwnerID: owner, OwnerByPerson: true}
 	entries, err := s.p.Record.Propose(p.as, memory.Proposal{
-		ChannelID: p.place, For: a.w.OwnerID, WorkflowRunID: a.r.ID, Propose: a.w.Autonomy == identity.AutonomyPropose,
+		ChannelID: p.place, For: actorID(a.w), WorkflowRunID: a.r.ID, Propose: a.w.Autonomy == identity.AutonomyPropose,
 		Material: material, Entries: []memory.NewEntry{in},
 	})
 	if recordRefused(err) {
@@ -187,7 +187,9 @@ func (s *Service) runMaterial(a act) ([]memory.Material, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := []memory.Material{{Origin: memory.Origin{Kind: memory.OriginInstruction, ID: a.step.ID}, Text: written, Author: a.w.OwnerID}}
+	// A workspace workflow's text counts as its account's, no person's:
+	// what only it carries (a link, a mention) stays a proposal.
+	out := []memory.Material{{Origin: memory.Origin{Kind: memory.OriginInstruction, ID: a.step.ID}, Text: written, Author: actorID(a.w)}}
 	for _, key := range slices.Sorted(maps.Keys(a.r.Data)) {
 		v := a.r.Data[key]
 		id, err := uuid.Parse(v)

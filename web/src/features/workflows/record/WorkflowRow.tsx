@@ -4,10 +4,11 @@ import { useTranslation } from 'react-i18next';
 
 import { RecordRow } from '../../../ui/lists/collection';
 import type { Workflow } from '../queries';
-import { WorkflowState, useOwner, useTrigger } from './describe';
+import { WorkflowState, useLabelOf, useOwner, useTrigger } from './describe';
 
-/** A workflow as a row: its channel where the page does not name it, what
- * starts it and whom it acts for, and its state; the row opens it. */
+/** A workflow as a row: its channel where the page does not name it, or
+ * the label that brings a workspace workflow, what starts it and whom it
+ * acts for, and its state; the row opens it. */
 export function WorkflowRow({
   workflow,
   place,
@@ -20,7 +21,12 @@ export function WorkflowRow({
   const { t } = useTranslation();
   const trigger = useTrigger();
   const owner = useOwner();
-  const detail = [place, trigger(workflow), t('workflows.actsFor', { name: owner(workflow) })];
+  const labelOf = useLabelOf();
+  const detail = [
+    labelOf(workflow) ?? place,
+    trigger(workflow),
+    t('workflows.actsFor', { name: owner(workflow) }),
+  ];
   return (
     <RecordRow title={workflow.name} onOpen={onOpen}>
       <RecordDetail>{detail.filter(Boolean).join(' · ')}</RecordDetail>

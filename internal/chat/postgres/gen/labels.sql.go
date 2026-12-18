@@ -104,6 +104,34 @@ func (q *Queries) LabelForUpdate(ctx context.Context, id uuid.UUID) (ChatLabel, 
 	return i, err
 }
 
+const labelPlaces = `-- name: LabelPlaces :many
+SELECT c.id FROM chat.channels c
+JOIN chat.channel_labels cl ON cl.channel_id = c.id
+WHERE cl.label_id = $1 AND c.kind <> 'direct' AND NOT c.encrypted AND c.archived_at IS NULL
+ORDER BY c.id
+`
+
+// The channels with a label that may be a workspace workflow's place.
+func (q *Queries) LabelPlaces(ctx context.Context, labelID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, labelPlaces, labelID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const labels = `-- name: Labels :many
 SELECT id, name, created_at FROM chat.labels ORDER BY lower(name), id
 `

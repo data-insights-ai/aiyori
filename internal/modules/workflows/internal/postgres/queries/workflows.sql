@@ -1,6 +1,6 @@
 -- name: ChannelWorkflows :many
 SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
-    w.paused_reason
+    w.paused_reason, w.label_id
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 WHERE w.channel_id = $1
@@ -8,7 +8,7 @@ ORDER BY w.created_at, w.id;
 
 -- name: Workflow :one
 SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
-    w.paused_reason
+    w.paused_reason, w.label_id
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 WHERE w.id = $1;
@@ -16,7 +16,7 @@ WHERE w.id = $1;
 -- name: AllWorkflows :many
 -- The workspace's workflows for its admins, by id after a cursor.
 SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
-    w.paused_reason
+    w.paused_reason, w.label_id
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 WHERE w.id > sqlc.arg(after)::uuid
@@ -31,18 +31,51 @@ SELECT version, enabled, owner_id, name, autonomy FROM workflows.workflows WHERE
 
 -- name: OwnedWorkflows :many
 SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
-    w.paused_reason
+    w.paused_reason, w.label_id
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 WHERE w.owner_id = $1
+ORDER BY w.created_at, w.id;
+
+-- name: LabeledWorkflows :many
+-- The workspace workflows of the labels, each as it stands in one
+-- channel: paused_reason is its pause there, if any, else its own.
+SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
+    coalesce(p.reason, w.paused_reason, '')::text AS paused_reason, w.label_id, (p.reason IS NOT NULL)::boolean AS paused_here
+FROM workflows.workflows w
+JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
+LEFT JOIN workflows.channel_pauses p ON p.workflow_id = w.id AND p.channel_id = sqlc.arg(channel_id)::uuid
+WHERE w.scope = 'workspace' AND w.label_id = ANY(sqlc.arg(label_ids)::uuid[])
 ORDER BY w.created_at, w.id;
 
 -- name: CountChannelWorkflows :one
 SELECT count(*) FROM workflows.workflows WHERE channel_id = $1;
 
 -- name: InsertWorkflow :exec
-INSERT INTO workflows.workflows (id, scope, channel_id, owner_id, name, enabled, version, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9);
+INSERT INTO workflows.workflows (id, scope, channel_id, owner_id, name, enabled, version, created_at, updated_at, label_id, account_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, sqlc.narg(label_id), sqlc.narg(account_id));
+
+-- name: PauseInChannel :execrows
+-- Pauses a workspace workflow in one channel; one paused there stays
+-- paused for the first reason.
+INSERT INTO workflows.channel_pauses (workflow_id, channel_id, reason, paused_at) VALUES ($1, $2, $3, $4)
+ON CONFLICT (workflow_id, channel_id) DO NOTHING;
+
+-- name: ResumeChannels :many
+-- Ends a workspace workflow's pauses in its channels, returning them.
+DELETE FROM workflows.channel_pauses WHERE workflow_id = $1 RETURNING channel_id;
+
+-- name: PausedIn :one
+SELECT EXISTS (SELECT 1 FROM workflows.channel_pauses WHERE workflow_id = $1 AND channel_id = $2);
+
+-- name: PausedChannels :many
+SELECT workflow_id, count(*)::int AS channels FROM workflows.channel_pauses
+WHERE workflow_id = ANY(sqlc.arg(workflow_ids)::uuid[])
+GROUP BY workflow_id;
+
+-- name: MarkEnabled :exec
+-- A resumed workflow counts its failed runs in a row from now on.
+UPDATE workflows.workflows SET enabled_at = sqlc.arg(at)::timestamptz WHERE id = $1;
 
 -- name: InsertVersion :exec
 INSERT INTO workflows.versions (workflow_id, version, definition, created_by, created_at)

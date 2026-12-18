@@ -23,9 +23,18 @@ const ModuleName = "workflows"
 // Scope is whose a workflow is.
 type Scope string
 
-// ScopeChannel is a channel's workflow: its owners manage it and its side
-// pays. A person's and the workspace's follow (ADR 0037, "Releases").
-const ScopeChannel Scope = "channel"
+// The scopes of this release (ADR 0037, "Who creates, sees and runs"). A
+// person's follows (ADR 0037, "Releases").
+const (
+	// ScopeChannel is a channel's workflow: its owners manage it and its
+	// side pays.
+	ScopeChannel Scope = "channel"
+	// ScopeWorkspace is the admins' workflow whose place is a label: it
+	// runs in every channel with that label, each run in one of them,
+	// whose side pays and whose limits and autonomy hold (ADR 0037, "A
+	// label as a place"). It has no owner and no channel of its own.
+	ScopeWorkspace Scope = "workspace"
+)
 
 // MaxNameLen is the longest name, in characters.
 const MaxNameLen = 80
@@ -42,12 +51,23 @@ func CheckName(name string) []Problem {
 
 // Workflow is a workflow at its latest version.
 type Workflow struct {
-	ID        uuid.UUID
-	Scope     Scope
+	ID    uuid.UUID
+	Scope Scope
+	// ChannelID is a channel's workflow's channel. A workspace workflow has
+	// none, but as the engine and a channel's list see it in one labeled
+	// channel (InChannel), where it is that channel.
 	ChannelID uuid.UUID
+	// LabelID is a workspace workflow's place: every channel with the
+	// label (chat's labels); zero for a channel's workflow.
+	LabelID uuid.UUID
 	// OwnerID is the person it acts for; zero once they were erased, which
-	// pauses it until someone resumes it and becomes its owner.
+	// pauses it until someone resumes it and becomes its owner. A
+	// workspace workflow has none: it acts as its own account, within
+	// what the channels' owners let in by putting the label on.
 	OwnerID uuid.UUID
+	// WrittenBy is who wrote the version stored with it (Store.Insert):
+	// its owner, or the admin who wrote a workspace workflow.
+	WrittenBy uuid.UUID
 	// AccountID is the service account it posts as, made at its first post;
 	// zero until then.
 	AccountID  uuid.UUID
@@ -67,6 +87,9 @@ type Workflow struct {
 	UpdatedAt    time.Time
 	// Manageable: the caller may change it; set by the service.
 	Manageable bool
+	// PausedChannels is how many channels a workspace workflow paused in
+	// alone (PauseIn); set by the service for the admins' overview.
+	PausedChannels int
 }
 
 // Stored is w as a store reads it: an enabled workflow is paused for no
@@ -77,6 +100,25 @@ func Stored(w Workflow) Workflow {
 		w.PausedReason = ""
 	}
 	return w
+}
+
+// Workspace reports whether w is a workspace workflow.
+func (w Workflow) Workspace() bool { return w.Scope == ScopeWorkspace }
+
+// InChannel is w as it runs in channelID: a workspace workflow's run
+// belongs to one labeled channel, whose limits, payer, autonomy and
+// topic hold for it ("the place"). A channel's workflow stays as it is.
+func (w Workflow) InChannel(channelID uuid.UUID) Workflow {
+	if w.Workspace() {
+		w.ChannelID = channelID
+	}
+	return w
+}
+
+// Acts reports whether w starts runs: enabled, and with an owner unless
+// it is a workspace workflow, which has none.
+func (w Workflow) Acts() bool {
+	return w.Enabled && (w.Workspace() || w.OwnerID != (uuid.UUID{}))
 }
 
 // Version is one version of a workflow's definition. A workflow run
@@ -91,8 +133,11 @@ type Version struct {
 
 // Request creates a workflow, or is checked by Validate.
 type Request struct {
-	Scope      Scope
+	Scope Scope
+	// ChannelID is a channel's workflow's channel, LabelID a workspace
+	// workflow's label; each scope takes its own and not the other.
 	ChannelID  uuid.UUID
+	LabelID    uuid.UUID
 	Name       string
 	Enabled    *bool
 	Definition []byte
@@ -167,12 +212,15 @@ func under(prefix string, problems []Problem) []Problem {
 	return out
 }
 
-// Payer is who pays an assistant step: the channel side of its place
-// (ADR 0005, ADR 0037 "Billing").
+// Payer is who pays an assistant step: the channel side of the run's
+// channel (ADR 0005, ADR 0037 "Billing"): a channel's workflow's channel,
+// or for a workspace workflow each channel with LabelID, the one a run
+// belongs to.
 type Payer struct {
 	StepID    string
 	Side      string
 	ChannelID uuid.UUID
+	LabelID   uuid.UUID
 }
 
 // SideChannel is the channel side of a place.

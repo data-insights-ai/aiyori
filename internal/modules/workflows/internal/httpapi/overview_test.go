@@ -19,6 +19,61 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/workflowstest"
 )
 
+// A workspace workflow says how many channels it paused in; one paused in
+// none says nothing.
+func TestAWorkspaceWorkflowSaysWhereItPaused(t *testing.T) {
+	w := workflows.Workflow{ID: uuid.NewV7(), Scope: workflows.ScopeWorkspace, Definition: []byte(`{"trigger":{"kind":"member"},"steps":[]}`)}
+	none, err := toWorkflow(w)
+	if err != nil || none.PausedChannels != nil {
+		t.Errorf("paused nowhere: %v %v", none.PausedChannels, err)
+	}
+	w.PausedChannels = 2
+	two, err := toWorkflow(w)
+	if err != nil || two.PausedChannels == nil || *two.PausedChannels != 2 {
+		t.Errorf("paused in two: %v %v", two.PausedChannels, err)
+	}
+}
+
+// With a scope the overview lists one of them alone: every workspace
+// workflow with the channels it paused in, or the channels' workflows.
+func TestAnAdminListsTheWorkspaceWorkflowsApart(t *testing.T) {
+	store := &workflowstest.Store{}
+	def := []byte(`{"trigger":{"kind":"member"},"steps":[{"id":"a","kind":"wait","minutes":1}]}`)
+	space := workflows.Workflow{ID: uuid.NewV7(), Scope: workflows.ScopeWorkspace, LabelID: uuid.NewV7(), Name: "Report", Version: 1, Definition: def}
+	own := workflows.Workflow{ID: uuid.NewV7(), Scope: workflows.ScopeChannel, ChannelID: uuid.NewV7(), Name: "Standup", Version: 1, Definition: def}
+	for _, w := range []workflows.Workflow{space, own} {
+		if err := store.Insert(t.Context(), w, 50, workflows.Event{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := store.PauseIn(t.Context(), space.ID, uuid.NewV7(), workflows.PauseFailures, time.Now(), workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	kek, err := kekstatic.NewKEK("test", make([]byte, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := NewHandlers(workflows.NewService(workflows.Ports{Store: store, Chat: ownedChannel{}, Cursors: envelope.NewBox(kek, "test")}), nil)
+	admin := identity.WithPrincipal(context.Background(), identity.Principal{UserID: uuid.NewV7(), Role: identity.RoleAdmin})
+	list := func(scope api.WorkflowScope) api.ListWorkflows200JSONResponse {
+		t.Helper()
+		answer, err := h.ListWorkflows(admin, api.ListWorkflowsRequestObject{Params: api.ListWorkflowsParams{Scope: &scope}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		apitest.Answer(t, answer)
+		return answer.(api.ListWorkflows200JSONResponse)
+	}
+	spaces := list(api.WorkflowScopeWorkspace)
+	if len(spaces.Items) != 1 || uuid.UUID(spaces.Items[0].Id) != space.ID || spaces.NextCursor != nil ||
+		spaces.Items[0].PausedChannels == nil || *spaces.Items[0].PausedChannels != 1 {
+		t.Errorf("the workspace workflows: %+v", spaces)
+	}
+	if channels := list(api.WorkflowScopeChannel); len(channels.Items) != 1 || uuid.UUID(channels.Items[0].Id) != own.ID {
+		t.Errorf("the channels' workflows: %+v", channels)
+	}
+}
+
 // Without a channel an admin pages through the workspace's workflows,
 // each with why the engine paused it.
 func TestAnAdminPagesThroughTheWorkspacesWorkflows(t *testing.T) {

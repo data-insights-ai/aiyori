@@ -226,7 +226,11 @@ const updates: Record<string, QueryKey[]> = {
   ],
   'hold.updated': [['holds']],
   'labels.changed': [['chat', 'labels']],
-  'channel_labels.changed': [['chat', 'labels', 'channel', 'c1']],
+  // A label on or off a channel also brings or takes its workspace workflows.
+  'channel_labels.changed': [
+    ['chat', 'labels', 'channel', 'c1'],
+    ['workflows', 'channel', 'c1'],
+  ],
   'hook.changed': [
     ['assistant', 'hooks'],
     ['assistant', 'capabilities'],

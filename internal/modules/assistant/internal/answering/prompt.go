@@ -53,7 +53,7 @@ func (a *Answerer) compose(
 	out := a.stream(ctx, j, run, call, chain, offered, resume, say, foreign, m.Instructed())
 	// Citing changes the text, and so what is code in it: the mentions are
 	// read last, in the text that is stored.
-	asker, keyed, err := runs.Asker(ctx, a.turn.Callers, j.RequestedBy, j.KeyID)
+	asker, keyed, err := runs.AskerOf(ctx, a.turn.Callers, j)
 	if err != nil {
 		// A key that cannot be rebuilt now reaches nothing: no link stays.
 		asker, keyed = identity.Principal{Channels: []uuid.UUID{}}, true

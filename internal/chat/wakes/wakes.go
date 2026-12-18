@@ -65,6 +65,10 @@ type Wake struct {
 	// BilledChannelID is the channel whose side pays a workflow's step and
 	// whose caps count it: the workflow's run's, wherever the step answers.
 	BilledChannelID uuid.UUID `json:"billedChannelId,omitzero"`
+	// Unowned is a workflow's step no person asked (a workspace
+	// workflow's, which acts as its own account): it counts in no
+	// person's runs of the hour, only in the paying channel's.
+	Unowned bool `json:"unowned,omitzero"`
 	// ConfirmedBy is who set a follow-up's or a task's instruction as
 	// their own, in the API or in a confirmation card; zero when an
 	// assistant set it unconfirmed, so it is not their words.

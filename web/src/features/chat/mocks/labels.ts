@@ -31,6 +31,11 @@ export function mockLabelOn(channelId: string, name: string) {
   if (l) on.set(channelId, (on.get(channelId) ?? new Set()).add(l.id));
 }
 
+/** The id of the label named `name`, for tests. */
+export function mockLabelId(name: string): string {
+  return labels.find((x) => x.name === name)?.id ?? '';
+}
+
 /** Whether the channel has the label, for the directory. */
 export function channelHasLabel(channelId: string, labelId: string): boolean {
   return on.get(channelId)?.has(labelId) ?? false;

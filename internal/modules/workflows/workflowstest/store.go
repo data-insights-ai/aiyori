@@ -6,6 +6,7 @@ package workflowstest
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"fmt"
 	"maps"
@@ -34,10 +35,17 @@ type Store struct {
 	// enabledAt is when a workflow was last enabled again.
 	enabledAt map[uuid.UUID]time.Time
 	places    map[uuid.UUID][]uuid.UUID
+	// inPlace is InPlace's lock, one for every place: stricter than the
+	// database's per place, as a fake may be.
+	inPlace sync.Mutex
+	// placeLocks counts InPlace's calls.
+	placeLocks int
 	// policy is the stored policy; nil while the defaults hold.
 	policy *workflows.Policy
 	// channelLimits are the channels' own limits.
 	channelLimits map[uuid.UUID]workflows.ChannelLimits
+	// pauses are workspace workflows' pauses by channel: the reason.
+	pauses map[[2]uuid.UUID]string
 	// Audit, when set, records what a move's event audits, as the
 	// database store records it in the move's transaction.
 	Audit workflows.Audit
@@ -104,7 +112,9 @@ func (s *Store) Insert(_ context.Context, w workflows.Workflow, limit int, ev wo
 	if s.versions == nil {
 		s.versions = map[uuid.UUID][]workflows.Version{}
 	}
-	s.versions[w.ID] = []workflows.Version{{Number: 1, Definition: bytes.Clone(w.Definition), CreatedBy: w.OwnerID, CreatedAt: w.CreatedAt}}
+	s.versions[w.ID] = []workflows.Version{{
+		Number: 1, Definition: bytes.Clone(w.Definition), CreatedBy: cmp.Or(w.WrittenBy, w.OwnerID), CreatedAt: w.CreatedAt,
+	}}
 	s.events = append(s.events, ev)
 	return nil
 }
@@ -132,8 +142,11 @@ func (s *Store) Update(_ context.Context, w, read workflows.Workflow, newVersion
 			return workflows.ErrNameTaken
 		}
 	}
-	// The account is the steps' to set and clear, as in postgres.
+	// The account is the steps' to set and clear, and the channel and
+	// label stay, as in postgres: a workspace workflow the engine pauses
+	// comes as it ran in one channel.
 	w.Manageable, w.AccountID = false, s.workflows[i].AccountID
+	w.ChannelID, w.LabelID = s.workflows[i].ChannelID, s.workflows[i].LabelID
 	if w.Enabled && !s.workflows[i].Enabled {
 		if s.enabledAt == nil {
 			s.enabledAt = map[uuid.UUID]time.Time{}
@@ -156,20 +169,20 @@ func (s *Store) Update(_ context.Context, w, read workflows.Workflow, newVersion
 // endOtherVersions fails the open runs of w's other versions and starts
 // a queued one for each place among the runs at once that came free.
 func (s *Store) endOtherVersions(w workflows.Workflow) {
-	freed := 0
+	var freed []uuid.UUID
 	for i, r := range s.runs {
 		if r.WorkflowID != w.ID || r.Version == w.Version || r.State.Ended() {
 			continue
 		}
 		if holdsPlace(r.State) {
-			freed++
+			freed = append(freed, r.ChannelID)
 		}
 		r.State, r.Error, r.WaitUntil, r.UpdatedAt, r.EndedAt = workflows.RunFailed, workflows.ErrorOwnerChanged, time.Time{}, w.UpdatedAt, w.UpdatedAt
 		s.runs[i] = r
 		s.runEvents = append(s.runEvents, workflows.RunEventOf(r))
 	}
-	for range freed {
-		s.startQueued(w.ID, w.UpdatedAt)
+	for _, channelID := range freed {
+		s.startQueued(w.ID, channelID, w.UpdatedAt)
 	}
 }
 

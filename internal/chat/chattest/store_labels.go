@@ -165,6 +165,19 @@ func (s *Store) LabelsOfChannel(_ context.Context, channelID uuid.UUID) ([]label
 	return byName(out), nil
 }
 
+// LabelPlaces implements labels.Store.
+func (s *Store) LabelPlaces(_ context.Context, labelID uuid.UUID) ([]uuid.UUID, error) {
+	defer s.lock()()
+	var out []uuid.UUID
+	for k := range s.data.labels.on {
+		if c, ok := s.data.channels[k[0]]; ok && k[1] == labelID && labels.Place(c) {
+			out = append(out, k[0])
+		}
+	}
+	slices.SortFunc(out, uuid.UUID.Compare)
+	return out, nil
+}
+
 // byName sorts labels by name ignoring case, then id, as the store does.
 func byName(ls []labels.Label) []labels.Label {
 	slices.SortFunc(ls, func(a, b labels.Label) int {

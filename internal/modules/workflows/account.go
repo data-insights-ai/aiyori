@@ -9,6 +9,9 @@ import (
 	"uuid"
 )
 
+// AccountName is how a workflow's account is shown: as a workflow.
+func AccountName(name string) string { return "Workflow: " + name }
+
 // usableAccount refuses to enable a workflow whose account identity has
 // disabled: that is an admin's decision, which a new account must not
 // get around. An admin enables the account again, then the workflow.

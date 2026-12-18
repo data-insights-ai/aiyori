@@ -34,12 +34,35 @@ func Asker(ctx context.Context, callers Callers, userID, keyID uuid.UUID) (p ide
 	return p, err == nil, err
 }
 
+// AskerOf is Asker for j. A step no person asked (Wake.Unowned: a
+// workspace workflow's, for its own account, which is a member of every
+// channel its label is on) is the account rebuilt and held to the channel
+// that pays it, as its run is, and counts as keyed, so every tool and
+// read honors that limit (ADR 0037, "Identity").
+func AskerOf(ctx context.Context, callers Callers, j chat.AnswerJob) (identity.Principal, bool, error) {
+	if j.Wake == nil || !j.Wake.Unowned {
+		return Asker(ctx, callers, j.RequestedBy, j.KeyID)
+	}
+	if callers == nil {
+		return identity.Principal{}, false, fmt.Errorf("%w: nobody rebuilds the account", ErrAskerGone)
+	}
+	p, err := callers.PrincipalOf(ctx, j.RequestedBy, uuid.UUID{})
+	if errors.Is(err, identity.ErrUnauthenticated) || errors.Is(err, identity.ErrNotFound) {
+		return identity.Principal{}, false, fmt.Errorf("%w: %w", ErrAskerGone, err)
+	}
+	if err != nil {
+		return identity.Principal{}, false, err
+	}
+	p.Channels = []uuid.UUID{j.Wake.BilledChannelID}
+	return p, true, nil
+}
+
 // AskerDoing checks that the person who asked for j may take scope now:
 // always in a browser session, with a key only when it has scope
 // (identity.ErrForbidden), and not once the key is revoked or ran out
 // (ErrAskerGone).
 func AskerDoing(ctx context.Context, callers Callers, j chat.AnswerJob, scope string) error {
-	asker, keyed, err := Asker(ctx, callers, j.RequestedBy, j.KeyID)
+	asker, keyed, err := AskerOf(ctx, callers, j)
 	if err != nil || !keyed {
 		return err
 	}

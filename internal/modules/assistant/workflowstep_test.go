@@ -13,6 +13,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/channels"
 	"github.com/data-insights-ai/aiyori/internal/chat/wake"
 	"github.com/data-insights-ai/aiyori/internal/chat/wakes"
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/billing"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
 )
@@ -24,6 +25,10 @@ type step struct {
 	instruction   string
 	material      map[string]string
 	messages      map[string]uuid.UUID
+	// unowned is a workspace workflow's step, which no person asked, for
+	// its account (forID) instead of Ada.
+	unowned bool
+	forID   uuid.UUID
 }
 
 // flowRun opens a workflow step's answer for Ada, the workflow's owner,
@@ -31,11 +36,15 @@ type step struct {
 func (a *rig) flowRun(s step) chat.AnswerJob {
 	a.t.Helper()
 	before := len(a.chatStore.Jobs())
+	forID := a.adaID
+	if s.forID != (uuid.UUID{}) {
+		forID = s.forID
+	}
 	err := a.chats.WakeAssistant(a.t.Context(), wake.Request{
-		ReplyID: uuid.NewV7(), AssistantID: a.helper.ID, For: a.adaID, ChannelID: s.place, Asked: chat.AskedByWorkflow,
+		ReplyID: uuid.NewV7(), AssistantID: a.helper.ID, For: forID, ChannelID: s.place, Asked: chat.AskedByWorkflow,
 		Wake: wakes.Wake{
 			Kind: wakes.WakeWorkflow, ItemID: uuid.NewV7(), Instruction: s.instruction, Material: s.material, Messages: s.messages,
-			BilledChannelID: s.billed,
+			BilledChannelID: s.billed, Unowned: s.unowned,
 		},
 	})
 	if err != nil {
@@ -184,6 +193,50 @@ func TestAWorkflowsStepCountsInItsOwnersHour(t *testing.T) {
 	j := a.flowRun(step{place: a.general, billed: a.general, instruction: "Sum up."})
 	if calls := a.answerWith(j); len(calls) != 0 || a.reply(j).Answer.Problem != chat.ProblemRateLimited {
 		t.Errorf("a step past its owner's hour: %+v, %d calls", a.reply(j).Answer, len(calls))
+	}
+}
+
+// A workspace workflow's step has no person behind it: its account is
+// counted in no person's hour, only in the paying channel's event rules'
+// runs, so a workflow in many channels does not hit one person's limit.
+func TestAStepNoPersonAskedCountsInNoPersonsHour(t *testing.T) {
+	a := newAnswers(t)
+	a.limits.PerPersonPerHour = 1
+	a.answerWith(a.ask(mention(a.helper.ID)+" hi", uuid.UUID{}))
+	_, account := a.account(identity.KindService, identity.RoleMember)
+	j := a.flowRun(step{place: a.general, billed: a.general, instruction: "Sum up.", unowned: true, forID: account})
+	if calls := a.answerWith(j); len(calls) != 1 {
+		t.Errorf("a step no person asked past a person's hour: %+v, %d calls", a.reply(j).Answer, len(calls))
+	}
+}
+
+// A step no person asked reads its material as its workflow's account
+// held to the channel that pays it: a message there is read, one in
+// another channel the account is in is not.
+func TestAStepNoPersonAskedReadsInItsChannelAlone(t *testing.T) {
+	a := newAnswers(t)
+	other := a.otherChannel()
+	_, account := a.account(identity.KindService, identity.RoleMember)
+	for _, c := range []uuid.UUID{a.general, other} {
+		if _, err := a.chats.AddMember(a.ada, c, account); err != nil {
+			t.Fatal(err)
+		}
+	}
+	here, err := a.chats.Post(a.ada, a.general, chat.NewMessage{Markdown: "the plan here"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	there, err := a.chats.Post(a.ada, other, chat.NewMessage{Markdown: "the plan elsewhere"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	j := a.flowRun(step{
+		place: a.general, billed: a.general, instruction: "Sum up {{trigger.text}} and {{steps.x.text}}.", unowned: true, forID: account,
+		messages: map[string]uuid.UUID{"trigger.text": here.ID, "steps.x.text": there.ID},
+	})
+	calls := a.answerWith(j)
+	if len(calls) == 0 || !strings.Contains(promptOf(calls[0]), "the plan here") || strings.Contains(promptOf(calls[0]), "the plan elsewhere") {
+		t.Errorf("the material of a step held to its channel: %d calls %v", len(calls), calls)
 	}
 }
 

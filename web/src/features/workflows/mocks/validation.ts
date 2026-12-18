@@ -22,7 +22,8 @@ const schemaOf = (kind: string, role: WorkflowKind['role']) =>
 
 /**
  * The problems the editor shows on its fields, as validateWorkflow finds
- * them, with the server's codes and messages: a kind the catalog lacks
+ * them, with the server's codes and messages: a workspace workflow
+ * without its label, a kind the catalog lacks
  * or the policy does not allow, a field that is needed and absent, at
  * every depth. The server checks more (values, references, ids); the
  * mock checks only these.
@@ -63,6 +64,8 @@ export function mockProblems(body: WorkflowRequest): WorkflowProblem[] {
       node(`${path}/${String(i)}`, s, 'step');
     });
   };
+  if (body.scope === 'workspace' && !body.labelId)
+    problems.push({ path: '/labelId', code: 'label', message: 'a label of the workspace' });
   node('/definition/trigger', body.definition.trigger, 'trigger');
   steps('/definition/steps', body.definition.steps);
   return problems;

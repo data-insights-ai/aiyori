@@ -40,6 +40,13 @@ ON CONFLICT DO NOTHING;
 -- name: RemoveChannelLabel :execrows
 DELETE FROM chat.channel_labels WHERE channel_id = $1 AND label_id = $2;
 
+-- name: LabelPlaces :many
+-- The channels with a label that may be a workspace workflow's place.
+SELECT c.id FROM chat.channels c
+JOIN chat.channel_labels cl ON cl.channel_id = c.id
+WHERE cl.label_id = $1 AND c.kind <> 'direct' AND NOT c.encrypted AND c.archived_at IS NULL
+ORDER BY c.id;
+
 -- name: LabelsOfChannel :many
 SELECT l.* FROM chat.labels l
 JOIN chat.channel_labels cl ON cl.label_id = l.id

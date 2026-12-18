@@ -33,6 +33,13 @@ type WorkflowsChannelLimit struct {
 	UpdatedAt           time.Time
 }
 
+type WorkflowsChannelPause struct {
+	WorkflowID uuid.UUID
+	ChannelID  uuid.UUID
+	Reason     string
+	PausedAt   time.Time
+}
+
 type WorkflowsPolicy struct {
 	ID                  bool
 	Version             int32
@@ -112,4 +119,5 @@ type WorkflowsWorkflow struct {
 	EnabledAt    *time.Time
 	Autonomy     string
 	PausedReason *string
+	LabelID      *uuid.UUID
 }

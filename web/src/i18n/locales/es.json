@@ -4872,10 +4872,15 @@
     "actsFor": "actúa en nombre de {{name}}",
     "someone": "un antiguo miembro",
     "noOwner": "nadie",
+    "ownAccount": "su propia cuenta",
+    "byLabel": "por la etiqueta {{label}}",
+    "someLabel": "una etiqueta eliminada",
     "state": {
       "on": "Activado",
       "off": "Desactivado",
-      "paused": "En pausa"
+      "paused": "En pausa",
+      "pausedIn_one": "En pausa en {{count}} canal",
+      "pausedIn_other": "En pausa en {{count}} canales"
     },
     "runState": {
       "queued": "En cola",
@@ -4928,6 +4933,7 @@
       "eyebrow": "Flujo de trabajo",
       "state": "Estado",
       "channel": "Canal",
+      "place": "Lugar",
       "owner": "Actúa en nombre de",
       "pausedReason": "En pausa porque",
       "version": "Versión",
@@ -4985,6 +4991,7 @@
     },
     "editor": {
       "newTitle": "Nuevo flujo de trabajo",
+      "newWorkspaceTitle": "Nuevo flujo de trabajo del espacio de trabajo",
       "editTitle": "Editar {{name}}",
       "name": "Nombre",
       "when": "Cuando",
@@ -5006,7 +5013,10 @@
       "choose": "Elija …",
       "default": "Predeterminado",
       "thisChannel": "Este canal",
+      "runChannel": "El canal de la ejecución",
       "otherChannel": "Otro canal",
+      "label": "Lugar: canales con la etiqueta",
+      "labelHint": "El flujo de trabajo se ejecuta en cada canal con esta etiqueta, cada ejecución en uno de ellos. La etiqueta se mantiene una vez creado el flujo de trabajo.",
       "channelOf": "{{name}}: canal",
       "unknownAssistant": "Un asistente que usted no ve",
       "showZones": "Mostrar zonas horarias",
@@ -5084,7 +5094,10 @@
       "retention": "De 0 a {{max}} días.",
       "retentionWithin": "De 1 a {{max}} días, dentro del plazo del espacio de trabajo.",
       "sameTime": "Esta hora aparece dos veces.",
-      "scope": "Un flujo de trabajo de un canal.",
+      "scope": "Un flujo de trabajo de un canal o del espacio de trabajo.",
+      "scopeField": "Este campo no corresponde a este tipo de flujo de trabajo.",
+      "label": "Elija una etiqueta del espacio de trabajo.",
+      "workspacePlace": "Déjelo vacío o use una {{open}}referencia{{close}}: un flujo de trabajo del espacio de trabajo actúa en el canal de cada ejecución.",
       "stepId": "Un id de minúsculas, dígitos y _, que empiece por una letra.",
       "stepKind": "Un tipo de paso que esta versión conoce.",
       "stepNotAllowed": "La política del espacio de trabajo no permite este tipo de paso.",
@@ -5232,9 +5245,15 @@
     },
     "overview": {
       "title": "Flujos de trabajo",
+      "channelsTitle": "Flujos de trabajo de los canales",
       "intro": "Todos los flujos de trabajo de los canales que usted lee, con su canal y la persona en cuyo nombre actúan.",
       "none": "Aún no hay flujos de trabajo",
-      "noneBody": "Los propietarios de un canal le añaden flujos de trabajo."
+      "noneBody": "Los propietarios de un canal le añaden flujos de trabajo.",
+      "workspaceTitle": "Flujos de trabajo del espacio de trabajo",
+      "workspaceIntro": "Flujos de trabajo de los administradores, por etiqueta: cada uno se ejecuta en cada canal con su etiqueta, pagado y limitado por ese canal.",
+      "newWorkspace": "Nuevo flujo",
+      "noWorkspace": "Aún no hay flujos de trabajo del espacio de trabajo",
+      "noWorkspaceBody": "Un flujo de trabajo del espacio de trabajo hace lo mismo en cada canal con una etiqueta, como un informe semanal en cada canal de cliente."
     },
     "policy": {
       "title": "Política de flujos de trabajo",

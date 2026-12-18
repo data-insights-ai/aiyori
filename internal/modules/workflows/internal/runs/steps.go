@@ -221,7 +221,7 @@ func acted(a act, place uuid.UUID, effect map[string]string) *audit.Entry {
 	}
 	maps.Copy(details, effect)
 	return &audit.Entry{
-		Action: audit.WorkflowStepActed, Target: target(a.r), Actor: a.w.OwnerID, Outcome: audit.OutcomeSuccess, Details: details,
+		Action: audit.WorkflowStepActed, Target: target(a.r), Actor: actorID(a.w), Outcome: audit.OutcomeSuccess, Details: details,
 	}
 }
 
