@@ -278,6 +278,51 @@ func TestJoiningSeesAChangeThatCommittedMeanwhile(t *testing.T) {
 // MayAddMember answers as AddMember would, without adding anyone: an
 // outsider may not, a member may, one who is in already is reported, and
 // an account not yet created is checked by the caller's right alone.
+// A member takes back their own add (an applied template's undo, ADR
+// 0039) although only owners remove others, and nobody else's: not a
+// membership that was there before, nor one someone else added.
+func TestAMemberTakesBackTheirOwnAddOnly(t *testing.T) {
+	h := newHarness(t)
+	ada, adaID := h.Member()
+	bob, bobID := h.Member()
+	_, eveID := h.Member()
+	c := h.Channel(ada, "team", chat.KindPrivate)
+	if _, err := h.Channels.AddMember(ada, c.ID, bobID); err != nil {
+		t.Fatal(err)
+	}
+	m, added, err := h.Channels.AddNewMember(bob, c.ID, eveID)
+	if err != nil || !added || m.AddedBy != bobID {
+		t.Fatalf("bob adds eve: %+v %v %v", m, added, err)
+	}
+	_, again, err := h.Channels.AddNewMember(bob, c.ID, eveID)
+	if err != nil || again {
+		t.Errorf("eve is in already: %v %v", again, err)
+	}
+	err = h.Channels.TakeBackAdd(bob, c.ID, eveID, m.JoinedAt)
+	if err != nil {
+		t.Fatalf("bob takes back his add: %v", err)
+	}
+	err = h.Channels.TakeBackAdd(bob, c.ID, eveID, m.JoinedAt)
+	if !errors.Is(err, chat.ErrNotFound) {
+		t.Errorf("taken back twice: %v", err)
+	}
+	byAda, err := h.Channels.AddMember(ada, c.ID, eveID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = h.Channels.TakeBackAdd(bob, c.ID, eveID, byAda.JoinedAt)
+	if !errors.Is(err, chat.ErrForbidden) {
+		t.Errorf("ada's add taken back by bob: %v", err)
+	}
+	err = h.Channels.TakeBackAdd(bob, c.ID, adaID, m.JoinedAt)
+	if !errors.Is(err, chat.ErrForbidden) {
+		t.Errorf("the owner, whom bob did not add: %v", err)
+	}
+	if members, _ := h.Service.Members(ada, c.ID); len(members) != 3 {
+		t.Errorf("members %+v", members)
+	}
+}
+
 func TestMayAddMemberAnswersAsAddingWouldWithoutAdding(t *testing.T) {
 	h := newHarness(t)
 	ada, _ := h.Member()

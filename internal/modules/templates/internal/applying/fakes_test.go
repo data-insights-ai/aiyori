@@ -121,6 +121,9 @@ type assistants struct {
 	all      map[uuid.UUID]assistant.Assistant
 	disabled []uuid.UUID
 	skills   *skills
+	// created, when set, gives a new assistant its account elsewhere, as
+	// the assistant module does in identity.
+	created func(uuid.UUID)
 }
 
 func (a *assistants) Assistant(ctx context.Context, id uuid.UUID) (assistant.Assistant, error) {
@@ -151,8 +154,11 @@ func (a *assistants) Create(ctx context.Context, in assistant.NewAssistant) (ass
 		created.OwnerID = new(caller(ctx).UserID)
 	}
 	a.mu.Lock()
-	defer a.mu.Unlock()
 	a.all[created.ID] = created
+	a.mu.Unlock()
+	if a.created != nil {
+		a.created(created.ID)
+	}
 	return created, nil
 }
 
@@ -191,11 +197,13 @@ func (*skills) Create(context.Context, uuid.UUID, map[string][]byte) (uuid.UUID,
 func (*skills) Approve(context.Context, uuid.UUID, string) error { return nil }
 func (*skills) Delete(context.Context, uuid.UUID) error          { return nil }
 
-// channels answers as chat: a member adds others, an owner removes them,
-// anyone leaves.
+// channels answers as chat: a member adds others and takes back their
+// own add.
 type channels struct {
 	mu      sync.Mutex
 	members map[uuid.UUID]map[uuid.UUID]chat.Role
+	adds    map[[2]uuid.UUID]chat.Member
+	joins   int64
 	removed []uuid.UUID
 }
 
@@ -214,24 +222,37 @@ func (c *channels) MayAddMember(ctx context.Context, channel, user, _ uuid.UUID)
 	return already, nil
 }
 
-func (c *channels) AddMember(ctx context.Context, channel, user uuid.UUID) (chat.Member, error) {
-	if _, err := c.MayAddMember(ctx, channel, user, uuid.UUID{}); err != nil {
-		return chat.Member{}, err
+func (c *channels) AddNewMember(ctx context.Context, channel, user uuid.UUID) (chat.Member, bool, error) {
+	already, err := c.MayAddMember(ctx, channel, user, uuid.UUID{})
+	if err != nil || already {
+		return chat.Member{ChannelID: channel, UserID: user}, false, err
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.members[channel][user] = chat.RoleMember
-	return chat.Member{ChannelID: channel, UserID: user}, nil
+	c.joins++
+	m := chat.Member{ChannelID: channel, UserID: user, Role: chat.RoleMember, AddedBy: caller(ctx).UserID, JoinedAt: time.Unix(c.joins, 0)}
+	if c.adds == nil {
+		c.adds = map[[2]uuid.UUID]chat.Member{}
+	}
+	c.adds[[2]uuid.UUID{channel, user}] = m
+	return m, true, nil
 }
 
-func (c *channels) RemoveMember(ctx context.Context, channel, user uuid.UUID) error {
-	me := caller(ctx).UserID
-	if r, _ := c.role(channel, me); me != user && r != chat.RoleOwner {
-		return chat.ErrForbidden
+// TakeBackAdd answers as chat: only the caller's own add of this very
+// membership.
+func (c *channels) TakeBackAdd(ctx context.Context, channel, user uuid.UUID, joinedAt time.Time) error {
+	if _, ok := c.role(channel, user); !ok {
+		return chat.ErrNotFound
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	m, ok := c.adds[[2]uuid.UUID{channel, user}]
+	if !ok || m.AddedBy != caller(ctx).UserID || !m.JoinedAt.Equal(joinedAt) {
+		return chat.ErrForbidden
+	}
 	delete(c.members[channel], user)
+	delete(c.adds, [2]uuid.UUID{channel, user})
 	c.removed = append(c.removed, user)
 	return nil
 }

@@ -31,7 +31,7 @@ func (s *Service) Join(ctx context.Context, channelID uuid.UUID) (chat.ChannelVi
 		return chat.ChannelView{}, err
 	}
 	m := chat.Member{ChannelID: channelID, UserID: a.Caller.UserID, Role: chat.RoleMember, JoinedAt: s.k.Now()}
-	if err := s.addMember(ctx, a, m, mayJoin); err != nil {
+	if _, err := s.addMember(ctx, a, m, mayJoin, false); err != nil {
 		return chat.ChannelView{}, err
 	}
 	a.Member = &m
@@ -50,65 +50,36 @@ func mayJoin(a chat.Access) error {
 // conversation, whose members are fixed. Only an admin adds a guest
 // (ADR 0019), as that opens the channel to someone from outside.
 func (s *Service) AddMember(ctx context.Context, channelID, userID uuid.UUID) (chat.Member, error) {
-	a, err := s.k.AccessTo(ctx, channelID)
+	a, m, err := s.toAdd(ctx, channelID, userID)
 	if err != nil {
 		return chat.Member{}, err
 	}
-	if err := mayAdd(a); err != nil {
-		return chat.Member{}, err
-	}
-	if err := s.k.Active(ctx, []uuid.UUID{userID}); err != nil {
-		return chat.Member{}, err
-	}
-	if guests, err := s.k.Accounts().Guests(ctx, []uuid.UUID{userID}); err != nil {
-		return chat.Member{}, fmt.Errorf("check guests: %w", err)
-	} else if len(guests) > 0 && !a.Caller.ActsAsAdmin() {
-		return chat.Member{}, chat.ErrForbidden
-	}
-	m := chat.Member{ChannelID: channelID, UserID: userID, Role: chat.RoleMember, JoinedAt: s.k.Now()}
-	if err := s.addMember(ctx, a, m, mayAdd); err != nil {
+	if _, err := s.addMember(ctx, a, m, mayAdd, false); err != nil {
 		return chat.Member{}, err
 	}
 	return s.store.Member(ctx, channelID, userID)
 }
 
-// MayAddMember checks, without adding anyone, that the caller may add
-// userID as AddMember would, and reports whether it is a member already.
-// userID is zero for an account not yet created (an assistant a template
-// creates, ADR 0039): only the caller's right to add and, when the new
-// account is a person's service account, that its owner is a member are
-// checked then.
-func (s *Service) MayAddMember(ctx context.Context, channelID, userID, owner uuid.UUID) (bool, error) {
+// toAdd checks that the caller may add userID to the channel and returns
+// the membership it would add, naming the caller as who added it.
+func (s *Service) toAdd(ctx context.Context, channelID, userID uuid.UUID) (chat.Access, chat.Member, error) {
 	a, err := s.k.AccessTo(ctx, channelID)
 	if err != nil {
-		return false, err
+		return a, chat.Member{}, err
 	}
 	if err := mayAdd(a); err != nil {
-		return false, err
-	}
-	if userID == (uuid.UUID{}) {
-		return false, ownerIsMember(ctx, s.store, channelID, owner)
-	}
-	switch _, err := s.store.Member(ctx, channelID, userID); {
-	case err == nil:
-		return true, nil
-	case !errors.Is(err, chat.ErrNotFound):
-		return false, err
+		return a, chat.Member{}, err
 	}
 	if err := s.k.Active(ctx, []uuid.UUID{userID}); err != nil {
-		return false, err
+		return a, chat.Member{}, err
 	}
-	guests, err := s.k.Accounts().Guests(ctx, []uuid.UUID{userID})
-	if err != nil {
-		return false, fmt.Errorf("check guests: %w", err)
+	if guests, err := s.k.Accounts().Guests(ctx, []uuid.UUID{userID}); err != nil {
+		return a, chat.Member{}, fmt.Errorf("check guests: %w", err)
+	} else if len(guests) > 0 && !a.Caller.ActsAsAdmin() {
+		return a, chat.Member{}, chat.ErrForbidden
 	}
-	if len(guests) > 0 && !a.Caller.ActsAsAdmin() {
-		return false, chat.ErrForbidden
-	}
-	if owner, err = s.k.Accounts().ServiceAccountOwner(ctx, userID); err != nil {
-		return false, fmt.Errorf("look up the account's owner: %w", err)
-	}
-	return false, ownerIsMember(ctx, s.store, channelID, owner)
+	m := chat.Member{ChannelID: channelID, UserID: userID, Role: chat.RoleMember, JoinedAt: s.k.Now(), AddedBy: a.Caller.UserID}
+	return a, m, nil
 }
 
 // mayAdd refuses the caller bringing someone into the channel: one who
@@ -134,11 +105,12 @@ func mayAdd(a chat.Access) error {
 // channel, their membership, may have changed meanwhile. A person's
 // service account becomes a member only where its owner is
 // (docs/explanation/security.md): whoever adds it, and when it joins with
-// its own key.
-func (s *Service) addMember(ctx context.Context, a chat.Access, m chat.Member, may func(chat.Access) error) error {
+// its own key. onlyNew leaves a member already in it as it is, without a
+// system message; added reports whether m was stored.
+func (s *Service) addMember(ctx context.Context, a chat.Access, m chat.Member, may func(chat.Access) error, onlyNew bool) (added bool, err error) {
 	owner, err := s.k.Accounts().ServiceAccountOwner(ctx, m.UserID)
 	if err != nil {
-		return fmt.Errorf("look up the account's owner: %w", err)
+		return false, fmt.Errorf("look up the account's owner: %w", err)
 	}
 	err = chat.InTxAs(ctx, s.k, func(ctx context.Context, tx Store, events *chat.Events) error {
 		if err := stillMay(ctx, tx, a, may); err != nil {
@@ -149,13 +121,14 @@ func (s *Service) addMember(ctx context.Context, a chat.Access, m chat.Member, m
 		if err := ownerIsMember(ctx, tx, m.ChannelID, owner); err != nil {
 			return err
 		}
+		var err error
+		if added, err = tx.InsertNewMember(ctx, m); err != nil || (onlyNew && !added) {
+			return err
+		}
 		ev := chat.ChannelEvent(chat.MemberAdded, m.ChannelID)
 		ev.UserID = m.UserID
 		events.Add(ev)
 		events.ToMembers([]chat.Member{m})
-		if err := tx.InsertMember(ctx, m); err != nil {
-			return err
-		}
 		author, system := chat.Membership(ctx, m.UserID, true)
 		if err := chat.PostSystem(ctx, tx, m.ChannelID, author, m.JoinedAt, system); err != nil {
 			return err
@@ -163,10 +136,13 @@ func (s *Service) addMember(ctx context.Context, a chat.Access, m chat.Member, m
 		// In by hand now, also one who came through a group (ADR 0014).
 		return tx.MarkAddedByHand(ctx, m.ChannelID, m.UserID)
 	})
-	if err == nil {
+	if err != nil {
+		return false, err
+	}
+	if added || !onlyNew {
 		s.k.Record(ctx, a.Caller, audit.MemberAdded, chat.MemberTarget(m.ChannelID, m.UserID), map[string]string{"role": string(m.Role)})
 	}
-	return err
+	return added, nil
 }
 
 // ownerIsMember refuses a person's service account a channel its owner
@@ -241,7 +217,8 @@ func (s *Service) AdmitMember(ctx context.Context, channelID, userID uuid.UUID) 
 	if err := mayAdmit(a); err != nil {
 		return err
 	}
-	return s.addMember(ctx, a, chat.Member{ChannelID: channelID, UserID: userID, Role: chat.RoleMember, JoinedAt: s.k.Now()}, mayAdmit)
+	_, err = s.addMember(ctx, a, chat.Member{ChannelID: channelID, UserID: userID, Role: chat.RoleMember, JoinedAt: s.k.Now()}, mayAdmit, false)
+	return err
 }
 
 // mayAdmit refuses admitting into a direct conversation or a channel that
@@ -271,12 +248,25 @@ func (s *Service) DropMember(ctx context.Context, channelID, userID uuid.UUID) e
 // membership from before it brings them back no more (ADR 0014). It
 // records the service accounts it took out, by p.
 func (s *Service) removeMember(ctx context.Context, p identity.Principal, channelID, userID uuid.UUID, byHand bool) error {
+	return s.removeMemberWith(ctx, p, channelID, userID, byHand, nil)
+}
+
+// removeMemberWith is removeMember when guard, run in the removal's
+// transaction (nil for none), allows it.
+func (s *Service) removeMemberWith(
+	ctx context.Context, p identity.Principal, channelID, userID uuid.UUID, byHand bool, guard func(context.Context, Store) error,
+) error {
 	owned, err := s.k.Accounts().ServiceAccountsOwnedBy(ctx, userID)
 	if err != nil {
 		return fmt.Errorf("look up service accounts: %w", err)
 	}
 	var dropped []uuid.UUID
 	err = chat.InTxAs(ctx, s.k, func(ctx context.Context, tx Store, events *chat.Events) error {
+		if guard != nil {
+			if err := guard(ctx, tx); err != nil {
+				return err
+			}
+		}
 		var err error
 		if dropped, err = RemoveWithOwned(ctx, tx, events, channelID, userID, owned, s.k.Now()); err != nil || !byHand {
 			return err
