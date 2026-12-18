@@ -140,6 +140,18 @@ test('an anonymous poll closed with fewer than three voters shows how many voted
   expect(poll.queryByRole('button', { name: 'Close poll' })).not.toBeInTheDocument();
 });
 
+/** Closes the poll as another screen would, once this one listens to the
+ * channel: every screen hears it. */
+async function closeElsewhere(channel: string, messageId: string) {
+  await waitFor(() => {
+    expect(mockRealtime.topics()).toContain(`channel:${channel}`);
+  });
+  await api.PATCH('/messages/{messageId}/interaction', {
+    params: { path: { messageId } },
+    body: { closed: true },
+  });
+}
+
 test('an anonymous poll closed with three voters shows the results, and its closing is announced', async () => {
   const [ada, bob, carla] = people();
   const id = await postPoll(general, { ballot: 'anonymous' });
@@ -147,14 +159,7 @@ test('an anonymous poll closed with three voters shows the results, and its clos
   voteAs(id, bob ?? '', ['1']);
   voteAs(id, carla ?? '', ['3']);
   const { group, poll } = await openPoll(general);
-  await waitFor(() => {
-    expect(mockRealtime.topics()).toContain(`channel:${general}`);
-  });
-  // Closed elsewhere: every screen hears it.
-  await api.PATCH('/messages/{messageId}/interaction', {
-    params: { path: { messageId: id } },
-    body: { closed: true },
-  });
+  await closeElsewhere(general, id);
   await waitFor(() => {
     expect(poll.getByRole('status')).toHaveTextContent(
       'Vienna: 2 of 3 votes, 67%; Linz: 1 of 3 votes, 33%',
@@ -226,6 +231,19 @@ test('after closing, whose button goes, the focus stays in the poll', async () =
   await waitFor(() => {
     expect(pollGroup()).toHaveFocus();
   });
+});
+
+test('a poll closed elsewhere leaves the focus where it was', async () => {
+  const id = await postPoll(engineering);
+  const { poll } = await openPoll(engineering);
+  // A mouse reader's focus is on the page while they read elsewhere.
+  (document.activeElement as HTMLElement | null)?.blur();
+  await closeElsewhere(engineering, id);
+  await waitFor(() => {
+    expect(poll.getByRole('status')).toHaveTextContent('The poll is closed.');
+  });
+  await new Promise(requestAnimationFrame);
+  expect(document.body).toHaveFocus();
 });
 
 test('an archived channel offers no closing: the server refuses it', async () => {

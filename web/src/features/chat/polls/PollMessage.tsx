@@ -35,7 +35,8 @@ export function PollMessage({ author, ...frame }: Frame & { author: string }) {
   const vote = useVote(frame, () => {
     whole.current?.focus();
   });
-  useFocusOnClosing(whole, interaction.closedAt !== undefined);
+  const closedHere = useRef(false);
+  useFocusOnClosing(whole, interaction.closedAt !== undefined, closedHere);
   const openBallot = poll.ballot === 'open';
   const votes = useVotes(message, openBallot && poll.voters > 0);
   const changes = useResultChanges(poll);
@@ -75,7 +76,7 @@ export function PollMessage({ author, ...frame }: Frame & { author: string }) {
       </form>
       {/* Outside the form: closing asks in a dialog, whose own form would
           submit the vote. Vote names the form it submits. */}
-      <PollActions frame={frame} formId={name} vote={vote} />
+      <PollActions frame={frame} formId={name} vote={vote} closedHere={closedHere} />
       <PollWhen interaction={interaction} poll={poll} />
       <p className="poll-status" role="status">
         {[...statusLines(t, frame, vote), changes].filter(Boolean).join(' ')}
@@ -127,7 +128,17 @@ function useVote({ message, interaction, poll }: Frame, onVoted: () => void) {
 /** Vote or Change vote while the caller may, and Close poll for its
  * sender and the channel's owners while it is open and the channel is
  * not archived (the server refuses a change there). */
-function PollActions({ frame, formId, vote }: { frame: Frame; formId: string; vote: Vote }) {
+function PollActions({
+  frame,
+  formId,
+  vote,
+  closedHere,
+}: {
+  frame: Frame;
+  formId: string;
+  vote: Vote;
+  closedHere: RefObject<boolean>;
+}) {
   const { t } = useTranslation();
   const me = useMe().data;
   const channel = useChannel(frame.message.channelId).data;
@@ -149,7 +160,7 @@ function PollActions({ frame, formId, vote }: { frame: Frame; formId: string; vo
           {frame.poll.voted ? t('chat.poll.change') : t('chat.poll.vote')}
         </Button>
       )}
-      {closer && <ClosePoll message={frame.message} poll={frame.poll} />}
+      {closer && <ClosePoll message={frame.message} poll={frame.poll} closedHere={closedHere} />}
     </div>
   );
 }
@@ -193,8 +204,17 @@ function PollWhen({ interaction, poll }: { interaction: Interaction; poll: Poll 
   );
 }
 
-/** Close poll, which asks first: nobody votes afterwards. */
-function ClosePoll({ message, poll }: { message: Message; poll: Poll }) {
+/** Close poll, which asks first: nobody votes afterwards. closedHere
+ * marks that this browser closed it, so the poll may take the focus. */
+function ClosePoll({
+  message,
+  poll,
+  closedHere,
+}: {
+  message: Message;
+  poll: Poll;
+  closedHere: RefObject<boolean>;
+}) {
   const { t } = useTranslation();
   const close = useClosePoll(message);
   const [asking, setAsking] = useState(false);
@@ -227,6 +247,7 @@ function ClosePoll({ message, poll }: { message: Message; poll: Poll }) {
         onConfirm={() => {
           close.mutate(undefined, {
             onSuccess: () => {
+              closedHere.current = true;
               setAsking(false);
             },
           });
@@ -244,10 +265,16 @@ function ClosePoll({ message, poll }: { message: Message; poll: Poll }) {
  * page: Close poll goes once the poll is closed, and the closing's
  * dialog, modal while it is open (the page behind inert), gives the focus
  * back to that button as it closes. So the poll takes it a frame after the
- * dialog went, and only when nothing else holds it (closed elsewhere, the
- * person may be anywhere).
+ * dialog went. From the page only when this browser closed it: closed by
+ * someone else or by its time, a mouse user's focus is often on the page
+ * while they read elsewhere, and neither the focus nor the view may jump.
+ * Focus inside the poll, whose controls went, moves without scrolling.
  */
-function useFocusOnClosing(whole: RefObject<HTMLDivElement | null>, closed: boolean) {
+function useFocusOnClosing(
+  whole: RefObject<HTMLDivElement | null>,
+  closed: boolean,
+  closedHere: RefObject<boolean>,
+) {
   const wasOpen = useRef(!closed);
   useEffect(() => {
     const closing = closed && wasOpen.current;
@@ -255,11 +282,13 @@ function useFocusOnClosing(whole: RefObject<HTMLDivElement | null>, closed: bool
     if (!closing) return;
     const frame = requestAnimationFrame(() => {
       const at = document.activeElement;
-      if (at === null || at === document.body || whole.current?.contains(at))
-        whole.current?.focus();
+      const fell = at === null || at === document.body;
+      if (fell && closedHere.current) whole.current?.focus();
+      else if (at !== null && whole.current?.contains(at))
+        whole.current.focus({ preventScroll: true });
     });
     return () => {
       cancelAnimationFrame(frame);
     };
-  }, [closed, whole]);
+  }, [closed, whole, closedHere]);
 }
