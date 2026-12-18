@@ -35,21 +35,35 @@ export function SideDialog({
   onClose: () => void;
   children: ReactNode;
 }) {
+  return <Dialog {...useSideHead({ title, eyebrow, lede, size, onClose })}>{children}</Dialog>;
+}
+
+/** What a side dialog of either kind passes its `Dialog`: open, at the
+ * side, its size, head and close. */
+function useSideHead({
+  title,
+  eyebrow,
+  lede,
+  size,
+  onClose,
+}: {
+  title: string;
+  eyebrow?: string | undefined;
+  lede?: string | undefined;
+  size: 'md' | 'lg';
+  onClose: () => void;
+}) {
   const { t } = useTranslation();
-  return (
-    <Dialog
-      open
-      placement="side"
-      size={size}
-      title={title}
-      closeLabel={t('ui.close')}
-      onClose={onClose}
-      {...(eyebrow === undefined ? {} : { eyebrow })}
-      {...(lede === undefined ? {} : { lede })}
-    >
-      {children}
-    </Dialog>
-  );
+  return {
+    open: true,
+    placement: 'side' as const,
+    size,
+    title,
+    closeLabel: t('ui.close'),
+    onClose,
+    ...(eyebrow === undefined ? {} : { eyebrow }),
+    ...(lede === undefined ? {} : { lede }),
+  };
 }
 
 /**
@@ -62,6 +76,7 @@ export function FormDialog({
   title,
   eyebrow,
   lede,
+  size = 'md',
   submitLabel,
   pending,
   canSubmit = true,
@@ -73,6 +88,8 @@ export function FormDialog({
   title: string;
   eyebrow?: string | undefined;
   lede?: string | undefined;
+  /** `lg` for a form beside what it will create (a template's preview). */
+  size?: 'md' | 'lg';
   submitLabel: string;
   pending: boolean;
   /** False keeps the action disabled until the form is complete. */
@@ -87,12 +104,7 @@ export function FormDialog({
   const { t } = useTranslation();
   return (
     <Dialog
-      open
-      placement="side"
-      size="md"
-      title={title}
-      closeLabel={t('ui.close')}
-      onClose={onClose}
+      {...useSideHead({ title, eyebrow, lede, size, onClose })}
       {...(done === undefined
         ? {
             onSubmit: (event: SyntheticEvent) => {
@@ -105,8 +117,6 @@ export function FormDialog({
             },
           }
         : {})}
-      {...(eyebrow === undefined ? {} : { eyebrow })}
-      {...(lede === undefined ? {} : { lede })}
     >
       {/* The footer is a direct child of the Dialog, never inside a
           fragment or a component of ours: only so does the Dialog pin it

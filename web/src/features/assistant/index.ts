@@ -6,6 +6,7 @@ export { ChannelField } from './ChannelField';
 export { ChannelsNote } from './ChannelsNote';
 export { useUsd } from './money';
 export { OneOf } from './OneOf';
+export { firstModel, ModelFields } from './model';
 export { visible } from './visible';
 export type { OwnerChoice } from './OneOf';
 export {
