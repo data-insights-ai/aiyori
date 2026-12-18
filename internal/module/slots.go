@@ -33,6 +33,10 @@ type Work struct {
 	// (chat's answer queue, which opens an observer's answer; custom emoji).
 	// A work of ports alone sets neither Register nor Use.
 	Ports Ports
+	// Skills are the skills (assistant module) in the work role, which
+	// Core.Skills hands the connectors module's importer, as
+	// Provides.Skills in the api.
+	Skills Skills
 	// Offers is the service the work of the modules that need this one
 	// calls in the work role (Module.Needs, Core.Needed), as Provides.Offers
 	// in the api.

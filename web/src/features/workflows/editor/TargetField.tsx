@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { ChannelField, useAssistants } from '../../assistant';
 import { usePersonLookup } from '../../people/directory';
 import { PeoplePicker } from '../../people/picker';
-import type { FieldProps } from './context';
+import { type FieldProps, useEditing } from './context';
 import { useReferenceLabel } from './TextValue';
 
 // A field that names a place, a person or an assistant takes an id, or a
@@ -27,10 +27,12 @@ function useOptions(type: string, references: FieldProps['references']) {
 /**
  * Where a step acts or a trigger listens: the workflow's channel (the
  * field left out), a place the trigger or an earlier step gave, or
- * another channel found by name.
+ * another channel found by name. A workspace workflow acts in each run's
+ * channel and names no other (ADR 0037, "A label as a place").
  */
 export function PlaceField({ id, field, value, set, text, references }: FieldProps) {
   const { t } = useTranslation();
+  const { workspace } = useEditing();
   const options = useOptions('place', references);
   const [other, setOther] = useState(false);
   const current = typeof value === 'string' ? value : '';
@@ -48,14 +50,20 @@ export function PlaceField({ id, field, value, set, text, references }: FieldPro
           set(next === 'channel' ? undefined : next);
         }}
       >
-        {!field.required && <option value="">{t('workflows.editor.thisChannel')}</option>}
+        {!field.required && (
+          <option value="">
+            {t(workspace ? 'workflows.editor.runChannel' : 'workflows.editor.thisChannel')}
+          </option>
+        )}
         {field.required && <option value="">{t('workflows.editor.choose')}</option>}
         {options.map((o) => (
           <option key={o.value} value={o.value}>
             {o.label}
           </option>
         ))}
-        <option value="channel">{t('workflows.editor.otherChannel')}</option>
+        {(!workspace || mode === 'channel') && (
+          <option value="channel">{t('workflows.editor.otherChannel')}</option>
+        )}
       </Select>
       {mode === 'channel' && (
         <ChannelField

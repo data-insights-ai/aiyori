@@ -27,7 +27,7 @@ func (h *Handlers) ListWorkflowRuns(ctx context.Context, r api.ListWorkflowRunsR
 		limit = *r.Params.Limit
 	}
 	limit = paging.Limit(limit)
-	list, next, err := h.runs.List(ctx, uuid.UUID(r.WorkflowId), before, limit)
+	list, next, err := h.runs.ListIn(ctx, uuid.UUID(r.WorkflowId), idOf(r.Params.ChannelId), before, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -43,11 +43,11 @@ func (h *Handlers) ListWorkflowRuns(ctx context.Context, r api.ListWorkflowRunsR
 
 // StartWorkflowRun implements api.WorkflowsOperations.
 func (h *Handlers) StartWorkflowRun(ctx context.Context, r api.StartWorkflowRunRequestObject) (api.StartWorkflowRunResponseObject, error) {
-	text := ""
-	if r.Body != nil && r.Body.Text != nil {
-		text = *r.Body.Text
+	text, channelID := "", uuid.UUID{}
+	if r.Body != nil {
+		text, channelID = deref(r.Body.Text), idOf(r.Body.ChannelId)
 	}
-	d, err := h.runs.Start(ctx, uuid.UUID(r.WorkflowId), text)
+	d, err := h.runs.StartIn(ctx, uuid.UUID(r.WorkflowId), channelID, text)
 	if err != nil {
 		return nil, err
 	}

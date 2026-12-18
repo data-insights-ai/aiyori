@@ -111,8 +111,10 @@ func Check(raw []byte, cat Catalog) (Definition, []Problem) {
 func (c *checker) examples(d Definition) {
 	_, problems := Render(d, Examples(d), c.cat)
 	for _, p := range problems {
-		i := slices.IndexFunc(d.Parameters, func(q Parameter) bool { return "/"+q.Name == p.Path })
-		p.Path = itemPath("/parameters", i) + "/example"
+		// A problem of the whole render, its size, stays at the definition.
+		if i := slices.IndexFunc(d.Parameters, func(q Parameter) bool { return "/"+q.Name == p.Path }); i >= 0 {
+			p.Path = itemPath("/parameters", i) + "/example"
+		}
 		c.problems = append(c.problems, p)
 	}
 }
@@ -123,6 +125,12 @@ type checker struct {
 	cat      Catalog
 	problems []Problem
 	used     map[string]bool
+	// rendered is the size of the fields rendered so far, bound by
+	// MaxBytes; tooLarge reports passing it once; sizes are the values'
+	// sizes as JSON.
+	rendered int
+	tooLarge bool
+	sizes    map[string]int
 }
 
 func (c *checker) add(path string, code workflows.Code, params workflows.Params) {

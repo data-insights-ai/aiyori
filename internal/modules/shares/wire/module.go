@@ -10,9 +10,9 @@ package wire
 
 import (
 	"context"
-	"errors"
 	"time"
 
+	"github.com/bds421/rho-kit/core/v2/redact"
 	"github.com/bds421/rho-kit/crypto/v2/envelope"
 	"github.com/bds421/rho-kit/runtime/v2/batchworker"
 
@@ -60,7 +60,7 @@ func On(newStore func(module.Core) shares.Store) module.Module {
 func builder(newStore func(module.Core) shares.Store) module.Build {
 	return func(core module.Core) (module.Provides, error) {
 		if core.Secrets == nil || core.SecretOf == nil || core.Egress == nil {
-			return module.Provides{}, errors.New("shared channels need SECRETS_KEK, INTEGRATION_KEY and the egress client")
+			return module.Provides{}, redact.Safe("shared channels need SECRETS_KEK, INTEGRATION_KEY and the egress client")
 		}
 		public := "" // none in a core of fakes
 		if core.PublicURL != nil {

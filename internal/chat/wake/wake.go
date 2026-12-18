@@ -63,6 +63,9 @@ func (s *Service) WakeAssistant(ctx context.Context, r Request) error {
 	if err := r.check(); err != nil {
 		return err
 	}
+	if err := s.checkUnowned(ctx, r); err != nil {
+		return err
+	}
 	c, err := s.store.ChannelByID(ctx, r.ChannelID)
 	if err != nil {
 		return err
@@ -123,6 +126,27 @@ func (r Request) checkWorkflow() error {
 		return fmt.Errorf("%w: a workflow's wake is asked as one, and only it", chat.ErrInvalidInput)
 	case r.For == (uuid.UUID{}) || r.MessageID != (uuid.UUID{}) || r.Wake.BilledChannelID == (uuid.UUID{}):
 		return fmt.Errorf("%w: a workflow's wake is for its owner, names the channel that pays and no message", chat.ErrInvalidInput)
+	}
+	return nil
+}
+
+// checkUnowned refuses a wake no person asked (Wake.Unowned, which counts
+// in no person's hour) unless it is for a workflow's own account: a
+// service account, asking without a key. A person's or an assistant's
+// wake cannot leave their hour so.
+func (s *Service) checkUnowned(ctx context.Context, r Request) error {
+	if !r.Wake.Unowned {
+		return nil
+	}
+	if r.KeyID != (uuid.UUID{}) || r.Person.KeyID != (uuid.UUID{}) {
+		return fmt.Errorf("%w: a wake no person asked has no key", chat.ErrInvalidInput)
+	}
+	kinds, err := s.k.Accounts().Kinds(ctx, []uuid.UUID{r.For})
+	if err != nil {
+		return fmt.Errorf("the kind of the wake's account: %w", err)
+	}
+	if kinds[r.For] != identity.KindService {
+		return fmt.Errorf("%w: a wake no person asked is for a workflow's account", chat.ErrInvalidInput)
 	}
 	return nil
 }

@@ -298,15 +298,15 @@ func failuresSinceEnabled(t *testing.T, s workflows.Store) {
 	if err := s.Update(t.Context(), enabled, renamed, false, uuid.UUID{}, workflows.Event{}); err != nil {
 		t.Fatal(err)
 	}
-	if n, err := s.FailedInARow(t.Context(), w.ID, 5); err != nil || n != 0 {
+	if n, err := s.FailedInARow(t.Context(), w.ID, w.ChannelID, 5); err != nil || n != 0 {
 		t.Errorf("right after enabling: %d %v", n, err)
 	}
 	fail("member:later", runAt.Add(3*time.Hour))
-	if n, err := s.FailedInARow(t.Context(), w.ID, 5); err != nil || n != 1 {
+	if n, err := s.FailedInARow(t.Context(), w.ID, w.ChannelID, 5); err != nil || n != 1 {
 		t.Errorf("the first failure since enabling counts %d, %v; want 1", n, err)
 	}
 	failAgain(t, s, first, l)
-	if n, err := s.FailedInARow(t.Context(), w.ID, 5); err != nil || n != 2 {
+	if n, err := s.FailedInARow(t.Context(), w.ID, w.ChannelID, 5); err != nil || n != 2 {
 		t.Errorf("with a run from before retried and failed again: %d, %v; want 2", n, err)
 	}
 }

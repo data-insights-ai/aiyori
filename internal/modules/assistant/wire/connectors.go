@@ -22,33 +22,23 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/outbox"
 )
 
-// apiConnectors is the connectors module's service in the api, bound to
-// the skills service: connectors are managed in the scopes skills are.
-func apiConnectors(core module.Core, skillsService *skills.Service) (*connectors.Service, error) {
-	service, ok := core.Needed[connectors.ModuleName].(*connectors.Service)
-	if !ok || service == nil {
-		return nil, errors.New("the connectors module offers no service (Module.Needs)")
-	}
-	service.Bind(skills.ForConnectors{Service: skillsService})
-	return service, nil
-}
-
 // workConnectors are the connectors module's runtime in the work role,
-// which answers runs with the side's connection, bound to a skills
-// service that stores imported skills as the person who asked and tells
-// their screens through the work role's outbox.
+// which answers runs with the side's connection, and the skills its
+// importer stores into (Work.Skills): a skills service that stores
+// imported skills as the person who asked and tells their screens through
+// the work role's outbox. The api's connectors service manages its
+// connectors in the scopes the api's skills service does (Provides.Skills).
 func workConnectors(core module.Core, pool *pgxbackend.Pool, events *outbox.Writer, cfg aiConfig, chats *chat.Service,
 	identities module.Accounts, bills *billing.Service, audits skills.Audit,
-) (*connectors.Runtime, error) {
-	runtime, ok := core.Needed[connectors.ModuleName].(*connectors.Runtime)
-	if !ok || runtime == nil {
-		return nil, errors.New("the connectors module offers no runtime (Module.Needs)")
+) (*connectors.Runtime, module.Skills, error) {
+	runtime, err := module.Need[*connectors.Runtime](core, connectors.ModuleName)
+	if err != nil {
+		return nil, nil, err
 	}
 	told := changesTold{admins: identities.Core(), outbox: []assistantpostgres.Option{assistantpostgres.WithOutbox(events)}}
 	assistants := assistant.NewService(assistantpostgres.NewStore(pool), identities, cfg.provider, bills)
 	scopes := skills.ForConnectors{Service: told.skills(assistantpostgres.NewSkills(pool, told.outbox...), chats, assistants, audits, core.Logger)}
-	runtime.Bind(scopes, scopes)
-	return runtime, nil
+	return runtime, scopes, nil
 }
 
 // removedConnector hears that a connector went (connectors.Removed):

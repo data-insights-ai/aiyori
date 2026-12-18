@@ -11,6 +11,8 @@ import type { components } from '../../api/schema.gen';
 export const workflowKeys = {
   all: ['workflows'] as const,
   kinds: ['workflows', 'kinds'] as const,
+  /** Every channel's list, as a workspace workflow is on many. */
+  channels: ['workflows', 'channel'] as const,
   channel: (channelId: string) => ['workflows', 'channel', channelId] as const,
   overview: ['workflows', 'overview'] as const,
   policy: ['workflows', 'policy'] as const,
@@ -39,15 +41,26 @@ export function useChannelWorkflows(channelId: string) {
   });
 }
 
+/** The workspace workflows, each with the channels it paused in, by id,
+ * a page at a time: the admins' overview. */
+export function useWorkspaceWorkflows() {
+  return useOverviewPages('workspace');
+}
+
 /** The workflows of every channel the admin reads, by id, a page at a
  * time: the admins' overview. */
 export function useAllWorkflows() {
+  return useOverviewPages('channel');
+}
+
+/** The admins' overview of one scope, a page at a time. */
+function useOverviewPages(scope: 'channel' | 'workspace') {
   return useInfiniteQuery({
-    queryKey: workflowKeys.overview,
+    queryKey: [...workflowKeys.overview, scope],
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam }) => {
       const { data, error, response } = await api.GET('/workflows', {
-        params: { query: pageParam ? { cursor: pageParam } : {} },
+        params: { query: { scope, ...(pageParam ? { cursor: pageParam } : {}) } },
       });
       if (error) fail(error, response);
       return data;
@@ -71,13 +84,17 @@ export function useWorkflowKinds() {
 
 export type WorkflowRun = components['schemas']['WorkflowRun'];
 
-/** A workflow's latest runs, the newest first. */
-export function useWorkflowRuns(workflowId: string) {
+/** A workflow's latest runs, the newest first: a workspace workflow's in
+ * the channel whose list showed it, and in every channel the admin reads
+ * where none did (the overview). Its key starts with the workflow's, so
+ * workflow_run.changed refetches each. */
+export function useWorkflowRuns(workflow: Pick<Workflow, 'id' | 'scope' | 'channelId'>) {
+  const channelId = workflow.scope === 'workspace' ? workflow.channelId : undefined;
   return useQuery({
-    queryKey: workflowKeys.runs(workflowId),
+    queryKey: [...workflowKeys.runs(workflow.id), channelId ?? ''],
     queryFn: async () => {
       const { data, error, response } = await api.GET('/workflows/{workflowId}/runs', {
-        params: { path: { workflowId } },
+        params: { path: { workflowId: workflow.id }, query: channelId ? { channelId } : {} },
       });
       if (error) fail(error, response);
       return data.items;

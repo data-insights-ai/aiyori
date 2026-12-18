@@ -6,7 +6,8 @@ import { useTopic } from '../../../realtime/useTopic';
 import { renderChat } from '../../chat/testing';
 import { mockAccounts } from '../../identity/mocks/identity';
 import { bumpWorkflowPolicyMock } from '../mocks/policy';
-import { changed, state } from '../mocks/workflowState';
+import { mockLabelId } from '../../chat/mocks/labels';
+import { changed, current, mockWorkspaceWorkflow, state } from '../mocks/workflowState';
 import { WorkflowsOverview } from './WorkflowsOverview';
 
 // The admins' overview on the mocks, signed in as Ada, an admin: #general's
@@ -25,7 +26,7 @@ function renderOverview() {
 
 test('an admin sees every workflow with its channel, and opens one there', async () => {
   renderOverview();
-  const list = await screen.findByRole('region', { name: 'Workflows' });
+  const list = await screen.findByRole('region', { name: "Channels' workflows" });
   const standup = await within(list).findByRole('heading', { name: 'Daily standup' });
   await waitFor(() => {
     expect(standup.parentElement).toHaveTextContent(/general.*On a schedule.*acts for Ada Admin/);
@@ -38,13 +39,104 @@ test('an admin sees every workflow with its channel, and opens one there', async
 
 test("another person's change reaches the open overview without a reload", async () => {
   renderOverview();
-  const list = await screen.findByRole('region', { name: 'Workflows' });
+  const list = await screen.findByRole('region', { name: "Channels' workflows" });
   await within(list).findByRole('heading', { name: 'Daily standup' });
   const standup = state.workflows.find((w) => w.name === 'Daily standup');
   if (!standup) throw new Error('no standup');
   standup.name = 'Morning standup';
   changed(standup);
   expect(await within(list).findByRole('heading', { name: 'Morning standup' })).toBeInTheDocument();
+});
+
+test('the workspace workflows are listed by their label, apart from the channels', async () => {
+  mockWorkspaceWorkflow('Weekly report', 'project');
+  mockWorkspaceWorkflow('Account check', 'customer');
+  renderOverview();
+  const list = await screen.findByRole('region', { name: 'Workspace workflows' });
+  const names = async () =>
+    (await within(list).findAllByRole('heading', { level: 3 }))
+      .map((h) => h.textContent)
+      .filter((name) => name !== 'Workspace workflows');
+  await waitFor(async () => {
+    // The seed's check-in is on the label customer too.
+    expect(await names()).toEqual(['Account check', 'Customer check-in', 'Weekly report']);
+  });
+  expect(
+    within(list).getByRole('heading', { name: 'Weekly report' }).parentElement,
+  ).toHaveTextContent(/via label project.*acts for its own account/);
+  const channels = screen.getByRole('region', { name: "Channels' workflows" });
+  expect(
+    within(channels).queryByRole('heading', { name: 'Weekly report' }),
+  ).not.toBeInTheDocument();
+});
+
+test('the workspace workflows are paged apart from the channels’ workflows', async () => {
+  const { workflows } = current();
+  const standup = workflows.find((w) => w.name === 'Daily standup');
+  if (!standup) throw new Error('no standup');
+  for (let i = 0; i < 60; i++) {
+    workflows.push({ ...standup, id: crypto.randomUUID(), name: `Standup ${String(i)}` });
+  }
+  // Last by id: past the first page of all the overview's workflows, on
+  // the first of the workspace's own.
+  const late = mockWorkspaceWorkflow('Late report', 'customer');
+  late.id = 'ffffffff-ffff-7fff-bfff-ffffffffffff';
+  renderOverview();
+  const list = await screen.findByRole('region', { name: 'Workspace workflows' });
+  expect(await within(list).findByRole('heading', { name: 'Late report' })).toBeInTheDocument();
+  expect(within(list).queryByText('No workspace workflows yet')).not.toBeInTheDocument();
+});
+
+test('a workspace workflow paused in some channels says in how many', async () => {
+  const w = mockWorkspaceWorkflow('Weekly report', 'project');
+  w.pausedChannels = 2;
+  renderOverview();
+  const list = await screen.findByRole('region', { name: 'Workspace workflows' });
+  const row = await within(list).findByRole('heading', { name: 'Weekly report' });
+  await waitFor(() => {
+    // The state beside the row's name and detail.
+    expect(row.parentElement?.parentElement).toHaveTextContent(/Paused in 2 channels$/);
+  });
+});
+
+test('an admin creates a workspace workflow whose place is a label, and its steps act in the run’s channel', async () => {
+  renderOverview();
+  const list = await screen.findByRole('region', { name: 'Workspace workflows' });
+  await userEvent.click(within(list).getByRole('button', { name: 'New workflow' }));
+  const editor = await screen.findByRole('dialog', { name: /New workspace workflow/ });
+  await userEvent.type(within(editor).getByRole('textbox', { name: 'Name' }), 'Weekly report');
+  await userEvent.selectOptions(
+    await within(editor).findByRole('combobox', { name: 'Starts' }),
+    'New member',
+  );
+  await userEvent.selectOptions(
+    within(editor).getByRole('combobox', { name: 'Kind of the next step' }),
+    'Assistant',
+  );
+  await userEvent.click(within(editor).getByRole('button', { name: 'Add step' }));
+  const step = within(editor).getByRole('group', { name: /^Step 1:/ });
+  const place = within(step).getByRole('combobox', { name: 'Channel' });
+  expect(within(place).getByRole('option', { name: "The run's channel" })).toBeInTheDocument();
+  expect(within(place).queryByRole('option', { name: 'Another channel' })).not.toBeInTheDocument();
+  const label = within(editor).getByRole('combobox', { name: /Place: channels with the label/ });
+  await waitFor(() => {
+    expect(label).toHaveAccessibleDescription('Choose a label of the workspace.');
+  });
+  await userEvent.selectOptions(
+    label,
+    await within(label).findByRole('option', { name: 'customer' }),
+  );
+  await userEvent.selectOptions(
+    within(editor).getByRole('combobox', { name: 'Assistant' }),
+    await within(editor).findByRole('option', { name: 'Release Helper' }),
+  );
+  await userEvent.type(within(editor).getByRole('textbox', { name: /Instruction/ }), 'Report.');
+  await userEvent.click(within(editor).getByRole('button', { name: 'Create workflow' }));
+  expect(await within(list).findByRole('heading', { name: 'Weekly report' })).toBeInTheDocument();
+  const made = state.workflows.find((w) => w.name === 'Weekly report');
+  expect(made).toMatchObject({ scope: 'workspace', labelId: mockLabelId('customer') });
+  expect(made?.channelId).toBeUndefined();
+  expect(made?.ownerId).toBeUndefined();
 });
 
 /** Opens the policy's form; perHour is the runs per hour's field. */

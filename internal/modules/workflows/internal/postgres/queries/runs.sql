@@ -5,7 +5,7 @@ SELECT definition FROM workflows.versions WHERE workflow_id = $1 AND version = $
 -- The enabled workflows with an owner whose current trigger is of a kind
 -- and listens in a channel: the place it names, else its own channel.
 SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
-    w.paused_reason
+    w.paused_reason, w.label_id
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 WHERE w.enabled AND w.owner_id IS NOT NULL
@@ -21,14 +21,23 @@ ORDER BY w.created_at, w.id;
 -- lock, so the order is the same everywhere.
 SELECT pg_advisory_xact_lock(hashtextextended('workflow-runs:' || sqlc.arg(workflow_id)::uuid::text, 0));
 
+-- name: LockAccountPlace :exec
+-- Serializes a workspace workflow's account joining and leaving one
+-- channel, on every replica, until the transaction ends (InPlace). It is
+-- held around chat's calls, which take no lock of this module.
+SELECT pg_advisory_xact_lock(hashtextextended('workflow-place:' || sqlc.arg(workflow_id)::uuid::text || ':' || sqlc.arg(channel_id)::uuid::text, 0));
+
 -- name: RunByTrigger :one
 SELECT * FROM workflows.runs WHERE workflow_id = $1 AND trigger_key = $2;
 
 -- name: CountRunsSince :one
-SELECT count(*) FROM workflows.runs WHERE workflow_id = $1 AND created_at > sqlc.arg(since) AND state <> 'skipped';
+-- A workflow's runs in one channel: a channel's workflow runs only in its
+-- own, a workspace workflow's limits count per labeled channel.
+SELECT count(*) FROM workflows.runs
+WHERE workflow_id = $1 AND channel_id = $2 AND created_at > sqlc.arg(since) AND state <> 'skipped';
 
 -- name: CountOpenRuns :one
-SELECT count(*) FROM workflows.runs WHERE workflow_id = $1 AND state IN ('running', 'waiting');
+SELECT count(*) FROM workflows.runs WHERE workflow_id = $1 AND channel_id = $2 AND state IN ('running', 'waiting');
 
 -- name: InsertRun :exec
 INSERT INTO workflows.runs (id, workflow_id, version, channel_id, state, trigger, trigger_key, started_by, depth, data,
@@ -44,6 +53,7 @@ SELECT * FROM workflows.runs WHERE id = $1 FOR UPDATE;
 -- name: Runs :many
 SELECT * FROM workflows.runs
 WHERE workflow_id = $1 AND (sqlc.arg(before)::uuid = '00000000-0000-0000-0000-000000000000' OR id < sqlc.arg(before)::uuid)
+  AND (sqlc.arg(channel_id)::uuid = '00000000-0000-0000-0000-000000000000' OR channel_id = sqlc.arg(channel_id)::uuid)
 ORDER BY id DESC
 LIMIT $2;
 
@@ -76,14 +86,15 @@ SET state = $2, data = $3, position = $4, wait_until = $5, error = $6, updated_a
 WHERE id = $1;
 
 -- name: StartQueued :one
--- Makes the workflow's oldest queued run running. Under the workflow's
+-- Makes the workflow's oldest queued run of a channel running (the runs
+-- at once count per channel). Under the workflow's
 -- lock no other transaction changes a queued run's state, so the oldest
 -- is still queued; only state and updated_at change, never its data. A
 -- run past its deadline never starts: the round ends it.
 UPDATE workflows.runs SET state = 'running', updated_at = sqlc.arg(at)
 WHERE id = (
     SELECT q.id FROM workflows.runs q
-    WHERE q.workflow_id = sqlc.arg(workflow_id) AND q.state = 'queued' AND q.deadline > sqlc.arg(at)
+    WHERE q.workflow_id = sqlc.arg(workflow_id) AND q.channel_id = sqlc.arg(channel_id) AND q.state = 'queued' AND q.deadline > sqlc.arg(at)
     ORDER BY q.created_at, q.id
     LIMIT 1
 ) AND state = 'queued'
@@ -107,7 +118,7 @@ RETURNING r.id, r.workflow_id, r.channel_id, old.state AS was;
 
 -- name: WorkflowState :one
 -- The workflow as a retry needs it, read under the workflow's lock.
-SELECT version, enabled, owner_id FROM workflows.workflows WHERE id = $1;
+SELECT version, enabled, owner_id, scope FROM workflows.workflows WHERE id = $1;
 
 -- name: RunSteps :many
 SELECT * FROM workflows.run_steps WHERE run_id = $1 ORDER BY started_at, path;
@@ -154,20 +165,22 @@ LIMIT sqlc.arg(max_runs);
 
 -- name: LastEnded :many
 -- The last runs that ended, of those that ended since the workflow was
--- last enabled: a run from before that was retried since counts.
+-- last enabled or resumed, in one channel: a run from before that was
+-- retried since counts.
 SELECT r.state FROM workflows.runs r JOIN workflows.workflows w ON w.id = r.workflow_id
-WHERE r.workflow_id = $1 AND r.ended_at IS NOT NULL AND r.state <> 'skipped'
-    AND (w.enabled_at IS NULL OR r.ended_at > w.enabled_at)
-ORDER BY r.ended_at DESC, r.id DESC LIMIT $2;
+WHERE r.workflow_id = sqlc.arg(workflow_id) AND r.channel_id = sqlc.arg(channel_id) AND r.ended_at IS NOT NULL
+    AND r.state <> 'skipped' AND (w.enabled_at IS NULL OR r.ended_at > w.enabled_at)
+ORDER BY r.ended_at DESC, r.id DESC LIMIT sqlc.arg(max_runs);
 
 -- name: DueSchedules :many
 -- Workflows with a schedule trigger whose next time is unknown, of an
--- older version, or due: candidates, read without a lock.
+-- older version, or due: candidates, read without a lock. A workspace
+-- workflow has no owner; it fires in every channel with its label.
 SELECT w.id
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 LEFT JOIN workflows.schedules s ON s.workflow_id = w.id
-WHERE w.enabled AND w.owner_id IS NOT NULL AND v.definition -> 'trigger' ->> 'kind' = 'schedule'
+WHERE w.enabled AND (w.owner_id IS NOT NULL OR w.scope = 'workspace') AND v.definition -> 'trigger' ->> 'kind' = 'schedule'
   AND (s.workflow_id IS NULL OR s.version <> w.version OR s.due_at <= sqlc.arg(now))
 ORDER BY s.due_at NULLS FIRST, w.id
 LIMIT sqlc.arg(max_workflows);
@@ -176,11 +189,11 @@ LIMIT sqlc.arg(max_workflows);
 -- One candidate of DueSchedules, read again under the workflow's lock,
 -- if it is still due.
 SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
-    w.paused_reason, s.due_at AS due_at, s.version AS due_version
+    w.paused_reason, w.label_id, s.due_at AS due_at, s.version AS due_version
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 LEFT JOIN workflows.schedules s ON s.workflow_id = w.id
-WHERE w.id = sqlc.arg(id) AND w.enabled AND w.owner_id IS NOT NULL AND v.definition -> 'trigger' ->> 'kind' = 'schedule'
+WHERE w.id = sqlc.arg(id) AND w.enabled AND (w.owner_id IS NOT NULL OR w.scope = 'workspace') AND v.definition -> 'trigger' ->> 'kind' = 'schedule'
   AND (s.workflow_id IS NULL OR s.version <> w.version OR s.due_at <= sqlc.arg(now))
 FOR UPDATE OF w;
 
@@ -207,6 +220,19 @@ DELETE FROM workflows.account_places WHERE account_id = $1 AND channel_id = $2;
 
 -- name: AccountPlaces :many
 SELECT channel_id FROM workflows.account_places WHERE account_id = $1 ORDER BY channel_id;
+
+-- name: JoinedIn :many
+-- The workspace workflows whose account joined a channel: few workflows
+-- have a label (workflows_label), each place found by its key.
+SELECT w.id FROM workflows.workflows w
+WHERE w.label_id IS NOT NULL AND EXISTS (
+    SELECT 1 FROM workflows.account_places p WHERE p.account_id = w.account_id AND p.channel_id = $1
+)
+ORDER BY w.id;
+
+-- name: CountUnendedRuns :one
+SELECT count(*) FROM workflows.runs
+WHERE workflow_id = $1 AND channel_id = $2 AND state IN ('queued', 'running', 'waiting');
 
 -- name: WorkflowsOfPerson :many
 -- The workflows an erasure of a person changes: those they own and those

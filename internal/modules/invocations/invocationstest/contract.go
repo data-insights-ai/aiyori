@@ -17,7 +17,7 @@ import (
 // StoreContract is what every invocations.Store holds: this package's fake
 // in its unit test and the postgres store in its integration test, so the
 // fake cannot drift from the real store. open returns an empty store.
-func StoreContract(t *testing.T, open func(t *testing.T) invocations.Store) {
+func StoreContract(t *testing.T, open func(t *testing.T) Seeded) {
 	t.Run("an invocation reads back as written", func(t *testing.T) { roundTrip(t, open(t)) })
 	t.Run("the person columns read back by person", func(t *testing.T) { byPerson(t, open(t)) })
 	t.Run("a second row of one key is refused", func(t *testing.T) { duplicates(t, open(t)) })
@@ -59,7 +59,7 @@ func invocation(agent, asker, channel uuid.UUID, minute int) invocations.Invocat
 	}
 }
 
-func roundTrip(t *testing.T, s invocations.Store) {
+func roundTrip(t *testing.T, s Seeded) {
 	ctx := t.Context()
 	cost := 0.125
 	closed := invocations.Invocation{
@@ -99,7 +99,7 @@ type seeded struct {
 	person, other, agent, held, free uuid.UUID
 }
 
-func seed(t *testing.T, s invocations.Store) seeded {
+func seed(t *testing.T, s Seeded) seeded {
 	ctx := t.Context()
 	d := seeded{person: uuid.NewV7(), other: uuid.NewV7(), agent: uuid.NewV7(), held: uuid.NewV7(), free: uuid.NewV7()}
 	for i, ch := range []uuid.UUID{d.held, d.free} {
@@ -117,7 +117,7 @@ func seed(t *testing.T, s invocations.Store) seeded {
 	return d
 }
 
-func byPerson(t *testing.T, s invocations.Store) {
+func byPerson(t *testing.T, s Seeded) {
 	ctx := t.Context()
 	d := seed(t, s)
 	asked, err := s.AskedBy(ctx, d.person)
@@ -150,7 +150,7 @@ func byPerson(t *testing.T, s invocations.Store) {
 	}
 }
 
-func duplicates(t *testing.T, s invocations.Store) {
+func duplicates(t *testing.T, s Seeded) {
 	ctx := t.Context()
 	d := seed(t, s)
 	refused := map[string]error{
@@ -169,7 +169,7 @@ func duplicates(t *testing.T, s invocations.Store) {
 	}
 }
 
-func forgetting(t *testing.T, s invocations.Store) {
+func forgetting(t *testing.T, s Seeded) {
 	ctx := t.Context()
 	d := seed(t, s)
 	held := records.HeldScope{Channels: []uuid.UUID{d.held}, Custodians: []uuid.UUID{}}
@@ -231,7 +231,7 @@ func forgetting(t *testing.T, s invocations.Store) {
 	}
 }
 
-func sweeping(t *testing.T, s invocations.Store) {
+func sweeping(t *testing.T, s Seeded) {
 	ctx := t.Context()
 	asker, custodian, agent, held, free := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	for minute := range 3 {
@@ -267,7 +267,7 @@ func sweeping(t *testing.T, s invocations.Store) {
 	}
 }
 
-func rollback(t *testing.T, s invocations.Store) {
+func rollback(t *testing.T, s Seeded) {
 	ctx := t.Context()
 	failed := errors.New("failed")
 	asker := uuid.NewV7()
@@ -286,7 +286,7 @@ func rollback(t *testing.T, s invocations.Store) {
 
 // custodian keeps, for a hold that names the person, their invocations,
 // policies and switches everywhere, and their yeses marked erased.
-func custodian(t *testing.T, s invocations.Store) {
+func custodian(t *testing.T, s Seeded) {
 	ctx := t.Context()
 	d := seed(t, s)
 	held := records.HeldScope{Channels: []uuid.UUID{}, Custodians: []uuid.UUID{d.person}}
@@ -321,7 +321,7 @@ func custodian(t *testing.T, s invocations.Store) {
 // releasing forgets, once the hold is released, what it kept of two
 // erased people at once: their invocations, policies and switches name
 // nobody and their yeses go, the one marked erased too.
-func releasing(t *testing.T, s invocations.Store) {
+func releasing(t *testing.T, s Seeded) {
 	ctx := t.Context()
 	d := seed(t, s)
 	forget := func(held records.HeldScope, people ...uuid.UUID) {
@@ -365,7 +365,7 @@ func releasing(t *testing.T, s invocations.Store) {
 
 // naming lists the people the asker, yes, policy and switch columns name,
 // by id after the cursor a page at a time, never Nobody.
-func naming(t *testing.T, s invocations.Store) {
+func naming(t *testing.T, s Seeded) {
 	ctx := t.Context()
 	d := seed(t, s)
 	setter, switcher := uuid.NewV7(), uuid.NewV7()

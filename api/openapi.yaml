@@ -11854,7 +11854,7 @@ paths:
       operationId: listWorkflows
       summary: List the workflows of a channel the caller reads, or every workflow of the workspace for admins, oldest first.
       description: >-
-        With `channelId`, every member of the channel sees name, definition and state; `manageable` says whether the caller may change them (the channel's owners and the workspace's admins). Without it, admins page through the workflows of every channel they read, each with its channel and owner (the admins' overview), as chat keeps a private channel's from an admin who is not in it, and none of an end-to-end encrypted channel; 403 for anyone else, a key limited to channels too. A page may hold fewer items than limit, or none, while nextCursor is set; the cursor is opaque and opens only for the admin it was given to. A key limited to channels gets, with channelId, only the workflows whose every place is one of them.
+        With `channelId`, every member of the channel sees name, definition and state of its workflows and of the workspace workflows its labels bring, each of these with its `labelId` and as it stands there (disabled with its pausedReason where it paused in that channel alone); `manageable` says whether the caller may change them (the channel's owners and the workspace's admins; a workspace workflow the admins alone). Without it, admins page through the workflows of every channel they read, each with its channel and owner, and the workspace workflows, each with its label (the admins' overview), as chat keeps a private channel's from an admin who is not in it, and none of an end-to-end encrypted channel; 403 for anyone else, a key limited to channels too. A page may hold fewer items than limit, or none, while nextCursor is set; the cursor is opaque and opens only for the admin it was given to. A key limited to channels gets, with channelId, only the workflows whose every place is one of them.
       tags: [workflow]
       x-permission: signed-in; without channelId an admin
       x-channels: true
@@ -11865,6 +11865,12 @@ paths:
           schema:
             type: string
             format: uuid
+        - name: scope
+          in: query
+          description: >-
+            Without channelId, the admins' overview of one scope alone, paged with the same cursor: workspace the workspace workflows, each with pausedChannels; channel the channels' workflows. Absent, both. Ignored with channelId.
+          schema:
+            $ref: "#/components/schemas/WorkflowScope"
         - $ref: "#/components/parameters/Cursor"
         - $ref: "#/components/parameters/Limit"
       responses:
@@ -11883,11 +11889,11 @@ paths:
       operationId: createWorkflow
       x-body-limit: 294912
       x-idempotent: get getWorkflow
-      summary: Create a workflow of a channel the caller manages.
+      summary: Create a workflow of a channel the caller manages, or a workspace workflow for admins.
       description: >-
-        The caller becomes its owner: it may do what the owner may, in the places the owner reaches. Refused (422 with every problem, as validateWorkflow lists them) for a definition that does not hold, a place the caller does not read or that is end-to-end encrypted, and a direct conversation as the workflow's channel. A step of a kind the workspace's policy does not allow is a problem too. A name taken in the channel is 409 of type name-taken, a channel at the policy's limit of workflows 409 too; 403 for a channel's owner when the policy lets admins alone create workflows.
+        Scope channel: the caller becomes its owner: it may do what the owner may, in the places the owner reaches. Scope workspace (admins alone, 403 for anyone else): its place is the label `labelId`, it runs in every channel with that label, each run in one of them, and has no owner: it acts as its own account, which joins a labelled channel, and names no place (problem workspacePlace). Refused (422 with every problem, as validateWorkflow lists them) for a definition that does not hold, a place the caller does not read or that is end-to-end encrypted, and a direct conversation as the workflow's channel. A step of a kind the workspace's policy does not allow is a problem too. A name taken in the channel is 409 of type name-taken, a channel at the policy's limit of workflows 409 too; 403 for a channel's owner when the policy lets admins alone create workflows.
       tags: [workflow]
-      x-permission: an owner of the channel, or an admin (validateWorkflow's allowed.creators says which)
+      x-permission: an owner of the channel, or an admin (validateWorkflow's allowed.creators says which); scope workspace an admin
       x-channels: true
       requestBody:
         required: true
@@ -11948,7 +11954,7 @@ paths:
       - $ref: "#/components/parameters/WorkflowId"
     get:
       operationId: getWorkflow
-      summary: Get a workflow of a channel the caller reads.
+      summary: Get a workflow of a channel the caller reads, or a workspace workflow for admins.
       tags: [workflow]
       x-permission: signed-in
       x-channels: true
@@ -11968,9 +11974,9 @@ paths:
       x-body-limit: 294912
       summary: Change, enable or disable a workflow of a channel the caller manages.
       description: >-
-        Only the fields sent change. A new definition is a new version; a run finishes on the version it started with. 409 of type version-stale when the workflow is no longer at `version`, of type name-taken for a name another workflow of the channel has, and when enabling a workflow whose service account an admin disabled: an admin enables the account again first. Disabling starts no new run. Whoever sends a new definition or enables a disabled workflow becomes its owner, and the definition is checked against their rights; renaming, disabling and setting its autonomy keep the owner. Sending a definition or enabling is 403 for a channel's owner when the policy lets admins alone create workflows.
+        Only the fields sent change. A new definition is a new version; a run finishes on the version it started with. 409 of type version-stale when the workflow is no longer at `version`, of type name-taken for a name another workflow of the channel has, and when enabling a workflow whose service account an admin disabled: an admin enables the account again first. Disabling starts no new run. Whoever sends a new definition or enables a disabled workflow becomes its owner, and the definition is checked against their rights; renaming, disabling and setting its autonomy keep the owner. Sending a definition or enabling is 403 for a channel's owner when the policy lets admins alone create workflows. A workspace workflow is the admins' and keeps no owner; enabling it, also while it is enabled, resumes it in every channel it paused in.
       tags: [workflow]
-      x-permission: an owner of the channel, or an admin
+      x-permission: an owner of the channel, or an admin; a workspace workflow an admin
       x-channels: true
       requestBody:
         required: true
@@ -11991,9 +11997,9 @@ paths:
           $ref: "#/components/responses/Problem"
     delete:
       operationId: deleteWorkflow
-      summary: Delete a workflow of a channel the caller manages, with its versions.
+      summary: Delete a workflow of a channel the caller manages, or a workspace workflow, with its versions.
       tags: [workflow]
-      x-permission: an owner of the channel, or an admin
+      x-permission: an owner of the channel, or an admin; a workspace workflow an admin
       x-channels: true
       responses:
         "204":
@@ -12034,11 +12040,18 @@ paths:
       operationId: listWorkflowRuns
       summary: List a workflow's runs, the newest first.
       description: >-
-        Every member of the workflow's channel sees each run's trigger, state, steps and times; `data`, the values its trigger and steps gave, only the channel's owners and admins (getWorkflowRun). A key limited to channels gets only the runs whose own version stays within them, so a page may hold fewer items than limit, or none, while nextCursor is set: follow nextCursor until it is absent.
+        Every member of the workflow's channel sees each run's trigger, state, steps and times; `data`, the values its trigger and steps gave, only the channel's owners and admins (getWorkflowRun). A workspace workflow's runs in one channel (`channelId`), also after its label came off it, are read so by that channel's people, its owners too; `data` only admins see, and only they cancel or retry its runs. Without `channelId` admins read its runs in every channel they read. A key limited to channels gets only the runs whose own version stays within them, so a page may hold fewer items than limit, or none, while nextCursor is set: follow nextCursor until it is absent.
       tags: [workflow]
       x-permission: signed-in
       x-channels: true
       parameters:
+        - name: channelId
+          in: query
+          description: >-
+            A workspace workflow's runs in this channel, which its label is on; a channel's workflow runs in its own, whatever this says.
+          schema:
+            type: string
+            format: uuid
         - $ref: "#/components/parameters/Cursor"
         - $ref: "#/components/parameters/Limit"
       responses:
@@ -12057,7 +12070,7 @@ paths:
       x-idempotent: get getWorkflowRun
       summary: Start a run of an enabled workflow whose trigger is a command.
       description: >-
-        The caller starts it in the workflow's own channel, where they may post; the run acts for the workflow's owner, within the owner's rights, as the command's slash command and button do. `text` is the command's input ({{trigger.text}}). 409 for a disabled workflow, one without owner, or one whose trigger is no command; a run past the workflow's runs per hour is returned as skipped.
+        The caller starts it in the workflow's own channel, where they may post; the run acts for the workflow's owner, within the owner's rights, as the command's slash command and button do. `text` is the command's input ({{trigger.text}}). A workspace workflow's run starts in `channelId`, a channel its label is on, as its account. 409 for a disabled workflow, one without owner, one paused in that channel, or one whose trigger is no command; a run past the runs per hour of its channel is returned as skipped.
       tags: [workflow]
       x-permission: a member of the workflow's channel who may post there
       x-channels: true
@@ -25877,8 +25890,9 @@ components:
           format: date-time
     WorkflowScope:
       type: string
-      enum: [channel]
-      description: Whose the workflow is. channel the channel's (its side pays, its owners manage).
+      enum: [channel, workspace]
+      description: >-
+        Whose the workflow is. channel the channel's (its side pays, its owners manage); workspace the admins', whose place is a label: it runs in every channel with the label, each run in one of them, whose side pays and whose limits and autonomy hold.
     WorkflowNode:
       type: object
       required: [kind]
@@ -25905,7 +25919,7 @@ components:
     Workflow:
       type: object
       additionalProperties: false
-      required: [id, scope, channelId, name, enabled, version, definition, autonomy, manageable, createdAt, updatedAt]
+      required: [id, scope, name, enabled, version, definition, autonomy, manageable, createdAt, updatedAt]
       properties:
         id:
           type: string
@@ -25915,7 +25929,12 @@ components:
         channelId:
           type: string
           format: uuid
-          description: The channel the workflow belongs to.
+          description: >-
+            The channel the workflow belongs to; for a workspace workflow the channel whose list showed it, absent elsewhere.
+        labelId:
+          type: string
+          format: uuid
+          description: A workspace workflow's place, the label that brings it to a channel.
         name:
           type: string
         enabled:
@@ -25940,6 +25959,11 @@ components:
         manageable:
           type: boolean
           description: Whether the caller may change it.
+        pausedChannels:
+          type: integer
+          minimum: 1
+          description: >-
+            A workspace workflow in the admins' overview (scope workspace): how many channels it paused in alone, while it stays enabled elsewhere; enabling it (updateWorkflow) resumes them. Absent while it paused in none.
         createdAt:
           type: string
           format: date-time
@@ -25961,13 +25985,18 @@ components:
     WorkflowRequest:
       type: object
       additionalProperties: false
-      required: [scope, channelId, name, definition]
+      required: [scope, name, definition]
       properties:
         scope:
           $ref: "#/components/schemas/WorkflowScope"
         channelId:
           type: string
           format: uuid
+          description: Scope channel's channel, and only its.
+        labelId:
+          type: string
+          format: uuid
+          description: Scope workspace's label, and only its (listLabels).
         name:
           type: string
           minLength: 1
@@ -26033,6 +26062,7 @@ components:
         - example
         - exampleValue
         - intervalAlone
+        - label
         - limitCeiling
         - limitFloor
         - limitWorkspace
@@ -26062,6 +26092,7 @@ components:
         - sameOption
         - sameTime
         - scope
+        - scopeField
         - stepId
         - stepKind
         - stepNotAllowed
@@ -26080,12 +26111,13 @@ components:
         - unknownField
         - unknownReference
         - weekdaysOrDay
+        - workspacePlace
         - zoneWithTimes
         - zoneWithUntil
     WorkflowPayer:
       type: object
       additionalProperties: false
-      required: [stepId, side, channelId]
+      required: [stepId, side]
       properties:
         stepId:
           type: string
@@ -26096,6 +26128,11 @@ components:
         channelId:
           type: string
           format: uuid
+          description: The channel that pays, a channel's workflow's own.
+        labelId:
+          type: string
+          format: uuid
+          description: A workspace workflow's label; each channel with it pays its own runs.
     WorkflowValidation:
       type: object
       additionalProperties: false
@@ -26109,7 +26146,7 @@ components:
             $ref: "#/components/schemas/WorkflowProblem"
         places:
           type: array
-          description: The channels the definition names, its own channel first.
+          description: The channels the definition names, its own channel first; none for a workspace workflow.
           items:
             type: string
             format: uuid
@@ -26225,6 +26262,10 @@ components:
           type: string
           maxLength: 4000
           description: The command's input, {{trigger.text}} of the run.
+        channelId:
+          type: string
+          format: uuid
+          description: A workspace workflow's channel to run in, which its label is on; a channel's workflow runs in its own.
     WorkflowRunState:
       type: string
       enum: [queued, running, waiting, succeeded, failed, canceled, skipped]

@@ -11,6 +11,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/bds421/rho-kit/core/v2/redact"
+
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat"
 )
@@ -85,7 +87,7 @@ func (s *Service) SetInstallationApp(ctx context.Context, serverID uuid.UUID, in
 		return InstallationApp{}, err
 	}
 	if s.secrets == nil {
-		return InstallationApp{}, errors.New("connectors: SECRETS_KEK is not set, so no client secret is kept")
+		return InstallationApp{}, redact.Safe("connectors: SECRETS_KEK is not set, so no client secret is kept")
 	}
 	in.ClientID, in.ClientSecret = strings.TrimSpace(in.ClientID), strings.TrimSpace(in.ClientSecret)
 	if err := checkClient(in.ClientID, in.ClientSecret); err != nil {

@@ -8,8 +8,6 @@
 package wire
 
 import (
-	"errors"
-
 	"github.com/data-insights-ai/aiyori/internal/api"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
@@ -35,13 +33,13 @@ func Module() module.Module {
 }
 
 func build(core module.Core) (module.Provides, error) {
-	flows, ok := core.Needed[workflows.ModuleName].(templates.Workflows)
-	if !ok || flows == nil {
-		return module.Provides{}, errors.New("the workflows module offers no check of a definition (Module.Needs)")
+	flows, err := module.Need[templates.Workflows](core, workflows.ModuleName)
+	if err != nil {
+		return module.Provides{}, err
 	}
-	skills, ok := core.Needed[assistant.ModuleName].(templates.Skills)
-	if !ok || skills == nil {
-		return module.Provides{}, errors.New("the assistant module offers no check of a skill (Module.Needs)")
+	skills, err := module.Need[templates.Skills](core, assistant.ModuleName)
+	if err != nil {
+		return module.Provides{}, err
 	}
 	s, err := templates.NewService(templates.Ports{Workflows: flows, Skills: skills, Shipped: definitions.FS})
 	if err != nil {

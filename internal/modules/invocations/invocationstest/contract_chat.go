@@ -9,7 +9,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
 )
 
-func chatting(t *testing.T, s invocations.Store) {
+func chatting(t *testing.T, s Seeded) {
 	ctx := t.Context()
 	agent, channel := uuid.NewV7(), uuid.NewV7()
 	visit := invocation(agent, uuid.NewV7(), channel, 1)
@@ -34,7 +34,7 @@ func chatting(t *testing.T, s invocations.Store) {
 }
 
 // closingByReply closes visit by its reply, once.
-func closingByReply(t *testing.T, s invocations.Store, visit invocations.Invocation) {
+func closingByReply(t *testing.T, s Seeded, visit invocations.Invocation) {
 	ctx := t.Context()
 	id, ok, err := s.CloseInvocationOfReply(ctx, visit.ReplyID, invocations.OutcomeAnswered, at(4))
 	if err != nil || !ok || id != visit.ID {
@@ -48,7 +48,7 @@ func closingByReply(t *testing.T, s invocations.Store, visit invocations.Invocat
 	}
 }
 
-func rules(t *testing.T, s invocations.Store) {
+func rules(t *testing.T, s Seeded) {
 	ctx := t.Context()
 	channel, agent := uuid.NewV7(), uuid.NewV7()
 	r, err := s.Rules(ctx, channel, agent)

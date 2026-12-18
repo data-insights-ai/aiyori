@@ -84,7 +84,7 @@ func (s *Service) principal(ctx context.Context, accountID uuid.UUID) (identity.
 // account made for a workflow deleted meanwhile goes to retirement:
 // ErrNotFound.
 func (s *Service) makeAccount(ctx context.Context, a act) (uuid.UUID, error) {
-	made, err := s.p.Accounts.CreateWorkflowAccount(a.owner, accountName(a.w.Name))
+	made, err := s.p.Accounts.CreateWorkflowAccount(a.owner, workflows.AccountName(a.w.Name))
 	if err != nil {
 		return uuid.UUID{}, fmt.Errorf("create the workflow's account: %w", err)
 	}
@@ -124,9 +124,6 @@ func (s *Service) retireLater(ctx context.Context, accountID, workflowID uuid.UU
 			slog.String("account", accountID.String()), slog.Any("error", err))
 	}
 }
-
-// accountName is how a workflow's account is shown: as a workflow.
-func accountName(name string) string { return "Workflow: " + name }
 
 // Retire retires an account its workflow does not have (any more), for
 // the job a delete or a step enqueued: it leaves every place it joined

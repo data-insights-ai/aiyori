@@ -18,6 +18,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/bds421/rho-kit/core/v2/redact"
 	"github.com/bds421/rho-kit/resilience/v2/retry"
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
@@ -51,7 +52,7 @@ type Role struct {
 // from s; the roots are the system's authorities and s.APICAFile.
 func New(core module.CommandCore, s demo.Settings) (*Role, error) {
 	if core.Demo == nil {
-		return nil, errors.New("the demo role resets and seeds a demo instance only: set DEMO_MODE=true")
+		return nil, redact.Safe("the demo role resets and seeds a demo instance only: set DEMO_MODE=true")
 	}
 	roots, err := x509.SystemCertPool()
 	if err != nil {
@@ -61,7 +62,7 @@ func New(core module.CommandCore, s demo.Settings) (*Role, error) {
 		// Empty with a public certificate: the system's authorities suffice.
 		pem, err := os.ReadFile(s.APICAFile)
 		if err != nil || (len(pem) > 0 && !roots.AppendCertsFromPEM(pem)) {
-			return nil, errors.Join(fmt.Errorf("DEMO_API_CA_FILE: no certificate read from %q", s.APICAFile), err)
+			return nil, errors.Join(redact.Safe("DEMO_API_CA_FILE: no certificate read from the file"), err)
 		}
 	}
 	return &Role{core: core, language: core.Demo.Language, client: httpClient(roots, s.APIAddr), backoff: seedBackoff}, nil

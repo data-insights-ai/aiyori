@@ -16,6 +16,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/bds421/rho-kit/core/v2/redact"
 	pgxbackend "github.com/bds421/rho-kit/infra/sqldb/pgx/v2"
 	"github.com/jackc/pgx/v5"
 
@@ -75,10 +76,10 @@ func (b base) q(ctx context.Context) *gen.Queries { return gen.New(b.pool.Querie
 // hold's id only.
 func (b base) changed(ctx context.Context, holdID uuid.UUID, to []uuid.UUID) error {
 	if _, ok := pgxbackend.TxFromContext(ctx); !ok {
-		return errors.New("holds/postgres: Changed outside InTx")
+		return redact.Safe("holds/postgres: Changed outside InTx")
 	}
 	if b.events == nil {
-		return errors.New("holds/postgres: Changed on a store without an outbox")
+		return redact.Safe("holds/postgres: Changed on a store without an outbox")
 	}
 	payload, err := json.Marshal(struct {
 		Type   string    `json:"type"`

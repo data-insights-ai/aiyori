@@ -52,4 +52,7 @@ type Store interface {
 	RemoveChannelLabel(ctx context.Context, channelID, labelID uuid.UUID) (bool, error)
 	// LabelsOfChannel are the channel's labels, by name ignoring case.
 	LabelsOfChannel(ctx context.Context, channelID uuid.UUID) ([]Label, error)
+	// LabelPlaces are the channels with the label that are neither direct,
+	// end-to-end encrypted nor archived, by id.
+	LabelPlaces(ctx context.Context, labelID uuid.UUID) ([]uuid.UUID, error)
 }

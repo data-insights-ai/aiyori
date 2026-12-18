@@ -23,7 +23,7 @@ func (s *Service) cancelAsked(ctx context.Context, w workflows.Workflow, runID u
 	if step.Kind != "assistant" || step.EffectID == (uuid.UUID{}) {
 		return nil
 	}
-	m, err := s.p.Chat.CancelAnswer(ctx, step.EffectID, runID, w.OwnerID)
+	m, err := s.p.Chat.CancelAnswer(ctx, step.EffectID, runID, actorID(w))
 	if errors.Is(err, chat.ErrAnswerClosed) || refused(err) {
 		return nil
 	}
@@ -31,7 +31,7 @@ func (s *Service) cancelAsked(ctx context.Context, w workflows.Workflow, runID u
 		return err
 	}
 	s.p.Audit.Record(ctx, audit.Entry{
-		Action: audit.AssistantAnswerStopped, Target: "messages/" + step.EffectID.String(), Actor: w.OwnerID, Outcome: audit.OutcomeSuccess,
+		Action: audit.AssistantAnswerStopped, Target: "messages/" + step.EffectID.String(), Actor: actorID(w), Outcome: audit.OutcomeSuccess,
 		Details: map[string]string{
 			"assistant": m.AuthorID.String(), "channel": m.ChannelID.String(), "how": string(chat.ProblemCanceled),
 			"workflowId": w.ID.String(), "runId": runID.String(),

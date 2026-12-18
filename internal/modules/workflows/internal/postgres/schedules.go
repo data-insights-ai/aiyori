@@ -105,8 +105,8 @@ func (s *Store) RequeueIdle(ctx context.Context, before time.Time, limit int) (i
 }
 
 // FailedInARow implements workflows.RunStore.
-func (s *Store) FailedInARow(ctx context.Context, workflowID uuid.UUID, n int) (int, error) {
-	states, err := s.q(ctx).LastEnded(ctx, gen.LastEndedParams{WorkflowID: workflowID, Limit: safecast.IntToInt32(n)})
+func (s *Store) FailedInARow(ctx context.Context, workflowID, channelID uuid.UUID, n int) (int, error) {
+	states, err := s.q(ctx).LastEnded(ctx, gen.LastEndedParams{WorkflowID: workflowID, ChannelID: channelID, MaxRuns: safecast.IntToInt32(n)})
 	if err != nil {
 		return 0, err
 	}
@@ -128,10 +128,10 @@ const dueCandidates = 10
 // workflow lock before its row, in the order InsertRun and the owner's
 // change take them, and reads it again under both: another round that
 // fired it meanwhile has moved its next time, so it is no longer due.
-func (s *Store) DueSchedule(ctx context.Context, now time.Time, fire workflows.Fire) (bool, workflows.Run, error) {
+func (s *Store) DueSchedule(ctx context.Context, now time.Time, fire workflows.Fire) (bool, []workflows.Run, error) {
 	ids, err := s.q(ctx).DueSchedules(ctx, gen.DueSchedulesParams{Now: now, MaxWorkflows: dueCandidates})
 	if err != nil {
-		return false, workflows.Run{}, err
+		return false, nil, err
 	}
 	for _, id := range ids {
 		claimed, started, err := s.dueSchedule(ctx, id, now, fire)
@@ -139,12 +139,12 @@ func (s *Store) DueSchedule(ctx context.Context, now time.Time, fire workflows.F
 			return claimed, started, err
 		}
 	}
-	return false, workflows.Run{}, nil
+	return false, nil, nil
 }
 
-func (s *Store) dueSchedule(ctx context.Context, id uuid.UUID, now time.Time, fire workflows.Fire) (bool, workflows.Run, error) {
+func (s *Store) dueSchedule(ctx context.Context, id uuid.UUID, now time.Time, fire workflows.Fire) (bool, []workflows.Run, error) {
 	claimed := false
-	var started workflows.Run
+	var started []workflows.Run
 	err := s.pool.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
 		if err := q.LockWorkflowRuns(ctx, id); err != nil {
@@ -161,7 +161,7 @@ func (s *Store) dueSchedule(ctx context.Context, id uuid.UUID, now time.Time, fi
 		w := toWorkflow(gen.WorkflowRow{
 			ID: row.ID, Scope: row.Scope, ChannelID: row.ChannelID, OwnerID: row.OwnerID, Name: row.Name, Enabled: row.Enabled,
 			Version: row.Version, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, Definition: row.Definition, AccountID: row.AccountID,
-			Autonomy: row.Autonomy, PausedReason: row.PausedReason,
+			Autonomy: row.Autonomy, PausedReason: row.PausedReason, LabelID: row.LabelID,
 		})
 		var due time.Time
 		if row.DueAt != nil {
@@ -170,23 +170,34 @@ func (s *Store) dueSchedule(ctx context.Context, id uuid.UUID, now time.Time, fi
 		// A time of an older version, or one that passed while the
 		// workflow was disabled (it changed after it), fires nothing.
 		current := row.DueAt != nil && row.DueVersion.Valid && int(row.DueVersion.Int32) == w.Version && !due.Before(w.UpdatedAt)
-		next, start, l, err := fire(w, due, current)
+		next, starts, err := fire(w, due, current)
 		if err != nil {
 			return err
 		}
 		if err := q.SetSchedule(ctx, gen.SetScheduleParams{WorkflowID: w.ID, Version: row.Version, DueAt: next}); err != nil {
 			return err
 		}
-		if start == nil {
-			return nil
-		}
-		r, added, err := s.insertRun(ctx, q, *start, l)
-		if added {
-			started = r
-		}
+		started, err = s.insertStarts(ctx, q, starts)
 		return err
 	})
 	return claimed, started, err
+}
+
+// insertStarts inserts the runs a schedule started, one per labeled
+// channel for a workspace workflow, each its own job on the queue, and
+// returns those it added.
+func (s *Store) insertStarts(ctx context.Context, q *gen.Queries, starts []workflows.Start) ([]workflows.Run, error) {
+	var started []workflows.Run
+	for _, st := range starts {
+		r, added, err := s.insertRun(ctx, q, st.Run, st.Limits)
+		if err != nil {
+			return nil, err
+		}
+		if added {
+			started = append(started, r)
+		}
+	}
+	return started, nil
 }
 
 // OpenRuns implements workflows.RunStore.

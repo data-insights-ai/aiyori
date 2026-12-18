@@ -239,26 +239,26 @@ func (in *NewServer) checkAuth() error {
 	return nil
 }
 
-// BuiltinEntry is a built-in connector's catalog entry. ID stays the
-// same for good: the connections and apps reference it. Accesses are
-// what a person may grant at consent.
-type BuiltinEntry struct {
-	ID                       uuid.UUID
-	Name, Title, Description string
-	Accesses                 []string
+// builtins are the built-in connectors the modules provide
+// (Ports.Builtins), by name, read at each call: the modules that provide
+// them need this one, so they are built after it.
+func (s *Service) builtins() map[string]Builtin {
+	out := map[string]Builtin{}
+	if s.provided == nil {
+		return out
+	}
+	for _, b := range s.provided() {
+		out[b.Entry().Name] = b
+	}
+	return out
 }
 
-// Provide adds a module's built-in connector, while the modules are
-// built, and writes its catalog entry once the api runs (putEntry).
-func (s *Service) Provide(b Builtin) {
-	e := b.Entry()
-	s.builtins[e.Name] = b
-	if s.background != nil {
-		//always-on: it writes a built-in connector's catalog entry once at start, no outside work
-		s.background("connector-entry-"+e.Name, func(ctx context.Context) error {
-			s.putEntry(ctx, e)
-			return nil
-		})
+// PutEntries writes the catalog entry of every built-in connector the
+// modules provide (putEntry); the api runs it once at its start, after
+// the modules were built.
+func (s *Service) PutEntries(ctx context.Context) {
+	for _, b := range s.builtins() {
+		s.putEntry(ctx, b.Entry())
 	}
 }
 
@@ -280,7 +280,7 @@ func (s *Service) putEntry(ctx context.Context, e BuiltinEntry) {
 // builtinOf is the provider of a built-in catalog entry; ErrNotFound for
 // a remote one or one whose module is not built.
 func (s *Service) builtinOf(srv Server) (Builtin, error) {
-	b, ok := s.builtins[srv.Name]
+	b, ok := s.builtins()[srv.Name]
 	if srv.Kind != KindBuiltin || !ok {
 		return nil, ErrNotFound
 	}

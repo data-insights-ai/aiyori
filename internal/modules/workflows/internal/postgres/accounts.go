@@ -49,6 +49,41 @@ func (s *Store) LeavePlace(ctx context.Context, accountID, channelID uuid.UUID) 
 	return s.q(ctx).DeleteAccountPlace(ctx, gen.DeleteAccountPlaceParams{AccountID: accountID, ChannelID: channelID})
 }
 
+// InPlace implements workflows.RunStore with a transaction's advisory
+// lock of the workflow in the channel, begun on the pool rather than in
+// ctx: fn's own calls, chat's under another login among them, must not
+// run inside it.
+//
+// The lock cannot go into the transaction that writes the place: the
+// membership it guards changes in chat's own transaction, so the lock
+// must outlast both. A session lock would outlast them too, but one left
+// behind by a failed unlock would go back to the pool still held; a
+// transaction's lock ends with its connection whatever happens.
+//
+// Cost: one extra connection, idle in its transaction, per join or leave
+// under way; runs reach InPlace only when the account first enters a
+// channel or a forgotten place is recorded again (runs' settled), and
+// leaves only for a channel without the label. Safety: past aiyori_app's
+// idle_in_transaction_session_timeout (30 s) the server ends the
+// session, Commit fails, and the caller's job or event is retried (a
+// run's end logs it, and the next label change or run end tries); fn's
+// effects are idempotent (AdmitMember, JoinPlace's upsert, DropMember of
+// a non-member, LeavePlace), so a retry finds and completes them.
+func (s *Store) InPlace(ctx context.Context, workflowID, channelID uuid.UUID, fn func(context.Context) error) error {
+	tx, err := s.pool.Pool().Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
+	if err := gen.New(tx).LockAccountPlace(ctx, gen.LockAccountPlaceParams{WorkflowID: workflowID, ChannelID: channelID}); err != nil {
+		return err
+	}
+	if err := fn(ctx); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
 // HasAccount implements workflows.RunStore.
 func (s *Store) HasAccount(ctx context.Context, workflowID, accountID uuid.UUID) (bool, error) {
 	has, err := s.q(ctx).AccountOfForShare(ctx, workflowID)
@@ -61,6 +96,32 @@ func (s *Store) HasAccount(ctx context.Context, workflowID, accountID uuid.UUID)
 // AccountPlaces implements workflows.RunStore.
 func (s *Store) AccountPlaces(ctx context.Context, accountID uuid.UUID) ([]uuid.UUID, error) {
 	return s.q(ctx).AccountPlaces(ctx, accountID)
+}
+
+// JoinedIn implements workflows.RunStore.
+func (s *Store) JoinedIn(ctx context.Context, channelID uuid.UUID) ([]workflows.Workflow, error) {
+	ids, err := s.q(ctx).JoinedIn(ctx, channelID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]workflows.Workflow, 0, len(ids))
+	for _, id := range ids {
+		w, err := s.Workflow(ctx, id)
+		if errors.Is(err, workflows.ErrNotFound) {
+			continue // deleted meanwhile: its retirement leaves its places
+		}
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, w)
+	}
+	return out, nil
+}
+
+// OpenRunsIn implements workflows.RunStore.
+func (s *Store) OpenRunsIn(ctx context.Context, workflowID, channelID uuid.UUID) (int, error) {
+	n, err := s.q(ctx).CountUnendedRuns(ctx, gen.CountUnendedRunsParams{WorkflowID: workflowID, ChannelID: channelID})
+	return int(n), err
 }
 
 // RetireAccount implements workflows.RunStore.

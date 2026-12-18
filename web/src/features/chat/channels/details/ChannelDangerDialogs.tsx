@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { ProblemError } from '../../../../api/problem';
 import { useMe } from '../../../identity';
 import { useRemoveMember } from '../members';
+import { failedChange, failureText } from '../../../../ui/ErrorText';
 import { useUpdateChannel } from './settingsQueries';
 import type { Channel } from '../..';
 
@@ -35,7 +36,7 @@ export function LeaveChannelDialog({
       cancelLabel={t('chat.message.cancel')}
       busy={remove.isPending}
       {...(remove.error
-        ? { error: t(conflict ? 'chat.settings.lastOwner' : 'ui.error.unknown') }
+        ? { error: conflict ? t('chat.settings.lastOwner') : failureText(remove.error, t) }
         : {})}
       onConfirm={() => {
         remove.mutate(me, { onSuccess: () => void navigate({ to: '/channels' }) });
@@ -68,7 +69,7 @@ export function ArchiveChannelDialog({
       confirmLabel={t(`chat.settings.${archive}`)}
       cancelLabel={t('chat.message.cancel')}
       busy={update.isPending}
-      {...(update.error ? { error: t('ui.error.unknown') } : {})}
+      {...failedChange(update.error, t)}
       onConfirm={() => {
         update.mutate({ archived: !channel.archived }, { onSuccess: onClose });
       }}

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import type { components } from '../../../api/schema.gen';
 import { me, state as chat } from '../../chat/mocks/chatState';
+import { channelHasLabel } from '../../chat/mocks/labels';
 import { http } from '../../../mocks/http';
 import { nameTaken, problem, versionStale } from '../../../mocks/problem';
 import { mockAllowance } from './policy';
@@ -18,12 +19,14 @@ const invalid = () => problem(422, 'the definition has problems');
 
 function created(body: WorkflowRequest): Workflow {
   const now = new Date().toISOString();
+  const workspace = body.scope === 'workspace';
   return {
     id: crypto.randomUUID(),
     scope: body.scope,
-    channelId: body.channelId,
+    // A workspace workflow's place is its label; it has no owner.
+    ...(workspace ? { labelId: body.labelId ?? '' } : { channelId: body.channelId ?? '' }),
     name: body.name,
-    ...ownedByCaller(),
+    ...(workspace ? {} : ownedByCaller()),
     enabled: body.enabled ?? true,
     version: 1,
     definition: body.definition,
@@ -48,7 +51,9 @@ function applied(w: Workflow, change: components['schemas']['WorkflowChange']): 
     definition: change.definition ?? w.definition,
     autonomy: change.autonomy ?? w.autonomy,
     version: change.definition ? w.version + 1 : w.version,
-    ...(change.definition || (change.enabled === true && !w.enabled) ? ownedByCaller() : {}),
+    ...(w.scope === 'channel' && (change.definition || (change.enabled === true && !w.enabled))
+      ? ownedByCaller()
+      : {}),
     updatedAt: new Date().toISOString(),
   };
 }
@@ -59,11 +64,31 @@ const readable = (channelId: string) =>
   chat.channels.some((c) => c.id === channelId && c.kind === 'public' && !c.encrypted) ||
   (chat.members.get(channelId)?.has(me()) ?? false);
 
-/** The workflows of the channels the caller reads by id after a cursor,
- * as admins page them. */
-function page(cursor: string | null, limit: number) {
+/** The workspace workflows a channel's labels bring, as they stand
+ * there; none in a direct, encrypted or archived channel. */
+function brought(channelId: string): Workflow[] {
+  const c = chat.channels.find((x) => x.id === channelId);
+  if (!c || c.kind === 'direct' || c.encrypted || c.archived) return [];
+  return current()
+    .workflows.filter((w) => w.labelId && channelHasLabel(channelId, w.labelId))
+    .map((w) => {
+      // A channel's list says nothing of the other channels.
+      const there = { ...viewed(w), channelId };
+      delete there.pausedChannels;
+      return there;
+    });
+}
+
+/** The workspace workflows (scope workspace, each with the channels it
+ * paused in) or those of the channels the caller reads (scope channel),
+ * or both, by id after a cursor, as admins page them. */
+function page(cursor: string | null, limit: number, scope: string | null) {
   const sorted = current()
-    .workflows.filter((w) => readable(w.channelId))
+    .workflows.filter((w) =>
+      w.scope === 'workspace'
+        ? scope !== 'channel'
+        : scope !== 'workspace' && readable(w.channelId ?? ''),
+    )
     .sort((a, b) => a.id.localeCompare(b.id));
   const after = cursor ? sorted.filter((w) => w.id > cursor) : sorted;
   const items = after.slice(0, limit);
@@ -77,12 +102,17 @@ export const workflowsHandlers = [
     const channelId = query.get('channelId');
     if (!channelId) {
       if (!state.manageable) return response('default').json(forbidden(), { status: 403 });
-      return response(200).json(page(query.get('cursor'), Number(query.get('limit') ?? 50)));
+      return response(200).json(
+        page(query.get('cursor'), Number(query.get('limit') ?? 50), query.get('scope')),
+      );
     }
     return response(200).json({
-      items: current()
-        .workflows.filter((w) => w.channelId === channelId)
-        .map(viewed),
+      items: [
+        ...current()
+          .workflows.filter((w) => w.channelId === channelId)
+          .map(viewed),
+        ...brought(channelId),
+      ],
     });
   }),
   http.post('/workflows', async ({ request, response }) => {
@@ -90,7 +120,8 @@ export const workflowsHandlers = [
     const { workflows } = current();
     if (!state.manageable) return response('default').json(forbidden(), { status: 403 });
     if (mockProblems(body).length > 0) return response('default').json(invalid(), { status: 422 });
-    if (workflows.some((w) => w.channelId === body.channelId && w.name === body.name))
+    const same = (w: Workflow) => w.scope === body.scope && w.channelId === body.channelId;
+    if (workflows.some((w) => same(w) && w.name === body.name))
       return response('default').json(nameTaken(), { status: 409 });
     const w = created(body);
     workflows.push(w);
@@ -103,7 +134,7 @@ export const workflowsHandlers = [
     return response(200).json({
       valid: problems.length === 0,
       problems,
-      places: [body.channelId],
+      places: body.channelId ? [body.channelId] : [],
       payers: [],
       allowed: mockAllowance(),
     });
@@ -125,7 +156,8 @@ export const workflowsHandlers = [
       return response('default').json(versionStale(), { status: 409 });
     if (change.definition && mockProblems({ ...w, definition: change.definition }).length > 0)
       return response('default').json(invalid(), { status: 422 });
-    const taken = (o: Workflow) => o.id !== w.id && o.channelId === w.channelId;
+    const taken = (o: Workflow) =>
+      o.id !== w.id && o.scope === w.scope && o.channelId === w.channelId;
     if (change.name !== undefined && workflows.some((o) => taken(o) && o.name === change.name))
       return response('default').json(nameTaken(), { status: 409 });
     const next = applied(w, change);

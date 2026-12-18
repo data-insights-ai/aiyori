@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import type { components } from '../../../api/schema.gen';
 import { newestIn, state as chat } from '../../chat/mocks/chatState';
+import { mockLabelId } from '../../chat/mocks/labels';
 import { mockAccounts } from '../../identity/mocks/identity';
 
 type Workflow = components['schemas']['Workflow'];
@@ -8,13 +9,14 @@ type WorkflowRun = components['schemas']['WorkflowRun'];
 
 // #general's workflows: a standup on a schedule with a run that went
 // through and one that failed, a welcome the engine paused after failed
-// runs, and a command anyone there starts.
+// runs, and a command anyone there starts; and the admins' workspace
+// workflow on the label customer, which a channel with it lists.
 
 const at = (minutes: number) => new Date(Date.UTC(2026, 11, 14, 9, minutes)).toISOString();
 
 /** A workflow of the seed: where it is and whose, its name and steps. */
 function workflow(
-  place: Pick<Workflow, 'channelId'> & Partial<Workflow>,
+  place: Partial<Workflow>,
   name: string,
   definition: Workflow['definition'],
 ): Workflow {
@@ -35,7 +37,8 @@ function workflow(
 
 /** The standup's runs, oldest first as the mock keeps them. */
 function standupRuns(w: Workflow, message: string): WorkflowRun[] {
-  const base = { workflowId: w.id, version: 1, channelId: w.channelId, trigger: 'schedule' };
+  const channelId = w.channelId ?? '';
+  const base = { workflowId: w.id, version: 1, channelId, trigger: 'schedule' };
   const [failed, succeeded]: [WorkflowRun, WorkflowRun] = [
     {
       ...base,
@@ -53,7 +56,7 @@ function standupRuns(w: Workflow, message: string): WorkflowRun[] {
           endedAt: at(61),
         },
       ],
-      data: { 'trigger.place': w.channelId },
+      data: { 'trigger.place': channelId },
       costUsd: 0,
       createdAt: at(60),
       updatedAt: at(61),
@@ -82,7 +85,7 @@ function standupRuns(w: Workflow, message: string): WorkflowRun[] {
           endedAt: at(21),
         },
       ],
-      data: { 'trigger.place': w.channelId },
+      data: { 'trigger.place': channelId },
       costUsd: 0.0123,
       createdAt: at(1),
       updatedAt: at(21),
@@ -117,5 +120,18 @@ export function seedWorkflows(): { workflows: Workflow[]; runs: WorkflowRun[] } 
     trigger: { kind: 'command', command: 'help' },
     steps: [{ id: 'say', kind: 'post', text: '{{trigger.person}} needs help: {{trigger.text}}' }],
   });
-  return { workflows: [standup, welcome, help], runs: standupRuns(standup, newestIn(general.id)) };
+  // The admins' check-in in every channel with the label customer.
+  const checkIn: Workflow = {
+    ...workflow({ labelId: mockLabelId('customer') }, 'Customer check-in', {
+      trigger: { kind: 'schedule', everyMinutes: 10080 },
+      steps: [
+        { id: 'ask', kind: 'ask', question: 'Anything open for the customer?', actions: ['No'] },
+      ],
+    }),
+    scope: 'workspace',
+  };
+  return {
+    workflows: [standup, welcome, help, checkIn],
+    runs: standupRuns(standup, newestIn(general.id)),
+  };
 }

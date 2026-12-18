@@ -205,11 +205,11 @@ func (w *world) importer(into *stored, c callers) *importing.Importer {
 	return w.importerOn(w.runtime, into, c)
 }
 
-// importerOn is the importer on runtime rt, bound to the world's scopes and into.
+// importerOn is the importer on runtime rt, on the world's scopes and into.
 func (w *world) importerOn(rt *connectors.Runtime, into *stored, c callers) *importing.Importer {
-	rt.Bind(w.scopes(), into)
 	return importing.New(importing.Ports{
-		Runtime: rt, Store: w.store, Remote: w.remote, Callers: c, Audit: w.audit, Now: func() time.Time { return w.now },
+		Runtime: rt, Scopes: w.scopes(), Skills: into, Store: w.store, Remote: w.remote, Callers: c, Audit: w.audit,
+		Now: func() time.Time { return w.now },
 	})
 }
 

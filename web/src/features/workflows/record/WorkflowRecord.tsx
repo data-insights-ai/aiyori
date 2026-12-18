@@ -45,7 +45,7 @@ export function WorkflowRecord({
   if (editing === workflow.id) {
     return (
       <WorkflowEditor
-        channelId={workflow.channelId}
+        channelId={workflow.scope === 'channel' ? workflow.channelId : undefined}
         workflow={workflow}
         onClose={() => {
           setEditing(undefined);

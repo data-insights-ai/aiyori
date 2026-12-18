@@ -4819,6 +4819,7 @@ const (
 	WorkflowProblemCodeExample              WorkflowProblemCode = "example"
 	WorkflowProblemCodeExampleValue         WorkflowProblemCode = "exampleValue"
 	WorkflowProblemCodeIntervalAlone        WorkflowProblemCode = "intervalAlone"
+	WorkflowProblemCodeLabel                WorkflowProblemCode = "label"
 	WorkflowProblemCodeLimitCeiling         WorkflowProblemCode = "limitCeiling"
 	WorkflowProblemCodeLimitFloor           WorkflowProblemCode = "limitFloor"
 	WorkflowProblemCodeLimitWorkspace       WorkflowProblemCode = "limitWorkspace"
@@ -4848,6 +4849,7 @@ const (
 	WorkflowProblemCodeSameOption           WorkflowProblemCode = "sameOption"
 	WorkflowProblemCodeSameTime             WorkflowProblemCode = "sameTime"
 	WorkflowProblemCodeScope                WorkflowProblemCode = "scope"
+	WorkflowProblemCodeScopeField           WorkflowProblemCode = "scopeField"
 	WorkflowProblemCodeStepId               WorkflowProblemCode = "stepId"
 	WorkflowProblemCodeStepKind             WorkflowProblemCode = "stepKind"
 	WorkflowProblemCodeStepNotAllowed       WorkflowProblemCode = "stepNotAllowed"
@@ -4866,6 +4868,7 @@ const (
 	WorkflowProblemCodeUnknownField         WorkflowProblemCode = "unknownField"
 	WorkflowProblemCodeUnknownReference     WorkflowProblemCode = "unknownReference"
 	WorkflowProblemCodeWeekdaysOrDay        WorkflowProblemCode = "weekdaysOrDay"
+	WorkflowProblemCodeWorkspacePlace       WorkflowProblemCode = "workspacePlace"
 	WorkflowProblemCodeZoneWithTimes        WorkflowProblemCode = "zoneWithTimes"
 	WorkflowProblemCodeZoneWithUntil        WorkflowProblemCode = "zoneWithUntil"
 )
@@ -4898,6 +4901,8 @@ func (e WorkflowProblemCode) Valid() bool {
 	case WorkflowProblemCodeExampleValue:
 		return true
 	case WorkflowProblemCodeIntervalAlone:
+		return true
+	case WorkflowProblemCodeLabel:
 		return true
 	case WorkflowProblemCodeLimitCeiling:
 		return true
@@ -4957,6 +4962,8 @@ func (e WorkflowProblemCode) Valid() bool {
 		return true
 	case WorkflowProblemCodeScope:
 		return true
+	case WorkflowProblemCodeScopeField:
+		return true
 	case WorkflowProblemCodeStepId:
 		return true
 	case WorkflowProblemCodeStepKind:
@@ -4992,6 +4999,8 @@ func (e WorkflowProblemCode) Valid() bool {
 	case WorkflowProblemCodeUnknownReference:
 		return true
 	case WorkflowProblemCodeWeekdaysOrDay:
+		return true
+	case WorkflowProblemCodeWorkspacePlace:
 		return true
 	case WorkflowProblemCodeZoneWithTimes:
 		return true
@@ -5061,13 +5070,16 @@ func (e WorkflowRunStepState) Valid() bool {
 
 // Defines values for WorkflowScope.
 const (
-	WorkflowScopeChannel WorkflowScope = "channel"
+	WorkflowScopeChannel   WorkflowScope = "channel"
+	WorkflowScopeWorkspace WorkflowScope = "workspace"
 )
 
 // Valid indicates whether the value is a known member of the WorkflowScope enum.
 func (e WorkflowScope) Valid() bool {
 	switch e {
 	case WorkflowScopeChannel:
+		return true
+	case WorkflowScopeWorkspace:
 		return true
 	default:
 		return false
@@ -13726,12 +13738,15 @@ type Workflow struct {
 	// Autonomy The workflow's own autonomy: act follows the channel a run writes in (Channel.autonomy), propose makes what it writes there a proposal whatever the channel says. act for a new workflow.
 	Autonomy Autonomy `json:"autonomy"`
 
-	// ChannelId The channel the workflow belongs to.
-	ChannelId  openapi_types.UUID `json:"channelId"`
-	CreatedAt  time.Time          `json:"createdAt"`
-	Definition WorkflowDefinition `json:"definition"`
-	Enabled    bool               `json:"enabled"`
-	Id         openapi_types.UUID `json:"id"`
+	// ChannelId The channel the workflow belongs to; for a workspace workflow the channel whose list showed it, absent elsewhere.
+	ChannelId  *openapi_types.UUID `json:"channelId,omitempty"`
+	CreatedAt  time.Time           `json:"createdAt"`
+	Definition WorkflowDefinition  `json:"definition"`
+	Enabled    bool                `json:"enabled"`
+	Id         openapi_types.UUID  `json:"id"`
+
+	// LabelId A workspace workflow's place, the label that brings it to a channel.
+	LabelId *openapi_types.UUID `json:"labelId,omitempty"`
 
 	// Manageable Whether the caller may change it.
 	Manageable bool   `json:"manageable"`
@@ -13740,10 +13755,13 @@ type Workflow struct {
 	// OwnerId The person it acts for; absent once they were deleted, which pauses it until someone resumes it.
 	OwnerId *openapi_types.UUID `json:"ownerId,omitempty"`
 
+	// PausedChannels A workspace workflow in the admins' overview (scope workspace): how many channels it paused in alone, while it stays enabled elsewhere; enabling it (updateWorkflow) resumes them. Absent while it paused in none.
+	PausedChannels *int `json:"pausedChannels,omitempty"`
+
 	// PausedReason Why the engine paused it, while it stays disabled: failures (its runs failed in a row), ownerLost, placeLost, accountLost, assistantLost, assistantLimit or stepNotAllowed, as a run's error names them. Absent while it is enabled or a person disabled it; enabling it again (updateWorkflow) resumes it.
 	PausedReason *string `json:"pausedReason,omitempty"`
 
-	// Scope Whose the workflow is. channel the channel's (its side pays, its owners manage).
+	// Scope Whose the workflow is. channel the channel's (its side pays, its owners manage); workspace the admins', whose place is a label: it runs in every channel with the label, each run in one of them, whose side pays and whose limits and autonomy hold.
 	Scope     WorkflowScope `json:"scope"`
 	UpdatedAt time.Time     `json:"updatedAt"`
 	Version   int           `json:"version"`
@@ -13880,7 +13898,11 @@ type WorkflowNode struct {
 
 // WorkflowPayer defines model for WorkflowPayer.
 type WorkflowPayer struct {
-	ChannelId openapi_types.UUID `json:"channelId"`
+	// ChannelId The channel that pays, a channel's workflow's own.
+	ChannelId *openapi_types.UUID `json:"channelId,omitempty"`
+
+	// LabelId A workspace workflow's label; each channel with it pays its own runs.
+	LabelId *openapi_types.UUID `json:"labelId,omitempty"`
 
 	// Side channel the channel side of the run's channel, whichever place the step acts in (ADR 0005, ADR 0037).
 	Side   WorkflowPayerSide `json:"side"`
@@ -13948,14 +13970,18 @@ type WorkflowProblemCode string
 
 // WorkflowRequest defines model for WorkflowRequest.
 type WorkflowRequest struct {
-	ChannelId  openapi_types.UUID `json:"channelId"`
-	Definition WorkflowDefinition `json:"definition"`
+	// ChannelId Scope channel's channel, and only its.
+	ChannelId  *openapi_types.UUID `json:"channelId,omitempty"`
+	Definition WorkflowDefinition  `json:"definition"`
 
 	// Enabled Whether it runs; true when absent.
-	Enabled *bool  `json:"enabled,omitempty"`
-	Name    string `json:"name"`
+	Enabled *bool `json:"enabled,omitempty"`
 
-	// Scope Whose the workflow is. channel the channel's (its side pays, its owners manage).
+	// LabelId Scope workspace's label, and only its (listLabels).
+	LabelId *openapi_types.UUID `json:"labelId,omitempty"`
+	Name    string              `json:"name"`
+
+	// Scope Whose the workflow is. channel the channel's (its side pays, its owners manage); workspace the admins', whose place is a label: it runs in every channel with the label, each run in one of them, whose side pays and whose limits and autonomy hold.
 	Scope WorkflowScope `json:"scope"`
 }
 
@@ -14007,6 +14033,9 @@ type WorkflowRunList struct {
 
 // WorkflowRunRequest defines model for WorkflowRunRequest.
 type WorkflowRunRequest struct {
+	// ChannelId A workspace workflow's channel to run in, which its label is on; a channel's workflow runs in its own.
+	ChannelId *openapi_types.UUID `json:"channelId,omitempty"`
+
 	// Text The command's input, {{trigger.text}} of the run.
 	Text *string `json:"text,omitempty"`
 }
@@ -14035,7 +14064,7 @@ type WorkflowRunStep struct {
 // WorkflowRunStepState defines model for WorkflowRunStep.State.
 type WorkflowRunStepState string
 
-// WorkflowScope Whose the workflow is. channel the channel's (its side pays, its owners manage).
+// WorkflowScope Whose the workflow is. channel the channel's (its side pays, its owners manage); workspace the admins', whose place is a label: it runs in every channel with the label, each run in one of them, whose side pays and whose limits and autonomy hold.
 type WorkflowScope string
 
 // WorkflowValidation defines model for WorkflowValidation.
@@ -14049,7 +14078,7 @@ type WorkflowValidation struct {
 	// Payers Who pays each assistant step.
 	Payers []WorkflowPayer `json:"payers"`
 
-	// Places The channels the definition names, its own channel first.
+	// Places The channels the definition names, its own channel first; none for a workspace workflow.
 	Places   []openapi_types.UUID `json:"places"`
 	Problems []WorkflowProblem    `json:"problems"`
 	Valid    bool                 `json:"valid"`
@@ -15433,6 +15462,9 @@ type ListWorkflowsParams struct {
 	// ChannelId The channel whose workflows to list; absent, the workspace's, for admins.
 	ChannelId *openapi_types.UUID `form:"channelId,omitempty" json:"channelId,omitempty"`
 
+	// Scope Without channelId, the admins' overview of one scope alone, paged with the same cursor: workspace the workspace workflows, each with pausedChannels; channel the channels' workflows. Absent, both. Ignored with channelId.
+	Scope *WorkflowScope `form:"scope,omitempty" json:"scope,omitempty"`
+
 	// Cursor The nextCursor of the previous page; absent for the first. It is opaque: where a list is sorted by more than its id, it carries the last item's place in that order, and a cursor made for another order or list is refused with 422.
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
@@ -15446,6 +15478,9 @@ type CreateWorkflowParams struct {
 
 // ListWorkflowRunsParams defines parameters for ListWorkflowRuns.
 type ListWorkflowRunsParams struct {
+	// ChannelId A workspace workflow's runs in this channel, which its label is on; a channel's workflow runs in its own, whatever this says.
+	ChannelId *openapi_types.UUID `form:"channelId,omitempty" json:"channelId,omitempty"`
+
 	// Cursor The nextCursor of the previous page; absent for the first. It is opaque: where a list is sorted by more than its id, it carries the last item's place in that order, and a cursor made for another order or list is refused with 422.
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
@@ -17847,13 +17882,13 @@ type ServerInterface interface {
 	// ListWorkflows List the workflows of a channel the caller reads, or every workflow of the workspace for admins, oldest first.
 	// (GET /workflows)
 	ListWorkflows(w http.ResponseWriter, r *http.Request, params ListWorkflowsParams)
-	// CreateWorkflow Create a workflow of a channel the caller manages.
+	// CreateWorkflow Create a workflow of a channel the caller manages, or a workspace workflow for admins.
 	// (POST /workflows)
 	CreateWorkflow(w http.ResponseWriter, r *http.Request, params CreateWorkflowParams)
-	// DeleteWorkflow Delete a workflow of a channel the caller manages, with its versions.
+	// DeleteWorkflow Delete a workflow of a channel the caller manages, or a workspace workflow, with its versions.
 	// (DELETE /workflows/{workflowId})
 	DeleteWorkflow(w http.ResponseWriter, r *http.Request, workflowId WorkflowId)
-	// GetWorkflow Get a workflow of a channel the caller reads.
+	// GetWorkflow Get a workflow of a channel the caller reads, or a workspace workflow for admins.
 	// (GET /workflows/{workflowId})
 	GetWorkflow(w http.ResponseWriter, r *http.Request, workflowId WorkflowId)
 	// UpdateWorkflow Change, enable or disable a workflow of a channel the caller manages.
@@ -31542,6 +31577,19 @@ func (siw *ServerInterfaceWrapper) ListWorkflows(w http.ResponseWriter, r *http.
 		return
 	}
 
+	// ------------- Optional query parameter "scope" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "scope", r.URL.Query(), &params.Scope, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "scope"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scope", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "cursor" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
@@ -31715,6 +31763,19 @@ func (siw *ServerInterfaceWrapper) ListWorkflowRuns(w http.ResponseWriter, r *ht
 
 	// Parameter object where we will unmarshal all parameters from the context
 	var params ListWorkflowRunsParams
+
+	// ------------- Optional query parameter "channelId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "channelId", r.URL.Query(), &params.ChannelId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "channelId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "channelId", Err: err})
+		}
+		return
+	}
 
 	// ------------- Optional query parameter "cursor" -------------
 
@@ -67736,13 +67797,13 @@ type StrictServerInterface interface {
 	// ListWorkflows List the workflows of a channel the caller reads, or every workflow of the workspace for admins, oldest first.
 	// (GET /workflows)
 	ListWorkflows(ctx context.Context, request ListWorkflowsRequestObject) (ListWorkflowsResponseObject, error)
-	// CreateWorkflow Create a workflow of a channel the caller manages.
+	// CreateWorkflow Create a workflow of a channel the caller manages, or a workspace workflow for admins.
 	// (POST /workflows)
 	CreateWorkflow(ctx context.Context, request CreateWorkflowRequestObject) (CreateWorkflowResponseObject, error)
-	// DeleteWorkflow Delete a workflow of a channel the caller manages, with its versions.
+	// DeleteWorkflow Delete a workflow of a channel the caller manages, or a workspace workflow, with its versions.
 	// (DELETE /workflows/{workflowId})
 	DeleteWorkflow(ctx context.Context, request DeleteWorkflowRequestObject) (DeleteWorkflowResponseObject, error)
-	// GetWorkflow Get a workflow of a channel the caller reads.
+	// GetWorkflow Get a workflow of a channel the caller reads, or a workspace workflow for admins.
 	// (GET /workflows/{workflowId})
 	GetWorkflow(ctx context.Context, request GetWorkflowRequestObject) (GetWorkflowResponseObject, error)
 	// UpdateWorkflow Change, enable or disable a workflow of a channel the caller manages.

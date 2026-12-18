@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { Loading, Section, TextField } from '@data-insights-ai/ui';
+import { Loading, Section, Select, TextField } from '@data-insights-ai/ui';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -7,6 +7,7 @@ import { ProblemError } from '../../../api/problem';
 import { ErrorText } from '../../../ui/ErrorText';
 import { useKeptState } from '../../../ui/keptState';
 import { FormDialog } from '../../../ui/page/dialogs';
+import { useLabels } from '../../chat/labels';
 import { SaveProblem } from '../conflict';
 import { type Workflow, type WorkflowKind, useWorkflowKinds } from '../queries';
 import { type Editing, EditingContext } from './context';
@@ -30,24 +31,23 @@ const firstDraft = (kinds: readonly WorkflowKind[]): Definition => ({
 /** The draft and what goes with it: its name and definition, the version
  * it was read from (a conflict's reload replaces it), validateWorkflow's
  * answer and what the cards read (`editing`, once the catalog is there). */
-function useDraft(channelId: string, workflow: Workflow | undefined) {
+function useDraft(channelId: string | undefined, workflow: Workflow | undefined) {
   const kinds = useWorkflowKinds();
   // Kept beyond the dialog: the phone and desk layouts mount it anew as
   // a window resizes or a phone turns, and the draft stays.
   const [kept, keep] = useKeptState<Kept>(draftKey(channelId, workflow));
-  const held: Kept = kept ?? { base: workflow, name: workflow?.name ?? '', edited: undefined };
-  const { base, name } = held;
+  const held: Kept = kept ?? keptOf(workflow);
+  const { base, name, labelId } = held;
   const [said, setSaid] = useState('');
   const definition = held.edited ?? base?.definition ?? (kinds.data && firstDraft(kinds.data));
   const setName = (next: string) => {
     keep({ ...held, name: next });
   };
-  const request: WorkflowRequest | undefined = definition && {
-    scope: 'channel',
-    channelId,
-    name,
-    definition,
+  const setLabel = (next: string) => {
+    keep({ ...held, labelId: next });
   };
+  const workspace = channelId === undefined;
+  const request = definition && requestOf(channelId, labelId, name, definition);
   const validation = useValidation(request);
   const problemText = useProblemText();
   const problems = validation.data?.problems;
@@ -65,26 +65,63 @@ function useDraft(channelId: string, workflow: Workflow | undefined) {
           .map(problemText),
       stepKinds,
       announce: setSaid,
+      workspace,
     };
   const restart = (w: Workflow) => {
-    keep({ base: w, name: w.name, edited: undefined });
+    keep(keptOf(w));
   };
   const forget = () => {
     keep(undefined);
   };
-  return { kinds, base, name, setName, request, validation, editing, said, restart, forget };
+  return {
+    kinds,
+    base,
+    name,
+    setName,
+    labelId,
+    setLabel,
+    workspace,
+    request,
+    validation,
+    editing,
+    said,
+    restart,
+    forget,
+  };
 }
 
-/** A draft as it is kept: the version it was read from, its name, and
- * its definition once changed. */
+/** A draft as it is kept: the version it was read from, its name, a
+ * workspace workflow's label, and its definition once changed. */
 interface Kept {
   base: Workflow | undefined;
   name: string;
   edited: Definition | undefined;
+  labelId: string;
 }
 
-const draftKey = (channelId: string, w: Workflow | undefined) =>
-  `workflows.draft.${w?.id ?? `new.${channelId}`}`;
+/** A draft as it starts: from the version read, or empty. */
+const keptOf = (w: Workflow | undefined): Kept => ({
+  base: w,
+  name: w?.name ?? '',
+  edited: undefined,
+  labelId: w?.labelId ?? '',
+});
+
+/** What validateWorkflow and saving get. Without a channel the workflow
+ * is the workspace's: its place is a label, which the server asks for
+ * (problem label) until one is chosen. */
+function requestOf(
+  channelId: string | undefined,
+  labelId: string,
+  name: string,
+  definition: Definition,
+): WorkflowRequest {
+  if (channelId !== undefined) return { scope: 'channel', channelId, name, definition };
+  return { scope: 'workspace', ...(labelId ? { labelId } : {}), name, definition };
+}
+
+const draftKey = (channelId: string | undefined, w: Workflow | undefined) =>
+  `workflows.draft.${w?.id ?? `new.${channelId ?? 'workspace'}`}`;
 
 /**
  * The list editor (ADR 0037, "Authoring"): a workflow's name, then
@@ -92,14 +129,17 @@ const draftKey = (channelId: string, w: Workflow | undefined) =>
  * each a form built from the catalog. validateWorkflow runs as the draft
  * changes and marks each problem on its field; what the policy allows
  * limits the step kinds offered. Saving creates the workflow, or writes
- * a new version from the version read (a 409 offers to reload it).
+ * a new version from the version read (a 409 offers to reload it). A
+ * workspace workflow (no channelId, admins alone) names a label as its
+ * place, chosen as it is created; its steps act in each run's channel.
  */
 export function WorkflowEditor({
   channelId,
   workflow,
   onClose,
 }: {
-  channelId: string;
+  /** The channel the workflow is of; undefined for the workspace's. */
+  channelId: string | undefined;
   /** The workflow to change; none creates one. */
   workflow?: Workflow;
   onClose: () => void;
@@ -118,7 +158,9 @@ export function WorkflowEditor({
       title={
         workflow
           ? t('workflows.editor.editTitle', { name: workflow.name })
-          : t('workflows.editor.newTitle')
+          : draft.workspace
+            ? t('workflows.editor.newWorkspaceTitle')
+            : t('workflows.editor.newTitle')
       }
       eyebrow={t('workflows.record.eyebrow')}
       submitLabel={draft.base ? t('workflows.editor.save') : t('workflows.editor.create')}
@@ -191,6 +233,14 @@ function Fields({
           onName();
         }}
       />
+      {draft.workspace && (
+        <LabelField
+          labelId={draft.labelId}
+          fixed={draft.base !== undefined}
+          problems={editing.problemsAt('/labelId')}
+          onChange={draft.setLabel}
+        />
+      )}
       <Section title={t('workflows.editor.when')} heading={3}>
         <TriggerCard />
       </Section>
@@ -207,6 +257,50 @@ function Fields({
           .join(' ')}
       </p>
       <ErrorText error={draft.validation.error} />
+    </>
+  );
+}
+
+/** A workspace workflow's place: a label of the workspace, which brings
+ * it to every channel the label is on. It is chosen as the workflow is
+ * created and stays. */
+function LabelField({
+  labelId,
+  fixed,
+  problems,
+  onChange,
+}: {
+  labelId: string;
+  fixed: boolean;
+  problems: string[];
+  onChange: (labelId: string) => void;
+}) {
+  const { t } = useTranslation();
+  const id = useId();
+  const labels = useLabels();
+  const hint = problems.length > 0 ? problems.join(' ') : t('workflows.editor.labelHint');
+  return (
+    <>
+      <Select
+        id={id}
+        label={t('workflows.editor.label')}
+        hint={hint}
+        hintTone={problems.length > 0 ? 'error' : 'neutral'}
+        required
+        disabled={fixed}
+        value={labelId}
+        onChange={(e) => {
+          onChange(e.target.value);
+        }}
+      >
+        <option value="">{t('workflows.editor.choose')}</option>
+        {labels.data?.map((l) => (
+          <option key={l.id} value={l.id}>
+            {l.name}
+          </option>
+        ))}
+      </Select>
+      <ErrorText error={labels.error} />
     </>
   );
 }

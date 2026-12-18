@@ -3,7 +3,7 @@
 // Package importing imports a server's skills (MCP Skills extension) in
 // the work role: as the person who asked, on the connection of the
 // connector's scope, every file verified against the listing, into the
-// skills the runtime is bound to (connectors.Runtime.Bind).
+// assistant module's skills (module.Core.Skills).
 package importing
 
 import (
@@ -31,15 +31,18 @@ type Callers interface {
 }
 
 // Runtime is what an import needs of connectors.Runtime: the connection
-// of a side and the scopes and skills the assistant module bound to it.
+// of a side.
 type Runtime interface {
 	SignIn(ctx context.Context, srv connectors.Server, side connectors.Side, owner uuid.UUID) (connectors.Endpoint, error)
-	Bound() (connectors.Scopes, connectors.Skills)
 }
 
 // Ports are what the importer works with.
 type Ports struct {
 	Runtime Runtime
+	// Scopes and Skills are the assistant module's (connectors.Late), in
+	// whose scopes an import is managed and into which it stores.
+	Scopes  connectors.Scopes
+	Skills  connectors.Skills
 	Store   connectors.Store
 	Remote  connectors.Remote
 	Callers Callers
@@ -50,7 +53,7 @@ type Ports struct {
 
 // Importer imports a server's skills in the work role, which opens the
 // connection's tokens, as the person who asked, and stores them in the
-// skills the runtime is bound to (connectors.Runtime.Bind).
+// assistant module's skills (Ports.Skills).
 type Importer struct{ Ports }
 
 // New returns the importer on its ports.
@@ -348,14 +351,7 @@ func (im *Importer) Abandon(ctx context.Context, connectorID uuid.UUID) error {
 	return im.finish(ctx, c, connectors.ImportFailed, 0, connectors.ProblemUnavailable)
 }
 
-// scopes and skills are what the assistant module bound to the runtime;
-// it binds them after this module is built.
-func (im *Importer) scopes() connectors.Scopes {
-	scopes, _ := im.Runtime.Bound()
-	return scopes
-}
+// scopes and skills are the assistant module's (Ports).
+func (im *Importer) scopes() connectors.Scopes { return im.Scopes }
 
-func (im *Importer) skills() connectors.Skills {
-	_, skills := im.Runtime.Bound()
-	return skills
-}
+func (im *Importer) skills() connectors.Skills { return im.Skills }

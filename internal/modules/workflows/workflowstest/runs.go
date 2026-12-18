@@ -72,6 +72,9 @@ func (s *Store) insertRun(r workflows.Run, l workflows.RunLimits) (workflows.Run
 		if o.TriggerKey == r.TriggerKey {
 			return cloneRun(o), false, nil
 		}
+		if o.ChannelID != r.ChannelID {
+			continue // the limits count per channel
+		}
 		if o.CreatedAt.After(r.CreatedAt.Add(-time.Hour)) && o.State != workflows.RunSkipped {
 			hour++
 		}
@@ -104,12 +107,13 @@ func (s *Store) Run(_ context.Context, id uuid.UUID) (workflows.Run, error) {
 }
 
 // Runs implements workflows.RunStore.
-func (s *Store) Runs(_ context.Context, workflowID, before uuid.UUID, limit int) ([]workflows.Run, error) {
+func (s *Store) Runs(_ context.Context, workflowID, channelID, before uuid.UUID, limit int) ([]workflows.Run, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var out []workflows.Run
 	for _, r := range slices.Backward(s.sorted()) {
-		if r.WorkflowID == workflowID && (before == (uuid.UUID{}) || r.ID.Compare(before) < 0) && len(out) < limit {
+		if r.WorkflowID == workflowID && (channelID == (uuid.UUID{}) || r.ChannelID == channelID) &&
+			(before == (uuid.UUID{}) || r.ID.Compare(before) < 0) && len(out) < limit {
 			out = append(out, cloneRun(r))
 		}
 	}
@@ -201,7 +205,7 @@ func (s *Store) MoveRun(_ context.Context, next, from workflows.Run, steps []wor
 	}
 	s.runEvents = append(s.runEvents, ev)
 	if next.State.Ended() && holdsPlace(was.State) {
-		s.startQueued(next.WorkflowID, next.UpdatedAt)
+		s.startQueued(next.WorkflowID, next.ChannelID, next.UpdatedAt)
 	}
 	return nil
 }
@@ -239,11 +243,11 @@ func (s *Store) RetryRun(_ context.Context, next, from workflows.Run, l workflow
 	if w < 0 {
 		return workflows.Run{}, workflows.ErrNotFound
 	}
-	if at := s.workflows[w]; !at.Enabled || at.OwnerID == (uuid.UUID{}) || at.Version != from.Version {
+	if at := s.workflows[w]; !at.Acts() || at.Version != from.Version {
 		return workflows.Run{}, fmt.Errorf("%w: the workflow is disabled or at another version", workflows.ErrConflict)
 	}
 	next.State = workflows.RunRunning
-	if s.open(from.WorkflowID) >= l.AtOnce {
+	if s.open(from.WorkflowID, from.ChannelID) >= l.AtOnce {
 		next.State = workflows.RunQueued
 	}
 	s.runs[i] = cloneRun(next)
@@ -251,12 +255,12 @@ func (s *Store) RetryRun(_ context.Context, next, from workflows.Run, l workflow
 	return cloneRun(next), nil
 }
 
-// open counts the workflow's runs that hold a place among the runs at
-// once.
-func (s *Store) open(workflowID uuid.UUID) int {
+// open counts the workflow's runs in a channel that hold a place among
+// the runs at once.
+func (s *Store) open(workflowID, channelID uuid.UUID) int {
 	n := 0
 	for _, r := range s.runs {
-		if r.WorkflowID == workflowID && holdsPlace(r.State) {
+		if r.WorkflowID == workflowID && r.ChannelID == channelID && holdsPlace(r.State) {
 			n++
 		}
 	}
@@ -275,11 +279,11 @@ func (s *Store) putStep(runID uuid.UUID, st workflows.StepRun) {
 	s.steps[runID] = append(s.steps[runID], st)
 }
 
-// startQueued makes the workflow's oldest queued run running.
-func (s *Store) startQueued(workflowID uuid.UUID, at time.Time) {
+// startQueued makes the workflow's oldest queued run of a channel running.
+func (s *Store) startQueued(workflowID, channelID uuid.UUID, at time.Time) {
 	oldest := -1
 	for j, r := range s.runs {
-		if r.WorkflowID == workflowID && r.State == workflows.RunQueued && r.Deadline.After(at) &&
+		if r.WorkflowID == workflowID && r.ChannelID == channelID && r.State == workflows.RunQueued && r.Deadline.After(at) &&
 			(oldest < 0 || r.CreatedAt.Before(s.runs[oldest].CreatedAt)) {
 			oldest = j
 		}

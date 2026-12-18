@@ -3,6 +3,7 @@
 package workflows
 
 import (
+	"context"
 	"encoding/json/v2"
 	"uuid"
 
@@ -33,8 +34,24 @@ func OverviewPayload() ([]byte, error) {
 type Event struct {
 	ChannelID  uuid.UUID
 	WorkflowID uuid.UUID
+	// Labeled are the channels a workspace workflow's label reaches, each
+	// told of its change as its own; such a workflow has no ChannelID.
+	Labeled []uuid.UUID
 	// Notices go out with the change, in its transaction (notices.go).
 	Notices []notify.Request
+}
+
+// Each is the event once per channel whose list shows the change: the
+// workflow's channel, and each channel its label reaches.
+func (e Event) Each() []Event {
+	var out []Event
+	if e.ChannelID != (uuid.UUID{}) {
+		out = append(out, Event{ChannelID: e.ChannelID, WorkflowID: e.WorkflowID})
+	}
+	for _, id := range e.Labeled {
+		out = append(out, Event{ChannelID: id, WorkflowID: e.WorkflowID})
+	}
+	return out
 }
 
 // Topic is the channel's realtime topic.
@@ -52,6 +69,15 @@ func (e Event) Payload() ([]byte, error) {
 }
 
 func eventOf(w Workflow) Event { return Event{ChannelID: w.ChannelID, WorkflowID: w.ID} }
+
+// eventOf is the event of w's change: to its channel, or to each channel
+// a workspace workflow's label is on (Workspaces.EventOf).
+func (s *Service) eventOf(ctx context.Context, w Workflow) (Event, error) {
+	if !w.Workspace() || s.p.Workspaces == nil {
+		return eventOf(w), nil
+	}
+	return s.p.Workspaces.EventOf(ctx, w)
+}
 
 // EventRunChanged is the realtime event that a workflow run started,
 // moved on or ended. It goes to the topic of the run's channel with ids

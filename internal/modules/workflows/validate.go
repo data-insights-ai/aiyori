@@ -1,0 +1,104 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package workflows
+
+// Checking a request before it is stored: its name, its scope's place,
+// its definition, what it names and what the policy allows.
+
+import (
+	"context"
+	"slices"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
+)
+
+// Validate checks a request without storing it: every problem, the
+// places and who pays each assistant step. It needs the caller to read
+// the channel, not to manage it.
+func (s *Service) Validate(ctx context.Context, r Request) (Validation, error) {
+	var v Validation
+	v.Problems = append(v.Problems, CheckName(r.Name)...)
+	checked := definition.Check(r.Definition)
+	more, labelPayers, err := s.checkScope(ctx, r, checked)
+	if err != nil {
+		return Validation{}, err
+	}
+	v.Problems = append(v.Problems, more...)
+	v.Problems = append(v.Problems, under("/definition", checked.Problems)...)
+	more, err = s.checkNamed(ctx, checked)
+	if err != nil {
+		return Validation{}, err
+	}
+	v.Problems = append(v.Problems, more...)
+	// A channel's workflow under its channel's limits, which checkScope
+	// confirmed the caller reads; a workspace workflow under the
+	// workspace's, whatever channel the request names.
+	limitsOf := r.ChannelID
+	if r.Scope != ScopeChannel {
+		limitsOf = uuid.UUID{}
+	}
+	pol, err := s.ForChannel(ctx, limitsOf)
+	if err != nil {
+		return Validation{}, err
+	}
+	v.Problems = append(v.Problems, notAllowed(pol, checked)...)
+	v.Allowed = Allowance{Creators: pol.Creators, StepKinds: slices.Clone(pol.StepKinds), Limits: pol.Limits}
+	for _, e := range checked.Examples {
+		v.Examples = append(v.Examples, Example{Path: "/definition" + e.Path, Type: string(e.Type), Label: e.Label})
+	}
+	if r.Scope == ScopeWorkspace {
+		// Each run's channel pays: a workflow of a label names no place.
+		v.Places, v.Payers = []uuid.UUID{}, labelPayers
+		return v, nil
+	}
+	v.Places = places(r.ChannelID, checked)
+	v.Payers = payers(r.ChannelID, checked)
+	return v, nil
+}
+
+// checkScope checks what the request's scope names: a channel's
+// workflow's channel, or a workspace workflow's label (Workspaces.Check,
+// which also says who pays its assistant steps).
+func (s *Service) checkScope(ctx context.Context, r Request, checked definition.Checked) ([]Problem, []Payer, error) {
+	switch {
+	case r.Scope == ScopeChannel:
+		more, err := s.checkChannel(ctx, r)
+		return more, nil, err
+	case r.Scope == ScopeWorkspace && s.p.Workspaces != nil:
+		// Only admins write one, so only they check one.
+		if _, err := admin(ctx); err != nil {
+			return nil, nil, err
+		}
+		return s.p.Workspaces.Check(ctx, r, checked)
+	}
+	return []Problem{problem("/scope", definition.CodeScope, nil)}, nil, nil
+}
+
+// checkChannel checks a channel's workflow's channel, which the caller
+// reads: neither direct nor encrypted, and no label beside it.
+func (s *Service) checkChannel(ctx context.Context, r Request) ([]Problem, error) {
+	var out []Problem
+	if r.LabelID != (uuid.UUID{}) {
+		out = append(out, problem("/labelId", definition.CodeScopeField, definition.Params{"scope": ScopeWorkspace}))
+	}
+	_, c, err := s.reader(ctx, r.ChannelID)
+	switch {
+	case err != nil:
+		return nil, err
+	case c.Kind == chat.KindDirect || c.Encrypted:
+		out = append(out, problem("/channelId", definition.CodeChannel, nil))
+	}
+	return out, nil
+}
+
+// storable is v with a problem for each example value: a workflow that
+// is stored acts, so every target in it is an id or a reference (ADR
+// 0037: examples are for validateWorkflow).
+func storable(v Validation) Validation {
+	for _, e := range v.Examples {
+		v.Problems = append(v.Problems, problem(e.Path, definition.CodeExampleValue, definition.Params{"type": e.Type}))
+	}
+	return v
+}

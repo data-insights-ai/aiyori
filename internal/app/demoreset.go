@@ -14,6 +14,7 @@ import (
 	"uuid"
 
 	"github.com/bds421/rho-kit/core/v2/config"
+	"github.com/bds421/rho-kit/core/v2/redact"
 	pgxbackend "github.com/bds421/rho-kit/infra/sqldb/pgx/v2"
 	"github.com/jackc/pgx/v5"
 
@@ -129,7 +130,7 @@ func demoTables(ctx context.Context, tx pgxbackend.Querier) ([]string, error) {
 // keeps dir itself, the volume's mount point.
 func emptyDir(dir string) error {
 	if !filepath.IsAbs(dir) || filepath.Clean(dir) == "/" {
-		return fmt.Errorf("demo reset: STORAGE_DIR must be an absolute directory other than /, got %q", dir)
+		return redact.Safe("demo reset: STORAGE_DIR must be an absolute directory other than /")
 	}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -152,10 +153,10 @@ func commandCore(ctx context.Context, logger *slog.Logger) (core module.CommandC
 	demo := settings.LoadDemoConfig(&errs)
 	databaseURL, storageDir := config.MustGetSecret("DATABASE_URL", ""), config.Get("STORAGE_DIR", "")
 	if kind := config.Get("STORAGE", "disk"); demo.On && kind != "disk" {
-		errs = append(errs, fmt.Errorf("the demo role empties STORAGE_DIR: demo mode needs STORAGE=disk, got %q", kind))
+		errs = append(errs, redact.Safe("the demo role empties STORAGE_DIR: demo mode needs STORAGE=disk"))
 	}
 	if databaseURL == "" {
-		errs = append(errs, errors.New("DATABASE_URL is required"))
+		errs = append(errs, redact.Safe("DATABASE_URL is required"))
 	}
 	public, err := parsePublicURL(config.Get("PUBLIC_URL", ""))
 	errs = append(errs, err)
@@ -178,7 +179,7 @@ func commandCore(ctx context.Context, logger *slog.Logger) (core module.CommandC
 		Logger: logger, PublicURL: origin(public), Demo: demo.Settings(nil),
 		ResetDemo: func(ctx context.Context) error { return resetDemo(ctx, pool, storageDir, identities) },
 		PersonaKeys: func(ctx context.Context, until time.Time) ([]visitors.DemoCredential, func(context.Context) error, error) {
-			store := identitypostgres.NewStore(pool, identitypostgres.WithOutbox(notifyingOutbox(pool).cores))
+			store := notifyingIdentities(pool)
 			creds, err := visitors.New(identities(store), store).MintDemoPersonaKeys(ctx, until)
 			return creds, func(ctx context.Context) error { return deleteKeys(ctx, pool, creds) }, err
 		},

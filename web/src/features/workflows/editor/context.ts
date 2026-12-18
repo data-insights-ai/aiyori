@@ -18,6 +18,9 @@ export interface Editing {
   stepKinds: readonly string[] | undefined;
   /** Says a change away from the focus, such as a moved step. */
   announce: (text: string) => void;
+  /** A workspace workflow's: its steps act in each run's channel, and
+   * no other place may be named. */
+  workspace: boolean;
 }
 
 /** What a field's control gets: its value, how to change it, its texts

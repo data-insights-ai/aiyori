@@ -4,13 +4,13 @@ package wire
 
 import (
 	"context"
-	"fmt"
 	"io"
 	"net/http"
 	"time"
 	"uuid"
 
 	"github.com/bds421/rho-kit/core/v2/config"
+	"github.com/bds421/rho-kit/core/v2/redact"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/answers"
@@ -45,7 +45,7 @@ type workspaceConfig struct {
 func loadWorkspaceConfig(env *module.Env) workspaceConfig {
 	mb := env.PositiveInt("AI_WORKSPACE_MAX_MB", workfiles.DefaultMaxBytes>>20)
 	if mb > maxWorkspaceMB {
-		env.Fail(fmt.Errorf("AI_WORKSPACE_MAX_MB: at most %d", maxWorkspaceMB))
+		env.Fail(redact.Safef("AI_WORKSPACE_MAX_MB: at most %d", maxWorkspaceMB))
 	}
 	return workspaceConfig{
 		bounds:    workfiles.Bounds{MaxBytes: int64(mb) << 20, TTL: env.Duration("AI_WORKSPACE_TTL", workfiles.DefaultTTL)},

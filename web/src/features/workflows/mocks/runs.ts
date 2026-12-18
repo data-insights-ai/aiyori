@@ -11,14 +11,14 @@ type WorkflowRun = components['schemas']['WorkflowRun'];
 // A workflow's runs. A run started in the mock ends at once: the mock
 // runs no step.
 
-function startedRun(w: Workflow, text?: string): WorkflowRun {
+function startedRun(w: Workflow, channelId: string, text?: string): WorkflowRun {
   const now = new Date().toISOString();
   const caller = mockAccounts()[0]?.id;
   return {
     id: crypto.randomUUID(),
     workflowId: w.id,
     version: w.version,
-    channelId: w.channelId,
+    channelId,
     state: 'succeeded',
     trigger: 'command',
     ...(caller ? { startedBy: caller } : {}),
@@ -38,14 +38,18 @@ function findRun(id: string) {
 const forbidden = () => problem(403);
 
 export const workflowRunsHandlers = [
-  http.get('/workflows/{workflowId}/runs', ({ params, response }) =>
-    response(200).json({
+  // A workspace workflow's runs in one channel, or in every one.
+  http.get('/workflows/{workflowId}/runs', ({ params, query, response }) => {
+    const channelId = query.get('channelId');
+    return response(200).json({
       items: current()
-        .runs.filter((r) => r.workflowId === params.workflowId)
+        .runs.filter(
+          (r) => r.workflowId === params.workflowId && (!channelId || r.channelId === channelId),
+        )
         .reverse()
         .map(viewedRun),
-    }),
-  ),
+    });
+  }),
   http.post('/workflows/{workflowId}/runs', async ({ params, request, response }) => {
     const { workflows, runs } = current();
     const w = workflows.find((x) => x.id === params.workflowId);
@@ -53,7 +57,9 @@ export const workflowRunsHandlers = [
     if (!w.enabled || w.definition.trigger.kind !== 'command')
       return response('default').json(problem(409), { status: 409 });
     const body = await request.json();
-    const r = startedRun(w, body.text);
+    const channelId = w.scope === 'workspace' ? body.channelId : w.channelId;
+    if (!channelId) return response('default').json(problem(409), { status: 409 });
+    const r = startedRun(w, channelId, body.text);
     runs.push(r);
     runChanged(r);
     return response(201).json(viewedRun(r));

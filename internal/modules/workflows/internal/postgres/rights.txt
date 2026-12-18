@@ -8,6 +8,7 @@ columns workflows.workflows: UPDATE (account_id, autonomy, enabled, enabled_at, 
 schema workflows: USAGE
 table workflows.account_places: DELETE, INSERT, SELECT
 table workflows.channel_limits: INSERT, SELECT
+table workflows.channel_pauses: DELETE, INSERT, SELECT
 table workflows.policy: INSERT, SELECT
 table workflows.run_steps: INSERT, SELECT
 table workflows.runs: INSERT, SELECT

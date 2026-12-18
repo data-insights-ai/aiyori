@@ -180,6 +180,15 @@ vulnerability knows whom to tell.
 The migrate role and then `rekey` (Key-encryption keys) run before the
 api and the work role start.
 
+A role or command that stops at once logs `application error`. Its
+`error_message` says why in Aiyori's words, such as which setting is
+missing or wrong; `error` and `error_chain` keep the rest redacted, as a
+driver's or a provider's text may carry an address or a credential.
+When the cause lies outside Aiyori (a refused connection, an unreadable
+file), `error_message` names only the step that failed, such as `open
+database (DATABASE_URL)`, or is missing; `error_chain` names the kind of
+error.
+
 A stop of the work role takes up to 45 seconds: it takes no new job, lets
 the running ones finish for 30 seconds and cancels the rest, which
 another replica, or the role after the deploy, runs again; an assistant's

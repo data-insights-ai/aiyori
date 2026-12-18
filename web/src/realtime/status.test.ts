@@ -1,27 +1,66 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { QueryClient, focusManager } from '@tanstack/react-query';
+import { QueryClient, QueryObserver, focusManager, onlineManager } from '@tanstack/react-query';
 
+import { ProblemError, Unreachable } from '../api/problem';
 import {
-  connectFailed,
+  connectionLost,
   connectionUp,
-  failedConnectsBeforeDown,
+  downAfter,
+  keepQueriesCurrent,
   outageMark,
   outageSince,
   realtimeDown,
-  refreshWhileRealtimeIsDown,
+  resetRealtimeStatus,
 } from './status';
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  resetRealtimeStatus();
+  vi.useRealTimers();
+  focusManager.setFocused(undefined);
+});
+
+// A Wi-Fi switch, a VPN or a restart of the server is over within seconds:
+// the client reconnects and recovers what it missed, and the page says
+// nothing of it, however many attempts failed meanwhile.
+test('a connection lost briefly is not counted as down', () => {
+  const before = outageMark();
+  connectionLost();
+  vi.advanceTimersByTime(downAfter.ms - 1);
+  connectionLost();
+  connectionLost();
+  connectionLost();
+  expect(realtimeDown.get()).toBe(false);
+  connectionUp();
+  vi.advanceTimersByTime(downAfter.ms);
+  expect(realtimeDown.get()).toBe(false);
+  expect(outageSince(before)).toBe(false);
+});
+
+test('a connection lost for longer is down until it comes back', () => {
+  connectionLost();
+  vi.advanceTimersByTime(downAfter.ms);
+  expect(realtimeDown.get()).toBe(true);
+  connectionUp();
+  expect(realtimeDown.get()).toBe(false);
+  // The clock starts again with the next loss.
+  connectionLost();
+  vi.advanceTimersByTime(downAfter.ms - 1);
+  expect(realtimeDown.get()).toBe(false);
+});
 
 test('while realtime is down a return to the tab refetches; its return leaves that to each topic', () => {
   const queryClient = new QueryClient();
   const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
-  const stop = refreshWhileRealtimeIsDown(queryClient);
+  const stop = keepQueriesCurrent(queryClient);
   const before = outageMark();
-  for (let i = 1; i < failedConnectsBeforeDown; i++) connectFailed();
+  connectionLost();
   focusManager.setFocused(true);
-  expect(realtimeDown.get()).toBe(false);
   expect(invalidate).not.toHaveBeenCalled();
 
-  connectFailed();
+  vi.advanceTimersByTime(downAfter.ms);
   expect(realtimeDown.get()).toBe(true);
   focusManager.setFocused(false);
   focusManager.setFocused(true);
@@ -36,5 +75,69 @@ test('while realtime is down a return to the tab refetches; its return leaves th
   expect(outageSince(during)).toBe(true);
   expect(outageSince(outageMark())).toBe(false);
   stop();
-  focusManager.setFocused(undefined);
+});
+
+// A read that failed while the network or the server was away would say
+// so until the person reloads: no event refetches it, as the topics
+// recover their events from the server's history. The connection coming
+// up, or the browser coming back online, shows the server may be
+// reachable again, so such reads run again; one the server refused does
+// not. Its ErrorText goes with its error.
+async function failedReads(queryClient: QueryClient) {
+  const reads = new Map<string, number>();
+  const stops: (() => void)[] = [];
+  // Read on a page: a query some component shows.
+  const failOnce = async (key: string, error: Error) => {
+    const read = () => {
+      reads.set(key, (reads.get(key) ?? 0) + 1);
+      return reads.get(key) === 1 ? Promise.reject(error) : Promise.resolve(key);
+    };
+    const shown = new QueryObserver(queryClient, { queryKey: [key], queryFn: read });
+    stops.push(shown.subscribe(() => undefined));
+    await vi.waitFor(() => {
+      expect(shown.getCurrentResult().error).toBe(error);
+    });
+  };
+  await failOnce('away', new Unreachable(new TypeError('Failed to fetch')));
+  await failOnce('refused', new ProblemError(403, 'Forbidden'));
+  return {
+    reads,
+    stop: () => {
+      for (const stop of stops) stop();
+    },
+  };
+}
+
+test.each([
+  [
+    'the connection comes up',
+    () => {
+      connectionUp();
+    },
+  ],
+  [
+    'the browser comes back online',
+    () => {
+      onlineManager.setOnline(false);
+      onlineManager.setOnline(true);
+    },
+  ],
+])('when %s, reads that failed for want of a connection run again', async (_, back) => {
+  vi.useRealTimers();
+  // Without TanStack's own refetch on online, which would hide whether
+  // keepQueriesCurrent does it, and refetches refusals too.
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false, refetchOnReconnect: false } },
+  });
+  const stop = keepQueriesCurrent(queryClient);
+  const shown = await failedReads(queryClient);
+
+  back();
+  await vi.waitFor(() => {
+    expect(queryClient.getQueryData(['away'])).toBe('away');
+  });
+  expect(queryClient.getQueryState(['away'])?.error).toBeNull();
+  expect(shown.reads.get('refused')).toBe(1);
+  shown.stop();
+  stop();
 });

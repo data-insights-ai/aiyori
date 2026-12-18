@@ -12,6 +12,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/bds421/rho-kit/core/v2/redact"
 	"github.com/bds421/rho-kit/crypto/v2/envelope"
 
 	"github.com/data-insights-ai/aiyori/internal/api"
@@ -36,10 +37,6 @@ const lapseEvery = time.Minute
 // integrationsName is the module whose switch ends every external
 // agent's handles.
 const integrationsName = "integrations"
-
-// assistantName is the module whose switch leaves its assistants out of
-// the list of every agent, as it answers listAssistants no more.
-const assistantName = "assistant"
 
 // cursorPurpose binds the list of every agent's page cursors to their use
 // under SECRETS_KEK; a rotation only makes an open page start over.
@@ -100,7 +97,7 @@ func build(core module.Core, store Store, retention time.Duration, sizes invocat
 		retention = core.RunRetention
 	}
 	if retention <= 0 {
-		return module.Provides{}, errors.New("invocations: neither AGENT_INVOCATION_RETENTION nor the core's run retention is set")
+		return module.Provides{}, redact.Safe("invocations: neither AGENT_INVOCATION_RETENTION nor the core's run retention is set")
 	}
 	// A nil pointer in an interface is no nil interface: owners asks only
 	// what the core has.
@@ -112,7 +109,9 @@ func build(core module.Core, store Store, retention time.Duration, sizes invocat
 	if err != nil {
 		return module.Provides{}, err
 	}
-	ports := invocations.Ports{Store: store(core), Owners: o, Caps: caps, CapSizes: sizes}
+	// Integrations' webhooks, bound late by the api's core; the work role
+	// reads none, so there every service account is none.
+	ports := invocations.Ports{Store: store(core), Owners: o, Caps: caps, CapSizes: sizes, Webhooks: core.Webhooks}
 	conversations(core, &ports)
 	if core.ChatParts.Records != nil {
 		ports.Holds = core.ChatParts.Records.HeldScope
@@ -138,33 +137,23 @@ func build(core module.Core, store Store, retention time.Duration, sizes invocat
 		Hears:    hears(svc),
 		Personal: personal.Part(svc, retention),
 		Ports:    module.Ports{Invocations: invocations.NewChat(svc, core.On), Runtimes: svc},
-		// Integrations hands over its webhooks (Service.UseWebhooks).
+		// Integrations' webhooks log their deliveries here, the assistant's
+		// work its runs' costs.
 		Offers: svc,
 	}, nil
 }
 
 // sources are the old operations' services the list of every agent
-// composes: the assistant module's (handed over late, and none while it
-// is switched off) and identity's. A core without identity's parts (a
+// composes: the assistant module's (module.Core.Agents, none while it is
+// switched off) and identity's. A core without identity's parts (a
 // test's) lists no service account.
 func sources(core module.Core, svc *invocations.Service) roster.Sources {
 	src := roster.Sources{
-		Assistants: func(ctx context.Context) ([]invocations.Hosted, bool, error) {
-			if !core.On(assistantName) {
-				return nil, false, nil
-			}
-			return svc.VisibleAssistants(ctx)
-		},
-		Assistant: func(ctx context.Context, id uuid.UUID) (invocations.Hosted, bool, error) {
-			if !core.On(assistantName) {
-				return invocations.Hosted{}, false, nil
-			}
-			return svc.VisibleAssistant(ctx, id)
-		},
-		Own:      func(context.Context) ([]identity.User, error) { return nil, nil },
-		Every:    func(context.Context, string, int) ([]identity.User, string, error) { return nil, "", nil },
-		Account:  func(context.Context, uuid.UUID) (identity.User, error) { return identity.User{}, identity.ErrNotFound },
-		Runtimes: svc.ServiceRuntimes,
+		Assistants: core.Agents,
+		Own:        func(context.Context) ([]identity.User, error) { return nil, nil },
+		Every:      func(context.Context, string, int) ([]identity.User, string, error) { return nil, "", nil },
+		Account:    func(context.Context, uuid.UUID) (identity.User, error) { return identity.User{}, identity.ErrNotFound },
+		Runtimes:   svc.ServiceRuntimes,
 	}
 	if accounts := core.IdentityParts.ServiceAccounts; accounts != nil {
 		src.Own = accounts.MyServiceAccounts

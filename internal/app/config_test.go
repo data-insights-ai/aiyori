@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/bds421/rho-kit/core/v2/redact"
+
 	"github.com/data-insights-ai/aiyori/internal/app/keyring/keyringtest"
 	"github.com/data-insights-ai/aiyori/internal/app/limits"
 )
@@ -87,7 +89,7 @@ func TestLoadServeConfigRefusesIncompleteSettings(t *testing.T) {
 		"no storage key":        {map[string]string{"STORAGE_ENCRYPTION_KEY": ""}, "STORAGE_ENCRYPTION_KEY"},
 		"short storage key":     {map[string]string{"STORAGE_ENCRYPTION_KEY": "0f0f"}, "STORAGE_ENCRYPTION_KEY"},
 		"unknown storage":       {map[string]string{"STORAGE": "ftp"}, "STORAGE must be"},
-		"s3 without bucket":     {map[string]string{"STORAGE": "s3", "STORAGE_S3_REGION": "eu-central-1"}, "STORAGE_S3_BUCKET"},
+		"s3 without bucket":     {map[string]string{"STORAGE": "s3", "STORAGE_S3_REGION": "eu-central-1"}, "STORAGE_S3_"},
 		"bad upload age":        {map[string]string{"UPLOAD_MAX_AGE": "a day"}, "UPLOAD_MAX_AGE"},
 		"zero purge":            {map[string]string{"UPLOAD_PURGE_INTERVAL": "0s"}, "UPLOAD_PURGE_INTERVAL"},
 		"bad download rate":     {map[string]string{"DOWNLOAD_MIN_RATE": "64KiB"}, "DOWNLOAD_MIN_RATE"},
@@ -114,12 +116,14 @@ func TestLoadServeConfigRefusesIncompleteSettings(t *testing.T) {
 		"zero in flight":        {map[string]string{"API_MAX_IN_FLIGHT": "0"}, "API_MAX_IN_FLIGHT"},
 		"too many in flight":    {map[string]string{"API_MAX_IN_FLIGHT": "10001"}, "API_MAX_IN_FLIGHT"},
 	}
+	// The safe messages are what rho-kit's app.Main logs of a role's fatal
+	// error (error_message); the rest of the text stays redacted.
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
 			setServeEnv(t, c.env)
 			_, err := loadServeConfig()
-			if err == nil || !strings.Contains(err.Error(), c.want) {
-				t.Errorf("error %v, want it to mention %q", err, c.want)
+			if err == nil || !strings.Contains(redact.SafeMessages(err), c.want) {
+				t.Errorf("error %v, want its safe messages to mention %q", err, c.want)
 			}
 		})
 	}

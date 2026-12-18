@@ -51,7 +51,19 @@ type Store struct{ m *moduletest.Memory[data] }
 // NewStore returns an empty store.
 func NewStore() *Store { return &Store{m: moduletest.NewMemory(data{}, data.clone)} }
 
-var _ invocations.Store = (*Store)(nil)
+// Seeded is a Store that also writes rows as they are, without the
+// operations' checks, for the store's contract and the tests that start
+// from a given state; the module itself never seeds.
+type Seeded interface {
+	invocations.Store
+	SetPolicy(ctx context.Context, p invocations.Policy) error
+	SayYes(ctx context.Context, c invocations.Consent) error
+	SwitchOff(ctx context.Context, s invocations.Switch) error
+	ShowNotice(ctx context.Context, n invocations.Notice) error
+	OptIn(ctx context.Context, e invocations.Envelope) error
+}
+
+var _ Seeded = (*Store)(nil)
 
 func (s *Store) lock() func() { return s.m.Lock() }
 
@@ -96,7 +108,7 @@ func (s *Store) OpenInvocation(_ context.Context, i invocations.Invocation) erro
 	return nil
 }
 
-// SetPolicy implements invocations.Store.
+// SetPolicy implements Seeded.
 func (s *Store) SetPolicy(_ context.Context, p invocations.Policy) error {
 	defer s.lock()()
 	if slices.ContainsFunc(s.data().policies, func(o invocations.Policy) bool {
@@ -108,7 +120,7 @@ func (s *Store) SetPolicy(_ context.Context, p invocations.Policy) error {
 	return nil
 }
 
-// SayYes implements invocations.Store.
+// SayYes implements Seeded.
 func (s *Store) SayYes(_ context.Context, c invocations.Consent) error {
 	defer s.lock()()
 	if slices.ContainsFunc(s.data().consents, func(o invocations.Consent) bool {
@@ -121,7 +133,7 @@ func (s *Store) SayYes(_ context.Context, c invocations.Consent) error {
 	return nil
 }
 
-// SwitchOff implements invocations.Store.
+// SwitchOff implements Seeded.
 func (s *Store) SwitchOff(_ context.Context, sw invocations.Switch) error {
 	defer s.lock()()
 	if slices.ContainsFunc(s.data().switches, func(o invocations.Switch) bool { return o.ChannelID == sw.ChannelID }) {
@@ -131,7 +143,7 @@ func (s *Store) SwitchOff(_ context.Context, sw invocations.Switch) error {
 	return nil
 }
 
-// ShowNotice implements invocations.Store.
+// ShowNotice implements Seeded.
 func (s *Store) ShowNotice(_ context.Context, n invocations.Notice) error {
 	defer s.lock()()
 	if slices.ContainsFunc(s.data().notices, func(o invocations.Notice) bool {
@@ -143,7 +155,7 @@ func (s *Store) ShowNotice(_ context.Context, n invocations.Notice) error {
 	return nil
 }
 
-// OptIn implements invocations.Store.
+// OptIn implements Seeded.
 func (s *Store) OptIn(_ context.Context, e invocations.Envelope) error {
 	defer s.lock()()
 	if slices.ContainsFunc(s.data().envelopes, func(o invocations.Envelope) bool { return o.AgentID == e.AgentID }) {

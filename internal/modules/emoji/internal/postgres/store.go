@@ -13,6 +13,7 @@ import (
 	"io/fs"
 	"uuid"
 
+	"github.com/bds421/rho-kit/core/v2/redact"
 	pgxbackend "github.com/bds421/rho-kit/infra/sqldb/pgx/v2"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -113,7 +114,7 @@ func (s *Store) Delete(ctx context.Context, ids []uuid.UUID) (int, error) {
 // writes EventChanged with it.
 func (s *Store) changing(ctx context.Context, change func(*gen.Queries) (bool, error)) error {
 	if s.events == nil {
-		return errors.New("emoji/postgres: a store without an outbox only reads")
+		return redact.Safe("emoji/postgres: a store without an outbox only reads")
 	}
 	return s.pool.InTx(ctx, func(ctx context.Context) error {
 		changed, err := change(s.q(ctx))

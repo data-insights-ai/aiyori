@@ -13,13 +13,16 @@
 // scope as skills like uploaded ones, waiting for approval; an
 // assistant's import signs in with its owner's side. The assistant
 // module, which needs this one, calls its Runtime for runs and answers
-// its Scopes and Skills (Service.Bind, Runtime.Bind).
+// its Scopes and Skills, which it provides through the core
+// (module.Core.Skills, Late).
 package connectors
 
 import (
 	"fmt"
 	"time"
 	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/module"
 )
 
 // Auth is how Aiyori signs in to a server.
@@ -90,8 +93,9 @@ type Server struct {
 	CreatedAt time.Time
 }
 
-// Scope is what a connector is bound to; skills have the same scopes.
-type Scope string
+// Scope is what a connector is bound to; skills have the same scopes
+// (module.SkillScope).
+type Scope = module.SkillScope
 
 // The scopes of connectors.
 const (

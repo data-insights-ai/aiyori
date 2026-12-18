@@ -45,8 +45,11 @@ of the same thing is a finding.
    `module.Core`, its rate limits in `Module.Limits` (asked for by name
    with `Core.LimiterOf`), and `Provides` with its API part, statuses,
    queues, slots and personal data (`module.Personal`: `None`, or `Export` and
-   `Erase`). Calls to other modules go through `Needs` and `Offers`, and
-   core ports through `Core.Needed`. Add its line to
+   `Erase`). Calls to other modules go through `Needs` and `Offers`, each
+   taken with `module.Need`; what a module that needs this one gives it
+   is a `Provides` slot (and `Work` slot for the work role) that
+   `internal/app/moduleslots.go` binds late on `Core` (`RunCosts`,
+   `Agents`, `Webhooks`, `Skills`, `Builtins`), never a setter. Add its line to
    `internal/app/features`, its stage to `erasureOrder`, and a
    `wire/wiretest` with its `featurestest` line when its build needs the
    schema.

@@ -17,6 +17,7 @@ import (
 	kitredis "github.com/bds421/rho-kit/app/redis/v2"
 	kitapp "github.com/bds421/rho-kit/app/v2"
 	"github.com/bds421/rho-kit/core/v2/config"
+	"github.com/bds421/rho-kit/core/v2/redact"
 	"github.com/bds421/rho-kit/crypto/v2/envelope"
 	"github.com/bds421/rho-kit/data/queue/riverqueue/v2/periodic"
 	kitoutbox "github.com/bds421/rho-kit/infra/outbox/postgres/v2"
@@ -87,13 +88,13 @@ func loadWorkConfig() (workConfig, error) {
 	c.telemetry = settings.LoadTelemetry(&errs)
 	c.switches = loadSwitchSettings(&errs)
 	if c.databaseURL == "" {
-		errs = append(errs, errors.New("DATABASE_URL is required"))
+		errs = append(errs, redact.Safe("DATABASE_URL is required"))
 	}
 	if c.publicURL, err = parsePublicURL(config.Get("PUBLIC_URL", "")); err != nil {
 		errs = append(errs, err)
 	}
 	if _, _, err := net.SplitHostPort(c.redisAddr); err != nil {
-		errs = append(errs, fmt.Errorf("REDIS_ADDR must be host:port: %w", err))
+		errs = append(errs, redact.WrapSafe("REDIS_ADDR must be host:port", err))
 	}
 	return c, errors.Join(errs...)
 }
@@ -236,6 +237,11 @@ func (cfg workConfig) core(logger *slog.Logger, pool *pgxbackend.Pool, redis gor
 // leads and runs their periodic jobs, until the shutdown: it returns the
 // background function that runs the client and stops it softly.
 func startWork(core module.Core, chatStore *chatpostgres.Store) (func(context.Context) error, error) {
+	// Core.Skills reads the works when it is asked, after they were built:
+	// the assistant module provides its skills to the connectors module,
+	// which it needs and so is built after.
+	var works []module.BuiltWork
+	core.Skills = func() module.Skills { return workSkillsOf(works) }
 	works, err := module.BuildWork(features.List(), &module.Env{}, core)
 	if err != nil {
 		return nil, fmt.Errorf("modules: %w", err)
@@ -291,4 +297,11 @@ func noListedHosts(context.Context, string, int) (bool, error) { return false, n
 // (listenForWork).
 func notifyingOutbox(pool *pgxbackend.Pool) writers {
 	return newWriters(outbox.Table(pool, kitoutbox.WithNotify(outboxChannel)), nil)
+}
+
+// notifyingIdentities is identity's store writing its events to the
+// notifyingOutbox: the store of the operator's roles, the audit log's and
+// the demo reset's, outside the api's own wiring.
+func notifyingIdentities(pool *pgxbackend.Pool) *identitypostgres.Store {
+	return identitypostgres.NewStore(pool, identitypostgres.WithOutbox(notifyingOutbox(pool).cores))
 }

@@ -5,7 +5,8 @@ import type { Ids, Screen } from './screen';
 import { german as de } from './texts';
 
 // The workflows' screens: #general's Workflows tab, a workflow's record,
-// a run, and the list editor. The workflows' seed is in #general
+// a run, the list editor, and a new workspace workflow's from the admins'
+// overview. The workflows' seed is in #general
 // (src/features/workflows/mocks/seed.ts).
 
 const generalWorkflows = (ids: Ids) => `/channels/${ids.general}/details/workflows`;
@@ -37,8 +38,33 @@ async function addLastStep(page: Page, kind: string) {
 /** The first branch of the condition the nested screen adds. */
 const branch = (page: Page) => page.getByRole('dialog').locator('.workflow-editor-branch').first();
 
+/** Puts the label customer on #general, which brings the seeded
+ * workspace workflow there; the open tab refetches on the label's event. */
+async function labelGeneral(page: Page, general: string) {
+  await page.evaluate(async (channelId) => {
+    const labels = (await (await fetch('/api/v1/labels')).json()) as {
+      items: { id: string; name: string }[];
+    };
+    const customer = labels.items.find((l) => l.name === 'customer')?.id ?? '';
+    await fetch(`/api/v1/channels/${channelId}/labels/${customer}`, { method: 'PUT' });
+  }, general);
+}
+
 export const workflowScreens: Screen[] = [
   { name: 'details-workflows', path: generalWorkflows },
+  {
+    // A workspace workflow the label customer brings, beside the
+    // channel's own.
+    name: 'details-workflows-labeled',
+    path: generalWorkflows,
+    open: async (page) => {
+      const general = new URL(page.url()).pathname.split('/')[2] ?? '';
+      await labelGeneral(page, general);
+      await expect(
+        page.getByText(de('via label {{label}}', { label: 'customer' })).first(),
+      ).toBeVisible();
+    },
+  },
   {
     // A workflow with its runs, then a run with its steps.
     name: 'dialog-workflow',
@@ -91,6 +117,18 @@ export const workflowScreens: Screen[] = [
         });
         expect(Math.abs(offset)).toBeLessThan(2);
       }).toPass();
+    },
+  },
+  {
+    // The admins' editor of a new workspace workflow: its label field.
+    name: 'dialog-workflow-new-workspace',
+    path: () => '/admin/workflows',
+    open: async (page) => {
+      await page
+        .getByRole('region', { name: de('Workspace workflows') })
+        .getByRole('button', { name: de('New workflow') })
+        .click();
+      await expect(page.getByRole('button', { name: de('Add step') }).first()).toBeVisible();
     },
   },
   {

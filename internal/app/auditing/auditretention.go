@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/bds421/rho-kit/core/v2/config"
+	"github.com/bds421/rho-kit/core/v2/redact"
 	pgxbackend "github.com/bds421/rho-kit/infra/sqldb/pgx/v2"
 	kitauditpostgres "github.com/bds421/rho-kit/observability/auditlog/postgres/v2"
 	kitauditlog "github.com/bds421/rho-kit/observability/v2/auditlog"
@@ -160,12 +161,12 @@ func cutSigner(text string) (kitauditlog.CutSigner, error) {
 func cutPrivateKey(text string) (ed25519.PrivateKey, error) {
 	block, _ := pem.Decode([]byte(text))
 	if block == nil {
-		return nil, errors.New("AUDIT_CUT_SIGNING_KEY must be a PEM private key (secrets.sh creates it)")
+		return nil, redact.Safe("AUDIT_CUT_SIGNING_KEY must be a PEM private key (secrets.sh creates it)")
 	}
 	key, err := x509.ParsePKCS8PrivateKey(block.Bytes)
 	private, ok := key.(ed25519.PrivateKey)
 	if err != nil || !ok {
-		return nil, errors.New("AUDIT_CUT_SIGNING_KEY must be an Ed25519 private key")
+		return nil, redact.Safe("AUDIT_CUT_SIGNING_KEY must be an Ed25519 private key")
 	}
 	return private, nil
 }
@@ -193,12 +194,12 @@ func verifyingKey() (kitauditlog.CutVerifier, error) {
 func cutVerifier(text string) (kitauditlog.CutVerifier, error) {
 	block, _ := pem.Decode([]byte(text))
 	if block == nil {
-		return nil, errors.New("AUDIT_CUT_VERIFYING_KEY must be a PEM public key (secrets.sh creates it)")
+		return nil, redact.Safe("AUDIT_CUT_VERIFYING_KEY must be a PEM public key (secrets.sh creates it)")
 	}
 	key, err := x509.ParsePKIXPublicKey(block.Bytes)
 	public, ok := key.(ed25519.PublicKey)
 	if err != nil || !ok {
-		return nil, errors.New("AUDIT_CUT_VERIFYING_KEY must be an Ed25519 public key")
+		return nil, redact.Safe("AUDIT_CUT_VERIFYING_KEY must be an Ed25519 public key")
 	}
 	return kitauditlog.NewEd25519CutVerifier(public)
 }

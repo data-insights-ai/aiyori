@@ -59,7 +59,8 @@ func operatorOn(database rekey.Database, logger *slog.Logger, fn func(operator) 
 		if op.audits, err = trail.Service(trail.Log(op.pool, logger, nil), logger); err != nil {
 			return err
 		}
-		op.store = identitypostgres.NewStore(op.pool)
+		// An invitation tells the admins' open lists through the outbox.
+		op.store = notifyingIdentities(op.pool)
 		if op.identity, err = cores.OperatorIdentity(op.store, public, identity.WithAudit(op.audits)); err != nil {
 			return err
 		}

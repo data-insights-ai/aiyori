@@ -5,11 +5,10 @@ package settings
 import (
 	"crypto/hpke"
 	"encoding/pem"
-	"errors"
-	"fmt"
 	"strings"
 
 	"github.com/bds421/rho-kit/core/v2/config"
+	"github.com/bds421/rho-kit/core/v2/redact"
 	"github.com/bds421/rho-kit/crypto/v2/envelope"
 	"github.com/bds421/rho-kit/crypto/v2/envelope/kekhpke"
 
@@ -55,7 +54,7 @@ func LoadAIKeysSealer(errs *[]error) envelope.KEK {
 func aiKeysSealer(text string) (*kekhpke.Sealer, error) {
 	pub, err := kekhpke.ParsePublicKeyPEM([]byte(text))
 	if err != nil {
-		return nil, fmt.Errorf("%s %s", aiKeysPublic, aiKeysNotAKeyText)
+		return nil, redact.Safef("%s %s", aiKeysPublic, aiKeysNotAKeyText)
 	}
 	return kekhpke.NewSealer(aiKeyID(pub), pub)
 }
@@ -76,7 +75,7 @@ func LoadAIKeysOpener(errs *[]error) envelope.KEK {
 func aiKeysOpener(current, older, former, formerOlder string) (envelope.KEK, error) {
 	priv, err := kekhpke.ParsePrivateKeyPEM([]byte(current))
 	if err != nil {
-		return nil, fmt.Errorf("%s %s", aiKeysPrivate, aiKeysNotAKeyText)
+		return nil, redact.Safef("%s %s", aiKeysPrivate, aiKeysNotAKeyText)
 	}
 	kek, err := kekhpke.NewKEK(aiKeyID(priv.PublicKey()), priv)
 	if err != nil {
@@ -88,7 +87,7 @@ func aiKeysOpener(current, older, former, formerOlder string) (envelope.KEK, err
 	}
 	for _, k := range keys {
 		if err := kek.AddKey(aiKeyID(k.PublicKey()), k); err != nil {
-			return nil, fmt.Errorf("%s repeats a key or holds %s", aiKeysPrivateOld, aiKeysPrivate)
+			return nil, redact.Safef("%s repeats a key or holds %s", aiKeysPrivateOld, aiKeysPrivate)
 		}
 	}
 	if none(former) {
@@ -133,12 +132,12 @@ func olderPrivateKeys(value string) ([]hpke.PrivateKey, error) {
 		}
 		k, err := kekhpke.ParsePrivateKeyPEM(pem.EncodeToMemory(block))
 		if err != nil {
-			return nil, fmt.Errorf("%s %s, one after another", aiKeysPrivateOld, aiKeysNotAKeyText)
+			return nil, redact.Safef("%s %s, one after another", aiKeysPrivateOld, aiKeysNotAKeyText)
 		}
 		keys = append(keys, k)
 	}
 	if len(keys) == 0 || strings.TrimSpace(string(rest)) != "" {
-		return nil, errors.New(aiKeysPrivateOld + " " + aiKeysNotAKeyText + ", one after another")
+		return nil, redact.Safe(aiKeysPrivateOld + " " + aiKeysNotAKeyText + ", one after another")
 	}
 	return keys, nil
 }
@@ -157,6 +156,6 @@ func CheckAIKeysPair(opener envelope.KEK, errs *[]error) {
 		return
 	}
 	if sealer.KeyID() != opener.KeyID() {
-		*errs = append(*errs, fmt.Errorf("%s is not the public key of %s: the api would seal what the work role cannot open", aiKeysPublic, aiKeysPrivate))
+		*errs = append(*errs, redact.Safef("%s is not the public key of %s: the api would seal what the work role cannot open", aiKeysPublic, aiKeysPrivate))
 	}
 }

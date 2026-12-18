@@ -63,11 +63,13 @@ func (s *Store) insertRun(ctx context.Context, q *gen.Queries, r workflows.Run, 
 	case !errors.Is(err, pgx.ErrNoRows):
 		return workflows.Run{}, false, err
 	}
-	hour, err := q.CountRunsSince(ctx, gen.CountRunsSinceParams{WorkflowID: r.WorkflowID, Since: r.CreatedAt.Add(-time.Hour)})
+	hour, err := q.CountRunsSince(ctx, gen.CountRunsSinceParams{
+		WorkflowID: r.WorkflowID, ChannelID: r.ChannelID, Since: r.CreatedAt.Add(-time.Hour),
+	})
 	if err != nil {
 		return workflows.Run{}, false, err
 	}
-	open, err := q.CountOpenRuns(ctx, r.WorkflowID)
+	open, err := q.CountOpenRuns(ctx, gen.CountOpenRunsParams{WorkflowID: r.WorkflowID, ChannelID: r.ChannelID})
 	if err != nil {
 		return workflows.Run{}, false, err
 	}
@@ -140,8 +142,10 @@ func (s *Store) Run(ctx context.Context, id uuid.UUID) (workflows.Run, error) {
 }
 
 // Runs implements workflows.RunStore.
-func (s *Store) Runs(ctx context.Context, workflowID, before uuid.UUID, limit int) ([]workflows.Run, error) {
-	rows, err := s.q(ctx).Runs(ctx, gen.RunsParams{WorkflowID: workflowID, Before: before, Limit: safecast.IntToInt32(max(limit, 1))})
+func (s *Store) Runs(ctx context.Context, workflowID, channelID, before uuid.UUID, limit int) ([]workflows.Run, error) {
+	rows, err := s.q(ctx).Runs(ctx, gen.RunsParams{
+		WorkflowID: workflowID, ChannelID: channelID, Before: before, Limit: safecast.IntToInt32(max(limit, 1)),
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -254,7 +258,7 @@ func (s *Store) MoveRun(ctx context.Context, next, from workflows.Run, steps []w
 		if !next.State.Ended() || !holdsPlace(workflows.RunState(r.State)) {
 			return nil
 		}
-		return s.startQueued(ctx, q, next.WorkflowID, next.UpdatedAt)
+		return s.startQueued(ctx, q, next.WorkflowID, next.ChannelID, next.UpdatedAt)
 	})
 }
 
@@ -281,10 +285,11 @@ func (s *Store) RetryRun(ctx context.Context, next, from workflows.Run, l workfl
 			return workflows.ErrNotFound
 		case err != nil:
 			return err
-		case !w.Enabled || w.OwnerID == nil || int(w.Version) != from.Version:
+		case !(workflows.Workflow{Scope: workflows.Scope(w.Scope), Enabled: w.Enabled, OwnerID: orZero(w.OwnerID)}).Acts() ||
+			int(w.Version) != from.Version:
 			return fmt.Errorf("%w: the workflow is disabled or at another version", workflows.ErrConflict)
 		}
-		open, err := q.CountOpenRuns(ctx, from.WorkflowID)
+		open, err := q.CountOpenRuns(ctx, gen.CountOpenRunsParams{WorkflowID: from.WorkflowID, ChannelID: from.ChannelID})
 		if err != nil {
 			return err
 		}
@@ -325,10 +330,10 @@ func (s *Store) upsertStep(ctx context.Context, q *gen.Queries, runID uuid.UUID,
 	})
 }
 
-// startQueued makes the workflow's oldest queued run running; the
-// caller holds the workflow's lock.
-func (s *Store) startQueued(ctx context.Context, q *gen.Queries, workflowID uuid.UUID, at time.Time) error {
-	row, err := q.StartQueued(ctx, gen.StartQueuedParams{WorkflowID: workflowID, At: at})
+// startQueued makes the workflow's oldest queued run of a channel
+// running; the caller holds the workflow's lock.
+func (s *Store) startQueued(ctx context.Context, q *gen.Queries, workflowID, channelID uuid.UUID, at time.Time) error {
+	row, err := q.StartQueued(ctx, gen.StartQueuedParams{WorkflowID: workflowID, ChannelID: channelID, At: at})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}

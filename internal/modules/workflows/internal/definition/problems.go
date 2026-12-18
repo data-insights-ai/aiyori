@@ -71,6 +71,9 @@ const (
 	CodeScope                Code = "scope"
 	CodeName                 Code = "name"
 	CodeChannel              Code = "channel"
+	CodeLabel                Code = "label"
+	CodeScopeField           Code = "scopeField"
+	CodeWorkspacePlace       Code = "workspacePlace"
 	CodeAutonomy             Code = "autonomy"
 	CodeExampleValue         Code = "exampleValue"
 	CodeCreators             Code = "creators"
@@ -133,9 +136,12 @@ var texts = map[Code]string{
 	CodeRemindBeforeDeadline: "fewer minutes than the deadline's {deadline}",
 	CodeMinutesOrUntil:       "either minutes or until",
 	CodeZoneWithUntil:        "goes with until, and only with it",
-	CodeScope:                "channel",
+	CodeScope:                "channel or workspace",
 	CodeName:                 "a name of 1 to {max} characters",
 	CodeChannel:              "a channel that is not direct or end-to-end encrypted",
+	CodeLabel:                "a label of the workspace",
+	CodeScopeField:           "goes with scope {scope} alone",
+	CodeWorkspacePlace:       "empty or a {{reference}}: a workspace workflow acts in the channel of each run",
 	CodeAutonomy:             "act or propose",
 	CodeExampleValue:         "an example value; put the id of a {type} here",
 	CodeCreators:             "managers or admins",
