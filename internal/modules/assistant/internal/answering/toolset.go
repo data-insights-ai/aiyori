@@ -45,7 +45,7 @@ type toolset struct {
 func (ts *toolset) toolsOf(
 	ctx context.Context, j chat.AnswerJob, run runs.Run, s assistant.Settings, call runs.Call, people runs.Roster,
 ) (runs.Call, runs.Chain, map[string]tools.Tool, error) {
-	asker, keyed, err := runs.Asker(ctx, ts.callers, j.RequestedBy, j.KeyID)
+	asker, keyed, err := runs.AskerOf(ctx, ts.callers, j)
 	if err != nil {
 		return call, nil, nil, err
 	}
@@ -137,7 +137,7 @@ func connectorScope(j chat.AnswerJob, s assistant.Settings, people runs.Roster) 
 // posted would, so a key that could not post one makes the assistant
 // notify nobody; nor does a key that can no longer be rebuilt.
 func (a *Answerer) mentioning(ctx context.Context, j chat.AnswerJob, people runs.Roster) func(string) string {
-	asker, _, err := runs.Asker(ctx, a.turn.Callers, j.RequestedBy, j.KeyID)
+	asker, _, err := runs.AskerOf(ctx, a.turn.Callers, j)
 	notify := err == nil && asker.Allows(identity.ScopeChatWrite)
 	return func(text string) string { return people.Mentions(text, notify) }
 }

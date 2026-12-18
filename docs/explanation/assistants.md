@@ -109,9 +109,13 @@ starts within the owner's own runs of the hour (`AI_RUNS_PER_PERSON_PER_HOUR`) a
 within the event-rule runs of the hour of the workflow's channel, which
 pays it (`billed_channel_id`) wherever the step answers; the run names
 its workflow run. A workspace workflow's step has no owner: it is for
-the workflow's own account, as its run restricted to the run's channel
-(`Request.Person`), and `Wake.Unowned` keeps it out of every person's
-hour, so only the channel's event-rule runs count it. The step's instruction is the only text that
+the workflow's own account, and `Wake.Unowned` keeps it out of every
+person's hour, so only the channel's event-rule runs count it. Chat
+opens such a wake only for a service account asking without a key. The
+answer's run rebuilds the account held to the channel that pays
+(`runs.AskerOf`, a keyed caller limited to that channel): its tools,
+search, citations and the material it reads reach that channel alone,
+though the account is a member of every channel with the label. The step's instruction is the only text that
 instructs: the values it names come as material, and a message as its
 id, whose text the run reads as the owner when it starts.
 

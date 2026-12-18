@@ -33,6 +33,11 @@ func (rd *Reader) workflowMaterial(ctx context.Context, j chat.AnswerJob) (map[s
 	if err != nil {
 		return nil, chat.ErrForbidden
 	}
+	if j.Wake.Unowned {
+		// A workspace workflow's account is in every channel its label is
+		// on; its step reads only in the channel that pays it, as its run.
+		owner.Channels = []uuid.UUID{j.Wake.BilledChannelID}
+	}
 	var ids []uuid.UUID
 	for _, id := range j.Wake.Messages {
 		if !slices.Contains(ids, id) {

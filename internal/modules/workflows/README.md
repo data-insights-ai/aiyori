@@ -255,8 +255,10 @@ versions, checks them against the catalog of kinds, and runs them.
   (`AI_RUNS_PER_PERSON_PER_HOUR`) and within the event-rule runs of the hour of the
   workflow's channel, which pays it wherever the step answers
   (`BilledChannelID`); it names its workflow run. A workspace
-  workflow's step is no person's (`Wake.Unowned`, for its account
-  limited to the run's channel): only that channel's hour counts it.
+  workflow's step is no person's (`Wake.Unowned`, for its account):
+  only that channel's hour counts it, and the assistant's run acts and
+  reads as the account held to that channel (the assistant module's
+  `runs.AskerOf`).
   Only the step's
   instruction instructs; the values it names go along as material, a
   message by its id (`Wake.Messages`), whose text the assistant's run

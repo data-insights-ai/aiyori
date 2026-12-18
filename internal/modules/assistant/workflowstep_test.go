@@ -210,6 +210,36 @@ func TestAStepNoPersonAskedCountsInNoPersonsHour(t *testing.T) {
 	}
 }
 
+// A step no person asked reads its material as its workflow's account
+// held to the channel that pays it: a message there is read, one in
+// another channel the account is in is not.
+func TestAStepNoPersonAskedReadsInItsChannelAlone(t *testing.T) {
+	a := newAnswers(t)
+	other := a.otherChannel()
+	_, account := a.account(identity.KindService, identity.RoleMember)
+	for _, c := range []uuid.UUID{a.general, other} {
+		if _, err := a.chats.AddMember(a.ada, c, account); err != nil {
+			t.Fatal(err)
+		}
+	}
+	here, err := a.chats.Post(a.ada, a.general, chat.NewMessage{Markdown: "the plan here"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	there, err := a.chats.Post(a.ada, other, chat.NewMessage{Markdown: "the plan elsewhere"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	j := a.flowRun(step{
+		place: a.general, billed: a.general, instruction: "Sum up {{trigger.text}} and {{steps.x.text}}.", unowned: true, forID: account,
+		messages: map[string]uuid.UUID{"trigger.text": here.ID, "steps.x.text": there.ID},
+	})
+	calls := a.answerWith(j)
+	if len(calls) == 0 || !strings.Contains(promptOf(calls[0]), "the plan here") || strings.Contains(promptOf(calls[0]), "the plan elsewhere") {
+		t.Errorf("the material of a step held to its channel: %d calls %v", len(calls), calls)
+	}
+}
+
 // A step holds a slot of the channel that pays it, not of the one it
 // answers in: with the paying channel's slots taken it waits, with the
 // place's taken it runs.

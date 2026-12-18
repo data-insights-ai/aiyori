@@ -147,9 +147,10 @@ func (s *Service) wakeAssistant(ctx context.Context, a act, assistantID, place, 
 	}
 	if a.w.Workspace() {
 		// A workspace workflow's run is for its own account, no person:
-		// only the channel's limits count (ADR 0037, "Billing"), and the
-		// assistant acts for the account as the run does, in the run's
-		// channel alone, never as the account rebuilt unrestricted.
+		// only the channel's limits count (ADR 0037, "Billing"). Chat
+		// opens the answer as the run's principal, held to the run's
+		// channel; the answer's run rebuilds the account held to the
+		// channel that pays, the same one (assistant's runs.AskerOf).
 		req.Wake.Unowned = true
 		if p, err := identity.PrincipalFrom(a.owner); err == nil {
 			req.Person = p
