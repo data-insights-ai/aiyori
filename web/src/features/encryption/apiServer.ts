@@ -293,6 +293,7 @@ export const apiServer: Server = {
         epoch: m.epoch,
         ...(m.threadRootId ? { threadRootId: m.threadRootId } : {}),
         ...(m.attachmentIds ? { attachmentIds: m.attachmentIds } : {}),
+        ...(m.sealedPoll ? { sealedPoll: m.sealedPoll } : {}),
       },
     });
     // The message's id carries this device's time, which the server takes
@@ -300,5 +301,14 @@ export const apiServer: Server = {
     if (answer.error && answer.response.status === 400 && clockOff(answer.response))
       throw new ClockOff();
     return { id: ok(answer).id };
+  },
+
+  async castBallot(pollId, b) {
+    ok(
+      await api.POST('/messages/{messageId}/ballots', {
+        params: { path: { messageId: pollId } },
+        body: { ciphertext: b64(b.ciphertext), epoch: b.epoch, replace: b.replace },
+      }),
+    );
   },
 };

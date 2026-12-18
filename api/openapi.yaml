@@ -3162,7 +3162,7 @@ paths:
       x-channels: true
       summary: Cast the caller's ballot on a sealed poll.
       description: >-
-        The ballot is an MLS PrivateMessage of the channel's group that names the poll inside, sealed by the voter's device in the group's current epoch; the server reads nothing in it and learns only who voted and when. It refuses one from an epoch the group has left or while a removed member or revoked device is still in the group (409), as for a sealed message. The caller must be a member who may post, and a person: an account that is no person (an assistant, an integration's, a workflow's or a person's service account, a connected tool) gets 403. Each voter has one ballot: a second is 409, but with replace on a poll whose votes are changeable, which replaces the earlier ballot (409 on a final poll). A poll takes no ballot once it closed or its closesAt passed (409). Where a legal hold covers the poll, a replaced ballot leaves the chat for the hold with the time it was replaced. Audited as interaction.answered; readers hear interaction.answered with the voter's id.
+        The ballot names the poll inside, sealed by the voter's device in the group's current epoch under that epoch's MLS exporter secret and signed by its leaf (BallotCiphertext); the server reads nothing in it and learns only who voted and when. It refuses one from an epoch the group has left or while a removed member or revoked device is still in the group (409), as for a sealed message. The caller must be a member who may post, and a person: an account that is no person (an assistant, an integration's, a workflow's or a person's service account, a connected tool) gets 403. Each voter has one ballot: a second is 409, but with replace on a poll whose votes are changeable, which replaces the earlier ballot (409 on a final poll). A poll takes no ballot once it closed or its closesAt passed (409). Where a legal hold covers the poll, a replaced ballot leaves the chat for the hold with the time it was replaced. Audited as interaction.answered; readers hear interaction.answered with the voter's id.
       tags: [chat]
       x-guests: true
       x-permission: channel member
@@ -15350,7 +15350,7 @@ components:
       minLength: 4
       maxLength: 4096
       description: >-
-        A ballot as an MLS PrivateMessage (RFC 9420) of the channel's group in standard base64, sealed in the epoch given beside it; it names the poll and the choice inside. The server stores it as it is.
+        A ballot in standard base64, sealed in the epoch given beside it: AES-256-GCM under the epoch's MLS-Exporter("aiyori ballot") secret of the channel's group (RFC 9420), signed by the voter's leaf, so it uses no sender's message ratchet (ADR 0038, "Polls, sealed"). It names the poll and the choice inside. The server stores it as it is.
     SealedBallot:
       type: object
       additionalProperties: false

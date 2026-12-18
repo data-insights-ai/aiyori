@@ -8,6 +8,7 @@ import type { components } from '../../../api/schema.gen';
 import { fetchContent, formatSize, isPdf, PdfViewer } from '../../files';
 import { type Opened, type SealedFile, openFile } from '../crypto';
 import { useEncryptionStatus, useOpened } from '..';
+import { SealedPoll } from '../polls';
 import './encryption.css';
 
 type Message = components['schemas']['Message'];
@@ -45,6 +46,16 @@ function OpenedBody({ message, mine }: { message: Message; mine: boolean }) {
   return (
     <div className="sealed-body">
       <p className="sealed-text">{o.payload.text}</p>
+      {/* A poll where both say so: the server keeps its ballots, the
+          sealed message its options. */}
+      {o.payload.poll && message.sealedPoll && (
+        <SealedPoll
+          message={message}
+          sealed={message.sealedPoll}
+          question={o.payload.text}
+          content={o.payload.poll}
+        />
+      )}
       {files.length > 0 && (
         <ul className="att-list" aria-label={t('attachments.files')}>
           {files.map((f) => (

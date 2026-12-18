@@ -4,6 +4,7 @@
 // the page does itself.
 export { newPrfSalt } from './backup';
 export { fromBase64, toBase64 } from './bytes';
+export type { Admitted, Ballot, ListedBallot, ListedPoll } from './ballots';
 export type { ChannelState, Opened } from './client';
 export type { Change } from './groups';
 export { Engine, type BackupState, type Hit, type Status } from './engine';

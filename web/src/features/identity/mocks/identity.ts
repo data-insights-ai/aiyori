@@ -154,6 +154,14 @@ export function mockMeAs(role: User['role']) {
   state.user = { ...state.user, role };
 }
 
+/** Signs another of the people in, as a second person's browser on the
+ * same server: tests of what two people's devices see. */
+export function mockSignInAs(userId: string) {
+  const u = [ada, bob, carla, devika].find((a) => a.id === userId);
+  if (!u) throw new Error(`no person ${userId}`);
+  state.user = u;
+}
+
 const colleagues = generatedPeople(bob);
 
 /** Every account with its disabled flag: colleagues, service accounts,

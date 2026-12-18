@@ -1104,6 +1104,7 @@
       "openHint": "Alle in der Unterhaltung sehen laufend, wer was gewählt hat.",
       "anonymous": "Anonym",
       "anonymousHint": "Niemand sieht, wer was gewählt hat. Zahlen erscheinen erst, wenn die Umfrage endet, und nur ab drei Abstimmenden.",
+      "anonymousComing": "Kommt in verschlüsselte Kanäle, sobald eine externe Prüfung des Entwurfs abgeschlossen ist.",
       "closes": "Zu einer festen Zeit beenden",
       "closesHint": "Sonst beenden Sie oder ein Kanalbesitzer sie.",
       "remind": "An alle erinnern, die nicht abgestimmt haben",
@@ -4258,6 +4259,12 @@
   },
   "encryption": {
     "loading": "Verschlüsselung wird geladen",
+    "poll": {
+      "unopened_one": "Dieses Gerät kann {{count}} Stimme nicht öffnen und zählt sie nicht.",
+      "unopened_other": "Dieses Gerät kann {{count}} Stimmen nicht öffnen und zählt sie nicht.",
+      "dropped_one": "{{count}} Stimme wurde nicht gezählt: Sie stammt nicht von der Person, unter der sie steht, gilt nicht dieser Umfrage oder ist keine gültige Wahl.",
+      "dropped_other": "{{count}} Stimmen wurden nicht gezählt: Sie stammen nicht von der Person, unter der sie stehen, gelten nicht dieser Umfrage oder sind keine gültige Wahl."
+    },
     "unknownBrowser": "Browser",
     "passkeyLabel": "Aiyori-Schlüsselsicherung",
     "channel": {
