@@ -78,7 +78,7 @@ func (s *Service) List(ctx context.Context, channelID uuid.UUID) ([]Workflow, er
 			out = append(out, w)
 		}
 	}
-	return out, nil
+	return out, s.shadowed(ctx, out)
 }
 
 // Get returns a workflow of a channel the caller reads, or a workspace
@@ -89,7 +89,9 @@ func (s *Service) Get(ctx context.Context, id uuid.UUID) (Workflow, error) {
 		return Workflow{}, err
 	}
 	w.Manageable = manage == nil
-	return w, nil
+	one := []Workflow{w}
+	err = s.shadowed(ctx, one)
+	return one[0], err
 }
 
 // Versions returns up to limit versions of a workflow the caller reads
@@ -141,6 +143,9 @@ func (s *Service) Create(ctx context.Context, r Request) (Workflow, error) {
 	}
 	if r.Scope == ScopeWorkspace {
 		w.OwnerID, w.LabelID, w.WrittenBy = uuid.UUID{}, r.LabelID, p.UserID
+	}
+	if err := s.clash(ctx, w); err != nil {
+		return Workflow{}, err
 	}
 	w, err = s.insert(ctx, w, pol.Limits.WorkflowsPerChannel)
 	if err != nil {
@@ -207,6 +212,11 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, ch Change) (Workflow
 			return Workflow{}, err
 		}
 	}
+	if enabling || newVersion {
+		if err := s.clash(ctx, next); err != nil {
+			return Workflow{}, err
+		}
+	}
 	if err := s.save(ctx, next, w, newVersion, p.UserID, enabling); err != nil {
 		return Workflow{}, err
 	}
@@ -246,7 +256,7 @@ func (s *Service) save(ctx context.Context, next, read Workflow, newVersion bool
 	if read.Workspace() {
 		return s.p.Workspaces.Save(ctx, next, read, newVersion, by, enabling)
 	}
-	return s.p.Store.Update(ctx, next, read, newVersion, by, eventOf(next))
+	return s.p.Store.Update(ctx, next, read, newVersion, by, eventOf(read, next))
 }
 
 // takesOver reports whether ch makes its caller the workflow's owner:
@@ -347,4 +357,14 @@ func (s *Service) recordChange(ctx context.Context, p identity.Principal, before
 	case before.Enabled && !after.Enabled:
 		s.record(ctx, p, audit.WorkflowPaused, after)
 	}
+}
+
+// MayCreate checks, without storing anything, that the caller may create
+// r as Create would: a channel's owner or an admin where the policy lets
+// them write, an admin for a workspace workflow. The definition is
+// Validate's to check; an assistant template previews and applies its
+// workflow parts with both (ADR 0039).
+func (s *Service) MayCreate(ctx context.Context, r Request) error {
+	_, _, err := s.creator(ctx, r)
+	return err
 }

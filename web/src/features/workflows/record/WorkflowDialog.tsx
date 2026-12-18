@@ -16,11 +16,14 @@ import { Collection, RecordRow } from '../../../ui/lists/collection';
 import { ConfirmedRemoval, SideDialog } from '../../../ui/page/dialogs';
 import { useListTime } from '../../people/preferences';
 import { type Workflow, useWorkflowRuns } from '../queries';
-import { useDeleteWorkflow, useSetEnabled } from './actions';
+import { useDeleteWorkflow, useResumeIn, useSetEnabled } from './actions';
+import { ChannelPauses } from './ChannelPauses';
 import {
   RunState,
   WorkflowState,
   stateOf,
+  useCommandShadowed,
+  useCommandTaken,
   useLabelOf,
   useOwner,
   useReason,
@@ -64,6 +67,9 @@ export function WorkflowDialog({
   const owner = useOwner();
   const reason = useReason();
   const label = useLabelOf()(workflow);
+  const takenIn = useCommandTaken();
+  const shadowed = useCommandShadowed();
+  const taken = takenIn(workflow) ?? shadowed(workflow);
   return (
     <SideDialog
       size="lg"
@@ -87,9 +93,16 @@ export function WorkflowDialog({
               {reason(workflow.pausedReason)}
             </Fact>
           )}
+          {taken !== undefined && (
+            <Fact label={t('workflows.record.commandTaken')} wide>
+              {taken}
+            </Fact>
+          )}
           <Fact label={t('workflows.record.version')}>{workflow.version}</Fact>
         </FactList>
         <WorkflowActions workflow={workflow} onStart={onStart} onEdit={onEdit} back={back} />
+        {/* A channel's list shows only its own pause: the overview lists them all. */}
+        {workflow.channelId === undefined && <ChannelPauses workflow={workflow} />}
         <WorkflowAutonomy workflow={workflow} />
         <Runs workflow={workflow} onRun={onRun} />
         {workflow.manageable && <DeleteWorkflow workflow={workflow} onDeleted={onClose} />}
@@ -100,7 +113,8 @@ export function WorkflowDialog({
 
 /** Edit and turn on, resume or turn off for the managers; start for
  * anyone where the trigger is a command and the workflow is on, as the
- * server lets whoever may post there start it. */
+ * server lets whoever may post there start it. A workspace workflow
+ * paused in this channel alone resumes here alone. */
 function WorkflowActions({
   workflow,
   onStart,
@@ -114,10 +128,14 @@ function WorkflowActions({
 }) {
   const { t } = useTranslation();
   const setEnabled = useSetEnabled(workflow);
+  const resumeIn = useResumeIn(workflow);
   const state = stateOf(workflow);
   const command = workflow.definition.trigger.kind === 'command' && workflow.enabled;
+  const pausedHere = workflow.pauses?.find((p) => p.channelId === workflow.channelId);
   if (!workflow.manageable && !command) return null;
-  const toggle = { on: 'turnOff', off: 'turnOn', paused: 'resume' }[state];
+  const toggle = pausedHere
+    ? 'resumeHere'
+    : { on: 'turnOff', off: 'turnOn', paused: 'resume' }[state];
   return (
     <Stack gap={8}>
       <Toolbar>
@@ -133,9 +151,10 @@ function WorkflowActions({
         {workflow.manageable && (
           <Button
             variant="secondary"
-            loading={setEnabled.isPending}
+            loading={setEnabled.isPending || resumeIn.isPending}
             onClick={() => {
-              setEnabled.mutate(!workflow.enabled);
+              if (pausedHere) resumeIn.mutate(pausedHere.channelId);
+              else setEnabled.mutate(!workflow.enabled);
             }}
           >
             {t(`workflows.record.${toggle}`)}
@@ -151,7 +170,10 @@ function WorkflowActions({
           </Button>
         )}
       </Toolbar>
-      <ErrorText error={setEnabled.error} conflict={t('workflows.record.conflict')} />
+      <ErrorText
+        error={setEnabled.error ?? resumeIn.error}
+        conflict={t('workflows.record.conflict')}
+      />
     </Stack>
   );
 }

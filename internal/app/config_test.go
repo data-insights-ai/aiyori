@@ -89,7 +89,7 @@ func TestLoadServeConfigRefusesIncompleteSettings(t *testing.T) {
 		"no storage key":        {map[string]string{"STORAGE_ENCRYPTION_KEY": ""}, "STORAGE_ENCRYPTION_KEY"},
 		"short storage key":     {map[string]string{"STORAGE_ENCRYPTION_KEY": "0f0f"}, "STORAGE_ENCRYPTION_KEY"},
 		"unknown storage":       {map[string]string{"STORAGE": "ftp"}, "STORAGE must be"},
-		"s3 without bucket":     {map[string]string{"STORAGE": "s3", "STORAGE_S3_REGION": "eu-central-1"}, "STORAGE_S3_"},
+		"s3 without bucket":     {map[string]string{"STORAGE": "s3", "STORAGE_S3_REGION": "eu-central-1"}, "STORAGE_S3_BUCKET"},
 		"bad upload age":        {map[string]string{"UPLOAD_MAX_AGE": "a day"}, "UPLOAD_MAX_AGE"},
 		"zero purge":            {map[string]string{"UPLOAD_PURGE_INTERVAL": "0s"}, "UPLOAD_PURGE_INTERVAL"},
 		"bad download rate":     {map[string]string{"DOWNLOAD_MIN_RATE": "64KiB"}, "DOWNLOAD_MIN_RATE"},

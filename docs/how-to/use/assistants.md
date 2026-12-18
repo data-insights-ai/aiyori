@@ -246,6 +246,50 @@ are in to see it as mentioned there, with that channel's skills,
 connectors and rules. Only your own connected accounts are shown. With
 an API key it is `GET /assistants/{assistantId}/capabilities`.
 
+## Set up an assistant from a template
+
+A template sets up an assistant for one use in one step: the assistant,
+its membership in a channel and the channel's workflow. Aiyori ships the
+**Daily standup**: it posts your questions in a channel and sums up the
+answers and blockers in that thread.
+
+1. Go to **Settings → AI → Templates** and choose the template.
+2. Under **Assistant**, choose a new assistant of yours, for an admin
+   one of the organization, with its **Provider** and **Model**, or an
+   assistant that exists, which keeps its name and instructions.
+3. Fill in the template's fields, such as the channel and the questions.
+   Beside them, **What applying creates** shows each part as it will be
+   created: the assistant's instructions, whether a key of its provider
+   is in place for you, the channel it joins, the workflow's steps with
+   their texts and who pays for each assistant step.
+4. Choose **Apply**.
+
+Applying creates each part with your rights, as if you made it by hand:
+you need to own the channel, or be an admin, for its workflow. A part
+you may not create says why in the preview, and **Apply** stays
+unavailable until you change it. If a part fails while applying, the
+parts created before it are undone. The workflow is on once applied.
+
+**Applied templates**, under the gallery, lists what you applied, and
+for admins what was applied for the organization. Open one to see the
+values it was applied with and what each part created.
+
+To undo a template, open it under **Applied templates**, choose
+**Remove** and confirm. Removing deletes the workflows and skills the
+template created and takes the assistant out of the channels where
+applying added it; a membership the assistant had before stays.
+An assistant the template created is turned off, unless you tick
+**Keep the assistant it created turned on**; an assistant that existed
+before is left as it was. Messages stay. Afterwards each part says what
+became of it: **Removed**, **Turned off**, **Kept**, or **Already gone**
+when someone had removed it by hand.
+
+With an API key, `POST /assistant-template-previews` shows the preview,
+`POST /applied-assistant-templates` applies (send an `Idempotency-Key`
+so that a retry does not apply it twice) and
+`DELETE /applied-assistant-templates/{appliedId}?keepAssistant=true`
+removes.
+
 ## Get a morning summary
 
 1. Go to **Settings → Agents** and choose **New assistant**.
@@ -286,6 +330,7 @@ You create and change your own assistants on **Settings → Agents**.
 | **Skills** | knowledge and scripts for you and your assistants |
 | **Rules** | allowing, denying or **Ask to confirm** for the tools assistants call for you and your assistants |
 | **Keys and usage** | your own AI provider key and what your questions cost, if your organization lets people pay for their own |
+| **Templates** | setting up an assistant for one use from a template, and removing a template you applied |
 
 **Settings → Connectors** holds your Google accounts and the outside
 services you connected. A channel's settings are on its **Details → Agents**;

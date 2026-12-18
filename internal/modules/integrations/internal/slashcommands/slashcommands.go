@@ -40,6 +40,9 @@ func (s *Service) CreateCommand(ctx context.Context, in integrations.NewCommand)
 	case !errors.Is(err, integrations.ErrNotFound):
 		return integrations.Issued{}, err
 	}
+	if err := s.otherSource(ctx, i.Name); err != nil {
+		return integrations.Issued{}, err
+	}
 	if err := s.CheckTarget(ctx, "url", i.URL, true); err != nil {
 		return integrations.Issued{}, err
 	}
@@ -63,12 +66,28 @@ func (s *Service) CreateCommand(ctx context.Context, in integrations.NewCommand)
 	return issued, nil
 }
 
+// otherSource refuses a name another module's source has (its Names),
+// such as an enabled workflow's command: the menu lists the registered
+// commands first, so that one would never run again.
+func (s *Service) otherSource(ctx context.Context, name string) error {
+	for _, src := range s.sources()[2:] { // after the built-in and the registered
+		names, err := src.Names(ctx)
+		if err != nil {
+			return err
+		}
+		if slices.Contains(names, name) {
+			return fmt.Errorf("%w: name: another command has it", integrations.ErrConflict)
+		}
+	}
+	return nil
+}
+
 func newCommand(in integrations.NewCommand) (integrations.Integration, error) {
 	name, err := integrations.NormalizeCommandName(in.Name)
 	if err != nil {
 		return integrations.Integration{}, err
 	}
-	if isBuiltin(name) {
+	if module.IsSlashBuiltin(name) {
 		return integrations.Integration{}, fmt.Errorf("%w: name: a built-in command has it", integrations.ErrConflict)
 	}
 	i := integrations.Integration{Kind: integrations.KindCommand, Name: name}
@@ -201,6 +220,17 @@ func (r registered) Commands(ctx context.Context, at module.SlashContext) ([]mod
 	out := make([]module.SlashCommand, 0, len(list))
 	for _, i := range list {
 		out = append(out, module.SlashCommand{Name: i.Name, Description: i.Description, ArgumentHint: i.ArgumentHint, Source: module.SlashIntegration})
+	}
+	return out, err
+}
+
+// Names implements module.SlashCommands: every registered command, also
+// those listed in no channel.
+func (r registered) Names(ctx context.Context) ([]string, error) {
+	list, err := r.s.Store.Commands(ctx)
+	out := make([]string, len(list))
+	for i, c := range list {
+		out[i] = c.Name
 	}
 	return out, err
 }

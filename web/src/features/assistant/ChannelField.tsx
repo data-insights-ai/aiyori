@@ -19,6 +19,8 @@ export function ChannelField({
   onChange,
   required = false,
   owned = false,
+  hint,
+  hintTone,
 }: {
   id: string;
   label: string;
@@ -26,6 +28,9 @@ export function ChannelField({
   onChange: (channelId: string) => void;
   required?: boolean;
   owned?: boolean;
+  /** The line under the field; `error` when it says what is wrong. */
+  hint?: string | undefined;
+  hintTone?: 'neutral' | 'error' | undefined;
 }) {
   const { t } = useTranslation();
   const lookup = useChannelLookup();
@@ -56,6 +61,7 @@ export function ChannelField({
       emptyLabel={t('chat.picker.empty')}
       placeholder={t('chat.picker.placeholder')}
       required={required}
+      {...(hint ? { hint, ...(hintTone ? { hintTone } : {}) } : {})}
       autoComplete="off"
     />
   );

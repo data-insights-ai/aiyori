@@ -44,8 +44,11 @@ type Store struct {
 	policy *workflows.Policy
 	// channelLimits are the channels' own limits.
 	channelLimits map[uuid.UUID]workflows.ChannelLimits
-	// pauses are workspace workflows' pauses by channel: the reason.
-	pauses map[[2]uuid.UUID]string
+	// pauses are workspace workflows' pauses by workflow and channel.
+	pauses map[[2]uuid.UUID]workflows.ChannelPause
+	// resumedAt is when a workspace workflow was last resumed in one
+	// channel, by workflow and channel.
+	resumedAt map[[2]uuid.UUID]time.Time
 	// Audit, when set, records what a move's event audits, as the
 	// database store records it in the move's transaction.
 	Audit workflows.Audit
@@ -287,7 +290,7 @@ func (s *Store) ErasePerson(_ context.Context, userID uuid.UUID, at time.Time) (
 			w.PausedReason = workflows.ErrorOwnerLost
 		}
 		s.workflows[i] = w
-		s.events = append(s.events, workflows.Event{ChannelID: w.ChannelID, WorkflowID: w.ID})
+		s.events = append(s.events, workflows.Event{ChannelID: w.ChannelID, WorkflowID: w.ID, Commands: workflows.HasCommand(w)})
 		if was {
 			paused = append(paused, clone(w))
 		}

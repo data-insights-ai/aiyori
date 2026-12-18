@@ -33,6 +33,7 @@ import (
 	scanning "github.com/data-insights-ai/aiyori/internal/modules/scanning/wire/wiretest"
 	scheduledmessages "github.com/data-insights-ai/aiyori/internal/modules/scheduledmessages/wire/wiretest"
 	shares "github.com/data-insights-ai/aiyori/internal/modules/shares/wire/wiretest"
+	templates "github.com/data-insights-ai/aiyori/internal/modules/templates/wire/wiretest"
 	workflows "github.com/data-insights-ai/aiyori/internal/modules/workflows/wire/wiretest"
 )
 
@@ -60,6 +61,7 @@ func inMemory() []module.Module {
 		imports.Module(),
 		assistant.Module(),
 		workflows.Module(),
+		templates.Module(),
 	}
 }
 

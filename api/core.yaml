@@ -4172,14 +4172,17 @@ paths:
         was disabled, erased or enabled again), role.changed, preferences.changed, sidebar.changed,
         command.answer.updated (answerId), attachment.scanned (channelId,
         attachmentId: the malware scanner is done with an upload of yours
-        that no message holds yet), and for an admin scanning.changed (the
+        that no message holds yet), applied-assistant-template.changed
+        (appliedId: an applied template of yours or one you applied, and
+        for an admin one of the organization's: listAppliedAssistantTemplates,
+        getAppliedAssistantTemplate), and for an admin scanning.changed (the
         count of stored files still waiting for the malware scanner
         changed: getScanningSettings, backfillWaiting).
         On directory: profile.updated (userId: name, profile or avatar
         changed, or the account was disabled or enabled) and group.updated
         (groupId).
-        On public-channels: commands.changed (integrations and
-        assistants), emoji.changed, gifs.changed, dictation.changed and
+        On public-channels: commands.changed (integrations, assistants
+        and workflows with a command), emoji.changed, gifs.changed, dictation.changed and
         scanning.changed.
         A session's connection counts towards presence (listPresence); the
         presence, status and do not disturb of the people the connection

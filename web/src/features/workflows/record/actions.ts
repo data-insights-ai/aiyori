@@ -43,6 +43,23 @@ export function useSetEnabled(w: Workflow) {
   });
 }
 
+/** Resumes a workspace workflow in one channel it paused in alone, for an
+ * admin; its other channels stay as they are. */
+export function useResumeIn(w: Workflow) {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: async (channelId: string) => {
+      const { data, error, response } = await api.POST('/workflows/{workflowId}/resume', {
+        params: { path: { workflowId: w.id } },
+        body: { channelId },
+      });
+      if (error) fail(error, response);
+      return data;
+    },
+    onSettled: () => refresh(w),
+  });
+}
+
 /** Sets a workflow's own autonomy from the version the page shows; it
  * keeps the owner, as renaming does. */
 export function useSetAutonomy(w: Workflow) {

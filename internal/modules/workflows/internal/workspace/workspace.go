@@ -13,6 +13,7 @@ package workspace
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 	"uuid"
 
@@ -31,8 +32,10 @@ type Store interface {
 	Insert(ctx context.Context, w workflows.Workflow, limit int, ev workflows.Event) error
 	Update(ctx context.Context, w, read workflows.Workflow, newVersion bool, by uuid.UUID, ev workflows.Event) error
 	// Resume ends the workflow's pause in every channel.
-	Resume(ctx context.Context, workflowID uuid.UUID, at time.Time) error
+	Resume(ctx context.Context, workflowID uuid.UUID, at time.Time, ev workflows.Event) error
 	RetireAccount(ctx context.Context, accountID, workflowID uuid.UUID) error
+	// Commanded returns the enabled workflows with the command.
+	Commanded(ctx context.Context, command string) ([]workflows.Workflow, error)
 }
 
 // Labels are chat's labels as the part reads them.
@@ -163,18 +166,42 @@ func (w *Part) Save(ctx context.Context, next, read workflows.Workflow, newVersi
 	if err != nil {
 		return err
 	}
+	ev.Commands = workflows.HasCommand(read, next)
 	if err := w.p.Store.Update(ctx, next, read, newVersion, by, ev); err != nil {
 		return err
 	}
 	if !resume {
 		return nil
 	}
-	return w.p.Store.Resume(ctx, read.ID, next.UpdatedAt)
+	// Each channel it resumed in hears of it, and the menus with its
+	// command, which comes back there only now.
+	return w.p.Store.Resume(ctx, read.ID, next.UpdatedAt, workflows.Event{WorkflowID: read.ID, Commands: workflows.HasCommand(next)})
 }
 
 // EventOf implements workflows.Workspaces: the change reaches every
-// channel the workflow's label is on.
+// channel the workflow's label is on, and the menus with its command.
 func (w *Part) EventOf(ctx context.Context, wf workflows.Workflow) (workflows.Event, error) {
 	places, err := w.p.Labels.Places(ctx, wf.LabelID)
-	return workflows.Event{WorkflowID: wf.ID, Labeled: places}, err
+	return workflows.Event{WorkflowID: wf.ID, Labeled: places, Commands: workflows.HasCommand(wf)}, err
+}
+
+// TakenIn implements workflows.Workspaces: the channels its label is on,
+// read as the engine places it, with an enabled workflow of their own
+// with wf's command.
+func (w *Part) TakenIn(ctx context.Context, wf workflows.Workflow) ([]uuid.UUID, error) {
+	places, err := w.p.Labels.Places(ctx, wf.LabelID)
+	if err != nil {
+		return nil, err
+	}
+	own, err := w.p.Store.Commanded(ctx, wf.Command())
+	if err != nil {
+		return nil, err
+	}
+	var taken []uuid.UUID
+	for _, o := range own {
+		if !o.Workspace() && slices.Contains(places, o.ChannelID) && !slices.Contains(taken, o.ChannelID) {
+			taken = append(taken, o.ChannelID)
+		}
+	}
+	return taken, nil
 }

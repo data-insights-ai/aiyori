@@ -106,8 +106,9 @@ func (s *Store) FailedInARow(_ context.Context, workflowID, channelID uuid.UUID,
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var ended []workflows.Run
+	from := s.countsFrom(workflowID, channelID)
 	for _, r := range s.runs {
-		if r.WorkflowID == workflowID && r.ChannelID == channelID && r.State.Ended() && r.State != workflows.RunSkipped && r.EndedAt.After(s.enabledAt[workflowID]) {
+		if r.WorkflowID == workflowID && r.ChannelID == channelID && r.State.Ended() && r.State != workflows.RunSkipped && r.EndedAt.After(from) {
 			ended = append(ended, r)
 		}
 	}

@@ -7,11 +7,11 @@ versions, checks them against the catalog of kinds, and runs them.
 
 | Path | Holds |
 |---|---|
-| `*.go` | the root: `Service` (`service.go`: `Kinds`, `List`, `ListAll` (`overview.go`: the admins' overview, of the channels they read and none end-to-end encrypted, as chat keeps a private channel's from an admin who is not in it; its cursor sealed with `Ports.Cursors` to the admin; `ListChannels` the channels' workflows alone, `ListWorkspace` the workspace workflows alone, paged the same way, each with the channels it paused in), `Get`, `Create`, `Update`, `Delete`, `Versions`; `validate.go`: `Validate`; `access.go`: who reads and manages a workflow, and `Access`/`AccessIn`/`AccessRuns` for the runs; `pause.go`: `Pause`; `personal.go`: a person's data; `policy.go`: `Policy`, `SetPolicy` and `Effective`, the workspace's policy and its limits, and `CheckDefinition`, a definition alone against the catalog and that policy (a template's workflow part, ADR 0039); `channellimits.go`: `ChannelLimits`, `SetChannelLimits` and `ForChannel`, a channel's own limits within them), the runs' types (`runs.go`), ports in `ports.go` (`Store` with its `RunStore`, `Chat`, `Workspaces`, `Accounts`, `Audit`), types, errors and the realtime events `workflow.changed`, `workflow_run.changed` and, to every admin without ids, `workflow_overview.changed` |
+| `*.go` | the root: `Service` (`service.go`: `Kinds`, `List`, `ListAll` (`overview.go`: the admins' overview, of the channels they read and none end-to-end encrypted, as chat keeps a private channel's from an admin who is not in it; its cursor sealed with `Ports.Cursors` to the admin; `ListChannels` the channels' workflows alone, `ListWorkspace` the workspace workflows alone, paged the same way, each with the channels it paused in and its pauses there the admin reads), `Get`, `Create`, `Update`, `Delete`, `Versions`; `validate.go`: `Validate`; `commands.go`: a command another slash command has, refused at save (`commandBuiltin`, `commandTaken`), and where a workspace workflow's command is a channel's own workflow's (`CommandTakenIn`); `access.go`: who reads and manages a workflow, and `Access`/`AccessIn`/`AccessRuns` for the runs; `pause.go`: `Pause` and `ResumeIn`, an admin's resume of a workspace workflow in one channel; `personal.go`: a person's data; `policy.go`: `Policy`, `SetPolicy` and `Effective`, the workspace's policy and its limits, and `CheckDefinition`, a definition alone against the catalog and that policy (a template's workflow part, ADR 0039); `channellimits.go`: `ChannelLimits`, `SetChannelLimits` and `ForChannel`, a channel's own limits within them), the runs' types (`runs.go`), ports in `ports.go` (`Store` with its `RunStore`, `Chat`, `Workspaces`, `Accounts`, `Audit`), types, errors and the realtime events `workflow.changed`, `workflow_run.changed` and, to every admin without ids, `workflow_overview.changed`, and chat's `commands.changed` with a change of a workflow with a command (`Event.Commands`) and with a label change while a workspace workflow has one (`LabelsChanged`) |
 | `internal/definition/` | the catalog of trigger and step kinds with their fields and results (`kinds.go`), the check of a definition (`definition.go`, `fields.go`, a schedule's shortest interval in `interval.go`) and the catalog as JSON Schema (`schema.go`) |
 | `internal/engine/` | a checked definition as a run reads it: paths of steps and which comes next (`program.go`), values between steps and conditions (`values.go`), a schedule's next time and a wait's end (`timing.go`); no state, no calls |
 | `internal/workspace/` | `Part`, the root's port `Workspaces` on chat's labels: the workspace workflows a channel's labels bring, what one may name and who pays, storing it with its own account, and its event to every labeled channel |
-| `internal/runs/` | `Service` on the root: starting runs (`runs.go`: `Start`/`StartIn`, `Cancel`, `Retry`; `history.go`: `List`/`ListIn`, `Get`; `workspace.go`: a workspace workflow's actor, triggers and schedule in each labeled channel, and `PlaceChanged`), the triggers (`triggers.go`: `MessagePosted`, `MemberAdded`, `Round` for waits and schedules; `ask.go`: `Answered`; `poll.go`: `PollClosed`, `MessageDeleted`; `assistant.go`: `AnswerChanged`; `entry.go`: `Decided`), the job's step (`advance.go`: `Advance`) and the steps (`steps.go`, `assistant.go`, `ask.go`, `poll.go`, `entry.go`, `remind.go`), the workflow's account (`accounts.go`: `Retire`), with its ports `Definitions`, `Chat`, `Labels`, `Accounts`, `Audit`, `Reminders`, `Record` |
+| `internal/runs/` | `Service` on the root: starting runs (`runs.go`: `Start`/`StartIn`, `Cancel`, `Retry`; `commands.go`: `Commands`, the channel's command workflows as slash commands (`module.Provides.SlashCommands`); `history.go`: `List`/`ListIn`, `Get`; `workspace.go`: a workspace workflow's actor, triggers and schedule in each labeled channel, and `PlaceChanged`), the triggers (`triggers.go`: `MessagePosted`, `MemberAdded`, `Round` for waits and schedules; `ask.go`: `Answered`; `poll.go`: `PollClosed`, `MessageDeleted`; `assistant.go`: `AnswerChanged`; `entry.go`: `Decided`), the job's step (`advance.go`: `Advance`) and the steps (`steps.go`, `assistant.go`, `ask.go`, `poll.go`, `entry.go`, `remind.go`), the workflow's account (`accounts.go`: `Retire`), with its ports `Definitions`, `Chat`, `Labels`, `Accounts`, `Audit`, `Reminders`, `Record` |
 | `internal/jobs/` | the River queue `workflows` in the api, its jobs `workflows.advance` and `workflows.retire_account` |
 | `internal/postgres/` | `Store` on the schema `workflows`; migrations, the login's rights (`rights.txt`), sqlc queries, generated `gen/` |
 | `internal/httpapi/` | the operations of `api/modules/workflows.yaml` (tag `workflow`) and the module's personal data (`Personal`: `workflows`, `workflowVersions`, `workflowRuns`, `StageActing`) |
@@ -61,7 +61,13 @@ versions, checks them against the catalog of kinds, and runs them.
   hourly limit, a billing refusal) holds in that channel alone
   (`channel_pauses`); the workflow's own runs per hour only skip runs. A
   disabled account (`accountLost`) or a step kind no longer allowed
-  (`stepNotAllowed`) pauses it everywhere, and enabling it resumes every channel. `listWorkflows`
+  (`stepNotAllowed`) pauses it everywhere, and enabling it resumes every
+  channel. An admin resumes it in one channel (`resumeWorkflow`,
+  audited as `workflow.enabled` with the channel, refused while its
+  account is disabled), and its failed runs in a row there count from
+  then (`channel_resumes`). The overview gives each workspace workflow's
+  pauses in the channels the admin reads, a channel's list the one
+  there (`pauses`). `listWorkflows`
   for a channel lists the workspace workflows its labels bring, with
   their `labelId`; its people, its owners too, read them and their runs
   there (`AccessIn`; a run by its own channel, `AccessRuns`, so its
@@ -318,6 +324,32 @@ versions, checks them against the catalog of kinds, and runs them.
 - A step's effect is audited (`workflow_step.acted`) in the transaction
   of the move that keeps its outcome (`RunEvent.Acted`): a job that runs
   again after a move that failed acts once and is audited once.
+- A `command` trigger with a `command` is a slash command of the
+  channel (`runs.Commands`): the composer's menu lists the commands of
+  the channel's enabled workflows the caller reads, its own and then
+  the workspace workflows its labels bring (none in an archived
+  channel, nor where one paused), each by the workflow's name, after
+  the built-in, registered and other modules' commands. Typing one
+  starts a run as `startWorkflowRun` does, by the caller, with the text
+  after the name as `trigger.text`, and answers `public` with its run's
+  id. An API key needs `workflow:read` to see the commands and
+  `workflow:write` to run one, as those operations do, and acts in the
+  workflows' area (`Doing`). Saving refuses a command that would never
+  run (`commands.go`): a built-in's name (`commandBuiltin`), another
+  source's (`commandTaken`, every name `module.SlashCommands.Names`
+  gives, through `Ports.OtherCommands`), and, while the workflow is
+  enabled, another enabled workflow's of the same channel, or for a
+  workspace workflow another enabled workspace workflow's
+  (`commandTaken`, `Store.Commanded`); enabling it checks again. A
+  channel's own workflow comes before a workspace workflow its label
+  brings, and a label can come on later, so that clash is shown, not
+  refused: the overview's `CommandTakenIn` (`Workspaces.TakenIn`), of
+  the channels the admin reads. The workflows' `Names`, which an
+  integration's command may not take, are the enabled workspace
+  workflows' commands alone: a channel's owner holds no name against the
+  admins, and a refusal tells no admin of a private channel's workflow.
+  A channel's workflow whose command an integration took later says so
+  (`CommandShadowed`, in a channel's list and a read).
 - A `message` trigger reads the message as the owner and fires only on
   an active person's message, a `member` trigger only for an active
   person, so a workflow's own posts, assistants and integrations start

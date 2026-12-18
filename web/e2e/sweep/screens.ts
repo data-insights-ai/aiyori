@@ -3,6 +3,7 @@ import { expect, type Page } from '@playwright/test';
 
 import type { Ids, Screen } from './screen';
 import { german as de, germanPattern } from './texts';
+import { templateScreens } from './templateScreens';
 import { workflowScreens } from './workflowScreens';
 
 export type { Ids, Screen } from './screen';
@@ -31,6 +32,7 @@ const settings = [
   'ai/skill-proposals',
   'ai/rules',
   'ai/keys',
+  'ai/templates',
   'connectors',
   'groups',
   'privacy',
@@ -161,6 +163,7 @@ export const screens: Screen[] = [
   { name: 'details-files', path: detailsTab('files') },
   { name: 'details-record', path: generalRecord },
   ...workflowScreens,
+  ...templateScreens,
   { name: 'details-integrations', path: detailsTab('integrations') },
   { name: 'details-agents', path: detailsTab('agents') },
   { name: 'details-retention', path: detailsTab('retention') },

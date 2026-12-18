@@ -26,6 +26,7 @@ export function ChannelPicker({
   id,
   label,
   hint,
+  hintTone = 'neutral',
   me,
   values,
   onChange,
@@ -35,6 +36,8 @@ export function ChannelPicker({
   id: string;
   label: string;
   hint: string;
+  /** `error` when the hint says what is wrong with the choice. */
+  hintTone?: 'neutral' | 'error';
   me: string;
   values: string[];
   onChange: (values: string[]) => void;
@@ -58,6 +61,7 @@ export function ChannelPicker({
       id={id}
       label={label}
       hint={hint}
+      hintTone={hintTone}
       options={options}
       values={values}
       onChange={onChange}

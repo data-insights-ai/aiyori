@@ -158,6 +158,10 @@ const updates: Record<string, QueryKey[]> = {
   'commands.changed': [
     ['integrations', 'commands'],
     ['integrations', 'slash-commands'],
+    // A command an integration took marks a channel's workflow
+    // (commandShadowed): every channel's list and an open workflow.
+    ['workflows', 'channel'],
+    ['workflows', 'workflow'],
   ],
   'connector.updated': [
     ['connectors', 'list'],
@@ -213,6 +217,7 @@ const updates: Record<string, QueryKey[]> = {
     ['workflows', 'run'],
   ],
   'workflow_overview.changed': [['workflows', 'overview']],
+  'applied-assistant-template.changed': [['templates', 'applied']],
   'gifs.changed': [
     ['integrations', 'gif-settings'],
     ['integrations', 'commands'],

@@ -214,6 +214,7 @@ type ChatMember struct {
 	HiddenAt   *time.Time
 	ReadAt     *time.Time
 	ReadSeq    int64
+	AddedBy    *uuid.UUID
 }
 
 type ChatMemberGroup struct {

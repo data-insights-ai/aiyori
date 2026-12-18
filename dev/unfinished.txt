@@ -2,5 +2,4 @@
 # while a line below is left (dev/release.sh, unfinished): a release never
 # ships a feature in a half state. A line names the feature, what it still
 # lacks and where it is decided; the change that completes it deletes it.
-templates: preview, apply and undo, the Daily standup applied, the gallery (TPL-10, TPL-7, TPL-6, ADR 0039, 0.5.0)
 polls: sealed polls with open ballots in encrypted channels (POLL-8, ADR 0038, 0.5.0)

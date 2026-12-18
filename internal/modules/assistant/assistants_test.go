@@ -328,3 +328,26 @@ func TestAnAssistantsOwnerIsReadWithoutACaller(t *testing.T) {
 		t.Errorf("an unknown assistant: %v", err)
 	}
 }
+
+// CheckNew refuses what Create would, without creating anything.
+func TestANewAssistantIsCheckedWithoutCreatingIt(t *testing.T) {
+	h := newHarness(t)
+	bob, _ := h.member()
+	if err := h.service.CheckNew(bob, sonnet(assistant.OwnerMe, "Standup")); err != nil {
+		t.Errorf("a person's own: %v", err)
+	}
+	if err := h.service.CheckNew(bob, sonnet(assistant.OwnerOrganization, "Standup")); !errors.Is(err, assistant.ErrForbidden) {
+		t.Errorf("a member creates the organization's: %v", err)
+	}
+	if err := h.service.CheckNew(bob, sonnet(assistant.OwnerMe, " ")); !errors.Is(err, identity.ErrInvalidInput) {
+		t.Errorf("no name: %v", err)
+	}
+	in := sonnet(assistant.OwnerMe, "Standup")
+	in.Model = "gpt-unknown"
+	if err := h.service.CheckNew(bob, in); !errors.Is(err, assistant.ErrInvalidInput) {
+		t.Errorf("unknown model: %v", err)
+	}
+	if listed, _ := h.service.Assistants(h.admin()); len(listed) != 0 {
+		t.Errorf("created %+v", listed)
+	}
+}
