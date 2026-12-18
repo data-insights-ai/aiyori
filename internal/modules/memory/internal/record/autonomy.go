@@ -43,15 +43,32 @@ func (s *Service) decide(ctx context.Context, in memory.Proposal, by memory.By, 
 	if err != nil {
 		return err
 	}
+	return s.settle(ctx, in, by, autonomy, entries)
+}
+
+// settle is decide in a channel of the autonomy given: also for a poll's
+// decision, which no caller reads (pollDecision).
+func (s *Service) settle(ctx context.Context, in memory.Proposal, by memory.By, autonomy identity.Autonomy, entries []memory.Entry) error {
 	// Automation acts for a person, within what they may do: for nobody
 	// (an observer's run), or for one who may no longer post here (left,
-	// disabled, a reader), it only proposes.
-	if in.Propose || !s.mayPost(ctx, entries[0].RequestedBy, in.ChannelID) {
+	// disabled, a reader), it only proposes. A poll's decision is its
+	// voters'; only a person's poll acts for its sender, who must still
+	// post here.
+	forNobody := by.Kind == memory.ByPoll && entries[0].RequestedBy == (uuid.UUID{})
+	if in.Propose || !forNobody && !s.mayPost(ctx, entries[0].RequestedBy, in.ChannelID) {
 		autonomy = identity.AutonomyPropose
 	}
 	var material []memory.Material
+	var err error
 	resolved := false
 	trusted := s.posters(ctx, in.ChannelID)
+	if by.Kind == memory.ByPoll {
+		// A poll's question is its sender's alone: a person's counts as
+		// theirs, anything else's carries foreign input in every URL and
+		// mention, with no run's material compared (ADR 0038, "Outcome").
+		material, resolved = in.Material, true
+		trusted = func(m memory.Material) bool { return m.Author != (uuid.UUID{}) }
+	}
 	for i := range entries {
 		e := &entries[i]
 		owner := e.OwnerID

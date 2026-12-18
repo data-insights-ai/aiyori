@@ -54,6 +54,13 @@ test('an entry in effect by a workflow says so in the record, and a person undoe
   });
 });
 
+test('a closed poll’s decision says it was decided by a poll', async () => {
+  const poll = state.messages.find((m) => m.channelId === engineering);
+  mockAutomationEntries(engineering, poll?.id ?? '', 1, { kind: 'poll' });
+  const { decisions } = await openRecord();
+  expect(await within(decisions).findByText('by a poll')).toBeInTheDocument();
+});
+
 test('a proposal from foreign input names where its URL came from, and a person accepts it', async () => {
   const { proposed } = await openRecord();
   const row = await within(proposed).findByRole('button', { name: startsWith(question) });

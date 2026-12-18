@@ -3840,7 +3840,8 @@
       "assistantGone": "by an assistant",
       "workflow": "by {{name}}",
       "workflowFor": "for {{person}}, by {{name}}",
-      "workflowGone": "by a workflow"
+      "workflowGone": "by a workflow",
+      "poll": "by a poll"
     },
     "foreign": {
       "title": "Why it waits",

@@ -3003,7 +3003,7 @@ paths:
       x-channels: true
       summary: Change a message's text or attach more files.
       description: >-
-        The earlier text stays in the message's history (listMessageVersions). Mentions are taken from the new text. A quote (quoteMessage) keeps the words it quotes: the new text starts with them as quoted, else 422.
+        The earlier text stays in the message's history (listMessageVersions). Mentions are taken from the new text. A quote (quoteMessage) keeps the words it quotes: the new text starts with them as quoted, else 422. A poll's question takes no new text once someone voted (409): the votes and the decision recorded from them answer it as it was asked.
       tags: [chat]
       x-guests: true
       x-permission: author
@@ -3101,7 +3101,7 @@ paths:
       x-channels: true
       summary: Answer a message's buttons and form.
       description: >-
-        action is one of the message's buttons; values hold every required field's answer by its name. The caller must be a member who may post and one of the people the message names, or any member if it names none; an assistant's form names only the person who asked it. Each person answers once, and unless the message takes one answer per person (perPerson) the first answer closes it; a closed message or a second answer is 409. On a poll whose votes are changeable, replace replaces the caller's vote; a poll takes no vote after closesAt. The answer goes to the sender: it wakes an assistant in its thread, or is delivered signed to a webhook's action URL. Audited as interaction.answered; readers hear interaction.answered.
+        action is one of the message's buttons; values hold every required field's answer by its name. The caller must be a member who may post and one of the people the message names, or any member if it names none; an assistant's form names only the person who asked it. Each person answers once, and unless the message takes one answer per person (perPerson) the first answer closes it; a closed message or a second answer is 409. On a poll whose votes are changeable, replace replaces the caller's vote; a poll takes no vote after closesAt, and only people vote: an account that is no person (an assistant, an integration's, a workflow's or a person's service account, a connected tool) gets 403, while a person's own API key, directly or through MCP, votes as them. The answer goes to the sender: it wakes an assistant in its thread, or is delivered signed to a webhook's action URL. Audited as interaction.answered; readers hear interaction.answered.
       tags: [chat]
       x-guests: true
       x-permission: channel member
@@ -10863,7 +10863,7 @@ paths:
         - name: by
           in: query
           required: false
-          description: automation keeps the entries an assistant or a workflow wrote (ChannelEntry.by).
+          description: automation keeps the entries an assistant, a workflow or a closed poll wrote (ChannelEntry.by).
           schema:
             type: string
             enum: [automation]
@@ -24553,7 +24553,7 @@ components:
         inEffect:
           type: boolean
           description: >-
-            Whether the entry counts: a person confirmed it, or an assistant or a workflow wrote it in a channel that acts (Channel.autonomy), from no foreign input, while its state stays proposed. Whoever may post in the channel confirms, changes or removes it.
+            Whether the entry counts: a person confirmed it, or an assistant, a workflow or a closed poll wrote it in a channel that acts (Channel.autonomy), from no foreign input, while its state stays proposed. Whoever may post in the channel confirms, changes or removes it.
         by:
           $ref: "#/components/schemas/ChannelEntryBy"
         foreignInput:
@@ -24562,7 +24562,7 @@ components:
           items:
             $ref: "#/components/schemas/ChannelEntryForeignInput"
           description: >-
-            The URLs and mentions that made an assistant's or a workflow's entry a proposal in a channel that acts: what its run read carried them only in text no person who may post in the channel wrote (ADR 0038). Absent when there were none.
+            The URLs and mentions that made an assistant's or a workflow's entry a proposal in a channel that acts: what its run read carried them only in text no person who may post in the channel wrote (ADR 0038). A poll's decision carries every URL and mention of a poll no person sent, from the poll's message. Absent when there were none.
         text:
           type: string
           maxLength: 500
@@ -24608,11 +24608,12 @@ components:
       type: object
       additionalProperties: false
       required: [kind]
-      description: What proposed the entry (proposedBy is the account); absent on an entry from before it was kept.
+      description: >-
+        What proposed the entry (proposedBy is the account; for a poll, its sender); absent on an entry from before it was kept. A poll's entry is its decision as it closed (the question, the option with the most votes and the counts), linked to the poll by messageId.
       properties:
         kind:
           type: string
-          enum: [person, assistant, workflow]
+          enum: [person, assistant, workflow, poll]
         runId:
           type: string
           format: uuid

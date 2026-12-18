@@ -129,7 +129,7 @@ export const memoryHandlers = [
           (kind === null || e.kind === kind) &&
           (wanted === null || e.state === wanted) &&
           (messageId === null || e.messageId === messageId) &&
-          (!automation || e.by?.kind === 'assistant' || e.by?.kind === 'workflow'),
+          (!automation || (e.by !== undefined && e.by.kind !== 'person')),
       )
       .sort((a, b) => a.id.localeCompare(b.id));
     const newest = query.get('order') === 'newest';
@@ -341,9 +341,15 @@ function automationEntries(now: string): Entry[] {
   ];
 }
 
-/** Adds count entries a workflow wrote in effect from a message, newer
- * than every entry so far: a channel with many pages of them. */
-export function mockAutomationEntries(channelId: string, messageId: string, count: number) {
+/** Adds count entries a workflow (or by, such as a closed poll) wrote in
+ * effect from a message, newer than every entry so far: a channel with
+ * many pages of them. */
+export function mockAutomationEntries(
+  channelId: string,
+  messageId: string,
+  count: number,
+  by?: Entry['by'],
+) {
   const now = new Date().toISOString();
   for (let i = 0; i < count; i++)
     state.entries.push({
@@ -352,7 +358,7 @@ export function mockAutomationEntries(channelId: string, messageId: string, coun
       kind: 'decision',
       state: 'proposed',
       inEffect: true,
-      by: { kind: 'workflow', runId: crypto.randomUUID() },
+      by: by ?? { kind: 'workflow', runId: crypto.randomUUID() },
       text: `Standup note ${String(i + 1)}`,
       messageId,
       closed: false,

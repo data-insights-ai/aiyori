@@ -10,12 +10,12 @@ run, as data (`docs/explanation/assistants.md`, "Record and notes").
 | Path | Holds |
 |---|---|
 | `*.go` | the root: `Service` (`memory.go`), the facade the assistant and workflows modules call (`facade.go`: `Propose` and `Remembered`, which the record answers through the port `Record`, `Decided`, `FollowUpsDue`, `NotesFor`), the entries' and notes' types (`entry.go`, `note.go`), ports in `ports.go` (`Store`, `Chat`, `Accounts`, `Reminders`), errors, events, compliance in `personal.go` and `visitor.go` |
-| `internal/record/` | the channels' record on the root: proposing and listing (`entries.go`), whether automation's entries are in effect (`autonomy.go`), confirming, editing and removing (`changes.go`), an action item's owner (`actionitems.go`) and what a run reads (`remembered.go`) |
+| `internal/record/` | the channels' record on the root: proposing and listing (`entries.go`), whether automation's entries are in effect (`autonomy.go`), a closed poll's decision (`polls.go`), confirming, editing and removing (`changes.go`), an action item's owner (`actionitems.go`) and what a run reads (`remembered.go`) |
 | `internal/notes/` | a person's notes for their own assistants on the root (`notes.go`) |
 | `internal/postgres/` | `Store` on the schema `memory`; migrations, its logins' rights (`rights.txt`, `rights-work.txt`), sqlc queries, generated `gen/` |
 | `internal/httpapi/` | the operations of `api/modules/memory.yaml` (tag `memory`) and the module's personal data (`Personal`: `assistantNotes`, `channelEntries`, `StageData`) |
 | `memorytest/` | in-memory fakes of `Store` and `Accounts`, the parts on a service as the wire builds them (`PartsOf`) and `Harness`, the module on the real chat and reminders services on their fakes |
-| `wire/` | the module's composition root: the facade, the record and the notes in the api and the work role, the facade offered to the assistant module (`Offers`), and its hearing of `message.deleted`; `wire/wiretest` builds it on `memorytest` |
+| `wire/` | the module's composition root: the facade, the record and the notes in the api and the work role, the facade offered to the assistant module (`Offers`), and its hearing of `message.deleted` and `poll.closed`; `wire/wiretest` builds it on `memorytest` |
 
 - Only a person who may post in the channel confirms, edits or removes
   an entry. An entry by automation (an assistant's run, a workflow's)
@@ -36,6 +36,24 @@ run, as data (`docs/explanation/assistants.md`, "Record and notes").
   message unlinks it. A run reads the entries in effect (`Remembered`),
   each marked whether a person confirmed it or automation wrote it
   (the assistant's `reading.Record`).
+- A closed poll that records its decision (`recordsDecision`, chat's
+  `poll.closed`) adds it with `By` "poll", proposed by the poll's sender
+  and linked to the poll: the question, the option with the most votes
+  and every option's count (`record.Service.PollClosed`, read with no
+  caller through chat's `polls.Service.Outcome` and `Bodies`). A tie, no
+  vote or an end-to-end encrypted channel adds nothing. It is in effect
+  or a proposal as automation's entries are, with no run's material
+  compared: a poll whose sender is no person (an assistant, an
+  integration, a relayed copy) carries foreign input in every URL and
+  mention, named as the poll's message; a person's poll acts only while
+  its sender may post there. Its id is fixed by the poll, so the event
+  heard again records one decision, and a person's removal or rejection
+  of it keeps a `Rejection` of no run, so it does not come back; no
+  `channel-entry.decided` goes out for it. A record at its bounds
+  (`MaxProposed`, `MaxEntries`; `record.ErrFull`) takes no decision: the
+  module logs a warning with the channel's and the poll's ids and does
+  not try again, since only a person makes room. It needs no assistant
+  or workflows module.
 - A workflow's account proposes entries from the messages it posts. A
   module that may propose twice (a retried job) fixes the entry's id
   first (`NewEntry.ID`) and gets the entry it proposed.

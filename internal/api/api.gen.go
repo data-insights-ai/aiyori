@@ -1973,6 +1973,7 @@ func (e ChannelChangeAutonomy) Valid() bool {
 const (
 	ChannelEntryByKindAssistant ChannelEntryByKind = "assistant"
 	ChannelEntryByKindPerson    ChannelEntryByKind = "person"
+	ChannelEntryByKindPoll      ChannelEntryByKind = "poll"
 	ChannelEntryByKindWorkflow  ChannelEntryByKind = "workflow"
 )
 
@@ -1982,6 +1983,8 @@ func (e ChannelEntryByKind) Valid() bool {
 	case ChannelEntryByKindAssistant:
 		return true
 	case ChannelEntryByKindPerson:
+		return true
+	case ChannelEntryByKindPoll:
 		return true
 	case ChannelEntryByKindWorkflow:
 		return true
@@ -7267,7 +7270,7 @@ type ChannelChangeEntryList struct {
 
 // ChannelEntry defines model for ChannelEntry.
 type ChannelEntry struct {
-	// By What proposed the entry (proposedBy is the account); absent on an entry from before it was kept.
+	// By What proposed the entry (proposedBy is the account; for a poll, its sender); absent on an entry from before it was kept. A poll's entry is its decision as it closed (the question, the option with the most votes and the counts), linked to the poll by messageId.
 	By        *ChannelEntryBy    `json:"by,omitempty"`
 	ChannelId openapi_types.UUID `json:"channelId"`
 
@@ -7281,11 +7284,11 @@ type ChannelEntry struct {
 	// DueAt When an action item is due; its owner is reminded then.
 	DueAt *time.Time `json:"dueAt,omitempty"`
 
-	// ForeignInput The URLs and mentions that made an assistant's or a workflow's entry a proposal in a channel that acts: what its run read carried them only in text no person who may post in the channel wrote (ADR 0038). Absent when there were none.
+	// ForeignInput The URLs and mentions that made an assistant's or a workflow's entry a proposal in a channel that acts: what its run read carried them only in text no person who may post in the channel wrote (ADR 0038). A poll's decision carries every URL and mention of a poll no person sent, from the poll's message. Absent when there were none.
 	ForeignInput *[]ChannelEntryForeignInput `json:"foreignInput,omitempty"`
 	Id           openapi_types.UUID          `json:"id"`
 
-	// InEffect Whether the entry counts: a person confirmed it, or an assistant or a workflow wrote it in a channel that acts (Channel.autonomy), from no foreign input, while its state stays proposed. Whoever may post in the channel confirms, changes or removes it.
+	// InEffect Whether the entry counts: a person confirmed it, or an assistant, a workflow or a closed poll wrote it in a channel that acts (Channel.autonomy), from no foreign input, while its state stays proposed. Whoever may post in the channel confirms, changes or removes it.
 	InEffect bool `json:"inEffect"`
 
 	// Kind A decision, an open question (closed once answered) or an action item (closed once done).
@@ -7309,7 +7312,7 @@ type ChannelEntry struct {
 	UpdatedAt time.Time         `json:"updatedAt"`
 }
 
-// ChannelEntryBy What proposed the entry (proposedBy is the account); absent on an entry from before it was kept.
+// ChannelEntryBy What proposed the entry (proposedBy is the account; for a poll, its sender); absent on an entry from before it was kept. A poll's entry is its decision as it closed (the question, the option with the most votes and the counts), linked to the poll by messageId.
 type ChannelEntryBy struct {
 	Kind ChannelEntryByKind `json:"kind"`
 
@@ -14733,7 +14736,7 @@ type ListChannelEntriesParams struct {
 	State *ChannelEntryState `form:"state,omitempty" json:"state,omitempty"`
 	Kind  *ChannelEntryKind  `form:"kind,omitempty" json:"kind,omitempty"`
 
-	// By automation keeps the entries an assistant or a workflow wrote (ChannelEntry.by).
+	// By automation keeps the entries an assistant, a workflow or a closed poll wrote (ChannelEntry.by).
 	By *ListChannelEntriesParamsBy `form:"by,omitempty" json:"by,omitempty"`
 
 	// MessageId Only the entries that come from this message.

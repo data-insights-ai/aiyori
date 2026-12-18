@@ -12,12 +12,14 @@ type Origin = NonNullable<ChannelEntry['foreignInput']>[number]['from'][number];
 
 /** Who wrote an entry, when automation did (ADR 0038): "by assistant
  * Ann's helper", "for Ann, by Workflow: Standup" (a workflow's account is
- * named after it); undefined for a person's entry. */
+ * named after it), "by a poll" (a closed poll's decision, linked to the
+ * poll); undefined for a person's entry. */
 export function useBy() {
   const { t } = useTranslation();
   const name = useNames();
   return (e: ChannelEntry): string | undefined => {
     const kind = e.by?.kind;
+    if (kind === 'poll') return t('memory.by.poll');
     if (kind !== 'assistant' && kind !== 'workflow') return undefined;
     if (!e.proposedBy) return t(`memory.by.${kind}Gone`);
     const values = { name: name(e.proposedBy), person: e.requestedBy ? name(e.requestedBy) : '' };
