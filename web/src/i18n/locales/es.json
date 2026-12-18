@@ -2522,7 +2522,11 @@
       "topic": "Establece el tema del canal",
       "remind": "Crea un recordatorio para usted",
       "gif": "Busca un GIF para su mensaje",
-      "meet": "Inicia una videollamada y publica su enlace"
+      "meet": "Inicia una videollamada y publica su enlace",
+      "poll": "Inicia una encuesta"
+    },
+    "poll": {
+      "usage": "Inicie una encuesta con /poll Pregunta | Opción | Opción, de 2 a {{most}} opciones."
     },
     "menu": {
       "label": "Comandos",

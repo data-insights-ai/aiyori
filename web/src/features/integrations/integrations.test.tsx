@@ -79,6 +79,7 @@ test('the / menu lists the commands by prefix with hints and descriptions', asyn
     '/shrug [message]Posts your message followed by ¯\\_(ツ)_/¯',
     '/me <action>Posts an action in italics',
     '/meet [title]Starts a video call and posts its link',
+    '/poll Question | Option | OptionStarts a poll',
     '/remind me <what> at 15:30 | in 20 min | tomorrowSets a reminder for you',
     '/topic <text>Sets the channel topic',
     '/deploy <environment>Deploy the main branch to an environment',
@@ -136,6 +137,26 @@ test('Enter on the menu completes; a public command posts in the channel', async
   const answer = within(list).getAllByRole('article').at(-1) ?? list;
   expect(within(answer).getByText('Deploy')).toBeInTheDocument();
   expect(within(answer).getByText('App')).toBeInTheDocument();
+});
+
+test('/poll posts a poll; too few options answer with the usage, other refusals with their reason', async () => {
+  renderAt(`/channels/${engineering}`);
+  const text = await composer();
+  await userEvent.type(text, '/poll Lunch?{Enter}');
+  expect(
+    await screen.findByText(
+      'Start a poll as /poll Question | Option | Option, with 2 to 20 options.',
+    ),
+  ).toBeInTheDocument();
+  await userEvent.clear(text);
+  await userEvent.type(text, '/poll Lunch? | Pizza | Pizza{Enter}');
+  expect(await screen.findByText('Please check your entries.')).toBeInTheDocument();
+  expect(screen.queryByText(/Start a poll as/)).not.toBeInTheDocument();
+  await userEvent.clear(text);
+  await userEvent.type(text, '/poll Lunch? | Pizza | Sushi{Enter}');
+  const list = await messages();
+  expect(await within(list).findByRole('group', { name: 'Lunch?' })).toBeInTheDocument();
+  expect(fieldText(text)).toBe('');
 });
 
 test('the arguments of a command take a mention from the same field', async () => {

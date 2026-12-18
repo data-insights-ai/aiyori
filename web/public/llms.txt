@@ -34,6 +34,7 @@
 - `read_record`: A channel's decisions, open questions and action items that people confirmed, or with proposed the proposals that wait for them.
 - `describe_api`: The rest of the API for call_api: without arguments its tags, with tag that tag's operations, with operation its description and input schema. Lists only what this key may call.
 - `send_message`: Post to a channel (#name or id) or a person (@name: the direct conversation, opened the first time), or reply in a thread (thread, with or without to); file_ids attach uploads. Names that match more than one are refused with the candidates.
+- `create_poll`: Post a poll in a channel (#name or id), a direct conversation (@name) or a thread: the question and 2 or more options, at most the workspace's maximum. One choice, changeable votes and open ballots unless given otherwise; closesAt closes it by itself, remindAt reminds those who have not voted once. People vote with answer_form.
 - `upload_file`: Upload a file of a few MiB (base64; a larger one goes over HTTP) for a conversation; send it with send_message file_ids.
 - `react`: Add an emoji reaction to a message, or take it back with remove.
 - `answer_form`: Answer the buttons and form of a message (its form in read_conversation or read_thread): the action of one of its buttons and the fields' values by name. Each person answers once; the answer goes to whoever sent the form.

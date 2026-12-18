@@ -103,14 +103,15 @@ type ToolArgs struct {
 	Text, Reply string
 	// form is the buttons and form of show_form.
 	form *chat.NewInteraction
+	// poll is create_poll's message, without its conversation.
+	poll *chat.NewMessage
 	// entries are the proposals of propose_entries; Material is what its
 	// run read and was given, which the answer loop sets (Read).
 	entries  []memory.NewEntry
 	Material []memory.Material
-	// query is the input of search_workspace.
-	query searchInput
-	// handbook is the input of search_handbook.
-	handbook handbookInput
+	// Input is the parsed input of a tool a sub-package builds
+	// (search_workspace, search_handbook), which only it reads.
+	Input any
 	// file is a workspace tool's input, web a web tool's, command run's,
 	// found find_tools' and load_tools'.
 	file    fileCall
@@ -223,6 +224,9 @@ func (a *Kit) Builtins(j chat.AnswerJob) map[string]Tool {
 	maps.Copy(out, a.proposeTools(j))
 	if t, ok := a.formTool(j); ok {
 		out[showFormTool] = t
+	}
+	if t, ok := a.pollTool(j); ok {
+		out[CreatePollTool] = t
 	}
 	return out
 }

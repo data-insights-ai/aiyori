@@ -11,7 +11,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/reading"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
-	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/tools"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/tools/searching"
 )
 
 // compose compacts m into limit tokens with the payer's key, builds the
@@ -58,7 +58,7 @@ func (a *Answerer) compose(
 		// A key that cannot be rebuilt now reaches nothing: no link stays.
 		asker, keyed = identity.Principal{Channels: []uuid.UUID{}}, true
 	}
-	out.Text = say(tools.Cited(identity.WithPrincipal(ctx, searcher(j, asker, keyed)), a.tools.Search, run.ChannelID, out.Text))
+	out.Text = say(searching.Cited(identity.WithPrincipal(ctx, searcher(j, asker, keyed)), a.tools.Search, run.ChannelID, out.Text))
 	out.Usage, out.compactionFailed = folded.Usage.Plus(out.Usage), folded.Failed
 	return out
 }

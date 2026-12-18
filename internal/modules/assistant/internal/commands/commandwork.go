@@ -18,6 +18,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/tools"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/tools/searching"
 )
 
 // CommandWorker answers the slash commands serve started, in the work
@@ -37,8 +38,8 @@ type CommandWorker struct {
 	modules   tools.ModuleTools
 	memory    tools.Memory
 	search    runs.Searcher
-	asks      tools.Questions
-	handbook  tools.Handbook
+	asks      searching.Questions
+	handbook  searching.Handbook
 	hooks     runs.Hooks
 	audit     assistant.Audit
 	answers   assistant.CommandAnswers
@@ -79,10 +80,10 @@ type CommandWorkerPorts struct {
 	// the caller, Questions embeds its questions; nil Search offers none,
 	// nil Questions searches by words alone.
 	Search    runs.Searcher
-	Questions tools.Questions
+	Questions searching.Questions
 	// Handbook answers /ask's questions about Aiyori (search_handbook);
 	// nil offers none.
-	Handbook tools.Handbook
+	Handbook searching.Handbook
 	// Hooks are the rules a command's tool calls pass, the person's; nil
 	// runs none.
 	Hooks runs.Hooks
@@ -261,7 +262,7 @@ func (w *CommandWorker) stream(ctx context.Context, r runs.Run, p prepared, answ
 	st := rs.Start(p.call)
 	r.AssistantVersion = p.version
 	end := rs.Loop(ctx, runCtx, st)
-	text := shown(p, tools.Cited(identity.WithPrincipal(ctx, p.caller), w.search, uuid.UUID{}, st.Text.String()))
+	text := shown(p, searching.Cited(identity.WithPrincipal(ctx, p.caller), w.search, uuid.UUID{}, st.Text.String()))
 	out := answering.Done(text, st.Usage)
 	switch {
 	case end.Refused != nil:

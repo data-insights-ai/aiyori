@@ -2522,7 +2522,11 @@
       "topic": "Legt das Thema des Kanals fest",
       "remind": "Legt eine Erinnerung für Sie an",
       "gif": "Sucht ein GIF für Ihre Nachricht",
-      "meet": "Startet einen Videoanruf und postet seinen Link"
+      "meet": "Startet einen Videoanruf und postet seinen Link",
+      "poll": "Startet eine Umfrage"
+    },
+    "poll": {
+      "usage": "Starten Sie eine Umfrage mit /poll Frage | Option | Option, mit 2 bis {{most}} Optionen."
     },
     "menu": {
       "label": "Befehle",

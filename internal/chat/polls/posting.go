@@ -3,8 +3,11 @@
 package polls
 
 import (
+	"cmp"
 	"context"
+	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -15,8 +18,9 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
 )
 
-// maxLabel is the longest label of a form's field (the catalog's).
-const maxLabel = 80
+// MaxOption is the longest option of a poll, and of the form's label
+// derived from its question: the catalog's longest label.
+const MaxOption = 80
 
 // Prepare checks the poll a message is posted with against its rules
 // and the workspace's (how many options, who creates polls), fills in its
@@ -57,6 +61,21 @@ func Prepare(ctx context.Context, k chat.Kernel, in *chat.NewMessage) error {
 	}
 	in.Interaction = &chat.NewInteraction{UI: ui, PerPerson: true}
 	return nil
+}
+
+// MayCreate says whether the caller in ctx may create polls, as Prepare
+// holds a poll to it (chat.MayCreatePolls): a slash command lists /poll
+// only then.
+func (s *Service) MayCreate(ctx context.Context) (bool, error) {
+	rules, err := s.k.Rules(ctx)
+	if err != nil {
+		return false, err
+	}
+	err = chat.MayCreatePolls(ctx, rules)
+	if errors.Is(err, chat.ErrForbidden) {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 // optionLimit is the workspace's most options per poll, the ceiling
@@ -100,19 +119,12 @@ func checkModes(p *chat.NewPoll) error {
 	if p.RecordsDecision == nil {
 		p.RecordsDecision = new(true)
 	}
-	switch p.Votes {
-	case "":
-		p.Votes = chat.VotesChangeable
-	case chat.VotesChangeable, chat.VotesFinal:
-	default:
-		return fmt.Errorf("%w: poll.votes: changeable or final", chat.ErrInvalidInput)
+	p.Votes, p.Ballot = cmp.Or(p.Votes, chat.VotesChangeable), cmp.Or(p.Ballot, chat.BallotOpen)
+	if !slices.Contains(Votes, p.Votes) {
+		return fmt.Errorf("%w: poll.votes: one of %s", chat.ErrInvalidInput, joined(Votes))
 	}
-	switch p.Ballot {
-	case "":
-		p.Ballot = chat.BallotOpen
-	case chat.BallotOpen:
-	default:
-		return fmt.Errorf("%w: poll.ballot: open", chat.ErrInvalidInput)
+	if !slices.Contains(Ballots, p.Ballot) {
+		return fmt.Errorf("%w: poll.ballot: one of %s", chat.ErrInvalidInput, joined(Ballots))
 	}
 	return nil
 }
@@ -136,8 +148,8 @@ func checkTimes(p *chat.NewPoll, now time.Time) error {
 func form(question string, p chat.NewPoll) rich.UI {
 	label, _, _ := strings.Cut(question, "\n")
 	label = strings.TrimSpace(label)
-	if utf8.RuneCountInString(label) > maxLabel {
-		label = string([]rune(label)[:maxLabel-1]) + "…"
+	if utf8.RuneCountInString(label) > MaxOption {
+		label = string([]rune(label)[:MaxOption-1]) + "…"
 	}
 	return formNamed(label, p)
 }

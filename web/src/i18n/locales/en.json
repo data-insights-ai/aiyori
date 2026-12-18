@@ -2522,7 +2522,11 @@
       "topic": "Sets the channel topic",
       "remind": "Sets a reminder for you",
       "gif": "Finds a GIF for your message",
-      "meet": "Starts a video call and posts its link"
+      "meet": "Starts a video call and posts its link",
+      "poll": "Starts a poll"
+    },
+    "poll": {
+      "usage": "Start a poll as /poll Question | Option | Option, with 2 to {{most}} options."
     },
     "menu": {
       "label": "Commands",
