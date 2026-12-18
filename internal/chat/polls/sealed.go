@@ -131,7 +131,7 @@ func (s *Service) CastSealedBallot(ctx context.Context, messageID uuid.UUID, in 
 	b := chat.SealedBallot{MessageID: messageID, UserID: a.Caller.UserID, Ciphertext: ciphertext, CastAt: s.k.Now()}
 	err = s.k.Admits(ctx, m.ChannelID, in.Epoch, func(ctx context.Context) error {
 		return chat.InTxAs(ctx, s.k, func(ctx context.Context, tx Store, events *chat.Events) error {
-			return s.cast(ctx, tx, events, m, b, in.Replace)
+			return s.cast(ctx, tx, events, a, m, b, in.Replace)
 		})
 	})
 	if err != nil {
@@ -141,9 +141,22 @@ func (s *Service) CastSealedBallot(ctx context.Context, messageID uuid.UUID, in 
 	return s.k.View(ctx, messageID)
 }
 
-// cast stores b in tx after locking the poll: refused once the poll
-// closed, a second ballot unless replace on a changeable poll.
-func (s *Service) cast(ctx context.Context, tx Store, events *chat.Events, m chat.Message, b chat.SealedBallot, replace bool) error {
+// cast stores b in tx: refused once the voter of a left the channel or
+// the poll was deleted (either may commit after the checks outside the
+// transaction), once the poll closed, and a second ballot unless replace
+// on a changeable poll. It takes the channel's key share, the message and
+// then the poll, the order of the other writes.
+func (s *Service) cast(ctx context.Context, tx Store, events *chat.Events, a chat.Access, m chat.Message, b chat.SealedBallot, replace bool) error {
+	if err := chat.StillMember(ctx, tx, a); err != nil {
+		return err
+	}
+	locked, err := tx.MessageForUpdate(ctx, m.ID)
+	if err != nil {
+		return err
+	}
+	if locked.Deleted() {
+		return chat.ErrNotFound
+	}
 	p, err := tx.SealedPollForUpdate(ctx, m.ID)
 	if err != nil {
 		return err
@@ -213,17 +226,22 @@ func (s *Service) CloseSealed(ctx context.Context, messageID uuid.UUID) (chat.Me
 	if err := chat.CiphertextWritable(a.Channel); err != nil {
 		return chat.MessageView{}, err
 	}
+	closed := false
 	err = chat.InTxAs(ctx, s.k, func(ctx context.Context, tx Store, events *chat.Events) error {
 		p, err := tx.SealedPollForUpdate(ctx, messageID)
 		if err != nil || p.ClosedAt != nil {
 			return err
 		}
+		closed = true
 		events.Add(chat.MessageEvent(chat.PollClosed, m))
 		return tx.MarkSealedPollClosed(ctx, messageID, s.k.Now())
 	})
 	if err != nil {
 		return chat.MessageView{}, err
 	}
-	s.k.Record(ctx, a.Caller, audit.InteractionUpdated, "messages/"+messageID.String(), map[string]string{"channelId": m.ChannelID.String()})
+	// Closing again changes nothing, so nothing is audited.
+	if closed {
+		s.k.Record(ctx, a.Caller, audit.InteractionUpdated, "messages/"+messageID.String(), map[string]string{"channelId": m.ChannelID.String()})
+	}
 	return s.k.View(ctx, messageID)
 }

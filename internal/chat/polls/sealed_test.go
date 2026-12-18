@@ -393,3 +393,54 @@ func TestAPersonsExportAndErasureTakeTheirBallots(t *testing.T) {
 		t.Errorf("ballots after bob's erasure %v, want none", got)
 	}
 }
+
+func TestABallotOfSomeoneRemovedMeanwhileIsRefused(t *testing.T) {
+	h := newSealed(t)
+	m := h.poll(chat.NewSealedPoll{})
+	h.RemoveOnWrite(h.channel, h.bobID)
+	if _, err := h.cast(h.bob, m, "bob: 1", false); !chat.Unreadable(err) {
+		t.Errorf("a ballot of bob, removed after its checks: %v, want refused", err)
+	}
+	h.Store.OnLock(nil)
+	if got := h.ballots(m); len(got) != 0 {
+		t.Errorf("ballots %v, want none", got)
+	}
+}
+
+func TestABallotOnAPollDeletedMeanwhileIsRefused(t *testing.T) {
+	h := newSealed(t)
+	// A hold keeps the deleted poll's row, so only the message says it is gone.
+	h.Holds.Now = chat.Held{{ID: uuid.NewV7(), Channels: []uuid.UUID{h.channel}}}
+	m := h.poll(chat.NewSealedPoll{})
+	h.Store.OnLock(func(tx chat.Store, _ uuid.UUID) {
+		if err := tx.MarkDeleted(t.Context(), m.ID, h.Now); err != nil {
+			t.Error(err)
+		}
+	})
+	if _, err := h.cast(h.bob, m, "bob: 1", false); !errors.Is(err, chat.ErrNotFound) {
+		t.Errorf("a ballot on a poll deleted after its checks: %v, want 404", err)
+	}
+	h.Store.OnLock(nil)
+	if n, err := h.Store.BallotCounts(t.Context(), []uuid.UUID{m.ID}, h.bobID); err != nil || n[m.ID].Voters != 0 {
+		t.Errorf("counts %+v, %v, want no ballot", n, err)
+	}
+}
+
+func TestClosingASealedPollAgainIsNotAudited(t *testing.T) {
+	h := newSealed(t)
+	m := h.poll(chat.NewSealedPoll{})
+	for range 2 {
+		if _, err := h.polls.CloseSealed(h.ada, m.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	closings := 0
+	for _, e := range h.Audit.Entries() {
+		if e.Action == audit.InteractionUpdated && e.Target == "messages/"+m.ID.String() {
+			closings++
+		}
+	}
+	if closings != 1 {
+		t.Errorf("audited %d closings, want the one that closed it", closings)
+	}
+}
