@@ -8,7 +8,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
-	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/module"
 )
 
 // Store keeps the catalog, the connectors and the connections;
@@ -233,44 +233,20 @@ type RemoteFile struct {
 
 // Scopes decide who manages what is bound to a scope and who hears of
 // its changes, as for skills: the assistant module's skills answer it,
-// bound once that module is built (Service.Bind, Runtime.Bind), since it
-// needs this one. Until then nothing is managed.
-type Scopes interface {
-	Manages(ctx context.Context, p identity.Principal, scope Scope, owner uuid.UUID) error
-	Audience(ctx context.Context, scope Scope, owner uuid.UUID) ([]string, error)
-	// OwnerOf is the person who owns an assistant, nil for the
-	// organization's. It checks no caller: call it only after Manages.
-	OwnerOf(ctx context.Context, assistantID uuid.UUID) (*uuid.UUID, error)
-}
+// which that module provides through the core (module.Core.Skills, Late),
+// since it needs this one. Until then nothing is managed.
+type Scopes = module.SkillScopes
 
 // Skills stores the skills an import brings, as the person in ctx: the
-// assistant module's skills answer it, bound with Scopes.
-type Skills interface {
-	// Bounds are the most files and bytes a skill may have.
-	Bounds() (files int, size int64)
-	// Frontmatter is the frontmatter of a SKILL.md.
-	Frontmatter(content []byte) (map[string]any, error)
-	// Import stores one: ErrConflict when its name is taken in the scope,
-	// ErrInvalidInput when it is no valid skill.
-	Import(ctx context.Context, in ImportedSkill) error
-}
+// assistant module's skills answer it, provided with Scopes.
+type Skills = module.SkillImports
 
 // ImportedSkill is a skill an import read and verified, for the scope of
 // its connector.
-type ImportedSkill struct {
-	Scope       Scope
-	OwnerID     uuid.UUID
-	ConnectorID uuid.UUID
-	// URI is its SKILL.md's at the server.
-	URI   string
-	Files []SkillFile
-}
+type ImportedSkill = module.ImportedSkill
 
 // SkillFile is a file of a skill, by its path inside the skill.
-type SkillFile struct {
-	Path    string
-	Content []byte
-}
+type SkillFile = module.SkillFile
 
 // Admins lists the enabled admins, who hear of the organization's
 // connections; identity.Service answers it.

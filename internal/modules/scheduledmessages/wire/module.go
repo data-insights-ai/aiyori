@@ -45,10 +45,13 @@ func On(newStore func(module.Core) scheduledmessages.Store) module.Module {
 }
 
 func build(core module.Core, store scheduledmessages.Store, every time.Duration) (module.Provides, error) {
-	d, ok := core.Needed[drafts.ModuleName].(*drafts.Service)
-	r, found := core.Needed[reminders.ModuleName].(*reminders.Service)
-	if !ok || d == nil || !found || r == nil {
-		return module.Provides{}, errors.New("the drafts or reminders module offers no service (Module.Needs)")
+	d, err := module.Need[*drafts.Service](core, drafts.ModuleName)
+	if err != nil {
+		return module.Provides{}, err
+	}
+	r, err := module.Need[*reminders.Service](core, reminders.ModuleName)
+	if err != nil {
+		return module.Provides{}, err
 	}
 	var opts []scheduledmessages.Option
 	if core.Audit != nil {

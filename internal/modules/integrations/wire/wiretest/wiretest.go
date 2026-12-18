@@ -21,7 +21,7 @@ func Module() module.Module {
 }
 
 // Needing is core with what the module needs built in memory: the
-// invocations module's service, which it hands its webhooks to.
+// invocations module's service, which logs its deliveries.
 func Needing(core module.Core) module.Core {
 	core.Needed = map[string]any{invocations.ModuleName: invocations.NewService(invocations.Ports{Store: invocationstest.NewStore()})}
 	return core

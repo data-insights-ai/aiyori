@@ -16,11 +16,23 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/api/apitest"
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/httpapi"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/roster"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/invocationstest"
 )
+
+// research is the assistant module's list: the organization's Research.
+type research struct{}
+
+func (research) Visible(context.Context) ([]module.HostedAgent, error) {
+	return []module.HostedAgent{{ID: uuid.NewV7(), DisplayName: "Research", Initials: "RE", Owner: invocations.Nobody}}, nil
+}
+
+func (research) VisibleOne(context.Context, uuid.UUID) (module.HostedAgent, bool, error) {
+	return module.HostedAgent{}, false, nil
+}
 
 // world is a public channel its owner owns, a direct conversation of ada
 // and bob, and the owner's outside agent with one logged call.
@@ -60,12 +72,7 @@ func newWorld(t *testing.T) world {
 	}
 	return world{
 		h: httpapi.NewHandlers(s, roster.New(roster.Sources{
-			Assistants: func(context.Context) ([]invocations.Hosted, bool, error) {
-				return []invocations.Hosted{{ID: uuid.NewV7(), DisplayName: "Research", Initials: "RE", Owner: invocations.Nobody}}, true, nil
-			},
-			Assistant: func(context.Context, uuid.UUID) (invocations.Hosted, bool, error) {
-				return invocations.Hosted{}, true, invocations.ErrNotFound
-			},
+			Assistants: research{},
 			Own: func(context.Context) ([]identity.User, error) {
 				return []identity.User{{ID: agent, Kind: identity.KindService, DisplayName: "Tool", OwnerID: &owner}}, nil
 			},

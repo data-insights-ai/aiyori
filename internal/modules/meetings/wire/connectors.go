@@ -16,11 +16,7 @@ import (
 // connectorsOf is the connectors module's service, which keeps the
 // people's Google connections (ADR 0029).
 func connectorsOf(core module.Core) (*connectors.Service, error) {
-	service, ok := core.Needed[connectors.ModuleName].(*connectors.Service)
-	if !ok || service == nil {
-		return nil, errors.New("the connectors module offers no service (Module.Needs)")
-	}
-	return service, nil
+	return module.Need[*connectors.Service](core, connectors.ModuleName)
 }
 
 // googleConnections are the people's Google connections as this module uses
@@ -82,11 +78,7 @@ func appChanged(s *meetings.Service) module.Hear {
 // calls need of a person's Google grant (google.Service.AskAlso), and
 // through which Meet's requests go (google.Service.Send).
 func googleOf(core module.Core) (*google.Service, error) {
-	service, ok := core.Needed[google.ModuleName].(*google.Service)
-	if !ok || service == nil {
-		return nil, errors.New("the google module offers no service (Module.Needs)")
-	}
-	return service, nil
+	return module.Need[*google.Service](core, google.ModuleName)
 }
 
 var _ meetings.CallApps = callApps{}

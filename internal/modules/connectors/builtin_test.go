@@ -102,7 +102,7 @@ func (w *world) withGoogle() (*google, connectors.Server) {
 func (w *world) withGoogleUnset() (*google, connectors.Server) {
 	w.t.Helper()
 	g := newGoogle()
-	w.service.Provide(g)
+	w.provide(g)
 	srv, err := w.store.Server(w.t.Context(), g.entry.ID)
 	if err != nil {
 		w.t.Fatal(err)
@@ -422,14 +422,14 @@ func TestABuiltinEntryIsWhatItsModuleSays(t *testing.T) {
 		t.Fatal(err)
 	}
 	g.entry.Title, g.entry.Accesses = "Google Workspace", append(g.entry.Accesses, "tasks")
-	w.service.Provide(g)
+	w.service.PutEntries(t.Context())
 	got, err := w.store.Server(t.Context(), srv.ID)
 	if err != nil || got.Title != "Google Workspace" || !slices.Contains(got.Accesses, "tasks") || got.Enabled {
 		t.Errorf("the changed entry: %+v, %v", got, err)
 	}
 	other := newGoogle()
 	other.entry.Name = "drive"
-	w.service.Provide(other)
+	w.provide(other)
 	if _, err := w.store.Server(t.Context(), other.entry.ID); !errors.Is(err, connectors.ErrNotFound) ||
 		!strings.Contains(w.log.String(), "catalog entry") {
 		t.Errorf("a taken name: %v, %s", err, w.log.String())

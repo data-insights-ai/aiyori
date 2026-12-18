@@ -7,15 +7,16 @@ import (
 	"net/url"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
 )
 
 // WebhooksOf is what the invocations module derives agents' runtimes
-// from (invocations.Webhooks, ADR 0040), in two reads for all accounts:
+// from (Provides.Webhooks, module.Webhooks, ADR 0040), in two reads for all accounts:
 // the host each account's webhook sends to, and whether the account is
 // an integration's, which is never invoked without membership. An
 // account with neither is left out.
-func (s *Service) WebhooksOf(ctx context.Context, accounts []uuid.UUID) (map[uuid.UUID]invocations.Webhook, error) {
+func (s *Service) WebhooksOf(ctx context.Context, accounts []uuid.UUID) (map[uuid.UUID]module.Webhook, error) {
 	bots, err := s.p.Store.IntegrationAccountsAmong(ctx, accounts)
 	if err != nil {
 		return nil, err
@@ -24,9 +25,9 @@ func (s *Service) WebhooksOf(ctx context.Context, accounts []uuid.UUID) (map[uui
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[uuid.UUID]invocations.Webhook, len(bots)+len(hooks))
+	out := make(map[uuid.UUID]module.Webhook, len(bots)+len(hooks))
 	for _, id := range bots {
-		out[id] = invocations.Webhook{Integration: true}
+		out[id] = module.Webhook{Integration: true}
 	}
 	for _, hook := range hooks {
 		u, err := url.Parse(hook.URL)

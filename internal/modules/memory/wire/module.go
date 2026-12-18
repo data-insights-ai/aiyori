@@ -10,7 +10,6 @@ package wire
 
 import (
 	"context"
-	"errors"
 	"log/slog"
 
 	"github.com/data-insights-ai/aiyori/internal/api"
@@ -81,9 +80,9 @@ func build(core module.Core, store memory.Store) (module.Provides, error) {
 // fails; on a demo instance a person changes only the entries proposed by
 // or for them.
 func service(core module.Core, store memory.Store) (parts, error) {
-	reminders, ok := core.Needed[reminders.ModuleName].(*reminders.Service)
-	if !ok || reminders == nil {
-		return parts{}, errors.New("the reminders module offers no service (Module.Needs)")
+	reminders, err := module.Need[*reminders.Service](core, reminders.ModuleName)
+	if err != nil {
+		return parts{}, err
 	}
 	var opts []memory.Option
 	if core.ChatParts.Records != nil {

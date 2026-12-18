@@ -53,7 +53,7 @@ func TestEveryBackgroundTaskOfServeRunsUntilTheShutdown(t *testing.T) {
 		t.Fatalf("serve registered %v", tasks)
 	}
 	runUntilShutdown(t, tasks, exists(pool, "SELECT 1 FROM audit.audit_log_events WHERE action = 'auditlog.chain_key_rotated'"), "audit-chain-key",
-		"connector-entry-google")
+		"connector-entries")
 }
 
 // The same holds for the work role, whose River client creates its queue

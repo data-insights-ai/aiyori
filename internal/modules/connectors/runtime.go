@@ -33,9 +33,6 @@ type Runtime struct {
 	// agents speaks A2A to the outside agents of the catalog; nil offers
 	// none.
 	agents Caller
-	// scopes and skills are the assistant module's (Bind), for imports.
-	scopes Scopes
-	skills Skills
 }
 
 // NewRuntime returns the runtime on its ports: remote for MCP servers,
@@ -49,7 +46,6 @@ func NewRuntime(store Store, sealer Sealer, remote Remote, agents Caller, tokenC
 	return &Runtime{
 		store: store, sealer: remoteTokens(sealer), tokens: newConnector(oauth2.NewMemoryStateStore(), tokenClient, now), now: now,
 		remote: remote, agents: agents,
-		scopes: unbound{}, skills: noSkills{},
 	}
 }
 

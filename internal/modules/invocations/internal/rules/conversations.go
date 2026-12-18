@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-package invocations
+package rules
 
 import (
 	"context"
@@ -11,20 +11,10 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/grants"
+	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/handles"
+	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/refusals"
 )
-
-// What the operations refuse.
-var (
-	ErrForbidden    = fmt.Errorf("invocations: %w", identity.ErrForbidden)
-	ErrInvalidInput = errors.New("invocations: invalid input")
-	ErrConflict     = errors.New("invocations: conflict")
-)
-
-// Channels give a conversation the caller reads (chat's Channel): its
-// kind, whether it is encrypted, and the caller's role there.
-type Channels interface {
-	Channel(ctx context.Context, id uuid.UUID) (chat.ChannelView, error)
-}
 
 // Conversation is what a conversation allows agents that are no member
 // there (ADR 0040, "Consent"): whether the workspace's switch is on and
@@ -46,10 +36,6 @@ func (s *Service) MentionWithoutMembership(ctx context.Context) (bool, error) {
 	return s.p.Store.Workspace(ctx)
 }
 
-// CapSizes are the caps per hour the operator set; every signed-in
-// person reads them beside the switch.
-func (s *Service) CapSizes() CapSizes { return s.p.CapSizes }
-
 // SetMentionWithoutMembership turns the workspace's switch on or off, for
 // an admin. Off ends every open handle of an external agent at once and
 // closes its call (ADR 0040, "Ownership").
@@ -59,7 +45,7 @@ func (s *Service) SetMentionWithoutMembership(ctx context.Context, on bool) (boo
 		return false, err
 	}
 	if !p.ActsAsAdmin() {
-		return false, ErrForbidden
+		return false, refusals.ErrForbidden
 	}
 	if err := s.person(ctx, p); err != nil {
 		return false, err
@@ -71,10 +57,20 @@ func (s *Service) SetMentionWithoutMembership(ctx context.Context, on bool) (boo
 		return tx.SettingsChanged(ctx)
 	}
 	if on {
-		return true, s.p.Store.InTx(ctx, change)
+		return true, s.p.InTx(ctx, change)
 	}
-	_, err = s.revoke(ctx, HandleEvent{Reason: EndWorkspaceOff}, change)
-	return false, err
+	return false, s.revoke(ctx, handles.Event{Reason: handles.WorkspaceOff}, change)
+}
+
+// revoke runs change as a revocation of e (Ports.Revoking): behind the
+// rules' locks, then the end of the handles e scopes, in one transaction.
+func (s *Service) revoke(ctx context.Context, e handles.Event, change func(context.Context, Store) error) error {
+	return s.p.Revoking(ctx, e, func(ctx context.Context, tx Store, end func(context.Context) error) error {
+		if err := change(ctx, tx); err != nil {
+			return err
+		}
+		return end(ctx)
+	})
 }
 
 // ConversationOf is what the conversation the caller reads allows agents
@@ -129,9 +125,9 @@ func (s *Service) SwitchConversation(ctx context.Context, channel uuid.UUID, off
 		return err
 	})
 	if off {
-		_, err = s.revoke(ctx, HandleEvent{Reason: EndConversationOff, Channel: channel}, change)
+		err = s.revoke(ctx, handles.Event{Reason: handles.ConversationOff, Channel: channel}, change)
 	} else {
-		err = s.p.Store.InTx(ctx, change)
+		err = s.p.InTx(ctx, change)
 	}
 	if err != nil {
 		return Conversation{}, err
@@ -142,7 +138,7 @@ func (s *Service) SwitchConversation(ctx context.Context, channel uuid.UUID, off
 // changing runs change in a transaction that tells the conversation's
 // readers its rules for agents changed (EventAccessChanged).
 func (s *Service) changing(ctx context.Context, channel uuid.UUID, change func(context.Context, Store) error) error {
-	return s.p.Store.InTx(ctx, told(channel, change))
+	return s.p.InTx(ctx, told(channel, change))
 }
 
 // told is change, then EventAccessChanged of the conversation, in its
@@ -170,9 +166,9 @@ func (s *Service) line(ctx context.Context, channel, agent uuid.UUID, grant stri
 // active service account or assistant (outsider). It ends the agent's
 // open handles there, which were given under the grant before, and posts
 // its line in the same transaction.
-func (s *Service) SetPolicy(ctx context.Context, channel, agent uuid.UUID, g Grant) (Policy, error) {
-	if !slices.Contains([]Reach{ReachIDs, ReachMessage, ReachThread, ReachConversation}, g.Reach) {
-		return Policy{}, fmt.Errorf("%w: grant: one of ids, message, thread, conversation", ErrInvalidInput)
+func (s *Service) SetPolicy(ctx context.Context, channel, agent uuid.UUID, g grants.Grant) (Policy, error) {
+	if !slices.Contains([]grants.Reach{grants.IDs, grants.Message, grants.Thread, grants.Conversation}, g.Reach) {
+		return Policy{}, fmt.Errorf("%w: grant: one of ids, message, thread, conversation", refusals.ErrInvalidInput)
 	}
 	p, err := s.channelOwner(ctx, channel)
 	if err != nil {
@@ -208,22 +204,22 @@ func (s *Service) RemovePolicy(ctx context.Context, channel, agent uuid.UUID) er
 // transaction (ADR 0018: chat joins it through the context). Every path
 // takes its locks in one order, rules, then the invocation's and handle's
 // rows, then the channel's head, so none deadlocks: a message's post
-// takes the rules shared in Chat.Invoke and the head as it flushes; an
-// outside agent's answer closes its invocation and handle (Chat.Closed)
-// and then takes the head as it flushes. So the grant takes the rules,
-// ends the handles (revokeIn) and only then posts its line, which takes
-// the head. A removal of no grant posts none.
+// takes the rules shared in the chat port's Invoke and the head as it
+// flushes; an outside agent's answer closes its invocation and handle
+// (the chat port's Closed) and then takes the head as it flushes. So the
+// grant takes the rules (Revoking), ends the handles (end) and only then
+// posts its line, which takes the head. A removal of no grant posts none.
 func (s *Service) withLine(ctx context.Context, channel, agent uuid.UUID, grant string, change func(context.Context, Store) error) error {
-	e := HandleEvent{Reason: EndPolicyOff, Agent: agent, Channel: channel}
-	return s.p.Store.InTx(ctx, func(ctx context.Context, tx Store) error {
-		if err := s.lockRules(ctx, tx, e); err != nil {
-			return err
-		}
+	e := handles.Event{Reason: handles.PolicyOff, Agent: agent, Channel: channel}
+	return s.p.Revoking(ctx, e, func(ctx context.Context, tx Store, end func(context.Context) error) error {
 		post, err := s.hadGrant(ctx, tx, channel, agent, grant)
 		if err != nil {
 			return err
 		}
-		if _, err := s.revokeIn(ctx, tx, e, change); err != nil || !post {
+		if err := change(ctx, tx); err != nil {
+			return err
+		}
+		if err := end(ctx); err != nil || !post {
 			return err
 		}
 		return s.line(ctx, channel, agent, grant)
@@ -248,7 +244,7 @@ func (s *Service) hadGrant(ctx context.Context, tx Store, channel, agent uuid.UU
 // there, whose grant would never be read. Without Accounts or Members it
 // refuses every one.
 func (s *Service) outsider(ctx context.Context, channel, agent uuid.UUID) error {
-	refused := fmt.Errorf("%w: agentId: an active service account or assistant that is no member", ErrInvalidInput)
+	refused := fmt.Errorf("%w: agentId: an active service account or assistant that is no member", refusals.ErrInvalidInput)
 	if s.p.Accounts == nil || s.p.Members == nil {
 		return refused
 	}
@@ -301,17 +297,16 @@ func (s *Service) WithdrawConsent(ctx context.Context, channel, agent uuid.UUID)
 	if err != nil {
 		return err
 	}
-	_, err = s.revoke(ctx, HandleEvent{Reason: EndConsentWithdrawn, Agent: agent, Channel: channel}, func(ctx context.Context, tx Store) error {
+	return s.revoke(ctx, handles.Event{Reason: handles.ConsentWithdrawn, Agent: agent, Channel: channel}, func(ctx context.Context, tx Store) error {
 		withdrawn, err := tx.Withdraw(ctx, channel, agent, p.UserID)
 		if err != nil || !withdrawn {
 			return err
 		}
 		return tx.AccessChanged(ctx, channel)
 	})
-	return err
 }
 
-// channel is the conversation the caller reads; ErrConflict for an
+// channel is the conversation the caller reads; refusals.ErrConflict for an
 // encrypted one, which admits no agent that is no member.
 func (s *Service) channel(ctx context.Context, id uuid.UUID) (chat.ChannelView, error) {
 	if s.p.Channels == nil {
@@ -322,7 +317,7 @@ func (s *Service) channel(ctx context.Context, id uuid.UUID) (chat.ChannelView, 
 		return chat.ChannelView{}, err
 	}
 	if v.Encrypted {
-		return chat.ChannelView{}, fmt.Errorf("%w: an encrypted conversation admits no agent that is no member", ErrConflict)
+		return chat.ChannelView{}, fmt.Errorf("%w: an encrypted conversation admits no agent that is no member", refusals.ErrConflict)
 	}
 	return v, nil
 }
@@ -337,9 +332,9 @@ func (s *Service) channelOwner(ctx context.Context, channel uuid.UUID) (identity
 	p, _ := identity.PrincipalFrom(ctx)
 	switch {
 	case v.Kind == chat.KindDirect:
-		return identity.Principal{}, fmt.Errorf("%w: a direct or group conversation decides by its members' yeses", ErrConflict)
+		return identity.Principal{}, fmt.Errorf("%w: a direct or group conversation decides by its members' yeses", refusals.ErrConflict)
 	case !mayDecide(p, v):
-		return identity.Principal{}, ErrForbidden
+		return identity.Principal{}, refusals.ErrForbidden
 	}
 	return p, s.person(ctx, p)
 }
@@ -354,9 +349,9 @@ func (s *Service) direct(ctx context.Context, channel uuid.UUID) (identity.Princ
 	p, _ := identity.PrincipalFrom(ctx)
 	switch {
 	case v.Kind != chat.KindDirect:
-		return identity.Principal{}, fmt.Errorf("%w: a channel decides by its owners' policy", ErrConflict)
+		return identity.Principal{}, fmt.Errorf("%w: a channel decides by its owners' policy", refusals.ErrConflict)
 	case !slices.Contains(v.DirectMembers(), p.UserID):
-		return identity.Principal{}, ErrForbidden
+		return identity.Principal{}, refusals.ErrForbidden
 	}
 	return p, s.person(ctx, p)
 }
@@ -374,7 +369,7 @@ func (s *Service) person(ctx context.Context, p identity.Principal) error {
 		return err
 	}
 	if len(people) == 0 {
-		return ErrForbidden
+		return refusals.ErrForbidden
 	}
 	return nil
 }

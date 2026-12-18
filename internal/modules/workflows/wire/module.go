@@ -10,7 +10,6 @@ package wire
 
 import (
 	"context"
-	"errors"
 	"time"
 
 	"github.com/bds421/rho-kit/crypto/v2/envelope"
@@ -72,13 +71,13 @@ func On(newStore func(module.Core, *jobs.Queue) workflows.Store) module.Module {
 }
 
 func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings workflows.Limits) (module.Provides, error) {
-	reminding, ok := core.Needed[reminders.ModuleName].(*reminders.Service)
-	if !ok || reminding == nil {
-		return module.Provides{}, errors.New("the reminders module offers no service (Module.Needs)")
+	reminding, err := module.Need[*reminders.Service](core, reminders.ModuleName)
+	if err != nil {
+		return module.Provides{}, err
 	}
-	record, ok := core.Needed[memory.ModuleName].(*memory.Service)
-	if !ok || record == nil {
-		return module.Provides{}, errors.New("the memory module offers no service (Module.Needs)")
+	record, err := module.Need[*memory.Service](core, memory.ModuleName)
+	if err != nil {
+		return module.Provides{}, err
 	}
 	s := workflows.NewService(workflows.Ports{
 		Store: store, Chat: core.Chat, Accounts: core.Accounts(), Audit: core.Audit, Ceilings: ceilings,

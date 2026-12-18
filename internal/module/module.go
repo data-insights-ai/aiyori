@@ -204,6 +204,29 @@ type Core struct {
 	// assistant module; bound late as SlashCommands, it knows none while
 	// that module is not built or switched off.
 	RunCosts RunCosts
+	// Agents are the assistants the caller sees (the assistant module's
+	// Provides.Agents), for the invocations module's list of every agent;
+	// bound late as RunCosts, it shows none while that module is not built
+	// or switched off.
+	Agents Agents
+	// Webhooks are the accounts' webhooks (the integrations module's
+	// Provides.Webhooks), from which the invocations module derives an
+	// agent's runtime; bound late as RunCosts, every account has none
+	// while that module is not built. They are read while it is switched
+	// off too: an external agent stays external then, so a mention of it
+	// is refused as agentUnreachable rather than skipped (ADR 0040,
+	// "Ownership").
+	Webhooks Webhooks
+	// Skills are the assistant module's skills (Provides.Skills in the
+	// api, Work.Skills in the work role), in whose scopes the connectors
+	// module manages its connectors and into which it imports; bound late
+	// as SlashCommands, nil while that module is not built.
+	Skills func() Skills
+	// Builtins are the built-in connectors the modules provide
+	// (Provides.Builtins), for the connectors module's catalog and tools;
+	// bound late as SlashCommands, whatever the providing module's switch
+	// says.
+	Builtins func() []Builtin
 	// MCPTools are every module's MCP tools (Module.MCPTools), for the
 	// mcp module's endpoint.
 	MCPTools []MCPTool
@@ -279,6 +302,18 @@ type Provides struct {
 	// RunCosts tells what the assistant runs of workflow runs cost
 	// (assistant module), which Core.RunCosts hands the workflows module.
 	RunCosts RunCosts
+	// Agents are the assistants the caller sees (assistant module), which
+	// Core.Agents hands the invocations module.
+	Agents Agents
+	// Webhooks are the accounts' webhooks (integrations module), which
+	// Core.Webhooks hands the invocations module.
+	Webhooks Webhooks
+	// Skills are the skills (assistant module), which Core.Skills hands
+	// the connectors module.
+	Skills Skills
+	// Builtins are its built-in connectors (google module), which
+	// Core.Builtins hands the connectors module.
+	Builtins []Builtin
 	// Offers is the service the modules that need this one call, of a type
 	// of its root package; their wire asserts that type and fails without it.
 	Offers any

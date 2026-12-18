@@ -7,7 +7,6 @@
 package wire
 
 import (
-	"errors"
 	"net/http"
 
 	"github.com/data-insights-ai/aiyori/internal/api"
@@ -20,8 +19,6 @@ import (
 // docsPath is the handbook's page of provisioning, under PUBLIC_URL.
 const docsPath = "/docs/how-to/administer/provisioning"
 
-var errNoGroups = errors.New("scim: the module needs the groups module's service")
-
 // Module is the SCIM endpoint and its connections; it keeps nothing.
 func Module() module.Module {
 	return module.Module{
@@ -32,9 +29,9 @@ func Module() module.Module {
 }
 
 func build(core module.Core) (module.Provides, error) {
-	managed, ok := core.Needed[groups.ModuleName].(*groups.Service)
-	if !ok || managed == nil {
-		return module.Provides{}, errNoGroups
+	managed, err := module.Need[*groups.Service](core, groups.ModuleName)
+	if err != nil {
+		return module.Provides{}, err
 	}
 	p := core.IdentityParts.Provisioning
 	base := core.PublicURL.JoinPath(httpapi.Prefix).String()

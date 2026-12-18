@@ -13,6 +13,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/grants"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/roster"
@@ -21,9 +22,9 @@ import (
 
 var (
 	ada, admin = uuid.NewV7(), uuid.NewV7()
-	orgs       = invocations.Hosted{ID: uuid.NewV7(), DisplayName: "Research", Initials: "RE", Owner: invocations.Nobody}
-	adas       = invocations.Hosted{ID: uuid.NewV7(), DisplayName: "Ada's helper", Owner: ada}
-	bobs       = invocations.Hosted{ID: uuid.NewV7(), DisplayName: "bob's helper", Owner: uuid.NewV7()}
+	orgs       = module.HostedAgent{ID: uuid.NewV7(), DisplayName: "Research", Initials: "RE", Owner: invocations.Nobody}
+	adas       = module.HostedAgent{ID: uuid.NewV7(), DisplayName: "Ada's helper", Owner: ada}
+	bobs       = module.HostedAgent{ID: uuid.NewV7(), DisplayName: "bob's helper", Owner: uuid.NewV7()}
 	adasNotes  = identity.User{ID: uuid.NewV7(), Kind: identity.KindService, DisplayName: "Ada's notes", OwnerID: &ada}
 	adasTool   = identity.User{ID: uuid.NewV7(), Kind: identity.KindService, DisplayName: "Ada's tool", OwnerID: &ada}
 	ciBot      = identity.User{ID: uuid.NewV7(), Kind: identity.KindService, DisplayName: "CI"}
@@ -43,31 +44,33 @@ type sources struct {
 
 func (s *sources) of() roster.Sources {
 	return roster.Sources{
-		Assistants: s.assistants, Assistant: s.assistant, Own: s.own, Every: s.every, Account: s.account, Runtimes: runtimes,
+		Assistants: s, Own: s.own, Every: s.every, Account: s.account, Runtimes: runtimes,
 	}
 }
 
-func (s *sources) assistants(ctx context.Context) ([]invocations.Hosted, bool, error) {
+// Visible implements module.Agents: none while the module is off.
+func (s *sources) Visible(ctx context.Context) ([]module.HostedAgent, error) {
 	p, err := operation(ctx, identity.ScopeAssistantRead)
 	if err != nil || s.off {
-		return nil, !s.off, err
+		return nil, err
 	}
 	s.asked = append(s.asked, "assistants")
-	return slices.DeleteFunc([]invocations.Hosted{orgs, adas, bobs}, func(h invocations.Hosted) bool { return !sees(p, h) }), true, nil
+	return slices.DeleteFunc([]module.HostedAgent{orgs, adas, bobs}, func(h module.HostedAgent) bool { return !sees(p, h) }), nil
 }
 
-func (s *sources) assistant(ctx context.Context, id uuid.UUID) (invocations.Hosted, bool, error) {
+// VisibleOne implements module.Agents.
+func (s *sources) VisibleOne(ctx context.Context, id uuid.UUID) (module.HostedAgent, bool, error) {
 	p, err := operation(ctx, identity.ScopeAssistantRead)
 	if err != nil || s.off {
-		return invocations.Hosted{}, !s.off, err
+		return module.HostedAgent{}, false, err
 	}
 	s.asked = append(s.asked, "assistant")
-	for _, h := range []invocations.Hosted{orgs, adas, bobs} {
+	for _, h := range []module.HostedAgent{orgs, adas, bobs} {
 		if h.ID == id && sees(p, h) {
 			return h, true, nil
 		}
 	}
-	return invocations.Hosted{}, true, invocations.ErrNotFound
+	return module.HostedAgent{}, false, nil
 }
 
 func (s *sources) own(ctx context.Context) ([]identity.User, error) {
@@ -118,7 +121,7 @@ func runtimes(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]identity.Runtim
 	return out, nil
 }
 
-func sees(p identity.Principal, h invocations.Hosted) bool {
+func sees(p identity.Principal, h module.HostedAgent) bool {
 	return h.Owner == invocations.Nobody || h.Owner == p.UserID || p.ActsAsAdmin()
 }
 
