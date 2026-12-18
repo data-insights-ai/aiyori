@@ -8,12 +8,14 @@ import { openRecord } from '../../test/dialogs';
 import { setMockAnswerPace } from '../assistant/mocks/answers';
 import { me } from '../chat/mocks/chatState';
 import { SignedInTopics } from '../../realtime/useTopic';
+import { current as workflowsMock } from '../workflows/mocks/workflowState';
 import { integrations, mockDelivery } from './mocks/integrationState';
 import {
   channelDetailsPage,
   chatPages,
   engineering,
   fieldText,
+  general,
   releaseThread,
   renderChat,
 } from '../chat/testing';
@@ -432,4 +434,28 @@ test('a webhook an admin set up is marked; an outgoing URL must be https', async
   await userEvent.type(form.getByLabelText('URL'), 'http://deploy.internal.example.org:8443/x');
   await userEvent.click(form.getByRole('button', { name: 'Create webhook' }));
   expect(await screen.findByText('How to check a request')).toBeInTheDocument();
+});
+
+test("a channel's command workflow is in the menu by its name, and typing it starts its run", async () => {
+  renderAt(`/channels/${general}`);
+  const text = await screen.findByLabelText('Message #general');
+  await userEvent.type(text, '/he');
+  expect(
+    within(await menu())
+      .getAllByRole('option')
+      .map((o) => o.textContent),
+  ).toEqual(['/help [text]Ask for help']);
+  await userEvent.clear(text);
+  await userEvent.type(text, '/help the build is red{Enter}');
+  await waitFor(() => {
+    expect(workflowsMock().runs.at(-1)).toMatchObject({
+      trigger: 'command',
+      channelId: general,
+      data: { 'trigger.text': 'the build is red' },
+    });
+  });
+  // The mock stores the run before it answers; the field clears on the answer.
+  await waitFor(() => {
+    expect(fieldText(text)).toBe('');
+  });
 });

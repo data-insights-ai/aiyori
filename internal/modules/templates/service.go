@@ -78,3 +78,19 @@ func (s *Service) Validate(ctx context.Context, raw []byte) ([]Problem, error) {
 func template(d definition.Definition) Template {
 	return Template{ID: d.ID, Version: d.Version, Source: SourceShipped, Texts: d.Texts, Definition: d.JSON}
 }
+
+// Definition returns the checked definition of id, for applying it.
+func (s *Service) Definition(ctx context.Context, id string) (definition.Definition, error) {
+	if _, err := identity.PrincipalFrom(ctx); err != nil {
+		return definition.Definition{}, err
+	}
+	i := slices.IndexFunc(s.shipped, func(d definition.Definition) bool { return d.ID == id })
+	if i < 0 {
+		return definition.Definition{}, ErrNotFound
+	}
+	return s.shipped[i], nil
+}
+
+// Catalog is the workflow catalog's field types the definitions are
+// checked and rendered with.
+func (s *Service) Catalog() definition.Catalog { return s.catalog }

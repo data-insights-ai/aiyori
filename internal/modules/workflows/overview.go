@@ -85,12 +85,27 @@ func (s *Service) ListWorkspace(ctx context.Context, cursor string, limit int) (
 	for i := range out {
 		ids[i] = out[i].ID
 	}
-	paused, err := s.p.Store.PausedChannels(ctx, ids)
+	paused, err := s.p.Store.Pauses(ctx, ids)
 	if err != nil {
 		return nil, "", err
 	}
+	channels := map[uuid.UUID]*chat.ChannelView{}
+	if err := s.takenIn(ctx, out, channels); err != nil {
+		return nil, "", err
+	}
 	for i := range out {
-		out[i].PausedChannels = paused[out[i].ID]
+		out[i].PausedChannels = len(paused[out[i].ID])
+		for _, pause := range paused[out[i].ID] {
+			// The admin resumes a pause where they read the channel, as
+			// the overview keeps chat's privacy.
+			c, err := s.readable(ctx, channels, pause.ChannelID)
+			if err != nil {
+				return nil, "", err
+			}
+			if c != nil {
+				out[i].Pauses = append(out[i].Pauses, pause)
+			}
+		}
 	}
 	return out, next, nil
 }

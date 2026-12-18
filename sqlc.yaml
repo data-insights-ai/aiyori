@@ -305,6 +305,18 @@ sql:
         emit_empty_slices: true
         overrides: *overrides
   - engine: postgresql
+    schema: internal/modules/templates/internal/postgres/migrations
+    queries: internal/modules/templates/internal/postgres/queries
+    gen:
+      go:
+        package: gen
+        out: internal/modules/templates/internal/postgres/gen
+        sql_package: pgx/v5
+        emit_methods_with_db_argument: false
+        emit_interface: false
+        emit_empty_slices: true
+        overrides: *overrides
+  - engine: postgresql
     schema: internal/modules/workflows/internal/postgres/migrations
     queries: internal/modules/workflows/internal/postgres/queries
     gen:

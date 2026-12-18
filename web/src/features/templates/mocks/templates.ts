@@ -44,13 +44,21 @@ const standup: Definition = {
       name: 'Daily standup',
       definition: {
         trigger: { kind: 'command', command: 'standup' },
-        steps: [{ kind: 'post', id: 'questions', text: '{{params.questions}}' }],
+        steps: [
+          { kind: 'post', id: 'questions', text: '{{params.questions}}' },
+          {
+            kind: 'assistant',
+            id: 'summary',
+            assistantId: { example: 'Standup' },
+            instruction: 'Sum up the answers in this thread.',
+          },
+        ],
       },
     },
   ],
 };
 
-const shipped = [standup];
+export const shipped = [standup];
 const fields = ['id', 'version', 'texts', 'parameters', 'parts'];
 
 function problems(definition: Record<string, unknown>): Problem[] {

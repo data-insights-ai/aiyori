@@ -604,8 +604,13 @@ Provisioning of accounts and groups by an identity provider over SCIM 2.0, and i
 
 Assistant templates: a definition that names, for one use, an assistant and the parts around it (its membership in channels, a channel's workflow, a skill). A template owns no engine; what it creates is an ordinary assistant, membership, workflow or skill.
 
+- `applyAssistantTemplate` (POST /api/v1/applied-assistant-templates, template:write): Apply a template, creating its parts as the caller.
+- `getAppliedAssistantTemplate` (GET /api/v1/applied-assistant-templates/{appliedId}, template:read): Get an applied template with what each part created.
 - `getAssistantTemplate` (GET /api/v1/assistant-templates/{templateId}, template:read): Get a template with its definition.
+- `listAppliedAssistantTemplates` (GET /api/v1/applied-assistant-templates, template:read): List the applied templates the caller owns or applied, and for admins those without owner, newest first.
 - `listAssistantTemplates` (GET /api/v1/assistant-templates, template:read): List the templates, by id, with their texts in each language.
+- `previewAssistantTemplate` (POST /api/v1/assistant-template-previews, template:write): Show what applying a template would create, without creating it.
+- `removeAppliedAssistantTemplate` (DELETE /api/v1/applied-assistant-templates/{appliedId}, template:write): Remove an applied template, taking back what it created.
 - `validateAssistantTemplate` (POST /api/v1/assistant-template-validations, template:write): Check a template's definition without storing it.
 
 ## API: workflow
@@ -623,6 +628,7 @@ Workflows: one trigger and a list of steps that act for their owner, within the 
 - `listWorkflowRuns` (GET /api/v1/workflows/{workflowId}/runs, workflow:read): List a workflow's runs, the newest first.
 - `listWorkflowVersions` (GET /api/v1/workflows/{workflowId}/versions, workflow:read): List a workflow's versions, the newest first.
 - `listWorkflows` (GET /api/v1/workflows, workflow:read): List the workflows of a channel the caller reads, or every workflow of the workspace for admins, oldest first.
+- `resumeWorkflow` (POST /api/v1/workflows/{workflowId}/resume, workflow:write): Resume a workspace workflow in one channel it paused in alone.
 - `retryWorkflowRun` (POST /api/v1/workflow-runs/{workflowRunId}/retry, workflow:write): Go on with a failed workflow run from the step that failed.
 - `setChannelWorkflowLimits` (PUT /api/v1/channels/{channelId}/workflow-limits, workflow:write): Replace a channel's own workflow limits and run-data retention.
 - `setWorkflowPolicy` (PUT /api/v1/workflow-policy, workflow:admin-write): Replace the workspace's policy for workflows.

@@ -158,3 +158,19 @@ func Render(d Definition, values map[string]any, cat Catalog) ([]Part, []Problem
 	}
 	return parts, nil
 }
+
+// WithAssistant is a rendered workflow part's fields with the template's
+// assistant, {"example": "<label>"} where the definition names it, as
+// the assistant's id: applying fills it once the assistant exists, or
+// with an existing one before the preview (ADR 0039).
+func WithAssistant(p Part, id string, cat Catalog) map[string]any {
+	if p.Kind != KindWorkflow {
+		return p.Fields
+	}
+	return walkPart("", p.Fields, cat, func(_ string, s slot, v any) any {
+		if s.example {
+			return id
+		}
+		return v
+	})
+}

@@ -86,6 +86,10 @@ type Member struct {
 	UserID    uuid.UUID
 	Role      Role
 	JoinedAt  time.Time
+	// AddedBy is who added the member (AddMember, AddNewMember); zero for
+	// one who joined, created the channel or came through a group or a
+	// share.
+	AddedBy uuid.UUID
 	// LastReadID is the newest message the member has read in the
 	// channel; zero when none.
 	LastReadID uuid.UUID

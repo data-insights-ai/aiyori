@@ -8,10 +8,13 @@ import { workflowKeys } from './queries';
  * or its own limits changed (no workflowId), or one of its runs started,
  * moved on or ended; or, for an admin, a workflow of the workspace
  * changed (no ids: the overview refetches); or a channel's labels
- * changed, which bring its workspace workflows. Undefined for other
- * events. */
+ * changed, which bring its workspace workflows; or a slash command came
+ * or went, which may take a channel's workflow's command
+ * (commandShadowed). Undefined for other events. */
 export const workflowEventKeys = (event: RealtimeEvent): QueryKey[] | undefined => {
   if (event.type === 'workflow_overview.changed') return [workflowKeys.overview];
+  // The event names no channel: every list and open workflow refetches.
+  if (event.type === 'commands.changed') return [workflowKeys.channels, workflowKeys.anyWorkflow];
   // A label on or off the channel brings or takes its workspace workflows.
   if (event.type === 'channel_labels.changed' && event.channelId)
     return [workflowKeys.channel(event.channelId)];

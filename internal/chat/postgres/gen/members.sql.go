@@ -82,8 +82,8 @@ func (q *Queries) HideConversation(ctx context.Context, arg HideConversationPara
 }
 
 const insertMember = `-- name: InsertMember :execrows
-INSERT INTO chat.members (channel_id, user_id, role, joined_at, last_read_id, read_seq)
-VALUES ($1, $2, $3, $4, (
+INSERT INTO chat.members (channel_id, user_id, role, joined_at, added_by, last_read_id, read_seq)
+VALUES ($1, $2, $3, $4, $5, (
     SELECT id FROM chat.messages
     WHERE channel_id = $1 AND (thread_root_id IS NULL OR also_in_channel)
     ORDER BY id DESC LIMIT 1),
@@ -96,6 +96,7 @@ type InsertMemberParams struct {
 	UserID    uuid.UUID
 	Role      string
 	JoinedAt  time.Time
+	AddedBy   *uuid.UUID
 }
 
 // A new member has read what the channel showed before they joined.
@@ -105,6 +106,7 @@ func (q *Queries) InsertMember(ctx context.Context, arg InsertMemberParams) (int
 		arg.UserID,
 		arg.Role,
 		arg.JoinedAt,
+		arg.AddedBy,
 	)
 	if err != nil {
 		return 0, err
@@ -154,7 +156,7 @@ func (q *Queries) MarkRead(ctx context.Context, arg MarkReadParams) error {
 }
 
 const member = `-- name: Member :one
-SELECT channel_id, user_id, role, joined_at, last_read_id, hidden_at, read_at, read_seq FROM chat.members WHERE channel_id = $1 AND user_id = $2
+SELECT channel_id, user_id, role, joined_at, last_read_id, hidden_at, read_at, read_seq, added_by FROM chat.members WHERE channel_id = $1 AND user_id = $2
 `
 
 type MemberParams struct {
@@ -174,6 +176,7 @@ func (q *Queries) Member(ctx context.Context, arg MemberParams) (ChatMember, err
 		&i.HiddenAt,
 		&i.ReadAt,
 		&i.ReadSeq,
+		&i.AddedBy,
 	)
 	return i, err
 }
@@ -212,7 +215,7 @@ func (q *Queries) MembersAmong(ctx context.Context, arg MembersAmongParams) ([]u
 }
 
 const membersOfChannel = `-- name: MembersOfChannel :many
-SELECT channel_id, user_id, role, joined_at, last_read_id, hidden_at, read_at, read_seq FROM chat.members WHERE channel_id = $1 ORDER BY joined_at, user_id
+SELECT channel_id, user_id, role, joined_at, last_read_id, hidden_at, read_at, read_seq, added_by FROM chat.members WHERE channel_id = $1 ORDER BY joined_at, user_id
 `
 
 func (q *Queries) MembersOfChannel(ctx context.Context, channelID uuid.UUID) ([]ChatMember, error) {
@@ -233,6 +236,7 @@ func (q *Queries) MembersOfChannel(ctx context.Context, channelID uuid.UUID) ([]
 			&i.HiddenAt,
 			&i.ReadAt,
 			&i.ReadSeq,
+			&i.AddedBy,
 		); err != nil {
 			return nil, err
 		}

@@ -10,10 +10,10 @@ import (
 	"cmp"
 	"context"
 	"embed"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"io/fs"
-	"time"
 	"uuid"
 
 	"github.com/bds421/rho-kit/core/v2/safecast"
@@ -21,8 +21,10 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/maybe"
+	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/postgres/gen"
 	"github.com/data-insights-ai/aiyori/internal/outbox"
@@ -92,6 +94,19 @@ func (s *Store) inTx(ctx context.Context, fn func(q *gen.Queries) error, evs ...
 	})
 }
 
+// writeCommandsChanged tells every composer that its menu may have
+// changed (module.SlashCommandsChanged), without ids.
+func writeCommandsChanged(ctx context.Context, events *outbox.Writer) error {
+	payload, err := json.Marshal(map[string]string{"type": module.SlashCommandsChanged})
+	if err != nil {
+		return fmt.Errorf("encode event: %w", err)
+	}
+	if err := events.Write(ctx, outbox.Live(chat.PublicChannels, module.SlashCommandsChanged, payload)); err != nil {
+		return fmt.Errorf("write event: %w", err)
+	}
+	return nil
+}
+
 // writeChanged writes ev for the channel's screens and, for a workflow's
 // change, the admins' overview's event, in the change's transaction.
 func writeChanged(ctx context.Context, events *outbox.Writer, ev workflows.Event) error {
@@ -102,6 +117,11 @@ func writeChanged(ctx context.Context, events *outbox.Writer, ev workflows.Event
 		}
 		if err := events.Write(ctx, outbox.Live(one.Topic(), workflows.EventChanged, payload)); err != nil {
 			return fmt.Errorf("write event: %w", err)
+		}
+	}
+	if ev.Commands {
+		if err := writeCommandsChanged(ctx, events); err != nil {
+			return err
 		}
 	}
 	if ev.WorkflowID == (uuid.UUID{}) {
@@ -173,76 +193,6 @@ func (s *Store) Insert(ctx context.Context, w workflows.Workflow, limit int, ev 
 			CreatedBy: nullable(cmp.Or(w.WrittenBy, w.OwnerID)), CreatedAt: w.CreatedAt,
 		})
 	}, ev)
-}
-
-// Labeled implements workflows.Store.
-func (s *Store) Labeled(ctx context.Context, labelIDs []uuid.UUID, channelID uuid.UUID) ([]workflows.Workflow, error) {
-	rows, err := s.q(ctx).LabeledWorkflows(ctx, gen.LabeledWorkflowsParams{ChannelID: channelID, LabelIds: nonNil(labelIDs)})
-	out := make([]workflows.Workflow, len(rows))
-	for i, r := range rows {
-		w := toWorkflow(gen.WorkflowRow{
-			ID: r.ID, Scope: r.Scope, ChannelID: r.ChannelID, OwnerID: r.OwnerID, Name: r.Name, Enabled: r.Enabled,
-			Version: r.Version, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, Definition: r.Definition, AccountID: r.AccountID,
-			Autonomy: r.Autonomy, PausedReason: &r.PausedReason, LabelID: r.LabelID,
-		})
-		if r.PausedHere {
-			w.Enabled, w.PausedReason = false, r.PausedReason
-		}
-		out[i] = w
-	}
-	return out, err
-}
-
-// PauseIn implements workflows.Store.
-func (s *Store) PauseIn(ctx context.Context, workflowID, channelID uuid.UUID, reason string, at time.Time, ev workflows.Event) (bool, error) {
-	paused := false
-	err := s.pool.InTx(ctx, func(ctx context.Context) error {
-		n, err := s.q(ctx).PauseInChannel(ctx, gen.PauseInChannelParams{
-			WorkflowID: workflowID, ChannelID: channelID, Reason: reason, PausedAt: at,
-		})
-		if paused = n == 1; err != nil || !paused {
-			return err
-		}
-		return s.inTx(ctx, func(*gen.Queries) error { return nil }, ev)
-	})
-	if pg, ok := errors.AsType[*pgconn.PgError](err); ok && pg.Code == "23503" {
-		return false, nil // the workflow went meanwhile
-	}
-	return paused, err
-}
-
-// Resume implements workflows.Store.
-func (s *Store) Resume(ctx context.Context, workflowID uuid.UUID, at time.Time) error {
-	return s.pool.InTx(ctx, func(ctx context.Context) error {
-		q := s.q(ctx)
-		channels, err := q.ResumeChannels(ctx, workflowID)
-		if err != nil {
-			return err
-		}
-		if err := q.MarkEnabled(ctx, gen.MarkEnabledParams{ID: workflowID, At: at}); err != nil {
-			return err
-		}
-		evs := make([]workflows.Event, len(channels))
-		for i, id := range channels {
-			evs[i] = workflows.Event{ChannelID: id, WorkflowID: workflowID}
-		}
-		return s.inTx(ctx, func(*gen.Queries) error { return nil }, evs...)
-	})
-}
-
-// PausedIn implements workflows.Store.
-func (s *Store) PausedIn(ctx context.Context, workflowID, channelID uuid.UUID) (bool, error) {
-	return s.q(ctx).PausedIn(ctx, gen.PausedInParams{WorkflowID: workflowID, ChannelID: channelID})
-}
-
-// PausedChannels implements workflows.Store.
-func (s *Store) PausedChannels(ctx context.Context, workflowIDs []uuid.UUID) (map[uuid.UUID]int, error) {
-	rows, err := s.q(ctx).PausedChannels(ctx, nonNil(workflowIDs))
-	out := make(map[uuid.UUID]int, len(rows))
-	for _, r := range rows {
-		out[r.WorkflowID] = int(r.Channels)
-	}
-	return out, err
 }
 
 // Update implements workflows.Store: it locks the workflow and changes it

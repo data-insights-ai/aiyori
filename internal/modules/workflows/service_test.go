@@ -36,6 +36,8 @@ type world struct {
 	account uuid.UUID
 	// labeled is the labels on each channel, which a test changes.
 	labeled map[uuid.UUID][]uuid.UUID
+	// others are the other sources' command names, which a test changes.
+	others *[]string
 }
 
 func newWorld(t *testing.T) world {
@@ -61,10 +63,13 @@ func newWorld(t *testing.T) world {
 	}
 	w.chat, w.accounts = c, accounts
 	w.labeled = map[uuid.UUID][]uuid.UUID{w.channel: {w.customer}, w.other: {w.customer}, w.sealed: {w.customer}}
+	w.others = &[]string{"ask", "gif"}
 	l := labelSet{chats: c, names: map[uuid.UUID]string{w.customer: "customer", w.unused: "unused"}, on: w.labeled}
 	spaces := workspace.New(workspace.Ports{Store: w.store, Labels: l, Accounts: accounts})
 	w.s = workflows.NewService(workflows.Ports{
 		Store: w.store, Chat: c, Workspaces: spaces, Accounts: accounts, Audit: w.audit, Cursors: cursors(t),
+		// An assistant's /ask and /gif come before the workflows' commands.
+		OtherCommands: func(context.Context) ([]string, error) { return *w.others, nil },
 	})
 	return w
 }
@@ -517,4 +522,34 @@ func TestAKeyLimitedToChannelsSeesOnlyVersionsWithinThem(t *testing.T) {
 	if err != nil || len(all) != 4 {
 		t.Errorf("a session's versions: %d %v", len(all), err)
 	}
+}
+
+// MayCreate answers whether the caller may create a workflow in the
+// channel, as Create would, and stores nothing.
+func TestMayCreateAnswersAsCreatingWouldWithoutStoring(t *testing.T) {
+	w := newWorld(t)
+	if err := w.s.MayCreate(w.as(w.owner), w.request(w.welcome())); err != nil {
+		t.Errorf("the owner: %v", err)
+	}
+	if err := w.s.MayCreate(w.as(w.member), w.request(w.welcome())); !errors.Is(err, workflows.ErrForbidden) {
+		t.Errorf("a member: %v", err)
+	}
+	if list, err := w.s.List(w.as(w.owner), w.channel); err != nil || len(list) != 0 {
+		t.Errorf("stored %+v %v", list, err)
+	}
+}
+
+// last is the entry recorded last.
+func (a *auditLog) last() audit.Entry {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if len(a.entries) == 0 {
+		return audit.Entry{}
+	}
+	return a.entries[len(a.entries)-1]
+}
+
+// count is how many entries of action were recorded.
+func (a *auditLog) count(action audit.Action) int {
+	return len(slices.DeleteFunc(a.actions(), func(got audit.Action) bool { return got != action }))
 }
