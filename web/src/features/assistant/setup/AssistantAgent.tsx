@@ -22,7 +22,8 @@ import type { AgentPlace } from '../../slots';
 import { OrganizationInstructions } from '../instructions';
 import { MorningSummary } from './MorningSummary';
 import { AssistantDialog, modelLabel } from './AssistantDialog';
-import { AssistantFieldset, firstModel, useAssistantFields } from './AssistantForm';
+import { firstModel } from '../model';
+import { AssistantFieldset, useAssistantFields } from './AssistantForm';
 import { noLimit } from './ConnectorLimit';
 import { type AssistantRequest, useAssistantModels, useAssistants, useCreateAssistant } from '..';
 

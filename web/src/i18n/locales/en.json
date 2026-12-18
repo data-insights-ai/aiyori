@@ -3906,6 +3906,7 @@
     "aiHooks": "Rules",
     "skills": "Skills",
     "skillProposals": "Skill proposals",
+    "templates": "Templates",
     "connectors": "Connectors",
     "settings": {
       "label": "Settings sections",
@@ -4839,6 +4840,129 @@
       "backfillDone": "None",
       "backfillLeft_one": "{{count}} file",
       "backfillLeft_other": "{{count}} files"
+    }
+  },
+  "templates": {
+    "eyebrow": "Template",
+    "loading": "Loading the template",
+    "gallery": {
+      "title": "Templates",
+      "intro": "A template sets up an assistant for one use, with its workflow, in one step. You see everything it will create before you apply it, and it creates only what you could create yourself.",
+      "none": "No templates",
+      "noneBody": "The templates of this release show here."
+    },
+    "form": {
+      "assistant": "Assistant",
+      "mode": {
+        "me": "A new assistant of yours",
+        "organization": "A new assistant of the organization",
+        "existing": "An assistant that exists"
+      },
+      "modeHint": {
+        "me": "Named and instructed by the template. Your key or your budget pays for it.",
+        "organization": "Named and instructed by the template, for everyone. The organization's key pays for it.",
+        "existing": "Keeps its name and instructions; the template's workflow tells it what to do."
+      },
+      "existing": "Assistant to use",
+      "choose": "Choose …",
+      "channelsHint": "Type part of a channel's name.",
+      "addressesHint": "Type an email address and press Enter.",
+      "wordsHint": "Type a word and press Enter.",
+      "notAnAddress": "Not an email address",
+      "remove": "Remove {{name}}",
+      "showValues": "Show the values of {{name}}"
+    },
+    "part": {
+      "assistant": "Assistant {{name}}",
+      "membership": "Membership in {{name}}",
+      "workflow": "Workflow {{name}}",
+      "skill": "Skill"
+    },
+    "preview": {
+      "title": "What applying creates",
+      "updating": "Updating the preview …",
+      "incomplete": "Fill in the marked fields to see what applying creates.",
+      "refused": "You cannot apply this template as it is: a part below says why.",
+      "ready": "Applying creates the parts below, with your rights.",
+      "joins": "{{assistant}} joins {{channel}}.",
+      "alreadyMember": "{{assistant}} is in {{channel}} already; this stays as it is.",
+      "assistantIs": "Assistant",
+      "existing": "Exists already",
+      "new": "New",
+      "model": "Provider and model",
+      "key": "Key",
+      "keyed": "A key is in place",
+      "noKey": "No key of {{provider}} for you",
+      "instructions": "Instructions",
+      "keepsInstructions": "This assistant keeps its own instructions.",
+      "workflowIn": "A workflow of {{channel}}, turned on once applied.",
+      "trigger": "Starts: {{kind}}",
+      "step": "Step {{n}}: {{kind}}",
+      "pays": "Who pays",
+      "channelPays": "{{channel}} pays for this step.",
+      "runChannelPays": "The channel of each run pays for this step.",
+      "approves": "Approved by applying",
+      "waits": "Waits for approval"
+    },
+    "refusal": {
+      "forbidden": "You may not create this part, or the API key lacks the scope of its operation.",
+      "notFound": "You do not reach what this part names.",
+      "conflict": "This part is taken or at a limit.",
+      "invalid": "This part does not hold:"
+    },
+    "problem": {
+      "address": "An email address, such as name@example.com."
+    },
+    "apply": {
+      "submit": "Apply",
+      "done": "The template is applied. Here is what it created."
+    },
+    "removal": {
+      "title": "Remove the applied template",
+      "body": "Deletes the workflows and skills it created and takes the assistant out of the channels where applying added it. Messages stay.",
+      "bodyDisables": "Deletes the workflows and skills it created, takes the assistant out of the channels where applying added it and turns off the assistant it created. Messages stay.",
+      "action": "Remove",
+      "confirm": "Remove",
+      "keepAssistant": "Keep the assistant it created turned on",
+      "done": "The template is removed. Here is what became of each part.",
+      "parts": "What became of it",
+      "outcome": {
+        "removed": "Removed",
+        "disabled": "Turned off",
+        "gone": "Already gone",
+        "kept": "Kept"
+      }
+    },
+    "applied": {
+      "title": "Applied templates",
+      "intro": "What you applied, and for admins what the organization's assistants got from a template. Removing one takes away the workflows and skills it created.",
+      "none": "No applied templates yet",
+      "noneBody": "A template you apply shows here with what it created.",
+      "eyebrow": "Applied template",
+      "lede": "Version {{version}}",
+      "at": "Applied",
+      "by": "By",
+      "owner": "Belongs to",
+      "person": "Yours",
+      "organization": "The organization",
+      "someone": "Someone",
+      "deleted": "A deleted account",
+      "values": "Values",
+      "noValue": "None",
+      "invitations_one": "{{count}} invitation",
+      "invitations_other": "{{count}} invitations",
+      "parts": "What it created",
+      "anAssistant": "An assistant",
+      "kind": {
+        "assistant": "Assistant",
+        "membership": "Membership",
+        "workflow": "Workflow",
+        "skill": "Skill"
+      },
+      "created": "Created",
+      "existed": "Existed already",
+      "approved": "Approved",
+      "waits": "Waits for approval"
     }
   },
   "workflows": {

@@ -3906,6 +3906,7 @@
     "aiHooks": "Reglas",
     "skills": "Habilidades",
     "skillProposals": "Propuestas de habilidades",
+    "templates": "Plantillas",
     "connectors": "Conectores",
     "settings": {
       "label": "Secciones de la configuración",
@@ -4839,6 +4840,129 @@
       "backfillDone": "Ninguno",
       "backfillLeft_one": "{{count}} archivo",
       "backfillLeft_other": "{{count}} archivos"
+    }
+  },
+  "templates": {
+    "eyebrow": "Plantilla",
+    "loading": "Cargando la plantilla",
+    "gallery": {
+      "title": "Plantillas",
+      "intro": "Una plantilla configura un asistente para un uso, con su flujo de trabajo, en un solo paso. Usted ve todo lo que creará antes de aplicarla, y solo crea lo que usted mismo podría crear.",
+      "none": "No hay plantillas",
+      "noneBody": "Aquí aparecen las plantillas de esta versión."
+    },
+    "form": {
+      "assistant": "Asistente",
+      "mode": {
+        "me": "Un asistente nuevo suyo",
+        "organization": "Un asistente nuevo de la organización",
+        "existing": "Un asistente que ya existe"
+      },
+      "modeHint": {
+        "me": "La plantilla le da nombre e instrucciones. Lo paga su clave o su presupuesto.",
+        "organization": "La plantilla le da nombre e instrucciones, para todos. Lo paga la clave de la organización.",
+        "existing": "Conserva su nombre y sus instrucciones; el flujo de trabajo de la plantilla le indica qué hacer."
+      },
+      "existing": "Asistente que se usará",
+      "choose": "Elija …",
+      "channelsHint": "Escriba parte del nombre de un canal.",
+      "addressesHint": "Escriba una dirección de correo y pulse Intro.",
+      "wordsHint": "Escriba una palabra y pulse Intro.",
+      "notAnAddress": "No es una dirección de correo",
+      "remove": "Quitar {{name}}",
+      "showValues": "Mostrar los valores de {{name}}"
+    },
+    "part": {
+      "assistant": "Asistente {{name}}",
+      "membership": "Membresía en {{name}}",
+      "workflow": "Flujo de trabajo {{name}}",
+      "skill": "Habilidad"
+    },
+    "preview": {
+      "title": "Lo que crea al aplicarla",
+      "updating": "Actualizando la vista previa …",
+      "incomplete": "Complete los campos marcados para ver lo que crea al aplicarla.",
+      "refused": "No puede aplicar esta plantilla así: una parte de abajo indica por qué.",
+      "ready": "Al aplicarla se crean las partes de abajo, con sus permisos.",
+      "joins": "{{assistant}} se une a {{channel}}.",
+      "alreadyMember": "{{assistant}} ya está en {{channel}}; esto queda como está.",
+      "assistantIs": "Asistente",
+      "existing": "Ya existe",
+      "new": "Nuevo",
+      "model": "Proveedor y modelo",
+      "key": "Clave",
+      "keyed": "Hay una clave",
+      "noKey": "No tiene clave de {{provider}}",
+      "instructions": "Instrucciones",
+      "keepsInstructions": "Este asistente conserva sus propias instrucciones.",
+      "workflowIn": "Un flujo de trabajo de {{channel}}, activado al aplicarla.",
+      "trigger": "Empieza: {{kind}}",
+      "step": "Paso {{n}}: {{kind}}",
+      "pays": "Quién paga",
+      "channelPays": "{{channel}} paga este paso.",
+      "runChannelPays": "El canal de cada ejecución paga este paso.",
+      "approves": "Aprobada al aplicarla",
+      "waits": "Espera aprobación"
+    },
+    "refusal": {
+      "forbidden": "Usted no puede crear esta parte, o a la clave de API le falta el ámbito de su operación.",
+      "notFound": "Usted no llega a lo que nombra esta parte.",
+      "conflict": "Esta parte ya existe o está en un límite.",
+      "invalid": "Esta parte no es válida:"
+    },
+    "problem": {
+      "address": "Una dirección de correo, como nombre@example.com."
+    },
+    "apply": {
+      "submit": "Aplicar",
+      "done": "La plantilla está aplicada. Esto es lo que creó."
+    },
+    "removal": {
+      "title": "Quitar la plantilla aplicada",
+      "body": "Elimina los flujos de trabajo y las habilidades que creó y saca al asistente de los canales donde lo añadió al aplicarla. Los mensajes se conservan.",
+      "bodyDisables": "Elimina los flujos de trabajo y las habilidades que creó, saca al asistente de los canales donde lo añadió al aplicarla y desactiva el asistente que creó. Los mensajes se conservan.",
+      "action": "Quitar",
+      "confirm": "Quitar",
+      "keepAssistant": "Mantener activado el asistente que creó",
+      "done": "La plantilla está quitada. Esto es lo que pasó con cada parte.",
+      "parts": "Qué pasó con cada parte",
+      "outcome": {
+        "removed": "Quitado",
+        "disabled": "Desactivado",
+        "gone": "Ya no estaba",
+        "kept": "Conservado"
+      }
+    },
+    "applied": {
+      "title": "Plantillas aplicadas",
+      "intro": "Lo que usted aplicó y, para los administradores, lo que los asistentes de la organización recibieron de una plantilla. Quitar una elimina los flujos de trabajo y las habilidades que creó.",
+      "none": "Aún no hay plantillas aplicadas",
+      "noneBody": "Una plantilla que aplique aparece aquí con lo que creó.",
+      "eyebrow": "Plantilla aplicada",
+      "lede": "Versión {{version}}",
+      "at": "Aplicada",
+      "by": "Por",
+      "owner": "Pertenece a",
+      "person": "Usted",
+      "organization": "La organización",
+      "someone": "Alguien",
+      "deleted": "Una cuenta eliminada",
+      "values": "Valores",
+      "noValue": "Ninguno",
+      "invitations_one": "{{count}} invitación",
+      "invitations_other": "{{count}} invitaciones",
+      "parts": "Lo que creó",
+      "anAssistant": "Un asistente",
+      "kind": {
+        "assistant": "Asistente",
+        "membership": "Membresía",
+        "workflow": "Flujo de trabajo",
+        "skill": "Habilidad"
+      },
+      "created": "Creado",
+      "existed": "Ya existía",
+      "approved": "Aprobada",
+      "waits": "Espera aprobación"
     }
   },
   "workflows": {
