@@ -8,10 +8,9 @@
 package wire
 
 import (
-	"errors"
-	"fmt"
 	"time"
 
+	"github.com/bds421/rho-kit/core/v2/redact"
 	"github.com/bds421/rho-kit/crypto/v2/envelope"
 
 	"github.com/data-insights-ai/aiyori/internal/api"
@@ -58,7 +57,7 @@ func On(newStore func(module.Core) dictation.Store) module.Module {
 		Configure: func(env *module.Env) module.Build {
 			timeout := env.Duration("DICTATION_TIMEOUT", defaultTimeout)
 			if timeout > maxTimeout {
-				env.Fail(fmt.Errorf("DICTATION_TIMEOUT must be at most %s, got %s", maxTimeout, timeout))
+				env.Fail(redact.Safef("DICTATION_TIMEOUT must be at most %s, got %s", maxTimeout, timeout))
 			}
 			return func(core module.Core) (module.Provides, error) { return build(core, newStore(core), timeout) }
 		},
@@ -67,7 +66,7 @@ func On(newStore func(module.Core) dictation.Store) module.Module {
 
 func build(core module.Core, store dictation.Store, timeout time.Duration) (module.Provides, error) {
 	if core.Secrets == nil || core.Egress == nil {
-		return module.Provides{}, errors.New("the dictation needs SECRETS_KEK and the egress client")
+		return module.Provides{}, redact.Safe("the dictation needs SECRETS_KEK and the egress client")
 	}
 	ports := dictation.Ports{
 		Store:       store,

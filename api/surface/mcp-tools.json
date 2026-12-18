@@ -1045,9 +1045,10 @@
       "additionalProperties": false,
       "properties": {
         "ballot": {
-          "description": "open (default): every reader sees who chose what",
+          "description": "open (default): every reader sees who chose what; anonymous: nobody does, and closing shows how many voted and, from three voters, the counts",
           "enum": [
-            "open"
+            "open",
+            "anonymous"
           ],
           "type": "string"
         },

@@ -2,6 +2,7 @@
 import { ConfirmDialog } from '@data-insights-ai/ui';
 import { useTranslation } from 'react-i18next';
 
+import { failedChange } from '../../../ui/ErrorText';
 import { type Message, useDeleteMessage } from '..';
 
 /** Deletes a message after a confirmation, since a delete cannot be undone. */
@@ -17,7 +18,7 @@ export function DeleteDialog({ message, onClose }: { message: Message; onClose: 
       confirmLabel={t('chat.message.delete')}
       cancelLabel={t('chat.message.cancel')}
       busy={remove.isPending}
-      {...(remove.error ? { error: t('ui.error.unknown') } : {})}
+      {...failedChange(remove.error, t)}
       onConfirm={() => {
         remove.mutate(message, { onSuccess: onClose });
       }}

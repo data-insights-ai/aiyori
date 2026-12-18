@@ -14,7 +14,7 @@
     },
     "realtimeDown": {
       "title": "Live updates paused",
-      "body": "Aiyori cannot reach the server for live updates. Pages refresh when you return to them, and fully once the connection is back."
+      "body": "Aiyori cannot reach the server for live updates and keeps trying. Everything catches up by itself once the connection is back."
     },
     "update": {
       "title": "New version available",
@@ -2177,6 +2177,9 @@
         "answered": "Form answered",
         "updated": "Form changed"
       },
+      "poll": {
+        "voted": "Voted in an anonymous poll"
+      },
       "scim": {
         "connection_created": "Provisioning connected",
         "token_rotated": "Provisioning token replaced",
@@ -3969,6 +3972,8 @@
       "invalid": "Please check your entries.",
       "tooSoon": "That was too soon. Wait a few seconds and try again.",
       "timeout": "The server did not answer in time. Please try again.",
+      "unreachable": "Aiyori cannot reach the server. Check your connection and try again.",
+      "unreachableRead": "Aiyori cannot reach the server. It tries again when the connection is back.",
       "unknown": "Something went wrong. Please try again.",
       "requestId": "Request ID"
     }

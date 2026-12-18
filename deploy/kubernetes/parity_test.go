@@ -28,8 +28,10 @@ var composeOnly = map[string]string{
 // Jobs of deploy.sh's sequence (ADR 0034) that a Compose host runs as
 // commands of a service. They are hardened and networked like the rest.
 var kubernetesOnly = map[string]string{
-	"audit-verify":  "deploy.sh checks the audit chain; Compose runs `compose run api audit-verify` (deploy.sh audit)",
-	"first-admin":   "an instance invites its first admin; Compose runs `compose run api invite -once` (deploy.sh install)",
+	"audit-verify": "deploy.sh checks the audit chain; Compose runs `compose run api audit-verify` (deploy.sh audit)",
+	"first-admin":  "an instance invites its first admin; Compose runs `compose run api invite -once` (deploy.sh install)",
+	"close-anonymous-polls": "the way back to a release before anonymous polls closes them; Compose runs " +
+		"`compose run api close-anonymous-polls` (deploy.sh rollback)",
 	"provision":     "an instance's database on a shared cluster; Compose has its own PostgreSQL and init.sql",
 	"backup":        "the database's dump before an upgrade; Compose runs backup.sh",
 	"restore-check": "the backup checked before a failed upgrade's reset; Compose's deploy.sh restorable",
@@ -438,6 +440,22 @@ func TestOpenSandboxRuntimeMatchesCompose(t *testing.T) {
 	want := runtimeSettings(t, "../compose/opensandbox/server.toml")
 	if len(want) == 0 || !slices.Equal(got, want) {
 		t.Errorf("server.toml [runtime]: %q, compose's %q", got, want)
+	}
+}
+
+// The Job close-anonymous-polls derives each poll's voters from the keys
+// of their votes, so it reads SECRETS_KEK and its older keys as the api,
+// whose command Compose runs, does.
+func TestClosingAnonymousPollsReadsTheSecretsKEK(t *testing.T) {
+	w := everyWorkload(t)["close-anonymous-polls"]
+	if len(w.pod.Containers) == 0 {
+		t.Fatal("no Job close-anonymous-polls")
+	}
+	got, mounted := env(w.pod.Containers[0]), secretPaths(w.pod)
+	for variable, file := range map[string]string{"SECRETS_KEK_FILE": "secrets_kek", "SECRETS_KEKS_OLDER_FILE": "secrets_keks_older"} {
+		if got[variable] != "/run/secrets/"+file || !slices.Contains(mounted, file) {
+			t.Errorf("%s is %q with %v mounted; want /run/secrets/%s", variable, got[variable], mounted, file)
+		}
 	}
 }
 

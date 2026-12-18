@@ -31,11 +31,14 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/module"
 )
 
-// identity is what the core seals: sign-on's client secrets and SAML
-// service provider keys (internal/identity/signon), under SECRETS_KEK.
+// identity is what the core seals under SECRETS_KEK: sign-on's client
+// secrets and SAML service provider keys (internal/identity/signon), and
+// the secret of an open anonymous poll, which chat derives its voters'
+// keys from (ADR 0038).
 var identity = []module.Sealed{
 	{Table: "identity.sign_on_providers", Column: "client_secret", RowKey: "id", Key: module.SecretsKey},
 	{Table: "identity.sign_on_providers", Column: "sp_key", RowKey: "id", Key: module.SecretsKey},
+	{Table: "chat.anonymous_polls", Column: "secret", RowKey: "message_id", Key: module.SecretsKey},
 }
 
 // Columns are every sealed column: the core's and each listed module's

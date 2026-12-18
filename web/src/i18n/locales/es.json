@@ -14,7 +14,7 @@
     },
     "realtimeDown": {
       "title": "Actualizaciones en directo en pausa",
-      "body": "Aiyori no puede conectar con el servidor para las actualizaciones en directo. Las páginas se actualizan cuando vuelve a ellas, y por completo cuando se restablece la conexión."
+      "body": "Aiyori no puede conectar con el servidor para las actualizaciones en directo y sigue intentándolo. Todo se pone al día por sí solo cuando se restablece la conexión."
     },
     "update": {
       "title": "Nueva versión disponible",
@@ -2177,6 +2177,9 @@
         "answered": "Formulario respondido",
         "updated": "Formulario modificado"
       },
+      "poll": {
+        "voted": "Votó en una encuesta anónima"
+      },
       "scim": {
         "connection_created": "Aprovisionamiento conectado",
         "token_rotated": "Token de aprovisionamiento reemplazado",
@@ -3969,6 +3972,8 @@
       "invalid": "Revise sus datos.",
       "tooSoon": "Ha sido demasiado pronto. Espere unos segundos y vuelva a intentarlo.",
       "timeout": "El servidor no ha respondido a tiempo. Inténtelo de nuevo.",
+      "unreachable": "Aiyori no puede conectar con el servidor. Compruebe su conexión e inténtelo de nuevo.",
+      "unreachableRead": "Aiyori no puede conectar con el servidor. Lo intentará de nuevo cuando se restablezca la conexión.",
       "unknown": "Algo ha fallado. Inténtelo de nuevo.",
       "requestId": "ID de la solicitud"
     }

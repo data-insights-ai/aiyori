@@ -3096,7 +3096,8 @@ paths:
         Only the sender, while a member of the channel, reads the values.
         Other readers see how many answered and who answered last
         (Message.interaction). On a poll with open ballots every reader
-        of the channel lists the votes. Sorted by account.
+        of the channel lists the votes; on an anonymous poll nobody does,
+        its sender neither (403). Sorted by account.
       tags: [chat]
       x-guests: true
       x-permission: author
@@ -3132,7 +3133,14 @@ paths:
         through MCP, votes as them. The answer goes to the sender: it wakes an
         assistant in its thread, or is delivered signed to a webhook's
         action URL. Audited as interaction.answered; readers hear
-        interaction.answered.
+        interaction.answered. Only people vote on an anonymous poll: a
+        service account's or an assistant's vote is 403. A vote on an anonymous poll goes to nobody:
+        no sender, assistant or webhook, no interaction.answered, no audit
+        until the poll closes (then poll.voted, one per voter, without
+        choice or time), and no event: readers see its counts only when
+        it closes (poll.closed). Its answer is never kept for a retry with an
+        Idempotency-Key, since it would keep the choice beside the voter:
+        a retry of a first vote is 409.
       tags: [chat]
       x-guests: true
       x-permission: channel member
@@ -5758,6 +5766,11 @@ components:
           description: The person's answers to messages' buttons and forms, with the values they gave.
           items:
             $ref: "#/components/schemas/ExportedInteractionAnswer"
+        anonymousVotes:
+          type: array
+          description: The anonymous polls the person voted on; neither what they chose nor when, which Aiyori keeps beside nobody.
+          items:
+            $ref: "#/components/schemas/ExportedAnonymousVote"
         messages:
           type: array
           items:
@@ -6075,6 +6088,17 @@ components:
         answeredAt:
           type: string
           format: date-time
+    ExportedAnonymousVote:
+      type: object
+      additionalProperties: false
+      required: [messageId, channelId]
+      properties:
+        messageId:
+          type: string
+          format: uuid
+        channelId:
+          type: string
+          format: uuid
     ExportedMessageMark:
       type: object
       additionalProperties: false
@@ -6138,7 +6162,7 @@ components:
           description: Whether the entry names the person as who acted or as what it was done to.
     AuditAction:
       type: string
-      description: What happened. session.sign_in_failed is a passkey or single sign-on that did not verify or was refused (details.method sso, details.reason); invite.accepted is an invitation turned into an account or a passkey; invite.mail_resent an admin's sending of a mailed invitation's link again (target invites/<id>). account_mail.failed is a notice about an account that its person did not get (target the account; details.mail passkey_added, api_key_created, sign_on_linked, address_changed or sign_on_refused, the mail every admin gets when a provider vouched for an address an account holds and the sign-on was refused; or invitation, a mailed invitation's link, target invites/<id>; details.reason send_failed after 5 attempts, no_recipient when the account has no address any more, or no_mail_server). sign_on.logged_out is a provider's back-channel logout (details.count, sessions and users; on failure details.reason invalid or replayed). passkey.removed names the passkey and the sessions it ended (details.passkey, details.sessions), its target the person. auditlog.chain_key_rotated is written by the audit log itself when a new chain key seals its first entry. internal_host.allowed and internal_host.removed are an admin's change of the internal hosts (target internal-hosts/<host:port>); integration_host.allowed and integration_host.removed are no longer written; they are the same change, recorded when the integrations module kept the list. attachment.blocked is an upload the malware scanner found something in (target attachments/<id>; details channelId, uploaderId and threat, the scanner's name for it); attachment.released_unscanned is a file released without a scan because the scanner could not check it within the time the admins chose (same details but threat); both have no actor. switch.changed is an admin's change of a kill switch (target switches/<name>, details.on true or false). oauth.consented is a person letting an MCP client act as their own service account (target the grant, the key it is listed as; details hold the account, client (its client_id, never the name it gives itself), redirectHost, scopes, channels, messageIsYes, added when a later consent added scopes, and created when the account was created on the way). oauth.refused is a person refusing a client at consent (target the client). oauth_client.registered, oauth_client.changed and oauth_client.deleted are an admin's change of a client registered in advance (target oauth-clients/<client_id>). oauth_grant.ended is a grant that stopped working (details.by person, admin, client, client_deleted, refresh_reuse, code_reuse when its code was redeemed twice by its client, account_disabled or expiry). oauth.owner_access_requested is a connected tool asking to read with its owner's memberships (details hold the scopes, channels, the owner's message it answers and the tool's reason). oauth.owner_access_decided is the owner's answer (details.decision request, standing, refused, message when the owner's message was the yes, or ended). oauth.owner_read is a call of a connected tool that read with its owner's memberships (details name the tool's account, the owner, the operation and the handle). label.created, label.renamed and label.deleted are an admin's change of the channel labels (target labels/<id>; label.deleted details.channels, how many channels it was taken off); channel.label_added and channel.label_removed are a label put on a channel or taken off (target the channel; details.label).
+      description: What happened. session.sign_in_failed is a passkey or single sign-on that did not verify or was refused (details.method sso, details.reason); invite.accepted is an invitation turned into an account or a passkey; invite.mail_resent an admin's sending of a mailed invitation's link again (target invites/<id>). account_mail.failed is a notice about an account that its person did not get (target the account; details.mail passkey_added, api_key_created, sign_on_linked, address_changed or sign_on_refused, the mail every admin gets when a provider vouched for an address an account holds and the sign-on was refused; or invitation, a mailed invitation's link, target invites/<id>; details.reason send_failed after 5 attempts, no_recipient when the account has no address any more, or no_mail_server). sign_on.logged_out is a provider's back-channel logout (details.count, sessions and users; on failure details.reason invalid or replayed). passkey.removed names the passkey and the sessions it ended (details.passkey, details.sessions), its target the person. auditlog.chain_key_rotated is written by the audit log itself when a new chain key seals its first entry. internal_host.allowed and internal_host.removed are an admin's change of the internal hosts (target internal-hosts/<host:port>); integration_host.allowed and integration_host.removed are no longer written; they are the same change, recorded when the integrations module kept the list. attachment.blocked is an upload the malware scanner found something in (target attachments/<id>; details channelId, uploaderId and threat, the scanner's name for it); attachment.released_unscanned is a file released without a scan because the scanner could not check it within the time the admins chose (same details but threat); both have no actor. switch.changed is an admin's change of a kill switch (target switches/<name>, details.on true or false). oauth.consented is a person letting an MCP client act as their own service account (target the grant, the key it is listed as; details hold the account, client (its client_id, never the name it gives itself), redirectHost, scopes, channels, messageIsYes, added when a later consent added scopes, and created when the account was created on the way). oauth.refused is a person refusing a client at consent (target the client). oauth_client.registered, oauth_client.changed and oauth_client.deleted are an admin's change of a client registered in advance (target oauth-clients/<client_id>). oauth_grant.ended is a grant that stopped working (details.by person, admin, client, client_deleted, refresh_reuse, code_reuse when its code was redeemed twice by its client, account_disabled or expiry). oauth.owner_access_requested is a connected tool asking to read with its owner's memberships (details hold the scopes, channels, the owner's message it answers and the tool's reason). oauth.owner_access_decided is the owner's answer (details.decision request, standing, refused, message when the owner's message was the yes, or ended). oauth.owner_read is a call of a connected tool that read with its owner's memberships (details name the tool's account, the owner, the operation and the handle). label.created, label.renamed and label.deleted are an admin's change of the channel labels (target labels/<id>; label.deleted details.channels, how many channels it was taken off); channel.label_added and channel.label_removed are a label put on a channel or taken off (target the channel; details.label). poll.voted is that a person (the actor) voted on an anonymous poll, written when the poll closes, one per voter (target messages/<id>; details.channelId), never with the choice or the time of the vote.
       enum:
         - session.signed_in
         - session.sign_in_failed
@@ -6180,6 +6204,7 @@ components:
         - message.forwarded
         - interaction.answered
         - interaction.updated
+        - poll.voted
         - attachment.deleted
         - attachment.blocked
         - attachment.released_unscanned
@@ -7125,12 +7150,24 @@ components:
       description: changeable (default) - a voter replaces their vote until the poll closes (answerInteraction with replace); final - the first vote stays.
     PollBallot:
       type: string
-      enum: [open]
-      description: open (default) - every reader sees who chose what (listInteractionAnswers).
+      enum: [open, anonymous]
+      description: >-
+        open (default) - every reader sees who chose what
+        (listInteractionAnswers). anonymous - nobody does: not the sender,
+        admins, the API, a person's export or a legal hold's export. Only
+        people vote on it. While it is open the poll stores each vote only
+        under a key derived from the voter with a secret sealed under the
+        server's key-encryption key, and no voter; closing stores who
+        voted, without a time, and the counts apart from it. While it is open nobody sees a count or how many
+        voted; closing shows how many voted and, where at least three
+        did, the votes of each option. Until it closes,
+        someone with the database and the server's key-encryption key
+        could link voter and choice (linkable); the database or a backup
+        of it alone cannot.
     Poll:
       type: object
       additionalProperties: false
-      required: [options, multiple, votes, ballot, recordsDecision, voters, canChange]
+      required: [options, multiple, votes, ballot, recordsDecision, voters, voted, countsShown, canChange]
       description: A poll's modes and results as the caller sees them; the question is the message's text.
       properties:
         options:
@@ -7154,15 +7191,24 @@ components:
         voters:
           type: integer
           minimum: 0
-          description: How many people voted.
+          description: How many people voted; on an anonymous poll 0 until it closes.
+        voted:
+          type: boolean
+          description: Whether the caller voted.
         myChoice:
           type: array
-          description: The values of the options the caller chose; absent before they vote.
+          description: The values of the options the caller chose; absent before they vote, and always on an anonymous poll, which shows nobody a choice.
           items:
             type: string
         canChange:
           type: boolean
           description: Whether the caller voted and may replace the vote now (answerInteraction with replace); a first vote goes by the interaction's canAnswer.
+        countsShown:
+          type: boolean
+          description: False on an anonymous poll while it is open (its options' votes and voters read 0) and after it closed with fewer than three voters (its options' votes read 0).
+        linkable:
+          type: boolean
+          description: Present on an anonymous poll; true until it closes, while someone with the database and the server's key-encryption key could link voter and choice. Without that key no row of the database, its write-ahead log or a backup names a voter of an open poll. Closing deletes the keyed votes and the secret, so from then on nobody can; the write-ahead log and backups keep the old row versions, which name no voter, until vacuum and their retention remove them.
     PollOption:
       type: object
       additionalProperties: false

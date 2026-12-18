@@ -34,8 +34,8 @@ type VisitorStore interface {
 	// threads either starts, but those held keeps, as VisitorMessages.
 	VisitorTrace(ctx context.Context, visitorID uuid.UUID, held chat.Held) ([]ExpiredRoot, error)
 	// ForgetMember removes a person's memberships and sidebar and returns
-	// the channels it was a member of.
-	ForgetMember(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error)
+	// the channels it was a member of; what held keeps stays.
+	ForgetMember(ctx context.Context, userID uuid.UUID, held chat.Held) ([]uuid.UUID, error)
 }
 
 // VisitorTrace is what a demo visitor's erasure will remove in chat, for
@@ -119,7 +119,7 @@ func (s *Service) EraseVisitor(ctx context.Context, visitorID uuid.UUID) error {
 		if err := tx.ReleaseUploadsBy(ctx, visitorID, s.k.Now()); err != nil {
 			return err
 		}
-		left, err := tx.ForgetMember(ctx, visitorID)
+		left, err := tx.ForgetMember(ctx, visitorID, held)
 		for _, channelID := range left {
 			// The relay also ends the visitor's subscription.
 			ev := chat.ChannelEvent(chat.MemberRemoved, channelID)

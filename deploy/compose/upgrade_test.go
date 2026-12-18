@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -40,6 +41,9 @@ type upgrade struct {
 	backups string
 	// images, set, are the images Docker holds (imageStore).
 	images string
+	// knowsNoAnonymousPolls makes the release before one whose deploy.sh
+	// names no close-anonymous-polls, as those before anonymous polls.
+	knowsNoAnonymousPolls bool
 }
 
 func (u upgrade) run(t *testing.T) (root, backup, out string) {
@@ -89,6 +93,14 @@ func (u upgrade) before(t *testing.T, host string) {
 		leaveOut(t, filepath.Join(host, "deploy.sh"), "\ttrusted \"$smoke_url\" \"${smoke_get[@]}\"\n")
 	}
 	leaveOut(t, filepath.Join(host, "schedule.sh"), "\"prune \"*) prune_releases \"${2:-}\" ;;\n")
+	if u.knowsNoAnonymousPolls {
+		script := filepath.Join(host, "deploy.sh")
+		b, err := os.ReadFile(script)
+		if err != nil {
+			t.Fatal(err)
+		}
+		writeScript(t, script, strings.TrimPrefix(strings.ReplaceAll(string(b), "close-anonymous-polls", "close-nothing"), "#!/bin/sh\n"))
+	}
 	if u.running != "" {
 		writeFile(t, filepath.Join(host, ".state", "release"), u.running+"\n")
 	}
@@ -264,6 +276,81 @@ func TestDeployRollsBackWhenAReleaseFails(t *testing.T) {
 			assertFile(t, filepath.Join(host, ".state", "release"), "v0.9.3\n")
 			assertFile(t, filepath.Join(host, ".state", "audit-head"), "head-before\n")
 		})
+	}
+}
+
+// A rollback to a release that knows no anonymous poll (ADR 0038) closes
+// every open one first, with the failed release's image, since the
+// release before would store each vote with its voter; a closing that
+// fails or times out never stops the rollback, and its container goes.
+// A release before that knows them keeps them open.
+func TestDeployRollbackClosesAnonymousPollsFirst(t *testing.T) {
+	for name, c := range map[string]struct {
+		u     upgrade
+		close bool
+	}{
+		"the release before knows none": {upgrade{knowsNoAnonymousPolls: true}, true},
+		"the closing fails":             {upgrade{knowsNoAnonymousPolls: true, settings: []string{"CLOSE_FAILS=1"}}, true},
+		"the release before knows them": {upgrade{}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dockerLog := filepath.Join(t.TempDir(), "docker.log")
+			c.u.settings = append(slices.Clone(c.u.settings), "DOCKER_LOG="+dockerLog)
+			c.u.running, c.u.upgradeEnv, c.u.smokeFails = "v0.9.3", "FROM=v0.9.0\nSTOP=\n", true
+			root, _, out := c.u.run(t)
+			if !strings.Contains(out, "rolled back; the release before runs again") {
+				t.Fatalf("did not roll back:\n%s", out)
+			}
+			calls := strings.Split(composeCalls(t, root), "\n")
+			at := slices.IndexFunc(calls, closing)
+			if (at >= 0) != c.close {
+				t.Fatalf("closed the anonymous polls %v, want %v:\n%s", at >= 0, c.close, strings.Join(calls, "\n"))
+			}
+			if c.close {
+				closedFirst(t, root, calls, at)
+				removedOnFailure(t, calls[at], dockerLog, slices.Contains(c.u.settings, "CLOSE_FAILS=1"))
+			}
+		})
+	}
+}
+
+// closing is the compose call that closes the anonymous polls: in a
+// container of its own name, for at most 10 minutes.
+func closing(call string) bool {
+	return strings.HasPrefix(call, "timeout 10m run --name aiyori-close-anonymous-polls-") &&
+		strings.HasSuffix(call, " --rm --no-deps -T api close-anonymous-polls")
+}
+
+// removedOnFailure checks that a closing that failed, as a timeout does,
+// had its container removed by name, and one that did not, not.
+func removedOnFailure(t *testing.T, call, dockerLog string, failed bool) {
+	t.Helper()
+	name := strings.Fields(call)[4]
+	logged, err := os.ReadFile(dockerLog)
+	if err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	if removed := strings.Contains(string(logged), "rm -f "+name+"\n"); removed != failed {
+		t.Errorf("removed %s %v, want %v; docker calls:\n%s", name, removed, failed, logged)
+	}
+}
+
+// closedFirst checks that the closing, the compose call at, ran with the
+// newer release after it stopped the api and the work role, so no poll
+// is made or voted on after the closing read them, and before the
+// release before started.
+func closedFirst(t *testing.T, root string, calls []string, at int) {
+	t.Helper()
+	if at == 0 || calls[at-1] != "stop api work" {
+		t.Errorf("closed them without stopping the api and the work role first:\n%s", strings.Join(calls, "\n"))
+	}
+	by, err := os.ReadFile(filepath.Join(root, "composed-by"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	byLine := strings.Split(string(by), "\n")
+	if byLine[at] != "NEW" || slices.Contains(byLine[:at], "OLD") {
+		t.Errorf("closed them by %s after the release before started (%v)", byLine[at], byLine)
 	}
 }
 

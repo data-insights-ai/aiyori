@@ -14,7 +14,7 @@
     },
     "realtimeDown": {
       "title": "Live-Aktualisierungen pausiert",
-      "body": "Aiyori erreicht den Server für Live-Aktualisierungen nicht. Seiten werden aktualisiert, wenn Sie zu ihnen zurückkehren, und vollständig, sobald die Verbindung wieder besteht."
+      "body": "Aiyori erreicht den Server für Live-Aktualisierungen nicht und versucht es weiter. Sobald die Verbindung wieder besteht, wird alles von selbst nachgeholt."
     },
     "update": {
       "title": "Neue Version verfügbar",
@@ -2177,6 +2177,9 @@
         "answered": "Formular beantwortet",
         "updated": "Formular geändert"
       },
+      "poll": {
+        "voted": "In einer anonymen Umfrage abgestimmt"
+      },
       "scim": {
         "connection_created": "Bereitstellung verbunden",
         "token_rotated": "Bereitstellungstoken ersetzt",
@@ -3969,6 +3972,8 @@
       "invalid": "Bitte prüfen Sie Ihre Eingaben.",
       "tooSoon": "Das war zu schnell. Bitte warten Sie einige Sekunden und versuchen Sie es erneut.",
       "timeout": "Der Server hat nicht rechtzeitig geantwortet. Bitte versuchen Sie es erneut.",
+      "unreachable": "Aiyori erreicht den Server nicht. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
+      "unreachableRead": "Aiyori erreicht den Server nicht. Es versucht es erneut, sobald die Verbindung wieder besteht.",
       "unknown": "Etwas ist schiefgegangen. Bitte versuchen Sie es erneut.",
       "requestId": "Anfrage-ID"
     }

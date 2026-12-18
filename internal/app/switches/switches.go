@@ -28,6 +28,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/bds421/rho-kit/core/v2/redact"
 	kitoutbox "github.com/bds421/rho-kit/infra/outbox/postgres/v2"
 	pgxbackend "github.com/bds421/rho-kit/infra/sqldb/pgx/v2"
 	"github.com/bds421/rho-kit/resilience/v2/retry"
@@ -111,7 +112,7 @@ func NewSet(pool *pgxbackend.Pool, list []module.Module, forced []string, logger
 	var errs []error
 	for _, name := range forced {
 		if err := s.check(name); err != nil {
-			errs = append(errs, fmt.Errorf("SWITCHED_OFF: %w", err))
+			errs = append(errs, redact.WrapSafe("SWITCHED_OFF", err))
 		}
 		s.forced[name] = true
 	}

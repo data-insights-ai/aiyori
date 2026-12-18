@@ -11,12 +11,13 @@ import { type QueryClient, QueryClientContext } from '@tanstack/react-query';
 import { useContext, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { Declined, Explained, ProblemError } from '../api/problem';
+import { Declined, Explained, ProblemError, Unreachable } from '../api/problem';
 
 /** What went wrong, in words a person can act on; announced to screen readers (a danger Notice is an alert). A page
  * passes `rejected`, `invalid`, `conflict`, `forbidden` and `limited` when it knows what a request not
  * accepted (400, such as a passkey or an invitation), a rejected entry (422), a clash (409), a refusal (403) or a limit
- * reached (429) means for it; otherwise one that comes too soon says to wait, and one the server did not answer in time says so. An error the page cannot
+ * reached (429) means for it; otherwise one that comes too soon says to wait, one the server did not answer in time says so, and one that did not reach
+ * the server (Unreachable) says that, not that something went wrong. An error the page cannot
  * name ("Something went wrong") offers "Try again" when a read failed with it: that read runs again. A failed API call
  * names its request id in technical details, closed until asked for, to copy and pass on: it finds
  * the call in the server's log. */
@@ -49,15 +50,11 @@ export function ErrorText({
     409: conflict,
     429: limited ?? t('ui.error.tooSoon'),
   };
-  // A server that did not answer in time (src/api/client.ts) may answer
-  // the next time: a read offers to try again.
-  const late = error.name === 'TimeoutError';
-  const text = late ? t('ui.error.timeout') : knownText(error, byStatus, t);
-  const retry = text === undefined || late ? retryOf(client, error) : undefined;
+  const { text, retry } = saying(error, knownText(error, byStatus, t), client, t);
   const requestId = error instanceof ProblemError ? error.requestId : undefined;
   return (
     <Notice variant="line" tone="danger" {...(inset ? { inset } : {})}>
-      <NoticeTitle>{text ?? t('ui.error.unknown')}</NoticeTitle>
+      <NoticeTitle>{text}</NoticeTitle>
       {requestId && (
         <NoticeBody>
           <TechnicalDetails
@@ -81,12 +78,50 @@ export function ErrorText({
   );
 }
 
+/** The words and the retry of an error. A server that did not answer in
+ * time (src/api/client.ts), or could not be reached, may answer the next
+ * time: a read offers to try again, as for an error the page cannot name.
+ * A read that could not reach the server also runs again by itself once
+ * the connection is back (status.ts), and its words say so. */
+function saying(
+  error: Error,
+  known: string | undefined,
+  client: QueryClient | undefined,
+  t: (key: string) => string,
+): { text: string; retry: (() => void) | undefined } {
+  const retry = known === undefined || answersLater(error) ? retryOf(client, error) : undefined;
+  if (error instanceof Unreachable && retry) return { text: t('ui.error.unreachableRead'), retry };
+  return { text: known ?? t('ui.error.unknown'), retry };
+}
+
+/** What a failed change says, for a page that shows it itself (a dialog's
+ * error): that the server could not be reached or did not answer in time,
+ * which doing it again may cure, else that something went wrong. */
+export function failureText(error: Error, t: (key: string) => string): string {
+  if (error instanceof Unreachable) return t('ui.error.unreachable');
+  if (error.name === 'TimeoutError') return t('ui.error.timeout');
+  return t('ui.error.unknown');
+}
+
+/** Whether the server may answer the call next time: it did not in time,
+ * or could not be reached. */
+function answersLater(error: Error): boolean {
+  return error.name === 'TimeoutError' || error instanceof Unreachable;
+}
+
+/** A dialog's error prop for its failed change, none while it has not
+ * failed. */
+export function failedChange(error: Error | null, t: (key: string) => string): { error?: string } {
+  return error ? { error: failureText(error, t) } : {};
+}
+
 /** The text for an error the page can name, else undefined. */
 function knownText(
   error: Error,
   byStatus: Partial<Record<number, string>>,
   t: (key: string) => string,
 ): string | undefined {
+  if (answersLater(error)) return failureText(error, t);
   if (error instanceof Explained) return t(error.key);
   if (error instanceof ProblemError) return byStatus[error.status];
   return undefined;

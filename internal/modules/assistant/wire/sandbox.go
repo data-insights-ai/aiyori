@@ -4,7 +4,6 @@ package wire
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"regexp"
 	"strconv"
@@ -14,6 +13,7 @@ import (
 	sandboxjobs "github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/sandbox/jobs"
 
 	"github.com/bds421/rho-kit/core/v2/config"
+	"github.com/bds421/rho-kit/core/v2/redact"
 	"github.com/bds421/rho-kit/data/queue/riverqueue/v2/periodic"
 	pgxbackend "github.com/bds421/rho-kit/infra/sqldb/pgx/v2"
 
@@ -85,7 +85,7 @@ func loadSandboxConfig(env *module.Env) sandboxConfig {
 			// server they go unused: Compose names them whether or not the
 			// sandbox profile runs.
 			if proxies = env.List("SANDBOX_INTERNET_PROXY"); len(urls) > 0 && len(proxies) != len(urls) {
-				env.Fail(errors.New("SANDBOX_INTERNET_PROXY: one proxy per server of SANDBOX_INTERNET_URL"))
+				env.Fail(redact.Safe("SANDBOX_INTERNET_PROXY: one proxy per server of SANDBOX_INTERNET_URL"))
 				continue
 			}
 		}
@@ -181,7 +181,7 @@ func sender(c *runfiles.Client) sandbox.OutputSender {
 // docker-proxy would not run anyway, and resources outside a run's bounds.
 func checkBrowser(b runs.Browser) error {
 	if !pinned.MatchString(b.Image) {
-		return fmt.Errorf("BROWSER_IMAGE: %q is not pinned by its sha256 digest", b.Image)
+		return redact.Safe("BROWSER_IMAGE is not pinned by its sha256 digest")
 	}
 	return checkResources("BROWSER_CPU_MILLIS, BROWSER_MEMORY_MIB, BROWSER_TIMEOUT", b.Resources)
 }

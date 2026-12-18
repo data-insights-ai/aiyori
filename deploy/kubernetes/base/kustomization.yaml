@@ -15,6 +15,7 @@ resources:
   - networkpolicies.yaml
   - migrate.yaml
   - rekey.yaml
+  - close-anonymous-polls.yaml
   - audit-verify.yaml
   - api.yaml
   - work.yaml

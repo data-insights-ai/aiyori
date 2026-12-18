@@ -3,9 +3,8 @@
 package settings
 
 import (
-	"fmt"
-
 	"github.com/bds421/rho-kit/core/v2/config"
+	"github.com/bds421/rho-kit/core/v2/redact"
 	"github.com/bds421/rho-kit/crypto/v2/envelope"
 	"github.com/bds421/rho-kit/crypto/v2/envelope/kekstatic"
 
@@ -65,7 +64,7 @@ func (s KEKSpec) load(current, older string) (*kekstatic.KEK, error) {
 	oldest := key
 	for _, oldest = range keys {
 		if err := kek.AddKey(s.KeyID(oldest), oldest); err != nil {
-			return nil, fmt.Errorf("%s repeats a key or holds %s", s.older, s.env)
+			return nil, redact.Safef("%s repeats a key or holds %s", s.older, s.env)
 		}
 	}
 	if err := kek.AddKey(s.name+"-1", oldest); err != nil {

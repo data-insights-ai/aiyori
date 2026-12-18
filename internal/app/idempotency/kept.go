@@ -98,6 +98,9 @@ func (k *Kept) Get(ctx context.Context, key string, fingerprint []byte) (*kitide
 // refusal) is kept without one: it holds no message's text. A key whose
 // asker was erased while it was answered keeps nothing.
 func (k *Kept) Set(ctx context.Context, key, token string, resp kitidem.CachedResponse, ttl time.Duration) error {
+	if api.IsUnkept(ctx) {
+		return k.drop(ctx, key, token)
+	}
 	message, ok, recorded, err := k.record(ctx, key, resp.Body, ttl)
 	if err != nil || !recorded {
 		return err // not recorded: erased while answered, so nothing is kept
@@ -123,6 +126,18 @@ func (k *Kept) Set(ctx context.Context, key, token string, resp kitidem.CachedRe
 	default:
 		return nil
 	}
+}
+
+// drop keeps nothing of a request whose handler marked its answer
+// api.Unkept: neither the answer nor the key's lock, which holds the
+// body's fingerprint, nor who asked. A retry runs again.
+func (k *Kept) drop(ctx context.Context, key, token string) error {
+	if k.pool != nil {
+		if _, err := k.pool.Exec(ctx, fmt.Sprintf(forgetAbout, "key"), key); err != nil {
+			return fmt.Errorf("forget who asked: %w", err)
+		}
+	}
+	return k.Unlock(ctx, key, token)
 }
 
 // record notes beside key, in the row TryLock created, the message its

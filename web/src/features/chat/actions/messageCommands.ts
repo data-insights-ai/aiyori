@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { usePins, useSetPinned, useSetSaved } from '../organizing';
 import { type Message, useChannel } from '..';
 import { useVoice, voiceIn } from '../channels';
+import { failureText } from '../../../ui/ErrorText';
 import { quoteInComposer, useMarkUnread, useSetFollowing } from './messageActionQueries';
 import { type Command, messageKeys } from './shortcuts';
 
@@ -128,8 +129,8 @@ function useOrganizing(message: Message): (Command | false)[] {
       () => {
         toast({ title: t(title) });
       },
-      () => {
-        toast({ title: t('ui.error.unknown') });
+      (error: unknown) => {
+        toast({ title: error instanceof Error ? failureText(error, t) : t('ui.error.unknown') });
       },
     );
   };

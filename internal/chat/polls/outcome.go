@@ -25,14 +25,11 @@ type Outcome struct {
 	Autonomy  identity.Autonomy
 }
 
-// minSecretVoters is the fewest voters a ballot that is not open names a
-// winner from: with fewer, the result would tell how each voted.
-const minSecretVoters = 3
-
 // Result is what a closed poll decided, the one rule memory's decision and
 // a workflow's poll step read: the option with the most votes (Won), or a
 // tie when several share them; neither when nobody voted, nor on a ballot
-// that is not open with fewer than minSecretVoters voters.
+// that is not open with fewer than chat.CountsFrom voters, where the
+// result would tell how each voted.
 type Result struct {
 	Winner chat.PollOption
 	Won    bool
@@ -42,7 +39,7 @@ type Result struct {
 // Decide is the result of a poll of ballot whose options have their
 // counts, from voters voters.
 func Decide(ballot chat.PollBallot, options []chat.PollOption, voters int) Result {
-	if ballot != chat.BallotOpen && voters < minSecretVoters {
+	if ballot != chat.BallotOpen && voters < chat.CountsFrom {
 		return Result{}
 	}
 	var best chat.PollOption
@@ -100,10 +97,20 @@ func (s *Service) Outcome(ctx context.Context, messageID uuid.UUID) (Outcome, er
 	if err != nil {
 		return Outcome{}, err
 	}
-	sums, err := s.store.AnswerSummaries(ctx, ids, uuid.UUID{})
-	if err != nil {
-		return Outcome{}, err
+	var v *chat.PollView
+	if p.Anonymous() {
+		// Its tally as closing sealed it; open, nothing.
+		tallies, err := s.store.AnonymousTallies(ctx, ids, uuid.UUID{})
+		if err != nil {
+			return Outcome{}, err
+		}
+		v = chat.AnonymousPollViewOf(p, forms[messageID], tallies[messageID])
+	} else {
+		sums, err := s.store.AnswerSummaries(ctx, ids, uuid.UUID{})
+		if err != nil {
+			return Outcome{}, err
+		}
+		v = chat.PollViewOf(p, forms[messageID], counts[messageID], sums[messageID])
 	}
-	v := chat.PollViewOf(p, forms[messageID], counts[messageID], sums[messageID])
 	return Outcome{Poll: p, Message: m, Options: v.Options, Voters: v.Voters, Encrypted: c.Encrypted, Autonomy: w.AutonomyOf(c.Autonomy)}, nil
 }

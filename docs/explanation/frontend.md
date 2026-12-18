@@ -123,12 +123,21 @@ check pass.
   schema. No request or response type is written by hand.
 - A query stays fresh (`staleTime: Infinity`) until a realtime event
   makes its key stale. Nothing refetches on a timer, and nothing polls
-  (ESLint refuses `refetchInterval`). After three failed connects in a
-  row realtime counts as down (`src/realtime/status.ts`): the page says
-  so and refetches when the person returns to the tab or the browser
-  comes back online. Once it is back, each topic recovers what it missed
-  from the server's history; a topic that cannot, or that is first
-  subscribed after the outage, refetches its keys (`resync`).
+  (ESLint refuses `refetchInterval`). The realtime client tries to
+  connect again at once when the person returns to the tab or the
+  browser comes back online, and waits at most 5 s between attempts
+  otherwise. Lost for 10 s, realtime counts as down
+  (`src/realtime/status.ts`): the page says so and refetches when the
+  person returns to the tab or the browser comes back online. Once it is
+  back, each topic recovers what it missed from the server's history; a
+  topic that cannot, or that is first subscribed after the outage,
+  refetches its keys (`resync`).
+- A call that did not reach the server (the network, or the proxy's 502,
+  503 or 504 while the server restarts) fails as `Unreachable`
+  (`src/api/`). A read runs up to three times more, and again when
+  realtime connects or the browser comes back online; `ErrorText` says
+  the server could not be reached, not that something went wrong. A
+  change is never sent again by itself: the person does it again.
 - Query keys start with the feature's name (`['chat', 'messages', id]`).
 - Reads by id are batched (`src/api/batch.ts`).
 - Lists page on the server and load the next page as their end comes

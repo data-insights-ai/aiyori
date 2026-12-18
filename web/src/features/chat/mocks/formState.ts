@@ -15,11 +15,19 @@ interface Form {
   people: string[];
   perPerson: boolean;
   closedAt?: string;
-  /** Oldest first, one per person. */
+  /** Oldest first, one per person. The server keeps none for an
+   * anonymous poll; the mock keeps them but shows only what closing does. */
   answers: Answer[];
   /** Set when the message is a poll, whose form is derived from it. */
-  poll?: Omit<Poll, 'options' | 'voters' | 'myChoice' | 'canChange'>;
+  poll?: Omit<
+    Poll,
+    'options' | 'voters' | 'voted' | 'myChoice' | 'canChange' | 'countsShown' | 'linkable'
+  >;
 }
+
+/** An anonymous poll shows no count until it closes, and then only from
+ * this many voters on, as the server (chat.CountsFrom). */
+const countsFrom = 3;
 
 /** Stores a poll as the server does: a form of one choice of the options,
  * valued by their positions from "1", and a button that votes. */
@@ -54,21 +62,49 @@ export function addPoll(messageId: string, question: string, p: NewPoll) {
   });
 }
 
+const chosen = (a: Answer) => a.values.choice?.selected ?? [];
+
+/** The votes of each option value of the answers. */
+function countsOf(answers: Answer[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const a of answers) for (const v of chosen(a)) out[v] = (out[v] ?? 0) + 1;
+  return out;
+}
+
+export const isAnonymous = (f: Form | undefined) => f?.poll?.ballot === 'anonymous';
+
+/** What readers see of an anonymous poll: nothing while it is open; at
+ * closing how many voted and, from countsFrom voters on, the counts. */
+function anonymousTally(f: Form): { voters: number; counts?: Record<string, number> } {
+  if (f.closedAt === undefined) return { voters: 0 };
+  const voters = f.answers.length;
+  return voters >= countsFrom ? { voters, counts: countsOf(f.answers) } : { voters };
+}
+
+/** Closes a form, which shows an anonymous poll's counts. */
+export function closeForm(f: Form) {
+  f.closedAt ??= new Date().toISOString();
+}
+
 /** The poll of a form with its counts and the caller's choice; `may` is
  * whether the caller may answer the open form. */
 function pollView(f: Form, mine: Answer | undefined, may: boolean): Poll | undefined {
   if (!f.poll) return undefined;
   const choice = f.ui.components.find((c) => c.name === 'choice');
-  const chosen = (a: Answer) => a.values.choice?.selected ?? [];
+  const anonymous = isAnonymous(f);
+  const tally = anonymous
+    ? anonymousTally(f)
+    : { voters: f.answers.length, counts: countsOf(f.answers) };
+  const counts = tally.counts ?? {};
   return {
     ...f.poll,
-    voters: f.answers.length,
+    voters: tally.voters,
+    voted: mine !== undefined,
+    countsShown: tally.counts !== undefined,
     canChange: may && mine !== undefined && f.poll.votes === 'changeable',
-    options: (choice?.options ?? []).map((o) => ({
-      ...o,
-      votes: f.answers.filter((a) => chosen(a).includes(o.value)).length,
-    })),
-    ...(mine ? { myChoice: chosen(mine) } : {}),
+    options: (choice?.options ?? []).map((o) => ({ ...o, votes: counts[o.value] ?? 0 })),
+    ...(mine && !anonymous ? { myChoice: chosen(mine) } : {}),
+    ...(anonymous ? { linkable: f.closedAt === undefined } : {}),
   };
 }
 
@@ -88,7 +124,7 @@ export function addForm(messageId: string, n: NewInteraction) {
 }
 
 /** A message's form as the server shows it to `me`, who may post there
- * when `member`. */
+ * when `member`. An anonymous poll names no voter and no choice. */
 export function formView(messageId: string, me: string, member: boolean): Interaction | undefined {
   const f = forms.get(messageId);
   if (!f) return undefined;
@@ -97,18 +133,19 @@ export function formView(messageId: string, me: string, member: boolean): Intera
   const may =
     member && f.closedAt === undefined && (f.people.length === 0 || f.people.includes(me));
   const poll = pollView(f, mine, may);
+  const anonymous = isAnonymous(f);
   return {
     ui: f.ui,
     people: f.people,
     perPerson: f.perPerson,
-    answerCount: f.answers.length,
+    answerCount: anonymous ? anonymousTally(f).voters : f.answers.length,
     canAnswer: may && !mine,
     ...(poll ? { poll } : {}),
     ...(f.closedAt === undefined ? {} : { closedAt: f.closedAt }),
-    ...(last
+    ...(last && !anonymous
       ? { lastAnswer: { userId: last.userId, action: last.action, answeredAt: last.answeredAt } }
       : {}),
-    ...(mine ? { myAnswer: mine } : {}),
+    ...(mine && !anonymous ? { myAnswer: mine } : {}),
   };
 }
 

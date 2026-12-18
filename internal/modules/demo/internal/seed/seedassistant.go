@@ -4,10 +4,11 @@ package seed
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"net/url"
 	"slices"
+
+	"github.com/bds421/rho-kit/core/v2/redact"
 
 	"github.com/data-insights-ai/aiyori/internal/api"
 )
@@ -41,7 +42,7 @@ func (s *seeder) createAssistant(ctx context.Context) error {
 	}
 	i := slices.IndexFunc(models.Items, func(m api.AssistantModel) bool { return m.Keyed && m.Priced })
 	if i < 0 {
-		return errors.New("demo: no priced model has a key; set AI_PROVIDER=scripted or an AI key")
+		return redact.Safe("demo: no priced model has a key; set AI_PROVIDER=scripted or an AI key")
 	}
 	req := api.AssistantRequest{
 		DisplayName: s.text.Assistant.Name, Instructions: &s.text.Assistant.Instructions, Owner: api.AssistantOwnerOrganization,

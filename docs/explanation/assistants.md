@@ -325,8 +325,11 @@ person's, per own assistant, read by nobody else.
 
 ## Polls
 
-`create_poll` posts a poll as the assistant in the conversation and
-thread of its answer, never one its input names (ADR 0038). It is a
+`create_poll` makes the assistant's open answer the poll, as
+`show_form` puts a form on it, never a message its input names (ADR
+0038): the work role writes only assistants' answers. The question
+names the poll's choice; the assistant writes it in its answer too. One
+poll per answer, and none beside a form. It is a
 writing tool under ADR 0031, as posting is, and needs `chat:write` on
 the asking key. A visitor's answer, an observer and an event rule do
 not get it; a workflow's step only under a rule marked "also

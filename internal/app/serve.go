@@ -226,7 +226,7 @@ func (cfg serveConfig) router(logger *slog.Logger, version string, rt *realtime.
 // entries itself; their events wake the relay through PostgreSQL, as the
 // work role's do.
 func (cfg serveConfig) audits(infra kitapp.Infrastructure, pool *pgxbackend.Pool, logger *slog.Logger) (*audit.Service, error) {
-	auditLog := cfg.audit.Log(pool, logger, identitypostgres.NewStore(pool, identitypostgres.WithOutbox(notifyingOutbox(pool).cores)))
+	auditLog := cfg.audit.Log(pool, logger, notifyingIdentities(pool))
 	audits, err := cfg.audit.Service(auditLog, logger)
 	if err != nil {
 		return nil, err

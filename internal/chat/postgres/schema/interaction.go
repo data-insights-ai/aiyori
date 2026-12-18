@@ -6,6 +6,8 @@ import (
 	"encoding/json/v2"
 	"fmt"
 
+	"github.com/jackc/pgx/v5/pgtype"
+
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/postgres/gen"
 )
@@ -30,4 +32,18 @@ func InteractionAnswer(r gen.ChatInteractionAnswer) (chat.InteractionAnswer, err
 		return chat.InteractionAnswer{}, fmt.Errorf("answer values of %s: %w", r.MessageID, err)
 	}
 	return a, nil
+}
+
+// ClosedCounts are the counts, raw, of an anonymous poll that voters
+// voted on as readers see them: nil while it is open (voters NULL) and
+// where fewer than chat.CountsFrom voted.
+func ClosedCounts(voters pgtype.Int4, raw []byte) (map[string]int, error) {
+	if !voters.Valid || voters.Int32 < chat.CountsFrom {
+		return nil, nil
+	}
+	out := map[string]int{}
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return nil, fmt.Errorf("an anonymous poll's counts: %w", err)
+	}
+	return out, nil
 }

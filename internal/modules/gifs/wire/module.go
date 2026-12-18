@@ -9,8 +9,7 @@
 package wire
 
 import (
-	"errors"
-
+	"github.com/bds421/rho-kit/core/v2/redact"
 	"github.com/bds421/rho-kit/crypto/v2/envelope"
 
 	"github.com/data-insights-ai/aiyori/internal/api"
@@ -37,7 +36,7 @@ func Module() module.Module {
 func On(newStore func(module.Core) gifs.Store) module.Module {
 	build := func(core module.Core) (module.Provides, error) {
 		if core.Secrets == nil || core.Egress == nil {
-			return module.Provides{}, errors.New("the GIF search needs SECRETS_KEK and the egress client")
+			return module.Provides{}, redact.Safe("the GIF search needs SECRETS_KEK and the egress client")
 		}
 		service := gifs.NewService(gifs.Ports{
 			Store:     newStore(core),

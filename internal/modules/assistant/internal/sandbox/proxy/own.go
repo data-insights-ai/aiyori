@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/bds421/rho-kit/core/v2/redact"
 	"github.com/bds421/rho-kit/security/v2/netutil"
 )
 
@@ -43,12 +44,12 @@ func Dialers(publicURL string, base Dialer, ranges ...netip.Prefix) (public, own
 	}
 	u, err := url.Parse(publicURL)
 	if err != nil || u.Scheme != "https" || u.Hostname() == "" {
-		return nil, nil, fmt.Errorf("sandbox proxy: PUBLIC_URL %q is not https://host", publicURL)
+		return nil, nil, redact.Safe("sandbox proxy: PUBLIC_URL is not https://host")
 	}
 	host, port := strings.ToLower(u.Hostname()), 443
 	if p := u.Port(); p != "" {
 		if port, err = strconv.Atoi(p); err != nil {
-			return nil, nil, fmt.Errorf("sandbox proxy: PUBLIC_URL %q has no port number", publicURL)
+			return nil, nil, redact.Safe("sandbox proxy: PUBLIC_URL has no port number")
 		}
 	}
 	public = withoutOwn(base, host)

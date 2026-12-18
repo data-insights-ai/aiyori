@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import createClient from 'openapi-fetch';
 
+import { Unreachable } from './problem';
 import type { paths } from './schema.gen';
 
 // The typed client of api/openapi.yaml. Types come from schema.gen.ts
@@ -26,18 +27,41 @@ export const answerTimeout = { ms: 35_000 };
  * (`rawBody`, the only body sent as octet-stream) is not timed at all, since
  * its bytes go out before the answer can begin. */
 async function fetchWithTimeout(request: Request): Promise<Response> {
-  if (request.headers.get('Content-Type') === octetStream) return globalThis.fetch(request);
+  if (request.headers.get('Content-Type') === octetStream) return reach(request);
   const timer = new AbortController();
   const timeout = setTimeout(() => {
     timer.abort(new DOMException('the server did not answer in time', 'TimeoutError'));
   }, answerTimeout.ms);
   try {
-    return await globalThis.fetch(request, {
-      signal: AbortSignal.any([request.signal, timer.signal]),
-    });
+    return await reach(request, { signal: AbortSignal.any([request.signal, timer.signal]) });
   } finally {
     clearTimeout(timeout);
   }
+}
+
+/** The proxy's answers while the server cannot take the call. */
+const gatewayStatuses = new Set([502, 503, 504]);
+
+/** Sends a request; one that did not reach the server fails as
+ * Unreachable, which the page tells apart from a fault: the network did
+ * not carry it (fetch's TypeError, in every browser's words), or the proxy
+ * in front answered for a server that is restarting (502, 503 or 504 with
+ * no JSON body: Caddy's is empty, which openapi-fetch would hand over as
+ * no error at all). The server's own problem, a JSON body, stays its
+ * problem. An abort stays what it is. */
+async function reach(request: Request, init?: RequestInit): Promise<Response> {
+  let response: Response;
+  try {
+    response = await globalThis.fetch(request, init);
+  } catch (error) {
+    throw error instanceof TypeError ? new Unreachable(error) : error;
+  }
+  const json = /^application\/(problem\+)?json\b/.test(response.headers.get('Content-Type') ?? '');
+  if (gatewayStatuses.has(response.status) && !json) {
+    void response.body?.cancel();
+    throw new Unreachable(new Error(`the proxy answered ${String(response.status)}`));
+  }
+  return response;
 }
 
 export const api = createClient<paths>({ baseUrl, fetch: fetchWithTimeout });
@@ -49,7 +73,7 @@ export function timedClient(timeout: { ms: number }) {
   return createClient<paths>({
     baseUrl,
     fetch: (request) =>
-      globalThis.fetch(request, {
+      reach(request, {
         signal: AbortSignal.any([request.signal, AbortSignal.timeout(timeout.ms)]),
       }),
   });

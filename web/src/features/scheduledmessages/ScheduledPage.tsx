@@ -23,7 +23,7 @@ import { useTimeZone } from '../people';
 
 import { usePageTitle } from '../../app/pageTitle';
 import { ListPageHeader } from '../../ui/page/TopBar';
-import { ErrorText } from '../../ui/ErrorText';
+import { ErrorText, failedChange } from '../../ui/ErrorText';
 import { LoadMore } from '../../ui/lists/LoadMore';
 import { usePlaceName } from '../chat';
 import { useListTime } from '../people/preferences';
@@ -212,7 +212,7 @@ function CancelScheduled({ message, onClose }: { message: ScheduledMessage; onCl
       confirmLabel={t('schedule.scheduled.cancel')}
       cancelLabel={t('schedule.scheduled.keep')}
       busy={cancel.isPending}
-      {...(cancel.error ? { error: t('ui.error.unknown') } : {})}
+      {...failedChange(cancel.error, t)}
       onConfirm={() => {
         cancel.mutate(message.id, { onSuccess: onClose });
       }}

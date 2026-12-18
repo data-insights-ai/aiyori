@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next';
 
 import type { components } from '../../../api/schema.gen';
 import { loadTexts, textsLoaded } from '../../../i18n/i18n';
+import { ErrorText } from '../../../ui/ErrorText';
 import { clearShellCaches } from '../../../worker/register';
 import { forgetAccount, useMe } from '..';
 import { rememberAfterSignIn } from './afterSignIn';
@@ -69,12 +70,13 @@ export function RequireSignedIn({
   if (switched) return <Loading label={t('ui.loading')} shape="app" />;
   if (me.isPending && me.fetchStatus === 'paused') return offline;
   if (me.isPending) return <Loading label={t('ui.loading')} shape="app" />;
-  if (me.isError)
-    return (
-      <Notice tone="danger">
-        <NoticeTitle>{t('ui.error.unknown')}</NoticeTitle>
-      </Notice>
-    );
+  // Who is signed in could not be asked: offline it waits (above); a
+  // server away says so with its Try again, and asks again by itself once
+  // the connection is back (status.ts). Only when nobody is known yet: a
+  // failed refetch of the person already shown (realtime's resync, a
+  // return to the tab while realtime was down) leaves the app as it is,
+  // instead of putting the error in its whole place.
+  if (me.isError && me.data === undefined) return <ErrorText error={me.error} />;
   if (!me.data) {
     rememberAfterSignIn(window.location.pathname + window.location.search);
     return <Navigate to="/sign-in" />;
