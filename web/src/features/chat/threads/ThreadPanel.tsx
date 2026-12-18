@@ -107,7 +107,7 @@ function ThreadReplies({
   const queryClient = useQueryClient();
   const replies = useReplies(rootId);
   const items = replies.data?.pages.flatMap((p) => p.items).reverse() ?? [];
-  useThreadReadUpTo(rootId, items);
+  useThreadReadUpTo(channelId, rootId, items);
   const list = {
     belongs: (m: Message) => m.threadRootId === rootId,
     open: (id: string) => openRepliesAt(queryClient, rootId, id),

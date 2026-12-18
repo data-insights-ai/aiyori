@@ -1,5 +1,13 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { alertOptions, cacheName, pushAlert, route, staleCaches, type RequestFacts } from './rules';
+import {
+  alertOptions,
+  cacheName,
+  closeAlerts,
+  pushAlert,
+  route,
+  staleCaches,
+  type RequestFacts,
+} from './rules';
 
 const origin = 'https://aiyori.test';
 const precached = new Set(['/index.html', '/assets/index-abc123.js', '/icons/icon-192.png']);
@@ -101,4 +109,28 @@ test('a tagged notification alerts again when it replaces one of its conversatio
     renotify: true,
     silent: true,
   });
+});
+
+test('reading a conversation closes its alerts in this browser: the main view its own, a thread its own', async () => {
+  const closed: string[] = [];
+  const shown = (name: string, tag: string, thread?: string) => ({
+    tag,
+    data: alertOptions(pushAlert({ tag, url: '/messages/m', thread })).data as unknown,
+    close: () => {
+      closed.push(name);
+    },
+  });
+  const all = [
+    shown('main of c1', 'c1'),
+    shown('thread t1 of c1', 'c1', 't1'),
+    shown('main of c2', 'c2'),
+  ];
+  const registration = {
+    getNotifications: ({ tag }: { tag: string }) =>
+      Promise.resolve(all.filter((n) => n.tag === tag)),
+  };
+  await closeAlerts(registration, 'c1');
+  expect(closed).toEqual(['main of c1']);
+  await closeAlerts(registration, 'c1', 't1');
+  expect(closed).toEqual(['main of c1', 'thread t1 of c1']);
 });

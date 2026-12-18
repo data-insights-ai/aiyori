@@ -9,6 +9,7 @@ import {
 
 import { api } from '../../../api/client';
 import { fail } from '../../../api/problem';
+import { closeReadAlerts } from '../../../worker/register';
 import { notifyKeys } from '../../notify';
 import { bothWays, openPagesAt, type PageParam, chatKeys } from '..';
 
@@ -70,10 +71,14 @@ export function useMarkRead(channelId: string) {
       });
       if (error) fail(error, response);
     },
-    onSuccess: () =>
-      Promise.all([
+    onSuccess: () => {
+      // Read here: this browser's alerts of the main view are old news,
+      // not those of its threads, which have read positions of their own.
+      closeReadAlerts(channelId);
+      return Promise.all([
         queryClient.invalidateQueries({ queryKey: chatKeys.mine }),
         queryClient.invalidateQueries({ queryKey: notifyKeys.all }),
-      ]),
+      ]);
+    },
   });
 }
