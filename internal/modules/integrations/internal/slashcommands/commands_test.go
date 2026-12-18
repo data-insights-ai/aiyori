@@ -71,6 +71,8 @@ func (assistantSource) Commands(context.Context, module.SlashContext) ([]module.
 	return []module.SlashCommand{{Name: "ask", Source: module.SlashAssistant}, {Name: "shrug", Source: module.SlashAssistant}}, nil
 }
 
+func (assistantSource) Names(context.Context) ([]string, error) { return []string{"ask", "shrug"}, nil }
+
 func (assistantSource) Run(_ context.Context, _ module.SlashContext, run module.SlashRun) (module.SlashResult, bool, error) {
 	return module.SlashResult{Visibility: module.SlashPrivate, Markdown: "42"}, run.Name == "ask", nil
 }
@@ -281,4 +283,19 @@ func TestAdminsChangeAndRemoveCommands(t *testing.T) {
 	if list, _ := h.Commands.RegisteredCommands(admin); len(list) != 0 {
 		t.Errorf("commands %+v", list)
 	}
+}
+
+// A command registered under a name another source has, such as an
+// enabled workflow's command, is refused: the menu would run the
+// integration's from then on and the other never again.
+func TestACommandIsNoOtherSourcesName(t *testing.T) {
+	h := integrationstest.NewHarness(t, integrations.WithCommandSources(func() []module.SlashCommands { return []module.SlashCommands{assistantSource{}} }))
+	admin, _ := h.Admin()
+	_, err := h.Commands.CreateCommand(admin, integrations.NewCommand{
+		Name: "ask", Description: "Ask", URL: "https://cmd.example.org/ask", Visibility: module.SlashPublic,
+	})
+	if !errors.Is(err, integrations.ErrConflict) {
+		t.Errorf("/ask: %v", err)
+	}
+	command(h, admin, "deploy", module.SlashPublic)
 }

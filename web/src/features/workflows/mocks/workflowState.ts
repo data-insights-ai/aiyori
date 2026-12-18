@@ -82,6 +82,22 @@ export function current() {
 /** A workflow as the caller reads it. */
 export const viewed = (w: Workflow): Workflow => ({ ...w, manageable: state.manageable });
 
+/** The other sources' command names, which the integrations' mock binds
+ * (it imports this mock, so not the other way round); none until then. */
+let otherCommands: () => string[] = () => [];
+
+export function bindMockOtherCommands(names: () => string[]) {
+  otherCommands = names;
+}
+
+/** A workflow as read in a channel or alone: marked when another
+ * source took its command since (an integration registered later). */
+export function viewedHere(w: Workflow): Workflow {
+  const command = w.definition.trigger.command;
+  const taken = typeof command === 'string' && otherCommands().includes(command);
+  return taken ? { ...viewed(w), commandShadowed: true } : viewed(w);
+}
+
 /** A run as the caller reads it: its data and cost only for a manager. */
 export function viewedRun(r: WorkflowRun): WorkflowRun {
   if (state.manageable) return r;

@@ -162,16 +162,79 @@ func workspacePauses(t *testing.T, s workflows.Store) {
 	pausedIn(t, s, w, other)
 }
 
-// pausedIn: the channels each workspace workflow paused in are counted;
-// one paused in none is left out.
+// pausedIn: the channels each workspace workflow paused in are listed,
+// the oldest pause first, with its reason; one paused in none is left out.
 func pausedIn(t *testing.T, s workflows.Store, w, other workflows.Workflow) {
 	t.Helper()
-	if _, err := s.PauseIn(t.Context(), w.ID, uuid.NewV7(), workflows.PauseFailures, runAt, workflows.Event{}); err != nil {
+	there := uuid.NewV7()
+	if _, err := s.PauseIn(t.Context(), w.ID, there, workflows.PauseFailures, runAt.Add(time.Minute), workflows.Event{}); err != nil {
 		t.Fatal(err)
 	}
-	counts, err := s.PausedChannels(t.Context(), []uuid.UUID{w.ID, other.ID})
-	if err != nil || len(counts) != 1 || counts[w.ID] != 2 {
-		t.Errorf("paused channels: %v %v", counts, err)
+	pauses, err := s.Pauses(t.Context(), []uuid.UUID{w.ID, other.ID})
+	if err != nil || len(pauses) != 1 || len(pauses[w.ID]) != 2 {
+		t.Fatalf("pauses: %v %v", pauses, err)
+	}
+	got := pauses[w.ID][1]
+	if got.ChannelID != there || got.Reason != workflows.PauseFailures || !got.PausedAt.Equal(runAt.Add(time.Minute)) {
+		t.Errorf("the later pause: %+v", got)
+	}
+}
+
+// workspaceResumeIn: resuming in one channel ends the pause there alone,
+// with its event, once; its failed runs there count from then.
+func workspaceResumeIn(t *testing.T, s workflows.Store) {
+	w := workspaceWorkflow(t, s, memberDef)
+	here, there := uuid.NewV7(), uuid.NewV7()
+	insert := inChannel(t, s, w, workflows.RunLimits{PerHour: 10, AtOnce: 10})
+	endRun(t, s, insert(here, "member:a"), workflows.RunFailed, workflows.ErrorStepFailed)
+	before, err := s.FailedInARow(t.Context(), w.ID, here, 5)
+	if err != nil || before != 1 {
+		t.Fatalf("failures here before: %d %v", before, err)
+	}
+	for _, c := range []uuid.UUID{here, there} {
+		if _, err := s.PauseIn(t.Context(), w.ID, c, workflows.PauseFailures, runAt, workflows.Event{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ev := workflows.Event{ChannelID: here, WorkflowID: w.ID}
+	resumed, err := s.ResumeIn(t.Context(), w.ID, here, runAt.Add(time.Hour), ev)
+	if err != nil || !resumed {
+		t.Fatalf("resumed: %v %v", resumed, err)
+	}
+	again, err := s.ResumeIn(t.Context(), w.ID, here, runAt.Add(time.Hour), ev)
+	if err != nil || again {
+		t.Errorf("resumed twice: %v %v", again, err)
+	}
+	pausedHere, _ := s.PausedIn(t.Context(), w.ID, here)
+	pausedThere, _ := s.PausedIn(t.Context(), w.ID, there)
+	if pausedHere || !pausedThere {
+		t.Errorf("paused here %v, there %v", pausedHere, pausedThere)
+	}
+	failed, err := s.FailedInARow(t.Context(), w.ID, here, 5)
+	if err != nil || failed != 0 {
+		t.Errorf("failures here count from the resume: %d %v", failed, err)
+	}
+}
+
+// workspaceLatePause: a pause for a cause from before a resume in the
+// channel, or at its time, comes too late, as the admin resumed after it;
+// one from after the resume holds.
+func workspaceLatePause(t *testing.T, s workflows.Store) {
+	w := workspaceWorkflow(t, s, memberDef)
+	here := uuid.NewV7()
+	if _, err := s.PauseIn(t.Context(), w.ID, here, workflows.PauseFailures, runAt, workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ResumeIn(t.Context(), w.ID, here, runAt.Add(time.Hour), workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	late, err := s.PauseIn(t.Context(), w.ID, here, workflows.PauseFailures, runAt.Add(time.Hour), workflows.Event{})
+	if err != nil || late {
+		t.Errorf("a pause from before the resume: %v %v", late, err)
+	}
+	later, err := s.PauseIn(t.Context(), w.ID, here, workflows.PauseFailures, runAt.Add(2*time.Hour), workflows.Event{})
+	if err != nil || !later {
+		t.Errorf("a pause from after the resume: %v %v", later, err)
 	}
 }
 
@@ -240,7 +303,7 @@ func workspaceResume(t *testing.T, s workflows.Store) {
 	if err != nil || pausedThere {
 		t.Errorf("paused there: %v %v", pausedThere, err)
 	}
-	if err := s.Resume(t.Context(), w.ID, runAt.Add(time.Minute)); err != nil {
+	if err := s.Resume(t.Context(), w.ID, runAt.Add(time.Minute), workflows.Event{WorkflowID: w.ID}); err != nil {
 		t.Fatal(err)
 	}
 	pausedHere, err := s.PausedIn(t.Context(), w.ID, here)

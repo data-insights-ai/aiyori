@@ -57,6 +57,9 @@ func toCommandResult(result module.SlashResult) api.CommandResult {
 	if result.AnswerID != (uuid.UUID{}) {
 		out.AnswerId = new(types.UUID(result.AnswerID))
 	}
+	if result.WorkflowRunID != (uuid.UUID{}) {
+		out.WorkflowRunId = new(types.UUID(result.WorkflowRunID))
+	}
 	if result.Problem != "" {
 		out.Problem = new(api.CommandProblem(result.Problem))
 	}

@@ -4,7 +4,9 @@ import type { ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { entryOf } from '../../../i18n/i18n';
+import { useChannel, useTitle } from '../../chat';
 import { useLabels } from '../../chat/labels';
+import { useMe } from '../../identity';
 import { usePersonLookup } from '../../people/directory';
 import type { Workflow, WorkflowRun } from '../queries';
 
@@ -65,6 +67,29 @@ export function useTrigger() {
   };
 }
 
+/** Where a workspace workflow's command starts a channel's own workflow
+ * instead (the admins' overview), in words; undefined where it does
+ * nowhere. */
+export function useCommandTaken() {
+  const { t } = useTranslation();
+  return (w: Workflow) => {
+    const command = w.definition.trigger.command;
+    if (!w.commandTakenIn || typeof command !== 'string') return undefined;
+    return t('workflows.commandTakenIn', { command, count: w.commandTakenIn });
+  };
+}
+
+/** For its managers, that another command took a workflow's command
+ * since it was saved, which the menu runs instead; undefined otherwise. */
+export function useCommandShadowed() {
+  const { t } = useTranslation();
+  return (w: Workflow) => {
+    const command = w.definition.trigger.command;
+    if (!w.commandShadowed || !w.manageable || typeof command !== 'string') return undefined;
+    return t('workflows.commandShadowed', { command });
+  };
+}
+
 /** Whom a workflow acts for, by name: a workspace workflow for its own
  * account, no person. */
 export function useOwner() {
@@ -106,4 +131,12 @@ export function useCost() {
     maximumFractionDigits: 4,
   });
   return (run: WorkflowRun) => (run.costUsd === undefined ? undefined : format.format(run.costUsd));
+}
+
+/** A channel's name as the sidebar shows it, once it is read. */
+export function useChannelName(channelId: string) {
+  const channel = useChannel(channelId).data;
+  const title = useTitle();
+  const me = useMe().data?.id ?? '';
+  return channel ? title(channel, me) : undefined;
 }

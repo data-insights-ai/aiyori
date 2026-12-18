@@ -86,7 +86,8 @@ func (w *world) assistantFlow(place, extra string) workflows.Workflow {
 	if place != "" {
 		place = `"place":"` + place + `",`
 	}
-	return w.create(`{"trigger":{"kind":"command","command":"sum"},"steps":[
+	// No command's name: a test starts several in the channel.
+	return w.create(`{"trigger":{"kind":"command"},"steps":[
 	  {"id":"a","kind":"assistant",` + place + `"assistantId":"` + w.bot.String() + `","instruction":"Summarize {{trigger.text}}"` + extra + `},
 	  {"id":"say","kind":"post","text":"Said: {{steps.a.text}}"}]}`)
 }

@@ -4875,6 +4875,9 @@
       "new": "New workflow"
     },
     "actsFor": "acts for {{name}}",
+    "commandShadowed": "/{{command}} is now another command, such as an integration's; this workflow no longer starts from it",
+    "commandTakenIn_one": "/{{command}} starts the channel's own workflow in {{count}} channel",
+    "commandTakenIn_other": "/{{command}} starts the channel's own workflow in {{count}} channels",
     "someone": "a former member",
     "noOwner": "nobody",
     "ownAccount": "its own account",
@@ -4941,13 +4944,22 @@
       "place": "Place",
       "owner": "Acts for",
       "pausedReason": "Paused because",
+      "commandTaken": "Its command",
       "version": "Version",
       "turnOn": "Turn on",
       "turnOff": "Turn off",
       "resume": "Resume",
       "start": "Start",
       "conflict": "Someone changed this workflow meanwhile. Try again.",
-      "edit": "Edit"
+      "edit": "Edit",
+      "resumeHere": "Resume in this channel"
+    },
+    "pauses": {
+      "title": "Paused in these channels",
+      "note": "It paused in these channels alone and runs in every other one. Resume it in a channel once the cause there is fixed; turning it on again resumes every channel.",
+      "since": "since {{when}}",
+      "resume": "Resume",
+      "resumeIn": "Resume in {{channel}}"
     },
     "autonomy": {
       "title": "Autonomy",
@@ -5063,6 +5075,8 @@
       "boolean": "Yes or no.",
       "channel": "A channel that is neither a direct conversation nor end-to-end encrypted.",
       "command": "A command name in lowercase, without the slash.",
+      "commandBuiltin": "/{{command}} is a built-in command. Choose another name.",
+      "commandTaken": "/{{command}} is already another command here. Choose another name.",
       "comparison": "A comparison with a value, an operator and an operand.",
       "creators": "Channel owners and admins, or admins alone.",
       "deadlineWithWait": "Only when the step waits for a decision.",

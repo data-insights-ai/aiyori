@@ -33,11 +33,12 @@ func core(t *testing.T) module.Core {
 	return c
 }
 
-// The module answers its operations and keeps a person's workflows,
-// which it pauses before chat erases the person.
+// The module answers its operations and its workflows' slash commands,
+// and keeps a person's workflows, which it pauses before chat erases the
+// person.
 func TestTheModuleAnswersItsOperationsAndKeepsWhatAPersonOwns(t *testing.T) {
 	p, err := wire.Module().Configure(&module.Env{})(core(t))
-	if err != nil || p.API == nil || !p.Personal.Keeps() || p.Personal.Stage != module.StageActing {
+	if err != nil || p.API == nil || p.SlashCommands == nil || !p.Personal.Keeps() || p.Personal.Stage != module.StageActing {
 		t.Errorf("provides %+v, %v", p, err)
 	}
 }
@@ -137,5 +138,33 @@ func TestTheModuleNeedsTheModulesItsStepsUse(t *testing.T) {
 	_, err := m.Configure(&module.Env{})(moduletest.Core(t))
 	if err == nil || !strings.Contains(err.Error(), "Module.Needs") {
 		t.Errorf("built without them: %v", err)
+	}
+}
+
+// A label put on or taken off a channel tells every composer's menu, as
+// a workspace workflow's command comes or goes there; without such a
+// workflow the menus hear nothing.
+func TestALabelChangeTellsTheMenusOfAWorkspaceCommand(t *testing.T) {
+	store := &workflowstest.Store{}
+	p, err := wire.On(func(module.Core, *jobs.Queue) workflows.Store { return store }).Configure(&module.Env{})(core(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	hear := p.Hears[module.CoreEvent(chat.ChannelLabelsChanged)]
+	payload := []byte(`{"type":"channel_labels.changed","channelId":"` + uuid.NewV7().String() + `"}`)
+	err = hear(t.Context(), payload)
+	if err != nil || slices.ContainsFunc(store.Events(), func(e workflows.Event) bool { return e.Commands }) {
+		t.Fatalf("without a command: %v %+v", err, store.Events())
+	}
+	triage := workflows.Workflow{
+		ID: uuid.NewV7(), Scope: workflows.ScopeWorkspace, LabelID: uuid.NewV7(), Name: "Triage", Enabled: true, Version: 1,
+		Definition: []byte(`{"trigger":{"kind":"command","command":"triage"},"steps":[{"id":"a","kind":"post","text":"Triage"}]}`),
+	}
+	if err := store.Insert(t.Context(), triage, 10, workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	err = hear(t.Context(), payload)
+	if err != nil || !slices.ContainsFunc(store.Events(), func(e workflows.Event) bool { return e.Commands }) {
+		t.Errorf("with a command: %v %+v", err, store.Events())
 	}
 }

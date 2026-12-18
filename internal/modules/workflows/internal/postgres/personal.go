@@ -70,7 +70,9 @@ func (s *Store) ErasePerson(ctx context.Context, userID uuid.UUID, at time.Time)
 		var evs []workflows.Event
 		for _, r := range rows {
 			// Each lost its owner, which the channel's list shows.
-			evs = append(evs, workflows.Event{ChannelID: r.ChannelID, WorkflowID: r.ID})
+			// One that ran leaves the menus if it had a command; an erasure
+			// is rare, so its menus refetch without reading the definition.
+			evs = append(evs, workflows.Event{ChannelID: r.ChannelID, WorkflowID: r.ID, Commands: r.WasEnabled})
 			if !r.WasEnabled {
 				continue // it did not run: nothing paused to audit
 			}

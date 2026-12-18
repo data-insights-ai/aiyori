@@ -4,11 +4,19 @@ import { useTranslation } from 'react-i18next';
 
 import { RecordRow } from '../../../ui/lists/collection';
 import type { Workflow } from '../queries';
-import { WorkflowState, useLabelOf, useOwner, useTrigger } from './describe';
+import {
+  WorkflowState,
+  useCommandShadowed,
+  useCommandTaken,
+  useLabelOf,
+  useOwner,
+  useTrigger,
+} from './describe';
 
 /** A workflow as a row: its channel where the page does not name it, or
- * the label that brings a workspace workflow, what starts it and whom it
- * acts for, and its state; the row opens it. */
+ * the label that brings a workspace workflow, what starts it, whom it
+ * acts for and where a channel's own workflow has its command, and its
+ * state; the row opens it. */
 export function WorkflowRow({
   workflow,
   place,
@@ -22,10 +30,13 @@ export function WorkflowRow({
   const trigger = useTrigger();
   const owner = useOwner();
   const labelOf = useLabelOf();
+  const taken = useCommandTaken();
+  const shadowed = useCommandShadowed();
   const detail = [
     labelOf(workflow) ?? place,
     trigger(workflow),
     t('workflows.actsFor', { name: owner(workflow) }),
+    taken(workflow) ?? shadowed(workflow),
   ];
   return (
     <RecordRow title={workflow.name} onOpen={onOpen}>
