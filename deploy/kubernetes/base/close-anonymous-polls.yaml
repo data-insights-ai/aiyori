@@ -3,8 +3,9 @@
 # form and store each vote with its voter. deploy.sh runs it only on the
 # way back to such a release, with the image of the release that knows
 # them, from that release's manifests; a failure never stops the way
-# back. It acts for the api: its login and certificate, and the audit
-# keys alone, as it audits each poll's voters.
+# back. It acts for the api: its login and certificate, the audit keys,
+# as it audits each poll's voters, and SECRETS_KEK, as it derives them
+# from the keys of their votes.
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -45,6 +46,8 @@ spec:
             - { name: AUDIT_CHAIN_KEYS_OLDER_FILE, value: /run/secrets/audit_chain_keys_older }
             - { name: AUDIT_CURSOR_KEY_FILE, value: /run/secrets/audit_cursor_key }
             - { name: AUDIT_RETENTION_KEY_FILE, value: /run/secrets/audit_retention_key }
+            - { name: SECRETS_KEK_FILE, value: /run/secrets/secrets_kek }
+            - { name: SECRETS_KEKS_OLDER_FILE, value: /run/secrets/secrets_keks_older }
           volumeMounts:
             - { name: certs-api, mountPath: /run/certs, readOnly: true }
             - { name: secrets, mountPath: /run/secrets, readOnly: true }
@@ -69,3 +72,5 @@ spec:
               - secret: { name: audit-chain-keys-older, items: [{ key: audit_chain_keys_older, path: audit_chain_keys_older }] }
               - secret: { name: audit-cursor-key, items: [{ key: audit_cursor_key, path: audit_cursor_key }] }
               - secret: { name: audit-retention-key, items: [{ key: audit_retention_key, path: audit_retention_key }] }
+              - secret: { name: secrets-kek, items: [{ key: secrets_kek, path: secrets_kek }] }
+              - secret: { name: secrets-keks-older, items: [{ key: secrets_keks_older, path: secrets_keks_older }] }

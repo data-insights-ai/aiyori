@@ -443,6 +443,22 @@ func TestOpenSandboxRuntimeMatchesCompose(t *testing.T) {
 	}
 }
 
+// The Job close-anonymous-polls derives each poll's voters from the keys
+// of their votes, so it reads SECRETS_KEK and its older keys as the api,
+// whose command Compose runs, does.
+func TestClosingAnonymousPollsReadsTheSecretsKEK(t *testing.T) {
+	w := everyWorkload(t)["close-anonymous-polls"]
+	if len(w.pod.Containers) == 0 {
+		t.Fatal("no Job close-anonymous-polls")
+	}
+	got, mounted := env(w.pod.Containers[0]), secretPaths(w.pod)
+	for variable, file := range map[string]string{"SECRETS_KEK_FILE": "secrets_kek", "SECRETS_KEKS_OLDER_FILE": "secrets_keks_older"} {
+		if got[variable] != "/run/secrets/"+file || !slices.Contains(mounted, file) {
+			t.Errorf("%s is %q with %v mounted; want /run/secrets/%s", variable, got[variable], mounted, file)
+		}
+	}
+}
+
 // runtimeSettings are the lines of a server.toml's [runtime] other than
 // its type, without comments.
 func runtimeSettings(t *testing.T, name string) []string {

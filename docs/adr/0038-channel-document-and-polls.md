@@ -383,10 +383,13 @@ edits) at 0.9 s to apply and 223 KB encoded, the same size as yjs.
   accounts would show the choice of the few that voted, so every count
   is people's by construction and the outcome needs no flag per ballot.
   Closing derives who voted by trying the key of everyone who could
-  have: the conversation's members, and those its system messages
-  record as having left or been removed since the poll was posted (a
-  vote needs membership, so nobody else voted). A vote whose voter is
-  none of them counts in how many voted, unnamed. Closing writes the
+  have: the conversation's members, and everyone whose membership went
+  while an anonymous poll in it was open, however it went (left,
+  removed, a demo visitor forgotten). A trigger on the memberships notes
+  those in `chat.poll_leavers`, by conversation and person, naming no
+  poll or vote, until no anonymous poll there is open. A vote needs
+  membership, so nobody else voted, and a hold that keeps a vote keeps
+  who cast it. Closing writes the
   voters sorted and without times, adds the choices to the counters,
   writes every counter anew and deletes the keys and the secret; it
   takes `chat.holds` shared like every other and deletes regardless,
@@ -402,7 +405,13 @@ edits) at 0.9 s to apply and 223 KB encoded, the same size as yjs.
   a choice. A `final` vote writes its marker and its counter increment
   in one transaction, so until vacuum reuses their space the WAL and
   dead row versions keep which counter version a marker came with;
-  naming the voter of that marker still takes `SECRETS_KEK`. Until
+  naming the voter of that marker still takes `SECRETS_KEK`. The order
+  and timing of transactions are not hidden: whoever watches the
+  database's activity or its WAL while votes come in sees when each
+  vote's transaction ran, next to whatever else that person did then,
+  so the database protects the link only from someone who reads it
+  afterwards. A vote with an `Idempotency-Key` takes no key, so nothing
+  records who asked beside it. Until
   closing, someone with the database and `SECRETS_KEK`, or with the
   api's memory, could link voter and choice, and the poll says so
   (`linkable`). The work role, which answers for assistants and

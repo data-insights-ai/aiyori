@@ -282,8 +282,8 @@ func TestDeployRollsBackWhenAReleaseFails(t *testing.T) {
 // A rollback to a release that knows no anonymous poll (ADR 0038) closes
 // every open one first, with the failed release's image, since the
 // release before would store each vote with its voter; a closing that
-// fails never stops the rollback. A release before that knows them keeps
-// them open.
+// fails or times out never stops the rollback, and its container goes.
+// A release before that knows them keeps them open.
 func TestDeployRollbackClosesAnonymousPollsFirst(t *testing.T) {
 	for name, c := range map[string]struct {
 		u     upgrade
@@ -294,20 +294,44 @@ func TestDeployRollbackClosesAnonymousPollsFirst(t *testing.T) {
 		"the release before knows them": {upgrade{}, false},
 	} {
 		t.Run(name, func(t *testing.T) {
+			dockerLog := filepath.Join(t.TempDir(), "docker.log")
+			c.u.settings = append(slices.Clone(c.u.settings), "DOCKER_LOG="+dockerLog)
 			c.u.running, c.u.upgradeEnv, c.u.smokeFails = "v0.9.3", "FROM=v0.9.0\nSTOP=\n", true
 			root, _, out := c.u.run(t)
 			if !strings.Contains(out, "rolled back; the release before runs again") {
 				t.Fatalf("did not roll back:\n%s", out)
 			}
 			calls := strings.Split(composeCalls(t, root), "\n")
-			at := slices.Index(calls, "timeout 10m run --rm --no-deps -T api close-anonymous-polls")
+			at := slices.IndexFunc(calls, closing)
 			if (at >= 0) != c.close {
 				t.Fatalf("closed the anonymous polls %v, want %v:\n%s", at >= 0, c.close, strings.Join(calls, "\n"))
 			}
 			if c.close {
 				closedFirst(t, root, calls, at)
+				removedOnFailure(t, calls[at], dockerLog, slices.Contains(c.u.settings, "CLOSE_FAILS=1"))
 			}
 		})
+	}
+}
+
+// closing is the compose call that closes the anonymous polls: in a
+// container of its own name, for at most 10 minutes.
+func closing(call string) bool {
+	return strings.HasPrefix(call, "timeout 10m run --name aiyori-close-anonymous-polls-") &&
+		strings.HasSuffix(call, " --rm --no-deps -T api close-anonymous-polls")
+}
+
+// removedOnFailure checks that a closing that failed, as a timeout does,
+// had its container removed by name, and one that did not, not.
+func removedOnFailure(t *testing.T, call, dockerLog string, failed bool) {
+	t.Helper()
+	name := strings.Fields(call)[4]
+	logged, err := os.ReadFile(dockerLog)
+	if err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	if removed := strings.Contains(string(logged), "rm -f "+name+"\n"); removed != failed {
+		t.Errorf("removed %s %v, want %v; docker calls:\n%s", name, removed, failed, logged)
 	}
 }
 

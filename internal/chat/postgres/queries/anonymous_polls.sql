@@ -59,17 +59,24 @@ SELECT voter_key FROM chat.poll_choices WHERE message_id = $1;
 
 -- name: PollCandidates :many
 -- Who may have voted on the poll of a message: the members of its
--- conversation, and those who left it or were removed since it was
--- posted, as its system messages record them.
+-- conversation, and those whose membership went while an anonymous poll
+-- in it was open (chat.poll_leavers), however it went.
 SELECT mb.user_id FROM chat.members mb
 JOIN chat.messages p ON p.channel_id = mb.channel_id
 WHERE p.id = sqlc.arg(message_id)::uuid
 UNION
-SELECT CASE WHEN s.system->>'kind' = 'left' THEN s.author_id ELSE (s.system->>'userId')::uuid END
-FROM chat.messages s
-JOIN chat.messages p ON p.channel_id = s.channel_id
-WHERE p.id = sqlc.arg(message_id)::uuid AND s.created_at >= p.created_at
-  AND s.system->>'kind' IN ('left', 'removed');
+SELECT l.user_id FROM chat.poll_leavers l
+JOIN chat.messages p ON p.channel_id = l.channel_id
+WHERE p.id = sqlc.arg(message_id)::uuid;
+
+-- name: ForgetPollLeavers :exec
+-- Closing: the conversation's leavers go once no anonymous poll in it is
+-- open.
+DELETE FROM chat.poll_leavers l
+USING chat.messages p
+WHERE p.id = $1 AND l.channel_id = p.channel_id
+  AND NOT EXISTS (SELECT FROM chat.anonymous_polls a JOIN chat.messages m ON m.id = a.message_id
+      WHERE m.channel_id = p.channel_id AND a.voters IS NULL);
 
 -- name: FoldPollChoices :exec
 -- Closing: the filed choices join the counters and go, markers with them.

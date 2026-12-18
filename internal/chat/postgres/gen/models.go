@@ -321,6 +321,11 @@ type ChatPollCounter struct {
 	Votes     int32
 }
 
+type ChatPollLeaver struct {
+	ChannelID uuid.UUID
+	UserID    uuid.UUID
+}
+
 type ChatPollVoter struct {
 	MessageID uuid.UUID
 	UserID    uuid.UUID

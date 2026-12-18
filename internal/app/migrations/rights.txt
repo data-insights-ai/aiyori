@@ -201,6 +201,7 @@ table chat.messages: DELETE, INSERT, SELECT
 table chat.pins: DELETE, INSERT, SELECT
 table chat.poll_choices: DELETE, INSERT, SELECT
 table chat.poll_counters: INSERT, SELECT
+table chat.poll_leavers: DELETE, INSERT, SELECT
 table chat.poll_voters: DELETE, INSERT, SELECT
 table chat.polls: INSERT, SELECT
 table chat.reactions: DELETE, INSERT, SELECT

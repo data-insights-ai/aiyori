@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"uuid"
 
 	"github.com/bds421/rho-kit/httpx/v2/middleware/cors"
 	"github.com/bds421/rho-kit/httpx/v2/middleware/metrics"
@@ -153,7 +154,7 @@ func routes(
 	if err != nil {
 		return nil, nil, err
 	}
-	handler, keep, err := keptRetries(spec, m.kept, handler, scopes, logger)
+	handler, keep, err := keptRetries(spec, m.kept, handler, scopes, logger, m.anonymousVote)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -325,6 +326,7 @@ func (p problems) problemType(err error, status int) api.ProblemType {
 // routes' retries, per route. Without a store nothing is kept.
 func keptRetries(
 	spec *openapi3.T, kept *idempotency.Kept, handler http.Handler, scopes *identityhttp.Scopes, logger *slog.Logger,
+	unkeyed func(*http.Request) bool,
 ) (http.Handler, retries, error) {
 	if kept == nil {
 		return handler, retries{}, nil
@@ -338,8 +340,23 @@ func keptRetries(
 	// handler, as the caller, with today's checks; a caller whose scopes
 	// do not take in the read gets the id the first answer gave.
 	kept.Reads(handler, scopes.Permits)
-	operations := idempotency.Routed(idempotency.Keyed(spec, api.BasePath), idempotency.Middleware(kept, idempotency.Principal, logger), handler)
+	operations := idempotency.Routed(idempotency.Keyed(spec, api.BasePath), idempotency.Middleware(kept, idempotency.Principal, logger), handler, unkeyed)
 	return operations, keyed, nil
+}
+
+// answerRoute is the pattern of answerInteraction, a vote on a poll.
+const answerRoute = http.MethodPost + " " + api.BasePath + "/messages/{messageId}/interaction/answers"
+
+// anonymousVote reports whether r is a vote on an anonymous poll, which
+// takes no Idempotency-Key: its key's row would record who asked, beside
+// the vote's transaction (ADR 0038). It reads the poll as the forms
+// service does, without a caller's check, and tells nothing else.
+func (m modules) anonymousVote(r *http.Request) bool {
+	if r.Pattern != answerRoute {
+		return false
+	}
+	id, err := uuid.Parse(r.PathValue("messageId"))
+	return err == nil && m.chatParts.Forms.Anonymous(r.Context(), id)
 }
 
 // switchedEndpoints refuses a module's keyed and signed endpoints while

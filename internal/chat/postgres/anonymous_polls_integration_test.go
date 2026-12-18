@@ -209,6 +209,43 @@ func TestNoTableNamesAnOpenAnonymousPollsVoters(t *testing.T) {
 	}
 }
 
+// A voter whose membership went without a system message, as a demo
+// visitor's is forgotten, or whose message of leaving retention removed,
+// is still named at closing: the conversation notes who leaves it while
+// an anonymous poll in it is open.
+func TestClosingNamesAVoterWhoseMembershipWentWithoutATrace(t *testing.T) {
+	w := newPollWorld(t)
+	m := w.anonymousPoll(t, chat.VotesFinal)
+	for _, id := range []uuid.UUID{w.ada, w.bob} {
+		err := w.voteAs(id, m, false, "2")
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	err := w.store.InTx(t.Context(), func(ctx context.Context, tx chat.Store) error {
+		_, err := tx.(interface {
+			ForgetMember(context.Context, uuid.UUID) ([]uuid.UUID, error)
+		}).ForgetMember(ctx, w.bob)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = w.buttons.UpdateInteraction(w.as(w.ada), m.ID, chat.InteractionChange{Close: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := w.rowsOf(t, m)
+	if !slices.Equal(got.voters, sorted(w.ada, w.bob)) {
+		t.Errorf("after closing: %+v, want ada and bob, whose membership went without a trace", got)
+	}
+	var noted int
+	err = w.pool.Pool().QueryRow(t.Context(), `SELECT count(*) FROM chat.poll_leavers WHERE channel_id = $1`, w.channel).Scan(&noted)
+	if err != nil || noted != 0 {
+		t.Errorf("%d leavers still noted, %v; want none once no anonymous poll there is open", noted, err)
+	}
+}
+
 func namedOnlyAtClosing(t *testing.T, votes chat.PollVotes) {
 	w := newPollWorld(t)
 	m := w.anonymousPoll(t, votes)

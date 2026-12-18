@@ -550,8 +550,9 @@ Annex A 5.28, 5.33, 5.34, 8.10. Details:
   posted message replaces its answer with a 410 without text, and
   erasing the person deletes every answer kept for them, those still
   being answered too (`internal/app/idempotency`). A vote on an
-  anonymous poll keeps nothing, neither answer nor the body's
-  fingerprint: it would hold the choice beside the voter.
+  anonymous poll takes no key at all, so nothing records who asked,
+  not even while it is answered, and neither answer nor the body's
+  fingerprint is kept: it would hold the choice beside the voter.
 - An anonymous poll ([ADR 0038](../adr/0038-channel-document-and-polls.md))
   names no voter while it is open: each vote is a row under
   HMAC-SHA256(poll secret, person), the secret random and sealed under
@@ -559,8 +560,9 @@ Annex A 5.28, 5.33, 5.34, 8.10. Details:
   choice, a final one's is a marker beside a per-option counter's
   increment. Whether a person voted (their view, a reminder, their
   export, an erasure) the api finds by deriving their key. Closing
-  derives the voters from the conversation's members and those who left
-  or were removed since the poll was posted, writes them sorted and
+  derives the voters from the conversation's members and those whose
+  membership went while an anonymous poll there was open (noted by a
+  trigger in `chat.poll_leavers`, without a poll), writes them sorted and
   without times, adds the choices to the counters, writes the counters
   anew and deletes the keys and the secret, also under a legal hold,
   which keeps only the counts and who voted. So the database alone, a
@@ -569,7 +571,10 @@ Annex A 5.28, 5.33, 5.34, 8.10. Details:
   choice. A final vote's marker and its counter increment share a
   transaction, which the WAL and dead row versions keep until vacuum
   reuses their space; naming that marker's voter still takes
-  `SECRETS_KEK`. The work role has no `SECRETS_KEK` and reads no ballot
+  `SECRETS_KEK`. The order and timing of transactions are not hidden:
+  someone who reads the database's activity or WAL as votes come in can
+  tell a vote's transaction from others around it, though not whose it
+  is without `SECRETS_KEK`. The work role has no `SECRETS_KEK` and reads no ballot
   table: through two views only a closed poll's tally and whether a
   poll has votes. Until closing someone with the database and
   `SECRETS_KEK`, or the api's memory, could link voter and choice,

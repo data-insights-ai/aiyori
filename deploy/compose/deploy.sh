@@ -513,13 +513,17 @@ rollback() {
 # rollback restores holds none of this release's. It never stops the
 # rollback, and gives up after 10 minutes, as the Job on Kubernetes does.
 close_anonymous_polls() {
-	local previous compose_timeout
+	local previous compose_timeout name
 	previous=$(tar -xzOf "$1/deploy.previous.tar.gz" deploy/compose/deploy.sh 2>/dev/null || :)
 	case $previous in *close-anonymous-polls*) return ;; esac
 	compose stop api work || :
-	compose_timeout=10m
-	compose run --rm --no-deps -T api close-anonymous-polls ||
+	# A container of its own name, which a timeout leaves running: it is
+	# removed then, so it closes nothing after the release before started.
+	compose_timeout=10m name=aiyori-close-anonymous-polls-$$
+	compose run --name "$name" --rm --no-deps -T api close-anonymous-polls || {
+		docker rm -f "$name" >/dev/null 2>&1 || :
 		echo "deploy.sh: the open anonymous polls could not be closed (above); the release before shows them as forms that record each voter, so close them in it (deploy/OPERATIONS.md, Roll back)" >&2
+	}
 }
 
 # prune <backup dir>: once a release passed its smoke test, the host

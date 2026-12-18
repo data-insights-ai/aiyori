@@ -54,9 +54,9 @@ func (s *Store) MarkedBy(ctx context.Context, userID uuid.UUID, polls []SealedPo
 
 // VoterIDs derives who voted on the open poll of messageID, whose secret
 // is sealed: those who may have voted (its conversation's members, and
-// those who left it or were removed since it was posted) whose key is
-// among its votes. votes is how many votes it has; one whose voter is
-// none of those (an account deleted since) counts there unnamed.
+// those whose membership went while an anonymous poll there was open,
+// chat.poll_leavers) whose key is among its votes. votes is how many
+// votes it has, which counts one whose voter is none of those unnamed.
 func (s *Store) VoterIDs(ctx context.Context, messageID uuid.UUID, sealed []byte) (voters []uuid.UUID, votes int, err error) {
 	if sealed == nil {
 		return nil, 0, nil

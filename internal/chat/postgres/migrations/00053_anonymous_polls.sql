@@ -13,7 +13,10 @@
 --   person votes on an anonymous poll. A final choice is only an
 --   increment here, so no row holds it.
 -- - chat.poll_voters: who voted, written at closing, which derives them
---   from the conversation's members; a hold keeps it.
+--   from the conversation's members and its leavers; a hold keeps it.
+-- - chat.poll_leavers: who left a conversation, however, while an
+--   anonymous poll in it was open, naming no poll; noted by a trigger on
+--   chat.members.
 -- - chat.anonymous_polls: the secret, made at the first vote and sealed
 --   under SECRETS_KEK, so the database alone derives no key; how many
 --   voted at closing (voters, NULL while open), which readers see from
@@ -72,6 +75,35 @@ CREATE TABLE chat.poll_choices (
     PRIMARY KEY (message_id, voter_key)
 );
 GRANT SELECT, INSERT, UPDATE (selected), DELETE ON chat.poll_choices TO aiyori_app;
+
+-- Who left a conversation, or was taken out of it, while an anonymous
+-- poll in it was open: closing tries their keys too, as a vote outlives
+-- its voter's membership, which can go without a system message (a demo
+-- visitor forgotten) or whose message retention removes. It names no
+-- poll and no vote; closing deletes a conversation's rows once no
+-- anonymous poll in it is open.
+CREATE TABLE chat.poll_leavers (
+    channel_id uuid NOT NULL,
+    user_id    uuid NOT NULL,
+    PRIMARY KEY (channel_id, user_id)
+);
+GRANT SELECT, INSERT, DELETE ON chat.poll_leavers TO aiyori_app;
+-- +goose StatementBegin
+CREATE FUNCTION chat.note_poll_leaver() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM chat.anonymous_polls a JOIN chat.messages m ON m.id = a.message_id
+            WHERE m.channel_id = OLD.channel_id AND a.voters IS NULL) THEN
+        INSERT INTO chat.poll_leavers (channel_id, user_id) VALUES (OLD.channel_id, OLD.user_id)
+        ON CONFLICT DO NOTHING;
+    END IF;
+    RETURN NULL;
+END
+$$;
+-- +goose StatementEnd
+REVOKE ALL ON FUNCTION chat.note_poll_leaver() FROM PUBLIC;
+CREATE TRIGGER members_note_poll_leaver AFTER DELETE ON chat.members
+    FOR EACH ROW EXECUTE FUNCTION chat.note_poll_leaver();
 
 -- A closed poll's tally: how many voted and the votes of each option,
 -- nothing of an open one. security_barrier keeps a reader's conditions

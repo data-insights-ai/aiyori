@@ -512,9 +512,12 @@ release's image, for at most 10 minutes, before the images switch: it
 closes every open anonymous poll as its time had come, sealed and its
 voters audited, and prints how many. The release before starts the api
 and the work role again. A database the rollback restores holds none of
-the failed release's. A closing that fails is reported and never stops
-the rollback; the release before then shows the open polls as forms,
-which their sender or a channel owner closes.
+the failed release's. It reads `SECRETS_KEK` as the api does, since
+closing derives each poll's voters from the keys of their votes. A
+closing that fails is reported, its container
+(`aiyori-close-anonymous-polls-<pid>`) removed, and never stops the
+rollback; the release before then shows the open polls as forms, which
+their sender or a channel owner closes.
 
 A backup taken before signed bundles holds only `images.env.previous`.
 A plain `git checkout` refuses over the `deploy/` a bundle changed, so

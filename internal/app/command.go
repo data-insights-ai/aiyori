@@ -94,7 +94,7 @@ func roles(version string, flags []string) map[string]func(*slog.Logger) error {
 		"audit-cut":             func(logger *slog.Logger) error { return auditing.Cut(withDatabase, logger, flags, os.Stdout) },
 		"audit-prune":           func(logger *slog.Logger) error { return auditing.Prune(logger, flags, os.Stdout) },
 		"rekey":                 func(*slog.Logger) error { return rekey.Run(withDatabase, os.Stdout) },
-		"close-anonymous-polls": func(logger *slog.Logger) error { return closeAnonymousPolls(logger, os.Stdout) },
+		"close-anonymous-polls": func(logger *slog.Logger) error { return closeAnonymousPolls(withDatabase, logger, os.Stdout) },
 		"certs":                 func(logger *slog.Logger) error { return certs(logger, flags) },
 	}
 	for _, m := range features.List() {
