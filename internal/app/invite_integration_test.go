@@ -23,7 +23,7 @@ import (
 func TestTheOperatorInvitesBesideAnAdmin(t *testing.T) {
 	pool, _ := testdb.New(t)
 	ctx := t.Context()
-	store := operatorStore(pool)
+	store := notifyingIdentities(pool)
 	admin := identity.User{
 		ID: uuid.New(), Kind: identity.KindPerson, Email: "ada@example.org", DisplayName: "Ada",
 		Role: identity.RoleAdmin, Handle: bytes.Repeat([]byte{1}, 32), CreatedAt: time.Now(),

@@ -298,3 +298,10 @@ func noListedHosts(context.Context, string, int) (bool, error) { return false, n
 func notifyingOutbox(pool *pgxbackend.Pool) writers {
 	return newWriters(outbox.Table(pool, kitoutbox.WithNotify(outboxChannel)), nil)
 }
+
+// notifyingIdentities is identity's store writing its events to the
+// notifyingOutbox: the store of the operator's roles, the audit log's and
+// the demo reset's, outside the api's own wiring.
+func notifyingIdentities(pool *pgxbackend.Pool) *identitypostgres.Store {
+	return identitypostgres.NewStore(pool, identitypostgres.WithOutbox(notifyingOutbox(pool).cores))
+}

@@ -72,10 +72,19 @@ func invite(logger *slog.Logger, args []string, stdout io.Writer) error {
 // refusal marks the text of an invitation's refusal safe to log, the
 // same text the API answers any client with (identityhttp.Detail), so the
 // operator reads why no link came; any other error keeps its text
-// redacted.
+// redacted. The refusals' texts must therefore never quote the address
+// (personal data): they name the field and the rule.
 func refusal(err error) error {
 	if identityhttp.Detail(err) {
-		return redact.Safe("invite: " + err.Error())
+		return refusedInvite{err}
 	}
 	return err
 }
+
+// refusedInvite is a refusal whose whole text is safe to log
+// (redact.SafeMessager); it unwraps to the refusal.
+type refusedInvite struct{ err error }
+
+func (r refusedInvite) Error() string       { return "invite: " + r.err.Error() }
+func (r refusedInvite) SafeMessage() string { return r.Error() }
+func (r refusedInvite) Unwrap() error       { return r.err }

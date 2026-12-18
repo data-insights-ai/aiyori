@@ -27,7 +27,7 @@ func (e *Env) Duration(name string, fallback time.Duration) time.Duration {
 	}
 	d, err := time.ParseDuration(raw)
 	if err != nil || d <= 0 {
-		e.Fail(redact.Safef("%s must be a positive duration such as 24h, got %q", name, raw))
+		e.Fail(redact.Safef("%s must be a positive duration such as 24h", name))
 	}
 	return d
 }

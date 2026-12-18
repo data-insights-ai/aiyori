@@ -69,10 +69,10 @@ func LoadDemoConfig(errs *[]error) Demo {
 		c.On = true
 	case "false":
 	default:
-		*errs = append(*errs, redact.Safef("DEMO_MODE must be true or false, got %q", raw))
+		*errs = append(*errs, redact.Safe("DEMO_MODE must be true or false"))
 	}
 	if !slices.Contains(demoLanguages, c.language) {
-		*errs = append(*errs, redact.Safef("DEMO_LANGUAGE must be one of %v, got %q", demoLanguages, c.language))
+		*errs = append(*errs, redact.Safef("DEMO_LANGUAGE must be one of %v", demoLanguages))
 	}
 	return c
 }

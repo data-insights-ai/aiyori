@@ -61,7 +61,7 @@ func LoadTelemetry(errs *[]error) Telemetry {
 	if raw := config.Get("TRACING_SAMPLE_RATE", ""); raw != "" {
 		rate, err := strconv.ParseFloat(raw, 64)
 		if err != nil || rate <= 0 || rate > maxTraceSampleRate {
-			*errs = append(*errs, redact.Safef("TRACING_SAMPLE_RATE must be above 0 and at most %g, got %q", maxTraceSampleRate, raw))
+			*errs = append(*errs, redact.Safef("TRACING_SAMPLE_RATE must be above 0 and at most %g", maxTraceSampleRate))
 		} else {
 			c.sampleRate = rate
 		}

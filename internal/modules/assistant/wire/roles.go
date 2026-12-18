@@ -83,11 +83,11 @@ func dockerProxy(logger *slog.Logger) error {
 // dockerClients reads address=network pairs.
 func dockerClients(v string) (map[netip.Addr]string, error) {
 	out := map[netip.Addr]string{}
-	for _, pair := range module.List(v) {
+	for i, pair := range module.List(v) {
 		addr, network, ok := strings.Cut(pair, "=")
 		ip, err := netip.ParseAddr(strings.TrimSpace(addr))
 		if !ok || err != nil || strings.TrimSpace(network) == "" {
-			return nil, redact.Safef("DOCKER_PROXY_CLIENTS: %q is not address=network", pair)
+			return nil, redact.Safef("DOCKER_PROXY_CLIENTS: item %d is not address=network", i+1)
 		}
 		out[ip] = strings.TrimSpace(network)
 	}

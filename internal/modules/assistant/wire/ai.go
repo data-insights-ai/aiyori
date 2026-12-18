@@ -165,7 +165,7 @@ func loadDemoAILimit(env *module.Env) billing.Micros {
 	if raw := config.Get("DEMO_AI_LIMIT", ""); raw != "" {
 		var err error
 		if usd, err = strconv.ParseFloat(raw, 64); err != nil || usd <= 0 {
-			env.Fail(redact.Safef("DEMO_AI_LIMIT must be a positive amount of US dollars, got %q", raw))
+			env.Fail(redact.Safe("DEMO_AI_LIMIT must be a positive amount of US dollars"))
 		}
 	}
 	limit, err := billing.FromUSD(usd)

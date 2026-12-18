@@ -75,7 +75,7 @@ func LoadConfig() (Config, error) {
 		grace, err := time.ParseDuration(raw)
 		c.HandoverGrace = grace
 		if err != nil || grace < MinHandoverGrace {
-			errs = append(errs, redact.Safef("AUDIT_HANDOVER_GRACE must be a duration of at least %s, got %q", MinHandoverGrace, raw))
+			errs = append(errs, redact.Safef("AUDIT_HANDOVER_GRACE must be a duration of at least %s", MinHandoverGrace))
 		}
 	}
 	older, err := keyring.Older("AUDIT_CHAIN_KEYS_OLDER", config.MustGetSecret("AUDIT_CHAIN_KEYS_OLDER", ""))
@@ -94,7 +94,7 @@ func LoadConfig() (Config, error) {
 		days, err := strconv.Atoi(raw)
 		c.Retention = time.Duration(days) * 24 * time.Hour
 		if err != nil || audit.CheckRetention(c.Retention) != nil {
-			errs = append(errs, redact.Safef("AUDIT_RETENTION_DAYS must be a number of days, at least %d, got %q", int(audit.MinRetention.Hours()/24), raw))
+			errs = append(errs, redact.Safef("AUDIT_RETENTION_DAYS must be a number of days, at least %d", int(audit.MinRetention.Hours()/24)))
 		}
 	}
 	return c, errors.Join(errs...)

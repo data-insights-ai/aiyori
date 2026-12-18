@@ -113,7 +113,7 @@ func LoadStorage(keyed bool) (Storage, error) {
 		c.s3, err = s3backend.LoadConfig("STORAGE", "")
 		errs = append(errs, redact.WrapSafe("STORAGE=s3 needs the STORAGE_S3_* settings", err))
 	default:
-		errs = append(errs, redact.Safef("STORAGE must be disk or s3, got %q", c.kind))
+		errs = append(errs, redact.Safe("STORAGE must be disk or s3"))
 	}
 	return c, errors.Join(errs...)
 }
@@ -146,7 +146,7 @@ func Rate(name string, fallback int64, errs *[]error) int64 {
 	}
 	r, err := strconv.ParseInt(raw, 10, 64)
 	if err != nil || r <= 0 {
-		*errs = append(*errs, redact.Safef("%s must be a positive number of bytes per second such as 65536, got %q", name, raw))
+		*errs = append(*errs, redact.Safef("%s must be a positive number of bytes per second such as 65536", name))
 	}
 	return r
 }
@@ -160,7 +160,7 @@ func GiB(name string, fallback int64, errs *[]error) int64 {
 	}
 	n, err := strconv.ParseInt(raw, 10, 64)
 	if err != nil || n < 0 || n > 1<<23 {
-		*errs = append(*errs, redact.Safef("%s must be a whole number of gibibytes from 0 (none) to 8388608, got %q", name, raw))
+		*errs = append(*errs, redact.Safef("%s must be a whole number of gibibytes from 0 (none) to 8388608", name))
 		return fallback
 	}
 	return n << 30

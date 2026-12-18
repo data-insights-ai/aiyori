@@ -16,9 +16,10 @@ import (
 // would tell any client is safe to log; any other error stays redacted.
 func TestTheOperatorReadsAnInvitationsRefusal(t *testing.T) {
 	refused := fmt.Errorf("%w: role: the account has the role member", identity.ErrInvalidInput)
-	got := redact.SafeMessages(refusal(refused))
-	if got != "invite: "+refused.Error() {
-		t.Errorf("the refusal's safe message is %q", got)
+	marked := refusal(refused)
+	got := redact.SafeMessages(marked)
+	if got != "invite: "+refused.Error() || marked.Error() != got || !errors.Is(marked, identity.ErrInvalidInput) {
+		t.Errorf("the refusal reads %q, safe %q, and is the original: %v", marked, got, errors.Is(marked, identity.ErrInvalidInput))
 	}
 
 	failed := refusal(errors.New("dial tcp 10.0.0.5:5432: connection refused"))

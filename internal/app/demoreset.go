@@ -153,7 +153,7 @@ func commandCore(ctx context.Context, logger *slog.Logger) (core module.CommandC
 	demo := settings.LoadDemoConfig(&errs)
 	databaseURL, storageDir := config.MustGetSecret("DATABASE_URL", ""), config.Get("STORAGE_DIR", "")
 	if kind := config.Get("STORAGE", "disk"); demo.On && kind != "disk" {
-		errs = append(errs, redact.Safef("the demo role empties STORAGE_DIR: demo mode needs STORAGE=disk, got %q", kind))
+		errs = append(errs, redact.Safe("the demo role empties STORAGE_DIR: demo mode needs STORAGE=disk"))
 	}
 	if databaseURL == "" {
 		errs = append(errs, redact.Safe("DATABASE_URL is required"))
@@ -179,7 +179,7 @@ func commandCore(ctx context.Context, logger *slog.Logger) (core module.CommandC
 		Logger: logger, PublicURL: origin(public), Demo: demo.Settings(nil),
 		ResetDemo: func(ctx context.Context) error { return resetDemo(ctx, pool, storageDir, identities) },
 		PersonaKeys: func(ctx context.Context, until time.Time) ([]visitors.DemoCredential, func(context.Context) error, error) {
-			store := identitypostgres.NewStore(pool, identitypostgres.WithOutbox(notifyingOutbox(pool).cores))
+			store := notifyingIdentities(pool)
 			creds, err := visitors.New(identities(store), store).MintDemoPersonaKeys(ctx, until)
 			return creds, func(ctx context.Context) error { return deleteKeys(ctx, pool, creds) }, err
 		},

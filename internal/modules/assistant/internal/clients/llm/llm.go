@@ -64,7 +64,7 @@ func New(configured string, opts ...Option) (*Provider, error) {
 	case configured == Scripted:
 		p.models = append(slices.Clone(scriptedModels), p.models...)
 	case !slices.ContainsFunc(p.models, func(m assistant.Model) bool { return m.Provider == configured }):
-		return nil, redact.Safef("AI_PROVIDER: %q is no rho-llm provider with chat models", configured)
+		return nil, redact.Safe("AI_PROVIDER names no rho-llm provider with chat models")
 	}
 	for _, opt := range opts {
 		opt(p)

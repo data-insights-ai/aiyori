@@ -181,7 +181,7 @@ func sender(c *runfiles.Client) sandbox.OutputSender {
 // docker-proxy would not run anyway, and resources outside a run's bounds.
 func checkBrowser(b runs.Browser) error {
 	if !pinned.MatchString(b.Image) {
-		return redact.Safef("BROWSER_IMAGE: %q is not pinned by its sha256 digest", b.Image)
+		return redact.Safe("BROWSER_IMAGE is not pinned by its sha256 digest")
 	}
 	return checkResources("BROWSER_CPU_MILLIS, BROWSER_MEMORY_MIB, BROWSER_TIMEOUT", b.Resources)
 }
