@@ -1986,6 +1986,9 @@
         "blocked": "Malware found in a file; file blocked",
         "released_unscanned": "File released without a malware check"
       },
+      "assistant_template": {
+        "applied": "Assistant template applied"
+      },
       "assistant": {
         "created": "Assistant created",
         "updated": "Assistant changed",

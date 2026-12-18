@@ -25,9 +25,9 @@ Done when:
   `keepAssistant`; messages stay, a created channel stays unless
   `archiveChannels` and the caller may archive it; an existing
   assistant is left as it was.
-- Audit `assistant_template.updated` and `.removed`; an applied template
-  of a person is in their export (`appliedTemplates`) and erased with
-  the account; erasing takes the person's id out of every applied row's
-  values (ADR 0016).
+- Audit `assistant_template.updated` and `.removed`; erasing an account
+  takes the person's id out of every applied row's values (ADR 0016),
+  beside what it does already (deletes the rows the person owns, forgets
+  them as applier).
 - Unit tests for each state and for removing with and without the
   flags.

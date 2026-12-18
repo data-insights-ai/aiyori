@@ -1,0 +1,93 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package templatestest
+
+import (
+	"errors"
+	"testing"
+	"time"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/modules/templates"
+	"github.com/data-insights-ai/aiyori/internal/modules/templates/internal/applying"
+)
+
+// StoreContract is what every store of applied templates holds: the fake
+// in its unit test and the postgres store in its integration test. open
+// returns an empty store.
+func StoreContract(t *testing.T, open func(t *testing.T) applying.Store) {
+	t.Run("an applied template reads back as stored", func(t *testing.T) { readsBack(t, open(t)) })
+	t.Run("each sees their own, admins the organization's, newest first", func(t *testing.T) { visible(t, open(t)) })
+	t.Run("erasing deletes the owned and forgets the applier", func(t *testing.T) { erased(t, open(t)) })
+}
+
+var at = time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC)
+
+func applied(by, owner uuid.UUID) applying.Applied {
+	return applying.Applied{
+		ID: uuid.NewV7(), TemplateID: "daily-standup", Source: templates.SourceShipped, Version: 1,
+		Values: map[string]any{"questions": "What blocks you?"}, AppliedBy: by, OwnerID: owner, AppliedAt: at,
+		Parts: []applying.AppliedPart{{Index: 0, Kind: "assistant", ID: uuid.NewV7(), Created: true, Hash: "h"}},
+	}
+}
+
+func insert(t *testing.T, s applying.Store, all ...applying.Applied) {
+	t.Helper()
+	for _, a := range all {
+		if err := s.Insert(t.Context(), a, templates.AppliedEvent{AppliedID: a.ID, OwnerID: a.OwnerID}); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func readsBack(t *testing.T, s applying.Store) {
+	ada := uuid.NewV7()
+	a := applied(ada, ada)
+	insert(t, s, a)
+	got, err := s.Applied(t.Context(), a.ID)
+	if err != nil || got.TemplateID != a.TemplateID || got.Version != 1 || got.AppliedBy != ada || got.OwnerID != ada ||
+		!got.AppliedAt.Equal(at) || got.Values["questions"] != "What blocks you?" || len(got.Parts) != 1 || got.Parts[0] != a.Parts[0] {
+		t.Errorf("read %+v, %v", got, err)
+	}
+	if _, err := s.Applied(t.Context(), uuid.NewV7()); !errors.Is(err, templates.ErrNotFound) {
+		t.Errorf("another: %v", err)
+	}
+}
+
+func visible(t *testing.T, s applying.Store) {
+	ada, bob := uuid.NewV7(), uuid.NewV7()
+	own, org, other := applied(ada, ada), applied(ada, uuid.UUID{}), applied(bob, bob)
+	insert(t, s, own, org, other)
+	got, err := s.Visible(t.Context(), ada, false, uuid.UUID{}, 10)
+	if err != nil || len(got) != 2 || got[0].ID != org.ID || got[1].ID != own.ID {
+		t.Errorf("ada %+v, %v", got, err)
+	}
+	got, err = s.Visible(t.Context(), uuid.NewV7(), true, uuid.UUID{}, 10)
+	if err != nil || len(got) != 1 || got[0].ID != org.ID {
+		t.Errorf("an admin %+v, %v", got, err)
+	}
+	got, err = s.Visible(t.Context(), ada, false, org.ID, 1)
+	if err != nil || len(got) != 1 || got[0].ID != own.ID {
+		t.Errorf("the next page %+v, %v", got, err)
+	}
+}
+
+func erased(t *testing.T, s applying.Store) {
+	ada := uuid.NewV7()
+	own, org := applied(ada, ada), applied(ada, uuid.UUID{})
+	insert(t, s, own, org)
+	owned, err := s.OwnedBy(t.Context(), ada)
+	if err != nil || len(owned) != 1 || owned[0].ID != own.ID {
+		t.Errorf("owned %+v, %v", owned, err)
+	}
+	if err := s.ErasePerson(t.Context(), ada); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Applied(t.Context(), own.ID); !errors.Is(err, templates.ErrNotFound) {
+		t.Errorf("the owned one: %v", err)
+	}
+	got, err := s.Applied(t.Context(), org.ID)
+	if err != nil || got.AppliedBy != (uuid.UUID{}) {
+		t.Errorf("the organization's %+v, %v", got, err)
+	}
+}

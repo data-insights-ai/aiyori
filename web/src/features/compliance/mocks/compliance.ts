@@ -163,6 +163,7 @@ function exported(): Export {
     workflows: [],
     workflowVersions: [],
     workflowRuns: [],
+    appliedTemplates: [],
     assistantNotes: [],
     channelEntries: [],
     auditEvents: [],

@@ -1,0 +1,285 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package applying_test
+
+import (
+	"context"
+	"errors"
+	"sync"
+	"testing"
+	"time"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/audit"
+	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
+	"github.com/data-insights-ai/aiyori/internal/modules/templates"
+	"github.com/data-insights-ai/aiyori/internal/modules/templates/definitions"
+	"github.com/data-insights-ai/aiyori/internal/modules/templates/internal/applying"
+	"github.com/data-insights-ai/aiyori/internal/modules/templates/templatestest"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/workflowstest"
+)
+
+// world is a channel with an owner and a member, an admin, and the
+// parts' operations as fakes that answer as their modules do.
+type world struct {
+	t                    *testing.T
+	s                    *applying.Service
+	store                *templatestest.Store
+	assistants           *assistants
+	channels             *channels
+	flows                *flows
+	audit                *auditLog
+	owner, member, admin uuid.UUID
+	channel              uuid.UUID
+}
+
+func newWorld(t *testing.T) *world {
+	t.Helper()
+	w := &world{t: t, store: &templatestest.Store{}, audit: &auditLog{},
+		owner: uuid.NewV7(), member: uuid.NewV7(), admin: uuid.NewV7(), channel: uuid.NewV7()}
+	w.channels = &channels{members: map[uuid.UUID]map[uuid.UUID]chat.Role{
+		w.channel: {w.owner: chat.RoleOwner, w.member: chat.RoleMember},
+	}}
+	w.assistants = &assistants{all: map[uuid.UUID]assistant.Assistant{}, skills: &skills{}}
+	w.flows = &flows{channels: w.channels}
+	tpl, err := templates.NewService(templates.Ports{
+		Workflows: workflows.NewService(workflows.Ports{Store: &workflowstest.Store{}}), Skills: skillFormat{}, Shipped: definitions.FS,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.s = applying.NewService(applying.Ports{
+		Templates: tpl, Assistants: w.assistants, Channels: w.channels, Workflows: w.flows, Store: w.store, Audit: w.audit,
+		Now: func() time.Time { return time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC) },
+	})
+	return w
+}
+
+func (w *world) as(id uuid.UUID) context.Context {
+	role := identity.RoleMember
+	if id == w.admin {
+		role = identity.RoleAdmin
+	}
+	return identity.WithPrincipal(context.Background(), identity.Principal{UserID: id, Role: role})
+}
+
+// withKey is id's API key of scopes.
+func (w *world) withKey(id uuid.UUID, scopes ...string) context.Context {
+	return identity.WithPrincipal(context.Background(), identity.Principal{UserID: id, Role: identity.RoleMember, KeyID: uuid.NewV7(), Scopes: scopes})
+}
+
+// standup is the request of the shipped daily standup in the channel,
+// with a new assistant of the caller.
+func (w *world) standup() applying.Request {
+	return applying.Request{
+		TemplateID: "daily-standup", Version: 1,
+		Values: map[string]any{
+			"channel": w.channel.String(), "days": []any{"mon", "tue", "wed", "thu", "fri"}, "questionsAt": "09:00",
+			"summaryAt": "11:00", "timeZone": "Europe/Vienna", "questions": "What blocks you?",
+		},
+		Assistant: applying.Choice{Owner: assistant.OwnerMe, Provider: "anthropic", Model: "claude-sonnet-5-5"},
+	}
+}
+
+type skillFormat struct{}
+
+func (skillFormat) CheckSkill(map[string][]byte) error { return nil }
+
+type auditLog struct {
+	mu      sync.Mutex
+	entries []audit.Entry
+}
+
+func (a *auditLog) Record(_ context.Context, e audit.Entry) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.entries = append(a.entries, e)
+}
+
+func (a *auditLog) actions() []audit.Action {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	var out []audit.Action
+	for _, e := range a.entries {
+		out = append(out, e.Action)
+	}
+	return out
+}
+
+func caller(ctx context.Context) identity.Principal {
+	p, _ := identity.PrincipalFrom(ctx)
+	return p
+}
+
+// assistants answers as the assistant module: an admin creates the
+// organization's, everyone their own; anthropic has a key.
+type assistants struct {
+	mu       sync.Mutex
+	all      map[uuid.UUID]assistant.Assistant
+	disabled []uuid.UUID
+	skills   *skills
+}
+
+func (a *assistants) Assistant(ctx context.Context, id uuid.UUID) (assistant.Assistant, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	got, ok := a.all[id]
+	p := caller(ctx)
+	if !ok || got.OwnerID != nil && *got.OwnerID != p.UserID && !p.ActsAsAdmin() {
+		return assistant.Assistant{}, assistant.ErrNotFound
+	}
+	return got, nil
+}
+
+func (a *assistants) CheckNew(ctx context.Context, in assistant.NewAssistant) error {
+	if in.Owner == assistant.OwnerOrganization && !caller(ctx).ActsAsAdmin() {
+		return assistant.ErrForbidden
+	}
+	return nil
+}
+
+func (a *assistants) Create(ctx context.Context, in assistant.NewAssistant) (assistant.Assistant, error) {
+	if err := a.CheckNew(ctx, in); err != nil {
+		return assistant.Assistant{}, err
+	}
+	created := assistant.Assistant{ID: uuid.NewV7(), DisplayName: in.DisplayName}
+	created.Provider, created.Model, created.Instructions = in.Provider, in.Model, in.Instructions
+	if in.Owner == assistant.OwnerMe {
+		created.OwnerID = new(caller(ctx).UserID)
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.all[created.ID] = created
+	return created, nil
+}
+
+func (a *assistants) SetDisabled(_ context.Context, id uuid.UUID, disabled bool) (assistant.Assistant, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if disabled {
+		a.disabled = append(a.disabled, id)
+	}
+	return a.all[id], nil
+}
+
+func (a *assistants) Models(context.Context, bool) ([]assistant.ModelOption, error) {
+	m := assistant.ModelOption{Keyed: true}
+	m.Provider, m.ID = "anthropic", "claude-sonnet-5-5"
+	return []assistant.ModelOption{m}, nil
+}
+
+func (a *assistants) SkillParts() assistant.SkillParts { return a.skills }
+
+func (a *assistants) count() int {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return len(a.all)
+}
+
+type skills struct{}
+
+func (*skills) Inspect(context.Context, map[string][]byte) (string, bool, error) {
+	return "d1", true, nil
+}
+func (*skills) MayCreate(context.Context, uuid.UUID) error { return nil }
+func (*skills) Create(context.Context, uuid.UUID, map[string][]byte) (uuid.UUID, string, error) {
+	return uuid.NewV7(), "d1", nil
+}
+func (*skills) Approve(context.Context, uuid.UUID, string) error { return nil }
+func (*skills) Delete(context.Context, uuid.UUID) error          { return nil }
+
+// channels answers as chat: a member adds others, an owner removes them,
+// anyone leaves.
+type channels struct {
+	mu      sync.Mutex
+	members map[uuid.UUID]map[uuid.UUID]chat.Role
+	removed []uuid.UUID
+}
+
+func (c *channels) role(channel, user uuid.UUID) (chat.Role, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	r, ok := c.members[channel][user]
+	return r, ok
+}
+
+func (c *channels) MayAddMember(ctx context.Context, channel, user, _ uuid.UUID) (bool, error) {
+	if _, ok := c.role(channel, caller(ctx).UserID); !ok {
+		return false, chat.ErrNotFound
+	}
+	_, already := c.role(channel, user)
+	return already, nil
+}
+
+func (c *channels) AddMember(ctx context.Context, channel, user uuid.UUID) (chat.Member, error) {
+	if _, err := c.MayAddMember(ctx, channel, user, uuid.UUID{}); err != nil {
+		return chat.Member{}, err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.members[channel][user] = chat.RoleMember
+	return chat.Member{ChannelID: channel, UserID: user}, nil
+}
+
+func (c *channels) RemoveMember(ctx context.Context, channel, user uuid.UUID) error {
+	me := caller(ctx).UserID
+	if r, _ := c.role(channel, me); me != user && r != chat.RoleOwner {
+		return chat.ErrForbidden
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	delete(c.members[channel], user)
+	c.removed = append(c.removed, user)
+	return nil
+}
+
+// flows answers as workflows: a channel's owner creates one.
+type flows struct {
+	mu       sync.Mutex
+	channels *channels
+	created  []workflows.Request
+	deleted  []uuid.UUID
+	fails    error
+}
+
+func (f *flows) MayCreate(ctx context.Context, r workflows.Request) error {
+	if role, _ := f.channels.role(r.ChannelID, caller(ctx).UserID); role != chat.RoleOwner {
+		return workflows.ErrForbidden
+	}
+	return nil
+}
+
+func (f *flows) Validate(context.Context, workflows.Request) (workflows.Validation, error) {
+	return workflows.Validation{Payers: []workflows.Payer{{StepID: "summary", Side: workflows.SideChannel}}}, nil
+}
+
+func (f *flows) Create(ctx context.Context, r workflows.Request) (workflows.Workflow, error) {
+	if err := f.MayCreate(ctx, r); err != nil {
+		return workflows.Workflow{}, err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.fails != nil {
+		return workflows.Workflow{}, f.fails
+	}
+	f.created = append(f.created, r)
+	return workflows.Workflow{ID: uuid.NewV7(), ChannelID: r.ChannelID}, nil
+}
+
+func (f *flows) Delete(_ context.Context, id uuid.UUID) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.deleted = append(f.deleted, id)
+	return nil
+}
+
+func (f *flows) count() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return len(f.created)
+}
+
+var errBroken = errors.New("the store broke")

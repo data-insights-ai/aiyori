@@ -72,6 +72,45 @@ func (s *Service) AddMember(ctx context.Context, channelID, userID uuid.UUID) (c
 	return s.store.Member(ctx, channelID, userID)
 }
 
+// MayAddMember checks, without adding anyone, that the caller may add
+// userID as AddMember would, and reports whether it is a member already.
+// userID is zero for an account not yet created (an assistant a template
+// creates, ADR 0039): only the caller's right to add and, when the new
+// account is a person's service account, that its owner is a member are
+// checked then.
+func (s *Service) MayAddMember(ctx context.Context, channelID, userID, owner uuid.UUID) (bool, error) {
+	a, err := s.k.AccessTo(ctx, channelID)
+	if err != nil {
+		return false, err
+	}
+	if err := mayAdd(a); err != nil {
+		return false, err
+	}
+	if userID == (uuid.UUID{}) {
+		return false, ownerIsMember(ctx, s.store, channelID, owner)
+	}
+	switch _, err := s.store.Member(ctx, channelID, userID); {
+	case err == nil:
+		return true, nil
+	case !errors.Is(err, chat.ErrNotFound):
+		return false, err
+	}
+	if err := s.k.Active(ctx, []uuid.UUID{userID}); err != nil {
+		return false, err
+	}
+	guests, err := s.k.Accounts().Guests(ctx, []uuid.UUID{userID})
+	if err != nil {
+		return false, fmt.Errorf("check guests: %w", err)
+	}
+	if len(guests) > 0 && !a.Caller.ActsAsAdmin() {
+		return false, chat.ErrForbidden
+	}
+	if owner, err = s.k.Accounts().ServiceAccountOwner(ctx, userID); err != nil {
+		return false, fmt.Errorf("look up the account's owner: %w", err)
+	}
+	return false, ownerIsMember(ctx, s.store, channelID, owner)
+}
+
 // mayAdd refuses the caller bringing someone into the channel: one who
 // does not read it, is neither member nor admin, or is no member of an
 // encrypted one; and a direct conversation or an archived channel.

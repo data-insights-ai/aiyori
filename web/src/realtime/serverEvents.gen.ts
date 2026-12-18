@@ -16,6 +16,7 @@ export const serverEvents: readonly string[] = [
   'answer.rated',
   'answer.updated',
   'api_keys.changed',
+  'applied-assistant-template.changed',
   'assistant-notes.changed',
   'assistant-tasks.changed',
   'assistant.confirmation.updated',

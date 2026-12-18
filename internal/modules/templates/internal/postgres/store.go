@@ -1,0 +1,171 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+// Package postgres stores the templates module's applied templates in its
+// PostgreSQL schema "templates", through the queries sqlc generates into
+// gen. Applying writes its event into rho-kit's outbox in the
+// transaction of the row.
+package postgres
+
+import (
+	"context"
+	"embed"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"io/fs"
+	"uuid"
+
+	"github.com/bds421/rho-kit/core/v2/safecast"
+	pgxbackend "github.com/bds421/rho-kit/infra/sqldb/pgx/v2"
+	"github.com/jackc/pgx/v5"
+
+	"github.com/data-insights-ai/aiyori/internal/modules/templates"
+	"github.com/data-insights-ai/aiyori/internal/modules/templates/internal/applying"
+	"github.com/data-insights-ai/aiyori/internal/modules/templates/internal/postgres/gen"
+	"github.com/data-insights-ai/aiyori/internal/outbox"
+)
+
+//go:embed migrations/*.sql
+var migrationFiles embed.FS
+
+//go:embed rights.txt
+var rightsFiles embed.FS
+
+// Rights holds what the api's login may do in the schema
+// (module.Schema.Rights).
+func Rights() fs.FS { return rightsFiles }
+
+// Migrations returns the module's migrations for the migrate role.
+func Migrations() fs.FS {
+	sub, err := fs.Sub(migrationFiles, "migrations")
+	if err != nil {
+		panic("templates/postgres: " + err.Error()) // only a wrong literal above
+	}
+	return sub
+}
+
+// Store implements applying.Store.
+type Store struct {
+	pool   *pgxbackend.Pool
+	events *outbox.Writer
+}
+
+// NewStore returns a store on pool that writes events through events.
+func NewStore(pool *pgxbackend.Pool, events *outbox.Writer) *Store {
+	return &Store{pool: pool, events: events}
+}
+
+var _ applying.Store = (*Store)(nil)
+
+func (s *Store) q(ctx context.Context) *gen.Queries { return gen.New(s.pool.Querier(ctx)) }
+
+// Insert implements applying.Store: the row and its event commit together.
+func (s *Store) Insert(ctx context.Context, a applying.Applied, ev templates.AppliedEvent) error {
+	values, err := json.Marshal(a.Values, json.Deterministic(true))
+	if err != nil {
+		return fmt.Errorf("encode the values: %w", err)
+	}
+	parts, err := json.Marshal(a.Parts)
+	if err != nil {
+		return fmt.Errorf("encode the parts: %w", err)
+	}
+	payload, err := ev.Payload()
+	if err != nil {
+		return fmt.Errorf("encode the event: %w", err)
+	}
+	return s.pool.InTx(ctx, func(ctx context.Context) error {
+		err := s.q(ctx).InsertApplied(ctx, gen.InsertAppliedParams{
+			ID: a.ID, TemplateID: a.TemplateID, Source: string(a.Source), Version: safecast.IntToInt32(a.Version), ParameterValues: values,
+			AppliedBy: optional(a.AppliedBy), OwnerID: optional(a.OwnerID), AppliedAt: a.AppliedAt, Parts: parts,
+		})
+		if err != nil {
+			return err
+		}
+		if err := s.events.Write(ctx, outbox.Live(ev.Topic(), templates.EventAppliedChanged, payload)); err != nil {
+			return fmt.Errorf("write the event: %w", err)
+		}
+		return nil
+	})
+}
+
+// Applied implements applying.Store.
+func (s *Store) Applied(ctx context.Context, id uuid.UUID) (applying.Applied, error) {
+	r, err := s.q(ctx).Applied(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return applying.Applied{}, templates.ErrNotFound
+	}
+	if err != nil {
+		return applying.Applied{}, err
+	}
+	return fromRow(r)
+}
+
+// Visible implements applying.Store.
+func (s *Store) Visible(ctx context.Context, viewer uuid.UUID, admin bool, before uuid.UUID, limit int) ([]applying.Applied, error) {
+	rows, err := s.q(ctx).VisibleApplied(ctx, gen.VisibleAppliedParams{
+		Viewer: viewer, Admin: admin, Before: optional(before), MaxRows: safecast.IntToInt32(limit),
+	})
+	if err != nil {
+		return nil, err
+	}
+	return fromRows(rows)
+}
+
+// OwnedBy implements applying.Store.
+func (s *Store) OwnedBy(ctx context.Context, person uuid.UUID) ([]applying.Applied, error) {
+	rows, err := s.q(ctx).AppliedOwnedBy(ctx, &person)
+	if err != nil {
+		return nil, err
+	}
+	return fromRows(rows)
+}
+
+// ErasePerson implements applying.Store.
+func (s *Store) ErasePerson(ctx context.Context, person uuid.UUID) error {
+	return s.pool.InTx(ctx, func(ctx context.Context) error {
+		if err := s.q(ctx).DeleteAppliedOwnedBy(ctx, &person); err != nil {
+			return err
+		}
+		return s.q(ctx).ForgetApplier(ctx, &person)
+	})
+}
+
+func fromRows(rows []gen.TemplatesApplied) ([]applying.Applied, error) {
+	out := make([]applying.Applied, len(rows))
+	for i, r := range rows {
+		a, err := fromRow(r)
+		if err != nil {
+			return nil, err
+		}
+		out[i] = a
+	}
+	return out, nil
+}
+
+func fromRow(r gen.TemplatesApplied) (applying.Applied, error) {
+	a := applying.Applied{
+		ID: r.ID, TemplateID: r.TemplateID, Source: templates.Source(r.Source), Version: int(r.Version),
+		AppliedBy: deref(r.AppliedBy), OwnerID: deref(r.OwnerID), AppliedAt: r.AppliedAt,
+	}
+	if err := json.Unmarshal(r.ParameterValues, &a.Values); err != nil {
+		return applying.Applied{}, fmt.Errorf("decode the values of %s: %w", r.ID, err)
+	}
+	if err := json.Unmarshal(r.Parts, &a.Parts); err != nil {
+		return applying.Applied{}, fmt.Errorf("decode the parts of %s: %w", r.ID, err)
+	}
+	return a, nil
+}
+
+func optional(id uuid.UUID) *uuid.UUID {
+	if id == (uuid.UUID{}) {
+		return nil
+	}
+	return &id
+}
+
+func deref(id *uuid.UUID) uuid.UUID {
+	if id == nil {
+		return uuid.UUID{}
+	}
+	return *id
+}

@@ -100,6 +100,9 @@ func buildAPI(core module.Core, s settings, st APIStores) (module.Provides, erro
 	p.assistants, p.commands = assistantService(core, st, s.ai, p.billing, answers)
 	p.skills = told.skills(st.Skills, core.Chat, p.assistants, core.Audit, core.Logger)
 	skillsService := p.skills
+	// Templates apply skill parts through the service they are offered
+	// (ADR 0039), which skills build on, so the binding comes after.
+	p.assistants.UseSkillParts(skills.ForTemplates{Service: skillsService})
 	p.proposals = told.apiProposals(st.Proposals, skillsService, core.Audit)
 	connectorService, err := module.Need[*connectors.Service](core, connectors.ModuleName)
 	if err != nil {

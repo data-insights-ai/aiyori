@@ -274,3 +274,38 @@ func TestJoiningSeesAChangeThatCommittedMeanwhile(t *testing.T) {
 		t.Errorf("a guest admitted to a channel archived meanwhile: %v", err)
 	}
 }
+
+// MayAddMember answers as AddMember would, without adding anyone: an
+// outsider may not, a member may, one who is in already is reported, and
+// an account not yet created is checked by the caller's right alone.
+func TestMayAddMemberAnswersAsAddingWouldWithoutAdding(t *testing.T) {
+	h := newHarness(t)
+	ada, _ := h.Member()
+	bob, bobID := h.Member()
+	_, eveID := h.Member()
+	c := h.Channel(ada, "team", chat.KindPrivate)
+	if _, err := h.Channels.MayAddMember(bob, c.ID, eveID, uuid.UUID{}); !errors.Is(err, chat.ErrNotFound) {
+		t.Errorf("an outsider: %v", err)
+	}
+	already, err := h.Channels.MayAddMember(ada, c.ID, eveID, uuid.UUID{})
+	if err != nil || already {
+		t.Errorf("a member adds someone: %v %v", already, err)
+	}
+	if members, _ := h.Service.Members(ada, c.ID); len(members) != 1 {
+		t.Errorf("it added someone: %+v", members)
+	}
+	if _, err := h.Channels.AddMember(ada, c.ID, bobID); err != nil {
+		t.Fatal(err)
+	}
+	already, err = h.Channels.MayAddMember(ada, c.ID, bobID, uuid.UUID{})
+	if err != nil || !already {
+		t.Errorf("one in already: %v %v", already, err)
+	}
+	already, err = h.Channels.MayAddMember(ada, c.ID, uuid.UUID{}, uuid.UUID{})
+	if err != nil || already {
+		t.Errorf("an account not yet created: %v %v", already, err)
+	}
+	if _, err := h.Channels.MayAddMember(ada, c.ID, uuid.UUID{}, eveID); !errors.Is(err, chat.ErrForbidden) {
+		t.Errorf("an account whose owner is no member: %v", err)
+	}
+}

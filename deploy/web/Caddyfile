@@ -406,6 +406,20 @@
 		request_body @validateAssistantTemplate {
 			max_size 294912
 		}
+		@previewAssistantTemplate {
+			path /api/v1/assistant-template-previews
+			method POST
+		}
+		request_body @previewAssistantTemplate {
+			max_size 294912
+		}
+		@applyAssistantTemplate {
+			path /api/v1/applied-assistant-templates
+			method POST
+		}
+		request_body @applyAssistantTemplate {
+			max_size 294912
+		}
 		@createWorkflow {
 			path /api/v1/workflows
 			method POST
@@ -553,6 +567,14 @@
 			}
 			not {
 				path /api/v1/assistant-template-validations
+				method POST
+			}
+			not {
+				path /api/v1/assistant-template-previews
+				method POST
+			}
+			not {
+				path /api/v1/applied-assistant-templates
 				method POST
 			}
 			not {

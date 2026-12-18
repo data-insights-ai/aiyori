@@ -185,6 +185,9 @@ const (
 	WorkflowRunCanceled Action = "workflow_run.canceled"
 	WorkflowRunRetried  Action = "workflow_run.retried"
 	WorkflowStepActed   Action = "workflow_step.acted"
+	// A person applied an assistant template; each part's own operation
+	// records its entry beside it (docs/adr/0039-assistant-templates.md).
+	AssistantTemplateApplied Action = "assistant_template.applied"
 	// An admin changed the workspace's policy for workflows.
 	WorkflowPolicyUpdated Action = "workflow_policy.updated"
 	// A channel's owner or an admin changed the channel's own workflow
