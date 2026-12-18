@@ -564,7 +564,12 @@ members' devices, with the server storing and bounding ciphertext.
   that generation or a later one after a reset, writing it
   anew where a state of the same epoch gives another, and erases all of
   a channel's once the server no longer lists it as a member or its
-  state ends. A ballot it opened stays opened in its store and goes to
+  state ends. It sweeps a channel's secrets as it records an epoch or
+  shows a poll, and every channel's as the engine starts, so a quiet
+  channel keeps none past the window. A state of an earlier generation,
+  walked forward through the server's commits to read that generation's
+  messages, gives no ballot secret: the device has a secret of a later
+  generation. A ballot it opened stays opened in its store and goes to
   the key backup like a message, so a person's restored device knows
   it. Devices open a poll's ballots as the poll is shown; one listed
   only after its epoch's secret went counts as one this device cannot
@@ -573,8 +578,12 @@ members' devices, with the server storing and bounding ciphertext.
   secret stays up to the grace window, so whoever takes a device's
   store can open the ballots of its recent epochs, also those it had
   not listed yet. Older ones only as the store holds them opened, as it
-  holds opened messages. A shorter window would make a device that was
-  away count fewer ballots than the others.
+  holds opened messages; unlike unread messages of an archived
+  generation, which the archived state and the server's commits still
+  open, an earlier generation's ballots are not opened anew. A device
+  that was behind at a reset therefore counts that generation's ballots
+  it had not reached as ones it cannot open. A shorter window would make
+  a device that was away count fewer ballots than the others.
 - **Anonymous ballots** use blind signatures (RFC 9474). Each member's
   device asks the server once per poll to sign a blinded token; the
   request is signed by the device and listed for the group, so everyone

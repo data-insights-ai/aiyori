@@ -16,6 +16,7 @@ import {
   type Kept,
   type Opened,
 } from './client';
+import { sweepEveryBallotSecret } from './groups';
 import type { Content } from './payload';
 import { BackupFull, Conflict, type Server } from './server';
 import { type Store, getJson, putJson } from './store';
@@ -71,6 +72,7 @@ export class Engine {
   }
 
   private async load() {
+    await sweepEveryBallotSecret(this.store);
     this.backup = await getJson<SavedBackup>(this.store, 'backup');
     this.client = await Client.open(this.server, this.store, this.backupHooks());
   }

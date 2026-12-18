@@ -2,11 +2,13 @@
 // A device's kept group states: archiving an earlier generation, as
 // reading one of its messages does, never ends the current state, and
 // retiring one ends it only while it is still the current generation. The
-// devices that left a group are read defensively from the store.
+// devices that left a group are read defensively from the store. An
+// earlier generation walked forward gives no ballot secret anew.
 
 import { Changes } from './changes';
 import { memberAuthentication } from '../trust/identity';
 import * as mls from '../mls';
+import { ballotSecretAt } from './ballotSecrets';
 import { Stuck } from './groupErrors';
 import { GroupStates, leftOf } from './states';
 import { MemoryStore, putJson } from '../store';
@@ -65,4 +67,12 @@ test('stored left devices are read as a plain object only, never through a proto
   expect(left.has('toString')).toBe(false);
   for (const other of ['left', 5, null, new Date(), new Map([['a', 1]])])
     expect(leftOf(other).size).toBe(0);
+});
+
+test('a state of an earlier generation, walked forward to read its messages, gets no ballot secret', async () => {
+  const { old, next, store, states } = await generations();
+  await states.record(channelId, next);
+  await states.record(channelId, old);
+  expect(await ballotSecretAt(store, channelId, { g: 0, e: 0 })).toBeUndefined();
+  expect(await ballotSecretAt(store, channelId, { g: 1, e: 0 })).toBeDefined();
 });

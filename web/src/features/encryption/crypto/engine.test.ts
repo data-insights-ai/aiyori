@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 // The engine tells the page when its backup stops taking what this device
 // opens: the backup is full, or another device renewed the backup key and
-// this one must open the backup again.
+// this one must open the backup again. As it starts, it erases the ballot
+// secrets superseded longer than the grace window, of every channel.
 import * as account from './account';
 import { toBase64 } from './bytes';
 import { Engine } from './engine';
+import { ballotGraceMs } from './groups';
 import { serialized } from './rpc';
-import { MemoryStore } from './store';
+import { MemoryStore, putJson } from './store';
 import { World, prfOf, text } from './testing';
 
 const channel = crypto.randomUUID();
@@ -251,4 +253,17 @@ test('forgetting does not revoke a device whose backup holds no identity', async
   server.entries = () => Promise.resolve({ items: [] });
   expect(await e.removeThisDevice()).toBe('notRevoked');
   expect(revoked(w)).toBe(0);
+});
+
+test('a quiet channel’s superseded ballot secret is erased when the engine starts after the grace window', async () => {
+  const w = new World();
+  const userId = crypto.randomUUID();
+  const store = new MemoryStore();
+  const secret = { secret: 'c2VjcmV0' };
+  await putJson(store, `ballotKey:${channel}:0`, { ...secret, supersededAt: Date.now() });
+  await putJson(store, `ballotKey:${channel}:1`, secret);
+  vi.setSystemTime(Date.now() + ballotGraceMs + 60_000);
+  const e = new Engine(w.as(userId), store, userId);
+  await e.status();
+  expect(await store.keys(`ballotKey:${channel}`)).toEqual([`ballotKey:${channel}:1`]);
 });

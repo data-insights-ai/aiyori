@@ -42,9 +42,16 @@ function placeOf(channelId: string, key: string): Place | undefined {
 }
 
 /** Keeps the state's epoch's ballot secret, and marks or erases the
- * channel's earlier ones. */
+ * channel's earlier ones. A state of an earlier generation than one the
+ * device keeps a secret of (an archived generation walked forward to read
+ * its messages) gets none: a stolen store would otherwise open that
+ * generation's ballots anew, each with a fresh grace window. */
 export async function keepBallotSecret(store: Store, channelId: string, state: ClientState) {
   const at = { g: mls.groupGeneration(state), e: Number(mls.epoch(state)) };
+  const later = (await store.keys(`ballotKey:${channelId}`)).some(
+    (k) => (placeOf(channelId, k)?.g ?? -1) > at.g,
+  );
+  if (later) return;
   const key = keyOf(channelId, at);
   const secret = toBase64(await mls.ballotSecret(state));
   const kept = await getJson<Kept>(store, key);
@@ -64,6 +71,18 @@ export async function sweepBallotSecrets(store: Store, channelId: string, curren
     if (!kept) continue;
     if (kept.supersededAt === undefined) await putJson(store, key, { ...kept, supersededAt: now });
     else if (now - kept.supersededAt > ballotGraceMs) await store.delete(key);
+  }
+}
+
+/** Erases every channel's ballot secrets superseded longer than the grace
+ * window, as the engine starts: a channel nobody opens keeps none past
+ * it. Marking happens as the device reaches a later epoch. */
+export async function sweepEveryBallotSecret(store: Store) {
+  const now = Date.now();
+  for (const key of await store.keys('ballotKey:')) {
+    const kept = await getJson<Kept>(store, key);
+    if (kept?.supersededAt !== undefined && now - kept.supersededAt > ballotGraceMs)
+      await store.delete(key);
   }
 }
 

@@ -242,7 +242,8 @@ what.
   channel stops counting.
 - A device that joined after votes were cast cannot open them, nor
   one that shows the poll only more than 7 days after the channel's
-  group changed: it keeps the keys for votes no longer, so a stolen
+  group changed, nor one that missed votes cast before the group was
+  started anew: it keeps the keys for votes no longer, so a stolen
   device opens fewer old votes. The poll says how many it cannot open
   and counts them nowhere; it never guesses. Votes your devices opened
   are in your key backup, so a device you restore from it knows them,

@@ -15,7 +15,11 @@ export async function ballotSecret(state: ClientState): Promise<Uint8Array> {
   return mlsExporter(exporterSecret, label, new Uint8Array(), 32, await ciphersuite());
 }
 
-/** Signs with a device's MLS signature key. */
+/** Signs with a device's MLS signature key. Not SignWithLabel (RFC 9420,
+ * 5.1.2): ts-mls 2.0.0 does not export it. The signed bytes start with
+ * "aiyori ballot\n" (seal.ts), which no MLS signed structure does, so a
+ * ballot's signature cannot pass for one of MLS's, nor one of MLS's for
+ * a ballot's. */
 export async function signWith(signKey: Uint8Array, data: Uint8Array): Promise<Uint8Array> {
   return (await ciphersuite()).signature.sign(signKey, data);
 }
