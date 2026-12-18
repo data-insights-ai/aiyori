@@ -3,6 +3,8 @@
 package wire_test
 
 import (
+	"maps"
+	"slices"
 	"testing"
 	"time"
 	"uuid"
@@ -55,6 +57,18 @@ func TestTheModuleEmitsADecisionForTheModules(t *testing.T) {
 	}
 	if got := p.Emits[module.CoreEvent(memory.EntryDecided)]; got != identity.ServerTopic {
 		t.Errorf("emits %v; want channel-entry.decided on the server topic", p.Emits)
+	}
+}
+
+// The module hears a closed poll, whose decision the record keeps
+// (record.Service.PollClosed), with no other module built.
+func TestTheModuleHearsAClosedPoll(t *testing.T) {
+	p, err := wire.On(func(module.Core) memory.Store { return memorytest.NewStore() }).Configure(&module.Env{})(core(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Hears[module.CoreEvent(chat.PollClosed)] == nil {
+		t.Errorf("hears %v; want poll.closed", slices.Collect(maps.Keys(p.Hears)))
 	}
 }
 

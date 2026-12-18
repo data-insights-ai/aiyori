@@ -4,13 +4,14 @@
 // (docs/adr/0018-feature-modules.md): it builds the service on its store,
 // chat, identity and the reminders module, and returns what
 // the module provides to the core: its operations, its personal data,
-// its hearing of deleted messages and the service the assistant module
+// its hearing of deleted messages and closed polls, and the service the assistant module
 // calls, in the api and in the work role. Only the module list in internal/app imports it.
 package wire
 
 import (
 	"context"
 	"errors"
+	"log/slog"
 
 	"github.com/data-insights-ai/aiyori/internal/api"
 	"github.com/data-insights-ai/aiyori/internal/chat"
@@ -67,7 +68,7 @@ func build(core module.Core, store memory.Store) (module.Provides, error) {
 		Status:   httpapi.Status,
 		Detail:   httpapi.Detail,
 		Personal: httpapi.Personal(p.Service, core.Logger, identityOf(core)),
-		Hears:    hears(p.Service),
+		Hears:    hears(p, core.Logger),
 		// The workflows module wakes an entry step that waits on a
 		// proposal when a person decides it.
 		Emits:  map[module.CoreEvent]string{memory.EntryDecided: identity.ServerTopic},
@@ -107,15 +108,17 @@ type parts struct {
 
 // hears forgets a deleted message (message.deleted): its proposals go,
 // its confirmed entries stay unlinked. Forgetting twice changes nothing.
-func hears(s *memory.Service) map[module.CoreEvent]module.Hear {
+// A closed poll (poll.closed) adds its decision to the record, once.
+func hears(p parts, logger *slog.Logger) map[module.CoreEvent]module.Hear {
 	return map[module.CoreEvent]module.Hear{
 		module.CoreEvent(chat.MessageDeleted): func(ctx context.Context, payload []byte) error {
 			ids, err := module.ParseEventIDs(payload)
 			if err != nil {
 				return err
 			}
-			return s.ForgetMessage(ctx, ids.MessageID)
+			return p.ForgetMessage(ctx, ids.MessageID)
 		},
+		module.CoreEvent(chat.PollClosed): pollClosed(logger, p.record.PollClosed),
 	}
 }
 

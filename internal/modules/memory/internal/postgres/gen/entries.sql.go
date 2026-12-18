@@ -164,7 +164,7 @@ FROM memory.entries
 WHERE channel_id = $1 AND id > $2::uuid
   AND ($3::text = '' OR state = $3::text)
   AND ($4::text = '' OR kind = $4::text)
-  AND (NOT $5::boolean OR by_kind IN ('assistant', 'workflow'))
+  AND (NOT $5::boolean OR by_kind IN ('assistant', 'workflow', 'poll'))
   AND ($6::uuid = '00000000-0000-0000-0000-000000000000' OR message_id = $6::uuid)
 ORDER BY id LIMIT $7
 `
@@ -179,7 +179,7 @@ type EntriesOfParams struct {
 	RowLimit   int32
 }
 
-// automation keeps the entries of an assistant or a workflow; a zero
+// automation keeps the entries of an assistant, a workflow or a poll; a zero
 // message_id keeps every message's (memory.Filter).
 func (q *Queries) EntriesOf(ctx context.Context, arg EntriesOfParams) ([]MemoryEntry, error) {
 	rows, err := q.db.Query(ctx, entriesOf,
@@ -238,7 +238,7 @@ WHERE channel_id = $1
   AND ($2::uuid = '00000000-0000-0000-0000-000000000000' OR id < $2::uuid)
   AND ($3::text = '' OR state = $3::text)
   AND ($4::text = '' OR kind = $4::text)
-  AND (NOT $5::boolean OR by_kind IN ('assistant', 'workflow'))
+  AND (NOT $5::boolean OR by_kind IN ('assistant', 'workflow', 'poll'))
   AND ($6::uuid = '00000000-0000-0000-0000-000000000000' OR message_id = $6::uuid)
 ORDER BY id DESC LIMIT $7
 `

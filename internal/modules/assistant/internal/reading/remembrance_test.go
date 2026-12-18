@@ -5,6 +5,9 @@ package reading
 import (
 	"strings"
 	"testing"
+
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
+	"github.com/data-insights-ai/aiyori/internal/modules/memory"
 )
 
 // What a run remembers takes at most a share of its budget: the oldest
@@ -25,5 +28,20 @@ func TestTheRemembranceFitsItsShareOfTheBudget(t *testing.T) {
 	}
 	if (Remembrance{}).Parts() != nil || (Remembrance{}).Tokens() != 0 {
 		t.Error("an empty remembrance sends a part")
+	}
+}
+
+// An entry in effect that no person confirmed names what wrote it, a
+// closed poll as an assistant or a workflow, so the model never takes it
+// for the people's word; a person's confirmed entry names nothing.
+func TestAnUnconfirmedEntryNamesWhatWroteIt(t *testing.T) {
+	entries := []memory.Entry{
+		{Kind: memory.KindDecision, Text: "Graz", State: memory.StateProposed, Acting: true, By: memory.By{Kind: memory.ByPoll}},
+		{Kind: memory.KindDecision, Text: "Friday", State: memory.StateProposed, Acting: true, By: memory.By{Kind: memory.ByWorkflow}},
+		{Kind: memory.KindDecision, Text: "Go", State: memory.StateConfirmed, By: memory.By{Kind: memory.ByPoll}},
+	}
+	got := Record(entries, runs.Roster{})
+	if got[0].By != "poll" || got[1].By != "workflow" || got[2].By != "" || !got[2].Confirmed {
+		t.Errorf("record %+v", got)
 	}
 }

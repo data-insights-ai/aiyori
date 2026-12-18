@@ -57,7 +57,7 @@ func (s *Service) Propose(ctx context.Context, in memory.Proposal) ([]memory.Ent
 	if err != nil {
 		return nil, err
 	}
-	inserted, err := s.insert(ctx, p.UserID, in, entries)
+	inserted, err := s.insert(ctx, p.UserID, in, entries, nil)
 	// A reminder set for an entry that was not stored goes; one stored
 	// before under the same id (proposedBefore) keeps its own.
 	for i, e := range set {
@@ -68,12 +68,22 @@ func (s *Service) Propose(ctx context.Context, in memory.Proposal) ([]memory.Ent
 	return entries, err
 }
 
+// stillCheck says, in an insert's transaction, whether its entries are
+// still to be stored (a poll that was not deleted meanwhile).
+type stillCheck func(context.Context) (bool, error)
+
 // insert stores the entries not proposed before, within the channel's
 // bounds, and tells the owner of each action item in effect, in one
-// transaction; it returns the indexes it stored.
-func (s *Service) insert(ctx context.Context, actor uuid.UUID, in memory.Proposal, entries []memory.Entry) ([]int, error) {
+// transaction; it returns the indexes it stored. still, when set, is
+// asked in that transaction whether to store anything at all.
+func (s *Service) insert(ctx context.Context, actor uuid.UUID, in memory.Proposal, entries []memory.Entry, still stillCheck) ([]int, error) {
 	var inserted []int
 	err := s.InTx(ctx, func(ctx context.Context, tx memory.Store, events *memory.Emitter) error {
+		if still != nil {
+			if ok, err := still(ctx); err != nil || !ok {
+				return err
+			}
+		}
 		fresh, err := proposedBefore(ctx, tx, in, entries)
 		if err != nil {
 			return err
@@ -83,9 +93,9 @@ func (s *Service) insert(ctx context.Context, actor uuid.UUID, in memory.Proposa
 		case err != nil:
 			return err
 		case proposed+len(fresh) > memory.MaxProposed:
-			return fmt.Errorf("%w: a channel holds at most %d proposals; confirm or reject some first", memory.ErrConflict, memory.MaxProposed)
+			return full{fmt.Errorf("%w: a channel holds at most %d proposals; confirm or reject some first", memory.ErrConflict, memory.MaxProposed)}
 		case all+len(fresh) > memory.MaxEntries:
-			return fmt.Errorf("%w: a channel keeps at most %d entries", memory.ErrConflict, memory.MaxEntries)
+			return full{fmt.Errorf("%w: a channel keeps at most %d entries", memory.ErrConflict, memory.MaxEntries)}
 		}
 		for _, i := range fresh {
 			if err := tx.InsertEntry(ctx, entries[i]); err != nil {

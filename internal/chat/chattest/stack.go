@@ -10,6 +10,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/chat/polls"
 	"github.com/data-insights-ai/aiyori/internal/chat/reading"
 
 	"github.com/bds421/rho-kit/infra/v2/storage/membackend"
@@ -39,6 +40,7 @@ type (
 	channelsPart = channels.Service
 	historyPart  = history.Service
 	messagesPart = messages.Service
+	pollsPart    = polls.Service
 )
 
 // Chats is chat's core with the parts a module's port spans, on one
@@ -52,6 +54,7 @@ type Chats struct {
 	*channelsPart
 	*historyPart
 	*messagesPart
+	*pollsPart
 }
 
 // PartsStore is a store the parts of Chats run on: this package's or
@@ -62,6 +65,7 @@ type PartsStore interface {
 	forms.Store
 	channels.Store
 	history.Store
+	polls.Store
 }
 
 // WithParts is core with its parts on store.
@@ -69,7 +73,7 @@ func WithParts(c *chat.Service, store PartsStore) Chats {
 	uploads := files.New(c, store)
 	return Chats{
 		c, uploads, answers.New(c, store, uploads), forms.New(c, store), wake.New(c, store),
-		channels.New(c, store), history.New(c, store), messages.New(c, store),
+		channels.New(c, store), history.New(c, store), messages.New(c, store), polls.New(c, store),
 	}
 }
 

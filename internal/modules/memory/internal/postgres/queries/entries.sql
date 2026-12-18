@@ -19,14 +19,14 @@ WHERE id = $1;
 DELETE FROM memory.entries WHERE id = $1;
 
 -- name: EntriesOf :many
--- automation keeps the entries of an assistant or a workflow; a zero
+-- automation keeps the entries of an assistant, a workflow or a poll; a zero
 -- message_id keeps every message's (memory.Filter).
 SELECT *
 FROM memory.entries
 WHERE channel_id = sqlc.arg(channel_id) AND id > sqlc.arg(after)::uuid
   AND (sqlc.arg(state)::text = '' OR state = sqlc.arg(state)::text)
   AND (sqlc.arg(kind)::text = '' OR kind = sqlc.arg(kind)::text)
-  AND (NOT sqlc.arg(automation)::boolean OR by_kind IN ('assistant', 'workflow'))
+  AND (NOT sqlc.arg(automation)::boolean OR by_kind IN ('assistant', 'workflow', 'poll'))
   AND (sqlc.arg(message_id)::uuid = '00000000-0000-0000-0000-000000000000' OR message_id = sqlc.arg(message_id)::uuid)
 ORDER BY id LIMIT sqlc.arg(row_limit);
 
@@ -38,7 +38,7 @@ WHERE channel_id = sqlc.arg(channel_id)
   AND (sqlc.arg(before)::uuid = '00000000-0000-0000-0000-000000000000' OR id < sqlc.arg(before)::uuid)
   AND (sqlc.arg(state)::text = '' OR state = sqlc.arg(state)::text)
   AND (sqlc.arg(kind)::text = '' OR kind = sqlc.arg(kind)::text)
-  AND (NOT sqlc.arg(automation)::boolean OR by_kind IN ('assistant', 'workflow'))
+  AND (NOT sqlc.arg(automation)::boolean OR by_kind IN ('assistant', 'workflow', 'poll'))
   AND (sqlc.arg(message_id)::uuid = '00000000-0000-0000-0000-000000000000' OR message_id = sqlc.arg(message_id)::uuid)
 ORDER BY id DESC LIMIT sqlc.arg(row_limit);
 

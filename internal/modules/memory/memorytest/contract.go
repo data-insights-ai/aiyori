@@ -20,6 +20,7 @@ import (
 // fake cannot drift from the real store. open returns an empty store.
 func StoreContract(t *testing.T, open func(t *testing.T) memory.Store) {
 	t.Run("an entry stored in full, changed in part, deleted", func(t *testing.T) { entryStored(t, open(t)) })
+	t.Run("a poll's decision stored", func(t *testing.T) { pollDecisionStored(t, open(t)) })
 	t.Run("a channel's entries by id, counted, remembered newest first", func(t *testing.T) { entriesListed(t, open(t)) })
 	t.Run("follow-ups by their owner's time, confirmed and open only", func(t *testing.T) { followUps(t, open(t)) })
 	t.Run("a note is its person's only, changed in its text", func(t *testing.T) { notesKept(t, open(t)) })
@@ -101,8 +102,8 @@ func entryStored(t *testing.T, s memory.Store) {
 	if got, err := s.Entry(ctx, e.ID); err != nil || !reflect.DeepEqual(utc(got), e) {
 		t.Errorf("read back: %+v, %v; want %+v", got, err, e)
 	}
-	if err := s.InsertEntry(ctx, e); err == nil {
-		t.Error("a second entry of one id was stored")
+	if err := s.InsertEntry(ctx, e); !errors.Is(err, memory.ErrConflict) {
+		t.Errorf("a second entry of one id: %v, want a conflict", err)
 	}
 	if _, err := s.Entry(ctx, uuid.NewV7()); !errors.Is(err, memory.ErrNotFound) {
 		t.Errorf("an entry of none: %v", err)

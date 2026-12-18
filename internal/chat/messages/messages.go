@@ -191,7 +191,7 @@ func (s *Service) EditGuarded(ctx context.Context, messageID uuid.UUID, markdown
 			return err
 		}
 		if text != "" {
-			if err := remention(ctx, tx, events, locked, set); err != nil {
+			if err := retext(ctx, tx, events, locked, set); err != nil {
 				return err
 			}
 		}
@@ -222,6 +222,15 @@ func firstVersion(ctx context.Context, tx chat.Store, events *chat.Events, m cha
 		return nil, err
 	}
 	return mentioned, tx.InsertVersion(ctx, chat.Version{MessageID: m.ID, Number: 1, Markdown: text, CreatedAt: m.CreatedAt})
+}
+
+// retext checks a new text of m, which a poll with votes refuses (its
+// question stays as they answered it), and records its mentions.
+func retext(ctx context.Context, tx chat.Store, events *chat.Events, m chat.Message, set mentions.Set) error {
+	if err := polls.Unvoted(ctx, tx, m.ID); err != nil {
+		return err
+	}
+	return remention(ctx, tx, events, m, set)
 }
 
 // remention records an edited text's mentions and asks notify to tell

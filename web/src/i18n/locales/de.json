@@ -3834,7 +3834,8 @@
       "assistantGone": "von einem Assistenten",
       "workflow": "von {{name}}",
       "workflowFor": "für {{person}}, von {{name}}",
-      "workflowGone": "von einem Workflow"
+      "workflowGone": "von einem Workflow",
+      "poll": "durch eine Umfrage"
     },
     "foreign": {
       "title": "Warum er wartet",

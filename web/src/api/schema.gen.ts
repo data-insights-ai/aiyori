@@ -1797,7 +1797,7 @@ export interface paths {
         head?: never;
         /**
          * Change a message's text or attach more files.
-         * @description The earlier text stays in the message's history (listMessageVersions). Mentions are taken from the new text. A quote (quoteMessage) keeps the words it quotes: the new text starts with them as quoted, else 422.
+         * @description The earlier text stays in the message's history (listMessageVersions). Mentions are taken from the new text. A quote (quoteMessage) keeps the words it quotes: the new text starts with them as quoted, else 422. A poll's question takes no new text once someone voted (409): the votes and the decision recorded from them answer it as it was asked.
          */
         patch: operations["editMessage"];
         trace?: never;
@@ -1841,7 +1841,7 @@ export interface paths {
         put?: never;
         /**
          * Answer a message's buttons and form.
-         * @description action is one of the message's buttons; values hold every required field's answer by its name. The caller must be a member who may post and one of the people the message names, or any member if it names none; an assistant's form names only the person who asked it. Each person answers once, and unless the message takes one answer per person (perPerson) the first answer closes it; a closed message or a second answer is 409. On a poll whose votes are changeable, replace replaces the caller's vote; a poll takes no vote after closesAt. The answer goes to the sender: it wakes an assistant in its thread, or is delivered signed to a webhook's action URL. Audited as interaction.answered; readers hear interaction.answered.
+         * @description action is one of the message's buttons; values hold every required field's answer by its name. The caller must be a member who may post and one of the people the message names, or any member if it names none; an assistant's form names only the person who asked it. Each person answers once, and unless the message takes one answer per person (perPerson) the first answer closes it; a closed message or a second answer is 409. On a poll whose votes are changeable, replace replaces the caller's vote; a poll takes no vote after closesAt, and only people vote: an account that is no person (an assistant, an integration's, a workflow's or a person's service account, a connected tool) gets 403, while a person's own API key, directly or through MCP, votes as them. The answer goes to the sender: it wakes an assistant in its thread, or is delivered signed to a webhook's action URL. Audited as interaction.answered; readers hear interaction.answered.
          */
         post: operations["answerInteraction"];
         delete?: never;
@@ -14142,10 +14142,10 @@ export interface components {
             channelId: string;
             kind: components["schemas"]["ChannelEntryKind"];
             state: components["schemas"]["ChannelEntryState"];
-            /** @description Whether the entry counts: a person confirmed it, or an assistant or a workflow wrote it in a channel that acts (Channel.autonomy), from no foreign input, while its state stays proposed. Whoever may post in the channel confirms, changes or removes it. */
+            /** @description Whether the entry counts: a person confirmed it, or an assistant, a workflow or a closed poll wrote it in a channel that acts (Channel.autonomy), from no foreign input, while its state stays proposed. Whoever may post in the channel confirms, changes or removes it. */
             inEffect: boolean;
             by?: components["schemas"]["ChannelEntryBy"];
-            /** @description The URLs and mentions that made an assistant's or a workflow's entry a proposal in a channel that acts: what its run read carried them only in text no person who may post in the channel wrote (ADR 0038). Absent when there were none. */
+            /** @description The URLs and mentions that made an assistant's or a workflow's entry a proposal in a channel that acts: what its run read carried them only in text no person who may post in the channel wrote (ADR 0038). A poll's decision carries every URL and mention of a poll no person sent, from the poll's message. Absent when there were none. */
             foreignInput?: components["schemas"]["ChannelEntryForeignInput"][];
             text: string;
             /**
@@ -14186,10 +14186,10 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
-        /** @description What proposed the entry (proposedBy is the account); absent on an entry from before it was kept. */
+        /** @description What proposed the entry (proposedBy is the account; for a poll, its sender); absent on an entry from before it was kept. A poll's entry is its decision as it closed (the question, the option with the most votes and the counts), linked to the poll by messageId. */
         ChannelEntryBy: {
             /** @enum {string} */
-            kind: "person" | "assistant" | "workflow";
+            kind: "person" | "assistant" | "workflow" | "poll";
             /**
              * Format: uuid
              * @description The assistant's answer or the workflow run that wrote it.
@@ -26438,7 +26438,7 @@ export interface operations {
             query?: {
                 state?: components["schemas"]["ChannelEntryState"];
                 kind?: components["schemas"]["ChannelEntryKind"];
-                /** @description automation keeps the entries an assistant or a workflow wrote (ChannelEntry.by). */
+                /** @description automation keeps the entries an assistant, a workflow or a closed poll wrote (ChannelEntry.by). */
                 by?: "automation";
                 /** @description Only the entries that come from this message. */
                 messageId?: string;
@@ -28203,7 +28203,7 @@ export const meetingToolNameValues: ReadonlyArray<FlattenedDeepRequired<componen
 export const meetingImportStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["MeetingImportStatus"]> = ["pending", "imported", "failed", "skipped"];
 export const channelEntryKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ChannelEntryKind"]> = ["decision", "question", "actionItem"];
 export const channelEntryStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ChannelEntryState"]> = ["proposed", "confirmed"];
-export const channelEntryByKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ChannelEntryBy"]["kind"]> = ["person", "assistant", "workflow"];
+export const channelEntryByKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ChannelEntryBy"]["kind"]> = ["person", "assistant", "workflow", "poll"];
 export const channelEntryInputOriginKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ChannelEntryInputOrigin"]["kind"]> = ["message", "trigger", "toolResult", "file", "instruction"];
 export const scanningModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ScanningMode"]> = ["off", "icap"];
 export const scanningOverLimitValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ScanningOverLimit"]> = ["store", "refuse"];

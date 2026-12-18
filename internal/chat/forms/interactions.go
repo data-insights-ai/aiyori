@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
@@ -82,8 +83,10 @@ func (s *Service) answerIn(ctx context.Context, tx Store, events *chat.Events, m
 	if err != nil {
 		return err
 	}
-	if isPoll && poll.Due(now) {
-		return fmt.Errorf("%w: the poll closed", chat.ErrConflict)
+	if isPoll {
+		if err := s.votable(ctx, poll, userID, now); err != nil {
+			return err
+		}
 	}
 	if err := i.UI.CheckAnswer(in.Action, in.Values); err != nil {
 		return err
@@ -101,6 +104,15 @@ func (s *Service) answerIn(ctx context.Context, tx Store, events *chat.Events, m
 		return err
 	}
 	return polls.Voted(ctx, tx, locked, poll, userID)
+}
+
+// votable refuses a vote on a poll past its time, and one that is no
+// person's (polls.Voter).
+func (s *Service) votable(ctx context.Context, poll chat.Poll, userID uuid.UUID, now time.Time) error {
+	if poll.Due(now) {
+		return fmt.Errorf("%w: the poll closed", chat.ErrConflict)
+	}
+	return polls.Voter(ctx, s.k, userID)
 }
 
 // replaceVote stores ans in place of the person's vote; under a legal

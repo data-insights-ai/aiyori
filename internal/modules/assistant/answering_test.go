@@ -13,6 +13,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat/messages"
+	"github.com/data-insights-ai/aiyori/internal/chat/polls"
 
 	"github.com/bds421/rho-kit/infra/v2/storage/membackend"
 
@@ -113,7 +114,7 @@ func newAnswers(t *testing.T) *rig {
 	a.chats = chatParts{
 		core, search.New(core, a.chatStore), reactions.New(core, a.chatStore), uploads, chatanswers.New(core, a.chatStore, uploads),
 		observing.New(core, a.chatStore), forms.New(core, a.chatStore), wake.New(core, a.chatStore), channels.New(core, a.chatStore),
-		history.New(core, a.chatStore), messages.New(core, a.chatStore),
+		history.New(core, a.chatStore), messages.New(core, a.chatStore), polls.New(core, a.chatStore),
 	}
 	h.chats = core
 	a.billing = h.bills
@@ -466,6 +467,7 @@ type (
 	channelsPart  = channels.Service
 	historyPart   = history.Service
 	messagesPart  = messages.Service
+	pollsPart     = polls.Service
 )
 
 // chatParts is chat with the parts the assistant uses, as its wire hands
@@ -482,4 +484,5 @@ type chatParts struct {
 	*channelsPart
 	*historyPart
 	*messagesPart
+	*pollsPart
 }
