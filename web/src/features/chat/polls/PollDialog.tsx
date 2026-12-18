@@ -54,13 +54,15 @@ function useFocusAfter() {
  */
 export function PollDialog({
   channelId,
-  threadRootId,
+  thread,
   most,
   onClose,
   onDone,
 }: {
   channelId: string;
-  threadRootId: string | undefined;
+  /** The thread the composer replies in, and whether the reply shows in
+   * the channel too ("Also send to the channel"). */
+  thread: { rootId: string; alsoInChannel: boolean } | undefined;
   most: number;
   onClose: () => void;
   onDone: () => void;
@@ -88,7 +90,7 @@ export function PollDialog({
       {
         markdown: draft.question.trim(),
         poll: newPoll(draft, zone),
-        ...(threadRootId === undefined ? {} : { threadRootId }),
+        ...(thread && { threadRootId: thread.rootId, alsoInChannel: thread.alsoInChannel }),
       },
       { onSuccess: onDone },
     );

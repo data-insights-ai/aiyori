@@ -3,10 +3,12 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 
 import { mockMeAs } from '../../identity/mocks/identity';
+import { type ComposerContext, composerActions, preloadSlots } from '../../slots';
 import { resetWorkspaceMock } from '../../workspace/mocks/workspace';
 import { state } from '../mocks/chatState';
 import { forms } from '../mocks/formState';
-import { general, openAdd, renderChat } from '../testing';
+import { engineering, general, openAdd, releaseThread, renderChat, renderPage } from '../testing';
+import { pollAction } from './pollAction';
 
 // The dialog that starts a poll, from the composer's "+" in #general,
 // signed in as Ada, an admin.
@@ -128,4 +130,68 @@ test('the "+" offers no poll where only admins create them', async () => {
   const add = await openAdd();
   expect(add.getByRole('button', { name: /Attach/ })).toBeInTheDocument();
   expect(add.queryByRole('button', { name: 'Poll…' })).not.toBeInTheDocument();
+});
+
+test('a poll from a thread goes into the thread, and to the channel too when the reply does', async () => {
+  renderChat(`/channels/${engineering}?thread=${releaseThread}`);
+  const thread = await screen.findByRole('region', { name: 'Thread' });
+  await within(thread).findByRole('textbox', { name: 'Message the thread' });
+  await userEvent.click(within(thread).getByRole('button', { name: 'Also send to #engineering' }));
+  await userEvent.click((await openAdd(thread)).getByRole('button', { name: 'Poll…' }));
+  const dialog = within(await screen.findByRole('dialog', { name: 'New poll' }));
+  await fill(dialog.getByRole('textbox', { name: 'Question' }), 'Tag it today?');
+  await fill(dialog.getByRole('textbox', { name: 'Option 1' }), 'Yes');
+  await fill(dialog.getByRole('textbox', { name: 'Option 2' }), 'No');
+  await userEvent.click(dialog.getByRole('button', { name: 'Post poll' }));
+  await waitFor(() => {
+    expect(state.messages.at(-1)).toMatchObject({
+      markdown: 'Tag it today?',
+      threadRootId: releaseThread,
+      alsoInChannel: true,
+    });
+  });
+});
+
+/** What the composer offers its actions, in #general, as a new message. */
+const context = (external: boolean): ComposerContext => ({
+  channelId: general,
+  threadRootId: undefined,
+  fieldId: 'field',
+  text: '',
+  replaceText: () => undefined,
+  revise: () => undefined,
+  undo: () => undefined,
+  insertion: () => ({ set: () => undefined, end: () => undefined }),
+  alsoInChannel: false,
+  priority: undefined,
+  clear: () => undefined,
+  external,
+  localCommand: () => undefined,
+});
+
+test('"Poll…" is not offered while Send sends an email, which leaves Aiyori', async () => {
+  const Tools = ({ external }: { external: boolean }) => (
+    <>{pollAction(context(external)).button?.({ files: 0 })}</>
+  );
+  renderPage(() => (
+    <>
+      <section aria-label="posts">
+        <Tools external={false} />
+      </section>
+      <section aria-label="mails">
+        <Tools external />
+      </section>
+    </>
+  ));
+  const posts = await screen.findByRole('region', { name: 'posts' });
+  expect(await within(posts).findByRole('button', { name: 'Poll…' })).toBeInTheDocument();
+  expect(
+    within(screen.getByRole('region', { name: 'mails' })).queryByRole('button', { name: 'Poll…' }),
+  ).not.toBeInTheDocument();
+});
+
+test('an end-to-end encrypted channel’s composer runs no poll action until sealed polls come', async () => {
+  await preloadSlots();
+  expect(composerActions(false)).toContain(pollAction);
+  expect(composerActions(true)).not.toContain(pollAction);
 });

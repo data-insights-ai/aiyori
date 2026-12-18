@@ -38,7 +38,11 @@ export const pollAction: ComposerAction = function usePollAction(context) {
         picker={({ onClose, onDone }) => (
           <PollDialog
             channelId={context.channelId}
-            threadRootId={context.threadRootId}
+            thread={
+              context.threadRootId === undefined
+                ? undefined
+                : { rootId: context.threadRootId, alsoInChannel: context.alsoInChannel }
+            }
             most={most}
             onClose={onClose}
             onDone={onDone}

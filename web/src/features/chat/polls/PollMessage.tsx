@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { Button, ConfirmDialog, Notice, NoticeBody, NoticeTitle } from '@data-insights-ai/ui';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ErrorText } from '../../../ui/ErrorText';
@@ -27,14 +27,27 @@ export function PollMessage({ author, ...frame }: Frame & { author: string }) {
   const { message, interaction, poll } = frame;
   const { t } = useTranslation();
   const name = useId();
-  const vote = useVote(frame);
+  // A vote or a closing takes away the button that had the focus (Vote on
+  // a final poll, Close poll) or disables it (Change vote, until another
+  // choice): the poll as a whole takes the focus then, not the page.
+  const whole = useRef<HTMLDivElement>(null);
+  const refocus = () => {
+    whole.current?.focus();
+  };
+  const vote = useVote(frame, refocus);
   const openBallot = poll.ballot === 'open';
   const votes = useVotes(message, openBallot && poll.voters > 0);
   const changes = useResultChanges(poll);
   const question =
     interaction.ui.components.find((c) => c.name === 'choice')?.label ?? message.markdown;
   return (
-    <div className="msg-form poll">
+    <div
+      ref={whole}
+      className="msg-form poll"
+      role="group"
+      aria-label={t('chat.poll.label', { name: author })}
+      tabIndex={-1}
+    >
       {poll.linkable === true && (
         <Notice variant="line">
           <NoticeTitle>{t('chat.poll.anonymous')}</NoticeTitle>
@@ -43,7 +56,6 @@ export function PollMessage({ author, ...frame }: Frame & { author: string }) {
       )}
       <form
         id={name}
-        aria-label={t('chat.poll.label', { name: author })}
         onSubmit={(e) => {
           e.preventDefault();
           vote.submit();
@@ -62,7 +74,7 @@ export function PollMessage({ author, ...frame }: Frame & { author: string }) {
       </form>
       {/* Outside the form: closing asks in a dialog, whose own form would
           submit the vote. Vote names the form it submits. */}
-      <PollActions frame={frame} formId={name} vote={vote} />
+      <PollActions frame={frame} formId={name} vote={vote} onClosed={refocus} />
       <PollWhen interaction={interaction} poll={poll} />
       <p className="poll-status" role="status">
         {[...statusLines(t, frame, vote), changes].filter(Boolean).join(' ')}
@@ -81,7 +93,7 @@ type Vote = ReturnType<typeof useVote>;
 /** The caller's vote: what they chose, whether they may vote now and
  * whether their choice differs from the vote they cast. A first vote or a
  * changed one, by the poll's form's button. */
-function useVote({ message, interaction, poll }: Frame) {
+function useVote({ message, interaction, poll }: Frame, onVoted: () => void) {
   const answer = useAnswerInteraction(message);
   const [picked, setPicked] = useState<string[] | undefined>(undefined);
   const chosen = picked ?? poll.myChoice ?? [];
@@ -103,6 +115,7 @@ function useVote({ message, interaction, poll }: Frame) {
         {
           onSuccess: () => {
             setPicked(undefined);
+            onVoted();
           },
         },
       );
@@ -111,13 +124,27 @@ function useVote({ message, interaction, poll }: Frame) {
 }
 
 /** Vote or Change vote while the caller may, and Close poll for its
- * sender and the channel's owners while it is open. */
-function PollActions({ frame, formId, vote }: { frame: Frame; formId: string; vote: Vote }) {
+ * sender and the channel's owners while it is open and the channel is
+ * not archived (the server refuses a change there). */
+function PollActions({
+  frame,
+  formId,
+  vote,
+  onClosed,
+}: {
+  frame: Frame;
+  formId: string;
+  vote: Vote;
+  onClosed: () => void;
+}) {
   const { t } = useTranslation();
   const me = useMe().data;
-  const owner = useChannel(frame.message.channelId).data?.role === 'owner';
+  const channel = useChannel(frame.message.channelId).data;
   const closer =
-    frame.interaction.closedAt === undefined && (frame.message.authorId === me?.id || owner);
+    frame.interaction.closedAt === undefined &&
+    channel !== undefined &&
+    !channel.archived &&
+    (frame.message.authorId === me?.id || channel.role === 'owner');
   return (
     <div className="poll-actions">
       {vote.may && (
@@ -131,7 +158,7 @@ function PollActions({ frame, formId, vote }: { frame: Frame; formId: string; vo
           {frame.poll.voted ? t('chat.poll.change') : t('chat.poll.vote')}
         </Button>
       )}
-      {closer && <ClosePoll message={frame.message} poll={frame.poll} />}
+      {closer && <ClosePoll message={frame.message} poll={frame.poll} onClosed={onClosed} />}
     </div>
   );
 }
@@ -176,7 +203,16 @@ function PollWhen({ interaction, poll }: { interaction: Interaction; poll: Poll 
 }
 
 /** Close poll, which asks first: nobody votes afterwards. */
-function ClosePoll({ message, poll }: { message: Message; poll: Poll }) {
+function ClosePoll({
+  message,
+  poll,
+  onClosed,
+}: {
+  message: Message;
+  poll: Poll;
+  /** Once closed, when this button is gone. */
+  onClosed: () => void;
+}) {
   const { t } = useTranslation();
   const close = useClosePoll(message);
   const [asking, setAsking] = useState(false);
@@ -210,6 +246,7 @@ function ClosePoll({ message, poll }: { message: Message; poll: Poll }) {
           close.mutate(undefined, {
             onSuccess: () => {
               setAsking(false);
+              onClosed();
             },
           });
         }}

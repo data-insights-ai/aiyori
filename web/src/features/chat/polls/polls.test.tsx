@@ -183,3 +183,53 @@ test('a vote that comes in elsewhere refetches the results and is announced poli
   // Ada sent it: she closes it.
   expect(poll.getByRole('button', { name: 'Close poll' })).toBeInTheDocument();
 });
+
+/** The poll as a whole, which takes the focus when its controls go. */
+const pollGroup = () => screen.getByRole('group', { name: /^Poll from / });
+
+test('after a changeable vote, whose button waits for another choice, the focus stays in the poll', async () => {
+  await postPoll(engineering, {}, people()[1]);
+  const changeable = await openPoll(engineering);
+  await userEvent.click(within(changeable.group).getByRole('radio', { name: 'Graz' }));
+  changeable.poll.getByRole('button', { name: 'Vote' }).focus();
+  await userEvent.keyboard('{Enter}');
+  // Change vote waits for another choice: the poll keeps the focus.
+  await waitFor(() => {
+    expect(pollGroup()).toHaveFocus();
+  });
+  expect(changeable.poll.getByRole('button', { name: 'Change vote' })).toBeDisabled();
+});
+
+test('after a final vote, whose button goes, the focus stays in the poll', async () => {
+  await postPoll(engineering, { votes: 'final' }, people()[1]);
+  const { group, poll } = await openPoll(engineering);
+  await userEvent.click(within(group).getByRole('radio', { name: 'Linz' }));
+  poll.getByRole('button', { name: 'Vote' }).focus();
+  await userEvent.keyboard('{Enter}');
+  await waitFor(() => {
+    expect(poll.queryByRole('button', { name: 'Vote' })).not.toBeInTheDocument();
+  });
+  expect(pollGroup()).toHaveFocus();
+});
+
+test('after closing, whose button goes, the focus stays in the poll', async () => {
+  await postPoll(engineering);
+  const { poll } = await openPoll(engineering);
+  await userEvent.click(poll.getByRole('button', { name: 'Close poll' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Close this poll?' });
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Close poll' }));
+  await waitFor(() => {
+    expect(poll.getByRole('status')).toHaveTextContent('The poll is closed.');
+  });
+  expect(poll.queryByRole('button', { name: 'Close poll' })).not.toBeInTheDocument();
+  expect(pollGroup()).toHaveFocus();
+});
+
+test('an archived channel offers no closing: the server refuses it', async () => {
+  await postPoll(general);
+  const channel = state.channels.find((c) => c.id === general);
+  if (channel) channel.archived = true;
+  const { poll } = await openPoll(general);
+  expect(poll.getByRole('status')).toHaveTextContent('people voted');
+  expect(poll.queryByRole('button', { name: 'Close poll' })).not.toBeInTheDocument();
+});
