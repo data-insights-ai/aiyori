@@ -102,6 +102,8 @@ Each exists once; extend it instead of adding a second (AGENTS.md,
 | A large file read at any offset | rho-kit `infra/storage` `OpenReaderAt` |
 | A file written in parts or streamed | `internal/module/blobparts` |
 | The text of an HTML page or mail | `internal/module/htmltext`: `Text` |
+| A needed module's service | `module.Need` (`Module.Needs`, `Core.Needed`) |
+| What a module that needs another gives it | a `Provides` slot (and `Work` slot in the work role) bound late on `module.Core` in `internal/app/moduleslots.go` (`RunCosts`, `Agents`, `Webhooks`, `Skills`) |
 | A keyset-paged list | `module.ListingOf`, `KeyPageOf`, `AnswerPage` |
 | Cases a fake and the PostgreSQL store both pass | `<name>test.StoreContract` (`internal/chat/chattest/contract`, `internal/modules/assistant/assistanttest/contract`) |
 | Page size, cursor, refused cursor | `internal/paging` |

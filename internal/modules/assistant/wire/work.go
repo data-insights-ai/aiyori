@@ -3,9 +3,6 @@
 package wire
 
 import (
-	"context"
-	"uuid"
-
 	"github.com/bds421/rho-kit/data/queue/riverqueue/v2/periodic"
 	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
@@ -18,7 +15,6 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/sandbox/runfiles"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/tools"
-	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
 )
 
 // workSettings reads what the work role needs: the provider, the limits
@@ -57,7 +53,7 @@ func buildWork(core module.Core, s settings) (module.Work, error) {
 	later := newTasks(core, postgres.NewTasks(core.Pool, core.Events))
 	spend := assistantredis.NewSpend(core.Redis, assistantredis.Prefix)
 	bills := newBilling(postgres.NewBilling(core.Pool), spend, core.Redis, core.AIKeys, s.ai, chatsOf(core), core.Audit, core.Logger, changesTold{})
-	runtime, err := workConnectors(core, core.Pool, core.Events, s.ai, core.Chat, core.Accounts(), bills, core.Audit)
+	runtime, skillScopes, err := workConnectors(core, core.Pool, core.Events, s.ai, core.Chat, core.Accounts(), bills, core.Audit)
 	if err != nil {
 		return module.Work{}, err
 	}
@@ -75,7 +71,7 @@ func buildWork(core module.Core, s settings) (module.Work, error) {
 	files := s.workspace.workClient(inputs)
 	answerer := newAnswerer(core.Pool, core.Events, s.ai, chatsOf(core), core.Accounts(), bills, core.Audit, conns, s.sandbox.runs(core.Pool, queue), s.sandbox,
 		laterPorts{reminders: o.reminders, tasks: later, queue: queue, memories: o.memories, workspace: workspace, handbook: guide, modules: modules,
-			files: workspaceOf(files), fetcher: fetcher, searcher: searcher, on: partsOn(core), spent: spentOf(core)}, core.Logger)
+			files: workspaceOf(files), fetcher: fetcher, searcher: searcher, on: partsOn(core), spent: o.spent}, core.Logger)
 	longJobs := newLongJobs(core.Pool, core.Events, later, conns, chatsOf(core), core.Accounts(), core.Audit)
 	cmds := newCommandWorker(core.Pool, core.Redis, core.Events, s.ai, chatsOf(core), core.Accounts(), bills, core.Audit, conns,
 		laterPorts{memories: o.memories, workspace: workspace, handbook: guide, modules: modules}, core.Logger)
@@ -93,6 +89,8 @@ func buildWork(core module.Core, s settings) (module.Work, error) {
 		Cleanups: []string{answerjobs.SweepName},
 		Use:      func(client *river.Client[pgx.Tx]) { queue.Use(client) },
 		Ports:    module.Ports{Answers: queue},
+		// The connectors module's importer stores into these skills.
+		Skills: skillScopes,
 	}, nil
 }
 
@@ -101,15 +99,6 @@ func buildWork(core module.Core, s settings) (module.Work, error) {
 func moduleTools(inputs *runfiles.Client) tools.ModuleTools {
 	if c := moduletools.NewClient(inputs.Internal()); c != nil {
 		return c
-	}
-	return nil
-}
-
-// spentOf records a run's cost on its invocation in the invocations
-// module's work (ADR 0040, "The invocation log"); nothing without it.
-func spentOf(core module.Core) func(context.Context, uuid.UUID, float64) error {
-	if s, ok := core.Needed[invocations.ModuleName].(*invocations.Service); ok && s != nil {
-		return s.Spent
 	}
 	return nil
 }

@@ -86,7 +86,8 @@ type Ports struct {
 	// oauth2.WithConnectorHTTPClient of the egress guard's connectors
 	// client (ADR 0013).
 	TokenClient oauth2.ConnectorOption
-	// Scopes is unbound when nil, until Bind.
+	// Scopes are the assistant module's (Late); nobody manages a scope
+	// when nil.
 	Scopes    Scopes
 	Admins    Admins
 	Audit     Audit

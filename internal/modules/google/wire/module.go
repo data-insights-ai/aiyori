@@ -78,9 +78,9 @@ func build(core module.Core) (module.Provides, error) {
 	if core.Egress == nil {
 		return module.Provides{}, errors.New("google needs the egress client")
 	}
-	kept, ok := core.Needed[connectors.ModuleName].(*connectors.Service)
-	if !ok || kept == nil {
-		return module.Provides{}, errors.New("the connectors module offers no service (Module.Needs)")
+	kept, err := module.Need[*connectors.Service](core, connectors.ModuleName)
+	if err != nil {
+		return module.Provides{}, err
 	}
 	drafts, err := core.LimiterOf(google.LimiterDrafts)
 	if err != nil {

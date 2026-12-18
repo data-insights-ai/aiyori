@@ -4,12 +4,11 @@ package wire
 
 import (
 	"context"
-	"errors"
 	"testing"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
-	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
 )
 
 type listed []assistant.Assistant
@@ -26,17 +25,17 @@ func (l listed) Assistant(_ context.Context, id uuid.UUID) (assistant.Assistant,
 }
 
 // getAgent asks for one assistant as getAssistant shows it: one the
-// caller does not see is the invocations module's not found.
+// caller does not see is none.
 func TestTheAgentListGetsOneAssistantByItsID(t *testing.T) {
 	ada := uuid.NewV7()
 	own := assistant.Assistant{ID: uuid.NewV7(), DisplayName: "Helper", OwnerID: &ada}
-	got, err := visible{listed{own}}.VisibleOne(t.Context(), own.ID)
-	if err != nil || got != (invocations.Hosted{ID: own.ID, DisplayName: "Helper", Owner: ada}) {
-		t.Errorf("got %+v, %v", got, err)
+	got, ok, err := visible{listed{own}}.VisibleOne(t.Context(), own.ID)
+	if err != nil || !ok || got != (module.HostedAgent{ID: own.ID, DisplayName: "Helper", Owner: ada}) {
+		t.Errorf("got %+v, %t, %v", got, ok, err)
 	}
-	_, err = visible{listed{own}}.VisibleOne(t.Context(), uuid.NewV7())
-	if !errors.Is(err, invocations.ErrNotFound) {
-		t.Errorf("one not seen: %v", err)
+	_, ok, err = visible{listed{own}}.VisibleOne(t.Context(), uuid.NewV7())
+	if err != nil || ok {
+		t.Errorf("one not seen: %t, %v", ok, err)
 	}
 }
 
@@ -50,8 +49,8 @@ func TestTheAgentListGetsTheAssistantsTheCallerSees(t *testing.T) {
 	if err != nil || len(got) != 2 {
 		t.Fatalf("got %+v, %v", got, err)
 	}
-	if got[0] != (invocations.Hosted{ID: org.ID, DisplayName: "Research", Initials: "RE", Owner: invocations.Nobody}) ||
-		got[1] != (invocations.Hosted{ID: own.ID, DisplayName: "Helper", Owner: ada, Disabled: true}) {
+	if got[0] != (module.HostedAgent{ID: org.ID, DisplayName: "Research", Initials: "RE"}) ||
+		got[1] != (module.HostedAgent{ID: own.ID, DisplayName: "Helper", Owner: ada, Disabled: true}) {
 		t.Errorf("got %+v", got)
 	}
 }

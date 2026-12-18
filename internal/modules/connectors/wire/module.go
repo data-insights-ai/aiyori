@@ -78,7 +78,7 @@ func On(newStore func(core module.Core) connectors.Store, newStates func(core mo
 // buildAPI builds the service: it keeps pending sign-ins in Redis,
 // exchanges their codes through the egress guard (ADR 0013), seals the
 // tokens and queues imports, which the work role runs. The assistant
-// module binds its scopes to it (Service.Bind), the google module
+// module's scopes come through the core (module.Core.Skills), the google module
 // provides Google to it (Service.Provide), whose catalog entry it writes
 // once the api runs, and the meetings module takes
 // its people's Google accounts and whether Google is set up from it.
@@ -90,6 +90,7 @@ func (s stores) buildAPI(core module.Core) (module.Provides, error) {
 		Remote: mcp.New(core.Egress.Connectors()), States: s.states(core),
 		TokenClient: oauth2.WithConnectorHTTPClient(core.Egress.Connectors()), Admins: core.Identity, Audit: core.Audit, Queue: queue,
 		PublicURL: core.PublicURL, Demo: core.Identity != nil && core.Identity.Demo(), Logger: core.Logger, Background: core.Background,
+		Scopes: connectors.Late(core.Skills),
 	})
 	return module.Provides{
 		API:      api.ConnectorsPart{ConnectorsOperations: httpapi.NewHandlers(service)},
@@ -113,14 +114,18 @@ func (s stores) buildAPI(core module.Core) (module.Provides, error) {
 // connection through the MCP and A2A clients, every request through the
 // egress guard's connectors client, and the importer of skills on the
 // module's queue, which tells screens through the work role's outbox. The
-// assistant module binds its scopes and skills to it (Runtime.Bind).
+// importer stores into the assistant module's skills, which come through
+// the core (module.Core.Skills).
 func (s stores) buildWork(core module.Core) (module.Work, error) {
 	store := s.store(core)
 	client := core.Egress.Connectors()
 	remote := mcp.New(client)
 	runtime := connectors.NewRuntime(store, envelope.NewBox(core.AIKeys, sealPurpose), remote, a2a.New(client),
 		oauth2.WithConnectorHTTPClient(client), nil)
-	importer := importing.New(importing.Ports{Runtime: runtime, Store: store, Remote: remote, Callers: core.Accounts(), Audit: core.Audit})
+	skills := connectors.Late(core.Skills)
+	importer := importing.New(importing.Ports{
+		Runtime: runtime, Scopes: skills, Skills: skills, Store: store, Remote: remote, Callers: core.Accounts(), Audit: core.Audit,
+	})
 	if core.Background != nil {
 		// Binds the tokens sealed before their seal named their endpoints,
 		// alongside the jobs, again until none is left; a token waiting for

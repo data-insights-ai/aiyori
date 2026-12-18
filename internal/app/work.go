@@ -236,6 +236,11 @@ func (cfg workConfig) core(logger *slog.Logger, pool *pgxbackend.Pool, redis gor
 // leads and runs their periodic jobs, until the shutdown: it returns the
 // background function that runs the client and stops it softly.
 func startWork(core module.Core, chatStore *chatpostgres.Store) (func(context.Context) error, error) {
+	// Core.Skills reads the works when it is asked, after they were built:
+	// the assistant module provides its skills to the connectors module,
+	// which it needs and so is built after.
+	var works []module.BuiltWork
+	core.Skills = func() module.Skills { return workSkillsOf(works) }
 	works, err := module.BuildWork(features.List(), &module.Env{}, core)
 	if err != nil {
 		return nil, fmt.Errorf("modules: %w", err)

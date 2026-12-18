@@ -20,8 +20,9 @@ once. It owns the schema `connectors`.
 
 ## Ports
 
-- The assistant module binds its scopes and skills (`Service.Bind`,
-  `Runtime.Bind`) and calls the runtime for its runs.
+- The assistant module provides its scopes and skills through the core
+  (`Provides.Skills` and `Work.Skills`, read as `module.Core.Skills`
+  through `Late`) and calls the runtime for its runs.
 - The google module provides the built-in Google connector
   (`Service.Provide`); its catalog entry is that module's code.
 - Every request goes through the egress `Connectors` client.

@@ -98,11 +98,10 @@ func buildAPI(core module.Core, s settings, st APIStores) (module.Provides, erro
 	told := tellChanges(core.Identity, core.Events, demoOf(core).on)
 	p := apiParts{summaries: st.Summaries, billing: newBilling(st.Billing, st.Spend, core.Redis, core.AIKeys, s.ai, chatsOf(core), core.Audit, core.Logger, told)}
 	p.assistants, p.commands = assistantService(core, st, s.ai, p.billing, answers)
-	offerAssistants(core, p.assistants)
 	p.skills = told.skills(st.Skills, core.Chat, p.assistants, core.Audit, core.Logger)
 	skillsService := p.skills
 	p.proposals = told.apiProposals(st.Proposals, skillsService, core.Audit)
-	connectorService, err := apiConnectors(core, skillsService)
+	connectorService, err := module.Need[*connectors.Service](core, connectors.ModuleName)
 	if err != nil {
 		return module.Provides{}, err
 	}
@@ -142,6 +141,10 @@ func buildAPI(core module.Core, s settings, st APIStores) (module.Provides, erro
 		Ports:         module.Ports{Answers: answers, WorkspaceSearch: p.assistants, AuditRuns: auditRuns{st.Grants}},
 		// The workflows module shows what its runs' assistant steps cost.
 		RunCosts: st.Runs,
+		// The invocations module's list of every agent shows the
+		// assistants the caller sees here; the connectors module manages
+		// its connectors in the scopes skills are.
+		Agents: visible{p.assistants}, Skills: skills.ForConnectors{Service: skillsService},
 	}, nil
 }
 

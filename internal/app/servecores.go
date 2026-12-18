@@ -108,6 +108,9 @@ func (cfg serveConfig) withCores(core module.Core, m *modules) module.Core {
 	// on reads core when asked, as the slots above do: its switches are
 	// set after.
 	core.RunCosts = runCosts{built: &m.features, on: func(name string) bool { return core.On(name) }}
+	core.Agents = hostedAgents{built: &m.features, on: func(name string) bool { return core.On(name) }}
+	core.Webhooks = webhooks{built: &m.features}
+	core.Skills = func() module.Skills { return skillsOf(m.features) }
 	core.Identity, core.IdentityParts = m.identities, m.identityParts
 	core.Chat, core.ChatParts = m.chats, m.chatParts
 	core.Audit, core.Notify, core.NotifyParts = m.audits, m.notifications, m.notifyParts

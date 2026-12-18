@@ -8,7 +8,6 @@ package wire
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/http"
 
@@ -89,9 +88,9 @@ func Settings(env *module.Env) imports.Settings {
 // open, and works its steps there one at a time. Without the emoji
 // module's service it fails.
 func (stores Stores) build(core module.Core, s imports.Settings) (module.Provides, error) {
-	custom, ok := core.Needed[emoji.ModuleName].(*emoji.Service)
-	if !ok || custom == nil {
-		return module.Provides{}, errNoEmoji
+	custom, err := module.Need[*emoji.Service](core, emoji.ModuleName)
+	if err != nil {
+		return module.Provides{}, err
 	}
 	queue := &jobs.Queue{}
 	set := stores(core, queue)
@@ -126,9 +125,6 @@ func hears(s *imports.Service) map[module.CoreEvent]module.Hear {
 		},
 	}
 }
-
-// errNoEmoji is a build without the emoji module's service.
-var errNoEmoji = errors.New("imports needs the emoji module's service")
 
 // work is the module in the work role: the daily walk that forgets what
 // imports gave messages that are gone (jobs.AddForgetGone), on the work

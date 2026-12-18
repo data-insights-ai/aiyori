@@ -1,15 +1,20 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-package invocations
+package admission
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/calllog"
+	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/grants"
+	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/revoke"
+	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/runtime"
 )
 
 // The modules whose switch Chat asks (module.Core.On): an external agent
@@ -20,7 +25,7 @@ const (
 	integrationsModule = "integrations"
 )
 
-// Chat is the module as chat's port (chat.Invocations): it admits and
+// Chat is admission as chat's port (chat.Invocations): it admits and
 // logs every agent a message or a wake asks, in that transaction, gives
 // chat the open invocations an agent that is no member reads and writes
 // by, closes them with their answers, and tells a message's depth.
@@ -58,7 +63,7 @@ func (c Chat) Invoke(ctx context.Context, in chat.Invoke) (chat.Invoked, error) 
 		return chat.Invoked{}, err
 	}
 	now := c.s.p.Now()
-	inv := Invocation{
+	inv := calllog.Invocation{
 		ID: uuid.NewV7(), AgentID: in.AgentID, AskerID: in.AskerID, ChannelID: in.Channel.ID,
 		MessageID: in.Message.ID, ThreadRootID: in.Message.ThreadRootID, ReplyID: in.ReplyID,
 		Trigger: ask.Trigger, Hops: adm.Hops, Grant: adm.Grant, Runtime: ask.Runtime, Member: adm.Member, CreatedAt: now,
@@ -69,12 +74,12 @@ func (c Chat) Invoke(ctx context.Context, in chat.Invoke) (chat.Invoked, error) 
 	case adm.Refused == RefusedNotInvocable:
 		return chat.Invoked{NotAsked: true}, nil
 	case !adm.Admitted():
-		inv.Grant, inv.Outcome, inv.ClosedAt = Grant{Reach: ReachIDs}, adm.Refused.Outcome(), now
+		inv.Grant, inv.Outcome, inv.ClosedAt = grants.Grant{Reach: grants.IDs}, adm.Refused.Outcome(), now
 		out = refusedAs(adm.Refused)
 	case adm.Member:
 		// A member reads as a member: the log says the conversation, its
 		// reply names no grant (no "read: …" line).
-		inv.Grant = Grant{Reach: ReachConversation}
+		inv.Grant = grants.Grant{Reach: grants.Conversation}
 		out = chat.Invoked{Invocation: chatInvocation(inv)}
 		out.Invocation.Grant = chat.Grant{}
 	default:
@@ -87,8 +92,8 @@ func (c Chat) Invoke(ctx context.Context, in chat.Invoke) (chat.Invoked, error) 
 	// transaction, so every event that ends handles reaches it even
 	// before its first envelope; the envelope hands out a new token of
 	// it (Hand), never a handle of its own.
-	if out.Admitted() && inv.Runtime == RuntimeExternal && !inv.Member {
-		if _, _, err := c.s.Issue(ctx, inv); err != nil {
+	if out.Admitted() && inv.Runtime == runtime.External && !inv.Member {
+		if _, _, err := c.s.p.Handles.Issue(ctx, inv); err != nil {
 			return chat.Invoked{}, err
 		}
 	}
@@ -98,31 +103,68 @@ func (c Chat) Invoke(ctx context.Context, in chat.Invoke) (chat.Invoked, error) 
 // outside fills in ask what an agent that is no member is asked by: its
 // runtime and the conversation's rules, read behind their shared lock so
 // a revocation under way commits first and one after waits for this
-// call's handle and ends it (RuleLock). It gives the host an external
-// agent sends to, and none for an agent of runtime none.
+// call's handle and ends it (revoke.RuleLock). It gives the host an
+// external agent sends to, and none for an agent of runtime none.
 func (c Chat) outside(ctx context.Context, in chat.Invoke, ask *Ask) (string, bool, error) {
-	lock := RuleLock{Channel: in.Channel.ID, Agent: in.AgentID}
+	lock := revoke.RuleLock{Channel: in.Channel.ID, Agent: in.AgentID}
 	if err := c.s.p.Store.LockRules(ctx, lock); err != nil {
 		return "", false, fmt.Errorf("lock the conversation's rules: %w", err)
 	}
-	d, err := c.s.Describe(ctx, in.AgentID, in.AgentKind)
-	if err != nil || d.Runtime == RuntimeNone {
+	d, err := c.s.p.Describe(ctx, in.AgentID, in.AgentKind)
+	if err != nil || d.Runtime == runtime.None {
 		return "", err == nil, err
 	}
 	ask.Runtime = d.Runtime
 	return d.Host, false, c.s.conversation(ctx, in.Channel.ID, in.AgentID, in.Members, d, ask)
 }
 
+// conversation fills in what ask needs of the conversation channel for an
+// agent described by d that is no member there: the switches, the
+// channel's policy and the yeses to it; the people in it, whether a
+// guest is among them, who reads no more than the conversation, and
+// whether the owner of a person's external agent is, who then reads it
+// as a member. members are what chat read in the message's transaction
+// (chat.Invoke.Members). Without identity's people it fails, so no grant
+// is decided without them.
+func (s *Service) conversation(ctx context.Context, channel, agent uuid.UUID, members []uuid.UUID, d runtime.Described, ask *Ask) error {
+	if s.p.People == nil {
+		return errors.New("invocations: built without identity's people")
+	}
+	rules, err := s.p.Store.Rules(ctx, channel, agent)
+	if err != nil {
+		return fmt.Errorf("read the conversation's rules: %w", err)
+	}
+	ask.Workspace, ask.SwitchedOff, ask.Policy, ask.Yeses = rules.Workspace, rules.SwitchedOff, rules.Policy, rules.Yeses
+	if ask.Members, err = s.p.People.PeopleOf(ctx, members); err != nil {
+		return fmt.Errorf("read the conversation's people: %w", err)
+	}
+	guests, err := s.p.People.Guests(ctx, members)
+	if err != nil {
+		return fmt.Errorf("read the conversation's guests: %w", err)
+	}
+	// A member reads the whole conversation and its documents: what the
+	// owner as a member caps a grant at. A guest reads the conversation
+	// of its channel, but no documents: no operation that reads them is
+	// open to a guest (ADR 0019).
+	member := grants.Grant{Reach: grants.Conversation, Documents: true}
+	ask.GuestMember, ask.GuestReads = len(guests) > 0, grants.Grant{Reach: grants.Conversation}
+	ask.PersonsAgent = d.Owner != runtime.Nobody
+	if ask.PersonsAgent && slices.Contains(members, d.Owner) {
+		ask.OwnerMember, ask.OwnerReads = true, member
+	}
+	return nil
+}
+
 // ask is what Admit decides on for in, but the conversation's rules.
 func (c Chat) ask(in chat.Invoke) Ask {
 	ch := in.Channel
 	return Ask{
-		Runtime: RuntimeOf(Account{Kind: in.AgentKind}), AgentMember: in.Member, Kind: kindOf(ch), Encrypted: ch.Encrypted,
+		Runtime: runtime.Of(runtime.Account{Kind: in.AgentKind}), AgentMember: in.Member, Kind: kindOf(ch), Encrypted: ch.Encrypted,
 		AskerGuest: in.AskerGuest, AskerMember: in.AskerMember, AssistantsOff: ch.AssistantMode == chat.AssistantOff,
 		AssistantOff: !c.on(assistantModule), IntegrationsOff: !c.on(integrationsModule),
 		// What chat says the asker reads; the owner's and a guest's caps come
 		// from the conversation (Service.conversation).
-		AskerReads: Grant{Reach: Reach(in.AskerReads.Reach), Documents: in.AskerReads.Documents},
+		AskerReads: grants.Grant{Reach: grants.Reach(in.AskerReads.Reach), Documents: in.AskerReads.Documents},
 		Trigger:    triggerOf(in.Asked), AskerID: in.AskerID, AgentID: in.AgentID, ChannelID: ch.ID, Depth: in.Message.AgentDepth,
 	}
 }
@@ -132,7 +174,7 @@ func (c Chat) ask(in chat.Invoke) Ask {
 // rateLimited for a cap; any other refusal does not ask the agent.
 func refusedAs(r Refusal) chat.Invoked {
 	switch {
-	case r.Outcome() == OutcomeAgentUnreachable, r == RefusedTooDeep:
+	case r.Outcome() == calllog.OutcomeAgentUnreachable, r == RefusedTooDeep:
 		return chat.Invoked{Problem: chat.ProblemAgentUnreachable}
 	case r == RefusedCapped:
 		return chat.Invoked{Problem: chat.ProblemRateLimited}
@@ -143,27 +185,27 @@ func refusedAs(r Refusal) chat.Invoked {
 
 // kindOf is the conversation's kind as Admit tells them apart: a direct
 // conversation of more than two is a group.
-func kindOf(c chat.Channel) Kind {
+func kindOf(c chat.Channel) grants.Kind {
 	switch {
 	case c.Kind != chat.KindDirect:
-		return KindChannel
+		return grants.Channel
 	case len(c.DirectMembers()) > 2:
-		return KindGroup
+		return grants.Group
 	default:
-		return KindDirect
+		return grants.Direct
 	}
 }
 
 // triggerOf is the trigger of how a message or a wake asked.
-func triggerOf(a chat.Asking) Trigger {
+func triggerOf(a chat.Asking) calllog.Trigger {
 	if a == "" {
-		return TriggerMention
+		return calllog.TriggerMention
 	}
-	return Trigger(a)
+	return calllog.Trigger(a)
 }
 
 // chatInvocation is inv as chat checks it.
-func chatInvocation(inv Invocation) chat.Invocation {
+func chatInvocation(inv calllog.Invocation) chat.Invocation {
 	return chat.Invocation{
 		ID: inv.ID, AgentID: inv.AgentID, ChannelID: inv.ChannelID, MessageID: inv.MessageID, ThreadRootID: inv.ThreadRootID,
 		ReplyID: inv.ReplyID, Grant: chat.Grant{Reach: chat.Reach(inv.Grant.Reach), Documents: inv.Grant.Documents},
@@ -179,15 +221,15 @@ func (c Chat) Open(ctx context.Context, agentID, channelID uuid.UUID) ([]chat.In
 	if err != nil {
 		return nil, err
 	}
-	var presented *Invocation
-	if slices.ContainsFunc(open, func(i Invocation) bool { return i.Runtime == RuntimeExternal }) {
-		if presented, err = c.s.Presented(ctx); err != nil {
+	var presented *calllog.Invocation
+	if slices.ContainsFunc(open, func(i calllog.Invocation) bool { return i.Runtime == runtime.External }) {
+		if presented, err = c.s.p.Handles.Presented(ctx); err != nil {
 			return nil, err
 		}
 	}
 	out := make([]chat.Invocation, 0, len(open))
 	for _, inv := range open {
-		if inv.Runtime == RuntimeExternal && (presented == nil || presented.ID != inv.ID) {
+		if inv.Runtime == runtime.External && (presented == nil || presented.ID != inv.ID) {
 			continue
 		}
 		out = append(out, chatInvocation(inv))
@@ -199,22 +241,22 @@ func (c Chat) Open(ctx context.Context, agentID, channelID uuid.UUID) ([]chat.In
 // with its answer's outcome, and its read handle ends, in the answer's
 // transaction.
 func (c Chat) Closed(ctx context.Context, replyID uuid.UUID, a chat.Answer) error {
-	return c.s.CloseReply(ctx, replyID, outcomeOf(a))
+	return c.s.p.Handles.CloseReply(ctx, replyID, outcomeOf(a))
 }
 
 // outcomeOf is how an answer that closed ends its invocation.
-func outcomeOf(a chat.Answer) Outcome {
+func outcomeOf(a chat.Answer) calllog.Outcome {
 	switch {
 	case a.State == chat.AnswerDone:
-		return OutcomeAnswered
+		return calllog.OutcomeAnswered
 	case a.Problem == chat.ProblemCanceled, a.Problem == chat.ProblemTakenOver:
-		return OutcomeStopped
+		return calllog.OutcomeStopped
 	case a.Problem == chat.ProblemTimedOut:
-		return OutcomeTimedOut
+		return calllog.OutcomeTimedOut
 	case a.Problem == chat.ProblemAgentUnreachable:
-		return OutcomeAgentUnreachable
+		return calllog.OutcomeAgentUnreachable
 	default:
-		return OutcomeFailed
+		return calllog.OutcomeFailed
 	}
 }
 
