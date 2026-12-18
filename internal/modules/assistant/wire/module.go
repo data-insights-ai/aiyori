@@ -9,8 +9,8 @@ package wire
 
 import (
 	"context"
-	"errors"
 	"log/slog"
+	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
@@ -22,7 +22,7 @@ import (
 )
 
 // Name is the module's name: its schema and fragment.
-const Name = "assistant"
+const Name = assistant.ModuleName
 
 // Module is the AI assistants with their billing, skills,
 // rules, feedback and sandbox runs; their runs call the connectors
@@ -69,20 +69,29 @@ func standalone(run func(*slog.Logger) error) func(context.Context, *module.Env,
 }
 
 // others are the services of the modules the assistant calls through
-// their root packages (Module.Needs): the channels' records and notes, and
-// the reminders its runs and event rules set.
+// their root packages (Module.Needs): the channels' records and notes, the
+// reminders its runs and event rules set, and the invocation log a run's
+// cost is added to (ADR 0040, "The invocation log").
 type others struct {
 	memories  *memory.Service
 	reminders *reminders.Service
+	spent     func(ctx context.Context, replyID uuid.UUID, cost float64) error
 }
 
-// othersOf takes them from what the core hands the build; without either
-// module's service the module fails.
+// othersOf takes them from what the core hands the build; without any of
+// the modules' services the module fails.
 func othersOf(core module.Core) (others, error) {
-	memories, ok := core.Needed[memory.ModuleName].(*memory.Service)
-	remind, found := core.Needed[reminders.ModuleName].(*reminders.Service)
-	if !ok || memories == nil || !found || remind == nil {
-		return others{}, errors.New("the memory or reminders module offers no service (Module.Needs)")
+	invoked, err := module.Need[*invocations.Service](core, invocations.ModuleName)
+	if err != nil {
+		return others{}, err
 	}
-	return others{memories: memories, reminders: remind}, nil
+	memories, err := module.Need[*memory.Service](core, memory.ModuleName)
+	if err != nil {
+		return others{}, err
+	}
+	remind, err := module.Need[*reminders.Service](core, reminders.ModuleName)
+	if err != nil {
+		return others{}, err
+	}
+	return others{memories: memories, reminders: remind, spent: invoked.Spent}, nil
 }

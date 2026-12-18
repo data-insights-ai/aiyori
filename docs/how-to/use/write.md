@@ -171,6 +171,17 @@ deleted message shows as **This message was deleted.**
 
 GIFs work only if an admin turned GIF search on.
 
+## Start a poll
+
+Type `/poll`, the question and the options, each after a `|`, such as
+`/poll Where do we have lunch? | Pizza | Sushi`, and send it. Aiyori
+posts the poll, in the thread if you write in one. Each person chooses
+one option and may change their vote until the poll is closed; everyone
+sees who chose what. A poll needs 2 options or more, at most as many as
+the workspace allows (20 unless an admin set fewer).
+
+An assistant asked in a conversation can post a poll there too.
+
 ## Start a video call
 
 Type `/meet` and a title if you like, such as `/meet Weekly`, and

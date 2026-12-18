@@ -8,6 +8,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/docs"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/handbook"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/tools/searching"
 
 	searchjobs "github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/embeddings/jobs"
 
@@ -20,7 +21,6 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/billing"
 	assistantredis "github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/redis"
-	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/tools"
 )
 
 // searchWorkers is how many questions of the workspace search the work
@@ -60,7 +60,7 @@ func workspaceSearch(redis goredis.Cmdable, cfg aiConfig, bills *billing.Service
 
 // questions is the workspace as the runs' port, nil without one: a nil
 // *embeddings.Service would not be a nil interface.
-func questions(ws *embeddings.Service) tools.Questions {
+func questions(ws *embeddings.Service) searching.Questions {
 	if ws == nil {
 		return nil
 	}

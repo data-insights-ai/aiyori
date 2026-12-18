@@ -119,6 +119,10 @@ tags:
   - name: scim
     description: Provisioning of accounts and groups by an identity provider over SCIM 2.0, and its connections.
     x-scope-group: provisioning
+  - name: template
+    description: >-
+      Assistant templates: a definition that names, for one use, an assistant and the parts around it (its membership in channels, a channel's workflow, a skill). A template owns no engine; what it creates is an ordinary assistant, membership, workflow or skill.
+    x-scope-group: integrations
   - name: workflow
     description: >-
       Workflows: one trigger and a list of steps that act for their owner, within the owner's rights, in the places the owner reaches. The trigger and step kinds are data (listWorkflowKinds), not fields of the contract.
@@ -2999,7 +3003,7 @@ paths:
       x-channels: true
       summary: Change a message's text or attach more files.
       description: >-
-        The earlier text stays in the message's history (listMessageVersions). Mentions are taken from the new text. A quote (quoteMessage) keeps the words it quotes: the new text starts with them as quoted, else 422.
+        The earlier text stays in the message's history (listMessageVersions). Mentions are taken from the new text. A quote (quoteMessage) keeps the words it quotes: the new text starts with them as quoted, else 422. A poll's question takes no new text once someone voted (409): the votes and the decision recorded from them answer it as it was asked.
       tags: [chat]
       x-guests: true
       x-permission: author
@@ -3097,7 +3101,7 @@ paths:
       x-channels: true
       summary: Answer a message's buttons and form.
       description: >-
-        action is one of the message's buttons; values hold every required field's answer by its name. The caller must be a member who may post and one of the people the message names, or any member if it names none; an assistant's form names only the person who asked it. Each person answers once, and unless the message takes one answer per person (perPerson) the first answer closes it; a closed message or a second answer is 409. On a poll whose votes are changeable, replace replaces the caller's vote; a poll takes no vote after closesAt. The answer goes to the sender: it wakes an assistant in its thread, or is delivered signed to a webhook's action URL. Audited as interaction.answered; readers hear interaction.answered.
+        action is one of the message's buttons; values hold every required field's answer by its name. The caller must be a member who may post and one of the people the message names, or any member if it names none; an assistant's form names only the person who asked it. Each person answers once, and unless the message takes one answer per person (perPerson) the first answer closes it; a closed message or a second answer is 409. On a poll whose votes are changeable, replace replaces the caller's vote; a poll takes no vote after closesAt, and only people vote: an account that is no person (an assistant, an integration's, a workflow's or a person's service account, a connected tool) gets 403, while a person's own API key, directly or through MCP, votes as them. The answer goes to the sender: it wakes an assistant in its thread, or is delivered signed to a webhook's action URL. Audited as interaction.answered; readers hear interaction.answered.
       tags: [chat]
       x-guests: true
       x-permission: channel member
@@ -10859,7 +10863,7 @@ paths:
         - name: by
           in: query
           required: false
-          description: automation keeps the entries an assistant or a workflow wrote (ChannelEntry.by).
+          description: automation keeps the entries an assistant, a workflow or a closed poll wrote (ChannelEntry.by).
           schema:
             type: string
             enum: [automation]
@@ -11760,6 +11764,72 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /assistant-templates:
+    get:
+      operationId: listAssistantTemplates
+      summary: List the templates, by id, with their texts in each language.
+      description: >-
+        The templates the release ships, each with its version and its title, summary and parameter labels in English, German and Spanish. getAssistantTemplate gives a template's definition.
+      tags: [template]
+      x-permission: signed-in
+      responses:
+        "200":
+          description: Every template; the list is one page.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantTemplateList"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /assistant-templates/{templateId}:
+    parameters:
+      - $ref: "#/components/parameters/TemplateId"
+    get:
+      operationId: getAssistantTemplate
+      summary: Get a template with its definition.
+      description: >-
+        The definition as its author wrote it, with its parameters and their example values; 404 for an id no template has.
+      tags: [template]
+      x-permission: signed-in
+      responses:
+        "200":
+          description: The template.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantTemplate"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /assistant-template-validations:
+    post:
+      operationId: validateAssistantTemplate
+      x-body-limit: 294912
+      summary: Check a template's definition without storing it.
+      description: >-
+        Returns every problem with the path of its field: an unknown field, a placeholder {{params.<name>}} without its parameter, a parameter no part uses, a parameter of the wrong type in a typed field and, with the definition rendered with its example values, each part as the module that creates it checks it (validateWorkflow's check of a definition, the skill format, an assistant's name and instructions). Writes nothing and is no permission to apply.
+      tags: [template]
+      x-permission: signed-in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssistantTemplateValidationRequest"
+      responses:
+        "200":
+          description: The result; `valid` is true when there is no problem.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantTemplateValidation"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /workflow-kinds:
     get:
       operationId: listWorkflowKinds
@@ -12654,6 +12724,14 @@ components:
       schema:
         type: string
         format: uuid
+    TemplateId:
+      name: templateId
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 64
     WorkflowId:
       name: workflowId
       in: path
@@ -24488,7 +24566,7 @@ components:
         inEffect:
           type: boolean
           description: >-
-            Whether the entry counts: a person confirmed it, or an assistant or a workflow wrote it in a channel that acts (Channel.autonomy), from no foreign input, while its state stays proposed. Whoever may post in the channel confirms, changes or removes it.
+            Whether the entry counts: a person confirmed it, or an assistant, a workflow or a closed poll wrote it in a channel that acts (Channel.autonomy), from no foreign input, while its state stays proposed. Whoever may post in the channel confirms, changes or removes it.
         by:
           $ref: "#/components/schemas/ChannelEntryBy"
         foreignInput:
@@ -24497,7 +24575,7 @@ components:
           items:
             $ref: "#/components/schemas/ChannelEntryForeignInput"
           description: >-
-            The URLs and mentions that made an assistant's or a workflow's entry a proposal in a channel that acts: what its run read carried them only in text no person who may post in the channel wrote (ADR 0038). Absent when there were none.
+            The URLs and mentions that made an assistant's or a workflow's entry a proposal in a channel that acts: what its run read carried them only in text no person who may post in the channel wrote (ADR 0038). A poll's decision carries every URL and mention of a poll no person sent, from the poll's message. Absent when there were none.
         text:
           type: string
           maxLength: 500
@@ -24543,11 +24621,12 @@ components:
       type: object
       additionalProperties: false
       required: [kind]
-      description: What proposed the entry (proposedBy is the account); absent on an entry from before it was kept.
+      description: >-
+        What proposed the entry (proposedBy is the account; for a poll, its sender); absent on an entry from before it was kept. A poll's entry is its decision as it closed (the question, the option with the most votes and the counts), linked to the poll by messageId.
       properties:
         kind:
           type: string
-          enum: [person, assistant, workflow]
+          enum: [person, assistant, workflow, poll]
         runId:
           type: string
           format: uuid
@@ -25344,6 +25423,234 @@ components:
           maxLength: 250000
           description: >-
             The event as JSON in a string, so the signature covers its exact bytes: `{"id","protocolVersion","type"}` and, by type, `"message":{"id","threadRootId","threadRootHere","authorId", "authorName","markdown","deleted","changedAt"}` for `message`, `"authorId"` for `author.removed`, nothing more for `share.ended`. `protocolVersion` is ChannelShareProtocolVersion.
+    AssistantTemplateSource:
+      type: string
+      enum: [shipped]
+      description: shipped by the release; written templates follow.
+    AssistantTemplateTexts:
+      type: object
+      additionalProperties: false
+      required: [title, summary]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 80
+        summary:
+          type: string
+          minLength: 1
+          maxLength: 500
+        parameters:
+          type: object
+          description: Each parameter's label, by its name.
+          additionalProperties:
+            type: string
+            minLength: 1
+            maxLength: 80
+    AssistantTemplateTextsByLanguage:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      description: The texts by language; a shipped template has all three.
+      properties:
+        en:
+          $ref: "#/components/schemas/AssistantTemplateTexts"
+        de:
+          $ref: "#/components/schemas/AssistantTemplateTexts"
+        es:
+          $ref: "#/components/schemas/AssistantTemplateTexts"
+    AssistantTemplateParameter:
+      type: object
+      additionalProperties: false
+      required: [name, type, example]
+      description: >-
+        A value whoever applies the template chooses, written {{params.<name>}} where it goes. In a text field it is put in as text (text, choice, timeOfDay, timeZone); a field that holds a place, a person, a time, weekdays, words or a choice takes it only as its whole value, of its type. Any other {{reference}} stays as written, for a workflow's engine to resolve in each run.
+      properties:
+        name:
+          type: string
+          pattern: "^[a-z][a-zA-Z0-9]*$"
+          maxLength: 40
+        type:
+          type: string
+          enum: [channel, channels, person, people, addresses, text, words, timeOfDay, weekdays, timeZone, choice]
+        maxLength:
+          type: integer
+          minimum: 1
+          maximum: 4000
+          description: The longest text, needed for type text.
+        values:
+          type: array
+          minItems: 1
+          maxItems: 20
+          description: The values to choose from, needed for type choice.
+          items:
+            type: string
+            minLength: 1
+            maxLength: 40
+        example:
+          description: >-
+            A value of its type the definition is checked with; where a channel or a person goes, a neutral label (a list of labels for channels and people), never one of a workspace.
+    AssistantTemplatePart:
+      type: object
+      additionalProperties: false
+      required: [kind]
+      description: >-
+        One thing the template creates. assistant: displayName and instructions (an existing assistant keeps its own). membership: the assistant as a member of channelId. workflow: what createWorkflow takes (scope channel, channelId, name, definition), once per channel of a channels parameter; where an assistant goes it holds {"example": "<label>"}, which the template's assistant fills. skill: an Agent Skills folder bound to the assistant, as files. channelId is always {{params.<name>}} of a channel or channels parameter.
+      properties:
+        kind:
+          type: string
+          enum: [assistant, membership, workflow, skill]
+        displayName:
+          type: string
+        instructions:
+          type: string
+        channelId:
+          type: string
+        scope:
+          type: string
+          enum: [channel]
+        name:
+          type: string
+        definition:
+          $ref: "#/components/schemas/WorkflowDefinition"
+        files:
+          type: array
+          items:
+            $ref: "#/components/schemas/AssistantTemplateFile"
+    AssistantTemplateFile:
+      type: object
+      additionalProperties: false
+      required: [path, content]
+      properties:
+        path:
+          type: string
+        content:
+          type: string
+    AssistantTemplateDefinition:
+      type: object
+      additionalProperties: false
+      required: [id, version, texts, parts]
+      description: >-
+        A template's definition, one document with one schema whoever wrote it (ADR 0039). It names exactly one assistant part.
+      properties:
+        id:
+          type: string
+          pattern: "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+          maxLength: 64
+        version:
+          type: integer
+          minimum: 1
+          description: A whole number that rises with every change.
+        texts:
+          $ref: "#/components/schemas/AssistantTemplateTextsByLanguage"
+        parameters:
+          type: array
+          maxItems: 30
+          items:
+            $ref: "#/components/schemas/AssistantTemplateParameter"
+        parts:
+          type: array
+          minItems: 1
+          maxItems: 30
+          items:
+            $ref: "#/components/schemas/AssistantTemplatePart"
+    AssistantTemplateSummary:
+      type: object
+      additionalProperties: false
+      required: [id, version, source, texts]
+      properties:
+        id:
+          type: string
+        version:
+          type: integer
+        source:
+          $ref: "#/components/schemas/AssistantTemplateSource"
+        texts:
+          $ref: "#/components/schemas/AssistantTemplateTextsByLanguage"
+    AssistantTemplateList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AssistantTemplateSummary"
+        nextCursor:
+          type: string
+          description: Absent after the last page; the shipped templates are one page.
+    AssistantTemplate:
+      type: object
+      additionalProperties: false
+      required: [id, version, source, definition]
+      properties:
+        id:
+          type: string
+        version:
+          type: integer
+        source:
+          $ref: "#/components/schemas/AssistantTemplateSource"
+        definition:
+          $ref: "#/components/schemas/AssistantTemplateDefinition"
+    AssistantTemplateValidationRequest:
+      type: object
+      additionalProperties: false
+      required: [definition]
+      properties:
+        definition:
+          type: object
+          description: An AssistantTemplateDefinition; what does not hold is a problem of the answer.
+    AssistantTemplateValidation:
+      type: object
+      additionalProperties: false
+      required: [valid, problems]
+      properties:
+        valid:
+          type: boolean
+        problems:
+          type: array
+          items:
+            $ref: "#/components/schemas/AssistantTemplateProblem"
+    AssistantTemplateProblem:
+      type: object
+      additionalProperties: false
+      required: [path, code, message]
+      properties:
+        path:
+          type: string
+          description: The field, as a JSON pointer into the request (/definition/parts/2/name).
+        code:
+          description: >-
+            A template's own code, or a workflow's for a field's value and for a workflow part's definition.
+          oneOf:
+            - $ref: "#/components/schemas/AssistantTemplateProblemCode"
+            - $ref: "#/components/schemas/WorkflowProblemCode"
+        params:
+          type: object
+          additionalProperties: true
+          description: >-
+            The values the problem names, by name, as its message puts them in: a workflow's (WorkflowProblem), and max (a number), name (a parameter's), types (the parameter types a field takes, as text), languages (the languages a template's texts may be in, as text) and, for refused, owner (identity, assistant or workflows) and error (the owner's reason, in English only).
+        message:
+          type: string
+          description: The problem in English, with its params put in.
+    AssistantTemplateProblemCode:
+      type: string
+      description: >-
+        What is wrong with a template's own fields, for a client to say in its own language with params; a later release may add codes, and a client shows the message of one it does not know.
+      enum:
+        - address
+        - assistantPart
+        - duplicateName
+        - joinedReference
+        - languages
+        - noParameter
+        - parameterName
+        - parameterType
+        - refused
+        - templateAssistant
+        - templateId
+        - unknownParameter
+        - unusedParameter
     WorkflowCreators:
       type: string
       enum: [managers, admins]

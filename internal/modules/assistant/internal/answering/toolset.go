@@ -15,6 +15,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/tools"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/tools/searching"
 )
 
 // toolset builds a run's tools: the built-in ones of the kit, report_progress
@@ -93,7 +94,7 @@ func (ts *toolset) toolsOf(
 		call = ts.kit.WithRun(j, s, call, chain, set)
 	}
 	call = ts.kit.WithWeb(j, s, call, chain, set)
-	ts.kit.WithSearch(ctx, j, run, searcher(j, asker, keyed), set)
+	searching.WithSearch(ctx, ts.kit, ts.Questions, j, run, searcher(j, asker, keyed), set)
 	ts.withHandbook(ctx, j, asker, keyed, set)
 	tools.ForAsker(asker, set)
 	if !people.Member(j.AssistantID) {
@@ -156,7 +157,7 @@ func (ts *toolset) withHandbook(ctx context.Context, j chat.AnswerJob, asker ide
 			return
 		}
 	}
-	ts.kit.WithHandbook(asker, set)
+	searching.WithHandbook(ts.Handbook, asker, set)
 }
 
 // proposing is where j's run proposes skills: only a run a person asked

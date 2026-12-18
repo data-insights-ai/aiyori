@@ -17,7 +17,7 @@ import (
 // on a conversation's rules and an agent's opt-in and adds a run's cost.
 // open returns two stores on one empty database: the api's, which writes
 // what the work role then reads, and the work role's.
-func WorkContract(t *testing.T, open func(t *testing.T) (api, work invocations.Store)) {
+func WorkContract(t *testing.T, open func(t *testing.T) (api, work Seeded)) {
 	t.Run("the yeses, the opt-in and a run's cost read back", func(t *testing.T) {
 		api, work := open(t)
 		admitting(t, api, work)
@@ -27,7 +27,7 @@ func WorkContract(t *testing.T, open func(t *testing.T) (api, work invocations.S
 // admitting: a conversation's rules carry every yes to the agent there,
 // an erased member's marked; an agent's opt-in reads back; a run's cost
 // adds up on the invocation of its reply.
-func admitting(t *testing.T, api, work invocations.Store) {
+func admitting(t *testing.T, api, work Seeded) {
 	ctx := t.Context()
 	channel, agent, yes, erased := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	for _, c := range []invocations.Consent{

@@ -372,8 +372,7 @@ func TestAnImportedSkillWaitsForApproval(t *testing.T) {
 		t.Fatalf("connectors %+v: %v", bound, err)
 	}
 	admin, _ := identity.PrincipalFrom(a.admin)
-	d.runtime.Bind(skills.ForConnectors{Service: scopes}, skills.ForConnectors{Service: scopes})
-	importer := connectorstest.Importer(d.runtime, d.store, d.remote, a.identities, a.audit, nil)
+	importer := connectorstest.Importer(d.runtime, skills.ForConnectors{Service: scopes}, d.store, d.remote, a.identities, a.audit, nil)
 	if err := importer.Import(t.Context(), bound[0].ID, admin.UserID, uuid.UUID{}); err != nil {
 		t.Fatal(err)
 	}

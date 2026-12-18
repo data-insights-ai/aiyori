@@ -65,6 +65,108 @@ func (c fixedCosts) WorkflowRunCosts(_ context.Context, ids []uuid.UUID) (map[uu
 	return out, nil
 }
 
+// oneAgent hosts one assistant every caller sees.
+type oneAgent struct{ module.HostedAgent }
+
+func (a oneAgent) Visible(context.Context) ([]module.HostedAgent, error) {
+	return []module.HostedAgent{a.HostedAgent}, nil
+}
+
+func (a oneAgent) VisibleOne(_ context.Context, id uuid.UUID) (module.HostedAgent, bool, error) {
+	return a.HostedAgent, id == a.ID, nil
+}
+
+// The list of every agent shows the assistants of the module that hosts
+// them while it is on, and none while it is switched off.
+func TestHostedAgentsComeFromTheModuleThatIsOn(t *testing.T) {
+	t.Parallel()
+	helper := oneAgent{module.HostedAgent{ID: uuid.NewV7(), DisplayName: "Helper"}}
+	built := []module.Built{{Name: "invocations"}, {Name: "assistant", Agents: helper}}
+	on := hostedAgents{&built, func(string) bool { return true }}
+	got, err := on.Visible(t.Context())
+	if err != nil || len(got) != 1 || got[0] != helper.HostedAgent {
+		t.Errorf("with the assistant module on: %v %v", got, err)
+	}
+	one, ok, err := on.VisibleOne(t.Context(), helper.ID)
+	if err != nil || !ok || one != helper.HostedAgent {
+		t.Errorf("one with the module on: %v %t %v", one, ok, err)
+	}
+	off := hostedAgents{&built, func(name string) bool { return name != "assistant" }}
+	got, err = off.Visible(t.Context())
+	if err != nil || len(got) != 0 {
+		t.Errorf("with it switched off: %v %v", got, err)
+	}
+	_, ok, err = off.VisibleOne(t.Context(), helper.ID)
+	if err != nil || ok {
+		t.Errorf("one with it switched off: %t %v", ok, err)
+	}
+}
+
+// hookedAccount has a webhook to one host.
+type hookedAccount struct{ id uuid.UUID }
+
+func (h hookedAccount) WebhooksOf(context.Context, []uuid.UUID) (map[uuid.UUID]module.Webhook, error) {
+	return map[uuid.UUID]module.Webhook{h.id: {Host: "agent.example"}}, nil
+}
+
+// someSkills are a module's skills, told apart by name.
+type someSkills struct {
+	module.Skills
+	name string
+}
+
+// The connectors module's skills come from the module that provides them,
+// in the api and in the work role alike; without one there are none.
+func TestSkillsComeFromTheModuleThatProvidesThem(t *testing.T) {
+	t.Parallel()
+	api := someSkills{name: "api"}
+	got := skillsOf([]module.Built{{Name: "connectors"}, {Name: "assistant", Skills: api}})
+	if got != api {
+		t.Errorf("the api's: %v", got)
+	}
+	work := someSkills{name: "work"}
+	got = workSkillsOf([]module.BuiltWork{{Name: "assistant", Skills: work}})
+	if got != work {
+		t.Errorf("the work role's: %v", got)
+	}
+	if skillsOf(nil) != nil || workSkillsOf(nil) != nil {
+		t.Error("skills without their module")
+	}
+}
+
+// someBuiltin is a module's built-in connector.
+type someBuiltin struct{ module.Builtin }
+
+// The built-in connectors are every module's that provides some.
+func TestBuiltinsComeFromEveryModuleThatProvidesThem(t *testing.T) {
+	t.Parallel()
+	google := someBuiltin{}
+	got := builtinsOf([]module.Built{{Name: "connectors"}, {Name: "google", Builtins: []module.Builtin{google}}})
+	if len(got) != 1 || got[0] != google {
+		t.Errorf("built-ins: %v", got)
+	}
+	if builtinsOf(nil) != nil {
+		t.Error("built-ins without a module")
+	}
+}
+
+// An agent's webhook comes from the module that provides webhooks, built
+// whatever its switch says; without it no account has one.
+func TestWebhooksComeFromTheModuleThatProvidesThem(t *testing.T) {
+	t.Parallel()
+	account := uuid.NewV7()
+	built := []module.Built{{Name: "integrations", Webhooks: hookedAccount{account}}}
+	got, err := webhooks{&built}.WebhooksOf(t.Context(), []uuid.UUID{account})
+	if err != nil || got[account].Host != "agent.example" {
+		t.Errorf("with integrations: %v %v", got, err)
+	}
+	var none []module.Built
+	got, err = webhooks{&none}.WebhooksOf(t.Context(), []uuid.UUID{account})
+	if err != nil || len(got) != 0 {
+		t.Errorf("without it: %v %v", got, err)
+	}
+}
+
 // The workflows' run history reads what assistant steps cost from the
 // module that provides it while that module is on; without it a run cost
 // nothing.

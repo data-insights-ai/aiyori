@@ -36,6 +36,7 @@ import { search } from '../features/search/manifest';
 import { type FeatureManifest, installFeatures } from '../features/slots';
 import { workspace } from '../features/workspace/manifest';
 import { workflows } from '../features/workflows/manifest';
+import { templates } from '../features/templates/manifest';
 
 export const features = [
   identity,
@@ -63,6 +64,7 @@ export const features = [
   holds,
   encryption,
   workflows,
+  templates,
   workspace,
   imports,
   drafts,

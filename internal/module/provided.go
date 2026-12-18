@@ -1,0 +1,180 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package module
+
+import (
+	"context"
+	"encoding/json/jsontext"
+	"uuid"
+
+	"github.com/bds421/rho-kit/auth/oauth2/v2"
+	xoauth2 "golang.org/x/oauth2"
+
+	"github.com/data-insights-ai/aiyori/internal/identity"
+)
+
+// What a module provides to the modules that need it, bound late on the
+// core (Provides, Work, Core): the needing module is built first, so it
+// cannot be asked for them.
+
+// Agents are the hosted agents (assistants) the caller sees, by the rule
+// of the module that hosts them (the assistant module's listAssistants and
+// getAssistant), for the invocations module's list of every agent
+// (Provides.Agents, Core.Agents). That module needs the invocations
+// module, so it provides them instead of being asked for them.
+type Agents interface {
+	Visible(ctx context.Context) ([]HostedAgent, error)
+	// VisibleOne is one of them by id; false for any assistant the caller
+	// does not see and any other account.
+	VisibleOne(ctx context.Context, id uuid.UUID) (HostedAgent, bool, error)
+}
+
+// HostedAgent is an assistant as Agents give it: Owner is the nil id for
+// the organization's.
+type HostedAgent struct {
+	ID                    uuid.UUID
+	DisplayName, Initials string
+	Owner                 uuid.UUID
+	Disabled              bool
+}
+
+// Webhooks tell the accounts' webhooks (the integrations module's
+// Provides.Webhooks, Core.Webhooks), for a list of accounts in one read:
+// the invocations module derives an agent's runtime from them. An account
+// left out has none and is no integration's.
+type Webhooks interface {
+	WebhooksOf(ctx context.Context, accounts []uuid.UUID) (map[uuid.UUID]Webhook, error)
+}
+
+// Webhook is an account's webhook: the host it sends to, empty without
+// one, and whether the account is an integration's.
+type Webhook struct {
+	Host        string
+	Integration bool
+}
+
+// SkillScope is what a skill or a connector is bound to: the
+// organization, a channel, a person or an assistant (the connectors
+// module's connectors.Scope).
+type SkillScope string
+
+// SkillScopes decide who manages what is bound to a scope and who hears
+// of a change there: the assistant module's skills answer them, for the
+// connectors module (Skills).
+type SkillScopes interface {
+	Manages(ctx context.Context, p identity.Principal, scope SkillScope, owner uuid.UUID) error
+	Audience(ctx context.Context, scope SkillScope, owner uuid.UUID) ([]string, error)
+	// OwnerOf is the person who owns an assistant, nil for the
+	// organization's. It checks no caller: call it only after Manages.
+	OwnerOf(ctx context.Context, assistantID uuid.UUID) (*uuid.UUID, error)
+}
+
+// SkillImports store the skills an import brings, as the person in ctx.
+type SkillImports interface {
+	// Bounds are the most files and bytes a skill may have.
+	Bounds() (files int, size int64)
+	// Frontmatter is the frontmatter of a SKILL.md.
+	Frontmatter(content []byte) (map[string]any, error)
+	// Import stores one, and refuses one whose name is taken in the
+	// scope or that is no valid skill, each with the refusal its caller
+	// asked for (the provider maps its own errors to it).
+	Import(ctx context.Context, in ImportedSkill) error
+}
+
+// ImportedSkill is a skill an import read and verified, for the scope of
+// its connector.
+type ImportedSkill struct {
+	Scope       SkillScope
+	OwnerID     uuid.UUID
+	ConnectorID uuid.UUID
+	// URI is its SKILL.md's at the server.
+	URI   string
+	Files []SkillFile
+}
+
+// SkillFile is a file of a skill, by its path inside the skill.
+type SkillFile struct {
+	Path    string
+	Content []byte
+}
+
+// Skills are the assistant module's skills as the connectors module uses
+// them (Provides.Skills, Work.Skills, Core.Skills).
+type Skills interface {
+	SkillScopes
+	SkillImports
+}
+
+// Builtin is a provider compiled into Aiyori that a module offers the
+// connectors module (Provides.Builtins, Core.Builtins): the google
+// module's Google. Its catalog entry is its Entry, which the connectors
+// module writes once the api runs; a person connects one or more
+// accounts to it with the installation's OAuth app or one of their own,
+// and its tools act with those connections in the api, where the app's
+// secret and the provider's code are.
+type Builtin interface {
+	// Entry is its catalog entry, which the code that provides it is the
+	// one source of.
+	Entry() BuiltinEntry
+	// App is the OAuth app of client at the provider, returning to
+	// redirect, asking for accesses besides what the account granted
+	// before and for the address of the account, preselecting account
+	// when it is not empty.
+	App(ctx context.Context, redirect string, accesses []string, account string, client BuiltinClient) (BuiltinApp, error)
+	// Granted are the accesses a grant's scopes (the token answer's
+	// scope) hold.
+	Granted(scopes string) []string
+	// Account is the account a token answer of clientID is for, as the
+	// provider confirmed it (Google's ID token).
+	Account(t *xoauth2.Token, clientID string) (BuiltinAccount, error)
+	// Tools are its tools' specs, each with the access it needs.
+	Tools() []BuiltinTool
+	// Groups word its tools' groups for an assistant's model.
+	Groups() []ToolGroup
+	// Call calls one for the person who asked; the input's account (an
+	// address of theirs) picks the connection, their first one that
+	// holds the access when it is empty. The result names the account it
+	// read.
+	Call(ctx context.Context, at AssistantToolContext, name string, input jsontext.Value) (ToolResult, error)
+}
+
+// BuiltinEntry is a built-in connector's catalog entry. ID stays the
+// same for good: the connections and apps reference it. Accesses are
+// what a person may grant at consent.
+type BuiltinEntry struct {
+	ID                       uuid.UUID
+	Name, Title, Description string
+	Accesses                 []string
+}
+
+// BuiltinApp is a built-in connector's OAuth app: its authorization
+// server with the client, its secret, the redirect and the scopes to ask
+// for, and where its tokens are revoked (RFC 7009).
+type BuiltinApp struct {
+	Provider   oauth2.Provider
+	Revocation string
+}
+
+// BuiltinAccount is an account at a built-in connector's provider: the
+// address a person knows it by, and the provider's stable id of it
+// (OpenID Connect's subject), which stays when the address changes.
+type BuiltinAccount struct {
+	Address string
+	Subject string
+}
+
+// BuiltinClient is the OAuth client a built-in connector's app signs in
+// with: the installation's, or a person's own when Own is set.
+type BuiltinClient struct {
+	ID     string
+	Secret string
+	Own    bool
+}
+
+// BuiltinTool is a built-in connector's tool: its one spec, which
+// assistants and Aiyori's MCP server share, and the access a connection
+// must hold for it.
+type BuiltinTool struct {
+	AssistantTool
+	Access string
+}

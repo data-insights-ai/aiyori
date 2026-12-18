@@ -7,6 +7,7 @@ package assistant
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -17,6 +18,9 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 )
+
+// ModuleName is the module's name: its schema, fragment and kill switch.
+const ModuleName = "assistant"
 
 // maxInstructions bounds the system prompt, in characters.
 const maxInstructions = 20000
@@ -201,6 +205,24 @@ func (c Catalog) Providers() map[string]bool {
 		out[m.Provider] = true
 	}
 	return out
+}
+
+// CheckInstructions refuses instructions an assistant may not have, as
+// creating one would: a template's assistant part is checked before
+// anyone applies it (ADR 0039).
+func CheckInstructions(text string) error {
+	_, err := normalizeInstructions(text)
+	return err
+}
+
+// CheckSkill refuses files that are no skill in the Agent Skills format,
+// as an upload would be: a template's skill part is checked before anyone
+// applies it (ADR 0039). A service built without the format refuses all.
+func (s *Service) CheckSkill(files map[string][]byte) error {
+	if s.skills == nil {
+		return errors.New("assistant: no skill format (WithSkillFormat)")
+	}
+	return s.skills(files)
 }
 
 func normalizeInstructions(raw string) (string, error) {

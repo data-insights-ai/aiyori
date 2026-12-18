@@ -265,7 +265,8 @@
           "schedule": "Scheduled messages",
           "scim": "Provisioning (SCIM)",
           "meetings": "Video calls",
-          "dictation": "Dictation"
+          "dictation": "Dictation",
+          "template": "Assistant templates"
         },
         "levels": {
           "none": "No access",
@@ -1378,7 +1379,8 @@
         "google": "Google Workspace",
         "shares": "Shared channels",
         "agents": "Agents (A2A, AG-UI)",
-        "mcp": "MCP server"
+        "mcp": "MCP server",
+        "templates": "Assistant templates"
       }
     },
     "autonomy": {
@@ -2522,7 +2524,11 @@
       "topic": "Sets the channel topic",
       "remind": "Sets a reminder for you",
       "gif": "Finds a GIF for your message",
-      "meet": "Starts a video call and posts its link"
+      "meet": "Starts a video call and posts its link",
+      "poll": "Starts a poll"
+    },
+    "poll": {
+      "usage": "Start a poll as /poll Question | Option | Option, with 2 to {{most}} options."
     },
     "menu": {
       "label": "Commands",
@@ -3834,7 +3840,8 @@
       "assistantGone": "by an assistant",
       "workflow": "by {{name}}",
       "workflowFor": "for {{person}}, by {{name}}",
-      "workflowGone": "by a workflow"
+      "workflowGone": "by a workflow",
+      "poll": "by a poll"
     },
     "foreign": {
       "title": "Why it waits",

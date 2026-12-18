@@ -18,6 +18,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/sandbox"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/summaries"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/tools"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/tools/searching"
 )
 
 // Answerer answers mentions: a job of the queue hands it each one
@@ -94,6 +95,8 @@ type ToolPorts struct {
 	// Memory is the channels' record and the owners' notes, which a run
 	// also remembers (reading).
 	Memory tools.Memory
+	// Polls posts the polls of create_poll.
+	Polls tools.Polls
 	// Browser is the browser's sandbox; a zero one offers no browser.
 	Browser runs.Browser
 	// Workspace reaches the conversations' workspaces, Command is what a
@@ -106,8 +109,8 @@ type ToolPorts struct {
 	// Questions embeds its questions (nil searches by words alone);
 	// Handbook answers questions about Aiyori (search_handbook).
 	Search    runs.Searcher
-	Questions tools.Questions
-	Handbook  tools.Handbook
+	Questions searching.Questions
+	Handbook  searching.Handbook
 	// On says whether an admin left a part of the outside work on
 	// (assistant.Switches); nil leaves every one on (tests).
 	On func(part string) bool
@@ -165,9 +168,9 @@ func NewAnswerer(p AnswererPorts, limits runs.Limits) *Answerer {
 	}
 	kit := tools.NewKit(tools.KitPorts{
 		Chat: t.Chat, People: t.People, Accounts: t.Accounts, Skills: p.Tools.Skills, SkillProposals: p.Tools.SkillProposals, Connectors: p.Tools.Connectors,
-		Reminders: p.Tools.Reminders, Later: p.Tools.Later, Memory: p.Tools.Memory, LongJobs: p.Tools.LongJobs, Confirmations: w.Confirmations,
+		Reminders: p.Tools.Reminders, Later: p.Tools.Later, Memory: p.Tools.Memory, Polls: p.Tools.Polls, LongJobs: p.Tools.LongJobs, Confirmations: w.Confirmations,
 		SandboxRuns: w.SandboxRuns, Sandbox: w.Sandbox, Browser: p.Tools.Browser, Workspace: p.Tools.Workspace, Command: p.Tools.Command,
-		Fetcher: p.Tools.Fetcher, Searcher: p.Tools.Searcher, Search: p.Tools.Search, Questions: p.Tools.Questions, Handbook: p.Tools.Handbook,
+		Fetcher: p.Tools.Fetcher, Searcher: p.Tools.Searcher, Search: p.Tools.Search,
 		Limits: limits, Now: p.Now, Roster: a.reader.Roster, CloseQuietly: a.closeQuietly,
 	})
 	a.reader.Frames = kit

@@ -323,6 +323,17 @@ rule (ADR 0038); a person confirms, rejects or undoes each
 (`internal/modules/memory`). Notes are a
 person's, per own assistant, read by nobody else.
 
+## Polls
+
+`create_poll` posts a poll as the assistant in the conversation and
+thread of its answer, never one its input names (ADR 0038). It is a
+writing tool under ADR 0031, as posting is, and needs `chat:write` on
+the asking key. A visitor's answer, an observer and an event rule do
+not get it; a workflow's step only under a rule marked "also
+unattended". Its votes wake no run: the assistant reads the poll as any message,
+as material. The MCP task tool of the same name takes the conversation
+and thread besides and posts through `postMessage`.
+
 ## Asking the workspace
 
 `searchWorkspace`, the MCP tool and the assistant tool are one search

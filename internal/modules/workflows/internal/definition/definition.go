@@ -273,8 +273,9 @@ func (s scope) lookup(ref string) (ValueType, bool) {
 
 var referencePattern = regexp.MustCompile(`\{\{\s*([^{}]*?)\s*\}\}`)
 
-// references are the names between double braces in s.
-func references(s string) []string {
+// References are the names between double braces in s, as a run
+// resolves them (engine.Fill).
+func References(s string) []string {
 	var out []string
 	for _, m := range referencePattern.FindAllStringSubmatch(s, -1) {
 		out = append(out, m[1])

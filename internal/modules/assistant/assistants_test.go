@@ -16,6 +16,43 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
 )
 
+// A template's instructions are held to an assistant's limit before
+// anyone applies it.
+func TestInstructionsAreCheckedWithoutAnAssistant(t *testing.T) {
+	err := assistant.CheckInstructions("Summarize the thread.")
+	if err != nil {
+		t.Errorf("short: %v", err)
+	}
+	err = assistant.CheckInstructions(strings.Repeat("a", 20001))
+	if !errors.Is(err, assistant.ErrInvalidInput) {
+		t.Errorf("too long: %v", err)
+	}
+}
+
+// A template's skill part is checked by the format the module is built
+// with; a service built without one refuses every skill.
+func TestSkillsAreCheckedByTheFormatTheServiceHas(t *testing.T) {
+	format := func(files map[string][]byte) error {
+		if _, ok := files["SKILL.md"]; !ok {
+			return assistant.ErrInvalidInput
+		}
+		return nil
+	}
+	s := assistant.NewService(nil, nil, nil, nil, assistant.WithSkillFormat(format))
+	err := s.CheckSkill(map[string][]byte{"SKILL.md": []byte("x")})
+	if err != nil {
+		t.Errorf("a skill: %v", err)
+	}
+	err = s.CheckSkill(map[string][]byte{"a.md": []byte("x")})
+	if !errors.Is(err, assistant.ErrInvalidInput) {
+		t.Errorf("no SKILL.md: %v", err)
+	}
+	err = assistant.NewService(nil, nil, nil, nil).CheckSkill(map[string][]byte{"SKILL.md": []byte("x")})
+	if err == nil {
+		t.Error("checked without a format")
+	}
+}
+
 func TestAnAdminCreatesAnOrganizationAssistantEveryoneSees(t *testing.T) {
 	h := newHarness(t)
 	admin := h.admin()

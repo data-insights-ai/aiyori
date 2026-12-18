@@ -8,8 +8,6 @@ package workflows
 import (
 	"context"
 	"slices"
-	"strings"
-	"unicode/utf8"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
@@ -21,9 +19,7 @@ import (
 // the channel, not to manage it.
 func (s *Service) Validate(ctx context.Context, r Request) (Validation, error) {
 	var v Validation
-	if n := utf8.RuneCountInString(strings.TrimSpace(r.Name)); n == 0 || n > MaxNameLen {
-		v.Problems = append(v.Problems, problem("/name", definition.CodeName, definition.Params{"max": MaxNameLen}))
-	}
+	v.Problems = append(v.Problems, CheckName(r.Name)...)
 	checked := definition.Check(r.Definition)
 	more, labelPayers, err := s.checkScope(ctx, r, checked)
 	if err != nil {

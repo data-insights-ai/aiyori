@@ -4,7 +4,11 @@
 // runtime"): never set by hand, only from what the account is.
 package runtime
 
-import "github.com/data-insights-ai/aiyori/internal/identity"
+import (
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/identity"
+)
 
 // Runtime is how an agent answers.
 type Runtime string
@@ -29,6 +33,19 @@ type Account struct {
 	// Webhook: the account has a webhook; OptedIn: its owner opted in to
 	// the invocation envelope.
 	Webhook, OptedIn bool
+}
+
+// Nobody is the nil id: the owner of the organization's agents, and what
+// an erased or expired person leaves behind in a row that stays for the
+// log and its sums (ADR 0016).
+var Nobody = uuid.UUID{}
+
+// Agent is a service account as identity gives it: its account without
+// what other modules know (Webhook, OptedIn), and its owner, the nil id
+// for the organization's.
+type Agent struct {
+	Account
+	Owner uuid.UUID
 }
 
 // Of is the account's runtime: an assistant is hosted; a service account

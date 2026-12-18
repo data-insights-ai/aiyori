@@ -32,7 +32,7 @@ message text is kept apart: `docs/adr/0006-end-to-end-encryption.md`.
 | `labels/` | channel labels: the admins' set, and the labels a channel's owners put on it (ADR 0037); `Places` and `PlaceLabels` for the workflows engine alone, which check no caller and stay out of the HTTP adapter |
 | `channels/` | a conversation's life: creating, settings, members, default channels, the lists |
 | `forms/` | answering a message's buttons and forms, a poll's vote among them |
-| `polls/` | polls (ADR 0038): the form derived from a poll, its closing and the api's poll round, which closes polls at their time and reminds once |
+| `polls/` | polls (ADR 0038): the form derived from a poll, its closing and the api's poll round, which closes polls at their time and reminds once, a poll's outcome for the modules that hear `poll.closed` (`Outcome`, no caller), and its two guards: only people vote (`Voter`, at the vote, so no ballot needs to say who voted) and a question with votes is not edited (`Unvoted`) |
 | `wake/` | waking an assistant without a person's new message |
 | `importing/` | an import's channels, members, messages and files |
 | `presence/` | presence, typing and statuses |

@@ -19,6 +19,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/grants"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/runtime"
@@ -59,12 +60,10 @@ type Agent struct {
 // Sources are the old operations' services, each deciding by its own
 // rule what the caller sees.
 type Sources struct {
-	// Assistants are the assistants the caller sees (listAssistants), and
-	// Assistant one of them by id (getAssistant, invocations.ErrNotFound
-	// for any other); false without the assistant module or while it is
-	// switched off.
-	Assistants func(ctx context.Context) ([]invocations.Hosted, bool, error)
-	Assistant  func(ctx context.Context, id uuid.UUID) (invocations.Hosted, bool, error)
+	// Assistants are the assistants the caller sees (listAssistants) and
+	// one of them by id (getAssistant): none without the assistant module
+	// or while it is switched off (module.Core.Agents).
+	Assistants module.Agents
 	// Own are the caller's own service accounts (listMyServiceAccounts),
 	// a few at most (serviceaccounts.MaxOwned).
 	Own func(ctx context.Context) ([]identity.User, error)
@@ -134,13 +133,13 @@ func (s *Service) Get(ctx context.Context, id uuid.UUID) (Agent, error) {
 	if err != nil {
 		return Agent{}, err
 	}
-	if as, err := p.Doing(identity.ScopeAssistantRead); err == nil && s.src.Assistant != nil {
-		h, ok, err := s.src.Assistant(identity.WithPrincipal(ctx, as), id)
+	if as, err := p.Doing(identity.ScopeAssistantRead); err == nil && s.src.Assistants != nil {
+		h, ok, err := s.src.Assistants.VisibleOne(identity.WithPrincipal(ctx, as), id)
 		switch {
-		case err == nil && ok:
-			return hostedAgent(p, h), nil
-		case err != nil && !errors.Is(err, invocations.ErrNotFound):
+		case err != nil:
 			return Agent{}, err
+		case ok:
+			return hostedAgent(p, h), nil
 		}
 	}
 	as, err := p.Doing(identity.ScopeIdentityRead)
@@ -186,8 +185,8 @@ func (s *Service) assistants(ctx context.Context, p identity.Principal) ([]Agent
 	if err != nil || s.src.Assistants == nil {
 		return nil, nil //nolint:nilerr // a key without the scope sees none, as listAssistants refuses it
 	}
-	hosted, ok, err := s.src.Assistants(identity.WithPrincipal(ctx, as))
-	if err != nil || !ok {
+	hosted, err := s.src.Assistants.Visible(identity.WithPrincipal(ctx, as))
+	if err != nil {
 		return nil, err
 	}
 	out := make([]Agent, len(hosted))
@@ -197,7 +196,7 @@ func (s *Service) assistants(ctx context.Context, p identity.Principal) ([]Agent
 	return byName(out), nil
 }
 
-func hostedAgent(p identity.Principal, h invocations.Hosted) Agent {
+func hostedAgent(p identity.Principal, h module.HostedAgent) Agent {
 	return agent(p, Agent{
 		ID: h.ID, Kind: identity.KindAssistant, DisplayName: h.DisplayName, Initials: h.Initials,
 		Owner: h.Owner, Disabled: h.Disabled, Runtime: runtime.Hosted,

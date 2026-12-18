@@ -7,11 +7,14 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"slices"
+	"strconv"
+	"strings"
 	"testing"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/egress"
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations/integrationstest"
@@ -47,11 +50,11 @@ func TestTheMenuListsBuiltinsThenIntegrationsThenOtherSourcesForWhatTheCallerMay
 		t.Fatal(err)
 	}
 	owner, err := h.Commands.Commands(alice, c.ID)
-	if err != nil || !slices.Equal(names(owner), []string{"me", "remind", "shrug", "topic", "deploy", "ask"}) {
+	if err != nil || !slices.Equal(names(owner), []string{"me", "poll", "remind", "shrug", "topic", "deploy", "ask"}) {
 		t.Errorf("owner's menu %v, %v", names(owner), err)
 	}
 	member, _ := h.Commands.Commands(bob, c.ID)
-	if !slices.Equal(names(member), []string{"me", "remind", "shrug", "deploy", "ask"}) {
+	if !slices.Equal(names(member), []string{"me", "poll", "remind", "shrug", "deploy", "ask"}) {
 		t.Errorf("member's menu %v", names(member))
 	}
 	outsider, _ := h.Member()
@@ -98,6 +101,67 @@ func TestBuiltinCommandsPostAndSetTheTopic(t *testing.T) {
 	}
 	if _, err := h.Commands.RunCommand(alice, c.ID, module.SlashRun{Name: "nope"}); !errors.Is(err, integrations.ErrInvalidInput) {
 		t.Errorf("an unknown command: %v", err)
+	}
+}
+
+// /poll posts a poll with chat's defaults, in the thread it is typed in;
+// fewer than two options or more than the workspace's most answer with
+// the usage, as invalid arguments.
+func TestPollPostsAPollWithTheDefaults(t *testing.T) {
+	h := integrationstest.NewHarness(t)
+	alice, aliceID := h.Member()
+	c := h.Channel(alice, "ops", chat.KindPublic)
+	root := h.Post(alice, c.ID, "Planning")
+	r, err := h.Commands.RunCommand(alice, c.ID, module.SlashRun{Name: "/poll", Arguments: "Lunch? | Pizza | Sushi", ThreadRootID: root.ID})
+	if err != nil || r.Visibility != module.SlashPublic {
+		t.Fatal(r, err)
+	}
+	m, err := h.Parts.Message(alice, r.MessageID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.AuthorID != aliceID || m.Markdown != "Lunch?" || m.ThreadRootID != root.ID || m.Interaction == nil || m.Interaction.Poll == nil {
+		t.Fatalf("poll %+v", m)
+	}
+	p := m.Interaction.Poll
+	if p.Multiple || p.Votes != chat.VotesChangeable || p.Ballot != chat.BallotOpen || len(p.Options) != 2 || p.Options[1].Label != "Sushi" {
+		t.Errorf("modes %+v", p)
+	}
+	many := "Lunch?"
+	for i := range 21 {
+		many += " | o" + strconv.Itoa(i)
+	}
+	for _, args := range []string{"Lunch? | Pizza", "Lunch?", many} {
+		_, err := h.Commands.RunCommand(alice, c.ID, module.SlashRun{Name: "poll", Arguments: args})
+		if !errors.Is(err, integrations.ErrInvalidInput) || !strings.Contains(err.Error(), "/poll Question | Option | Option") {
+			t.Errorf("%q: %v", args, err)
+		}
+	}
+}
+
+// Where only admins create polls, /poll is in an admin's menu and not in
+// a member's.
+func TestPollIsListedToWhoMayCreatePolls(t *testing.T) {
+	h := integrationstest.NewHarness(t)
+	h.Workspace.W.PollCreation = identity.WhoAdmins
+	admin, adminID := h.Admin()
+	alice, aliceID := h.Member()
+	c := h.Channel(admin, "ops", chat.KindPublic)
+	if _, err := h.Parts.AddMember(admin, c.ID, aliceID); err != nil {
+		t.Fatal(err)
+	}
+	for name, ctx := range map[uuid.UUID]context.Context{adminID: admin, aliceID: alice} {
+		list, err := h.Commands.Commands(ctx, c.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := slices.Contains(names(list), "poll"); got != (name == adminID) {
+			t.Errorf("%v lists /poll: %v", names(list), got)
+		}
+	}
+	_, err := h.Commands.RunCommand(alice, c.ID, module.SlashRun{Name: "poll", Arguments: "Lunch? | Pizza | Sushi"})
+	if !errors.Is(err, integrations.ErrForbidden) {
+		t.Errorf("a member's /poll: %v", err)
 	}
 }
 

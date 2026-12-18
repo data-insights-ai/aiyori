@@ -115,16 +115,19 @@ const KeepRejections = 31 * 24 * time.Hour
 // ByKind is what proposed an entry.
 type ByKind string
 
-// The proposers: a person, an assistant's run or a workflow's run.
+// The proposers: a person, an assistant's run, a workflow's run, or a
+// poll's voters (its decision as the poll closed; ProposedBy is the
+// poll's sender).
 const (
 	ByPerson    ByKind = "person"
 	ByAssistant ByKind = "assistant"
 	ByWorkflow  ByKind = "workflow"
+	ByPoll      ByKind = "poll"
 )
 
-// By is who proposed an entry: a person, or an assistant or a workflow
-// with its run (the answer, the workflow run). Zero Kind: an entry from
-// before it was kept, by a person or an assistant as ProposedBy says.
+// By is who proposed an entry: a person, an assistant or a workflow with
+// its run (the answer, the workflow run), or a poll. Zero Kind: an entry
+// from before it was kept, by a person or an assistant as ProposedBy says.
 type By struct {
 	Kind  ByKind
 	RunID uuid.UUID
@@ -182,7 +185,7 @@ type Change struct {
 }
 
 // Filter narrows a listing; zero values keep everything. Automation keeps
-// the entries an assistant or a workflow wrote, MessageID those of one
+// the entries an assistant, a workflow or a poll wrote, MessageID those of one
 // message; Newest lists newest first, the cursor leading to older ones.
 type Filter struct {
 	State      State
@@ -196,7 +199,7 @@ type Filter struct {
 func (f Filter) Keeps(e Entry) bool {
 	return (f.State == "" || f.State == e.State) &&
 		(f.Kind == "" || f.Kind == e.Kind) &&
-		(!f.Automation || e.By.Kind == ByAssistant || e.By.Kind == ByWorkflow) &&
+		(!f.Automation || e.By.Kind == ByAssistant || e.By.Kind == ByWorkflow || e.By.Kind == ByPoll) &&
 		(f.MessageID == (uuid.UUID{}) || f.MessageID == e.MessageID)
 }
 

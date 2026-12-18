@@ -269,6 +269,19 @@ func (s *Service) mayWrite(ctx context.Context, p identity.Principal, channelID 
 	return pol, nil
 }
 
+// CheckDefinition checks a definition alone, against the catalog and the
+// workspace's policy: a template's workflow part, checked before anyone
+// applies it to a channel (ADR 0039), so its places, people and
+// assistants are examples. The problems' paths start at /definition.
+func (s *Service) CheckDefinition(ctx context.Context, raw []byte) ([]Problem, error) {
+	pol, err := s.Effective(ctx)
+	if err != nil {
+		return nil, err
+	}
+	checked := definition.Check(raw)
+	return append(under("/definition", checked.Problems), notAllowed(pol, checked)...), nil
+}
+
 // notAllowed lists what of a definition pol does not allow: a step of a
 // kind it leaves out, more steps than it holds, a schedule that fires
 // more often than its shortest interval.

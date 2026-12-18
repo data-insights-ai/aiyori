@@ -36,15 +36,6 @@ type OwnApp struct {
 	Accounts []string
 }
 
-// BuiltinClient is the OAuth client a built-in connector's app signs in
-// with: the installation's (InstallationApp), or a person's own (OwnApp)
-// when Own is set.
-type BuiltinClient struct {
-	ID     string
-	Secret string
-	Own    bool
-}
-
 // NewOwnApp is an app a person enters: the connector, the client and its
 // secret.
 type NewOwnApp struct {

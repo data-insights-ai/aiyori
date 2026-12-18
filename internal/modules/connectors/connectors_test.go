@@ -79,6 +79,15 @@ type world struct {
 	app uuid.UUID
 	// log is what the service logged.
 	log *bytes.Buffer
+	// builtins are the built-in connectors the modules provide (provide).
+	builtins []connectors.Builtin
+}
+
+// provide adds a module's built-in connector, as module.Core.Builtins
+// hands it on, and writes the catalog entries as the api's start does.
+func (w *world) provide(b connectors.Builtin) {
+	w.builtins = append(w.builtins, b)
+	w.service.PutEntries(w.t.Context())
 }
 
 func session(role identity.Role) (context.Context, uuid.UUID) {
@@ -109,13 +118,8 @@ func newWorld(t *testing.T) *world {
 		States: oauth2.NewMemoryStateStore(), TokenClient: w.remote.TokenClient(),
 		Scopes: w.scopes(), Admins: admins{adminID}, Audit: w.audit,
 		Queue: w.queue, PublicURL: public, Now: func() time.Time { return w.now }, RevokeTimeout: 100 * time.Millisecond,
-		Logger: slog.New(slog.NewTextHandler(w.log, nil)),
-		// A built-in connector's entry is written at once (Provide).
-		Background: func(_ string, task func(context.Context) error) {
-			if err := task(t.Context()); err != nil {
-				t.Fatal(err)
-			}
-		},
+		Logger:   slog.New(slog.NewTextHandler(w.log, nil)),
+		Builtins: func() []connectors.Builtin { return w.builtins },
 	})
 	w.runtime = connectors.NewRuntime(w.store, connectorstest.Sealer{}, w.remote, w.remote, w.remote.TokenClient(), func() time.Time { return w.now })
 	var err error

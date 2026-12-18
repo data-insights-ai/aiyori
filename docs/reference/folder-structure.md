@@ -56,7 +56,8 @@ Every core and module has a `README.md` with its parts. Cores: `audit`,
 `google` (a person's calendars, Drive, documents, mail), `holds`,
 `imports`, `integrations`, `invocations` (the log and grants of agent calls, ADR 0040), `mcp` (MCP endpoint, `llms.txt`), `meetings`,
 `memory`, `previews`, `reminders`, `scanning` (malware scanning of uploads over ICAP), `scheduledmessages`, `scim`
-(ADR 0020), `shares`, `workflows` (ADR 0037).
+(ADR 0020), `shares`, `templates` (assistant templates, ADR 0039),
+`workflows` (ADR 0037).
 
 ## Web, deployment, documentation
 
@@ -102,6 +103,8 @@ Each exists once; extend it instead of adding a second (AGENTS.md,
 | A large file read at any offset | rho-kit `infra/storage` `OpenReaderAt` |
 | A file written in parts or streamed | `internal/module/blobparts` |
 | The text of an HTML page or mail | `internal/module/htmltext`: `Text` |
+| A needed module's service | `module.Need` (`Module.Needs`, `Core.Needed`) |
+| What a module that needs another gives it | a `Provides` slot (and `Work` slot in the work role) bound late on `module.Core` in `internal/app/moduleslots.go` (`RunCosts`, `Agents`, `Webhooks`, `Skills`, `Builtins`) |
 | A keyset-paged list | `module.ListingOf`, `KeyPageOf`, `AnswerPage` |
 | Cases a fake and the PostgreSQL store both pass | `<name>test.StoreContract` (`internal/chat/chattest/contract`, `internal/modules/assistant/assistanttest/contract`) |
 | Page size, cursor, refused cursor | `internal/paging` |
