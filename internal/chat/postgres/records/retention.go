@@ -92,6 +92,10 @@ func (s *Store) ErasePersonal(ctx context.Context, userID uuid.UUID, h chat.Held
 	if err := q.DeleteVotesBy(ctx, gen.DeleteVotesByParams{UserID: userID, Kinds: a.kinds, Ids: a.ids, Froms: a.froms, Tos: a.tos}); err != nil {
 		return err
 	}
+	ballots := gen.DeleteSealedBallotsByParams{UserID: userID, Kinds: a.kinds, Ids: a.ids, Froms: a.froms, Tos: a.tos}
+	if err := q.DeleteSealedBallotsBy(ctx, ballots); err != nil {
+		return err
+	}
 	if err := q.EraseLeaverOf(ctx, gen.EraseLeaverOfParams{UserID: userID, Kinds: a.kinds, Ids: a.ids, Froms: a.froms, Tos: a.tos}); err != nil {
 		return err
 	}

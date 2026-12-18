@@ -43,6 +43,7 @@ type Store interface {
 	FollowsAmong(ctx context.Context, userID uuid.UUID, rootIDs []uuid.UUID) (map[uuid.UUID]bool, error)
 	InteractionStore
 	PollStore
+	SealedPollStore
 
 	ChannelByID(ctx context.Context, id uuid.UUID) (Channel, error)
 	// ChannelForUpdate reads a channel and locks it until the end of the

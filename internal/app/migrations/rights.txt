@@ -12,6 +12,8 @@ columns chat.messages: UPDATE (answer_closed_at, answer_held_for, answer_place, 
 columns chat.poll_choices: UPDATE (selected)
 columns chat.poll_counters: UPDATE (votes)
 columns chat.polls: UPDATE (closed_at, reminded_at)
+columns chat.sealed_ballots: UPDATE (cast_at, ciphertext)
+columns chat.sealed_polls: UPDATE (closed_at)
 columns chat.sidebars: UPDATE (sections, updated_at)
 columns chat.statuses: UPDATE (emoji, expires_at, text, updated_at)
 columns chat.thread_heads: UPDATE (seq, xid)
@@ -187,6 +189,7 @@ table chat.held_answers: DELETE, INSERT, SELECT
 table chat.held_messages: DELETE, INSERT, SELECT
 table chat.held_reactions: DELETE, INSERT, SELECT
 table chat.held_replaced_answers: DELETE, INSERT, SELECT
+table chat.held_sealed_ballots: DELETE, INSERT, SELECT
 table chat.held_versions: DELETE, INSERT, SELECT
 table chat.interaction_answers: DELETE, INSERT, SELECT
 table chat.interactions: DELETE, INSERT, SELECT
@@ -206,7 +209,9 @@ table chat.poll_voters: DELETE, INSERT, SELECT
 table chat.polls: INSERT, SELECT
 table chat.reactions: DELETE, INSERT, SELECT
 table chat.saved_messages: DELETE, INSERT, SELECT
+table chat.sealed_ballots: DELETE, INSERT, SELECT
 table chat.sealed_poll_tallies: SELECT
+table chat.sealed_polls: DELETE, INSERT, SELECT
 table chat.sidebars: DELETE, INSERT, SELECT
 table chat.statuses: DELETE, INSERT, SELECT
 table chat.sync_epoch: SELECT

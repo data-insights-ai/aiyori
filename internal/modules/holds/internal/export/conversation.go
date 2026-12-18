@@ -63,7 +63,9 @@ type Message struct {
 	Answers      []Answer          `json:"answers,omitempty"`
 	// AnonymousPoll is set on an anonymous poll, which has no answers.
 	AnonymousPoll *AnonymousPoll `json:"anonymousPoll,omitempty"`
-	Attachments   []Attachment   `json:"attachments,omitempty"`
+	// Ballots are a sealed poll's ballots.
+	Ballots     []Ballot     `json:"ballots,omitempty"`
+	Attachments []Attachment `json:"attachments,omitempty"`
 }
 
 // AnonymousPoll is what a hold keeps of an anonymous poll (ADR 0038): the
@@ -123,6 +125,19 @@ type Answer struct {
 	// Kept marks an answer that left the chat, with its deleted message or
 	// its erased author, and only the hold keeps.
 	Kept bool `json:"kept,omitzero"`
+}
+
+// Ballot is a ballot on a sealed poll of an encrypted conversation (ADR
+// 0038, "Polls, sealed") as its voter's device sealed it: who voted and
+// when, the choice only in the ciphertext.
+type Ballot struct {
+	UserID     uuid.UUID `json:"userId"`
+	Ciphertext string    `json:"ciphertext"`
+	CastAt     time.Time `json:"castAt"`
+	// ReplacedAt is when a later ballot replaced it; Kept marks a ballot
+	// that left the chat and only the hold keeps, as an Answer's.
+	ReplacedAt time.Time `json:"replacedAt,omitzero"`
+	Kept       bool      `json:"kept,omitzero"`
 }
 
 // Attachment is one file of a message; Path is where the export holds it.
@@ -222,6 +237,9 @@ func (p part) people() []uuid.UUID {
 		if m.Anonymous != nil {
 			ids = append(ids, m.Anonymous.Voters...)
 		}
+		for _, b := range m.Ballots {
+			ids = append(ids, b.UserID)
+		}
 		if m.Deletion != nil {
 			ids = append(ids, m.Deletion.By)
 		}
@@ -301,6 +319,9 @@ func messageOf(m records.HeldMessage) Message {
 	}
 	if p := m.Anonymous; p != nil {
 		out.AnonymousPoll = &AnonymousPoll{Counts: p.Counts, Voters: p.Voters}
+	}
+	for _, b := range m.Ballots {
+		out.Ballots = append(out.Ballots, Ballot{UserID: b.UserID, Ciphertext: b.Ciphertext, CastAt: b.CastAt, ReplacedAt: b.ReplacedAt, Kept: b.Kept})
 	}
 	for _, a := range m.Attachments {
 		out.Attachments = append(out.Attachments, Attachment{

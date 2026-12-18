@@ -595,6 +595,18 @@ Annex A 5.28, 5.33, 5.34, 8.10. Details:
   conversation, whose closing names them. A rollback to a release before anonymous
   polls stops the api and the work role, then closes every open one
   (`aiyori close-anonymous-polls`).
+- A sealed poll of an end-to-end encrypted channel
+  ([ADR 0038](../adr/0038-channel-document-and-polls.md), "Polls,
+  sealed") keeps its ballots as personal data: who voted and when in
+  clear, and each voter's current ballot as the ciphertext their device
+  sealed (`chat.sealed_ballots`), whose choice only members' devices
+  read. A ballot a later one replaced leaves the chat for a legal hold
+  that covers the poll, with when it was replaced
+  (`chat.held_sealed_ballots`); without a hold it is overwritten. A
+  person's export lists their ballots (`sealedBallots`); erasure
+  deletes them, and moves those on a held poll out of the chat for the
+  hold, marked `kept`, as deleting a held poll does with its ballots.
+  The work role reads none of these tables.
 - A legal hold keeps what it covers despite retention and deletion;
   exports are signed (Ed25519) ([ADR 0023](../adr/0023-legal-hold-and-ediscovery.md)).
   A file the malware scanner blocked is evidence too: the export keeps

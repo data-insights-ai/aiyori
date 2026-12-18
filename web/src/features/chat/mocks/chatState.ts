@@ -9,6 +9,7 @@ import {
   reactionsOf,
 } from './chatExtraState';
 import { formView } from './formState';
+import { sealedPollView } from './sealedPollState';
 import { mockChangesSince } from '../../../mocks/realtime';
 import {
   mockAccounts,
@@ -173,6 +174,10 @@ export function viewMessage(m: Message): Message {
     ? undefined
     : formView(m.id, me(), state.members.get(m.channelId)?.has(me()) === true);
   if (form) view.interaction = form;
+  const poll = m.deleted
+    ? undefined
+    : sealedPollView(m.id, me(), state.members.get(m.channelId)?.has(me()) === true);
+  if (poll) view.sealedPoll = poll;
   delete view.lastReplyAt;
   return last ? { ...view, lastReplyAt: last.createdAt } : view;
 }

@@ -155,7 +155,9 @@ Channels, direct conversations, their members and messages; pins, saved messages
 - `addReaction` (PUT /api/v1/messages/{messageId}/reactions/{emoji}, chat:write): React to a message with an emoji.
 - `answerInteraction` (POST /api/v1/messages/{messageId}/interaction/answers, chat:write): Answer a message's buttons and form.
 - `askAssistant` (POST /api/v1/messages/{messageId}/answers, chat:write): Ask an assistant that a message names but did not ask.
+- `castSealedBallot` (POST /api/v1/messages/{messageId}/ballots, chat:write): Cast the caller's ballot on a sealed poll.
 - `clearMyStatus` (DELETE /api/v1/me/status, chat:write): Clear the caller's custom status.
+- `closeSealedPoll` (POST /api/v1/messages/{messageId}/sealed-poll/close, chat:write): Close a sealed poll before its time.
 - `createChannel` (POST /api/v1/channels, chat:write): Create a public or private channel owned by the caller.
 - `createLabel` (POST /api/v1/labels, chat:admin-write): Create a channel label.
 - `deleteAttachment` (DELETE /api/v1/attachments/{attachmentId}, chat:write): Delete one of the caller's uploads that is not attached yet.
@@ -196,6 +198,7 @@ Channels, direct conversations, their members and messages; pins, saved messages
 - `listPresence` (GET /api/v1/presence, chat:read): Get the presence, status and do not disturb of the people named.
 - `listReplies` (GET /api/v1/messages/{messageId}/replies, chat:read): List the replies in a message's thread, newest first.
 - `listSavedMessages` (GET /api/v1/saved-messages, chat:read): List the caller's saved messages, last saved first.
+- `listSealedBallots` (GET /api/v1/messages/{messageId}/ballots, chat:read): List the ballots of a sealed poll, sealed, for members' devices to tally.
 - `listSharedChannels` (GET /api/v1/users/{userId}/shared-channels, chat:read): List the channels the caller and this account are both members of.
 - `markAllThreadsRead` (POST /api/v1/threads/read, chat:write): Mark every thread the caller follows read.
 - `markChannelRead` (POST /api/v1/channels/{channelId}/read, chat:write): Mark a channel read up to a message.

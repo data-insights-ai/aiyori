@@ -7199,6 +7199,9 @@ type BackupRotation struct {
 	Renewal openapi_types.UUID `json:"renewal"`
 }
 
+// BallotCiphertext A ballot as an MLS PrivateMessage (RFC 9420) of the channel's group in standard base64, sealed in the epoch given beside it; it names the poll and the choice inside. The server stores it as it is.
+type BallotCiphertext = string
+
 // BearerToken A token the receiver expects, sent as `Authorization: Bearer <token>` with every request beside the signature headers, for tools that accept a webhook only so (Grok Bot's routines). Stored sealed under SECRETS_KEK and never answered (bearerTokenSet tells whether one is set). Absent keeps it; only an empty string removes it, a blank one is refused (422). A leading "Bearer " and surrounding whitespace are dropped, so the request may carry up to 4112 characters; the token itself is at most 4096 visible ASCII characters without spaces. Bound to the URL: a request that changes the URL of an integration with a token must give it again, or empty to remove it (422 otherwise), so a token never follows a URL to another receiver. Set, replaced and removed by who may change the URL; that of a privileged webhook (an admin set its URL) only by an admin (403), as its secret.
 type BearerToken = string
 
@@ -9738,6 +9741,14 @@ type ExportedScheduledMessage struct {
 	ThreadRootId *openapi_types.UUID   `json:"threadRootId,omitempty"`
 }
 
+// ExportedSealedBallot defines model for ExportedSealedBallot.
+type ExportedSealedBallot struct {
+	CastAt     time.Time          `json:"castAt"`
+	ChannelId  openapi_types.UUID `json:"channelId"`
+	Ciphertext string             `json:"ciphertext"`
+	MessageId  openapi_types.UUID `json:"messageId"`
+}
+
 // ExportedServiceAccount defines model for ExportedServiceAccount.
 type ExportedServiceAccount struct {
 	// ApiKeys The account's keys in force, never their secret.
@@ -11224,6 +11235,9 @@ type Message struct {
 	// Saved Whether the caller saved the message (saveMessage); their saves are their own.
 	Saved bool `json:"saved"`
 
+	// SealedPoll Present when the message is a poll of an end-to-end encrypted channel; absent when deleted.
+	SealedPoll *SealedPoll `json:"sealedPoll,omitempty"`
+
 	// System What a system message records (docs/adr/0024-system-messages.md): a change of the channel's members, name, topic, description or archive state or of what an agent that is no member reads there, made by the message's author, or the channel passing to a new owner (owner) because the account that alone owned it was deleted. A system message has no text (markdown is empty) and takes no replies, reactions or edits (409); search, unread counts and notifications leave it out, retention and legal holds keep it as any message.
 	System *SystemEvent `json:"system,omitempty"`
 
@@ -11660,11 +11674,14 @@ type NewMessage struct {
 	// Markdown Markdown, up to 40000 characters; empty only when the message attaches a file. Empty in an end-to-end encrypted channel, which takes ciphertext instead. Lines show as written: a line break is a new line (not a space), a blank line parts two paragraphs or other blocks, and each further blank line is an empty line, at most 2 in a row; blank lines at the start and end are dropped, and blank lines inside a code block are code. A mention is the token <@user-id> in text (not in code): the server stores who it mentions among those who may read the channel, at most 50, and ignores the rest. <@channel> mentions every member, <@here> every member online; a caller who may not (mayNotifyAll) gets 403 and the message is not posted.
 	Markdown string `json:"markdown"`
 
-	// Poll Makes the message a poll whose question is its text (required then); not with interaction, and not in an end-to-end encrypted channel. Only who may create polls (pollCreation) posts one.
+	// Poll Makes the message a poll whose question is its text (required then); not with interaction, and not in an end-to-end encrypted channel, which takes sealedPoll instead. Only who may create polls (pollCreation) posts one.
 	Poll *NewPoll `json:"poll,omitempty"`
 
 	// Priority Marks the message important or urgent and may ask its readers to acknowledge it, as in Mattermost; only for a thread's first message (422 with threadRootId). It is fixed once posted.
 	Priority *MessagePriority `json:"priority,omitempty"`
+
+	// SealedPoll With ciphertext only: makes the message a sealed poll, whose question and options are sealed in the ciphertext. Only who may create polls (pollCreation) posts one.
+	SealedPoll *NewSealedPoll `json:"sealedPoll,omitempty"`
 
 	// ThreadRootId Reply in the thread of this message of the channel; threads have one level.
 	ThreadRootId *openapi_types.UUID `json:"threadRootId,omitempty"`
@@ -11689,6 +11706,18 @@ type NewPoll struct {
 
 	// RemindAt When those who may vote and have not are reminded, once; in the future and before closesAt.
 	RemindAt *time.Time `json:"remindAt,omitempty"`
+
+	// Votes changeable (default) - a voter replaces their vote until the poll closes (answerInteraction with replace); final - the first vote stays.
+	Votes *PollVotes `json:"votes,omitempty"`
+}
+
+// NewSealedPoll A poll of an end-to-end encrypted channel (ADR 0038, "Polls, sealed"). Its question, its options and whether a vote chooses several are sealed in the message's ciphertext; in clear the server gets only the poll's id (the message's), these modes and closesAt. Ballots are sealed too (castSealedBallot), and members' devices tally them. No reminder and no recorded decision: the server reads neither who may still vote by the question nor the result.
+type NewSealedPoll struct {
+	// Ballot open (default). anonymous is refused (422) in an encrypted channel until an outside review of its design (ADR 0006, "Polls and documents").
+	Ballot *PollBallot `json:"ballot,omitempty"`
+
+	// ClosesAt When the poll stops taking ballots; in the future. Absent, its sender or a channel owner closes it (closeSealedPoll).
+	ClosesAt *time.Time `json:"closesAt,omitempty"`
 
 	// Votes changeable (default) - a voter replaces their vote until the poll closes (answerInteraction with replace); final - the first vote stays.
 	Votes *PollVotes `json:"votes,omitempty"`
@@ -12257,6 +12286,9 @@ type PersonalDataExport struct {
 	Reminders         []ExportedReminder         `json:"reminders"`
 	SavedMessages     []ExportedMessageMark      `json:"savedMessages"`
 	ScheduledMessages []ExportedScheduledMessage `json:"scheduledMessages"`
+
+	// SealedBallots The person's ballots on sealed polls of end-to-end encrypted channels, as their device sealed them, and when cast.
+	SealedBallots *[]ExportedSealedBallot `json:"sealedBallots,omitempty"`
 
 	// ServiceAccountWebhooks The webhooks the person set for service accounts, by the account; never a secret.
 	ServiceAccountWebhooks []ExportedAccountWebhook `json:"serviceAccountWebhooks"`
@@ -13000,6 +13032,60 @@ type ScimConnectionToken struct {
 
 	// Token The bearer token for the provider; shown once.
 	Token string `json:"token"`
+}
+
+// SealedBallot defines model for SealedBallot.
+type SealedBallot struct {
+	CastAt time.Time `json:"castAt"`
+
+	// Ciphertext The ballot as the voter's device sealed it (BallotCiphertext).
+	Ciphertext string             `json:"ciphertext"`
+	UserId     openapi_types.UUID `json:"userId"`
+}
+
+// SealedBallotList defines model for SealedBallotList.
+type SealedBallotList struct {
+	Items []SealedBallot `json:"items"`
+
+	// NextCursor Leads to the next page; absent after the last.
+	NextCursor *string `json:"nextCursor,omitempty"`
+}
+
+// SealedBallotRequest defines model for SealedBallotRequest.
+type SealedBallotRequest struct {
+	// Ciphertext A ballot as an MLS PrivateMessage (RFC 9420) of the channel's group in standard base64, sealed in the epoch given beside it; it names the poll and the choice inside. The server stores it as it is.
+	Ciphertext BallotCiphertext `json:"ciphertext"`
+
+	// Epoch The MLS epoch the ciphertext was encrypted in; with ciphertext only.
+	Epoch Epoch `json:"epoch"`
+
+	// Replace Replaces the caller's earlier ballot on a poll whose votes are changeable; 409 on a final poll.
+	Replace *bool `json:"replace,omitempty"`
+}
+
+// SealedPoll What the server knows of a sealed poll; the question, options and results are on the members' devices.
+type SealedPoll struct {
+	// Ballot open (default) - every reader sees who chose what (listInteractionAnswers). anonymous - nobody does: not the sender, admins, the API, a person's export or a legal hold's export. Only people vote on it. While it is open the poll stores each vote only under a key derived from the voter with a secret sealed under the server's key-encryption key, and no voter; closing stores who voted, without a time, and the counts apart from it. While it is open nobody sees a count or how many voted; closing shows how many voted and, where at least three did, the votes of each option. Until it closes, someone with the database and the server's key-encryption key could link voter and choice (linkable); the database or a backup of it alone cannot.
+	Ballot PollBallot `json:"ballot"`
+
+	// CanChange Whether the caller voted and may replace the ballot now (castSealedBallot with replace).
+	CanChange bool `json:"canChange"`
+
+	// CanVote Whether the caller may cast a first ballot now (castSealedBallot).
+	CanVote bool `json:"canVote"`
+
+	// ClosedAt When its sender or a channel owner closed it; absent while open. A poll whose closesAt passed takes no ballot either.
+	ClosedAt *time.Time `json:"closedAt,omitempty"`
+	ClosesAt *time.Time `json:"closesAt,omitempty"`
+
+	// Voted Whether the caller cast a ballot.
+	Voted bool `json:"voted"`
+
+	// Voters How many cast a ballot.
+	Voters int `json:"voters"`
+
+	// Votes changeable (default) - a voter replaces their vote until the poll closes (answerInteraction with replace); final - the first vote stays.
+	Votes PollVotes `json:"votes"`
 }
 
 // SearchResult defines model for SearchResult.
@@ -15506,6 +15592,19 @@ type AskAssistantParams struct {
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
+// ListSealedBallotsParams defines parameters for ListSealedBallots.
+type ListSealedBallotsParams struct {
+	// Cursor The nextCursor of the previous page; absent for the first. It is opaque: where a list is sorted by more than its id, it carries the last item's place in that order, and a cursor made for another order or list is refused with 422.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// CastSealedBallotParams defines parameters for CastSealedBallot.
+type CastSealedBallotParams struct {
+	// IdempotencyKey A key the client chooses for this request, such as a UUID: a retry with the same key, body and caller (the API key, or the person of a browser session) within 24 hours gets the first answer again instead of doing it twice (a 429 or 5xx is not kept, so its retry runs). Reused on the same route with a different body it is 422 idempotency-key-reused; while the first request is still answered, 409 idempotency-key-in-flight. Once the message the first request posted is edited, deleted or removed by retention, its retry gets 410 message-edited or message-deleted with the message's id and none of its text: the message was posted, so do not send it again, not even with a new key. A POST takes it when its answer is about a posted message or holds no content (ids, flags, counts, times, states), or when it creates something its GET reads: then the key keeps only the id, a retry reads it again as you, and once it is deleted or out of your reach the retry gets 410 created-gone (403 created-unreadable, with its id, to a key that may not read it); while the read cannot answer (429, a 5xx such as 503 switched-off) the retry gets that answer: retry it later with the same key. A kept answer holds no secret and no text that outlives its deletion (ADR 0033).
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // ListInteractionAnswersParams defines parameters for ListInteractionAnswers.
 type ListInteractionAnswersParams struct {
 	// Cursor The nextCursor of the previous page; absent for the first. It is opaque: where a list is sorted by more than its id, it carries the last item's place in that order, and a cursor made for another order or list is refused with 422.
@@ -15542,6 +15641,12 @@ type ListRepliesParams struct {
 	// Around A message of the list (the channel's, the thread's) to center the page on.
 	Around *Around `form:"around,omitempty" json:"around,omitempty"`
 	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// CloseSealedPollParams defines parameters for CloseSealedPoll.
+type CloseSealedPollParams struct {
+	// IdempotencyKey A key the client chooses for this request, such as a UUID: a retry with the same key, body and caller (the API key, or the person of a browser session) within 24 hours gets the first answer again instead of doing it twice (a 429 or 5xx is not kept, so its retry runs). Reused on the same route with a different body it is 422 idempotency-key-reused; while the first request is still answered, 409 idempotency-key-in-flight. Once the message the first request posted is edited, deleted or removed by retention, its retry gets 410 message-edited or message-deleted with the message's id and none of its text: the message was posted, so do not send it again, not even with a new key. A POST takes it when its answer is about a posted message or holds no content (ids, flags, counts, times, states), or when it creates something its GET reads: then the key keeps only the id, a retry reads it again as you, and once it is deleted or out of your reach the retry gets 410 created-gone (403 created-unreadable, with its id, to a key that may not read it); while the read cannot answer (429, a 5xx such as 503 switched-off) the retry gets that answer: retry it later with the same key. A kept answer holds no secret and no text that outlives its deletion (ADR 0033).
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
 // TranslateMessageParams defines parameters for TranslateMessage.
@@ -16294,6 +16399,9 @@ type EditMessageJSONRequestBody = MessageChange
 
 // AskAssistantJSONRequestBody defines body for AskAssistant for application/json ContentType.
 type AskAssistantJSONRequestBody = AskAssistantRequest
+
+// CastSealedBallotJSONRequestBody defines body for CastSealedBallot for application/json ContentType.
+type CastSealedBallotJSONRequestBody = SealedBallotRequest
 
 // UpdateInteractionJSONRequestBody defines body for UpdateInteraction for application/json ContentType.
 type UpdateInteractionJSONRequestBody = InteractionChange
@@ -17812,6 +17920,12 @@ type ServerInterface interface {
 	// AskAssistant Ask an assistant that a message names but did not ask.
 	// (POST /messages/{messageId}/answers)
 	AskAssistant(w http.ResponseWriter, r *http.Request, messageId MessageId, params AskAssistantParams)
+	// ListSealedBallots List the ballots of a sealed poll, sealed, for members' devices to tally.
+	// (GET /messages/{messageId}/ballots)
+	ListSealedBallots(w http.ResponseWriter, r *http.Request, messageId MessageId, params ListSealedBallotsParams)
+	// CastSealedBallot Cast the caller's ballot on a sealed poll.
+	// (POST /messages/{messageId}/ballots)
+	CastSealedBallot(w http.ResponseWriter, r *http.Request, messageId MessageId, params CastSealedBallotParams)
 	// UnfollowThread Stop following a thread.
 	// (DELETE /messages/{messageId}/follow)
 	UnfollowThread(w http.ResponseWriter, r *http.Request, messageId MessageId)
@@ -17851,6 +17965,9 @@ type ServerInterface interface {
 	// ListReplies List the replies in a message's thread, newest first.
 	// (GET /messages/{messageId}/replies)
 	ListReplies(w http.ResponseWriter, r *http.Request, messageId MessageId, params ListRepliesParams)
+	// CloseSealedPoll Close a sealed poll before its time.
+	// (POST /messages/{messageId}/sealed-poll/close)
+	CloseSealedPoll(w http.ResponseWriter, r *http.Request, messageId MessageId, params CloseSealedPollParams)
 	// TranslateMessage Translate a message, or its thread, for the caller alone.
 	// (POST /messages/{messageId}/translations)
 	TranslateMessage(w http.ResponseWriter, r *http.Request, messageId MessageId, params TranslateMessageParams)
@@ -27837,6 +27954,111 @@ func (siw *ServerInterfaceWrapper) AskAssistant(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// ListSealedBallots operation middleware
+func (siw *ServerInterfaceWrapper) ListSealedBallots(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "messageId" -------------
+	var messageId MessageId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "messageId", r.PathValue("messageId"), &messageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "messageId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListSealedBallotsParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListSealedBallots(w, r, messageId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CastSealedBallot operation middleware
+func (siw *ServerInterfaceWrapper) CastSealedBallot(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "messageId" -------------
+	var messageId MessageId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "messageId", r.PathValue("messageId"), &messageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "messageId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CastSealedBallotParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CastSealedBallot(w, r, messageId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // UnfollowThread operation middleware
 func (siw *ServerInterfaceWrapper) UnfollowThread(w http.ResponseWriter, r *http.Request) {
 
@@ -28349,6 +28571,56 @@ func (siw *ServerInterfaceWrapper) ListReplies(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListReplies(w, r, messageId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CloseSealedPoll operation middleware
+func (siw *ServerInterfaceWrapper) CloseSealedPoll(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "messageId" -------------
+	var messageId MessageId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "messageId", r.PathValue("messageId"), &messageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "messageId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CloseSealedPollParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CloseSealedPoll(w, r, messageId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -33061,6 +33333,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/messages/{messageId}/interaction", wrapper.UpdateInteraction)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/messages/{messageId}/interaction/answers", wrapper.ListInteractionAnswers)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/messages/{messageId}/interaction/answers", wrapper.AnswerInteraction)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/messages/{messageId}/ballots", wrapper.ListSealedBallots)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/messages/{messageId}/ballots", wrapper.CastSealedBallot)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/messages/{messageId}/sealed-poll/close", wrapper.CloseSealedPoll)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/messages/{messageId}/replies", wrapper.ListReplies)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/messages/{messageId}/versions", wrapper.ListMessageVersions)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/messages/{messageId}/answers", wrapper.AskAssistant)
@@ -56155,6 +56430,185 @@ func (response AskAssistantdefaultApplicationProblemPlusJSONResponse) VisitAskAs
 	return err
 }
 
+type ListSealedBallotsRequestObject struct {
+	MessageId MessageId `json:"messageId"`
+	Params    ListSealedBallotsParams
+}
+
+type ListSealedBallotsResponseObject interface {
+	VisitListSealedBallotsResponse(w http.ResponseWriter) error
+}
+
+type ListSealedBallots200JSONResponse SealedBallotList
+
+func (response ListSealedBallots200JSONResponse) VisitListSealedBallotsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSealedBallots429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListSealedBallots429ApplicationProblemPlusJSONResponse) VisitListSealedBallotsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSealedBallotsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListSealedBallotsdefaultApplicationProblemPlusJSONResponse) VisitListSealedBallotsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CastSealedBallotRequestObject struct {
+	MessageId MessageId `json:"messageId"`
+	Params    CastSealedBallotParams
+	Body      *CastSealedBallotJSONRequestBody
+}
+
+type CastSealedBallotResponseObject interface {
+	VisitCastSealedBallotResponse(w http.ResponseWriter) error
+}
+
+type CastSealedBallot200JSONResponse Message
+
+func (response CastSealedBallot200JSONResponse) VisitCastSealedBallotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CastSealedBallot409ApplicationProblemPlusJSONResponse struct {
+	IdempotencyKeyInFlightApplicationProblemPlusJSONResponse
+}
+
+func (response CastSealedBallot409ApplicationProblemPlusJSONResponse) VisitCastSealedBallotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CastSealedBallot410ApplicationProblemPlusJSONResponse struct {
+	MessageGoneApplicationProblemPlusJSONResponse
+}
+
+func (response CastSealedBallot410ApplicationProblemPlusJSONResponse) VisitCastSealedBallotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(410)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CastSealedBallot422ApplicationProblemPlusJSONResponse struct {
+	IdempotencyKeyReusedApplicationProblemPlusJSONResponse
+}
+
+func (response CastSealedBallot422ApplicationProblemPlusJSONResponse) VisitCastSealedBallotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CastSealedBallot429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response CastSealedBallot429ApplicationProblemPlusJSONResponse) VisitCastSealedBallotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CastSealedBallotdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CastSealedBallotdefaultApplicationProblemPlusJSONResponse) VisitCastSealedBallotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type UnfollowThreadRequestObject struct {
 	MessageId MessageId `json:"messageId"`
 }
@@ -57068,6 +57522,119 @@ type ListRepliesdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ListRepliesdefaultApplicationProblemPlusJSONResponse) VisitListRepliesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CloseSealedPollRequestObject struct {
+	MessageId MessageId `json:"messageId"`
+	Params    CloseSealedPollParams
+}
+
+type CloseSealedPollResponseObject interface {
+	VisitCloseSealedPollResponse(w http.ResponseWriter) error
+}
+
+type CloseSealedPoll200JSONResponse Message
+
+func (response CloseSealedPoll200JSONResponse) VisitCloseSealedPollResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CloseSealedPoll409ApplicationProblemPlusJSONResponse struct {
+	IdempotencyKeyInFlightApplicationProblemPlusJSONResponse
+}
+
+func (response CloseSealedPoll409ApplicationProblemPlusJSONResponse) VisitCloseSealedPollResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CloseSealedPoll410ApplicationProblemPlusJSONResponse struct {
+	MessageGoneApplicationProblemPlusJSONResponse
+}
+
+func (response CloseSealedPoll410ApplicationProblemPlusJSONResponse) VisitCloseSealedPollResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(410)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CloseSealedPoll422ApplicationProblemPlusJSONResponse struct {
+	IdempotencyKeyReusedApplicationProblemPlusJSONResponse
+}
+
+func (response CloseSealedPoll422ApplicationProblemPlusJSONResponse) VisitCloseSealedPollResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CloseSealedPoll429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response CloseSealedPoll429ApplicationProblemPlusJSONResponse) VisitCloseSealedPollResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CloseSealedPolldefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CloseSealedPolldefaultApplicationProblemPlusJSONResponse) VisitCloseSealedPollResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -68397,6 +68964,12 @@ type StrictServerInterface interface {
 	// AskAssistant Ask an assistant that a message names but did not ask.
 	// (POST /messages/{messageId}/answers)
 	AskAssistant(ctx context.Context, request AskAssistantRequestObject) (AskAssistantResponseObject, error)
+	// ListSealedBallots List the ballots of a sealed poll, sealed, for members' devices to tally.
+	// (GET /messages/{messageId}/ballots)
+	ListSealedBallots(ctx context.Context, request ListSealedBallotsRequestObject) (ListSealedBallotsResponseObject, error)
+	// CastSealedBallot Cast the caller's ballot on a sealed poll.
+	// (POST /messages/{messageId}/ballots)
+	CastSealedBallot(ctx context.Context, request CastSealedBallotRequestObject) (CastSealedBallotResponseObject, error)
 	// UnfollowThread Stop following a thread.
 	// (DELETE /messages/{messageId}/follow)
 	UnfollowThread(ctx context.Context, request UnfollowThreadRequestObject) (UnfollowThreadResponseObject, error)
@@ -68436,6 +69009,9 @@ type StrictServerInterface interface {
 	// ListReplies List the replies in a message's thread, newest first.
 	// (GET /messages/{messageId}/replies)
 	ListReplies(ctx context.Context, request ListRepliesRequestObject) (ListRepliesResponseObject, error)
+	// CloseSealedPoll Close a sealed poll before its time.
+	// (POST /messages/{messageId}/sealed-poll/close)
+	CloseSealedPoll(ctx context.Context, request CloseSealedPollRequestObject) (CloseSealedPollResponseObject, error)
 	// TranslateMessage Translate a message, or its thread, for the caller alone.
 	// (POST /messages/{messageId}/translations)
 	TranslateMessage(ctx context.Context, request TranslateMessageRequestObject) (TranslateMessageResponseObject, error)
@@ -78307,6 +78883,67 @@ func (sh *strictHandler) AskAssistant(w http.ResponseWriter, r *http.Request, me
 	}
 }
 
+// ListSealedBallots operation middleware
+func (sh *strictHandler) ListSealedBallots(w http.ResponseWriter, r *http.Request, messageId MessageId, params ListSealedBallotsParams) {
+	var request ListSealedBallotsRequestObject
+
+	request.MessageId = messageId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListSealedBallots(ctx, request.(ListSealedBallotsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListSealedBallots")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListSealedBallotsResponseObject); ok {
+		if err := validResponse.VisitListSealedBallotsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CastSealedBallot operation middleware
+func (sh *strictHandler) CastSealedBallot(w http.ResponseWriter, r *http.Request, messageId MessageId, params CastSealedBallotParams) {
+	var request CastSealedBallotRequestObject
+
+	request.MessageId = messageId
+	request.Params = params
+
+	var body CastSealedBallotJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CastSealedBallot(ctx, request.(CastSealedBallotRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CastSealedBallot")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CastSealedBallotResponseObject); ok {
+		if err := validResponse.VisitCastSealedBallotResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // UnfollowThread operation middleware
 func (sh *strictHandler) UnfollowThread(w http.ResponseWriter, r *http.Request, messageId MessageId) {
 	var request UnfollowThreadRequestObject
@@ -78674,6 +79311,33 @@ func (sh *strictHandler) ListReplies(w http.ResponseWriter, r *http.Request, mes
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListRepliesResponseObject); ok {
 		if err := validResponse.VisitListRepliesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CloseSealedPoll operation middleware
+func (sh *strictHandler) CloseSealedPoll(w http.ResponseWriter, r *http.Request, messageId MessageId, params CloseSealedPollParams) {
+	var request CloseSealedPollRequestObject
+
+	request.MessageId = messageId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CloseSealedPoll(ctx, request.(CloseSealedPollRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CloseSealedPoll")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CloseSealedPollResponseObject); ok {
+		if err := validResponse.VisitCloseSealedPollResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

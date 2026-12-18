@@ -124,7 +124,7 @@ func chatServed(p module.ChatParts) chathttp.Parts {
 		Presence: p.Presence, Search: p.Search, Reactions: p.Reactions, Acks: p.Acks, Files: p.Files,
 		Statistics: p.Statistics, Organizing: p.Organizing, Sidebar: p.Sidebar, Reading: p.Reading,
 		Forms: p.Forms, Channels: p.Channels, GroupLinks: p.GroupLinks, Labels: p.Labels, History: p.History,
-		Changes: p.Changes, Messages: p.Messages, Answers: p.Answers,
+		Changes: p.Changes, Messages: p.Messages, Answers: p.Answers, Polls: p.Polls,
 	}
 }
 

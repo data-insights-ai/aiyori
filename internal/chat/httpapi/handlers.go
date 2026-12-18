@@ -26,6 +26,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/labels"
 	"github.com/data-insights-ai/aiyori/internal/chat/messages"
 	"github.com/data-insights-ai/aiyori/internal/chat/organizing"
+	"github.com/data-insights-ai/aiyori/internal/chat/polls"
 	"github.com/data-insights-ai/aiyori/internal/chat/presence"
 	"github.com/data-insights-ai/aiyori/internal/chat/reactions"
 	"github.com/data-insights-ai/aiyori/internal/chat/reading"
@@ -62,6 +63,9 @@ type Parts struct {
 	Changes    *changes.Service
 	Messages   *messages.Service
 	Answers    *answers.Service
+	// Polls serves sealed polls' ballots and closing; the rest of it (the
+	// poll round, Outcome) checks no caller and is never called here.
+	Polls *polls.Service
 }
 
 // NewHandlers returns the handlers on service and its parts.
@@ -222,7 +226,7 @@ func ToMessage(ctx context.Context, m chat.MessageView) api.Message {
 			out.Persona.Emoji = new(p.Emoji)
 		}
 	}
-	out.Interaction = toInteraction(m.Interaction)
+	out.Interaction, out.SealedPoll = toInteraction(m.Interaction), toSealedPoll(m.SealedPoll)
 	out.Priority, out.Acknowledgements = toPriority(m)
 	if m.Relayed() {
 		out.Origin = &api.MessageOrigin{AuthorName: m.Origin.AuthorName}

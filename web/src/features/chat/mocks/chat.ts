@@ -12,6 +12,7 @@ import { forgetMessage, resetMemoryMock } from '../../memory/mocks/memory';
 import { resetNotifyState, seen, withIgnored } from '../../notify/mocks/notifyState';
 import { resetExtraState } from './chatExtraState';
 import { addForm, addPoll, pollRefusal, resetForms } from './formState';
+import { addSealedPoll, resetSealedPolls } from './sealedPollState';
 import { seedChat } from './chatSeed';
 import { seedLargeChat } from './chatSeedLarge';
 import { seededLarge } from '../../../mocks/scale';
@@ -97,6 +98,7 @@ export function resetChatMock() {
   resetAttachmentsMock();
   resetExtraState();
   resetForms();
+  resetSealedPolls();
   resetIntegrationAccounts();
   seedChat();
   seedChatExtras();
@@ -315,6 +317,7 @@ const messageHandlers = [
     });
     if (body.interaction) addForm(m.id, body.interaction);
     if (body.poll) addPoll(m.id, m.markdown, body.poll);
+    if (body.sealedPoll) addSealedPoll(m.id, body.sealedPoll);
     const notAsked = answerMentions(m);
     return response(201).json({
       ...viewMessage(m),
