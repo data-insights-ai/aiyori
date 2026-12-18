@@ -10,7 +10,6 @@ package auditing
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"net"
 	"net/http"
@@ -19,6 +18,7 @@ import (
 
 	"github.com/bds421/rho-kit/core/v2/config"
 	"github.com/bds421/rho-kit/core/v2/contextutil"
+	"github.com/bds421/rho-kit/core/v2/redact"
 	"github.com/bds421/rho-kit/httpx/v2/middleware/clientip"
 	pgxbackend "github.com/bds421/rho-kit/infra/sqldb/pgx/v2"
 	kitauditpostgres "github.com/bds421/rho-kit/observability/auditlog/postgres/v2"
@@ -75,7 +75,7 @@ func LoadConfig() (Config, error) {
 		grace, err := time.ParseDuration(raw)
 		c.HandoverGrace = grace
 		if err != nil || grace < MinHandoverGrace {
-			errs = append(errs, fmt.Errorf("AUDIT_HANDOVER_GRACE must be a duration of at least %s, got %q", MinHandoverGrace, raw))
+			errs = append(errs, redact.Safef("AUDIT_HANDOVER_GRACE must be a duration of at least %s, got %q", MinHandoverGrace, raw))
 		}
 	}
 	older, err := keyring.Older("AUDIT_CHAIN_KEYS_OLDER", config.MustGetSecret("AUDIT_CHAIN_KEYS_OLDER", ""))
@@ -86,7 +86,7 @@ func LoadConfig() (Config, error) {
 	seen := map[string]bool{}
 	for _, k := range c.ChainKeys {
 		if seen[k.ID] {
-			errs = append(errs, errors.New("AUDIT_CHAIN_KEYS_OLDER repeats a chain key"))
+			errs = append(errs, redact.Safe("AUDIT_CHAIN_KEYS_OLDER repeats a chain key"))
 		}
 		seen[k.ID] = true
 	}
@@ -94,7 +94,7 @@ func LoadConfig() (Config, error) {
 		days, err := strconv.Atoi(raw)
 		c.Retention = time.Duration(days) * 24 * time.Hour
 		if err != nil || audit.CheckRetention(c.Retention) != nil {
-			errs = append(errs, fmt.Errorf("AUDIT_RETENTION_DAYS must be a number of days, at least %d, got %q", int(audit.MinRetention.Hours()/24), raw))
+			errs = append(errs, redact.Safef("AUDIT_RETENTION_DAYS must be a number of days, at least %d, got %q", int(audit.MinRetention.Hours()/24), raw))
 		}
 	}
 	return c, errors.Join(errs...)

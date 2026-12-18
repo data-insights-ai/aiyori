@@ -10,8 +10,9 @@ package keyring
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"fmt"
 	"strings"
+
+	"github.com/bds421/rho-kit/core/v2/redact"
 )
 
 // None is the value of an empty list of older keys in a secret store that
@@ -22,7 +23,7 @@ const None = "none"
 func Hex(variable, value string) ([]byte, error) {
 	key, err := hex.DecodeString(value)
 	if err != nil || len(key) != 32 {
-		return nil, fmt.Errorf("%s must be 64 hexadecimal digits (32 bytes, secrets.sh creates it)", variable)
+		return nil, redact.Safef("%s must be 64 hexadecimal digits (32 bytes, secrets.sh creates it)", variable)
 	}
 	return key, nil
 }

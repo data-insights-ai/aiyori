@@ -4,12 +4,12 @@ package module
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
 	"strings"
 	"time"
 
 	"github.com/bds421/rho-kit/core/v2/config"
+	"github.com/bds421/rho-kit/core/v2/redact"
 )
 
 // Env reads a module's settings through rho-kit's config.Parser, which
@@ -27,7 +27,7 @@ func (e *Env) Duration(name string, fallback time.Duration) time.Duration {
 	}
 	d, err := time.ParseDuration(raw)
 	if err != nil || d <= 0 {
-		e.Fail(fmt.Errorf("%s must be a positive duration such as 24h, got %q", name, raw))
+		e.Fail(redact.Safef("%s must be a positive duration such as 24h, got %q", name, raw))
 	}
 	return d
 }

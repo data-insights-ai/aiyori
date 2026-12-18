@@ -10,8 +10,11 @@ import (
 	"io"
 	"log/slog"
 
+	"github.com/bds421/rho-kit/core/v2/redact"
+
 	"github.com/data-insights-ai/aiyori/internal/app/features"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	identityhttp "github.com/data-insights-ai/aiyori/internal/identity/httpapi"
 	"github.com/data-insights-ai/aiyori/internal/identity/invitations"
 )
 
@@ -35,10 +38,10 @@ func invite(logger *slog.Logger, args []string, stdout io.Writer) error {
 		return err
 	}
 	if *once && identity.Role(*role) != identity.RoleAdmin {
-		return errors.New("invite: -once invites the first admin; use -role admin")
+		return redact.Safe("invite: -once invites the first admin; use -role admin")
 	}
 	if *mail && !*once {
-		return errors.New("invite: -mail sends the first admin's invitation; use it with -once")
+		return redact.Safe("invite: -mail sends the first admin's invitation; use it with -once")
 	}
 	return withOperator(logger, func(op operator) error {
 		service := invitations.New(op.identity, op.store)
@@ -55,7 +58,7 @@ func invite(logger *slog.Logger, args []string, stdout io.Writer) error {
 			return nil
 		}
 		if err != nil {
-			return err
+			return refusal(err)
 		}
 		logger.Info("invitation issued", slog.String("invite", issued.Invite.ID.String()), slog.String("role", string(issued.Invite.Role)))
 		if *mail {
@@ -64,4 +67,15 @@ func invite(logger *slog.Logger, args []string, stdout io.Writer) error {
 		_, err = fmt.Fprintln(stdout, issued.Link)
 		return err
 	})
+}
+
+// refusal marks the text of an invitation's refusal safe to log, the
+// same text the API answers any client with (identityhttp.Detail), so the
+// operator reads why no link came; any other error keeps its text
+// redacted.
+func refusal(err error) error {
+	if identityhttp.Detail(err) {
+		return redact.Safe("invite: " + err.Error())
+	}
+	return err
 }

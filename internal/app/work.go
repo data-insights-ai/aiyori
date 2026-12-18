@@ -17,6 +17,7 @@ import (
 	kitredis "github.com/bds421/rho-kit/app/redis/v2"
 	kitapp "github.com/bds421/rho-kit/app/v2"
 	"github.com/bds421/rho-kit/core/v2/config"
+	"github.com/bds421/rho-kit/core/v2/redact"
 	"github.com/bds421/rho-kit/crypto/v2/envelope"
 	"github.com/bds421/rho-kit/data/queue/riverqueue/v2/periodic"
 	kitoutbox "github.com/bds421/rho-kit/infra/outbox/postgres/v2"
@@ -87,13 +88,13 @@ func loadWorkConfig() (workConfig, error) {
 	c.telemetry = settings.LoadTelemetry(&errs)
 	c.switches = loadSwitchSettings(&errs)
 	if c.databaseURL == "" {
-		errs = append(errs, errors.New("DATABASE_URL is required"))
+		errs = append(errs, redact.Safe("DATABASE_URL is required"))
 	}
 	if c.publicURL, err = parsePublicURL(config.Get("PUBLIC_URL", "")); err != nil {
 		errs = append(errs, err)
 	}
 	if _, _, err := net.SplitHostPort(c.redisAddr); err != nil {
-		errs = append(errs, fmt.Errorf("REDIS_ADDR must be host:port: %w", err))
+		errs = append(errs, redact.WrapSafe("REDIS_ADDR must be host:port", err))
 	}
 	return c, errors.Join(errs...)
 }

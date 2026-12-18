@@ -19,6 +19,7 @@ import (
 
 	kitapp "github.com/bds421/rho-kit/app/v2"
 	"github.com/bds421/rho-kit/core/v2/config"
+	"github.com/bds421/rho-kit/core/v2/redact"
 	pgxbackend "github.com/bds421/rho-kit/infra/sqldb/pgx/v2"
 	"github.com/bds421/rho-kit/security/v2/netutil"
 	"github.com/jackc/pgx/v5"
@@ -145,7 +146,7 @@ func withDatabase(fn func(*pgxbackend.Pool) error) (err error) {
 	tlsConfig := netutil.LoadTLS()
 	certificates, err := netutil.NewFilesCertificateSource(tlsConfig)
 	if err != nil {
-		return fmt.Errorf("workload certificate: %w", err)
+		return redact.WrapSafe("workload certificate (TLS_CA_CERT, TLS_CERT, TLS_KEY)", err)
 	}
 	defer func() { err = errors.Join(err, certificates.Close()) }()
 	databaseCert, releaseDatabaseCert, err := databaseCertificate(certificates, tlsConfig)
@@ -155,7 +156,7 @@ func withDatabase(fn func(*pgxbackend.Pool) error) (err error) {
 	defer func() { err = errors.Join(err, releaseDatabaseCert()) }()
 	db, err := pgxbackend.Connect(context.Background(), commandDatabase(config.MustGetSecret("DATABASE_URL", ""), databaseCert))
 	if err != nil {
-		return fmt.Errorf("open database: %w", err)
+		return redact.WrapSafe("open database (DATABASE_URL)", err)
 	}
 	defer func() { err = errors.Join(err, db.Close()) }()
 	return fn(db)

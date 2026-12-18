@@ -4,7 +4,6 @@ package settings
 
 import (
 	"crypto/tls"
-	"fmt"
 	"net"
 	"slices"
 	"strconv"
@@ -15,6 +14,7 @@ import (
 	kittracing "github.com/bds421/rho-kit/app/tracing/v2"
 	kitapp "github.com/bds421/rho-kit/app/v2"
 	"github.com/bds421/rho-kit/core/v2/config"
+	"github.com/bds421/rho-kit/core/v2/redact"
 	"github.com/bds421/rho-kit/observability/v2/slo"
 	"github.com/bds421/rho-kit/observability/v2/tracing"
 	"github.com/bds421/rho-kit/security/v2/netutil"
@@ -61,14 +61,14 @@ func LoadTelemetry(errs *[]error) Telemetry {
 	if raw := config.Get("TRACING_SAMPLE_RATE", ""); raw != "" {
 		rate, err := strconv.ParseFloat(raw, 64)
 		if err != nil || rate <= 0 || rate > maxTraceSampleRate {
-			*errs = append(*errs, fmt.Errorf("TRACING_SAMPLE_RATE must be above 0 and at most %g, got %q", maxTraceSampleRate, raw))
+			*errs = append(*errs, redact.Safef("TRACING_SAMPLE_RATE must be above 0 and at most %g, got %q", maxTraceSampleRate, raw))
 		} else {
 			c.sampleRate = rate
 		}
 	}
 	if c.endpoint != "" {
 		if err := c.tracing("check", "", "", nil).Validate(); err != nil {
-			*errs = append(*errs, fmt.Errorf("TRACING_ENDPOINT: %w", err))
+			*errs = append(*errs, redact.WrapSafe("TRACING_ENDPOINT", err))
 		}
 	}
 	return c

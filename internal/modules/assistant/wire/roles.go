@@ -5,7 +5,6 @@ package wire
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"net/http"
 	"net/netip"
@@ -15,6 +14,7 @@ import (
 	"time"
 
 	"github.com/bds421/rho-kit/core/v2/config"
+	"github.com/bds421/rho-kit/core/v2/redact"
 
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
@@ -58,7 +58,7 @@ func dockerProxy(logger *slog.Logger) error {
 	}
 	images := module.List(config.Get("DOCKER_PROXY_IMAGES", ""))
 	if len(images) == 0 {
-		return errors.New("DOCKER_PROXY_IMAGES: required")
+		return redact.Safe("DOCKER_PROXY_IMAGES: required")
 	}
 	var env module.Env
 	maxMemory := env.PositiveInt("DOCKER_PROXY_MAX_MEMORY_MIB", runs.MaxResources.MemoryMiB)
@@ -66,7 +66,7 @@ func dockerProxy(logger *slog.Logger) error {
 	maxPids := env.PositiveInt("DOCKER_PROXY_MAX_PIDS", 256)
 	maxStorage := env.Int("DOCKER_PROXY_MAX_STORAGE_MIB", 0)
 	if maxStorage < 0 {
-		env.Fail(errors.New("DOCKER_PROXY_MAX_STORAGE_MIB must not be negative"))
+		env.Fail(redact.Safe("DOCKER_PROXY_MAX_STORAGE_MIB must not be negative"))
 	}
 	if err := env.Err(); err != nil {
 		return err
@@ -87,12 +87,12 @@ func dockerClients(v string) (map[netip.Addr]string, error) {
 		addr, network, ok := strings.Cut(pair, "=")
 		ip, err := netip.ParseAddr(strings.TrimSpace(addr))
 		if !ok || err != nil || strings.TrimSpace(network) == "" {
-			return nil, fmt.Errorf("DOCKER_PROXY_CLIENTS: %q is not address=network", pair)
+			return nil, redact.Safef("DOCKER_PROXY_CLIENTS: %q is not address=network", pair)
 		}
 		out[ip] = strings.TrimSpace(network)
 	}
 	if len(out) == 0 {
-		return nil, errors.New("DOCKER_PROXY_CLIENTS: required")
+		return nil, redact.Safe("DOCKER_PROXY_CLIENTS: required")
 	}
 	return out, nil
 }

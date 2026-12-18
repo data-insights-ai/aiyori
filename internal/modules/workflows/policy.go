@@ -12,6 +12,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/bds421/rho-kit/core/v2/redact"
+
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
@@ -91,16 +93,16 @@ const maxDataPerRun = 1 << 30
 func (c Limits) CheckCeilings() error {
 	var errs []error
 	if c.StepsPerDefinition > definition.MaxSteps {
-		errs = append(errs, fmt.Errorf("WORKFLOWS_MAX_STEPS must be at most %d", definition.MaxSteps))
+		errs = append(errs, redact.Safef("WORKFLOWS_MAX_STEPS must be at most %d", definition.MaxSteps))
 	}
 	if c.BranchesPerParallel < minBranches {
-		errs = append(errs, fmt.Errorf("WORKFLOWS_MAX_BRANCHES must be at least %d", minBranches))
+		errs = append(errs, redact.Safef("WORKFLOWS_MAX_BRANCHES must be at least %d", minBranches))
 	}
 	if c.MinIntervalMinutes > definition.MaxIntervalMinutes {
-		errs = append(errs, fmt.Errorf("WORKFLOWS_MIN_INTERVAL_MINUTES must be at most %d", definition.MaxIntervalMinutes))
+		errs = append(errs, redact.Safef("WORKFLOWS_MIN_INTERVAL_MINUTES must be at most %d", definition.MaxIntervalMinutes))
 	}
 	if c.DataPerRun < minDataPerRun || c.DataPerRun > maxDataPerRun {
-		errs = append(errs, fmt.Errorf("WORKFLOWS_MAX_DATA_PER_RUN must be %d to %d bytes", minDataPerRun, maxDataPerRun))
+		errs = append(errs, redact.Safef("WORKFLOWS_MAX_DATA_PER_RUN must be %d to %d bytes", minDataPerRun, maxDataPerRun))
 	}
 	return errors.Join(errs...)
 }

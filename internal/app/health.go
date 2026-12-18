@@ -10,6 +10,7 @@ import (
 	"io"
 
 	kitapp "github.com/bds421/rho-kit/app/v2"
+	"github.com/bds421/rho-kit/core/v2/redact"
 	"github.com/bds421/rho-kit/observability/v2/health"
 )
 
@@ -37,7 +38,7 @@ func checkHealth(flags []string) error {
 		return fmt.Errorf("health client certificate: %w", err)
 	}
 	if tlsConfig == nil {
-		return errors.New("health: TLS_CA_CERT, TLS_CERT and TLS_KEY are required")
+		return redact.Safe("health: TLS_CA_CERT, TLS_CERT and TLS_KEY are required")
 	}
 	leaf := tlsConfig.Certificates[0].Leaf
 	if leaf == nil || len(leaf.DNSNames) == 0 {

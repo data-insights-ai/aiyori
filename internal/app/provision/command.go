@@ -10,6 +10,7 @@ import (
 	"log/slog"
 
 	"github.com/bds421/rho-kit/core/v2/config"
+	"github.com/bds421/rho-kit/core/v2/redact"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -36,11 +37,11 @@ func Run(logger *slog.Logger, args []string) error {
 	}
 	dsn := config.MustGetSecret("ADMIN_DATABASE_URL", "")
 	if dsn == "" {
-		return errors.New("provision: ADMIN_DATABASE_URL is required")
+		return redact.Safe("provision: ADMIN_DATABASE_URL is required")
 	}
 	base, err := pgx.ParseConfig(dsn)
 	if err != nil {
-		return fmt.Errorf("provision: ADMIN_DATABASE_URL: %w", err)
+		return redact.WrapSafe("provision: ADMIN_DATABASE_URL", err)
 	}
 	connect := func(ctx context.Context, database string) (*pgx.Conn, error) {
 		c := base.Copy()

@@ -10,10 +10,10 @@ package llm
 
 import (
 	"cmp"
-	"fmt"
 	"slices"
 	"time"
 
+	"github.com/bds421/rho-kit/core/v2/redact"
 	llm "github.com/bds421/rho-llm"
 	_ "github.com/bds421/rho-llm/provider" // registers rho-llm's provider adapters
 
@@ -64,7 +64,7 @@ func New(configured string, opts ...Option) (*Provider, error) {
 	case configured == Scripted:
 		p.models = append(slices.Clone(scriptedModels), p.models...)
 	case !slices.ContainsFunc(p.models, func(m assistant.Model) bool { return m.Provider == configured }):
-		return nil, fmt.Errorf("AI_PROVIDER: %q is no rho-llm provider with chat models", configured)
+		return nil, redact.Safef("AI_PROVIDER: %q is no rho-llm provider with chat models", configured)
 	}
 	for _, opt := range opts {
 		opt(p)

@@ -14,6 +14,8 @@ import (
 	"net/url"
 	"strconv"
 
+	"github.com/bds421/rho-kit/core/v2/redact"
+
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/web"
 )
 
@@ -46,11 +48,11 @@ func New(raw string, clients Clients) (*SearXNG, error) {
 	}
 	u, err := url.Parse(raw)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil {
-		return nil, fmt.Errorf("AI_WEB_SEARCH_URL: %q is not http(s)://host[/path]", raw)
+		return nil, redact.Safe("AI_WEB_SEARCH_URL is not http(s)://host[/path] without a user")
 	}
 	port, err := strconv.Atoi(cmp.Or(u.Port(), map[string]string{"http": "80", "https": "443"}[u.Scheme]))
 	if err != nil || clients == nil {
-		return nil, fmt.Errorf("AI_WEB_SEARCH_URL: %q has no port, or no egress client", raw)
+		return nil, redact.Safe("AI_WEB_SEARCH_URL has no port, or no egress client")
 	}
 	return &SearXNG{base: u, client: clients.Search(u.Hostname(), port)}, nil
 }

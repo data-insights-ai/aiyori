@@ -4,8 +4,6 @@ package wire
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"log/slog"
 	"strconv"
 	"time"
@@ -14,6 +12,7 @@ import (
 	answerjobs "github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/answering/jobs"
 
 	"github.com/bds421/rho-kit/core/v2/config"
+	"github.com/bds421/rho-kit/core/v2/redact"
 	"github.com/bds421/rho-kit/crypto/v2/envelope"
 	"github.com/bds421/rho-kit/data/lock/redislock/v2"
 	pgxbackend "github.com/bds421/rho-kit/infra/sqldb/pgx/v2"
@@ -142,7 +141,7 @@ func (c *aiConfig) open(demo demoMode) error {
 	c.provider = provider
 	switch {
 	case name == llm.Scripted && !demo.on:
-		return errors.New("AI_PROVIDER=scripted needs DEMO_MODE=true")
+		return redact.Safe("AI_PROVIDER=scripted needs DEMO_MODE=true")
 	case name == llm.Fake, name == llm.Scripted:
 		// These models ignore their key, so every role has it without one.
 		c.fallback = &billing.Fallback{Provider: name}
@@ -166,12 +165,12 @@ func loadDemoAILimit(env *module.Env) billing.Micros {
 	if raw := config.Get("DEMO_AI_LIMIT", ""); raw != "" {
 		var err error
 		if usd, err = strconv.ParseFloat(raw, 64); err != nil || usd <= 0 {
-			env.Fail(fmt.Errorf("DEMO_AI_LIMIT must be a positive amount of US dollars, got %q", raw))
+			env.Fail(redact.Safef("DEMO_AI_LIMIT must be a positive amount of US dollars, got %q", raw))
 		}
 	}
 	limit, err := billing.FromUSD(usd)
 	if err != nil {
-		env.Fail(fmt.Errorf("DEMO_AI_LIMIT: %w", err))
+		env.Fail(redact.WrapSafe("DEMO_AI_LIMIT", err))
 	}
 	return limit
 }
