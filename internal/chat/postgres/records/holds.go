@@ -84,7 +84,7 @@ func (s *Store) KeepDeleted(ctx context.Context, messageID, by uuid.UUID, at tim
 	return err
 }
 
-// SealPoll implements polls.Ballots; the caller runs it in InTx. A
+// SealPoll implements polls.BallotBox; the caller runs it in InTx. A
 // message that is no anonymous poll has no rows it changes.
 func (s *Store) SealPoll(ctx context.Context, messageID uuid.UUID) ([]uuid.UUID, error) {
 	q := s.q(ctx)

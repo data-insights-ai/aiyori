@@ -46,18 +46,18 @@ func (s *Store) AnonymousTallies(ctx context.Context, ids []uuid.UUID, caller uu
 	return out, nil
 }
 
-// AddVoter implements polls.Ballots.
+// AddVoter implements polls.BallotBox.
 func (s *Store) AddVoter(ctx context.Context, messageID, userID uuid.UUID) (bool, error) {
 	n, err := s.q(ctx).AddPollVoter(ctx, gen.AddPollVoterParams{MessageID: messageID, UserID: userID})
 	return n == 1, err
 }
 
-// CountChoice implements polls.Ballots.
+// CountChoice implements polls.BallotBox.
 func (s *Store) CountChoice(ctx context.Context, messageID uuid.UUID, selected []string) error {
 	return s.q(ctx).CountPollChoice(ctx, gen.CountPollChoiceParams{MessageID: messageID, Selected: selected})
 }
 
-// FileChoice implements polls.Ballots.
+// FileChoice implements polls.BallotBox.
 func (s *Store) FileChoice(ctx context.Context, messageID, userID uuid.UUID, selected []string) error {
 	q := s.q(ctx)
 	p, err := q.PollSecret(ctx, messageID)

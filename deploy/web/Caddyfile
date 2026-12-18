@@ -399,6 +399,13 @@
 		request_body @receiveChannelShareEvent {
 			max_size 262144
 		}
+		@validateAssistantTemplate {
+			path /api/v1/assistant-template-validations
+			method POST
+		}
+		request_body @validateAssistantTemplate {
+			max_size 294912
+		}
 		@createWorkflow {
 			path /api/v1/workflows
 			method POST
@@ -542,6 +549,10 @@
 			}
 			not {
 				path /api/v1/channel-shares/events
+				method POST
+			}
+			not {
+				path /api/v1/assistant-template-validations
 				method POST
 			}
 			not {

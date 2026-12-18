@@ -6,10 +6,12 @@ import (
 	"context"
 	"encoding/json/v2"
 	"errors"
+	"fmt"
 	"time"
 	"uuid"
 
 	pgxbackend "github.com/bds421/rho-kit/infra/sqldb/pgx/v2"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/data-insights-ai/aiyori/internal/maybe"
 	"github.com/data-insights-ai/aiyori/internal/modules/memory"
@@ -22,13 +24,19 @@ func (s *Store) InsertEntry(ctx context.Context, e memory.Entry) error {
 	if err != nil {
 		return err
 	}
-	return s.q(ctx).InsertEntry(ctx, gen.InsertEntryParams{
+	err = s.q(ctx).InsertEntry(ctx, gen.InsertEntryParams{
 		ID: e.ID, ChannelID: e.ChannelID, Kind: string(e.Kind), State: string(e.State), Text: e.Text, MessageID: idPtr(e.MessageID), MessageAt: e.MessageAt,
 		OwnerID: idPtr(e.OwnerID), DueAt: timePtr(e.DueAt), ReminderID: idPtr(e.ReminderID), ProposedBy: idPtr(e.ProposedBy),
 		RequestedBy: idPtr(e.RequestedBy), ConfirmedBy: idPtr(e.ConfirmedBy), ConfirmedAt: timePtr(e.ConfirmedAt),
 		ClosedAt: timePtr(e.ClosedAt), CreatedAt: e.CreatedAt, UpdatedAt: e.UpdatedAt,
 		ByKind: maybe.Of(string(e.By.Kind)), ByRun: idPtr(e.By.RunID), Acting: e.Acting, ForeignInput: foreign,
 	})
+	// A fixed id (a closed poll's, a retried job's) another transaction
+	// inserted in the meantime: the caller tries again and finds it.
+	if pg, ok := errors.AsType[*pgconn.PgError](err); ok && pg.Code == "23505" && pg.ConstraintName == "entries_pkey" {
+		return fmt.Errorf("%w: an entry of the id was stored meanwhile", memory.ErrConflict)
+	}
+	return err
 }
 
 // foreignInput is an entry's foreign input as the column keeps it.

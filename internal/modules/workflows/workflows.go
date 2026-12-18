@@ -8,7 +8,9 @@
 package workflows
 
 import (
+	"strings"
 	"time"
+	"unicode/utf8"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
@@ -27,6 +29,16 @@ const ScopeChannel Scope = "channel"
 
 // MaxNameLen is the longest name, in characters.
 const MaxNameLen = 80
+
+// CheckName is the problem of a workflow's name, at /name: 1 to
+// MaxNameLen characters besides the spaces around them. A template's
+// workflow part is held to it too (ADR 0039).
+func CheckName(name string) []Problem {
+	if n := utf8.RuneCountInString(strings.TrimSpace(name)); n == 0 || n > MaxNameLen {
+		return []Problem{problem("/name", definition.CodeName, definition.Params{"max": MaxNameLen})}
+	}
+	return nil
+}
 
 // Workflow is a workflow at its latest version.
 type Workflow struct {
@@ -109,6 +121,40 @@ type Problem = definition.Problem
 func problem(path string, code definition.Code, params definition.Params) Problem {
 	return definition.NewProblem(path, code, params)
 }
+
+// Code and Params are a problem's code and the values its text names.
+type (
+	Code   = definition.Code
+	Params = definition.Params
+)
+
+// NewProblem is the problem of code at path, its message the code's
+// English text with params put in; a code it does not know has none.
+// The templates module reports the problems of a template's own fields
+// in these codes (ADR 0039).
+func NewProblem(path string, code Code, params Params) Problem {
+	return definition.NewProblem(path, code, params)
+}
+
+// References are the names between double braces in text that a run
+// resolves: a template's rendering keeps them as its text has them
+// (ADR 0039).
+func References(text string) []string { return definition.References(text) }
+
+// The codes of a field's value that another module's check reports too.
+const (
+	CodeNeeded       = definition.CodeNeeded
+	CodeUnknownField = definition.CodeUnknownField
+	CodeText         = definition.CodeText
+	CodePlainText    = definition.CodePlainText
+	CodeNumber       = definition.CodeNumber
+	CodeOneOf        = definition.CodeOneOf
+	CodeTimeOfDay    = definition.CodeTimeOfDay
+	CodeTimeZone     = definition.CodeTimeZone
+	CodeList         = definition.CodeList
+	CodeTooLarge     = definition.CodeTooLarge
+	CodeScope        = definition.CodeScope
+)
 
 // under is problems of a part of the request at their paths below its
 // pointer, prefix.

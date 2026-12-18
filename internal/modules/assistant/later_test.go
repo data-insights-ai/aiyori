@@ -79,6 +79,21 @@ func offersTool(c runs.Call, tool string) bool {
 	return slices.ContainsFunc(c.Tools, func(s runs.ToolSpec) bool { return s.Name == tool })
 }
 
+// offeredToKeys checks that a run asked with an API key of the scopes
+// (space-separated) is offered tool exactly when want says: the run does
+// no more than the key may (ADR 0009).
+func (a *rig) offeredToKeys(tool, ask string, want map[string]bool) {
+	a.t.Helper()
+	for scopes, offered := range want {
+		j := a.ask(mention(a.helper.ID)+" "+ask, uuid.UUID{})
+		_, j.KeyID = a.storedKey(a.ada, strings.Fields(scopes)...)
+		if got := offersTool(a.answerWith(j)[0], tool); got != offered {
+			a.t.Errorf("a key of %s is offered %s: %v", scopes, tool, got)
+		}
+		a.chatStore.Jobs()
+	}
+}
+
 // A reminder belongs to the person whose message asked, whatever the
 // conversation says: the tool takes no recipient.
 func TestAnAssistantRemindsThePersonWhoAskedAndNoOneElse(t *testing.T) {

@@ -27,6 +27,7 @@ import (
 type Deps struct {
 	Store    Store
 	Chat     Chat
+	Polls    Polls
 	Bodies   BodyReader
 	Accounts Accounts
 	Sender   Sender

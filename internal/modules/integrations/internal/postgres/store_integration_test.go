@@ -18,6 +18,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/channels"
 	"github.com/data-insights-ai/aiyori/internal/chat/chattest"
+	"github.com/data-insights-ai/aiyori/internal/chat/polls"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
@@ -47,7 +48,8 @@ func TestIntegrationFlowsAgainstPostgreSQL(t *testing.T) {
 	store := postgres.NewStore(pool, outbox.NewWriter(outbox.Table(pool), nil))
 	sender := &egresstest.Sender{}
 	service, err := integrations.NewService(integrations.Deps{
-		Store: store, Chat: chats, Bodies: chats, Sender: sender, Fetcher: integrationstest.Fetcher{}, Hosts: integrationstest.Hosts{},
+		Store: store, Chat: chats, Polls: polls.New(core, chatStore), Bodies: chats,
+		Sender: sender, Fetcher: integrationstest.Fetcher{}, Hosts: integrationstest.Hosts{},
 		Sealer:   integrationstest.NewSealer(),
 		Accounts: identitytest.ServiceAccounts{IntegrationAccounts: identitytest.IntegrationAccounts{Created: func(u identity.User) { accounts[u.ID] = true }}},
 		SecretOf: func(salt []byte) string { return egress.SecretOf(bytes.Repeat([]byte{1}, 32), salt) }, PublicURL: "https://chat.example.org",

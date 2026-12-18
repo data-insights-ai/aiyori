@@ -91,7 +91,7 @@ func (s *stall) ErasePersonal(ctx context.Context, userID uuid.UUID, h chat.Held
 	return err
 }
 
-// SealPoll implements polls.Ballots.
+// SealPoll implements polls.BallotBox.
 func (s *stall) SealPoll(ctx context.Context, messageID uuid.UUID) ([]uuid.UUID, error) {
 	voters, err := s.Store.SealPoll(ctx, messageID)
 	if s.atSeal && err == nil {

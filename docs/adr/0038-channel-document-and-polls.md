@@ -343,6 +343,12 @@ edits) at 0.9 s to apply and 223 KB encoded, the same size as yjs.
 
 - **Voting** is `answerInteraction`; the stored form is derived from
   the poll, so a client that knows forms but not polls still works.
+  Only people vote: a person's own API key, directly or through MCP,
+  is the person and votes; an account that is no person (an assistant,
+  an integration's or a workflow's account, a person's service account,
+  a connected tool) gets 403, checked as the vote comes in, so every
+  count is people's whatever the ballot keeps of who voted. A poll's
+  question takes no edit once someone voted (409).
   `Message.interaction.poll` adds the options with their counts, the
   number of voters and the caller's own choice; on an anonymous poll
   only that the caller voted, so nothing that reads as them (a key, a
@@ -404,8 +410,11 @@ edits) at 0.9 s to apply and 223 KB encoded, the same size as yjs.
 - **Outcome.** Closing writes the event `poll.closed` with the
   message's id. With `recordsDecision` (default on), `memory` hears it
   and adds a decision with `by` "poll": the question, the option with
-  the most votes, the counts, linked to the poll. A tie or no vote adds
-  nothing. In a `propose` channel it is a proposal. In an `act`
+  the most votes, the counts, linked to the poll. It rests on people's
+  votes alone (Voting). A tie, no vote, or a ballot that is not open
+  with fewer than three voters (whose result would tell how each
+  voted) adds nothing; the workflow step reads its winner by the same
+  rule. In a `propose` channel it is a proposal. In an `act`
   channel it is a proposal too when the poll's sender is no person (an
   assistant's `create_poll`, an integration) and its question carries
   any URL or mention: every one in such a question counts as foreign,

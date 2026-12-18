@@ -117,7 +117,7 @@ func keepDeleted(ctx context.Context, tx chat.Store, messageID, by uuid.UUID, at
 		return nil, err
 	}
 	var voters []uuid.UUID
-	// The store that keeps anonymous polls seals them (polls.Ballots);
+	// The store that keeps anonymous polls seals them (polls.BallotBox);
 	// KeepDeleted seals again, which changes nothing.
 	sealer, ok := tx.(interface {
 		SealPoll(ctx context.Context, messageID uuid.UUID) ([]uuid.UUID, error)

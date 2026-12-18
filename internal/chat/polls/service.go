@@ -33,7 +33,7 @@ type Closing interface {
 	Large(ctx context.Context, channelID uuid.UUID) (bool, error)
 	// An anonymous poll is sealed at closing (Seal), under the holds'
 	// lock.
-	Ballots
+	BallotBox
 	chat.HoldStore
 }
 

@@ -4,9 +4,11 @@ package tools
 
 import (
 	"context"
+	"fmt"
 	"strings"
 
 	"github.com/data-insights-ai/aiyori/internal/api"
+	"github.com/data-insights-ai/aiyori/internal/modules/mcp/internal/httpapi"
 )
 
 // The memory module's tools: a channel's record of decisions, open
@@ -70,7 +72,7 @@ type proposeIn struct {
 }
 
 type proposedIn struct {
-	Kind    string `json:"kind" jsonschema:"required,enum=decision,enum=question,enum=actionItem"`
+	Kind    string `json:"kind" jsonschema:"required,One of decision, question or actionItem"`
 	Text    string `json:"text" jsonschema:"required,max=500,The entry in one sentence"`
 	Message string `json:"message" jsonschema:"required,The id of the message it comes from"`
 	Owner   string `json:"owner,omitempty" jsonschema:"Who does an action item, or whom a question is asked: a person's whole name or id"`
@@ -83,6 +85,11 @@ type proposedOut struct {
 }
 
 func (o *ops) proposeEntries(ctx context.Context, in proposeIn) (proposedOut, error) {
+	for i, e := range in.Entries {
+		if !api.ChannelEntryKind(e.Kind).Valid() {
+			return proposedOut{}, httpapi.Problem(fmt.Sprintf("entries[%d].kind: decision, question or actionItem", i))
+		}
+	}
 	l := newLookup(ctx, o)
 	c, err := l.conversation(in.Conversation, false)
 	if err != nil {

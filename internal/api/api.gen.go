@@ -838,6 +838,156 @@ func (e AssistantTaskRequestRepeat) Valid() bool {
 	}
 }
 
+// Defines values for AssistantTemplateParameterType.
+const (
+	AssistantTemplateParameterTypeAddresses AssistantTemplateParameterType = "addresses"
+	AssistantTemplateParameterTypeChannel   AssistantTemplateParameterType = "channel"
+	AssistantTemplateParameterTypeChannels  AssistantTemplateParameterType = "channels"
+	AssistantTemplateParameterTypeChoice    AssistantTemplateParameterType = "choice"
+	AssistantTemplateParameterTypePeople    AssistantTemplateParameterType = "people"
+	AssistantTemplateParameterTypePerson    AssistantTemplateParameterType = "person"
+	AssistantTemplateParameterTypeText      AssistantTemplateParameterType = "text"
+	AssistantTemplateParameterTypeTimeOfDay AssistantTemplateParameterType = "timeOfDay"
+	AssistantTemplateParameterTypeTimeZone  AssistantTemplateParameterType = "timeZone"
+	AssistantTemplateParameterTypeWeekdays  AssistantTemplateParameterType = "weekdays"
+	AssistantTemplateParameterTypeWords     AssistantTemplateParameterType = "words"
+)
+
+// Valid indicates whether the value is a known member of the AssistantTemplateParameterType enum.
+func (e AssistantTemplateParameterType) Valid() bool {
+	switch e {
+	case AssistantTemplateParameterTypeAddresses:
+		return true
+	case AssistantTemplateParameterTypeChannel:
+		return true
+	case AssistantTemplateParameterTypeChannels:
+		return true
+	case AssistantTemplateParameterTypeChoice:
+		return true
+	case AssistantTemplateParameterTypePeople:
+		return true
+	case AssistantTemplateParameterTypePerson:
+		return true
+	case AssistantTemplateParameterTypeText:
+		return true
+	case AssistantTemplateParameterTypeTimeOfDay:
+		return true
+	case AssistantTemplateParameterTypeTimeZone:
+		return true
+	case AssistantTemplateParameterTypeWeekdays:
+		return true
+	case AssistantTemplateParameterTypeWords:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssistantTemplatePartKind.
+const (
+	AssistantTemplatePartKindAssistant  AssistantTemplatePartKind = "assistant"
+	AssistantTemplatePartKindMembership AssistantTemplatePartKind = "membership"
+	AssistantTemplatePartKindSkill      AssistantTemplatePartKind = "skill"
+	AssistantTemplatePartKindWorkflow   AssistantTemplatePartKind = "workflow"
+)
+
+// Valid indicates whether the value is a known member of the AssistantTemplatePartKind enum.
+func (e AssistantTemplatePartKind) Valid() bool {
+	switch e {
+	case AssistantTemplatePartKindAssistant:
+		return true
+	case AssistantTemplatePartKindMembership:
+		return true
+	case AssistantTemplatePartKindSkill:
+		return true
+	case AssistantTemplatePartKindWorkflow:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssistantTemplatePartScope.
+const (
+	AssistantTemplatePartScopeChannel AssistantTemplatePartScope = "channel"
+)
+
+// Valid indicates whether the value is a known member of the AssistantTemplatePartScope enum.
+func (e AssistantTemplatePartScope) Valid() bool {
+	switch e {
+	case AssistantTemplatePartScopeChannel:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssistantTemplateProblemCode.
+const (
+	AssistantTemplateProblemCodeAddress           AssistantTemplateProblemCode = "address"
+	AssistantTemplateProblemCodeAssistantPart     AssistantTemplateProblemCode = "assistantPart"
+	AssistantTemplateProblemCodeDuplicateName     AssistantTemplateProblemCode = "duplicateName"
+	AssistantTemplateProblemCodeJoinedReference   AssistantTemplateProblemCode = "joinedReference"
+	AssistantTemplateProblemCodeLanguages         AssistantTemplateProblemCode = "languages"
+	AssistantTemplateProblemCodeNoParameter       AssistantTemplateProblemCode = "noParameter"
+	AssistantTemplateProblemCodeParameterName     AssistantTemplateProblemCode = "parameterName"
+	AssistantTemplateProblemCodeParameterType     AssistantTemplateProblemCode = "parameterType"
+	AssistantTemplateProblemCodeRefused           AssistantTemplateProblemCode = "refused"
+	AssistantTemplateProblemCodeTemplateAssistant AssistantTemplateProblemCode = "templateAssistant"
+	AssistantTemplateProblemCodeTemplateId        AssistantTemplateProblemCode = "templateId"
+	AssistantTemplateProblemCodeUnknownParameter  AssistantTemplateProblemCode = "unknownParameter"
+	AssistantTemplateProblemCodeUnusedParameter   AssistantTemplateProblemCode = "unusedParameter"
+)
+
+// Valid indicates whether the value is a known member of the AssistantTemplateProblemCode enum.
+func (e AssistantTemplateProblemCode) Valid() bool {
+	switch e {
+	case AssistantTemplateProblemCodeAddress:
+		return true
+	case AssistantTemplateProblemCodeAssistantPart:
+		return true
+	case AssistantTemplateProblemCodeDuplicateName:
+		return true
+	case AssistantTemplateProblemCodeJoinedReference:
+		return true
+	case AssistantTemplateProblemCodeLanguages:
+		return true
+	case AssistantTemplateProblemCodeNoParameter:
+		return true
+	case AssistantTemplateProblemCodeParameterName:
+		return true
+	case AssistantTemplateProblemCodeParameterType:
+		return true
+	case AssistantTemplateProblemCodeRefused:
+		return true
+	case AssistantTemplateProblemCodeTemplateAssistant:
+		return true
+	case AssistantTemplateProblemCodeTemplateId:
+		return true
+	case AssistantTemplateProblemCodeUnknownParameter:
+		return true
+	case AssistantTemplateProblemCodeUnusedParameter:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssistantTemplateSource.
+const (
+	AssistantTemplateSourceShipped AssistantTemplateSource = "shipped"
+)
+
+// Valid indicates whether the value is a known member of the AssistantTemplateSource enum.
+func (e AssistantTemplateSource) Valid() bool {
+	switch e {
+	case AssistantTemplateSourceShipped:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AssistantTrustLevel.
 const (
 	AssistantTrustLevelAll          AssistantTrustLevel = "all"
@@ -1826,6 +1976,7 @@ func (e ChannelChangeAutonomy) Valid() bool {
 const (
 	ChannelEntryByKindAssistant ChannelEntryByKind = "assistant"
 	ChannelEntryByKindPerson    ChannelEntryByKind = "person"
+	ChannelEntryByKindPoll      ChannelEntryByKind = "poll"
 	ChannelEntryByKindWorkflow  ChannelEntryByKind = "workflow"
 )
 
@@ -1835,6 +1986,8 @@ func (e ChannelEntryByKind) Valid() bool {
 	case ChannelEntryByKindAssistant:
 		return true
 	case ChannelEntryByKindPerson:
+		return true
+	case ChannelEntryByKindPoll:
 		return true
 	case ChannelEntryByKindWorkflow:
 		return true
@@ -6407,6 +6560,144 @@ type AssistantTaskRequest struct {
 // AssistantTaskRequestRepeat defines model for AssistantTaskRequest.Repeat.
 type AssistantTaskRequestRepeat string
 
+// AssistantTemplate defines model for AssistantTemplate.
+type AssistantTemplate struct {
+	// Definition A template's definition, one document with one schema whoever wrote it (ADR 0039). It names exactly one assistant part.
+	Definition AssistantTemplateDefinition `json:"definition"`
+	Id         string                      `json:"id"`
+
+	// Source shipped by the release; written templates follow.
+	Source  AssistantTemplateSource `json:"source"`
+	Version int                     `json:"version"`
+}
+
+// AssistantTemplateDefinition A template's definition, one document with one schema whoever wrote it (ADR 0039). It names exactly one assistant part.
+type AssistantTemplateDefinition struct {
+	Id         string                        `json:"id"`
+	Parameters *[]AssistantTemplateParameter `json:"parameters,omitempty"`
+	Parts      []AssistantTemplatePart       `json:"parts"`
+
+	// Texts The texts by language; a shipped template has all three.
+	Texts AssistantTemplateTextsByLanguage `json:"texts"`
+
+	// Version A whole number that rises with every change.
+	Version int `json:"version"`
+}
+
+// AssistantTemplateFile defines model for AssistantTemplateFile.
+type AssistantTemplateFile struct {
+	Content string `json:"content"`
+	Path    string `json:"path"`
+}
+
+// AssistantTemplateList defines model for AssistantTemplateList.
+type AssistantTemplateList struct {
+	Items []AssistantTemplateSummary `json:"items"`
+
+	// NextCursor Absent after the last page; the shipped templates are one page.
+	NextCursor *string `json:"nextCursor,omitempty"`
+}
+
+// AssistantTemplateParameter A value whoever applies the template chooses, written {{params.<name>}} where it goes. In a text field it is put in as text (text, choice, timeOfDay, timeZone); a field that holds a place, a person, a time, weekdays, words or a choice takes it only as its whole value, of its type. Any other {{reference}} stays as written, for a workflow's engine to resolve in each run.
+type AssistantTemplateParameter struct {
+	// Example A value of its type the definition is checked with; where a channel or a person goes, a neutral label (a list of labels for channels and people), never one of a workspace.
+	Example interface{} `json:"example"`
+
+	// MaxLength The longest text, needed for type text.
+	MaxLength *int                           `json:"maxLength,omitempty"`
+	Name      string                         `json:"name"`
+	Type      AssistantTemplateParameterType `json:"type"`
+
+	// Values The values to choose from, needed for type choice.
+	Values *[]string `json:"values,omitempty"`
+}
+
+// AssistantTemplateParameterType defines model for AssistantTemplateParameter.Type.
+type AssistantTemplateParameterType string
+
+// AssistantTemplatePart One thing the template creates. assistant: displayName and instructions (an existing assistant keeps its own). membership: the assistant as a member of channelId. workflow: what createWorkflow takes (scope channel, channelId, name, definition), once per channel of a channels parameter; where an assistant goes it holds {"example": "<label>"}, which the template's assistant fills. skill: an Agent Skills folder bound to the assistant, as files. channelId is always {{params.<name>}} of a channel or channels parameter.
+type AssistantTemplatePart struct {
+	ChannelId    *string                     `json:"channelId,omitempty"`
+	Definition   *WorkflowDefinition         `json:"definition,omitempty"`
+	DisplayName  *string                     `json:"displayName,omitempty"`
+	Files        *[]AssistantTemplateFile    `json:"files,omitempty"`
+	Instructions *string                     `json:"instructions,omitempty"`
+	Kind         AssistantTemplatePartKind   `json:"kind"`
+	Name         *string                     `json:"name,omitempty"`
+	Scope        *AssistantTemplatePartScope `json:"scope,omitempty"`
+}
+
+// AssistantTemplatePartKind defines model for AssistantTemplatePart.Kind.
+type AssistantTemplatePartKind string
+
+// AssistantTemplatePartScope defines model for AssistantTemplatePart.Scope.
+type AssistantTemplatePartScope string
+
+// AssistantTemplateProblem defines model for AssistantTemplateProblem.
+type AssistantTemplateProblem struct {
+	// Code A template's own code, or a workflow's for a field's value and for a workflow part's definition.
+	Code AssistantTemplateProblem_Code `json:"code"`
+
+	// Message The problem in English, with its params put in.
+	Message string `json:"message"`
+
+	// Params The values the problem names, by name, as its message puts them in: a workflow's (WorkflowProblem), and max (a number), name (a parameter's), types (the parameter types a field takes, as text), languages (the languages a template's texts may be in, as text) and, for refused, owner (identity, assistant or workflows) and error (the owner's reason, in English only).
+	Params *map[string]interface{} `json:"params,omitempty"`
+
+	// Path The field, as a JSON pointer into the request (/definition/parts/2/name).
+	Path string `json:"path"`
+}
+
+// AssistantTemplateProblem_Code A template's own code, or a workflow's for a field's value and for a workflow part's definition.
+type AssistantTemplateProblem_Code struct {
+	union json.RawMessage
+}
+
+// AssistantTemplateProblemCode What is wrong with a template's own fields, for a client to say in its own language with params; a later release may add codes, and a client shows the message of one it does not know.
+type AssistantTemplateProblemCode string
+
+// AssistantTemplateSource shipped by the release; written templates follow.
+type AssistantTemplateSource string
+
+// AssistantTemplateSummary defines model for AssistantTemplateSummary.
+type AssistantTemplateSummary struct {
+	Id string `json:"id"`
+
+	// Source shipped by the release; written templates follow.
+	Source AssistantTemplateSource `json:"source"`
+
+	// Texts The texts by language; a shipped template has all three.
+	Texts   AssistantTemplateTextsByLanguage `json:"texts"`
+	Version int                              `json:"version"`
+}
+
+// AssistantTemplateTexts defines model for AssistantTemplateTexts.
+type AssistantTemplateTexts struct {
+	// Parameters Each parameter's label, by its name.
+	Parameters *map[string]string `json:"parameters,omitempty"`
+	Summary    string             `json:"summary"`
+	Title      string             `json:"title"`
+}
+
+// AssistantTemplateTextsByLanguage The texts by language; a shipped template has all three.
+type AssistantTemplateTextsByLanguage struct {
+	De *AssistantTemplateTexts `json:"de,omitempty"`
+	En *AssistantTemplateTexts `json:"en,omitempty"`
+	Es *AssistantTemplateTexts `json:"es,omitempty"`
+}
+
+// AssistantTemplateValidation defines model for AssistantTemplateValidation.
+type AssistantTemplateValidation struct {
+	Problems []AssistantTemplateProblem `json:"problems"`
+	Valid    bool                       `json:"valid"`
+}
+
+// AssistantTemplateValidationRequest defines model for AssistantTemplateValidationRequest.
+type AssistantTemplateValidationRequest struct {
+	// Definition An AssistantTemplateDefinition; what does not hold is a problem of the answer.
+	Definition map[string]interface{} `json:"definition"`
+}
+
 // AssistantTrustLevel How far a trust rule reaches: conversation, the tools it names in one conversation (channelId); target, the destinations it names in targets (mail:<address>, mail:@<domain>, host:<name>, host:*.<domain> one label below, host:**.<domain> the domain and below, folder:<id>, file:<id>), every destination of a call matching; tool, the tools it names; all, every tool that would ask, for a person 30 days at most.
 type AssistantTrustLevel string
 
@@ -6985,7 +7276,7 @@ type ChannelChangeEntryList struct {
 
 // ChannelEntry defines model for ChannelEntry.
 type ChannelEntry struct {
-	// By What proposed the entry (proposedBy is the account); absent on an entry from before it was kept.
+	// By What proposed the entry (proposedBy is the account; for a poll, its sender); absent on an entry from before it was kept. A poll's entry is its decision as it closed (the question, the option with the most votes and the counts), linked to the poll by messageId.
 	By        *ChannelEntryBy    `json:"by,omitempty"`
 	ChannelId openapi_types.UUID `json:"channelId"`
 
@@ -6999,11 +7290,11 @@ type ChannelEntry struct {
 	// DueAt When an action item is due; its owner is reminded then.
 	DueAt *time.Time `json:"dueAt,omitempty"`
 
-	// ForeignInput The URLs and mentions that made an assistant's or a workflow's entry a proposal in a channel that acts: what its run read carried them only in text no person who may post in the channel wrote (ADR 0038). Absent when there were none.
+	// ForeignInput The URLs and mentions that made an assistant's or a workflow's entry a proposal in a channel that acts: what its run read carried them only in text no person who may post in the channel wrote (ADR 0038). A poll's decision carries every URL and mention of a poll no person sent, from the poll's message. Absent when there were none.
 	ForeignInput *[]ChannelEntryForeignInput `json:"foreignInput,omitempty"`
 	Id           openapi_types.UUID          `json:"id"`
 
-	// InEffect Whether the entry counts: a person confirmed it, or an assistant or a workflow wrote it in a channel that acts (Channel.autonomy), from no foreign input, while its state stays proposed. Whoever may post in the channel confirms, changes or removes it.
+	// InEffect Whether the entry counts: a person confirmed it, or an assistant, a workflow or a closed poll wrote it in a channel that acts (Channel.autonomy), from no foreign input, while its state stays proposed. Whoever may post in the channel confirms, changes or removes it.
 	InEffect bool `json:"inEffect"`
 
 	// Kind A decision, an open question (closed once answered) or an action item (closed once done).
@@ -7027,7 +7318,7 @@ type ChannelEntry struct {
 	UpdatedAt time.Time         `json:"updatedAt"`
 }
 
-// ChannelEntryBy What proposed the entry (proposedBy is the account); absent on an entry from before it was kept.
+// ChannelEntryBy What proposed the entry (proposedBy is the account; for a poll, its sender); absent on an entry from before it was kept. A poll's entry is its decision as it closed (the question, the option with the most votes and the counts), linked to the poll by messageId.
 type ChannelEntryBy struct {
 	Kind ChannelEntryByKind `json:"kind"`
 
@@ -11083,7 +11374,7 @@ type NewMessage struct {
 
 // NewPoll A poll (ADR 0038). Its form is derived from it: a ChoicePicker named choice with the options, whose values are their positions from "1", and a button with the action vote, so a client that knows forms votes with answerInteraction.
 type NewPoll struct {
-	// Ballot open (default) - every reader sees who chose what (listInteractionAnswers). anonymous - nobody does: not the sender, admins, the API, a person's export or a legal hold's export. Only people vote on it. The poll stores that a person voted, without a time, and the choice apart from it. While it is open nobody sees a count or how many voted; closing shows how many voted and, where at least three did, the votes of each option. Until it closes, someone with the database or a backup of it could link voter and choice (linkable).
+	// Ballot open (default) - every reader sees who chose what (listInteractionAnswers). anonymous - nobody does: not the sender, admins, the API, a person's export or a legal hold's export. Only people vote on it. The poll stores that a person voted, without a time, and the choice apart from it. While it is open nobody sees a count or how many voted; closing shows how many voted and, where at least three did, the votes of each option. Until it closes, someone with the database and the server's key-encryption key could link voter and choice (linkable); the database or a backup of it alone cannot.
 	Ballot *PollBallot `json:"ballot,omitempty"`
 
 	// ClosesAt When the poll closes by itself; in the future. Absent, its sender or a channel owner closes it.
@@ -11710,7 +12001,7 @@ type PinList struct {
 
 // Poll A poll's modes and results as the caller sees them; the question is the message's text.
 type Poll struct {
-	// Ballot open (default) - every reader sees who chose what (listInteractionAnswers). anonymous - nobody does: not the sender, admins, the API, a person's export or a legal hold's export. Only people vote on it. The poll stores that a person voted, without a time, and the choice apart from it. While it is open nobody sees a count or how many voted; closing shows how many voted and, where at least three did, the votes of each option. Until it closes, someone with the database or a backup of it could link voter and choice (linkable).
+	// Ballot open (default) - every reader sees who chose what (listInteractionAnswers). anonymous - nobody does: not the sender, admins, the API, a person's export or a legal hold's export. Only people vote on it. The poll stores that a person voted, without a time, and the choice apart from it. While it is open nobody sees a count or how many voted; closing shows how many voted and, where at least three did, the votes of each option. Until it closes, someone with the database and the server's key-encryption key could link voter and choice (linkable); the database or a backup of it alone cannot.
 	Ballot PollBallot `json:"ballot"`
 
 	// CanChange Whether the caller voted and may replace the vote now (answerInteraction with replace); a first vote goes by the interaction's canAnswer.
@@ -11720,7 +12011,7 @@ type Poll struct {
 	// CountsShown False on an anonymous poll while it is open (its options' votes and voters read 0) and after it closed with fewer than three voters (its options' votes read 0).
 	CountsShown bool `json:"countsShown"`
 
-	// Linkable Present on an anonymous poll; true until it closes, while someone with the database or a backup of it could link voter and choice. Closing deletes what could.
+	// Linkable Present on an anonymous poll; true until it closes, while someone with the database and the server's key-encryption key could link voter and choice. Closing removes the link from what the database answers; its files, write-ahead log and backups keep the old row versions, sealed under that key, until vacuum and their retention remove them.
 	Linkable *bool `json:"linkable,omitempty"`
 	Multiple bool  `json:"multiple"`
 
@@ -11740,7 +12031,7 @@ type Poll struct {
 	Votes PollVotes `json:"votes"`
 }
 
-// PollBallot open (default) - every reader sees who chose what (listInteractionAnswers). anonymous - nobody does: not the sender, admins, the API, a person's export or a legal hold's export. Only people vote on it. The poll stores that a person voted, without a time, and the choice apart from it. While it is open nobody sees a count or how many voted; closing shows how many voted and, where at least three did, the votes of each option. Until it closes, someone with the database or a backup of it could link voter and choice (linkable).
+// PollBallot open (default) - every reader sees who chose what (listInteractionAnswers). anonymous - nobody does: not the sender, admins, the API, a person's export or a legal hold's export. Only people vote on it. The poll stores that a person voted, without a time, and the choice apart from it. While it is open nobody sees a count or how many voted; closing shows how many voted and, where at least three did, the votes of each option. Until it closes, someone with the database and the server's key-encryption key could link voter and choice (linkable); the database or a backup of it alone cannot.
 type PollBallot string
 
 // PollOption defines model for PollOption.
@@ -14148,6 +14439,9 @@ type SkillId = openapi_types.UUID
 // SkillProposalId defines model for SkillProposalId.
 type SkillProposalId = openapi_types.UUID
 
+// TemplateId defines model for TemplateId.
+type TemplateId = string
+
 // TimestampHeader defines model for TimestampHeader.
 type TimestampHeader = string
 
@@ -14466,7 +14760,7 @@ type ListChannelEntriesParams struct {
 	State *ChannelEntryState `form:"state,omitempty" json:"state,omitempty"`
 	Kind  *ChannelEntryKind  `form:"kind,omitempty" json:"kind,omitempty"`
 
-	// By automation keeps the entries an assistant or a workflow wrote (ChannelEntry.by).
+	// By automation keeps the entries an assistant, a workflow or a closed poll wrote (ChannelEntry.by).
 	By *ListChannelEntriesParamsBy `form:"by,omitempty" json:"by,omitempty"`
 
 	// MessageId Only the entries that come from this message.
@@ -15319,6 +15613,9 @@ type UpdateAssistantNoteJSONRequestBody = AssistantNoteRequest
 // CreateAssistantTaskJSONRequestBody defines body for CreateAssistantTask for application/json ContentType.
 type CreateAssistantTaskJSONRequestBody = AssistantTaskRequest
 
+// ValidateAssistantTemplateJSONRequestBody defines body for ValidateAssistantTemplate for application/json ContentType.
+type ValidateAssistantTemplateJSONRequestBody = AssistantTemplateValidationRequest
+
 // SetAssistantTrustPolicyJSONRequestBody defines body for SetAssistantTrustPolicy for application/json ContentType.
 type SetAssistantTrustPolicyJSONRequestBody = AssistantTrustPolicy
 
@@ -16011,6 +16308,68 @@ func (a ZoomEvent) MarshalJSON() ([]byte, error) {
 	return json.Marshal(object)
 }
 
+// AsAssistantTemplateProblemCode returns the union data inside the AssistantTemplateProblem_Code as a AssistantTemplateProblemCode
+func (t AssistantTemplateProblem_Code) AsAssistantTemplateProblemCode() (AssistantTemplateProblemCode, error) {
+	var body AssistantTemplateProblemCode
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromAssistantTemplateProblemCode overwrites any union data inside the AssistantTemplateProblem_Code as the provided AssistantTemplateProblemCode
+func (t *AssistantTemplateProblem_Code) FromAssistantTemplateProblemCode(v AssistantTemplateProblemCode) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeAssistantTemplateProblemCode performs a merge with any union data inside the AssistantTemplateProblem_Code, using the provided AssistantTemplateProblemCode
+func (t *AssistantTemplateProblem_Code) MergeAssistantTemplateProblemCode(v AssistantTemplateProblemCode) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsWorkflowProblemCode returns the union data inside the AssistantTemplateProblem_Code as a WorkflowProblemCode
+func (t AssistantTemplateProblem_Code) AsWorkflowProblemCode() (WorkflowProblemCode, error) {
+	var body WorkflowProblemCode
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromWorkflowProblemCode overwrites any union data inside the AssistantTemplateProblem_Code as the provided WorkflowProblemCode
+func (t *AssistantTemplateProblem_Code) FromWorkflowProblemCode(v WorkflowProblemCode) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeWorkflowProblemCode performs a merge with any union data inside the AssistantTemplateProblem_Code, using the provided WorkflowProblemCode
+func (t *AssistantTemplateProblem_Code) MergeWorkflowProblemCode(v WorkflowProblemCode) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t AssistantTemplateProblem_Code) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *AssistantTemplateProblem_Code) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
 // AsZoomEvent returns the union data inside the MeetingEvent as a ZoomEvent
 func (t MeetingEvent) AsZoomEvent() (ZoomEvent, error) {
 	var body ZoomEvent
@@ -16225,6 +16584,15 @@ type ServerInterface interface {
 	// CancelAssistantTask Cancel a follow-up, a recurring task or a long job.
 	// (DELETE /assistant-tasks/{assistantTaskId})
 	CancelAssistantTask(w http.ResponseWriter, r *http.Request, assistantTaskId AssistantTaskId)
+	// ValidateAssistantTemplate Check a template's definition without storing it.
+	// (POST /assistant-template-validations)
+	ValidateAssistantTemplate(w http.ResponseWriter, r *http.Request)
+	// ListAssistantTemplates List the templates, by id, with their texts in each language.
+	// (GET /assistant-templates)
+	ListAssistantTemplates(w http.ResponseWriter, r *http.Request)
+	// GetAssistantTemplate Get a template with its definition.
+	// (GET /assistant-templates/{templateId})
+	GetAssistantTemplate(w http.ResponseWriter, r *http.Request, templateId TemplateId)
 	// GetAssistantTrustPolicy Get the organization's caps on what people let assistants do without asking.
 	// (GET /assistant-trust-policy)
 	GetAssistantTrustPolicy(w http.ResponseWriter, r *http.Request)
@@ -18904,6 +19272,60 @@ func (siw *ServerInterfaceWrapper) CancelAssistantTask(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CancelAssistantTask(w, r, assistantTaskId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ValidateAssistantTemplate operation middleware
+func (siw *ServerInterfaceWrapper) ValidateAssistantTemplate(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ValidateAssistantTemplate(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAssistantTemplates operation middleware
+func (siw *ServerInterfaceWrapper) ListAssistantTemplates(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAssistantTemplates(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAssistantTemplate operation middleware
+func (siw *ServerInterfaceWrapper) GetAssistantTemplate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "templateId" -------------
+	var templateId TemplateId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "templateId", r.PathValue("templateId"), &templateId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "templateId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAssistantTemplate(w, r, templateId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -32374,6 +32796,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/channels/{channelId}/share", wrapper.CreateChannelShare)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/channels/{channelId}/share/accept", wrapper.AcceptChannelShare)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/channel-shares", wrapper.ListChannelShares)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/assistant-templates", wrapper.ListAssistantTemplates)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/assistant-templates/{templateId}", wrapper.GetAssistantTemplate)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/assistant-template-validations", wrapper.ValidateAssistantTemplate)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workflow-kinds", wrapper.ListWorkflowKinds)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workflows", wrapper.ListWorkflows)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workflows", wrapper.CreateWorkflow)
@@ -36077,6 +36502,197 @@ type CancelAssistantTaskdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response CancelAssistantTaskdefaultApplicationProblemPlusJSONResponse) VisitCancelAssistantTaskResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ValidateAssistantTemplateRequestObject struct {
+	Body *ValidateAssistantTemplateJSONRequestBody
+}
+
+type ValidateAssistantTemplateResponseObject interface {
+	VisitValidateAssistantTemplateResponse(w http.ResponseWriter) error
+}
+
+type ValidateAssistantTemplate200JSONResponse AssistantTemplateValidation
+
+func (response ValidateAssistantTemplate200JSONResponse) VisitValidateAssistantTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ValidateAssistantTemplate429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ValidateAssistantTemplate429ApplicationProblemPlusJSONResponse) VisitValidateAssistantTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ValidateAssistantTemplatedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ValidateAssistantTemplatedefaultApplicationProblemPlusJSONResponse) VisitValidateAssistantTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAssistantTemplatesRequestObject struct {
+}
+
+type ListAssistantTemplatesResponseObject interface {
+	VisitListAssistantTemplatesResponse(w http.ResponseWriter) error
+}
+
+type ListAssistantTemplates200JSONResponse AssistantTemplateList
+
+func (response ListAssistantTemplates200JSONResponse) VisitListAssistantTemplatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAssistantTemplates429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListAssistantTemplates429ApplicationProblemPlusJSONResponse) VisitListAssistantTemplatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAssistantTemplatesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListAssistantTemplatesdefaultApplicationProblemPlusJSONResponse) VisitListAssistantTemplatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAssistantTemplateRequestObject struct {
+	TemplateId TemplateId `json:"templateId"`
+}
+
+type GetAssistantTemplateResponseObject interface {
+	VisitGetAssistantTemplateResponse(w http.ResponseWriter) error
+}
+
+type GetAssistantTemplate200JSONResponse AssistantTemplate
+
+func (response GetAssistantTemplate200JSONResponse) VisitGetAssistantTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAssistantTemplate429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetAssistantTemplate429ApplicationProblemPlusJSONResponse) VisitGetAssistantTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAssistantTemplatedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetAssistantTemplatedefaultApplicationProblemPlusJSONResponse) VisitGetAssistantTemplateResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -65857,6 +66473,15 @@ type StrictServerInterface interface {
 	// CancelAssistantTask Cancel a follow-up, a recurring task or a long job.
 	// (DELETE /assistant-tasks/{assistantTaskId})
 	CancelAssistantTask(ctx context.Context, request CancelAssistantTaskRequestObject) (CancelAssistantTaskResponseObject, error)
+	// ValidateAssistantTemplate Check a template's definition without storing it.
+	// (POST /assistant-template-validations)
+	ValidateAssistantTemplate(ctx context.Context, request ValidateAssistantTemplateRequestObject) (ValidateAssistantTemplateResponseObject, error)
+	// ListAssistantTemplates List the templates, by id, with their texts in each language.
+	// (GET /assistant-templates)
+	ListAssistantTemplates(ctx context.Context, request ListAssistantTemplatesRequestObject) (ListAssistantTemplatesResponseObject, error)
+	// GetAssistantTemplate Get a template with its definition.
+	// (GET /assistant-templates/{templateId})
+	GetAssistantTemplate(ctx context.Context, request GetAssistantTemplateRequestObject) (GetAssistantTemplateResponseObject, error)
 	// GetAssistantTrustPolicy Get the organization's caps on what people let assistants do without asking.
 	// (GET /assistant-trust-policy)
 	GetAssistantTrustPolicy(ctx context.Context, request GetAssistantTrustPolicyRequestObject) (GetAssistantTrustPolicyResponseObject, error)
@@ -68606,6 +69231,87 @@ func (sh *strictHandler) CancelAssistantTask(w http.ResponseWriter, r *http.Requ
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CancelAssistantTaskResponseObject); ok {
 		if err := validResponse.VisitCancelAssistantTaskResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ValidateAssistantTemplate operation middleware
+func (sh *strictHandler) ValidateAssistantTemplate(w http.ResponseWriter, r *http.Request) {
+	var request ValidateAssistantTemplateRequestObject
+
+	var body ValidateAssistantTemplateJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ValidateAssistantTemplate(ctx, request.(ValidateAssistantTemplateRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ValidateAssistantTemplate")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ValidateAssistantTemplateResponseObject); ok {
+		if err := validResponse.VisitValidateAssistantTemplateResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAssistantTemplates operation middleware
+func (sh *strictHandler) ListAssistantTemplates(w http.ResponseWriter, r *http.Request) {
+	var request ListAssistantTemplatesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListAssistantTemplates(ctx, request.(ListAssistantTemplatesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAssistantTemplates")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAssistantTemplatesResponseObject); ok {
+		if err := validResponse.VisitListAssistantTemplatesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAssistantTemplate operation middleware
+func (sh *strictHandler) GetAssistantTemplate(w http.ResponseWriter, r *http.Request, templateId TemplateId) {
+	var request GetAssistantTemplateRequestObject
+
+	request.TemplateId = templateId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAssistantTemplate(ctx, request.(GetAssistantTemplateRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAssistantTemplate")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAssistantTemplateResponseObject); ok {
+		if err := validResponse.VisitGetAssistantTemplateResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -1797,7 +1797,7 @@ export interface paths {
         head?: never;
         /**
          * Change a message's text or attach more files.
-         * @description The earlier text stays in the message's history (listMessageVersions). Mentions are taken from the new text. A quote (quoteMessage) keeps the words it quotes: the new text starts with them as quoted, else 422.
+         * @description The earlier text stays in the message's history (listMessageVersions). Mentions are taken from the new text. A quote (quoteMessage) keeps the words it quotes: the new text starts with them as quoted, else 422. A poll's question takes no new text once someone voted (409): the votes and the decision recorded from them answer it as it was asked.
          */
         patch: operations["editMessage"];
         trace?: never;
@@ -1841,7 +1841,7 @@ export interface paths {
         put?: never;
         /**
          * Answer a message's buttons and form.
-         * @description action is one of the message's buttons; values hold every required field's answer by its name. The caller must be a member who may post and one of the people the message names, or any member if it names none; an assistant's form names only the person who asked it. Each person answers once, and unless the message takes one answer per person (perPerson) the first answer closes it; a closed message or a second answer is 409. On a poll whose votes are changeable, replace replaces the caller's vote; a poll takes no vote after closesAt. The answer goes to the sender: it wakes an assistant in its thread, or is delivered signed to a webhook's action URL. Audited as interaction.answered; readers hear interaction.answered. Only people vote on an anonymous poll: a service account's or an assistant's vote is 403. A vote on an anonymous poll goes to nobody: no sender, assistant or webhook, no interaction.answered, no audit until the poll closes (then poll.voted, one per voter, without choice or time), and no event: readers see its counts only when it closes (poll.closed). Its answer is never kept for a retry with an Idempotency-Key, since it would keep the choice beside the voter: a retry of a first vote is 409.
+         * @description action is one of the message's buttons; values hold every required field's answer by its name. The caller must be a member who may post and one of the people the message names, or any member if it names none; an assistant's form names only the person who asked it. Each person answers once, and unless the message takes one answer per person (perPerson) the first answer closes it; a closed message or a second answer is 409. On a poll whose votes are changeable, replace replaces the caller's vote; a poll takes no vote after closesAt, and only people vote: an account that is no person (an assistant, an integration's, a workflow's or a person's service account, a connected tool) gets 403, while a person's own API key, directly or through MCP, votes as them. The answer goes to the sender: it wakes an assistant in its thread, or is delivered signed to a webhook's action URL. Audited as interaction.answered; readers hear interaction.answered. Only people vote on an anonymous poll: a service account's or an assistant's vote is 403. A vote on an anonymous poll goes to nobody: no sender, assistant or webhook, no interaction.answered, no audit until the poll closes (then poll.voted, one per voter, without choice or time), and no event: readers see its counts only when it closes (poll.closed). Its answer is never kept for a retry with an Idempotency-Key, since it would keep the choice beside the voter: a retry of a first vote is 409.
          */
         post: operations["answerInteraction"];
         delete?: never;
@@ -7268,6 +7268,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/assistant-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the templates, by id, with their texts in each language.
+         * @description The templates the release ships, each with its version and its title, summary and parameter labels in English, German and Spanish. getAssistantTemplate gives a template's definition.
+         */
+        get: operations["listAssistantTemplates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistant-templates/{templateId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                templateId: components["parameters"]["TemplateId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get a template with its definition.
+         * @description The definition as its author wrote it, with its parameters and their example values; 404 for an id no template has.
+         */
+        get: operations["getAssistantTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistant-template-validations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check a template's definition without storing it.
+         * @description Returns every problem with the path of its field: an unknown field, a placeholder {{params.<name>}} without its parameter, a parameter no part uses, a parameter of the wrong type in a typed field and, with the definition rendered with its example values, each part as the module that creates it checks it (validateWorkflow's check of a definition, the skill format, an assistant's name and instructions). Writes nothing and is no permission to apply.
+         */
+        post: operations["validateAssistantTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workflow-kinds": {
         parameters: {
             query?: never;
@@ -8672,7 +8734,7 @@ export interface components {
          */
         PollVotes: "changeable" | "final";
         /**
-         * @description open (default) - every reader sees who chose what (listInteractionAnswers). anonymous - nobody does: not the sender, admins, the API, a person's export or a legal hold's export. Only people vote on it. The poll stores that a person voted, without a time, and the choice apart from it. While it is open nobody sees a count or how many voted; closing shows how many voted and, where at least three did, the votes of each option. Until it closes, someone with the database or a backup of it could link voter and choice (linkable).
+         * @description open (default) - every reader sees who chose what (listInteractionAnswers). anonymous - nobody does: not the sender, admins, the API, a person's export or a legal hold's export. Only people vote on it. The poll stores that a person voted, without a time, and the choice apart from it. While it is open nobody sees a count or how many voted; closing shows how many voted and, where at least three did, the votes of each option. Until it closes, someone with the database and the server's key-encryption key could link voter and choice (linkable); the database or a backup of it alone cannot.
          * @enum {string}
          */
         PollBallot: "open" | "anonymous";
@@ -8697,7 +8759,7 @@ export interface components {
             canChange: boolean;
             /** @description False on an anonymous poll while it is open (its options' votes and voters read 0) and after it closed with fewer than three voters (its options' votes read 0). */
             countsShown: boolean;
-            /** @description Present on an anonymous poll; true until it closes, while someone with the database or a backup of it could link voter and choice. Closing deletes what could. */
+            /** @description Present on an anonymous poll; true until it closes, while someone with the database and the server's key-encryption key could link voter and choice. Closing removes the link from what the database answers; its files, write-ahead log and backups keep the old row versions, sealed under that key, until vacuum and their retention remove them. */
             linkable?: boolean;
         };
         PollOption: {
@@ -14156,10 +14218,10 @@ export interface components {
             channelId: string;
             kind: components["schemas"]["ChannelEntryKind"];
             state: components["schemas"]["ChannelEntryState"];
-            /** @description Whether the entry counts: a person confirmed it, or an assistant or a workflow wrote it in a channel that acts (Channel.autonomy), from no foreign input, while its state stays proposed. Whoever may post in the channel confirms, changes or removes it. */
+            /** @description Whether the entry counts: a person confirmed it, or an assistant, a workflow or a closed poll wrote it in a channel that acts (Channel.autonomy), from no foreign input, while its state stays proposed. Whoever may post in the channel confirms, changes or removes it. */
             inEffect: boolean;
             by?: components["schemas"]["ChannelEntryBy"];
-            /** @description The URLs and mentions that made an assistant's or a workflow's entry a proposal in a channel that acts: what its run read carried them only in text no person who may post in the channel wrote (ADR 0038). Absent when there were none. */
+            /** @description The URLs and mentions that made an assistant's or a workflow's entry a proposal in a channel that acts: what its run read carried them only in text no person who may post in the channel wrote (ADR 0038). A poll's decision carries every URL and mention of a poll no person sent, from the poll's message. Absent when there were none. */
             foreignInput?: components["schemas"]["ChannelEntryForeignInput"][];
             text: string;
             /**
@@ -14200,10 +14262,10 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
-        /** @description What proposed the entry (proposedBy is the account); absent on an entry from before it was kept. */
+        /** @description What proposed the entry (proposedBy is the account; for a poll, its sender); absent on an entry from before it was kept. A poll's entry is its decision as it closed (the question, the option with the most votes and the counts), linked to the poll by messageId. */
         ChannelEntryBy: {
             /** @enum {string} */
-            kind: "person" | "assistant" | "workflow";
+            kind: "person" | "assistant" | "workflow" | "poll";
             /**
              * Format: uuid
              * @description The assistant's answer or the workflow run that wrote it.
@@ -14701,6 +14763,105 @@ export interface components {
             /** @description The event as JSON in a string, so the signature covers its exact bytes: `{"id","protocolVersion","type"}` and, by type, `"message":{"id","threadRootId","threadRootHere","authorId", "authorName","markdown","deleted","changedAt"}` for `message`, `"authorId"` for `author.removed`, nothing more for `share.ended`. `protocolVersion` is ChannelShareProtocolVersion. */
             event: string;
         };
+        /**
+         * @description shipped by the release; written templates follow.
+         * @enum {string}
+         */
+        AssistantTemplateSource: "shipped";
+        AssistantTemplateTexts: {
+            title: string;
+            summary: string;
+            /** @description Each parameter's label, by its name. */
+            parameters?: {
+                [key: string]: string;
+            };
+        };
+        /** @description The texts by language; a shipped template has all three. */
+        AssistantTemplateTextsByLanguage: {
+            en?: components["schemas"]["AssistantTemplateTexts"];
+            de?: components["schemas"]["AssistantTemplateTexts"];
+            es?: components["schemas"]["AssistantTemplateTexts"];
+        };
+        /** @description A value whoever applies the template chooses, written {{params.<name>}} where it goes. In a text field it is put in as text (text, choice, timeOfDay, timeZone); a field that holds a place, a person, a time, weekdays, words or a choice takes it only as its whole value, of its type. Any other {{reference}} stays as written, for a workflow's engine to resolve in each run. */
+        AssistantTemplateParameter: {
+            name: string;
+            /** @enum {string} */
+            type: "channel" | "channels" | "person" | "people" | "addresses" | "text" | "words" | "timeOfDay" | "weekdays" | "timeZone" | "choice";
+            /** @description The longest text, needed for type text. */
+            maxLength?: number;
+            /** @description The values to choose from, needed for type choice. */
+            values?: string[];
+            /** @description A value of its type the definition is checked with; where a channel or a person goes, a neutral label (a list of labels for channels and people), never one of a workspace. */
+            example: unknown;
+        };
+        /** @description One thing the template creates. assistant: displayName and instructions (an existing assistant keeps its own). membership: the assistant as a member of channelId. workflow: what createWorkflow takes (scope channel, channelId, name, definition), once per channel of a channels parameter; where an assistant goes it holds {"example": "<label>"}, which the template's assistant fills. skill: an Agent Skills folder bound to the assistant, as files. channelId is always {{params.<name>}} of a channel or channels parameter. */
+        AssistantTemplatePart: {
+            /** @enum {string} */
+            kind: "assistant" | "membership" | "workflow" | "skill";
+            displayName?: string;
+            instructions?: string;
+            channelId?: string;
+            /** @enum {string} */
+            scope?: "channel";
+            name?: string;
+            definition?: components["schemas"]["WorkflowDefinition"];
+            files?: components["schemas"]["AssistantTemplateFile"][];
+        };
+        AssistantTemplateFile: {
+            path: string;
+            content: string;
+        };
+        /** @description A template's definition, one document with one schema whoever wrote it (ADR 0039). It names exactly one assistant part. */
+        AssistantTemplateDefinition: {
+            id: string;
+            /** @description A whole number that rises with every change. */
+            version: number;
+            texts: components["schemas"]["AssistantTemplateTextsByLanguage"];
+            parameters?: components["schemas"]["AssistantTemplateParameter"][];
+            parts: components["schemas"]["AssistantTemplatePart"][];
+        };
+        AssistantTemplateSummary: {
+            id: string;
+            version: number;
+            source: components["schemas"]["AssistantTemplateSource"];
+            texts: components["schemas"]["AssistantTemplateTextsByLanguage"];
+        };
+        AssistantTemplateList: {
+            items: components["schemas"]["AssistantTemplateSummary"][];
+            /** @description Absent after the last page; the shipped templates are one page. */
+            nextCursor?: string;
+        };
+        AssistantTemplate: {
+            id: string;
+            version: number;
+            source: components["schemas"]["AssistantTemplateSource"];
+            definition: components["schemas"]["AssistantTemplateDefinition"];
+        };
+        AssistantTemplateValidationRequest: {
+            /** @description An AssistantTemplateDefinition; what does not hold is a problem of the answer. */
+            definition: Record<string, never>;
+        };
+        AssistantTemplateValidation: {
+            valid: boolean;
+            problems: components["schemas"]["AssistantTemplateProblem"][];
+        };
+        AssistantTemplateProblem: {
+            /** @description The field, as a JSON pointer into the request (/definition/parts/2/name). */
+            path: string;
+            /** @description A template's own code, or a workflow's for a field's value and for a workflow part's definition. */
+            code: components["schemas"]["AssistantTemplateProblemCode"] | components["schemas"]["WorkflowProblemCode"];
+            /** @description The values the problem names, by name, as its message puts them in: a workflow's (WorkflowProblem), and max (a number), name (a parameter's), types (the parameter types a field takes, as text), languages (the languages a template's texts may be in, as text) and, for refused, owner (identity, assistant or workflows) and error (the owner's reason, in English only). */
+            params?: {
+                [key: string]: unknown;
+            };
+            /** @description The problem in English, with its params put in. */
+            message: string;
+        };
+        /**
+         * @description What is wrong with a template's own fields, for a client to say in its own language with params; a later release may add codes, and a client shows the message of one it does not know.
+         * @enum {string}
+         */
+        AssistantTemplateProblemCode: "address" | "assistantPart" | "duplicateName" | "joinedReference" | "languages" | "noParameter" | "parameterName" | "parameterType" | "refused" | "templateAssistant" | "templateId" | "unknownParameter" | "unusedParameter";
         /**
          * @description Who may create a channel's workflow, write a version of one or enable it: `managers`, the channel's owners and the workspace's admins (the default), or `admins` alone. Renaming, disabling and deleting stay with the managers.
          * @enum {string}
@@ -15264,6 +15425,7 @@ export interface components {
         ReminderId: string;
         ScheduledMessageId: string;
         MessageProposalId: string;
+        TemplateId: string;
         WorkflowId: string;
         WorkflowRunId: string;
     };
@@ -26452,7 +26614,7 @@ export interface operations {
             query?: {
                 state?: components["schemas"]["ChannelEntryState"];
                 kind?: components["schemas"]["ChannelEntryKind"];
-                /** @description automation keeps the entries an assistant or a workflow wrote (ChannelEntry.by). */
+                /** @description automation keeps the entries an assistant, a workflow or a closed poll wrote (ChannelEntry.by). */
                 by?: "automation";
                 /** @description Only the entries that come from this message. */
                 messageId?: string;
@@ -27434,6 +27596,78 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    listAssistantTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every template; the list is one page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantTemplateList"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getAssistantTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                templateId: components["parameters"]["TemplateId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The template. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantTemplate"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    validateAssistantTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantTemplateValidationRequest"];
+            };
+        };
+        responses: {
+            /** @description The result; `valid` is true when there is no problem. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantTemplateValidation"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
     listWorkflowKinds: {
         parameters: {
             query?: never;
@@ -28217,7 +28451,7 @@ export const meetingToolNameValues: ReadonlyArray<FlattenedDeepRequired<componen
 export const meetingImportStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["MeetingImportStatus"]> = ["pending", "imported", "failed", "skipped"];
 export const channelEntryKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ChannelEntryKind"]> = ["decision", "question", "actionItem"];
 export const channelEntryStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ChannelEntryState"]> = ["proposed", "confirmed"];
-export const channelEntryByKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ChannelEntryBy"]["kind"]> = ["person", "assistant", "workflow"];
+export const channelEntryByKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ChannelEntryBy"]["kind"]> = ["person", "assistant", "workflow", "poll"];
 export const channelEntryInputOriginKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ChannelEntryInputOrigin"]["kind"]> = ["message", "trigger", "toolResult", "file", "instruction"];
 export const scanningModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ScanningMode"]> = ["off", "icap"];
 export const scanningOverLimitValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ScanningOverLimit"]> = ["store", "refuse"];
@@ -28225,6 +28459,11 @@ export const scanningUnreachableValues: ReadonlyArray<FlattenedDeepRequired<comp
 export const scheduledMessageStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ScheduledMessageState"]> = ["scheduled", "failed"];
 export const scheduledMessageFailureValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ScheduledMessageFailure"]> = ["access_lost", "account_disabled", "channel_archived", "thread_unavailable", "notify_all_refused", "not_poster", "recipient_deactivated", "files_unavailable"];
 export const channelShareStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ChannelShare"]["state"]> = ["invited", "active"];
+export const assistantTemplateSourceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantTemplateSource"]> = ["shipped"];
+export const assistantTemplateParameterTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantTemplateParameter"]["type"]> = ["channel", "channels", "person", "people", "addresses", "text", "words", "timeOfDay", "weekdays", "timeZone", "choice"];
+export const assistantTemplatePartKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantTemplatePart"]["kind"]> = ["assistant", "membership", "workflow", "skill"];
+export const assistantTemplatePartScopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantTemplatePart"]["scope"]> = ["channel"];
+export const assistantTemplateProblemCodeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantTemplateProblemCode"]> = ["address", "assistantPart", "duplicateName", "joinedReference", "languages", "noParameter", "parameterName", "parameterType", "refused", "templateAssistant", "templateId", "unknownParameter", "unusedParameter"];
 export const workflowCreatorsValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowCreators"]> = ["managers", "admins"];
 export const workflowScopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowScope"]> = ["channel"];
 export const workflowProblemCodeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowProblemCode"]> = ["assistant", "autonomy", "boolean", "channel", "command", "comparison", "creators", "deadlineWithWait", "definition", "duplicateId", "example", "exampleValue", "intervalAlone", "limitCeiling", "limitFloor", "limitWorkspace", "list", "minutesOrUntil", "name", "needed", "node", "number", "oneOf", "operandWithEmpty", "optionComma", "patternInvalid", "patternLength", "person", "placeEncrypted", "placeUnreadable", "plainText", "policyInterval", "policySteps", "pollsNotAllowed", "recover", "reference", "remindBeforeDeadline", "retention", "retentionWithin", "sameOption", "sameTime", "scope", "stepId", "stepKind", "stepNotAllowed", "steps", "targetId", "targetReference", "targetValue", "text", "timeOfDay", "timesOrInterval", "timeZone", "tooDeep", "tooLarge", "tooManySteps", "triggerKind", "unknownField", "unknownReference", "weekdaysOrDay", "zoneWithTimes", "zoneWithUntil"];

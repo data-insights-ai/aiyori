@@ -23,9 +23,9 @@ import (
 // voters on, the votes of each option: any count shown earlier would
 // tell, by its change, how the latest voters chose.
 
-// Ballots is what an anonymous poll keeps of its votes; chat's postgres
-// store implements it.
-type Ballots interface {
+// BallotBox is what an anonymous poll keeps of its votes; chat's
+// postgres store implements it.
+type BallotBox interface {
 	// AddVoter notes that userID voted on the poll; false when they had.
 	AddVoter(ctx context.Context, messageID, userID uuid.UUID) (bool, error)
 	// CountChoice adds a final choice to the poll's counters.
@@ -42,16 +42,11 @@ type Ballots interface {
 	SealPoll(ctx context.Context, messageID uuid.UUID) ([]uuid.UUID, error)
 }
 
-// Vote stores the vote of userID, an account of kind, for the values
+// Vote stores the vote of userID, a person (Voter), for the values
 // selected on the anonymous poll p of m, in the transaction that locked
-// m, its form and p. Only a person votes: every count is people's, and
-// a count kept apart for other accounts would show the choice of the
-// few that voted. Without replace a second vote is ErrConflict; with it,
-// on a changeable poll, it takes the place of the earlier one.
-func Vote(ctx context.Context, tx Ballots, m chat.Message, p chat.Poll, userID uuid.UUID, kind identity.Kind, selected []string, replace bool) error {
-	if kind != identity.KindPerson {
-		return fmt.Errorf("%w: only people vote on an anonymous poll, not a %s account", chat.ErrForbidden, kind)
-	}
+// m, its form and p. Without replace a second vote is ErrConflict; with
+// it, on a changeable poll, it takes the place of the earlier one.
+func Vote(ctx context.Context, tx BallotBox, m chat.Message, p chat.Poll, userID uuid.UUID, selected []string, replace bool) error {
 	added, err := tx.AddVoter(ctx, m.ID, userID)
 	if err != nil {
 		return err
@@ -70,7 +65,7 @@ func Vote(ctx context.Context, tx Ballots, m chat.Message, p chat.Poll, userID u
 // deletes regardless of a legal hold, which keeps no anonymous choice
 // (ADR 0038), under the holds' lock as every removal (chat.HoldsLock).
 func Seal(ctx context.Context, tx interface {
-	Ballots
+	BallotBox
 	chat.HoldStore
 }, p chat.Poll,
 ) ([]uuid.UUID, error) {

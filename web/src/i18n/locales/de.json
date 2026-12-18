@@ -265,7 +265,8 @@
           "schedule": "Geplante Nachrichten",
           "scim": "Bereitstellung (SCIM)",
           "meetings": "Videoanrufe",
-          "dictation": "Diktieren"
+          "dictation": "Diktieren",
+          "template": "Assistentenvorlagen"
         },
         "levels": {
           "none": "Kein Zugriff",
@@ -1378,7 +1379,8 @@
         "google": "Google Workspace",
         "shares": "Geteilte Kanäle",
         "agents": "Agenten (A2A, AG-UI)",
-        "mcp": "MCP-Server"
+        "mcp": "MCP-Server",
+        "templates": "Assistentenvorlagen"
       }
     },
     "autonomy": {
@@ -2525,7 +2527,11 @@
       "topic": "Legt das Thema des Kanals fest",
       "remind": "Legt eine Erinnerung für Sie an",
       "gif": "Sucht ein GIF für Ihre Nachricht",
-      "meet": "Startet einen Videoanruf und postet seinen Link"
+      "meet": "Startet einen Videoanruf und postet seinen Link",
+      "poll": "Startet eine Umfrage"
+    },
+    "poll": {
+      "usage": "Starten Sie eine Umfrage mit /poll Frage | Option | Option, mit 2 bis {{most}} Optionen."
     },
     "menu": {
       "label": "Befehle",
@@ -3837,7 +3843,8 @@
       "assistantGone": "von einem Assistenten",
       "workflow": "von {{name}}",
       "workflowFor": "für {{person}}, von {{name}}",
-      "workflowGone": "von einem Workflow"
+      "workflowGone": "von einem Workflow",
+      "poll": "durch eine Umfrage"
     },
     "foreign": {
       "title": "Warum er wartet",

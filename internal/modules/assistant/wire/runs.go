@@ -14,6 +14,7 @@ import (
 	feedbackjobs "github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/feedback/jobs"
 	jobqueue "github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/queue"
 	taskjobs "github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/tasks/jobs"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/tools/searching"
 
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/embeddings"
 	"github.com/data-insights-ai/aiyori/internal/outbox"
@@ -107,7 +108,7 @@ func newAnswerer(pool *pgxbackend.Pool, events *outbox.Writer, cfg aiConfig, cha
 			TrustUses: func(run uuid.UUID) runs.TrustUses { return moduletools.Uses{Run: run, Reads: bound, Counts: api} },
 			Skills:    runSkills(pool), SkillProposals: runProposals(pool, events, identities, chats.chatCore),
 			Connectors: conns, ModuleTools: later.modules, Reminders: later.reminders, Later: later.tasks, LongJobs: later.queue, Memory: later.memories,
-			Browser: sandbox.browser, Workspace: later.files, Command: sandbox.command, Fetcher: later.fetcher, Searcher: later.searcher,
+			Polls: chats, Browser: sandbox.browser, Workspace: later.files, Command: sandbox.command, Fetcher: later.fetcher, Searcher: later.searcher,
 			Search: chats, Questions: questions(later.workspace), Handbook: later.handbook,
 			On: later.on,
 		},
@@ -167,7 +168,7 @@ type laterPorts struct {
 	// words alone.
 	workspace *embeddings.Service
 	// handbook answers search_handbook.
-	handbook tools.Handbook
+	handbook searching.Handbook
 	// modules are the other modules' tools, which a revision's context
 	// offers (moduletools); nil offers none.
 	modules tools.ModuleTools

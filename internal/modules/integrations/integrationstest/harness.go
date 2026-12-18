@@ -15,6 +15,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/changes"
 	"github.com/data-insights-ai/aiyori/internal/chat/channels"
 	"github.com/data-insights-ai/aiyori/internal/chat/chattest"
+	"github.com/data-insights-ai/aiyori/internal/chat/polls"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
 
@@ -42,6 +43,9 @@ type Harness struct {
 	// Roles are the people's roles, as Person made them.
 	Roles map[uuid.UUID]identity.Role
 	Chats *chat.Service
+	// Workspace are the workspace's rules chat reads, which a test may
+	// change (who creates polls).
+	Workspace *chattest.Workspace
 	// Parts is the core with the parts the module's port spans.
 	Parts    chattest.Chats
 	ChatData *chattest.Store
@@ -74,10 +78,12 @@ func NewHarness(t testing.TB, opts ...integrations.Option) *Harness {
 	}
 	clock := func() time.Time { return h.Now }
 	h.ChatData = chattest.NewStore()
-	h.Chats = chat.NewService(h.ChatData, kinds{h.Accounts, h}, membackend.New(), chat.WithClock(clock))
+	h.Workspace = chattest.OpenWorkspace(20)
+	h.Workspace.W.Invitations, h.Workspace.W.EmojiCreation, h.Workspace.W.LinkPreviews = identity.WhoAdmins, identity.WhoEveryone, true
+	h.Chats = chat.NewService(h.ChatData, kinds{h.Accounts, h}, membackend.New(), chat.WithClock(clock), chat.WithWorkspace(h.Workspace))
 	h.Parts = chattest.WithParts(h.Chats, h.ChatData)
 	service, err := integrations.NewService(integrations.Deps{
-		Store: h.Store, Chat: h.Parts, Bodies: h.Chats, Sender: h.Sender, Fetcher: h.Fetcher, Hosts: h.Hosts,
+		Store: h.Store, Chat: h.Parts, Polls: polls.New(h.Chats, h.ChatData), Bodies: h.Chats, Sender: h.Sender, Fetcher: h.Fetcher, Hosts: h.Hosts,
 		Sealer:   NewSealer(),
 		SecretOf: func(salt []byte) string { return egress.SecretOf(testKey, salt) },
 		Accounts: identitytest.ServiceAccounts{

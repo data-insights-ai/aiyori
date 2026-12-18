@@ -8,6 +8,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/polls"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/reminders"
 	"github.com/data-insights-ai/aiyori/internal/notify"
@@ -103,6 +104,11 @@ type Chat interface {
 	// MessagesByID reads the messages of a run's material, at most
 	// chat.MaxMessagesByID at once, to see who wrote them.
 	MessagesByID(ctx context.Context, ids []uuid.UUID) ([]chat.MessageView, []uuid.UUID, error)
+	// Outcome reads a closed poll, whose decision the record keeps, and
+	// Bodies its question (the body reader, ADR 0006); both check no
+	// caller, since the module hears poll.closed with no one asking.
+	Outcome(ctx context.Context, messageID uuid.UUID) (polls.Outcome, error)
+	Bodies(ctx context.Context, channelID uuid.UUID, messageIDs []uuid.UUID) (map[uuid.UUID]string, error)
 }
 
 // Accounts tells who an account is; *identity.Service is one.

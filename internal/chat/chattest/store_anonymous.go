@@ -99,7 +99,7 @@ func (s *Store) AnonymousTallies(_ context.Context, ids []uuid.UUID, caller uuid
 	return out, nil
 }
 
-// AddVoter implements polls.Ballots.
+// AddVoter implements polls.BallotBox.
 func (s *Store) AddVoter(_ context.Context, messageID, userID uuid.UUID) (bool, error) {
 	added := false
 	err := s.changeAnonymous(messageID, func(a *anonymousPoll) error {
@@ -110,7 +110,7 @@ func (s *Store) AddVoter(_ context.Context, messageID, userID uuid.UUID) (bool, 
 	return added, err
 }
 
-// CountChoice implements polls.Ballots.
+// CountChoice implements polls.BallotBox.
 func (s *Store) CountChoice(_ context.Context, messageID uuid.UUID, selected []string) error {
 	return s.changeAnonymous(messageID, func(a *anonymousPoll) error {
 		for _, v := range slices.Compact(slices.Sorted(slices.Values(selected))) {
@@ -120,7 +120,7 @@ func (s *Store) CountChoice(_ context.Context, messageID uuid.UUID, selected []s
 	})
 }
 
-// FileChoice implements polls.Ballots.
+// FileChoice implements polls.BallotBox.
 func (s *Store) FileChoice(_ context.Context, messageID, userID uuid.UUID, selected []string) error {
 	return s.changeAnonymous(messageID, func(a *anonymousPoll) error {
 		if a.closed {
@@ -135,7 +135,7 @@ func (s *Store) FileChoice(_ context.Context, messageID, userID uuid.UUID, selec
 	})
 }
 
-// SealPoll implements polls.Ballots.
+// SealPoll implements polls.BallotBox.
 func (s *Store) SealPoll(_ context.Context, messageID uuid.UUID) ([]uuid.UUID, error) {
 	var voters []uuid.UUID
 	err := s.changeAnonymous(messageID, func(a *anonymousPoll) error {
