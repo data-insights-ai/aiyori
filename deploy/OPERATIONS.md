@@ -503,15 +503,16 @@ runs, which after a failed release are that release's. A failed
 deploy/compose/deploy.sh rollback "$BACKUP_DIR"
 ```
 
-Before rolling back from 0.5 to 0.4, close every open anonymous poll
-(ADR 0038): 0.4 knows no polls and shows one as a form, which stores
-each vote as an answer with its voter, which the poll's readers and its
-sender then see. Its sender or a channel owner closes it
-(`updateInteraction` with `closed`); the open ones are listed by
-
-```sh
-$COMPOSE exec postgres psql -U postgres -d aiyori -c "SELECT message_id FROM chat.polls WHERE ballot = 'anonymous' AND closed_at IS NULL"
-```
+A release before 0.5 knows no anonymous poll (ADR 0038): it shows one
+as a form, which stores each vote as an answer with its voter. So when
+the `deploy/` going back names no `close-anonymous-polls`, the rollback
+first runs `aiyori close-anonymous-polls` with the failed release's
+image, before the images switch: it closes every open anonymous poll as
+its time had come, sealed and its voters audited, and prints how many.
+A database the rollback restores holds none of the failed release's. A
+closing that fails is reported and never stops the rollback; the
+release before then shows the open polls as forms, which their sender
+or a channel owner closes.
 
 A backup taken before signed bundles holds only `images.env.previous`.
 A plain `git checkout` refuses over the `deploy/` a bundle changed, so
@@ -2329,9 +2330,14 @@ A failed deploy goes back by itself ("Install and upgrade"). To go back
 from a release that deployed, set the images that ran before, from the
 `images.checked` kept from that release's install or from the overlay's
 committed `kustomization.yaml`, with `kustomize edit set image` as in
-"Install and upgrade", and run `deploy.sh` with that version. A rollback
-does not verify again: those images were verified when they were
-installed. Its `migrate` starts on the newer schema. When the newer
+"Install and upgrade", and run the newer release's `deploy.sh` with
+that version. A rollback does not verify again: those images were
+verified when they were installed. Going back to a release before 0.5,
+it first runs the recorded Job `close-anonymous-polls` of the release
+it replaces, which closes every open anonymous poll (ADR 0038), as the
+way back of a failed deploy does when the release before knows none;
+a closing that fails is reported and never stops either. Its `migrate`
+starts on the newer schema. When the newer
 release had stopped the one before (its `STOP`), the older one does not
 run on that schema: first put back the database the newer release's
 deploy backed up. On an instance, with the backup key's identity file

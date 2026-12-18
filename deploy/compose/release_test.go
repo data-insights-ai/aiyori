@@ -366,7 +366,11 @@ func hostTree(t *testing.T, compose, name string) {
 	writeFile(t, filepath.Join(compose, "compose.sh"), string(shared)+`compose() {
 	echo `+name+` >>"$here/../../composed-by"
 	echo "$*" >>"$here/../../compose-calls"
-	case "$*" in *audit-verify*) echo "head-`+name+`" ;; *) docker compose "$@" ;; esac
+	case "$*" in
+	*audit-verify*) echo "head-`+name+`" ;;
+	*close-anonymous-polls*) [ -z "${CLOSE_FAILS:-}" ] ;;
+	*) docker compose "$@" ;;
+	esac
 }
 `)
 	upgrade, err := os.ReadFile("../upgrade.sh")

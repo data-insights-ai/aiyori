@@ -52,6 +52,8 @@ type Store interface {
 	// PollsClosedAsForms lists up to limit polls not told closed whose
 	// form a release that knows no polls closed.
 	PollsClosedAsForms(ctx context.Context, limit int) ([]uuid.UUID, error)
+	// OpenAnonymousPolls lists up to limit anonymous polls not closed.
+	OpenAnonymousPolls(ctx context.Context, limit int) ([]uuid.UUID, error)
 }
 
 // Service is the polls' round.

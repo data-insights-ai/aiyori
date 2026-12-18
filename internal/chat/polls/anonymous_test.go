@@ -20,9 +20,11 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/chattest/assistants"
 	"github.com/data-insights-ai/aiyori/internal/chat/forms"
 	"github.com/data-insights-ai/aiyori/internal/chat/messages"
+	"github.com/data-insights-ai/aiyori/internal/chat/polls"
 	"github.com/data-insights-ai/aiyori/internal/chat/records"
 	"github.com/data-insights-ai/aiyori/internal/chat/rich"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/notify"
 )
 
 // voters adds n members to h's channel.
@@ -116,10 +118,12 @@ func TestAnAnonymousPollShowsItsCountsOnlyAtClosing(t *testing.T) {
 		if _, err := h.vote(v.ctx, m, v.replace, v.choice); err != nil {
 			t.Fatal(err)
 		}
-		if events := h.Store.Events(); len(events) != 0 {
+		events := h.Store.Events()
+		if len(events) != 0 {
 			t.Errorf("a vote for %s emitted %v, want nothing", v.choice, chattest.Topics(events))
 		}
-		if p := h.view(h.ada, m).Poll; p.CountsShown || p.Voters != 0 || !slices.Equal(votesOf(p), []int{0, 0, 0}) {
+		p := h.view(h.ada, m).Poll
+		if p.CountsShown || p.Voters != 0 || !slices.Equal(votesOf(p), []int{0, 0, 0}) {
 			t.Errorf("after a vote for %s: counts %v of %d voters (shown %v), want nothing shown", v.choice, votesOf(p), p.Voters, p.CountsShown)
 		}
 	}
@@ -234,7 +238,8 @@ func closeAndCheck(t *testing.T, votes chat.PollVotes) {
 		t.Errorf("kept voters %v, counters %v, %d filed choices, a secret %v; want the voters, the counts, nothing else",
 			voters, counters, filed, secret)
 	}
-	if audited := h.votersAudited(); !slices.Equal(audited, want) {
+	audited := h.votersAudited()
+	if !slices.Equal(audited, want) {
 		t.Errorf("audited voters %v, want %v", audited, want)
 	}
 	if slices.Contains(h.Audit.Actions(), audit.InteractionAnswered) {
@@ -289,17 +294,22 @@ func TestTheRoundSealsAnAnonymousPollAtItsTime(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.Now = closes
-	if n, err := h.polls.Round(h.ada); err != nil || n != 1 {
+	n, err := h.polls.Round(h.ada)
+	if err != nil || n != 1 {
 		t.Fatalf("the round: %d, %v", n, err)
 	}
-	if _, counters, filed, secret := h.Store.ChoicesOf(m.ID); filed != 0 || secret || counters["3"] != 1 {
+	_, counters, filed, secret := h.Store.ChoicesOf(m.ID)
+	if filed != 0 || secret || counters["3"] != 1 {
 		t.Errorf("after the round: counters %v, %d filed, secret %v", counters, filed, secret)
 	}
-	if e := h.Audit.Last(t); e.Action != audit.PollVoted || e.Actor != h.bobID {
+	e := h.Audit.Last(t)
+	if e.Action != audit.PollVoted || e.Actor != h.bobID {
 		t.Errorf("audited %+v, want bob voted", e)
 	}
 }
 
+// A deleted poll a hold keeps is sealed as at its closing, and its
+// voters are audited then.
 func TestDeletingAHeldAnonymousPollSealsIt(t *testing.T) {
 	h := newHarness(t)
 	h.Holds.Now = chat.Held{{ID: uuid.NewV7(), Channels: []uuid.UUID{h.channel}}}
@@ -313,6 +323,110 @@ func TestDeletingAHeldAnonymousPollSealsIt(t *testing.T) {
 	voters, counters, filed, secret := h.Store.ChoicesOf(m.ID)
 	if filed != 0 || secret || counters["1"] != 1 || !slices.Equal(voters, []uuid.UUID{h.bobID}) {
 		t.Errorf("the held deleted poll keeps voters %v, counters %v, %d filed, secret %v", voters, counters, filed, secret)
+	}
+	audited := h.votersAudited()
+	if !slices.Equal(audited, []uuid.UUID{h.bobID}) {
+		t.Errorf("audited voters %v, want bob", audited)
+	}
+}
+
+// An erased voter's choice still counts, so the voters closing shows
+// count them too, as a number: they match the counts.
+func TestAnErasedVoterStillCountsAtClosing(t *testing.T) {
+	h := newHarness(t)
+	people, ids := h.voters(1)
+	m := h.poll(h.ada, "Which color?", anonymous(chat.VotesChangeable))
+	for _, ctx := range []context.Context{h.bob, h.cyd, people[0]} {
+		if _, err := h.vote(ctx, m, false, "2"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := h.Store.ErasePersonal(t.Context(), ids[0], nil); err != nil {
+		t.Fatal(err)
+	}
+	got, err := h.forms.UpdateInteraction(h.ada, m.ID, chat.InteractionChange{Close: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := got.Interaction.Poll
+	if p.Voters != 3 || !p.CountsShown || !slices.Equal(votesOf(p), []int{0, 3, 0}) {
+		t.Errorf("closed: counts %v of %d voters, want 0 3 0 of 3", votesOf(p), p.Voters)
+	}
+	audited := h.votersAudited()
+	if !slices.Equal(audited, slices.SortedFunc(slices.Values([]uuid.UUID{h.bobID, h.cydID}), uuid.UUID.Compare)) {
+		t.Errorf("audited %v, want bob and cyd, not the erased voter", audited)
+	}
+}
+
+// An anonymous vote settles no reminder, since notify would keep when it
+// was settled; closing settles it for everyone it went to, voters too.
+func TestAnAnonymousVoteSettlesItsReminderOnlyAtClosing(t *testing.T) {
+	h := newHarness(t)
+	_, ids := h.voters(1)
+	remind := h.Now.Add(time.Hour)
+	p := anonymous(chat.VotesChangeable)
+	p.RemindAt = &remind
+	m := h.poll(h.ada, "Which color?", p)
+	h.Now = remind
+	if _, err := h.polls.Round(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	h.Store.Notices()
+	if _, err := h.vote(h.cyd, m, false, "1"); err != nil {
+		t.Fatal(err)
+	}
+	settled := func() []uuid.UUID {
+		var out []uuid.UUID
+		for _, n := range h.Store.Notices() {
+			if g, ok := n.(notify.Gone); ok && g.RequestID == polls.ReminderID(m.ID) {
+				out = append(out, g.UserID)
+			}
+		}
+		return slices.SortedFunc(slices.Values(out), uuid.UUID.Compare)
+	}
+	atVote := settled()
+	if len(atVote) != 0 {
+		t.Errorf("the vote settled the reminder for %v, want nobody", atVote)
+	}
+	if _, err := h.forms.UpdateInteraction(h.ada, m.ID, chat.InteractionChange{Close: true}); err != nil {
+		t.Fatal(err)
+	}
+	want := slices.SortedFunc(slices.Values([]uuid.UUID{h.bobID, h.cydID, ids[0]}), uuid.UUID.Compare)
+	atClosing := settled()
+	if !slices.Equal(atClosing, want) {
+		t.Errorf("closing settled it for %v, want %v", atClosing, want)
+	}
+}
+
+// Closing every open anonymous poll, as a rollback does first, seals
+// each and audits its voters, and leaves an open-ballot poll alone.
+func TestCloseAnonymousClosesEveryOpenAnonymousPoll(t *testing.T) {
+	h := newHarness(t)
+	first := h.poll(h.ada, "Which color?", anonymous(chat.VotesChangeable))
+	second := h.poll(h.ada, "Which day?", anonymous(chat.VotesFinal))
+	open := h.poll(h.ada, "Which room?", chat.NewPoll{Options: []string{"A", "B"}})
+	for _, m := range []chat.MessageView{first, second, open} {
+		if _, err := h.vote(h.bob, m, false, "1"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	n, err := h.polls.CloseAnonymous(t.Context())
+	if err != nil || n != 2 {
+		t.Fatalf("closed %d, %v; want the two anonymous polls", n, err)
+	}
+	for _, m := range []chat.MessageView{first, second} {
+		_, _, filed, secret := h.Store.ChoicesOf(m.ID)
+		v := h.view(h.ada, m)
+		if filed != 0 || secret || v.Poll.Linkable || v.ClosedAt == nil {
+			t.Errorf("%s: %d filed, secret %v, view %+v; want it sealed and closed", m.ID, filed, secret, v.Poll)
+		}
+	}
+	if v := h.view(h.ada, open); v.ClosedAt != nil {
+		t.Errorf("the open-ballot poll closed")
+	}
+	audited := h.votersAudited()
+	if !slices.Equal(audited, []uuid.UUID{h.bobID, h.bobID}) {
+		t.Errorf("audited %v, want bob once per poll", audited)
 	}
 }
 

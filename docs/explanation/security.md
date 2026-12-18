@@ -555,15 +555,26 @@ Annex A 5.28, 5.33, 5.34, 8.10. Details:
 - An anonymous poll ([ADR 0038](../adr/0038-channel-document-and-polls.md))
   keeps that a person voted, without a time, and the choice apart: a
   final one only as a per-option counter, a changeable one under
-  sha256(poll secret, person) until closing adds it to the counters and
-  deletes it and the secret, also under a legal hold, which keeps only
-  the counts and who voted. Closing writes the voters and counters anew,
-  so no row's last writer ties a voter to a counter. Until then someone
-  with the database or a backup could link them, which the poll says
-  (`linkable`). Its vote reaches no sender, assistant or webhook; the
-  audit names each voter once at closing (`poll.voted`), never the
-  choice or when; a person's export lists the polls they voted on;
-  erasure leaves their choice counted under no key.
+  HMAC-SHA256(poll secret, person), the secret random and sealed under
+  `SECRETS_KEK` (`rekey` re-wraps it), until closing adds it to the
+  counters and deletes it and the secret, also under a legal hold, which
+  keeps only the counts and who voted. The database alone, a dump, a WAL
+  file or a base backup derives no key; the work role reads neither the
+  secret nor the filed choices. Closing writes the voters and counters
+  anew, so no row's last writer ties a voter to a counter. Until then
+  someone with the database and `SECRETS_KEK`, or the api's memory,
+  could link them, which the poll says (`linkable`). Closing removes
+  the link from what the database answers; its files, WAL and base
+  backups keep the dead row versions, sealed, until vacuum reuses their
+  space and their retention ends. Its vote reaches no sender, assistant
+  or webhook and settles no reminder until closing (when notify marked
+  it read would date the vote); the audit names each voter once at
+  closing (`poll.voted`), also when a hold keeps a deleted open poll,
+  never the choice or when; a person's export lists the polls they
+  voted on; erasure locks those polls first and leaves their choice
+  counted under no key and their vote in how many voted. A rollback to
+  a release before anonymous polls closes every open one first
+  (`aiyori close-anonymous-polls`).
 - A legal hold keeps what it covers despite retention and deletion;
   exports are signed (Ed25519) ([ADR 0023](../adr/0023-legal-hold-and-ediscovery.md)).
   A file the malware scanner blocked is evidence too: the export keeps

@@ -55,7 +55,7 @@ func (cfg serveConfig) chatAndNotify(
 	pool *pgxbackend.Pool, events *outbox.Writer, redis goredis.UniversalClient, rt *realtime.Server,
 	identityParts module.IdentityParts, audits *audit.Service, blobs storage.Storage, logger *slog.Logger,
 ) apiCores {
-	chatStore := chatpostgres.NewStore(pool, events, chatpostgres.WithSearchTimeout(cfg.searchTimeout))
+	chatStore := chatpostgres.NewStore(pool, events, chatpostgres.WithSearchTimeout(cfg.searchTimeout), chatpostgres.WithSecrets(cfg.kek))
 	var chatParts module.ChatParts
 	var notifyParts module.NotifyParts
 	rt.States = chatredis.NewStates(redis, chatredis.Prefix)

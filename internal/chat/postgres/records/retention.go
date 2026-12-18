@@ -80,12 +80,13 @@ func (s *Store) MakeOwner(ctx context.Context, channelID, userID uuid.UUID, at t
 // ErasePersonal implements chat.Store; in InTx.
 func (s *Store) ErasePersonal(ctx context.Context, userID uuid.UUID, h chat.Held) error {
 	q, a := s.q(ctx), heldArgs(h)
-	if err := q.DeleteAnswersBy(ctx, gen.DeleteAnswersByParams{UserID: userID, Kinds: a.kinds, Ids: a.ids, Froms: a.froms, Tos: a.tos}); err != nil {
+	// Their choices on open anonymous polls still count, under no key;
+	// that they voted stays only where a hold keeps it. Their polls are
+	// locked first, so a closing waits for the whole erasure.
+	if err := s.foldChoicesOf(ctx, userID); err != nil {
 		return err
 	}
-	// Their choices on open anonymous polls still count, under no key;
-	// that they voted stays only where a hold keeps it.
-	if err := q.FoldChoicesOf(ctx, userID); err != nil {
+	if err := q.DeleteAnswersBy(ctx, gen.DeleteAnswersByParams{UserID: userID, Kinds: a.kinds, Ids: a.ids, Froms: a.froms, Tos: a.tos}); err != nil {
 		return err
 	}
 	if err := q.DeleteVotesBy(ctx, gen.DeleteVotesByParams{UserID: userID, Kinds: a.kinds, Ids: a.ids, Froms: a.froms, Tos: a.tos}); err != nil {

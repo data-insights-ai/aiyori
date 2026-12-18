@@ -17,13 +17,15 @@ import (
 // anonymousPoll is what the postgres store keeps of an anonymous poll in
 // chat.anonymous_polls and the tables beside it.
 type anonymousPoll struct {
-	secret   string
-	closed   bool // sealed: closedVoters is what readers see
+	secret   string // from the first changeable vote until closing
+	closed   bool   // sealed: closedVoters is what readers see
 	voters   map[uuid.UUID]bool
 	counters map[string]int
 	choices  map[[sha256.Size]byte][]string
-	// closedVoters is how many voted at closing.
+	// closedVoters is how many voted at closing, those erased included.
 	closedVoters int
+	// erased is how many voters an erasure removed while it was open.
+	erased int
 }
 
 func (a anonymousPoll) clone() anonymousPoll {
@@ -121,10 +123,13 @@ func (s *Store) CountChoice(_ context.Context, messageID uuid.UUID, selected []s
 // FileChoice implements polls.Ballots.
 func (s *Store) FileChoice(_ context.Context, messageID, userID uuid.UUID, selected []string) error {
 	return s.changeAnonymous(messageID, func(a *anonymousPoll) error {
-		k, ok := a.key(userID)
-		if !ok {
+		if a.closed {
 			return chat.ErrConflict
 		}
+		if a.secret == "" {
+			a.secret = uuid.NewV4().String()
+		}
+		k, _ := a.key(userID)
 		a.choices[k] = slices.Clone(selected)
 		return nil
 	})
@@ -148,7 +153,9 @@ func (s *Store) SealPoll(_ context.Context, messageID uuid.UUID) ([]uuid.UUID, e
 func (a *anonymousPoll) seal() []uuid.UUID {
 	a.fold(nil)
 	a.secret = ""
-	a.closed, a.closedVoters = true, len(a.voters)
+	if !a.closed {
+		a.closed, a.closedVoters = true, len(a.voters)+a.erased
+	}
 	return slices.SortedFunc(maps.Keys(a.voters), uuid.UUID.Compare)
 }
 
@@ -169,10 +176,27 @@ func (s *Store) eraseVotes(userID uuid.UUID, held chat.Held) {
 		if k, ok := a.key(userID); ok {
 			a.fold(func(other [sha256.Size]byte) bool { return other != k })
 		}
-		if !s.covers(s.data.messages[id], held) {
+		if a.voters[userID] && !s.covers(s.data.messages[id], held) {
 			delete(a.voters, userID)
+			if !a.closed {
+				a.erased++
+			}
+			s.data.anonymous[id] = a
 		}
 	}
+}
+
+// OpenAnonymousPolls implements polls.Store.
+func (s *Store) OpenAnonymousPolls(_ context.Context, limit int) ([]uuid.UUID, error) {
+	defer s.lock()()
+	var out []uuid.UUID
+	for id, p := range s.data.polls {
+		if p.Anonymous() && p.ClosedAt == nil {
+			out = append(out, id)
+		}
+	}
+	slices.SortFunc(out, uuid.UUID.Compare)
+	return out[:min(limit, len(out))], nil
 }
 
 // votedBy lists the anonymous polls of messages not deleted that userID

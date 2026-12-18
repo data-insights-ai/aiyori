@@ -64,7 +64,9 @@ func Closed(ctx context.Context, tx Closing, events *chat.Events, m chat.Message
 	if p.RemindedAt == nil {
 		return voters, nil
 	}
-	people, err := reminded(ctx, tx, m, i)
+	// An anonymous poll's votes settled no reminder (Voted): closing
+	// settles it for its voters too.
+	people, err := reminded(ctx, tx, m, i, voters)
 	if err != nil {
 		return nil, err
 	}
@@ -77,9 +79,10 @@ func Closed(ctx context.Context, tx Closing, events *chat.Events, m chat.Message
 }
 
 // Voted settles the reminder of the poll p of m for the voter, once it
-// went.
+// went. An anonymous poll's vote settles none: the time notify marks it
+// read would be the vote's; closing settles it (Closed).
 func Voted(ctx context.Context, tx chat.Store, m chat.Message, p chat.Poll, voter uuid.UUID) error {
-	if p.RemindedAt == nil {
+	if p.RemindedAt == nil || p.Anonymous() {
 		return nil
 	}
 	return settled(ctx, tx, m, voter)
@@ -95,9 +98,9 @@ func settled(ctx context.Context, tx interface {
 }
 
 // reminded are those the reminder of the poll of m is for: who may vote
-// on its form i and has not, but its sender. A large conversation has
-// none (ADR 0032): one row per member.
-func reminded(ctx context.Context, tx Closing, m chat.Message, i chat.Interaction) ([]uuid.UUID, error) {
+// on its form i and has not, and those of also, but its sender. A large
+// conversation has none (ADR 0032): one row per member.
+func reminded(ctx context.Context, tx Closing, m chat.Message, i chat.Interaction, also []uuid.UUID) ([]uuid.UUID, error) {
 	large, err := tx.Large(ctx, m.ChannelID)
 	if err != nil || large {
 		return nil, err
@@ -106,6 +109,7 @@ func reminded(ctx context.Context, tx Closing, m chat.Message, i chat.Interactio
 	if err != nil {
 		return nil, err
 	}
+	people = slices.Compact(slices.SortedFunc(slices.Values(append(people, also...)), uuid.UUID.Compare))
 	return slices.DeleteFunc(people, func(id uuid.UUID) bool { return id == m.AuthorID || !i.May(id) }), nil
 }
 
@@ -147,21 +151,30 @@ func (s *Service) log(ctx context.Context, logger *slog.Logger, pass func(contex
 // Round closes the polls whose closesAt came and reminds those whose
 // remindAt came, and returns how many it settled. It checks no caller.
 func (s *Service) Round(ctx context.Context) (int, error) {
-	return s.settleAll(ctx, func(now time.Time) ([]uuid.UUID, error) { return s.store.DuePolls(ctx, now, roundBatch) })
+	return s.settleAll(ctx, false, func(now time.Time) ([]uuid.UUID, error) { return s.store.DuePolls(ctx, now, roundBatch) })
 }
 
 // CatchUp tells poll.closed of the polls whose form a release before
 // polls closed, once this release runs again, and returns how many. It
 // checks no caller.
 func (s *Service) CatchUp(ctx context.Context) (int, error) {
-	return s.settleAll(ctx, func(time.Time) ([]uuid.UUID, error) { return s.store.PollsClosedAsForms(ctx, roundBatch) })
+	return s.settleAll(ctx, false, func(time.Time) ([]uuid.UUID, error) { return s.store.PollsClosedAsForms(ctx, roundBatch) })
+}
+
+// CloseAnonymous closes every open anonymous poll now, as its time had
+// come: sealed, its voters audited, poll.closed told. A rollback runs it
+// (`aiyori close-anonymous-polls`) before the release before, which knows
+// no anonymous poll and would store each vote with its voter, starts. It
+// returns how many it closed and checks no caller.
+func (s *Service) CloseAnonymous(ctx context.Context) (int, error) {
+	return s.settleAll(ctx, true, func(time.Time) ([]uuid.UUID, error) { return s.store.OpenAnonymousPolls(ctx, roundBatch) })
 }
 
 // settleAll settles the polls find lists, a batch at a time, and returns
-// how many. A poll it cannot settle holds up no other: its error, which
-// names it, joins the pass's, and the pass ends after that batch, as the
-// poll comes back in the next.
-func (s *Service) settleAll(ctx context.Context, find func(now time.Time) ([]uuid.UUID, error)) (int, error) {
+// how many; with closeNow it closes each. A poll it cannot settle holds
+// up no other: its error, which names it, joins the pass's, and the pass
+// ends after that batch, as the poll comes back in the next.
+func (s *Service) settleAll(ctx context.Context, closeNow bool, find func(now time.Time) ([]uuid.UUID, error)) (int, error) {
 	n := 0
 	for {
 		now := s.k.Now()
@@ -171,7 +184,7 @@ func (s *Service) settleAll(ctx context.Context, find func(now time.Time) ([]uui
 		}
 		var failed []error
 		for _, id := range due {
-			if err := s.settle(ctx, id, now); err != nil {
+			if err := s.settle(ctx, id, now, closeNow); err != nil {
 				failed = append(failed, fmt.Errorf("poll %s: %w", id, err))
 				continue
 			}
@@ -184,8 +197,8 @@ func (s *Service) settleAll(ctx context.Context, find func(now time.Time) ([]uui
 }
 
 // settle closes or reminds one poll, after locking it as an answer does:
-// its message, its form, then the poll.
-func (s *Service) settle(ctx context.Context, id uuid.UUID, now time.Time) error {
+// its message, its form, then the poll; with closeNow it closes it.
+func (s *Service) settle(ctx context.Context, id uuid.UUID, now time.Time, closeNow bool) error {
 	var (
 		m      chat.Message
 		voters []uuid.UUID
@@ -209,7 +222,7 @@ func (s *Service) settle(ctx context.Context, id uuid.UUID, now time.Time) error
 			// Nothing is told of a deleted message; the poll stays shut. A
 			// hold that keeps it had it sealed (KeepDeleted).
 			return tx.MarkPollClosed(ctx, id, now)
-		case p.Due(now) || i.Closed():
+		case closeNow || p.Due(now) || i.Closed():
 			voters, err = closeDue(ctx, tx, events, m, i, now)
 			return err
 		case p.RemindAt != nil && !now.Before(*p.RemindAt) && p.RemindedAt == nil:
@@ -242,7 +255,7 @@ func closeDue(ctx context.Context, tx Store, events *chat.Events, m chat.Message
 // remind asks notify to tell those who may vote on m and have not, once;
 // notify holds each to their notification settings.
 func remind(ctx context.Context, tx Store, m chat.Message, i chat.Interaction) error {
-	people, err := reminded(ctx, tx, m, i)
+	people, err := reminded(ctx, tx, m, i, nil)
 	if err != nil || len(people) == 0 {
 		return err
 	}

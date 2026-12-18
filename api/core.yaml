@@ -7153,8 +7153,9 @@ components:
         apart from it. While it is open nobody sees a count or how many
         voted; closing shows how many voted and, where at least three
         did, the votes of each option. Until it closes,
-        someone with the database or a backup of it could link voter and
-        choice (linkable).
+        someone with the database and the server's key-encryption key
+        could link voter and choice (linkable); the database or a backup
+        of it alone cannot.
     Poll:
       type: object
       additionalProperties: false
@@ -7199,7 +7200,7 @@ components:
           description: False on an anonymous poll while it is open (its options' votes and voters read 0) and after it closed with fewer than three voters (its options' votes read 0).
         linkable:
           type: boolean
-          description: Present on an anonymous poll; true until it closes, while someone with the database or a backup of it could link voter and choice. Closing deletes what could.
+          description: Present on an anonymous poll; true until it closes, while someone with the database and the server's key-encryption key could link voter and choice. Closing removes the link from what the database answers; its files, write-ahead log and backups keep the old row versions, sealed under that key, until vacuum and their retention remove them.
     PollOption:
       type: object
       additionalProperties: false

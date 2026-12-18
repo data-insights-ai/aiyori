@@ -135,11 +135,8 @@ func (s *Store) InsertPoll(_ context.Context, p chat.Poll) error {
 	}
 	s.data.polls[p.MessageID] = p
 	if p.Anonymous() {
-		a := anonymousPoll{voters: map[uuid.UUID]bool{}, counters: map[string]int{}, choices: map[[sha256.Size]byte][]string{}}
-		if p.Changeable() {
-			a.secret = uuid.NewV4().String()
-		}
-		s.data.anonymous[p.MessageID] = a
+		// Its secret comes with the first changeable vote (FileChoice).
+		s.data.anonymous[p.MessageID] = anonymousPoll{voters: map[uuid.UUID]bool{}, counters: map[string]int{}, choices: map[[sha256.Size]byte][]string{}}
 	}
 	return nil
 }
@@ -244,7 +241,8 @@ func (s *Store) PollAbstainers(_ context.Context, messageID uuid.UUID) ([]uuid.U
 	}
 	var out []uuid.UUID
 	for key := range s.data.members {
-		if key[0] == m.ChannelID && !slices.ContainsFunc(s.data.answers, answerOf(messageID, key[1])) {
+		voted := slices.ContainsFunc(s.data.answers, answerOf(messageID, key[1])) || s.data.anonymous[messageID].voters[key[1]]
+		if key[0] == m.ChannelID && !voted {
 			out = append(out, key[1])
 		}
 	}

@@ -5,14 +5,24 @@
 package postgres_test
 
 import (
+	"bytes"
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
 	"maps"
 	"slices"
+	"strings"
 	"testing"
 	"uuid"
 
+	"github.com/bds421/rho-kit/infra/v2/storage/membackend"
+
+	"github.com/data-insights-ai/aiyori/internal/app/testdb"
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/chattest"
+	"github.com/data-insights-ai/aiyori/internal/chat/postgres"
 	"github.com/data-insights-ai/aiyori/internal/chat/rich"
+	"github.com/data-insights-ai/aiyori/internal/outbox"
 )
 
 // anonymousPoll posts an anonymous poll of three colors as ada.
@@ -105,7 +115,8 @@ func closeAgainstPostgreSQL(t *testing.T, votes chat.PollVotes) {
 	if before.answers != 0 || votes == chat.VotesChangeable && (before.filed != 3 || !before.secret || len(before.counters) != 0) {
 		t.Fatalf("before closing: %+v", before)
 	}
-	if open := must(w.service.Message(w.as(w.bob), m.ID))(t).Interaction.Poll; open.CountsShown || open.Voters != 0 || open.Options[1].Votes != 0 {
+	open := must(w.service.Message(w.as(w.bob), m.ID))(t).Interaction.Poll
+	if open.CountsShown || open.Voters != 0 || open.Options[1].Votes != 0 {
 		t.Errorf("before closing bob sees %+v, want nothing counted", open)
 	}
 	if _, err := w.buttons.UpdateInteraction(w.as(w.ada), m.ID, chat.InteractionChange{Close: true}); err != nil {
@@ -155,19 +166,12 @@ func TestErasingAnAnonymousVoterAgainstPostgreSQL(t *testing.T) {
 	if len(d.Voted) != 1 || d.Voted[0].MessageID != m.ID || d.Voted[0].ChannelID != w.channel || len(d.Answers) != 0 {
 		t.Errorf("bob's export: %+v, %+v", d.Voted, d.Answers)
 	}
-	erase := func(id uuid.UUID, held chat.Held) {
-		t.Helper()
-		err := w.store.InTx(t.Context(), func(ctx context.Context, tx chat.Store) error {
-			return tx.(interface {
-				ErasePersonal(context.Context, uuid.UUID, chat.Held) error
-			}).ErasePersonal(ctx, id, held)
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
+	if err := w.erase(t.Context(), w.store, w.bob, chat.Held{w.hold}); err != nil {
+		t.Fatal(err)
 	}
-	erase(w.bob, chat.Held{w.hold})
-	erase(w.cyd, nil)
+	if err := w.erase(t.Context(), w.store, w.cyd, nil); err != nil {
+		t.Fatal(err)
+	}
 	got := w.rowsOf(t, m)
 	if got.filed != 0 || got.counters["3"] != 2 || !slices.Equal(got.voters, []uuid.UUID{w.bob}) {
 		t.Errorf("after the erasures: %+v, want both choices counted and only the held voter", got)
@@ -195,7 +199,175 @@ func TestAVoteAndTheClosingAtOnceLeaveNoFiledChoice(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if got := w.rowsOf(t, m); got.filed != 0 || got.secret || got.counters["2"] != 1 || !slices.Equal(got.voters, []uuid.UUID{w.bob}) {
+	got := w.rowsOf(t, m)
+	if got.filed != 0 || got.secret || got.counters["2"] != 1 || !slices.Equal(got.voters, []uuid.UUID{w.bob}) {
 		t.Errorf("after both: %+v", got)
+	}
+}
+
+// erase erases id's personal data in chat, but where held keeps it.
+func (w *pollWorld) erase(ctx context.Context, store chat.Store, id uuid.UUID, held chat.Held) error {
+	return store.InTx(ctx, func(ctx context.Context, tx chat.Store) error {
+		return tx.(interface {
+			ErasePersonal(context.Context, uuid.UUID, chat.Held) error
+		}).ErasePersonal(ctx, id, held)
+	})
+}
+
+// The work role shows a closed anonymous poll's counts in the messages it
+// reads, and reads no poll's secret.
+func TestTheWorkRoleReadsAClosedAnonymousPoll(t *testing.T) {
+	w := newPollWorld(t)
+	m := w.anonymousPoll(t, chat.VotesChangeable)
+	for _, id := range []uuid.UUID{w.ada, w.bob, w.cyd} {
+		if err := w.voteAs(id, m, false, "2"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := w.buttons.UpdateInteraction(w.as(w.ada), m.ID, chat.InteractionChange{Close: true}); err != nil {
+		t.Fatal(err)
+	}
+	workPool := testdb.Pool(t, w.db, "aiyori_work")
+	work := postgres.NewStore(workPool, outbox.NewWriter(outbox.Table(w.pool), nil))
+	reader := chat.NewService(work, chattest.Accounts{w.ada: true, w.bob: true, w.cyd: true}, membackend.New())
+	seen, err := reader.Message(w.as(w.bob), m.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := seen.Interaction.Poll
+	if !p.CountsShown || p.Voters != 3 || p.Options[1].Votes != 3 {
+		t.Errorf("the work role sees %+v, want 3 of 3 for Green", p)
+	}
+	_, err = workPool.Pool().Exec(t.Context(), `SELECT secret FROM chat.anonymous_polls`)
+	if err == nil || !strings.Contains(err.Error(), "permission denied") {
+		t.Errorf("the work role read the secrets: %v", err)
+	}
+}
+
+// What the database keeps of an open changeable vote links no voter
+// without SECRETS_KEK: the secret is sealed, and no filed key is a hash
+// of the stored bytes and a voter, so a dump, a WAL file or a base backup
+// alone does not tell who chose what.
+func TestTheDatabaseAloneLinksNoOpenAnonymousVote(t *testing.T) {
+	w := newPollWorld(t)
+	m := w.anonymousPoll(t, chat.VotesChangeable)
+	if err := w.voteAs(w.bob, m, false, "1"); err != nil {
+		t.Fatal(err)
+	}
+	var stored, key []byte
+	err := w.pool.Pool().QueryRow(t.Context(), `SELECT p.secret, c.voter_key FROM chat.anonymous_polls p
+		JOIN chat.poll_choices c USING (message_id) WHERE p.message_id = $1`, m.ID).Scan(&stored, &key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mac := hmac.New(sha256.New, stored)
+	mac.Write(w.bob[:])
+	hashed := sha256.Sum256(append(slices.Clone(stored), w.bob[:]...))
+	if len(stored) <= 32 || bytes.Equal(key, mac.Sum(nil)) || bytes.Equal(key, hashed[:]) {
+		t.Errorf("the stored secret (%d bytes) derives bob's key", len(stored))
+	}
+}
+
+// An erasure and a closing at once: the second waits for the first, and
+// the voters closing shows count the erased vote, as its choice does.
+func TestAnErasureAndAClosingAtOnceCountTheErasedVote(t *testing.T) {
+	for name, erasureFirst := range map[string]bool{"erasure first": true, "closing first": false} {
+		t.Run(name, func(t *testing.T) { eraseAndClose(t, erasureFirst) })
+	}
+}
+
+func eraseAndClose(t *testing.T, erasureFirst bool) {
+	w := newPollWorld(t)
+	m := w.anonymousPoll(t, chat.VotesChangeable)
+	for _, id := range []uuid.UUID{w.ada, w.bob, w.cyd} {
+		if err := w.voteAs(id, m, false, "2"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// The first runs on the stall, which stops it with its locks held.
+	s, _, stalledButtons := w.stalledAt(t, &stall{Store: w.store, atSeal: true})
+	closer, eraser := stalledButtons, chat.Store(w.store)
+	if erasureFirst {
+		closer, eraser = w.buttons, s
+	}
+	closing := func() error {
+		_, err := closer.UpdateInteraction(w.as(w.ada), m.ID, chat.InteractionChange{Close: true})
+		return err
+	}
+	erasure := func() error { return w.erase(t.Context(), eraser, w.bob, nil) }
+	first, second := closing, erasure
+	if erasureFirst {
+		first, second = erasure, closing
+	}
+	for _, err := range both(t, w, s, first, second) {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := w.rowsOf(t, m)
+	if got.filed != 0 || got.secret || got.counters["2"] != 3 || slices.Contains(got.voters, w.bob) {
+		t.Errorf("after both: %+v, want 3 counted and bob gone", got)
+	}
+	p := must(w.service.Message(w.as(w.cyd), m.ID))(t).Interaction.Poll
+	if p.Voters != 3 || p.Options[1].Votes != 3 {
+		t.Errorf("cyd sees %d voters, %d for Green; want 3 and 3", p.Voters, p.Options[1].Votes)
+	}
+}
+
+// An erasure locks every anonymous poll its person voted on before it
+// changes anything, even one where a hold keeps their vote and it changes
+// nothing: what it read of the poll, open and its secret, holds until it
+// commits, and a closing waits for it.
+func TestAnErasureLocksThePollsItsPersonVotedOn(t *testing.T) {
+	w := newPollWorld(t)
+	m := w.anonymousPoll(t, chat.VotesFinal)
+	for _, id := range []uuid.UUID{w.ada, w.bob, w.cyd} {
+		if err := w.voteAs(id, m, false, "2"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s, _, _ := w.stalledAt(t, &stall{Store: w.store, atSeal: true})
+	erasure := func() error {
+		return w.erase(t.Context(), s, w.bob, chat.Held{w.hold})
+	}
+	closing := func() error {
+		_, err := w.buttons.UpdateInteraction(w.as(w.ada), m.ID, chat.InteractionChange{Close: true})
+		return err
+	}
+	for _, err := range both(t, w, s, erasure, closing) {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	p := must(w.service.Message(w.as(w.cyd), m.ID))(t).Interaction.Poll
+	if p.Voters != 3 || p.Options[1].Votes != 3 {
+		t.Errorf("cyd sees %d voters, %d for Green; want 3 and 3", p.Voters, p.Options[1].Votes)
+	}
+}
+
+// Closing every open anonymous poll, as a rollback does, seals each and
+// leaves an open-ballot poll open.
+func TestClosingEveryAnonymousPollAgainstPostgreSQL(t *testing.T) {
+	w := newPollWorld(t)
+	anonymous := w.anonymousPoll(t, chat.VotesChangeable)
+	open := must(w.posts.Post(w.as(w.ada), w.channel, chat.NewMessage{Markdown: "Which room?", Poll: &chat.NewPoll{
+		Options: []string{"A", "B"},
+	}}))(t)
+	for _, m := range []chat.MessageView{anonymous, open} {
+		if err := w.voteAs(w.bob, m, false, "1"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	n, err := w.round.CloseAnonymous(t.Context())
+	if err != nil || n != 1 {
+		t.Fatalf("closed %d, %v; want the anonymous poll", n, err)
+	}
+	got := w.rowsOf(t, anonymous)
+	if got.filed != 0 || got.secret || got.counters["1"] != 1 {
+		t.Errorf("the anonymous poll keeps %+v", got)
+	}
+	still := must(w.service.Message(w.as(w.bob), open.ID))(t)
+	if still.Interaction.ClosedAt != nil {
+		t.Error("the open-ballot poll closed")
 	}
 }

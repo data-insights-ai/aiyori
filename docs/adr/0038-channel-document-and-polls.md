@@ -372,20 +372,35 @@ edits) at 0.9 s to apply and 223 KB encoded, the same size as yjs.
   it. Only people vote on an anonymous poll: a service account's or an
   assistant's vote is refused (403). Counts kept apart for such
   accounts would show the choice of the few that voted, so every count
-  is people's by construction and the outcome needs no flag per ballot. A `changeable` choice is filed under a key derived from the
-  person and a secret of the poll until the poll closes; closing adds
+  is people's by construction and the outcome needs no flag per ballot.
+  A `changeable` choice is filed under an HMAC-SHA256 of the person
+  under a random secret of the poll, made at its first changeable vote
+  and stored sealed under `SECRETS_KEK` (`rekey` re-wraps it), so only
+  the api derives a key: the database alone, a dump, a WAL file or a
+  base backup without that key links no voter to a choice. Closing adds
   the choices to the counters and deletes them, their keys and the
-  secret. That deletion is a removal for good: it takes `chat.holds`
-  shared like every other and deletes regardless, because no hold
-  keeps an anonymous choice. A hold keeps an anonymous poll's counts
-  as closing shows them and who voted, without times. Until closing someone with the
-  database, or a backup of it, could link voter and choice, and the
-  poll says so. The sender, admins, the API, a person's export and a
-  hold's export never see who chose what.
+  secret; it takes `chat.holds` shared like every other and deletes
+  regardless, because no hold keeps an anonymous choice. A hold keeps
+  an anonymous poll's counts as closing shows them and who voted,
+  without times. Until closing, someone with the database and
+  `SECRETS_KEK`, or with the api's memory, could link voter and choice,
+  and the poll says so (`linkable`). Closing removes the link from what
+  the database answers; its files, its WAL and base backups keep the
+  dead row versions until vacuum reuses their space and their own
+  retention ends, still sealed. The sender, admins, the API, a person's
+  export and a hold's export never see who chose what. An erasure locks
+  the polls its person voted on first, so a closing waits for it; their
+  choice stays counted under no key, and how many voted at closing
+  counts them as a number.
 - **Closing.** The sender or a channel owner closes a poll; the api's
   poll round closes it at `closesAt`. At `remindAt` the round notifies,
-  once, those who may vote and have not, by each person's notification
-  settings; not in a large conversation (ADR 0032).
+  once, those who may vote and have not by then, by each person's
+  notification settings; not in a large conversation (ADR 0032). A vote
+  settles the reminder at once, but on an anonymous poll, where the time
+  it was settled would tell when the person voted: its closing settles
+  the reminder for everyone it went to. A rollback to a release before
+  anonymous polls closes every open one first (`aiyori
+  close-anonymous-polls`, run by both deploy scripts).
 - **Outcome.** Closing writes the event `poll.closed` with the
   message's id. With `recordsDecision` (default on), `memory` hears it
   and adds a decision with `by` "poll": the question, the option with
@@ -539,8 +554,11 @@ votes are kept and counted again by 0.5, and an entry by automation
 shows as a proposal; rolled back from 0.6 to 0.5, documents are not
 served and lose nothing. An anonymous poll is then an ordinary
 form: 0.4 stores each vote as an answer with its voter, which its
-readers and its sender see, so anonymous polls are closed before a
-rollback.
+readers and its sender see, so the rollback closes every open
+anonymous poll first, with the newer release's `aiyori
+close-anonymous-polls`: Compose's `deploy.sh rollback` and the
+Kubernetes `deploy.sh` on its way back or to an older version. A
+closing that fails warns and never stops the rollback.
 
 ## Phases
 

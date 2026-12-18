@@ -91,7 +91,7 @@ func (s *Store) SealPoll(ctx context.Context, messageID uuid.UUID) ([]uuid.UUID,
 	if err := q.FoldPollChoices(ctx, messageID); err != nil {
 		return nil, err
 	}
-	if _, err := q.ForgetPollSecret(ctx, messageID); err != nil {
+	if err := q.ForgetPollSecret(ctx, messageID); err != nil {
 		return nil, err
 	}
 	if err := q.RewritePollCounters(ctx, messageID); err != nil {

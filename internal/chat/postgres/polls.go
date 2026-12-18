@@ -4,7 +4,6 @@ package postgres
 
 import (
 	"context"
-	"crypto/rand"
 	"fmt"
 	"time"
 	"uuid"
@@ -25,19 +24,10 @@ func (s *Store) InsertPoll(ctx context.Context, p chat.Poll) error {
 	if err != nil || !p.Anonymous() {
 		return schema.Err(err)
 	}
-	var secret []byte
-	if p.Changeable() {
-		// Only a changeable poll files choices under a key; a final one
-		// keeps none.
-		secret = make([]byte, secretSize)
-		rand.Read(secret)
-	}
-	return s.q(ctx).InsertAnonymousPoll(ctx, gen.InsertAnonymousPollParams{MessageID: p.MessageID, Secret: secret})
+	// Its secret comes with the first changeable vote, in the api, which
+	// holds SECRETS_KEK; an assistant posts a poll from the work role.
+	return s.q(ctx).InsertAnonymousPoll(ctx, p.MessageID)
 }
-
-// secretSize is the bytes of an anonymous poll's secret: a key derived
-// from it and a person is as hard to guess as a SHA-256 hash.
-const secretSize = 32
 
 // AnonymousTallies implements chat.Store.
 func (s *Store) AnonymousTallies(ctx context.Context, ids []uuid.UUID, caller uuid.UUID) (map[uuid.UUID]chat.Tally, error) {
@@ -69,11 +59,31 @@ func (s *Store) CountChoice(ctx context.Context, messageID uuid.UUID, selected [
 
 // FileChoice implements polls.Ballots.
 func (s *Store) FileChoice(ctx context.Context, messageID, userID uuid.UUID, selected []string) error {
-	n, err := s.q(ctx).FilePollChoice(ctx, gen.FilePollChoiceParams{UserID: userID, Selected: selected, MessageID: messageID})
-	if err == nil && n == 0 {
+	q := s.q(ctx)
+	p, err := q.PollSecret(ctx, messageID)
+	switch {
+	case err != nil:
+		return schema.Err(err)
+	case p.Closed:
 		return fmt.Errorf("%w: the poll closed", chat.ErrConflict)
+	case p.Secret == nil:
+		if p.Secret, err = s.voterKeys.NewSecret(ctx, messageID); err != nil {
+			return err
+		}
+		if err := q.SetPollSecret(ctx, gen.SetPollSecretParams{Secret: p.Secret, MessageID: messageID}); err != nil {
+			return err
+		}
 	}
-	return err
+	key, err := s.voterKeys.Key(ctx, messageID, p.Secret, userID)
+	if err != nil {
+		return err
+	}
+	return q.FilePollChoice(ctx, gen.FilePollChoiceParams{MessageID: messageID, VoterKey: key, Selected: selected})
+}
+
+// OpenAnonymousPolls implements polls.Store.
+func (s *Store) OpenAnonymousPolls(ctx context.Context, limit int) ([]uuid.UUID, error) {
+	return s.q(ctx).OpenAnonymousPolls(ctx, safecast.IntToInt32(limit))
 }
 
 // PollsOf implements chat.Store.

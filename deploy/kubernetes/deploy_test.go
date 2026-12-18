@@ -87,6 +87,10 @@ type deployRun struct {
 	// sandbox/, as a cluster of one instance has it.
 	cluster     string
 	clusterPart bool
+	// version is the release deployed, v0.2.0 when empty; failClose fails
+	// the Job close-anonymous-polls.
+	version   string
+	failClose bool
 }
 
 // gzipped is s gzipped and base64-encoded, as a ConfigMap's binaryData.
@@ -125,6 +129,7 @@ case "$*" in
 *"get deployment/"*" -o jsonpath={.spec.replicas}") echo 2 ;;
 *"logs job/audit-verify") echo head-1 ;;
 *"wait --for=condition=complete job/` + d.failJob + ` "*) exit 1 ;;
+*"wait --for=condition=complete job/close-anonymous-polls "*) [ -z "` + map[bool]string{true: "fail"}[d.failClose] + `" ] || exit 1 ;;
 *"get pod "*) ;;
 *"get secret redis-users-acl"*) echo acl ;;
 *"exec job/restore"*" -- cat /backups/last/database.dump.age") echo dump ;;
@@ -164,7 +169,7 @@ func (d deployRun) runApplying(t *testing.T) (calls, out, applied string) {
 	if err := os.Chmod(kubectl, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.CommandContext(t.Context(), releaseTree(t, dir), overlay, "v0.2.0")
+	cmd := exec.CommandContext(t.Context(), releaseTree(t, dir), overlay, cmp.Or(d.version, "v0.2.0"))
 	cmd.Dir = "../.."
 	// age decrypts here as the identity's holder would: the fake dump is
 	// plaintext.
@@ -288,6 +293,63 @@ func TestDeployGoesBackWhenAJobFails(t *testing.T) {
 	}
 }
 
+// The way back to a release that knows no anonymous poll (its recorded
+// manifests hold no Job close-anonymous-polls) closes every open one
+// first, with the failed release's Job; a closing that fails never stops
+// it. After a restore the database holds none of the failed release's,
+// and a release before that knows them keeps them open.
+func TestDeployGoesBackClosingAnonymousPolls(t *testing.T) {
+	for name, c := range map[string]struct {
+		d     deployRun
+		close bool
+	}{
+		"the release before knows none":   {deployRun{running: "v0.4.7", previous: previousRelease, failJob: "rekey"}, true},
+		"the closing fails":               {deployRun{running: "v0.4.7", previous: previousRelease, failJob: "rekey", failClose: true}, true},
+		"the release before knows them":   {deployRun{running: "v0.5.0", previous: knowing, failJob: "rekey", version: "v0.5.1"}, false},
+		"the database came from a backup": {deployRun{running: "v0.1.35", previous: previousRelease, failJob: "rekey"}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			calls, out := c.d.run(t)
+			if !strings.Contains(out, "rolled back; the release before runs again") {
+				t.Fatalf("did not go back:\n%s", out)
+			}
+			closed := strings.Contains(calls, "apply --server-side -l aiyori.io/job=close-anonymous-polls -f -")
+			if closed != c.close {
+				t.Fatalf("closed the anonymous polls %v, want %v:\n%s", closed, c.close, calls)
+			}
+			if c.close {
+				inOrder(t, calls, "wait --for=condition=complete job/rekey", "wait --for=condition=complete job/close-anonymous-polls",
+					"apply --server-side --force-conflicts -l !aiyori.io/job -f -")
+			}
+		})
+	}
+}
+
+// Deploying a release before anonymous polls over one that knows them
+// closes every open one first, with the running release's recorded Job,
+// before the stop and migrate.
+func TestDeployToAReleaseBeforeAnonymousPollsClosesThemFirst(t *testing.T) {
+	for name, c := range map[string]struct {
+		d     deployRun
+		close bool
+	}{
+		"from a release that knows them": {deployRun{running: "v0.5.0", previous: knowing, version: "v0.4.7", wantOK: true}, true},
+		"to a release that knows them":   {deployRun{running: "v0.5.1", previous: knowing, version: "v0.5.0", wantOK: true}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			calls, _ := c.d.run(t)
+			closed := strings.Contains(calls, "wait --for=condition=complete job/close-anonymous-polls")
+			if closed != c.close {
+				t.Fatalf("closed the anonymous polls %v, want %v:\n%s", closed, c.close, calls)
+			}
+			if c.close {
+				inOrder(t, calls, "apply --server-side -l aiyori.io/job=close-anonymous-polls -f -",
+					"wait --for=condition=complete job/close-anonymous-polls", "wait --for=condition=complete job/migrate")
+			}
+		})
+	}
+}
+
 // An attach cut after the whole dump was sent leaves the restore at work:
 // the Job is waited for, not deleted, and the way back goes on.
 func TestDeployWaitsForARestoreWhoseAttachEnded(t *testing.T) {
@@ -359,6 +421,11 @@ func TestDeployAcrossStopWithoutTheBackupJob(t *testing.T) {
 // previousRelease is the manifests the platform recorded for the release
 // before.
 const previousRelease = "kind: ConfigMap\nmetadata:\n  name: recorded-by-the-platform\n  namespace: aiyori-example\n"
+
+// knowing is the record of a release that knows anonymous polls: its
+// manifests hold the Job close-anonymous-polls.
+const knowing = previousRelease + "---\nkind: Job\nmetadata:\n  name: close-anonymous-polls\n  namespace: aiyori-example\n" +
+	"  labels:\n    aiyori.io/job: close-anonymous-polls\n"
 
 // A ConfigMap release in the instance's namespace, which its tenant can
 // write, steers neither the plan nor the way back: the record is the

@@ -117,7 +117,7 @@ type PollView struct {
 	// voted (its counts read 0).
 	CountsShown bool
 	// Linkable: an anonymous poll not closed yet, whose voters and choices
-	// someone with the database or a backup of it could link until then.
+	// someone with the database and SECRETS_KEK could link until then.
 	Linkable bool
 }
 

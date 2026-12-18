@@ -45,6 +45,7 @@ roles:
   audit-cut     verify against the anchor and print the head and a signed cut of the expired entries: audit-cut -anchor <head>
   audit-prune   remove the entries a cut names (as the audit retention login): audit-prune <cut>
   rekey         re-wrap every sealed secret and token under the current SECRETS_KEK and AI keys' pair, after a rotation
+  close-anonymous-polls  close every open anonymous poll, sealed and audited; a rollback runs it before the release before starts
 `
 
 // Main runs the role named by args[0] and exits the process.
@@ -83,17 +84,18 @@ func quiet(role string) bool {
 // modules' own.
 func roles(version string, flags []string) map[string]func(*slog.Logger) error {
 	roles := map[string]func(*slog.Logger) error{
-		"serve":        func(logger *slog.Logger) error { return serve(logger, version) },
-		"work":         func(logger *slog.Logger) error { return work(logger, version) },
-		"migrate":      migrate,
-		"provision":    func(logger *slog.Logger) error { return provision.Run(logger, flags) },
-		"health":       func(*slog.Logger) error { return checkHealth(flags) },
-		"invite":       func(logger *slog.Logger) error { return invite(logger, flags, os.Stdout) },
-		"audit-verify": func(logger *slog.Logger) error { return auditing.Verify(withDatabase, logger, flags, os.Stdout) },
-		"audit-cut":    func(logger *slog.Logger) error { return auditing.Cut(withDatabase, logger, flags, os.Stdout) },
-		"audit-prune":  func(logger *slog.Logger) error { return auditing.Prune(logger, flags, os.Stdout) },
-		"rekey":        func(*slog.Logger) error { return rekey.Run(withDatabase, os.Stdout) },
-		"certs":        func(logger *slog.Logger) error { return certs(logger, flags) },
+		"serve":                 func(logger *slog.Logger) error { return serve(logger, version) },
+		"work":                  func(logger *slog.Logger) error { return work(logger, version) },
+		"migrate":               migrate,
+		"provision":             func(logger *slog.Logger) error { return provision.Run(logger, flags) },
+		"health":                func(*slog.Logger) error { return checkHealth(flags) },
+		"invite":                func(logger *slog.Logger) error { return invite(logger, flags, os.Stdout) },
+		"audit-verify":          func(logger *slog.Logger) error { return auditing.Verify(withDatabase, logger, flags, os.Stdout) },
+		"audit-cut":             func(logger *slog.Logger) error { return auditing.Cut(withDatabase, logger, flags, os.Stdout) },
+		"audit-prune":           func(logger *slog.Logger) error { return auditing.Prune(logger, flags, os.Stdout) },
+		"rekey":                 func(*slog.Logger) error { return rekey.Run(withDatabase, os.Stdout) },
+		"close-anonymous-polls": func(logger *slog.Logger) error { return closeAnonymousPolls(logger, os.Stdout) },
+		"certs":                 func(logger *slog.Logger) error { return certs(logger, flags) },
 	}
 	for _, m := range features.List() {
 		for _, c := range m.Commands {

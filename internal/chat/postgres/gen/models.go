@@ -21,6 +21,7 @@ type ChatAnonymousPoll struct {
 	MessageID uuid.UUID
 	Secret    []byte
 	Voters    pgtype.Int4
+	Erased    int32
 }
 
 type ChatAttachment struct {

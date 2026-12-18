@@ -1,4 +1,4 @@
-columns chat.anonymous_polls: UPDATE (secret, voters)
+columns chat.anonymous_polls: UPDATE (erased, secret, voters)
 columns chat.attachments: UPDATE (deleted_at, kept_until, message_id, scan, scan_attempts, scan_due_at, size, state, threat, thumb_height, thumb_width)
 columns chat.channel_groups: UPDATE (is_default, linked_as, linked_by)
 columns chat.channel_heads: UPDATE (large, large_since, last_broadcast_seq, last_meta_seq, last_msg_seq, prev_msg_seq, seq, xid)

@@ -5,6 +5,8 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io"
 	"log/slog"
 	"net/url"
 
@@ -16,6 +18,9 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/app/cores"
 	"github.com/data-insights-ai/aiyori/internal/app/settings"
 	"github.com/data-insights-ai/aiyori/internal/audit"
+	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/polls"
+	chatpostgres "github.com/data-insights-ai/aiyori/internal/chat/postgres"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	identitypostgres "github.com/data-insights-ai/aiyori/internal/identity/postgres"
 	"github.com/data-insights-ai/aiyori/internal/module"
@@ -78,5 +83,22 @@ func apiRole(ctx context.Context, logger *slog.Logger, run func(module.CommandCo
 		return run(module.CommandCore{Logger: logger, PublicURL: origin(op.public), API: &module.CommandAPI{
 			Pool: op.pool, Events: notifyingOutbox(op.pool).modules, Insert: insert, Blobs: blobs, Audit: op.audits, Identity: op.identity,
 		}})
+	})
+}
+
+// closeAnonymousPolls is `aiyori close-anonymous-polls`: it closes every
+// open anonymous poll as the api's poll round would at its time, sealed
+// and its voters audited (polls.Service.CloseAnonymous), and prints how
+// many. A rollback runs it with this release's image before the release
+// before starts, which knows no anonymous poll and would store a vote on
+// one with its voter (deploy/OPERATIONS.md, Roll back). Sealing needs no
+// key, so it reads no SECRETS_KEK.
+func closeAnonymousPolls(logger *slog.Logger, stdout io.Writer) error {
+	return withOperator(logger, func(op operator) error {
+		store := chatpostgres.NewStore(op.pool, notifyingOutbox(op.pool).cores)
+		core := chat.NewService(store, op.identity, nil, chat.WithAudit(op.audits), chat.WithLogger(logger))
+		n, err := polls.New(core, store).CloseAnonymous(context.Background())
+		_, _ = fmt.Fprintf(stdout, "closed %d anonymous polls\n", n)
+		return err
 	})
 }

@@ -28,8 +28,10 @@ var composeOnly = map[string]string{
 // Jobs of deploy.sh's sequence (ADR 0034) that a Compose host runs as
 // commands of a service. They are hardened and networked like the rest.
 var kubernetesOnly = map[string]string{
-	"audit-verify":  "deploy.sh checks the audit chain; Compose runs `compose run api audit-verify` (deploy.sh audit)",
-	"first-admin":   "an instance invites its first admin; Compose runs `compose run api invite -once` (deploy.sh install)",
+	"audit-verify": "deploy.sh checks the audit chain; Compose runs `compose run api audit-verify` (deploy.sh audit)",
+	"first-admin":  "an instance invites its first admin; Compose runs `compose run api invite -once` (deploy.sh install)",
+	"close-anonymous-polls": "the way back to a release before anonymous polls closes them; Compose runs " +
+		"`compose run api close-anonymous-polls` (deploy.sh rollback)",
 	"provision":     "an instance's database on a shared cluster; Compose has its own PostgreSQL and init.sql",
 	"backup":        "the database's dump before an upgrade; Compose runs backup.sh",
 	"restore-check": "the backup checked before a failed upgrade's reset; Compose's deploy.sh restorable",

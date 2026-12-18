@@ -8,13 +8,16 @@
 -- - chat.poll_counters: the votes of each option, all people's: only a
 --   person votes on an anonymous poll. A final choice is only an
 --   increment here, so no row holds it.
--- - chat.poll_choices: a changeable choice until closing, filed under
---   sha256(secret || voter id), the poll's secret in
---   chat.anonymous_polls. Closing adds them to the counters and deletes
---   them and the secret, regardless of a hold.
--- - chat.anonymous_polls: the secret, and how many voted at closing
---   (voters, NULL while open). Readers see no count before closing, and
---   at closing only where at least three voted.
+-- - chat.poll_choices: a changeable choice until closing, filed under a
+--   key the api derives from the voter and the poll's secret
+--   (HMAC-SHA256). Closing adds them to the counters and deletes them and
+--   the secret, regardless of a hold.
+-- - chat.anonymous_polls: the secret, made at the first changeable vote
+--   and sealed under SECRETS_KEK, so the database alone derives no key;
+--   how many voted at closing (voters, NULL while open), which readers
+--   see from then on, with the counts only where at least three voted;
+--   and how many voters an erasure removed while it was open (erased),
+--   whose choices still count. The work role reads no secret.
 --
 -- The check is validated by 00054, so this migration holds its lock only
 -- for the swap.
@@ -27,10 +30,11 @@ ALTER TABLE chat.polls ADD CONSTRAINT polls_ballot_check CHECK (ballot IN ('open
 CREATE TABLE chat.anonymous_polls (
     message_id    uuid PRIMARY KEY REFERENCES chat.polls (message_id) ON DELETE CASCADE,
     secret     bytea,
-    voters     integer
+    voters     integer,
+    erased     integer NOT NULL DEFAULT 0
 );
-GRANT SELECT, INSERT, UPDATE (secret, voters) ON chat.anonymous_polls TO aiyori_app;
-GRANT SELECT ON chat.anonymous_polls TO aiyori_work;
+GRANT SELECT, INSERT, UPDATE (secret, voters, erased) ON chat.anonymous_polls TO aiyori_app;
+GRANT SELECT (message_id, voters) ON chat.anonymous_polls TO aiyori_work;
 
 CREATE TABLE chat.poll_voters (
     message_id uuid NOT NULL REFERENCES chat.anonymous_polls (message_id) ON DELETE CASCADE,
@@ -49,6 +53,8 @@ CREATE TABLE chat.poll_counters (
     PRIMARY KEY (message_id, value)
 );
 GRANT SELECT, INSERT, UPDATE (votes) ON chat.poll_counters TO aiyori_app;
+-- The work role shows a closed poll's counts in the messages it reads.
+GRANT SELECT ON chat.poll_counters TO aiyori_work;
 
 CREATE TABLE chat.poll_choices (
     message_id uuid NOT NULL REFERENCES chat.anonymous_polls (message_id) ON DELETE CASCADE,

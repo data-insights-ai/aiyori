@@ -1,3 +1,4 @@
+columns chat.anonymous_polls: SELECT (message_id, voters)
 columns chat.attachments: UPDATE (deleted_at)
 columns chat.channel_heads: UPDATE (last_broadcast_seq, last_meta_seq, last_msg_seq, prev_msg_seq, seq, xid)
 columns chat.channels: UPDATE (observe_pause_reason, observe_paused_until)
@@ -25,7 +26,6 @@ schema switches: USAGE
 sequence jobs.river_job_id_seq: USAGE
 table audit_handover.outbox_entries: INSERT
 table chat.acknowledgements: SELECT
-table chat.anonymous_polls: SELECT
 table chat.attachments: DELETE, SELECT
 table chat.channel_changes: INSERT
 table chat.channel_heads: INSERT, SELECT
@@ -39,6 +39,7 @@ table chat.members: SELECT
 table chat.mentions: INSERT
 table chat.message_versions: INSERT, SELECT
 table chat.messages: INSERT, SELECT
+table chat.poll_counters: SELECT
 table chat.poll_voters: SELECT
 table chat.polls: SELECT
 table chat.reactions: INSERT, SELECT
