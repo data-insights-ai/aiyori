@@ -3,6 +3,7 @@
 package polls_test
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -25,6 +26,63 @@ func TestAPollsQuestionIsNotEditedOnceVoted(t *testing.T) {
 	text = "Where do we not meet?"
 	if _, err := h.Messages.Edit(h.bob, m.ID, &text); !errors.Is(err, chat.ErrConflict) {
 		t.Errorf("an edit after a vote: %v, want conflict", err)
+	}
+}
+
+// An anonymous poll's question stays too once someone voted, though
+// nobody sees a count while it is open.
+func TestAnAnonymousPollsQuestionIsNotEditedOnceVoted(t *testing.T) {
+	h := newHarness(t)
+	m := h.poll(h.bob, "Where do we meet?", anonymous(chat.VotesChangeable))
+	_, err := h.vote(h.cyd, m, false, "1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := "Where do we not meet?"
+	_, err = h.Messages.Edit(h.bob, m.ID, &text)
+	if !errors.Is(err, chat.ErrConflict) {
+		t.Errorf("an edit after a vote: %v, want conflict", err)
+	}
+	// Its only voter erased, the vote still counts and the question stays.
+	err = h.Store.ErasePersonal(t.Context(), h.cydID, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = h.Messages.Edit(h.bob, m.ID, &text)
+	if !errors.Is(err, chat.ErrConflict) {
+		t.Errorf("an edit after its only voter was erased: %v, want conflict", err)
+	}
+}
+
+// An anonymous poll's outcome is its tally as closing sealed it: from
+// three voters the counts and a winner, with fewer how many voted and no
+// winner.
+func TestAnAnonymousPollsOutcomeIsItsSealedTally(t *testing.T) {
+	h := newHarness(t)
+	people, _ := h.voters(1)
+	for _, c := range []struct {
+		voters []context.Context
+		won    bool
+	}{{[]context.Context{h.bob, h.cyd, people[0]}, true}, {[]context.Context{h.bob, h.cyd}, false}} {
+		m := h.poll(h.ada, "Which color?", anonymous(chat.VotesChangeable))
+		for _, ctx := range c.voters {
+			_, err := h.vote(ctx, m, false, "2")
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		_, err := h.forms.UpdateInteraction(h.ada, m.ID, chat.InteractionChange{Close: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := h.polls.Outcome(t.Context(), m.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		winner, ok := got.Winner()
+		if got.Voters != len(c.voters) || ok != c.won || c.won && (winner.Value != "2" || got.Options[1].Votes != 3) {
+			t.Errorf("%d voters: outcome %+v, winner %+v %v", len(c.voters), got, winner, ok)
+		}
 	}
 }
 

@@ -1,0 +1,76 @@
+# Closes every open anonymous poll (`aiyori close-anonymous-polls`, ADR
+# 0038) before a release that knows none runs: it would show one as a
+# form and store each vote with its voter. deploy.sh runs it only on the
+# way back to such a release, with the image of the release that knows
+# them, from that release's manifests; a failure never stops the way
+# back. It acts for the api: its login and certificate, the audit keys,
+# as it audits each poll's voters, and SECRETS_KEK, as it derives them
+# from the keys of their votes.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: close-anonymous-polls
+  labels:
+    app.kubernetes.io/name: close-anonymous-polls
+    aiyori.io/after-migrate: "true"
+    aiyori.io/job: close-anonymous-polls
+spec:
+  backoffLimit: 2
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: close-anonymous-polls
+        network.aiyori.io/db: "true"
+    spec:
+      restartPolicy: OnFailure
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: close-anonymous-polls
+          image: aiyori
+          args: [close-anonymous-polls]
+          env:
+            - { name: GOMEMLIMIT, value: 217MiB }
+            - { name: PUBLIC_URL, valueFrom: { configMapKeyRef: { name: settings, key: PUBLIC_URL } } }
+            - { name: TLS_CA_CERT, value: /run/certs/ca.crt }
+            - { name: TLS_CERT, value: /run/certs/tls.crt }
+            - { name: TLS_KEY, value: /run/certs/tls.key }
+            - { name: DATABASE_URL, value: host=postgres dbname=aiyori user=aiyori_app sslmode=verify-full sslrootcert=/run/certs/ca.crt }
+            - { name: AUDIT_CHAIN_KEY_FILE, value: /run/secrets/audit_chain_key }
+            - { name: AUDIT_CHAIN_KEYS_OLDER_FILE, value: /run/secrets/audit_chain_keys_older }
+            - { name: AUDIT_CURSOR_KEY_FILE, value: /run/secrets/audit_cursor_key }
+            - { name: AUDIT_RETENTION_KEY_FILE, value: /run/secrets/audit_retention_key }
+            - { name: SECRETS_KEK_FILE, value: /run/secrets/secrets_kek }
+            - { name: SECRETS_KEKS_OLDER_FILE, value: /run/secrets/secrets_keks_older }
+          volumeMounts:
+            - { name: certs-api, mountPath: /run/certs, readOnly: true }
+            - { name: secrets, mountPath: /run/secrets, readOnly: true }
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            privileged: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities: { drop: [ALL] }
+            seccompProfile: { type: RuntimeDefault }
+      volumes:
+        - name: certs-api
+          secret: { secretName: certs-api, defaultMode: 0440 }
+        - name: secrets
+          projected:
+            defaultMode: 0440
+            sources:
+              - secret: { name: audit-chain-key, items: [{ key: audit_chain_key, path: audit_chain_key }] }
+              - secret: { name: audit-chain-keys-older, items: [{ key: audit_chain_keys_older, path: audit_chain_keys_older }] }
+              - secret: { name: audit-cursor-key, items: [{ key: audit_cursor_key, path: audit_cursor_key }] }
+              - secret: { name: audit-retention-key, items: [{ key: audit_retention_key, path: audit_retention_key }] }
+              - secret: { name: secrets-kek, items: [{ key: secrets_kek, path: secrets_kek }] }
+              - secret: { name: secrets-keks-older, items: [{ key: secrets_keks_older, path: secrets_keks_older }] }

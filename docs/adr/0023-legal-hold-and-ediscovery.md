@@ -27,7 +27,11 @@ does not ask, or asks outside its transaction, is no hold.
   votes are changeable is replaced, and the replaced vote leaves the
   chat for the hold with its time, as a reaction taken back does. Of an
   anonymous poll a hold keeps the counts and who voted, never a choice
-  or a time: closing deletes the choices regardless (ADR 0038). Erasing
+  or a time: closing deletes the choices regardless (ADR 0038). Where a
+  hold covers an open anonymous poll, erasing a person who left its
+  conversation keeps the note that they left (`chat.poll_leavers`, no
+  poll, no vote), so closing names them; it goes once no anonymous poll
+  there is open. Erasing
   an account moves its reactions, acknowledgements and answers on held
   messages out of the chat for the hold in the same way. Once no hold
   covers the message, the retention sweep deletes what was kept of it

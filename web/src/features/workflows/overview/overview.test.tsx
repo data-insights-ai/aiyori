@@ -6,7 +6,7 @@ import { useTopic } from '../../../realtime/useTopic';
 import { renderChat } from '../../chat/testing';
 import { mockAccounts } from '../../identity/mocks/identity';
 import { bumpWorkflowPolicyMock } from '../mocks/policy';
-import { mockLabelId } from '../../chat/mocks/labels';
+import { mockLabelId, mockLabelOn } from '../../chat/mocks/labels';
 import { changed, current, mockWorkspaceWorkflow, state } from '../mocks/workflowState';
 import { WorkflowsOverview } from './WorkflowsOverview';
 
@@ -85,18 +85,6 @@ test('the workspace workflows are paged apart from the channels’ workflows', a
   const list = await screen.findByRole('region', { name: 'Workspace workflows' });
   expect(await within(list).findByRole('heading', { name: 'Late report' })).toBeInTheDocument();
   expect(within(list).queryByText('No workspace workflows yet')).not.toBeInTheDocument();
-});
-
-test('a workspace workflow paused in some channels says in how many', async () => {
-  const w = mockWorkspaceWorkflow('Weekly report', 'project');
-  w.pausedChannels = 2;
-  renderOverview();
-  const list = await screen.findByRole('region', { name: 'Workspace workflows' });
-  const row = await within(list).findByRole('heading', { name: 'Weekly report' });
-  await waitFor(() => {
-    // The state beside the row's name and detail.
-    expect(row.parentElement?.parentElement).toHaveTextContent(/Paused in 2 channels$/);
-  });
 });
 
 test('an admin creates a workspace workflow whose place is a label, and its steps act in the run’s channel', async () => {
@@ -185,4 +173,51 @@ test("another admin's change meanwhile is a conflict, and Reload starts from it"
   expect(perHour).toHaveValue(120);
   await userEvent.click(within(section).getByRole('button', { name: 'Save' }));
   expect(await within(section).findByRole('button', { name: 'Edit' })).toBeInTheDocument();
+});
+
+test('a workspace workflow says in how many channels it paused, and an admin resumes it in one', async () => {
+  const w = mockWorkspaceWorkflow('Weekly report', 'project');
+  const general = current().workflows.find((x) => x.name === 'Daily standup')?.channelId ?? '';
+  const elsewhere = crypto.randomUUID();
+  w.pauses = [
+    { channelId: general, reason: 'failures', pausedAt: '2026-12-14T10:00:00Z' },
+    { channelId: elsewhere, reason: 'assistantLimit', pausedAt: '2026-12-14T11:00:00Z' },
+  ];
+  renderOverview();
+  const list = await screen.findByRole('region', { name: 'Workspace workflows' });
+  const row = await within(list).findByRole('heading', { name: 'Weekly report' });
+  await waitFor(() => {
+    expect(row.parentElement?.parentElement).toHaveTextContent(/Paused in 2 channels$/);
+  });
+  await userEvent.click(within(row).getByRole('button'));
+  const dialog = await screen.findByRole('dialog', { name: /Weekly report/ });
+  const pauses = within(dialog).getByRole('region', { name: 'Paused in these channels' });
+  // The channel the admin does not read is counted, not listed.
+  expect(within(pauses).getAllByRole('button')).toHaveLength(1);
+  await userEvent.click(await within(pauses).findByRole('button', { name: 'Resume in #general' }));
+  await waitFor(() => {
+    expect(row.parentElement?.parentElement).toHaveTextContent(/Paused in 1 channel$/);
+  });
+  expect(w.pauses).toEqual([expect.objectContaining({ channelId: elsewhere })]);
+});
+
+test('a workspace workflow says where a channel’s own workflow has its command', async () => {
+  const w = mockWorkspaceWorkflow('Help desk', 'customer');
+  w.definition = { ...w.definition, trigger: { kind: 'command', command: 'help' } };
+  // #general has the label, and its own /help.
+  const general = current().workflows.find((x) => x.name === 'Ask for help')?.channelId ?? '';
+  mockLabelOn(general, 'customer');
+  renderOverview();
+  const list = await screen.findByRole('region', { name: 'Workspace workflows' });
+  const row = await within(list).findByRole('heading', { name: 'Help desk' });
+  await waitFor(() => {
+    expect(row.parentElement?.parentElement).toHaveTextContent(
+      "/help starts the channel's own workflow in 1 channel",
+    );
+  });
+  await userEvent.click(within(row).getByRole('button'));
+  const dialog = await screen.findByRole('dialog', { name: /Help desk/ });
+  expect(
+    within(dialog).getByText("/help starts the channel's own workflow in 1 channel"),
+  ).toBeInTheDocument();
 });

@@ -35,15 +35,35 @@ type Store interface {
 	Labeled(ctx context.Context, labelIDs []uuid.UUID, channelID uuid.UUID) ([]Workflow, error)
 	// PauseIn pauses a workspace workflow in one channel for reason, and
 	// writes ev with it; false when it was paused there already.
+	// at is when its cause happened (a failed run's end): a pause comes
+	// too late, false, when the workflow was resumed there (ResumeIn) or
+	// enabled (Resume) at or after it, checked under the workflow's lock
+	// that those hold too.
 	PauseIn(ctx context.Context, workflowID, channelID uuid.UUID, reason string, at time.Time, ev Event) (bool, error)
-	// Resume ends a workspace workflow's pauses in its channels, each
-	// channel told, and counts its failed runs in a row from at.
-	Resume(ctx context.Context, workflowID uuid.UUID, at time.Time) error
+	// Resume ends a workspace workflow's pauses in its channels and counts
+	// its failed runs in a row from at, writing ev with each channel it
+	// resumed as ev's ChannelID: so a command's menu refetches once the
+	// pause is gone.
+	Resume(ctx context.Context, workflowID uuid.UUID, at time.Time, ev Event) error
+	// ResumeIn ends a workspace workflow's pause in one channel, counts its
+	// failed runs in a row there from at, and writes ev with it; false
+	// when it was not paused there, and nothing is written.
+	ResumeIn(ctx context.Context, workflowID, channelID uuid.UUID, at time.Time, ev Event) (bool, error)
 	// PausedIn reports whether a workspace workflow is paused in a channel.
 	PausedIn(ctx context.Context, workflowID, channelID uuid.UUID) (bool, error)
-	// PausedChannels counts, of each workspace workflow given, the
-	// channels it is paused in; one paused in none is left out.
-	PausedChannels(ctx context.Context, workflowIDs []uuid.UUID) (map[uuid.UUID]int, error)
+	// Pauses are the pauses of each workspace workflow given, by channel,
+	// the oldest first; one paused in none is left out.
+	Pauses(ctx context.Context, workflowIDs []uuid.UUID) (map[uuid.UUID][]ChannelPause, error)
+	// Commanded returns the enabled workflows whose current trigger is the
+	// command, of every scope, oldest first.
+	Commanded(ctx context.Context, command string) ([]Workflow, error)
+	// WorkspaceCommandNames are the commands of the enabled workspace
+	// workflows whose current trigger has one, each once.
+	WorkspaceCommandNames(ctx context.Context) ([]string, error)
+	// LabelsChanged writes module.SlashCommandsChanged when a workspace
+	// workflow's trigger is a command: a label on or off a channel brings
+	// or takes its command there.
+	LabelsChanged(ctx context.Context) error
 	// Update stores w's name, state, owner and version and, when newVersion,
 	// its definition as version w.Version written by by, if the workflow's
 	// version, state, owner and name are still those of read, checked under
@@ -258,6 +278,11 @@ type Workspaces interface {
 	// on: chat's labels name them, checking no caller, and the event goes
 	// on their own topics, which only their readers hear.
 	EventOf(ctx context.Context, w Workflow) (Event, error)
+	// TakenIn are the channels w's label is on that have an enabled
+	// workflow of their own with w's command, which comes before w's
+	// there; checking no caller, so the service counts those its caller
+	// reads.
+	TakenIn(ctx context.Context, w Workflow) ([]uuid.UUID, error)
 }
 
 // Audit records what people did; the audit service is one.
@@ -277,6 +302,10 @@ type Ports struct {
 	Ceilings Limits
 	// Cursors seals the admins' overview's page cursors (ListAll).
 	Cursors Sealer
+	// OtherCommands are the names of the slash commands the menu lists
+	// before the workflows' (every other source's module.SlashCommands
+	// Names), which a workflow's command may not take; nil: none.
+	OtherCommands func(ctx context.Context) ([]string, error)
 }
 
 // Sealer seals a value bound to its use, so the caller can neither read

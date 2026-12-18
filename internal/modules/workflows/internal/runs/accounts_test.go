@@ -136,7 +136,7 @@ func TestAnAccountTheRetirementCannotDisableYetIsRetriedUntilDone(t *testing.T) 
 func TestTheRetirementKeepsAnAccountItsWorkflowHas(t *testing.T) {
 	w := newWorld(t)
 	wf := w.create(commandPost)
-	other := w.create(commandPost)
+	other := w.create(`{"trigger":{"kind":"command"},"steps":[{"id":"say","kind":"post","text":"Hi"}]}`)
 	account := uuid.NewV7()
 	if _, err := w.store.SetAccount(context.Background(), wf.ID, account); err != nil {
 		t.Fatal(err)

@@ -158,6 +158,10 @@ const updates: Record<string, QueryKey[]> = {
   'commands.changed': [
     ['integrations', 'commands'],
     ['integrations', 'slash-commands'],
+    // A command an integration took marks a channel's workflow
+    // (commandShadowed): every channel's list and an open workflow.
+    ['workflows', 'channel'],
+    ['workflows', 'workflow'],
   ],
   'connector.updated': [
     ['connectors', 'list'],

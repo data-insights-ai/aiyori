@@ -65,7 +65,10 @@ const (
 	MessageForwarded      Action = "message.forwarded"
 	InteractionAnswered   Action = "interaction.answered"
 	InteractionUpdated    Action = "interaction.updated"
-	AttachmentDeleted     Action = "attachment.deleted"
+	// A person voted on an anonymous poll: written at its closing, one
+	// per voter, never with the choice or the time of the vote.
+	PollVoted         Action = "poll.voted"
+	AttachmentDeleted Action = "attachment.deleted"
 	// The malware scanner found something in an upload, which is blocked;
 	// or a file the scanner could not check in time was released
 	// unscanned, as the admin chose (the scanning module).

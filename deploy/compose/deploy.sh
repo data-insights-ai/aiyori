@@ -479,6 +479,8 @@ rollback() {
 		compose stop api work
 		restore_database "$backup"
 		[ "$secrets" = "$(compose_mounts "$state"/secrets/*)" ] || compose down
+	else
+		close_anonymous_polls "$backup"
 	fi
 	unpack "$backup/deploy.previous.tar.gz"
 	use_images "$backup/images.checked"
@@ -499,6 +501,29 @@ rollback() {
 	prune_images "$backup" ||
 		echo "deploy.sh: rolled back, but not everything old could be removed (above); the next release tries again" >&2
 	echo "rolled back to the release before $backup"
+}
+
+# close_anonymous_polls <backup dir>: a release before that knows no
+# anonymous poll (ADR 0038) shows one as a form and would store each vote
+# with its voter, so this release closes every open one first, with its
+# own image, sealed and audited as at its time. The api and the work role
+# stop first, so no poll is made or voted on after the closing read them;
+# the release before starts them again. A release that knows them names
+# this step in its own deploy.sh, and its polls stay open. A database the
+# rollback restores holds none of this release's. It never stops the
+# rollback, and gives up after 10 minutes, as the Job on Kubernetes does.
+close_anonymous_polls() {
+	local previous compose_timeout name
+	previous=$(tar -xzOf "$1/deploy.previous.tar.gz" deploy/compose/deploy.sh 2>/dev/null || :)
+	case $previous in *close-anonymous-polls*) return ;; esac
+	compose stop api work || :
+	# A container of its own name, which a timeout leaves running: it is
+	# removed then, so it closes nothing after the release before started.
+	compose_timeout=10m name=aiyori-close-anonymous-polls-$$
+	compose run --name "$name" --rm --no-deps -T api close-anonymous-polls || {
+		docker rm -f "$name" >/dev/null 2>&1 || :
+		echo "deploy.sh: the open anonymous polls could not be closed (above); the release before shows them as forms that record each voter, so close them in it (deploy/OPERATIONS.md, Roll back)" >&2
+	}
 }
 
 # prune <backup dir>: once a release passed its smoke test, the host

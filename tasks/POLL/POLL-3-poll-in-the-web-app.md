@@ -14,11 +14,19 @@ Done when:
 - Options are a radio or checkbox group in a `fieldset` named by the
   question; a `changeable` vote is changed, a `final` one says it is
   final.
-- Each result is text ("3 of 7 votes, 43 %") beside its bar; a count
-  that changes is announced politely; an open poll shows who chose
-  what, an anonymous one only counts and its notice.
+- An open-ballot poll shows each result as text ("3 of 7 votes, 43 %")
+  beside its bar and who chose what; a count that changes is announced
+  politely.
+- An anonymous poll shows no count and no number of voters while it is
+  open: the caller sees only whether they voted (`voted`), and while
+  `linkable` is true a notice that until closing someone with the
+  database and the server's key could link voter and choice. Closed, it
+  shows how many voted and, where `countsShown` (three voters or more),
+  the results as text beside their bars; with fewer, only how many
+  voted and that the counts stay hidden.
 - The sender and a channel owner close the poll; `closesAt` and the
   closed state are shown.
 - Results refetch on the poll's events; the browser does not poll.
-- It stacks at phone width; component tests for each mode and the
-  announcement.
+- It stacks at phone width; component tests for each mode, the
+  anonymous poll open, closed with fewer than three voters and closed
+  with three, and the announcement.

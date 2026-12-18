@@ -51,6 +51,7 @@ func TestTheExportIsOneJSONDocumentOfTheContractsShape(t *testing.T) {
 		Memberships: []chat.Member{{ChannelID: uuid.NewV7(), UserID: me, Role: chat.RoleOwner}},
 		Status:      &presence.Status{UserID: me, Emoji: "🌴", Text: "away"},
 		Files:       []chat.Attachment{{ID: uuid.NewV7(), ChannelID: uuid.NewV7(), UploaderID: me, Name: "notes.txt", ContentType: "text/plain", Size: 5}},
+		Voted:       []records.PollVote{{MessageID: uuid.NewV7(), ChannelID: uuid.NewV7()}},
 	}
 	// Without the modules' parts the export lacks their fields; the
 	// api's routes test (internal/app) checks the whole one against the
@@ -80,6 +81,9 @@ func TestTheExportIsOneJSONDocumentOfTheContractsShape(t *testing.T) {
 	if owned := *got.ServiceAccounts; len(owned) != 1 || uuid.UUID(owned[0].Id) != grok.ID || !owned[0].Disabled ||
 		len(owned[0].ApiKeys) != 1 || owned[0].ApiKeys[0].Name != "tool" {
 		t.Errorf("own service accounts: %+v", owned)
+	}
+	if got.AnonymousVotes == nil || len(*got.AnonymousVotes) != 1 || uuid.UUID((*got.AnonymousVotes)[0].MessageId) != modules.Chat.Voted[0].MessageID {
+		t.Errorf("anonymous votes %+v", got.AnonymousVotes)
 	}
 	if len(got.Drafts) != 1 || got.Drafts[0].Text != "not sent yet" {
 		t.Errorf("a part's field: %+v", got.Drafts)

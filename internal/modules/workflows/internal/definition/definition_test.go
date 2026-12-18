@@ -312,3 +312,21 @@ func TestAnExampleValueStandsWhereAnIdGoes(t *testing.T) {
 		}
 	}
 }
+
+// A command trigger registers its command; another trigger, one without
+// a command, a name that is no command and a definition that does not
+// parse register none.
+func TestACommandTriggerRegistersItsCommand(t *testing.T) {
+	for def, want := range map[string]string{
+		`{"trigger":{"kind":"command","command":"standup"},"steps":[]}`:  "standup",
+		`{"trigger":{"kind":"command","label":"Go"},"steps":[]}`:         "",
+		`{"trigger":{"kind":"command","command":"Stand Up"},"steps":[]}`: "",
+		`{"trigger":{"kind":"member","command":"standup"},"steps":[]}`:   "",
+		`{"trigger":`: "",
+	} {
+		got := definition.CommandOf([]byte(def))
+		if got != want {
+			t.Errorf("%s: %q, want %q", def, got, want)
+		}
+	}
+}

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { me, state, viewMessage } from './chatState';
-import { answerForm, forms } from './formState';
+import { answerForm, closeForm, forms, isAnonymous } from './formState';
 import { http } from '../../../mocks/http';
 import { mockAccounts } from '../../identity/mocks/identity';
 import { emitMessageEvent } from './reactions';
@@ -45,11 +45,14 @@ export const formHandlers = [
     };
     if (!answerForm(m.id, answer, body.replace ?? false))
       return response('default').json(problem(409), { status: 409 });
-    emitMessageEvent('interaction.answered', m.id, me());
+    // An anonymous vote tells nobody anything until the poll closes.
+    if (!isAnonymous(forms.get(m.id))) emitMessageEvent('interaction.answered', m.id, me());
     return response(200).json(viewMessage(m));
   }),
   http.get('/messages/{messageId}/interaction/answers', ({ params, response }) => {
-    const open = forms.get(params.messageId)?.poll?.ballot === 'open';
+    const f = forms.get(params.messageId);
+    if (isAnonymous(f)) return response('default').json(problem(403), { status: 403 });
+    const open = f?.poll?.ballot === 'open';
     const s = open ? readForm(params.messageId) : sentForm(params.messageId);
     if ('refused' in s) return response('default').json(problem(s.refused), { status: s.refused });
     return response(200).json({ items: s.f.answers });
@@ -61,7 +64,7 @@ export const formHandlers = [
     if (body.ui && s.f.poll) return response('default').json(problem(422), { status: 422 });
     if (body.ui) s.f.ui = body.ui;
     const closing = body.closed === true && s.f.closedAt === undefined;
-    if (body.closed === true) s.f.closedAt ??= new Date().toISOString();
+    if (body.closed === true) closeForm(s.f);
     emitMessageEvent('interaction.updated', s.m.id, me());
     if (closing && s.f.poll) emitMessageEvent('poll.closed', s.m.id, me());
     return response(200).json(viewMessage(s.m));

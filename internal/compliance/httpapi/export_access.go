@@ -88,6 +88,9 @@ func writeChat(o *writer, d records.PersonalData) {
 		}
 		return out
 	})
+	array(o, "anonymousVotes", all(d.Voted), func(v records.PollVote) api.ExportedAnonymousVote {
+		return api.ExportedAnonymousVote{MessageId: types.UUID(v.MessageID), ChannelId: types.UUID(v.ChannelID)}
+	})
 }
 
 func mark(m records.MessageMark) api.ExportedMessageMark {

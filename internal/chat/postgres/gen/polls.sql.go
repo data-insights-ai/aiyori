@@ -129,10 +129,13 @@ SELECT mb.user_id FROM chat.members mb
 JOIN chat.messages m ON m.channel_id = mb.channel_id
 WHERE m.id = $1::uuid
   AND NOT EXISTS (SELECT FROM chat.interaction_answers a WHERE a.message_id = m.id AND a.user_id = mb.user_id)
+  AND NOT EXISTS (SELECT FROM chat.poll_voters v WHERE v.message_id = m.id AND v.user_id = mb.user_id)
 ORDER BY mb.user_id
 `
 
-// The members of the poll's conversation who have not voted.
+// The members of the poll's conversation who have not voted: no answer,
+// and on a closed anonymous poll no row in its voters. Of an open one
+// the api takes out those whose key is among its votes.
 func (q *Queries) PollAbstainers(ctx context.Context, messageID uuid.UUID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, pollAbstainers, messageID)
 	if err != nil {

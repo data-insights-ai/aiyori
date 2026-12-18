@@ -10,8 +10,10 @@
 # overlay web publishes PUBLIC_PORT itself, which behind Traefik is
 # Traefik's 443, so no script leaves it to the person running it. .env is
 # only read with grep, never sourced: a TRAEFIK_NETWORK set only in the
-# environment, or written empty, is no Traefik host. POSIX sh, as an
-# operator sources this file in their own shell for compose_image.
+# environment, or written empty, is no Traefik host. A caller that sets
+# compose_timeout (as timeout(1) takes it) has docker compose stopped
+# after that long. POSIX sh, as an operator sources this file in their
+# own shell for compose_image.
 compose() {
 	compose_traefik=$(compose_setting TRAEFIK_NETWORK)
 	if [ -n "$compose_traefik" ]; then
@@ -23,7 +25,7 @@ compose() {
 		AIYORI_MOUNTS_SANDBOX=$(compose_mounts "$here"/opensandbox/*) \
 		AIYORI_MOUNTS_PROMETHEUS=$(compose_mounts "$here"/prometheus/*) \
 		AIYORI_MOUNTS_COLLECTOR=$(compose_mounts "$here"/collector/*) \
-		AIYORI_STATE=${state:-${AIYORI_STATE:-$here/.state}} docker compose -f "$here/compose.yaml" "$@"
+		AIYORI_STATE=${state:-${AIYORI_STATE:-$here/.state}} ${compose_timeout:+timeout "$compose_timeout"} docker compose -f "$here/compose.yaml" "$@"
 }
 
 # compose_setting <name> prints the value deploy/compose/.env gives name,

@@ -32,7 +32,7 @@ patches:
   - patch: |-
       - { op: add, path: /spec/template/spec/volumes/-, value: { name: db-ca, configMap: { name: db-ca } } }
       - { op: add, path: /spec/template/spec/containers/0/volumeMounts/-, value: { name: db-ca, mountPath: /run/db-ca, readOnly: true } }
-    target: { kind: Job, name: "^(migrate|rekey|audit-verify)$" }
+    target: { kind: Job, name: "^(migrate|rekey|close-anonymous-polls|audit-verify)$" }
   # The database certificate of each login: the app's roles present it in
   # place of their workload certificate (DATABASE_TLS_*), the others name
   # it in their connection string (below).
@@ -41,7 +41,7 @@ patches:
       - { op: add, path: /spec/template/spec/containers/0/volumeMounts/-, value: { name: db-certs, mountPath: /run/db-certs, readOnly: true } }
       - { op: add, path: /spec/template/spec/containers/0/env/-, value: { name: DATABASE_TLS_CERT, value: /run/db-certs/tls.crt } }
       - { op: add, path: /spec/template/spec/containers/0/env/-, value: { name: DATABASE_TLS_KEY, value: /run/db-certs/tls.key } }
-    target: { name: "^(api|rekey|audit-verify)$", kind: "^(Deployment|Job)$" }
+    target: { name: "^(api|rekey|close-anonymous-polls|audit-verify)$", kind: "^(Deployment|Job)$" }
   - patch: |-
       - { op: add, path: /spec/template/spec/volumes/-, value: { name: db-certs, secret: { secretName: db-certs-work, defaultMode: 0440 } } }
       - { op: add, path: /spec/template/spec/containers/0/volumeMounts/-, value: { name: db-certs, mountPath: /run/db-certs, readOnly: true } }
@@ -73,7 +73,7 @@ replacements:
         fieldPaths:
           - spec.template.spec.containers.0.env.[name=DATABASE_URL].value
         options: { delimiter: " ", index: 4 }
-      - select: { kind: Job, name: "^(migrate|rekey|audit-verify|first-admin|backup)$" }
+      - select: { kind: Job, name: "^(migrate|rekey|close-anonymous-polls|audit-verify|first-admin|backup)$" }
         fieldPaths:
           - spec.template.spec.containers.0.env.[name=DATABASE_URL].value
         options: { delimiter: " ", index: 4 }
@@ -100,7 +100,7 @@ replacements:
         fieldPaths:
           - spec.template.spec.containers.0.env.[name=DATABASE_URL].value
         options: { delimiter: " ", index: 1 }
-      - select: { kind: Job, name: "^(migrate|rekey|audit-verify|first-admin|backup|restore)$" }
+      - select: { kind: Job, name: "^(migrate|rekey|close-anonymous-polls|audit-verify|first-admin|backup|restore)$" }
         fieldPaths:
           - spec.template.spec.containers.0.env.[name=DATABASE_URL].value
         options: { delimiter: " ", index: 1 }
@@ -110,7 +110,7 @@ replacements:
         fieldPaths:
           - spec.template.spec.containers.0.env.[name=DATABASE_URL].value
         options: { delimiter: " ", index: 2 }
-      - select: { kind: Job, name: "^(rekey|audit-verify|first-admin)$" }
+      - select: { kind: Job, name: "^(rekey|close-anonymous-polls|audit-verify|first-admin)$" }
         fieldPaths:
           - spec.template.spec.containers.0.env.[name=DATABASE_URL].value
         options: { delimiter: " ", index: 2 }

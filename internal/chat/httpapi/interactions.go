@@ -27,6 +27,11 @@ func (h *Handlers) AnswerInteraction(ctx context.Context, r api.AnswerInteractio
 	m, err := h.parts.Forms.Answer(ctx, uuid.UUID(r.MessageId), chat.Answering{
 		Action: r.Body.Action, Values: values, Replace: r.Body.Replace != nil && *r.Body.Replace,
 	})
+	// A vote on an anonymous poll, refused or not, leaves no answer for a
+	// retry: its key would keep the choice beside the voter.
+	if h.parts.Forms.Anonymous(ctx, uuid.UUID(r.MessageId)) {
+		api.Unkept(ctx)
+	}
 	if err != nil {
 		return nil, err
 	}

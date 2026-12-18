@@ -136,6 +136,16 @@ func (c *Commands) Commands(ctx context.Context, at module.SlashContext) ([]modu
 	return slices.Clone(commandList), nil
 }
 
+// Names implements module.SlashCommands: every command, whoever an
+// assistant answers.
+func (c *Commands) Names(context.Context) ([]string, error) {
+	out := make([]string, len(commandList))
+	for i, cmd := range commandList {
+		out[i] = cmd.Name
+	}
+	return out, nil
+}
+
 // Run implements module.SlashCommands.
 func (c *Commands) Run(ctx context.Context, at module.SlashContext, run module.SlashRun) (module.SlashResult, bool, error) {
 	if !slices.ContainsFunc(commandList, func(i module.SlashCommand) bool { return i.Name == run.Name }) || at.Channel.Encrypted {

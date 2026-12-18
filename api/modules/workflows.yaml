@@ -217,6 +217,38 @@ paths:
           description: Deleted.
         default:
           $ref: "#/components/responses/Problem"
+  /workflows/{workflowId}/resume:
+    parameters:
+      - $ref: "#/components/parameters/WorkflowId"
+    post:
+      operationId: resumeWorkflow
+      summary: Resume a workspace workflow in one channel it paused in alone.
+      description: >-
+        A workspace workflow that paused in one channel for that channel's
+        reason (its runs failed in a row there, the assistant's runs of
+        the hour, a billing refusal) runs there again, and its failed runs in a row there count
+        from now; its other channels stay as they are. Enabling it
+        (updateWorkflow) resumes every channel. A channel it is not paused
+        in is left as it is. 409 for a channel's workflow, which pauses
+        as a whole, and while an admin disabled its account; 404 for a
+        channel the admin does not read.
+      tags: [workflow]
+      x-permission: an admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkflowResume"
+      responses:
+        "200":
+          description: The workflow as it stands in that channel.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Workflow"
+        default:
+          $ref: "#/components/responses/Problem"
   /workflows/{workflowId}/versions:
     parameters:
       - $ref: "#/components/parameters/WorkflowId"
@@ -827,6 +859,32 @@ components:
             how many channels it paused in alone, while it stays enabled
             elsewhere; enabling it (updateWorkflow) resumes them. Absent
             while it paused in none.
+        commandTakenIn:
+          type: integer
+          minimum: 1
+          description: >-
+            A workspace workflow in the admins' overview (scope workspace)
+            whose trigger is a command: in how many channels with its label
+            that the admin reads a channel's own enabled workflow has that
+            command, which the slash command runs there instead. Absent
+            while it is taken in none of them.
+        commandShadowed:
+          type: boolean
+          description: >-
+            True when another slash command has taken this workflow's
+            command since it was saved, such as an integration's command an
+            admin registered later. The `/` menu then runs that command
+            instead, and the workflow starts only through its button,
+            startWorkflowRun or the MCP tool. Absent otherwise.
+        pauses:
+          type: array
+          description: >-
+            A workspace workflow's pauses in one channel alone: in the
+            admins' overview (scope workspace) those in the channels the
+            admin reads, in a channel's list the one in that channel.
+            resumeWorkflow ends one. Absent while there is none.
+          items:
+            $ref: "#/components/schemas/WorkflowPause"
         createdAt:
           type: string
           format: date-time
@@ -924,6 +982,8 @@ components:
         - boolean
         - channel
         - command
+        - commandBuiltin
+        - commandTaken
         - comparison
         - creators
         - deadlineWithWait
@@ -1134,6 +1194,29 @@ components:
         nextCursor:
           type: string
           description: The next page; absent after the last. A page before it may hold fewer items than limit, or none.
+    WorkflowPause:
+      type: object
+      additionalProperties: false
+      required: [channelId, reason, pausedAt]
+      properties:
+        channelId:
+          type: string
+          format: uuid
+        reason:
+          type: string
+          description: Why it paused there, as pausedReason names it (failures, placeLost, assistantLimit, ...).
+        pausedAt:
+          type: string
+          format: date-time
+    WorkflowResume:
+      type: object
+      additionalProperties: false
+      required: [channelId]
+      properties:
+        channelId:
+          type: string
+          format: uuid
+          description: The channel to resume the workspace workflow in.
     WorkflowRunRequest:
       type: object
       additionalProperties: false
@@ -1333,7 +1416,7 @@ components:
 x-audit-actions:
   workflow.created: a workflow was created (target workflows/<id>; details channelId).
   workflow.changed: a workflow got a new version or name (details version).
-  workflow.enabled: a workflow was enabled.
+  workflow.enabled: a workflow was enabled; with details.channelId a workspace workflow resumed in that channel alone.
   workflow.paused: a workflow was disabled, by a person, because the owner of an enabled workflow was deleted, or by its runs (details.reason ownerLost or placeLost when the owner lost the rights a step needs, accountLost when an admin disabled its account, assistantLost or assistantLimit when an assistant step may not answer or a limit or billing refused it, stepNotAllowed when the workspace's policy no longer allows a step's kind, failures after failed runs in a row).
   workflow.deleted: a workflow was deleted with its versions.
   workflow_run.started: a workflow run started (target workflow-runs/<id>; details workflowId, trigger, and startedBy for a command); its actor is the person who started a command, none for an event or a time.

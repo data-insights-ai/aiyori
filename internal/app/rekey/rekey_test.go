@@ -124,6 +124,9 @@ func TestEverySealedColumnIsListedOnce(t *testing.T) {
 // themselves (ADR 0006). Every other binary column is sealed.
 var notSealed = map[string]bool{
 	"assistant.skill_files.content": true, "assistant.skill_proposal_files.content": true,
+	// A voter's key on an open anonymous poll: an HMAC under the poll's
+	// sealed secret (ADR 0038).
+	"chat.poll_choices.voter_key":          true,
 	"delivery.choices.digest_address_hash": true, "delivery.choices.digest_token_address": true,
 	"delivery.choices.digest_token_hash": true, "delivery.push_subscriptions.auth": true, "delivery.push_subscriptions.p256dh": true,
 	"identity.api_keys.secret_hash": true, "identity.invites.token_hash": true,

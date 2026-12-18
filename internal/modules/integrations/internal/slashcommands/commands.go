@@ -71,24 +71,8 @@ func (s *Service) commandContext(ctx context.Context, channelID uuid.UUID) (modu
 	return module.SlashContext{Caller: p, Channel: c}, nil
 }
 
-// builtins are the commands every Aiyori has. Their descriptions are
-// English; the web app shows them in the person's language by name.
-// /remind is listed, so no integration takes its name and the menu offers
-// it, but the composer runs it itself through CreateReminder: a reminder
-// is the reminders module's, which integrations does not call.
+// builtins answers the commands every Aiyori has (module.SlashBuiltins).
 type builtins struct{ s *Service }
-
-var builtinList = []module.SlashCommand{
-	{Name: "me", Description: "Say what you are doing, in italics.", ArgumentHint: "<action>", Source: module.SlashBuiltin},
-	{Name: "poll", Description: "Start a poll.", ArgumentHint: polls.CommandUsage, Source: module.SlashBuiltin},
-	{Name: "remind", Description: "Set a reminder for yourself.", ArgumentHint: "me <what> at 15:30 | in 20 min | tomorrow", Source: module.SlashBuiltin},
-	{Name: "shrug", Description: `Add ¯\_(ツ)_/¯ to a message.`, ArgumentHint: "[message]", Source: module.SlashBuiltin},
-	{Name: "topic", Description: "Set the channel's topic.", ArgumentHint: "<text>", Source: module.SlashBuiltin},
-}
-
-func isBuiltin(name string) bool {
-	return slices.ContainsFunc(builtinList, func(c module.SlashCommand) bool { return c.Name == name })
-}
 
 // Commands implements CommandSource: /me, /poll and /shrug post, so not in
 // an encrypted or archived channel; /topic only for those who manage it,
@@ -96,7 +80,7 @@ func isBuiltin(name string) bool {
 // everywhere.
 func (b builtins) Commands(ctx context.Context, at module.SlashContext) ([]module.SlashCommand, error) {
 	var out []module.SlashCommand
-	for _, c := range builtinList {
+	for _, c := range module.SlashBuiltins {
 		ok, err := b.allowed(ctx, at, c.Name)
 		if err != nil {
 			return nil, err
@@ -125,9 +109,18 @@ func (b builtins) allowed(ctx context.Context, at module.SlashContext, name stri
 	return true, nil
 }
 
+// Names implements module.SlashCommands.
+func (builtins) Names(context.Context) ([]string, error) {
+	out := make([]string, len(module.SlashBuiltins))
+	for i, c := range module.SlashBuiltins {
+		out[i] = c.Name
+	}
+	return out, nil
+}
+
 // Run implements CommandSource.
 func (b builtins) Run(ctx context.Context, at module.SlashContext, run module.SlashRun) (module.SlashResult, bool, error) {
-	if !isBuiltin(run.Name) {
+	if !module.IsSlashBuiltin(run.Name) {
 		return module.SlashResult{}, false, nil
 	}
 	ok, err := b.allowed(ctx, at, run.Name)
@@ -182,7 +175,18 @@ func (b builtins) poll(ctx context.Context, at module.SlashContext, run module.S
 }
 
 // sources are the slash commands in the order the menu asks them: the
-// built-in, the registered, then the other modules'.
+// built-in, the registered, then the other modules'. The module provides
+// its registered ones too (Registered), for the workflows' names; among
+// the others they would come too late, so they are left out there.
 func (s *Service) sources() []module.SlashCommands {
-	return append([]module.SlashCommands{builtins{s}, registered{s}}, s.Others()...)
+	others := slices.DeleteFunc(slices.Clone(s.Others()), func(src module.SlashCommands) bool {
+		_, own := src.(registered)
+		return own
+	})
+	return append([]module.SlashCommands{builtins{s}, registered{s}}, others...)
 }
+
+// Registered are the commands admins registered for integrations, as the
+// module's slash commands (module.Provides.SlashCommands): so another
+// module learns their names.
+func (s *Service) Registered() module.SlashCommands { return registered{s} }

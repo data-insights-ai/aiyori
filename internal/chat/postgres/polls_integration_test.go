@@ -6,6 +6,7 @@ package postgres_test
 
 import (
 	"context"
+	"crypto/rand"
 	"regexp"
 	"slices"
 	"strconv"
@@ -14,6 +15,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/bds421/rho-kit/crypto/v2/envelope/kekstatic"
 	pgxbackend "github.com/bds421/rho-kit/infra/sqldb/pgx/v2"
 	"github.com/bds421/rho-kit/infra/v2/storage/membackend"
 	"github.com/jackc/pgx/v5"
@@ -35,25 +37,34 @@ import (
 // pollWorld is a channel of ada, bob and cyd that a hold covers, on the
 // real schema as the app login, with a clock the test moves.
 type pollWorld struct {
-	pool          *pgxbackend.Pool
-	store         *postgres.Store
-	service       *chat.Service
-	posts         *messages.Service
-	buttons       *forms.Service
-	round         *polls.Service
-	kept          *records.Service
-	holds         *chattest.HeldNow
-	hold          chat.Hold
+	pool    *pgxbackend.Pool
+	store   *postgres.Store
+	service *chat.Service
+	posts   *messages.Service
+	buttons *forms.Service
+	round   *polls.Service
+	kept    *records.Service
+	holds   *chattest.HeldNow
+	hold    chat.Hold
+	// db names the test's database, for a store on another login.
+	db            string
 	now           *time.Time
 	ada, bob, cyd uuid.UUID
 	channel       uuid.UUID
 }
 
 func newPollWorld(t *testing.T) *pollWorld {
-	pool, _ := testdb.New(t)
+	pool, name := testdb.New(t)
 	now := time.Date(2026, 11, 27, 9, 0, 0, 0, time.UTC)
-	w := &pollWorld{now: &now, ada: uuid.NewV7(), bob: uuid.NewV7(), cyd: uuid.NewV7(), holds: &chattest.HeldNow{}}
-	w.pool, w.store = pool, postgres.NewStore(pool, outbox.NewWriter(outbox.Table(pool), nil))
+	w := &pollWorld{now: &now, ada: uuid.NewV7(), bob: uuid.NewV7(), cyd: uuid.NewV7(), holds: &chattest.HeldNow{}, db: name}
+	// SECRETS_KEK as the api holds it, random: the database never sees it.
+	key := make([]byte, 32)
+	_, _ = rand.Read(key)
+	kek, err := kekstatic.NewKEK("test", key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.pool, w.store = pool, postgres.NewStore(pool, outbox.NewWriter(outbox.Table(pool), nil), postgres.WithSecrets(kek))
 	w.service = chat.NewService(w.store, chattest.Accounts{w.ada: true, w.bob: true, w.cyd: true}, membackend.New(),
 		chat.WithClock(func() time.Time { return *w.now }))
 	w.service.SetHolds(w.holds)

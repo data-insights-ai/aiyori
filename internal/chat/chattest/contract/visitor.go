@@ -82,7 +82,7 @@ func visitorLeftovers(t *testing.T, s Store) {
 	if a := must(s.AttachmentByID(ctx, attached.ID))(t); a.DeletedAt != nil {
 		t.Errorf("the attached file: %+v", a)
 	}
-	if got := must(s.ForgetMember(ctx, visitor))(t); len(got) != 1 || got[0] != c.ID {
+	if got := must(s.ForgetMember(ctx, visitor, nil))(t); len(got) != 1 || got[0] != c.ID {
 		t.Errorf("the channels it was in: %v", got)
 	}
 	if n := must(s.CountMembers(ctx, c.ID))(t); n != 1 {

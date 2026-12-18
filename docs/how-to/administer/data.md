@@ -8,6 +8,12 @@
    (days)**.
 4. Choose **Save**.
 
+While an anonymous poll is open, the server notes who leaves its
+conversation, so that closing can name them among those who voted. The
+note names no poll and no vote. It goes once no anonymous poll in that
+conversation is open, when its poll is deleted, or when the person is
+erased.
+
 Older messages are deleted with their threads, files and reactions. A
 channel owner can set a shorter time for a channel under **Retention** in
 the channel. The page also shows how long the server keeps the audit log
