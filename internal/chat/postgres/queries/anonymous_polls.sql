@@ -69,14 +69,19 @@ SELECT l.user_id FROM chat.poll_leavers l
 JOIN chat.messages p ON p.channel_id = l.channel_id
 WHERE p.id = sqlc.arg(message_id)::uuid;
 
--- name: ForgetPollLeavers :exec
--- Closing: the conversation's leavers go once no anonymous poll in it is
--- open.
+-- name: EraseLeaverOf :exec
+-- An erasure: that the person left a conversation goes, but where a hold
+-- covers an open anonymous poll there, whose closing names them.
 DELETE FROM chat.poll_leavers l
-USING chat.messages p
-WHERE p.id = $1 AND l.channel_id = p.channel_id
+WHERE l.user_id = sqlc.arg(user_id)::uuid
   AND NOT EXISTS (SELECT FROM chat.anonymous_polls a JOIN chat.messages m ON m.id = a.message_id
-      WHERE m.channel_id = p.channel_id AND a.voters IS NULL);
+      WHERE m.channel_id = l.channel_id AND a.voters IS NULL
+        AND chat.held(m.channel_id, m.author_id, m.created_at,
+            sqlc.arg(kinds)::text[], sqlc.arg(ids)::uuid[], sqlc.arg(froms)::timestamptz[], sqlc.arg(tos)::timestamptz[]));
+
+-- name: ForgetLeaverOf :exec
+-- A demo visitor forgotten: nothing notes that they left.
+DELETE FROM chat.poll_leavers WHERE user_id = $1;
 
 -- name: FoldPollChoices :exec
 -- Closing: the filed choices join the counters and go, markers with them.

@@ -88,6 +88,36 @@ func (q *Queries) DeleteVotesBy(ctx context.Context, arg DeleteVotesByParams) er
 	return err
 }
 
+const eraseLeaverOf = `-- name: EraseLeaverOf :exec
+DELETE FROM chat.poll_leavers l
+WHERE l.user_id = $1::uuid
+  AND NOT EXISTS (SELECT FROM chat.anonymous_polls a JOIN chat.messages m ON m.id = a.message_id
+      WHERE m.channel_id = l.channel_id AND a.voters IS NULL
+        AND chat.held(m.channel_id, m.author_id, m.created_at,
+            $2::text[], $3::uuid[], $4::timestamptz[], $5::timestamptz[]))
+`
+
+type EraseLeaverOfParams struct {
+	UserID uuid.UUID
+	Kinds  []string
+	Ids    []uuid.UUID
+	Froms  []time.Time
+	Tos    []time.Time
+}
+
+// An erasure: that the person left a conversation goes, but where a hold
+// covers an open anonymous poll there, whose closing names them.
+func (q *Queries) EraseLeaverOf(ctx context.Context, arg EraseLeaverOfParams) error {
+	_, err := q.db.Exec(ctx, eraseLeaverOf,
+		arg.UserID,
+		arg.Kinds,
+		arg.Ids,
+		arg.Froms,
+		arg.Tos,
+	)
+	return err
+}
+
 const erasePollVote = `-- name: ErasePollVote :exec
 WITH taken AS (
     DELETE FROM chat.poll_choices c
@@ -152,18 +182,13 @@ func (q *Queries) FoldPollChoices(ctx context.Context, messageID uuid.UUID) erro
 	return err
 }
 
-const forgetPollLeavers = `-- name: ForgetPollLeavers :exec
-DELETE FROM chat.poll_leavers l
-USING chat.messages p
-WHERE p.id = $1 AND l.channel_id = p.channel_id
-  AND NOT EXISTS (SELECT FROM chat.anonymous_polls a JOIN chat.messages m ON m.id = a.message_id
-      WHERE m.channel_id = p.channel_id AND a.voters IS NULL)
+const forgetLeaverOf = `-- name: ForgetLeaverOf :exec
+DELETE FROM chat.poll_leavers WHERE user_id = $1
 `
 
-// Closing: the conversation's leavers go once no anonymous poll in it is
-// open.
-func (q *Queries) ForgetPollLeavers(ctx context.Context, id uuid.UUID) error {
-	_, err := q.db.Exec(ctx, forgetPollLeavers, id)
+// A demo visitor forgotten: nothing notes that they left.
+func (q *Queries) ForgetLeaverOf(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, forgetLeaverOf, userID)
 	return err
 }
 

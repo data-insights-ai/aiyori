@@ -85,6 +85,11 @@ func (s *Store) ForgetMember(ctx context.Context, userID uuid.UUID) ([]uuid.UUID
 	if err != nil {
 		return nil, err
 	}
+	// Deleting the memberships noted where an anonymous poll was open
+	// (chat.poll_leavers); a forgotten visitor leaves no such note.
+	if err := s.q(ctx).ForgetLeaverOf(ctx, userID); err != nil {
+		return nil, err
+	}
 	return channels, s.q(ctx).DeleteSidebarOf(ctx, userID)
 }
 

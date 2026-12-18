@@ -209,25 +209,14 @@ func TestNoTableNamesAnOpenAnonymousPollsVoters(t *testing.T) {
 	}
 }
 
-// A voter whose membership went without a system message, as a demo
-// visitor's is forgotten, or whose message of leaving retention removed,
-// is still named at closing: the conversation notes who leaves it while
-// an anonymous poll in it is open.
-func TestClosingNamesAVoterWhoseMembershipWentWithoutATrace(t *testing.T) {
+// A voter who left is still named at closing though retention removed
+// the message of their leaving: the conversation notes who leaves it
+// while an anonymous poll in it is open, until none is.
+func TestClosingNamesAVoterWhoLeft(t *testing.T) {
 	w := newPollWorld(t)
 	m := w.anonymousPoll(t, chat.VotesFinal)
-	for _, id := range []uuid.UUID{w.ada, w.bob} {
-		err := w.voteAs(id, m, false, "2")
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
-	err := w.store.InTx(t.Context(), func(ctx context.Context, tx chat.Store) error {
-		_, err := tx.(interface {
-			ForgetMember(context.Context, uuid.UUID) ([]uuid.UUID, error)
-		}).ForgetMember(ctx, w.bob)
-		return err
-	})
+	w.voteAndLeave(t, m)
+	_, err := w.pool.Pool().Exec(t.Context(), `DELETE FROM chat.messages WHERE channel_id = $1 AND system IS NOT NULL`, w.channel)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -237,13 +226,90 @@ func TestClosingNamesAVoterWhoseMembershipWentWithoutATrace(t *testing.T) {
 	}
 	got := w.rowsOf(t, m)
 	if !slices.Equal(got.voters, sorted(w.ada, w.bob)) {
-		t.Errorf("after closing: %+v, want ada and bob, whose membership went without a trace", got)
+		t.Errorf("after closing: %+v, want ada and bob, who left", got)
 	}
-	var noted int
-	err = w.pool.Pool().QueryRow(t.Context(), `SELECT count(*) FROM chat.poll_leavers WHERE channel_id = $1`, w.channel).Scan(&noted)
-	if err != nil || noted != 0 {
-		t.Errorf("%d leavers still noted, %v; want none once no anonymous poll there is open", noted, err)
+	noted := w.leavers(t, w.bob)
+	if noted != 0 {
+		t.Errorf("bob still noted %d times; want not once no anonymous poll there is open", noted)
 	}
+}
+
+// voteAndLeave has ada and bob vote on m, then bob leave.
+func (w *pollWorld) voteAndLeave(t *testing.T, m chat.MessageView) {
+	t.Helper()
+	for _, id := range []uuid.UUID{w.ada, w.bob} {
+		err := w.voteAs(id, m, false, "2")
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	err := channels.New(w.service, w.store).RemoveMember(w.as(w.bob), w.channel, w.bob)
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// leavers is how often id is noted as having left a conversation.
+func (w *pollWorld) leavers(t *testing.T, id uuid.UUID) int {
+	t.Helper()
+	var n int
+	err := w.pool.Pool().QueryRow(t.Context(), `SELECT count(*) FROM chat.poll_leavers WHERE user_id = $1`, id).Scan(&n)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+// That a person left a conversation goes with what else a poll would
+// name them by: their erasure, but where a hold covers an open poll
+// there; a demo visitor's forgetting; and the poll's deletion.
+func TestPollLeaversGo(t *testing.T) {
+	for name, c := range map[string]struct {
+		gone func(w *pollWorld, m chat.MessageView) error
+		kept int
+	}{
+		"erased": {func(w *pollWorld, _ chat.MessageView) error { return w.erase(t.Context(), w.store, w.bob, nil) }, 0},
+		"erased, held": {func(w *pollWorld, _ chat.MessageView) error {
+			return w.erase(t.Context(), w.store, w.bob, chat.Held{w.hold})
+		}, 1},
+		"a visitor gone": {func(w *pollWorld, _ chat.MessageView) error {
+			// Back in, so forgetting takes a membership, as a visitor's.
+			_, err := channels.New(w.service, w.store).Join(w.as(w.bob), w.channel)
+			if err != nil {
+				return err
+			}
+			return w.forget(t.Context(), w.bob)
+		}, 0},
+		"the poll deleted": {func(w *pollWorld, m chat.MessageView) error {
+			w.holds.Now = nil
+			return w.posts.Delete(w.as(w.ada), m.ID)
+		}, 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newPollWorld(t)
+			m := w.anonymousPoll(t, chat.VotesChangeable)
+			w.voteAndLeave(t, m)
+			before := w.leavers(t, w.bob)
+			err := c.gone(w, m)
+			if err != nil {
+				t.Fatal(err)
+			}
+			after := w.leavers(t, w.bob)
+			if before != 1 || after != c.kept {
+				t.Errorf("bob noted %d times before, %d after; want 1, then %d", before, after, c.kept)
+			}
+		})
+	}
+}
+
+// forget forgets id's memberships, as a demo visitor's are.
+func (w *pollWorld) forget(ctx context.Context, id uuid.UUID) error {
+	return w.store.InTx(ctx, func(ctx context.Context, tx chat.Store) error {
+		_, err := tx.(interface {
+			ForgetMember(context.Context, uuid.UUID) ([]uuid.UUID, error)
+		}).ForgetMember(ctx, id)
+		return err
+	})
 }
 
 func namedOnlyAtClosing(t *testing.T, votes chat.PollVotes) {

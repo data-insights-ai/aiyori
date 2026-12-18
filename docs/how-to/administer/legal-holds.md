@@ -36,6 +36,12 @@ While the hold is active:
 - **A deleted account** leaves the person's held messages and the name
   and address the hold recorded. The deletion names what it kept and why
   (GDPR Art. 17(3)(e)).
+- **An anonymous poll** that is still open keeps a deleted person's vote,
+  so closing names them among those who voted, never with their choice.
+  For that the server keeps a note that they left a conversation in
+  which a held anonymous poll is open. The note names no poll and no
+  vote. It goes when no anonymous poll in that conversation is open any
+  more.
 - **Encrypted channels** are kept and exported as ciphertext only. To
   stop new encrypted channels while a hold is active, turn on **Forbid
   new encrypted channels while a hold is active** and enter a reason.

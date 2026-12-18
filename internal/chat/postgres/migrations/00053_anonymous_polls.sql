@@ -78,21 +78,27 @@ GRANT SELECT, INSERT, UPDATE (selected), DELETE ON chat.poll_choices TO aiyori_a
 
 -- Who left a conversation, or was taken out of it, while an anonymous
 -- poll in it was open: closing tries their keys too, as a vote outlives
--- its voter's membership, which can go without a system message (a demo
--- visitor forgotten) or whose message retention removes. It names no
--- poll and no vote; closing deletes a conversation's rows once no
--- anonymous poll in it is open.
+-- its voter's membership, whose system message retention removes. It
+-- names no poll and no vote. A conversation's rows go once no anonymous
+-- poll in it is open (closed, deleted or released: the trigger on
+-- chat.anonymous_polls), with the conversation, and a person's with
+-- their erasure, but where a hold covers an open poll there, and with a
+-- demo visitor's forgetting.
 CREATE TABLE chat.poll_leavers (
-    channel_id uuid NOT NULL,
+    channel_id uuid NOT NULL REFERENCES chat.channels (id) ON DELETE CASCADE,
     user_id    uuid NOT NULL,
     PRIMARY KEY (channel_id, user_id)
 );
+-- An erasure deletes the person's rows.
+CREATE INDEX poll_leavers_user ON chat.poll_leavers (user_id);
 GRANT SELECT, INSERT, DELETE ON chat.poll_leavers TO aiyori_app;
 -- +goose StatementBegin
 CREATE FUNCTION chat.note_poll_leaver() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog AS $$
 BEGIN
-    IF EXISTS (SELECT 1 FROM chat.anonymous_polls a JOIN chat.messages m ON m.id = a.message_id
+    -- A conversation being deleted takes its rows anyway.
+    IF EXISTS (SELECT 1 FROM chat.channels c WHERE c.id = OLD.channel_id)
+        AND EXISTS (SELECT 1 FROM chat.anonymous_polls a JOIN chat.messages m ON m.id = a.message_id
             WHERE m.channel_id = OLD.channel_id AND a.voters IS NULL) THEN
         INSERT INTO chat.poll_leavers (channel_id, user_id) VALUES (OLD.channel_id, OLD.user_id)
         ON CONFLICT DO NOTHING;
@@ -100,10 +106,21 @@ BEGIN
     RETURN NULL;
 END
 $$;
+CREATE FUNCTION chat.forget_poll_leavers() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+BEGIN
+    DELETE FROM chat.poll_leavers l
+    WHERE NOT EXISTS (SELECT 1 FROM chat.anonymous_polls a JOIN chat.messages m ON m.id = a.message_id
+        WHERE m.channel_id = l.channel_id AND a.voters IS NULL);
+    RETURN NULL;
+END
+$$;
 -- +goose StatementEnd
-REVOKE ALL ON FUNCTION chat.note_poll_leaver() FROM PUBLIC;
+REVOKE ALL ON FUNCTION chat.note_poll_leaver(), chat.forget_poll_leavers() FROM PUBLIC;
 CREATE TRIGGER members_note_poll_leaver AFTER DELETE ON chat.members
     FOR EACH ROW EXECUTE FUNCTION chat.note_poll_leaver();
+CREATE TRIGGER anonymous_polls_forget_leavers AFTER DELETE OR UPDATE OF voters ON chat.anonymous_polls
+    FOR EACH STATEMENT EXECUTE FUNCTION chat.forget_poll_leavers();
 
 -- A closed poll's tally: how many voted and the votes of each option,
 -- nothing of an open one. security_barrier keeps a reader's conditions

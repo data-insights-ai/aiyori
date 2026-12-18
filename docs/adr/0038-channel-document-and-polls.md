@@ -384,12 +384,16 @@ edits) at 0.9 s to apply and 223 KB encoded, the same size as yjs.
   is people's by construction and the outcome needs no flag per ballot.
   Closing derives who voted by trying the key of everyone who could
   have: the conversation's members, and everyone whose membership went
-  while an anonymous poll in it was open, however it went (left,
-  removed, a demo visitor forgotten). A trigger on the memberships notes
-  those in `chat.poll_leavers`, by conversation and person, naming no
-  poll or vote, until no anonymous poll there is open. A vote needs
-  membership, so nobody else voted, and a hold that keeps a vote keeps
-  who cast it. Closing writes the
+  while an anonymous poll in it was open, however it went (left or
+  removed, whose system message retention may remove). A trigger on the
+  memberships notes those in `chat.poll_leavers`, by conversation and
+  person, naming no poll or vote. A trigger on `chat.anonymous_polls`
+  deletes a conversation's notes once no anonymous poll there is open
+  (closed, deleted, released); they go with the conversation, with a
+  demo visitor's forgetting, and with the person's erasure, except where
+  a hold covers an open anonymous poll there. A vote needs membership,
+  so nobody else voted, and a hold that keeps a vote keeps who cast it.
+  Closing writes the
   voters sorted and without times, adds the choices to the counters,
   writes every counter anew and deletes the keys and the secret; it
   takes `chat.holds` shared like every other and deletes regardless,

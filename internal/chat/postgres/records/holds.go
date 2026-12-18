@@ -117,10 +117,9 @@ func (s *Store) SealPoll(ctx context.Context, messageID uuid.UUID) ([]uuid.UUID,
 	if err := q.InsertPollVoters(ctx, gen.InsertPollVotersParams{MessageID: messageID, Voters: voters}); err != nil {
 		return nil, err
 	}
-	if err := q.ClosePollVoters(ctx, gen.ClosePollVotersParams{MessageID: messageID, Voters: safecast.IntToInt32(votes)}); err != nil {
-		return nil, err
-	}
-	return voters, q.ForgetPollLeavers(ctx, messageID)
+	// Its leavers go with the last open anonymous poll of the conversation
+	// (the trigger on chat.anonymous_polls).
+	return voters, q.ClosePollVoters(ctx, gen.ClosePollVotersParams{MessageID: messageID, Voters: safecast.IntToInt32(votes)})
 }
 
 // ExpiredRoots implements chat.Store: it locks the roots it chose, then
