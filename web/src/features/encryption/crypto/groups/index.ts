@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 // A channel's group over time: membership, its commits as a chain, the states kept, welcomes, and the changes merged into the backup.
+export { ballotGraceMs, ballotSecretAt, sweepBallotSecrets } from './ballotSecrets';
 export type { Change, PeopleBackup, PeopleRecords } from './changes';
 export { Stuck } from './groupErrors';
 export { Membership } from './membership';

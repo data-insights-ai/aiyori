@@ -39,6 +39,7 @@ export function useTally(message: Message, poll: SealedPollShape) {
       const items = await listed(message.id);
       const opened = await engine.openBallots(
         message.channelId,
+        message.ciphertext ?? '',
         items.map((b) => b.ciphertext),
       );
       return tally(

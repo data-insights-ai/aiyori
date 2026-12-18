@@ -289,10 +289,14 @@ export class Engine {
 
   /** Opens a sealed poll's listed ballots (ciphertext in base64), in
    * their order; none without a device. */
-  async openBallots(channelId: string, ciphertexts: string[]): Promise<OpenedBallot[]> {
+  async openBallots(
+    channelId: string,
+    pollCiphertext: string,
+    ciphertexts: string[],
+  ): Promise<OpenedBallot[]> {
     await this.ready;
     if (!this.client) return ciphertexts.map(() => ({ state: 'unopened' }));
-    return this.client.ballots.open(channelId, ciphertexts);
+    return this.client.ballots.open(channelId, pollCiphertext, ciphertexts);
   }
 
   /** Opens a channel's messages (ciphertext in base64), oldest first. */

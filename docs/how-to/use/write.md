@@ -236,12 +236,17 @@ what.
 - Such a poll has no reminder and records no decision: both would need
   the server to read the poll.
 - Your device counts a vote only from the person it is listed under,
-  for this poll, and with an option the poll has. A vote that fails
-  this is not counted, and the poll says how many were left out.
-- A device that joined after votes were cast cannot open them. The poll
-  says how many it cannot open and counts them nowhere; it never
-  guesses. Votes your devices opened are in your key backup, so a
-  device you restore from it knows them, your own among them.
+  from a device of theirs it trusts now, for this poll, and with an
+  option the poll has. A vote that fails this is not counted, and the
+  poll says how many were left out. A vote of someone who left the
+  channel stops counting.
+- A device that joined after votes were cast cannot open them, nor
+  one that shows the poll only more than 7 days after the channel's
+  group changed: it keeps the keys for votes no longer, so a stolen
+  device opens fewer old votes. The poll says how many it cannot open
+  and counts them nowhere; it never guesses. Votes your devices opened
+  are in your key backup, so a device you restore from it knows them,
+  your own among them.
 - At the closing time your browser stops taking your vote by its own
   clock. Before that, the poll's sender and the channel's owners can
   **Close poll**.

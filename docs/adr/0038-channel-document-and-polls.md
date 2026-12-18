@@ -530,15 +530,29 @@ members' devices, with the server storing and bounding ciphertext.
   server names. Bytes that are no such ballot (a message's ciphertext
   handed in as one) open as none and spend no key; a ballot posted as a
   message opens as no message.
-- **The trade-off.** A device keeps each epoch's ballot secret while it
-  keeps the channel. MLS forgets a message's key once used; a ballot
-  secret stays, so whoever takes a device's store can open every ballot
-  of the epochs it was in, also those it never listed. The store holds
-  every opened message and ballot in plaintext anyway, so this adds the
-  ballots the device had not fetched yet. Opened ballots go to the key
-  backup like messages, so a person's restored device knows them; a
-  device that was not in a ballot's epoch, and has no backup of it,
-  counts it as one it cannot open.
+- **What a device counts.** A ballot sealed in an epoch before its
+  poll's message is none: a member removed since may still hold such an
+  epoch's secret. A ballot counts only while the device that sealed it
+  is trusted now as its sender's, on every device alike: a removed
+  member's or a revoked device's ballot stops counting. The server takes
+  a ballot only in the group's current epoch from a member; it does not
+  read the epoch inside, as these two rules leave a sender nothing an
+  older epoch would give.
+- **How long a secret stays.** A device keeps an epoch's ballot secret
+  until 7 days after it reached a later epoch of the group, writing it
+  anew where a state of the same epoch gives another, and erases all of
+  a channel's once the server no longer lists it as a member or its
+  state ends. A ballot it opened stays opened in its store and goes to
+  the key backup like a message, so a person's restored device knows
+  it. Devices open a poll's ballots as the poll is shown; one listed
+  only after its epoch's secret went counts as one this device cannot
+  open, apart and never guessed.
+- **The trade-off.** MLS forgets a message's key once used; a ballot
+  secret stays up to the grace window, so whoever takes a device's
+  store can open the ballots of its recent epochs, also those it had
+  not listed yet. Older ones only as the store holds them opened, as it
+  holds opened messages. A shorter window would make a device that was
+  away count fewer ballots than the others.
 - **Anonymous ballots** use blind signatures (RFC 9474). Each member's
   device asks the server once per poll to sign a blinded token; the
   request is signed by the device and listed for the group, so everyone

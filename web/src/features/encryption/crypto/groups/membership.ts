@@ -11,6 +11,7 @@ import type { ClientState, MlsContext } from 'ts-mls';
 
 import { fromBase64, toBase64 } from '../bytes';
 import { Packages } from '../mls';
+import { erasingOnLeave } from './ballotSecrets';
 import { type Change, Changes } from './changes';
 import type { Known, PinBackup } from '../trust';
 import * as mls from '../mls';
@@ -115,7 +116,9 @@ export class Membership {
    * epoch, joining when it is not in it; undefined when it cannot. */
   async sync(channelId: string): Promise<Synced | undefined> {
     for (let attempt = 0; attempt < 4; attempt++) {
-      const roster = await this.server.group(channelId);
+      const roster = await erasingOnLeave(this.store, channelId, () =>
+        this.server.group(channelId),
+      );
       if (!roster) return undefined;
       const kept = await this.kept(channelId, roster);
       const group = mls.groupIdOf(channelId, roster.generation);

@@ -65,9 +65,10 @@ Members' devices do what the server does elsewhere (ADR 0038).
   changeable) and none after `closesAt`. Devices tally; the server
   learns who voted and when, never what. A ballot is sealed under the
   epoch's MLS exporter secret and signed by the voter's leaf, not as an
-  application message, so no sender ratchet limits when it opens; each
-  device keeps every epoch's ballot secret while it keeps the channel,
-  and opened ballots go to the key backup (ADR 0038, "Polls, sealed").
+  application message, so no sender ratchet limits when it opens; a
+  device keeps an epoch's ballot secret until 7 days after a later
+  epoch, none once it left the channel, and opened ballots go to the key
+  backup (ADR 0038, "Polls, sealed").
 - **Documents** (0.6.0): every Yjs update is a sealed application
   message, stored with the document's id and a position in the current
   epoch; the server applies nothing. After an epoch change the first

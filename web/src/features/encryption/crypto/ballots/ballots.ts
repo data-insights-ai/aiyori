@@ -8,7 +8,7 @@
 // ballot to the voter the server lists it under. Opened ballots go to the
 // key backup, as messages do: a person's restored device knows them.
 import { fromBase64 } from '../bytes';
-import type { Membership, Synced } from '../groups';
+import { type Membership, type Synced, ballotSecretAt, sweepBallotSecrets } from '../groups';
 import * as mls from '../mls';
 import type { Sender } from '../payload';
 import { Conflict, type Server } from '../server';
@@ -126,39 +126,62 @@ export class Ballots {
     throw new Conflict('the group kept moving on');
   }
 
-  /** Opens a poll's listed ballots (base64), in their order. A failed
-   * sync throws: the page says so and offers to try again. */
-  async open(channelId: string, ciphertexts: string[]): Promise<OpenedBallot[]> {
+  /**
+   * Opens a poll's listed ballots (base64), in their order; pollCiphertext
+   * is the poll's message as listed (base64), whose epoch bounds them. A
+   * failed sync throws: the page says so and offers to try again. A kept
+   * ballot counts only while its sender's device is trusted now, as a
+   * fresh one: every device holds the same ballots to the same trust.
+   */
+  async open(
+    channelId: string,
+    pollCiphertext: string,
+    ciphertexts: string[],
+  ): Promise<OpenedBallot[]> {
     const synced = await this.p.groups.sync(channelId);
+    if (synced) {
+      const group = mls.groupIdOf(channelId, mls.groupGeneration(synced.state));
+      await sweepBallotSecrets(this.p.store, group, Number(mls.epoch(synced.state)));
+    }
+    const poll = placeOf(fromBase64(pollCiphertext));
     const out: OpenedBallot[] = [];
     for (const text of ciphertexts) {
       const bytes = fromBase64(text);
       const digest = await digestOf(bytes);
       const kept = await getJson<KeptBallot>(this.p.store, keyOf(channelId, digest));
-      if (kept) {
-        out.push({ state: 'open', sender: kept.sender, ballot: kept.ballot });
-        continue;
-      }
-      const opened = synced ? await this.fresh(channelId, synced, bytes) : unopened;
-      if (opened.state === 'open')
+      let opened: OpenedBallot = kept
+        ? { state: 'open', sender: kept.sender, ballot: kept.ballot }
+        : unopened;
+      if (!kept && synced && poll) opened = await this.fresh(channelId, synced, poll, bytes);
+      if (opened.state === 'open' && !kept)
         await this.keep({ channelId, digest, sender: opened.sender, ballot: opened.ballot });
+      if (opened.state === 'open' && synced) {
+        const now = trustedNow(synced, opened.sender);
+        opened = {
+          ...opened,
+          sender: { ...opened.sender, verified: opened.sender.verified && now },
+        };
+      }
       out.push(opened);
     }
     return out;
   }
 
   /** Opens a ballot with its epoch's secret and its leaf's key, as this
-   * device kept them for that epoch (GroupStates.record). */
+   * device kept them for that epoch (GroupStates.record). A ballot sealed
+   * in an epoch before its poll's is none: a member removed since could
+   * still hold such an epoch's secret. */
   private async fresh(
     channelId: string,
     { trust, state }: Synced,
+    poll: { g: number; e: number },
     bytes: Uint8Array,
   ): Promise<OpenedBallot> {
     const env = envelopeOf(bytes);
-    if (!env) return notBallot;
+    if (!env || before(env, poll)) return notBallot;
     const group = mls.groupIdOf(channelId, env.g);
+    const secret = await ballotSecretAt(this.p.store, group, env.e);
     const at = `${group}:${String(env.e)}`;
-    const secret = await getJson<string>(this.p.store, `ballotKey:${at}`);
     const owner = (await getJson<Owner[]>(this.p.store, `leaves:${at}`))?.find(
       (o) => o.leaf === env.l,
     );
@@ -184,3 +207,19 @@ export class Ballots {
     };
   }
 }
+
+/** Whether a ballot was sealed in an epoch before its poll's. */
+const before = (env: { g: number; e: number }, poll: { g: number; e: number }) =>
+  env.g < poll.g || (env.g === poll.g && env.e < poll.e);
+
+/** The generation and epoch a message was sealed in. */
+function placeOf(ciphertext: Uint8Array) {
+  const group = mls.messageGroup(ciphertext);
+  const epoch = mls.epochOf(ciphertext);
+  return group && epoch !== undefined ? { g: group.generation, e: Number(epoch) } : undefined;
+}
+
+/** Whether the device that sealed a ballot is trusted now as its
+ * sender's: a removed member's, or a revoked device's, counts no more. */
+const trustedNow = ({ trust }: Synced, sender: Sender) =>
+  trust.current.get(sender.deviceId)?.userId === sender.userId;

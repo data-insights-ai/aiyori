@@ -4,13 +4,19 @@
 // whatever its voter wrote since, a replayed ciphertext still names its
 // sealer, changed or foreign bytes are no ballot, a device that joined
 // later cannot open what was cast before, and the key backup brings a
-// person's ballots to their restored device.
+// person's ballots to their restored device. A ballot sealed before its
+// poll's epoch is none, one counts only while its sender is trusted now,
+// and an epoch's ballot secret goes a grace window after a later epoch
+// and when the device leaves.
 import * as account from '../account';
 import { toBase64 } from '../bytes';
 import type { Client } from '../client';
+import { type Membership, ballotGraceMs } from '../groups';
+import * as mls from '../mls';
 import { decodePayload } from '../payload';
 import { World, enroll, listed, person } from '../testing';
 import { decodeBallot } from './ballots';
+import { seal } from './seal';
 
 const channel = crypto.randomUUID();
 
@@ -20,19 +26,32 @@ function ballotsOf(w: World, pollId: string) {
   return listed;
 }
 
+/** The poll's ballots as c opens them: own or other (whose row it is), ?
+ * where its sender is not trusted, and the choice. */
 async function open(c: Client, w: World, pollId: string) {
   const rows = ballotsOf(w, pollId);
+  const poll = w.messages.find((m) => m.id === pollId);
+  if (!poll) throw new Error('no poll');
   const opened = await c.ballots.open(
     channel,
+    toBase64(poll.ciphertext),
     rows.map((b) => toBase64(b.ciphertext)),
   );
   return rows.map((b, i) => {
     const o = opened[i];
-    return o?.state === 'open'
-      ? `${b.userId === o.sender.userId ? 'own' : 'other'}:${o.ballot.choice.join()}`
-      : o?.state;
+    if (o?.state !== 'open') return o?.state;
+    const whose = b.userId === o.sender.userId ? 'own' : 'other';
+    return `${whose}${o.sender.verified ? '' : '?'}:${o.ballot.choice.join()}`;
   });
 }
+
+/** A poll on lunch Alice posts now. */
+const newPoll = (alice: Client) =>
+  alice.send(
+    channel,
+    { text: 'Again?', files: [], poll: { options: ['Yes', 'No'], multiple: false } },
+    { sealedPoll: { votes: 'final' } },
+  );
 
 /** Alice and the others as members of the channel, those Alice adds to
  * its group, and her poll on lunch. */
@@ -200,4 +219,75 @@ test('a ballot a member replays under their name still names its sealer', async 
   const hers = await alicesBallot(w, people, pollId);
   ballotsOf(w, pollId).push({ userId: mallory.userId, ciphertext: hers });
   expect(await open(mallory.device, w, pollId)).toEqual(['own:2', 'other:2']);
+});
+
+test('a ballot sealed in an epoch before its poll’s is no ballot', async () => {
+  const { w, people } = await lunch(['bob', 'carol'], 1, 'final');
+  const [alice, bob, carol] = people;
+  if (!alice || !bob || !carol) throw new Error('nobody');
+  // Bob keeps an epoch's state and secret; the group moves on, and a poll
+  // comes after it. A ballot for that poll sealed in the old epoch is
+  // what a member removed since could still make.
+  const groups = (bob.device as unknown as { groups: Membership }).groups;
+  const before = await groups.sync(channel);
+  if (!before) throw new Error('bob not in the group');
+  const leaf = mls.leaves(before.state).find((l) => l.deviceId === bob.device.device.deviceId);
+  if (!leaf) throw new Error('no leaf');
+  await alice.device.invite(channel, carol.userId);
+  const later = await newPoll(alice.device);
+  const ballot = { v: 1, kind: 'ballot', pollId: later, choice: ['1'], at: 1 };
+  const old = await seal(
+    channel,
+    before.state,
+    { leaf: leaf.leaf, signKey: bob.device.device.signKey },
+    new TextEncoder().encode(JSON.stringify(ballot)),
+  );
+  ballotsOf(w, later).push({ userId: bob.userId, ciphertext: old.bytes });
+  expect(await open(alice.device, w, later)).toEqual(['notBallot']);
+});
+
+test('a ballot counts only while its sender’s device is trusted now, alike on every device', async () => {
+  const { w, people, pollId } = await lunch(['bob', 'carol'], 2, 'final');
+  const [alice, bob, carol] = people;
+  if (!alice || !bob || !carol) throw new Error('nobody');
+  await bob.device.ballots.cast(channel, pollId, ['1'], false);
+  expect(await open(alice.device, w, pollId)).toEqual(['own:1']);
+  expect(await open(carol.device, w, pollId)).toEqual(['own:1']);
+  // Bob leaves the channel; Alice's device commits him out.
+  w.members.get(channel)?.delete(bob.userId);
+  await alice.device.send(channel, { text: 'bye bob', files: [] });
+  expect(await open(alice.device, w, pollId)).toEqual(['own?:1']);
+  expect(await open(carol.device, w, pollId)).toEqual(['own?:1']);
+});
+
+test('an epoch’s ballot secret is erased a grace window after a later epoch, and on leaving', async () => {
+  const { w, people, pollId } = await lunch(['bob', 'carol'], 1, 'final');
+  const [alice, bob, carol] = people;
+  if (!alice || !bob || !carol) throw new Error('nobody');
+  const second = await newPoll(alice.device);
+  await bob.device.ballots.cast(channel, pollId, ['1'], false);
+  await bob.device.ballots.cast(channel, second, ['2'], false);
+  // Alice opens the first poll's ballots now, the second's only later.
+  expect(await open(alice.device, w, pollId)).toEqual(['own:1']);
+  await alice.device.invite(channel, carol.userId);
+  const secrets = () => alice.store.keys(`ballotKey:${channel}`);
+  // Three epochs: the group made, Bob added, Carol added.
+  expect(await secrets()).toHaveLength(3);
+  // Within the grace window the earlier epochs' secrets stay.
+  vi.setSystemTime(Date.now() + ballotGraceMs - 60_000);
+  await alice.device.send(channel, { text: 'soon', files: [] });
+  expect(await secrets()).toHaveLength(3);
+  vi.setSystemTime(Date.now() + 120_000);
+  await alice.device.send(channel, { text: 'later', files: [] });
+  expect(await secrets()).toHaveLength(1);
+  // What it opened stays opened; what it had not, it cannot any more.
+  expect(await open(alice.device, w, pollId)).toEqual(['own:1']);
+  expect(await open(alice.device, w, second)).toEqual(['unopened']);
+
+  // Bob leaves: his device erases every ballot secret of the channel.
+  w.members.get(channel)?.delete(bob.userId);
+  await alice.device.send(channel, { text: 'bye bob', files: [] });
+  expect(await bob.store.keys(`ballotKey:${channel}`)).not.toHaveLength(0);
+  await expect(bob.device.channel(channel)).rejects.toThrow();
+  expect(await bob.store.keys(`ballotKey:${channel}`)).toHaveLength(0);
 });
