@@ -47,3 +47,8 @@ func ClosedCounts(voters pgtype.Int4, raw []byte) (map[string]int, error) {
 	}
 	return out, nil
 }
+
+// SealedBallot is a ballot row as chat's type.
+func SealedBallot(r gen.ChatSealedBallot) chat.SealedBallot {
+	return chat.SealedBallot{MessageID: r.MessageID, UserID: r.UserID, Ciphertext: r.Ciphertext, CastAt: r.CastAt}
+}

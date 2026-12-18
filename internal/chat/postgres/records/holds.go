@@ -75,6 +75,7 @@ func (s *Store) KeepDeleted(ctx context.Context, messageID, by uuid.UUID, at tim
 	q := s.q(ctx)
 	for _, keep := range []func(context.Context, uuid.UUID) error{
 		q.KeepDeletedVersions, q.KeepDeletedReactions, q.KeepDeletedAcknowledgements, q.KeepDeletedAnswers,
+		q.KeepDeletedSealedBallots,
 	} {
 		if err := keep(ctx, messageID); err != nil {
 			return err
@@ -172,12 +173,16 @@ func (s *Store) ReleaseUnheld(ctx context.Context, h chat.Held) (int, error) {
 	if err := s.q(ctx).ReleaseReplacedAnswers(ctx, replaced); err != nil {
 		return 0, err
 	}
+	ballots := gen.ReleaseHeldSealedBallotsParams{Kinds: a.kinds, Ids: a.ids, Froms: a.froms, Tos: a.tos}
+	if err := s.q(ctx).ReleaseHeldSealedBallots(ctx, ballots); err != nil {
+		return 0, err
+	}
 	ids, err := s.q(ctx).ReleaseUnheld(ctx, gen.ReleaseUnheldParams{Kinds: a.kinds, Ids: a.ids, Froms: a.froms, Tos: a.tos})
 	if err != nil || len(ids) == 0 {
 		return 0, err
 	}
 	for _, del := range []func(context.Context, []uuid.UUID) error{
-		s.q(ctx).DeleteInteractionAnswersOf, s.q(ctx).DeleteInteractionsOf,
+		s.q(ctx).DeleteInteractionAnswersOf, s.q(ctx).DeleteInteractionsOf, s.q(ctx).DeleteSealedPollsOf,
 	} {
 		if err := del(ctx, ids); err != nil {
 			return 0, err
@@ -238,7 +243,8 @@ func (s *Store) HeldPartsOf(ctx context.Context, ids []uuid.UUID) (records.HeldP
 			return cmp.Or(a.AnsweredAt.Compare(b.AnsweredAt), a.UserID.Compare(b.UserID))
 		})
 	}
-	return out, nil
+	out.Ballots, err = s.heldBallotsOf(ctx, ids)
+	return out, err
 }
 
 // AnswersOfMessages implements chat.Store.

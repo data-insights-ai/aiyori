@@ -36,6 +36,9 @@ type PersonalData struct {
 	// Voted are the anonymous polls they voted on: neither what nor when,
 	// which nothing keeps beside them (ADR 0038).
 	Voted []PollVote
+	// Ballots are their ballots on sealed polls, as their device sealed
+	// them, with when cast.
+	Ballots []Ballot
 	// Posting are the announcement channels whose poster list names them,
 	// and since when.
 	Posting []PosterMark
@@ -44,6 +47,12 @@ type PersonalData struct {
 // PollVote is an anonymous poll a person voted on.
 type PollVote struct {
 	MessageID uuid.UUID
+	ChannelID uuid.UUID
+}
+
+// Ballot is a person's ballot on a sealed poll of the channel.
+type Ballot struct {
+	chat.SealedBallot
 	ChannelID uuid.UUID
 }
 

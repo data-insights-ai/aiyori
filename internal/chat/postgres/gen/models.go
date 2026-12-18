@@ -172,6 +172,14 @@ type ChatHeldReplacedAnswer struct {
 	ReplacedAt time.Time
 }
 
+type ChatHeldSealedBallot struct {
+	MessageID  uuid.UUID
+	UserID     uuid.UUID
+	Ciphertext string
+	CastAt     time.Time
+	ReplacedAt *time.Time
+}
+
 type ChatHeldVersion struct {
 	MessageID uuid.UUID
 	Version   int32
@@ -343,6 +351,21 @@ type ChatSavedMessage struct {
 	UserID    uuid.UUID
 	MessageID uuid.UUID
 	SavedAt   time.Time
+}
+
+type ChatSealedBallot struct {
+	MessageID  uuid.UUID
+	UserID     uuid.UUID
+	Ciphertext string
+	CastAt     time.Time
+}
+
+type ChatSealedPoll struct {
+	MessageID uuid.UUID
+	Votes     string
+	Ballot    string
+	ClosesAt  *time.Time
+	ClosedAt  *time.Time
 }
 
 type ChatSealedPollTally struct {

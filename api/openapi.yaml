@@ -3130,6 +3130,99 @@ paths:
           $ref: "#/components/responses/Problem"
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
+  /messages/{messageId}/ballots:
+    parameters:
+      - $ref: "#/components/parameters/MessageId"
+    get:
+      operationId: listSealedBallots
+      x-channels: true
+      summary: List the ballots of a sealed poll, sealed, for members' devices to tally.
+      description: >-
+        A sealed poll (Message.sealedPoll) is a poll of an end-to-end encrypted channel (ADR 0038, "Polls, sealed"). Its ballots are open: every reader of the channel lists who voted, when, and the ballot as their device sealed it, which only the members' devices open and tally. One ballot per voter, its latest; sorted by account. 404 for a message that is no sealed poll, or is deleted.
+      tags: [chat]
+      x-guests: true
+      x-permission: whoever reads the channel
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page; nextCursor leads to the next.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SealedBallotList"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: castSealedBallot
+      x-idempotent: id
+      x-channels: true
+      summary: Cast the caller's ballot on a sealed poll.
+      description: >-
+        The ballot is an MLS PrivateMessage of the channel's group that names the poll inside, sealed by the voter's device in the group's current epoch; the server reads nothing in it and learns only who voted and when. It refuses one from an epoch the group has left or while a removed member or revoked device is still in the group (409), as for a sealed message. The caller must be a member who may post, and a person: an account that is no person (an assistant, an integration's, a workflow's or a person's service account, a connected tool) gets 403. Each voter has one ballot: a second is 409, but with replace on a poll whose votes are changeable, which replaces the earlier ballot (409 on a final poll). A poll takes no ballot once it closed or its closesAt passed (409). Where a legal hold covers the poll, a replaced ballot leaves the chat for the hold with the time it was replaced. Audited as interaction.answered; readers hear interaction.answered with the voter's id.
+      tags: [chat]
+      x-guests: true
+      x-permission: channel member
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SealedBallotRequest"
+      responses:
+        "200":
+          description: The poll's message, as the caller sees it now.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "409":
+          $ref: "#/components/responses/IdempotencyKeyInFlight"
+        "410":
+          $ref: "#/components/responses/MessageGone"
+        "422":
+          $ref: "#/components/responses/IdempotencyKeyReused"
+        default:
+          $ref: "#/components/responses/Problem"
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+  /messages/{messageId}/sealed-poll/close:
+    parameters:
+      - $ref: "#/components/parameters/MessageId"
+    post:
+      operationId: closeSealedPoll
+      x-idempotent: id
+      x-channels: true
+      summary: Close a sealed poll before its time.
+      description: >-
+        Its sender, while a member, or an owner of its channel; 404 for a message that is no sealed poll, or is deleted. A closed poll takes no more ballots and stays closed; closing it again changes nothing. A poll whose closesAt passed takes no ballot without this. Audited as interaction.updated; readers hear poll.closed. The server cannot read the result, so no decision is recorded.
+      tags: [chat]
+      x-guests: true
+      x-permission: author or channel owner
+      responses:
+        "200":
+          description: The poll's message, as the caller sees it now.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "409":
+          $ref: "#/components/responses/IdempotencyKeyInFlight"
+        "410":
+          $ref: "#/components/responses/MessageGone"
+        "422":
+          $ref: "#/components/responses/IdempotencyKeyReused"
+        default:
+          $ref: "#/components/responses/Problem"
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
   /messages/{messageId}/replies:
     parameters:
       - $ref: "#/components/parameters/MessageId"
@@ -13348,6 +13441,11 @@ components:
           description: The anonymous polls the person voted on; neither what they chose nor when, which Aiyori keeps beside nobody.
           items:
             $ref: "#/components/schemas/ExportedAnonymousVote"
+        sealedBallots:
+          type: array
+          description: The person's ballots on sealed polls of end-to-end encrypted channels, as their device sealed them, and when cast.
+          items:
+            $ref: "#/components/schemas/ExportedSealedBallot"
         messages:
           type: array
           items:
@@ -13890,6 +13988,22 @@ components:
         channelId:
           type: string
           format: uuid
+    ExportedSealedBallot:
+      type: object
+      additionalProperties: false
+      required: [messageId, channelId, ciphertext, castAt]
+      properties:
+        messageId:
+          type: string
+          format: uuid
+        channelId:
+          type: string
+          format: uuid
+        ciphertext:
+          type: string
+        castAt:
+          type: string
+          format: date-time
     ExportedMessageMark:
       type: object
       additionalProperties: false
@@ -14825,6 +14939,9 @@ components:
         interaction:
           $ref: "#/components/schemas/Interaction"
           description: Its buttons and form (A2UI), what the caller may answer and how many did; absent for a message without. Absent when deleted.
+        sealedPoll:
+          $ref: "#/components/schemas/SealedPoll"
+          description: Present when the message is a poll of an end-to-end encrypted channel; absent when deleted.
         notAsked:
           type: array
           maxItems: 100
@@ -14996,6 +15113,95 @@ components:
       enum: [open, anonymous]
       description: >-
         open (default) - every reader sees who chose what (listInteractionAnswers). anonymous - nobody does: not the sender, admins, the API, a person's export or a legal hold's export. Only people vote on it. While it is open the poll stores each vote only under a key derived from the voter with a secret sealed under the server's key-encryption key, and no voter; closing stores who voted, without a time, and the counts apart from it. While it is open nobody sees a count or how many voted; closing shows how many voted and, where at least three did, the votes of each option. Until it closes, someone with the database and the server's key-encryption key could link voter and choice (linkable); the database or a backup of it alone cannot.
+    NewSealedPoll:
+      type: object
+      additionalProperties: false
+      description: >-
+        A poll of an end-to-end encrypted channel (ADR 0038, "Polls, sealed"). Its question, its options and whether a vote chooses several are sealed in the message's ciphertext; in clear the server gets only the poll's id (the message's), these modes and closesAt. Ballots are sealed too (castSealedBallot), and members' devices tally them. No reminder and no recorded decision: the server reads neither who may still vote by the question nor the result.
+      properties:
+        closesAt:
+          type: string
+          format: date-time
+          description: When the poll stops taking ballots; in the future. Absent, its sender or a channel owner closes it (closeSealedPoll).
+        votes:
+          $ref: "#/components/schemas/PollVotes"
+        ballot:
+          $ref: "#/components/schemas/PollBallot"
+          description: open (default). anonymous is refused (422) in an encrypted channel until an outside review of its design (ADR 0006, "Polls and documents").
+    SealedPoll:
+      type: object
+      additionalProperties: false
+      required: [votes, ballot, voters, voted, canVote, canChange]
+      description: What the server knows of a sealed poll; the question, options and results are on the members' devices.
+      properties:
+        votes:
+          $ref: "#/components/schemas/PollVotes"
+        ballot:
+          $ref: "#/components/schemas/PollBallot"
+        closesAt:
+          type: string
+          format: date-time
+        closedAt:
+          type: string
+          format: date-time
+          description: When its sender or a channel owner closed it; absent while open. A poll whose closesAt passed takes no ballot either.
+        voters:
+          type: integer
+          minimum: 0
+          description: How many cast a ballot.
+        voted:
+          type: boolean
+          description: Whether the caller cast a ballot.
+        canVote:
+          type: boolean
+          description: Whether the caller may cast a first ballot now (castSealedBallot).
+        canChange:
+          type: boolean
+          description: Whether the caller voted and may replace the ballot now (castSealedBallot with replace).
+    SealedBallotRequest:
+      type: object
+      additionalProperties: false
+      required: [ciphertext, epoch]
+      properties:
+        ciphertext:
+          $ref: "#/components/schemas/BallotCiphertext"
+        epoch:
+          $ref: "#/components/schemas/Epoch"
+        replace:
+          type: boolean
+          description: Replaces the caller's earlier ballot on a poll whose votes are changeable; 409 on a final poll.
+    BallotCiphertext:
+      type: string
+      minLength: 4
+      maxLength: 4096
+      description: >-
+        A ballot as an MLS PrivateMessage (RFC 9420) of the channel's group in standard base64, sealed in the epoch given beside it; it names the poll and the choice inside. The server stores it as it is.
+    SealedBallot:
+      type: object
+      additionalProperties: false
+      required: [userId, ciphertext, castAt]
+      properties:
+        userId:
+          type: string
+          format: uuid
+        ciphertext:
+          type: string
+          description: The ballot as the voter's device sealed it (BallotCiphertext).
+        castAt:
+          type: string
+          format: date-time
+    SealedBallotList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SealedBallot"
+        nextCursor:
+          type: string
+          description: Leads to the next page; absent after the last.
     Poll:
       type: object
       additionalProperties: false
@@ -15379,7 +15585,11 @@ components:
         poll:
           $ref: "#/components/schemas/NewPoll"
           description: >-
-            Makes the message a poll whose question is its text (required then); not with interaction, and not in an end-to-end encrypted channel. Only who may create polls (pollCreation) posts one.
+            Makes the message a poll whose question is its text (required then); not with interaction, and not in an end-to-end encrypted channel, which takes sealedPoll instead. Only who may create polls (pollCreation) posts one.
+        sealedPoll:
+          $ref: "#/components/schemas/NewSealedPoll"
+          description: >-
+            With ciphertext only: makes the message a sealed poll, whose question and options are sealed in the ciphertext. Only who may create polls (pollCreation) posts one.
         attachmentIds:
           $ref: "#/components/schemas/AttachmentIds"
         agentHops:

@@ -120,6 +120,9 @@ func (s *Service) page(ctx context.Context, c Channel, messages []Message, limit
 	if err := s.withInteractions(ctx, c, views); err != nil {
 		return Page[MessageView]{}, err
 	}
+	if err := s.withSealedPolls(ctx, c, views); err != nil {
+		return Page[MessageView]{}, err
+	}
 	if err := s.withSaved(ctx, views); err != nil {
 		return Page[MessageView]{}, err
 	}

@@ -101,14 +101,21 @@ func (s *Store) InteractionAnswerOf(_ context.Context, messageID, userID uuid.UU
 // InteractionAnswers implements chat.Store.
 func (s *Store) InteractionAnswers(_ context.Context, messageID, after uuid.UUID, limit int) ([]chat.InteractionAnswer, error) {
 	defer s.lock()()
-	var out []chat.InteractionAnswer
-	for _, a := range s.data.answers {
-		if a.MessageID == messageID && a.UserID.Compare(after) > 0 {
-			out = append(out, a)
+	return byVoterAfter(s.data.answers, func(a chat.InteractionAnswer) (uuid.UUID, uuid.UUID) { return a.MessageID, a.UserID },
+		messageID, after, limit), nil
+}
+
+// byVoterAfter is a page of the items of messageID whose person sorts
+// after after, by person: one answer or ballot each.
+func byVoterAfter[T any](items []T, key func(T) (message, user uuid.UUID), messageID, after uuid.UUID, limit int) []T {
+	var out []T
+	for _, x := range items {
+		if message, user := key(x); message == messageID && user.Compare(after) > 0 {
+			out = append(out, x)
 		}
 	}
-	slices.SortFunc(out, func(a, b chat.InteractionAnswer) int { return a.UserID.Compare(b.UserID) })
-	return out[:min(limit, len(out))], nil
+	slices.SortFunc(out, func(a, b T) int { _, ua := key(a); _, ub := key(b); return ua.Compare(ub) })
+	return out[:min(limit, len(out))]
 }
 
 // DeleteInteraction implements chat.Store.

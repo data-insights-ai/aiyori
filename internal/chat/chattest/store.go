@@ -65,6 +65,8 @@ type data struct {
 	answers      []chat.InteractionAnswer
 	polls        map[uuid.UUID]chat.Poll
 	anonymous    map[uuid.UUID]anonymousPoll              // an anonymous poll's ballots, by message
+	sealedPolls  map[uuid.UUID]chat.SealedPoll            // by message
+	ballots      []chat.SealedBallot                      // sealed polls' ballots, one per voter
 	links        map[[2]uuid.UUID]grouplinks.Link         // linked groups, by channel and group
 	through      map[[3]uuid.UUID]bool                    // a member's groups, by channel, person and group
 	removals     map[[2]uuid.UUID]time.Time               // last taken out by hand, by channel and person
@@ -98,7 +100,11 @@ func (d data) clone() data {
 		anonymous: cloneAnonymous(d.anonymous), held: maps.Clone(d.held),
 		links: maps.Clone(d.links), through: maps.Clone(d.through), removals: maps.Clone(d.removals), failDelete: d.failDelete, onLock: d.onLock, listed: d.listed,
 		posters: maps.Clone(d.posters), now: d.now, labels: d.labels.clone(),
-		kept: kept{reactions: slices.Clone(d.kept.reactions), acks: slices.Clone(d.kept.acks), answers: slices.Clone(d.kept.answers)},
+		sealedPolls: maps.Clone(d.sealedPolls), ballots: slices.Clone(d.ballots),
+		kept: kept{
+			reactions: slices.Clone(d.kept.reactions), acks: slices.Clone(d.kept.acks), answers: slices.Clone(d.kept.answers),
+			ballots: slices.Clone(d.kept.ballots),
+		},
 	}
 }
 
@@ -123,7 +129,7 @@ func NewStore() *Store {
 		sidebars: map[uuid.UUID]sidebar.Sidebar{}, expired: map[[2]uuid.UUID]bool{}, embeddings: map[uuid.UUID]embedding{}, textless: map[uuid.UUID]bool{},
 		interactions: map[uuid.UUID]chat.Interaction{}, polls: map[uuid.UUID]chat.Poll{}, anonymous: map[uuid.UUID]anonymousPoll{}, held: map[uuid.UUID]heldMessage{},
 		links: map[[2]uuid.UUID]grouplinks.Link{}, through: map[[3]uuid.UUID]bool{}, removals: map[[2]uuid.UUID]time.Time{},
-		posters: map[uuid.UUID][]poster{}, now: time.Now, labels: newLabelData(),
+		posters: map[uuid.UUID][]poster{}, now: time.Now, labels: newLabelData(), sealedPolls: map[uuid.UUID]chat.SealedPoll{},
 	}}
 }
 

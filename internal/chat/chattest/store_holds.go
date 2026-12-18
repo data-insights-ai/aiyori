@@ -30,6 +30,7 @@ type kept struct {
 	reactions []chat.Reaction
 	acks      []chat.Acknowledgement
 	answers   []chat.InteractionAnswer
+	ballots   []chat.SealedBallot
 }
 
 // covers is chat.Held.Covers on the fake's data; the caller holds the lock.
@@ -78,6 +79,7 @@ func (s *Store) KeepDeleted(_ context.Context, messageID, by uuid.UUID, at time.
 	keepApart(&s.data.reactions, &s.data.kept.reactions, func(r chat.Reaction) bool { return r.MessageID == messageID })
 	keepApart(&s.data.acks, &s.data.kept.acks, func(a chat.Acknowledgement) bool { return a.MessageID == messageID })
 	keepApart(&s.data.answers, &s.data.kept.answers, func(a chat.InteractionAnswer) bool { return a.MessageID == messageID })
+	keepBallots(&s.data.ballots, &s.data.kept.ballots, func(b chat.SealedBallot) bool { return b.MessageID == messageID })
 	// No hold keeps an anonymous choice: the poll is sealed.
 	s.seal(messageID)
 	return nil
@@ -93,6 +95,7 @@ func (s *Store) ReleaseUnheld(_ context.Context, held chat.Held) (int, error) {
 	s.data.kept.reactions = slices.DeleteFunc(s.data.kept.reactions, func(r chat.Reaction) bool { return unheld(r.MessageID) })
 	s.data.kept.acks = slices.DeleteFunc(s.data.kept.acks, func(a chat.Acknowledgement) bool { return unheld(a.MessageID) })
 	s.data.kept.answers = slices.DeleteFunc(s.data.kept.answers, func(a chat.InteractionAnswer) bool { return unheld(a.MessageID) })
+	s.data.kept.ballots = slices.DeleteFunc(s.data.kept.ballots, func(b chat.SealedBallot) bool { return unheld(b.MessageID) })
 	n := 0
 	for id := range s.data.held {
 		if !unheld(id) {
@@ -100,6 +103,7 @@ func (s *Store) ReleaseUnheld(_ context.Context, held chat.Held) (int, error) {
 		}
 		delete(s.data.held, id)
 		delete(s.data.interactions, id)
+		delete(s.data.sealedPolls, id)
 		n++
 	}
 	return n, nil
@@ -113,6 +117,7 @@ func (s *Store) HeldPartsOf(_ context.Context, ids []uuid.UUID) (records.HeldPar
 			func(r chat.Reaction) (uuid.UUID, time.Time, uuid.UUID) { return r.MessageID, r.CreatedAt, r.UserID }),
 		Acknowledgements: byMessage(s.data.kept.acks, ids, func(a chat.Acknowledgement) (uuid.UUID, time.Time, uuid.UUID) { return a.MessageID, a.At, a.UserID }),
 		Answers:          byMessage(s.data.kept.answers, ids, answerKey),
+		Ballots:          byMessage(s.data.kept.ballots, ids, ballotKey),
 	}, nil
 }
 

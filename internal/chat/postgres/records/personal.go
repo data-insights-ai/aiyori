@@ -62,8 +62,23 @@ func (s *Store) PersonalData(ctx context.Context, userID uuid.UUID) (records.Per
 	for _, r := range posting {
 		out.Posting = append(out.Posting, records.PosterMark{ChannelID: r.ChannelID, Since: r.AddedAt})
 	}
-	out.Answers, out.Voted, err = s.votesOf(ctx, userID)
-	return out, err
+	return out, s.choicesOf(ctx, userID, &out)
+}
+
+// choicesOf adds the person's answers, the anonymous polls they voted on
+// and their ballots on sealed polls to out.
+func (s *Store) choicesOf(ctx context.Context, userID uuid.UUID, out *records.PersonalData) error {
+	var err error
+	if out.Answers, out.Voted, err = s.votesOf(ctx, userID); err != nil {
+		return err
+	}
+	ballots, err := s.q(ctx).SealedBallotsByUser(ctx, userID)
+	for _, r := range ballots {
+		out.Ballots = append(out.Ballots, records.Ballot{
+			MessageID: r.MessageID, UserID: userID, Ciphertext: r.Ciphertext, CastAt: r.CastAt, ChannelID: r.ChannelID,
+		})
+	}
+	return err
 }
 
 // votesOf lists the person's answers to buttons and forms, and the

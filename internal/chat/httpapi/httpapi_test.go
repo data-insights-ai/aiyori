@@ -16,6 +16,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/answers"
 	"github.com/data-insights-ai/aiyori/internal/chat/labels"
 	"github.com/data-insights-ai/aiyori/internal/chat/messages"
+	"github.com/data-insights-ai/aiyori/internal/chat/polls"
 
 	"github.com/bds421/rho-kit/infra/v2/storage/membackend"
 
@@ -83,6 +84,7 @@ func newClient(t *testing.T, accounts interface {
 		Reading: reading.New(service, store), Forms: forms.New(service, store), Channels: channels.New(service, store),
 		GroupLinks: grouplinks.New(service, store), Labels: labels.New(service, store), History: history.New(service, store), Changes: changes.New(service, store),
 		Messages: messages.New(service, store), Answers: answers.New(service, store, files.New(service, store)),
+		Polls: polls.New(service, store),
 	}
 	strict := api.NewStrictHandlerWithOptions(all{Handlers: httpapi.NewHandlers(service, parts)}, nil,
 		api.StrictHTTPServerOptions{ResponseErrorHandlerFunc: problem, RequestErrorHandlerFunc: problem})

@@ -42,6 +42,7 @@ type Closing interface {
 type Store interface {
 	chat.Store
 	Closing
+	BallotBoxSealed
 	InteractionForUpdate(ctx context.Context, messageID uuid.UUID) (chat.Interaction, error)
 	UpdateInteraction(ctx context.Context, i chat.Interaction) error
 	// MarkPollReminded notes that the reminder went.

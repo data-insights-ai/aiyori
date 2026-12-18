@@ -22,9 +22,11 @@ func Posted(m chat.Message, n *chat.NewInteraction) *chat.InteractionView {
 
 // DeleteParts deletes what a deleted message carried besides its files:
 // its reactions and acknowledgements, its buttons and form with their
-// answers, which are personal data.
+// answers, and a sealed poll with its ballots, which are personal data.
 func DeleteParts(ctx context.Context, tx chat.Store, messageID uuid.UUID) error {
-	for _, del := range []func(context.Context, uuid.UUID) error{tx.DeleteReactionsOfMessage, tx.DeleteAcknowledgementsOfMessage, tx.DeleteInteraction} {
+	for _, del := range []func(context.Context, uuid.UUID) error{
+		tx.DeleteReactionsOfMessage, tx.DeleteAcknowledgementsOfMessage, tx.DeleteInteraction, tx.DeleteSealedPoll,
+	} {
 		if err := del(ctx, messageID); err != nil {
 			return err
 		}

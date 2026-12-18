@@ -17,6 +17,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/files"
 	"github.com/data-insights-ai/aiyori/internal/chat/notices"
+	"github.com/data-insights-ai/aiyori/internal/chat/polls"
 )
 
 // Messages of an end-to-end encrypted channel
@@ -56,7 +57,7 @@ func (s *Service) postSealed(ctx context.Context, channelID uuid.UUID, in chat.N
 			if attached, err = files.Attach(ctx, tx, a, m.ID, in.AttachmentIDs); err != nil {
 				return err
 			}
-			if err := tx.InsertVersion(ctx, chat.Version{MessageID: m.ID, Number: 1, Markdown: ciphertext, CreatedAt: m.CreatedAt}); err != nil {
+			if err := sealedParts(ctx, tx, m, in, ciphertext); err != nil {
 				return err
 			}
 			return notices.Posted(ctx, tx, a.Channel, m, nil)
@@ -68,7 +69,19 @@ func (s *Service) postSealed(ctx context.Context, channelID uuid.UUID, in chat.N
 	if err != nil {
 		return s.postedMeanwhile(ctx, channelID, in.ID, err)
 	}
-	return chat.MessageView{Message: m, AuthorKind: kind, Ciphertext: ciphertext, Attachments: attached, Following: !m.Reply()}, nil
+	return chat.MessageView{
+		Message: m, AuthorKind: kind, Ciphertext: ciphertext, Attachments: attached, Following: !m.Reply(),
+		SealedPoll: polls.PostedSealed(m, in, m.CreatedAt),
+	}, nil
+}
+
+// sealedParts stores a sealed message's ciphertext as its first version
+// and the sealed poll it is, if one, in its post's transaction.
+func sealedParts(ctx context.Context, tx chat.Store, m chat.Message, in chat.NewMessage, ciphertext string) error {
+	if err := tx.InsertVersion(ctx, chat.Version{MessageID: m.ID, Number: 1, Markdown: ciphertext, CreatedAt: m.CreatedAt}); err != nil {
+		return err
+	}
+	return polls.AttachSealed(ctx, tx, m, in)
 }
 
 // SealedIDSkew is how far a sealed message's id, which the browser
@@ -116,6 +129,10 @@ func (s *Service) sealable(ctx context.Context, channelID uuid.UUID, in chat.New
 		return chat.Access{}, "", fmt.Errorf("%w: alsoInChannel: only for a reply", chat.ErrInvalidInput)
 	}
 	if err := in.Priority.Check(in.ThreadRootID != (uuid.UUID{})); err != nil {
+		return chat.Access{}, "", err
+	}
+	// The poll is a pointer, so the defaults it fills in reach the post.
+	if err := polls.PrepareSealed(ctx, s.k, &in); err != nil {
 		return chat.Access{}, "", err
 	}
 	ciphertext, err := chat.NormalizeCiphertext(in.Sealed.Ciphertext)

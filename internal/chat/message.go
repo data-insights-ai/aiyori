@@ -145,6 +145,9 @@ type MessageView struct {
 	Following bool
 	// Interaction is its buttons and form, nil for a message without.
 	Interaction *InteractionView
+	// SealedPoll is the poll of an end-to-end encrypted channel's message,
+	// nil for a message that is none.
+	SealedPoll *SealedPollView
 	// NotAsked is set by Post only, for its author: the assistants the
 	// text names that it did not ask.
 	NotAsked []NotAsked
@@ -208,21 +211,16 @@ type NewMessage struct {
 	// Sealed is the message of an end-to-end encrypted channel, which
 	// then has no Markdown, interaction or cards; nil elsewhere.
 	Sealed *Sealed
+	// SealedPoll makes a sealed message a poll whose question and options
+	// are in its ciphertext; only with Sealed (polls.PrepareSealed).
+	SealedPoll *NewSealedPoll
 }
 
 // Structured reports whether n carries more than text and files that the
-// server builds or shows: a form, a poll or cards. Sealed polls come with
-// ADR 0038's phase for them.
+// server builds or shows: a form, a poll or cards. A sealed poll
+// (SealedPoll) is none: the server shows nothing of it but its modes.
 func (n NewMessage) Structured() bool {
 	return n.Interaction != nil || n.Poll != nil || len(n.Cards) > 0
-}
-
-// Sealed is a message of an end-to-end encrypted channel as its author's
-// browser encrypted it: an MLS PrivateMessage in standard base64 and the
-// epoch it was encrypted in (docs/adr/0006-end-to-end-encryption.md).
-type Sealed struct {
-	Ciphertext string
-	Epoch      int64
 }
 
 // NormalizeMarkdown trims trailing space from a message's text and checks
