@@ -222,7 +222,10 @@ test('after closing, whose button goes, the focus stays in the poll', async () =
     expect(poll.getByRole('status')).toHaveTextContent('The poll is closed.');
   });
   expect(poll.queryByRole('button', { name: 'Close poll' })).not.toBeInTheDocument();
-  expect(pollGroup()).toHaveFocus();
+  // A frame after the dialog went (jsdom knows no inert: e2e/polls.spec.ts).
+  await waitFor(() => {
+    expect(pollGroup()).toHaveFocus();
+  });
 });
 
 test('an archived channel offers no closing: the server refuses it', async () => {

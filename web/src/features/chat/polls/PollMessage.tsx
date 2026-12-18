@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { Button, ConfirmDialog, Notice, NoticeBody, NoticeTitle } from '@data-insights-ai/ui';
-import { useId, useRef, useState } from 'react';
+import { type RefObject, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ErrorText } from '../../../ui/ErrorText';
@@ -27,14 +27,15 @@ export function PollMessage({ author, ...frame }: Frame & { author: string }) {
   const { message, interaction, poll } = frame;
   const { t } = useTranslation();
   const name = useId();
-  // A vote or a closing takes away the button that had the focus (Vote on
-  // a final poll, Close poll) or disables it (Change vote, until another
-  // choice): the poll as a whole takes the focus then, not the page.
+  // A vote takes away the button that had the focus (Vote on a final
+  // poll) or disables it (Change vote, until another choice): the poll as
+  // a whole takes the focus then, not the page. Closing does too
+  // (useFocusOnClosing).
   const whole = useRef<HTMLDivElement>(null);
-  const refocus = () => {
+  const vote = useVote(frame, () => {
     whole.current?.focus();
-  };
-  const vote = useVote(frame, refocus);
+  });
+  useFocusOnClosing(whole, interaction.closedAt !== undefined);
   const openBallot = poll.ballot === 'open';
   const votes = useVotes(message, openBallot && poll.voters > 0);
   const changes = useResultChanges(poll);
@@ -74,7 +75,7 @@ export function PollMessage({ author, ...frame }: Frame & { author: string }) {
       </form>
       {/* Outside the form: closing asks in a dialog, whose own form would
           submit the vote. Vote names the form it submits. */}
-      <PollActions frame={frame} formId={name} vote={vote} onClosed={refocus} />
+      <PollActions frame={frame} formId={name} vote={vote} />
       <PollWhen interaction={interaction} poll={poll} />
       <p className="poll-status" role="status">
         {[...statusLines(t, frame, vote), changes].filter(Boolean).join(' ')}
@@ -126,17 +127,7 @@ function useVote({ message, interaction, poll }: Frame, onVoted: () => void) {
 /** Vote or Change vote while the caller may, and Close poll for its
  * sender and the channel's owners while it is open and the channel is
  * not archived (the server refuses a change there). */
-function PollActions({
-  frame,
-  formId,
-  vote,
-  onClosed,
-}: {
-  frame: Frame;
-  formId: string;
-  vote: Vote;
-  onClosed: () => void;
-}) {
+function PollActions({ frame, formId, vote }: { frame: Frame; formId: string; vote: Vote }) {
   const { t } = useTranslation();
   const me = useMe().data;
   const channel = useChannel(frame.message.channelId).data;
@@ -158,7 +149,7 @@ function PollActions({
           {frame.poll.voted ? t('chat.poll.change') : t('chat.poll.vote')}
         </Button>
       )}
-      {closer && <ClosePoll message={frame.message} poll={frame.poll} onClosed={onClosed} />}
+      {closer && <ClosePoll message={frame.message} poll={frame.poll} />}
     </div>
   );
 }
@@ -203,16 +194,7 @@ function PollWhen({ interaction, poll }: { interaction: Interaction; poll: Poll 
 }
 
 /** Close poll, which asks first: nobody votes afterwards. */
-function ClosePoll({
-  message,
-  poll,
-  onClosed,
-}: {
-  message: Message;
-  poll: Poll;
-  /** Once closed, when this button is gone. */
-  onClosed: () => void;
-}) {
+function ClosePoll({ message, poll }: { message: Message; poll: Poll }) {
   const { t } = useTranslation();
   const close = useClosePoll(message);
   const [asking, setAsking] = useState(false);
@@ -246,7 +228,6 @@ function ClosePoll({
           close.mutate(undefined, {
             onSuccess: () => {
               setAsking(false);
-              onClosed();
             },
           });
         }}
@@ -256,4 +237,29 @@ function ClosePoll({
       />
     </>
   );
+}
+
+/**
+ * Hands the focus to the poll when it closes and the focus fell to the
+ * page: Close poll goes once the poll is closed, and the closing's
+ * dialog, modal while it is open (the page behind inert), gives the focus
+ * back to that button as it closes. So the poll takes it a frame after the
+ * dialog went, and only when nothing else holds it (closed elsewhere, the
+ * person may be anywhere).
+ */
+function useFocusOnClosing(whole: RefObject<HTMLDivElement | null>, closed: boolean) {
+  const wasOpen = useRef(!closed);
+  useEffect(() => {
+    const closing = closed && wasOpen.current;
+    wasOpen.current = !closed;
+    if (!closing) return;
+    const frame = requestAnimationFrame(() => {
+      const at = document.activeElement;
+      if (at === null || at === document.body || whole.current?.contains(at))
+        whole.current?.focus();
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+    };
+  }, [closed, whole]);
 }
