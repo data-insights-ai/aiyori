@@ -630,6 +630,23 @@ func (q *Queries) LastEnded(ctx context.Context, arg LastEndedParams) ([]string,
 	return items, nil
 }
 
+const lockAccountPlace = `-- name: LockAccountPlace :exec
+SELECT pg_advisory_xact_lock(hashtextextended('workflow-place:' || $1::uuid::text || ':' || $2::uuid::text, 0))
+`
+
+type LockAccountPlaceParams struct {
+	WorkflowID uuid.UUID
+	ChannelID  uuid.UUID
+}
+
+// Serializes a workspace workflow's account joining and leaving one
+// channel, on every replica, until the transaction ends (InPlace). It is
+// held around chat's calls, which take no lock of this module.
+func (q *Queries) LockAccountPlace(ctx context.Context, arg LockAccountPlaceParams) error {
+	_, err := q.db.Exec(ctx, lockAccountPlace, arg.WorkflowID, arg.ChannelID)
+	return err
+}
+
 const lockHolds = `-- name: LockHolds :exec
 SELECT pg_advisory_xact_lock_shared(hashtextextended('chat.holds', 0))
 `

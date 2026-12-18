@@ -50,6 +50,13 @@ func (s *Store) LeavePlace(_ context.Context, accountID, channelID uuid.UUID) er
 	return nil
 }
 
+// InPlace implements workflows.RunStore.
+func (s *Store) InPlace(ctx context.Context, _, _ uuid.UUID, fn func(context.Context) error) error {
+	s.inPlace.Lock()
+	defer s.inPlace.Unlock()
+	return fn(ctx)
+}
+
 // AccountPlaces implements workflows.RunStore.
 func (s *Store) AccountPlaces(_ context.Context, accountID uuid.UUID) ([]uuid.UUID, error) {
 	s.mu.Lock()

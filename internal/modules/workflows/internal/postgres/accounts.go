@@ -49,6 +49,25 @@ func (s *Store) LeavePlace(ctx context.Context, accountID, channelID uuid.UUID) 
 	return s.q(ctx).DeleteAccountPlace(ctx, gen.DeleteAccountPlaceParams{AccountID: accountID, ChannelID: channelID})
 }
 
+// InPlace implements workflows.RunStore with a transaction's advisory
+// lock of the workflow in the channel, begun on the pool rather than in
+// ctx: fn's own calls, chat's under another login among them, must not
+// run inside it.
+func (s *Store) InPlace(ctx context.Context, workflowID, channelID uuid.UUID, fn func(context.Context) error) error {
+	tx, err := s.pool.Pool().Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
+	if err := gen.New(tx).LockAccountPlace(ctx, gen.LockAccountPlaceParams{WorkflowID: workflowID, ChannelID: channelID}); err != nil {
+		return err
+	}
+	if err := fn(ctx); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
 // HasAccount implements workflows.RunStore.
 func (s *Store) HasAccount(ctx context.Context, workflowID, accountID uuid.UUID) (bool, error) {
 	has, err := s.q(ctx).AccountOfForShare(ctx, workflowID)

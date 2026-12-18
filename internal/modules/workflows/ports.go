@@ -203,6 +203,12 @@ type RunStore interface {
 	HasAccount(ctx context.Context, workflowID, accountID uuid.UUID) (bool, error)
 	// LeavePlace forgets that an account is in channelID.
 	LeavePlace(ctx context.Context, accountID, channelID uuid.UUID) error
+	// InPlace runs fn while it holds the lock of workflowID's account in
+	// channelID, so its joining and its leaving there take turns: one
+	// finds what the other did, member and recorded place alike. fn gets
+	// ctx as it came, outside the lock's transaction, so chat's calls and
+	// the store's own run on their own.
+	InPlace(ctx context.Context, workflowID, channelID uuid.UUID, fn func(context.Context) error) error
 	// AccountPlaces returns the places an account joined.
 	AccountPlaces(ctx context.Context, accountID uuid.UUID) ([]uuid.UUID, error)
 	// JoinedIn returns the workspace workflows whose account joined

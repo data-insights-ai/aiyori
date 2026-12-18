@@ -35,6 +35,9 @@ type Store struct {
 	// enabledAt is when a workflow was last enabled again.
 	enabledAt map[uuid.UUID]time.Time
 	places    map[uuid.UUID][]uuid.UUID
+	// inPlace is InPlace's lock, one for every place: stricter than the
+	// database's per place, as a fake may be.
+	inPlace sync.Mutex
 	// policy is the stored policy; nil while the defaults hold.
 	policy *workflows.Policy
 	// channelLimits are the channels' own limits.

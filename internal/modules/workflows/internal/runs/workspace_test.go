@@ -409,6 +409,31 @@ func TestTheAccountLeavesWhenTheLabelComesOffWithNoRunOpen(t *testing.T) {
 	}
 }
 
+// A run whose account is already in its channel records the place too:
+// a leave that forgot the place while a join re-admitted the account
+// leaves no member the workflow does not track (and so never takes out).
+func TestARunRecordsThePlaceOfAnAccountAlreadyThere(t *testing.T) {
+	w := newWorld(t)
+	w.chat.join(w.channel, w.bot)
+	w.chat.join(w.channel, w.admin)
+	wf := w.workspace(replaceBot(sum, w.bot))
+	if _, err := w.runs.StartIn(w.as(w.member), wf.ID, w.channel, "the week"); err != nil {
+		t.Fatal(err)
+	}
+	w.work()
+	if err := w.store.LeavePlace(context.Background(), wf.AccountID, w.channel); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.runs.StartIn(w.as(w.member), wf.ID, w.channel, "again"); err != nil {
+		t.Fatal(err)
+	}
+	w.work()
+	places, err := w.store.AccountPlaces(context.Background(), wf.AccountID)
+	if err != nil || !w.chat.isMember(w.channel, wf.AccountID) || !slices.Contains(places, w.channel) {
+		t.Errorf("member %v, places %v %v", w.chat.isMember(w.channel, wf.AccountID), places, err)
+	}
+}
+
 // A workspace workflow has no owner to change: a new version an admin
 // writes ends none of its open runs (no ErrorOwnerChanged, which would
 // end them past the account's leaving), and its account stays where a

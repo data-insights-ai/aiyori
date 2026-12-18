@@ -118,50 +118,63 @@ func (s *Service) workspaceActor(ctx context.Context, w workflows.Workflow, chan
 	// it in its own channel alone, as a key limited to that channel would.
 	p.Channels = []uuid.UUID{channelID}
 	as := identity.WithPrincipal(ctx, p)
+	var lost string
+	err = s.p.Store.InPlace(ctx, w.ID, channelID, func(ctx context.Context) error {
+		lost, err = s.enter(ctx, as, w, channelID)
+		return err
+	})
+	if err != nil || lost != "" {
+		return nil, lost, err
+	}
+	return as, "", nil
+}
+
+// enter makes sure a workspace workflow's account (acting as as) is in
+// channelID and that the place is recorded, under the place's lock
+// (InPlace): a member is recorded again, as a leave beside an earlier
+// join may have forgotten the place, so no member stays that the
+// workflow never takes out. It returns why the run cannot act there.
+func (s *Service) enter(ctx, as context.Context, w workflows.Workflow, channelID uuid.UUID) (string, error) {
 	c, err := s.p.Chat.Channel(as, channelID)
 	switch {
 	case err == nil && c.Role != "":
 		if c.Kind == chat.KindDirect || c.Encrypted || c.Archived() {
-			return nil, workflows.ErrorPlaceLost, nil
+			return workflows.ErrorPlaceLost, nil
 		}
-		return as, "", nil
+		return s.recordPlace(ctx, w, channelID)
 	case err != nil && !refused(err):
-		return nil, "", err
+		return "", err
 	}
-	return s.join(ctx, as, w, channelID)
-}
-
-// join adds a workspace workflow's account (acting as as) to a channel
-// it is not in yet, while the workflow's label is on it.
-func (s *Service) join(ctx, as context.Context, w workflows.Workflow, channelID uuid.UUID) (context.Context, string, error) {
 	if s.p.Labels == nil {
-		return nil, workflows.ErrorPlaceLost, nil
+		return workflows.ErrorPlaceLost, nil
 	}
 	on, err := s.p.Labels.PlaceLabels(ctx, channelID)
 	if err != nil {
-		return nil, "", err
+		return "", err
 	}
 	if !slices.Contains(on, w.LabelID) {
-		return nil, workflows.ErrorPlaceLost, nil
+		return workflows.ErrorPlaceLost, nil
 	}
 	err = s.p.Chat.AdmitMember(as, channelID, w.AccountID)
 	if refused(err) {
-		return nil, workflows.ErrorPlaceLost, nil
+		return workflows.ErrorPlaceLost, nil
 	}
 	if err != nil {
-		return nil, "", fmt.Errorf("the workflow's account joins %s: %w", channelID, err)
+		return "", fmt.Errorf("the workflow's account joins %s: %w", channelID, err)
 	}
-	err = s.p.Store.JoinPlace(ctx, w.ID, w.AccountID, channelID)
+	return s.recordPlace(ctx, w, channelID)
+}
+
+// recordPlace records that w's account is in channelID. A workflow gone
+// meanwhile may have been retired before the account joined, so the
+// account leaves here.
+func (s *Service) recordPlace(ctx context.Context, w workflows.Workflow, channelID uuid.UUID) (string, error) {
+	err := s.p.Store.JoinPlace(ctx, w.ID, w.AccountID, channelID)
 	if errors.Is(err, workflows.ErrNotFound) {
-		// The workflow went meanwhile: its retirement may have run before
-		// the account joined, so it leaves here.
 		s.leave(ctx, w.AccountID, channelID)
-		return nil, workflows.ErrorPlaceLost, nil
+		return workflows.ErrorPlaceLost, nil
 	}
-	if err != nil {
-		return nil, "", err
-	}
-	return as, "", nil
+	return "", err
 }
 
 // PlaceChanged lets the accounts of the workspace workflows that joined
@@ -202,20 +215,24 @@ func (s *Service) ended(ctx context.Context, r workflows.Run) {
 // leaveUnlabeled takes w's account out of channelID unless w's label is
 // on it or a run of w is still open there. Each caller counts after its
 // own run's end committed, so of two runs that end at once the later
-// count sees neither open.
+// count sees neither open. It holds the place's lock (InPlace), as a run
+// entering does: a run that enters meanwhile either came first, and is
+// counted, or waits and joins again after the leave.
 func (s *Service) leaveUnlabeled(ctx context.Context, w workflows.Workflow, channelID uuid.UUID) error {
 	if s.p.Labels == nil {
 		return nil
 	}
-	on, err := s.p.Labels.PlaceLabels(ctx, channelID)
-	if err != nil || slices.Contains(on, w.LabelID) {
-		return err
-	}
-	open, err := s.p.Store.OpenRunsIn(ctx, w.ID, channelID)
-	if err != nil || open > 0 {
-		return err
-	}
-	return s.drop(ctx, w.AccountID, channelID)
+	return s.p.Store.InPlace(ctx, w.ID, channelID, func(ctx context.Context) error {
+		on, err := s.p.Labels.PlaceLabels(ctx, channelID)
+		if err != nil || slices.Contains(on, w.LabelID) {
+			return err
+		}
+		open, err := s.p.Store.OpenRunsIn(ctx, w.ID, channelID)
+		if err != nil || open > 0 {
+			return err
+		}
+		return s.drop(ctx, w.AccountID, channelID)
+	})
 }
 
 // labeled are the workspace workflows whose trigger is of kind and

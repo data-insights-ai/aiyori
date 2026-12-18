@@ -21,6 +21,12 @@ ORDER BY w.created_at, w.id;
 -- lock, so the order is the same everywhere.
 SELECT pg_advisory_xact_lock(hashtextextended('workflow-runs:' || sqlc.arg(workflow_id)::uuid::text, 0));
 
+-- name: LockAccountPlace :exec
+-- Serializes a workspace workflow's account joining and leaving one
+-- channel, on every replica, until the transaction ends (InPlace). It is
+-- held around chat's calls, which take no lock of this module.
+SELECT pg_advisory_xact_lock(hashtextextended('workflow-place:' || sqlc.arg(workflow_id)::uuid::text || ':' || sqlc.arg(channel_id)::uuid::text, 0));
+
 -- name: RunByTrigger :one
 SELECT * FROM workflows.runs WHERE workflow_id = $1 AND trigger_key = $2;
 
