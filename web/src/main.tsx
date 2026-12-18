@@ -16,7 +16,7 @@ import './app/styles.css';
 import { initI18n } from './i18n/i18n';
 import { appRegistration, watchStaleChunks, watchTyping } from './worker/register';
 import { installTrustedTypes } from './app/trustedTypes';
-import { keepQueriesCurrent } from './realtime/status';
+import { connectionLost, connectionUp, keepQueriesCurrent } from './realtime/status';
 
 async function start(): Promise<void> {
   // Before any worker or library reaches a Trusted Types sink.
@@ -42,7 +42,13 @@ async function start(): Promise<void> {
     Object.assign(window, {
       mockMessageFromBob,
       mockUnreadableInbox,
-      mockServerAway,
+      // The realtime connection goes and comes back with the server, as
+      // Centrifuge's does; the browser stays online.
+      mockServerAway: (now: boolean) => {
+        mockServerAway(now);
+        if (now) connectionLost();
+        else connectionUp();
+      },
       mockClientErrors: () => clientErrors,
       mockRequiredUpdate: () => {
         requireServerRelease();

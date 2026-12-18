@@ -79,3 +79,15 @@ test('a lost connection starts the clock of the notice', () => {
   for (const handler of handlers.get('connected') ?? []) handler({ client: 'c' });
   expect(realtimeDown.get()).toBe(false);
 });
+
+// A client stopped for good (its token refused: signed out) tries nothing
+// more: the page must not say it keeps trying, nor refetch everything on
+// every return to the tab as if it were only away.
+test('a client stopped for good stops the clock of the notice', () => {
+  vi.useFakeTimers();
+  connect();
+  for (const handler of handlers.get('connecting') ?? []) handler({});
+  for (const handler of handlers.get('disconnected') ?? []) handler({});
+  vi.advanceTimersByTime(downAfter.ms);
+  expect(realtimeDown.get()).toBe(false);
+});

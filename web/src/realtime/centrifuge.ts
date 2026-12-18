@@ -8,7 +8,14 @@ import {
   connectionTopic,
   isRealtimeEvent,
 } from './contract';
-import { connectionLost, connectionUp, downAfter, outageMark, outageSince } from './status';
+import {
+  connectionLost,
+  connectionStopped,
+  connectionUp,
+  downAfter,
+  outageMark,
+  outageSince,
+} from './status';
 
 const path = '/api/v1/realtime/connection';
 /** The server's refusal for good of a connection whose session ended
@@ -43,7 +50,9 @@ function hearConnection(
     if (current() && isRealtimeEvent(ctx.data)) tell(ctx.data);
   });
   c.on('disconnected', () => {
-    if (current()) opened(undefined);
+    if (!current()) return;
+    opened(undefined);
+    connectionStopped();
   });
   // Lost, or not made yet: long enough, and realtime counts as down
   // (status.ts). A failed attempt while connecting says the same.

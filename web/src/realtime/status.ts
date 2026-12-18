@@ -91,6 +91,14 @@ export function connectionUp() {
   for (const listener of upListeners) listener();
 }
 
+/** The client stopped for good (its token refused, or closed): nothing
+ * tries any more, so realtime is not down in the sense the notice and the
+ * refresh on return mean. A new client starts the clock again. */
+export function connectionStopped() {
+  stopClock();
+  set(false);
+}
+
 /** Forgets the losses, for tests. */
 export function resetRealtimeStatus() {
   stopClock();

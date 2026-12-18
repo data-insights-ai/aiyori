@@ -8,10 +8,8 @@ let installed = false;
 
 /** Plays a network that drops, or a server that restarts behind its
  * proxy: while away, every API call fails as fetch fails when the request
- * is not carried; back, the mocks answer again. The browser stays online,
- * as after a Wi-Fi switch or a VPN, so nothing but the page's own retries
- * and the connection's return brings it back. For the browser tests and
- * the dev console (window.mockServerAway). */
+ * is not carried; back, the mocks answer again. The page's realtime
+ * connection is played with it (main.tsx, window.mockServerAway). */
 export function mockServerAway(now: boolean) {
   away = now;
   if (installed) return;

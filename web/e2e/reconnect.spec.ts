@@ -17,7 +17,6 @@ test.use({ failingRequests: [/\/api\/v1\//] });
 // itself once the connection is back.
 test('a page read while the server was away says so and catches up by itself', async ({
   page,
-  context,
   isMobile,
 }) => {
   // The phone's way to Settings (the You tab) has read what Settings
@@ -35,10 +34,9 @@ test('a page read while the server was away says so and catches up by itself', a
   await expect(page.getByText('Something went wrong. Please try again.')).toHaveCount(0);
   await expectAccessible(page);
 
-  // The browser's online event, as after a network change.
-  await context.setOffline(true);
+  // The server is back and realtime connects; the browser was online all
+  // along, so no online event (nor TanStack's refetch on it) helps.
   await away(page, false);
-  await context.setOffline(false);
   await expect(unreachable).toHaveCount(0);
   await expect(page.getByRole('alert')).toHaveCount(0);
 });

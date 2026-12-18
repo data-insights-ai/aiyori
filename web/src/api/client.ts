@@ -39,15 +39,29 @@ async function fetchWithTimeout(request: Request): Promise<Response> {
   }
 }
 
-/** Sends a request; one the network did not carry (fetch's TypeError, in
- * every browser's words) fails as Unreachable, which the page tells apart
- * from a fault. An abort stays what it is. */
+/** The proxy's answers while the server cannot take the call. */
+const gatewayStatuses = new Set([502, 503, 504]);
+
+/** Sends a request; one that did not reach the server fails as
+ * Unreachable, which the page tells apart from a fault: the network did
+ * not carry it (fetch's TypeError, in every browser's words), or the proxy
+ * in front answered for a server that is restarting (502, 503 or 504 with
+ * no JSON body: Caddy's is empty, which openapi-fetch would hand over as
+ * no error at all). The server's own problem, a JSON body, stays its
+ * problem. An abort stays what it is. */
 async function reach(request: Request, init?: RequestInit): Promise<Response> {
+  let response: Response;
   try {
-    return await globalThis.fetch(request, init);
+    response = await globalThis.fetch(request, init);
   } catch (error) {
     throw error instanceof TypeError ? new Unreachable(error) : error;
   }
+  const json = /^application\/(problem\+)?json\b/.test(response.headers.get('Content-Type') ?? '');
+  if (gatewayStatuses.has(response.status) && !json) {
+    void response.body?.cancel();
+    throw new Unreachable(new Error(`the proxy answered ${String(response.status)}`));
+  }
+  return response;
 }
 
 export const api = createClient<paths>({ baseUrl, fetch: fetchWithTimeout });
