@@ -1987,7 +1987,8 @@
         "released_unscanned": "Archivo liberado sin comprobación de malware"
       },
       "assistant_template": {
-        "applied": "Plantilla de asistente aplicada"
+        "applied": "Plantilla de asistente aplicada",
+        "removed": "Plantilla de asistente aplicada eliminada"
       },
       "assistant": {
         "created": "Asistente creado",

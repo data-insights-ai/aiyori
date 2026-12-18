@@ -88,6 +88,27 @@ func (s *Store) Insert(ctx context.Context, a applying.Applied, ev templates.App
 	})
 }
 
+// Delete implements applying.Store.
+func (s *Store) Delete(ctx context.Context, id uuid.UUID, ev templates.AppliedEvent) error {
+	payload, err := ev.Payload()
+	if err != nil {
+		return fmt.Errorf("encode the event: %w", err)
+	}
+	return s.pool.InTx(ctx, func(ctx context.Context) error {
+		n, err := s.q(ctx).DeleteApplied(ctx, id)
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return templates.ErrNotFound
+		}
+		if err := s.events.Write(ctx, outbox.Live(ev.Topic(), templates.EventAppliedChanged, payload)); err != nil {
+			return fmt.Errorf("write the event: %w", err)
+		}
+		return nil
+	})
+}
+
 // Applied implements applying.Store.
 func (s *Store) Applied(ctx context.Context, id uuid.UUID) (applying.Applied, error) {
 	r, err := s.q(ctx).Applied(ctx, id)

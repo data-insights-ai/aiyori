@@ -105,6 +105,17 @@ func TestPreviewApplyAndReadAnswerAsTheContractSays(t *testing.T) {
 	if items := list.(api.ListAppliedAssistantTemplates200JSONResponse).Items; len(items) != 1 || items[0].Id != id {
 		t.Errorf("listed %+v", items)
 	}
+	removed, err := h.RemoveAppliedAssistantTemplate(ctx, api.RemoveAppliedAssistantTemplateRequestObject{
+		AppliedId: id, Params: api.RemoveAppliedAssistantTemplateParams{KeepAssistant: new(true)},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	apitest.Answer(t, removed)
+	r := removed.(api.RemoveAppliedAssistantTemplate200JSONResponse)
+	if len(r.Parts) != 3 || r.Parts[0].Outcome != api.AppliedAssistantTemplateRemovedPartOutcomeKept {
+		t.Errorf("removed %+v", r)
+	}
 }
 
 // A refused part answers with its operation's status, which its owner

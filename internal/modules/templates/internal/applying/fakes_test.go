@@ -5,6 +5,7 @@ package applying_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -293,6 +294,9 @@ func (f *flows) Create(ctx context.Context, r workflows.Request) (workflows.Work
 func (f *flows) Delete(_ context.Context, id uuid.UUID) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if slices.Contains(f.deleted, id) {
+		return workflows.ErrNotFound
+	}
 	f.deleted = append(f.deleted, id)
 	return nil
 }

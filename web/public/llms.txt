@@ -607,6 +607,7 @@ Assistant templates: a definition that names, for one use, an assistant and the 
 - `listAppliedAssistantTemplates` (GET /api/v1/applied-assistant-templates, template:read): List the applied templates the caller owns or applied, and for admins those without owner, newest first.
 - `listAssistantTemplates` (GET /api/v1/assistant-templates, template:read): List the templates, by id, with their texts in each language.
 - `previewAssistantTemplate` (POST /api/v1/assistant-template-previews, template:write): Show what applying a template would create, without creating it.
+- `removeAppliedAssistantTemplate` (DELETE /api/v1/applied-assistant-templates/{appliedId}, template:write): Remove an applied template, taking back what it created.
 - `validateAssistantTemplate` (POST /api/v1/assistant-template-validations, template:write): Check a template's definition without storing it.
 
 ## API: workflow

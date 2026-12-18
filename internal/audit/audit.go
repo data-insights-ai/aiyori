@@ -188,6 +188,7 @@ const (
 	// A person applied an assistant template; each part's own operation
 	// records its entry beside it (docs/adr/0039-assistant-templates.md).
 	AssistantTemplateApplied Action = "assistant_template.applied"
+	AssistantTemplateRemoved Action = "assistant_template.removed"
 	// An admin changed the workspace's policy for workflows.
 	WorkflowPolicyUpdated Action = "workflow_policy.updated"
 	// A channel's owner or an admin changed the channel's own workflow

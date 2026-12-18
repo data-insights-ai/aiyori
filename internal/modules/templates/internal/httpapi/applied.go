@@ -85,6 +85,25 @@ func (h *Handlers) GetAppliedAssistantTemplate(
 	return api.GetAppliedAssistantTemplate200JSONResponse(toApplied(a)), nil
 }
 
+// RemoveAppliedAssistantTemplate implements api.TemplatesOperations.
+func (h *Handlers) RemoveAppliedAssistantTemplate(
+	ctx context.Context, r api.RemoveAppliedAssistantTemplateRequestObject,
+) (api.RemoveAppliedAssistantTemplateResponseObject, error) {
+	keep := r.Params.KeepAssistant != nil && *r.Params.KeepAssistant
+	parts, err := h.applying.Remove(ctx, uuid.UUID(r.AppliedId), keep)
+	if err != nil {
+		return nil, err
+	}
+	out := api.AppliedAssistantTemplateRemoval{AppliedId: r.AppliedId, Parts: make([]api.AppliedAssistantTemplateRemovedPart, len(parts))}
+	for i, p := range parts {
+		out.Parts[i] = api.AppliedAssistantTemplateRemovedPart{
+			Part: p.Index, Kind: api.AssistantTemplatePartKind(p.Kind), Id: types.UUID(p.ID),
+			Outcome: api.AppliedAssistantTemplateRemovedPartOutcome(p.Outcome),
+		}
+	}
+	return api.RemoveAppliedAssistantTemplate200JSONResponse(out), nil
+}
+
 // request is the service's request of the contract's.
 func request(b api.AssistantTemplateApplication) applying.Request {
 	r := applying.Request{TemplateID: b.TemplateId, Values: b.Values, SkillDigests: map[int]string{}}

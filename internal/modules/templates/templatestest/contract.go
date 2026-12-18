@@ -19,6 +19,33 @@ func StoreContract(t *testing.T, open func(t *testing.T) applying.Store) {
 	t.Run("an applied template reads back as stored", func(t *testing.T) { readsBack(t, open(t)) })
 	t.Run("each sees their own, admins the organization's, newest first", func(t *testing.T) { visible(t, open(t)) })
 	t.Run("erasing deletes the owned and forgets the applier", func(t *testing.T) { erased(t, open(t)) })
+	t.Run("a removed applied template is gone", func(t *testing.T) { deleted(t, open(t)) })
+}
+
+func deleted(t *testing.T, s applying.Store) {
+	ada := uuid.NewV7()
+	a, other := applied(ada, ada), applied(ada, ada)
+	joined := at.Add(time.Minute)
+	a.Parts = append(a.Parts, applying.AppliedPart{Index: 1, Kind: "membership", ID: uuid.NewV7(), Created: true, Joined: &joined})
+	insert(t, s, a, other)
+	got, err := s.Applied(t.Context(), a.ID)
+	if err != nil || len(got.Parts) != 2 || got.Parts[1].Joined == nil || !got.Parts[1].Joined.Equal(joined) {
+		t.Fatalf("read %+v, %v", got, err)
+	}
+	err = s.Delete(t.Context(), a.ID, templates.AppliedEvent{AppliedID: a.ID, OwnerID: ada})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Applied(t.Context(), a.ID); !errors.Is(err, templates.ErrNotFound) {
+		t.Errorf("read after removing: %v", err)
+	}
+	if _, err := s.Applied(t.Context(), other.ID); err != nil {
+		t.Errorf("another: %v", err)
+	}
+	err = s.Delete(t.Context(), a.ID, templates.AppliedEvent{AppliedID: a.ID, OwnerID: ada})
+	if !errors.Is(err, templates.ErrNotFound) {
+		t.Errorf("removed twice: %v", err)
+	}
 }
 
 var at = time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC)

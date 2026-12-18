@@ -62,6 +62,9 @@ type Workflows interface {
 type Store interface {
 	// Insert stores a and writes ev in its transaction.
 	Insert(ctx context.Context, a Applied, ev templates.AppliedEvent) error
+	// Delete deletes the applied template id and writes ev in its
+	// transaction; one not there is templates.ErrNotFound.
+	Delete(ctx context.Context, id uuid.UUID, ev templates.AppliedEvent) error
 	Applied(ctx context.Context, id uuid.UUID) (Applied, error)
 	// Visible lists, newest first, up to limit applied templates with an
 	// id below before (zero: from the newest) that viewer owns or applied

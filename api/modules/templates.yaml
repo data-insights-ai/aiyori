@@ -204,6 +204,43 @@ paths:
                 $ref: "#/components/schemas/AppliedAssistantTemplate"
         default:
           $ref: "#/components/responses/Problem"
+    delete:
+      operationId: removeAppliedAssistantTemplate
+      summary: Remove an applied template, taking back what it created.
+      description: >-
+        Runs each part's operation as the caller, with the caller's rights
+        and, with an API key, that operation's scope, in the order skill,
+        workflow, membership, assistant. Deletes the skills and workflows
+        the template created that still exist. Takes the assistant out of
+        the channel only where applying added it and the caller is who
+        added it; a membership the assistant had before, or got again
+        since, stays. Disables an assistant the template created unless
+        keepAssistant; an existing assistant is left as it was. Messages
+        stay. A part removed by hand since is reported gone. When a part's
+        operation fails, the parts before it stay removed, the applied
+        template stays, and the answer is that operation's error, its
+        detail naming the part; removing again goes on from there. 404 for
+        an applied template the caller does not see
+        (getAppliedAssistantTemplate).
+      tags: [template]
+      x-permission: signed-in; each part as its own operation
+      x-also-scopes: [assistant:write, chat:write, workflow:write, skill:write]
+      parameters:
+        - name: keepAssistant
+          in: query
+          description: Keep an assistant the template created enabled.
+          schema:
+            type: boolean
+            default: false
+      responses:
+        "200":
+          description: What became of each part.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppliedAssistantTemplateRemoval"
+        default:
+          $ref: "#/components/responses/Problem"
 
 components:
   parameters:
@@ -699,6 +736,41 @@ components:
         approved:
           type: boolean
           description: For a skill, whether applying approved it.
+    AppliedAssistantTemplateRemoval:
+      type: object
+      additionalProperties: false
+      required: [appliedId, parts]
+      properties:
+        appliedId:
+          type: string
+          format: uuid
+        parts:
+          type: array
+          description: Each part of the applied template, in its order.
+          items:
+            $ref: "#/components/schemas/AppliedAssistantTemplateRemovedPart"
+    AppliedAssistantTemplateRemovedPart:
+      type: object
+      additionalProperties: false
+      required: [part, kind, id, outcome]
+      properties:
+        part:
+          type: integer
+          description: The part's index in the definition's parts.
+        kind:
+          $ref: "#/components/schemas/AssistantTemplatePartKind"
+        id:
+          type: string
+          format: uuid
+        outcome:
+          type: string
+          enum: [removed, disabled, gone, kept]
+          description: >-
+            removed: deleted, or the membership taken back. disabled: the
+            assistant the template created. gone: removed by hand before.
+            kept: left as it was, an existing assistant, one kept with
+            keepAssistant, or a membership the template did not create or
+            someone else's add.
     AppliedAssistantTemplateList:
       type: object
       additionalProperties: false
@@ -755,6 +827,7 @@ components:
         - unusedParameter
 x-audit-actions:
   assistant_template.applied: a template was applied (target applied-assistant-templates/<id>; details templateId, version and per part its kind and id), beside each part's own entry.
+  assistant_template.removed: an applied template was removed (target applied-assistant-templates/<id>; details templateId and per part its kind, id and outcome), beside each part's own entry.
 x-personal-data:
   appliedTemplates:
     type: array
