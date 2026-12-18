@@ -72,7 +72,10 @@ The export is a zip file with:
   poll has no answers, only `anonymousPoll`: the counts its closing
   showed (none while open or where fewer than three voted) and who
   voted, without times, never who chose what (a hold keeps no
-  anonymous choice, and closing or deleting the poll removes them);
+  anonymous choice, and closing or deleting the poll removes them); a
+  poll of an end-to-end encrypted conversation has `ballots`: who voted
+  and when, each choice only as the ciphertext the voter's device
+  sealed, with `replacedAt` and `kept` as for votes;
 - the files as they were uploaded, each with its malware check (`state`,
   `scan` and `threat`) in its message;
 - under `quarantine/`, the files the malware scanner blocked, kept as

@@ -1850,6 +1850,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/messages/{messageId}/ballots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                messageId: components["parameters"]["MessageId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the ballots of a sealed poll, sealed, for members' devices to tally.
+         * @description A sealed poll (Message.sealedPoll) is a poll of an end-to-end encrypted channel (ADR 0038, "Polls, sealed"). Its ballots are open: every reader of the channel lists who voted, when, and the ballot as their device sealed it, which only the members' devices open and tally. One ballot per voter, its latest; sorted by account. 404 for a message that is no sealed poll, or is deleted.
+         */
+        get: operations["listSealedBallots"];
+        put?: never;
+        /**
+         * Cast the caller's ballot on a sealed poll.
+         * @description The ballot is an MLS PrivateMessage of the channel's group that names the poll inside, sealed by the voter's device in the group's current epoch; the server reads nothing in it and learns only who voted and when. It refuses one from an epoch the group has left or while a removed member or revoked device is still in the group (409), as for a sealed message. The caller must be a member who may post, and a person: an account that is no person (an assistant, an integration's, a workflow's or a person's service account, a connected tool) gets 403. Each voter has one ballot: a second is 409, but with replace on a poll whose votes are changeable, which replaces the earlier ballot (409 on a final poll). A poll takes no ballot once it closed or its closesAt passed (409). Where a legal hold covers the poll, a replaced ballot leaves the chat for the hold with the time it was replaced. Audited as interaction.answered; readers hear interaction.answered with the voter's id.
+         */
+        post: operations["castSealedBallot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/{messageId}/sealed-poll/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                messageId: components["parameters"]["MessageId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close a sealed poll before its time.
+         * @description Its sender, while a member, or an owner of its channel; 404 for a message that is no sealed poll, or is deleted. A closed poll takes no more ballots and stays closed; closing it again changes nothing. A poll whose closesAt passed takes no ballot without this. Audited as interaction.updated; readers hear poll.closed. The server cannot read the result, so no decision is recorded.
+         */
+        post: operations["closeSealedPoll"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/messages/{messageId}/replies": {
         parameters: {
             query?: never;
@@ -8081,6 +8129,8 @@ export interface components {
             interactionAnswers: components["schemas"]["ExportedInteractionAnswer"][];
             /** @description The anonymous polls the person voted on; neither what they chose nor when, which Aiyori keeps beside nobody. */
             anonymousVotes?: components["schemas"]["ExportedAnonymousVote"][];
+            /** @description The person's ballots on sealed polls of end-to-end encrypted channels, as their device sealed them, and when cast. */
+            sealedBallots?: components["schemas"]["ExportedSealedBallot"][];
             messages: components["schemas"]["ExportedMessage"][];
             reactions: components["schemas"]["ExportedReaction"][];
             notifications: components["schemas"]["ExportedNotification"][];
@@ -8333,6 +8383,15 @@ export interface components {
             messageId: string;
             /** Format: uuid */
             channelId: string;
+        };
+        ExportedSealedBallot: {
+            /** Format: uuid */
+            messageId: string;
+            /** Format: uuid */
+            channelId: string;
+            ciphertext: string;
+            /** Format: date-time */
+            castAt: string;
         };
         ExportedMessageMark: {
             /** Format: uuid */
@@ -8748,6 +8807,8 @@ export interface components {
             answers?: string[];
             /** @description Its buttons and form (A2UI), what the caller may answer and how many did; absent for a message without. Absent when deleted. */
             interaction?: components["schemas"]["Interaction"];
+            /** @description Present when the message is a poll of an end-to-end encrypted channel; absent when deleted. */
+            sealedPoll?: components["schemas"]["SealedPoll"];
             /** @description Only in postMessage's response, for its author: the assistants the text names that it did not ask, and why, but only those the author may see and bring in, so a mention reveals no account: an enabled assistant the author may add (the organization's, their own, any for an admin), and a disabled one only for its owner and admins. Someone else's personal assistant and other disabled ones are left out like an unknown id. The web app shows it as a notice only the author sees; askAssistant asks one once it is a member. */
             notAsked?: components["schemas"]["NotAskedAssistant"][];
         };
@@ -8832,6 +8893,58 @@ export interface components {
          * @enum {string}
          */
         PollBallot: "open" | "anonymous";
+        /** @description A poll of an end-to-end encrypted channel (ADR 0038, "Polls, sealed"). Its question, its options and whether a vote chooses several are sealed in the message's ciphertext; in clear the server gets only the poll's id (the message's), these modes and closesAt. Ballots are sealed too (castSealedBallot), and members' devices tally them. No reminder and no recorded decision: the server reads neither who may still vote by the question nor the result. */
+        NewSealedPoll: {
+            /**
+             * Format: date-time
+             * @description When the poll stops taking ballots; in the future. Absent, its sender or a channel owner closes it (closeSealedPoll).
+             */
+            closesAt?: string;
+            votes?: components["schemas"]["PollVotes"];
+            /** @description open (default). anonymous is refused (422) in an encrypted channel until an outside review of its design (ADR 0006, "Polls and documents"). */
+            ballot?: components["schemas"]["PollBallot"];
+        };
+        /** @description What the server knows of a sealed poll; the question, options and results are on the members' devices. */
+        SealedPoll: {
+            votes: components["schemas"]["PollVotes"];
+            ballot: components["schemas"]["PollBallot"];
+            /** Format: date-time */
+            closesAt?: string;
+            /**
+             * Format: date-time
+             * @description When its sender or a channel owner closed it; absent while open. A poll whose closesAt passed takes no ballot either.
+             */
+            closedAt?: string;
+            /** @description How many cast a ballot. */
+            voters: number;
+            /** @description Whether the caller cast a ballot. */
+            voted: boolean;
+            /** @description Whether the caller may cast a first ballot now (castSealedBallot). */
+            canVote: boolean;
+            /** @description Whether the caller voted and may replace the ballot now (castSealedBallot with replace). */
+            canChange: boolean;
+        };
+        SealedBallotRequest: {
+            ciphertext: components["schemas"]["BallotCiphertext"];
+            epoch: components["schemas"]["Epoch"];
+            /** @description Replaces the caller's earlier ballot on a poll whose votes are changeable; 409 on a final poll. */
+            replace?: boolean;
+        };
+        /** @description A ballot as an MLS PrivateMessage (RFC 9420) of the channel's group in standard base64, sealed in the epoch given beside it; it names the poll and the choice inside. The server stores it as it is. */
+        BallotCiphertext: string;
+        SealedBallot: {
+            /** Format: uuid */
+            userId: string;
+            /** @description The ballot as the voter's device sealed it (BallotCiphertext). */
+            ciphertext: string;
+            /** Format: date-time */
+            castAt: string;
+        };
+        SealedBallotList: {
+            items: components["schemas"]["SealedBallot"][];
+            /** @description Leads to the next page; absent after the last. */
+            nextCursor?: string;
+        };
         /** @description A poll's modes and results as the caller sees them; the question is the message's text. */
         Poll: {
             options: components["schemas"]["PollOption"][];
@@ -9042,8 +9155,10 @@ export interface components {
             alsoInChannel?: boolean;
             /** @description Buttons and a form for the message, which may then have no text. */
             interaction?: components["schemas"]["NewInteraction"];
-            /** @description Makes the message a poll whose question is its text (required then); not with interaction, and not in an end-to-end encrypted channel. Only who may create polls (pollCreation) posts one. */
+            /** @description Makes the message a poll whose question is its text (required then); not with interaction, and not in an end-to-end encrypted channel, which takes sealedPoll instead. Only who may create polls (pollCreation) posts one. */
             poll?: components["schemas"]["NewPoll"];
+            /** @description With ciphertext only: makes the message a sealed poll, whose question and options are sealed in the ciphertext. Only who may create polls (pollCreation) posts one. */
+            sealedPoll?: components["schemas"]["NewSealedPoll"];
             attachmentIds?: components["schemas"]["AttachmentIds"];
             /** @description How many outside agents (A2A) the message came through before it was posted, for a client that relays an agent's request; 0 for a person's. An agent it asks runs one hop deeper, and none is asked past 3 hops, so agents that call each other back through Aiyori stop: a message that declares 3 posts, and each answer it asks closes at once with the problem agentUnreachable. */
             agentHops?: number;
@@ -18752,6 +18867,98 @@ export interface operations {
         };
         responses: {
             /** @description The message, as the caller sees it now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Message"];
+                };
+            };
+            409: components["responses"]["IdempotencyKeyInFlight"];
+            410: components["responses"]["MessageGone"];
+            422: components["responses"]["IdempotencyKeyReused"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listSealedBallots: {
+        parameters: {
+            query?: {
+                /** @description The nextCursor of the previous page; absent for the first. It is opaque: where a list is sorted by more than its id, it carries the last item's place in that order, and a cursor made for another order or list is refused with 422. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                messageId: components["parameters"]["MessageId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page; nextCursor leads to the next. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SealedBallotList"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    castSealedBallot: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A key the client chooses for this request, such as a UUID: a retry with the same key, body and caller (the API key, or the person of a browser session) within 24 hours gets the first answer again instead of doing it twice (a 429 or 5xx is not kept, so its retry runs). Reused on the same route with a different body it is 422 idempotency-key-reused; while the first request is still answered, 409 idempotency-key-in-flight. Once the message the first request posted is edited, deleted or removed by retention, its retry gets 410 message-edited or message-deleted with the message's id and none of its text: the message was posted, so do not send it again, not even with a new key. A POST takes it when its answer is about a posted message or holds no content (ids, flags, counts, times, states), or when it creates something its GET reads: then the key keeps only the id, a retry reads it again as you, and once it is deleted or out of your reach the retry gets 410 created-gone (403 created-unreadable, with its id, to a key that may not read it); while the read cannot answer (429, a 5xx such as 503 switched-off) the retry gets that answer: retry it later with the same key. A kept answer holds no secret and no text that outlives its deletion (ADR 0033). */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                messageId: components["parameters"]["MessageId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SealedBallotRequest"];
+            };
+        };
+        responses: {
+            /** @description The poll's message, as the caller sees it now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Message"];
+                };
+            };
+            409: components["responses"]["IdempotencyKeyInFlight"];
+            410: components["responses"]["MessageGone"];
+            422: components["responses"]["IdempotencyKeyReused"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    closeSealedPoll: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A key the client chooses for this request, such as a UUID: a retry with the same key, body and caller (the API key, or the person of a browser session) within 24 hours gets the first answer again instead of doing it twice (a 429 or 5xx is not kept, so its retry runs). Reused on the same route with a different body it is 422 idempotency-key-reused; while the first request is still answered, 409 idempotency-key-in-flight. Once the message the first request posted is edited, deleted or removed by retention, its retry gets 410 message-edited or message-deleted with the message's id and none of its text: the message was posted, so do not send it again, not even with a new key. A POST takes it when its answer is about a posted message or holds no content (ids, flags, counts, times, states), or when it creates something its GET reads: then the key keeps only the id, a retry reads it again as you, and once it is deleted or out of your reach the retry gets 410 created-gone (403 created-unreadable, with its id, to a key that may not read it); while the read cannot answer (429, a 5xx such as 503 switched-off) the retry gets that answer: retry it later with the same key. A kept answer holds no secret and no text that outlives its deletion (ADR 0033). */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                messageId: components["parameters"]["MessageId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The poll's message, as the caller sees it now. */
             200: {
                 headers: {
                     [name: string]: unknown;

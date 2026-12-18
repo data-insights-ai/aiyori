@@ -9,6 +9,7 @@ import (
 
 	"github.com/oapi-codegen/runtime/types"
 
+	"github.com/data-insights-ai/aiyori/internal/api"
 	"github.com/data-insights-ai/aiyori/internal/chat"
 )
 
@@ -30,5 +31,22 @@ func TestASealedMessageNamesItsID(t *testing.T) {
 	}
 	if id, err := sealedID(nil, nil); err != nil || id != (uuid.UUID{}) {
 		t.Errorf("plain: %v, %v", id, err)
+	}
+}
+
+// A sealed poll comes in with its modes and closesAt only, and goes out
+// with what the server knows of it.
+func TestASealedPollCarriesItsModesOnly(t *testing.T) {
+	if toNewSealedPoll(nil) != nil || toSealedPoll(nil) != nil {
+		t.Error("a message that is no sealed poll has none")
+	}
+	votes, ballot := api.PollVotesFinal, api.PollBallotOpen
+	in := toNewSealedPoll(&api.NewSealedPoll{Votes: &votes, Ballot: &ballot})
+	if in.Votes != chat.VotesFinal || in.Ballot != chat.BallotOpen || in.ClosesAt != nil {
+		t.Errorf("in %+v", in)
+	}
+	out := toSealedPoll(&chat.SealedPollView{Votes: chat.VotesFinal, Ballot: chat.BallotOpen, Voters: 2, Voted: true})
+	if out.Votes != api.PollVotesFinal || out.Voters != 2 || !out.Voted || out.CanVote || out.CanChange {
+		t.Errorf("out %+v", out)
 	}
 }

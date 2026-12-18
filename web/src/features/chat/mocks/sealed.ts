@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import type { components } from '../../../api/schema.gen';
 import { me } from './chatState';
+import { sealedPollRefusal } from './sealedPollState';
 
 type Channel = components['schemas']['Channel'];
+type NewSealedPoll = components['schemas']['NewSealedPoll'];
 
 // End-to-end encrypted channels in the mock, as the server takes them:
 // ciphertext with its epoch only there, and only ciphertext there. The
@@ -40,11 +42,13 @@ export function sealedRetry<M extends { authorId: string }>(
   return posted?.authorId === me() ? posted : undefined;
 }
 
-/** The status the server answers a post or edit with, or undefined. */
+/** The status the server answers a post or edit with, or undefined; a
+ * sealed poll is held to its rules too. */
 export function sealedRefusal(
   c: Channel,
-  body: { markdown?: string; ciphertext?: string; epoch?: number },
+  body: { markdown?: string; ciphertext?: string; epoch?: number; sealedPoll?: NewSealedPoll },
 ): 409 | 422 | undefined {
+  if (sealedPollRefusal(body)) return 422;
   const sealed = body.ciphertext !== undefined;
   if (sealed !== (body.epoch !== undefined)) return 422;
   if (!c.encrypted) return sealed ? 422 : undefined;

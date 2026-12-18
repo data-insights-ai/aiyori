@@ -533,7 +533,9 @@ members' devices, with the server storing and bounding ciphertext.
   the request that brings a ballot; devices wait a random time before
   sending. In a group of three, two members who compare notes know the
   third's vote: counts show only at closing and from three ballots on,
-  as above.
+  as above. Of open ballots the server can withhold a ballot from the
+  list, or put back one its voter replaced, as it can withhold any
+  message: devices see only what it lists.
 - **Evaluated and not used.** A tally by threshold decryption with a
   zero-knowledge proof per ballot (Helios, ElectionGuard) would also
   hide single ballots from the members' devices. Unlinkable ballots

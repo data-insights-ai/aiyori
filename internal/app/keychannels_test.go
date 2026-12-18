@@ -472,6 +472,7 @@ func (w keyWorld) bodies() map[string]string {
 		"SetChannelPosters":        `{"items":[]}`,
 		"UpdateChannelAgentSwitch": `{"off":true}`, "SetChannelAgentPolicy": `{"grant":"thread"}`,
 		"AnswerInteraction": `{"action":"ok"}`, "UpdateInteraction": `{"closed":true}`,
+		"CastSealedBallot":      `{"ciphertext":"eA==","epoch":0}`,
 		"ReviseDraft":           `{"draft":"x","preset":"improve"}`,
 		"PostCommit":            `{"deviceId":"` + uuid.NewV7().String() + `","epoch":0,"commit":"eA==","groupInfo":"eA=="}`,
 		"CreateEncryptionGroup": `{"deviceId":"` + uuid.NewV7().String() + `","groupInfo":"eA=="}`,

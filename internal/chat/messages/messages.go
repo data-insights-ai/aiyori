@@ -35,8 +35,12 @@ func (s *Service) Post(ctx context.Context, channelID uuid.UUID, in chat.NewMess
 	if in.Cards, err = rich.CheckCards(in.Cards); err != nil {
 		return chat.MessageView{}, err
 	}
-	// A poll's form is derived before the post, which stores both.
+	// A poll's form is derived before the post, which stores both; a
+	// sealed poll is refused without ciphertext.
 	if err := polls.Prepare(ctx, s.k, &in); err != nil {
+		return chat.MessageView{}, err
+	}
+	if err := polls.PrepareSealed(ctx, s.k, &in); err != nil {
 		return chat.MessageView{}, err
 	}
 	return s.post(ctx, channelID, in, chat.Quote{})

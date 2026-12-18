@@ -43,6 +43,9 @@ type HoldStore interface {
 	HeldPartsOf(ctx context.Context, ids []uuid.UUID) (HeldParts, error)
 	// AnswersOfMessages lists the answers to those of ids, oldest first.
 	AnswersOfMessages(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID][]chat.InteractionAnswer, error)
+	// SealedBallotsOfMessages lists the current ballots of the sealed polls
+	// among ids, oldest first.
+	SealedBallotsOfMessages(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID][]chat.SealedBallot, error)
 	// HeldAnonymousPolls returns what a hold keeps of the anonymous polls
 	// among ids.
 	HeldAnonymousPolls(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]*AnonymousPoll, error)
@@ -78,6 +81,9 @@ type HeldParts struct {
 	Reactions        map[uuid.UUID][]chat.Reaction
 	Acknowledgements map[uuid.UUID][]chat.Acknowledgement
 	Answers          map[uuid.UUID][]chat.InteractionAnswer
+	// Ballots are a sealed poll's ballots that left the chat: replaced
+	// (ReplacedAt), with the deleted poll or with the erased voter.
+	Ballots map[uuid.UUID][]chat.SealedBallot
 }
 
 // Deletion is who deleted a message a hold kept, and when, with the cards
@@ -113,6 +119,9 @@ type HeldMessage struct {
 	Answers []chat.InteractionAnswer
 	// Anonymous is set for an anonymous poll, which keeps no answer.
 	Anonymous *AnonymousPoll
+	// Ballots are a sealed poll's ballots as ciphertext, those the hold
+	// kept apart among them (Kept, ReplacedAt), by when they were cast.
+	Ballots   []chat.SealedBallot
 	Encrypted bool
 }
 
@@ -210,7 +219,7 @@ func (s *Service) heldPage(ctx context.Context, hold chat.Hold, channelID, after
 	if err != nil {
 		return nil, err
 	}
-	anonymous, err := s.store.HeldAnonymousPolls(ctx, ids)
+	anonymous, ballots, err := s.heldPolls(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -218,6 +227,7 @@ func (s *Service) heldPage(ctx context.Context, hold chat.Hold, channelID, after
 	out := make([]HeldMessage, len(messages))
 	for i, m := range messages {
 		out[i] = HeldMessage{Message: m, Versions: versions[m.ID], Attachments: files[m.ID], Encrypted: encrypted[m.ChannelID], Anonymous: anonymous[m.ID],
+			Ballots:          withKept(ballots[m.ID], kept.Ballots[m.ID], func(b chat.SealedBallot) time.Time { return b.CastAt }),
 			Reactions:        withKept(reactions[m.ID], kept.Reactions[m.ID], func(r chat.Reaction) time.Time { return r.CreatedAt }),
 			Acknowledgements: withKept(acks[m.ID], kept.Acknowledgements[m.ID], func(a chat.Acknowledgement) time.Time { return a.At }),
 			Answers:          withKept(answers[m.ID], kept.Answers[m.ID], func(a chat.InteractionAnswer) time.Time { return a.AnsweredAt })}
@@ -228,6 +238,17 @@ func (s *Service) heldPage(ctx context.Context, hold chat.Hold, channelID, after
 		}
 	}
 	return out, nil
+}
+
+// heldPolls reads what a hold keeps of the polls among ids that keep no
+// answers: an anonymous poll's tally and voters, a sealed poll's ballots.
+func (s *Service) heldPolls(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]*AnonymousPoll, map[uuid.UUID][]chat.SealedBallot, error) {
+	anonymous, err := s.store.HeldAnonymousPolls(ctx, ids)
+	if err != nil {
+		return nil, nil, err
+	}
+	ballots, err := s.store.SealedBallotsOfMessages(ctx, ids)
+	return anonymous, ballots, err
 }
 
 // HeldConversation is a channel a hold's export names, with its members

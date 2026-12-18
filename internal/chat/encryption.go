@@ -17,6 +17,14 @@ import (
 // channel, lists show the ciphertext apart from the text
 // (MessageView.Ciphertext), and every reader that needs text is off.
 
+// Sealed is a message of an end-to-end encrypted channel as its author's
+// browser encrypted it: an MLS PrivateMessage in standard base64 and the
+// epoch it was encrypted in (docs/adr/0006-end-to-end-encryption.md).
+type Sealed struct {
+	Ciphertext string
+	Epoch      int64
+}
+
 // MaxCiphertext bounds a message's ciphertext in base64 characters, as a
 // version's text is bounded (MaxMarkdown): about 29 KiB of MLS message.
 const MaxCiphertext = MaxMarkdown
@@ -121,9 +129,17 @@ func CiphertextWritable(c Channel) error {
 
 // NormalizeCiphertext checks a message's ciphertext: standard base64 with
 // padding, 1 to MaxCiphertext characters. The server reads nothing in it.
-func NormalizeCiphertext(raw string) (string, error) {
-	if raw == "" || len(raw) > MaxCiphertext {
-		return "", fmt.Errorf("%w: ciphertext: 1 to %d characters of base64", ErrInvalidInput, MaxCiphertext)
+func NormalizeCiphertext(raw string) (string, error) { return normalizeCiphertext(raw, MaxCiphertext) }
+
+// NormalizeBallot checks a sealed poll's ballot as NormalizeCiphertext
+// does a message, to MaxBallotCiphertext characters.
+func NormalizeBallot(raw string) (string, error) {
+	return normalizeCiphertext(raw, MaxBallotCiphertext)
+}
+
+func normalizeCiphertext(raw string, most int) (string, error) {
+	if raw == "" || len(raw) > most {
+		return "", fmt.Errorf("%w: ciphertext: 1 to %d characters of base64", ErrInvalidInput, most)
 	}
 	if _, err := base64.StdEncoding.Strict().DecodeString(raw); err != nil {
 		return "", fmt.Errorf("%w: ciphertext: not standard base64", ErrInvalidInput)
