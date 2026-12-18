@@ -512,11 +512,33 @@ members' devices, with the server storing and bounding ciphertext.
 
 - Question and options are sealed in the poll's message. In clear the
   server gets only the poll's id, its modes and `closesAt`.
-- **Open ballots.** A ballot is a sealed message that names the poll
-  in clear. The server takes one ballot per member (a later one
-  replaces it where votes are changeable; a hold keeps the replaced
-  ciphertexts) and none after `closesAt`. Devices tally. The server
-  learns who voted and when, never what.
+- **Open ballots.** A ballot names the poll in clear. The server takes
+  one ballot per member (a later one replaces it where votes are
+  changeable; a hold keeps the replaced ciphertexts) and none after
+  `closesAt`. Devices tally. The server learns who voted and when,
+  never what.
+- **How a ballot is sealed.** Not as an MLS application message: those
+  share the sender's message ratchet, which keeps only a few skipped
+  keys, so a device that read its sender's later messages first could
+  no longer open the ballot, and devices would count differently. A
+  ballot is sealed with AES-256-GCM under the epoch's
+  MLS-Exporter("aiyori ballot") secret (RFC 9420, 8.5), bound to the
+  channel, the group's generation, the epoch and the voter's leaf, and
+  signed by that leaf's MLS signature key. A device opens it whenever
+  it lists it, checks the signature against the leaf of that epoch,
+  and takes the sender from that leaf's credential, never from whom the
+  server names. Bytes that are no such ballot (a message's ciphertext
+  handed in as one) open as none and spend no key; a ballot posted as a
+  message opens as no message.
+- **The trade-off.** A device keeps each epoch's ballot secret while it
+  keeps the channel. MLS forgets a message's key once used; a ballot
+  secret stays, so whoever takes a device's store can open every ballot
+  of the epochs it was in, also those it never listed. The store holds
+  every opened message and ballot in plaintext anyway, so this adds the
+  ballots the device had not fetched yet. Opened ballots go to the key
+  backup like messages, so a person's restored device knows them; a
+  device that was not in a ballot's epoch, and has no backup of it,
+  counts it as one it cannot open.
 - **Anonymous ballots** use blind signatures (RFC 9474). Each member's
   device asks the server once per poll to sign a blinded token; the
   request is signed by the device and listed for the group, so everyone
@@ -536,12 +558,10 @@ members' devices, with the server storing and bounding ciphertext.
   as above. Of open ballots the server can withhold a ballot from the
   list, or put back one its voter replaced, as it can withhold any
   message: devices see only what it lists. The server does not compare a
-  ballot with the channel's messages, so a member can hand in a
-  message's ciphertext, or another's ballot, as theirs, or post a ballot
-  as a message. Devices hold each ballot to its sender's credential and
-  the poll inside, and tell a ballot's plaintext from a message's by its
-  kind, never by where the server lists it: opening one as the other
-  keeps no ratchet state, so both still open where they belong.
+  ballot with the channel's messages or other ballots, so a member can
+  hand in a message's ciphertext, or another's ballot, as theirs;
+  devices drop it, holding each ballot to its leaf's credential and the
+  poll inside.
 - **Evaluated and not used.** A tally by threshold decryption with a
   zero-knowledge proof per ballot (Helios, ElectionGuard) would also
   hide single ballots from the members' devices. Unlinkable ballots

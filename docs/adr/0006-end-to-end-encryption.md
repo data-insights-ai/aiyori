@@ -60,10 +60,14 @@ Members' devices do what the server does elsewhere (ADR 0038).
 
 - **Polls with open ballots** (0.5.0): question and options are sealed
   in the poll's message; in clear the server gets the poll's id, its
-  modes and `closesAt`. A ballot is a sealed message that names the poll
-  in clear; the server takes one per member (a later one replaces it
-  where votes are changeable) and none after `closesAt`. Devices tally;
-  the server learns who voted and when, never what.
+  modes and `closesAt`. A ballot names the poll in clear; the server
+  takes one per member (a later one replaces it where votes are
+  changeable) and none after `closesAt`. Devices tally; the server
+  learns who voted and when, never what. A ballot is sealed under the
+  epoch's MLS exporter secret and signed by the voter's leaf, not as an
+  application message, so no sender ratchet limits when it opens; each
+  device keeps every epoch's ballot secret while it keeps the channel,
+  and opened ballots go to the key backup (ADR 0038, "Polls, sealed").
 - **Documents** (0.6.0): every Yjs update is a sealed application
   message, stored with the document's id and a position in the current
   epoch; the server applies nothing. After an epoch change the first

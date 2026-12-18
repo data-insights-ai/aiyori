@@ -4260,8 +4260,8 @@
   "encryption": {
     "loading": "Loading encryption",
     "poll": {
-      "unopened_one": "{{count}} ballot was cast before this device joined; it cannot open it and does not count it.",
-      "unopened_other": "{{count}} ballots were cast before this device joined; it cannot open them and does not count them.",
+      "unopened_one": "This device cannot open {{count}} ballot and does not count it.",
+      "unopened_other": "This device cannot open {{count}} ballots and does not count them.",
       "dropped_one": "{{count}} ballot was not counted: it is not from the person it is listed under, not for this poll, or no valid choice.",
       "dropped_other": "{{count}} ballots were not counted: they are not from the person they are listed under, not for this poll, or no valid choice."
     },

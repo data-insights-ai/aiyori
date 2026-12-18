@@ -4260,8 +4260,8 @@
   "encryption": {
     "loading": "Cargando el cifrado",
     "poll": {
-      "unopened_one": "{{count}} voto se emitió antes de que este dispositivo se uniera; no puede abrirlo y no lo cuenta.",
-      "unopened_other": "{{count}} votos se emitieron antes de que este dispositivo se uniera; no puede abrirlos y no los cuenta.",
+      "unopened_one": "Este dispositivo no puede abrir {{count}} voto y no lo cuenta.",
+      "unopened_other": "Este dispositivo no puede abrir {{count}} votos y no los cuenta.",
       "dropped_one": "{{count}} voto no se contó: no es de la persona a cuyo nombre figura, no es de esta encuesta o no es una opción válida.",
       "dropped_other": "{{count}} votos no se contaron: no son de la persona a cuyo nombre figuran, no son de esta encuesta o no son una opción válida."
     },

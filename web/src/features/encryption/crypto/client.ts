@@ -9,7 +9,7 @@
 // message back and no later device the past.
 import type { ClientState } from 'ts-mls';
 
-import { Ballots } from './ballots';
+import { Ballots, type KeptBallot } from './ballots';
 import { fromBase64, toBase64, uuidV7 } from './bytes';
 import { Stuck, Membership, type Synced } from './groups';
 import { certify, holdsStrangers } from './trust';
@@ -33,6 +33,7 @@ import type { PinBackup, ChannelTrust } from './trust';
 /** What the device hands to the key backup. */
 export interface Backup {
   message: (entry: Kept) => Promise<void>;
+  ballot: (entry: KeptBallot) => Promise<void>;
   pins: PinBackup;
   people: PeopleBackup;
 }
@@ -137,9 +138,9 @@ export class Client {
       server,
       store,
       groups: this.groups,
-      opening: this.opening,
-      me: () => this.me(),
+      device,
       synced: (channelId) => this.synced(channelId),
+      backup: (b) => backup.ballot(b),
     });
   }
 
@@ -357,9 +358,6 @@ export class Client {
     const where = { channelId, trust, state };
     const fresh = await this.opening.fresh(where, m.ciphertext, decodePayload);
     if (!fresh) return undefined;
-    // Decoded as a message, by its kind, not by where it was listed: its
-    // bytes are never a ballot.
-    await this.opening.markMessage(channelId, m.ciphertext);
     const { value: payload, sender } = fresh;
     const misplaced =
       payload.id !== m.id ||

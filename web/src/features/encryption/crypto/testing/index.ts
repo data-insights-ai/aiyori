@@ -352,6 +352,7 @@ export async function enroll(
     name: p.name,
     backup: {
       message: (m) => account.remember(server, p.backup, m),
+      ballot: (k) => account.rememberBallot(server, p.backup, k),
       pins: {
         read: () => account.backedUpPins(server, p.backup),
         write: (pins) => account.rememberPins(server, p.backup, pins),

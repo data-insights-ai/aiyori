@@ -7199,7 +7199,7 @@ type BackupRotation struct {
 	Renewal openapi_types.UUID `json:"renewal"`
 }
 
-// BallotCiphertext A ballot as an MLS PrivateMessage (RFC 9420) of the channel's group in standard base64, sealed in the epoch given beside it; it names the poll and the choice inside. The server stores it as it is.
+// BallotCiphertext A ballot in standard base64, sealed in the epoch given beside it: AES-256-GCM under the epoch's MLS-Exporter("aiyori ballot") secret of the channel's group (RFC 9420), signed by the voter's leaf, so it uses no sender's message ratchet (ADR 0038, "Polls, sealed"). It names the poll and the choice inside. The server stores it as it is.
 type BallotCiphertext = string
 
 // BearerToken A token the receiver expects, sent as `Authorization: Bearer <token>` with every request beside the signature headers, for tools that accept a webhook only so (Grok Bot's routines). Stored sealed under SECRETS_KEK and never answered (bearerTokenSet tells whether one is set). Absent keeps it; only an empty string removes it, a blank one is refused (422). A leading "Bearer " and surrounding whitespace are dropped, so the request may carry up to 4112 characters; the token itself is at most 4096 visible ASCII characters without spaces. Bound to the URL: a request that changes the URL of an integration with a token must give it again, or empty to remove it (422 otherwise), so a token never follows a URL to another receiver. Set, replaced and removed by who may change the URL; that of a privileged webhook (an admin set its URL) only by an admin (403), as its secret.
@@ -13053,7 +13053,7 @@ type SealedBallotList struct {
 
 // SealedBallotRequest defines model for SealedBallotRequest.
 type SealedBallotRequest struct {
-	// Ciphertext A ballot as an MLS PrivateMessage (RFC 9420) of the channel's group in standard base64, sealed in the epoch given beside it; it names the poll and the choice inside. The server stores it as it is.
+	// Ciphertext A ballot in standard base64, sealed in the epoch given beside it: AES-256-GCM under the epoch's MLS-Exporter("aiyori ballot") secret of the channel's group (RFC 9420), signed by the voter's leaf, so it uses no sender's message ratchet (ADR 0038, "Polls, sealed"). It names the poll and the choice inside. The server stores it as it is.
 	Ciphertext BallotCiphertext `json:"ciphertext"`
 
 	// Epoch The MLS epoch the ciphertext was encrypted in; with ciphertext only.

@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 // A sealed poll's ballots on the server in memory: each member's device
 // seals its own, every device opens them with the sender the group names,
-// a replayed ciphertext still names its sealer, and a device that joined
-// later cannot open what was cast before.
+// whatever its voter wrote since, a replayed ciphertext still names its
+// sealer, changed or foreign bytes are no ballot, a device that joined
+// later cannot open what was cast before, and the key backup brings a
+// person's ballots to their restored device.
+import * as account from '../account';
+import { toBase64 } from '../bytes';
+import type { Client } from '../client';
+import { decodePayload } from '../payload';
+import { World, enroll, listed, person } from '../testing';
 import { decodeBallot } from './ballots';
-import { toBase64 } from './bytes';
-import { decodePayload } from './payload';
-import type { Client } from './client';
-import { World, listed, person } from './testing';
 
 const channel = crypto.randomUUID();
 
@@ -93,12 +96,71 @@ test('a message’s ciphertext cast as a ballot is no ballot, and the message st
   // Mallory hands in the message's ciphertext as her ballot. Bob's device
   // lists the ballots before it opened the message.
   ballotsOf(w, pollId).push({ userId: mallory.userId, ciphertext: secret.ciphertext });
-  // Opened, it is no ballot: the ratchet stays where it was.
-  expect(await open(bob.device, w, pollId)).toEqual(['unopened']);
+  expect(await open(bob.device, w, pollId)).toEqual(['notBallot']);
   const read = await bob.device.read(channel, listed(w, channel));
   expect(read.get(secretId)).toMatchObject({ state: 'open', payload: { text: 'the secret' } });
-  // Listed as a message, it is not opened as a ballot again, and is none.
   expect(await open(bob.device, w, pollId)).toEqual(['notBallot']);
+});
+
+test('ballots open after their voter wrote on past the message ratchet’s window, alike on each device', async () => {
+  const { w, people, pollId } = await lunch(['bob'], 1, 'changeable');
+  const [alice, bob] = people;
+  if (!alice || !bob) throw new Error('nobody');
+  // While Bob is away, Alice votes in eleven more polls, changes her vote
+  // and writes; Bob's device then reads her messages first, past more
+  // than ten generations of her sender ratchet.
+  const polls = [pollId];
+  for (let i = 0; i < 11; i++)
+    polls.push(
+      await alice.device.send(
+        channel,
+        { text: `Poll ${String(i)}`, files: [], poll: { options: ['A', 'B'], multiple: false } },
+        { sealedPoll: { votes: 'changeable' } },
+      ),
+    );
+  for (const p of polls) await alice.device.ballots.cast(channel, p, ['1'], false);
+  await alice.device.ballots.cast(channel, pollId, ['2'], true);
+  await bob.device.ballots.cast(channel, pollId, ['1'], false);
+  await bob.device.ballots.cast(channel, pollId, ['2'], true);
+  for (let i = 0; i < 12; i++) await alice.device.send(channel, { text: String(i), files: [] });
+  await bob.device.read(channel, listed(w, channel));
+  for (const p of polls) {
+    const onBob = await open(bob.device, w, p);
+    expect(onBob).toEqual(p === pollId ? ['own:2', 'own:2'] : ['own:1']);
+    expect(await open(alice.device, w, p)).toEqual(onBob);
+  }
+});
+
+test('a ballot whose bytes were changed is no ballot', async () => {
+  const { w, people, pollId } = await lunch(['bob'], 1, 'final');
+  const [, bob] = people;
+  if (!bob) throw new Error('nobody');
+  const hers = await alicesBallot(w, people, pollId);
+  const env = JSON.parse(new TextDecoder().decode(hers)) as { c: string };
+  const listedBallot = ballotsOf(w, pollId)[0];
+  if (!listedBallot) throw new Error('no ballot');
+  listedBallot.ciphertext = new TextEncoder().encode(
+    JSON.stringify({ ...env, c: `${env.c.startsWith('A') ? 'B' : 'A'}${env.c.slice(1)}` }),
+  );
+  expect(await open(bob.device, w, pollId)).toEqual(['notBallot']);
+});
+
+test('a person’s restored device knows the ballots another of their devices opened', async () => {
+  const { w, people, pollId } = await lunch(['bob'], 1, 'final');
+  const [alice, bob] = people;
+  if (!alice || !bob) throw new Error('nobody');
+  await alicesBallot(w, people, pollId);
+  await bob.device.ballots.cast(channel, pollId, ['1'], false);
+  expect(await open(alice.device, w, pollId)).toEqual(['own:2', 'own:1']);
+  const opened = await account.recover(alice.server, { code: alice.keys.code });
+  const phone = await enroll(alice.server, {
+    userId: alice.userId,
+    identitySignKey: opened.identity.signKey,
+    backup: opened.backup,
+    name: 'alice phone',
+  });
+  await phone.ballots.restore(opened.ballots);
+  expect(await open(phone, w, pollId)).toEqual(['own:2', 'own:1']);
 });
 
 test('a ballot’s ciphertext posted as a message shows no message, and the ballot still counts', async () => {

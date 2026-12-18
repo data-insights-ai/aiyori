@@ -240,7 +240,8 @@ what.
   this is not counted, and the poll says how many were left out.
 - A device that joined after votes were cast cannot open them. The poll
   says how many it cannot open and counts them nowhere; it never
-  guesses.
+  guesses. Votes your devices opened are in your key backup, so a
+  device you restore from it knows them, your own among them.
 - At the closing time your browser stops taking your vote by its own
   clock. Before that, the poll's sender and the channel's owners can
   **Close poll**.

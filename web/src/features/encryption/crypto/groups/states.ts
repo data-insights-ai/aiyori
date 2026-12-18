@@ -9,6 +9,7 @@ import type { ClientState } from 'ts-mls';
 import type { Chain } from './chain';
 import type { Changes } from './changes';
 import { Stuck } from './groupErrors';
+import { toBase64 } from '../bytes';
 import * as mls from '../mls';
 import { type Store, getJson, putJson } from '../store';
 
@@ -60,10 +61,24 @@ export class GroupStates {
     const group = mls.groupIdOf(channelId, mls.groupGeneration(state));
     // Who sat at each leaf in each epoch: a message names its sender by
     // leaf, in the epoch it was sent in, which a later commit may reuse.
-    const owners = mls
-      .leaves(state)
-      .map((l) => ({ leaf: l.leaf, userId: l.userId, deviceId: l.deviceId }));
-    await putJson(this.store, `leaves:${group}:${String(mls.epoch(state))}`, owners);
+    // With its signature key, which a sealed ballot is checked by.
+    const owners = mls.leaves(state).map((l) => ({
+      leaf: l.leaf,
+      userId: l.userId,
+      deviceId: l.deviceId,
+      signatureKey: toBase64(l.signatureKey),
+    }));
+    const epoch = String(mls.epoch(state));
+    await putJson(this.store, `leaves:${group}:${epoch}`, owners);
+    // The epoch's secret for ballots, kept while the device keeps the
+    // channel: a ballot is opened whenever its poll is shown (ADR 0038,
+    // "Polls, sealed").
+    if (!(await this.store.get(`ballotKey:${group}:${epoch}`)))
+      await putJson(
+        this.store,
+        `ballotKey:${group}:${epoch}`,
+        toBase64(await mls.ballotSecret(state)),
+      );
     await this.track(
       group,
       owners.map((o) => o.deviceId),

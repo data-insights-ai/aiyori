@@ -112,6 +112,7 @@ export class Engine {
   private backupHooks(): Backup {
     return {
       message: (m: Kept) => this.toBackup((b) => account.remember(this.server, b, m)),
+      ballot: (k) => this.toBackup((b) => account.rememberBallot(this.server, b, k)),
       pins: {
         read: () => this.backedUpPins(),
         write: (p) => this.toBackup((b) => account.rememberPins(this.server, b, p)),
@@ -213,6 +214,7 @@ export class Engine {
     await this.enroll({ ...opened, name });
     await this.client?.trust.restore(opened.pins);
     await this.client?.restore(opened.messages);
+    await this.client?.ballots.restore(opened.ballots);
   }
 
   private async rotated(r: Promise<{ code: string; backup: account.BackupKey }>) {

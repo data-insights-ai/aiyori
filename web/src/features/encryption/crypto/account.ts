@@ -2,14 +2,15 @@
 // A person's keys (docs/adr/0006, "Recovery"): setting them up makes the
 // identity key, the backup key and the recovery code; the backup keeps the
 // identity key, the identity keys the person's devices pinned and every
-// message a device opened, so a new device opened with a passkey or the
-// code gets all three, and nobody else can open it. Renewing the code or
+// message and sealed poll's ballot a device opened, so a new device opened
+// with a passkey or the code gets them all, and nobody else can open it. Renewing the code or
 // dropping a passkey makes a new backup key (a new generation), under
 // which the entries are stored again, so an old code or passkey opens
 // nothing.
 import * as backup from './backup';
 import { fromBase64 as unb64, toBase64 as b64 } from './bytes';
 import { newIdentity } from './trust';
+import type { KeptBallot } from './ballots';
 import type { Kept } from './client';
 import { Conflict, type PasskeyWrap, type Server } from './server';
 import type { PeopleRecords } from './groups';
@@ -35,6 +36,7 @@ export interface Opened {
   backup: BackupKey;
   identity: { signKey: Uint8Array; publicKey: Uint8Array };
   messages: Kept[];
+  ballots: KeptBallot[];
   /** Every pins entry, for Trust.restore to merge. */
   pins: PinRecords[];
 }
@@ -42,6 +44,8 @@ export interface Opened {
 type Entry =
   | { k: 'identity'; signKey: string; publicKey: string }
   | ({ k: 'message' } & Kept)
+  // A device before ballots were backed up skips this kind of entry.
+  | ({ k: 'ballot' } & KeptBallot)
   | { k: 'pins'; pins: PinRecords }
   | { k: 'people'; channelId: string; people: PeopleRecords };
 
@@ -52,6 +56,8 @@ function nameOf(e: Entry): string {
       return 'identity';
     case 'message':
       return `message:${e.channelId}:${e.messageId}`;
+    case 'ballot':
+      return `ballot:${e.channelId}:${e.digest}`;
     case 'people':
       return `people:${e.channelId}:${JSON.stringify(Object.entries(e.people).sort(([u], [v]) => u.localeCompare(v)))}`;
     case 'pins':
@@ -150,6 +156,10 @@ export async function addPasskey(server: Server, b: BackupKey, prf: Prf) {
 export const remember = (server: Server, b: BackupKey, m: Kept) =>
   add(server, b, { k: 'message', ...m });
 
+/** A ballot the device opened or cast, into the backup. */
+export const rememberBallot = (server: Server, b: BackupKey, kept: KeptBallot) =>
+  add(server, b, { k: 'ballot', ...kept });
+
 /** The device's pins, after a change, into the backup. */
 export const rememberPins = (server: Server, b: BackupKey, pins: PinRecords) =>
   add(server, b, { k: 'pins', pins });
@@ -207,12 +217,20 @@ export async function recover(
     backup: b,
     identity: { signKey: new Uint8Array(), publicKey: new Uint8Array() },
     messages: [],
+    ballots: [],
     pins: [],
   };
   for (const e of entries) {
     if (e.k === 'identity')
       opened.identity = { signKey: unb64(e.signKey), publicKey: unb64(e.publicKey) };
     else if (e.k === 'pins') opened.pins.push(e.pins);
+    else if (e.k === 'ballot')
+      opened.ballots.push({
+        channelId: e.channelId,
+        digest: e.digest,
+        sender: e.sender,
+        ballot: e.ballot,
+      });
     else if (e.k === 'message')
       opened.messages.push({
         channelId: e.channelId,

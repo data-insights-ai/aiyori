@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { components } from '../../../api/schema.gen';
+import { ErrorText } from '../../../ui/ErrorText';
 import { type Poll, PollView, type PollWiring } from '../../chat/polls';
 import { useMe } from '../../identity';
 import { useNames } from '../../people/directory';
@@ -91,7 +92,8 @@ export function SealedPoll({
     () => ({ id: message.id, options: content.options.length, multiple: content.multiple }),
     [message.id, content],
   );
-  const counted = useTally(message, shape).data;
+  const tally = useTally(message, shape);
+  const counted = tally.data;
   const passed = usePassed(sealed.closesAt);
   const poll = useMemo(
     () => pollOf(sealed, content, counted, { me, passed }),
@@ -115,6 +117,12 @@ export function SealedPoll({
     ],
   };
   return (
-    <PollView message={message} poll={poll} author={names(message.authorId)} wiring={wiring} />
+    <>
+      <PollView message={message} poll={poll} author={names(message.authorId)} wiring={wiring} />
+      {/* The ballots could not be listed or this device could not follow
+          the group: said as such, with Try again, not as ballots it
+          cannot open. */}
+      <ErrorText error={tally.error} />
+    </>
   );
 }

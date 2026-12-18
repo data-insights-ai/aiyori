@@ -1,15 +1,13 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 // Opening one application message of a channel's group (ADR 0006): with
 // the state of the group generation it was sent in, its sender the leaf
-// that encrypted it in its epoch, never whom the server names. Messages
-// (client.ts) and a sealed poll's ballots (ballots.ts) both open this way.
+// that encrypted it in its epoch, never whom the server names.
 import type { ClientState } from 'ts-mls';
 
 import type { Membership } from './groups';
 import * as mls from './mls';
 import type { Sender } from './payload';
-import { toBase64 } from './bytes';
-import { type Store, getJson, putJson } from './store';
+import { type Store, getJson } from './store';
 import type { ChannelTrust } from './trust';
 
 /** What a decoder made of the opened bytes, with its sender; state is
@@ -29,44 +27,17 @@ export interface Where {
   state: ClientState | undefined;
 }
 
-/** A ciphertext's SHA-256 in base64: what a device keeps of it by. */
-export async function digestOf(ciphertext: Uint8Array): Promise<string> {
-  return toBase64(
-    new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array(ciphertext))),
-  );
-}
-
-const messageKey = async (channelId: string, ciphertext: Uint8Array) =>
-  `listed:${channelId}:${await digestOf(ciphertext)}`;
-
 export class Opening {
   constructor(
     private readonly store: Store,
     private readonly groups: Membership,
   ) {}
 
-  /** Notes a ciphertext this device opened and decoded as a message, so
-   * a ballot of the same bytes counts as none (ballots.ts). Only by what
-   * the bytes decode to, never by where the server listed them: a member
-   * who posts another's ballot as a message would otherwise have it
-   * dropped. */
-  async markMessage(channelId: string, ciphertext: Uint8Array) {
-    const key = await messageKey(channelId, ciphertext);
-    if (!(await this.store.get(key))) await putJson(this.store, key, true);
-  }
-
-  /** Whether this device decoded the ciphertext as a message. */
-  async isMessage(channelId: string, ciphertext: Uint8Array): Promise<boolean> {
-    return (await this.store.get(await messageKey(channelId, ciphertext))) !== undefined;
-  }
-
   /**
    * Opens a ciphertext with the state of the group it was sent in: the
    * current one, or that of an earlier generation (archivedAt). decode
-   * answers undefined for bytes that are not what the caller opens (a
-   * message's for a ballot, a ballot's for a message): nothing is saved
-   * then, so the ratchet key stays for what the bytes are, and a member
-   * who hands in one kind as the other makes no device lose it. The state
+   * answers undefined for bytes that are not a message: nothing is saved
+   * then, so the ratchet key stays for what the bytes are. The state
    * moves on and is kept only when decode takes the bytes. Undefined when
    * it cannot be opened, is of another channel, or decode refuses it.
    */
