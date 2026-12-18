@@ -64,6 +64,8 @@ export interface RealtimeEvent {
   workflowId?: string;
   /** The skill that changed (skill.updated). */
   skillId?: string;
+  /** The applied template that changed (applied-assistant-template.changed). */
+  appliedId?: string;
   /** The skill proposal that came or went (skill_proposal.updated). */
   proposalId?: string;
   /** The AI key that changed (ai_key.updated). */
@@ -118,6 +120,7 @@ const kinds: { [K in keyof RealtimeEvent]-?: 'string' | 'number' | 'list' } = {
   scheduledMessageId: 'string',
   reminderId: 'string',
   assistantTaskId: 'string',
+  appliedId: 'string',
   labelId: 'string',
   entryId: 'string',
   assistantId: 'string',

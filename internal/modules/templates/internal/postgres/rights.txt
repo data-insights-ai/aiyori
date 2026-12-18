@@ -1,0 +1,3 @@
+columns templates.applied: UPDATE (applied_by)
+schema templates: USAGE
+table templates.applied: DELETE, INSERT, SELECT

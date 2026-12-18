@@ -15,7 +15,9 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates/definitions"
+	"github.com/data-insights-ai/aiyori/internal/modules/templates/internal/applying"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates/internal/definition"
+	"github.com/data-insights-ai/aiyori/internal/modules/templates/templatestest"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/workflowstest"
 )
@@ -32,7 +34,9 @@ func handlers(t *testing.T) *Handlers {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return NewHandlers(s)
+	return NewHandlers(s, applying.NewService(applying.Ports{
+		Templates: s, Assistants: assistants{}, Channels: members{}, Workflows: flows{}, Store: &templatestest.Store{}, Audit: auditLog{},
+	}))
 }
 
 // validate checks definition and its answer against the contract.

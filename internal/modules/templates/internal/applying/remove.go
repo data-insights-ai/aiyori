@@ -1,0 +1,146 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package applying
+
+// Removing an applied template (ADR 0039, "Applied templates"): each
+// part's own operation as the caller, the last created first, taking
+// back only what applying created.
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strings"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/audit"
+	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/modules/templates"
+	"github.com/data-insights-ai/aiyori/internal/modules/templates/internal/definition"
+)
+
+// Outcome is what removing did to a part.
+type Outcome string
+
+// The outcomes of the contract's AppliedAssistantTemplateRemovedPart.
+const (
+	// Removed is a deleted skill or workflow, or a membership taken back.
+	Removed Outcome = "removed"
+	// Disabled is the assistant the template created.
+	Disabled Outcome = "disabled"
+	// Gone is a part removed by hand before.
+	Gone Outcome = "gone"
+	// Kept is a part left as it was: an existing assistant, one kept
+	// (keepAssistant), a membership applying did not create, or one the
+	// caller did not add or that was added again since.
+	Kept Outcome = "kept"
+)
+
+// RemovedPart is a part and what removing did to it.
+type RemovedPart struct {
+	AppliedPart
+	Outcome Outcome
+}
+
+// Remove removes the applied template id the caller sees (Get): skills
+// and workflows it created are deleted, the membership it created is
+// taken back where the caller added it, and an assistant it created is
+// disabled unless keepAssistant. When a part's operation fails, the
+// parts removed before it stay removed, the applied template stays, and
+// the answer is a templates.PartError; removing again goes on, finding
+// those parts gone.
+func (s *Service) Remove(ctx context.Context, id uuid.UUID, keepAssistant bool) ([]RemovedPart, error) {
+	a, err := s.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	var assistantID uuid.UUID
+	for _, part := range a.Parts {
+		if part.Kind == definition.KindAssistant {
+			assistantID = part.ID
+		}
+	}
+	out := make([]RemovedPart, len(a.Parts))
+	for i, part := range slices.Backward(a.Parts) {
+		outcome, err := s.removePart(ctx, part, assistantID, keepAssistant)
+		if err != nil {
+			return nil, &templates.PartError{Index: part.Index, Kind: part.Kind, Removing: true, Err: err}
+		}
+		out[i] = RemovedPart{AppliedPart: part, Outcome: outcome}
+	}
+	if err := s.p.Store.Delete(ctx, a.ID, a.event()); err != nil {
+		return nil, err
+	}
+	s.recordRemoval(ctx, a, out)
+	return out, nil
+}
+
+// removePart runs the part's removal as the caller with its operation's
+// scope; what is not there any more is gone.
+func (s *Service) removePart(ctx context.Context, part AppliedPart, assistantID uuid.UUID, keepAssistant bool) (Outcome, error) {
+	if !part.Created || (part.Kind == definition.KindAssistant && keepAssistant) {
+		return Kept, nil
+	}
+	scope, remove, done := s.remover(part, assistantID)
+	if remove == nil {
+		return Kept, nil
+	}
+	sctx, err := as(ctx, scope)
+	if err != nil {
+		return "", err
+	}
+	err = remove(sctx)
+	switch {
+	case err == nil:
+		return done, nil
+	case part.Kind == definition.KindMembership && errors.Is(err, chat.ErrForbidden):
+		// Not the caller's add, or added again since: someone's
+		// membership, which removing leaves.
+		return Kept, nil
+	}
+	if r, _ := refusalOf(err); r != nil && r.Code == RefusedNotFound {
+		return Gone, nil
+	}
+	return "", err
+}
+
+// remover is the operation that removes a created part, its scope and
+// what it does; nil for a part removing leaves (a membership applying
+// recorded no join of).
+func (s *Service) remover(part AppliedPart, assistantID uuid.UUID) (string, func(context.Context) error, Outcome) {
+	switch part.Kind {
+	case definition.KindSkill:
+		return identity.ScopeSkillWrite, func(ctx context.Context) error { return s.p.Assistants.SkillParts().Delete(ctx, part.ID) }, Removed
+	case definition.KindWorkflow:
+		return identity.ScopeWorkflowWrite, func(ctx context.Context) error { return s.p.Workflows.Delete(ctx, part.ID) }, Removed
+	case definition.KindMembership:
+		if part.Joined == nil {
+			return "", nil, Kept
+		}
+		return identity.ScopeChatWrite, func(ctx context.Context) error {
+			return s.p.Channels.TakeBackAdd(ctx, part.ID, assistantID, *part.Joined)
+		}, Removed
+	case definition.KindAssistant:
+		return identity.ScopeAssistantWrite, func(ctx context.Context) error {
+			_, err := s.p.Assistants.SetDisabled(ctx, part.ID, true)
+			return err
+		}, Disabled
+	}
+	return "", nil, Kept
+}
+
+// recordRemoval audits the removal by identifiers, beside each part's
+// own entry.
+func (s *Service) recordRemoval(ctx context.Context, a Applied, parts []RemovedPart) {
+	p, _ := identity.PrincipalFrom(ctx)
+	list := make([]string, len(parts))
+	for i, part := range parts {
+		list[i] = part.Kind + ":" + part.ID.String() + ":" + string(part.Outcome)
+	}
+	s.p.Audit.Record(ctx, audit.Entry{
+		Action: audit.AssistantTemplateRemoved, Target: "applied-assistant-templates/" + a.ID.String(),
+		Actor: p.UserID, KeyID: p.KeyID, Outcome: audit.OutcomeSuccess,
+		Details: map[string]string{"templateId": a.TemplateID, "parts": strings.Join(list, " ")},
+	})
+}

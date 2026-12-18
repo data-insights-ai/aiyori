@@ -1,7 +1,7 @@
 -- name: InsertMember :execrows
 -- A new member has read what the channel showed before they joined.
-INSERT INTO chat.members (channel_id, user_id, role, joined_at, last_read_id, read_seq)
-VALUES ($1, $2, $3, $4, (
+INSERT INTO chat.members (channel_id, user_id, role, joined_at, added_by, last_read_id, read_seq)
+VALUES ($1, $2, $3, $4, sqlc.narg(added_by), (
     SELECT id FROM chat.messages
     WHERE channel_id = $1 AND (thread_root_id IS NULL OR also_in_channel)
     ORDER BY id DESC LIMIT 1),

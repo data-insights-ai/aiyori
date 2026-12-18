@@ -358,3 +358,13 @@ func (s *Service) recordChange(ctx context.Context, p identity.Principal, before
 		s.record(ctx, p, audit.WorkflowPaused, after)
 	}
 }
+
+// MayCreate checks, without storing anything, that the caller may create
+// r as Create would: a channel's owner or an admin where the policy lets
+// them write, an admin for a workspace workflow. The definition is
+// Validate's to check; an assistant template previews and applies its
+// workflow parts with both (ADR 0039).
+func (s *Service) MayCreate(ctx context.Context, r Request) error {
+	_, _, err := s.creator(ctx, r)
+	return err
+}

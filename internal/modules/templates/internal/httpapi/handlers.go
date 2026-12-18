@@ -13,29 +13,48 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/api"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates"
+	"github.com/data-insights-ai/aiyori/internal/modules/templates/internal/applying"
 )
 
 // Handlers answer the templates fragment's operations (api.TemplatesOperations).
 type Handlers struct {
-	service *templates.Service
+	service  *templates.Service
+	applying *applying.Service
 }
 
-// NewHandlers answers through service.
-func NewHandlers(service *templates.Service) *Handlers { return &Handlers{service: service} }
+// NewHandlers answers through service and, for previewing and applying,
+// through applying.
+func NewHandlers(service *templates.Service, applying *applying.Service) *Handlers {
+	return &Handlers{service: service, applying: applying}
+}
 
 var _ api.TemplatesOperations = (*Handlers)(nil)
 
-// Status maps the module's errors to an HTTP status.
+// Status maps the module's errors to an HTTP status. A part's error
+// (templates.PartError) has the status of the part's operation, which
+// that operation's owner gives.
 func Status(err error) (int, bool) {
-	if errors.Is(err, templates.ErrNotFound) {
+	var part *templates.PartError
+	switch {
+	case errors.As(err, &part):
+		return 0, false
+	case errors.Is(err, templates.ErrNotFound):
 		return http.StatusNotFound, true
+	case errors.Is(err, templates.ErrStale):
+		return http.StatusConflict, true
+	case errors.Is(err, templates.ErrInvalidInput):
+		return http.StatusUnprocessableEntity, true
 	}
 	return 0, false
 }
 
-// Detail reports whether err's text may go to the client: none of the
-// module's errors names more than its kind.
-func Detail(error) bool { return false }
+// Detail reports whether err's text may go to the client: a part's error
+// names the part and what was undone, never its operation's text; a
+// stale template and invalid input name a field.
+func Detail(err error) bool {
+	var part *templates.PartError
+	return errors.As(err, &part) || errors.Is(err, templates.ErrStale) || errors.Is(err, templates.ErrInvalidInput)
+}
 
 // ListAssistantTemplates implements api.TemplatesOperations.
 func (h *Handlers) ListAssistantTemplates(ctx context.Context, _ api.ListAssistantTemplatesRequestObject) (api.ListAssistantTemplatesResponseObject, error) {
@@ -77,16 +96,9 @@ func (h *Handlers) ValidateAssistantTemplate(
 	if err != nil {
 		return nil, err
 	}
-	out := make([]api.AssistantTemplateProblem, len(problems))
-	for i, p := range problems {
-		out[i] = api.AssistantTemplateProblem{Path: p.Path, Message: p.Message}
-		// Both lists are strings; which one a code is in, the contract says.
-		if err := out[i].Code.FromAssistantTemplateProblemCode(api.AssistantTemplateProblemCode(p.Code)); err != nil {
-			return nil, fmt.Errorf("templates/httpapi: a problem's code: %w", err)
-		}
-		if len(p.Params) > 0 {
-			out[i].Params = &p.Params
-		}
+	out, err := toProblems(problems)
+	if err != nil {
+		return nil, err
 	}
 	return api.ValidateAssistantTemplate200JSONResponse{Valid: len(out) == 0, Problems: out}, nil
 }

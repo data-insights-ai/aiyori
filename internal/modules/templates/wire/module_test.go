@@ -9,16 +9,14 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/module/moduletest"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates/wire"
+	"github.com/data-insights-ai/aiyori/internal/modules/templates/wire/wiretest"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/workflowstest"
 )
 
-type skills struct{}
-
-func (skills) CheckSkill(map[string][]byte) error { return nil }
-
-// The module checks its parts with what workflows and assistant offer: a
-// core without them does not build it; with them it keeps nothing.
+// The module checks and applies its parts with what workflows and
+// assistant offer: a core without them does not build it; with them it
+// serves its operations and keeps a person's applied templates.
 func TestTheModuleNeedsTheOwnersOfItsParts(t *testing.T) {
 	core := moduletest.Core(t)
 	if _, err := wire.Module().Configure(&module.Env{})(core); err == nil {
@@ -26,10 +24,11 @@ func TestTheModuleNeedsTheOwnersOfItsParts(t *testing.T) {
 	}
 	core.Needed = map[string]any{
 		workflows.ModuleName: workflows.NewService(workflows.Ports{Store: &workflowstest.Store{}}),
-		assistant.ModuleName: skills{},
+		assistant.ModuleName: assistant.NewService(nil, nil, nil, nil),
 	}
-	p, err := wire.Module().Configure(&module.Env{})(core)
-	if err != nil || p.Personal.Keeps() || p.API == nil {
+	m := wiretest.Module()
+	p, err := m.Configure(&module.Env{})(core)
+	if err != nil || !p.Personal.Keeps() || p.API == nil || m.Name != wire.Name || m.Schema == nil {
 		t.Errorf("provides %+v, %v", p, err)
 	}
 }

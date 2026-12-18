@@ -1986,6 +1986,10 @@
         "blocked": "Malware encontrado en un archivo; archivo bloqueado",
         "released_unscanned": "Archivo liberado sin comprobación de malware"
       },
+      "assistant_template": {
+        "applied": "Plantilla de asistente aplicada",
+        "removed": "Plantilla de asistente aplicada eliminada"
+      },
       "assistant": {
         "created": "Asistente creado",
         "updated": "Asistente modificado",

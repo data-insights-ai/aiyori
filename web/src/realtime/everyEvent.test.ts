@@ -217,6 +217,7 @@ const updates: Record<string, QueryKey[]> = {
     ['workflows', 'run'],
   ],
   'workflow_overview.changed': [['workflows', 'overview']],
+  'applied-assistant-template.changed': [['templates', 'applied']],
   'gifs.changed': [
     ['integrations', 'gif-settings'],
     ['integrations', 'commands'],

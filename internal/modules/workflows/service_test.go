@@ -524,6 +524,21 @@ func TestAKeyLimitedToChannelsSeesOnlyVersionsWithinThem(t *testing.T) {
 	}
 }
 
+// MayCreate answers whether the caller may create a workflow in the
+// channel, as Create would, and stores nothing.
+func TestMayCreateAnswersAsCreatingWouldWithoutStoring(t *testing.T) {
+	w := newWorld(t)
+	if err := w.s.MayCreate(w.as(w.owner), w.request(w.welcome())); err != nil {
+		t.Errorf("the owner: %v", err)
+	}
+	if err := w.s.MayCreate(w.as(w.member), w.request(w.welcome())); !errors.Is(err, workflows.ErrForbidden) {
+		t.Errorf("a member: %v", err)
+	}
+	if list, err := w.s.List(w.as(w.owner), w.channel); err != nil || len(list) != 0 {
+		t.Errorf("stored %+v %v", list, err)
+	}
+}
+
 // last is the entry recorded last.
 func (a *auditLog) last() audit.Entry {
 	a.mu.Lock()

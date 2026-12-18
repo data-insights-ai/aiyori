@@ -225,6 +225,9 @@ const (
 	CodeList         = definition.CodeList
 	CodeTooLarge     = definition.CodeTooLarge
 	CodeScope        = definition.CodeScope
+	// CodeExampleValue is an example where an id must go: a template's
+	// value when it is applied (ADR 0039).
+	CodeExampleValue = definition.CodeExampleValue
 )
 
 // under is problems of a part of the request at their paths below its

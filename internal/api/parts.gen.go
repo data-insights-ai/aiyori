@@ -701,6 +701,11 @@ type TemplatesOperations interface {
 	ListAssistantTemplates(ctx context.Context, request ListAssistantTemplatesRequestObject) (ListAssistantTemplatesResponseObject, error)
 	GetAssistantTemplate(ctx context.Context, request GetAssistantTemplateRequestObject) (GetAssistantTemplateResponseObject, error)
 	ValidateAssistantTemplate(ctx context.Context, request ValidateAssistantTemplateRequestObject) (ValidateAssistantTemplateResponseObject, error)
+	PreviewAssistantTemplate(ctx context.Context, request PreviewAssistantTemplateRequestObject) (PreviewAssistantTemplateResponseObject, error)
+	ListAppliedAssistantTemplates(ctx context.Context, request ListAppliedAssistantTemplatesRequestObject) (ListAppliedAssistantTemplatesResponseObject, error)
+	ApplyAssistantTemplate(ctx context.Context, request ApplyAssistantTemplateRequestObject) (ApplyAssistantTemplateResponseObject, error)
+	GetAppliedAssistantTemplate(ctx context.Context, request GetAppliedAssistantTemplateRequestObject) (GetAppliedAssistantTemplateResponseObject, error)
+	RemoveAppliedAssistantTemplate(ctx context.Context, request RemoveAppliedAssistantTemplateRequestObject) (RemoveAppliedAssistantTemplateResponseObject, error)
 }
 
 // TemplatesPart answers the operations of api/modules/templates.yaml.
@@ -763,7 +768,7 @@ var PersonalFields = map[string][]string{
 	"scheduledmessages": {"scheduledMessages", "messageProposals"},
 	"scim":              {},
 	"shares":            {},
-	"templates":         {},
+	"templates":         {"appliedTemplates"},
 	"workflows":         {"workflowRuns", "workflows", "workflowVersions"},
 }
 

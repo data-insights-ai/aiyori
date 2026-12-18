@@ -1,0 +1,255 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package applying
+
+// Applying: the preview's checks again, then each part's operation in
+// order, undoing the created ones in reverse when one fails (ADR 0039:
+// the parts live in several modules, so there is no one transaction).
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"maps"
+	"slices"
+	"strconv"
+	"strings"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/audit"
+	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/modules/templates"
+	"github.com/data-insights-ai/aiyori/internal/modules/templates/internal/definition"
+)
+
+// undo takes back one created part; index names it when it fails.
+type undo struct {
+	index int
+	run   func(context.Context) error
+}
+
+// Apply creates the parts of r's template as the caller and stores the
+// applied template. r names the version and the skills' digests the
+// preview showed (templates.ErrStale otherwise). A refused part refuses
+// the whole, with nothing created; a part that fails undoes those
+// created before it (templates.PartError).
+func (s *Service) Apply(ctx context.Context, r Request) (Applied, error) {
+	if r.Version == 0 {
+		return Applied{}, fmt.Errorf("%w: templateVersion: the version the preview showed", templates.ErrInvalidInput)
+	}
+	pl, err := s.plan(ctx, r)
+	if err != nil {
+		return Applied{}, err
+	}
+	if r.Version != pl.Version {
+		return Applied{}, templates.ErrStale
+	}
+	if len(pl.Problems) > 0 {
+		return Applied{}, &templates.Invalid{Problems: pl.Problems}
+	}
+	for _, st := range pl.steps {
+		if st.preview.Skill != nil && r.SkillDigests[st.part.Index] != st.preview.Skill.Digest {
+			return Applied{}, templates.ErrStale
+		}
+		if st.preview.Refusal != nil {
+			return Applied{}, &templates.PartError{Index: st.part.Index, Kind: st.part.Kind, Err: st.preview.Refusal.Err}
+		}
+	}
+	a := Applied{
+		ID: uuid.NewV7(), TemplateID: pl.def.ID, Source: templates.SourceShipped, Version: pl.def.Version, Values: storedValues(pl.def, r.Values),
+		AppliedBy: pl.applierID, OwnerID: pl.ownerID, AppliedAt: s.p.Now(),
+	}
+	var undos []undo
+	assistantID := pl.choice.ID
+	for _, st := range pl.steps {
+		part, back, err := s.create(ctx, pl, st, &assistantID)
+		if err != nil {
+			return Applied{}, s.undone(ctx, undos, &templates.PartError{Index: st.part.Index, Kind: st.part.Kind, Created: len(undos) > 0, Err: err})
+		}
+		a.Parts = append(a.Parts, part)
+		if back != nil {
+			undos = append(undos, undo{index: st.part.Index, run: back})
+		}
+	}
+	if err := s.p.Store.Insert(ctx, a, a.event()); err != nil {
+		return Applied{}, errors.Join(err, s.undone(ctx, undos, nil))
+	}
+	s.record(ctx, a)
+	return a, nil
+}
+
+// storedValues are the values the applied row keeps: never an addresses
+// parameter's addresses (ADR 0039, "Applied templates"), of which it
+// keeps the invitations' ids once the channel part sends them.
+func storedValues(def definition.Definition, values map[string]any) map[string]any {
+	out := maps.Clone(values)
+	for _, p := range def.Parameters {
+		if p.Type == definition.TypeAddresses {
+			delete(out, p.Name)
+		}
+	}
+	return out
+}
+
+// create runs one part's operation as the caller, with its scope, and
+// returns what it created and how to take it back; nil when it created
+// nothing (an existing assistant, a membership there already).
+func (s *Service) create(ctx context.Context, pl plan, st step, assistantID *uuid.UUID) (AppliedPart, func(context.Context) error, error) {
+	part := AppliedPart{Index: st.part.Index, Kind: st.part.Kind, Hash: hashOf(st.part.Fields)}
+	switch st.part.Kind {
+	case definition.KindAssistant:
+		return s.createAssistant(ctx, pl, part, assistantID)
+	case definition.KindMembership:
+		return s.addMember(ctx, st, part, *assistantID)
+	case definition.KindWorkflow:
+		return s.createWorkflow(ctx, st, part, *assistantID)
+	case definition.KindSkill:
+		return s.createSkill(ctx, st, part, *assistantID)
+	}
+	return part, nil, fmt.Errorf("templates/applying: a part of kind %q", st.part.Kind)
+}
+
+// createAssistant creates a new assistant and sets assistantID; an
+// existing one it leaves as it is.
+func (s *Service) createAssistant(ctx context.Context, pl plan, part AppliedPart, assistantID *uuid.UUID) (AppliedPart, func(context.Context) error, error) {
+	part.ID = *assistantID
+	if part.ID != (uuid.UUID{}) {
+		return part, nil, nil
+	}
+	actx, err := as(ctx, identity.ScopeAssistantWrite)
+	if err != nil {
+		return part, nil, err
+	}
+	created, err := s.p.Assistants.Create(actx, pl.newOne)
+	if err != nil {
+		return part, nil, err
+	}
+	*assistantID, part.ID, part.Created = created.ID, created.ID, true
+	// An assistant is never deleted, only disabled (ADR 0039,
+	// "Removing"): undoing it does the same.
+	return part, scoped(identity.ScopeAssistantWrite, func(ctx context.Context) error {
+		_, err := s.p.Assistants.SetDisabled(ctx, created.ID, true)
+		return err
+	}), nil
+}
+
+// scoped is an undo that runs as the caller with scope on the context
+// it is given (undone's, which outlives the request), never on the
+// request's own.
+func scoped(scope string, run func(context.Context) error) func(context.Context) error {
+	return func(ctx context.Context) error {
+		sctx, err := as(ctx, scope)
+		if err != nil {
+			return err
+		}
+		return run(sctx)
+	}
+}
+
+// addMember adds the assistant to the membership's channel, unless it is
+// a member already.
+func (s *Service) addMember(ctx context.Context, st step, part AppliedPart, assistantID uuid.UUID) (AppliedPart, func(context.Context) error, error) {
+	part.ID = st.preview.ChannelID
+	if st.preview.AlreadyMember {
+		return part, nil, nil
+	}
+	cctx, err := as(ctx, identity.ScopeChatWrite)
+	if err != nil {
+		return part, nil, err
+	}
+	// The assistant may have been added since the preview: then it was not
+	// this add, and nothing is taken back.
+	m, added, err := s.p.Channels.AddNewMember(cctx, part.ID, assistantID)
+	if err != nil || !added {
+		return part, nil, err
+	}
+	part.Created, part.Joined = true, &m.JoinedAt
+	// One already gone is done.
+	return part, scoped(identity.ScopeChatWrite, func(ctx context.Context) error {
+		err := s.p.Channels.TakeBackAdd(ctx, part.ID, assistantID, *part.Joined)
+		if errors.Is(err, chat.ErrNotFound) {
+			return nil
+		}
+		return err
+	}), nil
+}
+
+// createWorkflow creates the workflow, enabled, naming the assistant
+// where the definition names the template's.
+func (s *Service) createWorkflow(ctx context.Context, st step, part AppliedPart, assistantID uuid.UUID) (AppliedPart, func(context.Context) error, error) {
+	wctx, err := as(ctx, identity.ScopeWorkflowWrite)
+	if err != nil {
+		return part, nil, err
+	}
+	fields := definition.WithAssistant(st.part, assistantID.String(), s.p.Templates.Catalog())
+	r, err := workflowRequest(st.preview.ChannelID, fields)
+	if err != nil {
+		return part, nil, err
+	}
+	w, err := s.p.Workflows.Create(wctx, r)
+	if err != nil {
+		return part, nil, err
+	}
+	part.ID, part.Created, part.Hash = w.ID, true, hashOf(fields)
+	return part, scoped(identity.ScopeWorkflowWrite, func(ctx context.Context) error { return s.p.Workflows.Delete(ctx, w.ID) }), nil
+}
+
+// createSkill creates the assistant's skill and approves it where the
+// caller could by hand.
+func (s *Service) createSkill(ctx context.Context, st step, part AppliedPart, assistantID uuid.UUID) (AppliedPart, func(context.Context) error, error) {
+	sctx, err := as(ctx, identity.ScopeSkillWrite)
+	if err != nil {
+		return part, nil, err
+	}
+	skills := s.p.Assistants.SkillParts()
+	id, digest, err := skills.Create(sctx, assistantID, st.files)
+	if err != nil {
+		return part, nil, err
+	}
+	part.ID, part.Created = id, true
+	back := scoped(identity.ScopeSkillWrite, func(ctx context.Context) error { return skills.Delete(ctx, id) })
+	if st.preview.Skill.Approves {
+		if err := skills.Approve(sctx, id, digest); err != nil {
+			return part, nil, errors.Join(err, back(context.WithoutCancel(ctx)))
+		}
+		part.Approved = true
+	}
+	return part, back, nil
+}
+
+// undone undoes the created parts in reverse, even when the request was
+// canceled, and returns failed with the parts whose undoing failed.
+func (s *Service) undone(ctx context.Context, undos []undo, failed *templates.PartError) error {
+	ctx = context.WithoutCancel(ctx)
+	var errs []error
+	for _, u := range slices.Backward(undos) {
+		if err := u.run(ctx); err != nil {
+			errs = append(errs, fmt.Errorf("undo parts/%d: %w", u.index, err))
+			if failed != nil {
+				failed.UndoFailed = append(failed.UndoFailed, u.index)
+			}
+		}
+	}
+	if failed == nil {
+		return errors.Join(errs...)
+	}
+	return failed
+}
+
+// record audits the applying by identifiers, beside each part's own
+// entry.
+func (s *Service) record(ctx context.Context, a Applied) {
+	p, _ := identity.PrincipalFrom(ctx)
+	parts := make([]string, len(a.Parts))
+	for i, part := range a.Parts {
+		parts[i] = part.Kind + ":" + part.ID.String()
+	}
+	s.p.Audit.Record(ctx, audit.Entry{
+		Action: audit.AssistantTemplateApplied, Target: "applied-assistant-templates/" + a.ID.String(),
+		Actor: p.UserID, KeyID: p.KeyID, Outcome: audit.OutcomeSuccess,
+		Details: map[string]string{"templateId": a.TemplateID, "version": strconv.Itoa(a.Version), "parts": strings.Join(parts, " ")},
+	})
+}
+
+func itoa(i int) string { return strconv.Itoa(i) }

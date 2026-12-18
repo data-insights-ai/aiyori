@@ -81,8 +81,176 @@ paths:
         default:
           $ref: "#/components/responses/Problem"
 
+  /assistant-template-previews:
+    post:
+      operationId: previewAssistantTemplate
+      x-body-limit: 294912
+      summary: Show what applying a template would create, without creating it.
+      description: >-
+        Takes the same body as applyAssistantTemplate and writes nothing.
+        Returns the values' problems and each part as applying would create
+        it: the assistant with its rendered name and instructions, its model
+        and whether a key of its provider is in place for the caller; each
+        membership with whether the assistant is in the channel already;
+        each workflow with its rendered definition and who pays each
+        assistant step (validateWorkflow); each skill with its files, the
+        digest applying names and whether applying approves it. A part the
+        caller may not create carries the refusal its own operation gives:
+        each part needs the caller's rights and, with an API key, the scope
+        of its operation (createAssistant, addChannelMember,
+        createWorkflow, createSkill and approveSkill). templateVersion, if
+        given, is ignored: the preview shows the template's current
+        version.
+      tags: [template]
+      x-permission: signed-in; each part as its own operation
+      x-also-scopes: [assistant:write, chat:write, workflow:write, skill:write]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssistantTemplateApplication"
+      responses:
+        "200":
+          description: >-
+            The preview; `applicable` is true when no value has a problem
+            and no part is refused.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantTemplatePreview"
+        default:
+          $ref: "#/components/responses/Problem"
+  /applied-assistant-templates:
+    get:
+      operationId: listAppliedAssistantTemplates
+      summary: List the applied templates the caller owns or applied, and for admins those without owner, newest first.
+      description: >-
+        An applied template belongs to the owner of its assistant: the
+        person for a person's assistant, none for the organization's,
+        which the admins see. The applier sees what they applied too.
+      tags: [template]
+      x-permission: signed-in
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppliedAssistantTemplateList"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: applyAssistantTemplate
+      x-body-limit: 294912
+      x-idempotent: get getAppliedAssistantTemplate
+      summary: Apply a template, creating its parts as the caller.
+      description: >-
+        Creates the parts in the order assistant, membership, workflow and
+        skill, each through its own operation as the caller, with the
+        caller's rights and, with an API key, that operation's scope. A
+        template adds no permission of its own. The request names the
+        templateVersion and each skill's digest the preview showed; a
+        template or a skill that changed since is 409, a missing
+        templateVersion or a value with a problem 422. While a part is
+        refused (previewAssistantTemplate shows the refusal) nothing is
+        created and the answer is that part's refusal, its detail naming
+        the part. A part that fails after others were created undoes those
+        in reverse, and the answer is the failing part's error, its detail
+        naming the part and that the parts before it were undone. An
+        existing assistant keeps its instructions; a new assistant gets
+        the template's. A workflow is created enabled. A skill is approved
+        where approveSkill would let the caller approve it by hand,
+        otherwise it waits for approval. Send an Idempotency-Key: a retry
+        answers the applied template instead of applying it twice.
+      tags: [template]
+      x-permission: signed-in; each part as its own operation
+      x-also-scopes: [assistant:write, chat:write, workflow:write, skill:write]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssistantTemplateApplication"
+      responses:
+        "201":
+          description: The applied template, with what each part created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppliedAssistantTemplate"
+        default:
+          $ref: "#/components/responses/Problem"
+  /applied-assistant-templates/{appliedId}:
+    parameters:
+      - $ref: "#/components/parameters/AppliedId"
+    get:
+      operationId: getAppliedAssistantTemplate
+      summary: Get an applied template with what each part created.
+      description: >-
+        404 for one the caller neither owns nor applied, and for an admin
+        for one a person owns.
+      tags: [template]
+      x-permission: signed-in
+      responses:
+        "200":
+          description: The applied template.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppliedAssistantTemplate"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: removeAppliedAssistantTemplate
+      summary: Remove an applied template, taking back what it created.
+      description: >-
+        Runs each part's operation as the caller, with the caller's rights
+        and, with an API key, that operation's scope, in the order skill,
+        workflow, membership, assistant. Deletes the skills and workflows
+        the template created that still exist. Takes the assistant out of
+        the channel only where applying added it and the caller is who
+        added it; a membership the assistant had before, or got again
+        since, stays. Disables an assistant the template created unless
+        keepAssistant; an existing assistant is left as it was. Messages
+        stay. A part removed by hand since is reported gone. When a part's
+        operation fails, the parts before it stay removed, the applied
+        template stays, and the answer is that operation's error, its
+        detail naming the part; removing again goes on from there. 404 for
+        an applied template the caller does not see
+        (getAppliedAssistantTemplate).
+      tags: [template]
+      x-permission: signed-in; each part as its own operation
+      x-also-scopes: [assistant:write, chat:write, workflow:write, skill:write]
+      parameters:
+        - name: keepAssistant
+          in: query
+          description: Keep an assistant the template created enabled.
+          schema:
+            type: boolean
+            default: false
+      responses:
+        "200":
+          description: What became of each part.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppliedAssistantTemplateRemoval"
+        default:
+          $ref: "#/components/responses/Problem"
+
 components:
   parameters:
+    AppliedId:
+      name: appliedId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     TemplateId:
       name: templateId
       in: path
@@ -182,8 +350,7 @@ components:
         channels parameter.
       properties:
         kind:
-          type: string
-          enum: [assistant, membership, workflow, skill]
+          $ref: "#/components/schemas/AssistantTemplatePartKind"
         displayName:
           type: string
         instructions:
@@ -324,6 +491,320 @@ components:
         message:
           type: string
           description: The problem in English, with its params put in.
+    AssistantTemplateApplication:
+      type: object
+      additionalProperties: false
+      required: [templateId, values, assistant]
+      description: What to apply a template with, for the preview and for applying.
+      properties:
+        templateId:
+          type: string
+          minLength: 1
+          maxLength: 64
+        templateVersion:
+          type: integer
+          minimum: 1
+          description: The version the preview showed; applying needs it, the preview ignores it.
+        values:
+          type: object
+          additionalProperties: true
+          description: >-
+            Each parameter's value, by its name, of its type: a channel's
+            id, a list of ids for channels and people, a person's id, a
+            text, a list of words, a time of day (HH:MM), a list of
+            weekdays (mon to sun), a time zone (IANA) or one of a choice's
+            values.
+        assistant:
+          $ref: "#/components/schemas/AssistantTemplateAssistantChoice"
+        skillDigests:
+          type: array
+          maxItems: 30
+          description: The digest the preview showed of each skill part; applying a template with a skill part needs it.
+          items:
+            $ref: "#/components/schemas/AssistantTemplateSkillDigest"
+    AssistantTemplateAssistantChoice:
+      type: object
+      additionalProperties: false
+      description: >-
+        The template's assistant: an existing one (assistantId), which
+        keeps its name and instructions, or a new one with owner, provider
+        and model (listAssistantModels), named and instructed by the
+        template. An admin creates the organization's, everyone their own
+        (createAssistant).
+      properties:
+        assistantId:
+          type: string
+          format: uuid
+        owner:
+          type: string
+          enum: [organization, me]
+        provider:
+          type: string
+          minLength: 1
+          maxLength: 64
+        model:
+          type: string
+          minLength: 1
+          maxLength: 200
+    AssistantTemplateSkillDigest:
+      type: object
+      additionalProperties: false
+      required: [part, digest]
+      properties:
+        part:
+          type: integer
+          minimum: 0
+          description: The skill part's index in the definition's parts.
+        digest:
+          type: string
+          maxLength: 128
+    AssistantTemplatePreview:
+      type: object
+      additionalProperties: false
+      required: [templateId, templateVersion, applicable, problems, parts]
+      properties:
+        templateId:
+          type: string
+        templateVersion:
+          type: integer
+          description: The version applying names.
+        applicable:
+          type: boolean
+          description: True when no value has a problem and no part is refused.
+        problems:
+          type: array
+          description: The values' problems, at /values/<name>, or /assistant for the assistant's choice; with any, parts is empty.
+          items:
+            $ref: "#/components/schemas/AssistantTemplateProblem"
+        parts:
+          type: array
+          description: What applying creates, in the order it does; a workflow part once per channel of a channels parameter.
+          items:
+            $ref: "#/components/schemas/AssistantTemplatePreviewPart"
+    AssistantTemplatePreviewPart:
+      type: object
+      additionalProperties: false
+      required: [part, kind]
+      properties:
+        part:
+          type: integer
+          description: The part's index in the definition's parts.
+        kind:
+          $ref: "#/components/schemas/AssistantTemplatePartKind"
+        assistant:
+          $ref: "#/components/schemas/AssistantTemplatePreviewAssistant"
+        channelId:
+          type: string
+          format: uuid
+          description: A membership's or a workflow's channel.
+        alreadyMember:
+          type: boolean
+          description: A membership whose assistant is in the channel already, which applying leaves as it is.
+        workflow:
+          $ref: "#/components/schemas/AssistantTemplatePreviewWorkflow"
+        skill:
+          $ref: "#/components/schemas/AssistantTemplatePreviewSkill"
+        refusal:
+          $ref: "#/components/schemas/AssistantTemplateRefusal"
+    AssistantTemplatePartKind:
+      type: string
+      enum: [assistant, membership, workflow, skill]
+    AssistantTemplatePreviewAssistant:
+      type: object
+      additionalProperties: false
+      required: [displayName, instructions, keepsInstructions, provider, model, keyed]
+      properties:
+        assistantId:
+          type: string
+          format: uuid
+          description: The existing assistant; absent for a new one.
+        displayName:
+          type: string
+        instructions:
+          type: string
+          description: The instructions it will have; an existing assistant's own.
+        keepsInstructions:
+          type: boolean
+          description: True for an existing assistant, which keeps its own instructions.
+        provider:
+          type: string
+        model:
+          type: string
+        keyed:
+          type: boolean
+          description: Whether a key of the provider is in place for the caller (listAssistantModels).
+    AssistantTemplatePreviewWorkflow:
+      type: object
+      additionalProperties: false
+      required: [name, definition, payers]
+      properties:
+        name:
+          type: string
+        definition:
+          $ref: "#/components/schemas/WorkflowDefinition"
+        payers:
+          type: array
+          description: Who pays each assistant step, as validateWorkflow says.
+          items:
+            $ref: "#/components/schemas/WorkflowPayer"
+    AssistantTemplatePreviewSkill:
+      type: object
+      additionalProperties: false
+      required: [files, digest, approves]
+      properties:
+        files:
+          type: array
+          items:
+            $ref: "#/components/schemas/AssistantTemplateFile"
+        digest:
+          type: string
+          description: The digest applying names in skillDigests.
+        approves:
+          type: boolean
+          description: Whether applying approves the skill, as the caller could by hand (approveSkill); otherwise it waits for approval.
+    AssistantTemplateRefusal:
+      type: object
+      additionalProperties: false
+      required: [code, message]
+      description: Why the part's operation would refuse the caller.
+      properties:
+        code:
+          type: string
+          enum: [forbidden, notFound, conflict, invalid]
+          description: >-
+            forbidden: the caller, or the API key's scopes, may not; notFound:
+            the caller does not reach what it names; conflict: it is taken
+            or at a limit; invalid: the part does not hold (problems).
+        message:
+          type: string
+          description: The refusal in English.
+        problems:
+          type: array
+          description: For invalid, a workflow's problems as validateWorkflow lists them.
+          items:
+            $ref: "#/components/schemas/AssistantTemplateProblem"
+    AppliedAssistantTemplate:
+      type: object
+      additionalProperties: false
+      required: [id, templateId, source, templateVersion, values, appliedAt, parts]
+      properties:
+        id:
+          type: string
+          format: uuid
+        templateId:
+          type: string
+        source:
+          $ref: "#/components/schemas/AssistantTemplateSource"
+        templateVersion:
+          type: integer
+        values:
+          type: object
+          additionalProperties: true
+          description: The parameters' values it was applied with.
+        appliedBy:
+          type: string
+          format: uuid
+          description: Who applied it; absent once their account was deleted.
+        ownerId:
+          type: string
+          format: uuid
+          description: The person it belongs to; absent for the organization's, which the admins see.
+        appliedAt:
+          type: string
+          format: date-time
+        parts:
+          type: array
+          items:
+            $ref: "#/components/schemas/AppliedAssistantTemplatePart"
+    AppliedAssistantTemplatePart:
+      type: object
+      additionalProperties: false
+      required: [part, kind, id, created]
+      properties:
+        part:
+          type: integer
+          description: The part's index in the definition's parts.
+        kind:
+          $ref: "#/components/schemas/AssistantTemplatePartKind"
+        id:
+          type: string
+          format: uuid
+          description: The assistant, the channel of a membership, the workflow or the skill.
+        created:
+          type: boolean
+          description: False for an existing assistant and for a membership the assistant had already.
+        approved:
+          type: boolean
+          description: For a skill, whether applying approved it.
+    AppliedAssistantTemplateRemoval:
+      type: object
+      additionalProperties: false
+      required: [appliedId, parts]
+      properties:
+        appliedId:
+          type: string
+          format: uuid
+        parts:
+          type: array
+          description: Each part of the applied template, in its order.
+          items:
+            $ref: "#/components/schemas/AppliedAssistantTemplateRemovedPart"
+    AppliedAssistantTemplateRemovedPart:
+      type: object
+      additionalProperties: false
+      required: [part, kind, id, outcome]
+      properties:
+        part:
+          type: integer
+          description: The part's index in the definition's parts.
+        kind:
+          $ref: "#/components/schemas/AssistantTemplatePartKind"
+        id:
+          type: string
+          format: uuid
+        outcome:
+          type: string
+          enum: [removed, disabled, gone, kept]
+          description: >-
+            removed: deleted, or the membership taken back. disabled: the
+            assistant the template created. gone: removed by hand before.
+            kept: left as it was, an existing assistant, one kept with
+            keepAssistant, or a membership the template did not create or
+            someone else's add.
+    AppliedAssistantTemplateList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AppliedAssistantTemplate"
+        nextCursor:
+          type: string
+          description: Absent after the last page.
+    ExportedAppliedAssistantTemplate:
+      type: object
+      additionalProperties: false
+      required: [id, templateId, templateVersion, values, appliedAt, parts]
+      properties:
+        id:
+          type: string
+          format: uuid
+        templateId:
+          type: string
+        templateVersion:
+          type: integer
+        values:
+          type: object
+          additionalProperties: true
+        appliedAt:
+          type: string
+          format: date-time
+        parts:
+          type: array
+          items:
+            $ref: "#/components/schemas/AppliedAssistantTemplatePart"
     AssistantTemplateProblemCode:
       type: string
       description: >-
@@ -344,3 +825,12 @@ components:
         - templateId
         - unknownParameter
         - unusedParameter
+x-audit-actions:
+  assistant_template.applied: a template was applied (target applied-assistant-templates/<id>; details templateId, version and per part its kind and id), beside each part's own entry.
+  assistant_template.removed: an applied template was removed (target applied-assistant-templates/<id>; details templateId and per part its kind, id and outcome), beside each part's own entry.
+x-personal-data:
+  appliedTemplates:
+    type: array
+    description: The applied templates the person owns. When the account is deleted they are deleted; one without owner stays and loses who applied it.
+    items:
+      $ref: "#/components/schemas/ExportedAppliedAssistantTemplate"

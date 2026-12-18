@@ -26,6 +26,7 @@ type Service struct {
 	workspace  WorkspaceSearcher
 	stopper    AnswerStopper
 	skills     SkillFormat
+	skillParts SkillParts
 	now        func() time.Time
 }
 

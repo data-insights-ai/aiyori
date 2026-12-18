@@ -126,3 +126,40 @@ func TestRenderingRefusesATextThatGrowsPastTheBound(t *testing.T) {
 		t.Fatalf("got %d parts, %+v, want one %s", len(parts), problems, workflows.CodeTooLarge)
 	}
 }
+
+// The template's assistant goes where the workflow names it, and nowhere
+// else: a rendered workflow part names it by its id once applied.
+func TestTheAssistantFillsItsPlaceInAWorkflow(t *testing.T) {
+	raw, err := json.Marshal(map[string]any{
+		"id": "filled", "version": 1,
+		"texts":      map[string]any{"en": map[string]any{"title": "Filled", "summary": "Fills.", "parameters": map[string]any{"channel": "C"}}},
+		"parameters": []any{map[string]any{"name": "channel", "type": "channel", "example": "Team"}},
+		"parts": []any{
+			map[string]any{"kind": "assistant", "displayName": "Bot"},
+			map[string]any{"kind": "workflow", "scope": "channel", "channelId": "{{params.channel}}", "name": "Ask", "definition": map[string]any{
+				"trigger": map[string]any{"kind": "member"},
+				"steps":   []any{map[string]any{"id": "a", "kind": "assistant", "assistantId": map[string]any{"example": "Bot"}, "instruction": "Welcome."}},
+			}},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, problems := definition.Check(raw, catalog())
+	if len(problems) > 0 {
+		t.Fatalf("%+v", problems)
+	}
+	const c1 = "0193a1b2-0000-7000-8000-000000000001"
+	parts, problems := definition.Render(d, map[string]any{"channel": c1}, catalog())
+	if len(problems) > 0 {
+		t.Fatalf("%+v", problems)
+	}
+	fields := definition.WithAssistant(parts[1], "a1", catalog())
+	steps := fields["definition"].(map[string]any)["steps"].([]any)
+	if got := steps[0].(map[string]any)["assistantId"]; got != "a1" || fields["channelId"] != c1 || fields["name"] != "Ask" {
+		t.Errorf("filled %+v", fields)
+	}
+	if got := definition.WithAssistant(parts[0], "a1", catalog()); got["displayName"] != "Bot" {
+		t.Errorf("the assistant part %+v", got)
+	}
+}

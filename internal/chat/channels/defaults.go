@@ -74,7 +74,7 @@ func (s *Service) join(ctx context.Context, userID uuid.UUID, channels []chat.Ch
 			continue
 		}
 		m := chat.Member{ChannelID: c.ID, UserID: userID, Role: chat.RoleMember, JoinedAt: s.k.Now()}
-		switch err := s.addMember(ctx, a, m, may); {
+		switch _, err := s.addMember(ctx, a, m, may, false); {
 		// Refused, or gone (ErrNotFound) in the transaction: left out as
 		// the channels may refused before.
 		case chat.Unreadable(err):

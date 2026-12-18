@@ -4172,7 +4172,10 @@ paths:
         was disabled, erased or enabled again), role.changed, preferences.changed, sidebar.changed,
         command.answer.updated (answerId), attachment.scanned (channelId,
         attachmentId: the malware scanner is done with an upload of yours
-        that no message holds yet), and for an admin scanning.changed (the
+        that no message holds yet), applied-assistant-template.changed
+        (appliedId: an applied template of yours or one you applied, and
+        for an admin one of the organization's: listAppliedAssistantTemplates,
+        getAppliedAssistantTemplate), and for an admin scanning.changed (the
         count of stored files still waiting for the malware scanner
         changed: getScanningSettings, backfillWaiting).
         On directory: profile.updated (userId: name, profile or avatar
