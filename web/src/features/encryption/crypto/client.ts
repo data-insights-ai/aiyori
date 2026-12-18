@@ -9,10 +9,12 @@
 // message back and no later device the past.
 import type { ClientState } from 'ts-mls';
 
+import { Ballots, type KeptBallot } from './ballots';
 import { fromBase64, toBase64, uuidV7 } from './bytes';
 import { Stuck, Membership, type Synced } from './groups';
 import { certify, holdsStrangers } from './trust';
 import * as mls from './mls';
+import { Opening } from './opening';
 import {
   type Content,
   type Kept,
@@ -23,7 +25,7 @@ import {
   decodePayload,
   encodePayload,
 } from './payload';
-import { Conflict, type Server, type Skipped } from './server';
+import { Conflict, type SealedPollModes, type Server, type Skipped } from './server';
 import { type Store, getJson, putJson } from './store';
 import type { Change, PeopleBackup } from './groups';
 import type { PinBackup, ChannelTrust } from './trust';
@@ -31,6 +33,7 @@ import type { PinBackup, ChannelTrust } from './trust';
 /** What the device hands to the key backup. */
 export interface Backup {
   message: (entry: Kept) => Promise<void>;
+  ballot: (entry: KeptBallot) => Promise<void>;
   pins: PinBackup;
   people: PeopleBackup;
 }
@@ -67,6 +70,14 @@ interface Saved {
 }
 
 type Stored = { payload: Payload; sender: Sender };
+
+/** What a sent message names in clear beside its ciphertext: its thread,
+ * its files and, for a poll, the poll's modes. */
+export interface Extra {
+  threadRootId?: string;
+  attachmentIds?: string[];
+  sealedPoll?: SealedPollModes;
+}
 
 /** The device could not join a channel's group (not added yet, no group). */
 export class NotReady extends Error {
@@ -111,6 +122,9 @@ function inOrder(o: Stored & { misplaced?: true | undefined }, last: Map<string,
 
 export class Client {
   private readonly groups: Membership;
+  private readonly opening: Opening;
+  /** A sealed poll's ballots, cast and opened in the channel's group. */
+  readonly ballots: Ballots;
 
   private constructor(
     private readonly server: Server,
@@ -119,6 +133,15 @@ export class Client {
     private readonly backup: Backup,
   ) {
     this.groups = new Membership(server, store, device, backup);
+    this.opening = new Opening(store, this.groups);
+    this.ballots = new Ballots({
+      server,
+      store,
+      groups: this.groups,
+      device,
+      synced: (channelId) => this.synced(channelId),
+      backup: (b) => backup.ballot(b),
+    });
   }
 
   /** The device this store holds; undefined before it was enrolled. */
@@ -231,16 +254,13 @@ export class Client {
 
   /** Encrypts and posts a message under an id this device chose, sealed
    * with its channel and thread; it returns the id. */
-  async send(
-    channelId: string,
-    content: Content,
-    extra: { threadRootId?: string; attachmentIds?: string[] } = {},
-  ) {
+  async send(channelId: string, content: Content, extra: Extra = {}) {
     const id = uuidV7();
     const seq = ((await getJson<number>(this.store, `seq:${channelId}`)) ?? 0) + 1;
     await putJson(this.store, `seq:${channelId}`, seq);
     const payload: Payload = {
       v: 2,
+      kind: 'message',
       id,
       channelId,
       threadRootId: extra.threadRootId ?? null,
@@ -327,71 +347,23 @@ export class Client {
     return undefined;
   }
 
-  /** Opens a message with the state of the group it was sent in: the
-   * current one, or that of an earlier generation (archivedAt). */
+  /** Opens a message and keeps it, apart when its sealed id, channel or
+   * thread is not where the server lists it. */
   private async openFresh(
     channelId: string,
     trust: ChannelTrust,
     state: ClientState | undefined,
     m: Listed,
   ) {
-    const group = mls.messageGroup(m.ciphertext);
-    if (group?.channelId !== channelId) return undefined;
-    const current = state !== undefined && mls.groupGeneration(state) === group.generation;
-    const { states, chain } = this.groups;
-    const from = current ? state : await states.archivedAt(m.ciphertext, chain);
-    if (!from) return undefined;
-    const earlier = !current;
-    const fresh = await this.open(channelId, trust, { state: from, earlier }, m.ciphertext);
+    const where = { channelId, trust, state };
+    const fresh = await this.opening.fresh(where, m.ciphertext, decodePayload);
     if (!fresh) return undefined;
-    if (current) await states.save(channelId, fresh.state);
-    else await states.archive(channelId, fresh.state);
-    const { payload } = fresh;
+    const { value: payload, sender } = fresh;
     const misplaced =
       payload.id !== m.id ||
       payload.channelId !== channelId ||
       payload.threadRootId !== (m.threadRootId ?? null);
-    await this.keep({ channelId, messageId: m.id, payload, sender: fresh.sender }, misplaced);
-    return {
-      ...fresh,
-      state: current ? fresh.state : undefined,
-      misplaced: misplaced || undefined,
-    };
-  }
-
-  private async open(
-    channelId: string,
-    trust: ChannelTrust,
-    { state, earlier }: { state: ClientState; earlier: boolean },
-    ciphertext: Uint8Array,
-  ) {
-    const epoch = Number(mls.epochOf(ciphertext));
-    // Epochs count anew in each generation of the channel's group; an
-    // earlier one's senders count only while trusted now.
-    const group = mls.groupIdOf(channelId, mls.groupGeneration(state));
-    try {
-      const r = await mls.decrypt(earlier ? trust.now : await trust.at(epoch), state, ciphertext);
-      // The sender is the leaf that encrypted, in the epoch it encrypted in.
-      const owners = await getJson<{ leaf: number; userId: string; deviceId: string }[]>(
-        this.store,
-        `leaves:${group}:${String(epoch)}`,
-      );
-      const leaf = owners?.find((o) => o.leaf === r.sender);
-      const payload = decodePayload(r.plain);
-      if (!payload || !leaf) return undefined;
-      const people = await getJson<string[]>(this.store, `peopleAt:${group}:${String(epoch)}`);
-      // Trusted then, and in the group by a member's add then.
-      const valid = earlier
-        ? trust.current.get(leaf.deviceId)?.userId === leaf.userId
-        : trust.validAt(leaf.deviceId, leaf.userId, epoch);
-      const verified = valid && (people?.includes(leaf.userId) ?? false);
-      return {
-        state: r.state,
-        payload,
-        sender: { userId: leaf.userId, deviceId: leaf.deviceId, verified },
-      };
-    } catch {
-      return undefined;
-    }
+    await this.keep({ channelId, messageId: m.id, payload, sender }, misplaced);
+    return { payload, sender, state: fresh.state, misplaced: misplaced || undefined };
   }
 }

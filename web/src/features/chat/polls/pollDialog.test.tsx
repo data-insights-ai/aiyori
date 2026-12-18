@@ -9,6 +9,7 @@ import { state } from '../mocks/chatState';
 import { forms } from '../mocks/formState';
 import { engineering, general, openAdd, releaseThread, renderChat, renderPage } from '../testing';
 import { pollAction } from './pollAction';
+import { PollDialog } from './PollDialog';
 
 // The dialog that starts a poll, from the composer's "+" in #general,
 // signed in as Ada, an admin.
@@ -190,8 +191,35 @@ test('"Poll…" is not offered while Send sends an email, which leaves Aiyori', 
   ).not.toBeInTheDocument();
 });
 
-test('an end-to-end encrypted channel’s composer runs no poll action until sealed polls come', async () => {
+test('an end-to-end encrypted channel’s composer runs the poll action too', async () => {
   await preloadSlots();
   expect(composerActions(false)).toContain(pollAction);
-  expect(composerActions(true)).not.toContain(pollAction);
+  expect(composerActions(true)).toContain(pollAction);
+});
+
+test('a sealed poll shows the anonymous ballot as coming and asks for no reminder or decision', async () => {
+  const channel = state.channels.find((c) => c.id === general);
+  if (!channel) throw new Error('no #general');
+  channel.encrypted = true;
+  try {
+    renderPage(() => (
+      <PollDialog
+        channelId={general}
+        thread={undefined}
+        most={20}
+        onClose={vi.fn()}
+        onDone={vi.fn()}
+      />
+    ));
+    const dialog = within(await screen.findByRole('dialog', { name: 'New poll' }));
+    const anonymous = await dialog.findByRole('radio', { name: /Anonymous/ });
+    expect(anonymous).toBeDisabled();
+    expect(anonymous).toHaveAccessibleDescription(/Coming to encrypted channels/);
+    expect(dialog.getByRole('radio', { name: /Open/ })).toBeChecked();
+    expect(dialog.getByText('Close at a set time')).toBeInTheDocument();
+    expect(dialog.queryByText('Remind who has not voted')).not.toBeInTheDocument();
+    expect(dialog.queryByText('Record the outcome as a decision')).not.toBeInTheDocument();
+  } finally {
+    channel.encrypted = false;
+  }
 });

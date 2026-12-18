@@ -194,6 +194,21 @@ export interface Server {
       epoch: number;
       threadRootId?: string;
       attachmentIds?: string[];
+      sealedPoll?: SealedPollModes;
     },
   ): Promise<{ id: string }>;
+  /** Casts the caller's ballot on a sealed poll (castSealedBallot);
+   * Conflict when its epoch is past, the poll closed, or a ballot is
+   * there already and replace is not given or the votes are final. */
+  castBallot(
+    pollId: string,
+    b: { ciphertext: Uint8Array; epoch: number; replace: boolean },
+  ): Promise<void>;
+}
+
+/** What the server reads of a sealed poll: its modes and when it closes
+ * (NewSealedPoll); the question and options are in the ciphertext. */
+export interface SealedPollModes {
+  votes: 'changeable' | 'final';
+  closesAt?: string;
 }

@@ -22,8 +22,8 @@ function useMayCreatePolls(): boolean {
 
 /** "Poll…" in the composer's "+", among what adds content, for a person
  * who may create polls: it opens the dialog that posts one where the
- * composer writes. An end-to-end encrypted channel runs no such action
- * (sealedComposerActions): its sealed polls come with their own tool. */
+ * composer writes. In an end-to-end encrypted channel too
+ * (sealedComposerActions): the sealing seals its question and options. */
 export const pollAction: ComposerAction = function usePollAction(context) {
   const { t } = useTranslation();
   const may = useMayCreatePolls();

@@ -1104,6 +1104,7 @@
       "openHint": "Everyone in the conversation sees who chose what, as votes come in.",
       "anonymous": "Anonymous",
       "anonymousHint": "Nobody sees who chose what. Counts show only once the poll closes, and only with three voters or more.",
+      "anonymousComing": "Coming to encrypted channels once an outside review of its design is done.",
       "closes": "Close at a set time",
       "closesHint": "Otherwise you or a channel owner close it.",
       "remind": "Remind who has not voted",
@@ -4258,6 +4259,12 @@
   },
   "encryption": {
     "loading": "Loading encryption",
+    "poll": {
+      "unopened_one": "This device cannot open {{count}} ballot and does not count it.",
+      "unopened_other": "This device cannot open {{count}} ballots and does not count them.",
+      "dropped_one": "{{count}} ballot was not counted: it is not from the person it is listed under, not for this poll, or no valid choice.",
+      "dropped_other": "{{count}} ballots were not counted: they are not from the person they are listed under, not for this poll, or no valid choice."
+    },
     "unknownBrowser": "Browser",
     "passkeyLabel": "Aiyori key backup",
     "channel": {

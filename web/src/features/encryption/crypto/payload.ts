@@ -16,10 +16,20 @@ export interface SealedFile {
   size: number;
 }
 
-/** What a person writes: the text and the files. */
+/** What a sealed poll's message seals beside its question, the text
+ * (ADR 0038, "Polls, sealed"): the options, whose values are their
+ * positions from "1" as a plain poll's, and whether a vote chooses
+ * several. */
+export interface SealedPollContent {
+  options: string[];
+  multiple: boolean;
+}
+
+/** What a person writes: the text and the files, and a poll's options. */
 export interface Content {
   text: string;
   files: SealedFile[];
+  poll?: SealedPollContent;
 }
 
 /** Where a message belongs, as its sender sealed it. */
@@ -33,9 +43,12 @@ export interface Place {
   seq: number;
 }
 
-/** A message's plaintext. */
+/** A message's plaintext. kind sets it apart from a ballot's, which is
+ * sealed in the same group (ballots.ts); messages sealed before it was
+ * named lack it. */
 export interface Payload extends Content, Place {
   v: 2;
+  kind?: 'message';
 }
 
 import { fromBase64 as unb64, toBase64 as b64 } from './bytes';
@@ -50,12 +63,30 @@ const isPlace = (p: Partial<Payload>) =>
   (p.threadRootId === null || typeof p.threadRootId === 'string') &&
   Number.isSafeInteger(p.seq);
 
-/** The payload of decrypted bytes; undefined for bytes that are none. */
+/** The most options a poll takes (the API's). */
+const mostOptions = 20;
+
+const isPoll = (p: unknown): p is SealedPollContent => {
+  const o = (p ?? {}) as Partial<SealedPollContent>;
+  return (
+    typeof o.multiple === 'boolean' &&
+    Array.isArray(o.options) &&
+    o.options.length >= 2 &&
+    o.options.length <= mostOptions &&
+    o.options.every((x) => typeof x === 'string')
+  );
+};
+
+/** The payload of decrypted bytes; undefined for bytes that are none. A
+ * poll that is none is left out: the message shows its text. */
 export function decodePayload(bytes: Uint8Array): Payload | undefined {
   try {
     const p = JSON.parse(new TextDecoder().decode(bytes)) as Partial<Payload>;
+    const { kind } = p as { kind?: unknown };
+    if (kind !== undefined && kind !== 'message') return undefined;
     if (p.v !== 2 || typeof p.text !== 'string' || !Array.isArray(p.files) || !isPlace(p))
       return undefined;
+    if (p.poll !== undefined && !isPoll(p.poll)) delete p.poll;
     return p as Payload;
   } catch {
     return undefined;

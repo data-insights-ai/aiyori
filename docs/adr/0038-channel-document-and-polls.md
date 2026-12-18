@@ -512,11 +512,78 @@ members' devices, with the server storing and bounding ciphertext.
 
 - Question and options are sealed in the poll's message. In clear the
   server gets only the poll's id, its modes and `closesAt`.
-- **Open ballots.** A ballot is a sealed message that names the poll
-  in clear. The server takes one ballot per member (a later one
-  replaces it where votes are changeable; a hold keeps the replaced
-  ciphertexts) and none after `closesAt`. Devices tally. The server
-  learns who voted and when, never what.
+- **Open ballots.** A ballot names the poll in clear. The server takes
+  one ballot per member (a later one replaces it where votes are
+  changeable; a hold keeps the replaced ciphertexts) and none after
+  `closesAt`. Devices tally. The server learns who voted and when,
+  never what.
+- **How a ballot is sealed.** Not as an MLS application message: those
+  share the sender's message ratchet, which keeps only a few skipped
+  keys, so a device that read its sender's later messages first could
+  no longer open the ballot, and devices would count differently. A
+  ballot is sealed with AES-256-GCM under the epoch's
+  MLS-Exporter("aiyori ballot") secret (RFC 9420, 8.5), bound to the
+  channel, the group's generation, the epoch and the voter's leaf, and
+  signed by that leaf's MLS signature key. A device opens it whenever
+  it lists it, checks the signature against the leaf of that epoch,
+  and takes the sender from that leaf's credential, never from whom the
+  server names. Bytes that are no such ballot (a message's ciphertext
+  handed in as one) open as none and spend no key; a ballot posted as a
+  message opens as no message.
+- **What a device counts.** Every listed ballot passes these checks, in
+  this order, in one function (`admit` in
+  `web/src/features/encryption/crypto/ballots/admit.ts`), whether the
+  device opens it now or kept it, or restored it from the backup; the
+  tally then counts across ballots.
+  1. Its bytes are a ballot's envelope; otherwise dropped.
+  2. The device knows the poll message's epoch and synced the group
+     just now; otherwise it counts the ballot as one it cannot open. A
+     kept verdict never stands in for today's trust.
+  3. It was sealed in the poll's epoch or later; otherwise dropped: a
+     member removed since may still hold an earlier epoch's secret.
+  4. It opens with its epoch's ballot secret and carries the signature
+     of the leaf it names, as a ballot's kind; dropped where it opens as
+     none, counted as one it cannot open where the device lacks that
+     epoch's secret.
+  5. The leaf's credential names the voter the server lists it under.
+  6. That device was trusted in the ballot's epoch, and its person in
+     the group by a member's add then.
+  7. That device is trusted now as its person's: a removed member's or
+     a revoked device's ballot stops counting, on every device alike.
+  8. It names this poll.
+  9. Its choice is one the poll offers: at least one option, each once,
+     one only where the poll takes one.
+
+  Across ballots (`tally`): a ciphertext already counted is dropped as a
+  repeat, and of one voter's two the one sealed later counts. The server
+  takes a ballot only in the group's current epoch from a member; it
+  does not read the epoch inside, as checks 3 and 7 leave a sender
+  nothing an older epoch would give.
+- **How long a secret stays.** A device keeps an epoch's ballot secret
+  until 7 days after it reached a later epoch of the channel's group, in
+  that generation or a later one after a reset, writing it
+  anew where a state of the same epoch gives another, and erases all of
+  a channel's once the server no longer lists it as a member or its
+  state ends. It sweeps a channel's secrets as it records an epoch or
+  shows a poll, and every channel's as the engine starts, so a quiet
+  channel keeps none past the window. A state of an earlier generation,
+  walked forward through the server's commits to read that generation's
+  messages, gives no ballot secret: the device has a secret of a later
+  generation. A ballot it opened stays opened in its store and goes to
+  the key backup like a message, so a person's restored device knows
+  it. Devices open a poll's ballots as the poll is shown; one listed
+  only after its epoch's secret went counts as one this device cannot
+  open, apart and never guessed.
+- **The trade-off.** MLS forgets a message's key once used; a ballot
+  secret stays up to the grace window, so whoever takes a device's
+  store can open the ballots of its recent epochs, also those it had
+  not listed yet. Older ones only as the store holds them opened, as it
+  holds opened messages; unlike unread messages of an archived
+  generation, which the archived state and the server's commits still
+  open, an earlier generation's ballots are not opened anew. A device
+  that was behind at a reset therefore counts that generation's ballots
+  it had not reached as ones it cannot open. A shorter window would make
+  a device that was away count fewer ballots than the others.
 - **Anonymous ballots** use blind signatures (RFC 9474). Each member's
   device asks the server once per poll to sign a blinded token; the
   request is signed by the device and listed for the group, so everyone
@@ -535,7 +602,11 @@ members' devices, with the server storing and bounding ciphertext.
   third's vote: counts show only at closing and from three ballots on,
   as above. Of open ballots the server can withhold a ballot from the
   list, or put back one its voter replaced, as it can withhold any
-  message: devices see only what it lists.
+  message: devices see only what it lists. The server does not compare a
+  ballot with the channel's messages or other ballots, so a member can
+  hand in a message's ciphertext, or another's ballot, as theirs;
+  devices drop it, holding each ballot to its leaf's credential and the
+  poll inside.
 - **Evaluated and not used.** A tally by threshold decryption with a
   zero-knowledge proof per ballot (Helios, ElectionGuard) would also
   hide single ballots from the members' devices. Unlinkable ballots

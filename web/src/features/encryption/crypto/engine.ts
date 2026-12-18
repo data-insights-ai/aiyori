@@ -7,7 +7,16 @@
 // while it opens a file to download.
 import * as account from './account';
 import { fromBase64, toBase64 } from './bytes';
-import { type Backup, type ChannelState, Client, type Kept, type Opened } from './client';
+import type { Admitted, ListedBallot, ListedPoll } from './ballots';
+import {
+  type Backup,
+  type ChannelState,
+  Client,
+  type Extra,
+  type Kept,
+  type Opened,
+} from './client';
+import { sweepEveryBallotSecret } from './groups';
 import type { Content } from './payload';
 import { BackupFull, Conflict, type Server } from './server';
 import { type Store, getJson, putJson } from './store';
@@ -63,6 +72,7 @@ export class Engine {
   }
 
   private async load() {
+    await sweepEveryBallotSecret(this.store);
     this.backup = await getJson<SavedBackup>(this.store, 'backup');
     this.client = await Client.open(this.server, this.store, this.backupHooks());
   }
@@ -104,6 +114,7 @@ export class Engine {
   private backupHooks(): Backup {
     return {
       message: (m: Kept) => this.toBackup((b) => account.remember(this.server, b, m)),
+      ballot: (k) => this.toBackup((b) => account.rememberBallot(this.server, b, k)),
       pins: {
         read: () => this.backedUpPins(),
         write: (p) => this.toBackup((b) => account.rememberPins(this.server, b, p)),
@@ -205,6 +216,7 @@ export class Engine {
     await this.enroll({ ...opened, name });
     await this.client?.trust.restore(opened.pins);
     await this.client?.restore(opened.messages);
+    await this.client?.ballots.restore(opened.ballots);
   }
 
   private async rotated(r: Promise<{ code: string; backup: account.BackupKey }>) {
@@ -267,12 +279,26 @@ export class Engine {
   }
 
   /** Encrypts and posts; it returns the message's id. */
-  async send(
-    channelId: string,
-    content: Content,
-    extra: { threadRootId?: string; attachmentIds?: string[] },
-  ) {
+  async send(channelId: string, content: Content, extra: Extra) {
     return (await this.device()).send(channelId, content, extra);
+  }
+
+  /** Seals and casts this person's ballot on a sealed poll: the values of
+   * the options chosen, replacing the earlier one where asked. */
+  async castBallot(channelId: string, pollId: string, choice: string[], replace: boolean) {
+    await (await this.device()).ballots.cast(channelId, pollId, choice, replace);
+  }
+
+  /** What this device counts of a sealed poll's listed ballots, in their
+   * order; none opened without a device. */
+  async openBallots(
+    channelId: string,
+    poll: ListedPoll,
+    rows: ListedBallot[],
+  ): Promise<Admitted[]> {
+    await this.ready;
+    if (!this.client) return rows.map(() => ({ state: 'unopened' }));
+    return this.client.ballots.open(channelId, poll, rows);
   }
 
   /** Opens a channel's messages (ciphertext in base64), oldest first. */

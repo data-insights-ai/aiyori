@@ -190,7 +190,7 @@ A poll needs 2 options or more, at most as many as the workspace allows
 (20 unless an admin set fewer), each once. A field with a problem says
 so under it. **Poll…** is there when the workspace lets you create
 polls; an admin may leave that to admins. In an end-to-end encrypted
-channel it is not offered yet.
+channel the poll is sealed (below).
 
 Faster: type `/poll`, the question and the options, each after a `|`,
 such as `/poll Where do we have lunch? | Pizza | Sushi`, and send it.
@@ -220,6 +220,40 @@ A tie adds nothing, nor does an anonymous poll with fewer than three
 voters.
 
 An assistant asked in a conversation can post a poll there too.
+
+### Polls in encrypted channels
+
+In an end-to-end encrypted channel, **Poll…** seals the question and
+the options on your device, as it does a message. The server learns
+only that the message is a poll, whether votes are changeable or final,
+and when it closes. Your vote is sealed on your device too; the server
+learns who voted and when, never what. Each member's device opens the
+votes and counts them, so everyone sees the same result and who chose
+what.
+
+- The ballot is always **Open**. **Anonymous** shows as coming: it
+  follows once an outside review of its design is done.
+- Such a poll has no reminder and records no decision: both would need
+  the server to read the poll.
+- Your device counts a vote only from the person it is listed under,
+  from a device of theirs it trusts now, for this poll, and with an
+  option the poll has. A vote that fails this is not counted, and the
+  poll says how many were left out. A vote of someone who left the
+  channel stops counting.
+- A device that joined after votes were cast cannot open them, nor
+  one that shows the poll only more than 7 days after the channel's
+  group changed, nor one that missed votes cast before the group was
+  started anew: it keeps the keys for votes no longer, so a stolen
+  device opens fewer old votes. The poll says how many it cannot open
+  and counts them nowhere; it never guesses. Votes your devices opened
+  are in your key backup, so a device you restore from it knows them,
+  your own among them.
+- At the closing time your browser stops taking your vote by its own
+  clock. Before that, the poll's sender and the channel's owners can
+  **Close poll**.
+- The server could withhold a vote from the list, or list one the voter
+  replaced, as it can withhold any message: devices count what it
+  lists.
 
 ## Start a video call
 
