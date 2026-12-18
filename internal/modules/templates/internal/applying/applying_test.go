@@ -3,6 +3,7 @@
 package applying_test
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"strings"
@@ -69,7 +70,7 @@ func TestApplyingCreatesThePartsAndStoresWhatItCreated(t *testing.T) {
 	if r.Enabled == nil || !*r.Enabled || !strings.Contains(string(r.Definition), `"assistantId":"`+bot.String()+`"`) {
 		t.Errorf("workflow %s", r.Definition)
 	}
-	if ev := w.store.Events(); len(ev) != 1 || ev[0].OwnerID != w.owner || ev[0].Topic() != identity.UserTopic(w.owner) {
+	if ev := w.store.Events(); len(ev) != 1 || ev[0].OwnerID != w.owner || !slices.Equal(ev[0].Topics(), []string{identity.UserTopic(w.owner)}) {
 		t.Errorf("events %+v", ev)
 	}
 	if !slices.Contains(w.audit.actions(), audit.AssistantTemplateApplied) {
@@ -129,6 +130,23 @@ func TestAFailingThirdPartUndoesTheFirstTwo(t *testing.T) {
 	}
 	if w.store.Len() != 0 {
 		t.Error("stored")
+	}
+}
+
+// A request canceled while applying (the client went away) is still
+// undone in full: undoing runs on a context that is not canceled.
+func TestACanceledRequestIsStillUndone(t *testing.T) {
+	w := newWorld(t)
+	ctx, cancel := context.WithCancel(w.as(w.owner))
+	defer cancel()
+	w.flows.afterCreate = cancel
+	w.store.Fails = errBroken
+	_, err := w.s.Apply(ctx, w.standup())
+	if !errors.Is(err, errBroken) {
+		t.Fatalf("applied: %v", err)
+	}
+	if len(w.assistants.disabled) != 1 || len(w.channels.removed) != 1 || len(w.flows.deleted) != 1 {
+		t.Errorf("undone: disabled %v, removed %v, deleted %v (%v)", w.assistants.disabled, w.channels.removed, w.flows.deleted, err)
 	}
 }
 

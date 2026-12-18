@@ -323,6 +323,34 @@ func TestAMemberTakesBackTheirOwnAddOnly(t *testing.T) {
 	}
 }
 
+// One who left the channel no longer takes back their add: refused, not
+// gone, as the membership is still there.
+func TestTakingBackAnAddAfterLeavingIsRefused(t *testing.T) {
+	h := newHarness(t)
+	ada, _ := h.Member()
+	bob, bobID := h.Member()
+	_, eveID := h.Member()
+	c := h.Channel(ada, "team", chat.KindPrivate)
+	if _, err := h.Channels.AddMember(ada, c.ID, bobID); err != nil {
+		t.Fatal(err)
+	}
+	m, _, err := h.Channels.AddNewMember(bob, c.ID, eveID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := h.Channels.RemoveMember(bob, c.ID, bobID); err != nil {
+		t.Fatal(err)
+	}
+	err = h.Channels.TakeBackAdd(bob, c.ID, eveID, m.JoinedAt)
+	if !errors.Is(err, chat.ErrForbidden) {
+		t.Errorf("after leaving: %v", err)
+	}
+	err = h.Channels.TakeBackAdd(bob, uuid.NewV7(), eveID, m.JoinedAt)
+	if !errors.Is(err, chat.ErrNotFound) {
+		t.Errorf("a channel that is not there: %v", err)
+	}
+}
+
 func TestMayAddMemberAnswersAsAddingWouldWithoutAdding(t *testing.T) {
 	h := newHarness(t)
 	ada, _ := h.Member()

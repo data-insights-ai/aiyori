@@ -133,6 +133,26 @@ func TestAMembershipAddedAgainSinceStays(t *testing.T) {
 	}
 }
 
+// The applier who left the channel removes the applied template keeping
+// the assistant: its membership is kept, not reported gone, as it is
+// still there.
+func TestRemovingAfterLeavingTheChannelKeepsTheMembership(t *testing.T) {
+	w := newWorld(t)
+	a := w.apply(w.as(w.owner), w.standup())
+	bot := a.Parts[0].ID
+	delete(w.channels.members[w.channel], w.owner)
+	parts, err := w.s.Remove(w.as(w.owner), a.ID, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := outcomes(parts); got["membership"] != applying.Kept || got["assistant"] != applying.Kept {
+		t.Errorf("outcomes %v", got)
+	}
+	if _, in := w.channels.role(w.channel, bot); !in {
+		t.Error("the assistant left")
+	}
+}
+
 // Only who sees the applied template removes it, and an API key needs
 // each part's scope: a refused part stops the removal and the applied
 // template stays.

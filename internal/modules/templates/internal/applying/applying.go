@@ -231,6 +231,11 @@ type Applied struct {
 	Parts     []AppliedPart
 }
 
+// event is a's change for the screens that list it.
+func (a Applied) event() templates.AppliedEvent {
+	return templates.AppliedEvent{AppliedID: a.ID, OwnerID: a.OwnerID, AppliedBy: a.AppliedBy}
+}
+
 // AppliedPart is what one part created or used.
 type AppliedPart struct {
 	Index int    `json:"index"`
