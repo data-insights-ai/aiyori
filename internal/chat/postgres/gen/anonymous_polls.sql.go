@@ -13,24 +13,6 @@ import (
 	"uuid"
 )
 
-const addPollVoter = `-- name: AddPollVoter :execrows
-INSERT INTO chat.poll_voters (message_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING
-`
-
-type AddPollVoterParams struct {
-	MessageID uuid.UUID
-	UserID    uuid.UUID
-}
-
-// One vote per person; a second insert changes nothing.
-func (q *Queries) AddPollVoter(ctx context.Context, arg AddPollVoterParams) (int64, error) {
-	result, err := q.db.Exec(ctx, addPollVoter, arg.MessageID, arg.UserID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
 const anonymousPollHasVotes = `-- name: AnonymousPollHasVotes :one
 SELECT EXISTS (SELECT FROM chat.voted_anonymous_polls WHERE message_id = $1)::boolean
 `
@@ -79,15 +61,10 @@ func (q *Queries) CountPollChoice(ctx context.Context, arg CountPollChoiceParams
 }
 
 const deleteVotesBy = `-- name: DeleteVotesBy :exec
-WITH gone AS (
-    DELETE FROM chat.poll_voters v USING chat.messages m
-    WHERE v.message_id = m.id AND v.user_id = $1::uuid
-      AND NOT chat.held(m.channel_id, m.author_id, m.created_at,
-          $2::text[], $3::uuid[], $4::timestamptz[], $5::timestamptz[])
-    RETURNING v.message_id
-)
-UPDATE chat.anonymous_polls p SET erased = p.erased + 1
-FROM gone WHERE p.message_id = gone.message_id AND p.voters IS NULL
+DELETE FROM chat.poll_voters v USING chat.messages m
+WHERE v.message_id = m.id AND v.user_id = $1::uuid
+  AND NOT chat.held(m.channel_id, m.author_id, m.created_at,
+      $2::text[], $3::uuid[], $4::timestamptz[], $5::timestamptz[])
 `
 
 type DeleteVotesByParams struct {
@@ -98,8 +75,8 @@ type DeleteVotesByParams struct {
 	Tos    []time.Time
 }
 
-// That an erased person voted goes, but on a message a hold covers; an
-// open poll counts them as erased, so its voters still match its counts.
+// That an erased person voted on a closed poll goes, but on a message a
+// hold covers.
 func (q *Queries) DeleteVotesBy(ctx context.Context, arg DeleteVotesByParams) error {
 	_, err := q.db.Exec(ctx, deleteVotesBy,
 		arg.UserID,
@@ -111,45 +88,54 @@ func (q *Queries) DeleteVotesBy(ctx context.Context, arg DeleteVotesByParams) er
 	return err
 }
 
-const filePollChoice = `-- name: FilePollChoice :exec
-INSERT INTO chat.poll_choices (message_id, voter_key, selected)
-VALUES ($1::uuid, $2::bytea, $3::text[])
-ON CONFLICT (message_id, voter_key) DO UPDATE SET selected = EXCLUDED.selected
+const erasePollVote = `-- name: ErasePollVote :exec
+WITH taken AS (
+    DELETE FROM chat.poll_choices c
+    WHERE c.message_id = $1::uuid AND c.voter_key = $2::bytea
+    RETURNING c.selected
+), counted AS (
+    INSERT INTO chat.poll_counters (message_id, value, votes)
+    SELECT $1::uuid, s.value, count(*)::integer FROM taken t CROSS JOIN unnest(t.selected) AS s(value)
+    GROUP BY s.value
+    ON CONFLICT (message_id, value) DO UPDATE SET votes = chat.poll_counters.votes + EXCLUDED.votes
+)
+UPDATE chat.anonymous_polls SET erased = erased + 1
+WHERE message_id = $1::uuid AND EXISTS (SELECT FROM taken)
 `
 
-type FilePollChoiceParams struct {
+type ErasePollVoteParams struct {
+	MessageID uuid.UUID
+	VoterKey  []byte
+}
+
+// An erased voter's vote on an open poll: its choice joins the counters,
+// its key goes, and the poll counts it as erased, so how many voted
+// still matches the counts at closing.
+func (q *Queries) ErasePollVote(ctx context.Context, arg ErasePollVoteParams) error {
+	_, err := q.db.Exec(ctx, erasePollVote, arg.MessageID, arg.VoterKey)
+	return err
+}
+
+const filePollVote = `-- name: FilePollVote :execrows
+INSERT INTO chat.poll_choices (message_id, voter_key, selected)
+VALUES ($1::uuid, $2::bytea, $3::text[])
+ON CONFLICT (message_id, voter_key) DO NOTHING
+`
+
+type FilePollVoteParams struct {
 	MessageID uuid.UUID
 	VoterKey  []byte
 	Selected  []string
 }
 
-// A changeable choice in place of the voter's earlier one.
-func (q *Queries) FilePollChoice(ctx context.Context, arg FilePollChoiceParams) error {
-	_, err := q.db.Exec(ctx, filePollChoice, arg.MessageID, arg.VoterKey, arg.Selected)
-	return err
-}
-
-const foldPollChoice = `-- name: FoldPollChoice :exec
-WITH taken AS (
-    DELETE FROM chat.poll_choices c
-    WHERE c.message_id = $1::uuid AND c.voter_key = $2::bytea
-    RETURNING c.selected
-)
-INSERT INTO chat.poll_counters (message_id, value, votes)
-SELECT $1::uuid, s.value, count(*)::integer FROM taken t CROSS JOIN unnest(t.selected) AS s(value)
-GROUP BY s.value
-ON CONFLICT (message_id, value) DO UPDATE SET votes = chat.poll_counters.votes + EXCLUDED.votes
-`
-
-type FoldPollChoiceParams struct {
-	MessageID uuid.UUID
-	VoterKey  []byte
-}
-
-// An erased voter's filed choice joins the counters and goes.
-func (q *Queries) FoldPollChoice(ctx context.Context, arg FoldPollChoiceParams) error {
-	_, err := q.db.Exec(ctx, foldPollChoice, arg.MessageID, arg.VoterKey)
-	return err
+// A vote under its key: the choice of a changeable poll, a marker (NULL)
+// of a final one. One per key; a second insert changes nothing.
+func (q *Queries) FilePollVote(ctx context.Context, arg FilePollVoteParams) (int64, error) {
+	result, err := q.db.Exec(ctx, filePollVote, arg.MessageID, arg.VoterKey, arg.Selected)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const foldPollChoices = `-- name: FoldPollChoices :exec
@@ -160,7 +146,7 @@ GROUP BY s.value
 ON CONFLICT (message_id, value) DO UPDATE SET votes = chat.poll_counters.votes + EXCLUDED.votes
 `
 
-// Closing: the filed choices join the counters and go.
+// Closing: the filed choices join the counters and go, markers with them.
 func (q *Queries) FoldPollChoices(ctx context.Context, messageID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, foldPollChoices, messageID)
 	return err
@@ -177,7 +163,7 @@ func (q *Queries) ForgetPollSecret(ctx context.Context, messageID uuid.UUID) err
 }
 
 const heldAnonymousPolls = `-- name: HeldAnonymousPolls :many
-SELECT p.message_id, p.voters,
+SELECT p.message_id, p.voters, p.secret,
     coalesce((SELECT jsonb_object_agg(k.value, k.votes) FROM chat.poll_counters k
         WHERE k.message_id = p.message_id), '{}'::jsonb)::jsonb AS counts,
     coalesce((SELECT array_agg(v.user_id ORDER BY v.user_id) FROM chat.poll_voters v WHERE v.message_id = p.message_id), '{}')::uuid[] AS voter_ids
@@ -188,12 +174,14 @@ WHERE p.message_id = ANY($1::uuid[])
 type HeldAnonymousPollsRow struct {
 	MessageID uuid.UUID
 	Voters    pgtype.Int4
+	Secret    []byte
 	Counts    []byte
 	VoterIds  []uuid.UUID
 }
 
 // What a hold's export shows of the anonymous polls among ids: how many
-// voted at closing, the votes of each option, and who voted.
+// voted at closing, the votes of each option, and who voted; of an open
+// one its sealed secret, from which the api derives who voted.
 func (q *Queries) HeldAnonymousPolls(ctx context.Context, ids []uuid.UUID) ([]HeldAnonymousPollsRow, error) {
 	rows, err := q.db.Query(ctx, heldAnonymousPolls, ids)
 	if err != nil {
@@ -206,6 +194,7 @@ func (q *Queries) HeldAnonymousPolls(ctx context.Context, ids []uuid.UUID) ([]He
 		if err := rows.Scan(
 			&i.MessageID,
 			&i.Voters,
+			&i.Secret,
 			&i.Counts,
 			&i.VoterIds,
 		); err != nil {
@@ -224,12 +213,15 @@ const insertAnonymousPoll = `-- name: InsertAnonymousPoll :exec
 INSERT INTO chat.anonymous_polls (message_id) VALUES ($1)
 `
 
-// Anonymous polls (ADR 0038): who voted, without a time, and the choices
-// apart from it (migration 00053). A changeable choice is filed under a
-// key the api derives from the voter and the poll's secret, which the
-// database keeps only sealed (schema.VoterKeys); once closing deleted the
-// secret nothing derives the key. Only people vote, so every count is
-// people's (polls.Vote).
+// Anonymous polls (ADR 0038): while a poll is open no row names a voter.
+// A vote is a row of chat.poll_choices under a key the api derives from
+// the voter and the poll's secret (HMAC-SHA256), which the database keeps
+// only sealed under SECRETS_KEK (schema.VoterKeys): a changeable vote with
+// its choice, a final one as a marker beside an increment of the
+// counters. Closing derives who voted from the conversation's members,
+// writes them to chat.poll_voters without a time, adds the choices to the
+// counters and deletes the keys and the secret (migration 00053). Only
+// people vote, so every count is people's (polls.Voter).
 func (q *Queries) InsertAnonymousPoll(ctx context.Context, messageID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, insertAnonymousPoll, messageID)
 	return err
@@ -250,31 +242,105 @@ func (q *Queries) InsertPollVoters(ctx context.Context, arg InsertPollVotersPara
 	return err
 }
 
-const lockPollsVotedBy = `-- name: LockPollsVotedBy :many
-SELECT p.message_id, p.secret FROM chat.anonymous_polls p
-JOIN chat.poll_voters v ON v.message_id = p.message_id
-WHERE v.user_id = $1
+const lockOpenPollSecrets = `-- name: LockOpenPollSecrets :many
+SELECT p.message_id, p.secret::bytea AS secret,
+    chat.held(m.channel_id, m.author_id, m.created_at,
+        $1::text[], $2::uuid[], $3::timestamptz[], $4::timestamptz[])::boolean AS held
+FROM chat.anonymous_polls p
+JOIN chat.messages m ON m.id = p.message_id
+WHERE p.voters IS NULL AND p.secret IS NOT NULL
 ORDER BY p.message_id
 FOR UPDATE OF p
 `
 
-type LockPollsVotedByRow struct {
-	MessageID uuid.UUID
-	Secret    []byte
+type LockOpenPollSecretsParams struct {
+	Kinds []string
+	Ids   []uuid.UUID
+	Froms []time.Time
+	Tos   []time.Time
 }
 
-// The anonymous polls a person voted on, locked before an erasure changes
-// them so a closing waits for it, with the sealed secret of those open.
-func (q *Queries) LockPollsVotedBy(ctx context.Context, userID uuid.UUID) ([]LockPollsVotedByRow, error) {
-	rows, err := q.db.Query(ctx, lockPollsVotedBy, userID)
+type LockOpenPollSecretsRow struct {
+	MessageID uuid.UUID
+	Secret    []byte
+	Held      bool
+}
+
+// Every open anonymous poll with votes, locked before an erasure changes
+// them so a closing waits for it, with its sealed secret: who voted where
+// is known only by trying the person's key on each. held: a hold covers
+// it, and keeps the vote.
+func (q *Queries) LockOpenPollSecrets(ctx context.Context, arg LockOpenPollSecretsParams) ([]LockOpenPollSecretsRow, error) {
+	rows, err := q.db.Query(ctx, lockOpenPollSecrets,
+		arg.Kinds,
+		arg.Ids,
+		arg.Froms,
+		arg.Tos,
+	)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []LockPollsVotedByRow{}
+	items := []LockOpenPollSecretsRow{}
 	for rows.Next() {
-		var i LockPollsVotedByRow
-		if err := rows.Scan(&i.MessageID, &i.Secret); err != nil {
+		var i LockOpenPollSecretsRow
+		if err := rows.Scan(&i.MessageID, &i.Secret, &i.Held); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockPollSecret = `-- name: LockPollSecret :one
+SELECT secret, (voters IS NOT NULL)::boolean AS closed FROM chat.anonymous_polls WHERE message_id = $1
+FOR UPDATE
+`
+
+type LockPollSecretRow struct {
+	Secret []byte
+	Closed bool
+}
+
+// PollSecret for a vote or the closing, which wait for an erasure that
+// locked the poll (LockOpenPollSecrets) before they read its keys.
+func (q *Queries) LockPollSecret(ctx context.Context, messageID uuid.UUID) (LockPollSecretRow, error) {
+	row := q.db.QueryRow(ctx, lockPollSecret, messageID)
+	var i LockPollSecretRow
+	err := row.Scan(&i.Secret, &i.Closed)
+	return i, err
+}
+
+const markedPolls = `-- name: MarkedPolls :many
+SELECT c.message_id, c.voter_key FROM chat.poll_choices c
+WHERE c.message_id = ANY($1::uuid[]) AND c.voter_key = ANY($2::bytea[])
+`
+
+type MarkedPollsParams struct {
+	Ids       []uuid.UUID
+	VoterKeys [][]byte
+}
+
+type MarkedPollsRow struct {
+	MessageID uuid.UUID
+	VoterKey  []byte
+}
+
+// The votes among ids under any of the keys; the caller matches each
+// poll to its own key.
+func (q *Queries) MarkedPolls(ctx context.Context, arg MarkedPollsParams) ([]MarkedPollsRow, error) {
+	rows, err := q.db.Query(ctx, markedPolls, arg.Ids, arg.VoterKeys)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []MarkedPollsRow{}
+	for rows.Next() {
+		var i MarkedPollsRow
+		if err := rows.Scan(&i.MessageID, &i.VoterKey); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -312,6 +378,101 @@ func (q *Queries) OpenAnonymousPolls(ctx context.Context, rowLimit int32) ([]uui
 	return items, nil
 }
 
+const openPollsWithVotes = `-- name: OpenPollsWithVotes :many
+SELECT p.message_id, m.channel_id, p.secret::bytea AS secret FROM chat.anonymous_polls p
+JOIN chat.messages m ON m.id = p.message_id
+WHERE p.voters IS NULL AND p.secret IS NOT NULL AND m.deleted_at IS NULL
+ORDER BY p.message_id
+`
+
+type OpenPollsWithVotesRow struct {
+	MessageID uuid.UUID
+	ChannelID uuid.UUID
+	Secret    []byte
+}
+
+// The open anonymous polls of messages not deleted that have votes, with
+// their sealed secrets, for a person's export.
+func (q *Queries) OpenPollsWithVotes(ctx context.Context) ([]OpenPollsWithVotesRow, error) {
+	rows, err := q.db.Query(ctx, openPollsWithVotes)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []OpenPollsWithVotesRow{}
+	for rows.Next() {
+		var i OpenPollsWithVotesRow
+		if err := rows.Scan(&i.MessageID, &i.ChannelID, &i.Secret); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const pollCandidates = `-- name: PollCandidates :many
+SELECT mb.user_id FROM chat.members mb
+JOIN chat.messages p ON p.channel_id = mb.channel_id
+WHERE p.id = $1::uuid
+UNION
+SELECT CASE WHEN s.system->>'kind' = 'left' THEN s.author_id ELSE (s.system->>'userId')::uuid END
+FROM chat.messages s
+JOIN chat.messages p ON p.channel_id = s.channel_id
+WHERE p.id = $1::uuid AND s.created_at >= p.created_at
+  AND s.system->>'kind' IN ('left', 'removed')
+`
+
+// Who may have voted on the poll of a message: the members of its
+// conversation, and those who left it or were removed since it was
+// posted, as its system messages record them.
+func (q *Queries) PollCandidates(ctx context.Context, messageID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, pollCandidates, messageID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var user_id uuid.UUID
+		if err := rows.Scan(&user_id); err != nil {
+			return nil, err
+		}
+		items = append(items, user_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const pollKeys = `-- name: PollKeys :many
+SELECT voter_key FROM chat.poll_choices WHERE message_id = $1
+`
+
+// The keys of an open poll's votes.
+func (q *Queries) PollKeys(ctx context.Context, messageID uuid.UUID) ([][]byte, error) {
+	rows, err := q.db.Query(ctx, pollKeys, messageID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := [][]byte{}
+	for rows.Next() {
+		var voter_key []byte
+		if err := rows.Scan(&voter_key); err != nil {
+			return nil, err
+		}
+		items = append(items, voter_key)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const pollSecret = `-- name: PollSecret :one
 SELECT secret, (voters IS NOT NULL)::boolean AS closed FROM chat.anonymous_polls WHERE message_id = $1
 `
@@ -321,13 +482,68 @@ type PollSecretRow struct {
 	Closed bool
 }
 
-// The sealed secret of an anonymous poll and whether it closed; the vote
-// that reads it holds the poll's lock.
+// The sealed secret of an anonymous poll and whether it closed.
 func (q *Queries) PollSecret(ctx context.Context, messageID uuid.UUID) (PollSecretRow, error) {
 	row := q.db.QueryRow(ctx, pollSecret, messageID)
 	var i PollSecretRow
 	err := row.Scan(&i.Secret, &i.Closed)
 	return i, err
+}
+
+const pollSecrets = `-- name: PollSecrets :many
+SELECT p.message_id, p.secret::bytea AS secret FROM chat.anonymous_polls p
+WHERE p.message_id = ANY($1::uuid[]) AND p.voters IS NULL AND p.secret IS NOT NULL
+`
+
+type PollSecretsRow struct {
+	MessageID uuid.UUID
+	Secret    []byte
+}
+
+// The sealed secrets of the open anonymous polls among ids that have votes.
+func (q *Queries) PollSecrets(ctx context.Context, ids []uuid.UUID) ([]PollSecretsRow, error) {
+	rows, err := q.db.Query(ctx, pollSecrets, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PollSecretsRow{}
+	for rows.Next() {
+		var i PollSecretsRow
+		if err := rows.Scan(&i.MessageID, &i.Secret); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const pollVoterIDs = `-- name: PollVoterIDs :many
+SELECT user_id FROM chat.poll_voters WHERE message_id = $1 ORDER BY user_id
+`
+
+// Who voted on a closed poll, as closing wrote them.
+func (q *Queries) PollVoterIDs(ctx context.Context, messageID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, pollVoterIDs, messageID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var user_id uuid.UUID
+		if err := rows.Scan(&user_id); err != nil {
+			return nil, err
+		}
+		items = append(items, user_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const pollsVotedBy = `-- name: PollsVotedBy :many
@@ -342,8 +558,8 @@ type PollsVotedByRow struct {
 	ChannelID uuid.UUID
 }
 
-// The anonymous polls a person voted on, for their export; not those of
-// deleted messages, as AnswersByUser.
+// The closed anonymous polls a person voted on, for their export; not
+// those of deleted messages, as AnswersByUser.
 func (q *Queries) PollsVotedBy(ctx context.Context, userID uuid.UUID) ([]PollsVotedByRow, error) {
 	rows, err := q.db.Query(ctx, pollsVotedBy, userID)
 	if err != nil {
@@ -374,7 +590,7 @@ type PollsVotedOnParams struct {
 	Caller uuid.UUID
 }
 
-// The anonymous polls among ids the caller voted on; the api's alone.
+// The closed anonymous polls among ids the caller voted on; the api's.
 func (q *Queries) PollsVotedOn(ctx context.Context, arg PollsVotedOnParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, pollsVotedOn, arg.Ids, arg.Caller)
 	if err != nil {
@@ -395,13 +611,30 @@ func (q *Queries) PollsVotedOn(ctx context.Context, arg PollsVotedOnParams) ([]u
 	return items, nil
 }
 
+const replacePollChoice = `-- name: ReplacePollChoice :exec
+UPDATE chat.poll_choices SET selected = $1::text[]
+WHERE message_id = $2::uuid AND voter_key = $3::bytea
+`
+
+type ReplacePollChoiceParams struct {
+	Selected  []string
+	MessageID uuid.UUID
+	VoterKey  []byte
+}
+
+// A changeable choice in place of the voter's earlier one.
+func (q *Queries) ReplacePollChoice(ctx context.Context, arg ReplacePollChoiceParams) error {
+	_, err := q.db.Exec(ctx, replacePollChoice, arg.Selected, arg.MessageID, arg.VoterKey)
+	return err
+}
+
 const rewritePollCounters = `-- name: RewritePollCounters :exec
 UPDATE chat.poll_counters SET votes = votes WHERE message_id = $1
 `
 
 // Closing writes every counter anew: a final vote's transaction wrote
-// its voter's row and the counter it raised, and the last writer of a
-// row stays readable in the database (xmin) beside who voted.
+// its key and the counter it raised, and the last writer of a row stays
+// readable in the database (xmin).
 func (q *Queries) RewritePollCounters(ctx context.Context, messageID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, rewritePollCounters, messageID)
 	return err
@@ -453,29 +686,4 @@ type SetPollSecretParams struct {
 func (q *Queries) SetPollSecret(ctx context.Context, arg SetPollSecretParams) error {
 	_, err := q.db.Exec(ctx, setPollSecret, arg.Secret, arg.MessageID)
 	return err
-}
-
-const takePollVoters = `-- name: TakePollVoters :many
-DELETE FROM chat.poll_voters WHERE message_id = $1 RETURNING user_id
-`
-
-// Closing writes the voters anew for the same reason, by account.
-func (q *Queries) TakePollVoters(ctx context.Context, messageID uuid.UUID) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, takePollVoters, messageID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []uuid.UUID{}
-	for rows.Next() {
-		var user_id uuid.UUID
-		if err := rows.Scan(&user_id); err != nil {
-			return nil, err
-		}
-		items = append(items, user_id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }

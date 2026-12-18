@@ -50,7 +50,8 @@ func TestAPollOverHTTP(t *testing.T) {
 		t.Errorf("after the vote: canAnswer %v, canChange %v; want false, true", m.Interaction.CanAnswer, m.Interaction.Poll.CanChange)
 	}
 	second := map[string]any{"action": "vote", "values": map[string]any{"choice": map[string]any{"selected": []string{"2"}}}}
-	if rec := c.do(http.MethodPost, answers, second); rec.Code != http.StatusConflict {
+	rec = c.do(http.MethodPost, answers, second)
+	if rec.Code != http.StatusConflict {
 		t.Errorf("a second vote: %d, want 409", rec.Code)
 	}
 	m = vote("2", true)
@@ -63,7 +64,8 @@ func TestAPollOverHTTP(t *testing.T) {
 		t.Errorf("votes %+v", list.Items)
 	}
 	c.as = ada
-	if rec := c.do(http.MethodPatch, "/messages/"+posted.Id.String()+"/interaction", map[string]any{"closed": true}); rec.Code != http.StatusOK {
+	rec = c.do(http.MethodPatch, "/messages/"+posted.Id.String()+"/interaction", map[string]any{"closed": true})
+	if rec.Code != http.StatusOK {
 		t.Errorf("close: %d %s", rec.Code, rec.Body)
 	}
 }
@@ -104,7 +106,8 @@ func TestAnAnonymousVoteOverHTTPIsKeptForNoRetry(t *testing.T) {
 		t.Errorf("the vote's answer kept for a retry: %v", unkept)
 	}
 	c.as = ada
-	if rec := c.do(http.MethodGet, answers, nil); rec.Code != http.StatusForbidden {
+	rec = c.do(http.MethodGet, answers, nil)
+	if rec.Code != http.StatusForbidden {
 		t.Errorf("the sender lists the votes: %d, want 403", rec.Code)
 	}
 }

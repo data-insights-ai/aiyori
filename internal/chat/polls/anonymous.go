@@ -12,33 +12,35 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
 )
 
-// An anonymous poll (ADR 0038) keeps no answer: it stores that a person
-// voted, without a time, and the choice apart from it. A final choice is
-// only an increment of a per-option counter; a changeable one is filed
-// under a key derived from the person and a secret of the poll until
-// closing (Seal) adds it to the counters and deletes it, its key and the
-// secret. Its vote goes to no sender, assistant or webhook, emits no
-// event and is not audited until closing (Audit). Readers see no count
-// before closing, which shows how many voted and, from chat.CountsFrom
-// voters on, the votes of each option: any count shown earlier would
-// tell, by its change, how the latest voters chose.
+// An anonymous poll (ADR 0038) keeps no answer and, while it is open, no
+// row that names a voter: a vote is kept under a key derived from the
+// person and a secret of the poll, which only the api derives, with its
+// choice when the votes are changeable, as a bare marker when they are
+// final, whose choice is only an increment of per-option counters.
+// Closing (Seal) derives who voted, writes them without a time, adds the
+// choices to the counters and deletes the keys and the secret. Its vote
+// goes to no sender, assistant or webhook, emits no event and is not
+// audited until closing (Audit). Readers see no count before closing,
+// which shows how many voted and, from chat.CountsFrom voters on, the
+// votes of each option: any count shown earlier would tell, by its
+// change, how the latest voters chose.
 
 // BallotBox is what an anonymous poll keeps of its votes; chat's
 // postgres store implements it.
 type BallotBox interface {
-	// AddVoter notes that userID voted on the poll; false when they had.
-	AddVoter(ctx context.Context, messageID, userID uuid.UUID) (bool, error)
+	// FileVote keeps userID's vote under their key: selected on a
+	// changeable poll, nil (a marker) on a final one. false when they had
+	// voted; with replace their choice is then replaced. ErrConflict once
+	// the poll was sealed.
+	FileVote(ctx context.Context, messageID, userID uuid.UUID, selected []string, replace bool) (bool, error)
 	// CountChoice adds a final choice to the poll's counters.
 	CountChoice(ctx context.Context, messageID uuid.UUID, selected []string) error
-	// FileChoice files userID's changeable choice under their key, in
-	// place of an earlier one; ErrConflict once the poll was sealed.
-	FileChoice(ctx context.Context, messageID, userID uuid.UUID, selected []string) error
-	// SealPoll adds the filed choices to the counters, deletes them and
-	// the secret, writes the counters and voters anew, so no row and no
-	// row's last writer links a voter to a choice, and keeps how many
-	// voted, which readers see from now; it returns the voters, by
-	// account. Keeping a deleted poll for a legal hold seals it too
-	// (chat.HoldStore.KeepDeleted).
+	// SealPoll derives who voted, adds the filed choices to the counters,
+	// deletes them, their keys and the secret, writes the counters anew
+	// and the voters without a time, so no row and no row's last writer
+	// links a voter to a choice, and keeps how many voted, which readers
+	// see from now; it returns the voters, by account. Keeping a deleted
+	// poll for a legal hold seals it too (chat.HoldStore.KeepDeleted).
 	SealPoll(ctx context.Context, messageID uuid.UUID) ([]uuid.UUID, error)
 }
 
@@ -47,17 +49,20 @@ type BallotBox interface {
 // m, its form and p. Without replace a second vote is ErrConflict; with
 // it, on a changeable poll, it takes the place of the earlier one.
 func Vote(ctx context.Context, tx BallotBox, m chat.Message, p chat.Poll, userID uuid.UUID, selected []string, replace bool) error {
-	added, err := tx.AddVoter(ctx, m.ID, userID)
-	if err != nil {
+	filed := selected
+	if !p.Changeable() {
+		filed = nil // a marker: the choice is only in the counters
+	}
+	added, err := tx.FileVote(ctx, m.ID, userID, filed, replace && p.Changeable())
+	switch {
+	case err != nil:
 		return err
-	}
-	if !added && !replace {
+	case !added && (!replace || !p.Changeable()):
 		return fmt.Errorf("%w: answered already", chat.ErrConflict)
+	case added && !p.Changeable():
+		return tx.CountChoice(ctx, m.ID, selected)
 	}
-	if p.Changeable() {
-		return tx.FileChoice(ctx, m.ID, userID, selected)
-	}
-	return tx.CountChoice(ctx, m.ID, selected)
+	return nil
 }
 
 // Seal ends what could link the anonymous poll p's voters to their

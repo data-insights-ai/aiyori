@@ -4,15 +4,19 @@ package postgres
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"slices"
 	"time"
 	"uuid"
 
 	"github.com/bds421/rho-kit/core/v2/safecast"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/postgres/gen"
+	pgrecords "github.com/data-insights-ai/aiyori/internal/chat/postgres/records"
 	"github.com/data-insights-ai/aiyori/internal/chat/postgres/schema"
 )
 
@@ -25,7 +29,7 @@ func (s *Store) InsertPoll(ctx context.Context, p chat.Poll) error {
 	if err != nil || !p.Anonymous() {
 		return schema.Err(err)
 	}
-	// Its secret comes with the first changeable vote, in the api, which
+	// Its secret comes with the first vote, in the api, which
 	// holds SECRETS_KEK; an assistant posts a poll from the work role.
 	return s.q(ctx).InsertAnonymousPoll(ctx, p.MessageID)
 }
@@ -46,12 +50,12 @@ func (s *Store) AnonymousTallies(ctx context.Context, ids []uuid.UUID, caller uu
 		out[r.MessageID] = chat.Tally{Voters: int(r.Voters), CountsShown: counts != nil, Counts: counts}
 	}
 	// Only a person votes on an anonymous poll, and only the api, which
-	// holds SECRETS_KEK, reads who did: the work role answers for
-	// assistants and reads no voters.
+	// holds SECRETS_KEK, finds whether the caller did: the work role
+	// answers for assistants and reads no voters.
 	if !s.voterKeys.Held() || caller == (uuid.UUID{}) {
 		return out, nil
 	}
-	voted, err := q.PollsVotedOn(ctx, gen.PollsVotedOnParams{Ids: ids, Caller: caller})
+	voted, err := s.votedOn(ctx, ids, caller)
 	if err != nil {
 		return nil, err
 	}
@@ -63,15 +67,30 @@ func (s *Store) AnonymousTallies(ctx context.Context, ids []uuid.UUID, caller uu
 	return out, nil
 }
 
+// votedOn lists the anonymous polls among ids caller voted on: of a
+// closed one as closing wrote its voters, of an open one by the caller's
+// key among its votes.
+func (s *Store) votedOn(ctx context.Context, ids []uuid.UUID, caller uuid.UUID) ([]uuid.UUID, error) {
+	q := s.q(ctx)
+	closed, err := q.PollsVotedOn(ctx, gen.PollsVotedOnParams{Ids: ids, Caller: caller})
+	if err != nil {
+		return nil, err
+	}
+	rows, err := q.PollSecrets(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	open := make([]pgrecords.SealedPoll, len(rows))
+	for i, r := range rows {
+		open[i] = pgrecords.SealedPoll{MessageID: r.MessageID, Secret: r.Secret}
+	}
+	marked, err := s.MarkedBy(ctx, caller, open)
+	return append(closed, marked...), err
+}
+
 // AnonymousPollHasVotes implements chat.Store.
 func (s *Store) AnonymousPollHasVotes(ctx context.Context, messageID uuid.UUID) (bool, error) {
 	return s.q(ctx).AnonymousPollHasVotes(ctx, messageID)
-}
-
-// AddVoter implements polls.BallotBox.
-func (s *Store) AddVoter(ctx context.Context, messageID, userID uuid.UUID) (bool, error) {
-	n, err := s.q(ctx).AddPollVoter(ctx, gen.AddPollVoterParams{MessageID: messageID, UserID: userID})
-	return n == 1, err
 }
 
 // CountChoice implements polls.BallotBox.
@@ -79,28 +98,33 @@ func (s *Store) CountChoice(ctx context.Context, messageID uuid.UUID, selected [
 	return s.q(ctx).CountPollChoice(ctx, gen.CountPollChoiceParams{MessageID: messageID, Selected: selected})
 }
 
-// FileChoice implements polls.BallotBox.
-func (s *Store) FileChoice(ctx context.Context, messageID, userID uuid.UUID, selected []string) error {
+// FileVote implements polls.BallotBox: the vote under the voter's key,
+// the poll's secret made at its first vote.
+func (s *Store) FileVote(ctx context.Context, messageID, userID uuid.UUID, selected []string, replace bool) (bool, error) {
 	q := s.q(ctx)
-	p, err := q.PollSecret(ctx, messageID)
+	p, err := q.LockPollSecret(ctx, messageID)
 	switch {
 	case err != nil:
-		return schema.Err(err)
+		return false, schema.Err(err)
 	case p.Closed:
-		return fmt.Errorf("%w: the poll closed", chat.ErrConflict)
+		return false, fmt.Errorf("%w: the poll closed", chat.ErrConflict)
 	case p.Secret == nil:
 		if p.Secret, err = s.voterKeys.NewSecret(ctx, messageID); err != nil {
-			return err
+			return false, err
 		}
 		if err := q.SetPollSecret(ctx, gen.SetPollSecretParams{Secret: p.Secret, MessageID: messageID}); err != nil {
-			return err
+			return false, err
 		}
 	}
 	key, err := s.voterKeys.Key(ctx, messageID, p.Secret, userID)
 	if err != nil {
-		return err
+		return false, err
 	}
-	return q.FilePollChoice(ctx, gen.FilePollChoiceParams{MessageID: messageID, VoterKey: key, Selected: selected})
+	n, err := q.FilePollVote(ctx, gen.FilePollVoteParams{MessageID: messageID, VoterKey: key, Selected: selected})
+	if err != nil || n == 1 || !replace {
+		return n == 1, err
+	}
+	return false, q.ReplacePollChoice(ctx, gen.ReplacePollChoiceParams{MessageID: messageID, VoterKey: key, Selected: selected})
 }
 
 // OpenAnonymousPolls implements polls.Store.
@@ -166,9 +190,24 @@ func (s *Store) PollsClosedAsForms(ctx context.Context, limit int) ([]uuid.UUID,
 	return s.q(ctx).PollsClosedAsForms(ctx, safecast.IntToInt32(limit))
 }
 
-// PollAbstainers implements polls.Store.
+// PollAbstainers implements polls.Store. On an open anonymous poll, whose
+// rows name no voter, those whose key is among its votes are taken out
+// here, in the api.
 func (s *Store) PollAbstainers(ctx context.Context, messageID uuid.UUID) ([]uuid.UUID, error) {
-	return s.q(ctx).PollAbstainers(ctx, messageID)
+	q := s.q(ctx)
+	members, err := q.PollAbstainers(ctx, messageID)
+	if err != nil {
+		return nil, err
+	}
+	p, err := q.PollSecret(ctx, messageID)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows): // no anonymous poll
+		return members, nil
+	case err != nil:
+		return nil, err
+	}
+	voters, _, err := s.VoterIDs(ctx, messageID, p.Secret)
+	return slices.DeleteFunc(members, func(id uuid.UUID) bool { return slices.Contains(voters, id) }), err
 }
 
 // ReplaceInteractionAnswer implements forms.Store; the caller runs it in

@@ -11374,7 +11374,7 @@ type NewMessage struct {
 
 // NewPoll A poll (ADR 0038). Its form is derived from it: a ChoicePicker named choice with the options, whose values are their positions from "1", and a button with the action vote, so a client that knows forms votes with answerInteraction.
 type NewPoll struct {
-	// Ballot open (default) - every reader sees who chose what (listInteractionAnswers). anonymous - nobody does: not the sender, admins, the API, a person's export or a legal hold's export. Only people vote on it. The poll stores that a person voted, without a time, and the choice apart from it. While it is open nobody sees a count or how many voted; closing shows how many voted and, where at least three did, the votes of each option. Until it closes, someone with the database and the server's key-encryption key could link voter and choice (linkable); the database or a backup of it alone cannot.
+	// Ballot open (default) - every reader sees who chose what (listInteractionAnswers). anonymous - nobody does: not the sender, admins, the API, a person's export or a legal hold's export. Only people vote on it. While it is open the poll stores each vote only under a key derived from the voter with a secret sealed under the server's key-encryption key, and no voter; closing stores who voted, without a time, and the counts apart from it. While it is open nobody sees a count or how many voted; closing shows how many voted and, where at least three did, the votes of each option. Until it closes, someone with the database and the server's key-encryption key could link voter and choice (linkable); the database or a backup of it alone cannot.
 	Ballot *PollBallot `json:"ballot,omitempty"`
 
 	// ClosesAt When the poll closes by itself; in the future. Absent, its sender or a channel owner closes it.
@@ -12001,7 +12001,7 @@ type PinList struct {
 
 // Poll A poll's modes and results as the caller sees them; the question is the message's text.
 type Poll struct {
-	// Ballot open (default) - every reader sees who chose what (listInteractionAnswers). anonymous - nobody does: not the sender, admins, the API, a person's export or a legal hold's export. Only people vote on it. The poll stores that a person voted, without a time, and the choice apart from it. While it is open nobody sees a count or how many voted; closing shows how many voted and, where at least three did, the votes of each option. Until it closes, someone with the database and the server's key-encryption key could link voter and choice (linkable); the database or a backup of it alone cannot.
+	// Ballot open (default) - every reader sees who chose what (listInteractionAnswers). anonymous - nobody does: not the sender, admins, the API, a person's export or a legal hold's export. Only people vote on it. While it is open the poll stores each vote only under a key derived from the voter with a secret sealed under the server's key-encryption key, and no voter; closing stores who voted, without a time, and the counts apart from it. While it is open nobody sees a count or how many voted; closing shows how many voted and, where at least three did, the votes of each option. Until it closes, someone with the database and the server's key-encryption key could link voter and choice (linkable); the database or a backup of it alone cannot.
 	Ballot PollBallot `json:"ballot"`
 
 	// CanChange Whether the caller voted and may replace the vote now (answerInteraction with replace); a first vote goes by the interaction's canAnswer.
@@ -12011,7 +12011,7 @@ type Poll struct {
 	// CountsShown False on an anonymous poll while it is open (its options' votes and voters read 0) and after it closed with fewer than three voters (its options' votes read 0).
 	CountsShown bool `json:"countsShown"`
 
-	// Linkable Present on an anonymous poll; true until it closes, while someone with the database and the server's key-encryption key could link voter and choice. Closing removes the link from what the database answers; its files, write-ahead log and backups keep the old row versions, sealed under that key, until vacuum and their retention remove them.
+	// Linkable Present on an anonymous poll; true until it closes, while someone with the database and the server's key-encryption key could link voter and choice. Without that key no row of the database, its write-ahead log or a backup names a voter of an open poll. Closing deletes the keyed votes and the secret, so from then on nobody can; the write-ahead log and backups keep the old row versions, which name no voter, until vacuum and their retention remove them.
 	Linkable *bool `json:"linkable,omitempty"`
 	Multiple bool  `json:"multiple"`
 
@@ -12031,7 +12031,7 @@ type Poll struct {
 	Votes PollVotes `json:"votes"`
 }
 
-// PollBallot open (default) - every reader sees who chose what (listInteractionAnswers). anonymous - nobody does: not the sender, admins, the API, a person's export or a legal hold's export. Only people vote on it. The poll stores that a person voted, without a time, and the choice apart from it. While it is open nobody sees a count or how many voted; closing shows how many voted and, where at least three did, the votes of each option. Until it closes, someone with the database and the server's key-encryption key could link voter and choice (linkable); the database or a backup of it alone cannot.
+// PollBallot open (default) - every reader sees who chose what (listInteractionAnswers). anonymous - nobody does: not the sender, admins, the API, a person's export or a legal hold's export. Only people vote on it. While it is open the poll stores each vote only under a key derived from the voter with a secret sealed under the server's key-encryption key, and no voter; closing stores who voted, without a time, and the counts apart from it. While it is open nobody sees a count or how many voted; closing shows how many voted and, where at least three did, the votes of each option. Until it closes, someone with the database and the server's key-encryption key could link voter and choice (linkable); the database or a backup of it alone cannot.
 type PollBallot string
 
 // PollOption defines model for PollOption.

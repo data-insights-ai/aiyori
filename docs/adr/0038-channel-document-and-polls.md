@@ -370,38 +370,51 @@ edits) at 0.9 s to apply and 223 KB encoded, the same size as yjs.
   `interaction.answered` to the conversation, the answer to the sender
   (an assistant's thread, a webhook), audited.
 - **An anonymous poll's vote** goes to no sender, assistant or webhook
-  and emits no event. The poll stores that a person
-  voted, without a time, and the choice apart from it, since times
-  would link the two. The audit writes one entry per voter at closing,
-  that the person voted, never the choice or when. A `final` choice is
-  stored only as an increment of a per-option counter, so no row holds
-  it. Only people vote on an anonymous poll: a service account's or an
+  and emits no event. While the poll is open no row names a voter: a
+  vote is a row under a key, an HMAC-SHA256 of the person under a
+  random secret of the poll, made at its first vote and stored sealed
+  under `SECRETS_KEK` (`rekey` re-wraps it), so only the api derives a
+  key. A `changeable` vote's row holds the choice; a `final` vote's is
+  a bare marker, its choice only an increment of a per-option counter,
+  so no row holds it. Whether the caller voted, whom a reminder reaches
+  and a person's export are found in the api by deriving keys. Only
+  people vote on an anonymous poll: a service account's or an
   assistant's vote is refused (403). Counts kept apart for such
   accounts would show the choice of the few that voted, so every count
   is people's by construction and the outcome needs no flag per ballot.
-  A `changeable` choice is filed under an HMAC-SHA256 of the person
-  under a random secret of the poll, made at its first changeable vote
-  and stored sealed under `SECRETS_KEK` (`rekey` re-wraps it), so only
-  the api derives a key: the database alone, a dump, a WAL file or a
-  base backup without that key links no voter to a choice. Closing adds
-  the choices to the counters and deletes them, their keys and the
-  secret; it takes `chat.holds` shared like every other and deletes
-  regardless, because no hold keeps an anonymous choice. A hold keeps
-  an anonymous poll's counts as closing shows them and who voted,
-  without times. Until closing, someone with the database and
-  `SECRETS_KEK`, or with the api's memory, could link voter and choice,
-  and the poll says so (`linkable`). The work role, which answers for
-  assistants and records decisions, reads no ballot table: voters and
-  counters read together while the poll is open would date each vote.
-  It reads a closed poll's tally and whether a poll has votes through
-  two views. Closing removes the link from what
-  the database answers; its files, its WAL and base backups keep the
-  dead row versions until vacuum reuses their space and their own
-  retention ends, still sealed. The sender, admins, the API, a person's
-  export and a hold's export never see who chose what. An erasure locks
-  the polls its person voted on first, so a closing waits for it; their
-  choice stays counted under no key, and how many voted at closing
-  counts them as a number.
+  Closing derives who voted by trying the key of everyone who could
+  have: the conversation's members, and those its system messages
+  record as having left or been removed since the poll was posted (a
+  vote needs membership, so nobody else voted). A vote whose voter is
+  none of them counts in how many voted, unnamed. Closing writes the
+  voters sorted and without times, adds the choices to the counters,
+  writes every counter anew and deletes the keys and the secret; it
+  takes `chat.holds` shared like every other and deletes regardless,
+  because no hold keeps an anonymous choice. The audit then writes one
+  entry per voter, that the person voted, never the choice or when. A
+  hold keeps an anonymous poll's counts as closing shows them and who
+  voted, without times; its export of an open poll derives the voters
+  in the api.
+
+  So the database alone, a dump, a WAL file or a base backup without
+  `SECRETS_KEK` names no voter of an open poll, and no join, not even
+  by the transaction that wrote two rows (`xmin`), links a user id to
+  a choice. A `final` vote writes its marker and its counter increment
+  in one transaction, so until vacuum reuses their space the WAL and
+  dead row versions keep which counter version a marker came with;
+  naming the voter of that marker still takes `SECRETS_KEK`. Until
+  closing, someone with the database and `SECRETS_KEK`, or with the
+  api's memory, could link voter and choice, and the poll says so
+  (`linkable`). The work role, which answers for assistants and
+  records decisions, has no `SECRETS_KEK` and reads no ballot table:
+  it reads a closed poll's tally and whether a poll has votes through
+  two views. The sender, admins, the API, a person's export and a
+  hold's export never see who chose what. An erasure locks every open
+  anonymous poll with votes first, as which of them its person voted
+  on is known only by trying their key, so a closing waits for it;
+  their choice stays counted under no key, and how many voted at
+  closing counts them as a number. Where a hold covers the poll, the
+  vote stays under its key, and closing names them.
 - **Closing.** The sender or a channel owner closes a poll; the api's
   poll round closes it at `closesAt`. At `remindAt` the round notifies,
   once, those who may vote and have not by then, by each person's

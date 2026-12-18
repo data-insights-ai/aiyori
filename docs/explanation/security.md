@@ -553,29 +553,35 @@ Annex A 5.28, 5.33, 5.34, 8.10. Details:
   anonymous poll keeps nothing, neither answer nor the body's
   fingerprint: it would hold the choice beside the voter.
 - An anonymous poll ([ADR 0038](../adr/0038-channel-document-and-polls.md))
-  keeps that a person voted, without a time, and the choice apart: a
-  final one only as a per-option counter, a changeable one under
+  names no voter while it is open: each vote is a row under
   HMAC-SHA256(poll secret, person), the secret random and sealed under
-  `SECRETS_KEK` (`rekey` re-wraps it), until closing adds it to the
-  counters and deletes it and the secret, also under a legal hold, which
-  keeps only the counts and who voted. The database alone, a dump, a WAL
-  file or a base backup derives no key. The work role reads no ballot
-  table, since voters and counters read together while a poll is open
-  would date each vote: through two views only a closed poll's tally
-  and whether a poll has votes. Closing writes the voters and counters
-  anew, so no row's last writer ties a voter to a counter. Until then
-  someone with the database and `SECRETS_KEK`, or the api's memory,
-  could link them, which the poll says (`linkable`). Closing removes
-  the link from what the database answers; its files, WAL and base
-  backups keep the dead row versions, sealed, until vacuum reuses their
-  space and their retention ends. Its vote reaches no sender, assistant
-  or webhook and settles no reminder until closing (when notify marked
-  it read would date the vote); the audit names each voter once at
-  closing (`poll.voted`), also when a hold keeps a deleted open poll,
-  never the choice or when; a person's export lists the polls they
-  voted on; erasure locks those polls first and leaves their choice
-  counted under no key and their vote in how many voted. A rollback to
-  a release before anonymous polls closes every open one first
+  `SECRETS_KEK` (`rekey` re-wraps it); a changeable vote's row holds the
+  choice, a final one's is a marker beside a per-option counter's
+  increment. Whether a person voted (their view, a reminder, their
+  export, an erasure) the api finds by deriving their key. Closing
+  derives the voters from the conversation's members and those who left
+  or were removed since the poll was posted, writes them sorted and
+  without times, adds the choices to the counters, writes the counters
+  anew and deletes the keys and the secret, also under a legal hold,
+  which keeps only the counts and who voted. So the database alone, a
+  dump, a WAL file or a base backup without `SECRETS_KEK` holds no user
+  id for an open poll, and no join, by `xmin` neither, ties one to a
+  choice. A final vote's marker and its counter increment share a
+  transaction, which the WAL and dead row versions keep until vacuum
+  reuses their space; naming that marker's voter still takes
+  `SECRETS_KEK`. The work role has no `SECRETS_KEK` and reads no ballot
+  table: through two views only a closed poll's tally and whether a
+  poll has votes. Until closing someone with the database and
+  `SECRETS_KEK`, or the api's memory, could link voter and choice,
+  which the poll says (`linkable`). Its vote reaches no sender,
+  assistant or webhook and settles no reminder until closing (when
+  notify marked it read would date the vote); the audit names each
+  voter once at closing (`poll.voted`), also when a hold keeps a
+  deleted open poll, never the choice or when; a person's export lists
+  the polls they voted on; erasure locks every open anonymous poll with
+  votes first and leaves their choice counted under no key and their
+  vote in how many voted. A rollback to a release before anonymous
+  polls stops the api and the work role, then closes every open one
   (`aiyori close-anonymous-polls`).
 - A legal hold keeps what it covers despite retention and deletion;
   exports are signed (Ed25519) ([ADR 0023](../adr/0023-legal-hold-and-ediscovery.md)).

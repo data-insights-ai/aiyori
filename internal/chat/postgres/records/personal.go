@@ -4,6 +4,7 @@ package records
 
 import (
 	"context"
+	"slices"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
@@ -77,11 +78,36 @@ func (s *Store) votesOf(ctx context.Context, userID uuid.UUID) ([]chat.Interacti
 		return nil, nil, err
 	}
 	voted, err := s.q(ctx).PollsVotedBy(ctx, userID)
+	if err != nil {
+		return nil, nil, err
+	}
 	var polls []records.PollVote
 	for _, r := range voted {
 		polls = append(polls, records.PollVote{MessageID: r.MessageID, ChannelID: r.ChannelID})
 	}
+	open, err := s.openVotesOf(ctx, userID)
+	polls = append(polls, open...)
+	slices.SortFunc(polls, func(a, b records.PollVote) int { return a.MessageID.Compare(b.MessageID) })
 	return answers, polls, err
+}
+
+// openVotesOf lists the open anonymous polls userID voted on, found by
+// their key on each.
+func (s *Store) openVotesOf(ctx context.Context, userID uuid.UUID) ([]records.PollVote, error) {
+	rows, err := s.q(ctx).OpenPollsWithVotes(ctx)
+	if err != nil || len(rows) == 0 {
+		return nil, err
+	}
+	polls, channels := make([]SealedPoll, len(rows)), map[uuid.UUID]uuid.UUID{}
+	for i, r := range rows {
+		polls[i], channels[r.MessageID] = SealedPoll{MessageID: r.MessageID, Secret: r.Secret}, r.ChannelID
+	}
+	marked, err := s.MarkedBy(ctx, userID, polls)
+	var out []records.PollVote
+	for _, id := range marked {
+		out = append(out, records.PollVote{MessageID: id, ChannelID: channels[id]})
+	}
+	return out, err
 }
 
 // wayIn is the linked groups the person's memberships came through and

@@ -34,16 +34,18 @@ func TestAPollsQuestionIsNotEditedOnceVoted(t *testing.T) {
 func TestAnAnonymousPollsQuestionIsNotEditedOnceVoted(t *testing.T) {
 	h := newHarness(t)
 	m := h.poll(h.bob, "Where do we meet?", anonymous(chat.VotesChangeable))
-	if _, err := h.vote(h.cyd, m, false, "1"); err != nil {
+	_, err := h.vote(h.cyd, m, false, "1")
+	if err != nil {
 		t.Fatal(err)
 	}
 	text := "Where do we not meet?"
-	_, err := h.Messages.Edit(h.bob, m.ID, &text)
+	_, err = h.Messages.Edit(h.bob, m.ID, &text)
 	if !errors.Is(err, chat.ErrConflict) {
 		t.Errorf("an edit after a vote: %v, want conflict", err)
 	}
 	// Its only voter erased, the vote still counts and the question stays.
-	if err := h.Store.ErasePersonal(t.Context(), h.cydID, nil); err != nil {
+	err = h.Store.ErasePersonal(t.Context(), h.cydID, nil)
+	if err != nil {
 		t.Fatal(err)
 	}
 	_, err = h.Messages.Edit(h.bob, m.ID, &text)
@@ -64,11 +66,13 @@ func TestAnAnonymousPollsOutcomeIsItsSealedTally(t *testing.T) {
 	}{{[]context.Context{h.bob, h.cyd, people[0]}, true}, {[]context.Context{h.bob, h.cyd}, false}} {
 		m := h.poll(h.ada, "Which color?", anonymous(chat.VotesChangeable))
 		for _, ctx := range c.voters {
-			if _, err := h.vote(ctx, m, false, "2"); err != nil {
+			_, err := h.vote(ctx, m, false, "2")
+			if err != nil {
 				t.Fatal(err)
 			}
 		}
-		if _, err := h.forms.UpdateInteraction(h.ada, m.ID, chat.InteractionChange{Close: true}); err != nil {
+		_, err := h.forms.UpdateInteraction(h.ada, m.ID, chat.InteractionChange{Close: true})
+		if err != nil {
 			t.Fatal(err)
 		}
 		got, err := h.polls.Outcome(t.Context(), m.ID)

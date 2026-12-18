@@ -317,8 +317,12 @@ func TestDeployGoesBackClosingAnonymousPolls(t *testing.T) {
 			if closed != c.close {
 				t.Fatalf("closed the anonymous polls %v, want %v:\n%s", closed, c.close, calls)
 			}
+			// The api and the work role stop before the Job, so no poll is
+			// made or voted on after it; the switch scales them up again.
 			if c.close {
-				inOrder(t, calls, "wait --for=condition=complete job/rekey", "wait --for=condition=complete job/close-anonymous-polls",
+				inOrder(t, calls, "wait --for=condition=complete job/rekey", "scale deployment/api deployment/work --replicas=0",
+					"apply --server-side -l aiyori.io/job=close-anonymous-polls -f -",
+					"wait --for=condition=complete job/close-anonymous-polls --timeout=10m",
 					"apply --server-side --force-conflicts -l !aiyori.io/job -f -")
 			}
 		})
@@ -343,8 +347,9 @@ func TestDeployToAReleaseBeforeAnonymousPollsClosesThemFirst(t *testing.T) {
 				t.Fatalf("closed the anonymous polls %v, want %v:\n%s", closed, c.close, calls)
 			}
 			if c.close {
-				inOrder(t, calls, "apply --server-side -l aiyori.io/job=close-anonymous-polls -f -",
-					"wait --for=condition=complete job/close-anonymous-polls", "wait --for=condition=complete job/migrate")
+				inOrder(t, calls, "scale deployment/api deployment/work --replicas=0",
+					"apply --server-side -l aiyori.io/job=close-anonymous-polls -f -",
+					"wait --for=condition=complete job/close-anonymous-polls --timeout=10m", "wait --for=condition=complete job/migrate")
 			}
 		})
 	}

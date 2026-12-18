@@ -50,7 +50,8 @@ LIMIT sqlc.arg(row_limit);
 
 -- name: PollAbstainers :many
 -- The members of the poll's conversation who have not voted: no answer,
--- and on an anonymous poll no row in its voters.
+-- and on a closed anonymous poll no row in its voters. Of an open one
+-- the api takes out those whose key is among its votes.
 SELECT mb.user_id FROM chat.members mb
 JOIN chat.messages m ON m.channel_id = mb.channel_id
 WHERE m.id = sqlc.arg(message_id)::uuid

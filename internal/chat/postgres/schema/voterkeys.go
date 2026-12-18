@@ -13,12 +13,14 @@ import (
 	"github.com/bds421/rho-kit/crypto/v2/envelope"
 )
 
-// VoterKeys file an anonymous poll's changeable choices (ADR 0038): each
-// under HMAC-SHA256 of the voter's id with the poll's secret, which the
-// database keeps only sealed under SECRETS_KEK, bound to the poll. A
-// database file, its WAL or a base backup alone derives no key; closing
+// VoterKeys key an open anonymous poll's votes (ADR 0038): each under
+// HMAC-SHA256 of the voter's id with the poll's secret, which the
+// database keeps only sealed under SECRETS_KEK, bound to the poll, so no
+// row names a voter while the poll is open. A database file, its WAL or
+// a base backup alone derives no key; closing derives the voters and
 // deletes the secret, after which nothing does. The zero value has no
-// key: only the api, which holds SECRETS_KEK, files or erases a choice.
+// key: only the api, which holds SECRETS_KEK, files, finds or erases a
+// vote.
 type VoterKeys struct{ box *envelope.Box }
 
 // voterKeysPurpose names what the secrets are sealed for; rekey re-wraps

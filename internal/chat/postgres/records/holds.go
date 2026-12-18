@@ -5,11 +5,13 @@ package records
 import (
 	"cmp"
 	"context"
+	"errors"
 	"slices"
 	"time"
 	"uuid"
 
 	"github.com/bds421/rho-kit/core/v2/safecast"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/postgres/gen"
@@ -84,10 +86,25 @@ func (s *Store) KeepDeleted(ctx context.Context, messageID, by uuid.UUID, at tim
 	return err
 }
 
-// SealPoll implements polls.BallotBox; the caller runs it in InTx. A
-// message that is no anonymous poll has no rows it changes.
+// SealPoll implements polls.BallotBox; the caller runs it in InTx, in the
+// api, which derives who voted (VoterIDs). A message that is no anonymous
+// poll has no rows it changes; a closed poll returns its voters again.
 func (s *Store) SealPoll(ctx context.Context, messageID uuid.UUID) ([]uuid.UUID, error) {
 	q := s.q(ctx)
+	// Locked first: an erasure holding it changes the keys closing reads.
+	p, err := q.LockPollSecret(ctx, messageID)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return nil, nil
+	case err != nil:
+		return nil, err
+	case p.Closed:
+		return q.PollVoterIDs(ctx, messageID)
+	}
+	voters, votes, err := s.VoterIDs(ctx, messageID, p.Secret)
+	if err != nil {
+		return nil, err
+	}
 	if err := q.FoldPollChoices(ctx, messageID); err != nil {
 		return nil, err
 	}
@@ -97,16 +114,10 @@ func (s *Store) SealPoll(ctx context.Context, messageID uuid.UUID) ([]uuid.UUID,
 	if err := q.RewritePollCounters(ctx, messageID); err != nil {
 		return nil, err
 	}
-	voters, err := q.TakePollVoters(ctx, messageID)
-	if err != nil {
-		return nil, err
-	}
-	slices.SortFunc(voters, uuid.UUID.Compare)
 	if err := q.InsertPollVoters(ctx, gen.InsertPollVotersParams{MessageID: messageID, Voters: voters}); err != nil {
 		return nil, err
 	}
-	n := safecast.IntToInt32(len(voters))
-	return voters, q.ClosePollVoters(ctx, gen.ClosePollVotersParams{MessageID: messageID, Voters: n})
+	return voters, q.ClosePollVoters(ctx, gen.ClosePollVotersParams{MessageID: messageID, Voters: safecast.IntToInt32(votes)})
 }
 
 // ExpiredRoots implements chat.Store: it locks the roots it chose, then
@@ -249,7 +260,14 @@ func (s *Store) HeldAnonymousPolls(ctx context.Context, ids []uuid.UUID) (map[uu
 		if err != nil {
 			return nil, err
 		}
-		out[r.MessageID] = &records.AnonymousPoll{Voters: r.VoterIds, Counts: counts}
+		voters := r.VoterIds
+		if !r.Voters.Valid {
+			// Open: no row names its voters; the api derives them.
+			if voters, _, err = s.VoterIDs(ctx, r.MessageID, r.Secret); err != nil {
+				return nil, err
+			}
+		}
+		out[r.MessageID] = &records.AnonymousPoll{Voters: voters, Counts: counts}
 	}
 	return out, nil
 }

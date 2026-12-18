@@ -300,22 +300,33 @@ func TestDeployRollbackClosesAnonymousPollsFirst(t *testing.T) {
 				t.Fatalf("did not roll back:\n%s", out)
 			}
 			calls := strings.Split(composeCalls(t, root), "\n")
-			at := slices.Index(calls, "run --rm --no-deps -T api close-anonymous-polls")
+			at := slices.Index(calls, "timeout 10m run --rm --no-deps -T api close-anonymous-polls")
 			if (at >= 0) != c.close {
 				t.Fatalf("closed the anonymous polls %v, want %v:\n%s", at >= 0, c.close, strings.Join(calls, "\n"))
 			}
-			if !c.close {
-				return
-			}
-			by, err := os.ReadFile(filepath.Join(root, "composed-by"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			byLine := strings.Split(string(by), "\n")
-			if byLine[at] != "NEW" || slices.Contains(byLine[:at], "OLD") {
-				t.Errorf("closed them by %s after the release before started (%v)", byLine[at], byLine)
+			if c.close {
+				closedFirst(t, root, calls, at)
 			}
 		})
+	}
+}
+
+// closedFirst checks that the closing, the compose call at, ran with the
+// newer release after it stopped the api and the work role, so no poll
+// is made or voted on after the closing read them, and before the
+// release before started.
+func closedFirst(t *testing.T, root string, calls []string, at int) {
+	t.Helper()
+	if at == 0 || calls[at-1] != "stop api work" {
+		t.Errorf("closed them without stopping the api and the work role first:\n%s", strings.Join(calls, "\n"))
+	}
+	by, err := os.ReadFile(filepath.Join(root, "composed-by"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	byLine := strings.Split(string(by), "\n")
+	if byLine[at] != "NEW" || slices.Contains(byLine[:at], "OLD") {
+		t.Errorf("closed them by %s after the release before started (%v)", byLine[at], byLine)
 	}
 }
 

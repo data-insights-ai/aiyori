@@ -506,14 +506,18 @@ rollback() {
 # close_anonymous_polls <backup dir>: a release before that knows no
 # anonymous poll (ADR 0038) shows one as a form and would store each vote
 # with its voter, so this release closes every open one first, with its
-# own image, sealed and audited as at its time. A release that knows them
-# names this step in its own deploy.sh, and its polls stay open. A
-# database the rollback restores holds none of this release's. It never
-# stops the rollback.
+# own image, sealed and audited as at its time. The api and the work role
+# stop first, so no poll is made or voted on after the closing read them;
+# the release before starts them again. A release that knows them names
+# this step in its own deploy.sh, and its polls stay open. A database the
+# rollback restores holds none of this release's. It never stops the
+# rollback, and gives up after 10 minutes, as the Job on Kubernetes does.
 close_anonymous_polls() {
-	local previous
+	local previous compose_timeout
 	previous=$(tar -xzOf "$1/deploy.previous.tar.gz" deploy/compose/deploy.sh 2>/dev/null || :)
 	case $previous in *close-anonymous-polls*) return ;; esac
+	compose stop api work || :
+	compose_timeout=10m
 	compose run --rm --no-deps -T api close-anonymous-polls ||
 		echo "deploy.sh: the open anonymous polls could not be closed (above); the release before shows them as forms that record each voter, so close them in it (deploy/OPERATIONS.md, Roll back)" >&2
 }

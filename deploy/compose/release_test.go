@@ -365,7 +365,7 @@ func hostTree(t *testing.T, compose, name string) {
 	// shim does.
 	writeFile(t, filepath.Join(compose, "compose.sh"), string(shared)+`compose() {
 	echo `+name+` >>"$here/../../composed-by"
-	echo "$*" >>"$here/../../compose-calls"
+	echo "${compose_timeout:+timeout $compose_timeout }$*" >>"$here/../../compose-calls"
 	case "$*" in
 	*audit-verify*) echo "head-`+name+`" ;;
 	*close-anonymous-polls*) [ -z "${CLOSE_FAILS:-}" ] ;;

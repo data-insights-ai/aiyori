@@ -134,7 +134,8 @@ ORDER BY mb.user_id
 `
 
 // The members of the poll's conversation who have not voted: no answer,
-// and on an anonymous poll no row in its voters.
+// and on a closed anonymous poll no row in its voters. Of an open one
+// the api takes out those whose key is among its votes.
 func (q *Queries) PollAbstainers(ctx context.Context, messageID uuid.UUID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, pollAbstainers, messageID)
 	if err != nil {

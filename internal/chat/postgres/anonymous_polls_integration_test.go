@@ -20,6 +20,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/app/testdb"
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/channels"
 	"github.com/data-insights-ai/aiyori/internal/chat/chattest"
 	"github.com/data-insights-ai/aiyori/internal/chat/postgres"
 	"github.com/data-insights-ai/aiyori/internal/chat/rich"
@@ -64,7 +65,8 @@ func (w *pollWorld) rowsOf(t *testing.T, m chat.MessageView) rows {
 	}
 	for voters.Next() {
 		var id uuid.UUID
-		if err := voters.Scan(&id); err != nil {
+		err := voters.Scan(&id)
+		if err != nil {
 			t.Fatal(err)
 		}
 		out.voters = append(out.voters, id)
@@ -76,7 +78,8 @@ func (w *pollWorld) rowsOf(t *testing.T, m chat.MessageView) rows {
 	for counters.Next() {
 		var v string
 		var n int
-		if err := counters.Scan(&v, &n); err != nil {
+		err := counters.Scan(&v, &n)
+		if err != nil {
 			t.Fatal(err)
 		}
 		out.counters[v] = n
@@ -108,7 +111,8 @@ func closeAgainstPostgreSQL(t *testing.T, votes chat.PollVotes) {
 	w := newPollWorld(t)
 	m := w.anonymousPoll(t, votes)
 	for id, value := range map[uuid.UUID]string{w.ada: "1", w.bob: "2", w.cyd: "2"} {
-		if err := w.voteAs(id, m, false, value); err != nil {
+		err := w.voteAs(id, m, false, value)
+		if err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -120,7 +124,8 @@ func closeAgainstPostgreSQL(t *testing.T, votes chat.PollVotes) {
 	if open.CountsShown || open.Voters != 0 || open.Options[1].Votes != 0 {
 		t.Errorf("before closing bob sees %+v, want nothing counted", open)
 	}
-	if _, err := w.buttons.UpdateInteraction(w.as(w.ada), m.ID, chat.InteractionChange{Close: true}); err != nil {
+	_, err := w.buttons.UpdateInteraction(w.as(w.ada), m.ID, chat.InteractionChange{Close: true})
+	if err != nil {
 		t.Fatal(err)
 	}
 	got := w.rowsOf(t, m)
@@ -140,10 +145,12 @@ func closeAgainstPostgreSQL(t *testing.T, votes chat.PollVotes) {
 func TestAHeldDeletedAnonymousPollIsSealed(t *testing.T) {
 	w := newPollWorld(t)
 	m := w.anonymousPoll(t, chat.VotesChangeable)
-	if err := w.voteAs(w.bob, m, false, "1"); err != nil {
+	err := w.voteAs(w.bob, m, false, "1")
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := w.posts.Delete(w.as(w.ada), m.ID); err != nil {
+	err = w.posts.Delete(w.as(w.ada), m.ID)
+	if err != nil {
 		t.Fatal(err)
 	}
 	got := w.rowsOf(t, m)
@@ -159,7 +166,8 @@ func TestErasingAnAnonymousVoterAgainstPostgreSQL(t *testing.T) {
 	w := newPollWorld(t)
 	m := w.anonymousPoll(t, chat.VotesChangeable)
 	for _, id := range []uuid.UUID{w.bob, w.cyd} {
-		if err := w.voteAs(id, m, false, "3"); err != nil {
+		err := w.voteAs(id, m, false, "3")
+		if err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -167,15 +175,77 @@ func TestErasingAnAnonymousVoterAgainstPostgreSQL(t *testing.T) {
 	if len(d.Voted) != 1 || d.Voted[0].MessageID != m.ID || d.Voted[0].ChannelID != w.channel || len(d.Answers) != 0 {
 		t.Errorf("bob's export: %+v, %+v", d.Voted, d.Answers)
 	}
-	if err := w.erase(t.Context(), w.store, w.bob, chat.Held{w.hold}); err != nil {
+	err := w.erase(t.Context(), w.store, w.bob, chat.Held{w.hold})
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := w.erase(t.Context(), w.store, w.cyd, nil); err != nil {
+	err = w.erase(t.Context(), w.store, w.cyd, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The hold keeps bob's vote under its key; cyd's choice counts under
+	// none. No row names a voter while the poll is open.
+	got := w.rowsOf(t, m)
+	if got.filed != 1 || got.counters["3"] != 1 || len(got.voters) != 0 {
+		t.Errorf("after the erasures: %+v, want bob's vote kept under its key and cyd's counted", got)
+	}
+	_, err = w.buttons.UpdateInteraction(w.as(w.ada), m.ID, chat.InteractionChange{Close: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got = w.rowsOf(t, m)
+	if got.filed != 0 || got.counters["3"] != 2 || !slices.Equal(got.voters, []uuid.UUID{w.bob}) {
+		t.Errorf("after closing: %+v, want both choices counted and only the held voter", got)
+	}
+}
+
+// While an anonymous poll is open no table holds a user id for it, so
+// a reader of the database without SECRETS_KEK joins no voter to a
+// choice, not even by the transaction that wrote both (xmin). Closing
+// names those who voted: members, and a member who left since.
+func TestNoTableNamesAnOpenAnonymousPollsVoters(t *testing.T) {
+	for _, votes := range []chat.PollVotes{chat.VotesChangeable, chat.VotesFinal} {
+		t.Run(string(votes), func(t *testing.T) { namedOnlyAtClosing(t, votes) })
+	}
+}
+
+func namedOnlyAtClosing(t *testing.T, votes chat.PollVotes) {
+	w := newPollWorld(t)
+	m := w.anonymousPoll(t, votes)
+	for id, value := range map[uuid.UUID]string{w.ada: "1", w.bob: "2"} {
+		err := w.voteAs(id, m, false, value)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	err := channels.New(w.service, w.store).RemoveMember(w.as(w.bob), w.channel, w.bob)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var named, linked int
+	err = w.pool.Pool().QueryRow(t.Context(), `SELECT
+		(SELECT count(*) FROM chat.poll_voters WHERE message_id = $1)
+		  + (SELECT count(*) FROM chat.interaction_answers WHERE message_id = $1),
+		(SELECT count(*) FROM chat.poll_voters v JOIN chat.poll_choices c USING (message_id)
+		  WHERE c.message_id = $1 AND c.xmin = v.xmin)`, m.ID).Scan(&named, &linked)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if named != 0 || linked != 0 {
+		t.Errorf("while open %d rows name a voter, %d join a voter to a vote; want none", named, linked)
+	}
+	// Whom a reminder reaches: the members without a vote, by their keys.
+	abstainers, err := w.store.PollAbstainers(t.Context(), m.ID)
+	if err != nil || !slices.Equal(abstainers, []uuid.UUID{w.cyd}) {
+		t.Errorf("abstainers %v, %v; want cyd", abstainers, err)
+	}
+	_, err = w.buttons.UpdateInteraction(w.as(w.ada), m.ID, chat.InteractionChange{Close: true})
+	if err != nil {
 		t.Fatal(err)
 	}
 	got := w.rowsOf(t, m)
-	if got.filed != 0 || got.counters["3"] != 2 || !slices.Equal(got.voters, []uuid.UUID{w.bob}) {
-		t.Errorf("after the erasures: %+v, want both choices counted and only the held voter", got)
+	if !slices.Equal(got.voters, sorted(w.ada, w.bob)) || got.filed != 0 || !maps.Equal(got.counters, map[string]int{"1": 1, "2": 1}) {
+		t.Errorf("after closing: %+v, want ada and bob, who left, and cyd not", got)
 	}
 }
 
@@ -224,12 +294,14 @@ func TestTheWorkRoleReadsAnAnonymousPollOnlySealed(t *testing.T) {
 	closed, open := w.anonymousPoll(t, chat.VotesFinal), w.anonymousPoll(t, chat.VotesFinal)
 	for _, id := range []uuid.UUID{w.ada, w.bob, w.cyd} {
 		for _, m := range []chat.MessageView{closed, open} {
-			if err := w.voteAs(id, m, false, "2"); err != nil {
+			err := w.voteAs(id, m, false, "2")
+			if err != nil {
 				t.Fatal(err)
 			}
 		}
 	}
-	if _, err := w.buttons.UpdateInteraction(w.as(w.ada), closed.ID, chat.InteractionChange{Close: true}); err != nil {
+	_, err := w.buttons.UpdateInteraction(w.as(w.ada), closed.ID, chat.InteractionChange{Close: true})
+	if err != nil {
 		t.Fatal(err)
 	}
 	workPool := testdb.Pool(t, w.db, "aiyori_work")
@@ -268,7 +340,8 @@ func idsIn(t *testing.T, pool *pgxbackend.Pool, query string) []uuid.UUID {
 	var out []uuid.UUID
 	for rows.Next() {
 		var id uuid.UUID
-		if err := rows.Scan(&id); err != nil {
+		err := rows.Scan(&id)
+		if err != nil {
 			t.Fatal(err)
 		}
 		out = append(out, id)
@@ -283,11 +356,12 @@ func idsIn(t *testing.T, pool *pgxbackend.Pool, query string) []uuid.UUID {
 func TestTheDatabaseAloneLinksNoOpenAnonymousVote(t *testing.T) {
 	w := newPollWorld(t)
 	m := w.anonymousPoll(t, chat.VotesChangeable)
-	if err := w.voteAs(w.bob, m, false, "1"); err != nil {
+	err := w.voteAs(w.bob, m, false, "1")
+	if err != nil {
 		t.Fatal(err)
 	}
 	var stored, key []byte
-	err := w.pool.Pool().QueryRow(t.Context(), `SELECT p.secret, c.voter_key FROM chat.anonymous_polls p
+	err = w.pool.Pool().QueryRow(t.Context(), `SELECT p.secret, c.voter_key FROM chat.anonymous_polls p
 		JOIN chat.poll_choices c USING (message_id) WHERE p.message_id = $1`, m.ID).Scan(&stored, &key)
 	if err != nil {
 		t.Fatal(err)
@@ -312,7 +386,8 @@ func eraseAndClose(t *testing.T, erasureFirst bool) {
 	w := newPollWorld(t)
 	m := w.anonymousPoll(t, chat.VotesChangeable)
 	for _, id := range []uuid.UUID{w.ada, w.bob, w.cyd} {
-		if err := w.voteAs(id, m, false, "2"); err != nil {
+		err := w.voteAs(id, m, false, "2")
+		if err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -354,7 +429,8 @@ func TestAnErasureLocksThePollsItsPersonVotedOn(t *testing.T) {
 	w := newPollWorld(t)
 	m := w.anonymousPoll(t, chat.VotesFinal)
 	for _, id := range []uuid.UUID{w.ada, w.bob, w.cyd} {
-		if err := w.voteAs(id, m, false, "2"); err != nil {
+		err := w.voteAs(id, m, false, "2")
+		if err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -383,14 +459,17 @@ func TestAnAnonymousPollKeepsItsVotesPastItsVotersErasure(t *testing.T) {
 	w := newPollWorld(t)
 	open, closed := w.anonymousPoll(t, chat.VotesFinal), w.anonymousPoll(t, chat.VotesChangeable)
 	for _, m := range []chat.MessageView{open, closed} {
-		if err := w.voteAs(w.bob, m, false, "1"); err != nil {
+		err := w.voteAs(w.bob, m, false, "1")
+		if err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, err := w.buttons.UpdateInteraction(w.as(w.ada), closed.ID, chat.InteractionChange{Close: true}); err != nil {
+	_, err := w.buttons.UpdateInteraction(w.as(w.ada), closed.ID, chat.InteractionChange{Close: true})
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := w.erase(t.Context(), w.store, w.bob, nil); err != nil {
+	err = w.erase(t.Context(), w.store, w.bob, nil)
+	if err != nil {
 		t.Fatal(err)
 	}
 	work := postgres.NewStore(testdb.Pool(t, w.db, "aiyori_work"), outbox.NewWriter(outbox.Table(w.pool), nil))
@@ -411,7 +490,8 @@ func TestClosingEveryAnonymousPollAgainstPostgreSQL(t *testing.T) {
 		Options: []string{"A", "B"},
 	}}))(t)
 	for _, m := range []chat.MessageView{anonymous, open} {
-		if err := w.voteAs(w.bob, m, false, "1"); err != nil {
+		err := w.voteAs(w.bob, m, false, "1")
+		if err != nil {
 			t.Fatal(err)
 		}
 	}

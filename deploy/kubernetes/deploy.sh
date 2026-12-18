@@ -144,10 +144,17 @@ knows_anonymous_polls() { grep -q '^    aiyori.io/job: close-anonymous-polls$' "
 # close_anonymous_polls <manifests>: the Job close-anonymous-polls of
 # those manifests, a release's that knows anonymous polls, closes every
 # open one, sealed and audited as at its time, before a release that
-# knows none runs. A failure never stops the way back or the deploy.
+# knows none runs. The api and the work role stop first, so no poll is
+# made or voted on after the Job read them; the release that runs next
+# scales them up again, or back() does (stopped). A failure never stops
+# the way back or the deploy.
 close_anonymous_polls() {
-	knows_anonymous_polls "$1" && run_job close-anonymous-polls 10m "$1" ||
-		echo "deploy.sh: the open anonymous polls could not be closed (above); the release before shows them as forms that record each voter, so close them in it (deploy/OPERATIONS.md, Roll back)" >&2
+	if knows_anonymous_polls "$1"; then
+		stopped=1
+		stop_roles || :
+		run_job close-anonymous-polls 10m "$1" && return
+	fi
+	echo "deploy.sh: the open anonymous polls could not be closed (above); the release before shows them as forms that record each voter, so close them in it (deploy/OPERATIONS.md, Roll back)" >&2
 }
 
 # The overlay's platform/ (an instance on a shared cluster, ADR 0034): its
