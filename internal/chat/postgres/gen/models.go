@@ -340,6 +340,12 @@ type ChatSavedMessage struct {
 	SavedAt   time.Time
 }
 
+type ChatSealedPollTally struct {
+	MessageID uuid.UUID
+	Voters    pgtype.Int4
+	Counts    []byte
+}
+
 type ChatSidebar struct {
 	UserID    uuid.UUID
 	Sections  []byte
@@ -385,4 +391,8 @@ type ChatUserChange struct {
 	MessageID    *uuid.UUID
 	ThreadRootID *uuid.UUID
 	CreatedAt    time.Time
+}
+
+type ChatVotedAnonymousPoll struct {
+	MessageID uuid.UUID
 }

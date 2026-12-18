@@ -559,8 +559,10 @@ Annex A 5.28, 5.33, 5.34, 8.10. Details:
   `SECRETS_KEK` (`rekey` re-wraps it), until closing adds it to the
   counters and deletes it and the secret, also under a legal hold, which
   keeps only the counts and who voted. The database alone, a dump, a WAL
-  file or a base backup derives no key; the work role reads neither the
-  secret nor the filed choices. Closing writes the voters and counters
+  file or a base backup derives no key. The work role reads no ballot
+  table, since voters and counters read together while a poll is open
+  would date each vote: through two views only a closed poll's tally
+  and whether a poll has votes. Closing writes the voters and counters
   anew, so no row's last writer ties a voter to a counter. Until then
   someone with the database and `SECRETS_KEK`, or the api's memory,
   could link them, which the poll says (`linkable`). Closing removes

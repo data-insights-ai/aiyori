@@ -205,12 +205,14 @@ table chat.poll_voters: DELETE, INSERT, SELECT
 table chat.polls: INSERT, SELECT
 table chat.reactions: DELETE, INSERT, SELECT
 table chat.saved_messages: DELETE, INSERT, SELECT
+table chat.sealed_poll_tallies: SELECT
 table chat.sidebars: DELETE, INSERT, SELECT
 table chat.statuses: DELETE, INSERT, SELECT
 table chat.sync_epoch: SELECT
 table chat.thread_heads: INSERT, SELECT
 table chat.thread_reads: DELETE, INSERT, SELECT
 table chat.user_changes: DELETE, INSERT, SELECT
+table chat.voted_anonymous_polls: SELECT
 table compliance.channel_policies: DELETE, INSERT, SELECT, UPDATE
 table compliance.erasures: DELETE, INSERT, SELECT
 table compliance.policy: INSERT, SELECT, UPDATE

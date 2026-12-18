@@ -214,33 +214,57 @@ func (w *pollWorld) erase(ctx context.Context, store chat.Store, id uuid.UUID, h
 	})
 }
 
-// The work role shows a closed anonymous poll's counts in the messages it
-// reads, and reads no poll's secret.
-func TestTheWorkRoleReadsAClosedAnonymousPoll(t *testing.T) {
+// The work role reads an anonymous poll only sealed: a closed poll's
+// tally in the messages it reads, and of an open one that it has votes.
+// It reads no table of the ballots: voters and counters read together
+// while a poll is open would date each vote.
+func TestTheWorkRoleReadsAnAnonymousPollOnlySealed(t *testing.T) {
 	w := newPollWorld(t)
-	m := w.anonymousPoll(t, chat.VotesChangeable)
+	closed, open := w.anonymousPoll(t, chat.VotesFinal), w.anonymousPoll(t, chat.VotesFinal)
 	for _, id := range []uuid.UUID{w.ada, w.bob, w.cyd} {
-		if err := w.voteAs(id, m, false, "2"); err != nil {
-			t.Fatal(err)
+		for _, m := range []chat.MessageView{closed, open} {
+			if err := w.voteAs(id, m, false, "2"); err != nil {
+				t.Fatal(err)
+			}
 		}
 	}
-	if _, err := w.buttons.UpdateInteraction(w.as(w.ada), m.ID, chat.InteractionChange{Close: true}); err != nil {
+	if _, err := w.buttons.UpdateInteraction(w.as(w.ada), closed.ID, chat.InteractionChange{Close: true}); err != nil {
 		t.Fatal(err)
 	}
 	workPool := testdb.Pool(t, w.db, "aiyori_work")
 	work := postgres.NewStore(workPool, outbox.NewWriter(outbox.Table(w.pool), nil))
 	reader := chat.NewService(work, chattest.Accounts{w.ada: true, w.bob: true, w.cyd: true}, membackend.New())
-	seen, err := reader.Message(w.as(w.bob), m.ID)
+	want := map[uuid.UUID][2]int{closed.ID: {3, 3}, open.ID: {0, 0}}
+	for id, counts := range want {
+		seen, err := reader.Message(w.as(w.bob), id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := seen.Interaction.Poll
+		if p.Voters != counts[0] || p.Options[1].Votes != counts[1] || p.CountsShown != (counts[0] > 0) {
+			t.Errorf("the work role sees %+v, want %d voters and %d for Green", p, counts[0], counts[1])
+		}
+	}
+	for _, table := range []string{"anonymous_polls", "poll_voters", "poll_counters", "poll_choices"} {
+		_, err := workPool.Pool().Exec(t.Context(), `SELECT * FROM chat.`+table)
+		if err == nil || !strings.Contains(err.Error(), "permission denied") {
+			t.Errorf("the work role read chat.%s: %v", table, err)
+		}
+	}
+	var sealed []uuid.UUID
+	rows, err := workPool.Pool().Query(t.Context(), `SELECT message_id FROM chat.sealed_poll_tallies`)
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := seen.Interaction.Poll
-	if !p.CountsShown || p.Voters != 3 || p.Options[1].Votes != 3 {
-		t.Errorf("the work role sees %+v, want 3 of 3 for Green", p)
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		sealed = append(sealed, id)
 	}
-	_, err = workPool.Pool().Exec(t.Context(), `SELECT secret FROM chat.anonymous_polls`)
-	if err == nil || !strings.Contains(err.Error(), "permission denied") {
-		t.Errorf("the work role read the secrets: %v", err)
+	if !slices.Equal(sealed, []uuid.UUID{closed.ID}) {
+		t.Errorf("the work role's view of sealed tallies holds %v, want only the closed poll", sealed)
 	}
 }
 

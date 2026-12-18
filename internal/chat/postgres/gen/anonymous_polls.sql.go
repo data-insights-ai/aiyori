@@ -31,53 +31,16 @@ func (q *Queries) AddPollVoter(ctx context.Context, arg AddPollVoterParams) (int
 	return result.RowsAffected(), nil
 }
 
-const anonymousTallies = `-- name: AnonymousTallies :many
-SELECT p.message_id, p.voters,
-    coalesce((SELECT jsonb_object_agg(k.value, k.votes) FROM chat.poll_counters k
-        WHERE k.message_id = p.message_id), '{}'::jsonb)::jsonb AS counts,
-    EXISTS (SELECT FROM chat.poll_voters v WHERE v.message_id = p.message_id AND v.user_id = $1::uuid) AS voted
-FROM chat.anonymous_polls p
-WHERE p.message_id = ANY($2::uuid[])
+const anonymousPollHasVotes = `-- name: AnonymousPollHasVotes :one
+SELECT EXISTS (SELECT FROM chat.voted_anonymous_polls WHERE message_id = $1)::boolean
 `
 
-type AnonymousTalliesParams struct {
-	Caller uuid.UUID
-	Ids    []uuid.UUID
-}
-
-type AnonymousTalliesRow struct {
-	MessageID uuid.UUID
-	Voters    pgtype.Int4
-	Counts    []byte
-	Voted     bool
-}
-
-// How many voted on the anonymous polls among ids that closed (voters
-// NULL while open), the votes of each option, and whether the caller
-// voted. The work role reads it too: no secret.
-func (q *Queries) AnonymousTallies(ctx context.Context, arg AnonymousTalliesParams) ([]AnonymousTalliesRow, error) {
-	rows, err := q.db.Query(ctx, anonymousTallies, arg.Caller, arg.Ids)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []AnonymousTalliesRow{}
-	for rows.Next() {
-		var i AnonymousTalliesRow
-		if err := rows.Scan(
-			&i.MessageID,
-			&i.Voters,
-			&i.Counts,
-			&i.Voted,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
+// Whether someone voted on the anonymous poll, not who.
+func (q *Queries) AnonymousPollHasVotes(ctx context.Context, messageID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, anonymousPollHasVotes, messageID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const closePollVoters = `-- name: ClosePollVoters :exec
@@ -401,6 +364,37 @@ func (q *Queries) PollsVotedBy(ctx context.Context, userID uuid.UUID) ([]PollsVo
 	return items, nil
 }
 
+const pollsVotedOn = `-- name: PollsVotedOn :many
+SELECT message_id FROM chat.poll_voters
+WHERE message_id = ANY($1::uuid[]) AND user_id = $2::uuid
+`
+
+type PollsVotedOnParams struct {
+	Ids    []uuid.UUID
+	Caller uuid.UUID
+}
+
+// The anonymous polls among ids the caller voted on; the api's alone.
+func (q *Queries) PollsVotedOn(ctx context.Context, arg PollsVotedOnParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, pollsVotedOn, arg.Ids, arg.Caller)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var message_id uuid.UUID
+		if err := rows.Scan(&message_id); err != nil {
+			return nil, err
+		}
+		items = append(items, message_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const rewritePollCounters = `-- name: RewritePollCounters :exec
 UPDATE chat.poll_counters SET votes = votes WHERE message_id = $1
 `
@@ -411,6 +405,40 @@ UPDATE chat.poll_counters SET votes = votes WHERE message_id = $1
 func (q *Queries) RewritePollCounters(ctx context.Context, messageID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, rewritePollCounters, messageID)
 	return err
+}
+
+const sealedPollTallies = `-- name: SealedPollTallies :many
+SELECT message_id, voters::integer AS voters, counts::jsonb AS counts
+FROM chat.sealed_poll_tallies
+WHERE message_id = ANY($1::uuid[])
+`
+
+type SealedPollTalliesRow struct {
+	MessageID uuid.UUID
+	Voters    int32
+	Counts    []byte
+}
+
+// How many voted on the anonymous polls among ids that closed and the
+// votes of each option; an open one has no row. The work role reads it.
+func (q *Queries) SealedPollTallies(ctx context.Context, ids []uuid.UUID) ([]SealedPollTalliesRow, error) {
+	rows, err := q.db.Query(ctx, sealedPollTallies, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SealedPollTalliesRow{}
+	for rows.Next() {
+		var i SealedPollTalliesRow
+		if err := rows.Scan(&i.MessageID, &i.Voters, &i.Counts); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const setPollSecret = `-- name: SetPollSecret :exec

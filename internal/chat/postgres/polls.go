@@ -9,6 +9,7 @@ import (
 	"uuid"
 
 	"github.com/bds421/rho-kit/core/v2/safecast"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/postgres/gen"
@@ -31,19 +32,40 @@ func (s *Store) InsertPoll(ctx context.Context, p chat.Poll) error {
 
 // AnonymousTallies implements chat.Store.
 func (s *Store) AnonymousTallies(ctx context.Context, ids []uuid.UUID, caller uuid.UUID) (map[uuid.UUID]chat.Tally, error) {
-	rows, err := s.q(ctx).AnonymousTallies(ctx, gen.AnonymousTalliesParams{Caller: caller, Ids: ids})
+	q := s.q(ctx)
+	rows, err := q.SealedPollTallies(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[uuid.UUID]chat.Tally, len(rows))
+	out := make(map[uuid.UUID]chat.Tally, len(ids))
 	for _, r := range rows {
-		counts, err := schema.ClosedCounts(r.Voters, r.Counts)
+		counts, err := schema.ClosedCounts(pgtype.Int4{Int32: r.Voters, Valid: true}, r.Counts)
 		if err != nil {
 			return nil, err
 		}
-		out[r.MessageID] = chat.Tally{Voters: int(r.Voters.Int32), Voted: r.Voted, CountsShown: counts != nil, Counts: counts}
+		out[r.MessageID] = chat.Tally{Voters: int(r.Voters), CountsShown: counts != nil, Counts: counts}
+	}
+	// Only a person votes on an anonymous poll, and only the api, which
+	// holds SECRETS_KEK, reads who did: the work role answers for
+	// assistants and reads no voters.
+	if !s.voterKeys.Held() || caller == (uuid.UUID{}) {
+		return out, nil
+	}
+	voted, err := q.PollsVotedOn(ctx, gen.PollsVotedOnParams{Ids: ids, Caller: caller})
+	if err != nil {
+		return nil, err
+	}
+	for _, id := range voted {
+		t := out[id]
+		t.Voted = true
+		out[id] = t
 	}
 	return out, nil
+}
+
+// AnonymousPollHasVotes implements chat.Store.
+func (s *Store) AnonymousPollHasVotes(ctx context.Context, messageID uuid.UUID) (bool, error) {
+	return s.q(ctx).AnonymousPollHasVotes(ctx, messageID)
 }
 
 // AddVoter implements polls.BallotBox.

@@ -77,16 +77,21 @@ SELECT sqlc.arg(message_id)::uuid, v.user_id FROM unnest(sqlc.arg(voters)::uuid[
 UPDATE chat.anonymous_polls SET voters = sqlc.arg(voters)::integer + erased
 WHERE message_id = sqlc.arg(message_id)::uuid AND voters IS NULL;
 
--- name: AnonymousTallies :many
--- How many voted on the anonymous polls among ids that closed (voters
--- NULL while open), the votes of each option, and whether the caller
--- voted. The work role reads it too: no secret.
-SELECT p.message_id, p.voters,
-    coalesce((SELECT jsonb_object_agg(k.value, k.votes) FROM chat.poll_counters k
-        WHERE k.message_id = p.message_id), '{}'::jsonb)::jsonb AS counts,
-    EXISTS (SELECT FROM chat.poll_voters v WHERE v.message_id = p.message_id AND v.user_id = sqlc.arg(caller)::uuid) AS voted
-FROM chat.anonymous_polls p
-WHERE p.message_id = ANY(sqlc.arg(ids)::uuid[]);
+-- name: SealedPollTallies :many
+-- How many voted on the anonymous polls among ids that closed and the
+-- votes of each option; an open one has no row. The work role reads it.
+SELECT message_id, voters::integer AS voters, counts::jsonb AS counts
+FROM chat.sealed_poll_tallies
+WHERE message_id = ANY(sqlc.arg(ids)::uuid[]);
+
+-- name: PollsVotedOn :many
+-- The anonymous polls among ids the caller voted on; the api's alone.
+SELECT message_id FROM chat.poll_voters
+WHERE message_id = ANY(sqlc.arg(ids)::uuid[]) AND user_id = sqlc.arg(caller)::uuid;
+
+-- name: AnonymousPollHasVotes :one
+-- Whether someone voted on the anonymous poll, not who.
+SELECT EXISTS (SELECT FROM chat.voted_anonymous_polls WHERE message_id = $1)::boolean;
 
 -- name: LockPollsVotedBy :many
 -- The anonymous polls a person voted on, locked before an erasure changes

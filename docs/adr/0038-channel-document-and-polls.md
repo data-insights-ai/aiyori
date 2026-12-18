@@ -390,7 +390,11 @@ edits) at 0.9 s to apply and 223 KB encoded, the same size as yjs.
   an anonymous poll's counts as closing shows them and who voted,
   without times. Until closing, someone with the database and
   `SECRETS_KEK`, or with the api's memory, could link voter and choice,
-  and the poll says so (`linkable`). Closing removes the link from what
+  and the poll says so (`linkable`). The work role, which answers for
+  assistants and records decisions, reads no ballot table: voters and
+  counters read together while the poll is open would date each vote.
+  It reads a closed poll's tally and whether a poll has votes through
+  two views. Closing removes the link from what
   the database answers; its files, its WAL and base backups keep the
   dead row versions until vacuum reuses their space and their own
   retention ends, still sealed. The sender, admins, the API, a person's
@@ -411,9 +415,10 @@ edits) at 0.9 s to apply and 223 KB encoded, the same size as yjs.
   message's id. With `recordsDecision` (default on), `memory` hears it
   and adds a decision with `by` "poll": the question, the option with
   the most votes, the counts, linked to the poll. It rests on people's
-  votes alone (Voting). A tie, no vote, or a ballot that is not open
-  with fewer than three voters (whose result would tell how each
-  voted) adds nothing; the workflow step reads its winner by the same
+  votes alone (Voting); an anonymous poll's are its tally as closing
+  sealed it. A tie, no vote, or a ballot that is not open with fewer
+  than three voters (whose result would tell how each voted) adds
+  nothing; the workflow step reads its winner by the same
   rule. In a `propose` channel it is a proposal. In an `act`
   channel it is a proposal too when the poll's sender is no person (an
   assistant's `create_poll`, an integration) and its question carries

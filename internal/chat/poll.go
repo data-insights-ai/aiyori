@@ -174,6 +174,9 @@ type PollStore interface {
 	// AnonymousTallies returns the tallies of the anonymous polls among
 	// ids, with whether caller voted.
 	AnonymousTallies(ctx context.Context, ids []uuid.UUID, caller uuid.UUID) (map[uuid.UUID]Tally, error)
+	// AnonymousPollHasVotes reports whether someone voted on the
+	// anonymous poll of messageID, not who.
+	AnonymousPollHasVotes(ctx context.Context, messageID uuid.UUID) (bool, error)
 }
 
 // pollsForKey marks a context whose polls are posted for another person.

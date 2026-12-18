@@ -41,6 +41,9 @@ func NewVoterKeys(kek envelope.KEK) VoterKeys {
 	return VoterKeys{box: envelope.NewBox(kek, voterKeysPurpose)}
 }
 
+// Held reports whether k holds SECRETS_KEK, as the api's store does.
+func (k VoterKeys) Held() bool { return k.box != nil }
+
 // NewSecret is a new secret for the poll of messageID, sealed.
 func (k VoterKeys) NewSecret(ctx context.Context, messageID uuid.UUID) ([]byte, error) {
 	if k.box == nil {
