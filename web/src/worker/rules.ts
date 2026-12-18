@@ -66,6 +66,17 @@ function lastSegment(path: string): string {
   return path.slice(path.lastIndexOf('/') + 1);
 }
 
+/** Closes this browser's alerts of a conversation (their tag is its id,
+ * delivery's pushTag): once it is read here, they tell of nothing new.
+ * Another device's alerts stay until opened; withdrawing them takes a
+ * push of its own. */
+export async function closeAlerts(
+  registration: { getNotifications(filter: { tag: string }): Promise<{ close(): void }[]> },
+  tag: string,
+): Promise<void> {
+  for (const alert of await registration.getNotifications({ tag })) alert.close();
+}
+
 /** The page asks the waiting worker to take over (the update notice). */
 export const updateMessage = 'aiyori.update';
 /** The worker has a tab show the page of an opened alert (useRenewPush). */

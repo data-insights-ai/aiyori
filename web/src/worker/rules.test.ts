@@ -1,5 +1,13 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { alertOptions, cacheName, pushAlert, route, staleCaches, type RequestFacts } from './rules';
+import {
+  alertOptions,
+  cacheName,
+  closeAlerts,
+  pushAlert,
+  route,
+  staleCaches,
+  type RequestFacts,
+} from './rules';
 
 const origin = 'https://aiyori.test';
 const precached = new Set(['/index.html', '/assets/index-abc123.js', '/icons/icon-192.png']);
@@ -101,4 +109,21 @@ test('a tagged notification alerts again when it replaces one of its conversatio
     renotify: true,
     silent: true,
   });
+});
+
+test('reading a conversation closes its alerts in this browser, and only its', async () => {
+  const closed: string[] = [];
+  const shown = (tag: string) => ({
+    tag,
+    close: () => {
+      closed.push(tag);
+    },
+  });
+  const all = [shown('c1'), shown('c2'), shown('c1')];
+  const registration = {
+    getNotifications: ({ tag }: { tag: string }) =>
+      Promise.resolve(all.filter((n) => n.tag === tag)),
+  };
+  await closeAlerts(registration, 'c1');
+  expect(closed).toEqual(['c1', 'c1']);
 });

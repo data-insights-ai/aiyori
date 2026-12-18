@@ -3,7 +3,7 @@
 // new version that the server runs or that took over, loading it when the
 // person asks or a part of the page failed, and clearing its caches when
 // they sign out.
-import { updateMessage } from './rules';
+import { closeAlerts, updateMessage } from './rules';
 
 const script = '/sw.js';
 
@@ -353,4 +353,13 @@ export async function clearShellCaches(): Promise<void> {
   if (typeof caches === 'undefined') return;
   const names = await caches.keys();
   await Promise.all(names.map((name) => caches.delete(name)));
+}
+
+/** Closes this browser's alerts of a conversation once it was read here.
+ * Without the app worker (mock builds, `pnpm dev`) there are none; a
+ * failure leaves them to be opened, as before. */
+export function closeReadAlerts(conversationId: string): void {
+  const registration = appRegistration();
+  if (!registration || !conversationId) return;
+  void registration.then((reg) => closeAlerts(reg, conversationId)).catch(() => undefined);
 }
