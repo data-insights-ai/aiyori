@@ -209,7 +209,7 @@ func TestAPollIsHeldToItsRulesAndTheWorkspaces(t *testing.T) {
 		"reminding after":   {Options: in(2), ClosesAt: &soon, RemindAt: &later},
 		"reminding past":    {Options: in(2), RemindAt: &past},
 		"an unknown mode":   {Options: in(2), Votes: "secret"},
-		"an anonymous vote": {Options: in(2), Ballot: "anonymous"},
+		"an unknown ballot": {Options: in(2), Ballot: "sealed"},
 	} {
 		if _, err := h.Messages.Post(h.ada, h.channel, chat.NewMessage{Markdown: "Which?", Poll: &p}); !errors.Is(err, chat.ErrInvalidInput) {
 			t.Errorf("%s: %v, want invalid input", name, err)

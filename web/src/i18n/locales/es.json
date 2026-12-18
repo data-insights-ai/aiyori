@@ -2181,6 +2181,9 @@
         "answered": "Formulario respondido",
         "updated": "Formulario modificado"
       },
+      "poll": {
+        "voted": "Votó en una encuesta anónima"
+      },
       "scim": {
         "connection_created": "Aprovisionamiento conectado",
         "token_rotated": "Token de aprovisionamiento reemplazado",

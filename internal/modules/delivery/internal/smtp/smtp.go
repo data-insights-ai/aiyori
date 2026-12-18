@@ -28,6 +28,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/bds421/rho-kit/core/v2/redact"
 	"github.com/bds421/rho-kit/observability/v2/promutil"
 	"github.com/prometheus/client_golang/prometheus"
 
@@ -88,13 +89,13 @@ type Mailer struct {
 func New(cfg Config, tlsConfig *tls.Config, dial Dialer) (*Mailer, error) {
 	from, err := mail.ParseAddress(cfg.From)
 	if err != nil {
-		return nil, fmt.Errorf("SMTP_FROM: %w", err)
+		return nil, redact.WrapSafe("SMTP_FROM", err)
 	}
 	if cfg.Host == "" || cfg.Port <= 0 || cfg.Port > 65535 {
-		return nil, errors.New("SMTP_HOST and SMTP_PORT name the server")
+		return nil, redact.Safe("SMTP_HOST and SMTP_PORT name the server")
 	}
 	if cfg.Mode != Implicit && cfg.Mode != StartTLS {
-		return nil, fmt.Errorf("SMTP_TLS must be %s or %s", Implicit, StartTLS)
+		return nil, redact.Safef("SMTP_TLS must be %s or %s", Implicit, StartTLS)
 	}
 	if cfg.Timeout <= 0 {
 		cfg.Timeout = DefaultTimeout

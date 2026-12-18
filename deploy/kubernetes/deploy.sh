@@ -53,12 +53,13 @@ previous=$(mktemp)
 platform=$(mktemp)
 decrypted=$(mktemp)
 sandbox=$(mktemp)
-trap 'rm -f "$manifests" "$previous" "$platform" "$decrypted" "$sandbox"' EXIT
+recorded=$(mktemp)
+trap 'rm -f "$manifests" "$previous" "$platform" "$decrypted" "$sandbox" "$recorded"' EXIT
 # shellcheck source=../upgrade.sh
 . "$here/../upgrade.sh"
 case $version in "" | v[0-9]*.[0-9]*.[0-9]*) ;; *) echo "usage: deploy.sh <overlay> [vX.Y.Z]" >&2; exit 2 ;; esac
 # The Jobs of the sequence, each labeled aiyori.io/job with its name.
-jobs="backup migrate rekey audit-verify first-admin restore-check restore"
+jobs="backup migrate rekey close-anonymous-polls audit-verify first-admin restore-check restore"
 
 # build <dir> [file]: the rendered manifests, into the file (default
 # $manifests). The production overlay's example address of the API server
@@ -119,16 +120,41 @@ confined() {
 	}
 }
 
-# run_job <name> [timeout]: the Job anew (its pod template cannot change),
-# until it completes; its log when it does not.
+# run_job <name> [timeout] [manifests]: the Job anew (its pod template
+# cannot change), from the manifests (default $manifests), until it
+# completes; its log when it does not.
 run_job() {
 	$kubectl -n "$ns" delete job "$1" --ignore-not-found --wait=true
-	$kubectl apply --server-side -l "aiyori.io/job=$1" -f - <"$manifests"
+	$kubectl apply --server-side -l "aiyori.io/job=$1" -f - <"${3:-$manifests}"
 	if ! $kubectl -n "$ns" wait --for=condition=complete "job/$1" --timeout="${2:-10m}"; then
 		$kubectl -n "$ns" logs "job/$1" >&2 || :
 		echo "deploy.sh: the Job $1 failed" >&2
 		return 1
 	fi
+}
+
+# A release before anonymous_polls_since knows no anonymous poll (ADR
+# 0038): it shows one as a form and would store each vote with its voter.
+anonymous_polls_since=v0.5.0
+
+# knows_anonymous_polls <manifests>: they hold the Job
+# close-anonymous-polls, as those of anonymous_polls_since and later do.
+knows_anonymous_polls() { grep -q '^    aiyori.io/job: close-anonymous-polls$' "$1"; }
+
+# close_anonymous_polls <manifests>: the Job close-anonymous-polls of
+# those manifests, a release's that knows anonymous polls, closes every
+# open one, sealed and audited as at its time, before a release that
+# knows none runs. The api and the work role stop first, so no poll is
+# made or voted on after the Job read them; the release that runs next
+# scales them up again, or back() does (stopped). A failure never stops
+# the way back or the deploy.
+close_anonymous_polls() {
+	if knows_anonymous_polls "$1"; then
+		stopped=1
+		stop_roles || :
+		run_job close-anonymous-polls 10m "$1" && return
+	fi
+	echo "deploy.sh: the open anonymous polls could not be closed (above); the release before shows them as forms that record each voter, so close them in it (deploy/OPERATIONS.md, Roll back)" >&2
 }
 
 # The overlay's platform/ (an instance on a shared cluster, ADR 0034): its
@@ -309,11 +335,15 @@ back() {
 		echo "deploy.sh: no release before is recorded; deploy it again with its overlay" >&2
 		return
 	fi
-	gunzip <"$previous" >"$manifests" && confined "$manifests" || {
+	gunzip <"$previous" >"$recorded" && confined "$recorded" || {
 		echo "deploy.sh: the recorded release before is refused; deploy it again with its overlay" >&2
 		return
 	}
-	if $kubectl apply --server-side --force-conflicts -l '!aiyori.io/job' -f - <"$manifests" && rollouts; then
+	# A restored database holds none of this release's anonymous polls.
+	if ! { [ "$plan" = stop ] && [ "$backed_up" = 1 ]; } && ! knows_anonymous_polls "$recorded"; then
+		close_anonymous_polls "$manifests"
+	fi
+	if $kubectl apply --server-side --force-conflicts -l '!aiyori.io/job' -f - <"$recorded" && rollouts; then
 		echo "deploy.sh: rolled back; the release before runs again" >&2
 	else
 		echo "deploy.sh: the rollback failed too (deploy/OPERATIONS.md, Many instances on one platform)" >&2
@@ -485,7 +515,16 @@ backed_up=0
 stopped=0
 migrating=0
 replicas=
-trap 'status=$?; [ "$status" -eq 0 ] || back; rm -f "$manifests" "$previous" "$platform" "$decrypted" "$sandbox"' EXIT
+trap 'status=$?; [ "$status" -eq 0 ] || back; rm -f "$manifests" "$previous" "$platform" "$decrypted" "$sandbox" "$recorded"' EXIT
+# Going back to a release before anonymous polls, the running release,
+# which knows them, closes them first with its recorded Job.
+if [ -n "$version" ] && older "$version" "$anonymous_polls_since" && [ -s "$previous" ]; then
+	if gunzip <"$previous" >"$recorded" && confined "$recorded"; then
+		! knows_anonymous_polls "$recorded" || close_anonymous_polls "$recorded"
+	else
+		echo "deploy.sh: the recorded release is refused, so its anonymous polls stay open; close them in the release before (deploy/OPERATIONS.md, Roll back)" >&2
+	fi
+fi
 if [ "$plan" = stop ]; then
 	echo "deploy.sh: $version stops the api and the work role of ${running:-the running release} first (deploy/upgrade.env)"
 	stopped=1

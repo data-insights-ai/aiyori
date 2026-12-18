@@ -11,9 +11,9 @@ package wire
 
 import (
 	"context"
-	"errors"
 	"time"
 
+	"github.com/bds421/rho-kit/core/v2/redact"
 	"github.com/bds421/rho-kit/crypto/v2/envelope"
 	"github.com/bds421/rho-kit/runtime/v2/batchworker"
 
@@ -74,7 +74,7 @@ func On(newStore func(module.Core) integrations.Store) module.Module {
 func builder(newStore func(module.Core) integrations.Store) module.Build {
 	return func(core module.Core) (module.Provides, error) {
 		if core.SecretOf == nil || core.Secrets == nil || core.Egress == nil || core.Message == nil {
-			return module.Provides{}, errors.New("integrations need INTEGRATION_KEY, SECRETS_KEK, the egress client and chat's messages")
+			return module.Provides{}, redact.Safe("integrations need INTEGRATION_KEY, SECRETS_KEK, the egress client and chat's messages")
 		}
 		limiter, err := core.LimiterOf(limiterName)
 		if err != nil {

@@ -87,6 +87,25 @@ func TestRefusalsAreProblems(t *testing.T) {
 	}
 }
 
+// An answer its handler marks unkept (a vote on an anonymous poll) leaves
+// nothing behind: the retry runs again, and the key holds no fingerprint
+// of the first body, so another body under it is no reuse.
+func TestAnUnkeptAnswerLeavesNothing(t *testing.T) {
+	var calls int
+	vote := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		api.Unkept(r.Context())
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"id":"` + uuid.New().String() + `"}`))
+	})
+	h := idempotency.About("id", idempotency.Middleware(idempotency.InMemory(), ada, slog.New(slog.DiscardHandler))(vote))
+	post(t, h, "k", `{"choice":"1"}`)
+	rec := post(t, h, "k", `{"choice":"2"}`)
+	if rec.Code != http.StatusOK || calls != 2 {
+		t.Errorf("the retry with another body: %d after %d calls, want it run again", rec.Code, calls)
+	}
+}
+
 // A retried create whose read cannot answer now (its module switched
 // off) passes that answer on, so the client retries later; only a read
 // that finds nothing makes it 410 created-gone.

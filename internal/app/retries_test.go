@@ -3,13 +3,18 @@
 package app
 
 import (
+	"context"
 	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 	"uuid"
+
+	kitidem "github.com/bds421/rho-kit/data/v2/idempotency"
 
 	"github.com/data-insights-ai/aiyori/internal/api"
 	"github.com/data-insights-ai/aiyori/internal/identity"
@@ -180,5 +185,43 @@ func TestARetryOfAWriteOnlyKeyGetsTheID(t *testing.T) {
 	if first.Code != http.StatusCreated || again.Code != http.StatusForbidden || json.Unmarshal(again.Body.Bytes(), &p) != nil ||
 		p.Type != api.ProblemCreatedUnreadable.URI() || p.ID != uuid.UUID(c.Id) {
 		t.Fatalf("first %d %s, again %d %s", first.Code, first.Body, again.Code, again.Body)
+	}
+}
+
+// locks counts the keys whose lock a request takes: taking it records
+// who asked (idempotency.Kept.TryLock).
+type locks struct {
+	kitidem.Store
+	taken *atomic.Int32
+}
+
+func (l locks) TryLock(ctx context.Context, key string, fingerprint []byte, ttl time.Duration) (string, bool, bool, error) {
+	l.taken.Add(1)
+	return l.Store.TryLock(ctx, key, fingerprint, ttl)
+}
+
+// A vote on an anonymous poll with an Idempotency-Key takes no key's
+// lock, so nothing records who asked beside it, not even while it is
+// answered; a vote on an open poll does.
+func TestAnAnonymousVoteKeepsNoKey(t *testing.T) {
+	t.Parallel()
+	w := newContractWorld(t)
+	token := w.key(t, identity.ScopeChatWrite, identity.ScopeChatRead)
+	taken := &atomic.Int32{}
+	w.app.kept.Store = locks{Store: w.app.kept.Store, taken: taken}
+	for ballot, want := range map[string]int32{"anonymous": 0, "open": 1} {
+		posted := w.keyed(t, "/api/v1/channels/"+w.channel.String()+"/messages", token, "", "poll-"+ballot,
+			`{"markdown":"Which?","poll":{"options":["A","B"],"ballot":"`+ballot+`"}}`)
+		var m api.Message
+		err := json.Unmarshal(posted.Body.Bytes(), &m)
+		if err != nil || posted.Code != http.StatusCreated {
+			t.Fatalf("post the %s poll: %d %s", ballot, posted.Code, posted.Body)
+		}
+		taken.Store(0)
+		voted := w.keyed(t, "/api/v1/messages/"+m.Id.String()+"/interaction/answers", token, "", "vote-"+ballot,
+			`{"action":"vote","values":{"choice":{"selected":["1"]}}}`)
+		if voted.Code != http.StatusOK || taken.Load() != want {
+			t.Errorf("a vote on an %s poll: %d %s, %d locks taken; want %d", ballot, voted.Code, voted.Body, taken.Load(), want)
+		}
 	}
 }

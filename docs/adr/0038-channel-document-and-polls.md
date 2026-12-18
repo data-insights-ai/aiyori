@@ -350,11 +350,15 @@ edits) at 0.9 s to apply and 223 KB encoded, the same size as yjs.
   count is people's whatever the ballot keeps of who voted. A poll's
   question takes no edit once someone voted (409).
   `Message.interaction.poll` adds the options with their counts, the
-  number of voters and the caller's own choice. Results are live
-  (clients refetch on the event). An anonymous poll shows counts from
-  three ballots on, then changes them only when at least two new
-  ballots came in since the last change, and at closing, so no change
-  of a count points to one voter.
+  number of voters and the caller's own choice; on an anonymous poll
+  only that the caller voted, so nothing that reads as them (a key, a
+  tool reading as its owner, a kept answer) carries a choice. An open
+  poll's results are live (clients refetch on the event). An anonymous
+  poll shows no count and not how many voted while it is open: any
+  shown count that changed would tell, by the difference, how the
+  latest voters chose, and a voter who changes their vote could time
+  that. Closing shows how many voted and, where at least three did,
+  the votes of each option; with fewer, never.
 - **A changed vote** is `answerInteraction` with `replace: true`,
   accepted only on a poll whose votes are `changeable`; without it a
   second answer is 409, as for every form. It replaces the earlier
@@ -366,33 +370,81 @@ edits) at 0.9 s to apply and 223 KB encoded, the same size as yjs.
   `interaction.answered` to the conversation, the answer to the sender
   (an assistant's thread, a webhook), audited.
 - **An anonymous poll's vote** goes to no sender, assistant or webhook
-  and emits no `interaction.answered`, only `poll.counted` with the
-  message's id, when the counts change. The poll stores that a person
-  voted, without a time, and the choice apart from it, since times
-  would link the two. The audit writes one entry per voter at closing,
-  that the person voted, never the choice or when. A `final` choice is
-  stored only as an increment of a per-option counter, so no row holds
-  it. A `changeable` choice is filed under a key derived from the
-  person and a secret of the poll until the poll closes; closing adds
-  the choices to the counters and deletes them, their keys and the
-  secret. That deletion is a removal for good: it takes `chat.holds`
-  shared like every other and deletes regardless, because no hold
-  keeps an anonymous choice. A hold keeps an anonymous poll's counts
-  and who voted, without times. Until closing someone with the
-  database, or a backup of it, could link voter and choice, and the
-  poll says so. The sender, admins, the API, a person's export and a
-  hold's export never see who chose what.
+  and emits no event. While the poll is open no row names a voter: a
+  vote is a row under a key, an HMAC-SHA256 of the person under a
+  random secret of the poll, made at its first vote and stored sealed
+  under `SECRETS_KEK` (`rekey` re-wraps it), so only the api derives a
+  key. A `changeable` vote's row holds the choice; a `final` vote's is
+  a bare marker, its choice only an increment of a per-option counter,
+  so no row holds it. Whether the caller voted, whom a reminder reaches
+  and a person's export are found in the api by deriving keys. Only
+  people vote on an anonymous poll: a service account's or an
+  assistant's vote is refused (403). Counts kept apart for such
+  accounts would show the choice of the few that voted, so every count
+  is people's by construction and the outcome needs no flag per ballot.
+  Closing derives who voted by trying the key of everyone who could
+  have: the conversation's members, and everyone whose membership went
+  while an anonymous poll in it was open, however it went (left or
+  removed, whose system message retention may remove). A trigger on the
+  memberships notes those in `chat.poll_leavers`, by conversation and
+  person, naming no poll or vote. A trigger on `chat.anonymous_polls`
+  deletes a conversation's notes once no anonymous poll there is open
+  (closed, deleted, released); they go with the conversation, and with
+  the person's erasure or a demo visitor's forgetting, except where a
+  hold covers an open anonymous poll there. A vote needs membership,
+  so nobody else voted, and a hold that keeps a vote keeps who cast it.
+  Closing writes the
+  voters sorted and without times, adds the choices to the counters,
+  writes every counter anew and deletes the keys and the secret; it
+  takes `chat.holds` shared like every other and deletes regardless,
+  because no hold keeps an anonymous choice. The audit then writes one
+  entry per voter, that the person voted, never the choice or when. A
+  hold keeps an anonymous poll's counts as closing shows them and who
+  voted, without times; its export of an open poll derives the voters
+  in the api.
+
+  So the database alone, a dump, a WAL file or a base backup without
+  `SECRETS_KEK` names no voter of an open poll, and no join, not even
+  by the transaction that wrote two rows (`xmin`), links a user id to
+  a choice. A `final` vote writes its marker and its counter increment
+  in one transaction, so until vacuum reuses their space the WAL and
+  dead row versions keep which counter version a marker came with;
+  naming the voter of that marker still takes `SECRETS_KEK`. The order
+  and timing of transactions are not hidden: whoever watches the
+  database's activity or its WAL while votes come in sees when each
+  vote's transaction ran, next to whatever else that person did then,
+  so the database protects the link only from someone who reads it
+  afterwards. A vote with an `Idempotency-Key` takes no key, so nothing
+  records who asked beside it. Until
+  closing, someone with the database and `SECRETS_KEK`, or with the
+  api's memory, could link voter and choice, and the poll says so
+  (`linkable`). The work role, which answers for assistants and
+  records decisions, has no `SECRETS_KEK` and reads no ballot table:
+  it reads a closed poll's tally and whether a poll has votes through
+  two views. The sender, admins, the API, a person's export and a
+  hold's export never see who chose what. An erasure locks every open
+  anonymous poll with votes first, as which of them its person voted
+  on is known only by trying their key, so a closing waits for it;
+  their choice stays counted under no key, and how many voted at
+  closing counts them as a number. Where a hold covers the poll, the
+  vote stays under its key, and closing names them.
 - **Closing.** The sender or a channel owner closes a poll; the api's
   poll round closes it at `closesAt`. At `remindAt` the round notifies,
-  once, those who may vote and have not, by each person's notification
-  settings; not in a large conversation (ADR 0032).
+  once, those who may vote and have not by then, by each person's
+  notification settings; not in a large conversation (ADR 0032). A vote
+  settles the reminder at once, but on an anonymous poll, where the time
+  it was settled would tell when the person voted: its closing settles
+  the reminder for everyone it went to. A rollback to a release before
+  anonymous polls closes every open one first (`aiyori
+  close-anonymous-polls`, run by both deploy scripts).
 - **Outcome.** Closing writes the event `poll.closed` with the
   message's id. With `recordsDecision` (default on), `memory` hears it
   and adds a decision with `by` "poll": the question, the option with
   the most votes, the counts, linked to the poll. It rests on people's
-  votes alone (Voting). A tie, no vote, or a ballot that is not open
-  with fewer than three voters (whose result would tell how each
-  voted) adds nothing; the workflow step reads its winner by the same
+  votes alone (Voting); an anonymous poll's are its tally as closing
+  sealed it. A tie, no vote, or a ballot that is not open with fewer
+  than three voters (whose result would tell how each voted) adds
+  nothing; the workflow step reads its winner by the same
   rule. In a `propose` channel it is a proposal. In an `act`
   channel it is a proposal too when the poll's sender is no person (an
   assistant's `create_poll`, an integration) and its question carries
@@ -407,8 +459,12 @@ edits) at 0.9 s to apply and 223 KB encoded, the same size as yjs.
 - **Where people start one.** The composer's "+" opens a dialog
   (chat's feature, folder `polls`); `/poll Question | A | B` is a
   built-in command run on the server with the defaults; the API and
-  MCP through `postMessage`. Assistants get the tool `create_poll`
-  where they may post; it follows ADR 0031 as posting a message does.
+  MCP through `postMessage`. Assistants get the tool `create_poll`,
+  which makes their open answer the poll, as `show_form` puts a form on
+  it: the work role, where assistants answer, writes only their
+  answers. The question names the poll's choice; the answer's text is
+  what the assistant writes. One poll per answer, and none beside a
+  form. It follows ADR 0031 as posting a message does.
 - **Accessibility and phone.** Options are a radio or checkbox group in
   a `fieldset` named by the question; each result is text ("3 of 7
   votes, 43 %") beside its bar; a count that changes is announced
@@ -476,7 +532,8 @@ members' devices, with the server storing and bounding ciphertext.
 - **What it does not hide.** The server sees the address and time of
   the request that brings a ballot; devices wait a random time before
   sending. In a group of three, two members who compare notes know the
-  third's vote: counts show from three ballots on, as above.
+  third's vote: counts show only at closing and from three ballots on,
+  as above.
 - **Evaluated and not used.** A tally by threshold decryption with a
   zero-knowledge proof per ballot (Helios, ElectionGuard) would also
   hide single ballots from the members' devices. Unlinkable ballots
@@ -541,8 +598,11 @@ votes are kept and counted again by 0.5, and an entry by automation
 shows as a proposal; rolled back from 0.6 to 0.5, documents are not
 served and lose nothing. An anonymous poll is then an ordinary
 form: 0.4 stores each vote as an answer with its voter, which its
-readers and its sender see, so anonymous polls are closed before a
-rollback.
+readers and its sender see, so the rollback closes every open
+anonymous poll first, with the newer release's `aiyori
+close-anonymous-polls`: Compose's `deploy.sh rollback` and the
+Kubernetes `deploy.sh` on its way back or to an older version. A
+closing that fails warns and never stops the rollback.
 
 ## Phases
 

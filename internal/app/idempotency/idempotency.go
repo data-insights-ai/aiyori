@@ -131,15 +131,27 @@ func readOf(spec *openapi3.T, id string) (string, string) {
 // field: a kept answer records it (Kept.Set).
 func About(field string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		next.ServeHTTP(w, r.WithContext(withAbout(r.Context(), field)))
+		next.ServeHTTP(w, r.WithContext(api.WithUnkept(withAbout(r.Context(), field))))
 	})
 }
 
 // Routed serves the routes of keyed through keep, each About its field,
-// and every other request through next.
-func Routed(keyed map[string]string, keep func(http.Handler) http.Handler, next http.Handler) http.Handler {
+// and every other request through next. A request unkeyed reports true
+// for goes to next before keep takes its key's lock, which records who
+// asked: nothing of it is kept, not even while it is answered.
+func Routed(keyed map[string]string, keep func(http.Handler) http.Handler, next http.Handler, unkeyed func(*http.Request) bool) http.Handler {
 	mux := http.NewServeMux()
 	kept := keep(next)
+	if unkeyed != nil {
+		keeping := kept
+		kept = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if unkeyed(r) {
+				next.ServeHTTP(w, r)
+				return
+			}
+			keeping.ServeHTTP(w, r)
+		})
+	}
 	for p, about := range keyed {
 		mux.Handle(p, About(about, kept))
 	}

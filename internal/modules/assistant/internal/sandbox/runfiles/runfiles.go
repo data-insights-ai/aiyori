@@ -22,6 +22,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/bds421/rho-kit/core/v2/redact"
+
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
@@ -116,7 +118,7 @@ func NewClient(base string, tlsConfig *tls.Config) (*Client, error) {
 	}
 	u, err := url.Parse(base)
 	if err != nil || u.Scheme != "https" || u.Host == "" {
-		return nil, fmt.Errorf("SANDBOX_INPUTS_URL: %q is not https://host", base)
+		return nil, redact.Safe("SANDBOX_INPUTS_URL is not https://host")
 	}
 	return &Client{base: u, http: &http.Client{
 		Timeout:   2 * time.Minute,

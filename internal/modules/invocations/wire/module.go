@@ -12,6 +12,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/bds421/rho-kit/core/v2/redact"
 	"github.com/bds421/rho-kit/crypto/v2/envelope"
 
 	"github.com/data-insights-ai/aiyori/internal/api"
@@ -96,7 +97,7 @@ func build(core module.Core, store Store, retention time.Duration, sizes invocat
 		retention = core.RunRetention
 	}
 	if retention <= 0 {
-		return module.Provides{}, errors.New("invocations: neither AGENT_INVOCATION_RETENTION nor the core's run retention is set")
+		return module.Provides{}, redact.Safe("invocations: neither AGENT_INVOCATION_RETENTION nor the core's run retention is set")
 	}
 	// A nil pointer in an interface is no nil interface: owners asks only
 	// what the core has.

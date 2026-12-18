@@ -4,20 +4,21 @@ package identity
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"uuid"
+
+	"github.com/bds421/rho-kit/core/v2/redact"
 )
 
 // ErrDemoAccounts: the database holds demo accounts while demo mode is
 // off. The api refuses to start on it, so a demo database never runs as
 // a workspace.
-var ErrDemoAccounts = errors.New("identity: the database holds demo accounts and DEMO_MODE is off; a demo database never runs as a workspace")
+var ErrDemoAccounts = redact.Safe("identity: the database holds demo accounts and DEMO_MODE is off; a demo database never runs as a workspace")
 
 // ErrNotADemo: demo mode is on, and the database holds accounts but no
 // demo account: a workspace, which demo mode must not open to anyone.
-var ErrNotADemo = errors.New("identity: DEMO_MODE is on and the database holds a workspace's accounts; demo mode runs only on an empty or a demo database")
+var ErrNotADemo = redact.Safe("identity: DEMO_MODE is on and the database holds a workspace's accounts; demo mode runs only on an empty or a demo database")
 
 // DemoKind is what a demo account is.
 type DemoKind string

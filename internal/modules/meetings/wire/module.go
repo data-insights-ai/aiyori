@@ -18,6 +18,7 @@ import (
 
 	redisoauth "github.com/bds421/rho-kit/auth/oauth2/redis/v2"
 	"github.com/bds421/rho-kit/auth/oauth2/v2"
+	"github.com/bds421/rho-kit/core/v2/redact"
 	"github.com/bds421/rho-kit/crypto/v2/envelope"
 	"github.com/bds421/rho-kit/runtime/v2/batchworker"
 	"github.com/bds421/rho-kit/security/v2/jwtutil"
@@ -114,7 +115,7 @@ func receiversOf(service *meetings.Service, client *http.Client, t *transcripts.
 func builder(newStore func(module.Core) meetings.Store, newStates func(module.Core) oauth2.StateStore) module.Build {
 	return func(core module.Core) (module.Provides, error) {
 		if core.Secrets == nil || core.Egress == nil {
-			return module.Provides{}, errors.New("the meeting transcripts need SECRETS_KEK and the egress client")
+			return module.Provides{}, redact.Safe("the meeting transcripts need SECRETS_KEK and the egress client")
 		}
 		kept, err := connectorsOf(core)
 		if err != nil {

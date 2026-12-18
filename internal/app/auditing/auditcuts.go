@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/bds421/rho-kit/core/v2/redact"
 	kitauditlog "github.com/bds421/rho-kit/observability/v2/auditlog"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -126,7 +127,7 @@ func (c chainCheck) checkCut(ctx context.Context, record kitauditlog.RetentionRe
 		return err
 	}
 	if c.cutKey == nil {
-		return errors.New("audit-verify needs AUDIT_CUT_VERIFYING_KEY or AUDIT_CUT_SIGNING_KEY to check the kept cuts")
+		return redact.Safe("audit-verify needs AUDIT_CUT_VERIFYING_KEY or AUDIT_CUT_SIGNING_KEY to check the kept cuts")
 	}
 	for _, text := range cuts {
 		// A row that is no cut audit-cut signed is ignored: the login
