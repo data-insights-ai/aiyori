@@ -1,0 +1,46 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+/* A template's preview: each part it creates under its own heading, a
+ * workflow's trigger and steps under theirs, rendered texts kept as
+ * written, line breaks included. */
+.template-part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--di-gap-8);
+  padding-block-end: var(--di-gap-16);
+  border-block-end: 1px solid var(--di-rule);
+}
+
+.template-part:last-child {
+  border-block-end: none;
+}
+
+.template-part-title,
+.template-node-title {
+  margin: 0;
+  font-size: var(--di-font-size-300);
+  font-weight: var(--di-weight-semibold);
+}
+
+.template-node-title {
+  font-size: var(--di-font-size-200);
+}
+
+.template-node {
+  display: flex;
+  flex-direction: column;
+  gap: var(--di-gap-4);
+}
+
+.template-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.template-problems {
+  margin: 0;
+  padding-inline-start: var(--di-gap-16);
+}
+
+.template-preview-state {
+  margin: 0;
+}

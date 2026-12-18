@@ -3906,6 +3906,7 @@
     "aiHooks": "Regeln",
     "skills": "Skills",
     "skillProposals": "Skill-Vorschläge",
+    "templates": "Vorlagen",
     "connectors": "Konnektoren",
     "settings": {
       "label": "Bereiche der Einstellungen",
@@ -4839,6 +4840,129 @@
       "backfillDone": "Keine",
       "backfillLeft_one": "{{count}} Datei",
       "backfillLeft_other": "{{count}} Dateien"
+    }
+  },
+  "templates": {
+    "eyebrow": "Vorlage",
+    "loading": "Die Vorlage wird geladen",
+    "gallery": {
+      "title": "Vorlagen",
+      "intro": "Eine Vorlage richtet einen Assistenten für einen Zweck samt Workflow in einem Schritt ein. Sie sehen alles, was sie anlegt, bevor Sie sie anwenden, und sie legt nur an, was Sie auch selbst anlegen könnten.",
+      "none": "Keine Vorlagen",
+      "noneBody": "Hier erscheinen die Vorlagen dieser Version."
+    },
+    "form": {
+      "assistant": "Assistent",
+      "mode": {
+        "me": "Ein neuer Assistent von Ihnen",
+        "organization": "Ein neuer Assistent der Organisation",
+        "existing": "Ein bestehender Assistent"
+      },
+      "modeHint": {
+        "me": "Name und Anweisungen kommen aus der Vorlage. Ihr Schlüssel oder Ihr Budget bezahlt ihn.",
+        "organization": "Name und Anweisungen kommen aus der Vorlage, für alle. Der Schlüssel der Organisation bezahlt ihn.",
+        "existing": "Behält Namen und Anweisungen; der Workflow der Vorlage sagt ihm, was zu tun ist."
+      },
+      "existing": "Zu verwendender Assistent",
+      "choose": "Auswählen …",
+      "channelsHint": "Geben Sie einen Teil des Kanalnamens ein.",
+      "addressesHint": "Geben Sie eine E-Mail-Adresse ein und drücken Sie die Eingabetaste.",
+      "wordsHint": "Geben Sie ein Wort ein und drücken Sie die Eingabetaste.",
+      "notAnAddress": "Keine E-Mail-Adresse",
+      "remove": "{{name}} entfernen",
+      "showValues": "Die Werte von {{name}} zeigen"
+    },
+    "part": {
+      "assistant": "Assistent {{name}}",
+      "membership": "Mitgliedschaft in {{name}}",
+      "workflow": "Workflow {{name}}",
+      "skill": "Skill"
+    },
+    "preview": {
+      "title": "Was das Anwenden anlegt",
+      "updating": "Die Vorschau wird aktualisiert …",
+      "incomplete": "Füllen Sie die markierten Felder aus, um zu sehen, was das Anwenden anlegt.",
+      "refused": "So können Sie diese Vorlage nicht anwenden: Ein Teil unten sagt, warum.",
+      "ready": "Das Anwenden legt die Teile unten an, mit Ihren Rechten.",
+      "joins": "{{assistant}} tritt {{channel}} bei.",
+      "alreadyMember": "{{assistant}} ist bereits in {{channel}}; das bleibt, wie es ist.",
+      "assistantIs": "Assistent",
+      "existing": "Besteht bereits",
+      "new": "Neu",
+      "model": "Anbieter und Modell",
+      "key": "Schlüssel",
+      "keyed": "Ein Schlüssel ist hinterlegt",
+      "noKey": "Kein Schlüssel von {{provider}} für Sie",
+      "instructions": "Anweisungen",
+      "keepsInstructions": "Dieser Assistent behält seine eigenen Anweisungen.",
+      "workflowIn": "Ein Workflow von {{channel}}, nach dem Anwenden eingeschaltet.",
+      "trigger": "Startet: {{kind}}",
+      "step": "Schritt {{n}}: {{kind}}",
+      "pays": "Wer bezahlt",
+      "channelPays": "{{channel}} bezahlt diesen Schritt.",
+      "runChannelPays": "Der Kanal jedes Laufs bezahlt diesen Schritt.",
+      "approves": "Durch das Anwenden freigegeben",
+      "waits": "Wartet auf Freigabe"
+    },
+    "refusal": {
+      "forbidden": "Sie dürfen diesen Teil nicht anlegen, oder dem API-Schlüssel fehlt der Bereich seiner Operation.",
+      "notFound": "Sie erreichen nicht, was dieser Teil nennt.",
+      "conflict": "Dieser Teil ist vergeben oder an einer Grenze.",
+      "invalid": "Dieser Teil ist nicht gültig:"
+    },
+    "problem": {
+      "address": "Eine E-Mail-Adresse, etwa name@example.com."
+    },
+    "apply": {
+      "submit": "Anwenden",
+      "done": "Die Vorlage ist angewendet. Das hat sie angelegt."
+    },
+    "removal": {
+      "title": "Angewendete Vorlage entfernen",
+      "body": "Löscht die Workflows und Skills, die sie angelegt hat, und nimmt den Assistenten aus den Kanälen, in die ihn das Anwenden gebracht hat. Nachrichten bleiben.",
+      "bodyDisables": "Löscht die Workflows und Skills, die sie angelegt hat, nimmt den Assistenten aus den Kanälen, in die ihn das Anwenden gebracht hat, und schaltet den angelegten Assistenten aus. Nachrichten bleiben.",
+      "action": "Entfernen",
+      "confirm": "Entfernen",
+      "keepAssistant": "Den angelegten Assistenten eingeschaltet lassen",
+      "done": "Die Vorlage ist entfernt. Das ist aus jedem Teil geworden.",
+      "parts": "Was daraus wurde",
+      "outcome": {
+        "removed": "Entfernt",
+        "disabled": "Ausgeschaltet",
+        "gone": "Bereits weg",
+        "kept": "Behalten"
+      }
+    },
+    "applied": {
+      "title": "Angewendete Vorlagen",
+      "intro": "Was Sie angewendet haben, und für Admins, was die Assistenten der Organisation aus einer Vorlage bekommen haben. Das Entfernen nimmt die Workflows und Skills weg, die sie angelegt hat.",
+      "none": "Noch keine angewendeten Vorlagen",
+      "noneBody": "Eine Vorlage, die Sie anwenden, erscheint hier mit dem, was sie angelegt hat.",
+      "eyebrow": "Angewendete Vorlage",
+      "lede": "Version {{version}}",
+      "at": "Angewendet",
+      "by": "Von",
+      "owner": "Gehört",
+      "person": "Ihnen",
+      "organization": "Der Organisation",
+      "someone": "Jemand",
+      "deleted": "Ein gelöschtes Konto",
+      "values": "Werte",
+      "noValue": "Keine",
+      "invitations_one": "{{count}} Einladung",
+      "invitations_other": "{{count}} Einladungen",
+      "parts": "Was sie angelegt hat",
+      "anAssistant": "Ein Assistent",
+      "kind": {
+        "assistant": "Assistent",
+        "membership": "Mitgliedschaft",
+        "workflow": "Workflow",
+        "skill": "Skill"
+      },
+      "created": "Angelegt",
+      "existed": "Bestand bereits",
+      "approved": "Freigegeben",
+      "waits": "Wartet auf Freigabe"
     }
   },
   "workflows": {

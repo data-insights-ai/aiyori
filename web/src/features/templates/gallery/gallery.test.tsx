@@ -1,0 +1,108 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+import { screen, waitFor, within } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
+
+import { server } from '../../../mocks/server';
+import { useTopic } from '../../../realtime/useTopic';
+import { openRecord } from '../../../test/dialogs';
+import { addChannel, me } from '../../chat/mocks/chatState';
+import { renderPage } from '../../chat/testing';
+import { TemplatesPage } from '../TemplatesPage';
+
+// Settings → AI → Templates on the mocks, signed in as Ada, an admin: the
+// shipped daily standup, its form beside the preview, and applying it.
+
+function MyTopic() {
+  useTopic(`user:${me()}`);
+  return null;
+}
+
+async function openStandup() {
+  renderPage(TemplatesPage, <MyTopic />);
+  return openRecord('Daily standup');
+}
+
+async function chooseChannel(dialog: { getByRole: typeof screen.getByRole }, name: string) {
+  const field = dialog.getByRole('combobox', { name: /Channel of the standup/ });
+  await userEvent.type(field, `#${name}`);
+  await userEvent.click(await screen.findByRole('option', { name: `#${name}` }));
+}
+
+test('a template opens with its form beside the preview, which shows every part once the values are complete', async () => {
+  const dialog = await openStandup();
+  // The text starts with the template's example; the channel is chosen.
+  expect(dialog.getByRole('textbox', { name: /Questions/ })).toHaveValue('What blocks you?');
+  expect(
+    await dialog.findByText('Fill in the marked fields to see what applying creates.'),
+  ).toBeInTheDocument();
+  expect(dialog.getByRole('button', { name: 'Apply' })).toBeDisabled();
+
+  await chooseChannel(dialog, 'general');
+  expect(
+    await dialog.findByText('Applying creates the parts below, with your rights.'),
+  ).toBeInTheDocument();
+  const preview = dialog.getByRole('complementary', { name: 'What applying creates' });
+  expect(within(preview).getByRole('heading', { name: 'Assistant Standup' })).toBeInTheDocument();
+  expect(within(preview).getByText('Sum up the answers.')).toBeInTheDocument();
+  expect(within(preview).getByText('A key is in place')).toBeInTheDocument();
+  expect(within(preview).getByText('Standup joins #general.')).toBeInTheDocument();
+  expect(
+    within(preview).getByRole('heading', { name: 'Workflow Daily standup' }),
+  ).toBeInTheDocument();
+  expect(within(preview).getByText('Starts: With /standup')).toBeInTheDocument();
+  // The parameter's value is in the step's text, and who pays is named.
+  expect(within(preview).getByText('What blocks you?')).toBeInTheDocument();
+  expect(within(preview).getByText('#general pays for this step.')).toBeInTheDocument();
+  expect(dialog.getByRole('button', { name: 'Apply' })).toBeEnabled();
+});
+
+test('a part the person may not create shows its refusal, and the template cannot be applied', async () => {
+  addChannel('locked', me(), [me()], { id: '0193a5d0-0000-7000-9000-0000000000ff' });
+  const dialog = await openStandup();
+  await chooseChannel(dialog, 'locked');
+  expect(
+    await dialog.findByText(
+      'You may not create this part, or the API key lacks the scope of its operation.',
+    ),
+  ).toBeInTheDocument();
+  expect(
+    dialog.getByText('You cannot apply this template as it is: a part below says why.'),
+  ).toBeInTheDocument();
+  expect(dialog.getByRole('button', { name: 'Apply' })).toBeDisabled();
+});
+
+test('applying sends an Idempotency-Key, shows what it created and lists the applied template', async () => {
+  const keys: (string | null)[] = [];
+  const heard = ({ request }: { request: Request }) => {
+    if (request.method === 'POST' && request.url.endsWith('/applied-assistant-templates'))
+      keys.push(request.headers.get('Idempotency-Key'));
+  };
+  server.events.on('request:start', heard);
+  const dialog = await openStandup();
+  await chooseChannel(dialog, 'general');
+  const apply = dialog.getByRole('button', { name: 'Apply' });
+  await waitFor(() => {
+    expect(apply).toBeEnabled();
+  });
+  await userEvent.click(apply);
+  expect(
+    await dialog.findByText('The template is applied. Here is what it created.'),
+  ).toBeInTheDocument();
+  server.events.removeListener('request:start', heard);
+  expect(keys).toHaveLength(1);
+  expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/);
+  // The mock creates no assistant of its own, so the list does not name it.
+  expect(dialog.getByText('#general')).toBeInTheDocument();
+  expect(dialog.getByText('Workflow')).toBeInTheDocument();
+  expect(dialog.getAllByText('Created')).toHaveLength(3);
+  await userEvent.click(dialog.getByRole('button', { name: 'Done' }));
+
+  const applied = await openRecord(
+    'Daily standup',
+    screen.getByRole('region', { name: 'Applied templates' }),
+  );
+  expect(applied.getByText('Version 1')).toBeInTheDocument();
+  // The channel chosen, and the assistant's membership in it.
+  expect(applied.getAllByText('#general')).toHaveLength(2);
+  expect(applied.getByText('Yours')).toBeInTheDocument();
+});
