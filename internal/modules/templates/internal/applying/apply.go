@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -56,7 +57,7 @@ func (s *Service) Apply(ctx context.Context, r Request) (Applied, error) {
 		}
 	}
 	a := Applied{
-		ID: uuid.NewV7(), TemplateID: pl.def.ID, Source: templates.SourceShipped, Version: pl.def.Version, Values: r.Values,
+		ID: uuid.NewV7(), TemplateID: pl.def.ID, Source: templates.SourceShipped, Version: pl.def.Version, Values: storedValues(pl.def, r.Values),
 		AppliedBy: pl.applierID, OwnerID: pl.ownerID, AppliedAt: s.p.Now(),
 	}
 	var undos []undo
@@ -71,12 +72,24 @@ func (s *Service) Apply(ctx context.Context, r Request) (Applied, error) {
 			undos = append(undos, undo{index: st.part.Index, run: back})
 		}
 	}
-	ev := templates.AppliedEvent{AppliedID: a.ID, OwnerID: a.OwnerID}
-	if err := s.p.Store.Insert(ctx, a, ev); err != nil {
+	if err := s.p.Store.Insert(ctx, a, a.event()); err != nil {
 		return Applied{}, errors.Join(err, s.undone(ctx, undos, nil))
 	}
 	s.record(ctx, a)
 	return a, nil
+}
+
+// storedValues are the values the applied row keeps: never an addresses
+// parameter's addresses (ADR 0039, "Applied templates"), of which it
+// keeps the invitations' ids once the channel part sends them.
+func storedValues(def definition.Definition, values map[string]any) map[string]any {
+	out := maps.Clone(values)
+	for _, p := range def.Parameters {
+		if p.Type == definition.TypeAddresses {
+			delete(out, p.Name)
+		}
+	}
+	return out
 }
 
 // create runs one part's operation as the caller, with its scope, and
@@ -115,10 +128,23 @@ func (s *Service) createAssistant(ctx context.Context, pl plan, part AppliedPart
 	*assistantID, part.ID, part.Created = created.ID, created.ID, true
 	// An assistant is never deleted, only disabled (ADR 0039,
 	// "Removing"): undoing it does the same.
-	return part, func(context.Context) error {
-		_, err := s.p.Assistants.SetDisabled(actx, created.ID, true)
+	return part, scoped(identity.ScopeAssistantWrite, func(ctx context.Context) error {
+		_, err := s.p.Assistants.SetDisabled(ctx, created.ID, true)
 		return err
-	}, nil
+	}), nil
+}
+
+// scoped is an undo that runs as the caller with scope on the context
+// it is given (undone's, which outlives the request), never on the
+// request's own.
+func scoped(scope string, run func(context.Context) error) func(context.Context) error {
+	return func(ctx context.Context) error {
+		sctx, err := as(ctx, scope)
+		if err != nil {
+			return err
+		}
+		return run(sctx)
+	}
 }
 
 // addMember adds the assistant to the membership's channel, unless it is
@@ -139,21 +165,14 @@ func (s *Service) addMember(ctx context.Context, st step, part AppliedPart, assi
 		return part, nil, err
 	}
 	part.Created, part.Joined = true, &m.JoinedAt
-	return part, func(ctx context.Context) error { return s.takeBack(ctx, part, assistantID) }, nil
-}
-
-// takeBack takes back the membership applying created, as the applier
-// whose add it was; one already gone is done.
-func (s *Service) takeBack(ctx context.Context, part AppliedPart, assistantID uuid.UUID) error {
-	cctx, err := as(ctx, identity.ScopeChatWrite)
-	if err != nil {
+	// One already gone is done.
+	return part, scoped(identity.ScopeChatWrite, func(ctx context.Context) error {
+		err := s.p.Channels.TakeBackAdd(ctx, part.ID, assistantID, *part.Joined)
+		if errors.Is(err, chat.ErrNotFound) {
+			return nil
+		}
 		return err
-	}
-	err = s.p.Channels.TakeBackAdd(cctx, part.ID, assistantID, *part.Joined)
-	if errors.Is(err, chat.ErrNotFound) {
-		return nil
-	}
-	return err
+	}), nil
 }
 
 // createWorkflow creates the workflow, enabled, naming the assistant
@@ -173,7 +192,7 @@ func (s *Service) createWorkflow(ctx context.Context, st step, part AppliedPart,
 		return part, nil, err
 	}
 	part.ID, part.Created, part.Hash = w.ID, true, hashOf(fields)
-	return part, func(context.Context) error { return s.p.Workflows.Delete(wctx, w.ID) }, nil
+	return part, scoped(identity.ScopeWorkflowWrite, func(ctx context.Context) error { return s.p.Workflows.Delete(ctx, w.ID) }), nil
 }
 
 // createSkill creates the assistant's skill and approves it where the
@@ -189,10 +208,10 @@ func (s *Service) createSkill(ctx context.Context, st step, part AppliedPart, as
 		return part, nil, err
 	}
 	part.ID, part.Created = id, true
-	back := func(context.Context) error { return skills.Delete(sctx, id) }
+	back := scoped(identity.ScopeSkillWrite, func(ctx context.Context) error { return skills.Delete(ctx, id) })
 	if st.preview.Skill.Approves {
 		if err := skills.Approve(sctx, id, digest); err != nil {
-			return part, nil, errors.Join(err, back(ctx))
+			return part, nil, errors.Join(err, back(context.WithoutCancel(ctx)))
 		}
 		part.Approved = true
 	}

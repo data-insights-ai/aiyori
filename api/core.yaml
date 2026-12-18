@@ -4173,8 +4173,8 @@ paths:
         command.answer.updated (answerId), attachment.scanned (channelId,
         attachmentId: the malware scanner is done with an upload of yours
         that no message holds yet), applied-assistant-template.changed
-        (appliedId: an applied template of yours, and for an admin one of
-        the organization's: listAppliedAssistantTemplates,
+        (appliedId: an applied template of yours or one you applied, and
+        for an admin one of the organization's: listAppliedAssistantTemplates,
         getAppliedAssistantTemplate), and for an admin scanning.changed (the
         count of stored files still waiting for the malware scanner
         changed: getScanningSettings, backfillWaiting).

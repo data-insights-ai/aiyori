@@ -81,10 +81,7 @@ func (s *Store) Insert(ctx context.Context, a applying.Applied, ev templates.App
 		if err != nil {
 			return err
 		}
-		if err := s.events.Write(ctx, outbox.Live(ev.Topic(), templates.EventAppliedChanged, payload)); err != nil {
-			return fmt.Errorf("write the event: %w", err)
-		}
-		return nil
+		return s.writeEvent(ctx, ev, payload)
 	})
 }
 
@@ -102,11 +99,18 @@ func (s *Store) Delete(ctx context.Context, id uuid.UUID, ev templates.AppliedEv
 		if n == 0 {
 			return templates.ErrNotFound
 		}
-		if err := s.events.Write(ctx, outbox.Live(ev.Topic(), templates.EventAppliedChanged, payload)); err != nil {
+		return s.writeEvent(ctx, ev, payload)
+	})
+}
+
+// writeEvent writes ev to each of its topics in the transaction of ctx.
+func (s *Store) writeEvent(ctx context.Context, ev templates.AppliedEvent, payload []byte) error {
+	for _, topic := range ev.Topics() {
+		if err := s.events.Write(ctx, outbox.Live(topic, templates.EventAppliedChanged, payload)); err != nil {
 			return fmt.Errorf("write the event: %w", err)
 		}
-		return nil
-	})
+	}
+	return nil
 }
 
 // Applied implements applying.Store.

@@ -163,7 +163,10 @@ func (a *assistants) Create(ctx context.Context, in assistant.NewAssistant) (ass
 	return created, nil
 }
 
-func (a *assistants) SetDisabled(_ context.Context, id uuid.UUID, disabled bool) (assistant.Assistant, error) {
+func (a *assistants) SetDisabled(ctx context.Context, id uuid.UUID, disabled bool) (assistant.Assistant, error) {
+	if err := ctx.Err(); err != nil {
+		return assistant.Assistant{}, err
+	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if disabled {
@@ -243,6 +246,12 @@ func (c *channels) AddNewMember(ctx context.Context, channel, user uuid.UUID) (c
 // TakeBackAdd answers as chat: only the caller's own add of this very
 // membership.
 func (c *channels) TakeBackAdd(ctx context.Context, channel, user uuid.UUID, joinedAt time.Time) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if _, ok := c.role(channel, caller(ctx).UserID); !ok {
+		return chat.ErrForbidden
+	}
 	if _, ok := c.role(channel, user); !ok {
 		return chat.ErrNotFound
 	}
@@ -265,6 +274,9 @@ type flows struct {
 	created  []workflows.Request
 	deleted  []uuid.UUID
 	fails    error
+	// afterCreate runs once a workflow is created: a test cancels the
+	// request there.
+	afterCreate func()
 }
 
 func (f *flows) MayCreate(ctx context.Context, r workflows.Request) error {
@@ -288,10 +300,18 @@ func (f *flows) Create(ctx context.Context, r workflows.Request) (workflows.Work
 		return workflows.Workflow{}, f.fails
 	}
 	f.created = append(f.created, r)
+	if f.afterCreate != nil {
+		f.afterCreate()
+	}
 	return workflows.Workflow{ID: uuid.NewV7(), ChannelID: r.ChannelID}, nil
 }
 
-func (f *flows) Delete(_ context.Context, id uuid.UUID) error {
+// Delete answers as the workflows module, which refuses a canceled
+// context as its store does.
+func (f *flows) Delete(ctx context.Context, id uuid.UUID) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if slices.Contains(f.deleted, id) {

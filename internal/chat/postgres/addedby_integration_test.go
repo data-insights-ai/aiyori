@@ -5,12 +5,70 @@
 package postgres_test
 
 import (
+	"errors"
+	"strings"
 	"testing"
 	"uuid"
 
+	"github.com/bds421/rho-kit/infra/v2/storage/membackend"
+
+	"github.com/data-insights-ai/aiyori/internal/app/testdb"
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/channels"
+	"github.com/data-insights-ai/aiyori/internal/chat/chattest"
+	"github.com/data-insights-ai/aiyori/internal/identity"
 )
+
+// Taking back an add waits for a removal and re-add of the same member
+// running at the same moment, and then finds the membership someone
+// else's: it stays. Without the channel lock before the check, the check
+// reads the old row and the delete takes the new one.
+func TestTakingBackAnAddWaitsForARemovalAndReAdd(t *testing.T) {
+	pool, _ := testdb.New(t)
+	ada, bob, eve := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	store := testdb.ChatStore(pool)
+	rooms := channels.New(chat.NewService(store, chattest.Accounts{ada: true, bob: true, eve: true}, membackend.New()), store)
+	asAda := identity.WithPrincipal(t.Context(), identity.Principal{UserID: ada, Role: identity.RoleMember})
+	asBob := identity.WithPrincipal(t.Context(), identity.Principal{UserID: bob, Role: identity.RoleMember})
+	c, err := rooms.CreateChannel(asAda, channels.NewChannel{Name: "team", Kind: chat.KindPrivate})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := rooms.AddMember(asAda, c.ID, bob); err != nil {
+		t.Fatal(err)
+	}
+	m, added, err := rooms.AddNewMember(asBob, c.ID, eve)
+	if err != nil || !added {
+		t.Fatalf("bob adds eve: %v %v", added, err)
+	}
+	readd, err := pool.Pool().Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = readd.Rollback(t.Context()) }()
+	for _, q := range []string{
+		`SELECT 1 FROM chat.channels WHERE id = $1 FOR UPDATE`,
+		`DELETE FROM chat.members WHERE channel_id = $1 AND user_id = $2`,
+		`INSERT INTO chat.members (channel_id, user_id, role, joined_at, added_by, read_seq) VALUES ($1, $2, 'member', now() + interval '1 minute', $3, 0)`,
+	} {
+		args := []any{c.ID, eve, ada}[:strings.Count(q, "$")]
+		if _, err := readd.Exec(t.Context(), q, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	taken := make(chan error, 1)
+	go func() { taken <- rooms.TakeBackAdd(asBob, c.ID, eve, m.JoinedAt) }()
+	testdb.AwaitLockWait(t, pool, 1)
+	if err := readd.Commit(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-taken; !errors.Is(err, chat.ErrForbidden) {
+		t.Errorf("took back ada's add: %v", err)
+	}
+	if got, err := store.Member(t.Context(), c.ID, eve); err != nil || got.AddedBy != ada {
+		t.Errorf("eve: %+v %v", got, err)
+	}
+}
 
 // A membership names who added it, so only that add is taken back
 // (TakeBackAdd); one who joined names nobody.

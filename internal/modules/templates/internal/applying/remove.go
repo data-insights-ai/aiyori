@@ -69,7 +69,7 @@ func (s *Service) Remove(ctx context.Context, id uuid.UUID, keepAssistant bool) 
 		}
 		out[i] = RemovedPart{AppliedPart: part, Outcome: outcome}
 	}
-	if err := s.p.Store.Delete(ctx, a.ID, templates.AppliedEvent{AppliedID: a.ID, OwnerID: a.OwnerID}); err != nil {
+	if err := s.p.Store.Delete(ctx, a.ID, a.event()); err != nil {
 		return nil, err
 	}
 	s.recordRemoval(ctx, a, out)

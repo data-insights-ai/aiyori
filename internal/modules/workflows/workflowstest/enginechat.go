@@ -246,10 +246,13 @@ func (c *Chat) AddNewMember(ctx context.Context, channelID, userID uuid.UUID) (c
 }
 
 // TakeBackAdd answers as chat's: only the caller's own add of this very
-// membership.
+// membership, in a channel the caller is still in.
 func (c *Chat) TakeBackAdd(ctx context.Context, channelID, userID uuid.UUID, joinedAt time.Time) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if _, member := c.member(channelID, c.caller(ctx)); !member {
+		return chat.ErrForbidden
+	}
 	if _, member := c.member(channelID, userID); !member {
 		return chat.ErrNotFound
 	}

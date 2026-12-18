@@ -81,6 +81,15 @@ func (s *Service) AddNewMember(ctx context.Context, channelID, userID uuid.UUID)
 // membership already gone is chat.ErrNotFound.
 func (s *Service) TakeBackAdd(ctx context.Context, channelID, userID uuid.UUID, joinedAt time.Time) error {
 	a, err := s.k.AccessTo(ctx, channelID)
+	if errors.Is(err, chat.ErrNotFound) {
+		// A channel the caller no longer reads (they left it) still holds
+		// the membership: refused, not gone. Only a channel that is not
+		// there is.
+		if _, err := s.store.ChannelByID(ctx, channelID); err != nil {
+			return err
+		}
+		return chat.ErrForbidden
+	}
 	if err != nil {
 		return err
 	}
@@ -88,6 +97,11 @@ func (s *Service) TakeBackAdd(ctx context.Context, channelID, userID uuid.UUID, 
 		return chat.ErrForbidden
 	}
 	ownAdd := func(ctx context.Context, tx Store) error {
+		// The channel's lock first, as RemoveIn takes it, which a removal
+		// and an add wait for: the membership checked is the one deleted.
+		if _, err := tx.ChannelForUpdate(ctx, channelID); err != nil {
+			return err
+		}
 		m, err := tx.Member(ctx, channelID, userID)
 		if err != nil {
 			return err
