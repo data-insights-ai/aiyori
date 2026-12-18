@@ -15144,7 +15144,7 @@ type ListWorkflowsParams struct {
 	// ChannelId The channel whose workflows to list; absent, the workspace's, for admins.
 	ChannelId *openapi_types.UUID `form:"channelId,omitempty" json:"channelId,omitempty"`
 
-	// Scope Without channelId, the admins' overview of one scope alone: workspace lists every workspace workflow in one page (the workspace holds at most the policy's workflowsPerChannel of them), each with pausedChannels; channel pages through the channels' workflows. Absent, both, paged. Ignored with channelId.
+	// Scope Without channelId, the admins' overview of one scope alone, paged with the same cursor: workspace the workspace workflows, each with pausedChannels; channel the channels' workflows. Absent, both. Ignored with channelId.
 	Scope *WorkflowScope `form:"scope,omitempty" json:"scope,omitempty"`
 
 	// Cursor The nextCursor of the previous page; absent for the first. It is opaque: where a list is sorted by more than its id, it carries the last item's place in that order, and a cursor made for another order or list is refused with 422.

@@ -79,10 +79,9 @@ function brought(channelId: string): Workflow[] {
     });
 }
 
-/** The workspace workflows (scope workspace: all of them, in one page,
- * each with the channels it paused in) or those of the channels the
- * caller reads (scope channel), or both, by id after a cursor, as admins
- * page them. */
+/** The workspace workflows (scope workspace, each with the channels it
+ * paused in) or those of the channels the caller reads (scope channel),
+ * or both, by id after a cursor, as admins page them. */
 function page(cursor: string | null, limit: number, scope: string | null) {
   const sorted = current()
     .workflows.filter((w) =>
@@ -91,7 +90,6 @@ function page(cursor: string | null, limit: number, scope: string | null) {
         : scope !== 'workspace' && readable(w.channelId ?? ''),
     )
     .sort((a, b) => a.id.localeCompare(b.id));
-  if (scope === 'workspace') return { items: sorted.map(viewed) };
   const after = cursor ? sorted.filter((w) => w.id > cursor) : sorted;
   const items = after.slice(0, limit);
   const next = items.length === limit && after.length > limit ? items.at(-1)?.id : undefined;

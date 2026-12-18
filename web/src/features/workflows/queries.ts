@@ -41,31 +41,26 @@ export function useChannelWorkflows(channelId: string) {
   });
 }
 
-/** Every workspace workflow, each with the channels it paused in: one
- * page, as the workspace holds at most the policy's workflows per
- * channel of them. The admins' overview. */
+/** The workspace workflows, each with the channels it paused in, by id,
+ * a page at a time: the admins' overview. */
 export function useWorkspaceWorkflows() {
-  return useQuery({
-    queryKey: [...workflowKeys.overview, 'workspace'],
-    queryFn: async () => {
-      const { data, error, response } = await api.GET('/workflows', {
-        params: { query: { scope: 'workspace' } },
-      });
-      if (error) fail(error, response);
-      return data.items;
-    },
-  });
+  return useOverviewPages('workspace');
 }
 
 /** The workflows of every channel the admin reads, by id, a page at a
  * time: the admins' overview. */
 export function useAllWorkflows() {
+  return useOverviewPages('channel');
+}
+
+/** The admins' overview of one scope, a page at a time. */
+function useOverviewPages(scope: 'channel' | 'workspace') {
   return useInfiniteQuery({
-    queryKey: [...workflowKeys.overview, 'channel'],
+    queryKey: [...workflowKeys.overview, scope],
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam }) => {
       const { data, error, response } = await api.GET('/workflows', {
-        params: { query: { scope: 'channel', ...(pageParam ? { cursor: pageParam } : {}) } },
+        params: { query: { scope, ...(pageParam ? { cursor: pageParam } : {}) } },
       });
       if (error) fail(error, response);
       return data;

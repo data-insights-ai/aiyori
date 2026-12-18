@@ -73,17 +73,13 @@ func (s *Service) listAll(ctx context.Context, cursor string, limit int, keep fu
 	return out, next, err
 }
 
-// ListWorkspace returns every workspace workflow, oldest first, for an
-// admin, each with the channels it paused in: the admins' overview shows
-// them apart from the channels' workflows. They are one page, as the
-// workspace holds at most the policy's workflows per channel of them.
-func (s *Service) ListWorkspace(ctx context.Context) ([]Workflow, error) {
-	if _, err := admin(ctx); err != nil {
-		return nil, err
-	}
-	out, err := s.p.Store.Workflows(ctx, uuid.UUID{})
-	if err != nil {
-		return nil, err
+// ListWorkspace is ListAll of the workspace workflows alone, each with
+// the channels it paused in: the admins' overview shows them apart from
+// the channels' workflows.
+func (s *Service) ListWorkspace(ctx context.Context, cursor string, limit int) ([]Workflow, string, error) {
+	out, next, err := s.listAll(ctx, cursor, limit, Workflow.Workspace)
+	if err != nil || len(out) == 0 {
+		return out, next, err
 	}
 	ids := make([]uuid.UUID, len(out))
 	for i := range out {
@@ -91,12 +87,12 @@ func (s *Service) ListWorkspace(ctx context.Context) ([]Workflow, error) {
 	}
 	paused, err := s.p.Store.PausedChannels(ctx, ids)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	for i := range out {
-		out[i].Manageable, out[i].PausedChannels = true, paused[out[i].ID]
+		out[i].PausedChannels = paused[out[i].ID]
 	}
-	return out, nil
+	return out, next, nil
 }
 
 // ListChannels is ListAll of the channels' workflows alone.

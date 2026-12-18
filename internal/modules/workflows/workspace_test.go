@@ -248,16 +248,20 @@ func TestTheOverviewListsWorkspaceWorkflowsApartWithTheirPauses(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	spaces, err := w.s.ListWorkspace(w.as(w.admin))
-	if err != nil || len(spaces) != 2 || spaces[0].ID != one.ID || spaces[0].PausedChannels != 2 ||
-		spaces[1].ID != two.ID || spaces[1].PausedChannels != 0 || !spaces[0].Manageable {
-		t.Errorf("workspace workflows: %+v %v", spaces, err)
+	// A page at a time, as the channels' workflows.
+	first, next, err := w.s.ListWorkspace(w.as(w.admin), "", 1)
+	if err != nil || next == "" || len(first) != 1 || first[0].ID != one.ID || first[0].PausedChannels != 2 || !first[0].Manageable {
+		t.Fatalf("the first page: %+v %q %v", first, next, err)
+	}
+	rest, last, err := w.s.ListWorkspace(w.as(w.admin), next, 1)
+	if err != nil || len(rest) != 1 || rest[0].ID != two.ID || rest[0].PausedChannels != 0 {
+		t.Errorf("the page after: %+v %q %v", rest, last, err)
 	}
 	channels, next, err := w.s.ListChannels(w.as(w.admin), "", 10)
 	if err != nil || next != "" || len(channels) != 1 || channels[0].Workspace() {
 		t.Errorf("channels' workflows: %+v %q %v", channels, next, err)
 	}
-	if _, err := w.s.ListWorkspace(w.as(w.owner)); !errors.Is(err, workflows.ErrForbidden) {
+	if _, _, err := w.s.ListWorkspace(w.as(w.owner), "", 10); !errors.Is(err, workflows.ErrForbidden) {
 		t.Errorf("an owner: %v", err)
 	}
 }

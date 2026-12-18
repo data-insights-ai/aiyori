@@ -29,9 +29,10 @@ export function WorkflowsOverview() {
   const opened = useOpenedWorkflow();
   // Kept beyond the page, which the phone and desk layouts mount anew.
   const [creating, setCreating] = useKeptState<boolean>('workflows.creatingWorkspace');
-  const byLabel = useByLabel(spaces.data);
+  const ofWorkspace = spaces.data?.pages.flatMap((p) => p.items);
+  const byLabel = useByLabel(ofWorkspace);
   const ofChannels = list.data?.pages.flatMap((p) => p.items);
-  const workflows = spaces.data && ofChannels && [...spaces.data, ...ofChannels];
+  const workflows = ofWorkspace && ofChannels && [...ofWorkspace, ...ofChannels];
   const open = (w: Workflow) => () => {
     opened.open(w.id);
   };
@@ -56,6 +57,7 @@ export function WorkflowsOverview() {
         {byLabel?.map((w) => (
           <WorkflowRow key={w.id} workflow={w} onOpen={open(w)} />
         ))}
+        <AutoLoad list={spaces} />
       </Collection>
       <Collection
         title={t('workflows.overview.channelsTitle')}

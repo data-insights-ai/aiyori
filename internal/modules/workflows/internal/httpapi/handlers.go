@@ -108,7 +108,7 @@ func (h *Handlers) ListWorkflows(ctx context.Context, r api.ListWorkflowsRequest
 	case r.Params.ChannelId != nil:
 		list, err = h.service.List(ctx, uuid.UUID(*r.Params.ChannelId))
 	case deref(r.Params.Scope) == api.WorkflowScopeWorkspace:
-		list, err = h.service.ListWorkspace(ctx)
+		list, next, err = h.service.ListWorkspace(ctx, cursor, limit)
 	case deref(r.Params.Scope) == api.WorkflowScopeChannel:
 		list, next, err = h.service.ListChannels(ctx, cursor, limit)
 	default:

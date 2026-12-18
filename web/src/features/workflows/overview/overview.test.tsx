@@ -70,14 +70,15 @@ test('the workspace workflows are listed by their label, apart from the channels
   ).not.toBeInTheDocument();
 });
 
-test('every workspace workflow is listed at once, however many pages the channels’ workflows fill', async () => {
+test('the workspace workflows are paged apart from the channels’ workflows', async () => {
   const { workflows } = current();
   const standup = workflows.find((w) => w.name === 'Daily standup');
   if (!standup) throw new Error('no standup');
   for (let i = 0; i < 60; i++) {
     workflows.push({ ...standup, id: crypto.randomUUID(), name: `Standup ${String(i)}` });
   }
-  // Last by id: past the first page of the workspace's workflows.
+  // Last by id: past the first page of all the overview's workflows, on
+  // the first of the workspace's own.
   const late = mockWorkspaceWorkflow('Late report', 'customer');
   late.id = 'ffffffff-ffff-7fff-bfff-ffffffffffff';
   renderOverview();
