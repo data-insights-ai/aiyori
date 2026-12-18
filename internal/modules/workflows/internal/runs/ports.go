@@ -16,6 +16,10 @@ import (
 // Definitions are the workflows the runs belong to; the module's
 // workflows.Service answers it.
 type Definitions interface {
+	// List returns a channel's workflows as the caller reads them: its
+	// own and the workspace workflows its labels bring, as they stand
+	// there.
+	List(ctx context.Context, channelID uuid.UUID) ([]workflows.Workflow, error)
 	// Access returns a workflow the caller reads and whether they manage it.
 	Access(ctx context.Context, id uuid.UUID) (workflows.Workflow, identity.Principal, bool, error)
 	// AccessIn is Access for a workflow as it runs in a channel: a

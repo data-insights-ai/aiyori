@@ -41,7 +41,8 @@ ORDER BY w.created_at, w.id;
 -- The workspace workflows of the labels, each as it stands in one
 -- channel: paused_reason is its pause there, if any, else its own.
 SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
-    coalesce(p.reason, w.paused_reason, '')::text AS paused_reason, w.label_id, (p.reason IS NOT NULL)::boolean AS paused_here
+    coalesce(p.reason, w.paused_reason, '')::text AS paused_reason, w.label_id, (p.reason IS NOT NULL)::boolean AS paused_here,
+    coalesce(p.paused_at, w.updated_at)::timestamptz AS paused_at -- read only when paused_here
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 LEFT JOIN workflows.channel_pauses p ON p.workflow_id = w.id AND p.channel_id = sqlc.arg(channel_id)::uuid
@@ -68,10 +69,29 @@ DELETE FROM workflows.channel_pauses WHERE workflow_id = $1 RETURNING channel_id
 -- name: PausedIn :one
 SELECT EXISTS (SELECT 1 FROM workflows.channel_pauses WHERE workflow_id = $1 AND channel_id = $2);
 
--- name: PausedChannels :many
-SELECT workflow_id, count(*)::int AS channels FROM workflows.channel_pauses
+-- name: ResumeInChannel :execrows
+-- Ends a workspace workflow's pause in one channel.
+DELETE FROM workflows.channel_pauses WHERE workflow_id = $1 AND channel_id = $2;
+
+-- name: MarkResumedIn :exec
+-- A workspace workflow resumed in one channel counts its failed runs in a
+-- row there from now on.
+INSERT INTO workflows.channel_resumes (workflow_id, channel_id, resumed_at) VALUES ($1, $2, $3)
+ON CONFLICT (workflow_id, channel_id) DO UPDATE SET resumed_at = excluded.resumed_at;
+
+-- name: ChannelPauses :many
+SELECT workflow_id, channel_id, reason, paused_at FROM workflows.channel_pauses
 WHERE workflow_id = ANY(sqlc.arg(workflow_ids)::uuid[])
-GROUP BY workflow_id;
+ORDER BY workflow_id, paused_at, channel_id;
+
+-- name: WorkspaceCommands :one
+-- Whether a workspace workflow's current trigger is a command, which a
+-- label brings to a channel's slash commands.
+SELECT EXISTS (
+    SELECT 1 FROM workflows.workflows w
+    JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
+    WHERE w.scope = 'workspace' AND v.definition -> 'trigger' ->> 'kind' = 'command'
+);
 
 -- name: MarkEnabled :exec
 -- A resumed workflow counts its failed runs in a row from now on.

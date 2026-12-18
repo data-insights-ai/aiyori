@@ -40,6 +40,12 @@ type WorkflowsChannelPause struct {
 	PausedAt   time.Time
 }
 
+type WorkflowsChannelResume struct {
+	WorkflowID uuid.UUID
+	ChannelID  uuid.UUID
+	ResumedAt  time.Time
+}
+
 type WorkflowsPolicy struct {
 	ID                  bool
 	Version             int32

@@ -163,6 +163,7 @@ func (w *Part) Save(ctx context.Context, next, read workflows.Workflow, newVersi
 	if err != nil {
 		return err
 	}
+	ev.Commands = workflows.HasCommand(read, next)
 	if err := w.p.Store.Update(ctx, next, read, newVersion, by, ev); err != nil {
 		return err
 	}
@@ -173,8 +174,8 @@ func (w *Part) Save(ctx context.Context, next, read workflows.Workflow, newVersi
 }
 
 // EventOf implements workflows.Workspaces: the change reaches every
-// channel the workflow's label is on.
+// channel the workflow's label is on, and the menus with its command.
 func (w *Part) EventOf(ctx context.Context, wf workflows.Workflow) (workflows.Event, error) {
 	places, err := w.p.Labels.Places(ctx, wf.LabelID)
-	return workflows.Event{WorkflowID: wf.ID, Labeled: places}, err
+	return workflows.Event{WorkflowID: wf.ID, Labeled: places, Commands: workflows.HasCommand(wf)}, err
 }

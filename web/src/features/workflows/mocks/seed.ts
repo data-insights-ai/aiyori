@@ -10,7 +10,8 @@ type WorkflowRun = components['schemas']['WorkflowRun'];
 // #general's workflows: a standup on a schedule with a run that went
 // through and one that failed, a welcome the engine paused after failed
 // runs, and a command anyone there starts; and the admins' workspace
-// workflow on the label customer, which a channel with it lists.
+// workflow on the label customer, which a channel with it lists, paused
+// in #general alone.
 
 const at = (minutes: number) => new Date(Date.UTC(2026, 11, 14, 9, minutes)).toISOString();
 
@@ -129,6 +130,8 @@ export function seedWorkflows(): { workflows: Workflow[]; runs: WorkflowRun[] } 
       ],
     }),
     scope: 'workspace',
+    // Paused in #general alone, where billing refused an assistant step.
+    pauses: [{ channelId: general.id, reason: 'assistantLimit', pausedAt: at(120) }],
   };
   return {
     workflows: [standup, welcome, help, checkIn],

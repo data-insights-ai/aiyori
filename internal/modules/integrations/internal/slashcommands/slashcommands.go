@@ -68,7 +68,7 @@ func newCommand(in integrations.NewCommand) (integrations.Integration, error) {
 	if err != nil {
 		return integrations.Integration{}, err
 	}
-	if isBuiltin(name) {
+	if module.IsSlashBuiltin(name) {
 		return integrations.Integration{}, fmt.Errorf("%w: name: a built-in command has it", integrations.ErrConflict)
 	}
 	i := integrations.Integration{Kind: integrations.KindCommand, Name: name}

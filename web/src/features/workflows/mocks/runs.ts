@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import type { components } from '../../../api/schema.gen';
+import { channelHasLabel } from '../../chat/mocks/labels';
 import { mockAccounts } from '../../identity/mocks/identity';
 import { http } from '../../../mocks/http';
 import { problem } from '../../../mocks/problem';
@@ -93,3 +94,39 @@ export const workflowRunsHandlers = [
     return response(200).json(r);
   }),
 ];
+
+/** The enabled workflows of a channel with a command, its own then the
+ * workspace workflows its labels bring, each command once: the
+ * composer's menu, as the server lists them (source workflow). */
+function commandWorkflowsIn(channelId: string): Workflow[] {
+  const all = current().workflows.filter(
+    (w) =>
+      w.enabled &&
+      typeof w.definition.trigger.command === 'string' &&
+      (w.channelId === channelId ||
+        (w.labelId !== undefined &&
+          channelHasLabel(channelId, w.labelId) &&
+          !w.pauses?.some((p) => p.channelId === channelId))),
+  );
+  return [...all.filter((w) => w.scope === 'channel'), ...all.filter((w) => w.scope !== 'channel')];
+}
+
+/** The workflows' commands in a channel, for the integrations' mock menu. */
+export function mockWorkflowCommandsIn(channelId: string) {
+  return commandWorkflowsIn(channelId).map((w) => ({
+    name: String(w.definition.trigger.command),
+    description: w.name,
+    argumentHint: JSON.stringify(w.definition).includes('trigger.text') ? '[text]' : '',
+    source: 'workflow' as const,
+  }));
+}
+
+/** Typing a workflow's command starts its run, as runCommand does. */
+export function mockRunWorkflowCommand(channelId: string, name: string, text: string) {
+  const w = commandWorkflowsIn(channelId).find((x) => x.definition.trigger.command === name);
+  if (!w) return undefined;
+  const r = startedRun(w, channelId, text);
+  current().runs.push(r);
+  runChanged(r);
+  return { visibility: 'public' as const, workflowRunId: r.id };
+}

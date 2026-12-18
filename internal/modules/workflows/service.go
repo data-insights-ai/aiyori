@@ -246,7 +246,7 @@ func (s *Service) save(ctx context.Context, next, read Workflow, newVersion bool
 	if read.Workspace() {
 		return s.p.Workspaces.Save(ctx, next, read, newVersion, by, enabling)
 	}
-	return s.p.Store.Update(ctx, next, read, newVersion, by, eventOf(next))
+	return s.p.Store.Update(ctx, next, read, newVersion, by, eventOf(read, next))
 }
 
 // takesOver reports whether ch makes its caller the workflow's owner:

@@ -39,11 +39,19 @@ type Store interface {
 	// Resume ends a workspace workflow's pauses in its channels, each
 	// channel told, and counts its failed runs in a row from at.
 	Resume(ctx context.Context, workflowID uuid.UUID, at time.Time) error
+	// ResumeIn ends a workspace workflow's pause in one channel, counts its
+	// failed runs in a row there from at, and writes ev with it; false
+	// when it was not paused there, and nothing is written.
+	ResumeIn(ctx context.Context, workflowID, channelID uuid.UUID, at time.Time, ev Event) (bool, error)
 	// PausedIn reports whether a workspace workflow is paused in a channel.
 	PausedIn(ctx context.Context, workflowID, channelID uuid.UUID) (bool, error)
-	// PausedChannels counts, of each workspace workflow given, the
-	// channels it is paused in; one paused in none is left out.
-	PausedChannels(ctx context.Context, workflowIDs []uuid.UUID) (map[uuid.UUID]int, error)
+	// Pauses are the pauses of each workspace workflow given, by channel,
+	// the oldest first; one paused in none is left out.
+	Pauses(ctx context.Context, workflowIDs []uuid.UUID) (map[uuid.UUID][]ChannelPause, error)
+	// LabelsChanged writes module.SlashCommandsChanged when a workspace
+	// workflow's trigger is a command: a label on or off a channel brings
+	// or takes its command there.
+	LabelsChanged(ctx context.Context) error
 	// Update stores w's name, state, owner and version and, when newVersion,
 	// its definition as version w.Version written by by, if the workflow's
 	// version, state, owner and name are still those of read, checked under

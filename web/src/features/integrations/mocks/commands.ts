@@ -6,6 +6,7 @@ import { addPoll } from '../../chat/mocks/formState';
 import { streamCommandAnswer } from '../../assistant/mocks/commandAnswers';
 import { mockGifsOn } from '../../gifs/mocks/gifs';
 import { mockMeetOn } from '../../meetings/mocks/calls';
+import { mockRunWorkflowCommand, mockWorkflowCommandsIn } from '../../workflows/mocks/runs';
 import { http } from '../../../mocks/http';
 import { bearerAfter } from './bearer';
 import { addCommand, integrations, logDelivery, secret } from './integrationState';
@@ -21,7 +22,8 @@ type SlashCommand = components['schemas']['SlashCommand'];
 // a channel's owners and admins, /gif while GIF search is on, /meet while
 // Google Meet is set up), then the registered ones, which are not
 // in direct or encrypted conversations, then the personal ones of the
-// caller's assistant, outside encrypted conversations. /deploy answers
+// caller's assistant, outside encrypted conversations, then the
+// channel's command workflows, whose run starts. /deploy answers
 // publicly as its account, /weather privately.
 
 const builtins: Command[] = [
@@ -109,7 +111,11 @@ function personalIn(channelId: string): Command[] {
 }
 
 function commandsIn(channelId: string): Command[] {
-  const all = [...ownCommandsIn(channelId), ...personalIn(channelId)];
+  const all = [
+    ...ownCommandsIn(channelId),
+    ...personalIn(channelId),
+    ...(integrable(channelId) ? mockWorkflowCommandsIn(channelId) : []),
+  ];
   return all.filter((c, i) => all.findIndex((o) => o.name === c.name) === i);
 }
 
@@ -246,9 +252,11 @@ const runHandler = http.post(
     const result: CommandResult | undefined =
       source === 'assistant'
         ? runPersonal(body.name, args)
-        : registered
-          ? runRegistered(channelId, registered, args, thread)
-          : runBuiltin(channelId, body.name, args, thread);
+        : source === 'workflow'
+          ? mockRunWorkflowCommand(channelId, body.name, args)
+          : registered
+            ? runRegistered(channelId, registered, args, thread)
+            : runBuiltin(channelId, body.name, args, thread);
     return result
       ? response(200).json(result)
       : response('default').json(problem(422), { status: 422 });

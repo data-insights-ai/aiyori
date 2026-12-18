@@ -7,6 +7,7 @@ import (
 	"errors"
 	"slices"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
@@ -248,10 +249,22 @@ func TestTheOverviewListsWorkspaceWorkflowsApartWithTheirPauses(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// A pause in a channel the admin does not read counts, but is not
+	// listed, as the overview keeps chat's privacy.
+	if _, err := w.store.PauseIn(context.Background(), one.ID, uuid.NewV7(), workflows.PauseFailures, time.Now(), workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
 	// A page at a time, as the channels' workflows.
 	first, next, err := w.s.ListWorkspace(w.as(w.admin), "", 1)
-	if err != nil || next == "" || len(first) != 1 || first[0].ID != one.ID || first[0].PausedChannels != 2 || !first[0].Manageable {
+	if err != nil || next == "" || len(first) != 1 || first[0].ID != one.ID || first[0].PausedChannels != 3 || !first[0].Manageable {
 		t.Fatalf("the first page: %+v %q %v", first, next, err)
+	}
+	pausedIn := []uuid.UUID{}
+	for _, p := range first[0].Pauses {
+		pausedIn = append(pausedIn, p.ChannelID)
+	}
+	if !sameIDs(pausedIn, []uuid.UUID{w.channel, w.other}) || first[0].Pauses[0].Reason != workflows.ErrorAssistantLimit {
+		t.Errorf("pauses: %+v", first[0].Pauses)
 	}
 	rest, last, err := w.s.ListWorkspace(w.as(w.admin), next, 1)
 	if err != nil || len(rest) != 1 || rest[0].ID != two.ID || rest[0].PausedChannels != 0 {
@@ -412,5 +425,81 @@ func TestAnAdminDeletesAWorkspaceWorkflow(t *testing.T) {
 	}
 	if list, _ := w.s.List(w.as(w.member), w.channel); len(list) != 0 {
 		t.Errorf("after the delete: %+v", list)
+	}
+}
+
+// An admin resumes a workspace workflow in one channel it paused in alone:
+// it runs there again, its other pauses stay, the channel's screens and
+// the overview hear of it, and it is audited with the channel. Resuming
+// where it is not paused changes nothing.
+func TestAnAdminResumesAWorkspaceWorkflowInOneChannel(t *testing.T) {
+	w := newWorld(t)
+	wf, err := w.s.Create(w.as(w.admin), w.workspace(report))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []uuid.UUID{w.channel, w.other} {
+		if err := w.s.Pause(context.Background(), wf.InChannel(c), workflows.ErrorAssistantLimit); err != nil {
+			t.Fatal(err)
+		}
+	}
+	before := len(w.store.Events())
+	got, err := w.s.ResumeIn(w.as(w.admin), wf.ID, w.channel)
+	if err != nil || got.ChannelID != w.channel || !got.Enabled || !got.Manageable || len(got.Pauses) != 0 {
+		t.Fatalf("resumed: %+v %v", got, err)
+	}
+	here, _ := w.store.PausedIn(context.Background(), wf.ID, w.channel)
+	there, _ := w.store.PausedIn(context.Background(), wf.ID, w.other)
+	if here || !there {
+		t.Errorf("paused here %v, there %v", here, there)
+	}
+	events := w.store.Events()[before:]
+	if len(events) != 1 || events[0].ChannelID != w.channel || events[0].WorkflowID != wf.ID {
+		t.Errorf("events: %+v", events)
+	}
+	if e := w.audit.last(); e.Action != audit.WorkflowEnabled || e.Actor != w.admin || e.Details["channelId"] != w.channel.String() {
+		t.Errorf("audit: %+v", e)
+	}
+	_, err = w.s.ResumeIn(w.as(w.admin), wf.ID, w.channel)
+	if err != nil || len(w.store.Events()) != before+1 || w.audit.count(audit.WorkflowEnabled) != 1 {
+		t.Errorf("again: %v, %d events, %d audited", err, len(w.store.Events())-before, w.audit.count(audit.WorkflowEnabled))
+	}
+}
+
+// Only an admin resumes a workspace workflow, in a channel they read; a
+// channel's workflow pauses as a whole and is enabled instead, and one
+// whose account an admin disabled stays paused.
+func TestResumingInOneChannelIsTheAdminsAndAWorkspaceWorkflows(t *testing.T) {
+	w := newWorld(t)
+	wf, err := w.s.Create(w.as(w.admin), w.workspace(report))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := w.s.Pause(context.Background(), wf.InChannel(w.channel), workflows.PauseFailures); err != nil {
+		t.Fatal(err)
+	}
+	_, err = w.s.ResumeIn(w.as(w.owner), wf.ID, w.channel)
+	if !errors.Is(err, workflows.ErrNotFound) {
+		t.Errorf("a channel's owner: %v", err)
+	}
+	_, err = w.s.ResumeIn(w.as(w.admin), wf.ID, uuid.NewV7())
+	if !errors.Is(err, workflows.ErrNotFound) {
+		t.Errorf("a channel the admin does not read: %v", err)
+	}
+	own, err := w.s.Create(w.as(w.owner), w.request(w.welcome()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = w.s.ResumeIn(w.as(w.admin), own.ID, w.channel)
+	if !errors.Is(err, workflows.ErrConflict) {
+		t.Errorf("a channel's workflow: %v", err)
+	}
+	// The service's accounts share the list of active ones: the account is
+	// disabled for it too.
+	w.accounts.active[slices.Index(w.accounts.active, w.account)] = uuid.UUID{}
+	_, err = w.s.ResumeIn(w.as(w.admin), wf.ID, w.channel)
+	paused, _ := w.store.PausedIn(context.Background(), wf.ID, w.channel)
+	if !errors.Is(err, workflows.ErrConflict) || !paused {
+		t.Errorf("a disabled account: %v, paused %v", err, paused)
 	}
 }

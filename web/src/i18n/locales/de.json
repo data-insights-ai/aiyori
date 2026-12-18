@@ -4942,7 +4942,15 @@
       "resume": "Fortsetzen",
       "start": "Starten",
       "conflict": "Jemand hat diesen Workflow inzwischen geändert. Versuchen Sie es erneut.",
-      "edit": "Bearbeiten"
+      "edit": "Bearbeiten",
+      "resumeHere": "In diesem Kanal fortsetzen"
+    },
+    "pauses": {
+      "title": "In diesen Kanälen pausiert",
+      "note": "Der Workflow ist nur in diesen Kanälen pausiert und läuft in allen anderen. Setzen Sie ihn in einem Kanal fort, sobald die Ursache dort behoben ist; wenn Sie ihn wieder einschalten, läuft er in allen Kanälen weiter.",
+      "since": "seit {{when}}",
+      "resume": "Fortsetzen",
+      "resumeIn": "In {{channel}} fortsetzen"
     },
     "autonomy": {
       "title": "Autonomie",
@@ -5058,6 +5066,7 @@
       "boolean": "Ja oder nein.",
       "channel": "Ein Kanal, der weder eine Direktnachricht noch Ende-zu-Ende-verschlüsselt ist.",
       "command": "Ein Befehlsname in Kleinbuchstaben, ohne Schrägstrich.",
+      "commandBuiltin": "/{{command}} ist ein eingebauter Befehl. Wählen Sie einen anderen Namen.",
       "comparison": "Ein Vergleich mit Wert, Operator und Operand.",
       "creators": "Kanaleigentümer und Admins, oder nur Admins.",
       "deadlineWithWait": "Nur, wenn der Schritt auf eine Entscheidung wartet.",

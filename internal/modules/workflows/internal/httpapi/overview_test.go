@@ -14,6 +14,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/api"
 	"github.com/data-insights-ai/aiyori/internal/api/apitest"
+	"github.com/data-insights-ai/aiyori/internal/audit/audittest"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/workflowstest"
@@ -123,5 +124,51 @@ func TestAnAdminPagesThroughTheWorkspacesWorkflows(t *testing.T) {
 	apitest.Answer(t, refused)
 	if !errors.Is(err, workflows.ErrInvalidInput) {
 		t.Errorf("an id as the cursor: %v", err)
+	}
+}
+
+// An admin sees where a workspace workflow paused alone and resumes it
+// in one of those channels, which answers it as it stands there.
+func TestAnAdminResumesAWorkspaceWorkflowInAChannel(t *testing.T) {
+	store := &workflowstest.Store{}
+	def := []byte(`{"trigger":{"kind":"member"},"steps":[{"id":"a","kind":"wait","minutes":1}]}`)
+	space := workflows.Workflow{
+		ID: uuid.NewV7(), Scope: workflows.ScopeWorkspace, LabelID: uuid.NewV7(), Name: "Report", Version: 1, Enabled: true, Definition: def,
+	}
+	if err := store.Insert(t.Context(), space, 50, workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	here := uuid.NewV7()
+	if _, err := store.PauseIn(t.Context(), space.ID, here, workflows.PauseFailures, time.Now(), workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	kek, err := kekstatic.NewKEK("test", make([]byte, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := NewHandlers(workflows.NewService(workflows.Ports{
+		Store: store, Chat: ownedChannel{}, Audit: &audittest.Recorder{}, Cursors: envelope.NewBox(kek, "test"),
+	}), nil)
+	admin := identity.WithPrincipal(context.Background(), identity.Principal{UserID: uuid.NewV7(), Role: identity.RoleAdmin})
+	scope := api.WorkflowScopeWorkspace
+	listed, err := h.ListWorkflows(admin, api.ListWorkflowsRequestObject{Params: api.ListWorkflowsParams{Scope: &scope}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	apitest.Answer(t, listed)
+	items := listed.(api.ListWorkflows200JSONResponse).Items
+	if len(items) != 1 || items[0].Pauses == nil || len(*items[0].Pauses) != 1 || uuid.UUID((*items[0].Pauses)[0].ChannelId) != here {
+		t.Fatalf("pauses: %+v", items)
+	}
+	answer, err := h.ResumeWorkflow(admin, api.ResumeWorkflowRequestObject{
+		WorkflowId: api.WorkflowId(space.ID), Body: &api.ResumeWorkflowJSONRequestBody{ChannelId: api.WorkflowId(here)},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	apitest.Answer(t, answer)
+	got := answer.(api.ResumeWorkflow200JSONResponse)
+	if got.ChannelId == nil || uuid.UUID(*got.ChannelId) != here || !got.Enabled || got.Pauses != nil {
+		t.Errorf("resumed: %+v", got)
 	}
 }

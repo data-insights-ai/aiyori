@@ -23,15 +23,18 @@ type Params = map[string]any
 // the policy's own. Each has its English text, with its params between
 // braces.
 const (
-	CodeNeeded           Code = "needed"
-	CodeUnknownField     Code = "unknownField"
-	CodeText             Code = "text"
-	CodePlainText        Code = "plainText"
-	CodeBoolean          Code = "boolean"
-	CodeNumber           Code = "number"
-	CodeOneOf            Code = "oneOf"
-	CodeTimeOfDay        Code = "timeOfDay"
-	CodeCommand          Code = "command"
+	CodeNeeded       Code = "needed"
+	CodeUnknownField Code = "unknownField"
+	CodeText         Code = "text"
+	CodePlainText    Code = "plainText"
+	CodeBoolean      Code = "boolean"
+	CodeNumber       Code = "number"
+	CodeOneOf        Code = "oneOf"
+	CodeTimeOfDay    Code = "timeOfDay"
+	CodeCommand      Code = "command"
+	// CodeCommandBuiltin: a command name a built-in slash command has,
+	// which the composer's menu would list and run instead.
+	CodeCommandBuiltin   Code = "commandBuiltin"
 	CodeTimeZone         Code = "timeZone"
 	CodePatternLength    Code = "patternLength"
 	CodePatternInvalid   Code = "patternInvalid"
@@ -102,6 +105,7 @@ var texts = map[Code]string{
 	CodeOneOf:                "one of {values}",
 	CodeTimeOfDay:            "a time of day, HH:MM",
 	CodeCommand:              "a lowercase command name without the slash",
+	CodeCommandBuiltin:       "/{command} is a built-in command; choose another name",
 	CodeTimeZone:             "an IANA time zone, such as Europe/Vienna",
 	CodePatternLength:        "an RE2 pattern of at most {max} bytes",
 	CodePatternInvalid:       "an RE2 pattern: {error}",

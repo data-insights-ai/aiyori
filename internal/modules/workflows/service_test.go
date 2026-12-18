@@ -518,3 +518,18 @@ func TestAKeyLimitedToChannelsSeesOnlyVersionsWithinThem(t *testing.T) {
 		t.Errorf("a session's versions: %d %v", len(all), err)
 	}
 }
+
+// last is the entry recorded last.
+func (a *auditLog) last() audit.Entry {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if len(a.entries) == 0 {
+		return audit.Entry{}
+	}
+	return a.entries[len(a.entries)-1]
+}
+
+// count is how many entries of action were recorded.
+func (a *auditLog) count(action audit.Action) int {
+	return len(slices.DeleteFunc(a.actions(), func(got audit.Action) bool { return got != action }))
+}

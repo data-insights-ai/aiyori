@@ -71,24 +71,8 @@ func (s *Service) commandContext(ctx context.Context, channelID uuid.UUID) (modu
 	return module.SlashContext{Caller: p, Channel: c}, nil
 }
 
-// builtins are the commands every Aiyori has. Their descriptions are
-// English; the web app shows them in the person's language by name.
-// /remind is listed, so no integration takes its name and the menu offers
-// it, but the composer runs it itself through CreateReminder: a reminder
-// is the reminders module's, which integrations does not call.
+// builtins answers the commands every Aiyori has (module.SlashBuiltins).
 type builtins struct{ s *Service }
-
-var builtinList = []module.SlashCommand{
-	{Name: "me", Description: "Say what you are doing, in italics.", ArgumentHint: "<action>", Source: module.SlashBuiltin},
-	{Name: "poll", Description: "Start a poll.", ArgumentHint: polls.CommandUsage, Source: module.SlashBuiltin},
-	{Name: "remind", Description: "Set a reminder for yourself.", ArgumentHint: "me <what> at 15:30 | in 20 min | tomorrow", Source: module.SlashBuiltin},
-	{Name: "shrug", Description: `Add ¯\_(ツ)_/¯ to a message.`, ArgumentHint: "[message]", Source: module.SlashBuiltin},
-	{Name: "topic", Description: "Set the channel's topic.", ArgumentHint: "<text>", Source: module.SlashBuiltin},
-}
-
-func isBuiltin(name string) bool {
-	return slices.ContainsFunc(builtinList, func(c module.SlashCommand) bool { return c.Name == name })
-}
 
 // Commands implements CommandSource: /me, /poll and /shrug post, so not in
 // an encrypted or archived channel; /topic only for those who manage it,
@@ -96,7 +80,7 @@ func isBuiltin(name string) bool {
 // everywhere.
 func (b builtins) Commands(ctx context.Context, at module.SlashContext) ([]module.SlashCommand, error) {
 	var out []module.SlashCommand
-	for _, c := range builtinList {
+	for _, c := range module.SlashBuiltins {
 		ok, err := b.allowed(ctx, at, c.Name)
 		if err != nil {
 			return nil, err
@@ -127,7 +111,7 @@ func (b builtins) allowed(ctx context.Context, at module.SlashContext, name stri
 
 // Run implements CommandSource.
 func (b builtins) Run(ctx context.Context, at module.SlashContext, run module.SlashRun) (module.SlashResult, bool, error) {
-	if !isBuiltin(run.Name) {
+	if !module.IsSlashBuiltin(run.Name) {
 		return module.SlashResult{}, false, nil
 	}
 	ok, err := b.allowed(ctx, at, run.Name)

@@ -5,6 +5,7 @@ package workflows
 import (
 	"context"
 	"errors"
+	"fmt"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
@@ -59,12 +60,49 @@ func pausesInChannel(w Workflow, reason string) bool {
 
 // pauseIn pauses a workspace workflow in the channel w ran in.
 func (s *Service) pauseIn(ctx context.Context, w Workflow, reason string) error {
-	paused, err := s.p.Store.PauseIn(ctx, w.ID, w.ChannelID, reason, s.p.Now(), Event{ChannelID: w.ChannelID, WorkflowID: w.ID})
+	paused, err := s.p.Store.PauseIn(ctx, w.ID, w.ChannelID, reason, s.p.Now(), eventOf(w))
 	if err != nil || !paused {
 		return err
 	}
 	s.recordPause(ctx, w, w.ChannelID, reason)
 	return nil
+}
+
+// ResumeIn resumes a workspace workflow in one channel it paused in alone
+// (pauseIn), for an admin who reads the channel: it runs there again, its
+// failed runs in a row there counted from now, and its other channels
+// stay as they are. A channel it is not paused in is left so. A channel's
+// workflow pauses as a whole, and enabling it resumes it; a workflow whose
+// account an admin disabled stays paused, as enabling it is refused.
+func (s *Service) ResumeIn(ctx context.Context, id, channelID uuid.UUID) (Workflow, error) {
+	w, p, manage, err := s.read(ctx, id)
+	switch {
+	case err != nil:
+		return Workflow{}, err
+	case manage != nil:
+		return Workflow{}, manage
+	case !w.Workspace():
+		return Workflow{}, fmt.Errorf("%w: a channel's workflow pauses as a whole; enable it", ErrConflict)
+	}
+	if _, _, err := s.reader(ctx, channelID); err != nil {
+		return Workflow{}, err
+	}
+	if err := s.usableAccount(ctx, w); err != nil {
+		return Workflow{}, err
+	}
+	here := w.InChannel(channelID)
+	resumed, err := s.p.Store.ResumeIn(ctx, id, channelID, s.p.Now(), eventOf(here))
+	if err != nil {
+		return Workflow{}, err
+	}
+	if resumed {
+		s.p.Audit.Record(ctx, audit.Entry{
+			Action: audit.WorkflowEnabled, Target: "workflows/" + id.String(), Actor: p.UserID, KeyID: p.KeyID,
+			Outcome: audit.OutcomeSuccess, Details: map[string]string{"channelId": channelID.String()},
+		})
+	}
+	here.Manageable = true
+	return here, nil
 }
 
 func (s *Service) recordPause(ctx context.Context, w Workflow, channelID uuid.UUID, reason string) {

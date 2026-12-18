@@ -42,6 +42,7 @@ func RunStoreContract(t *testing.T, open func(t *testing.T) (workflows.Store, fu
 	t.Run("a workspace workflow's failures count per channel", func(t *testing.T) { s, _ := open(t); workspaceFailures(t, s) })
 	t.Run("a workspace workflow pauses in one channel", func(t *testing.T) { s, _ := open(t); workspacePauses(t, s) })
 	t.Run("a workspace workflow resumes in every channel", func(t *testing.T) { s, _ := open(t); workspaceResume(t, s) })
+	t.Run("a workspace workflow resumes in one channel", func(t *testing.T) { s, _ := open(t); workspaceResumeIn(t, s) })
 	t.Run("a workspace workflow's account is found where it joined", func(t *testing.T) { s, _ := open(t); workspacePlaces(t, s) })
 }
 

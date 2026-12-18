@@ -71,12 +71,18 @@ function brought(channelId: string): Workflow[] {
   if (!c || c.kind === 'direct' || c.encrypted || c.archived) return [];
   return current()
     .workflows.filter((w) => w.labelId && channelHasLabel(channelId, w.labelId))
-    .map((w) => {
-      // A channel's list says nothing of the other channels.
-      const there = { ...viewed(w), channelId };
-      delete there.pausedChannels;
-      return there;
-    });
+    .map((w) => inChannel(w, channelId));
+}
+
+/** A workspace workflow as it stands in one channel: disabled with its
+ * pause's reason where it paused there; a channel's list says nothing of
+ * the other channels. */
+function inChannel(w: Workflow, channelId: string): Workflow {
+  const there = { ...viewed(w), channelId };
+  delete there.pausedChannels;
+  delete there.pauses;
+  const pause = w.pauses?.find((p) => p.channelId === channelId);
+  return pause ? { ...there, enabled: false, pausedReason: pause.reason, pauses: [pause] } : there;
 }
 
 /** The workspace workflows (scope workspace, each with the channels it
@@ -93,7 +99,19 @@ function page(cursor: string | null, limit: number, scope: string | null) {
   const after = cursor ? sorted.filter((w) => w.id > cursor) : sorted;
   const items = after.slice(0, limit);
   const next = items.length === limit && after.length > limit ? items.at(-1)?.id : undefined;
-  return { items: items.map(viewed), ...(next ? { nextCursor: next } : {}) };
+  // A workspace workflow counts the channels it paused in alone, and
+  // lists those the admin reads.
+  const overviewed = (w: Workflow) => {
+    if (!w.pauses?.length) return viewed(w);
+    const { pauses, ...rest } = viewed(w);
+    const shown = (pauses ?? []).filter((p) => readable(p.channelId));
+    return {
+      ...rest,
+      pausedChannels: w.pauses.length,
+      ...(shown.length > 0 ? { pauses: shown } : {}),
+    };
+  };
+  return { items: items.map(overviewed), ...(next ? { nextCursor: next } : {}) };
 }
 
 export const workflowsHandlers = [
@@ -174,6 +192,23 @@ export const workflowsHandlers = [
     s.runs = s.runs.filter((r) => r.workflowId !== w.id);
     changed(w);
     return response(204).empty();
+  }),
+  http.post('/workflows/{workflowId}/resume', async ({ params, request, response }) => {
+    const w = current().workflows.find((x) => x.id === params.workflowId);
+    if (!w) return response('default').json(problem(404), { status: 404 });
+    if (!state.manageable) return response('default').json(forbidden(), { status: 403 });
+    if (w.scope !== 'workspace')
+      return response('default').json(problem(409, 'a channel’s workflow pauses as a whole'), {
+        status: 409,
+      });
+    const { channelId } = await request.json();
+    const pauses = (w.pauses ?? []).filter((p) => p.channelId !== channelId);
+    if (pauses.length !== (w.pauses ?? []).length) {
+      if (pauses.length > 0) w.pauses = pauses;
+      else delete w.pauses;
+      changed(w);
+    }
+    return response(200).json(inChannel(w, channelId));
   }),
   http.get('/workflows/{workflowId}/versions', ({ params, response }) => {
     const w = current().workflows.find((x) => x.id === params.workflowId);

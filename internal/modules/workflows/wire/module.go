@@ -10,6 +10,7 @@ package wire
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/bds421/rho-kit/crypto/v2/envelope"
@@ -114,12 +115,15 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 			Queue: jobs.QueueName, MaxWorkers: 4, Use: queue.Use,
 			Register: func(reg *periodic.Registry) { jobs.AddWorker(reg, r) },
 		}},
-		Hears: hears(r),
+		Hears: hears(s, r),
+		// A workflow whose trigger is a command is the channel's slash
+		// command; the integrations module lists and runs it.
+		SlashCommands: r.Commands(),
 	}, nil
 }
 
 // hears are the events that start runs and wake the steps that wait.
-func hears(r *runs.Service) map[module.CoreEvent]module.Hear {
+func hears(s *workflows.Service, r *runs.Service) map[module.CoreEvent]module.Hear {
 	return map[module.CoreEvent]module.Hear{
 		module.CoreEvent(chat.MessagePosted): onIDs(func(ctx context.Context, e module.EventIDs) error {
 			return r.MessagePosted(ctx, e.ChannelID, e.MessageID)
@@ -150,9 +154,9 @@ func hears(r *runs.Service) map[module.CoreEvent]module.Hear {
 		}),
 		// A label that came off a channel, or the channel archived, takes
 		// a workspace workflow's account out of it once its runs there
-		// ended.
+		// ended; a label on or off brings or takes its command there.
 		module.CoreEvent(chat.ChannelLabelsChanged): onIDs(func(ctx context.Context, e module.EventIDs) error {
-			return r.PlaceChanged(ctx, e.ChannelID)
+			return errors.Join(r.PlaceChanged(ctx, e.ChannelID), s.LabelsChanged(ctx))
 		}),
 		module.CoreEvent(chat.ChannelUpdated): onIDs(func(ctx context.Context, e module.EventIDs) error {
 			return r.PlaceChanged(ctx, e.ChannelID)

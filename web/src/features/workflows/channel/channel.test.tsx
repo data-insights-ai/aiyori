@@ -232,3 +232,21 @@ test('a manager deletes a workflow after confirming', async () => {
   await within(tab).findByRole('button', { name: /Daily standup/ });
   expect(within(tab).queryByRole('button', { name: /Ask for help/ })).not.toBeInTheDocument();
 });
+
+test('an admin resumes a workspace workflow in this channel alone, where it paused', async () => {
+  mockLabelOn(general, 'customer');
+  const report = mockWorkspaceWorkflow('Weekly report', 'customer');
+  const elsewhere = crypto.randomUUID();
+  report.pauses = [
+    { channelId: general, reason: 'assistantLimit', pausedAt: '2026-12-14T10:00:00Z' },
+    { channelId: elsewhere, reason: 'failures', pausedAt: '2026-12-14T11:00:00Z' },
+  ];
+  const dialog = await openWorkflow(/Weekly report/);
+  expect(within(dialog).getByText('Paused because').nextSibling).toHaveTextContent(
+    'Its assistant reached a limit.',
+  );
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Resume in this channel' }));
+  expect(await within(dialog).findByRole('button', { name: 'Turn off' })).toBeInTheDocument();
+  // The other channel stays paused.
+  expect(report.pauses).toEqual([expect.objectContaining({ channelId: elsewhere })]);
+});

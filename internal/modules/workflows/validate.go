@@ -11,6 +11,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
 )
 
@@ -27,6 +28,7 @@ func (s *Service) Validate(ctx context.Context, r Request) (Validation, error) {
 	}
 	v.Problems = append(v.Problems, more...)
 	v.Problems = append(v.Problems, under("/definition", checked.Problems)...)
+	v.Problems = append(v.Problems, builtinCommand(r.Definition)...)
 	more, err = s.checkNamed(ctx, checked)
 	if err != nil {
 		return Validation{}, err
@@ -91,6 +93,19 @@ func (s *Service) checkChannel(ctx context.Context, r Request) ([]Problem, error
 		out = append(out, problem("/channelId", definition.CodeChannel, nil))
 	}
 	return out, nil
+}
+
+// builtinCommand refuses a command a built-in slash command has: the
+// menu lists a name once, from its first source, and the built-ins come
+// first, so the workflow's command would never run (as an integration may
+// not take one either). Another module's command of the same name comes
+// before a workflow's too; those are each module's own to change.
+func builtinCommand(def []byte) []Problem {
+	name := definition.CommandOf(def)
+	if name == "" || !module.IsSlashBuiltin(name) {
+		return nil
+	}
+	return []Problem{problem("/definition/trigger/command", definition.CodeCommandBuiltin, definition.Params{"command": name})}
 }
 
 // storable is v with a problem for each example value: a workflow that

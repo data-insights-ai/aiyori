@@ -4942,7 +4942,15 @@
       "resume": "Reanudar",
       "start": "Iniciar",
       "conflict": "Alguien ha cambiado este flujo de trabajo mientras tanto. Inténtelo de nuevo.",
-      "edit": "Editar"
+      "edit": "Editar",
+      "resumeHere": "Reanudar en este canal"
+    },
+    "pauses": {
+      "title": "En pausa en estos canales",
+      "note": "Solo está en pausa en estos canales y se ejecuta en todos los demás. Reanúdelo en un canal cuando la causa esté resuelta allí; si lo vuelve a activar, se reanuda en todos los canales.",
+      "since": "desde {{when}}",
+      "resume": "Reanudar",
+      "resumeIn": "Reanudar en {{channel}}"
     },
     "autonomy": {
       "title": "Autonomía",
@@ -5058,6 +5066,7 @@
       "boolean": "Sí o no.",
       "channel": "Un canal que no sea una conversación directa ni esté cifrado de extremo a extremo.",
       "command": "Un nombre de comando en minúsculas, sin la barra.",
+      "commandBuiltin": "/{{command}} es un comando integrado. Elija otro nombre.",
       "comparison": "Una comparación con valor, operador y operando.",
       "creators": "Propietarios de canales y administradores, o solo administradores.",
       "deadlineWithWait": "Solo cuando el paso espera una decisión.",

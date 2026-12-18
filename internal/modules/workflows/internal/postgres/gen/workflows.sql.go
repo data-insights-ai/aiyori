@@ -121,6 +121,37 @@ func (q *Queries) ChannelLimits(ctx context.Context, channelID uuid.UUID) ([]Wor
 	return items, nil
 }
 
+const channelPauses = `-- name: ChannelPauses :many
+SELECT workflow_id, channel_id, reason, paused_at FROM workflows.channel_pauses
+WHERE workflow_id = ANY($1::uuid[])
+ORDER BY workflow_id, paused_at, channel_id
+`
+
+func (q *Queries) ChannelPauses(ctx context.Context, workflowIds []uuid.UUID) ([]WorkflowsChannelPause, error) {
+	rows, err := q.db.Query(ctx, channelPauses, workflowIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []WorkflowsChannelPause{}
+	for rows.Next() {
+		var i WorkflowsChannelPause
+		if err := rows.Scan(
+			&i.WorkflowID,
+			&i.ChannelID,
+			&i.Reason,
+			&i.PausedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const channelRetentions = `-- name: ChannelRetentions :many
 SELECT channel_id, retention_days::integer AS retention_days FROM workflows.channel_limits WHERE retention_days IS NOT NULL
 `
@@ -401,7 +432,8 @@ func (q *Queries) InsertWorkflow(ctx context.Context, arg InsertWorkflowParams) 
 
 const labeledWorkflows = `-- name: LabeledWorkflows :many
 SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
-    coalesce(p.reason, w.paused_reason, '')::text AS paused_reason, w.label_id, (p.reason IS NOT NULL)::boolean AS paused_here
+    coalesce(p.reason, w.paused_reason, '')::text AS paused_reason, w.label_id, (p.reason IS NOT NULL)::boolean AS paused_here,
+    coalesce(p.paused_at, w.updated_at)::timestamptz AS paused_at -- read only when paused_here
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 LEFT JOIN workflows.channel_pauses p ON p.workflow_id = w.id AND p.channel_id = $1::uuid
@@ -430,6 +462,7 @@ type LabeledWorkflowsRow struct {
 	PausedReason string
 	LabelID      *uuid.UUID
 	PausedHere   bool
+	PausedAt     time.Time
 }
 
 // The workspace workflows of the labels, each as it stands in one
@@ -459,6 +492,7 @@ func (q *Queries) LabeledWorkflows(ctx context.Context, arg LabeledWorkflowsPara
 			&i.PausedReason,
 			&i.LabelID,
 			&i.PausedHere,
+			&i.PausedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -493,6 +527,24 @@ type MarkEnabledParams struct {
 // A resumed workflow counts its failed runs in a row from now on.
 func (q *Queries) MarkEnabled(ctx context.Context, arg MarkEnabledParams) error {
 	_, err := q.db.Exec(ctx, markEnabled, arg.ID, arg.At)
+	return err
+}
+
+const markResumedIn = `-- name: MarkResumedIn :exec
+INSERT INTO workflows.channel_resumes (workflow_id, channel_id, resumed_at) VALUES ($1, $2, $3)
+ON CONFLICT (workflow_id, channel_id) DO UPDATE SET resumed_at = excluded.resumed_at
+`
+
+type MarkResumedInParams struct {
+	WorkflowID uuid.UUID
+	ChannelID  uuid.UUID
+	ResumedAt  time.Time
+}
+
+// A workspace workflow resumed in one channel counts its failed runs in a
+// row there from now on.
+func (q *Queries) MarkResumedIn(ctx context.Context, arg MarkResumedInParams) error {
+	_, err := q.db.Exec(ctx, markResumedIn, arg.WorkflowID, arg.ChannelID, arg.ResumedAt)
 	return err
 }
 
@@ -628,37 +680,6 @@ func (q *Queries) PauseOwned(ctx context.Context, arg PauseOwnedParams) ([]Pause
 	return items, nil
 }
 
-const pausedChannels = `-- name: PausedChannels :many
-SELECT workflow_id, count(*)::int AS channels FROM workflows.channel_pauses
-WHERE workflow_id = ANY($1::uuid[])
-GROUP BY workflow_id
-`
-
-type PausedChannelsRow struct {
-	WorkflowID uuid.UUID
-	Channels   int32
-}
-
-func (q *Queries) PausedChannels(ctx context.Context, workflowIds []uuid.UUID) ([]PausedChannelsRow, error) {
-	rows, err := q.db.Query(ctx, pausedChannels, workflowIds)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []PausedChannelsRow{}
-	for rows.Next() {
-		var i PausedChannelsRow
-		if err := rows.Scan(&i.WorkflowID, &i.Channels); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const pausedIn = `-- name: PausedIn :one
 SELECT EXISTS (SELECT 1 FROM workflows.channel_pauses WHERE workflow_id = $1 AND channel_id = $2)
 `
@@ -740,6 +761,24 @@ func (q *Queries) ResumeChannels(ctx context.Context, workflowID uuid.UUID) ([]u
 		return nil, err
 	}
 	return items, nil
+}
+
+const resumeInChannel = `-- name: ResumeInChannel :execrows
+DELETE FROM workflows.channel_pauses WHERE workflow_id = $1 AND channel_id = $2
+`
+
+type ResumeInChannelParams struct {
+	WorkflowID uuid.UUID
+	ChannelID  uuid.UUID
+}
+
+// Ends a workspace workflow's pause in one channel.
+func (q *Queries) ResumeInChannel(ctx context.Context, arg ResumeInChannelParams) (int64, error) {
+	result, err := q.db.Exec(ctx, resumeInChannel, arg.WorkflowID, arg.ChannelID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const unnameChannelLimits = `-- name: UnnameChannelLimits :exec
@@ -1069,4 +1108,21 @@ func (q *Queries) WorkflowForUpdate(ctx context.Context, id uuid.UUID) (Workflow
 		&i.Autonomy,
 	)
 	return i, err
+}
+
+const workspaceCommands = `-- name: WorkspaceCommands :one
+SELECT EXISTS (
+    SELECT 1 FROM workflows.workflows w
+    JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
+    WHERE w.scope = 'workspace' AND v.definition -> 'trigger' ->> 'kind' = 'command'
+)
+`
+
+// Whether a workspace workflow's current trigger is a command, which a
+// label brings to a channel's slash commands.
+func (q *Queries) WorkspaceCommands(ctx context.Context) (bool, error) {
+	row := q.db.QueryRow(ctx, workspaceCommands)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
