@@ -530,6 +530,37 @@ func TestOnlyAdminsCancelAWorkspaceWorkflowsRun(t *testing.T) {
 	}
 }
 
+// A failed run in a channel that lost the label is not retried there:
+// a retry would act anew where the owners withdrew the workflow.
+func TestARunIsNotRetriedInAChannelThatLostTheLabel(t *testing.T) {
+	w := newWorld(t)
+	w.chat.join(w.channel, w.admin)
+	w.chat.join(w.channel, w.bot)
+	wf := w.workspace(replaceBot(sum, w.bot))
+	d, err := w.runs.StartIn(w.as(w.member), wf.ID, w.channel, "the week")
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.work()
+	reply := w.chat.woken()[0].ReplyID
+	w.chat.closeAnswer(reply, "", chat.ProblemUnavailable)
+	if err := w.runs.AnswerChanged(context.Background(), reply); err != nil {
+		t.Fatal(err)
+	}
+	w.work()
+	if got, err := w.runs.Get(w.as(w.admin), d.ID); err != nil || got.State != workflows.RunFailed {
+		t.Fatalf("the run: %+v %v", got.Run, err)
+	}
+	w.labels.takeOff(w.channel, w.customer)
+	if _, err := w.runs.Retry(w.as(w.admin), d.ID); !errors.Is(err, workflows.ErrConflict) {
+		t.Errorf("retried without the label: %v", err)
+	}
+	w.labels.putOn(w.channel, w.customer)
+	if got, err := w.runs.Retry(w.as(w.admin), d.ID); err != nil || got.State.Ended() {
+		t.Errorf("retried with the label back: %+v %v", got.Run, err)
+	}
+}
+
 func replaceBot(def string, bot uuid.UUID) string {
 	return strings.Replace(def, "BOT", bot.String(), 1)
 }

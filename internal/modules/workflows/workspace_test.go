@@ -200,6 +200,17 @@ func TestARunsChannelAuthorisesItAfterTheLabelCameOff(t *testing.T) {
 	if !errors.Is(err, workflows.ErrNotFound) {
 		t.Errorf("a new run in a channel without the label: %v", err)
 	}
+	// Neither brought there nor ever run there: nothing to reach.
+	if _, _, _, err := w.s.AccessRuns(w.as(w.admin), created.ID, w.channel); !errors.Is(err, workflows.ErrNotFound) {
+		t.Errorf("the runs of a channel it never ran in: %v", err)
+	}
+	run := workflows.Run{
+		ID: uuid.NewV7(), WorkflowID: created.ID, Version: 1, ChannelID: w.channel, State: workflows.RunRunning,
+		Trigger: "schedule", TriggerKey: "schedule:" + uuid.NewV7().String(),
+	}
+	if _, _, err := w.store.InsertRun(context.Background(), run, workflows.RunLimits{PerHour: 10, AtOnce: 10}); err != nil {
+		t.Fatal(err)
+	}
 	got, _, manages, err := w.s.AccessRuns(w.as(w.admin), created.ID, w.channel)
 	if err != nil || !manages || got.ChannelID != w.channel {
 		t.Errorf("an admin, the run's channel: %+v manages %v, %v", got, manages, err)

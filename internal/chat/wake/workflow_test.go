@@ -63,6 +63,35 @@ func TestAWorkflowsWakeOpensAnAnswerForItsOwner(t *testing.T) {
 	}
 }
 
+// A wake no person asked (a workspace workflow's step) is only for a
+// workflow's own account, a service account, without a key: it counts in
+// no person's hour, so a person's wake may not claim it.
+func TestAnUnownedWakeIsForAWorkflowsAccountAlone(t *testing.T) {
+	a := assistants.NewAnswers(t)
+	account := uuid.NewV7()
+	a.Accounts.Accounts[account], a.Accounts.Services[account] = true, true
+	woken := wakes.Wake{Kind: wakes.WakeWorkflow, ItemID: uuid.NewV7(), Instruction: "x", BilledChannelID: a.General, Unowned: true}
+	req := func(forID, key uuid.UUID) wake.Request {
+		return wake.Request{
+			ReplyID: uuid.NewV7(), AssistantID: a.Other, For: forID, KeyID: key, ChannelID: a.General,
+			Asked: chat.AskedByWorkflow, Wake: woken,
+		}
+	}
+	for name, bad := range map[string]wake.Request{
+		"a person's":      req(a.AdaID, uuid.UUID{}),
+		"an assistant's":  req(a.Bot, uuid.UUID{}),
+		"with a key":      req(account, uuid.NewV7()),
+		"an unknown id's": req(uuid.NewV7(), uuid.UUID{}),
+	} {
+		if err := a.Wakes.WakeAssistant(t.Context(), bad); !errors.Is(err, chat.ErrInvalidInput) {
+			t.Errorf("%s: %v, want ErrInvalidInput", name, err)
+		}
+	}
+	if err := a.Wakes.WakeAssistant(t.Context(), req(account, uuid.UUID{})); err != nil {
+		t.Errorf("the workflow's account: %v", err)
+	}
+}
+
 // A workflow's answer that its step stopped waiting for is canceled by
 // the module for its run, by the workflow's owner, and stopped where it
 // runs; another run's answer and a person's are not the module's to

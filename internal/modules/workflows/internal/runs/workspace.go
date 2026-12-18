@@ -42,6 +42,20 @@ func (s *Service) pausedHere(ctx context.Context, w workflows.Workflow) error {
 	return fmt.Errorf("%w: the workflow is paused in this channel", workflows.ErrConflict)
 }
 
+// labeledHere refuses, as a conflict, a workspace workflow's run in a
+// channel its label is no longer on: a run there finishes, none acts
+// anew, a retry neither.
+func (s *Service) labeledHere(ctx context.Context, w workflows.Workflow) error {
+	if !w.Workspace() {
+		return nil
+	}
+	_, _, _, err := s.p.Definitions.AccessIn(ctx, w.ID, w.ChannelID)
+	if errors.Is(err, workflows.ErrNotFound) {
+		return fmt.Errorf("%w: the channel no longer has the workflow's label", workflows.ErrConflict)
+	}
+	return err
+}
+
 // reads reports whether the caller reads a channel, each channel asked
 // once.
 func (s *Service) reads(ctx context.Context, seen map[uuid.UUID]bool, channelID uuid.UUID) (bool, error) {

@@ -13,6 +13,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/channels"
 	"github.com/data-insights-ai/aiyori/internal/chat/wake"
 	"github.com/data-insights-ai/aiyori/internal/chat/wakes"
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/billing"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
 )
@@ -24,8 +25,10 @@ type step struct {
 	instruction   string
 	material      map[string]string
 	messages      map[string]uuid.UUID
-	// unowned is a workspace workflow's step, which no person asked.
+	// unowned is a workspace workflow's step, which no person asked, for
+	// its account (forID) instead of Ada.
 	unowned bool
+	forID   uuid.UUID
 }
 
 // flowRun opens a workflow step's answer for Ada, the workflow's owner,
@@ -33,8 +36,12 @@ type step struct {
 func (a *rig) flowRun(s step) chat.AnswerJob {
 	a.t.Helper()
 	before := len(a.chatStore.Jobs())
+	forID := a.adaID
+	if s.forID != (uuid.UUID{}) {
+		forID = s.forID
+	}
 	err := a.chats.WakeAssistant(a.t.Context(), wake.Request{
-		ReplyID: uuid.NewV7(), AssistantID: a.helper.ID, For: a.adaID, ChannelID: s.place, Asked: chat.AskedByWorkflow,
+		ReplyID: uuid.NewV7(), AssistantID: a.helper.ID, For: forID, ChannelID: s.place, Asked: chat.AskedByWorkflow,
 		Wake: wakes.Wake{
 			Kind: wakes.WakeWorkflow, ItemID: uuid.NewV7(), Instruction: s.instruction, Material: s.material, Messages: s.messages,
 			BilledChannelID: s.billed, Unowned: s.unowned,
@@ -196,7 +203,8 @@ func TestAStepNoPersonAskedCountsInNoPersonsHour(t *testing.T) {
 	a := newAnswers(t)
 	a.limits.PerPersonPerHour = 1
 	a.answerWith(a.ask(mention(a.helper.ID)+" hi", uuid.UUID{}))
-	j := a.flowRun(step{place: a.general, billed: a.general, instruction: "Sum up.", unowned: true})
+	_, account := a.account(identity.KindService, identity.RoleMember)
+	j := a.flowRun(step{place: a.general, billed: a.general, instruction: "Sum up.", unowned: true, forID: account})
 	if calls := a.answerWith(j); len(calls) != 1 {
 		t.Errorf("a step no person asked past a person's hour: %+v, %d calls", a.reply(j).Answer, len(calls))
 	}

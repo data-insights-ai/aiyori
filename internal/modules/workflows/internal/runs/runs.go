@@ -215,6 +215,9 @@ func (s *Service) Retry(ctx context.Context, runID uuid.UUID) (Detail, error) {
 	if err := s.pausedHere(ctx, w); err != nil {
 		return Detail{}, err
 	}
+	if err := s.labeledHere(ctx, w); err != nil {
+		return Detail{}, err
+	}
 	next := r
 	next.Error, next.UpdatedAt, next.EndedAt = "", s.p.Now(), time.Time{}
 	pol, err := s.p.Definitions.ForChannel(ctx, w.ChannelID)

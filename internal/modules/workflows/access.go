@@ -158,16 +158,32 @@ func (s *Service) accessIn(ctx context.Context, id, channelID uuid.UUID, labeled
 	if err != nil {
 		return Workflow{}, identity.Principal{}, false, err
 	}
-	if labeled {
-		brought, err := s.brought(ctx, c)
-		if err != nil {
-			return Workflow{}, identity.Principal{}, false, err
-		}
-		if !slices.ContainsFunc(brought, func(b Workflow) bool { return b.ID == id }) {
-			return Workflow{}, identity.Principal{}, false, ErrNotFound
-		}
+	there, err := s.reachesChannel(ctx, c, id, labeled)
+	if err != nil {
+		return Workflow{}, identity.Principal{}, false, err
+	}
+	if !there {
+		return Workflow{}, identity.Principal{}, false, ErrNotFound
 	}
 	return w.InChannel(channelID), p, p.ActsAsAdmin(), nil
+}
+
+// reachesChannel reports whether workspace workflow id is in channel c:
+// its label brings it there now, or, unless labeled, it ran there, as a
+// run whose channel lost the label finishes.
+func (s *Service) reachesChannel(ctx context.Context, c chat.ChannelView, id uuid.UUID, labeled bool) (bool, error) {
+	brought, err := s.brought(ctx, c)
+	if err != nil {
+		return false, err
+	}
+	if slices.ContainsFunc(brought, func(b Workflow) bool { return b.ID == id }) {
+		return true, nil
+	}
+	if labeled {
+		return false, nil
+	}
+	ran, err := s.p.Store.Runs(ctx, id, c.ID, uuid.UUID{}, 1)
+	return len(ran) > 0, err
 }
 
 // Reaches reports whether the caller reaches every place of w, as the

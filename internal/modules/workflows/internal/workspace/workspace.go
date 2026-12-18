@@ -79,7 +79,7 @@ func (w *Part) Brought(ctx context.Context, c chat.ChannelView) ([]workflows.Wor
 		return nil, nil
 	}
 	ls, err := w.p.Labels.OfChannel(ctx, c.ID)
-	if errors.Is(err, chat.ErrNotFound) || errors.Is(err, chat.ErrForbidden) {
+	if chat.Unreadable(err) {
 		return nil, nil
 	}
 	if err != nil || len(ls) == 0 {
@@ -130,7 +130,7 @@ func (w *Part) known(ctx context.Context, labelID uuid.UUID) (bool, error) {
 		return false, nil
 	}
 	_, err := w.p.Labels.Label(ctx, labelID)
-	if errors.Is(err, chat.ErrNotFound) || errors.Is(err, chat.ErrForbidden) {
+	if chat.Unreadable(err) {
 		return false, nil
 	}
 	return err == nil, err
