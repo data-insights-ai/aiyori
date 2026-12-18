@@ -274,9 +274,21 @@ parts created before it are undone. The workflow is on once applied.
 for admins what was applied for the organization. Open one to see the
 values it was applied with and what each part created.
 
-With an API key, `POST /assistant-template-previews` shows the preview
-and `POST /applied-assistant-templates` applies; send an
-`Idempotency-Key` so that a retry does not apply it twice.
+To undo a template, open it under **Applied templates**, choose
+**Remove** and confirm. Removing deletes the workflows and skills the
+template created and takes the assistant out of the channels where
+applying added it; a membership the assistant had before stays.
+An assistant the template created is turned off, unless you tick
+**Keep the assistant it created turned on**; an assistant that existed
+before is left as it was. Messages stay. Afterwards each part says what
+became of it: **Removed**, **Turned off**, **Kept**, or **Already gone**
+when someone had removed it by hand.
+
+With an API key, `POST /assistant-template-previews` shows the preview,
+`POST /applied-assistant-templates` applies (send an `Idempotency-Key`
+so that a retry does not apply it twice) and
+`DELETE /applied-assistant-templates/{appliedId}?keepAssistant=true`
+removes.
 
 ## Get a morning summary
 
@@ -318,7 +330,7 @@ You create and change your own assistants on **Settings → Agents**.
 | **Skills** | knowledge and scripts for you and your assistants |
 | **Rules** | allowing, denying or **Ask to confirm** for the tools assistants call for you and your assistants |
 | **Keys and usage** | your own AI provider key and what your questions cost, if your organization lets people pay for their own |
-| **Templates** | setting up an assistant for one use from a template, and the templates you applied |
+| **Templates** | setting up an assistant for one use from a template, and removing a template you applied |
 
 **Settings → Connectors** holds your Google accounts and the outside
 services you connected. A channel's settings are on its **Details → Agents**;

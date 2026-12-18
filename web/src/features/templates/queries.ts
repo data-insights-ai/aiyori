@@ -96,6 +96,28 @@ export function useApply() {
   });
 }
 
+/** Removes an applied template, taking back what it created; with
+ * `keepAssistant` an assistant it created stays enabled. The answer says
+ * what became of each part. */
+export function useRemoveApplied(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (keepAssistant: boolean) => {
+      const { data, error, response } = await api.DELETE(
+        '/applied-assistant-templates/{appliedId}',
+        {
+          params: { path: { appliedId: id }, query: { keepAssistant } },
+        },
+      );
+      if (error) fail(error, response);
+      return data;
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: templateKeys.applied }),
+  });
+}
+
+export type Removal = components['schemas']['AppliedAssistantTemplateRemoval'];
+
 /** The applied templates the caller owns or applied, and for an admin the
  * organization's, newest first, a page at a time. */
 export function useAppliedTemplates() {

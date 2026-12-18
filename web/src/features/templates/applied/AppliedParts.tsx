@@ -2,10 +2,11 @@
 import { RecordCard, RecordDetail, RecordStatus, Stack, StatusPill } from '@data-insights-ai/ui';
 import { useTranslation } from 'react-i18next';
 
+import { entryOf } from '../../../i18n/i18n';
 import { useAssistants } from '../../assistant';
 import { useChannelLabel } from '../../chat/channels';
 import { useMe } from '../../identity';
-import { type Applied, useTemplate } from '../queries';
+import { type Applied, type Removal, useTemplate } from '../queries';
 
 type Part = Applied['parts'][number];
 
@@ -13,22 +14,47 @@ type Part = Applied['parts'][number];
  * What applying created or used, part by part: the assistant by name, the
  * channel the assistant joined, each workflow and skill by the template's
  * name for it; a part that existed already (the assistant chosen, a
- * membership it had) says so, a skill whether it is approved.
+ * membership it had) says so, a skill whether it is approved. Once the
+ * applied template is removed (`removal`), each part says what became of
+ * it instead.
  */
-export function AppliedParts({ applied }: { applied: Applied }) {
+export function AppliedParts({ applied, removal }: { applied: Applied; removal?: Removal }) {
   const { t } = useTranslation();
   const name = usePartName(applied);
+  const outcome = (p: Part) =>
+    removal?.parts.find((r) => r.part === p.part && r.id === p.id)?.outcome;
   return (
     <Stack gap={8}>
-      {applied.parts.map((p) => (
-        <RecordCard key={`${String(p.part)}-${p.id}`} layout="row" title={name(p)} heading={false}>
-          <RecordDetail>{t(`templates.applied.kind.${p.kind}`)}</RecordDetail>
-          <RecordStatus>
-            <PartState part={p} />
-          </RecordStatus>
-        </RecordCard>
-      ))}
+      {applied.parts.map((p) => {
+        const gone = outcome(p);
+        return (
+          <RecordCard
+            key={`${String(p.part)}-${p.id}`}
+            layout="row"
+            title={name(p)}
+            heading={false}
+          >
+            <RecordDetail>{t(`templates.applied.kind.${p.kind}`)}</RecordDetail>
+            <RecordStatus>
+              {gone ? <Outcome outcome={gone} /> : <PartState part={p} />}
+            </RecordStatus>
+          </RecordCard>
+        );
+      })}
     </Stack>
+  );
+}
+
+const outcomeTone = { removed: 'ok', disabled: 'ok', gone: 'neutral', kept: 'neutral' } as const;
+
+/** What removing did to a part; one this release does not know shows as
+ * itself. */
+function Outcome({ outcome }: { outcome: string }) {
+  const { t } = useTranslation();
+  return (
+    <StatusPill tone={entryOf(outcomeTone, outcome) ?? 'neutral'}>
+      {t(`templates.removal.outcome.${outcome}`)}
+    </StatusPill>
   );
 }
 

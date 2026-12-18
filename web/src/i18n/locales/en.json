@@ -4914,6 +4914,22 @@
       "submit": "Apply",
       "done": "The template is applied. Here is what it created."
     },
+    "removal": {
+      "title": "Remove the applied template",
+      "body": "Deletes the workflows and skills it created and takes the assistant out of the channels where applying added it. Messages stay.",
+      "bodyDisables": "Deletes the workflows and skills it created, takes the assistant out of the channels where applying added it and turns off the assistant it created. Messages stay.",
+      "action": "Remove",
+      "confirm": "Remove",
+      "keepAssistant": "Keep the assistant it created turned on",
+      "done": "The template is removed. Here is what became of each part.",
+      "parts": "What became of it",
+      "outcome": {
+        "removed": "Removed",
+        "disabled": "Turned off",
+        "gone": "Already gone",
+        "kept": "Kept"
+      }
+    },
     "applied": {
       "title": "Applied templates",
       "intro": "What you applied, and for admins what the organization's assistants got from a template. Removing one takes away the workflows and skills it created.",

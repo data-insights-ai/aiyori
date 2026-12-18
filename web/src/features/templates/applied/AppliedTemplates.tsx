@@ -19,8 +19,11 @@ export function AppliedTemplates() {
   const { t } = useTranslation();
   const list = useAppliedTemplates();
   const items = list.data?.pages.flatMap((p) => p.items) ?? [];
-  const opened = useOpened<string>();
-  const open = items.find((a) => a.id === opened.opened);
+  const opened = useOpened<Applied>();
+  // The record as the list has it now; once removed it is no longer in
+  // the list, and the record stays open as it was, with what became of
+  // each part.
+  const open = items.find((a) => a.id === opened.opened?.id) ?? opened.opened;
   const collection = (
     <Collection
       title={t('templates.applied.title')}
@@ -40,7 +43,7 @@ export function AppliedTemplates() {
           key={a.id}
           applied={a}
           onOpen={() => {
-            opened.open(a.id);
+            opened.open(a);
           }}
         />
       ))}
@@ -50,7 +53,7 @@ export function AppliedTemplates() {
   return (
     <>
       {collection}
-      {open && <AppliedDialog applied={open} onClose={opened.close} />}
+      {open && <AppliedDialog key={open.id} applied={open} onClose={opened.close} />}
     </>
   );
 }

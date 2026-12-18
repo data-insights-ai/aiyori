@@ -1,15 +1,26 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { Fact, FactList, Section, Stack } from '@data-insights-ai/ui';
+import {
+  DialogFooter,
+  Fact,
+  FactList,
+  Notice,
+  NoticeText,
+  NoticeTitle,
+  Section,
+  Stack,
+} from '@data-insights-ai/ui';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { SideDialog } from '../../../ui/page/dialogs';
+import { DoneButton, SideDialog } from '../../../ui/page/dialogs';
 import { useChannelLabel } from '../../chat/channels';
 import { useMe } from '../../identity';
 import { usePersonLookup } from '../../people/directory';
 import { useListTime } from '../../people/preferences';
-import { type Applied, type Parameter, useTemplate } from '../queries';
+import { type Applied, type Parameter, type Removal, useTemplate } from '../queries';
 import { useTemplateTexts } from '../texts';
 import { AppliedParts } from './AppliedParts';
+import { RemoveApplied } from './RemoveApplied';
 import '../templates.css';
 
 /**
@@ -23,10 +34,17 @@ export function AppliedDialog({ applied, onClose }: { applied: Applied; onClose:
   const texts = useTemplateTexts();
   const title = template ? texts(template.definition.texts).title : applied.templateId;
   const labels = template ? (texts(template.definition.texts).parameters ?? {}) : {};
-  const when = useListTime();
-  const person = usePersonLookup();
   const value = useValueText();
   const parameters = template?.definition.parameters ?? [];
+  const [removal, setRemoval] = useState<Removal | undefined>();
+  const status = useRef<HTMLDivElement>(null);
+  // Once removed, the body holds nothing focusable, so where it scrolls
+  // (a phone) the keyboard could not scroll it: the body takes the focus
+  // itself until the design system's Dialog does
+  // (https://github.com/data-insights-ai/storybook/issues/9).
+  useEffect(() => {
+    if (removal) status.current?.closest('.di-dialog-body')?.setAttribute('tabindex', '0');
+  }, [removal]);
   return (
     <SideDialog
       size="lg"
@@ -36,17 +54,18 @@ export function AppliedDialog({ applied, onClose }: { applied: Applied; onClose:
       onClose={onClose}
     >
       <Stack gap={24}>
-        <FactList layout="columns">
-          <Fact label={t('templates.applied.at')}>{when(applied.appliedAt)}</Fact>
-          <Fact label={t('templates.applied.by')}>
-            {applied.appliedBy
-              ? (person(applied.appliedBy)?.displayName ?? t('templates.applied.someone'))
-              : t('templates.applied.deleted')}
-          </Fact>
-          <Fact label={t('templates.applied.owner')}>
-            {t(applied.ownerId ? 'templates.applied.person' : 'templates.applied.organization')}
-          </Fact>
-        </FactList>
+        {/* Said once it is removed; the record stays open with what became
+            of each part until the person closes it. */}
+        <div role="status" ref={status}>
+          {removal && (
+            <Notice tone="ok">
+              <NoticeText>
+                <NoticeTitle>{t('templates.removal.done')}</NoticeTitle>
+              </NoticeText>
+            </Notice>
+          )}
+        </div>
+        <AppliedFacts applied={applied} />
         {parameters.length > 0 && (
           <Section title={t('templates.applied.values')} heading={3}>
             <FactList layout="rows">
@@ -58,11 +77,40 @@ export function AppliedDialog({ applied, onClose }: { applied: Applied; onClose:
             </FactList>
           </Section>
         )}
-        <Section title={t('templates.applied.parts')} heading={3}>
-          <AppliedParts applied={applied} />
+        <Section
+          title={t(removal ? 'templates.removal.parts' : 'templates.applied.parts')}
+          heading={3}
+        >
+          <AppliedParts applied={applied} {...(removal ? { removal } : {})} />
         </Section>
+        {!removal && <RemoveApplied applied={applied} onRemoved={setRemoval} />}
       </Stack>
+      {removal && (
+        <DialogFooter>
+          <DoneButton onClose={onClose} />
+        </DialogFooter>
+      )}
     </SideDialog>
+  );
+}
+
+/** When, by whom and for whom it was applied. */
+function AppliedFacts({ applied }: { applied: Applied }) {
+  const { t } = useTranslation();
+  const when = useListTime();
+  const person = usePersonLookup();
+  return (
+    <FactList layout="columns">
+      <Fact label={t('templates.applied.at')}>{when(applied.appliedAt)}</Fact>
+      <Fact label={t('templates.applied.by')}>
+        {applied.appliedBy
+          ? (person(applied.appliedBy)?.displayName ?? t('templates.applied.someone'))
+          : t('templates.applied.deleted')}
+      </Fact>
+      <Fact label={t('templates.applied.owner')}>
+        {t(applied.ownerId ? 'templates.applied.person' : 'templates.applied.organization')}
+      </Fact>
+    </FactList>
   );
 }
 

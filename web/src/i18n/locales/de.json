@@ -4914,6 +4914,22 @@
       "submit": "Anwenden",
       "done": "Die Vorlage ist angewendet. Das hat sie angelegt."
     },
+    "removal": {
+      "title": "Angewendete Vorlage entfernen",
+      "body": "Löscht die Workflows und Skills, die sie angelegt hat, und nimmt den Assistenten aus den Kanälen, in die ihn das Anwenden gebracht hat. Nachrichten bleiben.",
+      "bodyDisables": "Löscht die Workflows und Skills, die sie angelegt hat, nimmt den Assistenten aus den Kanälen, in die ihn das Anwenden gebracht hat, und schaltet den angelegten Assistenten aus. Nachrichten bleiben.",
+      "action": "Entfernen",
+      "confirm": "Entfernen",
+      "keepAssistant": "Den angelegten Assistenten eingeschaltet lassen",
+      "done": "Die Vorlage ist entfernt. Das ist aus jedem Teil geworden.",
+      "parts": "Was daraus wurde",
+      "outcome": {
+        "removed": "Entfernt",
+        "disabled": "Ausgeschaltet",
+        "gone": "Bereits weg",
+        "kept": "Behalten"
+      }
+    },
     "applied": {
       "title": "Angewendete Vorlagen",
       "intro": "Was Sie angewendet haben, und für Admins, was die Assistenten der Organisation aus einer Vorlage bekommen haben. Das Entfernen nimmt die Workflows und Skills weg, die sie angelegt hat.",

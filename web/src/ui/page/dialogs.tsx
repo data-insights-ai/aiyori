@@ -263,6 +263,7 @@ export function ConfirmedRemoval({
   label,
   confirmLabel,
   pending,
+  choice,
   error,
   remove,
 }: {
@@ -272,6 +273,8 @@ export function ConfirmedRemoval({
   label?: string | undefined;
   confirmLabel: string;
   pending: boolean;
+  /** A choice the removal takes (keep the assistant), under its row. */
+  choice?: ReactNode;
   error: ReactNode;
   remove: (close: () => void) => void;
 }) {
@@ -293,6 +296,7 @@ export function ConfirmedRemoval({
         },
       ]}
     >
+      {choice}
       {error}
       {/* The question is a form of its own and may be opened from a
           record's form (FormDialog): the portal keeps it out of that form

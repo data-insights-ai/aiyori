@@ -23,21 +23,37 @@ async function openStandup(page: Page) {
   ).toBeVisible();
 }
 
+/** Applies the standup in #general and opens it under Applied templates. */
+async function openApplied(page: Page) {
+  await openStandup(page);
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: de('Apply'), exact: true }).click();
+  await dialog.getByRole('button', { name: de('Done'), exact: true }).click();
+  await page
+    .getByRole('region', { name: de('Applied templates') })
+    .getByRole('button', { name: 'Tägliches Standup' })
+    .click();
+  await expect(page.getByRole('dialog', { name: 'Tägliches Standup' })).toBeVisible();
+}
+
 export const templateScreens: Screen[] = [
   { name: 'dialog-template', path, open: openStandup },
+  { name: 'dialog-template-applied', path, open: openApplied },
   {
-    name: 'dialog-template-applied',
+    // Removed: what became of each part, in the record that stays open.
+    name: 'dialog-template-removed',
     path,
     open: async (page) => {
-      await openStandup(page);
-      const dialog = page.getByRole('dialog');
-      await dialog.getByRole('button', { name: de('Apply'), exact: true }).click();
-      await dialog.getByRole('button', { name: de('Done'), exact: true }).click();
+      await openApplied(page);
+      const record = page.getByRole('dialog', { name: 'Tägliches Standup' });
+      await record.getByRole('button', { name: de('Remove'), exact: true }).click();
       await page
-        .getByRole('region', { name: de('Applied templates') })
-        .getByRole('button', { name: 'Tägliches Standup' })
+        .getByRole('dialog', { name: de('Remove the applied template') })
+        .getByRole('button', { name: de('Remove'), exact: true })
         .click();
-      await expect(page.getByRole('dialog', { name: 'Tägliches Standup' })).toBeVisible();
+      await expect(
+        record.getByText(de('The template is removed. Here is what became of each part.')),
+      ).toBeVisible();
     },
   },
 ];
