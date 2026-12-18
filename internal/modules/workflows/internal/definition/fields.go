@@ -126,7 +126,7 @@ func (c *checker) text(path string, v any, limit int, scope scope) {
 		c.add(path, CodeText, Params{"max": limit})
 		return
 	}
-	for _, ref := range references(s) {
+	for _, ref := range References(s) {
 		if _, ok := scope.lookup(ref); !ok {
 			c.add(path, CodeUnknownReference, Params{"ref": ref})
 		}

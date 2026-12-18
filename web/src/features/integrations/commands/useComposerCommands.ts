@@ -72,6 +72,8 @@ export function useComposerCommands(
     run,
     pending: mutation.isPending,
     error: mutation.error,
+    /** The command that ran last, whose error `error` is. */
+    ran: mutation.variables,
     answer,
     dismiss: () => {
       if (result?.answerId !== undefined) dismissal.mutate(result.answerId);

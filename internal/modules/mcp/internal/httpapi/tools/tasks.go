@@ -80,6 +80,11 @@ func writingTools(o *ops, logger *slog.Logger) []httpapi.TaskTool {
 			Offer: withMay(withNeeds(httpapi.Offer{Title: "Send a message"}, "postMessage", "listMyChannels"), targetOps...),
 			Description: "Post to a channel (#name or id) or a person (@name: the direct conversation, opened the first time), " +
 				"or reply in a thread (thread, with or without to); file_ids attach uploads. Names that match more than one are refused with the candidates."},
+		{Name: "create_poll", Register: httpapi.Handler(logger, o.createPoll), Schema: pollSchema(),
+			Offer: withMay(withNeeds(httpapi.Offer{Title: "Create a poll"}, "postMessage", "listMyChannels"), targetOps...),
+			Description: "Post a poll in a channel (#name or id), a direct conversation (@name) or a thread: the question and 2 or more options, " +
+				"at most the workspace's maximum. One choice, changeable votes and open ballots unless given otherwise; " +
+				"closesAt closes it by itself, remindAt reminds those who have not voted once. People vote with answer_form."},
 		{Name: "upload_file", Register: httpapi.Handler(logger, o.uploadFile),
 			Offer:       withMay(withNeeds(httpapi.Offer{Title: "Upload a file"}, "uploadAttachment", "listMyChannels"), targetOps...),
 			Description: "Upload a file of a few MiB (base64; a larger one goes over HTTP) for a conversation; send it with send_message file_ids."},

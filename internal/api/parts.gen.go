@@ -696,6 +696,18 @@ type SharesPart struct{ SharesOperations }
 
 func (SharesPart) fragment() string { return "api/modules/shares.yaml" }
 
+// TemplatesOperations are the operations of api/modules/templates.yaml.
+type TemplatesOperations interface {
+	ListAssistantTemplates(ctx context.Context, request ListAssistantTemplatesRequestObject) (ListAssistantTemplatesResponseObject, error)
+	GetAssistantTemplate(ctx context.Context, request GetAssistantTemplateRequestObject) (GetAssistantTemplateResponseObject, error)
+	ValidateAssistantTemplate(ctx context.Context, request ValidateAssistantTemplateRequestObject) (ValidateAssistantTemplateResponseObject, error)
+}
+
+// TemplatesPart answers the operations of api/modules/templates.yaml.
+type TemplatesPart struct{ TemplatesOperations }
+
+func (TemplatesPart) fragment() string { return "api/modules/templates.yaml" }
+
 // WorkflowsOperations are the operations of api/modules/workflows.yaml.
 type WorkflowsOperations interface {
 	ListWorkflowKinds(ctx context.Context, request ListWorkflowKindsRequestObject) (ListWorkflowKindsResponseObject, error)
@@ -750,6 +762,7 @@ var PersonalFields = map[string][]string{
 	"scheduledmessages": {"scheduledMessages", "messageProposals"},
 	"scim":              {},
 	"shares":            {},
+	"templates":         {},
 	"workflows":         {"workflowRuns", "workflows", "workflowVersions"},
 }
 
@@ -783,6 +796,7 @@ type assembled struct {
 	ScheduledmessagesOperations
 	ScimOperations
 	SharesOperations
+	TemplatesOperations
 	WorkflowsOperations
 }
 
@@ -913,6 +927,11 @@ func Assemble(parts ...Part) (StrictServerInterface, error) {
 				errs = append(errs, fmt.Errorf("api: api/modules/shares.yaml needs exactly one part"))
 			}
 			s.SharesOperations = p.SharesOperations
+		case TemplatesPart:
+			if s.TemplatesOperations != nil || p.TemplatesOperations == nil {
+				errs = append(errs, fmt.Errorf("api: api/modules/templates.yaml needs exactly one part"))
+			}
+			s.TemplatesOperations = p.TemplatesOperations
 		case WorkflowsPart:
 			if s.WorkflowsOperations != nil || p.WorkflowsOperations == nil {
 				errs = append(errs, fmt.Errorf("api: api/modules/workflows.yaml needs exactly one part"))
@@ -991,6 +1010,9 @@ func Assemble(parts ...Part) (StrictServerInterface, error) {
 	}
 	if s.SharesOperations == nil {
 		errs = append(errs, errors.New("api: no part answers api/modules/shares.yaml"))
+	}
+	if s.TemplatesOperations == nil {
+		errs = append(errs, errors.New("api: no part answers api/modules/templates.yaml"))
 	}
 	if s.WorkflowsOperations == nil {
 		errs = append(errs, errors.New("api: no part answers api/modules/workflows.yaml"))

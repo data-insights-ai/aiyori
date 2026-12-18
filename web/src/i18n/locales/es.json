@@ -265,7 +265,8 @@
           "schedule": "Mensajes programados",
           "scim": "Aprovisionamiento (SCIM)",
           "meetings": "Videollamadas",
-          "dictation": "Dictado"
+          "dictation": "Dictado",
+          "template": "Plantillas de asistentes"
         },
         "levels": {
           "none": "Sin acceso",
@@ -1378,7 +1379,8 @@
         "google": "Google Workspace",
         "shares": "Canales compartidos",
         "agents": "Agentes (A2A, AG-UI)",
-        "mcp": "Servidor MCP"
+        "mcp": "Servidor MCP",
+        "templates": "Plantillas de asistentes"
       }
     },
     "autonomy": {
@@ -2522,7 +2524,11 @@
       "topic": "Establece el tema del canal",
       "remind": "Crea un recordatorio para usted",
       "gif": "Busca un GIF para su mensaje",
-      "meet": "Inicia una videollamada y publica su enlace"
+      "meet": "Inicia una videollamada y publica su enlace",
+      "poll": "Inicia una encuesta"
+    },
+    "poll": {
+      "usage": "Inicie una encuesta con /poll Pregunta | Opción | Opción, de 2 a {{most}} opciones."
     },
     "menu": {
       "label": "Comandos",

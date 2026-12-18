@@ -36,6 +36,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/sandbox"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/tools"
+	searchtools "github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/tools/searching"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/invocationstest"
 )
@@ -60,6 +61,7 @@ type rig struct {
 	reminders   tools.Reminders     // nil offers no tool that acts later
 	later       tools.Later         // nil offers no tool that acts later
 	memory      tools.Memory        // nil gives runs no record, notes or proposals
+	polls       tools.Polls         // nil offers no create_poll
 	longJobs    runs.LongJobQueue   // nil follows no long job
 	summaries   *assistanttest.Summaries
 	limits      runs.Limits
@@ -73,8 +75,8 @@ type rig struct {
 	sandbox     sandbox.SandboxLimits
 	browser     runs.Browser           // zero offers no browser
 	search      runs.Searcher          // nil offers no search_workspace
-	questions   tools.Questions        // nil searches by words alone
-	handbook    tools.Handbook         // nil offers no search_handbook
+	questions   searchtools.Questions  // nil searches by words alone
+	handbook    searchtools.Handbook   // nil offers no search_handbook
 	modules     tools.ModuleTools      // the other modules' tools; nil offers none
 	previews    answering.HeldAnswers  // the held answers' texts; nil keeps none
 	files       tools.Workspace        // the workspaces; nil offers none of their tools

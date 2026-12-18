@@ -109,6 +109,12 @@ type Chat interface {
 	UpdateInteraction(ctx context.Context, messageID uuid.UUID, change chat.InteractionChange) (chat.MessageView, error)
 }
 
+// Polls says whether the caller in ctx may create polls, as chat holds a
+// poll to it (chat's polls part): the menu lists /poll only then.
+type Polls interface {
+	MayCreate(ctx context.Context) (bool, error)
+}
+
 // BodyReader gives the text an outgoing webhook sends; chat.Service.Bodies
 // answers it and refuses end-to-end encrypted channels
 // (docs/adr/0006-end-to-end-encryption.md).

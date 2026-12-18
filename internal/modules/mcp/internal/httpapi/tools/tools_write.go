@@ -13,6 +13,8 @@ import (
 	kitmcp "github.com/bds421/rho-kit/httpx/v2/mcp"
 
 	"github.com/data-insights-ai/aiyori/internal/api"
+	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/polls"
 	"github.com/data-insights-ai/aiyori/internal/maybe"
 	"github.com/data-insights-ai/aiyori/internal/modules/mcp/internal/httpapi"
 )
@@ -73,6 +75,71 @@ func (o *ops) sendMessage(ctx context.Context, in sendIn) (sentOut, error) {
 	}
 	if len(names) > 0 {
 		out.Note = "mentioned but not asked: " + strings.Join(names, ", ")
+	}
+	return out, nil
+}
+
+// pollIn is create_poll's input: the poll as the built-in assistants'
+// tool of the same name takes it (polls.ToolInput), with the conversation
+// and thread their run gives, and the caller's key for a retry. Its
+// schema is pollSchema.
+type pollIn struct {
+	To             string   `json:"to,omitempty"`
+	Thread         string   `json:"thread,omitempty"`
+	IdempotencyKey string   `json:"idempotency_key,omitempty"`
+	Question       string   `json:"question"`
+	Options        []string `json:"options"`
+	Choice         string   `json:"choice,omitempty"`
+	Votes          string   `json:"votes,omitempty"`
+	Ballot         string   `json:"ballot,omitempty"`
+	ClosesAt       string   `json:"closesAt,omitempty"`
+	RemindAt       string   `json:"remindAt,omitempty"`
+}
+
+// pollSchema is create_poll's input schema: chat's poll (the assistants'
+// tool's) with where it goes and the key of a retry.
+func pollSchema() map[string]any {
+	props := polls.ToolProperties()
+	props["to"] = map[string]any{"type": "string", "description": "#channel or @person (a direct message) or an id; may be left out with thread"}
+	props["thread"] = map[string]any{"type": "string", "description": "Post the poll in the thread of this message"}
+	props["idempotency_key"] = map[string]any{
+		"type": "string", "maxLength": 200, "pattern": "^[!-~]+$",
+		"description": "A key of yours (such as a UUID) that makes a retry of this call safe: " +
+			"the same key and input within 24 hours do it once and answer as the first time",
+	}
+	return map[string]any{"type": "object", "properties": props, "required": polls.ToolRequired, "additionalProperties": false}
+}
+
+func (o *ops) createPoll(ctx context.Context, in pollIn) (sentOut, error) {
+	n, err := polls.ToolInput{
+		Question: in.Question, Options: in.Options, Choice: in.Choice, Votes: in.Votes, Ballot: in.Ballot, ClosesAt: in.ClosesAt, RemindAt: in.RemindAt,
+	}.Message()
+	if err != nil {
+		return sentOut{}, httpapi.Problem(strings.TrimPrefix(err.Error(), chat.ErrInvalidInput.Error()+": "))
+	}
+	ctx = httpapi.WithIdempotencyKey(ctx, in.IdempotencyKey)
+	l := newLookup(ctx, o)
+	c, err := l.target(in.To, in.Thread)
+	if err != nil {
+		return sentOut{}, err
+	}
+	poll := map[string]any{"options": anys(in.Options), "multiple": n.Poll.Multiple}
+	for key, v := range map[string]string{"votes": in.Votes, "ballot": in.Ballot, "closesAt": in.ClosesAt, "remindAt": in.RemindAt} {
+		if v != "" {
+			poll[key] = v
+		}
+	}
+	body := map[string]any{"markdown": in.Question, "poll": poll}
+	if in.Thread != "" {
+		body["threadRootId"] = in.Thread
+	}
+	m, err := fetch[api.Message](ctx, o, "postMessage", map[string]any{"channelId": c.Id.String(), "body": body})
+	if err != nil {
+		return sentOut{}, err
+	}
+	out := sentOut{ID: m.Id.String(), Conversation: l.label(c)}
+	if m.ThreadRootId != nil {
+		out.ThreadRoot = m.ThreadRootId.String()
 	}
 	return out, nil
 }

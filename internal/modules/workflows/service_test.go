@@ -430,6 +430,38 @@ func TestExampleValuesAreValidatedButNeverStored(t *testing.T) {
 	}
 }
 
+// A workflow's name is checked alone, as a template's workflow part needs.
+func TestANameIsCheckedAlone(t *testing.T) {
+	for name, want := range map[string]int{"Standup": 0, "  ": 1, strings.Repeat("a", workflows.MaxNameLen+1): 1} {
+		problems := workflows.CheckName(name)
+		if len(problems) != want || (want > 0 && (problems[0].Path != "/name" || problems[0].Code != "name")) {
+			t.Errorf("%q: %+v", name, problems)
+		}
+	}
+}
+
+// A template's workflow part is checked before anyone applies it, so
+// without a channel: against the catalog and the workspace's policy, its
+// targets examples (ADR 0039).
+func TestADefinitionIsCheckedWithoutAChannel(t *testing.T) {
+	w := newWorld(t)
+	def := []byte(`{"trigger":{"kind":"member","place":{"example":"Team"}},"steps":[
+	  {"id":"hi","kind":"assistant","assistantId":{"example":"Buddy"},"instruction":"Welcome {{trigger.member}}."}]}`)
+	problems, err := w.s.CheckDefinition(context.Background(), def)
+	if err != nil || len(problems) != 0 {
+		t.Fatalf("checked %+v %v", problems, err)
+	}
+	problems, err = w.s.CheckDefinition(context.Background(), []byte(`{"trigger":{"kind":"member"},"steps":[]}`))
+	if err != nil || len(problems) != 1 || problems[0].Path != "/definition/steps" || problems[0].Code != "steps" {
+		t.Errorf("without steps: %+v %v", problems, err)
+	}
+	w.setPolicy(t, func(p *workflows.Policy) { p.StepKinds = []string{"post"} })
+	problems, err = w.s.CheckDefinition(context.Background(), def)
+	if err != nil || len(problems) != 1 || problems[0].Path != "/definition/steps/0/kind" || problems[0].Code != "stepNotAllowed" {
+		t.Errorf("under the policy: %+v %v", problems, err)
+	}
+}
+
 // A key limited to channels lists only the versions that stay within
 // them: not an older one that named another channel, nor one the catalog
 // no longer reads in full. Its cursor still reaches the older versions.

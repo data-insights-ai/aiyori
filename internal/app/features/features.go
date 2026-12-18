@@ -35,6 +35,7 @@ import (
 	scheduledmessages "github.com/data-insights-ai/aiyori/internal/modules/scheduledmessages/wire"
 	scim "github.com/data-insights-ai/aiyori/internal/modules/scim/wire"
 	shares "github.com/data-insights-ai/aiyori/internal/modules/shares/wire"
+	templates "github.com/data-insights-ai/aiyori/internal/modules/templates/wire"
 	workflows "github.com/data-insights-ai/aiyori/internal/modules/workflows/wire"
 )
 
@@ -69,6 +70,7 @@ func List() []module.Module {
 		holds.Module(),
 		encryption.Module(),
 		workflows.Module(),
+		templates.Module(),
 		agents.Module(),
 		mcp.Module(),
 	}
