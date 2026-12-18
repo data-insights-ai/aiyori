@@ -6,7 +6,7 @@ import { useTopic } from '../../../realtime/useTopic';
 import { renderChat } from '../../chat/testing';
 import { mockAccounts } from '../../identity/mocks/identity';
 import { bumpWorkflowPolicyMock } from '../mocks/policy';
-import { mockLabelId } from '../../chat/mocks/labels';
+import { mockLabelId, mockLabelOn } from '../../chat/mocks/labels';
 import { changed, current, mockWorkspaceWorkflow, state } from '../mocks/workflowState';
 import { WorkflowsOverview } from './WorkflowsOverview';
 
@@ -199,4 +199,25 @@ test('a workspace workflow says in how many channels it paused, and an admin res
     expect(row.parentElement?.parentElement).toHaveTextContent(/Paused in 1 channel$/);
   });
   expect(w.pauses).toEqual([expect.objectContaining({ channelId: elsewhere })]);
+});
+
+test('a workspace workflow says where a channel’s own workflow has its command', async () => {
+  const w = mockWorkspaceWorkflow('Help desk', 'customer');
+  w.definition = { ...w.definition, trigger: { kind: 'command', command: 'help' } };
+  // #general has the label, and its own /help.
+  const general = current().workflows.find((x) => x.name === 'Ask for help')?.channelId ?? '';
+  mockLabelOn(general, 'customer');
+  renderOverview();
+  const list = await screen.findByRole('region', { name: 'Workspace workflows' });
+  const row = await within(list).findByRole('heading', { name: 'Help desk' });
+  await waitFor(() => {
+    expect(row.parentElement?.parentElement).toHaveTextContent(
+      "/help starts the channel's own workflow in 1 channel",
+    );
+  });
+  await userEvent.click(within(row).getByRole('button'));
+  const dialog = await screen.findByRole('dialog', { name: /Help desk/ });
+  expect(
+    within(dialog).getByText("/help starts the channel's own workflow in 1 channel"),
+  ).toBeInTheDocument();
 });

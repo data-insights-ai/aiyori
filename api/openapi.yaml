@@ -25971,6 +25971,11 @@ components:
           minimum: 1
           description: >-
             A workspace workflow in the admins' overview (scope workspace): how many channels it paused in alone, while it stays enabled elsewhere; enabling it (updateWorkflow) resumes them. Absent while it paused in none.
+        commandTakenIn:
+          type: integer
+          minimum: 1
+          description: >-
+            A workspace workflow in the admins' overview (scope workspace) whose trigger is a command: in how many channels with its label a channel's own enabled workflow has that command, which the slash command runs there instead. Absent while it is taken in none.
         pauses:
           type: array
           description: >-
@@ -26068,6 +26073,7 @@ components:
         - channel
         - command
         - commandBuiltin
+        - commandTaken
         - comparison
         - creators
         - deadlineWithWait

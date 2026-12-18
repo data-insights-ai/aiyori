@@ -48,6 +48,9 @@ type Store interface {
 	// Pauses are the pauses of each workspace workflow given, by channel,
 	// the oldest first; one paused in none is left out.
 	Pauses(ctx context.Context, workflowIDs []uuid.UUID) (map[uuid.UUID][]ChannelPause, error)
+	// Commanded returns the enabled workflows whose current trigger is the
+	// command, of every scope, oldest first.
+	Commanded(ctx context.Context, command string) ([]Workflow, error)
 	// LabelsChanged writes module.SlashCommandsChanged when a workspace
 	// workflow's trigger is a command: a label on or off a channel brings
 	// or takes its command there.
@@ -266,6 +269,9 @@ type Workspaces interface {
 	// on: chat's labels name them, checking no caller, and the event goes
 	// on their own topics, which only their readers hear.
 	EventOf(ctx context.Context, w Workflow) (Event, error)
+	// TakenIn is how many of the channels w's label is on have an enabled
+	// workflow of their own with w's command, which comes before w's there.
+	TakenIn(ctx context.Context, w Workflow) (int, error)
 }
 
 // Audit records what people did; the audit service is one.
@@ -285,6 +291,10 @@ type Ports struct {
 	Ceilings Limits
 	// Cursors seals the admins' overview's page cursors (ListAll).
 	Cursors Sealer
+	// OtherCommands are the names of the slash commands the menu lists
+	// before the workflows' (every other source's module.SlashCommands
+	// Names), which a workflow's command may not take; nil: none.
+	OtherCommands func(ctx context.Context) ([]string, error)
 }
 
 // Sealer seals a value bound to its use, so the caller can neither read

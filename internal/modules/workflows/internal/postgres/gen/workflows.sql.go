@@ -243,6 +243,69 @@ func (q *Queries) ChannelWorkflows(ctx context.Context, channelID uuid.UUID) ([]
 	return items, nil
 }
 
+const commandedWorkflows = `-- name: CommandedWorkflows :many
+SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
+    w.paused_reason, w.label_id
+FROM workflows.workflows w
+JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
+WHERE w.enabled AND v.definition -> 'trigger' ->> 'kind' = 'command' AND v.definition -> 'trigger' ->> 'command' = $1::text
+ORDER BY w.created_at, w.id
+`
+
+type CommandedWorkflowsRow struct {
+	ID           uuid.UUID
+	Scope        string
+	ChannelID    uuid.UUID
+	OwnerID      *uuid.UUID
+	Name         string
+	Enabled      bool
+	Version      int32
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	Definition   []byte
+	AccountID    *uuid.UUID
+	Autonomy     string
+	PausedReason *string
+	LabelID      *uuid.UUID
+}
+
+// The enabled workflows whose current trigger is the command, of every
+// scope.
+func (q *Queries) CommandedWorkflows(ctx context.Context, command string) ([]CommandedWorkflowsRow, error) {
+	rows, err := q.db.Query(ctx, commandedWorkflows, command)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CommandedWorkflowsRow{}
+	for rows.Next() {
+		var i CommandedWorkflowsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Scope,
+			&i.ChannelID,
+			&i.OwnerID,
+			&i.Name,
+			&i.Enabled,
+			&i.Version,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.Definition,
+			&i.AccountID,
+			&i.Autonomy,
+			&i.PausedReason,
+			&i.LabelID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countChannelWorkflows = `-- name: CountChannelWorkflows :one
 SELECT count(*) FROM workflows.workflows WHERE channel_id = $1
 `

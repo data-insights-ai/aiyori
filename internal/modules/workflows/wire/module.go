@@ -84,7 +84,7 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 	spaces, places := labels(core, store)
 	s := workflows.NewService(workflows.Ports{
 		Store: store, Chat: core.Chat, Workspaces: spaces, Accounts: core.Accounts(), Audit: core.Audit, Ceilings: ceilings,
-		Cursors: envelope.NewBox(core.Secrets, cursorPurpose),
+		Cursors: envelope.NewBox(core.Secrets, cursorPurpose), OtherCommands: otherCommands(core),
 	})
 	r := runs.NewService(runs.Ports{
 		Store: store, Definitions: s, Labels: places,
@@ -206,6 +206,30 @@ func labels(core module.Core, store workflows.Store) (workflows.Workspaces, runs
 		return nil, nil
 	}
 	return workspace.New(workspace.Ports{Store: store, Labels: l, Accounts: core.Accounts()}), l
+}
+
+// otherCommands are the names of the other modules' slash commands, the
+// integrations' registered ones among them, which the menu lists before
+// a workflow's; the built-in ones the service knows itself. The sources
+// are bound late (Core.SlashCommands), so they are asked at each save.
+func otherCommands(core module.Core) func(ctx context.Context) ([]string, error) {
+	return func(ctx context.Context) ([]string, error) {
+		if core.SlashCommands == nil {
+			return nil, nil
+		}
+		var out []string
+		for _, src := range core.SlashCommands() {
+			if _, own := src.(runs.Commands); own {
+				continue
+			}
+			names, err := src.Names(ctx)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, names...)
+		}
+		return out, nil
+	}
 }
 
 // held is chat's reading of the legal holds, when chat's records are

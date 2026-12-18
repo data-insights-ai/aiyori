@@ -65,6 +65,8 @@ func newWorld(t *testing.T) world {
 	spaces := workspace.New(workspace.Ports{Store: w.store, Labels: l, Accounts: accounts})
 	w.s = workflows.NewService(workflows.Ports{
 		Store: w.store, Chat: c, Workspaces: spaces, Accounts: accounts, Audit: w.audit, Cursors: cursors(t),
+		// An assistant's /ask and /gif come before the workflows' commands.
+		OtherCommands: func(context.Context) ([]string, error) { return []string{"ask", "gif"}, nil },
 	})
 	return w
 }

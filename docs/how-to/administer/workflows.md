@@ -101,6 +101,13 @@ How it runs:
   lists it with **via label \<name\>**. Everyone there, its owners too,
   sees it and its runs. Only admins see a run's data, act on its runs and
   change the workflow.
+- **Its command gives way to the channel's own.** Two workspace
+  workflows that are on never share a command; saving refuses it, as it
+  refuses a built-in command's, an integration's and an assistant's.
+  A channel's own workflow may have the same command, also once the
+  label comes on later, and in that channel typing the command starts
+  the channel's own workflow. The overview then says **/\<command\>
+  starts the channel's own workflow in N channels**.
 
 A pause for one channel's reason (failed runs in a row, the assistant's
 hourly limit, a billing refusal) holds in that channel alone; the

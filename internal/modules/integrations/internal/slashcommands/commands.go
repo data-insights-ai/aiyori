@@ -109,6 +109,15 @@ func (b builtins) allowed(ctx context.Context, at module.SlashContext, name stri
 	return true, nil
 }
 
+// Names implements module.SlashCommands.
+func (builtins) Names(context.Context) ([]string, error) {
+	out := make([]string, len(module.SlashBuiltins))
+	for i, c := range module.SlashBuiltins {
+		out[i] = c.Name
+	}
+	return out, nil
+}
+
 // Run implements CommandSource.
 func (b builtins) Run(ctx context.Context, at module.SlashContext, run module.SlashRun) (module.SlashResult, bool, error) {
 	if !module.IsSlashBuiltin(run.Name) {
@@ -166,7 +175,18 @@ func (b builtins) poll(ctx context.Context, at module.SlashContext, run module.S
 }
 
 // sources are the slash commands in the order the menu asks them: the
-// built-in, the registered, then the other modules'.
+// built-in, the registered, then the other modules'. The module provides
+// its registered ones too (Registered), for the workflows' names; among
+// the others they would come too late, so they are left out there.
 func (s *Service) sources() []module.SlashCommands {
-	return append([]module.SlashCommands{builtins{s}, registered{s}}, s.Others()...)
+	others := slices.DeleteFunc(slices.Clone(s.Others()), func(src module.SlashCommands) bool {
+		_, own := src.(registered)
+		return own
+	})
+	return append([]module.SlashCommands{builtins{s}, registered{s}}, others...)
 }
+
+// Registered are the commands admins registered for integrations, as the
+// module's slash commands (module.Provides.SlashCommands): so another
+// module learns their names.
+func (s *Service) Registered() module.SlashCommands { return registered{s} }

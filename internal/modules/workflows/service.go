@@ -142,6 +142,9 @@ func (s *Service) Create(ctx context.Context, r Request) (Workflow, error) {
 	if r.Scope == ScopeWorkspace {
 		w.OwnerID, w.LabelID, w.WrittenBy = uuid.UUID{}, r.LabelID, p.UserID
 	}
+	if err := s.clash(ctx, w); err != nil {
+		return Workflow{}, err
+	}
 	w, err = s.insert(ctx, w, pol.Limits.WorkflowsPerChannel)
 	if err != nil {
 		return Workflow{}, err
@@ -204,6 +207,11 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, ch Change) (Workflow
 	enabling := ch.Enabled != nil && *ch.Enabled && (!w.Enabled || w.Workspace())
 	if enabling {
 		if err := s.usableAccount(ctx, w); err != nil {
+			return Workflow{}, err
+		}
+	}
+	if enabling || newVersion {
+		if err := s.clash(ctx, next); err != nil {
 			return Workflow{}, err
 		}
 	}

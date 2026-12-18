@@ -114,3 +114,13 @@ func (s *Store) LabelsChanged(ctx context.Context) error {
 	}
 	return s.pool.InTx(ctx, func(ctx context.Context) error { return writeCommandsChanged(ctx, s.events) })
 }
+
+// Commanded implements workflows.Store.
+func (s *Store) Commanded(ctx context.Context, command string) ([]workflows.Workflow, error) {
+	rows, err := s.q(ctx).CommandedWorkflows(ctx, command)
+	out := make([]workflows.Workflow, len(rows))
+	for i, r := range rows {
+		out[i] = toWorkflow(gen.WorkflowRow(r))
+	}
+	return out, err
+}

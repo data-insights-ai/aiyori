@@ -71,6 +71,8 @@ func (assistantSource) Commands(context.Context, module.SlashContext) ([]module.
 	return []module.SlashCommand{{Name: "ask", Source: module.SlashAssistant}, {Name: "shrug", Source: module.SlashAssistant}}, nil
 }
 
+func (assistantSource) Names(context.Context) ([]string, error) { return []string{"ask", "shrug"}, nil }
+
 func (assistantSource) Run(_ context.Context, _ module.SlashContext, run module.SlashRun) (module.SlashResult, bool, error) {
 	return module.SlashResult{Visibility: module.SlashPrivate, Markdown: "42"}, run.Name == "ask", nil
 }

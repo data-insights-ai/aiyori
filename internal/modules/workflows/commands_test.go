@@ -6,7 +6,9 @@ import (
 	"errors"
 	"slices"
 	"testing"
+	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
 
@@ -69,3 +71,127 @@ func TestAChangeOfACommandWorkflowTellsTheMenus(t *testing.T) {
 		t.Errorf("events tell the menus: %v", got)
 	}
 }
+
+// refused reports whether err refuses a request with code at the command.
+func refused(err error, code string) bool {
+	var invalid *workflows.Invalid
+	return errors.As(err, &invalid) && slices.ContainsFunc(invalid.Problems, func(p workflows.Problem) bool {
+		return p.Path == "/definition/trigger/command" && string(p.Code) == code
+	})
+}
+
+// A command another source lists before the workflows (an integration's,
+// an assistant's, /gif) is refused as a built-in's is, in either scope.
+func TestAWorkflowCommandIsNoOtherSourcesName(t *testing.T) {
+	w := newWorld(t)
+	_, err := w.s.Create(w.as(w.owner), w.request(command("ask")))
+	if !refused(err, "commandTaken") {
+		t.Errorf("a channel's /ask: %v", err)
+	}
+	_, err = w.s.Create(w.as(w.admin), w.workspace(command("gif")))
+	if !refused(err, "commandTaken") {
+		t.Errorf("a workspace /gif: %v", err)
+	}
+	v, err := w.s.Validate(w.as(w.owner), w.request(command("ask")))
+	if err != nil || len(v.Problems) != 1 || v.Problems[0].Code != "commandTaken" {
+		t.Errorf("validated: %+v %v", v.Problems, err)
+	}
+}
+
+// Two enabled workflows of a channel never share a command, nor two
+// enabled workspace workflows: the menu would run only the first. A
+// disabled one gives way until it is enabled again; another channel's
+// workflow and a new version of the workflow itself do not count.
+func TestTwoEnabledWorkflowsNeverShareACommand(t *testing.T) {
+	w := newWorld(t)
+	first := w.request(command("standup"))
+	first.Name = "Standup"
+	standup, err := w.s.Create(w.as(w.owner), first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second := w.request(command("standup"))
+	second.Name = "Another standup"
+	_, err = w.s.Create(w.as(w.owner), second)
+	if !refused(err, "commandTaken") {
+		t.Errorf("the same channel: %v", err)
+	}
+	elsewhere := second
+	elsewhere.ChannelID = w.other
+	_, err = w.s.Create(w.as(w.admin), elsewhere)
+	if err != nil {
+		t.Errorf("another channel: %v", err)
+	}
+	_, err = w.s.Update(w.as(w.owner), standup.ID, workflows.Change{Version: 1, Definition: []byte(command("standup"))})
+	if err != nil {
+		t.Errorf("a new version of itself: %v", err)
+	}
+	_, err = w.s.Update(w.as(w.owner), standup.ID, workflows.Change{Version: 2, Enabled: new(false)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = w.s.Create(w.as(w.owner), second)
+	if err != nil {
+		t.Errorf("while the first is disabled: %v", err)
+	}
+	_, err = w.s.Update(w.as(w.owner), standup.ID, workflows.Change{Version: 2, Enabled: new(true)})
+	if !refused(err, "commandTaken") {
+		t.Errorf("enabling the first again: %v", err)
+	}
+	report := w.workspace(command("report"))
+	if _, err := w.s.Create(w.as(w.admin), report); err != nil {
+		t.Fatal(err)
+	}
+	report.Name, report.Enabled = "Another report", new(false)
+	other, err := w.s.Create(w.as(w.admin), report)
+	if err != nil {
+		t.Fatalf("a disabled workspace workflow: %v", err)
+	}
+	_, err = w.s.Update(w.as(w.admin), other.ID, workflows.Change{Version: 1, Enabled: new(true)})
+	if !refused(err, "commandTaken") {
+		t.Errorf("enabling a second workspace /report: %v", err)
+	}
+}
+
+// A channel's own workflow comes before a workspace workflow its label
+// brings, so the admins' overview says in how many channels the
+// workspace workflow's command is taken.
+func TestTheOverviewSaysWhereAWorkspaceCommandIsTaken(t *testing.T) {
+	w := newWorld(t)
+	report, err := w.s.Create(w.as(w.admin), w.workspace(command("report")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain := w.workspace(report2)
+	plain.Name = "Plain report"
+	if _, err := w.s.Create(w.as(w.admin), plain); err != nil {
+		t.Fatal(err)
+	}
+	own := w.request(command("report"))
+	own.Name = "Our report"
+	if _, err := w.s.Create(w.as(w.owner), own); err != nil {
+		t.Fatalf("a channel's own /report: %v", err)
+	}
+	// A channel without the label does not count.
+	unlabeled := own
+	unlabeled.ChannelID = uuid.NewV7()
+	w.chat[[2]uuid.UUID{unlabeled.ChannelID, w.owner}] = chat.ChannelView{Role: chat.RoleOwner}
+	if _, err := w.s.Create(w.as(w.owner), unlabeled); err != nil {
+		t.Fatal(err)
+	}
+	list, _, err := w.s.ListWorkspace(w.as(w.admin), "", 10)
+	if err != nil || len(list) != 2 {
+		t.Fatalf("overview: %+v %v", list, err)
+	}
+	for _, got := range list {
+		want := 0
+		if got.ID == report.ID {
+			want = 1
+		}
+		if got.CommandTakenIn != want {
+			t.Errorf("%s: taken in %d, want %d", got.Name, got.CommandTakenIn, want)
+		}
+	}
+}
+
+const report2 = `{"trigger":{"kind":"schedule","everyMinutes":60},"steps":[{"id":"tell","kind":"post","text":"Report"}]}`

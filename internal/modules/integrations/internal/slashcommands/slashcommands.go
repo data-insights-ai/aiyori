@@ -205,6 +205,17 @@ func (r registered) Commands(ctx context.Context, at module.SlashContext) ([]mod
 	return out, err
 }
 
+// Names implements module.SlashCommands: every registered command, also
+// those listed in no channel.
+func (r registered) Names(ctx context.Context) ([]string, error) {
+	list, err := r.s.Store.Commands(ctx)
+	out := make([]string, len(list))
+	for i, c := range list {
+		out[i] = c.Name
+	}
+	return out, err
+}
+
 // commandPayload is what a command's URL receives.
 type commandPayload struct {
 	Type         string    `json:"type"`

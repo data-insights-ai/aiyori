@@ -34,7 +34,11 @@ const (
 	CodeCommand      Code = "command"
 	// CodeCommandBuiltin: a command name a built-in slash command has,
 	// which the composer's menu would list and run instead.
-	CodeCommandBuiltin   Code = "commandBuiltin"
+	CodeCommandBuiltin Code = "commandBuiltin"
+	// CodeCommandTaken: a command name another source's command has, or
+	// another enabled workflow's in the same place, which the menu would
+	// list and run instead.
+	CodeCommandTaken     Code = "commandTaken"
 	CodeTimeZone         Code = "timeZone"
 	CodePatternLength    Code = "patternLength"
 	CodePatternInvalid   Code = "patternInvalid"
@@ -106,6 +110,7 @@ var texts = map[Code]string{
 	CodeTimeOfDay:            "a time of day, HH:MM",
 	CodeCommand:              "a lowercase command name without the slash",
 	CodeCommandBuiltin:       "/{command} is a built-in command; choose another name",
+	CodeCommandTaken:         "/{command} is already another command here; choose another name",
 	CodeTimeZone:             "an IANA time zone, such as Europe/Vienna",
 	CodePatternLength:        "an RE2 pattern of at most {max} bytes",
 	CodePatternInvalid:       "an RE2 pattern: {error}",

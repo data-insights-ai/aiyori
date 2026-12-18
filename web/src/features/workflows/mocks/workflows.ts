@@ -85,6 +85,26 @@ function inChannel(w: Workflow, channelId: string): Workflow {
   return pause ? { ...there, enabled: false, pausedReason: pause.reason, pauses: [pause] } : there;
 }
 
+/** In how many channels with a workspace workflow's label an enabled
+ * workflow of the channel's own has its command, which runs there
+ * instead. */
+function takenIn(w: Workflow): number {
+  const command = w.definition.trigger.command;
+  const labelId = w.labelId;
+  if (w.scope !== 'workspace' || typeof command !== 'string' || !labelId) return 0;
+  const channels = current()
+    .workflows.filter(
+      (o) =>
+        o.scope !== 'workspace' &&
+        o.enabled &&
+        o.definition.trigger.kind === 'command' &&
+        o.definition.trigger.command === command &&
+        channelHasLabel(o.channelId ?? '', labelId),
+    )
+    .map((o) => o.channelId);
+  return new Set(channels).size;
+}
+
 /** The workspace workflows (scope workspace, each with the channels it
  * paused in) or those of the channels the caller reads (scope channel),
  * or both, by id after a cursor, as admins page them. */
@@ -100,10 +120,13 @@ function page(cursor: string | null, limit: number, scope: string | null) {
   const items = after.slice(0, limit);
   const next = items.length === limit && after.length > limit ? items.at(-1)?.id : undefined;
   // A workspace workflow counts the channels it paused in alone, and
-  // lists those the admin reads.
+  // lists those the admin reads; and the channels with its label whose
+  // own workflow has its command.
   const overviewed = (w: Workflow) => {
-    if (!w.pauses?.length) return viewed(w);
-    const { pauses, ...rest } = viewed(w);
+    const taken = takenIn(w);
+    const base = taken > 0 ? { ...viewed(w), commandTakenIn: taken } : viewed(w);
+    if (!w.pauses?.length) return base;
+    const { pauses, ...rest } = base;
     const shown = (pauses ?? []).filter((p) => readable(p.channelId));
     return {
       ...rest,

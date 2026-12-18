@@ -209,3 +209,13 @@ SELECT channel_id, retention_days::integer AS retention_days FROM workflows.chan
 -- name: UnnameChannelLimits :exec
 -- An erased person is no longer named as who set a channel's limits.
 UPDATE workflows.channel_limits SET updated_by = NULL WHERE updated_by = $1;
+
+-- name: CommandedWorkflows :many
+-- The enabled workflows whose current trigger is the command, of every
+-- scope.
+SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
+    w.paused_reason, w.label_id
+FROM workflows.workflows w
+JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
+WHERE w.enabled AND v.definition -> 'trigger' ->> 'kind' = 'command' AND v.definition -> 'trigger' ->> 'command' = sqlc.arg(command)::text
+ORDER BY w.created_at, w.id;

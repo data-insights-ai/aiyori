@@ -22,6 +22,7 @@ import {
   RunState,
   WorkflowState,
   stateOf,
+  useCommandTaken,
   useLabelOf,
   useOwner,
   useReason,
@@ -65,6 +66,7 @@ export function WorkflowDialog({
   const owner = useOwner();
   const reason = useReason();
   const label = useLabelOf()(workflow);
+  const taken = useCommandTaken()(workflow);
   return (
     <SideDialog
       size="lg"
@@ -86,6 +88,11 @@ export function WorkflowDialog({
           {workflow.pausedReason && (
             <Fact label={t('workflows.record.pausedReason')} wide>
               {reason(workflow.pausedReason)}
+            </Fact>
+          )}
+          {taken !== undefined && (
+            <Fact label={t('workflows.record.commandTaken')} wide>
+              {taken}
             </Fact>
           )}
           <Fact label={t('workflows.record.version')}>{workflow.version}</Fact>

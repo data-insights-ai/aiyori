@@ -13,6 +13,7 @@ package workspace
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 	"uuid"
 
@@ -33,6 +34,8 @@ type Store interface {
 	// Resume ends the workflow's pause in every channel.
 	Resume(ctx context.Context, workflowID uuid.UUID, at time.Time) error
 	RetireAccount(ctx context.Context, accountID, workflowID uuid.UUID) error
+	// Commanded returns the enabled workflows with the command.
+	Commanded(ctx context.Context, command string) ([]workflows.Workflow, error)
 }
 
 // Labels are chat's labels as the part reads them.
@@ -178,4 +181,25 @@ func (w *Part) Save(ctx context.Context, next, read workflows.Workflow, newVersi
 func (w *Part) EventOf(ctx context.Context, wf workflows.Workflow) (workflows.Event, error) {
 	places, err := w.p.Labels.Places(ctx, wf.LabelID)
 	return workflows.Event{WorkflowID: wf.ID, Labeled: places, Commands: workflows.HasCommand(wf)}, err
+}
+
+// TakenIn implements workflows.Workspaces: the channels its label is on,
+// read as the engine places it, with an enabled workflow of their own
+// with wf's command.
+func (w *Part) TakenIn(ctx context.Context, wf workflows.Workflow) (int, error) {
+	places, err := w.p.Labels.Places(ctx, wf.LabelID)
+	if err != nil {
+		return 0, err
+	}
+	own, err := w.p.Store.Commanded(ctx, wf.Command())
+	if err != nil {
+		return 0, err
+	}
+	taken := map[uuid.UUID]bool{}
+	for _, o := range own {
+		if !o.Workspace() && slices.Contains(places, o.ChannelID) {
+			taken[o.ChannelID] = true
+		}
+	}
+	return len(taken), nil
 }

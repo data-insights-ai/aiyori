@@ -127,3 +127,16 @@ func (s *Store) countsFrom(workflowID, channelID uuid.UUID) time.Time {
 	}
 	return enabled
 }
+
+// Commanded implements workflows.Store.
+func (s *Store) Commanded(_ context.Context, command string) ([]workflows.Workflow, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []workflows.Workflow
+	for _, w := range s.workflows {
+		if w.Enabled && w.Command() == command {
+			out = append(out, clone(w))
+		}
+	}
+	return out, nil
+}

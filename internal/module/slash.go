@@ -104,8 +104,11 @@ type SlashContext struct {
 // (Provides.SlashCommands): the integrations module asks every module's
 // after its own built-in and registered ones (Core.SlashCommands).
 // Commands lists only what the caller may run in the channel; Run
-// answers ok false for a name the source does not have.
+// answers ok false for a name the source does not have. Names are every
+// name the source may list, whoever asks where: a workflow's command,
+// which the menu lists after them, may not take one.
 type SlashCommands interface {
 	Commands(ctx context.Context, at SlashContext) ([]SlashCommand, error)
 	Run(ctx context.Context, at SlashContext, run SlashRun) (SlashResult, bool, error)
+	Names(ctx context.Context) ([]string, error)
 }

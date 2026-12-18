@@ -27,8 +27,8 @@ const textHint = "[text]"
 // (module.Provides.SlashCommands): its own, then the workspace workflows
 // its labels bring, each with its command once, the first's. The
 // integrations module asks them after the built-in, the registered and
-// the assistants' commands, so a name one of those has is theirs; a
-// built-in's a workflow may not take (the problem commandBuiltin).
+// the other modules' commands, whose names a workflow may not take (the
+// problems commandBuiltin and commandTaken).
 type Commands struct{ s *Service }
 
 var _ module.SlashCommands = Commands{}
@@ -58,6 +58,10 @@ func (c Commands) Commands(ctx context.Context, at module.SlashContext) ([]modul
 	}
 	return out, nil
 }
+
+// Names implements module.SlashCommands: none, as a workflow's command
+// gives way to every other source's (the problem commandTaken).
+func (Commands) Names(context.Context) ([]string, error) { return nil, nil }
 
 // Run implements module.SlashCommands: the channel's first enabled
 // workflow with the command starts a run by the caller, the text after

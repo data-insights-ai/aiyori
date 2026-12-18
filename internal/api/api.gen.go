@@ -4809,6 +4809,7 @@ const (
 	WorkflowProblemCodeChannel              WorkflowProblemCode = "channel"
 	WorkflowProblemCodeCommand              WorkflowProblemCode = "command"
 	WorkflowProblemCodeCommandBuiltin       WorkflowProblemCode = "commandBuiltin"
+	WorkflowProblemCodeCommandTaken         WorkflowProblemCode = "commandTaken"
 	WorkflowProblemCodeComparison           WorkflowProblemCode = "comparison"
 	WorkflowProblemCodeCreators             WorkflowProblemCode = "creators"
 	WorkflowProblemCodeDeadlineWithWait     WorkflowProblemCode = "deadlineWithWait"
@@ -4885,6 +4886,8 @@ func (e WorkflowProblemCode) Valid() bool {
 	case WorkflowProblemCodeCommand:
 		return true
 	case WorkflowProblemCodeCommandBuiltin:
+		return true
+	case WorkflowProblemCodeCommandTaken:
 		return true
 	case WorkflowProblemCodeComparison:
 		return true
@@ -13726,11 +13729,14 @@ type Workflow struct {
 	Autonomy Autonomy `json:"autonomy"`
 
 	// ChannelId The channel the workflow belongs to; for a workspace workflow the channel whose list showed it, absent elsewhere.
-	ChannelId  *openapi_types.UUID `json:"channelId,omitempty"`
-	CreatedAt  time.Time           `json:"createdAt"`
-	Definition WorkflowDefinition  `json:"definition"`
-	Enabled    bool                `json:"enabled"`
-	Id         openapi_types.UUID  `json:"id"`
+	ChannelId *openapi_types.UUID `json:"channelId,omitempty"`
+
+	// CommandTakenIn A workspace workflow in the admins' overview (scope workspace) whose trigger is a command: in how many channels with its label a channel's own enabled workflow has that command, which the slash command runs there instead. Absent while it is taken in none.
+	CommandTakenIn *int               `json:"commandTakenIn,omitempty"`
+	CreatedAt      time.Time          `json:"createdAt"`
+	Definition     WorkflowDefinition `json:"definition"`
+	Enabled        bool               `json:"enabled"`
+	Id             openapi_types.UUID `json:"id"`
 
 	// LabelId A workspace workflow's place, the label that brings it to a channel.
 	LabelId *openapi_types.UUID `json:"labelId,omitempty"`

@@ -89,6 +89,9 @@ func (s *Service) ListWorkspace(ctx context.Context, cursor string, limit int) (
 	if err != nil {
 		return nil, "", err
 	}
+	if err := s.takenIn(ctx, out); err != nil {
+		return nil, "", err
+	}
 	channels := map[uuid.UUID]*chat.ChannelView{}
 	for i := range out {
 		out[i].PausedChannels = len(paused[out[i].ID])

@@ -113,10 +113,12 @@ with the workflow's name, after the built-in commands, those of
 integrations and your assistant's. It shows the hint `[text]` when the
 workflow reads an input. The list has the commands of the channel's own
 workflows and of the workspace workflows its labels bring. A workflow
-that is off, or paused in this channel, is not listed. A workflow
-command cannot have the name of a built-in command such as `/poll`;
-saving it says so. If another source already has the name, the command
-runs that source's command, so choose a name of your own.
+that is off, or paused in this channel, is not listed. Saving a
+workflow refuses a command that another command already has: a
+built-in command such as `/poll`, an integration's or an assistant's
+such as `/ask`, or another workflow of this channel that is on. A
+workflow that is off keeps its command, and turning it on again
+refuses it while another workflow has that command.
 
 You can also start it from the workflow:
 

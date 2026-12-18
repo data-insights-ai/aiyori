@@ -300,7 +300,7 @@ func toWorkflow(w workflows.Workflow) (api.Workflow, error) {
 		OwnerId: optionalID(w.OwnerID),
 		Name:    w.Name, Enabled: w.Enabled, Version: w.Version, Definition: def, Manageable: w.Manageable,
 		PausedReason: optionalText(w.PausedReason), Autonomy: api.Autonomy(cmp.Or(w.Autonomy, identity.AutonomyAct)), CreatedAt: w.CreatedAt, UpdatedAt: w.UpdatedAt,
-		PausedChannels: optionalCount(w.PausedChannels), Pauses: toPauses(w.Pauses),
+		PausedChannels: optionalCount(w.PausedChannels), CommandTakenIn: optionalCount(w.CommandTakenIn), Pauses: toPauses(w.Pauses),
 	}, err
 }
 

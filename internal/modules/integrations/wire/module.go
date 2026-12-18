@@ -120,6 +120,9 @@ func builder(newStore func(module.Core) integrations.Store) module.Build {
 			// The invocations module derives an agent's runtime from its
 			// webhook (ADR 0040, Core.Webhooks).
 			Webhooks: service,
+			// The menu lists them itself; provided, so a workflow's command
+			// does not take a registered command's name.
+			SlashCommands: commands.Registered(),
 		}, nil
 	}
 }

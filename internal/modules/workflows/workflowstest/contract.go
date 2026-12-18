@@ -5,6 +5,7 @@ package workflowstest
 import (
 	"encoding/json/jsontext"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -35,6 +36,7 @@ func StoreContract(t *testing.T, open func(t *testing.T) workflows.Store) {
 	t.Run("the workspace's workflows by id after a cursor", func(t *testing.T) { all(t, open(t), newWorkflow) })
 	t.Run("a policy only from the version stored", func(t *testing.T) { policy(t, open(t)) })
 	t.Run("a channel's limits only from the version stored", func(t *testing.T) { channelLimits(t, open(t), at) })
+	t.Run("the enabled workflows of a command", func(t *testing.T) { commanded(t, open(t), newWorkflow) })
 }
 
 // maker returns a workflow of a channel and owner, at version 1.
@@ -252,5 +254,39 @@ func largest(t *testing.T, s workflows.Store, newWorkflow maker) {
 	err := s.Insert(t.Context(), w, 50, workflows.Event{})
 	if err != nil {
 		t.Errorf("a definition of %d bytes: %v", len(w.Definition), err)
+	}
+}
+
+// commanded: the enabled workflows whose current version's trigger is the
+// command, of either scope; a disabled one, another command and an
+// earlier version's command are not.
+func commanded(t *testing.T, s workflows.Store, newWorkflow maker) {
+	name := "c" + strings.ReplaceAll(uuid.NewV7().String()[24:], "-", "")
+	def := []byte(`{"trigger":{"kind":"command","command":"` + name + `"},"steps":[{"id":"a","kind":"post","text":"Hi"}]}`)
+	channel := uuid.NewV7()
+	own := newWorkflow(channel, uuid.NewV7(), "Own")
+	own.Definition = def
+	disabled := newWorkflow(channel, uuid.NewV7(), "Disabled")
+	disabled.Definition, disabled.Enabled = def, false
+	changed := newWorkflow(channel, uuid.NewV7(), "Changed")
+	changed.Definition = def
+	for _, w := range []workflows.Workflow{own, disabled, changed} {
+		if err := s.Insert(t.Context(), w, 50, workflows.Event{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	next := changed
+	next.Version, next.Definition = 2, []byte(`{"trigger":{"kind":"command","command":"other"},"steps":[{"id":"a","kind":"post","text":"Hi"}]}`)
+	if err := s.Update(t.Context(), next, changed, true, changed.OwnerID, workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	space := workspaceWorkflow(t, s, string(def))
+	got, err := s.Commanded(t.Context(), name)
+	ids := make([]uuid.UUID, len(got))
+	for i, w := range got {
+		ids[i] = w.ID
+	}
+	if err != nil || len(ids) != 2 || !slices.Contains(ids, own.ID) || !slices.Contains(ids, space.ID) {
+		t.Errorf("commanded: %v %v", ids, err)
 	}
 }
