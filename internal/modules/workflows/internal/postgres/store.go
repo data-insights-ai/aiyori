@@ -95,12 +95,14 @@ func (s *Store) inTx(ctx context.Context, fn func(q *gen.Queries) error, evs ...
 // writeChanged writes ev for the channel's screens and, for a workflow's
 // change, the admins' overview's event, in the change's transaction.
 func writeChanged(ctx context.Context, events *outbox.Writer, ev workflows.Event) error {
-	payload, err := ev.Payload()
-	if err != nil {
-		return fmt.Errorf("encode event: %w", err)
-	}
-	if err := events.Write(ctx, outbox.Live(ev.Topic(), workflows.EventChanged, payload)); err != nil {
-		return fmt.Errorf("write event: %w", err)
+	for _, one := range ev.Each() {
+		payload, err := one.Payload()
+		if err != nil {
+			return fmt.Errorf("encode event: %w", err)
+		}
+		if err := events.Write(ctx, outbox.Live(one.Topic(), workflows.EventChanged, payload)); err != nil {
+			return fmt.Errorf("write event: %w", err)
+		}
 	}
 	if ev.WorkflowID == (uuid.UUID{}) {
 		return nil
@@ -161,15 +163,86 @@ func (s *Store) Insert(ctx context.Context, w workflows.Workflow, limit int, ev 
 		err = q.InsertWorkflow(ctx, gen.InsertWorkflowParams{
 			ID: w.ID, Scope: string(w.Scope), ChannelID: w.ChannelID, OwnerID: nullable(w.OwnerID), Name: w.Name,
 			Enabled: w.Enabled, Version: safecast.IntToInt32(w.Version), CreatedAt: w.CreatedAt, UpdatedAt: w.UpdatedAt,
+			LabelID: nullable(w.LabelID), AccountID: nullable(w.AccountID),
 		})
 		if err != nil {
 			return nameTaken(err)
 		}
 		return q.InsertVersion(ctx, gen.InsertVersionParams{
 			WorkflowID: w.ID, Version: safecast.IntToInt32(w.Version), Definition: w.Definition,
-			CreatedBy: nullable(w.OwnerID), CreatedAt: w.CreatedAt,
+			CreatedBy: nullable(cmp.Or(w.WrittenBy, w.OwnerID)), CreatedAt: w.CreatedAt,
 		})
 	}, ev)
+}
+
+// Labeled implements workflows.Store.
+func (s *Store) Labeled(ctx context.Context, labelIDs []uuid.UUID, channelID uuid.UUID) ([]workflows.Workflow, error) {
+	rows, err := s.q(ctx).LabeledWorkflows(ctx, gen.LabeledWorkflowsParams{ChannelID: channelID, LabelIds: nonNil(labelIDs)})
+	out := make([]workflows.Workflow, len(rows))
+	for i, r := range rows {
+		w := toWorkflow(gen.WorkflowRow{
+			ID: r.ID, Scope: r.Scope, ChannelID: r.ChannelID, OwnerID: r.OwnerID, Name: r.Name, Enabled: r.Enabled,
+			Version: r.Version, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, Definition: r.Definition, AccountID: r.AccountID,
+			Autonomy: r.Autonomy, PausedReason: &r.PausedReason, LabelID: r.LabelID,
+		})
+		if r.PausedHere {
+			w.Enabled, w.PausedReason = false, r.PausedReason
+		}
+		out[i] = w
+	}
+	return out, err
+}
+
+// PauseIn implements workflows.Store.
+func (s *Store) PauseIn(ctx context.Context, workflowID, channelID uuid.UUID, reason string, at time.Time, ev workflows.Event) (bool, error) {
+	paused := false
+	err := s.pool.InTx(ctx, func(ctx context.Context) error {
+		n, err := s.q(ctx).PauseInChannel(ctx, gen.PauseInChannelParams{
+			WorkflowID: workflowID, ChannelID: channelID, Reason: reason, PausedAt: at,
+		})
+		if paused = n == 1; err != nil || !paused {
+			return err
+		}
+		return s.inTx(ctx, func(*gen.Queries) error { return nil }, ev)
+	})
+	if pg, ok := errors.AsType[*pgconn.PgError](err); ok && pg.Code == "23503" {
+		return false, nil // the workflow went meanwhile
+	}
+	return paused, err
+}
+
+// Resume implements workflows.Store.
+func (s *Store) Resume(ctx context.Context, workflowID uuid.UUID, at time.Time) error {
+	return s.pool.InTx(ctx, func(ctx context.Context) error {
+		q := s.q(ctx)
+		channels, err := q.ResumeChannels(ctx, workflowID)
+		if err != nil {
+			return err
+		}
+		if err := q.MarkEnabled(ctx, gen.MarkEnabledParams{ID: workflowID, At: at}); err != nil {
+			return err
+		}
+		evs := make([]workflows.Event, len(channels))
+		for i, id := range channels {
+			evs[i] = workflows.Event{ChannelID: id, WorkflowID: workflowID}
+		}
+		return s.inTx(ctx, func(*gen.Queries) error { return nil }, evs...)
+	})
+}
+
+// PausedIn implements workflows.Store.
+func (s *Store) PausedIn(ctx context.Context, workflowID, channelID uuid.UUID) (bool, error) {
+	return s.q(ctx).PausedIn(ctx, gen.PausedInParams{WorkflowID: workflowID, ChannelID: channelID})
+}
+
+// PausedChannels implements workflows.Store.
+func (s *Store) PausedChannels(ctx context.Context, workflowIDs []uuid.UUID) (map[uuid.UUID]int, error) {
+	rows, err := s.q(ctx).PausedChannels(ctx, nonNil(workflowIDs))
+	out := make(map[uuid.UUID]int, len(rows))
+	for _, r := range rows {
+		out[r.WorkflowID] = int(r.Channels)
+	}
+	return out, err
 }
 
 // Update implements workflows.Store: it locks the workflow and changes it
@@ -229,17 +302,17 @@ func (s *Store) endOtherVersions(ctx context.Context, q *gen.Queries, w workflow
 	if err != nil {
 		return err
 	}
-	freed := 0
+	var freed []uuid.UUID
 	for _, r := range rows {
 		if err := s.writeRunEvent(ctx, workflows.RunEvent{ChannelID: r.ChannelID, WorkflowID: r.WorkflowID, RunID: r.ID}); err != nil {
 			return err
 		}
 		if holdsPlace(workflows.RunState(r.Was)) {
-			freed++
+			freed = append(freed, r.ChannelID)
 		}
 	}
-	for range freed {
-		if err := s.startQueued(ctx, q, w.ID, w.UpdatedAt); err != nil {
+	for _, channelID := range freed {
+		if err := s.startQueued(ctx, q, w.ID, channelID, w.UpdatedAt); err != nil {
 			return err
 		}
 	}
@@ -282,84 +355,12 @@ func (s *Store) Versions(ctx context.Context, id uuid.UUID, before, limit int) (
 	return out, err
 }
 
-// OwnedBy implements workflows.Store.
-func (s *Store) OwnedBy(ctx context.Context, userID uuid.UUID) ([]workflows.Workflow, error) {
-	rows, err := s.q(ctx).OwnedWorkflows(ctx, &userID)
-	out := make([]workflows.Workflow, len(rows))
-	for i, r := range rows {
-		out[i] = toWorkflow(gen.WorkflowRow(r))
-	}
-	return out, err
-}
-
-// VersionsBy implements workflows.Store.
-func (s *Store) VersionsBy(ctx context.Context, userID uuid.UUID) ([]workflows.WrittenVersion, error) {
-	rows, err := s.q(ctx).VersionsBy(ctx, &userID)
-	out := make([]workflows.WrittenVersion, len(rows))
-	for i, r := range rows {
-		out[i] = workflows.WrittenVersion{WorkflowID: r.WorkflowID, Number: int(r.Version), CreatedAt: r.CreatedAt}
-	}
-	return out, err
-}
-
-// unname takes an erased person's id off the versions they wrote, the
-// policy and the channels' limits they set.
-func unname(ctx context.Context, q *gen.Queries, userID uuid.UUID) error {
-	if err := q.UnnameVersions(ctx, &userID); err != nil {
-		return err
-	}
-	if err := q.UnnamePolicy(ctx, &userID); err != nil {
-		return err
-	}
-	return q.UnnameChannelLimits(ctx, &userID)
-}
-
-// ErasePerson implements workflows.Store: the pause, the unnaming and
-// every changed workflow's event commit together. It first takes the
-// runs lock of every workflow it changes, in the order of their ids, as
-// a move of their runs takes it before any row.
-func (s *Store) ErasePerson(ctx context.Context, userID uuid.UUID, at time.Time) ([]workflows.Workflow, error) {
-	var paused []workflows.Workflow
-	err := s.pool.InTx(ctx, func(ctx context.Context) error {
-		q := s.q(ctx)
-		ids, err := q.WorkflowsOfPerson(ctx, userID)
-		if err != nil {
-			return err
-		}
-		for _, id := range ids {
-			if err := q.LockWorkflowRuns(ctx, id); err != nil {
-				return err
-			}
-		}
-		rows, err := q.PauseOwned(ctx, gen.PauseOwnedParams{OwnerID: &userID, At: at})
-		if err != nil {
-			return err
-		}
-		var evs []workflows.Event
-		for _, r := range rows {
-			// Each lost its owner, which the channel's list shows.
-			evs = append(evs, workflows.Event{ChannelID: r.ChannelID, WorkflowID: r.ID})
-			if !r.WasEnabled {
-				continue // it did not run: nothing paused to audit
-			}
-			paused = append(paused, workflows.Workflow{ID: r.ID, ChannelID: r.ChannelID, Scope: workflows.ScopeChannel})
-		}
-		if err := unname(ctx, q, userID); err != nil {
-			return err
-		}
-		if err := q.EraseRunsOf(ctx, gen.EraseRunsOfParams{UserID: userID, At: at}); err != nil {
-			return err
-		}
-		return s.inTx(ctx, func(*gen.Queries) error { return nil }, evs...)
-	})
-	return paused, err
-}
-
 func toWorkflow(r gen.WorkflowRow) workflows.Workflow {
 	return workflows.Stored(workflows.Workflow{
 		ID: r.ID, Scope: workflows.Scope(r.Scope), ChannelID: r.ChannelID, OwnerID: orZero(r.OwnerID), Name: r.Name,
 		Enabled: r.Enabled, Version: int(r.Version), Definition: r.Definition, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
 		AccountID: orZero(r.AccountID), Autonomy: identity.Autonomy(r.Autonomy), PausedReason: maybe.Value(r.PausedReason),
+		LabelID: orZero(r.LabelID),
 	})
 }
 

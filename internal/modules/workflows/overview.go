@@ -28,7 +28,12 @@ const overviewReads = 10
 // the page after, empty when the store has none: the place the reading
 // stopped, which may be a workflow left out, sealed to the admin so it
 // names nothing they cannot see.
-func (s *Service) ListAll(ctx context.Context, cursor string, limit int) (out []Workflow, next string, err error) {
+func (s *Service) ListAll(ctx context.Context, cursor string, limit int) ([]Workflow, string, error) {
+	return s.listAll(ctx, cursor, limit, func(Workflow) bool { return true })
+}
+
+// listAll is ListAll of the workflows keep keeps.
+func (s *Service) listAll(ctx context.Context, cursor string, limit int, keep func(Workflow) bool) (out []Workflow, next string, err error) {
 	p, err := identity.PrincipalFrom(ctx)
 	if err != nil {
 		return nil, "", err
@@ -48,14 +53,13 @@ func (s *Service) ListAll(ctx context.Context, cursor string, limit int) (out []
 		}
 		for _, w := range page {
 			after = w.ID
-			c, err := s.readable(ctx, channels, w.ChannelID)
+			w, shown, err := s.overviewed(ctx, p, channels, w, keep)
 			if err != nil {
 				return nil, "", err
 			}
-			if c == nil || c.Encrypted {
+			if !shown {
 				continue
 			}
-			w.Manageable = manager(p, *c) == nil
 			if out = append(out, w); len(out) == limit {
 				next, err := s.sealCursor(ctx, p, w.ID)
 				return out, next, err
@@ -67,6 +71,59 @@ func (s *Service) ListAll(ctx context.Context, cursor string, limit int) (out []
 	}
 	next, err = s.sealCursor(ctx, p, after)
 	return out, next, err
+}
+
+// ListWorkspace returns every workspace workflow, oldest first, for an
+// admin, each with the channels it paused in: the admins' overview shows
+// them apart from the channels' workflows. They are one page, as the
+// workspace holds at most the policy's workflows per channel of them.
+func (s *Service) ListWorkspace(ctx context.Context) ([]Workflow, error) {
+	if _, err := admin(ctx); err != nil {
+		return nil, err
+	}
+	out, err := s.p.Store.Workflows(ctx, uuid.UUID{})
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]uuid.UUID, len(out))
+	for i := range out {
+		ids[i] = out[i].ID
+	}
+	paused, err := s.p.Store.PausedChannels(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	for i := range out {
+		out[i].Manageable, out[i].PausedChannels = true, paused[out[i].ID]
+	}
+	return out, nil
+}
+
+// ListChannels is ListAll of the channels' workflows alone.
+func (s *Service) ListChannels(ctx context.Context, cursor string, limit int) ([]Workflow, string, error) {
+	return s.listAll(ctx, cursor, limit, func(w Workflow) bool { return !w.Workspace() })
+}
+
+// overviewed is w as the admin p sees it in the overview, and whether
+// they see it: none that keep leaves out; a workspace workflow is the
+// admins' own, of no channel (its label says where); a channel's only
+// where p reads the channel and it is not end-to-end encrypted.
+func (s *Service) overviewed(
+	ctx context.Context, p identity.Principal, channels map[uuid.UUID]*chat.ChannelView, w Workflow, keep func(Workflow) bool,
+) (Workflow, bool, error) {
+	if !keep(w) {
+		return w, false, nil
+	}
+	if w.Workspace() {
+		w.Manageable = true
+		return w, true, nil
+	}
+	c, err := s.readable(ctx, channels, w.ChannelID)
+	if err != nil || c == nil || c.Encrypted {
+		return w, false, err
+	}
+	w.Manageable = manager(p, *c) == nil
+	return w, true, nil
 }
 
 // The binding of an overview cursor: its use and its admin, so a cursor

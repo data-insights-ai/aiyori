@@ -44,7 +44,9 @@ func (s *Store) JoinPlace(_ context.Context, workflowID, accountID, channelID uu
 func (s *Store) LeavePlace(_ context.Context, accountID, channelID uuid.UUID) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.places[accountID] = slices.DeleteFunc(s.places[accountID], func(id uuid.UUID) bool { return id == channelID })
+	if s.places != nil {
+		s.places[accountID] = slices.DeleteFunc(s.places[accountID], func(id uuid.UUID) bool { return id == channelID })
+	}
 	return nil
 }
 
@@ -53,6 +55,32 @@ func (s *Store) AccountPlaces(_ context.Context, accountID uuid.UUID) ([]uuid.UU
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return slices.Clone(s.places[accountID]), nil
+}
+
+// JoinedIn implements workflows.RunStore.
+func (s *Store) JoinedIn(_ context.Context, channelID uuid.UUID) ([]workflows.Workflow, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []workflows.Workflow
+	for _, w := range s.workflows {
+		if w.Workspace() && slices.Contains(s.places[w.AccountID], channelID) {
+			out = append(out, clone(w))
+		}
+	}
+	return out, nil
+}
+
+// OpenRunsIn implements workflows.RunStore.
+func (s *Store) OpenRunsIn(_ context.Context, workflowID, channelID uuid.UUID) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n := 0
+	for _, r := range s.runs {
+		if r.WorkflowID == workflowID && r.ChannelID == channelID && !r.State.Ended() {
+			n++
+		}
+	}
+	return n, nil
 }
 
 // HasAccount implements workflows.RunStore.

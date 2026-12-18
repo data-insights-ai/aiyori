@@ -15,11 +15,13 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/workspace"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/workflowstest"
 )
 
 // world is a channel with an owner and a member, another channel only the
-// owner reads, an encrypted one, and an enabled assistant.
+// owner reads, an encrypted one, and an enabled assistant. The label
+// customer is on all three channels, unused on none.
 type world struct {
 	s                         *workflows.Service
 	store                     *workflowstest.Store
@@ -29,6 +31,11 @@ type world struct {
 	owner, member, admin, bot uuid.UUID
 	coowner                   uuid.UUID
 	channel, other, sealed    uuid.UUID
+	customer, unused          uuid.UUID
+	// account is the account a workspace workflow gets.
+	account uuid.UUID
+	// labeled is the labels on each channel, which a test changes.
+	labeled map[uuid.UUID][]uuid.UUID
 }
 
 func newWorld(t *testing.T) world {
@@ -37,6 +44,7 @@ func newWorld(t *testing.T) world {
 		store: &workflowstest.Store{}, audit: &auditLog{},
 		owner: uuid.NewV7(), member: uuid.NewV7(), admin: uuid.NewV7(), bot: uuid.NewV7(), coowner: uuid.NewV7(),
 		channel: uuid.NewV7(), other: uuid.NewV7(), sealed: uuid.NewV7(),
+		customer: uuid.NewV7(), unused: uuid.NewV7(), account: uuid.NewV7(),
 	}
 	c := chats{
 		{w.channel, w.owner}: {Role: chat.RoleOwner}, {w.channel, w.member}: {Role: chat.RoleMember},
@@ -48,10 +56,16 @@ func newWorld(t *testing.T) world {
 		kinds: map[uuid.UUID]identity.Kind{
 			w.owner: identity.KindPerson, w.coowner: identity.KindPerson, w.member: identity.KindPerson, w.bot: identity.KindAssistant,
 		},
-		active: []uuid.UUID{w.owner, w.member, w.bot},
+		active: []uuid.UUID{w.owner, w.member, w.bot, w.account},
+		made:   w.account,
 	}
 	w.chat, w.accounts = c, accounts
-	w.s = workflows.NewService(workflows.Ports{Store: w.store, Chat: c, Accounts: accounts, Audit: w.audit, Cursors: cursors(t)})
+	w.labeled = map[uuid.UUID][]uuid.UUID{w.channel: {w.customer}, w.other: {w.customer}, w.sealed: {w.customer}}
+	l := labelSet{chats: c, names: map[uuid.UUID]string{w.customer: "customer", w.unused: "unused"}, on: w.labeled}
+	spaces := workspace.New(workspace.Ports{Store: w.store, Labels: l, Accounts: accounts})
+	w.s = workflows.NewService(workflows.Ports{
+		Store: w.store, Chat: c, Workspaces: spaces, Accounts: accounts, Audit: w.audit, Cursors: cursors(t),
+	})
 	return w
 }
 
@@ -284,6 +298,12 @@ func (c chats) Channel(ctx context.Context, id uuid.UUID) (chat.ChannelView, err
 type accounts struct {
 	kinds  map[uuid.UUID]identity.Kind
 	active []uuid.UUID
+	// made is the account CreateWorkflowAccount makes.
+	made uuid.UUID
+}
+
+func (a accounts) CreateWorkflowAccount(context.Context, string) (identity.User, error) {
+	return identity.User{ID: a.made, Kind: identity.KindService}, nil
 }
 
 func (a accounts) Kinds(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]identity.Kind, error) {

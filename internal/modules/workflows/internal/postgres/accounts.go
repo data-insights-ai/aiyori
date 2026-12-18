@@ -63,6 +63,32 @@ func (s *Store) AccountPlaces(ctx context.Context, accountID uuid.UUID) ([]uuid.
 	return s.q(ctx).AccountPlaces(ctx, accountID)
 }
 
+// JoinedIn implements workflows.RunStore.
+func (s *Store) JoinedIn(ctx context.Context, channelID uuid.UUID) ([]workflows.Workflow, error) {
+	ids, err := s.q(ctx).JoinedIn(ctx, channelID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]workflows.Workflow, 0, len(ids))
+	for _, id := range ids {
+		w, err := s.Workflow(ctx, id)
+		if errors.Is(err, workflows.ErrNotFound) {
+			continue // deleted meanwhile: its retirement leaves its places
+		}
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, w)
+	}
+	return out, nil
+}
+
+// OpenRunsIn implements workflows.RunStore.
+func (s *Store) OpenRunsIn(ctx context.Context, workflowID, channelID uuid.UUID) (int, error) {
+	n, err := s.q(ctx).CountUnendedRuns(ctx, gen.CountUnendedRunsParams{WorkflowID: workflowID, ChannelID: channelID})
+	return int(n), err
+}
+
 // RetireAccount implements workflows.RunStore.
 func (s *Store) RetireAccount(ctx context.Context, accountID, workflowID uuid.UUID) error {
 	return s.pool.InTx(ctx, func(ctx context.Context) error {

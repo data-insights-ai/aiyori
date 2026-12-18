@@ -186,10 +186,12 @@ func (s *Service) RemoveMember(ctx context.Context, channelID, userID uuid.UUID)
 	return nil
 }
 
-// AdmitMember adds the account of a shared channel's other side to the
-// channel when that side connects, which no caller asks for. It checks no
-// caller; the integrations module checked the invitation. The channel
-// must still take messages.
+// AdmitMember adds an account to a channel that no caller asks for: the
+// account of a shared channel's other side when that side connects (the
+// shares module checked the invitation), and a workspace workflow's
+// account when its run first acts in a channel its label is on (the
+// workflows module checked the label: labels.PlaceLabels). It checks no
+// caller. The channel must not be direct and must still take messages.
 func (s *Service) AdmitMember(ctx context.Context, channelID, userID uuid.UUID) error {
 	c, err := s.store.ChannelByID(ctx, channelID)
 	if err != nil {

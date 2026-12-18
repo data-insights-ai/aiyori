@@ -102,12 +102,12 @@ func (s *Store) RequeueIdle(_ context.Context, before time.Time, limit int) (int
 }
 
 // FailedInARow implements workflows.RunStore.
-func (s *Store) FailedInARow(_ context.Context, workflowID uuid.UUID, n int) (int, error) {
+func (s *Store) FailedInARow(_ context.Context, workflowID, channelID uuid.UUID, n int) (int, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var ended []workflows.Run
 	for _, r := range s.runs {
-		if r.WorkflowID == workflowID && r.State.Ended() && r.State != workflows.RunSkipped && r.EndedAt.After(s.enabledAt[workflowID]) {
+		if r.WorkflowID == workflowID && r.ChannelID == channelID && r.State.Ended() && r.State != workflows.RunSkipped && r.EndedAt.After(s.enabledAt[workflowID]) {
 			ended = append(ended, r)
 		}
 	}
@@ -123,7 +123,7 @@ func (s *Store) FailedInARow(_ context.Context, workflowID uuid.UUID, n int) (in
 }
 
 // DueSchedule implements workflows.RunStore.
-func (s *Store) DueSchedule(_ context.Context, now time.Time, fire workflows.Fire) (bool, workflows.Run, error) {
+func (s *Store) DueSchedule(_ context.Context, now time.Time, fire workflows.Fire) (bool, []workflows.Run, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, w := range s.workflows {
@@ -143,36 +143,39 @@ func (s *Store) DueSchedule(_ context.Context, now time.Time, fire workflows.Fir
 		// key keeps that to one run. A test of concurrent rounds needs the
 		// database store.
 		s.mu.Unlock()
-		next, start, l, err := fire(clone(w), sc.due, current)
+		next, starts, err := fire(clone(w), sc.due, current)
 		s.mu.Lock()
 		if err != nil {
-			return true, workflows.Run{}, err
+			return true, nil, err
 		}
 		if s.schedules == nil {
 			s.schedules = map[uuid.UUID]schedule{}
 		}
 		s.schedules[w.ID] = schedule{version: w.Version, due: next}
-		if start == nil {
-			return true, workflows.Run{}, nil
+		var started []workflows.Run
+		for _, st := range starts {
+			r, added, err := s.insertRun(st.Run, st.Limits)
+			if err != nil {
+				return true, started, err
+			}
+			if added {
+				started = append(started, r)
+			}
 		}
-		r, added, err := s.insertRun(*start, l)
-		if !added {
-			r = workflows.Run{}
-		}
-		return true, r, err
+		return true, started, nil
 	}
-	return false, workflows.Run{}, nil
+	return false, nil, nil
 }
 
-// scheduled reports whether w is an enabled workflow with an owner whose
-// trigger is a schedule.
+// scheduled reports whether w is a workflow that acts whose trigger is a
+// schedule.
 func scheduled(w workflows.Workflow) bool {
 	var def struct {
 		Trigger struct {
 			Kind string `json:"kind"`
 		} `json:"trigger"`
 	}
-	return w.Enabled && w.OwnerID != (uuid.UUID{}) && json.Unmarshal(w.Definition, &def) == nil && def.Trigger.Kind == "schedule"
+	return w.Acts() && json.Unmarshal(w.Definition, &def) == nil && def.Trigger.Kind == "schedule"
 }
 
 // OpenRuns implements workflows.RunStore.

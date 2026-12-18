@@ -4,6 +4,7 @@ package wire_test
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -88,6 +89,38 @@ func TestTheModuleHearsADeletedMessage(t *testing.T) {
 	}
 	if p.Hears[module.CoreEvent(chat.MessageDeleted)] == nil {
 		t.Error("the module does not hear message.deleted")
+	}
+}
+
+// joins records the channels whose workspace workflows the engine looked
+// up.
+type joins struct {
+	*workflowstest.Store
+	asked []uuid.UUID
+}
+
+func (j *joins) JoinedIn(ctx context.Context, channelID uuid.UUID) ([]workflows.Workflow, error) {
+	j.asked = append(j.asked, channelID)
+	return j.Store.JoinedIn(ctx, channelID)
+}
+
+// A label put on or taken off a channel (chat's event) reaches the
+// engine, which looks for the workspace workflows' accounts there.
+func TestTheModuleHearsAChannelsLabels(t *testing.T) {
+	store := &joins{Store: &workflowstest.Store{}}
+	m := wire.On(func(module.Core, *jobs.Queue) workflows.Store { return store })
+	p, err := m.Configure(&module.Env{})(core(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	hear := p.Hears[module.CoreEvent(chat.ChannelLabelsChanged)]
+	if hear == nil {
+		t.Fatal("the module does not hear channel_labels.changed")
+	}
+	channel := uuid.NewV7()
+	err = hear(t.Context(), []byte(`{"type":"channel_labels.changed","channelId":"`+channel.String()+`","labelId":"`+uuid.NewV7().String()+`"}`))
+	if err != nil || !slices.Equal(store.asked, []uuid.UUID{channel}) {
+		t.Errorf("hear: %v, asked %v; want %v", err, store.asked, channel)
 	}
 }
 

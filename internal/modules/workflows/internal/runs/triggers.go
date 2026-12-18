@@ -29,7 +29,7 @@ import (
 // (ADR 0037, "Limits"). An end-to-end encrypted or direct conversation is
 // never a place.
 func (s *Service) MessagePosted(ctx context.Context, channelID, messageID uuid.UUID) error {
-	ws, err := s.p.Store.Triggered(ctx, "message", channelID)
+	ws, err := s.triggered(ctx, "message", channelID)
 	if err != nil {
 		return err
 	}
@@ -137,7 +137,7 @@ func (s *Service) MemberAdded(ctx context.Context, channelID, userID uuid.UUID) 
 	if userID == (uuid.UUID{}) {
 		return nil
 	}
-	ws, err := s.p.Store.Triggered(ctx, "member", channelID)
+	ws, err := s.triggered(ctx, "member", channelID)
 	if err != nil || len(ws) == 0 {
 		return err
 	}
@@ -163,21 +163,24 @@ func (s *Service) MemberAdded(ctx context.Context, channelID, userID uuid.UUID) 
 	return errors.Join(errs...)
 }
 
-// placeOfOwner is the owner of w acting now, if they read the channel and
-// it may be a place: no direct or end-to-end encrypted conversation.
+// triggered are the workflows whose trigger of kind listens in channelID:
+// the channels' own, and the workspace workflows its labels bring, each
+// as it runs there.
+func (s *Service) triggered(ctx context.Context, kind string, channelID uuid.UUID) ([]workflows.Workflow, error) {
+	ws, err := s.p.Store.Triggered(ctx, kind, channelID)
+	if err != nil {
+		return nil, err
+	}
+	brought, err := s.labeled(ctx, kind, channelID)
+	return append(ws, brought...), err
+}
+
+// placeOfOwner is what acts for w in the channel now (actor), if anything
+// may: the owner who reads it, or a workspace workflow's account in it.
+// No direct or end-to-end encrypted conversation is a place.
 func (s *Service) placeOfOwner(ctx context.Context, w workflows.Workflow, channelID uuid.UUID) (context.Context, bool, error) {
-	owner, err := s.owner(ctx, w)
-	if err != nil {
-		return nil, false, nil //nolint:nilerr // an owner who cannot act starts nothing; the next step pauses the workflow
-	}
-	c, err := s.p.Chat.Channel(owner, channelID)
-	if refused(err) {
-		return nil, false, nil
-	}
-	if err != nil {
-		return nil, false, err
-	}
-	return owner, c.Kind != chat.KindDirect && !c.Encrypted, nil
+	as, lost, err := s.actor(ctx, w, channelID)
+	return as, lost == "" && err == nil, err
 }
 
 // owner is a context that acts as w's owner as they authenticate now,
@@ -217,15 +220,15 @@ func (s *Service) Round(ctx context.Context) error {
 // fireDue fires the schedules that are due, up to maxPerRound.
 func (s *Service) fireDue(ctx context.Context, now time.Time) error {
 	for range maxPerRound {
-		fire := func(w workflows.Workflow, due time.Time, current bool) (time.Time, *workflows.Run, workflows.RunLimits, error) {
+		fire := func(w workflows.Workflow, due time.Time, current bool) (time.Time, []workflows.Start, error) {
 			return s.fire(ctx, w, due, current, now)
 		}
 		claimed, started, err := s.p.Store.DueSchedule(ctx, now, fire)
 		if err != nil || !claimed {
 			return err
 		}
-		if started.ID != (uuid.UUID{}) {
-			s.recordStart(ctx, started)
+		for _, r := range started {
+			s.recordStart(ctx, r)
 		}
 	}
 	return nil
@@ -248,7 +251,7 @@ func (s *Service) endOverdue(ctx context.Context, now time.Time) error {
 	}
 	var errs []error
 	for _, r := range overdue {
-		w, err := s.p.Store.Workflow(ctx, r.WorkflowID)
+		w, err := s.workflowOf(ctx, r)
 		if errors.Is(err, workflows.ErrNotFound) {
 			continue
 		}
@@ -266,35 +269,38 @@ func (s *Service) endOverdue(ctx context.Context, now time.Time) error {
 const maxPerRound = 100
 
 // fire is the next time of w's schedule after now and, when the time due
-// is the current version's, the run it starts. After downtime the missed
-// times fire once (ADR 0037, "Triggers"). An owner who cannot act starts
-// nothing.
-func (s *Service) fire(
-	ctx context.Context, w workflows.Workflow, due time.Time, current bool, now time.Time,
-) (time.Time, *workflows.Run, workflows.RunLimits, error) {
+// is the current version's, the runs it starts: one in a channel's
+// workflow's channel, one in each channel a workspace workflow's label is
+// on (fireWorkspace). After downtime the missed times fire once (ADR
+// 0037, "Triggers"). An owner who cannot act starts nothing.
+func (s *Service) fire(ctx context.Context, w workflows.Workflow, due time.Time, current bool, now time.Time) (time.Time, []workflows.Start, error) {
 	next := now.AddDate(1, 0, 0)
 	prog, err := engine.Parse(w.Definition)
 	if err != nil {
-		return next, nil, workflows.RunLimits{}, nil //nolint:nilerr // a stored definition the engine cannot read fires nothing
+		return next, nil, nil //nolint:nilerr // a stored definition the engine cannot read fires nothing
 	}
 	if at, ok := engine.NextFire(prog.Trigger(), now); ok {
 		next = at
 	}
 	if !current {
-		return next, nil, workflows.RunLimits{}, nil
+		return next, nil, nil
+	}
+	st := workflows.Started{Trigger: "schedule", TriggerKey: "schedule:" + due.UTC().Format(time.RFC3339), Data: map[string]string{
+		"trigger.time": due.UTC().Format(time.RFC3339),
+	}}
+	if w.Workspace() {
+		starts, err := s.fireWorkspace(ctx, w, st)
+		return next, starts, err
 	}
 	if _, err := s.owner(ctx, w); err != nil {
-		return next, nil, workflows.RunLimits{}, nil //nolint:nilerr // as placeOfOwner
+		return next, nil, nil //nolint:nilerr // as placeOfOwner
 	}
 	// The channel's runs are counted with its own limits.
 	pol, err := s.p.Definitions.ForChannel(ctx, w.ChannelID)
 	if err != nil {
-		return next, nil, workflows.RunLimits{}, err
+		return next, nil, err
 	}
-	r := s.newRun(w, workflows.Started{Trigger: "schedule", TriggerKey: "schedule:" + due.UTC().Format(time.RFC3339), Data: map[string]string{
-		"trigger.time": due.UTC().Format(time.RFC3339),
-	}})
-	return next, &r, pol.Limits.Runs(), nil
+	return next, []workflows.Start{{Run: s.newRun(w, st), Limits: pol.Limits.Runs()}}, nil
 }
 
 // active reports whether a person's account is enabled. An event the

@@ -11,6 +11,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/records"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
 )
 
 // Store keeps the workflows and their versions; internal/postgres
@@ -23,10 +24,26 @@ type Store interface {
 	// All returns up to limit of the workspace's workflows with an id
 	// above after, by id.
 	All(ctx context.Context, after uuid.UUID, limit int) ([]Workflow, error)
-	// Insert stores w at version 1, written by w.OwnerID; ErrConflict when
-	// its channel has a workflow of that name or limit workflows already,
-	// counted with the insert.
+	// Insert stores w at version 1, written by w.WrittenBy (else
+	// w.OwnerID); ErrConflict when its channel has a workflow of that name
+	// or limit workflows already, counted with the insert. The workspace
+	// workflows, which have no channel, count together.
 	Insert(ctx context.Context, w Workflow, limit int, ev Event) error
+	// Labeled returns the workspace workflows of the labels, oldest
+	// first, each as it stands in channelID: one paused there (PauseIn)
+	// is disabled with the pause's reason.
+	Labeled(ctx context.Context, labelIDs []uuid.UUID, channelID uuid.UUID) ([]Workflow, error)
+	// PauseIn pauses a workspace workflow in one channel for reason, and
+	// writes ev with it; false when it was paused there already.
+	PauseIn(ctx context.Context, workflowID, channelID uuid.UUID, reason string, at time.Time, ev Event) (bool, error)
+	// Resume ends a workspace workflow's pauses in its channels, each
+	// channel told, and counts its failed runs in a row from at.
+	Resume(ctx context.Context, workflowID uuid.UUID, at time.Time) error
+	// PausedIn reports whether a workspace workflow is paused in a channel.
+	PausedIn(ctx context.Context, workflowID, channelID uuid.UUID) (bool, error)
+	// PausedChannels counts, of each workspace workflow given, the
+	// channels it is paused in; one paused in none is left out.
+	PausedChannels(ctx context.Context, workflowIDs []uuid.UUID) (map[uuid.UUID]int, error)
 	// Update stores w's name, state, owner and version and, when newVersion,
 	// its definition as version w.Version written by by, if the workflow's
 	// version, state, owner and name are still those of read, checked under
@@ -88,14 +105,18 @@ type RunStore interface {
 	// it names, or the workflow's own channel when it names none.
 	Triggered(ctx context.Context, kind string, channelID uuid.UUID) ([]Workflow, error)
 	// InsertRun stores r under the workflow's lock: skipped when the
-	// workflow started l.PerHour runs in the hour before r.CreatedAt,
-	// queued when l.AtOnce of its runs are open, running otherwise. A run
-	// of the workflow with r.TriggerKey is returned instead, with false.
+	// workflow started l.PerHour runs in r's channel in the hour before
+	// r.CreatedAt, queued when l.AtOnce of its runs there are open,
+	// running otherwise. A run of the workflow with r.TriggerKey is
+	// returned instead, with false. Counted per channel, a workspace
+	// workflow's runs in each labeled channel keep that channel's
+	// limits; a channel's workflow runs only in its own.
 	InsertRun(ctx context.Context, r Run, l RunLimits) (Run, bool, error)
 	Run(ctx context.Context, id uuid.UUID) (Run, error)
-	// Runs returns up to limit runs of a workflow below before (zero: from
-	// the newest), the newest first.
-	Runs(ctx context.Context, workflowID, before uuid.UUID, limit int) ([]Run, error)
+	// Runs returns up to limit runs of a workflow in channelID (zero:
+	// in every channel) below before (zero: from the newest), the newest
+	// first.
+	Runs(ctx context.Context, workflowID, channelID, before uuid.UUID, limit int) ([]Run, error)
 	// RunSteps returns the steps a run reached, in the order they started.
 	RunSteps(ctx context.Context, runID uuid.UUID) ([]StepRun, error)
 	// ClaimStep records step at the run's position as started, unless it
@@ -106,12 +127,13 @@ type RunStore interface {
 	// MoveRun writes next over the run, with steps' records, under the
 	// workflow's lock, if the run is still as from left it: its state,
 	// position and last change (ErrConflict otherwise), and writes ev. A
-	// running or waiting run that ends starts the oldest queued one.
+	// running or waiting run that ends starts the oldest queued one of
+	// its channel.
 	MoveRun(ctx context.Context, next, from Run, steps []StepRun, ev RunEvent) error
 	// RetryRun lets the failed run from go on as next, under the
-	// workflow's lock: running, or queued when l.AtOnce runs are open.
-	// ErrConflict when the run moved meanwhile, or the workflow is no
-	// longer enabled with an owner at the run's version.
+	// workflow's lock: running, or queued when l.AtOnce runs of its
+	// channel are open. ErrConflict when the run moved meanwhile, or the
+	// workflow no longer acts (Workflow.Acts) at the run's version.
 	RetryRun(ctx context.Context, next, from Run, l RunLimits) (Run, error)
 	// WakeRuns makes up to limit waiting runs whose wait ended at now, and
 	// whose deadline did not pass, running again, and returns how many.
@@ -152,17 +174,18 @@ type RunStore interface {
 	// OpenRuns counts the runs not ended by state, and returns when the
 	// oldest running one last moved; zero when none runs.
 	OpenRuns(ctx context.Context) (map[RunState]int, time.Time, error)
-	// FailedInARow counts how many of the workflow's last ended runs, up to
-	// n, failed.
-	FailedInARow(ctx context.Context, workflowID uuid.UUID, n int) (int, error)
+	// FailedInARow counts how many of the workflow's last ended runs in a
+	// channel, up to n, failed, since it was last enabled or resumed.
+	FailedInARow(ctx context.Context, workflowID, channelID uuid.UUID, n int) (int, error)
 	// DueSchedule claims one enabled workflow with a schedule trigger whose
 	// next time is unknown, of an older version or due at now, under the
 	// workflow's lock, and calls fire with it, the due time and whether
 	// that time is the current version's and passed while the workflow
-	// was enabled. It stores the next time fire returns and inserts the
-	// run it returns within the limits it returns, as InsertRun does,
-	// returning it when it was added. False when none was due.
-	DueSchedule(ctx context.Context, now time.Time, fire Fire) (bool, Run, error)
+	// was enabled. It stores the next time fire returns and inserts each
+	// run it returns within that run's limits, as InsertRun does (one per
+	// labeled channel for a workspace workflow, each its own job),
+	// returning those that were added. False when none was due.
+	DueSchedule(ctx context.Context, now time.Time, fire Fire) (bool, []Run, error)
 	// SetAccount gives the workflow its service account unless it has one,
 	// and returns the one it has; ErrNotFound when the workflow is gone.
 	SetAccount(ctx context.Context, workflowID, accountID uuid.UUID) (uuid.UUID, error)
@@ -182,6 +205,11 @@ type RunStore interface {
 	LeavePlace(ctx context.Context, accountID, channelID uuid.UUID) error
 	// AccountPlaces returns the places an account joined.
 	AccountPlaces(ctx context.Context, accountID uuid.UUID) ([]uuid.UUID, error)
+	// JoinedIn returns the workspace workflows whose account joined
+	// channelID.
+	JoinedIn(ctx context.Context, channelID uuid.UUID) ([]Workflow, error)
+	// OpenRunsIn counts a workflow's runs in channelID not ended yet.
+	OpenRunsIn(ctx context.Context, workflowID, channelID uuid.UUID) (int, error)
 	// RunsOf returns the runs that name a person (started them, asked,
 	// wrote or joined), oldest first.
 	RunsOf(ctx context.Context, userID uuid.UUID) ([]Run, error)
@@ -203,6 +231,29 @@ type Accounts interface {
 	ActiveOf(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error)
 }
 
+// Workspaces are the workspace workflows' own part (internal/workspace):
+// where chat's labels place them, what they may name, and how they are
+// stored. The service asks it for scope workspace alone; nil, none is
+// listed or created.
+type Workspaces interface {
+	// Brought are the workspace workflows the labels of c bring, as they
+	// stand there (disabled where they paused there). The caller reads c.
+	Brought(ctx context.Context, c chat.ChannelView) ([]Workflow, error)
+	// Check is what a request of scope workspace names wrongly, and who
+	// pays each assistant step.
+	Check(ctx context.Context, r Request, checked definition.Checked) ([]Problem, []Payer, error)
+	// Insert stores w at version 1 within limit, with its own account,
+	// and returns it so.
+	Insert(ctx context.Context, w Workflow, limit int) (Workflow, error)
+	// Save stores next over read, as Store.Update does; resume ends its
+	// pause in every channel.
+	Save(ctx context.Context, next, read Workflow, newVersion bool, by uuid.UUID, resume bool) error
+	// EventOf is the event of w's change, to every channel its label is
+	// on: chat's labels name them, checking no caller, and the event goes
+	// on their own topics, which only their readers hear.
+	EventOf(ctx context.Context, w Workflow) (Event, error)
+}
+
 // Audit records what people did; the audit service is one.
 type Audit interface {
 	Record(ctx context.Context, e audit.Entry)
@@ -210,11 +261,12 @@ type Audit interface {
 
 // Ports are what the service is built on.
 type Ports struct {
-	Store    Store
-	Chat     Chat
-	Accounts Accounts
-	Audit    Audit
-	Now      func() time.Time
+	Store      Store
+	Chat       Chat
+	Workspaces Workspaces
+	Accounts   Accounts
+	Audit      Audit
+	Now        func() time.Time
 	// Ceilings are the operator's (WORKFLOWS_MAX_*); DefaultCeilings when zero.
 	Ceilings Limits
 	// Cursors seals the admins' overview's page cursors (ListAll).
@@ -230,9 +282,15 @@ type Sealer interface {
 
 // Fire is what a due schedule does: given the workflow, the time due and
 // whether it is the current version's and passed while the workflow was
-// enabled, the schedule's next time and the run to start, if any, with
-// the limits of its channel's runs.
-type Fire func(w Workflow, due time.Time, current bool) (next time.Time, start *Run, l RunLimits, err error)
+// enabled, the schedule's next time and the runs to start, each with the
+// limits of its channel's runs.
+type Fire func(w Workflow, due time.Time, current bool) (next time.Time, starts []Start, err error)
+
+// Start is a run to insert within the limits of its channel's runs.
+type Start struct {
+	Run    Run
+	Limits RunLimits
+}
 
 // Holds reads the legal holds in force (chat's records.HeldScope); the
 // caller holds chat's holds lock.

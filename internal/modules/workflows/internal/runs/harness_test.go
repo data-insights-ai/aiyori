@@ -17,6 +17,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/runs"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/workspace"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/workflowstest"
 )
 
@@ -32,10 +33,14 @@ type world struct {
 	reminders                 *fakeReminders
 	record                    *fakeRecord
 	accounts                  *fakeAccounts
+	labels                    *fakeLabels
 	audit                     *auditLog
 	now                       time.Time
 	owner, member, other, bot uuid.UUID
 	channel, second           uuid.UUID
+	// admin writes workspace workflows; customer is a label on channel
+	// and second.
+	admin, customer uuid.UUID
 }
 
 func newWorld(t *testing.T) *world {
@@ -43,6 +48,7 @@ func newWorld(t *testing.T) *world {
 	w := &world{
 		t: t, store: &workflowstest.Store{}, audit: &auditLog{}, reminders: &fakeReminders{}, now: time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC),
 		owner: uuid.NewV7(), member: uuid.NewV7(), other: uuid.NewV7(), bot: uuid.NewV7(), channel: uuid.NewV7(), second: uuid.NewV7(),
+		admin: uuid.NewV7(), customer: uuid.NewV7(),
 	}
 	w.chat = &fakeChat{members: map[uuid.UUID]map[uuid.UUID]chat.Role{
 		w.channel: {w.owner: chat.RoleOwner, w.member: chat.RoleMember},
@@ -54,16 +60,25 @@ func newWorld(t *testing.T) *world {
 	w.accounts = &fakeAccounts{kinds: map[uuid.UUID]identity.Kind{
 		w.owner: identity.KindPerson, w.member: identity.KindPerson, w.other: identity.KindPerson, w.bot: identity.KindAssistant,
 	}, disabled: map[uuid.UUID]bool{}}
+	w.labels = &fakeLabels{chat: w.chat, on: map[uuid.UUID][]uuid.UUID{w.channel: {w.customer}, w.second: {w.customer}}}
 	now := func() time.Time { return w.now }
-	w.defs = workflows.NewService(workflows.Ports{Store: w.store, Chat: w.chat, Accounts: w.accounts, Audit: w.audit, Now: now})
+	w.defs = workflows.NewService(workflows.Ports{
+		Store: w.store, Chat: w.chat, Accounts: w.accounts, Audit: w.audit, Now: now,
+		Workspaces: workspace.New(workspace.Ports{Store: w.store, Labels: w.labels, Accounts: w.accounts, Now: now}),
+	})
 	w.runs = runs.NewService(runs.Ports{
-		Store: w.store, Definitions: w.defs, Chat: w.chat, Accounts: w.accounts, Audit: w.audit, Reminders: w.reminders, Record: w.record, Now: now,
+		Store: w.store, Definitions: w.defs, Chat: w.chat, Labels: w.labels, Accounts: w.accounts, Audit: w.audit,
+		Reminders: w.reminders, Record: w.record, Now: now,
 	})
 	return w
 }
 
 func (w *world) as(id uuid.UUID) context.Context {
-	return identity.WithPrincipal(context.Background(), identity.Principal{UserID: id, Role: identity.RoleMember})
+	role := identity.RoleMember
+	if id == w.admin {
+		role = identity.RoleAdmin
+	}
+	return identity.WithPrincipal(context.Background(), identity.Principal{UserID: id, Role: role})
 }
 
 // create stores an enabled workflow of the channel, owned by the owner.
@@ -225,7 +240,9 @@ func (c *fakeChat) Post(ctx context.Context, channelID uuid.UUID, in chat.NewMes
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	author := c.caller(ctx)
-	if _, member := c.members[channelID][author]; !member {
+	// A principal limited to channels reaches only those, as chat checks.
+	p, err := identity.PrincipalFrom(ctx)
+	if _, member := c.members[channelID][author]; !member || err != nil || !p.Reaches(channelID) {
 		return chat.MessageView{}, chat.ErrNotFound
 	}
 	if m, ok := c.messages[in.ID]; ok {

@@ -3,7 +3,8 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 
 import { channelDetailsPage, chatPages, general, renderChat } from '../../chat/testing';
-import { setWorkflowsManageable } from '../mocks/workflowState';
+import { mockLabelOn } from '../../chat/mocks/labels';
+import { mockWorkspaceWorkflow, setWorkflowsManageable, state } from '../mocks/workflowState';
 
 // #general's Workflows tab on the mocks, signed in as Ada: a standup on a
 // schedule, a welcome the engine paused after failed runs, and a command.
@@ -187,6 +188,39 @@ test('a manager creates a workflow in the editor, and the list shows it', async 
   await userEvent.click(within(editor).getByRole('button', { name: 'Create workflow' }));
   expect(await within(tab).findByRole('button', { name: /Greet/ })).toBeInTheDocument();
   expect(editor).not.toBeInTheDocument();
+});
+
+test('a channel lists the workspace workflows its labels bring, each with its label, and their runs there alone', async () => {
+  mockLabelOn(general, 'customer');
+  const report = mockWorkspaceWorkflow('Weekly report', 'customer');
+  mockWorkspaceWorkflow('Project digest', 'project');
+  const run = (channelId: string, trigger: string) => ({
+    id: crypto.randomUUID(),
+    workflowId: report.id,
+    version: 1,
+    channelId,
+    state: 'succeeded' as const,
+    trigger,
+    steps: [],
+    createdAt: '2026-12-14T09:00:00Z',
+    updatedAt: '2026-12-14T09:00:00Z',
+  });
+  state.runs.push(run(general, 'command'), run(crypto.randomUUID(), 'schedule'));
+  const tab = await openTab();
+  const row = (await within(tab).findByRole('heading', { name: /Weekly report/ })).parentElement
+    ?.parentElement;
+  await waitFor(() => {
+    expect(row).toHaveTextContent(/via label customer.*acts for its own account/);
+  });
+  // A label the channel lacks brings nothing.
+  expect(within(tab).queryByRole('button', { name: /Project digest/ })).not.toBeInTheDocument();
+  await userEvent.click(within(tab).getByRole('button', { name: /Weekly report/ }));
+  const dialog = await screen.findByRole('dialog', { name: /Weekly report/ });
+  expect(within(dialog).getByText('Place').nextSibling).toHaveTextContent('via label customer');
+  const runs = await within(dialog).findByRole('region', { name: 'Latest runs' });
+  expect(await within(runs).findByText(/Command/)).toBeInTheDocument();
+  // The run in another labelled channel is that channel's.
+  expect(within(runs).queryByText(/Schedule/)).not.toBeInTheDocument();
 });
 
 test('a manager deletes a workflow after confirming', async () => {

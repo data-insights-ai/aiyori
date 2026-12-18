@@ -30,7 +30,7 @@ func (s *Service) Advance(ctx context.Context, runID uuid.UUID) error {
 	if err != nil || r.State != workflows.RunRunning {
 		return err
 	}
-	w, err := s.p.Store.Workflow(ctx, r.WorkflowID)
+	w, err := s.workflowOf(ctx, r)
 	if errors.Is(err, workflows.ErrNotFound) {
 		return nil
 	}
@@ -45,14 +45,9 @@ func (s *Service) Advance(ctx context.Context, runID uuid.UUID) error {
 	if err != nil {
 		return s.end(ctx, w, r, nil, workflows.ErrorVersionGone)
 	}
-	owner, ok, err := s.placeOfOwner(ctx, w, r.ChannelID)
-	if err != nil {
-		return err
-	}
-	if !ok {
-		// The owner lost the run's channel: the account leaves it too.
-		s.leave(ctx, w.AccountID, r.ChannelID)
-		return s.lost(ctx, w, r, nil, workflows.ErrorOwnerLost)
+	owner, lost, err := s.actor(ctx, w, r.ChannelID)
+	if err != nil || lost != "" {
+		return s.cannotAct(ctx, w, r, lost, err)
 	}
 	pol, stop, err := s.beyondPolicy(ctx, w, r, step.Kind)
 	if stop {
@@ -72,6 +67,23 @@ func (s *Service) Advance(ctx context.Context, runID uuid.UUID) error {
 		return err
 	}
 	return s.settle(ctx, w, r, prog, step, claim, out, pol.Limits.DataPerRun)
+}
+
+// cannotAct ends a run nothing may act for (actor's code lost), or
+// returns err, which may pass.
+func (s *Service) cannotAct(ctx context.Context, w workflows.Workflow, r workflows.Run, lost string, err error) error {
+	switch {
+	case err != nil:
+		return err
+	case lost == workflows.ErrorOwnerLost:
+		// The owner lost the run's channel: the account leaves it too.
+		s.leave(ctx, w.AccountID, r.ChannelID)
+	case lost == workflows.ErrorPlaceLost:
+		// A workspace workflow's label came off the channel before its
+		// account joined it: the run ends there, nothing pauses.
+		return s.end(ctx, w, r, nil, lost)
+	}
+	return s.lost(ctx, w, r, nil, lost)
 }
 
 // stepOf reads the run's version and the step at its position.
@@ -189,7 +201,7 @@ func (s *Service) end(ctx context.Context, w workflows.Workflow, r workflows.Run
 	if err != nil {
 		return err
 	}
-	n, err := s.p.Store.FailedInARow(ctx, w.ID, pol.Limits.FailuresBeforePause)
+	n, err := s.p.Store.FailedInARow(ctx, w.ID, r.ChannelID, pol.Limits.FailuresBeforePause)
 	if err != nil || n < pol.Limits.FailuresBeforePause {
 		return err
 	}
@@ -233,6 +245,7 @@ func (s *Service) move(ctx context.Context, next, from workflows.Run, steps []wo
 	}
 	if next.State.Ended() {
 		s.m.Ended.WithLabelValues(string(next.State)).Inc()
+		s.ended(ctx, next)
 	}
 	for _, st := range steps {
 		if st.State == workflows.StepRunning {

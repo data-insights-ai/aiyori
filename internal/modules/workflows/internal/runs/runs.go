@@ -28,12 +28,15 @@ type Ports struct {
 	Store       workflows.Store
 	Definitions Definitions
 	Chat        Chat
-	Accounts    Accounts
-	Reminders   Reminders
-	Record      Record
-	Audit       Audit
-	Logger      *slog.Logger
-	Now         func() time.Time
+	// Labels find a workspace workflow's channels; without them no
+	// workspace workflow runs.
+	Labels    Labels
+	Accounts  Accounts
+	Reminders Reminders
+	Record    Record
+	Audit     Audit
+	Logger    *slog.Logger
+	Now       func() time.Time
 	// Held reads the legal holds, which keep run data past its retention;
 	// without it no data expires.
 	Held workflows.Holds
@@ -74,7 +77,15 @@ type Detail struct {
 // (ADR 0037, "Triggers": the command's place is always that channel).
 // text is the command's input.
 func (s *Service) Start(ctx context.Context, workflowID uuid.UUID, text string) (Detail, error) {
-	w, p, manages, err := s.p.Definitions.Access(ctx, workflowID)
+	return s.StartIn(ctx, workflowID, uuid.UUID{}, text)
+}
+
+// StartIn is Start in a channel: a workspace workflow's command starts
+// its run in a channel its label is on (channelID), where the caller
+// may post, unless the workflow paused there. A channel's workflow
+// starts in its own channel, whatever channelID says.
+func (s *Service) StartIn(ctx context.Context, workflowID, channelID uuid.UUID, text string) (Detail, error) {
+	w, p, manages, err := s.p.Definitions.AccessIn(ctx, workflowID, channelID)
 	if err != nil {
 		return Detail{}, err
 	}
@@ -82,8 +93,11 @@ func (s *Service) Start(ctx context.Context, workflowID uuid.UUID, text string) 
 	if err != nil || prog.TriggerKind() != "command" {
 		return Detail{}, fmt.Errorf("%w: the workflow's trigger is no command", workflows.ErrConflict)
 	}
-	if !w.Enabled || w.OwnerID == (uuid.UUID{}) {
+	if !w.Acts() {
 		return Detail{}, fmt.Errorf("%w: the workflow is disabled", workflows.ErrConflict)
+	}
+	if err := s.pausedHere(ctx, w); err != nil {
+		return Detail{}, err
 	}
 	if err := s.p.Chat.CanPost(ctx, w.ChannelID, chat.NewMessage{}); err != nil {
 		return Detail{}, forbidden(err)
@@ -132,135 +146,21 @@ func (s *Service) recordStart(ctx context.Context, r workflows.Run) {
 	})
 }
 
+// newRun is a new run of w's current version in w's channel: for a
+// workspace workflow the labeled channel it runs in (InChannel), whose
+// id its trigger key holds, since one event or time starts a run in each
+// channel.
 func (s *Service) newRun(w workflows.Workflow, st workflows.Started) workflows.Run {
 	now := s.p.Now()
+	key := st.TriggerKey
+	if w.Workspace() {
+		key += ":" + w.ChannelID.String()
+	}
 	return workflows.Run{
-		ID: uuid.NewV7(), WorkflowID: w.ID, Version: w.Version, ChannelID: w.ChannelID, Trigger: st.Trigger, TriggerKey: st.TriggerKey,
+		ID: uuid.NewV7(), WorkflowID: w.ID, Version: w.Version, ChannelID: w.ChannelID, Trigger: st.Trigger, TriggerKey: key,
 		StartedBy: st.StartedBy, Depth: st.Depth, Data: st.Data, Position: "/steps/0",
 		Deadline: now.Add(workflows.RunTimeout), CreatedAt: now, UpdatedAt: now,
 	}
-}
-
-// List returns up to limit runs of a workflow the caller reads, below
-// before, the newest first; their data only to its managers. A key
-// limited to channels gets only the runs whose own version stays within
-// them, as Get does. next is the cursor of the page after, counted on
-// the runs read, so one left out does not end the list early; zero when
-// there is none.
-func (s *Service) List(ctx context.Context, workflowID, before uuid.UUID, limit int) (out []Detail, next uuid.UUID, err error) {
-	w, p, manages, err := s.p.Definitions.Access(ctx, workflowID)
-	if err != nil {
-		return nil, uuid.UUID{}, err
-	}
-	rs, err := s.p.Store.Runs(ctx, workflowID, before, limit)
-	if err != nil {
-		return nil, uuid.UUID{}, err
-	}
-	if n := len(rs); n > 0 && n == limit {
-		next = rs[n-1].ID
-	}
-	reached := map[int]bool{w.Version: true}
-	kept := make([]workflows.Run, 0, len(rs))
-	for _, r := range rs {
-		ok, known := reached[r.Version]
-		if !known {
-			if ok, err = s.reachesVersion(ctx, p, w, r.Version); err != nil {
-				return nil, uuid.UUID{}, err
-			}
-			reached[r.Version] = ok
-		}
-		if ok {
-			kept = append(kept, r)
-		}
-	}
-	out, err = s.details(ctx, kept, manages)
-	return out, next, err
-}
-
-// Get returns a run of a workflow the caller reads; its data only to the
-// workflow's managers.
-func (s *Service) Get(ctx context.Context, runID uuid.UUID) (Detail, error) {
-	r, manages, err := s.access(ctx, runID)
-	if err != nil {
-		return Detail{}, err
-	}
-	return s.detail(ctx, r, manages)
-}
-
-func (s *Service) detail(ctx context.Context, r workflows.Run, manages bool) (Detail, error) {
-	ds, err := s.details(ctx, []workflows.Run{r}, manages)
-	if err != nil {
-		return Detail{}, err
-	}
-	return ds[0], nil
-}
-
-// details are runs with their steps; their data and what their assistant
-// steps cost, asked once for all of them, only for a manager.
-func (s *Service) details(ctx context.Context, rs []workflows.Run, manages bool) ([]Detail, error) {
-	out := make([]Detail, len(rs))
-	ids := make([]uuid.UUID, len(rs))
-	for i, r := range rs {
-		steps, err := s.p.Store.RunSteps(ctx, r.ID)
-		if err != nil {
-			return nil, err
-		}
-		out[i], ids[i] = Detail{Run: r, Steps: steps}, r.ID
-		if !manages {
-			out[i].Data = nil
-		}
-	}
-	if !manages || len(rs) == 0 {
-		return out, nil
-	}
-	costs := map[uuid.UUID]float64{}
-	if s.p.Costs != nil {
-		var err error
-		if costs, err = s.p.Costs.WorkflowRunCosts(ctx, ids); err != nil {
-			return nil, err
-		}
-	}
-	for i := range out {
-		out[i].CostUSD = new(costs[out[i].ID])
-	}
-	return out, nil
-}
-
-// access is a run of a workflow the caller reads. A key limited to
-// channels must reach every place of the version the run started with,
-// not only of the workflow's current one: an older version may have
-// named a place outside its channels.
-func (s *Service) access(ctx context.Context, runID uuid.UUID) (workflows.Run, bool, error) {
-	r, err := s.p.Store.Run(ctx, runID)
-	if err != nil {
-		return workflows.Run{}, false, err
-	}
-	w, p, manages, err := s.p.Definitions.Access(ctx, r.WorkflowID)
-	if err != nil || r.Version == w.Version {
-		return r, manages, err
-	}
-	ok, err := s.reachesVersion(ctx, p, w, r.Version)
-	if err != nil {
-		return workflows.Run{}, false, err
-	}
-	if !ok {
-		return workflows.Run{}, false, workflows.ErrNotFound
-	}
-	return r, manages, nil
-}
-
-// reachesVersion reports whether the caller reaches every place of one
-// version of w; a version that is gone reaches only an unlimited caller.
-func (s *Service) reachesVersion(ctx context.Context, p identity.Principal, w workflows.Workflow, version int) (bool, error) {
-	if !p.Limited() {
-		return true, nil
-	}
-	def, err := s.p.Store.VersionOf(ctx, w.ID, version)
-	if err != nil && !errors.Is(err, workflows.ErrNotFound) {
-		return false, err
-	}
-	w.Definition = def
-	return workflows.Reaches(p, w), nil
 }
 
 // Cancel ends a run that has not ended, for a manager of its workflow.
@@ -305,12 +205,15 @@ func (s *Service) Retry(ctx context.Context, runID uuid.UUID) (Detail, error) {
 	case len(r.Data) == 0:
 		return Detail{}, workflows.ErrDataExpired
 	}
-	w, err := s.p.Store.Workflow(ctx, r.WorkflowID)
+	w, err := s.workflowOf(ctx, r)
 	if err != nil {
 		return Detail{}, err
 	}
-	if !w.Enabled || w.OwnerID == (uuid.UUID{}) || w.Version != r.Version {
+	if !w.Acts() || w.Version != r.Version {
 		return Detail{}, fmt.Errorf("%w: the workflow is disabled or at another version", workflows.ErrConflict)
+	}
+	if err := s.pausedHere(ctx, w); err != nil {
+		return Detail{}, err
 	}
 	next := r
 	next.Error, next.UpdatedAt, next.EndedAt = "", s.p.Now(), time.Time{}

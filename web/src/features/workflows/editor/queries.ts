@@ -88,7 +88,13 @@ export function useSaveWorkflow(workflow: Workflow | undefined) {
     },
     onSuccess: (saved) =>
       Promise.all([
-        client.invalidateQueries({ queryKey: workflowKeys.channel(saved.channelId) }),
+        // A workspace workflow is on the lists of every labelled channel.
+        client.invalidateQueries({
+          queryKey:
+            saved.scope === 'channel' && saved.channelId
+              ? workflowKeys.channel(saved.channelId)
+              : workflowKeys.channels,
+        }),
         client.invalidateQueries({ queryKey: workflowKeys.workflow(saved.id) }),
         client.invalidateQueries({ queryKey: workflowKeys.overview }),
       ]),

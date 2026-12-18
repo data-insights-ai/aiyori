@@ -7,10 +7,11 @@ versions, checks them against the catalog of kinds, and runs them.
 
 | Path | Holds |
 |---|---|
-| `*.go` | the root: `Service` (`service.go`: `Kinds`, `List`, `ListAll` (`overview.go`: the admins' overview, of the channels they read and none end-to-end encrypted, as chat keeps a private channel's from an admin who is not in it; its cursor sealed with `Ports.Cursors` to the admin), `Get`, `Validate`, `Create`, `Update`, `Delete`, `Versions`, and `Access` and `Pause` for the runs; `personal.go`: a person's data; `policy.go`: `Policy`, `SetPolicy` and `Effective`, the workspace's policy and its limits; `channellimits.go`: `ChannelLimits`, `SetChannelLimits` and `ForChannel`, a channel's own limits within them), the runs' types (`runs.go`), ports in `ports.go` (`Store` with its `RunStore`, `Chat`, `Accounts`, `Audit`), types, errors and the realtime events `workflow.changed`, `workflow_run.changed` and, to every admin without ids, `workflow_overview.changed` |
+| `*.go` | the root: `Service` (`service.go`: `Kinds`, `List`, `ListAll` (`overview.go`: the admins' overview, of the channels they read and none end-to-end encrypted, as chat keeps a private channel's from an admin who is not in it; its cursor sealed with `Ports.Cursors` to the admin; `ListChannels` the channels' workflows alone, `ListWorkspace` every workspace workflow in one page with the channels it paused in), `Get`, `Create`, `Update`, `Delete`, `Versions`; `validate.go`: `Validate`; `access.go`: who reads and manages a workflow, and `Access`/`AccessIn`/`AccessRuns` for the runs; `pause.go`: `Pause`; `personal.go`: a person's data; `policy.go`: `Policy`, `SetPolicy` and `Effective`, the workspace's policy and its limits; `channellimits.go`: `ChannelLimits`, `SetChannelLimits` and `ForChannel`, a channel's own limits within them), the runs' types (`runs.go`), ports in `ports.go` (`Store` with its `RunStore`, `Chat`, `Workspaces`, `Accounts`, `Audit`), types, errors and the realtime events `workflow.changed`, `workflow_run.changed` and, to every admin without ids, `workflow_overview.changed` |
 | `internal/definition/` | the catalog of trigger and step kinds with their fields and results (`kinds.go`), the check of a definition (`definition.go`, `fields.go`, a schedule's shortest interval in `interval.go`) and the catalog as JSON Schema (`schema.go`) |
 | `internal/engine/` | a checked definition as a run reads it: paths of steps and which comes next (`program.go`), values between steps and conditions (`values.go`), a schedule's next time and a wait's end (`timing.go`); no state, no calls |
-| `internal/runs/` | `Service` on the root: starting runs (`runs.go`: `Start`, and `List`, `Get`, `Cancel`, `Retry`), the triggers (`triggers.go`: `MessagePosted`, `MemberAdded`, `Round` for waits and schedules; `ask.go`: `Answered`; `poll.go`: `PollClosed`, `MessageDeleted`; `assistant.go`: `AnswerChanged`; `entry.go`: `Decided`), the job's step (`advance.go`: `Advance`) and the steps (`steps.go`, `assistant.go`, `ask.go`, `poll.go`, `entry.go`, `remind.go`), the workflow's account (`accounts.go`: `Retire`), with its ports `Definitions`, `Chat`, `Accounts`, `Audit`, `Reminders`, `Record` |
+| `internal/workspace/` | `Part`, the root's port `Workspaces` on chat's labels: the workspace workflows a channel's labels bring, what one may name and who pays, storing it with its own account, and its event to every labeled channel |
+| `internal/runs/` | `Service` on the root: starting runs (`runs.go`: `Start`/`StartIn`, `Cancel`, `Retry`; `history.go`: `List`/`ListIn`, `Get`; `workspace.go`: a workspace workflow's actor, triggers and schedule in each labeled channel, and `LabelsChanged`), the triggers (`triggers.go`: `MessagePosted`, `MemberAdded`, `Round` for waits and schedules; `ask.go`: `Answered`; `poll.go`: `PollClosed`, `MessageDeleted`; `assistant.go`: `AnswerChanged`; `entry.go`: `Decided`), the job's step (`advance.go`: `Advance`) and the steps (`steps.go`, `assistant.go`, `ask.go`, `poll.go`, `entry.go`, `remind.go`), the workflow's account (`accounts.go`: `Retire`), with its ports `Definitions`, `Chat`, `Labels`, `Accounts`, `Audit`, `Reminders`, `Record` |
 | `internal/jobs/` | the River queue `workflows` in the api, its jobs `workflows.advance` and `workflows.retire_account` |
 | `internal/postgres/` | `Store` on the schema `workflows`; migrations, the login's rights (`rights.txt`), sqlc queries, generated `gen/` |
 | `internal/httpapi/` | the operations of `api/modules/workflows.yaml` (tag `workflow`) and the module's personal data (`Personal`: `workflows`, `workflowVersions`, `workflowRuns`, `StageActing`) |
@@ -39,6 +40,32 @@ versions, checks them against the catalog of kinds, and runs them.
   sees and starts only workflows whose every place is one of them.
 - Every new definition is a new version; an update names the version it
   read (409 otherwise). A channel holds the policy's workflows at most.
+- A workspace workflow (scope `workspace`, `internal/workspace/`) is the
+  admins' alone (`workflow:admin-read`/`admin-write`): its place is a
+  label of chat's (`label_id`; `channel_id` is the zero id and it has no
+  owner, so the release before ignores it). It runs in every channel the
+  label is on (chat's `labels.Places`, the engine's port: no caller is
+  checked, so nothing hands its answer to a caller), each run in one of
+  them as if the workflow were that channel's (`Workflow.InChannel`):
+  that channel's limits, payer, autonomy, retention and topic, its
+  runs, runs at once and failures counted per channel. Its steps name no
+  place (problem `workspacePlace`): each acts in the run's channel, as
+  the workflow's own account, made as the admin creates it, which joins
+  a channel while the label is on it (chat's `AdmitMember` after
+  `PlaceLabels`). A channel that loses the label starts no run; its
+  open runs finish there, and the account leaves it once none is open
+  (on chat's `channel_labels.changed` and on each run's end: `JoinedIn`,
+  `OpenRunsIn`), forgetting the place; with the label back it joins
+  again on the next run. A direct, encrypted or archived channel is
+  never a place. A pause for a channel's reason (failures, runs per
+  hour, a billing refusal) holds in that channel alone
+  (`channel_pauses`); a disabled account pauses it everywhere as
+  `accountLost`, and enabling it resumes every channel. `listWorkflows`
+  for a channel lists the workspace workflows its labels bring, with
+  their `labelId`; its people, its owners too, read them and their runs
+  there (`AccessIn`; a run by its own channel, `AccessRuns`, so its
+  open runs stay readable once the label comes off). Only admins see a
+  run's data, act on its runs and change the workflow.
 - The workspace's policy (`getWorkflowPolicy`, `setWorkflowPolicy`;
   admins alone read it and set it, from the version they read, 409
   otherwise; whoever writes a workflow gets what applies to them from
@@ -227,7 +254,10 @@ versions, checks them against the catalog of kinds, and runs them.
   who requested it: it starts within the owner's own runs of the hour
   (`AI_RUNS_PER_PERSON_PER_HOUR`) and within the event-rule runs of the hour of the
   workflow's channel, which pays it wherever the step answers
-  (`BilledChannelID`); it names its workflow run. Only the step's
+  (`BilledChannelID`); it names its workflow run. A workspace
+  workflow's step is no person's (`Wake.Unowned`, for its account
+  limited to the run's channel): only that channel's hour counts it.
+  Only the step's
   instruction instructs; the values it names go along as material, a
   message by its id (`Wake.Messages`), whose text the assistant's run
   reads as the owner when it starts. Nobody waits on it: it proposes

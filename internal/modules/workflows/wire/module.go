@@ -32,6 +32,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/jobs"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/postgres"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/runs"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/workspace"
 )
 
 // Name is the module's name: its schema, fragment and kill switch.
@@ -80,12 +81,13 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 	if !ok || record == nil {
 		return module.Provides{}, errors.New("the memory module offers no service (Module.Needs)")
 	}
+	spaces, places := labels(core, store)
 	s := workflows.NewService(workflows.Ports{
-		Store: store, Chat: core.Chat, Accounts: core.Accounts(), Audit: core.Audit, Ceilings: ceilings,
+		Store: store, Chat: core.Chat, Workspaces: spaces, Accounts: core.Accounts(), Audit: core.Audit, Ceilings: ceilings,
 		Cursors: envelope.NewBox(core.Secrets, cursorPurpose),
 	})
 	r := runs.NewService(runs.Ports{
-		Store: store, Definitions: s,
+		Store: store, Definitions: s, Labels: places,
 		Chat: chats{
 			core.Chat, core.ChatParts.Messages, core.ChatParts.Channels, core.ChatParts.Forms, core.ChatParts.Wake, core.ChatParts.Answers,
 			core.ChatParts.History,
@@ -145,6 +147,11 @@ func hears(r *runs.Service) map[module.CoreEvent]module.Hear {
 		module.CoreEvent(chat.MemberAdded): onIDs(func(ctx context.Context, e module.EventIDs) error {
 			return r.MemberAdded(ctx, e.ChannelID, e.UserID)
 		}),
+		// A label that came off a channel takes a workspace workflow's
+		// account out of it once its runs there ended.
+		module.CoreEvent(chat.ChannelLabelsChanged): onIDs(func(ctx context.Context, e module.EventIDs) error {
+			return r.LabelsChanged(ctx, e.ChannelID)
+		}),
 	}
 }
 
@@ -180,6 +187,16 @@ type chats struct {
 	*wakePart
 	*answersPart
 	*historyPart
+}
+
+// labels are the workspace workflows' part and the runs' labels, both on
+// chat's labels, which place them; without chat's part there are none.
+func labels(core module.Core, store workflows.Store) (workflows.Workspaces, runs.Labels) {
+	l := core.ChatParts.Labels
+	if l == nil {
+		return nil, nil
+	}
+	return workspace.New(workspace.Ports{Store: store, Labels: l, Accounts: core.Accounts()}), l
 }
 
 // held is chat's reading of the legal holds, when chat's records are

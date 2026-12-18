@@ -87,6 +87,17 @@ func labelsOnChannels(t *testing.T, s Store) {
 	if got := labelNamesOf(must(s.LabelsOfChannel(ctx, acme.ID))(t)); !slices.Equal(got, []string{"customer", "project"}) {
 		t.Errorf("acme's labels: %v", got)
 	}
+	if got := must(s.LabelPlaces(ctx, customer.ID))(t); !slices.Equal(got, sorted(acme.ID, globex.ID)) {
+		t.Errorf("the places of customer: %v", got)
+	}
+	archived := globex
+	archived.ArchivedAt = new(at(4))
+	if err := s.UpdateChannel(ctx, archived); err != nil {
+		t.Fatal(err)
+	}
+	if got := must(s.LabelPlaces(ctx, customer.ID))(t); !slices.Equal(got, []uuid.UUID{acme.ID}) {
+		t.Errorf("an archived channel is no place: %v", got)
+	}
 	if got := must(s.RemoveChannelLabel(ctx, acme.ID, project.ID))(t); !got {
 		t.Error("taken off: false")
 	}

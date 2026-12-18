@@ -34,7 +34,7 @@ func (s *Service) AnswerChanged(ctx context.Context, messageID uuid.UUID) error 
 	if err != nil {
 		return err
 	}
-	w, err := s.p.Store.Workflow(ctx, r.WorkflowID)
+	w, err := s.workflowOf(ctx, r)
 	if errors.Is(err, workflows.ErrNotFound) {
 		return nil
 	}
@@ -137,14 +137,25 @@ func (s *Service) wakeAssistant(ctx context.Context, a act, assistantID, place, 
 	if err != nil {
 		return nil, err
 	}
-	err = s.p.Chat.WakeAssistant(ctx, wake.Request{
-		ReplyID: a.claim.EffectID, AssistantID: assistantID, For: a.w.OwnerID, ChannelID: place, ThreadRootID: root,
+	req := wake.Request{
+		ReplyID: a.claim.EffectID, AssistantID: assistantID, For: actorID(a.w), ChannelID: place, ThreadRootID: root,
 		Asked: chat.AskedByWorkflow,
 		Wake: wakes.Wake{
 			Kind: wakes.WakeWorkflow, ItemID: a.r.ID, Instruction: instruction, Material: material, Messages: messages,
 			BilledChannelID: a.r.ChannelID,
 		},
-	})
+	}
+	if a.w.Workspace() {
+		// A workspace workflow's run is for its own account, no person:
+		// only the channel's limits count (ADR 0037, "Billing"), and the
+		// assistant acts for the account as the run does, in the run's
+		// channel alone, never as the account rebuilt unrestricted.
+		req.Wake.Unowned = true
+		if p, err := identity.PrincipalFrom(a.owner); err == nil {
+			req.Person = p
+		}
+	}
+	err = s.p.Chat.WakeAssistant(ctx, req)
 	if refused(err) || errors.Is(err, chat.ErrIDTaken) {
 		return &outcome{failed: workflows.ErrorStepFailed}, nil
 	}

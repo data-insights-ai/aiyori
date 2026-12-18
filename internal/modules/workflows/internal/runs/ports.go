@@ -18,6 +18,13 @@ import (
 type Definitions interface {
 	// Access returns a workflow the caller reads and whether they manage it.
 	Access(ctx context.Context, id uuid.UUID) (workflows.Workflow, identity.Principal, bool, error)
+	// AccessIn is Access for a workflow as it runs in a channel: a
+	// workspace workflow in a channel its label is on, for whoever reads
+	// that channel.
+	AccessIn(ctx context.Context, id, channelID uuid.UUID) (workflows.Workflow, identity.Principal, bool, error)
+	// AccessRuns is AccessIn for the runs a workflow has in a channel,
+	// whether or not its label is still on it.
+	AccessRuns(ctx context.Context, id, channelID uuid.UUID) (workflows.Workflow, identity.Principal, bool, error)
 	// Pause disables a workflow without a caller.
 	Pause(ctx context.Context, w workflows.Workflow, reason string) error
 	// Effective is the workspace's policy as it applies, checking no caller.
@@ -50,6 +57,10 @@ type Chat interface {
 	UpdateInteraction(ctx context.Context, messageID uuid.UUID, change chat.InteractionChange) (chat.MessageView, error)
 	Post(ctx context.Context, channelID uuid.UUID, in chat.NewMessage) (chat.MessageView, error)
 	AddMember(ctx context.Context, channelID, userID uuid.UUID) (chat.Member, error)
+	// AdmitMember adds an account to a channel, checking no caller: a
+	// workspace workflow's account joins a channel its label is on, which
+	// the engine checked (Labels.PlaceLabels).
+	AdmitMember(ctx context.Context, channelID, userID uuid.UUID) error
 	// DropMember takes an account out of a channel, checking no caller.
 	DropMember(ctx context.Context, channelID, userID uuid.UUID) error
 	// WakeAssistant opens an assistant's answer no message asked for,
@@ -58,6 +69,17 @@ type Chat interface {
 	// CancelAnswer ends the open answer a run's assistant step opened,
 	// checking no caller; ErrForbidden for any other answer.
 	CancelAnswer(ctx context.Context, replyID, runID, by uuid.UUID) (chat.Message, error)
+}
+
+// Labels are where a workspace workflow runs, checking no caller (chat's
+// labels part, ADR 0037 "A label as a place"): the engine starts runs
+// there and never lists them to anyone. A direct, archived or encrypted
+// channel is never among them.
+type Labels interface {
+	// PlaceLabels are the labels on a channel that may be a place.
+	PlaceLabels(ctx context.Context, channelID uuid.UUID) ([]uuid.UUID, error)
+	// Places are the channels with a label that may be places.
+	Places(ctx context.Context, labelID uuid.UUID) ([]uuid.UUID, error)
 }
 
 // Accounts rebuilds a workflow's owner as they are now and keeps the

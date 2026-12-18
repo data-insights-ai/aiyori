@@ -4865,10 +4865,15 @@
     "actsFor": "acts for {{name}}",
     "someone": "a former member",
     "noOwner": "nobody",
+    "ownAccount": "its own account",
+    "byLabel": "via label {{label}}",
+    "someLabel": "a removed label",
     "state": {
       "on": "On",
       "off": "Off",
-      "paused": "Paused"
+      "paused": "Paused",
+      "pausedIn_one": "Paused in {{count}} channel",
+      "pausedIn_other": "Paused in {{count}} channels"
     },
     "runState": {
       "queued": "Queued",
@@ -4921,6 +4926,7 @@
       "eyebrow": "Workflow",
       "state": "State",
       "channel": "Channel",
+      "place": "Place",
       "owner": "Acts for",
       "pausedReason": "Paused because",
       "version": "Version",
@@ -4978,6 +4984,7 @@
     },
     "editor": {
       "newTitle": "New workflow",
+      "newWorkspaceTitle": "New workspace workflow",
       "editTitle": "Edit {{name}}",
       "name": "Name",
       "when": "When",
@@ -4999,7 +5006,10 @@
       "choose": "Choose …",
       "default": "Default",
       "thisChannel": "This channel",
+      "runChannel": "The run's channel",
       "otherChannel": "Another channel",
+      "label": "Place: channels with the label",
+      "labelHint": "The workflow runs in every channel with this label, each run in one of them. The label stays once the workflow is created.",
       "channelOf": "{{name}}: channel",
       "unknownAssistant": "An assistant you cannot see",
       "showZones": "Show time zones",
@@ -5077,7 +5087,10 @@
       "retention": "0 to {{max}} days.",
       "retentionWithin": "1 to {{max}} days, within the workspace's period.",
       "sameTime": "This time is listed twice.",
-      "scope": "A channel's workflow.",
+      "scope": "A channel's workflow or the workspace's.",
+      "scopeField": "This field does not belong to this kind of workflow.",
+      "label": "Choose a label of the workspace.",
+      "workspacePlace": "Leave it empty or use a {{open}}reference{{close}}: a workspace workflow acts in each run's channel.",
       "stepId": "An id of lowercase letters, digits and _, starting with a letter.",
       "stepKind": "A kind of step this release knows.",
       "stepNotAllowed": "The workspace's policy does not allow this kind of step.",
@@ -5225,9 +5238,15 @@
     },
     "overview": {
       "title": "Workflows",
+      "channelsTitle": "Channels' workflows",
       "intro": "Every workflow of the channels you read, with its channel and whom it acts for.",
       "none": "No workflows yet",
-      "noneBody": "Channels' owners add workflows to their channels."
+      "noneBody": "Channels' owners add workflows to their channels.",
+      "workspaceTitle": "Workspace workflows",
+      "workspaceIntro": "Workflows of the admins, by label: each runs in every channel with its label, paid and limited by that channel.",
+      "newWorkspace": "New workflow",
+      "noWorkspace": "No workspace workflows yet",
+      "noWorkspaceBody": "A workspace workflow does the same in every channel with a label, such as a weekly report in each customer channel."
     },
     "policy": {
       "title": "Workflow policy",

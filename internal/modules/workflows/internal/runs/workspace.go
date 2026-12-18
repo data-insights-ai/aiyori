@@ -1,0 +1,258 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package runs
+
+// Workspace workflows (ADR 0037, "A label as a place"): one definition
+// runs in every channel its label is on, each run in one of them as if
+// the workflow were that channel's (workflows.Workflow.InChannel): its
+// limits, payer, autonomy, retention and topic. It has no owner; it acts
+// as its own account, which joins a channel its label is on, so it acts
+// only where a channel's owners let the workspace's workflows in.
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"slices"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/engine"
+)
+
+// workflowOf is the workflow of r as it runs in r's channel.
+func (s *Service) workflowOf(ctx context.Context, r workflows.Run) (workflows.Workflow, error) {
+	w, err := s.p.Store.Workflow(ctx, r.WorkflowID)
+	return w.InChannel(r.ChannelID), err
+}
+
+// pausedHere refuses a run of a workspace workflow in a channel it paused
+// in, as a conflict.
+func (s *Service) pausedHere(ctx context.Context, w workflows.Workflow) error {
+	if !w.Workspace() {
+		return nil
+	}
+	paused, err := s.p.Store.PausedIn(ctx, w.ID, w.ChannelID)
+	if err != nil || !paused {
+		return err
+	}
+	return fmt.Errorf("%w: the workflow is paused in this channel", workflows.ErrConflict)
+}
+
+// reads reports whether the caller reads a channel, each channel asked
+// once.
+func (s *Service) reads(ctx context.Context, seen map[uuid.UUID]bool, channelID uuid.UUID) (bool, error) {
+	if ok, known := seen[channelID]; known {
+		return ok, nil
+	}
+	_, err := s.p.Chat.Channel(ctx, channelID)
+	if err != nil && !refused(err) {
+		return false, err
+	}
+	seen[channelID] = err == nil
+	return err == nil, nil
+}
+
+// actorID is whom a workflow's effects are for and by: its owner, or a
+// workspace workflow's own account.
+func actorID(w workflows.Workflow) uuid.UUID {
+	if w.Workspace() {
+		return w.AccountID
+	}
+	return w.OwnerID
+}
+
+// actor is a context that acts for w in channelID now, or the code of why
+// nothing may act there: for a channel's workflow its owner, who reads
+// the channel (ownerLost otherwise); for a workspace workflow its account,
+// a member of the channel, which joins it while the workflow's label is
+// on it (placeLost otherwise; accountLost while the account is disabled).
+// A direct or encrypted conversation is never a place.
+func (s *Service) actor(ctx context.Context, w workflows.Workflow, channelID uuid.UUID) (context.Context, string, error) {
+	if w.Workspace() {
+		return s.workspaceActor(ctx, w, channelID)
+	}
+	owner, err := s.owner(ctx, w)
+	if err != nil {
+		return nil, workflows.ErrorOwnerLost, nil //nolint:nilerr // an owner who cannot act starts nothing; a step pauses the workflow
+	}
+	c, err := s.p.Chat.Channel(owner, channelID)
+	if refused(err) || err == nil && (c.Kind == chat.KindDirect || c.Encrypted) {
+		return nil, workflows.ErrorOwnerLost, nil
+	}
+	if err != nil {
+		return nil, "", err
+	}
+	return owner, "", nil
+}
+
+func (s *Service) workspaceActor(ctx context.Context, w workflows.Workflow, channelID uuid.UUID) (context.Context, string, error) {
+	if w.AccountID == (uuid.UUID{}) {
+		return nil, workflows.ErrorAccountLost, nil
+	}
+	p, err := s.p.Accounts.PrincipalOf(ctx, w.AccountID, uuid.UUID{})
+	if refused(err) {
+		return nil, workflows.ErrorAccountLost, nil
+	}
+	if err != nil {
+		return nil, "", err
+	}
+	// The one account is a member of every labeled channel; a run acts as
+	// it in its own channel alone, as a key limited to that channel would.
+	p.Channels = []uuid.UUID{channelID}
+	as := identity.WithPrincipal(ctx, p)
+	c, err := s.p.Chat.Channel(as, channelID)
+	switch {
+	case err == nil && c.Role != "":
+		if c.Kind == chat.KindDirect || c.Encrypted || c.Archived() {
+			return nil, workflows.ErrorPlaceLost, nil
+		}
+		return as, "", nil
+	case err != nil && !refused(err):
+		return nil, "", err
+	}
+	return s.join(ctx, as, w, channelID)
+}
+
+// join adds a workspace workflow's account (acting as as) to a channel
+// it is not in yet, while the workflow's label is on it.
+func (s *Service) join(ctx, as context.Context, w workflows.Workflow, channelID uuid.UUID) (context.Context, string, error) {
+	if s.p.Labels == nil {
+		return nil, workflows.ErrorPlaceLost, nil
+	}
+	on, err := s.p.Labels.PlaceLabels(ctx, channelID)
+	if err != nil {
+		return nil, "", err
+	}
+	if !slices.Contains(on, w.LabelID) {
+		return nil, workflows.ErrorPlaceLost, nil
+	}
+	err = s.p.Chat.AdmitMember(as, channelID, w.AccountID)
+	if refused(err) {
+		return nil, workflows.ErrorPlaceLost, nil
+	}
+	if err != nil {
+		return nil, "", fmt.Errorf("the workflow's account joins %s: %w", channelID, err)
+	}
+	err = s.p.Store.JoinPlace(ctx, w.ID, w.AccountID, channelID)
+	if errors.Is(err, workflows.ErrNotFound) {
+		// The workflow went meanwhile: its retirement may have run before
+		// the account joined, so it leaves here.
+		s.leave(ctx, w.AccountID, channelID)
+		return nil, workflows.ErrorPlaceLost, nil
+	}
+	if err != nil {
+		return nil, "", err
+	}
+	return as, "", nil
+}
+
+// LabelsChanged lets the accounts of the workspace workflows that joined
+// channelID leave it when their label came off (chat's
+// channel_labels.changed): the owners withdrew the place (ADR 0037,
+// "Identity"). An account with a run still open there stays until that
+// run ends (ended).
+func (s *Service) LabelsChanged(ctx context.Context, channelID uuid.UUID) error {
+	ws, err := s.p.Store.JoinedIn(ctx, channelID)
+	if err != nil {
+		return err
+	}
+	for _, w := range ws {
+		if err := s.leaveUnlabeled(ctx, w, channelID); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// ended lets a workspace workflow's account leave the channel of a run
+// that ended when the label is no longer on it and no other run is open
+// there: the run that ended was the last one the label let in. A failure
+// is logged; the run's end stands, and the next label change or run end
+// tries again.
+func (s *Service) ended(ctx context.Context, r workflows.Run) {
+	w, err := s.p.Store.Workflow(ctx, r.WorkflowID)
+	if err == nil && w.Workspace() {
+		err = s.leaveUnlabeled(ctx, w, r.ChannelID)
+	}
+	if err != nil && !errors.Is(err, workflows.ErrNotFound) {
+		s.p.Logger.LogAttrs(ctx, slog.LevelWarn, "workflows: the account leaves a channel without the label",
+			slog.String("run", r.ID.String()), slog.Any("error", err))
+	}
+}
+
+// leaveUnlabeled takes w's account out of channelID unless w's label is
+// on it or a run of w is still open there. Each caller counts after its
+// own run's end committed, so of two runs that end at once the later
+// count sees neither open.
+func (s *Service) leaveUnlabeled(ctx context.Context, w workflows.Workflow, channelID uuid.UUID) error {
+	if s.p.Labels == nil {
+		return nil
+	}
+	on, err := s.p.Labels.PlaceLabels(ctx, channelID)
+	if err != nil || slices.Contains(on, w.LabelID) {
+		return err
+	}
+	open, err := s.p.Store.OpenRunsIn(ctx, w.ID, channelID)
+	if err != nil || open > 0 {
+		return err
+	}
+	return s.drop(ctx, w.AccountID, channelID)
+}
+
+// labeled are the workspace workflows whose trigger is of kind and
+// whose label is on channelID, as they run there; none while they are
+// disabled or paused there, and none in a channel that is no place.
+func (s *Service) labeled(ctx context.Context, kind string, channelID uuid.UUID) ([]workflows.Workflow, error) {
+	if s.p.Labels == nil {
+		return nil, nil
+	}
+	on, err := s.p.Labels.PlaceLabels(ctx, channelID)
+	if err != nil || len(on) == 0 {
+		return nil, err
+	}
+	ws, err := s.p.Store.Labeled(ctx, on, channelID)
+	if err != nil {
+		return nil, err
+	}
+	out := ws[:0]
+	for _, w := range ws {
+		prog, err := engine.Parse(w.Definition)
+		if err == nil && w.Acts() && prog.TriggerKind() == kind {
+			out = append(out, w.InChannel(channelID))
+		}
+	}
+	return out, nil
+}
+
+// fireWorkspace is the run a workspace workflow's schedule starts in each
+// channel its label is on and where it did not pause, each within that
+// channel's limits: one run per channel, each its own job on the queue.
+func (s *Service) fireWorkspace(ctx context.Context, w workflows.Workflow, st workflows.Started) ([]workflows.Start, error) {
+	if s.p.Labels == nil {
+		return nil, nil
+	}
+	places, err := s.p.Labels.Places(ctx, w.LabelID)
+	if err != nil {
+		return nil, err
+	}
+	var out []workflows.Start
+	for _, channelID := range places {
+		in := w.InChannel(channelID)
+		if paused, err := s.p.Store.PausedIn(ctx, w.ID, channelID); err != nil || paused {
+			if err != nil {
+				return nil, err
+			}
+			continue
+		}
+		pol, err := s.p.Definitions.ForChannel(ctx, channelID)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, workflows.Start{Run: s.newRun(in, st), Limits: pol.Limits.Runs()})
+	}
+	return out, nil
+}

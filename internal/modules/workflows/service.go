@@ -13,7 +13,6 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
-	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
 )
@@ -48,14 +47,21 @@ func (s *Service) Kinds() (triggers, steps []Kind) {
 	return conv(t), conv(st)
 }
 
-// List returns the workflows of a channel the caller reads. A key
-// limited to channels sees only those whose every place is one of them.
+// List returns the workflows of a channel the caller reads: its own, and
+// the workspace workflows its labels bring, each as it stands there (in
+// the channel, with its label; disabled where it paused there). Only
+// admins manage those. A key limited to channels sees only those whose
+// every place is one of them.
 func (s *Service) List(ctx context.Context, channelID uuid.UUID) ([]Workflow, error) {
 	p, c, err := s.reader(ctx, channelID)
 	if err != nil {
 		return nil, err
 	}
 	all, err := s.p.Store.Workflows(ctx, channelID)
+	if err != nil {
+		return nil, err
+	}
+	brought, err := s.brought(ctx, c)
 	if err != nil {
 		return nil, err
 	}
@@ -66,16 +72,23 @@ func (s *Service) List(ctx context.Context, channelID uuid.UUID) ([]Workflow, er
 			out = append(out, w)
 		}
 	}
+	for _, w := range brought {
+		if w = w.InChannel(channelID); reaches(p, w) {
+			w.Manageable = p.ActsAsAdmin()
+			out = append(out, w)
+		}
+	}
 	return out, nil
 }
 
-// Get returns a workflow of a channel the caller reads.
+// Get returns a workflow of a channel the caller reads, or a workspace
+// workflow for an admin.
 func (s *Service) Get(ctx context.Context, id uuid.UUID) (Workflow, error) {
-	w, p, c, err := s.read(ctx, id)
+	w, _, manage, err := s.read(ctx, id)
 	if err != nil {
 		return Workflow{}, err
 	}
-	w.Manageable = manager(p, c) == nil
+	w.Manageable = manage == nil
 	return w, nil
 }
 
@@ -105,52 +118,11 @@ func (s *Service) Versions(ctx context.Context, id uuid.UUID, before, limit int)
 	}), next, nil
 }
 
-// Validate checks a request without storing it: every problem, the
-// places and who pays each assistant step. It needs the caller to read
-// the channel, not to manage it.
-func (s *Service) Validate(ctx context.Context, r Request) (Validation, error) {
-	var v Validation
-	if r.Scope != ScopeChannel {
-		v.Problems = append(v.Problems, problem("/scope", definition.CodeScope, nil))
-	}
-	if n := utf8.RuneCountInString(strings.TrimSpace(r.Name)); n == 0 || n > MaxNameLen {
-		v.Problems = append(v.Problems, problem("/name", definition.CodeName, definition.Params{"max": MaxNameLen}))
-	}
-	_, c, err := s.reader(ctx, r.ChannelID)
-	switch {
-	case err != nil:
-		return Validation{}, err
-	case c.Kind == chat.KindDirect || c.Encrypted:
-		v.Problems = append(v.Problems, problem("/channelId", definition.CodeChannel, nil))
-	}
-	checked := definition.Check(r.Definition)
-	v.Problems = append(v.Problems, under("/definition", checked.Problems)...)
-	more, err := s.checkNamed(ctx, checked)
-	if err != nil {
-		return Validation{}, err
-	}
-	v.Problems = append(v.Problems, more...)
-	pol, err := s.ForChannel(ctx, r.ChannelID)
-	if err != nil {
-		return Validation{}, err
-	}
-	v.Problems = append(v.Problems, notAllowed(pol, checked)...)
-	v.Allowed = Allowance{Creators: pol.Creators, StepKinds: slices.Clone(pol.StepKinds), Limits: pol.Limits}
-	for _, e := range checked.Examples {
-		v.Examples = append(v.Examples, Example{Path: "/definition" + e.Path, Type: string(e.Type), Label: e.Label})
-	}
-	v.Places = places(r.ChannelID, checked)
-	v.Payers = payers(r.ChannelID, checked)
-	return v, nil
-}
-
-// Create stores a channel's workflow at version 1, owned by the caller.
+// Create stores a channel's workflow at version 1, owned by the caller,
+// or a workspace workflow for an admin, which has no owner and is
+// written by them.
 func (s *Service) Create(ctx context.Context, r Request) (Workflow, error) {
-	p, err := s.manages(ctx, r.ChannelID)
-	if err != nil {
-		return Workflow{}, err
-	}
-	pol, err := s.mayWrite(ctx, p, r.ChannelID)
+	p, pol, err := s.creator(ctx, r)
 	if err != nil {
 		return Workflow{}, err
 	}
@@ -167,49 +139,75 @@ func (s *Service) Create(ctx context.Context, r Request) (Workflow, error) {
 		Enabled: r.Enabled == nil || *r.Enabled, Version: 1, Definition: r.Definition, Autonomy: identity.AutonomyAct,
 		CreatedAt: now, UpdatedAt: now, Manageable: true,
 	}
-	if err := s.p.Store.Insert(ctx, w, pol.Limits.WorkflowsPerChannel, eventOf(w)); err != nil {
+	if r.Scope == ScopeWorkspace {
+		w.OwnerID, w.LabelID, w.WrittenBy = uuid.UUID{}, r.LabelID, p.UserID
+	}
+	w, err = s.insert(ctx, w, pol.Limits.WorkflowsPerChannel)
+	if err != nil {
 		return Workflow{}, err
 	}
 	s.record(ctx, p, audit.WorkflowCreated, w)
 	return w, nil
 }
 
+// creator is the caller who may create r and the policy that holds: a
+// channel's owner or an admin where the policy lets them write, and for
+// a workspace workflow an admin, under the workspace's policy.
+func (s *Service) creator(ctx context.Context, r Request) (identity.Principal, Policy, error) {
+	if r.Scope == ScopeWorkspace {
+		p, err := admin(ctx)
+		if err != nil {
+			return p, Policy{}, err
+		}
+		pol, err := s.ForChannel(ctx, uuid.UUID{})
+		return p, pol, err
+	}
+	p, err := s.manages(ctx, r.ChannelID)
+	if err != nil {
+		return p, Policy{}, err
+	}
+	pol, err := s.mayWrite(ctx, p, r.ChannelID)
+	return p, pol, err
+}
+
+// insert stores w at version 1: a workspace workflow with its own
+// account (Workspaces.Insert).
+func (s *Service) insert(ctx context.Context, w Workflow, limit int) (Workflow, error) {
+	if !w.Workspace() {
+		return w, s.p.Store.Insert(ctx, w, limit, eventOf(w))
+	}
+	w, err := s.p.Workspaces.Insert(ctx, w, limit)
+	w.WrittenBy = uuid.UUID{}
+	return w, err
+}
+
 // Update changes a workflow of a channel the caller manages that is still
 // at ch.Version.
 func (s *Service) Update(ctx context.Context, id uuid.UUID, ch Change) (Workflow, error) {
-	w, p, c, err := s.read(ctx, id)
+	w, p, manage, err := s.read(ctx, id)
 	if err != nil {
 		return Workflow{}, err
 	}
-	if err := manager(p, c); err != nil {
-		return Workflow{}, err
+	if manage != nil {
+		return Workflow{}, manage
 	}
 	if ch.Version != w.Version {
 		return Workflow{}, fmt.Errorf("%w: it is at version %d", ErrStale, w.Version)
 	}
-	if takesOver(w, ch) {
-		if _, err := s.mayWrite(ctx, p, w.ChannelID); err != nil {
-			return Workflow{}, err
-		}
-	}
-	next, err := s.changed(ctx, w, ch, takesOver(w, ch))
+	next, err := s.nextOf(ctx, p, w, ch)
 	if err != nil {
 		return Workflow{}, err
 	}
-	if takesOver(w, ch) {
-		next.OwnerID = p.UserID
-	}
 	newVersion := ch.Definition != nil
-	if newVersion {
-		next.Version++
-	}
-	next.UpdatedAt = s.p.Now()
-	if ch.Enabled != nil && *ch.Enabled && !w.Enabled {
+	// A workspace workflow is enabled also while it is: that resumes it
+	// in every channel it paused in.
+	enabling := ch.Enabled != nil && *ch.Enabled && (!w.Enabled || w.Workspace())
+	if enabling {
 		if err := s.usableAccount(ctx, w); err != nil {
 			return Workflow{}, err
 		}
 	}
-	if err := s.p.Store.Update(ctx, next, w, newVersion, p.UserID, eventOf(next)); err != nil {
+	if err := s.save(ctx, next, w, newVersion, p.UserID, enabling); err != nil {
 		return Workflow{}, err
 	}
 	s.recordChange(ctx, p, w, next)
@@ -217,12 +215,51 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, ch Change) (Workflow
 	return next, nil
 }
 
+// nextOf is w as p's change ch makes it: a channel's workflow taken over
+// (takesOver) becomes p's, where the policy lets p write; a new
+// definition is a new version.
+func (s *Service) nextOf(ctx context.Context, p identity.Principal, w Workflow, ch Change) (Workflow, error) {
+	takes := takesOver(w, ch)
+	owns := takes && !w.Workspace()
+	if owns {
+		if _, err := s.mayWrite(ctx, p, w.ChannelID); err != nil {
+			return Workflow{}, err
+		}
+	}
+	next, err := s.changed(ctx, w, ch, takes)
+	if err != nil {
+		return Workflow{}, err
+	}
+	if owns {
+		next.OwnerID = p.UserID
+	}
+	if ch.Definition != nil {
+		next.Version++
+	}
+	next.UpdatedAt = s.p.Now()
+	return next, nil
+}
+
+// save stores next over read: a workspace workflow through its part,
+// which resumes it everywhere when it is enabled.
+func (s *Service) save(ctx context.Context, next, read Workflow, newVersion bool, by uuid.UUID, enabling bool) error {
+	if read.Workspace() {
+		return s.p.Workspaces.Save(ctx, next, read, newVersion, by, enabling)
+	}
+	return s.p.Store.Update(ctx, next, read, newVersion, by, eventOf(next))
+}
+
 // takesOver reports whether ch makes its caller the workflow's owner:
 // a new definition or enabling it again. The workflow then acts with the
 // caller's rights, against which the definition is checked, never with
 // those of an owner who did not write or enable it (ADR 0037,
-// "Identity"). Renaming and disabling leave the owner.
+// "Identity"). Renaming and disabling leave the owner. A workspace
+// workflow has none: a new definition is checked as the admin who
+// writes it.
 func takesOver(w Workflow, ch Change) bool {
+	if w.Workspace() {
+		return ch.Definition != nil
+	}
 	return ch.Definition != nil || (ch.Enabled != nil && *ch.Enabled && !w.Enabled)
 }
 
@@ -252,7 +289,9 @@ func (s *Service) changed(ctx context.Context, w Workflow, ch Change, full bool)
 		}
 		return next, nil
 	}
-	v, err := s.Validate(ctx, Request{Scope: next.Scope, ChannelID: next.ChannelID, Name: next.Name, Definition: next.Definition})
+	v, err := s.Validate(ctx, Request{
+		Scope: next.Scope, ChannelID: next.ChannelID, LabelID: next.LabelID, Name: next.Name, Definition: next.Definition,
+	})
 	if err != nil {
 		return Workflow{}, err
 	}
@@ -265,95 +304,35 @@ func (s *Service) changed(ctx context.Context, w Workflow, ch Change, full bool)
 // Delete removes a workflow of a channel the caller manages, with its
 // versions.
 func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
-	w, p, c, err := s.read(ctx, id)
+	w, p, manage, err := s.read(ctx, id)
 	if err != nil {
 		return err
 	}
-	if err := manager(p, c); err != nil {
+	if manage != nil {
+		return manage
+	}
+	ev, err := s.eventOf(ctx, w)
+	if err != nil {
 		return err
 	}
 	// The store retires the workflow's account in a job enqueued with the
 	// delete: it leaves its places and is disabled, retried until done.
-	if err := s.p.Store.Delete(ctx, id, eventOf(w)); err != nil {
+	if err := s.p.Store.Delete(ctx, id, ev); err != nil {
 		return err
 	}
 	s.record(ctx, p, audit.WorkflowDeleted, w)
 	return nil
 }
 
-// read is a workflow the caller reads, with the caller and its channel.
-func (s *Service) read(ctx context.Context, id uuid.UUID) (Workflow, identity.Principal, chat.ChannelView, error) {
-	w, err := s.p.Store.Workflow(ctx, id)
-	if err != nil {
-		return Workflow{}, identity.Principal{}, chat.ChannelView{}, err
-	}
-	p, c, err := s.reader(ctx, w.ChannelID)
-	if err != nil {
-		return Workflow{}, identity.Principal{}, chat.ChannelView{}, err
-	}
-	if !reaches(p, w) {
-		return Workflow{}, identity.Principal{}, chat.ChannelView{}, ErrNotFound
-	}
-	return w, p, c, nil
-}
-
-// reader is the caller and the channel they read.
-func (s *Service) reader(ctx context.Context, channelID uuid.UUID) (identity.Principal, chat.ChannelView, error) {
-	p, err := identity.PrincipalFrom(ctx)
-	if err != nil {
-		return identity.Principal{}, chat.ChannelView{}, err
-	}
-	c, err := s.p.Chat.Channel(ctx, channelID)
-	if chat.Unreadable(err) {
-		return identity.Principal{}, chat.ChannelView{}, ErrNotFound
-	}
-	return p, c, err
-}
-
-// manages checks that the caller manages the channel's workflows.
-func (s *Service) manages(ctx context.Context, channelID uuid.UUID) (identity.Principal, error) {
-	p, c, err := s.reader(ctx, channelID)
-	if err != nil {
-		return identity.Principal{}, err
-	}
-	return p, manager(p, c)
-}
-
-// manager lets a channel's owners and the workspace's admins manage its
-// workflows, as its event rules: the channel side pays their assistant
-// steps. A direct conversation is its people's own, and an encrypted one
-// is never a place (ADR 0037).
-func manager(p identity.Principal, c chat.ChannelView) error {
-	if c.Kind == chat.KindDirect || c.Encrypted {
-		return fmt.Errorf("%w: channelId: a channel that is not direct or end-to-end encrypted", ErrInvalidInput)
-	}
-	if c.Role != chat.RoleOwner && !p.ActsAsAdmin() {
-		return ErrForbidden
-	}
-	return nil
-}
-
-// reaches reports whether a key limited to channels reaches every place
-// of w (ADR 0037, "API and MCP"); any other caller does. A stored
-// definition the catalog no longer reads in full (a kind of a later
-// release, a field it dropped) may name places the check cannot list, so
-// such a key reaches none of it: the check fails closed.
-func reaches(p identity.Principal, w Workflow) bool {
-	if !p.Limited() {
-		return true
-	}
-	checked := definition.Check(w.Definition)
-	if len(checked.Problems) > 0 {
-		return false
-	}
-	return !slices.ContainsFunc(places(w.ChannelID, checked), func(id uuid.UUID) bool { return !p.Reaches(id) })
-}
-
 // record audits a workflow's change by identifiers only, never its texts.
 func (s *Service) record(ctx context.Context, p identity.Principal, action audit.Action, w Workflow) {
+	details := map[string]string{"channelId": w.ChannelID.String(), "version": strconv.Itoa(w.Version)}
+	if w.Workspace() {
+		details = map[string]string{"labelId": w.LabelID.String(), "version": strconv.Itoa(w.Version)}
+	}
 	s.p.Audit.Record(ctx, audit.Entry{
 		Action: action, Target: "workflows/" + w.ID.String(), Actor: p.UserID, KeyID: p.KeyID, Outcome: audit.OutcomeSuccess,
-		Details: map[string]string{"channelId": w.ChannelID.String(), "version": strconv.Itoa(w.Version)},
+		Details: details,
 	})
 }
 
@@ -369,29 +348,3 @@ func (s *Service) recordChange(ctx context.Context, p identity.Principal, before
 		s.record(ctx, p, audit.WorkflowPaused, after)
 	}
 }
-
-// storable is v with a problem for each example value: a workflow that
-// is stored acts, so every target in it is an id or a reference (ADR
-// 0037: examples are for validateWorkflow).
-func storable(v Validation) Validation {
-	for _, e := range v.Examples {
-		v.Problems = append(v.Problems, problem(e.Path, definition.CodeExampleValue, definition.Params{"type": e.Type}))
-	}
-	return v
-}
-
-// Access returns a workflow the caller reads, as Get does, and whether
-// they manage it: the checks the runs' operations share.
-func (s *Service) Access(ctx context.Context, id uuid.UUID) (Workflow, identity.Principal, bool, error) {
-	w, p, c, err := s.read(ctx, id)
-	if err != nil {
-		return Workflow{}, identity.Principal{}, false, err
-	}
-	return w, p, manager(p, c) == nil, nil
-}
-
-// Reaches reports whether the caller reaches every place of w, as the
-// workflows they list and change: a key limited to channels reaches only
-// a workflow whose every place is one of them. The runs ask it of the
-// version a run started with.
-func Reaches(p identity.Principal, w Workflow) bool { return reaches(p, w) }

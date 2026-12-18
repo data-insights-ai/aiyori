@@ -37,6 +37,12 @@ func RunStoreContract(t *testing.T, open func(t *testing.T) (workflows.Store, fu
 	t.Run("a step of a run that ended is found until it ends", func(t *testing.T) { s, _ := open(t); abandonedSteps(t, s) })
 	t.Run("a step of a run retried after it was found stays", func(t *testing.T) { s, _ := open(t); retriedBetween(t, s) })
 	t.Run("a retried step keeps its effect only once it acted", func(t *testing.T) { s, _ := open(t); reclaiming(t, s) })
+	t.Run("a workspace workflow's runs count per channel", func(t *testing.T) { s, q := open(t); workspaceLimits(t, s, q) })
+	t.Run("a workspace schedule starts a run per channel", func(t *testing.T) { s, q := open(t); workspaceSchedule(t, s, q) })
+	t.Run("a workspace workflow's failures count per channel", func(t *testing.T) { s, _ := open(t); workspaceFailures(t, s) })
+	t.Run("a workspace workflow pauses in one channel", func(t *testing.T) { s, _ := open(t); workspacePauses(t, s) })
+	t.Run("a workspace workflow resumes in every channel", func(t *testing.T) { s, _ := open(t); workspaceResume(t, s) })
+	t.Run("a workspace workflow's account is found where it joined", func(t *testing.T) { s, _ := open(t); workspacePlaces(t, s) })
 }
 
 // reclaiming: a retry claims a step that failed after it acted (dataLimit)
@@ -142,11 +148,11 @@ func queuedStarts(t *testing.T, s workflows.Store, enqueued func() []uuid.UUID, 
 
 // pages lists the workflow's four runs, the newest first, two at a time.
 func pages(t *testing.T, s workflows.Store, w workflows.Workflow, runs []workflows.Run) {
-	page, err := s.Runs(t.Context(), w.ID, uuid.UUID{}, 2)
+	page, err := s.Runs(t.Context(), w.ID, uuid.UUID{}, uuid.UUID{}, 2)
 	if err != nil || len(page) != 2 || page[0].ID != runs[3].ID || page[1].ID != runs[2].ID {
 		t.Fatalf("newest first: %+v %v", page, err)
 	}
-	rest, err := s.Runs(t.Context(), w.ID, page[1].ID, 10)
+	rest, err := s.Runs(t.Context(), w.ID, w.ChannelID, page[1].ID, 10)
 	if err != nil || len(rest) != 2 || rest[0].ID != runs[1].ID {
 		t.Errorf("the next page: %+v %v", rest, err)
 	}
@@ -213,7 +219,7 @@ func failing(t *testing.T, s workflows.Store, w workflows.Workflow, r workflows.
 	if err := s.MoveRun(t.Context(), failed, r, nil, workflows.RunEventOf(failed)); err != nil {
 		t.Fatal(err)
 	}
-	n, err := s.FailedInARow(t.Context(), w.ID, 5)
+	n, err := s.FailedInARow(t.Context(), w.ID, w.ChannelID, 5)
 	if err != nil || n != 1 {
 		t.Errorf("failed in a row: %d %v", n, err)
 	}
@@ -262,17 +268,17 @@ type fired struct {
 // firing is a workflows.Fire for w at now that records what it was given
 // and starts a run of a current time.
 func firing(t *testing.T, w workflows.Workflow, now time.Time, calls *[]fired) workflows.Fire {
-	return func(got workflows.Workflow, due time.Time, current bool) (time.Time, *workflows.Run, workflows.RunLimits, error) {
-		if got.ID != w.ID || got.Autonomy != w.Autonomy || got.PausedReason != w.PausedReason {
+	return func(got workflows.Workflow, due time.Time, current bool) (time.Time, []workflows.Start, error) {
+		if got.ID != w.ID || got.Autonomy != w.Autonomy || got.PausedReason != w.PausedReason || got.LabelID != w.LabelID {
 			t.Errorf("fired %+v, not %+v", got, w)
 		}
 		*calls = append(*calls, fired{due, current})
 		if !current {
-			return now.Add(5 * time.Minute), nil, workflows.RunLimits{}, nil
+			return now.Add(5 * time.Minute), nil, nil
 		}
 		r := newRun(w, "schedule:"+due.Format(time.RFC3339), now)
 		r.Trigger = "schedule"
-		return now.Add(5 * time.Minute), &r, workflows.RunLimits{PerHour: 10, AtOnce: 10}, nil
+		return now.Add(5 * time.Minute), []workflows.Start{{Run: r, Limits: workflows.RunLimits{PerHour: 10, AtOnce: 10}}}, nil
 	}
 }
 
@@ -294,23 +300,28 @@ func schedules(t *testing.T, s workflows.Store) {
 	w := proposingSchedule(t, s)
 	var calls []fired
 	claimed, started, err := s.DueSchedule(t.Context(), runAt, firing(t, w, runAt, &calls))
-	if err != nil || !claimed || started.ID != (uuid.UUID{}) || len(calls) != 1 || calls[0].current {
+	if err != nil || !claimed || len(started) != 0 || len(calls) != 1 || calls[0].current {
 		t.Fatalf("the first round sets the time: %v %+v %v %+v", claimed, started, err, calls)
 	}
 	early := runAt.Add(time.Minute)
-	if claimed, _, err := s.DueSchedule(t.Context(), early, firing(t, w, early, &calls)); err != nil || claimed {
-		t.Errorf("before the time: %v %v", claimed, err)
-	}
+	nothingDue(t, s, early, firing(t, w, early, &calls), "before the time")
 	later := runAt.Add(5 * time.Minute)
 	claimed, started, err = s.DueSchedule(t.Context(), later, firing(t, w, later, &calls))
-	if err != nil || !claimed || started.State != workflows.RunRunning {
+	if err != nil || !claimed || len(started) != 1 || started[0].State != workflows.RunRunning {
 		t.Errorf("at the time: %v %+v %v", claimed, started, err)
 	}
 	if len(calls) != 2 || !calls[1].current {
 		t.Errorf("calls %+v", calls)
 	}
-	if claimed, _, err := s.DueSchedule(t.Context(), later, firing(t, w, later, &calls)); err != nil || claimed {
-		t.Errorf("again at the same time: %v %v", claimed, err)
+	nothingDue(t, s, later, firing(t, w, later, &calls), "again at the same time")
+}
+
+// nothingDue checks that a round at now claims no schedule.
+func nothingDue(t *testing.T, s workflows.Store, now time.Time, fire workflows.Fire, when string) {
+	t.Helper()
+	claimed, _, err := s.DueSchedule(t.Context(), now, fire)
+	if err != nil || claimed {
+		t.Errorf("%s: %v %v", when, claimed, err)
 	}
 }
 

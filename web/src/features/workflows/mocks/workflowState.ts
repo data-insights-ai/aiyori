@@ -2,6 +2,8 @@
 import type { components } from '../../../api/schema.gen';
 import { mockAccounts } from '../../identity/mocks/identity';
 import { mockRealtime } from '../../../mocks/realtime';
+import { state as chat } from '../../chat/mocks/chatState';
+import { channelHasLabel, mockLabelId } from '../../chat/mocks/labels';
 import { seedWorkflows } from './seed';
 
 type Workflow = components['schemas']['Workflow'];
@@ -42,6 +44,30 @@ export function bumpWorkflowMock(name: string) {
   if (w) workflows[i] = { ...w, version: w.version + 1 };
 }
 
+/** A workspace workflow on the label named `label`, with a command as
+ * its trigger, beside the seed; for tests. */
+export function mockWorkspaceWorkflow(name: string, label: string): Workflow {
+  const now = '2026-12-14T09:00:00Z';
+  const w: Workflow = {
+    id: crypto.randomUUID(),
+    scope: 'workspace',
+    labelId: mockLabelId(label),
+    name,
+    enabled: true,
+    version: 1,
+    definition: {
+      trigger: { kind: 'command', command: 'report' },
+      steps: [{ id: 'say', kind: 'post', text: 'Weekly report' }],
+    },
+    autonomy: 'act',
+    manageable: true,
+    createdAt: now,
+    updatedAt: now,
+  };
+  current().workflows.push(w);
+  return w;
+}
+
 /** The state, seeded on first use: chat's channels exist by then. */
 export function current() {
   if (!state.seeded) {
@@ -72,14 +98,19 @@ export function ownedByCaller(): { ownerId?: string } {
   return id ? { ownerId: id } : {};
 }
 
-/** A workflow changed: its channel hears of it with its ids, the admin
- * (the mock's caller) without any, as the server tells every admin. */
+/** A workflow changed: its channel, or each channel a workspace
+ * workflow's label is on, hears of it with its ids, the admin (the mock's
+ * caller) without any, as the server tells every admin. */
 export function changed(w: Workflow) {
-  mockRealtime.emit(`channel:${w.channelId}`, {
-    type: 'workflow.changed',
-    channelId: w.channelId,
-    workflowId: w.id,
-  });
+  const channels = w.channelId
+    ? [w.channelId]
+    : chat.channels.filter((c) => w.labelId && channelHasLabel(c.id, w.labelId)).map((c) => c.id);
+  for (const channelId of channels)
+    mockRealtime.emit(`channel:${channelId}`, {
+      type: 'workflow.changed',
+      channelId,
+      workflowId: w.id,
+    });
   const admin = mockAccounts()[0]?.id;
   if (admin) mockRealtime.emit(`user:${admin}`, { type: 'workflow_overview.changed' });
 }

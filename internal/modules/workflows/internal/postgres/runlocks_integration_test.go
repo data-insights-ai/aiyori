@@ -112,6 +112,80 @@ func TestStartingAtOnceKeepsTheRunsLimits(t *testing.T) {
 	}
 }
 
+// A workspace workflow's start in one channel, beside a start in another
+// that holds the workflow's lock, waits for it and counts only its own
+// channel's runs: past that channel's runs at once it queues, while the
+// other channel's run takes no place of it.
+func TestAWorkspaceStartAtOnceCountsItsOwnChannel(t *testing.T) {
+	pool, store := open(t)
+	w := workspaceStored(t, store)
+	one, two := uuid.NewV7(), uuid.NewV7()
+	other := hold(t, pool)
+	lockRuns(t, other, w.ID)
+	addRun(t, other, w.InChannel(one), "member:1:"+one.String(), "running")
+	l := workflows.RunLimits{PerHour: 10, AtOnce: 1}
+	var inOne, inTwo workflows.Run
+	var err error
+	waitFor(t, pool, other, func() {
+		r := runOf(w.InChannel(one), "member:2:"+one.String())
+		inOne, _, err = store.InsertRun(context.Background(), r, l)
+	})
+	if err != nil || inOne.State != workflows.RunQueued {
+		t.Errorf("in the same channel: %s %v; want queued", inOne.State, err)
+	}
+	inTwo, _, err = store.InsertRun(context.Background(), runOf(w.InChannel(two), "member:2:"+two.String()), l)
+	if err != nil || inTwo.State != workflows.RunRunning {
+		t.Errorf("in another channel: %s %v; want running", inTwo.State, err)
+	}
+}
+
+// A schedule's round fires a workspace workflow, which has no owner, once
+// per due time while another round holds it, and starts a run in each
+// channel fire names, every one with its job.
+func TestAWorkspaceScheduleFiresOncePerChannel(t *testing.T) {
+	pool, store := open(t)
+	w := workspaceStored(t, store)
+	ctx := context.Background()
+	if _, err := pool.Pool().Exec(ctx, "INSERT INTO workflows.schedules (workflow_id, version, due_at) VALUES ($1, 1, $2)", w.ID, runsAt); err != nil {
+		t.Fatal(err)
+	}
+	channels := []uuid.UUID{uuid.NewV7(), uuid.NewV7()}
+	fire := func(got workflows.Workflow, due time.Time, _ bool) (time.Time, []workflows.Start, error) {
+		var starts []workflows.Start
+		for _, c := range channels {
+			r := runOf(got.InChannel(c), "schedule:"+due.Format(time.RFC3339)+":"+c.String())
+			starts = append(starts, workflows.Start{Run: r, Limits: workflows.RunLimits{PerHour: 10, AtOnce: 10}})
+		}
+		return runsAt.Add(time.Hour), starts, nil
+	}
+	first := hold(t, pool)
+	lockRuns(t, first, w.ID)
+	var claimed bool
+	var started []workflows.Run
+	var err error
+	waitFor(t, pool, first, func() { claimed, started, err = store.DueSchedule(ctx, runsAt.Add(time.Minute), fire) })
+	if err != nil || !claimed || len(started) != 2 || started[0].ChannelID == started[1].ChannelID {
+		t.Fatalf("fired: %v %+v %v", claimed, started, err)
+	}
+	if claimed, _, err := store.DueSchedule(ctx, runsAt.Add(time.Minute), fire); err != nil || claimed {
+		t.Errorf("again: %v %v", claimed, err)
+	}
+}
+
+// workspaceStored is a stored workspace workflow on a schedule.
+func workspaceStored(t *testing.T, store *postgres.Store) workflows.Workflow {
+	t.Helper()
+	w := workflows.Workflow{
+		ID: uuid.NewV7(), Scope: workflows.ScopeWorkspace, LabelID: uuid.NewV7(), WrittenBy: uuid.NewV7(), Name: "Report " + uuid.NewV7().String()[28:],
+		Enabled: true, Version: 1, Definition: []byte(`{"trigger":{"kind":"schedule","everyMinutes":60},"steps":[{"id":"a","kind":"wait","minutes":1}]}`),
+		CreatedAt: runsAt.Add(-time.Hour), UpdatedAt: runsAt.Add(-time.Hour),
+	}
+	if err := store.Insert(t.Context(), w, 50, workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	return w
+}
+
 // Two rounds at once fire a schedule's time once: the second waits for
 // the first's lock and finds the time it fired moved on.
 func TestTwoRoundsFireAScheduleOnce(t *testing.T) {
@@ -131,9 +205,9 @@ func TestTwoRoundsFireAScheduleOnce(t *testing.T) {
 	var err error
 	waitFor(t, pool, first, func() {
 		claimed, _, err = store.DueSchedule(ctx, runsAt.Add(time.Minute),
-			func(workflows.Workflow, time.Time, bool) (time.Time, *workflows.Run, workflows.RunLimits, error) {
+			func(workflows.Workflow, time.Time, bool) (time.Time, []workflows.Start, error) {
 				fired++
-				return runsAt.Add(10 * time.Minute), nil, workflows.RunLimits{}, nil
+				return runsAt.Add(10 * time.Minute), nil, nil
 			})
 	})
 	if err != nil || claimed || fired != 0 {

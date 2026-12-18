@@ -11,9 +11,15 @@ import { type Workflow, type WorkflowRun, workflowKeys } from '../queries';
 
 function useRefresh() {
   const client = useQueryClient();
-  return (w: Pick<Workflow, 'id' | 'channelId'>) =>
+  // A workspace workflow's lists are every labelled channel's.
+  return (w: Pick<Workflow, 'id' | 'channelId' | 'scope'>) =>
     Promise.all([
-      client.invalidateQueries({ queryKey: workflowKeys.channel(w.channelId) }),
+      client.invalidateQueries({
+        queryKey:
+          w.scope === 'channel' && w.channelId
+            ? workflowKeys.channel(w.channelId)
+            : workflowKeys.channels,
+      }),
       client.invalidateQueries({ queryKey: workflowKeys.workflow(w.id) }),
       client.invalidateQueries({ queryKey: workflowKeys.overview }),
       client.invalidateQueries({ queryKey: workflowKeys.runs(w.id) }),
@@ -74,7 +80,11 @@ export function useStartRun(w: Workflow) {
     mutationFn: async (text: string) => {
       const { data, error, response } = await api.POST('/workflows/{workflowId}/runs', {
         params: { path: { workflowId: w.id } },
-        body: text ? { text } : {},
+        // A workspace workflow starts in the channel whose list showed it.
+        body: {
+          ...(text ? { text } : {}),
+          ...(w.scope === 'workspace' && w.channelId ? { channelId: w.channelId } : {}),
+        },
       });
       if (error) fail(error, response);
       return data;

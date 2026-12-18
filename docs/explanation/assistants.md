@@ -108,7 +108,10 @@ workflow's assistant step (ADR 0037) opens its answer through
 starts within the owner's own runs of the hour (`AI_RUNS_PER_PERSON_PER_HOUR`) and
 within the event-rule runs of the hour of the workflow's channel, which
 pays it (`billed_channel_id`) wherever the step answers; the run names
-its workflow run. The step's instruction is the only text that
+its workflow run. A workspace workflow's step has no owner: it is for
+the workflow's own account, as its run restricted to the run's channel
+(`Request.Person`), and `Wake.Unowned` keeps it out of every person's
+hour, so only the channel's event-rule runs count it. The step's instruction is the only text that
 instructs: the values it names come as material, and a message as its
 id, whose text the run reads as the owner when it starts.
 

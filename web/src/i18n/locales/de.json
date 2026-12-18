@@ -4865,10 +4865,15 @@
     "actsFor": "handelt für {{name}}",
     "someone": "ein ehemaliges Mitglied",
     "noOwner": "niemanden",
+    "ownAccount": "sein eigenes Konto",
+    "byLabel": "über das Label {{label}}",
+    "someLabel": "ein entferntes Label",
     "state": {
       "on": "An",
       "off": "Aus",
-      "paused": "Pausiert"
+      "paused": "Pausiert",
+      "pausedIn_one": "In {{count}} Kanal pausiert",
+      "pausedIn_other": "In {{count}} Kanälen pausiert"
     },
     "runState": {
       "queued": "Wartet auf Start",
@@ -4921,6 +4926,7 @@
       "eyebrow": "Workflow",
       "state": "Status",
       "channel": "Kanal",
+      "place": "Ort",
       "owner": "Handelt für",
       "pausedReason": "Pausiert, weil",
       "version": "Version",
@@ -4978,6 +4984,7 @@
     },
     "editor": {
       "newTitle": "Neuer Workflow",
+      "newWorkspaceTitle": "Neuer Workflow des Arbeitsbereichs",
       "editTitle": "{{name}} bearbeiten",
       "name": "Name",
       "when": "Wenn",
@@ -4999,7 +5006,10 @@
       "choose": "Auswählen …",
       "default": "Standard",
       "thisChannel": "Dieser Kanal",
+      "runChannel": "Der Kanal des Laufs",
       "otherChannel": "Ein anderer Kanal",
+      "label": "Ort: Kanäle mit dem Label",
+      "labelHint": "Der Workflow läuft in jedem Kanal mit diesem Label, jeder Lauf in einem davon. Das Label bleibt, sobald der Workflow erstellt ist.",
       "channelOf": "{{name}}: Kanal",
       "unknownAssistant": "Ein Assistent, den Sie nicht sehen",
       "showZones": "Zeitzonen anzeigen",
@@ -5077,7 +5087,10 @@
       "retention": "0 bis {{max}} Tage.",
       "retentionWithin": "1 bis {{max}} Tage, innerhalb der Frist des Arbeitsbereichs.",
       "sameTime": "Diese Uhrzeit steht zweimal in der Liste.",
-      "scope": "Ein Workflow eines Kanals.",
+      "scope": "Ein Workflow eines Kanals oder des Arbeitsbereichs.",
+      "scopeField": "Dieses Feld gehört nicht zu dieser Art von Workflow.",
+      "label": "Wählen Sie ein Label des Arbeitsbereichs.",
+      "workspacePlace": "Lassen Sie es leer oder verwenden Sie eine {{open}}Referenz{{close}}: Ein Workflow des Arbeitsbereichs handelt im Kanal jedes Laufs.",
       "stepId": "Eine ID aus Kleinbuchstaben, Ziffern und _, die mit einem Buchstaben beginnt.",
       "stepKind": "Eine Schrittart, die diese Version kennt.",
       "stepNotAllowed": "Die Richtlinie des Arbeitsbereichs erlaubt diese Schrittart nicht.",
@@ -5225,9 +5238,15 @@
     },
     "overview": {
       "title": "Workflows",
+      "channelsTitle": "Workflows der Kanäle",
       "intro": "Alle Workflows der Kanäle, die Sie lesen, mit ihrem Kanal und der Person, für die sie handeln.",
       "none": "Noch keine Workflows",
-      "noneBody": "Die Eigentümer eines Kanals fügen ihm Workflows hinzu."
+      "noneBody": "Die Eigentümer eines Kanals fügen ihm Workflows hinzu.",
+      "workspaceTitle": "Workflows des Arbeitsbereichs",
+      "workspaceIntro": "Workflows der Admins, nach Label: Jeder läuft in jedem Kanal mit seinem Label, bezahlt und begrenzt von diesem Kanal.",
+      "newWorkspace": "Neuer Workflow",
+      "noWorkspace": "Noch keine Workflows des Arbeitsbereichs",
+      "noWorkspaceBody": "Ein Workflow des Arbeitsbereichs tut dasselbe in jedem Kanal mit einem Label, etwa einen Wochenbericht in jedem Kundenkanal."
     },
     "policy": {
       "title": "Workflow-Richtlinie",

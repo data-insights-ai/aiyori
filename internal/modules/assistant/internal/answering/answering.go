@@ -346,7 +346,12 @@ func (a *Answerer) limitsOf(j chat.AnswerJob, run *runs.Run) (uuid.UUID, int) {
 		// of the hour; the channel that pays it, the workflow's wherever the
 		// step answers, holds its slot and counts it in its event rules' runs
 		// of the hour (ADR 0037, "Billing").
-		run.WorkflowRunID, run.BilledChannelID, run.PersonPerHour = j.Wake.ItemID, j.Wake.BilledChannelID, a.limits.PerPersonPerHour
+		// A step no person asked (a workspace workflow's, as its own
+		// account in each channel) counts in no person's hour.
+		run.WorkflowRunID, run.BilledChannelID = j.Wake.ItemID, j.Wake.BilledChannelID
+		if !j.Wake.Unowned {
+			run.PersonPerHour = a.limits.PerPersonPerHour
+		}
 		return j.Wake.BilledChannelID, a.limits.EventRuleRunsPerHour
 	}
 	return j.RequestedBy, a.limits.PerPersonPerHour

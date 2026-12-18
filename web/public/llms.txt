@@ -601,10 +601,10 @@ Provisioning of accounts and groups by an identity provider over SCIM 2.0, and i
 Workflows: one trigger and a list of steps that act for their owner, within the owner's rights, in the places the owner reaches. The trigger and step kinds are data (listWorkflowKinds), not fields of the contract.
 
 - `cancelWorkflowRun` (POST /api/v1/workflow-runs/{workflowRunId}/cancel, workflow:write): Cancel a workflow run that has not ended.
-- `createWorkflow` (POST /api/v1/workflows, workflow:write): Create a workflow of a channel the caller manages.
-- `deleteWorkflow` (DELETE /api/v1/workflows/{workflowId}, workflow:write): Delete a workflow of a channel the caller manages, with its versions.
+- `createWorkflow` (POST /api/v1/workflows, workflow:write): Create a workflow of a channel the caller manages, or a workspace workflow for admins.
+- `deleteWorkflow` (DELETE /api/v1/workflows/{workflowId}, workflow:write): Delete a workflow of a channel the caller manages, or a workspace workflow, with its versions.
 - `getChannelWorkflowLimits` (GET /api/v1/channels/{channelId}/workflow-limits, workflow:read): Get a channel's own workflow limits and run-data retention, with the workspace's.
-- `getWorkflow` (GET /api/v1/workflows/{workflowId}, workflow:read): Get a workflow of a channel the caller reads.
+- `getWorkflow` (GET /api/v1/workflows/{workflowId}, workflow:read): Get a workflow of a channel the caller reads, or a workspace workflow for admins.
 - `getWorkflowPolicy` (GET /api/v1/workflow-policy, workflow:admin-read): Get the workspace's policy for workflows, with the operator's ceilings.
 - `getWorkflowRun` (GET /api/v1/workflow-runs/{workflowRunId}, workflow:read): Get a workflow run with its steps.
 - `listWorkflowKinds` (GET /api/v1/workflow-kinds, workflow:read): List the trigger and step kinds, each with the JSON Schema of its fields and results.

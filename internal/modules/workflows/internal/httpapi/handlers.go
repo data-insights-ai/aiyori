@@ -103,10 +103,16 @@ func (h *Handlers) ListWorkflows(ctx context.Context, r api.ListWorkflowsRequest
 		next string
 		err  error
 	)
-	if r.Params.ChannelId != nil {
+	cursor, limit := deref(r.Params.Cursor), paging.Limit(deref(r.Params.Limit))
+	switch {
+	case r.Params.ChannelId != nil:
 		list, err = h.service.List(ctx, uuid.UUID(*r.Params.ChannelId))
-	} else {
-		list, next, err = h.service.ListAll(ctx, deref(r.Params.Cursor), paging.Limit(deref(r.Params.Limit)))
+	case deref(r.Params.Scope) == api.WorkflowScopeWorkspace:
+		list, err = h.service.ListWorkspace(ctx)
+	case deref(r.Params.Scope) == api.WorkflowScopeChannel:
+		list, next, err = h.service.ListChannels(ctx, cursor, limit)
+	default:
+		list, next, err = h.service.ListAll(ctx, cursor, limit)
 	}
 	if err != nil {
 		return nil, err
@@ -168,7 +174,9 @@ func (h *Handlers) ValidateWorkflow(ctx context.Context, r api.ValidateWorkflowR
 		out.Places[i] = types.UUID(id)
 	}
 	for i, p := range v.Payers {
-		out.Payers[i] = api.WorkflowPayer{StepId: p.StepID, Side: api.WorkflowPayerSide(p.Side), ChannelId: types.UUID(p.ChannelID)}
+		out.Payers[i] = api.WorkflowPayer{
+			StepId: p.StepID, Side: api.WorkflowPayerSide(p.Side), ChannelId: optionalID(p.ChannelID), LabelId: optionalID(p.LabelID),
+		}
 	}
 	if len(v.Examples) > 0 {
 		examples := make([]api.WorkflowExample, len(v.Examples))
@@ -256,17 +264,36 @@ func toRequest(b api.WorkflowRequest) (workflows.Request, error) {
 		return workflows.Request{}, fmt.Errorf("%w: definition: %w", workflows.ErrInvalidInput, err)
 	}
 	return workflows.Request{
-		Scope: workflows.Scope(b.Scope), ChannelID: uuid.UUID(b.ChannelId), Name: b.Name, Enabled: b.Enabled, Definition: raw,
+		Scope: workflows.Scope(b.Scope), ChannelID: idOf(b.ChannelId), LabelID: idOf(b.LabelId), Name: b.Name, Enabled: b.Enabled,
+		Definition: raw,
 	}, nil
+}
+
+// idOf is an optional id, zero when absent.
+func idOf(id *types.UUID) uuid.UUID {
+	if id == nil {
+		return uuid.UUID{}
+	}
+	return uuid.UUID(*id)
 }
 
 func toWorkflow(w workflows.Workflow) (api.Workflow, error) {
 	def, err := toDefinition(w.Definition)
 	return api.Workflow{
-		Id: types.UUID(w.ID), Scope: api.WorkflowScope(w.Scope), ChannelId: types.UUID(w.ChannelID), OwnerId: optionalID(w.OwnerID),
-		Name: w.Name, Enabled: w.Enabled, Version: w.Version, Definition: def, Manageable: w.Manageable,
+		Id: types.UUID(w.ID), Scope: api.WorkflowScope(w.Scope), ChannelId: optionalID(w.ChannelID), LabelId: optionalID(w.LabelID),
+		OwnerId: optionalID(w.OwnerID),
+		Name:    w.Name, Enabled: w.Enabled, Version: w.Version, Definition: def, Manageable: w.Manageable,
 		PausedReason: optionalText(w.PausedReason), Autonomy: api.Autonomy(cmp.Or(w.Autonomy, identity.AutonomyAct)), CreatedAt: w.CreatedAt, UpdatedAt: w.UpdatedAt,
+		PausedChannels: optionalCount(w.PausedChannels),
 	}, err
+}
+
+// optionalCount is n, absent when zero.
+func optionalCount(n int) *int {
+	if n == 0 {
+		return nil
+	}
+	return &n
 }
 
 // toDefinition reads a stored definition into the contract's shape; it

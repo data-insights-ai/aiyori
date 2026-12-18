@@ -24,6 +24,8 @@ type step struct {
 	instruction   string
 	material      map[string]string
 	messages      map[string]uuid.UUID
+	// unowned is a workspace workflow's step, which no person asked.
+	unowned bool
 }
 
 // flowRun opens a workflow step's answer for Ada, the workflow's owner,
@@ -35,7 +37,7 @@ func (a *rig) flowRun(s step) chat.AnswerJob {
 		ReplyID: uuid.NewV7(), AssistantID: a.helper.ID, For: a.adaID, ChannelID: s.place, Asked: chat.AskedByWorkflow,
 		Wake: wakes.Wake{
 			Kind: wakes.WakeWorkflow, ItemID: uuid.NewV7(), Instruction: s.instruction, Material: s.material, Messages: s.messages,
-			BilledChannelID: s.billed,
+			BilledChannelID: s.billed, Unowned: s.unowned,
 		},
 	})
 	if err != nil {
@@ -184,6 +186,19 @@ func TestAWorkflowsStepCountsInItsOwnersHour(t *testing.T) {
 	j := a.flowRun(step{place: a.general, billed: a.general, instruction: "Sum up."})
 	if calls := a.answerWith(j); len(calls) != 0 || a.reply(j).Answer.Problem != chat.ProblemRateLimited {
 		t.Errorf("a step past its owner's hour: %+v, %d calls", a.reply(j).Answer, len(calls))
+	}
+}
+
+// A workspace workflow's step has no person behind it: its account is
+// counted in no person's hour, only in the paying channel's event rules'
+// runs, so a workflow in many channels does not hit one person's limit.
+func TestAStepNoPersonAskedCountsInNoPersonsHour(t *testing.T) {
+	a := newAnswers(t)
+	a.limits.PerPersonPerHour = 1
+	a.answerWith(a.ask(mention(a.helper.ID)+" hi", uuid.UUID{}))
+	j := a.flowRun(step{place: a.general, billed: a.general, instruction: "Sum up.", unowned: true})
+	if calls := a.answerWith(j); len(calls) != 1 {
+		t.Errorf("a step no person asked past a person's hour: %+v, %d calls", a.reply(j).Answer, len(calls))
 	}
 }
 

@@ -93,3 +93,9 @@ func (s *Store) RemoveChannelLabel(ctx context.Context, channelID, labelID uuid.
 func (s *Store) LabelsOfChannel(ctx context.Context, channelID uuid.UUID) ([]labels.Label, error) {
 	return toLabels(s.q(ctx).LabelsOfChannel(ctx, channelID))
 }
+
+// LabelPlaces implements labels.Store.
+func (s *Store) LabelPlaces(ctx context.Context, labelID uuid.UUID) ([]uuid.UUID, error) {
+	ids, err := s.q(ctx).LabelPlaces(ctx, labelID)
+	return ids, schema.Err(err)
+}

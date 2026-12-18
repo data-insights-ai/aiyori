@@ -4,6 +4,7 @@ import type { ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { entryOf } from '../../../i18n/i18n';
+import { useLabels } from '../../chat/labels';
 import { usePersonLookup } from '../../people/directory';
 import type { Workflow, WorkflowRun } from '../queries';
 
@@ -16,10 +17,19 @@ export function stateOf(w: Workflow): 'on' | 'off' | 'paused' {
 
 const workflowTone = { on: 'ok', off: 'neutral', paused: 'warn' } as const;
 
-/** A workflow's state as a pill: a word with its dot. */
+/** A workflow's state as a pill: a word with its dot. A workspace
+ * workflow on that paused in some channels (the admins' overview) says
+ * in how many. */
 export function WorkflowState({ workflow }: { workflow: Workflow }) {
   const { t } = useTranslation();
   const state = stateOf(workflow);
+  if (state === 'on' && workflow.pausedChannels) {
+    return (
+      <StatusPill tone="warn">
+        {t('workflows.state.pausedIn', { count: workflow.pausedChannels })}
+      </StatusPill>
+    );
+  }
   return <StatusPill tone={workflowTone[state]}>{t(`workflows.state.${state}`)}</StatusPill>;
 }
 
@@ -55,12 +65,29 @@ export function useTrigger() {
   };
 }
 
-/** Whom a workflow acts for, by name. */
+/** Whom a workflow acts for, by name: a workspace workflow for its own
+ * account, no person. */
 export function useOwner() {
   const { t } = useTranslation();
   const lookup = usePersonLookup();
-  return (w: Workflow) =>
-    w.ownerId ? (lookup(w.ownerId)?.displayName ?? t('workflows.someone')) : t('workflows.noOwner');
+  return (w: Workflow) => {
+    if (w.scope === 'workspace') return t('workflows.ownAccount');
+    return w.ownerId
+      ? (lookup(w.ownerId)?.displayName ?? t('workflows.someone'))
+      : t('workflows.noOwner');
+  };
+}
+
+/** The label that brings a workspace workflow to its channels, by name;
+ * undefined for a channel's workflow. */
+export function useLabelOf() {
+  const { t } = useTranslation();
+  const labels = useLabels().data;
+  return (w: Workflow) => {
+    if (w.scope !== 'workspace') return undefined;
+    const name = labels?.find((l) => l.id === w.labelId)?.name;
+    return t('workflows.byLabel', { label: name ?? t('workflows.someLabel') });
+  };
 }
 
 /** Why a run, a step or a pause failed, in words; a code this release does
