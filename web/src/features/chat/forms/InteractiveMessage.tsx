@@ -6,6 +6,7 @@ import { ErrorText } from '../../../ui/ErrorText';
 import { type FieldValues, type Interaction, useAnswerInteraction } from './interactionQueries';
 import { Part } from './InteractiveParts';
 import type { Message } from '..';
+import '../chat.css';
 import './interactive.css';
 import { useNames } from '../../people/directory';
 

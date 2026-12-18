@@ -10,6 +10,7 @@ import { sameDay, zoned } from '../../../ui/when';
 import { Reactions } from '../reactions';
 import { EditForm } from '../composer';
 import { InteractiveMessage } from '../forms';
+import { PollMessage } from '../polls';
 import { Markdown } from '../markdown';
 import { PersonaAvatar } from './PersonaAvatar';
 import { KindBadge, OriginBadge } from './AuthorBadges';
@@ -314,12 +315,21 @@ function Extras({ message, mine, author }: { message: Message; mine: boolean; au
         <>
           <MessageParts place="lead" message={message} />
           <MessageParts place="extras" message={message} />
-          {message.interaction && (
-            <InteractiveMessage
+          {message.interaction?.poll ? (
+            <PollMessage
               message={message}
               interaction={message.interaction}
+              poll={message.interaction.poll}
               author={author}
             />
+          ) : (
+            message.interaction && (
+              <InteractiveMessage
+                message={message}
+                interaction={message.interaction}
+                author={author}
+              />
+            )
           )}
           <MessageParts place="end" message={message} mine={mine} />
         </>

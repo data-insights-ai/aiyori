@@ -8,6 +8,8 @@ export interface Ids {
   company: string;
   /** #agents-at-work, with an outside agent's and an assistant's answers. */
   agents: string;
+  /** #team-polls, with a poll in each mode. */
+  polls: string;
   releaseRoot: string;
   bob: string;
 }

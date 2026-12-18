@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import type { components } from '../../../api/schema.gen';
+import { mockMe } from '../../identity/mocks/identity';
+import { mockPollRules } from '../../workspace/mocks/workspace';
 
 // The chat mock's memory of messages with buttons and forms and their
 // answers, beside chatState.ts; forms.ts answers from it.
@@ -28,6 +30,20 @@ interface Form {
 /** An anonymous poll shows no count until it closes, and then only from
  * this many voters on, as the server (chat.CountsFrom). */
 const countsFrom = 3;
+
+/** Why the server refuses a message's poll, as polls.Prepare: only who may
+ * create polls posts one, with a question, never beside a form, and 2 to
+ * the workspace's most options, each once and none blank. */
+export function pollRefusal(body: components['schemas']['NewMessage']): 403 | 422 | undefined {
+  if (!body.poll) return undefined;
+  const rules = mockPollRules();
+  if (rules.pollCreation === 'admins' && mockMe().role !== 'admin') return 403;
+  const options = body.poll.options.map((o) => o.trim());
+  const each = new Set(options).size === options.length && !options.includes('');
+  const fits = options.length >= 2 && options.length <= rules.pollOptions;
+  if (body.interaction || body.markdown.trim() === '' || !each || !fits) return 422;
+  return undefined;
+}
 
 /** Stores a poll as the server does: a form of one choice of the options,
  * valued by their positions from "1", and a button that votes. */

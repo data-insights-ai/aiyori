@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { api } from '../../../api/client';
 import { fail } from '../../../api/problem';
-import { type Message, reactionKeys, useChannel } from '..';
+import { type Message, refetchShown, useChannel } from '..';
 import { voiceIn } from '../channels';
 
 export type Reaction = Message['reactions'][number];
@@ -20,10 +20,7 @@ export function useToggleReaction(message: Message) {
         : await api.DELETE('/messages/{messageId}/reactions/{emoji}', { params });
       if (error) fail(error, response);
     },
-    onSuccess: () =>
-      Promise.all(
-        reactionKeys(message).map((queryKey) => queryClient.invalidateQueries({ queryKey })),
-      ),
+    onSuccess: () => refetchShown(queryClient, message),
   });
 }
 

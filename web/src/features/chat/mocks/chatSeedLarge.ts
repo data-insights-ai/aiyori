@@ -6,6 +6,10 @@ import { addReaction } from './chatExtraState';
 import { generatedName, sampleTexts } from '../../../mocks/scale';
 import { assistantAccounts } from '../../assistant/mocks/assistants';
 import { researchAgent } from '../../invocations/mocks/agents';
+import type { components } from '../../../api/schema.gen';
+import { addPoll, answerForm, closeForm, forms } from './formState';
+
+type NewPoll = components['schemas']['NewPoll'];
 
 const minute = 60_000;
 
@@ -46,6 +50,7 @@ export function seedLargeChat() {
     addMessage(direct.id, seed.someone(n * 7), text(n), { createdAt: seed.at(3000 + n) });
   }
   seedAgents(seed);
+  seedPolls(seed);
 }
 
 /** #agents-at-work: answers of an outside agent and of an assistant, for
@@ -103,4 +108,54 @@ function seedChannel({ me, people, someone, at }: Seed, n: number) {
   for (let i = 0; i < 6; i += 1)
     addMessage(c.id, someone(n + i), text(n + i), { createdAt: at(1000 + n * 6 + i) });
   state.reads.set(c.id, state.messages.at(n % 3 === 0 ? -6 : -1)?.id ?? '');
+}
+
+/** #team-polls: a poll in each of its modes, for the sweep's look at them
+ * (ADR 0038, "Polls"): an open ballot with votes, an anonymous one open
+ * and one closed with its counts, and a final choice of several, closed. */
+function seedPolls({ me, people, at }: Seed) {
+  const team = people.slice(0, 6);
+  const c = addChannel('team-polls', me, [me, ...team], { createdAt: at(3200) });
+  const vote = (messageId: string, selected: string[][]) => {
+    selected.forEach((s, i) => {
+      answerForm(messageId, {
+        userId: team[i] ?? me,
+        action: 'vote',
+        values: { choice: { selected: s } },
+        answeredAt: at(3210 + i),
+      });
+    });
+  };
+  const poll = (n: number, author: string, question: string, p: NewPoll) => {
+    const m = addMessage(c.id, author, question, { createdAt: at(3201 + n) });
+    addPoll(m.id, question, p);
+    return m.id;
+  };
+  const talks = poll(0, team[0] ?? me, 'Which talks do you attend on Friday?', {
+    options: ['Postgres at scale', 'Accessible forms', 'Go generics'],
+    multiple: true,
+    votes: 'final',
+  });
+  const close = (messageId: string) => {
+    const f = forms.get(messageId);
+    if (f) closeForm(f);
+  };
+  vote(talks, [['1', '2'], ['2'], ['2', '3'], ['1']]);
+  close(talks);
+  const standup = poll(1, me, 'Move the standup to 9:30?', {
+    options: ['Yes', 'No'],
+    ballot: 'anonymous',
+  });
+  vote(standup, [['1'], ['1'], ['2'], ['1']]);
+  close(standup);
+  const retro = poll(2, team[1] ?? me, 'Who should lead the next retro?', {
+    options: ['Carla', 'Devika', 'Someone new'],
+    ballot: 'anonymous',
+  });
+  vote(retro, [['2'], ['3']]);
+  const offsite = poll(3, team[2] ?? me, 'Where do we hold the offsite?', {
+    options: ['Vienna', 'Graz', 'Linz', 'Salzburg'],
+    closesAt: new Date(Date.now() + 2 * 24 * 60 * minute).toISOString(),
+  });
+  vote(offsite, [['1'], ['2'], ['1'], ['4'], ['1']]);
 }

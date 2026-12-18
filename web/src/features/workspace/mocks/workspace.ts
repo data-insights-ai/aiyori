@@ -56,6 +56,11 @@ export function mockEmojiCreation(): Settings['emojiCreation'] {
   return state.settings.emojiCreation;
 }
 
+/** Who may create polls and with how many options, for the chat mock. */
+export function mockPollRules(): Pick<Settings, 'pollCreation' | 'pollOptions'> {
+  return { pollCreation: state.settings.pollCreation, pollOptions: state.settings.pollOptions };
+}
+
 /** Who may create service accounts now, for the identity mock. */
 export function mockServiceAccountCreation(): Settings['serviceAccountCreation'] {
   return state.settings.serviceAccountCreation;

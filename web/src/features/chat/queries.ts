@@ -384,6 +384,11 @@ export function reactionKeys(m: { channelId: string; id: string; threadRootId?: 
   ];
 }
 
+/** Refetches what shows a message after the caller changed how it shows
+ * (a reaction, an answer, a vote, a closed poll). */
+export const refetchShown = (queryClient: QueryClient, m: Parameters<typeof reactionKeys>[0]) =>
+  Promise.all(reactionKeys(m).map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+
 /** Conversations encrypted as this browser holds them (markedHere): a
  * picker of where to write offers no channel marked here. */
 export function markedAsHere(items: Channel[], here: ReadonlySet<string>): Channel[] {

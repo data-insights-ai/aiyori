@@ -277,7 +277,8 @@ written.
 - Images in the text show as links; only attachments and GIFs served by
   the API show inline.
 - Forms and buttons in a message (A2UI) render only through the catalog
-  in `chat/forms/`, never as HTML.
+  in `chat/forms/`, never as HTML; a poll, whose form is derived from
+  it, renders as a poll (`chat/polls/`).
 
 ## Installable app and offline
 

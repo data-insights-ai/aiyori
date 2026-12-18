@@ -11,7 +11,7 @@ import { mockRealtime } from '../../../mocks/realtime';
 import { forgetMessage, resetMemoryMock } from '../../memory/mocks/memory';
 import { resetNotifyState, seen, withIgnored } from '../../notify/mocks/notifyState';
 import { resetExtraState } from './chatExtraState';
-import { addForm, addPoll, resetForms } from './formState';
+import { addForm, addPoll, pollRefusal, resetForms } from './formState';
 import { seedChat } from './chatSeed';
 import { seedLargeChat } from './chatSeedLarge';
 import { seededLarge } from '../../../mocks/scale';
@@ -302,7 +302,7 @@ const messageHandlers = [
   }),
   http.post('/channels/{channelId}/messages', async ({ params, request, response }) => {
     const body = await request.json();
-    const refused = postRefusal(params.channelId, body);
+    const refused = postRefusal(params.channelId, body) ?? pollRefusal(body);
     if (refused) return response('default').json(problem(refused), { status: refused });
     const posted = sealed.sealedRetry(body.id, findMessage);
     if (posted) return response(201).json(viewMessage(posted));

@@ -47,6 +47,7 @@ async function readIds(page: Page): Promise<Ids> {
       engineering,
       company: named('company-wide'),
       agents: named('agents-at-work'),
+      polls: named('team-polls'),
       releaseRoot: messages.items.find((m) => m.replyCount > 2)?.id ?? '',
       bob: '0193a5d0-0000-7000-8000-000000000002',
     };

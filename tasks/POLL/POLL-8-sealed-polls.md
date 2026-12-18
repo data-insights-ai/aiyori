@@ -2,7 +2,7 @@
 id: POLL-8
 title: Sealed polls with open ballots in encrypted channels
 status: open
-depends: [POLL-1, POLL-3, POLL-4]
+depends: [POLL-1]
 ---
 
 ADR 0038, "Polls, sealed", and ADR 0006, "Polls and documents". The
@@ -19,9 +19,11 @@ Done when:
   takes one per member (a later one replaces it where votes are
   `changeable`; a hold keeps the replaced ciphertexts) and none after
   `closesAt`.
-- Members' devices tally and show the results as POLL-3 does; the
-  server learns who voted and when, never what.
-- The dialog (POLL-4) creates a sealed poll there; the anonymous mode
-  is shown as coming, not as missing for good.
+- Members' devices tally and show the results as a plain channel's poll
+  does (chat's `polls`, `PollMessage`); the server learns who voted and
+  when, never what.
+- The composer's "Poll…" (`pollAction`, today only among chat's plain
+  composer actions) and its dialog create a sealed poll there; the
+  anonymous mode is shown as coming, not as missing for good.
 - Unit tests for the server's bounds; a browser test where two devices
   vote and both tally the same.
