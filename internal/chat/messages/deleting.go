@@ -4,11 +4,13 @@ package messages
 
 import (
 	"context"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/forms"
+	"github.com/data-insights-ai/aiyori/internal/chat/polls"
 	"github.com/data-insights-ai/aiyori/internal/notify"
 )
 
@@ -28,6 +30,7 @@ func (s *Service) Delete(ctx context.Context, messageID uuid.UUID) error {
 	// The lock waits for an edit in flight, so its version is committed
 	// and deleted too, and no edit starts after the delete.
 	deleted := false
+	var voters []uuid.UUID
 	err = s.k.InTx(ctx, func(ctx context.Context, tx chat.Store, events *chat.Events) error {
 		locked, err := tx.MessageForUpdate(ctx, messageID)
 		if err != nil || locked.Deleted() {
@@ -35,7 +38,7 @@ func (s *Service) Delete(ctx context.Context, messageID uuid.UUID) error {
 		}
 		deleted = true
 		events.Add(chat.MessageEvent(chat.MessageDeleted, locked))
-		if err := s.removeContent(ctx, tx, messageID, a.Caller.UserID); err != nil {
+		if voters, err = s.removeContent(ctx, tx, messageID, a.Caller.UserID); err != nil {
 			return err
 		}
 		// A deleted message keeps no pin: it would count toward MaxPins.
@@ -56,6 +59,7 @@ func (s *Service) Delete(ctx context.Context, messageID uuid.UUID) error {
 	})
 	if err == nil && deleted { // its files with it (A.8.10)
 		s.k.Record(ctx, a.Caller, audit.MessageDeleted, "messages/"+messageID.String(), map[string]string{"channelId": m.ChannelID.String()})
+		polls.Audit(ctx, s.k, m, voters)
 	}
 	return err
 }
@@ -85,19 +89,43 @@ func (s *Service) mayDelete(ctx context.Context, m chat.Message, a chat.Access) 
 // acknowledgements and answers, which leave the chat's tables
 // (KeepDeleted), so the chat answers about it as about any deleted
 // message and the hold's export still has it. Its form stays until the
-// hold is released.
-func (s *Service) removeContent(ctx context.Context, tx chat.Store, messageID, by uuid.UUID) error {
+// hold is released. An open anonymous poll kept so is sealed as at its
+// closing; it returns its voters, whom the caller audits after the commit.
+func (s *Service) removeContent(ctx context.Context, tx chat.Store, messageID, by uuid.UUID) ([]uuid.UUID, error) {
 	covered, err := s.k.CoveredNow(ctx, tx, messageID)
 	if err != nil {
-		return err
+		return nil, err
 	}
+	var voters []uuid.UUID
 	if covered {
-		if err := tx.KeepDeleted(ctx, messageID, by, s.k.Now()); err != nil {
-			return err
+		if voters, err = keepDeleted(ctx, tx, messageID, by, s.k.Now()); err != nil {
+			return nil, err
 		}
 	}
 	if err := tx.DeleteVersions(ctx, messageID); err != nil || covered {
-		return err
+		return voters, err
 	}
-	return forms.DeleteParts(ctx, tx, messageID)
+	return nil, forms.DeleteParts(ctx, tx, messageID)
+}
+
+// keepDeleted keeps the deleted message for a hold (KeepDeleted) and
+// returns the voters of the open anonymous poll it sealed, if it is one.
+func keepDeleted(ctx context.Context, tx chat.Store, messageID, by uuid.UUID, at time.Time) ([]uuid.UUID, error) {
+	ids := []uuid.UUID{messageID}
+	found, err := tx.PollsOf(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	var voters []uuid.UUID
+	// The store that keeps anonymous polls seals them (polls.BallotBox);
+	// KeepDeleted seals again, which changes nothing.
+	sealer, ok := tx.(interface {
+		SealPoll(ctx context.Context, messageID uuid.UUID) ([]uuid.UUID, error)
+	})
+	if p := found[messageID]; ok && p.Anonymous() && p.ClosedAt == nil {
+		if voters, err = sealer.SealPoll(ctx, messageID); err != nil {
+			return nil, err
+		}
+	}
+	return voters, tx.KeepDeleted(ctx, messageID, by, at)
 }

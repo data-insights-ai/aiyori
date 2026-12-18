@@ -11,6 +11,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/history"
 	"github.com/data-insights-ai/aiyori/internal/chat/messages"
 	"github.com/data-insights-ai/aiyori/internal/chat/observing"
+	"github.com/data-insights-ai/aiyori/internal/chat/polls"
 	"github.com/data-insights-ai/aiyori/internal/chat/reactions"
 	"github.com/data-insights-ai/aiyori/internal/chat/search"
 	"github.com/data-insights-ai/aiyori/internal/chat/wake"
@@ -27,6 +28,7 @@ type (
 	answersPart   = answers.Service
 	observingPart = observing.Service
 	formsPart     = forms.Service
+	pollsPart     = polls.Service
 	wakePart      = wake.Service
 	historyPart   = history.Service
 	channelsPart  = channels.Service
@@ -42,6 +44,7 @@ type chatParts struct {
 	*answersPart
 	*observingPart
 	*formsPart
+	*pollsPart
 	*wakePart
 	*historyPart
 	*channelsPart
@@ -53,5 +56,5 @@ func chatsOf(core module.Core) chatParts { return chatsWith(core.Chat, core.Chat
 
 // chatsWith is chat's core c with its parts p.
 func chatsWith(c *chat.Service, p module.ChatParts) chatParts {
-	return chatParts{c, p.Search, p.Reactions, p.Files, p.Answers, p.Observing, p.Forms, p.Wake, p.History, p.Channels, p.Messages}
+	return chatParts{c, p.Search, p.Reactions, p.Files, p.Answers, p.Observing, p.Forms, p.Polls, p.Wake, p.History, p.Channels, p.Messages}
 }

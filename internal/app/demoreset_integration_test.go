@@ -48,7 +48,7 @@ func TestTheDemoResetRestoresAFreshDatabase(t *testing.T) {
 	ctx := t.Context()
 	owner := testdb.Pool(t, name, "aiyori_migrate")
 	identities := demoIdentities(t)
-	ownerStore := identitypostgres.NewStore(owner, identitypostgres.WithOutbox(notifyingOutbox(owner).cores))
+	ownerStore := notifyingIdentities(owner)
 	minted := visitors.New(identities(ownerStore), ownerStore)
 	if _, err := minted.MintDemoPersonaKeys(ctx, time.Now().Add(time.Hour)); err != nil {
 		t.Fatal(err)
@@ -108,7 +108,7 @@ func TestTheDemoResetRestoresAFreshDatabase(t *testing.T) {
 func TestOnlyAnErasedVisitorIsForgotten(t *testing.T) {
 	pool, _ := testdb.New(t)
 	ctx := audit.WithRequest(t.Context(), audit.Request{IP: "203.0.113.7"})
-	store := identitypostgres.NewStore(pool, identitypostgres.WithOutbox(notifyingOutbox(pool).cores))
+	store := notifyingIdentities(pool)
 	service := demoIdentities(t)(store)
 	visit, err := visitors.New(service, store).StartDemoVisit(ctx, "Firefox")
 	if err != nil {

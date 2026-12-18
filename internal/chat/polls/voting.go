@@ -28,6 +28,17 @@ func Voter(ctx context.Context, k chat.Kernel, userID uuid.UUID) error {
 	return nil
 }
 
+// hasVotes reports whether someone voted on the poll p: an answer, or on
+// an anonymous poll, which keeps none, a voter.
+func hasVotes(ctx context.Context, tx chat.Store, p chat.Poll) (bool, error) {
+	if p.Anonymous() {
+		return tx.AnonymousPollHasVotes(ctx, p.MessageID)
+	}
+	ids := []uuid.UUID{p.MessageID}
+	sums, err := tx.AnswerSummaries(ctx, ids, uuid.UUID{})
+	return sums[p.MessageID].Count > 0, err
+}
+
 // Unvoted refuses a new question for the message m locked in tx when it
 // is a poll someone voted on: the votes, and the decision recorded from
 // them, answer the question as it was asked. A message that is no poll
@@ -38,14 +49,15 @@ func Unvoted(ctx context.Context, tx chat.Store, messageID uuid.UUID) error {
 	if err != nil {
 		return err
 	}
-	if _, ok := polls[messageID]; !ok {
+	p, ok := polls[messageID]
+	if !ok {
 		return nil
 	}
-	sums, err := tx.AnswerSummaries(ctx, ids, uuid.UUID{})
+	voted, err := hasVotes(ctx, tx, p)
 	if err != nil {
 		return err
 	}
-	if sums[messageID].Count > 0 {
+	if voted {
 		return fmt.Errorf("%w: the poll has votes; its question stays as they answered it", chat.ErrConflict)
 	}
 	return nil

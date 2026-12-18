@@ -9,9 +9,9 @@ package wire
 
 import (
 	"errors"
-	"fmt"
 	"time"
 
+	"github.com/bds421/rho-kit/core/v2/redact"
 	rlredis "github.com/bds421/rho-kit/data/ratelimit/redis/v2"
 
 	"github.com/data-insights-ai/aiyori/internal/api"
@@ -47,7 +47,7 @@ func On(newStore func(module.Core) scanning.Store) module.Module {
 		Configure: func(env *module.Env) module.Build {
 			timeout := env.Duration("SCANNING_TIMEOUT", defaultTimeout)
 			if timeout > maxTimeout {
-				env.Fail(fmt.Errorf("SCANNING_TIMEOUT must be at most %s, got %s", maxTimeout, timeout))
+				env.Fail(redact.Safef("SCANNING_TIMEOUT must be at most %s, got %s", maxTimeout, timeout))
 			}
 			return func(core module.Core) (module.Provides, error) { return build(core, newStore(core), timeout) }
 		},

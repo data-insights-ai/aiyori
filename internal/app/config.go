@@ -8,7 +8,6 @@ import (
 	"encoding/hex"
 	"encoding/pem"
 	"errors"
-	"fmt"
 	"log/slog"
 	"net"
 	"net/url"
@@ -17,6 +16,7 @@ import (
 	"time"
 
 	"github.com/bds421/rho-kit/core/v2/config"
+	"github.com/bds421/rho-kit/core/v2/redact"
 	"github.com/bds421/rho-kit/core/v2/safecast"
 	"github.com/bds421/rho-kit/crypto/v2/envelope"
 	"github.com/bds421/rho-kit/httpx/v2/middleware/clientip"
@@ -113,7 +113,7 @@ func loadServeConfig() (serveConfig, error) {
 	c.audit, err = auditing.LoadConfig()
 	errs = append(errs, err)
 	if c.trusted, err = clientip.ParseTrustedProxiesStrict(c.trustedProxies); err != nil {
-		errs = append(errs, fmt.Errorf("TRUSTED_PROXIES: %w", err))
+		errs = append(errs, redact.WrapSafe("TRUSTED_PROXIES", err))
 	}
 	c.demo = settings.LoadDemo(c.storage, &c.audit, &errs)
 	c.kek = settings.LoadKEK(settings.SecretsKEK, &errs)
@@ -124,10 +124,10 @@ func loadServeConfig() (serveConfig, error) {
 	c.signOn = settings.LoadSignOn(&errs)
 	c.telemetry = settings.LoadTelemetry(&errs)
 	if c.databaseURL == "" {
-		errs = append(errs, errors.New("DATABASE_URL is required"))
+		errs = append(errs, redact.Safe("DATABASE_URL is required"))
 	}
 	if len(c.realtimeSigningKey) == 0 {
-		errs = append(errs, errors.New("REALTIME_SIGNING_KEY is required"))
+		errs = append(errs, redact.Safe("REALTIME_SIGNING_KEY is required"))
 	}
 	c.integrationKey = loadIntegrationKey(&errs)
 	public, err := parsePublicURL(config.Get("PUBLIC_URL", ""))
@@ -136,18 +136,18 @@ func loadServeConfig() (serveConfig, error) {
 	}
 	c.publicURL = public
 	if _, _, err := net.SplitHostPort(c.redisAddr); err != nil {
-		errs = append(errs, fmt.Errorf("REDIS_ADDR must be host:port: %w", err))
+		errs = append(errs, redact.WrapSafe("REDIS_ADDR must be host:port", err))
 	}
-	for _, raw := range list(config.Get("ALLOWED_PEERS", "")) {
+	for i, raw := range list(config.Get("ALLOWED_PEERS", "")) {
 		id, err := url.Parse(raw)
 		if err != nil || id.Scheme != "spiffe" || id.Host == "" {
-			errs = append(errs, fmt.Errorf("ALLOWED_PEERS: %q is not a SPIFFE ID", raw))
+			errs = append(errs, redact.Safef("ALLOWED_PEERS: item %d is not a SPIFFE ID", i+1))
 			continue
 		}
 		c.allowedPeers = append(c.allowedPeers, id)
 	}
 	if len(c.allowedPeers) == 0 {
-		errs = append(errs, errors.New("ALLOWED_PEERS needs at least one SPIFFE ID"))
+		errs = append(errs, redact.Safe("ALLOWED_PEERS needs at least one SPIFFE ID"))
 	}
 	return c, errors.Join(errs...)
 }
@@ -165,7 +165,8 @@ func parsePublicURL(raw string) (*url.URL, error) {
 	u, err := url.Parse(raw)
 	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil ||
 		(u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.Fragment != "" {
-		return nil, fmt.Errorf("PUBLIC_URL must be an https origin such as https://chat.example.org, got %q", raw)
+		// The value stays out: an error marked safe names no URL.
+		return nil, redact.Safe("PUBLIC_URL must be an https origin such as https://chat.example.org, without user, path, query or fragment")
 	}
 	u.Path = ""
 	if u.Port() == "443" {
@@ -199,7 +200,7 @@ const maxDatabaseConns = 500
 func databaseConns(errs *[]error) int32 {
 	n := settings.Count("DATABASE_MAX_CONNS", DefaultDatabaseConns, errs)
 	if n > maxDatabaseConns {
-		*errs = append(*errs, fmt.Errorf("DATABASE_MAX_CONNS must be at most %d", maxDatabaseConns))
+		*errs = append(*errs, redact.Safef("DATABASE_MAX_CONNS must be at most %d", maxDatabaseConns))
 		return DefaultDatabaseConns
 	}
 	return safecast.IntToInt32(n)
@@ -209,7 +210,7 @@ func databaseConns(errs *[]error) int32 {
 func inFlight(errs *[]error) int {
 	n := settings.Count("API_MAX_IN_FLIGHT", limits.DefaultInFlight, errs)
 	if n > limits.MaxInFlight {
-		*errs = append(*errs, fmt.Errorf("API_MAX_IN_FLIGHT must be at most %d", limits.MaxInFlight))
+		*errs = append(*errs, redact.Safef("API_MAX_IN_FLIGHT must be at most %d", limits.MaxInFlight))
 		return limits.DefaultInFlight
 	}
 	return n
@@ -235,11 +236,11 @@ func databaseCertificate(workload *netutil.FilesCertificateSource, tlsConfig net
 		return workload.ClientCertificate, func() error { return nil }, nil
 	}
 	if path == "" || key == "" {
-		return nil, nil, errors.New("DATABASE_TLS_CERT and DATABASE_TLS_KEY are set together")
+		return nil, nil, redact.Safe("DATABASE_TLS_CERT and DATABASE_TLS_KEY are set together")
 	}
 	source, err := netutil.NewFilesCertificateSource(netutil.TLSConfig{CACert: tlsConfig.CACert, Cert: path, Key: key}, opts...)
 	if err != nil {
-		return nil, nil, fmt.Errorf("database certificate: %w", err)
+		return nil, nil, redact.WrapSafe("database certificate (DATABASE_TLS_CERT, DATABASE_TLS_KEY)", err)
 	}
 	return source.ClientCertificate, source.Close, nil
 }
@@ -261,7 +262,7 @@ func loadRoleCertificates(tlsConfig netutil.TLSConfig, logger *slog.Logger) (rol
 	opts := []netutil.FilesCertificateSourceOption{netutil.WithReloadInterval(certificateReload), netutil.WithReloadLogger(logger)}
 	workload, err := netutil.NewFilesCertificateSource(tlsConfig, opts...)
 	if err != nil {
-		return roleCertificates{}, fmt.Errorf("workload certificate: %w", err)
+		return roleCertificates{}, redact.WrapSafe("workload certificate (TLS_CA_CERT, TLS_CERT, TLS_KEY)", err)
 	}
 	// The internal port reports when this certificate and its CA end
 	// (CertificateExpiring).
@@ -296,18 +297,18 @@ func monitorCAs() ([]*x509.Certificate, error) {
 	}
 	rest, err := os.ReadFile(path) //nolint:gosec // the operator's path
 	if err != nil {
-		return nil, fmt.Errorf("MONITOR_CA_CERT: %w", err)
+		return nil, redact.WrapSafe("MONITOR_CA_CERT", err)
 	}
 	var cas []*x509.Certificate
 	for block, r := pem.Decode(rest); block != nil; block, r = pem.Decode(r) {
 		c, err := x509.ParseCertificate(block.Bytes)
 		if err != nil {
-			return nil, fmt.Errorf("MONITOR_CA_CERT: %w", err)
+			return nil, redact.WrapSafe("MONITOR_CA_CERT", err)
 		}
 		cas = append(cas, c)
 	}
 	if len(cas) == 0 {
-		return nil, errors.New("MONITOR_CA_CERT holds no certificate")
+		return nil, redact.Safe("MONITOR_CA_CERT holds no certificate")
 	}
 	return cas, nil
 }
@@ -343,7 +344,7 @@ func dsnRootCert(dsn string) string {
 func loadIntegrationKey(errs *[]error) []byte {
 	key, err := hex.DecodeString(config.MustGetSecret("INTEGRATION_KEY", ""))
 	if err != nil || len(key) < egress.MinKeyLength {
-		*errs = append(*errs, fmt.Errorf("INTEGRATION_KEY must be at least %d bytes as hex", egress.MinKeyLength))
+		*errs = append(*errs, redact.Safef("INTEGRATION_KEY must be at least %d bytes as hex", egress.MinKeyLength))
 	}
 	return key
 }

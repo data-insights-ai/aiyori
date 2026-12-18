@@ -179,8 +179,13 @@ func Of(m chat.Message, p chat.NewPoll) chat.Poll {
 // Posted adds the poll a message was just posted with to the view of its
 // form: no votes yet.
 func Posted(m chat.Message, in chat.NewMessage, v *chat.InteractionView) *chat.InteractionView {
-	if in.Poll != nil && v != nil {
-		v.Poll = chat.PollViewOf(Of(m, *in.Poll), v.Interaction, nil, chat.AnswerSummary{})
+	if in.Poll == nil || v == nil {
+		return v
+	}
+	if p := Of(m, *in.Poll); p.Anonymous() {
+		v.Poll = chat.AnonymousPollViewOf(p, v.Interaction, chat.Tally{})
+	} else {
+		v.Poll = chat.PollViewOf(p, v.Interaction, nil, chat.AnswerSummary{})
 	}
 	return v
 }

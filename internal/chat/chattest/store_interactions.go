@@ -4,6 +4,7 @@ package chattest
 
 import (
 	"context"
+	"crypto/sha256"
 	"slices"
 	"time"
 	"uuid"
@@ -115,6 +116,7 @@ func (s *Store) DeleteInteraction(_ context.Context, messageID uuid.UUID) error 
 	defer s.lock()()
 	s.data.answers = slices.DeleteFunc(s.data.answers, func(a chat.InteractionAnswer) bool { return a.MessageID == messageID })
 	delete(s.data.interactions, messageID)
+	delete(s.data.anonymous, messageID)
 	return nil
 }
 
@@ -132,6 +134,10 @@ func (s *Store) InsertPoll(_ context.Context, p chat.Poll) error {
 		return chat.ErrConflict
 	}
 	s.data.polls[p.MessageID] = p
+	if p.Anonymous() {
+		// Its secret comes with the first vote (FileVote).
+		s.data.anonymous[p.MessageID] = anonymousPoll{voters: map[uuid.UUID]bool{}, counters: map[string]int{}, choices: map[[sha256.Size]byte][]string{}}
+	}
 	return nil
 }
 
@@ -235,7 +241,8 @@ func (s *Store) PollAbstainers(_ context.Context, messageID uuid.UUID) ([]uuid.U
 	}
 	var out []uuid.UUID
 	for key := range s.data.members {
-		if key[0] == m.ChannelID && !slices.ContainsFunc(s.data.answers, answerOf(messageID, key[1])) {
+		voted := slices.ContainsFunc(s.data.answers, answerOf(messageID, key[1])) || s.data.anonymous[messageID].voted(key[1])
+		if key[0] == m.ChannelID && !voted {
 			out = append(out, key[1])
 		}
 	}

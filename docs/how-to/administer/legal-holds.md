@@ -36,6 +36,12 @@ While the hold is active:
 - **A deleted account** leaves the person's held messages and the name
   and address the hold recorded. The deletion names what it kept and why
   (GDPR Art. 17(3)(e)).
+- **An anonymous poll** that is still open keeps a deleted person's vote,
+  so closing names them among those who voted, never with their choice.
+  For that the server keeps a note that they left a conversation in
+  which a held anonymous poll is open. The note names no poll and no
+  vote. It goes when no anonymous poll in that conversation is open any
+  more.
 - **Encrypted channels** are kept and exported as ciphertext only. To
   stop new encrypted channels while a hold is active, turn on **Forbid
   new encrypted channels while a hold is active** and enter a reason.
@@ -62,7 +68,11 @@ The export is a zip file with:
   is there with `withdrawnAt`, and an answer that left the chat with its
   deleted message or its erased author is marked `kept`; a vote on a
   poll that the voter replaced while the hold kept the poll is there
-  with `replacedAt`, beside the vote that replaced it;
+  with `replacedAt`, beside the vote that replaced it; an anonymous
+  poll has no answers, only `anonymousPoll`: the counts its closing
+  showed (none while open or where fewer than three voted) and who
+  voted, without times, never who chose what (a hold keeps no
+  anonymous choice, and closing or deleting the poll removes them);
 - the files as they were uploaded, each with its malware check (`state`,
   `scan` and `threat`) in its message;
 - under `quarantine/`, the files the malware scanner blocked, kept as

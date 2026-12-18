@@ -65,7 +65,7 @@ func TestTheToolsSchemaHoldsThePollsLimits(t *testing.T) {
 		t.Errorf("options %v", options)
 	}
 	for field, want := range map[string][]string{
-		"choice": {"single", "multiple"}, "votes": {"changeable", "final"}, "ballot": {"open"},
+		"choice": {"single", "multiple"}, "votes": {"changeable", "final"}, "ballot": {"open", "anonymous"},
 	} {
 		p, _ := props[field].(map[string]any)
 		if got, _ := p["enum"].([]string); !slices.Equal(got, want) {

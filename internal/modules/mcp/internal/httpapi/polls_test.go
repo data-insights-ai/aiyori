@@ -117,7 +117,7 @@ func TestARetriedCreatePollPostsOnce(t *testing.T) {
 func TestCreatePollsSchemaListsItsValues(t *testing.T) {
 	schema := inputSchemaOf(t, "create_poll")
 	props, _ := schema["properties"].(map[string]any)
-	for field, want := range map[string][]any{"choice": {"single", "multiple"}, "votes": {"changeable", "final"}, "ballot": {"open"}} {
+	for field, want := range map[string][]any{"choice": {"single", "multiple"}, "votes": {"changeable", "final"}, "ballot": {"open", "anonymous"}} {
 		p, _ := props[field].(map[string]any)
 		if got, _ := p["enum"].([]any); !slices.Equal(got, want) {
 			t.Errorf("%s: %v", field, p)

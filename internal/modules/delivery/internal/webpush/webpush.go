@@ -31,6 +31,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/bds421/rho-kit/core/v2/redact"
+
 	"github.com/data-insights-ai/aiyori/internal/modules/delivery"
 )
 
@@ -60,22 +62,22 @@ type Sender struct {
 func New(keyPEM []byte, subject string) (*Sender, error) {
 	block, _ := pem.Decode(keyPEM)
 	if block == nil {
-		return nil, errors.New("VAPID_PRIVATE_KEY: not PEM")
+		return nil, redact.Safe("VAPID_PRIVATE_KEY: not PEM")
 	}
 	parsed, err := x509.ParsePKCS8PrivateKey(block.Bytes)
 	if err != nil {
-		return nil, fmt.Errorf("VAPID_PRIVATE_KEY: %w", err)
+		return nil, redact.WrapSafe("VAPID_PRIVATE_KEY", err)
 	}
 	key, ok := parsed.(*ecdsa.PrivateKey)
 	if !ok {
-		return nil, errors.New("VAPID_PRIVATE_KEY: not an EC key")
+		return nil, redact.Safe("VAPID_PRIVATE_KEY: not an EC key")
 	}
 	pub, err := key.PublicKey.ECDH()
 	if err != nil || pub.Curve() != ecdh.P256() {
-		return nil, errors.New("VAPID_PRIVATE_KEY: not a P-256 key")
+		return nil, redact.Safe("VAPID_PRIVATE_KEY: not a P-256 key")
 	}
 	if u, err := url.Parse(subject); err != nil || u.Scheme != "mailto" && u.Scheme != "https" {
-		return nil, fmt.Errorf("VAPID_SUBJECT must be a mailto: or https URL, got %q", subject)
+		return nil, redact.Safe("VAPID_SUBJECT must be a mailto: or https URL")
 	}
 	return &Sender{key: key, public: pub.Bytes(), subject: subject, now: time.Now}, nil
 }

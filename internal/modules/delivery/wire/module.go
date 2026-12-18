@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/bds421/rho-kit/core/v2/config"
+	"github.com/bds421/rho-kit/core/v2/redact"
 	"github.com/bds421/rho-kit/data/queue/riverqueue/v2/periodic"
 	"github.com/bds421/rho-kit/security/v2/netutil"
 
@@ -188,7 +189,7 @@ func build(core module.Core, s Settings, store delivery.Store) (module.Provides,
 }
 
 // errNoMail refuses a mailed invitation on a server without mail.
-var errNoMail = errors.New("delivery: mailing the invitation needs SMTP_HOST")
+var errNoMail = redact.Safe("delivery: mailing the invitation needs SMTP_HOST")
 
 // MailFirstAdmin mails the first admin's invitation link to to through the
 // operator's mail server (SMTP_*), from the operator's command `aiyori

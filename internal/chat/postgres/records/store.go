@@ -15,13 +15,18 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/postgres/gen"
+	"github.com/data-insights-ai/aiyori/internal/chat/postgres/schema"
 )
 
 // Store implements the records part of chat's Store.
-type Store struct{ pool *pgxbackend.Pool }
+type Store struct {
+	pool *pgxbackend.Pool
+	// keys find an erased voter's filed choice on an open anonymous poll.
+	keys schema.VoterKeys
+}
 
-// New returns the records on pool.
-func New(pool *pgxbackend.Pool) *Store { return &Store{pool: pool} }
+// New returns the records on pool, with the anonymous polls' voter keys.
+func New(pool *pgxbackend.Pool, keys schema.VoterKeys) *Store { return &Store{pool: pool, keys: keys} }
 
 // q is the queries on ctx's transaction, else on the pool.
 func (s *Store) q(ctx context.Context) *gen.Queries { return gen.New(s.pool.Querier(ctx)) }

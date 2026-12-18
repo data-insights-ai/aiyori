@@ -80,9 +80,17 @@ func (s *Store) ChannelsCreatedBy(ctx context.Context, userID uuid.UUID) ([]uuid
 }
 
 // ForgetMember implements chat.Store; the caller runs it in InTx.
-func (s *Store) ForgetMember(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error) {
+func (s *Store) ForgetMember(ctx context.Context, userID uuid.UUID, h chat.Held) ([]uuid.UUID, error) {
 	channels, err := s.q(ctx).DeleteMembershipsOf(ctx, userID)
 	if err != nil {
+		return nil, err
+	}
+	// Deleting the memberships noted where an anonymous poll was open
+	// (chat.poll_leavers); a forgotten visitor leaves no such note but
+	// where a hold covers an open one, whose closing names them, as an
+	// erasure (ErasePersonal).
+	a := heldArgs(h)
+	if err := s.q(ctx).EraseLeaverOf(ctx, gen.EraseLeaverOfParams{UserID: userID, Kinds: a.kinds, Ids: a.ids, Froms: a.froms, Tos: a.tos}); err != nil {
 		return nil, err
 	}
 	return channels, s.q(ctx).DeleteSidebarOf(ctx, userID)

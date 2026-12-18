@@ -31,6 +31,10 @@ type Closing interface {
 	Notify(ctx context.Context, m notify.Message) error
 	// Large reports whether the conversation is large (ADR 0032).
 	Large(ctx context.Context, channelID uuid.UUID) (bool, error)
+	// An anonymous poll is sealed at closing (Seal), under the holds'
+	// lock.
+	BallotBox
+	chat.HoldStore
 }
 
 // Store is what the poll round keeps in chat's database; chat's postgres
@@ -48,6 +52,8 @@ type Store interface {
 	// PollsClosedAsForms lists up to limit polls not told closed whose
 	// form a release that knows no polls closed.
 	PollsClosedAsForms(ctx context.Context, limit int) ([]uuid.UUID, error)
+	// OpenAnonymousPolls lists up to limit anonymous polls not closed.
+	OpenAnonymousPolls(ctx context.Context, limit int) ([]uuid.UUID, error)
 }
 
 // Service is the polls' round.

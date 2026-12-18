@@ -20,6 +20,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/egress"
 
+	"github.com/bds421/rho-kit/core/v2/redact"
 	"github.com/bds421/rho-kit/resilience/v2/retry"
 )
 
@@ -121,10 +122,10 @@ func (s *Service) RefuseInDemo(what string) error {
 // NewService builds the service.
 func NewService(d Deps, opts ...Option) (*Service, error) {
 	if d.SecretOf == nil {
-		return nil, errors.New("integrations: no INTEGRATION_KEY to derive the signing secrets from")
+		return nil, redact.Safe("integrations: no INTEGRATION_KEY to derive the signing secrets from")
 	}
 	if d.Sealer == nil {
-		return nil, errors.New("integrations: no SECRETS_KEK to seal the bearer tokens with")
+		return nil, redact.Safe("integrations: no SECRETS_KEK to seal the bearer tokens with")
 	}
 	if d.Hosts == nil {
 		return nil, errors.New("integrations: no list of internal hosts")
