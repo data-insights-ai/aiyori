@@ -1,0 +1,214 @@
+# Workflows
+
+A **workflow** does something in a channel on its own: it posts, asks
+people, runs a poll, writes to the channel's record or sets a reminder.
+It has one trigger (**When**) and a list of steps (**Then**). Why
+workflows work the way they do: [ADR 0037](../../adr/0037-workflows.md).
+
+Open the channel's **Details → Workflows**. Everyone in the channel sees
+its workflows, their steps and the state of their runs. The channel's
+owners and the workspace's admins create and change them. Direct
+conversations and end-to-end encrypted channels have no workflows.
+
+## Create a workflow
+
+1. In the channel's **Workflows**, choose **New workflow**.
+2. Give it a **Name**. It is unique in the channel.
+3. Under **When**, choose what **Starts** it and fill in its fields.
+4. Under **Then**, choose the **Kind of the next step** and **Add
+   step**. Fill in each step. **Move up**, **Move down** and **Remove
+   step** change the order.
+5. Choose **Create workflow**.
+
+Aiyori checks the workflow as you save. Each problem is marked on its
+field, for example a channel you cannot read or more steps than the
+channel allows. If your admins let only admins create workflows, the
+editor says so when you save.
+
+A workflow acts for the person who saved its steps or turned it on last:
+**Acts for** names them. It does only what that person may do, in the
+places they reach. If someone else saves changed steps, it acts for them
+from then on, and the editor warns them before they save. Renaming it,
+turning it off and changing its autonomy keep whom it acts for.
+
+What a workflow posts comes from its own account, named
+**Workflow: \<name\>**, not from you. The account joins a channel the
+first time the workflow posts there, and leaves when the workflow is
+deleted.
+
+## Triggers
+
+| Trigger | In the editor | Starts a run |
+|---|---|---|
+| `schedule` | **On a schedule** | at **Times** of day in a **Time zone**, on **Weekdays** (every day when empty) or on a **Day of the month**; or **Every … minutes** instead of times |
+| `message` | **On a message** | when a person posts in the **Channel** (this one unless you choose another): with any of the **Words**, matching a **Pattern** (RE2), from one **Sender**, or **Only messages with a file** |
+| `member` | **When someone joins** | once for each person who joins the **Channel** |
+| `command` | **With /\<command\>** | when a person starts it in this channel (below) |
+
+A schedule fires at most as often as the channel's shortest interval
+allows. After downtime it fires its missed times once, not once per
+time. A time that passed while the workflow was off fires nothing.
+
+Messages of a workflow, an assistant or an integration start no
+`message` trigger, and only people start a `member` trigger.
+
+## Steps
+
+| Step | Does | Gives later steps |
+|---|---|---|
+| **Post** | posts the **Text** (Markdown) in a channel | the message |
+| **Ask** | posts the **Question** with **Buttons** (1 to 5) that only the chosen **People** (up to 50) can press, and waits. **Go on** at the first answer or when everyone answered. **Remind after … minutes** reminds who has not answered, once. **Stop waiting after … minutes** ends the wait (7 days when empty) | who answered, the chosen button, whether it timed out |
+| **Poll** | posts the **Question** with a poll of 2 to 20 **Options** and waits until the poll closes. **People may choose several options** and **Votes** (changeable or final) work as in a poll you start yourself. It closes after **Stop waiting after … minutes** (7 days when empty) | the message, the options and their counts as text, the number of voters, the winning option or a tie; if someone deleted the poll, that it was deleted |
+| **Assistant** | runs the **Assistant** in a channel with the step's **Instruction** and waits up to an hour for its answer | the answer's message and text |
+| **Entry** | posts the **Text** and writes it to the channel's record as a decision, question or action item (**For** names its owner). With **Wait for a decision** it waits until a person accepts or rejects a proposal | the entry, its message, whether it is in effect, the decision, whether it timed out |
+| **Reminder** | sets a reminder with a **Text** for a **Person** who reads the channel, at once or **In … minutes** | |
+| **Wait** | waits a number of **Minutes**, or **Until** a time of day in a time zone | |
+| **Condition** | compares values (**equals**, **contains**, **is greater than**, **is empty**) and runs the steps under **If it holds** or under **Otherwise**. **Holds when** all comparisons or any of them hold | |
+
+**Post**, **Ask**, **Poll**, **Assistant** and **Entry** act in this
+channel unless you choose **Another channel** you may post in. Their
+**Thread** is the channel, the thread of the trigger's message, or one
+thread for the whole run (the default).
+
+Only the **Instruction** instructs an assistant. Values from the trigger
+or earlier steps reach it as material, not as instructions.
+
+Where only admins create polls, only an admin can add a **Poll** step.
+Polls themselves: [Start a poll](write.md#start-a-poll).
+
+Steps nest up to four levels deep. Every step has **If it fails**:
+**Stop the run** (the default), **Go on with the next step**, or **Run
+the steps for failures** listed under **Steps when it fails**.
+
+## Use values between steps
+
+::: v-pre
+A text field can hold values of the trigger and of earlier steps. Type
+`{{` in the field, or open **Values of the trigger and earlier steps**,
+and pick one. It is written as `{{trigger.text}}` or
+`{{steps.<id>.winner}}`, where `<id>` is the earlier step's **Step id**.
+There is no logic in a text: a value is put in as it is.
+:::
+
+A field that names a channel, a person or an assistant takes a choice
+from the list, or a value the trigger or a step gave of that kind, such
+as the author of the trigger's message or the new member. Text from a
+message, an answer or an assistant never becomes a target.
+
+A message is not copied into the run: a step reads it when it needs it.
+An edited message gives its new text, a deleted one nothing.
+
+## Start a command workflow
+
+Anyone who may post in the channel can start a workflow whose trigger is
+a command, while it is on:
+
+1. Open the workflow in the channel's **Workflows**.
+2. Choose **Start**.
+3. Optionally write an **Input**. The steps read it as the
+   trigger's value `trigger.text`.
+4. Choose **Start**. The run opens.
+
+Agents start it with `startWorkflowRun`, or with the MCP tool
+`start_workflow`. A command workflow always runs in its own channel.
+
+## Read runs
+
+Open a workflow to see its state (**On**, **Off** or **Paused**), whom it
+**Acts for**, its **Version** and its **Latest runs**. Open a run to see
+what **Started by**, when it started and ended, and each step with its
+state. **Open message** jumps to what a step posted.
+
+| Run state | Means |
+|---|---|
+| **Queued** | the workflow already has as many runs at once as allowed; this one starts when one ends |
+| **Running** | a step is acting |
+| **Waiting** | a step waits for an answer, a poll, a decision or a time; **Waits until** says how long at most |
+| **Succeeded** | every step ended |
+| **Failed** | a step failed; **Failed because** says why |
+| **Canceled** | someone canceled it |
+| **Skipped** | the workflow had used its runs for this hour |
+
+Everyone in the channel sees runs and their states. Only the channel's
+owners and admins see a run's data and its **Cost** (what its assistant
+steps cost the channel), and only they act on runs: **Cancel run** ends a
+run that has not ended, **Retry** goes on with a failed run from the step
+that failed. A step that already posted does not post again.
+
+A run that is still open after 30 days fails.
+
+## Pauses
+
+A paused workflow starts no new runs. **Paused because** says why, for
+example:
+
+| Reason | What happened |
+|---|---|
+| **Too many runs in a row failed.** | the channel's failed runs in a row before a pause |
+| **Whom it acts for left or lost access.** | that person left the workspace or lost the channel |
+| **Whom it acts for no longer reaches a place it uses.** | they left or lost a channel a step uses |
+| **Its account is gone.** | an admin disabled the workflow's account |
+| **Its assistant is gone.** | the assistant may no longer answer there |
+| **Its assistant reached a limit.** | a cap, the hour's runs or billing refused the answer |
+| **The workspace no longer allows a step's kind.** | an admin removed a kind of step from the policy |
+| **A run held more data than allowed.** | a run passed the data limit |
+
+The person it acts for is notified when it pauses and when a run fails,
+once per cause and day.
+
+To resume it, fix the cause and choose **Resume**. You then own it, and
+it acts with your rights. A workflow whose account an admin disabled
+resumes only after an admin enables the account again.
+
+**Turn off** stops new runs; open runs finish. **Delete workflow**
+cancels its open runs and deletes its versions and runs.
+
+## Limits and retention
+
+Under the channel's workflows, **Workflow limits** shows what holds in
+this channel: workflows in the channel, runs of one workflow per hour
+and at once, failed runs in a row before a pause, depth of what runs
+cause, steps per workflow, the shortest schedule interval and the data
+per run. Each value holds within the workspace's; an empty field follows
+the workspace. Everyone in the channel reads them; its owners and admins
+change them. An archived channel's limits are read-only.
+
+**Keep run data (days)** sets how long a run's data stays: the trigger's
+values, answers and step results. Empty follows the channel's retention.
+The shortest of the channel's retention, this period and the workspace's
+period holds. After it, the run, its state, times and steps stay; its
+data is gone, and a failed run can no longer be retried. A legal hold
+keeps the data.
+
+## Autonomy
+
+A workflow's **Entry** steps write to the channel's record. Whether such
+an entry counts at once or waits for a person follows the autonomy of
+the channel it writes in (**Details → Settings → Autonomy**,
+[Confirm decisions and action items](assistants.md#confirm-decisions-and-action-items)).
+
+A workflow's own **Autonomy** is **Follows the channel** (the default) or
+**Propose**. With **Propose**, what it writes waits until a person
+accepts it, in every channel. The channel's owners and admins change it
+with **Edit autonomy**. A message is posted either way, since it is how
+a proposal reaches people.
+
+## Workspace workflows in your channel
+
+Admins can write a workflow for every channel with a label, such as
+"customer" ([Workflows](../administer/workflows.md)). A channel's owners
+put labels on it under **Details → Settings → Labels**.
+
+Such a workflow is listed in the channel's **Workflows** with
+**via label \<name\>**, and **Acts for** says **its own account**.
+Everyone in the channel, its owners too, sees it and its runs, but only
+admins change it or act on its runs. It runs in this channel with this
+channel's limits, autonomy and retention, and the channel side pays for
+its assistant steps.
+
+## Your data
+
+Your export holds the workflows and versions you wrote and every run that
+names you: runs you started, runs your message started, and runs of a
+`member` trigger for you. When your account is erased, the workflows you
+owned pause, and your id and what quotes you leave their runs.

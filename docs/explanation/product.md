@@ -53,6 +53,18 @@ is in the [changelog](../reference/changelog.md).
   acknowledgement withdrawn, or a thread unfollowed here since.
 - Outside calls go to public https addresses, and to internal hosts an admin allows.
 
+## Workflows
+
+- A channel's workflows start on a schedule, a message, a new member or
+  a command, and post, ask named people, run a poll, run an assistant,
+  write to the channel's record, set reminders, wait and branch
+  ([Workflows](../how-to/use/workflows.md)).
+- A workflow acts as its own account, within the rights of the person it
+  acts for, and keeps a history of its runs.
+- Admins set a policy with limits, and write workspace workflows that
+  run in every channel with a label
+  ([ADR 0037](../adr/0037-workflows.md)).
+
 ## AI assistants
 
 An assistant is a user. An organization can run several assistants, and
