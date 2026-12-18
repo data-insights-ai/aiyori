@@ -7,6 +7,7 @@ import { mockRealtime } from '../mocks/realtime';
 import { server } from '../mocks/server';
 import type { RealtimeEvent } from './contract';
 import { realtimeSource, restartRealtime, setRealtimeSource } from './source';
+import { downAfter } from './status';
 
 // The client loads on demand; under a full run's load that alone can
 // outlast a wait, so it is loaded before the tests time anything.
@@ -47,6 +48,7 @@ afterAll(() => {
 /** The test's subscriptions, ended after it. */
 const stops: (() => void)[] = [];
 afterEach(() => {
+  vi.useRealTimers();
   for (const stop of stops.splice(0)) stop();
   restartRealtime();
   // Closed and reset before the check, so a failing check leaves no
@@ -199,4 +201,69 @@ test('the account’s own topic comes from the server; only a conversation on sc
   expect(shown).toHaveLength(2);
   // Nothing refetches everything: nothing was missed on a first connection.
   expect([...own, ...shown].some((e) => e.type === 'resync')).toBe(false);
+});
+
+/** A WebSocket that cannot reach the server: it closes as it opens. */
+class UnreachableSocket extends FakeWebSocket {
+  constructor(url: string) {
+    super(url);
+    queueMicrotask(() => {
+      this.onclose?.({ code: 1006, reason: '' });
+    });
+  }
+}
+
+/** Follows a topic over a server whose sockets cannot be reached, with
+ * the client's waits between attempts on a clock the test moves; its
+ * token is answered by the proxy's 502 the first time when `restarting`.
+ * Returns how often the token was asked for. */
+async function followUnreachable(restarting: boolean) {
+  sockets.length = 0;
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  vi.stubGlobal('WebSocket', UnreachableSocket);
+  const asked = { count: 0 };
+  server.use(
+    http.get('/realtime/token', ({ response }) =>
+      ++asked.count === 1 && restarting
+        ? response.untyped(new Response('Bad Gateway', { status: 502 }))
+        : response(200).json({ token: 'ada', expiresAt: '2026-12-05T10:00:00Z' }),
+    ),
+  );
+  setRealtimeSource(undefined);
+  stops.push((await realtimeSource()).subscribe('user:ada', () => undefined));
+  return asked;
+}
+
+/** The next failed attempt of the client the source opened last; once it
+ * is heard, the client waits on its clock for the next one. */
+function nextFailure(): Promise<void> {
+  const client = clients.mock.contexts.at(-1) as Centrifuge;
+  return new Promise((resolve) => {
+    client.once('error', () => {
+      resolve();
+    });
+  });
+}
+
+// Only an attempt made at once counts: the clock stands still.
+test('a client that cannot connect tries again at once when the person returns to the tab', async () => {
+  await followUnreachable(false);
+  await nextFailure();
+  const before = sockets.length;
+  const failed = nextFailure();
+  window.dispatchEvent(new Event('focus'));
+  await failed;
+  expect(sockets).toHaveLength(before + 1);
+});
+
+// While the server restarts its proxy answers 502: the token is asked for
+// again after the client's wait, not given up as a refusal would be.
+test('a token the proxy could not give is asked for again', async () => {
+  const asked = await followUnreachable(true);
+  await nextFailure();
+  expect(asked.count).toBe(1);
+  const failed = nextFailure();
+  vi.advanceTimersByTime(downAfter.ms);
+  await failed;
+  expect(asked.count).toBe(2);
 });

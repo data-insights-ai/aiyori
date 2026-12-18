@@ -16,7 +16,7 @@ import { useTimeZone } from '../people';
 import { zoned } from '../../ui/when';
 
 import type { Channel } from '../chat';
-import { ErrorText } from '../../ui/ErrorText';
+import { ErrorText, failedChange } from '../../ui/ErrorText';
 import { InviteDialog, JoinDialog } from './ShareDialogs';
 import { type ChannelShare, sharable, useChannelShare, useDeleteShare } from './shareQueries';
 
@@ -144,7 +144,7 @@ function StopSharing({ share, channel }: { share: ChannelShare; channel: Channel
           confirmLabel={label}
           cancelLabel={t('shares.cancel')}
           busy={stop.isPending}
-          {...(stop.error ? { error: t('ui.error.unknown') } : {})}
+          {...failedChange(stop.error, t)}
           onConfirm={() => {
             stop.mutate(undefined, {
               onSuccess: () => {

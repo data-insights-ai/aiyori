@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import i18next from 'i18next';
+import { HttpResponse, http } from 'msw';
 import { QueryClientProvider } from '@tanstack/react-query';
 import {
   Outlet,
@@ -12,6 +13,7 @@ import {
 import { act, render, screen, waitFor } from '@testing-library/react';
 
 import { createQueryClient } from '../../../app/queryClient';
+import { server } from '../../../mocks/server';
 import { identityKeys } from '..';
 import { resetIdentityMock } from '../mocks/identity';
 import { RequireSignedIn } from './RequireSignedIn';
@@ -75,6 +77,36 @@ test('another person found signed in sees nothing of the first account', async (
   expect(screen.queryByText('Bob')).not.toBeInTheDocument();
   expect(await screen.findByText('Bob')).toBeInTheDocument();
   expect(queryClient.getQueryData(privateMessages)).toBeUndefined();
+});
+
+// A drop of the network while the page asks again who is signed in (as
+// realtime's resync does) put "Something went wrong" in the whole app's
+// place until a reload. The person shown stays; only a page that knows
+// nobody yet says the server could not be reached.
+test('a failed refetch of who is signed in leaves the app as it is', async () => {
+  resetIdentityMock(true);
+  const queryClient = renderGuarded();
+  const me = await waitFor(() => {
+    const data = queryClient.getQueryData<{ displayName: string }>(identityKeys.me);
+    if (!data) throw new Error('not signed in yet');
+    return data;
+  });
+  expect(await screen.findByText(me.displayName)).toBeInTheDocument();
+  server.use(http.get('/api/v1/me', () => HttpResponse.error()));
+  await act(() => queryClient.refetchQueries({ queryKey: identityKeys.me }));
+  expect(queryClient.getQueryState(identityKeys.me)?.status).toBe('error');
+  expect(screen.getByText(me.displayName)).toBeInTheDocument();
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
+
+test('who is signed in that could not be asked says the server could not be reached', async () => {
+  server.use(http.get('/api/v1/me', () => HttpResponse.error()));
+  renderGuarded();
+  expect(
+    await screen.findByText(
+      'Aiyori cannot reach the server. It tries again when the connection is back.',
+    ),
+  ).toBeInTheDocument();
 });
 
 // A language whose texts do not load stands in for a chunk that failed:

@@ -45,7 +45,9 @@ export default defineConfig(({ mode, isPreview }) => ({
       ],
     },
     proxy: {
-      '/api': { target: 'https://localhost:8443', changeOrigin: true, secure: false },
+      // ws: the realtime connection (/api/v1/realtime/connection) is a
+      // WebSocket; without it a page on the local stack has no live events.
+      '/api': { target: 'https://localhost:8443', changeOrigin: true, secure: false, ws: true },
       '/docs':
         mode === 'mock'
           ? { target: 'http://localhost:5179' }

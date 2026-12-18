@@ -8,7 +8,14 @@ import {
   connectionTopic,
   isRealtimeEvent,
 } from './contract';
-import { connectFailed, connectionUp, outageMark, outageSince } from './status';
+import {
+  connectionLost,
+  connectionStopped,
+  connectionUp,
+  downAfter,
+  outageMark,
+  outageSince,
+} from './status';
 
 const path = '/api/v1/realtime/connection';
 /** The server's refusal for good of a connection whose session ended
@@ -43,13 +50,56 @@ function hearConnection(
     if (current() && isRealtimeEvent(ctx.data)) tell(ctx.data);
   });
   c.on('disconnected', () => {
-    if (current()) opened(undefined);
+    if (!current()) return;
+    opened(undefined);
+    connectionStopped();
   });
-  // Each failed attempt before it is connected; enough in a row count
-  // realtime as down (status.ts).
+  // Lost, or not made yet: long enough, and realtime counts as down
+  // (status.ts). A failed attempt while connecting says the same.
+  c.on('connecting', () => {
+    if (current()) connectionLost();
+  });
   c.on('error', () => {
-    if (current() && c.state !== State.Connected) connectFailed();
+    if (current() && c.state !== State.Connected) connectionLost();
   });
+}
+
+/** The longest wait between two attempts to connect: centrifuge-js waits
+ * up to 20 s by default, which keeps a page without events that long after
+ * the server is back. Half of how long a loss may last before the page
+ * says so, so an outage that ends in time is ridden out unseen. The waits
+ * are random (full jitter), so the clients of a restarted server do not
+ * all come back at once. */
+const maxReconnectDelay = downAfter.ms / 2;
+
+let networkEvents: EventTarget | undefined;
+
+/** The browser's online and offline events for the client, and an online
+ * one when the person comes back to the tab (visible or focused). On
+ * online, centrifuge-js tries to connect at once instead of waiting out
+ * its delay, if it is connecting; when it is up, nothing happens. A tab
+ * whose laptop slept, or whose network changed without an offline event
+ * (a Wi-Fi switch, a VPN), is back the moment the person looks. One target
+ * for every client: the client removes its listeners when it is closed. */
+function networkEventsOf(): EventTarget {
+  if (networkEvents) return networkEvents;
+  const target = new EventTarget();
+  const tell = (type: string) => {
+    target.dispatchEvent(new Event(type));
+  };
+  const returned = () => {
+    if (document.visibilityState === 'visible' && navigator.onLine) tell('online');
+  };
+  window.addEventListener('online', () => {
+    tell('online');
+  });
+  window.addEventListener('offline', () => {
+    tell('offline');
+  });
+  document.addEventListener('visibilitychange', returned);
+  window.addEventListener('focus', returned);
+  networkEvents = target;
+  return target;
 }
 
 /** Hears the topics the server subscribed the connection to: their events
@@ -134,6 +184,11 @@ export function centrifugeSource(Client: typeof Centrifuge = Centrifuge): Realti
   const connect = () => {
     const scheme = window.location.protocol === 'https:' ? 'wss' : 'ws';
     const c = new Client(`${scheme}://${window.location.host}${path}`, {
+      maxReconnectDelay,
+      networkEventTarget: networkEventsOf(),
+      // Only a refusal of the session (401, 403) stops the client for good;
+      // any other failure, the network's or the proxy's 502 while the server
+      // restarts, is an error after which centrifuge-js tries again.
       getToken: async () => {
         const { data, response } = await api.GET('/realtime/token');
         if (response.status === 401 || response.status === 403) throw new UnauthorizedError('');
