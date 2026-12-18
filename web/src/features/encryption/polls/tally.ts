@@ -35,11 +35,12 @@ export interface Tally {
  * could hand in another's ciphertext, or one of another poll, as theirs:
  * a ballot counts only from the voter the server lists it under, by the
  * MLS credential of the device that sealed it (trusted then), for this
- * poll, and with a choice the poll offers. */
+ * poll, and with a choice the poll offers. A ciphertext the server
+ * listed as a message is no ballot. */
 export function dropOf(poll: SealedPollShape, row: Listed): string | undefined {
   const o = row.opened;
+  if (o.state === 'notBallot') return 'no ballot';
   if (o.state !== 'open') return undefined;
-  if (!o.ballot) return 'no ballot';
   if (o.sender.userId !== row.userId || !o.sender.verified) return 'not its voter';
   if (o.ballot.pollId !== poll.id) return 'another poll';
   const { choice } = o.ballot;
@@ -65,11 +66,11 @@ export function tally(poll: SealedPollShape, rows: readonly Listed[]): Tally {
   const seen = new Set<string>();
   for (const row of rows) {
     const o = row.opened;
-    if (o.state !== 'open') {
+    if (o.state === 'unopened') {
       unopened++;
       continue;
     }
-    if (!o.ballot || dropOf(poll, row) !== undefined || seen.has(row.ciphertext)) {
+    if (o.state !== 'open' || dropOf(poll, row) !== undefined || seen.has(row.ciphertext)) {
       dropped++;
       continue;
     }

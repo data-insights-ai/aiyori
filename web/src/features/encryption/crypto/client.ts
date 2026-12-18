@@ -259,6 +259,7 @@ export class Client {
     await putJson(this.store, `seq:${channelId}`, seq);
     const payload: Payload = {
       v: 2,
+      kind: 'message',
       id,
       channelId,
       threadRootId: extra.threadRootId ?? null,
@@ -322,9 +323,11 @@ export class Client {
     // before its sender's earlier one is out of order.
     const last = new Map<string, number>();
     for (const m of messages) {
+      const held = await this.kept(channelId, m.id);
+      // A ciphertext listed as a message is never opened as a ballot.
+      if (!held) await this.opening.markMessage(channelId, m.ciphertext);
       const opened =
-        (await this.kept(channelId, m.id)) ??
-        (synced ? await this.openFresh(channelId, synced.trust, state, m) : undefined);
+        held ?? (synced ? await this.openFresh(channelId, synced.trust, state, m) : undefined);
       if (opened?.state) state = opened.state;
       out.set(m.id, opened ? inOrder(opened, last) : unopened(m, joined));
     }

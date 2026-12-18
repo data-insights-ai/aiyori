@@ -8,7 +8,8 @@ import type { ClientState } from 'ts-mls';
 import type { Membership } from './groups';
 import * as mls from './mls';
 import type { Sender } from './payload';
-import { type Store, getJson } from './store';
+import { toBase64 } from './bytes';
+import { type Store, getJson, putJson } from './store';
 import type { ChannelTrust } from './trust';
 
 /** What a decoder made of the opened bytes, with its sender; state is
@@ -28,23 +29,49 @@ export interface Where {
   state: ClientState | undefined;
 }
 
+/** A ciphertext's SHA-256 in base64: what a device keeps of it by. */
+export async function digestOf(ciphertext: Uint8Array): Promise<string> {
+  return toBase64(
+    new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array(ciphertext))),
+  );
+}
+
+const messageKey = async (channelId: string, ciphertext: Uint8Array) =>
+  `listed:${channelId}:${await digestOf(ciphertext)}`;
+
 export class Opening {
   constructor(
     private readonly store: Store,
     private readonly groups: Membership,
   ) {}
 
+  /** Notes a ciphertext the server listed as a message, which a ballot
+   * of the same bytes then is not (ballots.ts). One this device opened
+   * needs no note: its ratchet key is used, and opens nothing again. */
+  async markMessage(channelId: string, ciphertext: Uint8Array) {
+    const key = await messageKey(channelId, ciphertext);
+    if (!(await this.store.get(key))) await putJson(this.store, key, true);
+  }
+
+  /** Whether the server listed the ciphertext as a message here. */
+  async isMessage(channelId: string, ciphertext: Uint8Array): Promise<boolean> {
+    return (await this.store.get(await messageKey(channelId, ciphertext))) !== undefined;
+  }
+
   /**
    * Opens a ciphertext with the state of the group it was sent in: the
-   * current one, or that of an earlier generation (archivedAt). The state
-   * moves on and is kept only when decode takes the bytes: a ratchet key
-   * once used opens nothing again. Undefined when it cannot be opened, is
-   * of another channel, or decode refuses it.
+   * current one, or that of an earlier generation (archivedAt). decode
+   * answers undefined for bytes that are not what the caller opens (a
+   * message's for a ballot, a ballot's for a message): nothing is saved
+   * then, so the ratchet key stays for what the bytes are, and a member
+   * who hands in one kind as the other makes no device lose it. The state
+   * moves on and is kept only when decode takes the bytes. Undefined when
+   * it cannot be opened, is of another channel, or decode refuses it.
    */
   async fresh<T>(
     { channelId, trust, state }: Where,
     ciphertext: Uint8Array,
-    decode: (plain: Uint8Array) => T | undefined,
+    decode: (plain: Uint8Array) => NonNullable<T> | undefined,
   ): Promise<Fresh<T> | undefined> {
     const group = mls.messageGroup(ciphertext);
     if (group?.channelId !== channelId) return undefined;

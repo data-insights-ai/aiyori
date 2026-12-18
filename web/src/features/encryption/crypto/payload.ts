@@ -43,9 +43,12 @@ export interface Place {
   seq: number;
 }
 
-/** A message's plaintext. */
+/** A message's plaintext. kind sets it apart from a ballot's, which is
+ * sealed in the same group (ballots.ts); messages sealed before it was
+ * named lack it. */
 export interface Payload extends Content, Place {
   v: 2;
+  kind?: 'message';
 }
 
 import { fromBase64 as unb64, toBase64 as b64 } from './bytes';
@@ -79,6 +82,8 @@ const isPoll = (p: unknown): p is SealedPollContent => {
 export function decodePayload(bytes: Uint8Array): Payload | undefined {
   try {
     const p = JSON.parse(new TextDecoder().decode(bytes)) as Partial<Payload>;
+    const { kind } = p as { kind?: unknown };
+    if (kind !== undefined && kind !== 'message') return undefined;
     if (p.v !== 2 || typeof p.text !== 'string' || !Array.isArray(p.files) || !isPlace(p))
       return undefined;
     if (p.poll !== undefined && !isPoll(p.poll)) delete p.poll;

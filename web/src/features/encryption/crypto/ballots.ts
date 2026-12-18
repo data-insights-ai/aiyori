@@ -5,19 +5,23 @@
 // tallies. The server checks only the epoch a ballot claims, so what a
 // device opens is kept with the sender the group names, and the tally
 // (polls/tally.ts in the page) holds each ballot to the voter the server
-// lists it under. Ballots stay on the device: a later device of a member
-// counts those it cannot open apart, as messages read "from when you
-// joined".
-import { toBase64, fromBase64 } from './bytes';
+// lists it under. A member could also hand in a message's ciphertext as a
+// ballot: its plaintext's kind is no ballot's, so opening it saves no
+// state and the message's ratchet key stays for the message, and one the
+// server listed as a message is not opened as a ballot at all. Ballots
+// stay on the device: a later device of a member counts those it cannot
+// open apart, as messages read "from when you joined".
+import { fromBase64 } from './bytes';
 import type { Membership, Synced } from './groups';
 import * as mls from './mls';
-import type { Opening } from './opening';
+import { type Opening, digestOf } from './opening';
 import type { Sender } from './payload';
 import { Conflict, type Server } from './server';
 import { type Store, getJson, putJson } from './store';
 
 /** A ballot's plaintext: the poll's id (its message's), the values of
- * the options chosen, and when the voter's device sealed it. */
+ * the options chosen, and when the voter's device sealed it. kind sets it
+ * apart from a message's (payload.ts). */
 export interface Ballot {
   v: 1;
   kind: 'ballot';
@@ -26,16 +30,18 @@ export interface Ballot {
   at: number;
 }
 
-/** A listed ballot as the device opened it: its sender from the group,
- * and the ballot, undefined when the bytes are none. */
+/** A listed ballot as the device opened it, with its sender from the
+ * group; notBallot for a ciphertext the server listed as a message. */
 export type OpenedBallot =
-  { state: 'open'; sender: Sender; ballot: Ballot | undefined } | { state: 'unopened' };
+  | { state: 'open'; sender: Sender; ballot: Ballot }
+  | { state: 'notBallot' }
+  | { state: 'unopened' };
 
 const encode = (b: Ballot) => new TextEncoder().encode(JSON.stringify(b));
 
-/** The ballot of decrypted bytes; null for bytes that are none, which
- * still moved the ratchet on, so the device keeps them as such. */
-export function decodeBallot(bytes: Uint8Array): Ballot | null {
+/** The ballot of decrypted bytes; undefined for bytes that are none (a
+ * message's), which Opening.fresh then leaves unopened. */
+export function decodeBallot(bytes: Uint8Array): Ballot | undefined {
   try {
     const b = JSON.parse(new TextDecoder().decode(bytes)) as Partial<Ballot>;
     const ok =
@@ -45,13 +51,16 @@ export function decodeBallot(bytes: Uint8Array): Ballot | null {
       Array.isArray(b.choice) &&
       b.choice.every((c) => typeof c === 'string') &&
       Number.isSafeInteger(b.at);
-    return ok ? (b as Ballot) : null;
+    return ok ? (b as Ballot) : undefined;
   } catch {
-    return null;
+    return undefined;
   }
 }
 
-type Kept = { sender: Sender; ballot: Ballot | null };
+type Kept = { sender: Sender; ballot: Ballot };
+
+const unopened: OpenedBallot = { state: 'unopened' };
+const notBallot: OpenedBallot = { state: 'notBallot' };
 
 export class Ballots {
   constructor(
@@ -68,8 +77,7 @@ export class Ballots {
   /** Where an opened ballot is kept: by its ciphertext, which MLS opens
    * only once. */
   private async key(channelId: string, ciphertext: Uint8Array) {
-    const digest = await crypto.subtle.digest('SHA-256', new Uint8Array(ciphertext));
-    return `ballot:${channelId}:${toBase64(new Uint8Array(digest))}`;
+    return `ballot:${channelId}:${await digestOf(ciphertext)}`;
   }
 
   /** Seals and casts this person's ballot; replace where they voted on a
@@ -103,28 +111,29 @@ export class Ballots {
 
   /** Opens a poll's listed ballots (base64), in their order. */
   async open(channelId: string, ciphertexts: string[]): Promise<OpenedBallot[]> {
+    const { store, opening } = this.p;
     const synced = await this.p.groups.sync(channelId).catch(() => undefined);
     let state = synced?.state;
     const out: OpenedBallot[] = [];
     for (const text of ciphertexts) {
       const ciphertext = fromBase64(text);
       const key = await this.key(channelId, ciphertext);
-      let kept = await getJson<Kept>(this.p.store, key);
+      let kept = await getJson<Kept>(store, key);
+      if (!kept && (await opening.isMessage(channelId, ciphertext))) {
+        out.push(notBallot);
+        continue;
+      }
       if (!kept && synced) {
         const where = { channelId, trust: synced.trust, state };
-        const fresh = await this.p.opening.fresh(where, ciphertext, decodeBallot);
+        const fresh = await opening.fresh(where, ciphertext, decodeBallot);
         if (fresh) {
           state = fresh.state ?? state;
           kept = { sender: fresh.sender, ballot: fresh.value };
-          await putJson(this.p.store, key, kept);
+          await putJson(store, key, kept);
         }
       }
-      out.push(
-        kept ? { state: 'open', sender: kept.sender, ballot: kept.ballot ?? undefined } : unopened,
-      );
+      out.push(kept ? { state: 'open', ...kept } : unopened);
     }
     return out;
   }
 }
-
-const unopened: OpenedBallot = { state: 'unopened' };

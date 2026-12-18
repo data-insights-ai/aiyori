@@ -99,16 +99,8 @@ test('several choices count on a multiple-choice poll', () => {
   );
 });
 
-test('bytes that are no ballot are dropped', () => {
-  const none: Listed = {
-    userId: 'ada',
-    ciphertext: 'x',
-    opened: {
-      state: 'open',
-      sender: { userId: 'ada', deviceId: 'd', verified: true },
-      ballot: undefined,
-    },
-  };
+test('a ciphertext the server listed as a message is no ballot and is dropped', () => {
+  const none: Listed = { userId: 'ada', ciphertext: 'x', opened: { state: 'notBallot' } };
   expect(dropOf(poll, none)).toBe('no ballot');
   expect(tally(poll, [none]).dropped).toBe(1);
 });
