@@ -22,7 +22,7 @@ import (
 )
 
 // Name is the module's name: its schema and fragment.
-const Name = "assistant"
+const Name = assistant.ModuleName
 
 // Module is the AI assistants with their billing, skills,
 // rules, feedback and sandbox runs; their runs call the connectors

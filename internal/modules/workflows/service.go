@@ -113,9 +113,7 @@ func (s *Service) Validate(ctx context.Context, r Request) (Validation, error) {
 	if r.Scope != ScopeChannel {
 		v.Problems = append(v.Problems, problem("/scope", definition.CodeScope, nil))
 	}
-	if n := utf8.RuneCountInString(strings.TrimSpace(r.Name)); n == 0 || n > MaxNameLen {
-		v.Problems = append(v.Problems, problem("/name", definition.CodeName, definition.Params{"max": MaxNameLen}))
-	}
+	v.Problems = append(v.Problems, CheckName(r.Name)...)
 	_, c, err := s.reader(ctx, r.ChannelID)
 	switch {
 	case err != nil:

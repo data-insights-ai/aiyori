@@ -265,7 +265,8 @@
           "schedule": "Scheduled messages",
           "scim": "Provisioning (SCIM)",
           "meetings": "Video calls",
-          "dictation": "Dictation"
+          "dictation": "Dictation",
+          "template": "Assistant templates"
         },
         "levels": {
           "none": "No access",
@@ -1378,7 +1379,8 @@
         "google": "Google Workspace",
         "shares": "Shared channels",
         "agents": "Agents (A2A, AG-UI)",
-        "mcp": "MCP server"
+        "mcp": "MCP server",
+        "templates": "Assistant templates"
       }
     },
     "autonomy": {

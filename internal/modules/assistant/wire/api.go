@@ -140,8 +140,8 @@ func buildAPI(core module.Core, s settings, st APIStores) (module.Provides, erro
 		SlashCommands: p.commands,
 		Endpoint:      runFiles(core, st, s.workspace, files, p.rules),
 		Ports:         module.Ports{Answers: answers, WorkspaceSearch: p.assistants, AuditRuns: auditRuns{st.Grants}},
-		// The workflows module shows what its runs' assistant steps cost.
-		RunCosts: st.Runs,
+		// Workflows shows its assistant steps' cost; templates checks parts by Offers.
+		RunCosts: st.Runs, Offers: p.assistants,
 	}, nil
 }
 
@@ -254,6 +254,7 @@ func assistantService(core module.Core, st APIStores, cfg aiConfig, bills *billi
 	return assistant.NewService(store, core.Accounts(), cfg.provider, bills, assistant.WithAudit(core.Audit),
 		assistant.WithMenus(menus(core)), assistant.WithCommandAnswers(answers),
 		assistant.WithTranslator(cmds), assistant.WithReviser(cmds), assistant.WithAnswerStopper(core.ChatParts.Answers),
+		assistant.WithSkillFormat(skillFormat),
 		assistant.WithWorkspaceSearch(workspaceSearch(core.Redis, cfg, bills, chatsOf(core), queue))), cmds
 }
 

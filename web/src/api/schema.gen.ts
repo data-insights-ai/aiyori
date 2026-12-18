@@ -7268,6 +7268,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/assistant-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the templates, by id, with their texts in each language.
+         * @description The templates the release ships, each with its version and its title, summary and parameter labels in English, German and Spanish. getAssistantTemplate gives a template's definition.
+         */
+        get: operations["listAssistantTemplates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistant-templates/{templateId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                templateId: components["parameters"]["TemplateId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get a template with its definition.
+         * @description The definition as its author wrote it, with its parameters and their example values; 404 for an id no template has.
+         */
+        get: operations["getAssistantTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistant-template-validations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check a template's definition without storing it.
+         * @description Returns every problem with the path of its field: an unknown field, a placeholder {{params.<name>}} without its parameter, a parameter no part uses, a parameter of the wrong type in a typed field and, with the definition rendered with its example values, each part as the module that creates it checks it (validateWorkflow's check of a definition, the skill format, an assistant's name and instructions). Writes nothing and is no permission to apply.
+         */
+        post: operations["validateAssistantTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workflow-kinds": {
         parameters: {
             query?: never;
@@ -14688,6 +14750,105 @@ export interface components {
             event: string;
         };
         /**
+         * @description shipped by the release; written templates follow.
+         * @enum {string}
+         */
+        AssistantTemplateSource: "shipped";
+        AssistantTemplateTexts: {
+            title: string;
+            summary: string;
+            /** @description Each parameter's label, by its name. */
+            parameters?: {
+                [key: string]: string;
+            };
+        };
+        /** @description The texts by language; a shipped template has all three. */
+        AssistantTemplateTextsByLanguage: {
+            en?: components["schemas"]["AssistantTemplateTexts"];
+            de?: components["schemas"]["AssistantTemplateTexts"];
+            es?: components["schemas"]["AssistantTemplateTexts"];
+        };
+        /** @description A value whoever applies the template chooses, written {{params.<name>}} where it goes. In a text field it is put in as text (text, choice, timeOfDay, timeZone); a field that holds a place, a person, a time, weekdays, words or a choice takes it only as its whole value, of its type. Any other {{reference}} stays as written, for a workflow's engine to resolve in each run. */
+        AssistantTemplateParameter: {
+            name: string;
+            /** @enum {string} */
+            type: "channel" | "channels" | "person" | "people" | "addresses" | "text" | "words" | "timeOfDay" | "weekdays" | "timeZone" | "choice";
+            /** @description The longest text, needed for type text. */
+            maxLength?: number;
+            /** @description The values to choose from, needed for type choice. */
+            values?: string[];
+            /** @description A value of its type the definition is checked with; where a channel or a person goes, a neutral label (a list of labels for channels and people), never one of a workspace. */
+            example: unknown;
+        };
+        /** @description One thing the template creates. assistant: displayName and instructions (an existing assistant keeps its own). membership: the assistant as a member of channelId. workflow: what createWorkflow takes (scope channel, channelId, name, definition), once per channel of a channels parameter; where an assistant goes it holds {"example": "<label>"}, which the template's assistant fills. skill: an Agent Skills folder bound to the assistant, as files. channelId is always {{params.<name>}} of a channel or channels parameter. */
+        AssistantTemplatePart: {
+            /** @enum {string} */
+            kind: "assistant" | "membership" | "workflow" | "skill";
+            displayName?: string;
+            instructions?: string;
+            channelId?: string;
+            /** @enum {string} */
+            scope?: "channel";
+            name?: string;
+            definition?: components["schemas"]["WorkflowDefinition"];
+            files?: components["schemas"]["AssistantTemplateFile"][];
+        };
+        AssistantTemplateFile: {
+            path: string;
+            content: string;
+        };
+        /** @description A template's definition, one document with one schema whoever wrote it (ADR 0039). It names exactly one assistant part. */
+        AssistantTemplateDefinition: {
+            id: string;
+            /** @description A whole number that rises with every change. */
+            version: number;
+            texts: components["schemas"]["AssistantTemplateTextsByLanguage"];
+            parameters?: components["schemas"]["AssistantTemplateParameter"][];
+            parts: components["schemas"]["AssistantTemplatePart"][];
+        };
+        AssistantTemplateSummary: {
+            id: string;
+            version: number;
+            source: components["schemas"]["AssistantTemplateSource"];
+            texts: components["schemas"]["AssistantTemplateTextsByLanguage"];
+        };
+        AssistantTemplateList: {
+            items: components["schemas"]["AssistantTemplateSummary"][];
+            /** @description Absent after the last page; the shipped templates are one page. */
+            nextCursor?: string;
+        };
+        AssistantTemplate: {
+            id: string;
+            version: number;
+            source: components["schemas"]["AssistantTemplateSource"];
+            definition: components["schemas"]["AssistantTemplateDefinition"];
+        };
+        AssistantTemplateValidationRequest: {
+            /** @description An AssistantTemplateDefinition; what does not hold is a problem of the answer. */
+            definition: Record<string, never>;
+        };
+        AssistantTemplateValidation: {
+            valid: boolean;
+            problems: components["schemas"]["AssistantTemplateProblem"][];
+        };
+        AssistantTemplateProblem: {
+            /** @description The field, as a JSON pointer into the request (/definition/parts/2/name). */
+            path: string;
+            /** @description A template's own code, or a workflow's for a field's value and for a workflow part's definition. */
+            code: components["schemas"]["AssistantTemplateProblemCode"] | components["schemas"]["WorkflowProblemCode"];
+            /** @description The values the problem names, by name, as its message puts them in: a workflow's (WorkflowProblem), and max (a number), name (a parameter's), types (the parameter types a field takes, as text), languages (the languages a template's texts may be in, as text) and, for refused, owner (identity, assistant or workflows) and error (the owner's reason, in English only). */
+            params?: {
+                [key: string]: unknown;
+            };
+            /** @description The problem in English, with its params put in. */
+            message: string;
+        };
+        /**
+         * @description What is wrong with a template's own fields, for a client to say in its own language with params; a later release may add codes, and a client shows the message of one it does not know.
+         * @enum {string}
+         */
+        AssistantTemplateProblemCode: "address" | "assistantPart" | "duplicateName" | "joinedReference" | "languages" | "noParameter" | "parameterName" | "parameterType" | "refused" | "templateAssistant" | "templateId" | "unknownParameter" | "unusedParameter";
+        /**
          * @description Who may create a channel's workflow, write a version of one or enable it: `managers`, the channel's owners and the workspace's admins (the default), or `admins` alone. Renaming, disabling and deleting stay with the managers.
          * @enum {string}
          */
@@ -15250,6 +15411,7 @@ export interface components {
         ReminderId: string;
         ScheduledMessageId: string;
         MessageProposalId: string;
+        TemplateId: string;
         WorkflowId: string;
         WorkflowRunId: string;
     };
@@ -27420,6 +27582,78 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    listAssistantTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every template; the list is one page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantTemplateList"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getAssistantTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                templateId: components["parameters"]["TemplateId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The template. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantTemplate"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    validateAssistantTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantTemplateValidationRequest"];
+            };
+        };
+        responses: {
+            /** @description The result; `valid` is true when there is no problem. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantTemplateValidation"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
     listWorkflowKinds: {
         parameters: {
             query?: never;
@@ -28211,6 +28445,11 @@ export const scanningUnreachableValues: ReadonlyArray<FlattenedDeepRequired<comp
 export const scheduledMessageStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ScheduledMessageState"]> = ["scheduled", "failed"];
 export const scheduledMessageFailureValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ScheduledMessageFailure"]> = ["access_lost", "account_disabled", "channel_archived", "thread_unavailable", "notify_all_refused", "not_poster", "recipient_deactivated", "files_unavailable"];
 export const channelShareStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ChannelShare"]["state"]> = ["invited", "active"];
+export const assistantTemplateSourceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantTemplateSource"]> = ["shipped"];
+export const assistantTemplateParameterTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantTemplateParameter"]["type"]> = ["channel", "channels", "person", "people", "addresses", "text", "words", "timeOfDay", "weekdays", "timeZone", "choice"];
+export const assistantTemplatePartKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantTemplatePart"]["kind"]> = ["assistant", "membership", "workflow", "skill"];
+export const assistantTemplatePartScopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantTemplatePart"]["scope"]> = ["channel"];
+export const assistantTemplateProblemCodeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantTemplateProblemCode"]> = ["address", "assistantPart", "duplicateName", "joinedReference", "languages", "noParameter", "parameterName", "parameterType", "refused", "templateAssistant", "templateId", "unknownParameter", "unusedParameter"];
 export const workflowCreatorsValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowCreators"]> = ["managers", "admins"];
 export const workflowScopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowScope"]> = ["channel"];
 export const workflowProblemCodeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowProblemCode"]> = ["assistant", "autonomy", "boolean", "channel", "command", "comparison", "creators", "deadlineWithWait", "definition", "duplicateId", "example", "exampleValue", "intervalAlone", "limitCeiling", "limitFloor", "limitWorkspace", "list", "minutesOrUntil", "name", "needed", "node", "number", "oneOf", "operandWithEmpty", "optionComma", "patternInvalid", "patternLength", "person", "placeEncrypted", "placeUnreadable", "plainText", "policyInterval", "policySteps", "pollsNotAllowed", "recover", "reference", "remindBeforeDeadline", "retention", "retentionWithin", "sameOption", "sameTime", "scope", "stepId", "stepKind", "stepNotAllowed", "steps", "targetId", "targetReference", "targetValue", "text", "timeOfDay", "timesOrInterval", "timeZone", "tooDeep", "tooLarge", "tooManySteps", "triggerKind", "unknownField", "unknownReference", "weekdaysOrDay", "zoneWithTimes", "zoneWithUntil"];

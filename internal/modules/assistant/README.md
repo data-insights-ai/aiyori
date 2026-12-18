@@ -38,7 +38,7 @@ file holds is in its package doc comment.
 | `internal/postgres/`, `internal/redis/` | the stores |
 | `internal/httpapi/`, `internal/httpapi/moduletools/` | the operations tagged `assistant`, `billing` and `skill`; the internal routes of modules' tools |
 | `internal/queue/`, `internal/*/jobs/` | the River client and each part's jobs |
-| `wire/` | `Module()` and the parts built in the api and the work role |
+| `wire/` | `Module()` and the parts built in the api and the work role; it offers the service to the modules that need it; `offers.go` is the skill format the service's `CheckSkill` holds files to, with which templates checks a skill part |
 | `assistanttest/` | in-memory fakes; `contract/` |
 
 ## Follow a tool call

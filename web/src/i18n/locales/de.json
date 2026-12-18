@@ -265,7 +265,8 @@
           "schedule": "Geplante Nachrichten",
           "scim": "Bereitstellung (SCIM)",
           "meetings": "Videoanrufe",
-          "dictation": "Diktieren"
+          "dictation": "Diktieren",
+          "template": "Assistentenvorlagen"
         },
         "levels": {
           "none": "Kein Zugriff",
@@ -1378,7 +1379,8 @@
         "google": "Google Workspace",
         "shares": "Geteilte Kanäle",
         "agents": "Agenten (A2A, AG-UI)",
-        "mcp": "MCP-Server"
+        "mcp": "MCP-Server",
+        "templates": "Assistentenvorlagen"
       }
     },
     "autonomy": {

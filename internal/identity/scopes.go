@@ -55,6 +55,8 @@ const (
 	ScopeScheduleWrite              = "schedule:write"
 	ScopeWorkflowRead               = "workflow:read"
 	ScopeWorkflowWrite              = "workflow:write"
+	ScopeTemplateRead               = "template:read"
+	ScopeTemplateWrite              = "template:write"
 	ScopeAgentRead                  = "agent:read"
 	ScopeAgentWrite                 = "agent:write"
 	ScopeScimRead                   = "scim:read"

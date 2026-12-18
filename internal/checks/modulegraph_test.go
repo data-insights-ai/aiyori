@@ -26,14 +26,16 @@ var moduleEdges = map[string][]string{
 	"memory":            {"reminders"},
 	"scheduledmessages": {"drafts", "reminders"},
 	"scim":              {"groups"},
+	"templates":         {"assistant", "workflows"},
 	"workflows":         {"memory", "reminders"},
 }
 
 // genericModules serve every provider through a port and never know one;
-// providerModules plug an outside service into them.
+// providerModules plug an outside service into them, or build on one as
+// templates bundles an assistant with its parts (ADR 0039).
 var (
 	genericModules  = []string{"assistant", "connectors", "mcp"}
-	providerModules = []string{"google", "meetings"}
+	providerModules = []string{"google", "meetings", "templates"}
 )
 
 const graphRule = "the module graph (internal/checks/modulegraph_test.go, moduleEdges)"

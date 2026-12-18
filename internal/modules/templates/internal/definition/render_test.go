@@ -1,0 +1,101 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package definition_test
+
+import (
+	"encoding/json/v2"
+	"slices"
+	"strings"
+	"testing"
+	"unicode/utf8"
+
+	"github.com/data-insights-ai/aiyori/internal/modules/templates/internal/definition"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+)
+
+// joined is a definition whose assistant's instructions are pre, the
+// parameter a, mid, the parameter b and post.
+func joined(t testing.TB, pre, mid, post string) (definition.Definition, []definition.Problem) {
+	t.Helper()
+	raw, err := json.Marshal(map[string]any{
+		"id": "joined", "version": 1,
+		"texts": map[string]any{"en": map[string]any{"title": "Joined", "summary": "Joins.", "parameters": map[string]any{"a": "A", "b": "B"}}},
+		"parameters": []any{
+			map[string]any{"name": "a", "type": "text", "maxLength": 100, "example": "x"},
+			map[string]any{"name": "b", "type": "text", "maxLength": 100, "example": "y"},
+		},
+		"parts": []any{map[string]any{"kind": "assistant", "displayName": "Joined", "instructions": pre + "{{params.a}}" + mid + "{{params.b}}" + post}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return definition.Check(raw, catalog())
+}
+
+// runReferences are the references of text that are no parameter's: the
+// ones a workflow's engine resolves in a run.
+func runReferences(text string) []string {
+	var out []string
+	for _, ref := range workflows.References(text) {
+		if !strings.HasPrefix(ref, "params.") {
+			out = append(out, ref)
+		}
+	}
+	return out
+}
+
+// Values whose braces join the template's text into a reference, or
+// into a parameter, are refused (ADR 0039, "Rendering").
+func TestRenderingRefusesValuesThatMakeAReference(t *testing.T) {
+	for name, c := range map[string]struct{ pre, mid, a, b string }{
+		"two values side by side":   {pre: "", mid: "", a: "Hi {", b: "{steps.summary.text}}"},
+		"braces before a value":     {pre: "{{", mid: " and ", a: "trigger.x}}", b: "y"},
+		"a value makes a parameter": {pre: "{", mid: "", a: "{params.b", b: "}}"},
+	} {
+		d, problems := joined(t, c.pre, c.mid, "")
+		if len(problems) > 0 {
+			t.Fatalf("%s: the definition: %+v", name, problems)
+		}
+		parts, problems := definition.Render(d, map[string]any{"a": c.a, "b": c.b}, catalog())
+		if parts != nil || len(problems) != 1 || problems[0].Path != "/a" || problems[0].Code != definition.CodeJoinedReference {
+			t.Errorf("%s: rendered %+v %+v", name, parts, problems)
+		}
+	}
+}
+
+// A part's place is a channel or channels parameter alone: a run's
+// value names no place a template is applied in.
+func TestAPartsPlaceIsAParameter(t *testing.T) {
+	raw := strings.Replace(standup, `"channelId": "{{params.channel}}"}`, `"channelId": "{{trigger.channelId}}"}`, 1)
+	_, problems := check(t, raw)
+	if len(problems) != 1 || problems[0].Path != "/parts/1/channelId" || problems[0].Code != definition.CodeParameterType {
+		t.Errorf("problems %+v", problems)
+	}
+}
+
+// Whatever the template's text and the values, a rendered field has
+// exactly the run's references its text has.
+func FuzzRenderingKeepsTheRunsReferences(f *testing.F) {
+	f.Add("", "", "", "Hi {", "{steps.summary.text}}")
+	f.Add("{{", " and ", "", "trigger.x}}", "y")
+	f.Add("Ask ", " then {{trigger.x}} ", ".", "x", "y")
+	f.Add("{", "", "}", "{params.b", "}}")
+	f.Fuzz(func(t *testing.T, pre, mid, post, a, b string) {
+		if !utf8.ValidString(pre) || !utf8.ValidString(mid) || !utf8.ValidString(post) {
+			t.Skip() // no JSON text
+		}
+		d, problems := joined(t, pre, mid, post)
+		if len(problems) > 0 {
+			t.Skip()
+		}
+		parts, problems := definition.Render(d, map[string]any{"a": a, "b": b}, catalog())
+		if len(problems) > 0 {
+			return
+		}
+		text := pre + "{{params.a}}" + mid + "{{params.b}}" + post
+		got, _ := parts[0].Fields["instructions"].(string)
+		if want := runReferences(text); !slices.Equal(workflows.References(got), want) {
+			t.Errorf("%q with %q, %q: %q has %q, not %q", text, a, b, got, workflows.References(got), want)
+		}
+	})
+}
