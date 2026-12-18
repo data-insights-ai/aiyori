@@ -116,7 +116,8 @@ type Part struct {
 // Render checks values against d's parameters and puts them into each
 // part of d, a checked definition. A value with two opening braces is
 // refused, so no value becomes a reference to a run's data. The
-// problems' paths are the values' names (/<name>).
+// problems' paths are the values' names (/<name>), or "" for a render
+// past MaxBytes.
 func Render(d Definition, values map[string]any, cat Catalog) ([]Part, []Problem) {
 	c := &checker{cat: cat}
 	for _, p := range d.Parameters {
