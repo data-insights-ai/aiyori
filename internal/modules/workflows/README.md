@@ -57,14 +57,15 @@ versions, checks them against the catalog of kinds, and runs them.
   (on chat's `channel_labels.changed` and on each run's end: `JoinedIn`,
   `OpenRunsIn`), forgetting the place; with the label back it joins
   again on the next run. A direct, encrypted or archived channel is
-  never a place. A pause for a channel's reason (failures, runs per
-  hour, a billing refusal) holds in that channel alone
-  (`channel_pauses`); a disabled account pauses it everywhere as
-  `accountLost`, and enabling it resumes every channel. An admin
-  resumes it in one channel (`resumeWorkflow`, audited as
-  `workflow.enabled` with the channel, refused while its account is
-  disabled), and its failed runs in a row there count from then
-  (`channel_resumes`). The overview gives each workspace workflow's
+  never a place. A pause for a channel's reason (failures, the assistant's
+  hourly limit, a billing refusal) holds in that channel alone
+  (`channel_pauses`); the workflow's own runs per hour only skip runs. A
+  disabled account (`accountLost`) or a step kind no longer allowed
+  (`stepNotAllowed`) pauses it everywhere, and enabling it resumes every
+  channel. An admin resumes it in one channel (`resumeWorkflow`,
+  audited as `workflow.enabled` with the channel, refused while its
+  account is disabled), and its failed runs in a row there count from
+  then (`channel_resumes`). The overview gives each workspace workflow's
   pauses in the channels the admin reads, a channel's list the one
   there (`pauses`). `listWorkflows`
   for a channel lists the workspace workflows its labels bring, with
