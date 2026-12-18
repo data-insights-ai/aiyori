@@ -5,7 +5,7 @@ status: open
 depends: [TPL-10]
 ---
 
-ADR 0039, "Release plan", in its 0.5.0 form: it welcomes with the
+ADR 0039, "Release plan", in its 0.5.x form: it welcomes with the
 channel's description and record, without a `document` part; the
 channel's document and its purpose section come in 0.6.0.
 
