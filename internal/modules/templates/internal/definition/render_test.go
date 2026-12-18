@@ -99,3 +99,30 @@ func FuzzRenderingKeepsTheRunsReferences(f *testing.F) {
 		}
 	})
 }
+
+// A text that names a parameter many times cannot render past the
+// definition's own bound: the values put in count, not only the
+// references' few bytes.
+func TestRenderingRefusesATextThatGrowsPastTheBound(t *testing.T) {
+	refs := definition.MaxBytes/4000 + 1
+	d, problems := joined(t, strings.Repeat("{{params.a}}", refs), "", "")
+	if len(problems) > 0 {
+		t.Fatalf("the definition: %+v", problems)
+	}
+	values := map[string]any{"a": strings.Repeat("x", 100), "b": "y"}
+
+	parts, problems := definition.Render(d, values, catalog())
+	if parts == nil || len(problems) > 0 {
+		t.Fatalf("a small render: %d parts, %+v", len(parts), problems)
+	}
+
+	d, problems = joined(t, strings.Repeat("{{params.a}}", definition.MaxBytes/100+1), "", "")
+	if len(problems) > 0 {
+		t.Fatalf("the definition: %+v", problems)
+	}
+
+	parts, problems = definition.Render(d, values, catalog())
+	if parts != nil || len(problems) != 1 || problems[0].Code != workflows.CodeTooLarge {
+		t.Fatalf("got %d parts, %+v, want one %s", len(parts), problems, workflows.CodeTooLarge)
+	}
+}

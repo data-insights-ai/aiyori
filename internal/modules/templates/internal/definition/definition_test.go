@@ -4,6 +4,7 @@ package definition_test
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -150,5 +151,29 @@ func TestAWorkflowPartIsOnePerChosenChannel(t *testing.T) {
 	}
 	if !slices.Equal(places, []any{"Sales", "Support"}) {
 		t.Errorf("workflows in %v", places)
+	}
+}
+
+// A whole field's value counts toward the render's bound like a text's:
+// many steps that each take a list parameter are refused at the
+// definition's own place, not at a parameter's.
+func TestTheExamplesCannotRenderPastTheBound(t *testing.T) {
+	label := strings.Repeat("x", 40)
+	people := `[` + strings.Repeat(`"`+label+`",`, 9) + `"` + label + `"]`
+	step := `{"id": "s%d", "kind": "ask", "people": "{{params.p}}", "question": "Q?", "actions": ["ok"]}`
+	var steps []string
+	for i := range 700 {
+		steps = append(steps, strings.Replace(step, "%d", strconv.Itoa(i), 1))
+	}
+	raw := `{"id": "wide", "version": 1,
+ "texts": {"en": {"title": "Wide", "summary": "Asks.", "parameters": {"p": "People", "c": "Channel"}}},
+ "parameters": [{"name": "p", "type": "people", "example": ` + people + `}, {"name": "c", "type": "channel", "example": "Team"}],
+ "parts": [{"kind": "assistant", "displayName": "Wide", "instructions": "Help."},
+  {"kind": "workflow", "scope": "channel", "channelId": "{{params.c}}", "name": "Wide", "definition": {
+  "trigger": {"kind": "manual"}, "steps": [` + strings.Join(steps, ",") + `]}}]}`
+
+	_, problems := check(t, raw)
+	if len(problems) != 1 || problems[0].Code != workflows.CodeTooLarge || problems[0].Path != "" {
+		t.Fatalf("got %+v, want one %s at the definition", problems, workflows.CodeTooLarge)
 	}
 }

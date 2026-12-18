@@ -3,7 +3,6 @@
 package definition
 
 import (
-	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -279,100 +278,4 @@ func (c *checker) fits(path string, s slot, str string, found []Parameter) {
 	default:
 		c.add(path, CodeNoParameter, nil)
 	}
-}
-
-// put puts the values in: a typed field's whole parameter as its typed
-// value, a text field's parameters as text. Any other reference stays
-// as written, for the workflow's engine to resolve in each run. A text
-// whose references differ once the values are in is refused: a value's
-// single braces, beside the text's or another value's, would make a
-// reference to a run's data (ADR 0039, "Rendering").
-func (c *checker) put(values map[string]any) visit {
-	return func(_ string, s slot, v any) any {
-		str, ok := v.(string)
-		if !ok {
-			return v
-		}
-		if m := wholeParam.FindStringSubmatch(str); m != nil && len(s.accepts) > 0 {
-			return values[m[1]]
-		}
-		first := paramRef.FindStringSubmatch(str)
-		if !s.text || first == nil {
-			return v
-		}
-		rendered := paramRef.ReplaceAllStringFunc(str, func(ref string) string {
-			text, _ := values[paramRef.FindStringSubmatch(ref)[1]].(string)
-			return text
-		})
-		if !slices.Equal(workflows.References(rendered), runReferences(str)) {
-			c.add("/"+first[1], CodeJoinedReference, nil)
-			return v
-		}
-		return rendered
-	}
-}
-
-// runReferences are the references of text a run resolves: all but the
-// parameters.
-func runReferences(text string) []string {
-	var out []string
-	for _, ref := range workflows.References(text) {
-		if !strings.HasPrefix(ref, "params.") {
-			out = append(out, ref)
-		}
-	}
-	return out
-}
-
-// Part is a rendered part: its index in the definition, its kind and its
-// fields with the values put in. A workflow part is one per channel of a
-// channels parameter.
-type Part struct {
-	Index  int
-	Kind   string
-	Fields map[string]any
-}
-
-// Render checks values against d's parameters and puts them into each
-// part of d, a checked definition. A value with two opening braces is
-// refused, so no value becomes a reference to a run's data. The
-// problems' paths are the values' names (/<name>).
-func Render(d Definition, values map[string]any, cat Catalog) ([]Part, []Problem) {
-	c := &checker{cat: cat}
-	for _, p := range d.Parameters {
-		v, ok := values[p.Name]
-		if !ok {
-			c.add("/"+p.Name, workflows.CodeNeeded, nil)
-			continue
-		}
-		c.value("/"+p.Name, p, v)
-	}
-	for _, name := range sortedKeys(values) {
-		if !slices.ContainsFunc(d.Parameters, func(p Parameter) bool { return p.Name == name }) {
-			c.add("/"+name, CodeUnknownParameter, workflows.Params{"name": name})
-		}
-	}
-	if len(c.problems) > 0 {
-		return nil, c.problems
-	}
-	var parts []Part
-	for i, m := range d.Parts {
-		kind, _ := m["kind"].(string)
-		rendered := walkPart(itemPath("/parts", i), m, cat, c.put(values))
-		channels, perChannel := rendered["channelId"].([]any)
-		if kind != "workflow" || !perChannel {
-			parts = append(parts, Part{Index: i, Kind: kind, Fields: rendered})
-			continue
-		}
-		for _, ch := range channels {
-			one := make(map[string]any, len(rendered))
-			maps.Copy(one, rendered)
-			one["channelId"] = ch
-			parts = append(parts, Part{Index: i, Kind: kind, Fields: one})
-		}
-	}
-	if len(c.problems) > 0 {
-		return nil, c.problems
-	}
-	return parts, nil
 }
