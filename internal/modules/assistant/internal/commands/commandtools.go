@@ -15,6 +15,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/embeddings"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/tools"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/tools/searching"
 )
 
 // equip offers a command's run its tools, by what it was asked, and tells
@@ -53,13 +54,13 @@ func (w *CommandWorker) equip(
 		if name == "ask" && w.search != nil {
 			// /ask answers from the rest of the workspace too, as only its
 			// caller may read it, and paid as the command.
-			p.tools[tools.SearchTool] = tools.Searching{
+			p.tools[tools.SearchTool] = searching.Searching{
 				Search: w.search, Questions: w.asks, People: w.people, As: principal,
 				Bill: embeddings.Question{PersonID: r.RequestedBy, AssistantID: r.AssistantID, ChannelID: r.ChannelID, Trigger: runs.TriggerCommand},
 			}.Tool()
 		}
 		if name == "ask" && w.handbook != nil {
-			p.tools[tools.HandbookTool] = tools.HandbookFor(w.handbook, principal)
+			p.tools[tools.HandbookTool] = searching.HandbookFor(w.handbook, principal)
 		}
 	case w.memory != nil:
 		// /decisions proposes and does nothing else: no skill or connector.

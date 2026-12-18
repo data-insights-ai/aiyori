@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
 // Package tools holds the assistants' built-in tools: reading a thread and
-// reacting, the record's proposals, what acts later, the workspace search,
-// skills and their scripts, the browser, forms, connectors and their long
-// jobs. The answer loop (answering) offers them through Kit and runs
-// their calls.
+// reacting, the record's proposals, what acts later, skills and their
+// scripts, the browser, forms, connectors and their long jobs. The
+// answer loop (answering) offers them through Kit and runs their calls.
+// The search tools are the sub-package searching's.
 //
 // The connectors' and modules' tools are loaded on demand (ADR 0029):
 // ondemand.go holds find_tools, load_tools and call_tool and what a run
@@ -21,6 +21,15 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/sandbox"
+)
+
+// The search tools' names; the tools themselves are the searching
+// package's, which builds on this one.
+const (
+	// SearchTool finds messages in the workspace for an answer.
+	SearchTool = "search_workspace"
+	// HandbookTool answers questions about Aiyori itself.
+	HandbookTool = "search_handbook"
 )
 
 // Kit builds a run's built-in tools on the ports they act through. Each
@@ -43,11 +52,13 @@ type KitPorts struct {
 	Reminders      Reminders
 	Later          Later
 	Memory         Memory
-	LongJobs       runs.LongJobQueue
-	Confirmations  runs.Confirmations
-	SandboxRuns    sandbox.SandboxRuns
-	Sandbox        sandbox.SandboxLimits
-	Browser        runs.Browser
+	// Polls posts create_poll's polls; nil offers no create_poll.
+	Polls         Polls
+	LongJobs      runs.LongJobQueue
+	Confirmations runs.Confirmations
+	SandboxRuns   sandbox.SandboxRuns
+	Sandbox       sandbox.SandboxLimits
+	Browser       runs.Browser
 	// Workspace reaches the conversations' workspaces through the api;
 	// nil offers none of their tools (ADR 0030). Command is what one run
 	// of a command needs (SANDBOX_COMMAND_*).
@@ -55,14 +66,12 @@ type KitPorts struct {
 	Command   runs.Resources
 	// Fetcher reads web pages and Searcher searches the web; nil offers
 	// neither web_fetch nor web_search.
-	Fetcher   WebFetcher
-	Searcher  WebSearcher
-	Search    runs.Searcher
-	Questions Questions
-	// Handbook answers search_handbook; nil offers none.
-	Handbook Handbook
-	Limits   runs.Limits
-	Now      func() time.Time
+	Fetcher  WebFetcher
+	Searcher WebSearcher
+	// Search is the workspace search an answer cites through.
+	Search runs.Searcher
+	Limits runs.Limits
+	Now    func() time.Time
 	// Roster names the people of a channel by ref as the prompt does, and
 	// CloseQuietly closes an answer a long job ended; the answer loop
 	// sets both.

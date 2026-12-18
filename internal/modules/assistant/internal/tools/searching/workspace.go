@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-package tools
+// Package searching holds the tools that search for a run: the workspace
+// (search_workspace) and Aiyori's handbook (search_handbook). It builds
+// on the tools package: its ports (Kit) and tool types.
+package searching
 
 import (
 	"context"
@@ -15,6 +18,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/embeddings"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/tools"
 )
 
 // Questions embeds a question to the workspace search; *Workspace
@@ -23,17 +27,14 @@ type Questions interface {
 	Question(ctx context.Context, q embeddings.Question) ([]float32, embeddings.SearchModel, chat.AnswerProblem, error)
 }
 
-// SearchTool finds messages in the workspace for an answer.
-const SearchTool = "search_workspace"
-
 // searchSpec is the tool's name, description and input, those of the MCP
 // task tool of the same name (the mcp module).
 var searchSpec = runs.ToolSpec{
-	Name: SearchTool,
+	Name: tools.SearchTool,
 	Description: "Find the messages that answer a question, by meaning and by words, in the conversations everyone who reads " +
 		"the answer may read; filters as in search_messages (in:#channel, from:@name, after:, before:, on:). Each result has the message's link: " +
 		"cite every message you use with it.",
-	Schema: ObjectSchema(map[string]any{
+	Schema: tools.ObjectSchema(map[string]any{
 		"query": map[string]any{"type": "string", "minLength": 1, "maxLength": 500, "description": "The question, in words, with filters if any"},
 		"limit": map[string]any{"type": "integer", "minimum": 1, "maximum": search.MaxWorkspaceHits, "description": "How many messages; 10 when left out"},
 	}, "query"),
@@ -60,23 +61,23 @@ type Searching struct {
 
 // Tool is search_workspace for the run. It reads, so an observer's
 // answer may call it too; its results pass the run's rules like any.
-func (s Searching) Tool() Tool {
-	return Tool{
+func (s Searching) Tool() tools.Tool {
+	return tools.Tool{
 		Spec:  searchSpec,
 		Needs: identity.ScopeChatRead,
-		Prepare: func(_ context.Context, c *runs.ToolCall) (ToolArgs, error) {
+		Prepare: func(_ context.Context, c *runs.ToolCall) (tools.ToolArgs, error) {
 			raw, err := json.Marshal(c.Input)
 			if err != nil {
-				return ToolArgs{}, ErrToolInput
+				return tools.ToolArgs{}, tools.ErrToolInput
 			}
 			var in searchInput
 			if json.Unmarshal(raw, &in) != nil || in.Limit < 0 || in.Limit > search.MaxWorkspaceHits {
-				return ToolArgs{}, ErrToolInput
+				return tools.ToolArgs{}, tools.ErrToolInput
 			}
 			if _, err := search.QuestionText(in.Query); err != nil {
-				return ToolArgs{}, ErrToolInput
+				return tools.ToolArgs{}, tools.ErrToolInput
 			}
-			return ToolArgs{query: in, Targets: []string{"workspace"}}, nil
+			return tools.ToolArgs{Input: in, Targets: []string{"workspace"}}, nil
 		},
 		Run: s.run,
 	}
@@ -94,16 +95,20 @@ type searchHit struct {
 // maxHitRunes cuts a message's text in a result.
 const maxHitRunes = 2000
 
-func (s Searching) run(ctx context.Context, p ToolArgs) (ToolOutput, error) {
+func (s Searching) run(ctx context.Context, p tools.ToolArgs) (tools.ToolOutput, error) {
+	in, ok := p.Input.(searchInput)
+	if !ok {
+		return tools.ToolOutput{}, tools.ErrToolInput
+	}
 	ctx = identity.WithPrincipal(ctx, s.As)
-	text, _ := search.QuestionText(p.query.Query)
-	q := search.WorkspaceQuery{Q: p.query.Query, Within: s.within, Limit: p.query.Limit}
+	text, _ := search.QuestionText(in.Query)
+	q := search.WorkspaceQuery{Q: in.Query, Within: s.within, Limit: in.Limit}
 	if text != "" && s.Questions != nil {
 		bill := s.Bill
 		bill.Text = text
 		vector, model, _, err := s.Questions.Question(ctx, bill)
 		if err != nil {
-			return ToolOutput{}, err
+			return tools.ToolOutput{}, err
 		}
 		if vector != nil {
 			q.Vector, q.Model = vector, model.Ref()
@@ -111,7 +116,7 @@ func (s Searching) run(ctx context.Context, p ToolArgs) (ToolOutput, error) {
 	}
 	page, err := s.Search.SearchWorkspace(ctx, q)
 	if err != nil {
-		return ToolOutput{}, err
+		return tools.ToolOutput{}, err
 	}
 	names := map[uuid.UUID]string{}
 	if people, err := s.People.Directory(ctx); err == nil {
@@ -132,7 +137,7 @@ func (s Searching) run(ctx context.Context, p ToolArgs) (ToolOutput, error) {
 		texts[i] = runs.Cut(r.Markdown, maxHitRunes)
 	}
 	byMeaning := q.Vector != nil
-	return ToolOutput{Texts: texts, Encode: func(texts []string) (string, error) {
+	return tools.ToolOutput{Texts: texts, Encode: func(texts []string) (string, error) {
 		for i := range hits {
 			hits[i].Text = texts[i]
 		}
@@ -185,22 +190,23 @@ func Cited(ctx context.Context, search runs.Searcher, within uuid.UUID, text str
 	})
 }
 
-// WithSearch offers an answer search_workspace: as the assistant (as, which
-// carries the channels of a limited key that asked, ADR 0009), within the
-// answer's conversation, whose every account but its assistants must read
-// a hit, and its question paid as the run is billed. The conversation's
-// kind tells the side under channel_and_user; one the assistant cannot
-// read gets no tool.
-func (a *Kit) WithSearch(ctx context.Context, j chat.AnswerJob, run runs.Run, as identity.Principal, tools map[string]Tool) {
-	if a.Search == nil {
+// WithSearch offers an answer search_workspace through k's ports, its
+// questions embedded by questions (nil searches by words alone): as the
+// assistant (as, which carries the channels of a limited key that asked,
+// ADR 0009), within the answer's conversation, whose every account but its
+// assistants must read a hit, and its question paid as the run is billed.
+// The conversation's kind tells the side under channel_and_user; one the
+// assistant cannot read gets no tool.
+func WithSearch(ctx context.Context, k *tools.Kit, questions Questions, j chat.AnswerJob, run runs.Run, as identity.Principal, set map[string]tools.Tool) {
+	if k.Search == nil {
 		return
 	}
-	view, err := a.Chat.Channel(assistant.AsAssistant(ctx, j.AssistantID), j.ChannelID)
+	view, err := k.Chat.Channel(assistant.AsAssistant(ctx, j.AssistantID), j.ChannelID)
 	if err != nil || view.Encrypted {
 		return
 	}
-	tools[SearchTool] = Searching{
-		Search: a.Search, Questions: a.Questions, People: a.People, within: j.ChannelID,
+	set[tools.SearchTool] = Searching{
+		Search: k.Search, Questions: questions, People: k.People, within: j.ChannelID,
 		As: as,
 		Bill: embeddings.Question{
 			PersonID: run.RequestedBy, AssistantID: j.AssistantID, ChannelID: j.ChannelID, Direct: view.Kind == chat.KindDirect,

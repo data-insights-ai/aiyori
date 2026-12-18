@@ -94,7 +94,7 @@ func builder(newStore func(module.Core) integrations.Store) module.Build {
 			}
 		}), integrations.WithInvocations(inv))
 		service, err := integrations.NewService(integrations.Deps{
-			Store: newStore(core), Chat: chatsOf(core), Bodies: core.Chat, Accounts: core.IdentityParts.ServiceAccounts,
+			Store: newStore(core), Chat: chatsOf(core), Polls: core.ChatParts.Polls, Bodies: core.Chat, Accounts: core.IdentityParts.ServiceAccounts,
 			Sender: core.Egress, Fetcher: core.Egress, Hosts: core.IdentityParts.Hosts, SecretOf: core.SecretOf,
 			Sealer: envelope.NewBox(core.Secrets, sealPurpose), PublicURL: publicURL(core),
 		}, opts...)

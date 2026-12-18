@@ -90,15 +90,7 @@ func TestAMessageCannotOpenTheAdministrationPagesToAMember(t *testing.T) {
 // The run does no more than the key that asked: without assistant:read,
 // no handbook.
 func TestTheHandbookNeedsTheAskingKeysAssistantScope(t *testing.T) {
-	a := newGuided(t)
-	for scopes, offered := range map[string]bool{identity.ScopeChatRead: false, "chat:read assistant:read": true} {
-		j := a.ask(mention(a.helper.ID)+" what can you do?", uuid.UUID{})
-		_, j.KeyID = a.storedKey(a.ada, strings.Fields(scopes)...)
-		if got := offersTool(a.answerWith(j)[0], "search_handbook"); got != offered {
-			t.Errorf("a key of %s is offered search_handbook: %v", scopes, got)
-		}
-		a.chatStore.Jobs()
-	}
+	newGuided(t).offeredToKeys("search_handbook", "what can you do?", map[string]bool{identity.ScopeChatRead: false, "chat:read assistant:read": true})
 }
 
 // A run whose budget is used up calls neither the model nor the handbook.

@@ -17,6 +17,7 @@ file holds is in its package doc comment.
 | `internal/runs/` | an answer's run, which every other part shares |
 | `internal/reading/` | what an answer reads, within its budget, and its compaction |
 | `internal/tools/` | the built-in tools (`Kit`) and tools loaded on demand |
+| `internal/tools/searching/` | the search tools: `search_workspace` and `search_handbook` |
 | `internal/trust/` | the countermeasures a trust rule lifts (ADR 0031) |
 | `internal/hooks/` | the rules every tool call passes |
 | `internal/review/` | a person's review of a held answer |

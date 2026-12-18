@@ -18,7 +18,7 @@ import (
 
 // toolOrder is the order tools are offered in.
 var toolOrder = []string{
-	"read_thread", SearchTool, HandbookTool, "react", runs.ProgressTool, runs.AskTool, showFormTool, ProposeTool,
+	"read_thread", SearchTool, HandbookTool, "react", runs.ProgressTool, runs.AskTool, showFormTool, CreatePollTool, ProposeTool,
 	readSkillTool, runScriptTool, runs.BrowserTool, FindTools, LoadTools, CallTool,
 	ListFilesTool, ReadFileTool, SearchFilesTool, WriteFileTool, EditFileTool, AttachFileTool, RunTool, WebSearchTool, WebFetchTool,
 }
@@ -72,7 +72,8 @@ func ForAsker(asker identity.Principal, tools map[string]Tool) {
 //
 //   - It reacts to nothing, proposes nothing for the record or a skill,
 //     and shows no form and sets no follow-up or task: each would wake
-//     a later run that reads past the ask. Its work ends with its answer.
+//     a later run that reads past the ask. Its work ends with its answer,
+//     so it posts no poll either.
 //   - It does not search the workspace: while it answers, the search
 //     reads the whole conversation as it, later messages too, and its
 //     hits have no cursor to bound.
@@ -85,7 +86,7 @@ func ForAsker(asker identity.Principal, tools map[string]Tool) {
 //
 // "After" is chat's order of messages, by id.
 func ForVisitor(tools map[string]Tool, j chat.AnswerJob) {
-	for _, name := range []string{"react", ProposeTool, ProposeSkillTool, showFormTool, scheduleFollowUpTool, scheduleTaskTool, SearchTool,
+	for _, name := range []string{"react", ProposeTool, ProposeSkillTool, showFormTool, CreatePollTool, scheduleFollowUpTool, scheduleTaskTool, SearchTool,
 		ListFilesTool, ReadFileTool, SearchFilesTool, WriteFileTool, EditFileTool, AttachFileTool, RunTool} {
 		delete(tools, name)
 	}
