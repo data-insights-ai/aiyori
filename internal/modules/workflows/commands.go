@@ -12,7 +12,9 @@ package workflows
 import (
 	"context"
 	"slices"
+	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
 )
@@ -63,15 +65,27 @@ func (s *Service) clash(ctx context.Context, w Workflow) error {
 }
 
 // takenIn sets each workspace workflow's CommandTakenIn, for the admins'
-// overview.
-func (s *Service) takenIn(ctx context.Context, ws []Workflow) error {
+// overview: only channels the admin reads and that are not end-to-end
+// encrypted count, as the overview keeps chat's privacy and would
+// otherwise tell of a workflow in a private channel.
+func (s *Service) takenIn(ctx context.Context, ws []Workflow, seen map[uuid.UUID]*chat.ChannelView) error {
 	for i := range ws {
 		if !ws[i].Workspace() || ws[i].Command() == "" || s.p.Workspaces == nil {
 			continue
 		}
-		n, err := s.p.Workspaces.TakenIn(ctx, ws[i])
+		taken, err := s.p.Workspaces.TakenIn(ctx, ws[i])
 		if err != nil {
 			return err
+		}
+		n := 0
+		for _, id := range taken {
+			c, err := s.readable(ctx, seen, id)
+			if err != nil {
+				return err
+			}
+			if c != nil && !c.Encrypted {
+				n++
+			}
 		}
 		ws[i].CommandTakenIn = n
 	}

@@ -85,9 +85,9 @@ function inChannel(w: Workflow, channelId: string): Workflow {
   return pause ? { ...there, enabled: false, pausedReason: pause.reason, pauses: [pause] } : there;
 }
 
-/** In how many channels with a workspace workflow's label an enabled
- * workflow of the channel's own has its command, which runs there
- * instead. */
+/** In how many channels with a workspace workflow's label, of those the
+ * admin reads, an enabled workflow of the channel's own has its command,
+ * which runs there instead. */
 function takenIn(w: Workflow): number {
   const command = w.definition.trigger.command;
   const labelId = w.labelId;
@@ -99,7 +99,8 @@ function takenIn(w: Workflow): number {
         o.enabled &&
         o.definition.trigger.kind === 'command' &&
         o.definition.trigger.command === command &&
-        channelHasLabel(o.channelId ?? '', labelId),
+        channelHasLabel(o.channelId ?? '', labelId) &&
+        readable(o.channelId ?? ''),
     )
     .map((o) => o.channelId);
   return new Set(channels).size;

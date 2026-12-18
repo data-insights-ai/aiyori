@@ -107,7 +107,8 @@ How it runs:
   A channel's own workflow may have the same command, also once the
   label comes on later, and in that channel typing the command starts
   the channel's own workflow. The overview then says **/\<command\>
-  starts the channel's own workflow in N channels**.
+  starts the channel's own workflow in N channels**, counting the
+  channels you read.
 
 A pause for one channel's reason (failed runs in a row, the assistant's
 hourly limit, a billing refusal) holds in that channel alone; the

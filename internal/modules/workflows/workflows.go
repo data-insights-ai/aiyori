@@ -90,9 +90,10 @@ type Workflow struct {
 	// PausedChannels is how many channels a workspace workflow paused in
 	// alone (PauseIn); set by the service for the admins' overview.
 	PausedChannels int
-	// CommandTakenIn is how many channels with its label a workspace
-	// workflow's command is a channel's own workflow's in, which runs
-	// there instead (Workspaces.TakenIn); set for the admins' overview.
+	// CommandTakenIn is how many channels with its label, of those the
+	// admin reads, a workspace workflow's command is a channel's own
+	// workflow's in, which runs there instead (Workspaces.TakenIn); set
+	// for the admins' overview.
 	CommandTakenIn int
 	// Pauses are a workspace workflow's pauses in one channel alone: in
 	// the admins' overview those in the channels the admin reads, in a

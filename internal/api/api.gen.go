@@ -13731,7 +13731,7 @@ type Workflow struct {
 	// ChannelId The channel the workflow belongs to; for a workspace workflow the channel whose list showed it, absent elsewhere.
 	ChannelId *openapi_types.UUID `json:"channelId,omitempty"`
 
-	// CommandTakenIn A workspace workflow in the admins' overview (scope workspace) whose trigger is a command: in how many channels with its label a channel's own enabled workflow has that command, which the slash command runs there instead. Absent while it is taken in none.
+	// CommandTakenIn A workspace workflow in the admins' overview (scope workspace) whose trigger is a command: in how many channels with its label that the admin reads a channel's own enabled workflow has that command, which the slash command runs there instead. Absent while it is taken in none of them.
 	CommandTakenIn *int               `json:"commandTakenIn,omitempty"`
 	CreatedAt      time.Time          `json:"createdAt"`
 	Definition     WorkflowDefinition `json:"definition"`

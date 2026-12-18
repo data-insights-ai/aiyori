@@ -179,6 +179,15 @@ func TestTheOverviewSaysWhereAWorkspaceCommandIsTaken(t *testing.T) {
 	if _, err := w.s.Create(w.as(w.owner), unlabeled); err != nil {
 		t.Fatal(err)
 	}
+	// Nor does a private channel with the label the admin is not in: the
+	// overview keeps chat's privacy.
+	private := own
+	private.ChannelID = uuid.NewV7()
+	w.chat[[2]uuid.UUID{private.ChannelID, w.owner}] = chat.ChannelView{Role: chat.RoleOwner}
+	w.labeled[private.ChannelID] = []uuid.UUID{w.customer}
+	if _, err := w.s.Create(w.as(w.owner), private); err != nil {
+		t.Fatal(err)
+	}
 	list, _, err := w.s.ListWorkspace(w.as(w.admin), "", 10)
 	if err != nil || len(list) != 2 {
 		t.Fatalf("overview: %+v %v", list, err)

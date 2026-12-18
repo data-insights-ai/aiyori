@@ -269,9 +269,11 @@ type Workspaces interface {
 	// on: chat's labels name them, checking no caller, and the event goes
 	// on their own topics, which only their readers hear.
 	EventOf(ctx context.Context, w Workflow) (Event, error)
-	// TakenIn is how many of the channels w's label is on have an enabled
-	// workflow of their own with w's command, which comes before w's there.
-	TakenIn(ctx context.Context, w Workflow) (int, error)
+	// TakenIn are the channels w's label is on that have an enabled
+	// workflow of their own with w's command, which comes before w's
+	// there; checking no caller, so the service counts those its caller
+	// reads.
+	TakenIn(ctx context.Context, w Workflow) ([]uuid.UUID, error)
 }
 
 // Audit records what people did; the audit service is one.

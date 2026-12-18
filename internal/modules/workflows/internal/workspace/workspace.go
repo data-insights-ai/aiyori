@@ -186,20 +186,20 @@ func (w *Part) EventOf(ctx context.Context, wf workflows.Workflow) (workflows.Ev
 // TakenIn implements workflows.Workspaces: the channels its label is on,
 // read as the engine places it, with an enabled workflow of their own
 // with wf's command.
-func (w *Part) TakenIn(ctx context.Context, wf workflows.Workflow) (int, error) {
+func (w *Part) TakenIn(ctx context.Context, wf workflows.Workflow) ([]uuid.UUID, error) {
 	places, err := w.p.Labels.Places(ctx, wf.LabelID)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 	own, err := w.p.Store.Commanded(ctx, wf.Command())
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	taken := map[uuid.UUID]bool{}
+	var taken []uuid.UUID
 	for _, o := range own {
-		if !o.Workspace() && slices.Contains(places, o.ChannelID) {
-			taken[o.ChannelID] = true
+		if !o.Workspace() && slices.Contains(places, o.ChannelID) && !slices.Contains(taken, o.ChannelID) {
+			taken = append(taken, o.ChannelID)
 		}
 	}
-	return len(taken), nil
+	return taken, nil
 }
