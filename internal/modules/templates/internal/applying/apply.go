@@ -18,7 +18,6 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/identity"
-	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates/internal/definition"
 )
@@ -133,11 +132,28 @@ func (s *Service) addMember(ctx context.Context, st step, part AppliedPart, assi
 	if err != nil {
 		return part, nil, err
 	}
-	if _, err := s.p.Channels.AddMember(cctx, part.ID, assistantID); err != nil {
+	// The assistant may have been added since the preview: then it was not
+	// this add, and nothing is taken back.
+	m, added, err := s.p.Channels.AddNewMember(cctx, part.ID, assistantID)
+	if err != nil || !added {
 		return part, nil, err
 	}
-	part.Created = true
-	return part, func(context.Context) error { return s.leave(cctx, part.ID, assistantID) }, nil
+	part.Created, part.Joined = true, &m.JoinedAt
+	return part, func(ctx context.Context) error { return s.takeBack(ctx, part, assistantID) }, nil
+}
+
+// takeBack takes back the membership applying created, as the applier
+// whose add it was; one already gone is done.
+func (s *Service) takeBack(ctx context.Context, part AppliedPart, assistantID uuid.UUID) error {
+	cctx, err := as(ctx, identity.ScopeChatWrite)
+	if err != nil {
+		return err
+	}
+	err = s.p.Channels.TakeBackAdd(cctx, part.ID, assistantID, *part.Joined)
+	if errors.Is(err, chat.ErrNotFound) {
+		return nil
+	}
+	return err
 }
 
 // createWorkflow creates the workflow, enabled, naming the assistant
@@ -181,18 +197,6 @@ func (s *Service) createSkill(ctx context.Context, st step, part AppliedPart, as
 		part.Approved = true
 	}
 	return part, back, nil
-}
-
-// leave takes the assistant out of the channel it was just added to: as
-// the caller, and where chat lets only owners remove others, as the
-// assistant leaving itself, which takes back no more than the caller's
-// own add.
-func (s *Service) leave(ctx context.Context, channel, assistantID uuid.UUID) error {
-	err := s.p.Channels.RemoveMember(ctx, channel, assistantID)
-	if errors.Is(err, chat.ErrForbidden) {
-		return s.p.Channels.RemoveMember(assistant.AsAssistant(ctx, assistantID), channel, assistantID)
-	}
-	return err
 }
 
 // undone undoes the created parts in reverse, even when the request was

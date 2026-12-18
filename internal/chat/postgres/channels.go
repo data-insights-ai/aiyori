@@ -166,6 +166,9 @@ func toMember(m gen.ChatMember) chat.Member {
 	if m.LastReadID != nil {
 		out.LastReadID = *m.LastReadID
 	}
+	if m.AddedBy != nil {
+		out.AddedBy = *m.AddedBy
+	}
 	out.HiddenAt = m.HiddenAt
 	return out
 }
@@ -190,7 +193,9 @@ func (s *Store) InsertMember(ctx context.Context, m chat.Member) error {
 
 // InsertNewMember implements chat.Store.
 func (s *Store) InsertNewMember(ctx context.Context, m chat.Member) (bool, error) {
-	n, err := s.q(ctx).InsertMember(ctx, gen.InsertMemberParams{ChannelID: m.ChannelID, UserID: m.UserID, Role: string(m.Role), JoinedAt: m.JoinedAt})
+	n, err := s.q(ctx).InsertMember(ctx, gen.InsertMemberParams{
+		ChannelID: m.ChannelID, UserID: m.UserID, Role: string(m.Role), JoinedAt: m.JoinedAt, AddedBy: nullable(m.AddedBy),
+	})
 	return n > 0, schema.Err(err)
 }
 

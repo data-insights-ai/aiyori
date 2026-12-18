@@ -34,10 +34,14 @@ applied template, written templates and the policy follow.
   applying runs the preview first and is refused, with nothing created,
   while a part is refused.
 - A part that fails after others were created undoes them in reverse:
-  a workflow or skill is deleted, a membership taken back (by the
-  assistant leaving where chat lets only owners remove others), a new
-  assistant disabled, as removing an applied template does. The answer is
-  a `PartError` with the part's operation's status.
+  a workflow or skill is deleted, a membership taken back, a new
+  assistant disabled, as removing an applied template does. A
+  membership is taken back only where applying created it
+  (`channels.Service.AddNewMember`), by the applier through
+  `channels.Service.TakeBackAdd`, which removes no other: an assistant
+  that was in the channel before, or was added again since, stays. No
+  step acts as the assistant. The answer is a `PartError` with the
+  part's operation's status.
 - A retried apply with the same Idempotency-Key answers the applied
   template (`x-idempotent: get getAppliedAssistantTemplate`).
 ## A definition

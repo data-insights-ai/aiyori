@@ -132,9 +132,9 @@ func TestAFailingThirdPartUndoesTheFirstTwo(t *testing.T) {
 	}
 }
 
-// Undoing the membership of a member who may not remove others is the
-// assistant leaving, as the member only took back their own add.
-func TestAMembersMembershipIsUndoneByTheAssistantLeaving(t *testing.T) {
+// A member who may not remove others takes back their own add of the
+// assistant, as the applier: no one acts as the assistant.
+func TestAMemberTakesBackTheirOwnAddOfTheAssistant(t *testing.T) {
 	w := newWorld(t)
 	w.flows.fails = errBroken
 	w.channels.members[w.channel][w.member] = chat.RoleMember
@@ -143,6 +143,26 @@ func TestAMembersMembershipIsUndoneByTheAssistantLeaving(t *testing.T) {
 	var part *templates.PartError
 	if !errors.As(err, &part) || len(part.UndoFailed) != 0 || len(w.channels.removed) != 1 {
 		t.Fatalf("applied: %v, removed %v", err, w.channels.removed)
+	}
+}
+
+// An assistant that was in the channel before stays after a failed
+// apply: applying takes back only a membership it created.
+func TestAnAssistantInTheChannelBeforeStaysAfterAFailedApply(t *testing.T) {
+	w := newWorld(t)
+	w.flows.fails = errBroken
+	bot := assistant.Assistant{ID: uuid.NewV7(), DisplayName: "Helper", Provider: "anthropic", Model: "claude-sonnet-5-5"}
+	w.assistants.all[bot.ID] = bot
+	w.channels.members[w.channel][bot.ID] = chat.RoleMember
+	r := w.standup()
+	r.Assistant = applying.Choice{ID: bot.ID}
+	_, err := w.s.Apply(w.as(w.owner), r)
+	var part *templates.PartError
+	if !errors.As(err, &part) || len(part.UndoFailed) != 0 {
+		t.Fatalf("applied: %v", err)
+	}
+	if _, in := w.channels.role(w.channel, bot.ID); !in || len(w.channels.removed) != 0 {
+		t.Errorf("removed %v", w.channels.removed)
 	}
 }
 

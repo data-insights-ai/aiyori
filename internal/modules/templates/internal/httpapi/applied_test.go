@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/api"
@@ -43,10 +44,10 @@ func (assistants) SkillParts() assistant.SkillParts                             
 func (members) MayAddMember(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) (bool, error) {
 	return false, nil
 }
-func (members) AddMember(context.Context, uuid.UUID, uuid.UUID) (chat.Member, error) {
-	return chat.Member{}, nil
+func (members) AddNewMember(context.Context, uuid.UUID, uuid.UUID) (chat.Member, bool, error) {
+	return chat.Member{}, true, nil
 }
-func (members) RemoveMember(context.Context, uuid.UUID, uuid.UUID) error { return nil }
+func (members) TakeBackAdd(context.Context, uuid.UUID, uuid.UUID, time.Time) error { return nil }
 
 func (flows) Validate(context.Context, workflows.Request) (workflows.Validation, error) {
 	return workflows.Validation{Payers: []workflows.Payer{{StepID: "summary", Side: workflows.SideChannel, ChannelID: uuid.NewV7()}}}, nil
