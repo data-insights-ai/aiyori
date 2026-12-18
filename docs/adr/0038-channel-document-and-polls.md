@@ -433,8 +433,12 @@ edits) at 0.9 s to apply and 223 KB encoded, the same size as yjs.
 - **Where people start one.** The composer's "+" opens a dialog
   (chat's feature, folder `polls`); `/poll Question | A | B` is a
   built-in command run on the server with the defaults; the API and
-  MCP through `postMessage`. Assistants get the tool `create_poll`
-  where they may post; it follows ADR 0031 as posting a message does.
+  MCP through `postMessage`. Assistants get the tool `create_poll`,
+  which makes their open answer the poll, as `show_form` puts a form on
+  it: the work role, where assistants answer, writes only their
+  answers. The question names the poll's choice; the answer's text is
+  what the assistant writes. One poll per answer, and none beside a
+  form. It follows ADR 0031 as posting a message does.
 - **Accessibility and phone.** Options are a radio or checkbox group in
   a `fieldset` named by the question; each result is text ("3 of 7
   votes, 43 %") beside its bar; a count that changes is announced

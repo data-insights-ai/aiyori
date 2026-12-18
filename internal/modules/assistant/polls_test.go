@@ -3,6 +3,7 @@
 package assistant_test
 
 import (
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -53,11 +54,12 @@ func (a *rig) pollsIn(channelID, root uuid.UUID) []chat.MessageView {
 	return out
 }
 
-// The assistant posts its poll as itself in the thread of its answer,
-// with the modes and times it gave; the call is audited. A vote on it
-// wakes no run: the poll and its votes are the people's, never
-// instructions to the assistant.
-func TestAnAssistantPostsAPollWhereItAnswers(t *testing.T) {
+// The assistant's poll is its answer, as a form it shows is: the answer
+// carries the poll with the modes and times it gave, its choice named by
+// the question; the call is audited. A second poll in the same answer is
+// refused. A vote on it wakes no run: the poll and its votes are the
+// people's, never instructions to the assistant.
+func TestAnAssistantsPollIsItsAnswer(t *testing.T) {
 	a := newPolling(t)
 	j := a.ask(mention(a.helper.ID)+" ask the team where we have lunch", uuid.UUID{})
 	// Chat checks the times on its own clock, the real one here.
@@ -66,22 +68,26 @@ func TestAnAssistantPostsAPollWhereItAnswers(t *testing.T) {
 		"question": "Where do we have lunch?", "options": []any{"Pizza", "Sushi", "Salad"},
 		"choice": "multiple", "votes": "final", "ballot": "open",
 		"closesAt": closes.Format(time.RFC3339), "remindAt": closes.Add(-time.Hour).Format(time.RFC3339),
-	}))
+	}), pollCall(map[string]any{"question": "And when?", "options": []any{"Noon", "One"}}))
 	if !offersTool(calls[0], "create_poll") {
 		t.Fatalf("tools %+v", calls[0].Tools)
 	}
-	if r := calls[1].Turns[0].Results[0]; r.IsError {
-		t.Fatalf("result %+v", r)
+	results := calls[1].Turns[0].Results
+	if results[0].IsError || !results[1].IsError {
+		t.Fatalf("results %+v, want the first poll shown and the second refused", results)
 	}
 	posted := a.pollsIn(a.general, j.MessageID)
-	if len(posted) != 1 {
-		t.Fatalf("%d polls in the answer's thread", len(posted))
+	if len(posted) != 1 || posted[0].ID != j.ReplyID {
+		t.Fatalf("polls %+v in the answer's thread, want the answer alone", posted)
 	}
 	m := posted[0]
 	p := m.Interaction.Poll
-	if m.AuthorID != a.helper.ID || m.Markdown != "Where do we have lunch?" || !p.Multiple || p.Votes != chat.VotesFinal ||
+	if m.AuthorID != a.helper.ID || !p.Multiple || p.Votes != chat.VotesFinal ||
 		p.Ballot != chat.BallotOpen || p.ClosesAt == nil || !p.ClosesAt.Equal(closes) || p.RemindAt == nil || len(p.Options) != 3 {
 		t.Errorf("poll %+v %+v", m, p)
+	}
+	if label := m.Interaction.Interaction.UI.Components[1].Label; label != "Where do we have lunch?" {
+		t.Errorf("the poll's choice is named %q, want the question", label)
 	}
 	called := false
 	for _, e := range a.audit.Entries() {
@@ -97,6 +103,30 @@ func TestAnAssistantPostsAPollWhereItAnswers(t *testing.T) {
 	}
 	if jobs := a.chatStore.Jobs(); len(jobs) != 0 {
 		t.Errorf("a vote woke the assistant: %+v", jobs)
+	}
+}
+
+// An assistant's anonymous poll is its answer too, and the assistant
+// cannot vote on it.
+func TestAnAssistantsAnonymousPollIsItsAnswer(t *testing.T) {
+	a := newPolling(t)
+	j := a.ask(mention(a.helper.ID)+" ask the team anonymously where we have lunch", uuid.UUID{})
+	calls := a.answerWith(j, pollCall(map[string]any{
+		"question": "Where do we have lunch?", "options": []any{"Pizza", "Sushi"}, "ballot": "anonymous",
+	}))
+	if r := calls[1].Turns[0].Results[0]; r.IsError {
+		t.Fatalf("result %+v", r)
+	}
+	p := a.reply(j).Interaction
+	if p == nil || p.Poll == nil || p.Poll.Ballot != chat.BallotAnonymous || !p.Poll.Linkable {
+		t.Fatalf("the answer's poll %+v", p)
+	}
+	helper := identity.WithPrincipal(t.Context(), identity.Principal{UserID: a.helper.ID, Role: identity.RoleMember})
+	_, err := a.chats.Answer(helper, j.ReplyID, chat.Answering{
+		Action: chat.PollAction, Values: map[string]rich.FieldValue{chat.PollField: {Selected: []string{"1"}}},
+	})
+	if !errors.Is(err, chat.ErrForbidden) {
+		t.Errorf("the assistant's vote: %v, want 403", err)
 	}
 }
 
