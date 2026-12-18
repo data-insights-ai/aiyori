@@ -48,12 +48,20 @@ func withOperator(logger *slog.Logger, fn func(operator) error) error {
 		if op.audits, err = trail.Service(trail.Log(op.pool, logger, nil), logger); err != nil {
 			return err
 		}
-		op.store = identitypostgres.NewStore(op.pool)
+		op.store = operatorStore(op.pool)
 		if op.identity, err = cores.OperatorIdentity(op.store, public, identity.WithAudit(op.audits)); err != nil {
 			return err
 		}
 		return fn(op)
 	})
+}
+
+// operatorStore is identity's store of an operator's role. It writes
+// events to the outbox like the api's: an invitation tells the admins'
+// open lists of invitations, so without the outbox `aiyori invite` fails
+// as soon as the workspace has an admin.
+func operatorStore(pool *pgxbackend.Pool) *identitypostgres.Store {
+	return identitypostgres.NewStore(pool, identitypostgres.WithOutbox(notifyingOutbox(pool).cores))
 }
 
 // apiRole runs a module's role as the api (module.Command.API): the
