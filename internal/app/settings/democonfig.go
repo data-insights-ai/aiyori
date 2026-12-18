@@ -8,12 +8,11 @@ package settings
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"slices"
 	"time"
 
 	"github.com/bds421/rho-kit/core/v2/config"
+	"github.com/bds421/rho-kit/core/v2/redact"
 	goredis "github.com/redis/go-redis/v9"
 
 	"github.com/data-insights-ai/aiyori/internal/app/auditing"
@@ -70,10 +69,10 @@ func LoadDemoConfig(errs *[]error) Demo {
 		c.On = true
 	case "false":
 	default:
-		*errs = append(*errs, fmt.Errorf("DEMO_MODE must be true or false, got %q", raw))
+		*errs = append(*errs, redact.Safe("DEMO_MODE must be true or false"))
 	}
 	if !slices.Contains(demoLanguages, c.language) {
-		*errs = append(*errs, fmt.Errorf("DEMO_LANGUAGE must be one of %v, got %q", demoLanguages, c.language))
+		*errs = append(*errs, redact.Safef("DEMO_LANGUAGE must be one of %v", demoLanguages))
 	}
 	return c
 }
@@ -82,7 +81,7 @@ func LoadDemoConfig(errs *[]error) Demo {
 // directory, and a bucket would keep the visitors' files.
 func (c Demo) checkStorage(s Storage, errs *[]error) {
 	if c.On && s.kind != "disk" {
-		*errs = append(*errs, errors.New("DEMO_MODE=true needs STORAGE=disk: the demo reset empties STORAGE_DIR"))
+		*errs = append(*errs, redact.Safe("DEMO_MODE=true needs STORAGE=disk: the demo reset empties STORAGE_DIR"))
 	}
 }
 

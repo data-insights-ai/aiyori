@@ -8,9 +8,9 @@ package wire
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 
+	"github.com/bds421/rho-kit/core/v2/redact"
 	"github.com/bds421/rho-kit/data/queue/riverqueue/v2/periodic"
 	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
@@ -74,7 +74,7 @@ func Settings(env *module.Env) imports.Settings {
 	s := imports.DefaultSettings
 	mb := env.PositiveInt("IMPORT_MAX_ARCHIVE_MB", int(s.MaxArchiveSize>>20))
 	if mb > imports.MaxArchiveSize>>20 {
-		env.Fail(fmt.Errorf("IMPORT_MAX_ARCHIVE_MB must be at most %d", imports.MaxArchiveSize>>20))
+		env.Fail(redact.Safef("IMPORT_MAX_ARCHIVE_MB must be at most %d", imports.MaxArchiveSize>>20))
 	}
 	s.MaxArchiveSize = int64(min(mb, imports.MaxArchiveSize>>20)) << 20
 	s.MaxEntries = env.PositiveInt("IMPORT_MAX_ENTRIES", s.MaxEntries)

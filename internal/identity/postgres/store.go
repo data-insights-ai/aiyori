@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io/fs"
 
+	"github.com/bds421/rho-kit/core/v2/redact"
 	pgxbackend "github.com/bds421/rho-kit/infra/sqldb/pgx/v2"
 	"github.com/jackc/pgx/v5"
 
@@ -81,11 +82,13 @@ func (s *Store) q(ctx context.Context) *gen.Queries { return gen.New(s.pool.Quer
 
 // Emit implements identity.Store.
 func (s *Store) Emit(ctx context.Context, e identity.Event) error {
+	// Wiring mistakes: marked safe, so a command that fails on one says
+	// which in its log.
 	if _, ok := pgxbackend.TxFromContext(ctx); !ok {
-		return errors.New("identity/postgres: Emit outside InTx")
+		return redact.Safe("identity/postgres: Emit outside InTx")
 	}
 	if s.events == nil {
-		return errors.New("identity/postgres: Emit on a store without an outbox")
+		return redact.Safe("identity/postgres: Emit on a store without an outbox")
 	}
 	payload, err := e.Payload()
 	if err != nil {

@@ -4,9 +4,9 @@ package wire
 
 import (
 	"encoding/hex"
-	"errors"
 
 	"github.com/bds421/rho-kit/core/v2/config"
+	"github.com/bds421/rho-kit/core/v2/redact"
 
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
@@ -25,7 +25,7 @@ func keyAuditTargets(env *module.Env) {
 	}
 	key, err := hex.DecodeString(raw)
 	if err != nil || len(key) < 32 {
-		env.Fail(errors.New("AUDIT_TARGET_KEY: not a key of at least 32 bytes in hex"))
+		env.Fail(redact.Safe("AUDIT_TARGET_KEY: not a key of at least 32 bytes in hex"))
 		return
 	}
 	runs.KeyAuditTargets(key)
