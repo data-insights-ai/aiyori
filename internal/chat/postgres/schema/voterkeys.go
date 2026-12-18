@@ -7,9 +7,9 @@ import (
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
-	"errors"
 	"uuid"
 
+	"github.com/bds421/rho-kit/core/v2/redact"
 	"github.com/bds421/rho-kit/crypto/v2/envelope"
 )
 
@@ -33,7 +33,7 @@ const secretSize = 32
 
 // ErrNoVoterKeys is a changeable anonymous vote, or an erasure, where
 // SECRETS_KEK is missing (the work role).
-var ErrNoVoterKeys = errors.New("chat: an anonymous poll's voter keys need SECRETS_KEK")
+var ErrNoVoterKeys = redact.Safe("chat: an anonymous poll's voter keys need SECRETS_KEK")
 
 // NewVoterKeys seals the polls' secrets under kek; a nil kek has none.
 func NewVoterKeys(kek envelope.KEK) VoterKeys {
