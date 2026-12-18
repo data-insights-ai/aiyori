@@ -332,8 +332,10 @@ versions, checks them against the catalog of kinds, and runs them.
   the built-in, registered and assistants' commands, which keep a name
   they share. Typing one starts a run as `startWorkflowRun` does, by
   the caller, with the text after the name as `trigger.text`, and
-  answers `public` with its run's id. A built-in's name is refused at
-  save.
+  answers `public` with its run's id. An API key needs `workflow:read`
+  to see the commands and `workflow:write` to run one, as those
+  operations do, and acts in the workflows' area (`Doing`). A built-in's
+  name is refused at save.
 - A `message` trigger reads the message as the owner and fires only on
   an active person's message, a `member` trigger only for an active
   person, so a workflow's own posts, assistants and integrations start

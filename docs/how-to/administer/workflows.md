@@ -105,11 +105,17 @@ How it runs:
 A pause for one channel's reason (failed runs in a row, the assistant's
 hourly limit, a billing refusal) holds in that channel alone; the
 overview shows **Paused in N channels**. A workflow's own runs per hour
-never pause it: later runs are skipped. Turning the workflow off and on
-again resumes it in every channel. Two causes pause it everywhere: its
-account was disabled (**Its account is gone.**; enable the account
-again, then turn the workflow on), and the workspace no longer allows
-one of its step kinds.
+never pause it: later runs are skipped. To resume it in one channel,
+fix the cause there, open the workflow and choose **Resume** beside the
+channel under **Paused in these channels**, or **Resume in this
+channel** in that channel's **Workflows**. It then runs there again, and
+its failed runs in a row there count from then; its other channels stay
+as they are. The list shows the channels you read; the count includes
+the others. Over the API: `resumeWorkflow` with the channel. Turning
+the workflow off and on again resumes it in every channel. Two causes
+pause it everywhere: its account was disabled (**Its account is
+gone.**; enable the account again, then turn the workflow on), and the
+workspace no longer allows one of its step kinds.
 
 ## Autonomy
 
@@ -124,7 +130,8 @@ proposes in every channel. Details:
 ## Audit
 
 The audit log lists, by ids and without text: workflows created,
-changed, enabled, paused and deleted; runs started, canceled and
+changed, enabled (also resumed in one channel, with that channel),
+paused and deleted; runs started, canceled and
 retried; each step's effect; changes of the policy and of a channel's
 limits. Alerts for stuck, failing and pausing workflows are in the
 [operations guide](../../../deploy/OPERATIONS.md#workflows).

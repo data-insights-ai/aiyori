@@ -40,7 +40,9 @@ paths:
         which an API key also needs `assistant:read`. A workflow's command
         starts a run as startWorkflowRun does, by the caller, with the text
         after the name as its input, and names it (`workflowRunId`); what
-        the run posts comes as its steps act.
+        the run posts comes as its steps act. An API key lists a
+        workflow's command only with `workflow:read` and runs it only with
+        `workflow:write` too (403 otherwise).
       tags: [integrations]
       x-permission: channel member
       requestBody:

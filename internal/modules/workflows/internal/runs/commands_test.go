@@ -161,3 +161,39 @@ func TestAnArchivedChannelListsNoWorkflowCommand(t *testing.T) {
 		t.Errorf("menu: %+v %v", list, err)
 	}
 }
+
+// An API key reaches a workflow's command only with the workflows'
+// scopes, as listWorkflows and startWorkflowRun: without workflow:read it
+// lists none and its name is another source's; with it alone typing one
+// is refused; with workflow:write too the run starts.
+func TestAKeyNeedsTheWorkflowsScopesForTheirCommands(t *testing.T) {
+	w := newWorld(t)
+	w.create(standupCommand)
+	for _, c := range []struct {
+		scopes          []string
+		listed, started bool
+		refused         bool
+	}{
+		{scopes: []string{identity.ScopeChatRead, identity.ScopeChatWrite}},
+		{scopes: []string{identity.ScopeWorkflowRead}, listed: true, refused: true},
+		{scopes: []string{identity.ScopeWorkflowRead, identity.ScopeWorkflowWrite}, listed: true, started: true},
+	} {
+		key := identity.Principal{UserID: w.member, Role: identity.RoleMember, KeyID: uuid.NewV7(), Scopes: c.scopes}
+		ctx := identity.WithPrincipal(context.Background(), key)
+		at := w.at(w.member, w.channel)
+		at.Caller = key
+		list, err := w.runs.Commands().Commands(ctx, at)
+		if err != nil || (len(list) == 1) != c.listed {
+			t.Errorf("%v: menu %+v %v", c.scopes, list, err)
+		}
+		result, ok, err := w.runs.Commands().Run(ctx, at, module.SlashRun{Name: "standup"})
+		switch {
+		case c.refused && (!ok || !errors.Is(err, workflows.ErrForbidden)):
+			t.Errorf("%v: refused %v %v", c.scopes, ok, err)
+		case c.started && (err != nil || result.WorkflowRunID == (uuid.UUID{})):
+			t.Errorf("%v: started %+v %v", c.scopes, result, err)
+		case !c.listed && (ok || err != nil):
+			t.Errorf("%v: not ours %v %v", c.scopes, ok, err)
+		}
+	}
+}

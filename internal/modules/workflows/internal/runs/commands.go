@@ -9,9 +9,11 @@ package runs
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
@@ -74,7 +76,16 @@ func (c Commands) Run(ctx context.Context, at module.SlashContext, run module.Sl
 	if i := slices.IndexFunc(ws, workflows.Workflow.Acts); i >= 0 {
 		w = ws[i]
 	}
-	d, err := c.s.StartIn(ctx, w.ID, at.Channel.ID, run.Arguments)
+	// Starting it is startWorkflowRun's: a key needs its scope, and acts
+	// in the workflows' area, as that operation would.
+	p, err := identity.PrincipalFrom(ctx)
+	if err == nil {
+		p, err = p.Doing(identity.ScopeWorkflowWrite)
+	}
+	if err != nil {
+		return module.SlashResult{}, true, fmt.Errorf("%w: %w", workflows.ErrForbidden, err)
+	}
+	d, err := c.s.StartIn(identity.WithPrincipal(ctx, p), w.ID, at.Channel.ID, run.Arguments)
 	if err != nil {
 		return module.SlashResult{}, true, err
 	}
@@ -82,14 +93,19 @@ func (c Commands) Run(ctx context.Context, at module.SlashContext, run module.Sl
 }
 
 // commanding are the workflows with a command the caller reads in the
-// channel; none where nothing runs: an archived channel, and a direct or
-// encrypted one, which is never a place.
+// channel, as listWorkflows lists them: none for a key without its scope
+// (workflow:read), and none where nothing runs: an archived channel, and
+// a direct or encrypted one, which is never a place.
 func (c Commands) commanding(ctx context.Context, at module.SlashContext) ([]workflows.Workflow, error) {
 	ch := at.Channel
-	if ch.Archived() || ch.Encrypted || ch.Kind == chat.KindDirect {
+	if ch.Archived() || ch.Encrypted || ch.Kind == chat.KindDirect || !at.Caller.Allows(identity.ScopeWorkflowRead) {
 		return nil, nil
 	}
-	ws, err := c.s.p.Definitions.List(ctx, ch.ID)
+	p, err := identity.PrincipalFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ws, err := c.s.p.Definitions.List(identity.WithPrincipal(ctx, p.ForOperation(identity.ScopeWorkflowRead)), ch.ID)
 	if errors.Is(err, workflows.ErrNotFound) {
 		return nil, nil
 	}

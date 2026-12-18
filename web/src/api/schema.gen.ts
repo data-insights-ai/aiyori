@@ -6030,7 +6030,7 @@ export interface paths {
         put?: never;
         /**
          * Run a slash command in a channel.
-         * @description A built-in or an integration's command answers in the response (a message, or `markdown` only the caller sees); an assistant's command names its answer, read with getCommandAnswer, for which an API key also needs `assistant:read`. A workflow's command starts a run as startWorkflowRun does, by the caller, with the text after the name as its input, and names it (`workflowRunId`); what the run posts comes as its steps act.
+         * @description A built-in or an integration's command answers in the response (a message, or `markdown` only the caller sees); an assistant's command names its answer, read with getCommandAnswer, for which an API key also needs `assistant:read`. A workflow's command starts a run as startWorkflowRun does, by the caller, with the text after the name as its input, and names it (`workflowRunId`); what the run posts comes as its steps act. An API key lists a workflow's command only with `workflow:read` and runs it only with `workflow:write` too (403 otherwise).
          */
         post: operations["runCommand"];
         delete?: never;

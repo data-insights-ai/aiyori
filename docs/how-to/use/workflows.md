@@ -43,7 +43,7 @@ deleted.
 | `schedule` | **On a schedule** | at **Times** of day in a **Time zone**, on **Weekdays** (every day when empty) or on a **Day of the month**; or **Every … minutes** instead of times |
 | `message` | **On a message** | when a person posts in the **Channel** (this one unless you choose another). Each filter you set must hold: one of the **Words**, the **Pattern** (RE2), the **Sender**, **Only messages with a file** |
 | `member` | **When someone joins** | once for each person who joins the **Channel** |
-| `command` | **With /\<command\>** | when a person starts it in this channel (below) |
+| `command` | **With /\<command\>** | when a person types its **Command** in this channel or starts it (below) |
 
 A schedule fires at most as often as the channel's shortest interval
 allows. After downtime it fires its missed times once, not once per
@@ -102,16 +102,34 @@ An edited message gives its new text, a deleted one nothing.
 ## Start a command workflow
 
 Anyone who may post in the channel can start a workflow whose trigger is
-a command, while it is on:
+a command, while it is on. Type its command in the message field, for
+example `/standup all green`, and send it. The text after the command is
+the run's input, which the steps read as the trigger's value
+`trigger.text`. The run starts as you; what it posts appears as its
+steps act.
+
+Typing `/` lists the channel's commands. A workflow's command is listed
+with the workflow's name, after the built-in commands, those of
+integrations and your assistant's. It shows the hint `[text]` when the
+workflow reads an input. The list has the commands of the channel's own
+workflows and of the workspace workflows its labels bring. A workflow
+that is off, or paused in this channel, is not listed. A workflow
+command cannot have the name of a built-in command such as `/poll`;
+saving it says so. If another source already has the name, the command
+runs that source's command, so choose a name of your own.
+
+You can also start it from the workflow:
 
 1. Open the workflow in the channel's **Workflows**.
 2. Choose **Start**.
-3. Optionally write an **Input**. The steps read it as the
-   trigger's value `trigger.text`.
+3. Optionally write an **Input**.
 4. Choose **Start**. The run opens.
 
-Agents start it with `startWorkflowRun`, or with the MCP tool
-`start_workflow`. A command workflow always runs in its own channel.
+Agents start it with `runCommand`, `startWorkflowRun` or the MCP tool
+`start_workflow`; an API key needs `workflow:read` to see the command
+and `workflow:write` to start it. A command workflow always runs in the channel it was
+started in: a channel's workflow in its own channel, a workspace
+workflow in the labeled channel where you typed it.
 
 ## Read runs
 
@@ -160,6 +178,10 @@ once per cause and day.
 To resume it, fix the cause and choose **Resume**. You then own it, and
 it acts with your rights. A workflow whose account an admin disabled
 resumes only after an admin enables the account again.
+
+A workspace workflow (**via label \<name\>**) can pause in this channel
+alone, for this channel's reason, while it runs in its other channels.
+Only an admin resumes it here, with **Resume in this channel**.
 
 **Turn off** stops new runs; open runs finish. **Delete workflow**
 cancels its open runs and deletes its versions and runs.
