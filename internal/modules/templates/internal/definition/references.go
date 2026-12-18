@@ -300,6 +300,17 @@ func (c *checker) put(values map[string]any) visit {
 		if !s.text || first == nil {
 			return v
 		}
+		// The size is counted before the text is built: a short reference
+		// named many times would otherwise grow a definition within
+		// MaxBytes into a render many times larger.
+		c.rendered += renderedSize(str, values)
+		if c.rendered > MaxBytes {
+			if !c.tooLarge {
+				c.tooLarge = true
+				c.add("", workflows.CodeTooLarge, workflows.Params{"max": MaxBytes})
+			}
+			return v
+		}
 		rendered := paramRef.ReplaceAllStringFunc(str, func(ref string) string {
 			text, _ := values[paramRef.FindStringSubmatch(ref)[1]].(string)
 			return text
@@ -310,6 +321,17 @@ func (c *checker) put(values map[string]any) visit {
 		}
 		return rendered
 	}
+}
+
+// renderedSize is the length of str once its parameters' text values are
+// put in.
+func renderedSize(str string, values map[string]any) int {
+	n := len(str)
+	for _, m := range paramRef.FindAllStringSubmatchIndex(str, -1) {
+		text, _ := values[str[m[2]:m[3]]].(string)
+		n += len(text) - (m[1] - m[0])
+	}
+	return n
 }
 
 // runReferences are the references of text a run resolves: all but the

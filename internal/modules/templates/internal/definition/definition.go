@@ -123,6 +123,10 @@ type checker struct {
 	cat      Catalog
 	problems []Problem
 	used     map[string]bool
+	// rendered is the size of the text fields rendered so far, bound by
+	// MaxBytes; tooLarge reports passing it once.
+	rendered int
+	tooLarge bool
 }
 
 func (c *checker) add(path string, code workflows.Code, params workflows.Params) {
