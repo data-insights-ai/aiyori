@@ -111,19 +111,26 @@ test('a tagged notification alerts again when it replaces one of its conversatio
   });
 });
 
-test('reading a conversation closes its alerts in this browser, and only its', async () => {
+test('reading a conversation closes its alerts in this browser: the main view its own, a thread its own', async () => {
   const closed: string[] = [];
-  const shown = (tag: string) => ({
+  const shown = (name: string, tag: string, thread?: string) => ({
     tag,
+    data: alertOptions(pushAlert({ tag, url: '/messages/m', thread })).data as unknown,
     close: () => {
-      closed.push(tag);
+      closed.push(name);
     },
   });
-  const all = [shown('c1'), shown('c2'), shown('c1')];
+  const all = [
+    shown('main of c1', 'c1'),
+    shown('thread t1 of c1', 'c1', 't1'),
+    shown('main of c2', 'c2'),
+  ];
   const registration = {
     getNotifications: ({ tag }: { tag: string }) =>
       Promise.resolve(all.filter((n) => n.tag === tag)),
   };
   await closeAlerts(registration, 'c1');
-  expect(closed).toEqual(['c1', 'c1']);
+  expect(closed).toEqual(['main of c1']);
+  await closeAlerts(registration, 'c1', 't1');
+  expect(closed).toEqual(['main of c1', 'thread t1 of c1']);
 });

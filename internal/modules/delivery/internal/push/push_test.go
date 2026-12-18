@@ -51,6 +51,29 @@ func browser(t *testing.T, endpoint string) push.SubscriptionInput {
 	}
 }
 
+// A reply's push names its thread, so the browser closes it when the
+// thread is read there and not when only the main view is.
+func TestAReplysPushNamesItsThread(t *testing.T) {
+	h := newHarness(t)
+	o := h.Outside()
+	_, anna, _ := h.pushPerson(o, "en")
+	_, ben := h.Person()
+	dm := h.Channel(anna, ben)
+	root := uuid.NewV7()
+	r := h.Message(dm, ben, notify.Recipient{UserID: anna, Source: notify.SourceDirect})
+	r.ThreadRootID = root
+	h.Deliver(r)
+	h.SendPushes()
+	pushed := o.Pushed()
+	if len(pushed) != 1 {
+		t.Fatalf("pushed %+v", pushed)
+	}
+	want := fmt.Sprintf(`"tag":"%s","thread":"%s"}`, dm, root)
+	if !strings.HasSuffix(pushed[0].Payload, want) {
+		t.Errorf("payload %s\nwant it to end in %s", pushed[0].Payload, want)
+	}
+}
+
 func TestADirectMessagePushesToAClosedTabWithoutItsText(t *testing.T) {
 	h := newHarness(t)
 	o := h.Outside()

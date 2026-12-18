@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 
 import { api } from '../../../api/client';
 import { fail } from '../../../api/problem';
+import { closeReadAlerts } from '../../../worker/register';
 import type { components } from '../../../api/schema.gen';
 import { chatKeys } from '..';
 
@@ -48,8 +49,9 @@ export function useMarkAllThreadsRead() {
   });
 }
 
-/** Moves the caller's read position in a thread; the threads refetch. */
-function useMarkThreadRead(rootId: string) {
+/** Moves the caller's read position in a thread; the threads refetch, and
+ * this browser's alerts of the thread close. */
+function useMarkThreadRead(channelId: string, rootId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (messageId: string) => {
@@ -59,7 +61,10 @@ function useMarkThreadRead(rootId: string) {
       });
       if (error) fail(error, response);
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: chatKeys.threads }),
+    onSuccess: () => {
+      closeReadAlerts(channelId, rootId);
+      return queryClient.invalidateQueries({ queryKey: chatKeys.threads });
+    },
   });
 }
 
@@ -81,8 +86,8 @@ export function readMark(items: Message[]): { id: string; key: string } | undefi
 /** Marks a thread read up to its newest reply while it is shown, once per
  * reply and per answer that closes there (readMark), also in a thread the
  * caller does not follow, so a push that waited for it does not go. */
-export function useThreadReadUpTo(rootId: string, replies: Message[]) {
-  const { mutate } = useMarkThreadRead(rootId);
+export function useThreadReadUpTo(channelId: string, rootId: string, replies: Message[]) {
+  const { mutate } = useMarkThreadRead(channelId, rootId);
   const marked = useRef('');
   const { id, key } = readMark(replies) ?? { id: '', key: '' };
   useEffect(() => {

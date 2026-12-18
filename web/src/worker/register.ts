@@ -355,11 +355,12 @@ export async function clearShellCaches(): Promise<void> {
   await Promise.all(names.map((name) => caches.delete(name)));
 }
 
-/** Closes this browser's alerts of a conversation once it was read here.
- * Without the app worker (mock builds, `pnpm dev`) there are none; a
- * failure leaves them to be opened, as before. */
-export function closeReadAlerts(conversationId: string): void {
+/** Closes this browser's alerts of a conversation's main view, or of one
+ * of its threads, once that was read here. Without the app worker (mock
+ * builds, `pnpm dev`) there are none; a failure leaves them to be opened,
+ * as before. */
+export function closeReadAlerts(conversationId: string, thread?: string): void {
   const registration = appRegistration();
   if (!registration || !conversationId) return;
-  void registration.then((reg) => closeAlerts(reg, conversationId)).catch(() => undefined);
+  void registration.then((reg) => closeAlerts(reg, conversationId, thread)).catch(() => undefined);
 }

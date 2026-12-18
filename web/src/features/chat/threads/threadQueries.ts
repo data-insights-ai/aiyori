@@ -72,7 +72,8 @@ export function useMarkRead(channelId: string) {
       if (error) fail(error, response);
     },
     onSuccess: () => {
-      // Read here: this browser's alerts of the conversation are old news.
+      // Read here: this browser's alerts of the main view are old news,
+      // not those of its threads, which have read positions of their own.
       closeReadAlerts(channelId);
       return Promise.all([
         queryClient.invalidateQueries({ queryKey: chatKeys.mine }),

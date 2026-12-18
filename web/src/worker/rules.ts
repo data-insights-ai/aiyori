@@ -67,14 +67,21 @@ function lastSegment(path: string): string {
 }
 
 /** Closes this browser's alerts of a conversation (their tag is its id,
- * delivery's pushTag): once it is read here, they tell of nothing new.
- * Another device's alerts stay until opened; withdrawing them takes a
- * push of its own. */
+ * delivery's pushTag) once a place of it was read here: the main view
+ * closes the alerts of no thread, a thread only its own, as each has its
+ * own read position. Another device's alerts stay until opened;
+ * withdrawing them takes a push of its own (tasks/PUSH). */
 export async function closeAlerts(
-  registration: { getNotifications(filter: { tag: string }): Promise<{ close(): void }[]> },
+  registration: {
+    getNotifications(filter: { tag: string }): Promise<{ data: unknown; close(): void }[]>;
+  },
   tag: string,
+  thread?: string,
 ): Promise<void> {
-  for (const alert of await registration.getNotifications({ tag })) alert.close();
+  for (const alert of await registration.getNotifications({ tag })) {
+    const data = alert.data as { thread?: unknown } | null;
+    if ((typeof data?.thread === 'string' ? data.thread : undefined) === thread) alert.close();
+  }
 }
 
 /** The page asks the waiting worker to take over (the update notice). */
@@ -108,11 +115,13 @@ export interface PushAlert {
   body: string;
   tag: string | undefined;
   url: string;
+  /** The thread it tells of; none for the conversation's main view. */
+  thread?: string;
 }
 
 /** A push the server encrypted for this browser (RFC 8291): a title, a line
- * naming the conversation and why, never message text, and the page to
- * open. Anything else in it is dropped. */
+ * naming the conversation and why, never message text, the page to open
+ * and the thread it is in. Anything else in it is dropped. */
 export function pushAlert(data: unknown): PushAlert {
   const value = (typeof data === 'object' && data !== null ? data : {}) as Record<string, unknown>;
   return {
@@ -120,6 +129,7 @@ export function pushAlert(data: unknown): PushAlert {
     body: typeof value.body === 'string' ? value.body : '',
     tag: typeof value.tag === 'string' ? value.tag : undefined,
     url: localPath(value.url),
+    ...(typeof value.thread === 'string' && value.thread !== '' && { thread: value.thread }),
   };
 }
 
@@ -137,11 +147,14 @@ export function alertOptions(alert: {
   body: string;
   tag: string | undefined;
   url?: string;
+  thread?: string;
   silent?: boolean;
 }): AlertOptions {
   return {
     body: alert.body,
-    ...(alert.url !== undefined && { data: { url: alert.url } }),
+    ...(alert.url !== undefined && {
+      data: { url: alert.url, ...(alert.thread !== undefined && { thread: alert.thread }) },
+    }),
     ...(alert.tag !== undefined && { tag: alert.tag, renotify: true }),
     ...(alert.silent !== undefined && { silent: alert.silent }),
   };

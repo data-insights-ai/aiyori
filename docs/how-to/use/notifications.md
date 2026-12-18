@@ -47,7 +47,8 @@ Each device alerts you once: a browser that receives push shows no
 second notification for the same message.
 
 Reading a conversation in a browser closes that browser's notifications
-of it. On your other devices they stay until you open or dismiss them.
+of it; a notification of a thread reply closes when you read that
+thread. On your other devices they stay until you open or dismiss them.
 
 To check a device, choose **Send test notification**. Each browser shows
 one at once, and the page says for each whether it was sent, refused by

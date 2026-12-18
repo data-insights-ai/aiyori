@@ -334,12 +334,16 @@ func (s *Service) pushPayload(ctx context.Context, p push, n notify.Notification
 	if err != nil {
 		return nil, err
 	}
+	// Thread lets the browser close a reply's alert when the thread is read
+	// there, not when only the conversation's main view is (worker's
+	// closeAlerts).
 	return json.Marshal(struct {
-		Title string `json:"title"`
-		Body  string `json:"body"`
-		URL   string `json:"url"`
-		Tag   string `json:"tag"`
-	}{pushTitle(c.Language, p.Priority, sender, workspace), pushLine(c.Language, n, place, sender.Name), pushPath(p, n.Link), pushTag(p)})
+		Title  string    `json:"title"`
+		Body   string    `json:"body"`
+		URL    string    `json:"url"`
+		Tag    string    `json:"tag"`
+		Thread uuid.UUID `json:"thread,omitzero"`
+	}{pushTitle(c.Language, p.Priority, sender, workspace), pushLine(c.Language, n, place, sender.Name), pushPath(p, n.Link), pushTag(p), p.ThreadRootID})
 }
 
 // sender is who sent what a push tells of, as the person sees them, and
