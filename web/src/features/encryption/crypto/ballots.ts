@@ -6,9 +6,10 @@
 // device opens is kept with the sender the group names, and the tally
 // (polls/tally.ts in the page) holds each ballot to the voter the server
 // lists it under. A member could also hand in a message's ciphertext as a
-// ballot: its plaintext's kind is no ballot's, so opening it saves no
-// state and the message's ratchet key stays for the message, and one the
-// server listed as a message is not opened as a ballot at all. Ballots
+// ballot, or post a ballot as a message: what the bytes are is their
+// plaintext's kind, never where the server lists them, and opening one as
+// the other saves no state, so the ratchet key stays for what they are.
+// Bytes this device decoded as a message count as no ballot. Ballots
 // stay on the device: a later device of a member counts those it cannot
 // open apart, as messages read "from when you joined".
 import { fromBase64 } from './bytes';
@@ -31,7 +32,7 @@ export interface Ballot {
 }
 
 /** A listed ballot as the device opened it, with its sender from the
- * group; notBallot for a ciphertext the server listed as a message. */
+ * group; notBallot for a ciphertext this device decoded as a message. */
 export type OpenedBallot =
   | { state: 'open'; sender: Sender; ballot: Ballot }
   | { state: 'notBallot' }

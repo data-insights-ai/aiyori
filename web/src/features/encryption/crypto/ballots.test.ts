@@ -50,6 +50,14 @@ async function lunch(names: string[], added: number, votes: 'changeable' | 'fina
   return { w, people, pollId };
 }
 
+/** Alice votes Sushi; her ballot's ciphertext as the server keeps it. */
+async function alicesBallot(w: World, people: { device: Client }[], pollId: string) {
+  await people[0]?.device.ballots.cast(channel, pollId, ['2'], false);
+  const hers = ballotsOf(w, pollId)[0];
+  if (!hers) throw new Error('no ballot');
+  return hers.ciphertext;
+}
+
 test('members seal their ballots; each device opens all of them alike', async () => {
   const { w, people, pollId } = await lunch(['bob', 'carol'], 1, 'changeable');
   const [alice, bob, carol] = people;
@@ -93,6 +101,21 @@ test('a message’s ciphertext cast as a ballot is no ballot, and the message st
   expect(await open(bob.device, w, pollId)).toEqual(['notBallot']);
 });
 
+test('a ballot’s ciphertext posted as a message shows no message, and the ballot still counts', async () => {
+  const { w, people, pollId } = await lunch(['bob', 'mallory'], 2, 'final');
+  const [, bob, mallory] = people;
+  if (!bob || !mallory) throw new Error('nobody');
+  const hers = await alicesBallot(w, people, pollId);
+  // Mallory posts Alice's ballot as a message of hers; Bob's device lists
+  // the messages before the ballots.
+  const id = crypto.randomUUID();
+  const epoch = w.groups.get(channel)?.epoch ?? 0;
+  w.messages.push({ id, channelId: channel, authorId: mallory.userId, ciphertext: hers, epoch });
+  const read = await bob.device.read(channel, listed(w, channel));
+  expect(read.get(id)?.state).not.toBe('open');
+  expect(await open(bob.device, w, pollId)).toEqual(['own:2']);
+});
+
 test('a ballot’s plaintext and a message’s are told apart by their kind', () => {
   const bytes = (o: object) => new TextEncoder().encode(JSON.stringify(o));
   const place = { id: 'm', channelId: channel, threadRootId: null, seq: 1 };
@@ -110,11 +133,9 @@ test('a ballot’s plaintext and a message’s are told apart by their kind', ()
 
 test('a ballot a member replays under their name still names its sealer', async () => {
   const { w, people, pollId } = await lunch(['mallory'], 1, 'final');
-  const [alice, mallory] = people;
-  if (!alice || !mallory) throw new Error('nobody');
-  await alice.device.ballots.cast(channel, pollId, ['2'], false);
-  const [hers] = ballotsOf(w, pollId);
-  if (!hers) throw new Error('no ballot');
-  ballotsOf(w, pollId).push({ userId: mallory.userId, ciphertext: hers.ciphertext });
+  const [, mallory] = people;
+  if (!mallory) throw new Error('nobody');
+  const hers = await alicesBallot(w, people, pollId);
+  ballotsOf(w, pollId).push({ userId: mallory.userId, ciphertext: hers });
   expect(await open(mallory.device, w, pollId)).toEqual(['own:2', 'other:2']);
 });

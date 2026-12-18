@@ -323,11 +323,9 @@ export class Client {
     // before its sender's earlier one is out of order.
     const last = new Map<string, number>();
     for (const m of messages) {
-      const held = await this.kept(channelId, m.id);
-      // A ciphertext listed as a message is never opened as a ballot.
-      if (!held) await this.opening.markMessage(channelId, m.ciphertext);
       const opened =
-        held ?? (synced ? await this.openFresh(channelId, synced.trust, state, m) : undefined);
+        (await this.kept(channelId, m.id)) ??
+        (synced ? await this.openFresh(channelId, synced.trust, state, m) : undefined);
       if (opened?.state) state = opened.state;
       out.set(m.id, opened ? inOrder(opened, last) : unopened(m, joined));
     }
@@ -359,6 +357,9 @@ export class Client {
     const where = { channelId, trust, state };
     const fresh = await this.opening.fresh(where, m.ciphertext, decodePayload);
     if (!fresh) return undefined;
+    // Decoded as a message, by its kind, not by where it was listed: its
+    // bytes are never a ballot.
+    await this.opening.markMessage(channelId, m.ciphertext);
     const { value: payload, sender } = fresh;
     const misplaced =
       payload.id !== m.id ||

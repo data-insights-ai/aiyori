@@ -35,8 +35,8 @@ export interface Tally {
  * could hand in another's ciphertext, or one of another poll, as theirs:
  * a ballot counts only from the voter the server lists it under, by the
  * MLS credential of the device that sealed it (trusted then), for this
- * poll, and with a choice the poll offers. A ciphertext the server
- * listed as a message is no ballot. */
+ * poll, and with a choice the poll offers. Bytes the device decoded as
+ * a message are no ballot. */
 export function dropOf(poll: SealedPollShape, row: Listed): string | undefined {
   const o = row.opened;
   if (o.state === 'notBallot') return 'no ballot';

@@ -45,15 +45,17 @@ export class Opening {
     private readonly groups: Membership,
   ) {}
 
-  /** Notes a ciphertext the server listed as a message, which a ballot
-   * of the same bytes then is not (ballots.ts). One this device opened
-   * needs no note: its ratchet key is used, and opens nothing again. */
+  /** Notes a ciphertext this device opened and decoded as a message, so
+   * a ballot of the same bytes counts as none (ballots.ts). Only by what
+   * the bytes decode to, never by where the server listed them: a member
+   * who posts another's ballot as a message would otherwise have it
+   * dropped. */
   async markMessage(channelId: string, ciphertext: Uint8Array) {
     const key = await messageKey(channelId, ciphertext);
     if (!(await this.store.get(key))) await putJson(this.store, key, true);
   }
 
-  /** Whether the server listed the ciphertext as a message here. */
+  /** Whether this device decoded the ciphertext as a message. */
   async isMessage(channelId: string, ciphertext: Uint8Array): Promise<boolean> {
     return (await this.store.get(await messageKey(channelId, ciphertext))) !== undefined;
   }

@@ -537,11 +537,11 @@ members' devices, with the server storing and bounding ciphertext.
   list, or put back one its voter replaced, as it can withhold any
   message: devices see only what it lists. The server does not compare a
   ballot with the channel's messages, so a member can hand in a
-  message's ciphertext, or another's ballot, as theirs. Devices hold
-  each ballot to its sender's credential and the poll inside, and tell a
-  ballot's plaintext from a message's by its kind: opening one as the
-  other keeps no ratchet state, so the message still opens, and a
-  ciphertext listed as a message is never opened as a ballot.
+  message's ciphertext, or another's ballot, as theirs, or post a ballot
+  as a message. Devices hold each ballot to its sender's credential and
+  the poll inside, and tell a ballot's plaintext from a message's by its
+  kind, never by where the server lists it: opening one as the other
+  keeps no ratchet state, so both still open where they belong.
 - **Evaluated and not used.** A tally by threshold decryption with a
   zero-knowledge proof per ballot (Helios, ElectionGuard) would also
   hide single ballots from the members' devices. Unlinkable ballots
