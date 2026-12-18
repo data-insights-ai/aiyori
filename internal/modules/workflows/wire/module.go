@@ -147,10 +147,14 @@ func hears(r *runs.Service) map[module.CoreEvent]module.Hear {
 		module.CoreEvent(chat.MemberAdded): onIDs(func(ctx context.Context, e module.EventIDs) error {
 			return r.MemberAdded(ctx, e.ChannelID, e.UserID)
 		}),
-		// A label that came off a channel takes a workspace workflow's
-		// account out of it once its runs there ended.
+		// A label that came off a channel, or the channel archived, takes
+		// a workspace workflow's account out of it once its runs there
+		// ended.
 		module.CoreEvent(chat.ChannelLabelsChanged): onIDs(func(ctx context.Context, e module.EventIDs) error {
-			return r.LabelsChanged(ctx, e.ChannelID)
+			return r.PlaceChanged(ctx, e.ChannelID)
+		}),
+		module.CoreEvent(chat.ChannelUpdated): onIDs(func(ctx context.Context, e module.EventIDs) error {
+			return r.PlaceChanged(ctx, e.ChannelID)
 		}),
 	}
 }

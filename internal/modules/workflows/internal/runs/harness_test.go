@@ -53,7 +53,7 @@ func newWorld(t *testing.T) *world {
 	w.chat = &fakeChat{members: map[uuid.UUID]map[uuid.UUID]chat.Role{
 		w.channel: {w.owner: chat.RoleOwner, w.member: chat.RoleMember},
 		w.second:  {w.owner: chat.RoleMember},
-	}, encrypted: map[uuid.UUID]bool{}, bodies: map[uuid.UUID]string{}, messages: map[uuid.UUID]chat.MessageView{}}
+	}, encrypted: map[uuid.UUID]bool{}, archived: map[uuid.UUID]bool{}, bodies: map[uuid.UUID]string{}, messages: map[uuid.UUID]chat.MessageView{}}
 	w.store.Audit = w.audit
 	w.chat.now = func() time.Time { return w.now }
 	w.record = &fakeRecord{chat: w.chat}
@@ -129,9 +129,11 @@ type fakeChat struct {
 	mu        sync.Mutex
 	members   map[uuid.UUID]map[uuid.UUID]chat.Role
 	encrypted map[uuid.UUID]bool
-	messages  map[uuid.UUID]chat.MessageView
-	bodies    map[uuid.UUID]string
-	posts     []post
+	// archived are the archived channels.
+	archived map[uuid.UUID]bool
+	messages map[uuid.UUID]chat.MessageView
+	bodies   map[uuid.UUID]string
+	posts    []post
 	// asks are the posted messages' buttons, by message.
 	asks map[uuid.UUID]*fakeAsk
 	// polls are the posted messages' polls, by message; with adminPolls
@@ -184,6 +186,9 @@ func (c *fakeChat) Channel(ctx context.Context, id uuid.UUID) (chat.ChannelView,
 	}
 	v := chat.ChannelView{Role: role, Encrypted: c.encrypted[id]}
 	v.ID, v.Kind, v.AssistantMode = id, cmp.Or(c.kinds[id], chat.KindPrivate), c.modes[id]
+	if c.archived[id] {
+		v.ArchivedAt = new(time.Time{})
+	}
 	return v, nil
 }
 

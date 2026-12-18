@@ -104,23 +104,27 @@ func (j *joins) JoinedIn(ctx context.Context, channelID uuid.UUID) ([]workflows.
 	return j.Store.JoinedIn(ctx, channelID)
 }
 
-// A label put on or taken off a channel (chat's event) reaches the
-// engine, which looks for the workspace workflows' accounts there.
-func TestTheModuleHearsAChannelsLabels(t *testing.T) {
-	store := &joins{Store: &workflowstest.Store{}}
-	m := wire.On(func(module.Core, *jobs.Queue) workflows.Store { return store })
-	p, err := m.Configure(&module.Env{})(core(t))
-	if err != nil {
-		t.Fatal(err)
-	}
-	hear := p.Hears[module.CoreEvent(chat.ChannelLabelsChanged)]
-	if hear == nil {
-		t.Fatal("the module does not hear channel_labels.changed")
-	}
-	channel := uuid.NewV7()
-	err = hear(t.Context(), []byte(`{"type":"channel_labels.changed","channelId":"`+channel.String()+`","labelId":"`+uuid.NewV7().String()+`"}`))
-	if err != nil || !slices.Equal(store.asked, []uuid.UUID{channel}) {
-		t.Errorf("hear: %v, asked %v; want %v", err, store.asked, channel)
+// A label put on or taken off a channel, or a channel archived (chat's
+// channel.updated), reaches the engine, which looks for the workspace
+// workflows' accounts there.
+func TestTheModuleHearsAChannelsLabelsAndArchiving(t *testing.T) {
+	for _, event := range []chat.EventType{chat.ChannelLabelsChanged, chat.ChannelUpdated} {
+		store := &joins{Store: &workflowstest.Store{}}
+		m := wire.On(func(module.Core, *jobs.Queue) workflows.Store { return store })
+		p, err := m.Configure(&module.Env{})(core(t))
+		if err != nil {
+			t.Fatal(err)
+		}
+		hear := p.Hears[module.CoreEvent(event)]
+		if hear == nil {
+			t.Errorf("the module does not hear %s", event)
+			continue
+		}
+		channel := uuid.NewV7()
+		err = hear(t.Context(), []byte(`{"type":"`+string(event)+`","channelId":"`+channel.String()+`"}`))
+		if err != nil || !slices.Equal(store.asked, []uuid.UUID{channel}) {
+			t.Errorf("%s: %v, asked %v; want %v", event, err, store.asked, channel)
+		}
 	}
 }
 

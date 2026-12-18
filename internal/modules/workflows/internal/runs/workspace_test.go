@@ -43,10 +43,11 @@ func (l *fakeLabels) OfChannel(ctx context.Context, channelID uuid.UUID) ([]labe
 	return out, nil
 }
 
+// place is chat's labels.Place: no encrypted or archived channel.
 func (l *fakeLabels) place(channelID uuid.UUID) bool {
 	l.chat.mu.Lock()
 	defer l.chat.mu.Unlock()
-	return !l.chat.encrypted[channelID]
+	return !l.chat.encrypted[channelID] && !l.chat.archived[channelID]
 }
 
 func (l *fakeLabels) Places(_ context.Context, labelID uuid.UUID) ([]uuid.UUID, error) {
@@ -352,7 +353,7 @@ func TestTheAccountLeavesAChannelWithoutTheLabelAfterItsLastRun(t *testing.T) {
 		t.Fatal("the account did not join")
 	}
 	w.labels.takeOff(w.channel, w.customer)
-	if err := w.runs.LabelsChanged(context.Background(), w.channel); err != nil {
+	if err := w.runs.PlaceChanged(context.Background(), w.channel); err != nil {
 		t.Fatal(err)
 	}
 	if !w.chat.isMember(w.channel, wf.AccountID) {
@@ -394,7 +395,7 @@ func TestTheAccountLeavesWhenTheLabelComesOffWithNoRunOpen(t *testing.T) {
 	w.work()
 	w.labels.takeOff(w.channel, w.customer)
 	for _, c := range []uuid.UUID{w.channel, w.second} {
-		if err := w.runs.LabelsChanged(context.Background(), c); err != nil {
+		if err := w.runs.PlaceChanged(context.Background(), c); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -405,6 +406,56 @@ func TestTheAccountLeavesWhenTheLabelComesOffWithNoRunOpen(t *testing.T) {
 	places, err := w.store.AccountPlaces(context.Background(), wf.AccountID)
 	if err != nil || !slices.Equal(places, []uuid.UUID{w.second}) {
 		t.Errorf("places %v %v", places, err)
+	}
+}
+
+// A workspace workflow has no owner to change: a new version an admin
+// writes ends none of its open runs (no ErrorOwnerChanged, which would
+// end them past the account's leaving), and its account stays where a
+// run is open.
+func TestANewVersionOfAWorkspaceWorkflowKeepsItsRunsAndAccount(t *testing.T) {
+	w := newWorld(t)
+	w.chat.join(w.channel, w.bot)
+	w.chat.join(w.channel, w.admin)
+	wf := w.workspace(replaceBot(sum, w.bot))
+	d, err := w.runs.StartIn(w.as(w.member), wf.ID, w.channel, "the week")
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.work()
+	updated, err := w.defs.Update(w.as(w.admin), wf.ID, workflows.Change{Version: wf.Version, Definition: []byte(replaceBot(sum, w.bot))})
+	if err != nil || updated.OwnerID != (uuid.UUID{}) || updated.Version != wf.Version+1 {
+		t.Fatalf("update: %+v %v", updated, err)
+	}
+	got, err := w.runs.Get(w.as(w.admin), d.ID)
+	if err != nil || got.State.Ended() || !w.chat.isMember(w.channel, wf.AccountID) {
+		t.Errorf("after a new version: run %+v %v, member %v", got.Run, err, w.chat.isMember(w.channel, wf.AccountID))
+	}
+}
+
+// An archived channel is no place, as one without the label: the
+// workflow's account leaves it once no run is open there (chat's
+// channel.updated), and keeps the channels that stay places.
+func TestTheAccountLeavesAnArchivedChannel(t *testing.T) {
+	w := newWorld(t)
+	wf := w.workspace(welcome)
+	for _, c := range []uuid.UUID{w.channel, w.second} {
+		if err := w.runs.MemberAdded(context.Background(), c, w.other); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w.work()
+	w.chat.mu.Lock()
+	w.chat.archived[w.channel] = true
+	w.chat.mu.Unlock()
+	for _, c := range []uuid.UUID{w.channel, w.second} {
+		if err := w.runs.PlaceChanged(context.Background(), c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if w.chat.isMember(w.channel, wf.AccountID) || !w.chat.isMember(w.second, wf.AccountID) {
+		t.Errorf("member of the archived %v, of the other %v",
+			w.chat.isMember(w.channel, wf.AccountID), w.chat.isMember(w.second, wf.AccountID))
 	}
 }
 

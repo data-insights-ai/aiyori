@@ -164,12 +164,13 @@ func (s *Service) join(ctx, as context.Context, w workflows.Workflow, channelID 
 	return as, "", nil
 }
 
-// LabelsChanged lets the accounts of the workspace workflows that joined
-// channelID leave it when their label came off (chat's
-// channel_labels.changed): the owners withdrew the place (ADR 0037,
+// PlaceChanged lets the accounts of the workspace workflows that joined
+// channelID leave it once it is no longer their place: their label came
+// off (chat's channel_labels.changed), or the channel was archived
+// (channel.updated), which no label brings a workflow to (ADR 0037,
 // "Identity"). An account with a run still open there stays until that
 // run ends (ended).
-func (s *Service) LabelsChanged(ctx context.Context, channelID uuid.UUID) error {
+func (s *Service) PlaceChanged(ctx context.Context, channelID uuid.UUID) error {
 	ws, err := s.p.Store.JoinedIn(ctx, channelID)
 	if err != nil {
 		return err

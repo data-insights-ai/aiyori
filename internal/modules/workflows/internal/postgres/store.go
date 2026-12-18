@@ -294,7 +294,9 @@ func (s *Store) Update(ctx context.Context, w, read workflows.Workflow, newVersi
 
 // endOtherVersions fails the open runs of w's other versions, now that w
 // has a new owner, and starts as many queued runs of its current version
-// as places among the runs at once came free.
+// as places among the runs at once came free. A workspace workflow has
+// no owner to change (Service.nextOf), so its runs, and with them its
+// account's leaving (runs.ended), never end here.
 func (s *Store) endOtherVersions(ctx context.Context, q *gen.Queries, w workflows.Workflow) error {
 	rows, err := q.EndOtherVersions(ctx, gen.EndOtherVersionsParams{
 		WorkflowID: w.ID, Version: safecast.IntToInt32(w.Version), Error: workflows.ErrorOwnerChanged, At: w.UpdatedAt,
