@@ -16,7 +16,7 @@ import './app/styles.css';
 import { initI18n } from './i18n/i18n';
 import { appRegistration, watchStaleChunks, watchTyping } from './worker/register';
 import { installTrustedTypes } from './app/trustedTypes';
-import { refreshWhileRealtimeIsDown } from './realtime/status';
+import { keepQueriesCurrent } from './realtime/status';
 
 async function start(): Promise<void> {
   // Before any worker or library reaches a Trusted Types sink.
@@ -35,12 +35,14 @@ async function start(): Promise<void> {
     // runs as "dev", which no server's release forces to reload, so the
     // required update is asked for as ServerRelease would on a breaking one.
     const { mockUnreadableInbox } = await import('./mocks/unreadable');
+    const { mockServerAway } = await import('./mocks/away');
     const { requireServerRelease } = await import('./worker/register');
     // What the page reported of its failures (reportClientError).
     const { clientErrors } = await import('./mocks/clientErrors');
     Object.assign(window, {
       mockMessageFromBob,
       mockUnreadableInbox,
+      mockServerAway,
       mockClientErrors: () => clientErrors,
       mockRequiredUpdate: () => {
         requireServerRelease();
@@ -69,7 +71,7 @@ async function start(): Promise<void> {
   // It reloads only while no field holds typed text.
   watchTyping();
   watchStaleChunks();
-  refreshWhileRealtimeIsDown(queryClient);
+  keepQueriesCurrent(queryClient);
   await initI18n(navigator.languages);
   const root = document.getElementById('root');
   if (!root) throw new Error('index.html has no #root element');

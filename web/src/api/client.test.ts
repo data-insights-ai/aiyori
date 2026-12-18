@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { answerTimeout, api, rawBody } from './client';
+import { answerTimeout, api, rawBody, timedClient } from './client';
+import { Unreachable } from './problem';
 
 // A server stands in as a stubbed fetch: one that never answers, or answers
 // after `ms`, unless the request's signal gives up first.
@@ -52,4 +53,19 @@ test('a file’s upload is not timed', async () => {
     });
     expect(response.status).toBe(201);
   });
+});
+
+// fetch rejects with a TypeError when the request did not reach the
+// server at all (a dropped network, a refused connection): the page says
+// so in its own words instead of "Something went wrong".
+test('a request the network did not carry fails as Unreachable', async () => {
+  vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')));
+  await expect(api.GET('/me')).rejects.toBeInstanceOf(Unreachable);
+  await expect(timedClient({ ms: 1000 }).GET('/me')).rejects.toBeInstanceOf(Unreachable);
+  await expect(
+    api.POST('/channels/{channelId}/attachments', {
+      params: { path: { channelId: 'c1' }, query: { name: 'x.txt' } },
+      ...rawBody(new File(['x'], 'x.txt')),
+    }),
+  ).rejects.toBeInstanceOf(Unreachable);
 });

@@ -29,11 +29,32 @@ export class Explained extends Error {
   }
 }
 
+/** The call did not reach the server: the network dropped or changed
+ * (fetch's TypeError), or the proxy in front answered for a server that
+ * is restarting (502, 503 or 504 without a problem of the server's own).
+ * Nothing about the request is wrong; the same call works once the
+ * connection is back, so reads run again then (status.ts) and the page
+ * says so instead of "Something went wrong" (ErrorText). */
+export class Unreachable extends Error {
+  constructor(cause: unknown) {
+    super('the server could not be reached', { cause });
+    this.name = 'Unreachable';
+  }
+}
+
+/** The proxy's answers while the server cannot take the call. */
+const gatewayStatuses = new Set([502, 503, 504]);
+
 /** Throws the problem an API call answered, for TanStack Query to hold. */
 export function fail(
   error: { status: number; title: string; type?: string },
   response: Response,
 ): never {
+  // A proxy's answer is no problem document (JSON): openapi-fetch hands
+  // over its text instead.
+  const fromServer = typeof (error as Partial<typeof error> | string | undefined) === 'object';
+  if (!fromServer && gatewayStatuses.has(response.status))
+    throw new Unreachable(new Error(`proxy answered ${String(response.status)}`));
   throw new ProblemError(
     error.status || response.status,
     error.title,

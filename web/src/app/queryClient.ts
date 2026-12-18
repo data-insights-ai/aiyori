@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { QueryCache, QueryClient, onlineManager } from '@tanstack/react-query';
 
-import { ProblemError } from '../api/problem';
+import { ProblemError, Unreachable } from '../api/problem';
 import { identityKeys } from '../features/identity';
 
 // Data stays fresh until a realtime message invalidates it
@@ -9,10 +9,14 @@ import { identityKeys } from '../features/identity';
 // on focus or on a timer.
 /** A read that failed runs once more, unless the server refused it (a 4xx):
  * the same request gets the same refusal, and the page says it at once.
- * Tests see every failure at once instead of after a retry delay. */
-export function retryOnce(failures: number, error: Error): boolean {
+ * One that did not reach the server runs up to three times more (after 1,
+ * 2 and 4 s): a network that changes or a server that restarts is back
+ * within that; later the connection's return runs it (status.ts). Offline
+ * it waits instead (networkMode online, TanStack's default). Tests see
+ * every failure at once instead of after a retry delay. */
+export function retryRead(failures: number, error: Error): boolean {
   if (error instanceof ProblemError && error.status >= 400 && error.status < 500) return false;
-  return failures < 1;
+  return failures < (error instanceof Unreachable ? 3 : 1);
 }
 
 export function createQueryClient(): QueryClient {
@@ -36,7 +40,7 @@ export function createQueryClient(): QueryClient {
       queries: {
         staleTime: Infinity,
         refetchOnWindowFocus: false,
-        retry: import.meta.env.MODE === 'test' ? false : retryOnce,
+        retry: import.meta.env.MODE === 'test' ? false : retryRead,
       },
     },
   });

@@ -7,7 +7,7 @@ import { DangerPanel } from '../../../../ui/page/dialogs';
 import { SettingsSection } from '../../../../ui/page/settings';
 import { slot } from '../../../slots';
 import { useMe } from '../../../identity';
-import { ErrorText } from '../../../../ui/ErrorText';
+import { ErrorText, failedChange } from '../../../../ui/ErrorText';
 import { AutonomySetting } from './AutonomySetting';
 import { manages } from './ChannelAbout';
 import { ArchiveChannelDialog, LeaveChannelDialog } from './ChannelDangerDialogs';
@@ -214,7 +214,7 @@ function MakePrivateDialog({ channel, onClose }: { channel: Channel; onClose: ()
       confirmLabel={t('chat.settings.privateAction')}
       cancelLabel={t('chat.message.cancel')}
       busy={update.isPending}
-      {...(update.error ? { error: t('ui.error.unknown') } : {})}
+      {...failedChange(update.error, t)}
       onConfirm={() => {
         update.mutate({ kind: 'private' }, { onSuccess: onClose });
       }}

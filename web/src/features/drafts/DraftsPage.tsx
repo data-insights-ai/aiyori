@@ -20,7 +20,7 @@ import { useListTime } from '../people/preferences';
 
 import { usePageTitle } from '../../app/pageTitle';
 import { ListPageHeader } from '../../ui/page/TopBar';
-import { ErrorText } from '../../ui/ErrorText';
+import { ErrorText, failedChange } from '../../ui/ErrorText';
 import { LoadMore } from '../../ui/lists/LoadMore';
 import { placeLink, usePlaceName } from '../chat';
 import { type Draft, useDeleteDraft, useDraftPages } from './queries';
@@ -93,7 +93,7 @@ export function DraftsPage() {
           confirmLabel={t('schedule.drafts.delete')}
           cancelLabel={t('schedule.drafts.keep')}
           busy={remove.isPending}
-          {...(remove.error ? { error: t('ui.error.unknown') } : {})}
+          {...failedChange(remove.error, t)}
           onConfirm={() => {
             remove.mutate(deleting.id, {
               onSuccess: () => {

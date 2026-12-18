@@ -7,7 +7,7 @@ import type { Centrifuge } from 'centrifuge';
 
 import { centrifugeSource } from './centrifuge';
 import type { RealtimeEvent } from './contract';
-import { connectFailed, failedConnectsBeforeDown, resetRealtimeStatus } from './status';
+import { connectionLost, downAfter, resetRealtimeStatus } from './status';
 
 interface Subscribed {
   channel?: string;
@@ -72,8 +72,12 @@ function follow(topic: string) {
   return { events, subscribed, connected };
 }
 
+/** The connection is lost for long enough to count as down. */
 function goDown() {
-  for (let i = 0; i < failedConnectsBeforeDown; i++) connectFailed();
+  vi.useFakeTimers();
+  connectionLost();
+  vi.advanceTimersByTime(downAfter.ms);
+  vi.useRealTimers();
 }
 
 afterEach(() => {

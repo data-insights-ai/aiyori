@@ -4,6 +4,7 @@ import { useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ProblemError } from '../../../api/problem';
+import { failureText } from '../../../ui/ErrorText';
 import { useConfirmSignIn } from '../queries';
 import { useMyPasskeys } from '../passkeys';
 import { useSignOnLinks, useSignOnOptions, useStartSignOn } from '../signon';
@@ -114,10 +115,9 @@ function NoWayDialog({ onClose }: { onClose: () => void }) {
 function errorOf(error: Error | null, t: (key: string) => string): { error?: string } {
   if (!error) return {};
   if (error instanceof PasskeyCancelled) return { error: t('identity.error.cancelled') };
-  if (error.name === 'TimeoutError') return { error: t('ui.error.timeout') };
   if (error instanceof ProblemError && error.status === 400)
     return { error: t('identity.confirm.failed') };
   if (error instanceof ProblemError && error.status === 429)
     return { error: t('ui.error.tooSoon') };
-  return { error: t('ui.error.unknown') };
+  return { error: failureText(error, t) };
 }
