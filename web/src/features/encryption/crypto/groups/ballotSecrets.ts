@@ -24,25 +24,42 @@ interface Kept {
   supersededAt?: number;
 }
 
-const prefix = (group: string) => `ballotKey:${group}:`;
+/** Where a group's epoch is: its generation and its epoch in it. */
+export interface Place {
+  g: number;
+  e: number;
+}
+
+const keyOf = (channelId: string, at: Place) =>
+  `ballotKey:${mls.groupIdOf(channelId, at.g)}:${String(at.e)}`;
+
+/** The generation and epoch of a channel's ballot secret's key:
+ * ballotKey:{channelId}:{e} for the first generation, ballotKey:
+ * {channelId}#{g}:{e} for later ones (mls.groupIdOf). */
+function placeOf(channelId: string, key: string): Place | undefined {
+  const m = /^(?:#(\d+))?:(\d+)$/.exec(key.slice(`ballotKey:${channelId}`.length));
+  return m ? { g: Number(m[1] ?? 0), e: Number(m[2]) } : undefined;
+}
 
 /** Keeps the state's epoch's ballot secret, and marks or erases the
- * earlier ones of its group. */
-export async function keepBallotSecret(store: Store, group: string, state: ClientState) {
-  const epoch = Number(mls.epoch(state));
-  const key = `${prefix(group)}${String(epoch)}`;
+ * channel's earlier ones. */
+export async function keepBallotSecret(store: Store, channelId: string, state: ClientState) {
+  const at = { g: mls.groupGeneration(state), e: Number(mls.epoch(state)) };
+  const key = keyOf(channelId, at);
   const secret = toBase64(await mls.ballotSecret(state));
   const kept = await getJson<Kept>(store, key);
   if (kept?.secret !== secret) await putJson(store, key, { secret } satisfies Kept);
-  await sweepBallotSecrets(store, group, epoch);
+  await sweepBallotSecrets(store, channelId, at);
 }
 
-/** Marks the group's epochs before `current` superseded now, and erases
- * those superseded longer than the grace window. */
-export async function sweepBallotSecrets(store: Store, group: string, current: number) {
+/** Marks every epoch of the channel's groups before `current` superseded
+ * now (earlier generations whole, and the current one's earlier epochs),
+ * and erases those superseded longer than the grace window. */
+export async function sweepBallotSecrets(store: Store, channelId: string, current: Place) {
   const now = Date.now();
-  for (const key of await store.keys(prefix(group))) {
-    if (Number(key.slice(prefix(group).length)) >= current) continue;
+  for (const key of await store.keys(`ballotKey:${channelId}`)) {
+    const at = placeOf(channelId, key);
+    if (!at || at.g > current.g || (at.g === current.g && at.e >= current.e)) continue;
     const kept = await getJson<Kept>(store, key);
     if (!kept) continue;
     if (kept.supersededAt === undefined) await putJson(store, key, { ...kept, supersededAt: now });
@@ -50,9 +67,10 @@ export async function sweepBallotSecrets(store: Store, group: string, current: n
   }
 }
 
-/** The ballot secret of a group's epoch, while the device keeps it. */
-export async function ballotSecretAt(store: Store, group: string, epoch: number) {
-  return (await getJson<Kept>(store, `${prefix(group)}${String(epoch)}`))?.secret;
+/** The ballot secret of an epoch of the channel's groups, while the
+ * device keeps it. */
+export async function ballotSecretAt(store: Store, channelId: string, at: Place) {
+  return (await getJson<Kept>(store, keyOf(channelId, at)))?.secret;
 }
 
 /** What get answers of the server for a channel; refused as no member of

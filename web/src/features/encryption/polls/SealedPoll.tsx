@@ -89,8 +89,8 @@ export function SealedPoll({
   const me = useMe().data?.id;
   const names = useNames();
   const shape = useMemo(
-    () => ({ id: message.id, options: content.options.length, multiple: content.multiple }),
-    [message.id, content],
+    () => ({ options: content.options.length, multiple: content.multiple }),
+    [content],
   );
   const tally = useTally(message, shape);
   const counted = tally.data;

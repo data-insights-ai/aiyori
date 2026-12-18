@@ -530,16 +530,38 @@ members' devices, with the server storing and bounding ciphertext.
   server names. Bytes that are no such ballot (a message's ciphertext
   handed in as one) open as none and spend no key; a ballot posted as a
   message opens as no message.
-- **What a device counts.** A ballot sealed in an epoch before its
-  poll's message is none: a member removed since may still hold such an
-  epoch's secret. A ballot counts only while the device that sealed it
-  is trusted now as its sender's, on every device alike: a removed
-  member's or a revoked device's ballot stops counting. The server takes
-  a ballot only in the group's current epoch from a member; it does not
-  read the epoch inside, as these two rules leave a sender nothing an
-  older epoch would give.
+- **What a device counts.** Every listed ballot passes these checks, in
+  this order, in one function (`admit` in
+  `web/src/features/encryption/crypto/ballots/admit.ts`), whether the
+  device opens it now or kept it, or restored it from the backup; the
+  tally then counts across ballots.
+  1. Its bytes are a ballot's envelope; otherwise dropped.
+  2. The device knows the poll message's epoch and synced the group
+     just now; otherwise it counts the ballot as one it cannot open. A
+     kept verdict never stands in for today's trust.
+  3. It was sealed in the poll's epoch or later; otherwise dropped: a
+     member removed since may still hold an earlier epoch's secret.
+  4. It opens with its epoch's ballot secret and carries the signature
+     of the leaf it names, as a ballot's kind; dropped where it opens as
+     none, counted as one it cannot open where the device lacks that
+     epoch's secret.
+  5. The leaf's credential names the voter the server lists it under.
+  6. That device was trusted in the ballot's epoch, and its person in
+     the group by a member's add then.
+  7. That device is trusted now as its person's: a removed member's or
+     a revoked device's ballot stops counting, on every device alike.
+  8. It names this poll.
+  9. Its choice is one the poll offers: at least one option, each once,
+     one only where the poll takes one.
+
+  Across ballots (`tally`): a ciphertext already counted is dropped as a
+  repeat, and of one voter's two the one sealed later counts. The server
+  takes a ballot only in the group's current epoch from a member; it
+  does not read the epoch inside, as checks 3 and 7 leave a sender
+  nothing an older epoch would give.
 - **How long a secret stays.** A device keeps an epoch's ballot secret
-  until 7 days after it reached a later epoch of the group, writing it
+  until 7 days after it reached a later epoch of the channel's group, in
+  that generation or a later one after a reset, writing it
   anew where a state of the same epoch gives another, and erases all of
   a channel's once the server no longer lists it as a member or its
   state ends. A ballot it opened stays opened in its store and goes to

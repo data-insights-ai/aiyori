@@ -72,7 +72,7 @@ export class GroupStates {
       signatureKey: toBase64(l.signatureKey),
     }));
     await putJson(this.store, `leaves:${group}:${String(mls.epoch(state))}`, owners);
-    await keepBallotSecret(this.store, group, state);
+    await keepBallotSecret(this.store, channelId, state);
     await this.track(
       group,
       owners.map((o) => o.deviceId),

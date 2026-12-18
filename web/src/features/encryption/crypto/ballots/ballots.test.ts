@@ -15,8 +15,8 @@ import { type Membership, ballotGraceMs } from '../groups';
 import * as mls from '../mls';
 import { decodePayload } from '../payload';
 import { World, enroll, listed, person } from '../testing';
-import { decodeBallot } from './ballots';
-import { seal } from './seal';
+import { type KeptBallot, decodeBallot } from './ballots';
+import { digestOf, seal } from './seal';
 
 const channel = crypto.randomUUID();
 
@@ -26,23 +26,20 @@ function ballotsOf(w: World, pollId: string) {
   return listed;
 }
 
-/** The poll's ballots as c opens them: own or other (whose row it is), ?
- * where its sender is not trusted, and the choice. */
+/** The poll's ballots (two options, one choice) as c admits them: the
+ * choice counted, why it dropped one, or unopened. */
 async function open(c: Client, w: World, pollId: string) {
   const rows = ballotsOf(w, pollId);
   const poll = w.messages.find((m) => m.id === pollId);
   if (!poll) throw new Error('no poll');
-  const opened = await c.ballots.open(
+  const admitted = await c.ballots.open(
     channel,
-    toBase64(poll.ciphertext),
-    rows.map((b) => toBase64(b.ciphertext)),
+    { id: pollId, ciphertext: toBase64(poll.ciphertext), options: 2, multiple: false },
+    rows.map((b) => ({ userId: b.userId, ciphertext: toBase64(b.ciphertext) })),
   );
-  return rows.map((b, i) => {
-    const o = opened[i];
-    if (o?.state !== 'open') return o?.state;
-    const whose = b.userId === o.sender.userId ? 'own' : 'other';
-    return `${whose}${o.sender.verified ? '' : '?'}:${o.ballot.choice.join()}`;
-  });
+  return admitted.map((a) =>
+    a.state === 'counted' ? a.choice.join() : a.state === 'dropped' ? a.why : a.state,
+  );
 }
 
 /** A poll on lunch Alice posts now. */
@@ -94,10 +91,10 @@ test('members seal their ballots; each device opens all of them alike', async ()
   await bob.device.ballots.cast(channel, pollId, ['2'], false);
   await expect(bob.device.ballots.cast(channel, pollId, ['1'], false)).rejects.toThrow('conflict');
   await bob.device.ballots.cast(channel, pollId, ['1'], true);
-  expect(await open(alice.device, w, pollId)).toEqual(['own:1', 'own:1']);
-  expect(await open(bob.device, w, pollId)).toEqual(['own:1', 'own:1']);
+  expect(await open(alice.device, w, pollId)).toEqual(['1', '1']);
+  expect(await open(bob.device, w, pollId)).toEqual(['1', '1']);
   // Opened once, kept: MLS opens a ciphertext only once.
-  expect(await open(bob.device, w, pollId)).toEqual(['own:1', 'own:1']);
+  expect(await open(bob.device, w, pollId)).toEqual(['1', '1']);
 
   // Carol's device comes into the group after the ballots: it cannot open
   // them, and says so rather than guessing.
@@ -115,10 +112,10 @@ test('a message’s ciphertext cast as a ballot is no ballot, and the message st
   // Mallory hands in the message's ciphertext as her ballot. Bob's device
   // lists the ballots before it opened the message.
   ballotsOf(w, pollId).push({ userId: mallory.userId, ciphertext: secret.ciphertext });
-  expect(await open(bob.device, w, pollId)).toEqual(['notBallot']);
+  expect(await open(bob.device, w, pollId)).toEqual(['no ballot']);
   const read = await bob.device.read(channel, listed(w, channel));
   expect(read.get(secretId)).toMatchObject({ state: 'open', payload: { text: 'the secret' } });
-  expect(await open(bob.device, w, pollId)).toEqual(['notBallot']);
+  expect(await open(bob.device, w, pollId)).toEqual(['no ballot']);
 });
 
 test('ballots open after their voter wrote on past the message ratchet’s window, alike on each device', async () => {
@@ -145,7 +142,7 @@ test('ballots open after their voter wrote on past the message ratchet’s windo
   await bob.device.read(channel, listed(w, channel));
   for (const p of polls) {
     const onBob = await open(bob.device, w, p);
-    expect(onBob).toEqual(p === pollId ? ['own:2', 'own:2'] : ['own:1']);
+    expect(onBob).toEqual(p === pollId ? ['2', '2'] : ['1']);
     expect(await open(alice.device, w, p)).toEqual(onBob);
   }
 });
@@ -161,7 +158,7 @@ test('a ballot whose bytes were changed is no ballot', async () => {
   listedBallot.ciphertext = new TextEncoder().encode(
     JSON.stringify({ ...env, c: `${env.c.startsWith('A') ? 'B' : 'A'}${env.c.slice(1)}` }),
   );
-  expect(await open(bob.device, w, pollId)).toEqual(['notBallot']);
+  expect(await open(bob.device, w, pollId)).toEqual(['no ballot']);
 });
 
 test('a person’s restored device knows the ballots another of their devices opened', async () => {
@@ -170,7 +167,7 @@ test('a person’s restored device knows the ballots another of their devices op
   if (!alice || !bob) throw new Error('nobody');
   await alicesBallot(w, people, pollId);
   await bob.device.ballots.cast(channel, pollId, ['1'], false);
-  expect(await open(alice.device, w, pollId)).toEqual(['own:2', 'own:1']);
+  expect(await open(alice.device, w, pollId)).toEqual(['2', '1']);
   const opened = await account.recover(alice.server, { code: alice.keys.code });
   const phone = await enroll(alice.server, {
     userId: alice.userId,
@@ -179,7 +176,12 @@ test('a person’s restored device knows the ballots another of their devices op
     name: 'alice phone',
   });
   await phone.ballots.restore(opened.ballots);
-  expect(await open(phone, w, pollId)).toEqual(['own:2', 'own:1']);
+  expect(await open(phone, w, pollId)).toEqual(['2', '1']);
+  // Without a sync just now, kept ballots count as ones it cannot open:
+  // a kept verdict never stands in for today's trust.
+  const groups = (alice.device as unknown as { groups: Membership }).groups;
+  vi.spyOn(groups, 'sync').mockResolvedValue(undefined);
+  expect(await open(alice.device, w, pollId)).toEqual(['unopened', 'unopened']);
 });
 
 test('a ballot’s ciphertext posted as a message shows no message, and the ballot still counts', async () => {
@@ -194,7 +196,7 @@ test('a ballot’s ciphertext posted as a message shows no message, and the ball
   w.messages.push({ id, channelId: channel, authorId: mallory.userId, ciphertext: hers, epoch });
   const read = await bob.device.read(channel, listed(w, channel));
   expect(read.get(id)?.state).not.toBe('open');
-  expect(await open(bob.device, w, pollId)).toEqual(['own:2']);
+  expect(await open(bob.device, w, pollId)).toEqual(['2']);
 });
 
 test('a ballot’s plaintext and a message’s are told apart by their kind', () => {
@@ -218,7 +220,7 @@ test('a ballot a member replays under their name still names its sealer', async 
   if (!mallory) throw new Error('nobody');
   const hers = await alicesBallot(w, people, pollId);
   ballotsOf(w, pollId).push({ userId: mallory.userId, ciphertext: hers });
-  expect(await open(mallory.device, w, pollId)).toEqual(['own:2', 'other:2']);
+  expect(await open(mallory.device, w, pollId)).toEqual(['2', 'not its voter']);
 });
 
 test('a ballot sealed in an epoch before its poll’s is no ballot', async () => {
@@ -243,7 +245,17 @@ test('a ballot sealed in an epoch before its poll’s is no ballot', async () =>
     new TextEncoder().encode(JSON.stringify(ballot)),
   );
   ballotsOf(w, later).push({ userId: bob.userId, ciphertext: old.bytes });
-  expect(await open(alice.device, w, later)).toEqual(['notBallot']);
+  expect(await open(alice.device, w, later)).toEqual(['before its poll']);
+  // Kept before the rule, or restored from a backup that has it: the same
+  // check drops it.
+  const kept: KeptBallot = {
+    channelId: channel,
+    digest: await digestOf(old.bytes),
+    sender: { userId: bob.userId, deviceId: bob.device.device.deviceId, verified: true },
+    ballot: { v: 1, kind: 'ballot', pollId: later, choice: ['1'], at: 1 },
+  };
+  await carol.device.ballots.restore([kept]);
+  expect(await open(carol.device, w, later)).toEqual(['before its poll']);
 });
 
 test('a ballot counts only while its sender’s device is trusted now, alike on every device', async () => {
@@ -251,13 +263,13 @@ test('a ballot counts only while its sender’s device is trusted now, alike on 
   const [alice, bob, carol] = people;
   if (!alice || !bob || !carol) throw new Error('nobody');
   await bob.device.ballots.cast(channel, pollId, ['1'], false);
-  expect(await open(alice.device, w, pollId)).toEqual(['own:1']);
-  expect(await open(carol.device, w, pollId)).toEqual(['own:1']);
+  expect(await open(alice.device, w, pollId)).toEqual(['1']);
+  expect(await open(carol.device, w, pollId)).toEqual(['1']);
   // Bob leaves the channel; Alice's device commits him out.
   w.members.get(channel)?.delete(bob.userId);
   await alice.device.send(channel, { text: 'bye bob', files: [] });
-  expect(await open(alice.device, w, pollId)).toEqual(['own?:1']);
-  expect(await open(carol.device, w, pollId)).toEqual(['own?:1']);
+  expect(await open(alice.device, w, pollId)).toEqual(['not trusted now']);
+  expect(await open(carol.device, w, pollId)).toEqual(['not trusted now']);
 });
 
 test('an epoch’s ballot secret is erased a grace window after a later epoch, and on leaving', async () => {
@@ -268,7 +280,7 @@ test('an epoch’s ballot secret is erased a grace window after a later epoch, a
   await bob.device.ballots.cast(channel, pollId, ['1'], false);
   await bob.device.ballots.cast(channel, second, ['2'], false);
   // Alice opens the first poll's ballots now, the second's only later.
-  expect(await open(alice.device, w, pollId)).toEqual(['own:1']);
+  expect(await open(alice.device, w, pollId)).toEqual(['1']);
   await alice.device.invite(channel, carol.userId);
   const secrets = () => alice.store.keys(`ballotKey:${channel}`);
   // Three epochs: the group made, Bob added, Carol added.
@@ -281,7 +293,7 @@ test('an epoch’s ballot secret is erased a grace window after a later epoch, a
   await alice.device.send(channel, { text: 'later', files: [] });
   expect(await secrets()).toHaveLength(1);
   // What it opened stays opened; what it had not, it cannot any more.
-  expect(await open(alice.device, w, pollId)).toEqual(['own:1']);
+  expect(await open(alice.device, w, pollId)).toEqual(['1']);
   expect(await open(alice.device, w, second)).toEqual(['unopened']);
 
   // Bob leaves: his device erases every ballot secret of the channel.

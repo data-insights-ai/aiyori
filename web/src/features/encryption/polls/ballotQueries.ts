@@ -7,7 +7,7 @@ import { chatKeys, type Message, refetchShown } from '../../chat';
 import { Conflict, Refused } from '../crypto';
 import { useEngine } from '../queries';
 import { explained } from '../sealing';
-import { type SealedPollShape, tally } from './tally';
+import { tally } from './tally';
 
 /** The most ballots one page lists (the API's). */
 const page = 200;
@@ -29,7 +29,7 @@ async function listed(messageId: string) {
 /** A sealed poll's ballots as this device opens and tallies them, under
  * the message's key: interaction.answered and poll.closed make it stale
  * with the message. */
-export function useTally(message: Message, poll: SealedPollShape) {
+export function useTally(message: Message, shape: { options: number; multiple: boolean }) {
   const engine = useEngine();
   return useQuery({
     queryKey: [...chatKeys.message(message.id), 'ballots'],
@@ -37,15 +37,9 @@ export function useTally(message: Message, poll: SealedPollShape) {
     queryFn: async () => {
       if (!engine) throw new Error('nobody is signed in');
       const items = await listed(message.id);
-      const opened = await engine.openBallots(
-        message.channelId,
-        message.ciphertext ?? '',
-        items.map((b) => b.ciphertext),
-      );
-      return tally(
-        poll,
-        items.map((b, i) => ({ ...b, opened: opened[i] ?? { state: 'unopened' } })),
-      );
+      const poll = { id: message.id, ciphertext: message.ciphertext ?? '', ...shape };
+      const admitted = await engine.openBallots(message.channelId, poll, items);
+      return tally(items.map((b, i) => ({ ...b, admitted: admitted[i] ?? { state: 'unopened' } })));
     },
   });
 }
