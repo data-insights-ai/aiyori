@@ -8,8 +8,8 @@ label. The reasons behind the rules: [ADR 0037](../../adr/0037-workflows.md).
 
 **Administration → Workflows** has three parts:
 
-- **Workspace workflows**: yours, by label, each with the channels it
-  paused in.
+- **Workspace workflows**: the admins' workflows that run by label,
+  each with the channels it paused in.
 - **Channels' workflows**: every workflow of the channels you read, with
   its channel and whom it **Acts for**. End-to-end encrypted channels
   have none. You open, change, turn off and delete them as a channel's
@@ -44,8 +44,10 @@ Over the API: `listWorkflows` without a channel gives the same overview;
 | **Shortest schedule interval (minutes)** | 5 |
 | **Data per run (bytes)** | 1 MiB |
 | **Keep run data (days)** | 0: as long as each channel's retention |
+| **Branches per parallel step** (kept for the parallel step of 0.6.0) | 5 |
 
-The defaults narrow nothing. Your operator sets a ceiling for each limit
+By default channel owners create workflows and every step kind is
+allowed. Your operator sets a ceiling for each limit
 and a floor for the interval (`WORKFLOWS_MAX_*`,
 `WORKFLOWS_MIN_INTERVAL_MINUTES`, [Configuration](../../reference/configuration.md));
 the form says the range it accepts. If another admin changed the policy
@@ -100,12 +102,14 @@ How it runs:
   sees it and its runs. Only admins see a run's data, act on its runs and
   change the workflow.
 
-A pause for one channel's reason (failed runs, the runs per hour, a
-billing refusal) holds in that channel alone; the overview shows
-**Paused in N channels**. Turning the workflow off and on again resumes
-it in every channel. Disabling the workflow's account pauses it
-everywhere (**Its account is gone.**); enable the account again, then
-turn the workflow on.
+A pause for one channel's reason (failed runs in a row, the assistant's
+hourly limit, a billing refusal) holds in that channel alone; the
+overview shows **Paused in N channels**. A workflow's own runs per hour
+never pause it: later runs are skipped. Turning the workflow off and on
+again resumes it in every channel. Two causes pause it everywhere: its
+account was disabled (**Its account is gone.**; enable the account
+again, then turn the workflow on), and the workspace no longer allows
+one of its step kinds.
 
 ## Autonomy
 

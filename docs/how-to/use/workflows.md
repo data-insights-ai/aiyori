@@ -41,7 +41,7 @@ deleted.
 | Trigger | In the editor | Starts a run |
 |---|---|---|
 | `schedule` | **On a schedule** | at **Times** of day in a **Time zone**, on **Weekdays** (every day when empty) or on a **Day of the month**; or **Every … minutes** instead of times |
-| `message` | **On a message** | when a person posts in the **Channel** (this one unless you choose another): with any of the **Words**, matching a **Pattern** (RE2), from one **Sender**, or **Only messages with a file** |
+| `message` | **On a message** | when a person posts in the **Channel** (this one unless you choose another). Each filter you set must hold: one of the **Words**, the **Pattern** (RE2), the **Sender**, **Only messages with a file** |
 | `member` | **When someone joins** | once for each person who joins the **Channel** |
 | `command` | **With /\<command\>** | when a person starts it in this channel (below) |
 
@@ -66,9 +66,10 @@ Messages of a workflow, an assistant or an integration start no
 | **Condition** | compares values (**equals**, **contains**, **is greater than**, **is empty**) and runs the steps under **If it holds** or under **Otherwise**. **Holds when** all comparisons or any of them hold | |
 
 **Post**, **Ask**, **Poll**, **Assistant** and **Entry** act in this
-channel unless you choose **Another channel** you may post in. Their
-**Thread** is the channel, the thread of the trigger's message, or one
-thread for the whole run (the default).
+channel unless you choose **Another channel** you may post in. The
+**Thread** of **Post**, **Poll** and **Assistant** is the channel, the
+thread of the trigger's message, or one thread for the whole run (the
+default).
 
 Only the **Instruction** instructs an assistant. Values from the trigger
 or earlier steps reach it as material, not as instructions.
@@ -169,7 +170,8 @@ Under the channel's workflows, **Workflow limits** shows what holds in
 this channel: workflows in the channel, runs of one workflow per hour
 and at once, failed runs in a row before a pause, depth of what runs
 cause, steps per workflow, the shortest schedule interval and the data
-per run. Each value holds within the workspace's; an empty field follows
+per run. **Branches per parallel step** is kept for the parallel step,
+which comes in 0.6.0. Each value holds within the workspace's; an empty field follows
 the workspace. Everyone in the channel reads them; its owners and admins
 change them. An archived channel's limits are read-only.
 
@@ -208,7 +210,8 @@ its assistant steps.
 
 ## Your data
 
-Your export holds the workflows and versions you wrote and every run that
+Your export holds the workflows that act for you, the versions you wrote
+and every run that
 names you: runs you started, runs your message started, and runs of a
 `member` trigger for you. When your account is erased, the workflows you
 owned pause, and your id and what quotes you leave their runs.
