@@ -15,6 +15,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/labels"
 	"github.com/data-insights-ai/aiyori/internal/chat/wake"
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
 
@@ -431,6 +432,34 @@ func TestARunRecordsThePlaceOfAnAccountAlreadyThere(t *testing.T) {
 	places, err := w.store.AccountPlaces(context.Background(), wf.AccountID)
 	if err != nil || !w.chat.isMember(w.channel, wf.AccountID) || !slices.Contains(places, w.channel) {
 		t.Errorf("member %v, places %v %v", w.chat.isMember(w.channel, wf.AccountID), places, err)
+	}
+}
+
+// Once the account is in a channel and the place is recorded, a message
+// heard there and a run's steps take no place lock and write nothing:
+// only a join, or a member whose place was forgotten, does.
+func TestAKnownPlaceTakesNoLock(t *testing.T) {
+	w := newWorld(t)
+	w.workspace(`{"trigger":{"kind":"message","words":["help"]},"steps":[
+	  {"id":"echo","kind":"post","thread":"trigger","text":"Got it"}]}`)
+	first := w.chat.message(w.channel, w.member, "I need help", identity.KindPerson)
+	if err := w.runs.MessagePosted(context.Background(), w.channel, first); err != nil {
+		t.Fatal(err)
+	}
+	w.work()
+	joined := w.store.PlaceLocks()
+	if joined == 0 {
+		t.Fatal("the account joined without the place's lock")
+	}
+	for _, text := range []string{"all fine", "more help"} {
+		id := w.chat.message(w.channel, w.member, text, identity.KindPerson)
+		if err := w.runs.MessagePosted(context.Background(), w.channel, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w.work()
+	if got := w.store.PlaceLocks(); got != joined || len(w.chat.posted()) != 2 {
+		t.Errorf("place locks %d after the join's %d, posts %d", got, joined, len(w.chat.posted()))
 	}
 }
 

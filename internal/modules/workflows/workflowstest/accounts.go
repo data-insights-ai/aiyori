@@ -54,7 +54,17 @@ func (s *Store) LeavePlace(_ context.Context, accountID, channelID uuid.UUID) er
 func (s *Store) InPlace(ctx context.Context, _, _ uuid.UUID, fn func(context.Context) error) error {
 	s.inPlace.Lock()
 	defer s.inPlace.Unlock()
+	s.mu.Lock()
+	s.placeLocks++
+	s.mu.Unlock()
 	return fn(ctx)
+}
+
+// PlaceLocks counts the times InPlace took a place's lock.
+func (s *Store) PlaceLocks() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.placeLocks
 }
 
 // AccountPlaces implements workflows.RunStore.

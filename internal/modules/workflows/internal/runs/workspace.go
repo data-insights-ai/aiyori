@@ -118,7 +118,10 @@ func (s *Service) workspaceActor(ctx context.Context, w workflows.Workflow, chan
 	// it in its own channel alone, as a key limited to that channel would.
 	p.Channels = []uuid.UUID{channelID}
 	as := identity.WithPrincipal(ctx, p)
-	var lost string
+	there, lost, err := s.settled(ctx, as, w, channelID)
+	if err != nil || lost != "" || there {
+		return asIf(there, as), lost, err
+	}
 	err = s.p.Store.InPlace(ctx, w.ID, channelID, func(ctx context.Context) error {
 		lost, err = s.enter(ctx, as, w, channelID)
 		return err
@@ -127,6 +130,33 @@ func (s *Service) workspaceActor(ctx context.Context, w workflows.Workflow, chan
 		return nil, lost, err
 	}
 	return as, "", nil
+}
+
+// settled reports whether w's account is already a member of channelID
+// with the place recorded, read without the place's lock: so every
+// message heard and every step there, the common case, takes no lock and
+// writes nothing. lost says why the run cannot act there; neither means
+// the account must enter (enter, under the lock).
+func (s *Service) settled(ctx, as context.Context, w workflows.Workflow, channelID uuid.UUID) (bool, string, error) {
+	c, err := s.p.Chat.Channel(as, channelID)
+	switch {
+	case err != nil && !refused(err):
+		return false, "", err
+	case err != nil || c.Role == "":
+		return false, "", nil
+	case c.Kind == chat.KindDirect || c.Encrypted || c.Archived():
+		return false, workflows.ErrorPlaceLost, nil
+	}
+	places, err := s.p.Store.AccountPlaces(ctx, w.AccountID)
+	return slices.Contains(places, channelID), "", err
+}
+
+// asIf is as when there, else nil: a run that cannot act has no actor.
+func asIf(there bool, as context.Context) context.Context {
+	if there {
+		return as
+	}
+	return nil
 }
 
 // enter makes sure a workspace workflow's account (acting as as) is in
@@ -221,6 +251,11 @@ func (s *Service) ended(ctx context.Context, r workflows.Run) {
 func (s *Service) leaveUnlabeled(ctx context.Context, w workflows.Workflow, channelID uuid.UUID) error {
 	if s.p.Labels == nil {
 		return nil
+	}
+	// A channel that keeps the label, as at most runs' end, needs no lock;
+	// under it the label is read again.
+	if on, err := s.p.Labels.PlaceLabels(ctx, channelID); err != nil || slices.Contains(on, w.LabelID) {
+		return err
 	}
 	return s.p.Store.InPlace(ctx, w.ID, channelID, func(ctx context.Context) error {
 		on, err := s.p.Labels.PlaceLabels(ctx, channelID)

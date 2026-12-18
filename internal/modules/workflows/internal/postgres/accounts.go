@@ -53,6 +53,22 @@ func (s *Store) LeavePlace(ctx context.Context, accountID, channelID uuid.UUID) 
 // lock of the workflow in the channel, begun on the pool rather than in
 // ctx: fn's own calls, chat's under another login among them, must not
 // run inside it.
+//
+// The lock cannot go into the transaction that writes the place: the
+// membership it guards changes in chat's own transaction, so the lock
+// must outlast both. A session lock would outlast them too, but one left
+// behind by a failed unlock would go back to the pool still held; a
+// transaction's lock ends with its connection whatever happens.
+//
+// Cost: one extra connection, idle in its transaction, per join or leave
+// under way; runs reach InPlace only when the account first enters a
+// channel or a forgotten place is recorded again (runs' settled), and
+// leaves only for a channel without the label. Safety: past aiyori_app's
+// idle_in_transaction_session_timeout (30 s) the server ends the
+// session, Commit fails, and the caller's job or event is retried (a
+// run's end logs it, and the next label change or run end tries); fn's
+// effects are idempotent (AdmitMember, JoinPlace's upsert, DropMember of
+// a non-member, LeavePlace), so a retry finds and completes them.
 func (s *Store) InPlace(ctx context.Context, workflowID, channelID uuid.UUID, fn func(context.Context) error) error {
 	tx, err := s.pool.Pool().Begin(ctx)
 	if err != nil {

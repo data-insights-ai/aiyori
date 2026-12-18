@@ -38,6 +38,8 @@ type Store struct {
 	// inPlace is InPlace's lock, one for every place: stricter than the
 	// database's per place, as a fake may be.
 	inPlace sync.Mutex
+	// placeLocks counts InPlace's calls.
+	placeLocks int
 	// policy is the stored policy; nil while the defaults hold.
 	policy *workflows.Policy
 	// channelLimits are the channels' own limits.
