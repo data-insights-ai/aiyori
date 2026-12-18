@@ -57,10 +57,11 @@ versions, checks them against the catalog of kinds, and runs them.
   (on chat's `channel_labels.changed` and on each run's end: `JoinedIn`,
   `OpenRunsIn`), forgetting the place; with the label back it joins
   again on the next run. A direct, encrypted or archived channel is
-  never a place. A pause for a channel's reason (failures, runs per
-  hour, a billing refusal) holds in that channel alone
-  (`channel_pauses`); a disabled account pauses it everywhere as
-  `accountLost`, and enabling it resumes every channel. `listWorkflows`
+  never a place. A pause for a channel's reason (failures, the assistant's
+  hourly limit, a billing refusal) holds in that channel alone
+  (`channel_pauses`); the workflow's own runs per hour only skip runs. A
+  disabled account (`accountLost`) or a step kind no longer allowed
+  (`stepNotAllowed`) pauses it everywhere, and enabling it resumes every channel. `listWorkflows`
   for a channel lists the workspace workflows its labels bring, with
   their `labelId`; its people, its owners too, read them and their runs
   there (`AccessIn`; a run by its own channel, `AccessRuns`, so its
