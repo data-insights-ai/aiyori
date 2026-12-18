@@ -1104,6 +1104,7 @@
       "openHint": "Todos en la conversación ven quién eligió qué a medida que llegan los votos.",
       "anonymous": "Anónima",
       "anonymousHint": "Nadie ve quién eligió qué. Los recuentos se muestran solo al cerrarse la encuesta, y solo con tres votantes o más.",
+      "anonymousComing": "Llegará a los canales cifrados cuando concluya una revisión externa de su diseño.",
       "closes": "Cerrar a una hora fija",
       "closesHint": "Si no, la cierra usted o un propietario del canal.",
       "remind": "Recordar a quien no ha votado",
@@ -4258,6 +4259,12 @@
   },
   "encryption": {
     "loading": "Cargando el cifrado",
+    "poll": {
+      "unopened_one": "{{count}} voto se emitió antes de que este dispositivo se uniera; no puede abrirlo y no lo cuenta.",
+      "unopened_other": "{{count}} votos se emitieron antes de que este dispositivo se uniera; no puede abrirlos y no los cuenta.",
+      "dropped_one": "{{count}} voto no se contó: no es de la persona a cuyo nombre figura, no es de esta encuesta o no es una opción válida.",
+      "dropped_other": "{{count}} votos no se contaron: no son de la persona a cuyo nombre figuran, no son de esta encuesta o no son una opción válida."
+    },
     "unknownBrowser": "Navegador",
     "passkeyLabel": "Copia de claves de Aiyori",
     "channel": {

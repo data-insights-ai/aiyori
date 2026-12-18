@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { ErrorText } from '../../../ui/ErrorText';
 import { FormDialog } from '../../../ui/page/dialogs';
 import { useTimeZone } from '../../people';
-import { usePostMessage } from '..';
+import { usePostMessage, useSealing } from '..';
 import { OptionsField } from './OptionsField';
 import { longestQuestion, newPoll, type PollDraft, type Problems, problemsOf } from './pollDraft';
 import { TimeChoice } from './TimeChoice';
@@ -71,6 +71,10 @@ export function PollDialog({
   const id = useId();
   const zone = useTimeZone();
   const post = usePostMessage(channelId);
+  // In an end-to-end encrypted channel the poll is sealed (ADR 0038,
+  // "Polls, sealed"): no anonymous ballot yet, and neither a reminder nor
+  // a recorded decision, which need the server to read the poll.
+  const sealed = useSealing(channelId) === 'sealed';
   const [draft, setDraft] = useState(fresh);
   const [tried, setTried] = useState(false);
   const focus = useFocusAfter();
@@ -121,8 +125,8 @@ export function PollDialog({
           }}
           focus={focus}
         />
-        <Modes draft={draft} set={set} name={id} />
-        <Times draft={draft} set={set} id={id} problems={problems} />
+        <Modes draft={draft} set={set} name={id} sealed={sealed} />
+        <Times draft={draft} set={set} id={id} problems={problems} sealed={sealed} />
         <ErrorText error={post.error} forbidden={t('chat.pollDialog.forbidden')} />
       </FormDialog>
     </div>,
@@ -171,17 +175,20 @@ function fieldOf(id: string, problem: string): string {
 const hour = 60 * 60_000;
 
 /** When the poll closes and reminds, which start a day and half a day
- * ahead, and whether closing records a decision. */
+ * ahead, and whether closing records a decision; a sealed poll only
+ * closes. */
 function Times({
   draft,
   set,
   id,
   problems,
+  sealed,
 }: {
   draft: PollDraft;
   set: Set;
   id: string;
   problems: Problems;
+  sealed: boolean;
 }) {
   const { t } = useTranslation();
   const zone = useTimeZone();
@@ -200,39 +207,62 @@ function Times({
           set({ closes });
         }}
       />
-      <TimeChoice
-        id={`${id}-remind`}
-        label={t('chat.pollDialog.remind')}
-        description={t('chat.pollDialog.remindHint')}
-        value={draft.remind}
-        zone={zone}
-        start={new Date(opened + 12 * hour)}
-        problem={problems.remind}
-        onChange={(remind) => {
-          set({ remind });
-        }}
-      />
-      <Checkbox
-        id={`${id}-decision`}
-        label={t('chat.pollDialog.decision')}
-        description={t('chat.pollDialog.decisionHint')}
-        checked={draft.recordsDecision}
-        onChange={(e) => {
-          set({ recordsDecision: e.target.checked });
-        }}
-      />
+      {!sealed && (
+        <>
+          <TimeChoice
+            id={`${id}-remind`}
+            label={t('chat.pollDialog.remind')}
+            description={t('chat.pollDialog.remindHint')}
+            value={draft.remind}
+            zone={zone}
+            start={new Date(opened + 12 * hour)}
+            problem={problems.remind}
+            onChange={(remind) => {
+              set({ remind });
+            }}
+          />
+          <Checkbox
+            id={`${id}-decision`}
+            label={t('chat.pollDialog.decision')}
+            description={t('chat.pollDialog.decisionHint')}
+            checked={draft.recordsDecision}
+            onChange={(e) => {
+              set({ recordsDecision: e.target.checked });
+            }}
+          />
+        </>
+      )}
     </>
   );
 }
 
-/** One or several choices, the votes' and the ballot's modes. */
-function Modes({ draft, set, name }: { draft: PollDraft; set: Set; name: string }) {
+/** One or several choices, the votes' and the ballot's modes. A sealed
+ * poll's anonymous ballot is coming, after an outside review of its
+ * design: shown, and not chosen yet. */
+function Modes({
+  draft,
+  set,
+  name,
+  sealed,
+}: {
+  draft: PollDraft;
+  set: Set;
+  name: string;
+  sealed: boolean;
+}) {
   const { t } = useTranslation();
   const described = (value: string, key: string) => ({
     value,
     label: t(`chat.pollDialog.${key}`),
     description: t(`chat.pollDialog.${key}Hint`),
   });
+  const anonymous = sealed
+    ? {
+        ...described('anonymous', 'anonymous'),
+        description: t('chat.pollDialog.anonymousComing'),
+        disabled: true,
+      }
+    : described('anonymous', 'anonymous');
   return (
     <>
       <ChoiceGroup
@@ -260,7 +290,7 @@ function Modes({ draft, set, name }: { draft: PollDraft; set: Set; name: string 
       <ChoiceGroup
         legend={t('chat.pollDialog.ballot')}
         name={`${name}-ballot`}
-        options={[described('open', 'open'), described('anonymous', 'anonymous')]}
+        options={[described('open', 'open'), anonymous]}
         value={draft.ballot}
         onChange={(v: string) => {
           set({ ballot: v === 'anonymous' ? 'anonymous' : 'open' });

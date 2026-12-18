@@ -14,7 +14,71 @@ import { useResultChanges } from './results';
 import '../chat.css';
 import './polls.css';
 
-type Frame = { message: Message; interaction: Interaction; poll: Poll };
+/** A voter's choice on an open ballot. */
+type Chosen = { userId: string; values: { choice?: { selected?: string[] } } };
+
+/** A request a poll makes, as a mutation's result offers it. */
+interface Request<V> {
+  mutate: (variables: V, options?: { onSuccess?: () => void }) => void;
+  isPending: boolean;
+  error: Error | null;
+}
+
+/**
+ * Where a poll's state and requests come from: the server's poll of a
+ * plain channel (PollMessage), or a sealed poll that members' devices
+ * tally in an end-to-end encrypted one (the encryption feature).
+ */
+export interface PollWiring {
+  question: string;
+  /** When it closed; absent while it takes votes. */
+  closedAt: string | undefined;
+  /** Whether the caller may cast a first vote now. */
+  canVote: boolean;
+  vote: Request<{ choice: string[]; replace: boolean }>;
+  close: Request<undefined>;
+  /** Who chose what, on an open ballot. */
+  votes: readonly Chosen[] | undefined;
+  /** What the status line says beyond the vote and the count. */
+  notes?: readonly string[];
+}
+
+type Frame = { message: Message; poll: Poll; wiring: PollWiring };
+
+/** A poll of a plain channel, as the server keeps and counts it. */
+export function PollMessage({
+  message,
+  interaction,
+  poll,
+  author,
+}: {
+  message: Message;
+  interaction: Interaction;
+  poll: Poll;
+  author: string;
+}) {
+  const answer = useAnswerInteraction(message);
+  const close = useClosePoll(message);
+  const openBallot = poll.ballot === 'open';
+  const votes = useVotes(message, openBallot && poll.voters > 0);
+  const { components } = interaction.ui;
+  const action = components.find((c) => c.component === 'Button')?.action ?? 'vote';
+  const wiring: PollWiring = {
+    question: components.find((c) => c.name === 'choice')?.label ?? message.markdown,
+    closedAt: interaction.closedAt,
+    canVote: interaction.canAnswer,
+    vote: {
+      mutate: ({ choice, replace }, options) => {
+        answer.mutate({ action, values: { choice: { selected: choice } }, replace }, options);
+      },
+      isPending: answer.isPending,
+      error: answer.error,
+    },
+    close,
+    votes: openBallot ? votes.data : undefined,
+  };
+  return <PollView message={message} poll={poll} author={author} wiring={wiring} />;
+}
 
 /**
  * A poll (ADR 0038, "Polls"): its options to vote on, a changeable vote
@@ -23,8 +87,8 @@ type Frame = { message: Message; interaction: Interaction; poll: Poll };
  * events (interaction.answered, poll.closed); the status line says
  * politely what changed.
  */
-export function PollMessage({ author, ...frame }: Frame & { author: string }) {
-  const { message, interaction, poll } = frame;
+export function PollView({ author, ...frame }: Frame & { author: string }) {
+  const { poll, wiring } = frame;
   const { t } = useTranslation();
   const name = useId();
   // A vote takes away the button that had the focus (Vote on a final
@@ -36,12 +100,8 @@ export function PollMessage({ author, ...frame }: Frame & { author: string }) {
     whole.current?.focus();
   });
   const closedHere = useRef(false);
-  useFocusOnClosing(whole, interaction.closedAt !== undefined, closedHere);
-  const openBallot = poll.ballot === 'open';
-  const votes = useVotes(message, openBallot && poll.voters > 0);
+  useFocusOnClosing(whole, wiring.closedAt !== undefined, closedHere);
   const changes = useResultChanges(poll);
-  const question =
-    interaction.ui.components.find((c) => c.name === 'choice')?.label ?? message.markdown;
   return (
     <div
       ref={whole}
@@ -65,19 +125,19 @@ export function PollMessage({ author, ...frame }: Frame & { author: string }) {
       >
         <PollChoices
           poll={poll}
-          question={question}
+          question={wiring.question}
           name={name}
           chosen={vote.chosen}
           onChoose={vote.choose}
           disabled={!vote.may || vote.pending}
           hint={poll.votes === 'final' && vote.may ? t('chat.poll.finalHint') : ''}
-          votes={openBallot ? votes.data : undefined}
+          votes={wiring.votes}
         />
       </form>
       {/* Outside the form: closing asks in a dialog, whose own form would
           submit the vote. Vote names the form it submits. */}
       <PollActions frame={frame} formId={name} vote={vote} closedHere={closedHere} />
-      <PollWhen interaction={interaction} poll={poll} />
+      <PollWhen closedAt={wiring.closedAt} poll={poll} />
       <p className="poll-status" role="status">
         {[...statusLines(t, frame, vote), changes].filter(Boolean).join(' ')}
       </p>
@@ -95,25 +155,24 @@ type Vote = ReturnType<typeof useVote>;
 /** The caller's vote: what they chose, whether they may vote now and
  * whether their choice differs from the vote they cast. A first vote or a
  * changed one, by the poll's form's button. */
-function useVote({ message, interaction, poll }: Frame, onVoted: () => void) {
-  const answer = useAnswerInteraction(message);
+function useVote({ poll, wiring }: Frame, onVoted: () => void) {
+  const answer = wiring.vote;
   const [picked, setPicked] = useState<string[] | undefined>(undefined);
   const chosen = picked ?? poll.myChoice ?? [];
   const mine = poll.myChoice ?? [];
   const unchanged =
     chosen.length === 0 || (chosen.length === mine.length && chosen.every((v) => mine.includes(v)));
-  const action = interaction.ui.components.find((c) => c.component === 'Button')?.action ?? 'vote';
   return {
     chosen,
     choose: setPicked,
     unchanged,
-    may: interaction.closedAt === undefined && (interaction.canAnswer || poll.canChange),
+    may: wiring.closedAt === undefined && (wiring.canVote || poll.canChange),
     pending: answer.isPending,
     error: answer.error,
     submit: () => {
       if (unchanged) return;
       answer.mutate(
-        { action, values: { choice: { selected: chosen } }, replace: poll.voted },
+        { choice: chosen, replace: poll.voted },
         {
           onSuccess: () => {
             setPicked(undefined);
@@ -143,7 +202,7 @@ function PollActions({
   const me = useMe().data;
   const channel = useChannel(frame.message.channelId).data;
   const closer =
-    frame.interaction.closedAt === undefined &&
+    frame.wiring.closedAt === undefined &&
     channel !== undefined &&
     !channel.archived &&
     (frame.message.authorId === me?.id || channel.role === 'owner');
@@ -160,7 +219,7 @@ function PollActions({
           {frame.poll.voted ? t('chat.poll.change') : t('chat.poll.vote')}
         </Button>
       )}
-      {closer && <ClosePoll message={frame.message} poll={frame.poll} closedHere={closedHere} />}
+      {closer && <ClosePoll close={frame.wiring.close} poll={frame.poll} closedHere={closedHere} />}
     </div>
   );
 }
@@ -169,8 +228,8 @@ type T = ReturnType<typeof useTranslation>['t'];
 
 /** Where the poll stands for the caller: their vote, how many voted as
  * far as the ballot shows it, and whether it is closed. */
-function statusLines(t: T, { interaction, poll }: Frame, vote: Vote): string[] {
-  const closed = interaction.closedAt !== undefined;
+function statusLines(t: T, { wiring, poll }: Frame, vote: Vote): string[] {
+  const closed = wiring.closedAt !== undefined;
   const lines: string[] = [];
   if (vote.pending) lines.push(t('chat.poll.sending'));
   if (poll.voted) {
@@ -185,20 +244,21 @@ function statusLines(t: T, { interaction, poll }: Frame, vote: Vote): string[] {
   if (poll.ballot === 'open' || closed) lines.push(t('chat.poll.voters', { count: poll.voters }));
   else lines.push(t('chat.poll.hiddenUntilClosed'));
   if (closed && !poll.countsShown && poll.voters > 0) lines.push(t('chat.poll.fewVoters'));
+  lines.push(...(wiring.notes ?? []));
   if (closed) lines.push(t('chat.poll.closed'));
   else if (!vote.may && !poll.voted) lines.push(t('chat.poll.readOnly'));
   return lines;
 }
 
 /** When the poll closes by itself, or closed. */
-function PollWhen({ interaction, poll }: { interaction: Interaction; poll: Poll }) {
+function PollWhen({ closedAt, poll }: { closedAt: string | undefined; poll: Poll }) {
   const { t } = useTranslation();
   const listTime = useListTime();
-  const at = interaction.closedAt ?? poll.closesAt;
+  const at = closedAt ?? poll.closesAt;
   if (at === undefined) return null;
   return (
     <p className="poll-when">
-      {t(interaction.closedAt === undefined ? 'chat.poll.closes' : 'chat.poll.closedAt')}{' '}
+      {t(closedAt === undefined ? 'chat.poll.closes' : 'chat.poll.closedAt')}{' '}
       <time dateTime={at}>{listTime(at)}</time>
     </p>
   );
@@ -207,16 +267,15 @@ function PollWhen({ interaction, poll }: { interaction: Interaction; poll: Poll 
 /** Close poll, which asks first: nobody votes afterwards. closedHere
  * marks that this browser closed it, so the poll may take the focus. */
 function ClosePoll({
-  message,
+  close,
   poll,
   closedHere,
 }: {
-  message: Message;
+  close: PollWiring['close'];
   poll: Poll;
   closedHere: RefObject<boolean>;
 }) {
   const { t } = useTranslation();
-  const close = useClosePoll(message);
   const [asking, setAsking] = useState(false);
   const consequences = [
     ...(poll.recordsDecision ? [t('chat.poll.closeRecords')] : []),

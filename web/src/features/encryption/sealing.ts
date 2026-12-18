@@ -54,7 +54,7 @@ export function onStalled(listener: (channelId: string) => void) {
 }
 
 /** A send's error, as the person reads it. */
-function explained(channelId: string, e: unknown) {
+export function explained(channelId: string, e: unknown) {
   if (e instanceof ClockOff) return new Explained('encryption.message.clockOff');
   if (e instanceof Error && (e.name === 'Stuck' || e.name === 'NotReady')) {
     for (const listener of stalled) listener(channelId);
@@ -63,9 +63,28 @@ function explained(channelId: string, e: unknown) {
   return e;
 }
 
+/** A poll's options and whether a vote chooses several, sealed with its
+ * question; in clear its modes and closesAt only (ADR 0038, "Polls,
+ * sealed"). No anonymous ballot until its outside review, no reminder
+ * and no recorded decision: the server reads neither. */
+function sealedPoll(poll: components['schemas']['NewPoll'] | undefined) {
+  if (!poll) return {};
+  if (poll.ballot === 'anonymous') throw new Error('an encrypted channel has no anonymous poll');
+  return {
+    content: { poll: { options: poll.options, multiple: poll.multiple ?? false } },
+    extra: {
+      sealedPoll: {
+        votes: poll.votes ?? 'changeable',
+        ...(poll.closesAt ? { closesAt: poll.closesAt } : {}),
+      },
+    },
+  };
+}
+
 /** Encrypts and posts a message with the files sealed for it; it answers
  * the message as the server lists it. Of the composer's choices only the
- * thread and the files go along: the others would be text the server reads. */
+ * thread, the files and a poll go along: the others would be text the
+ * server reads. */
 export async function post(
   channelId: string,
   body: components['schemas']['NewMessage'],
@@ -74,13 +93,15 @@ export async function post(
   const files = attachmentIds.map((id) => sealed.get(id));
   if (files.some((f) => f === undefined))
     throw new Error('a file of this message was not encrypted in this page');
+  const poll = sealedPoll(body.poll);
   const id = await activeEngine()
     .send(
       channelId,
-      { text: body.markdown, files: files.flatMap((f) => (f ? [f] : [])) },
+      { text: body.markdown, files: files.flatMap((f) => (f ? [f] : [])), ...poll.content },
       {
         ...(body.threadRootId ? { threadRootId: body.threadRootId } : {}),
         ...(attachmentIds.length > 0 ? { attachmentIds } : {}),
+        ...poll.extra,
       },
     )
     .catch((e: unknown) => {

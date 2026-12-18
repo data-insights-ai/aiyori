@@ -20,6 +20,7 @@ import {
 } from '../server';
 import { MemoryStore } from '../store';
 import * as backupKeys from './backup';
+import { type ListedBallot, castBallot } from './ballots';
 import * as groups from './groups';
 import type { Group } from './groups';
 
@@ -45,6 +46,8 @@ export class World {
     ciphertext: Uint8Array;
     epoch: number;
   }[] = [];
+  /** Sealed polls' ballots by poll, one per voter. */
+  readonly ballots = new Map<string, ListedBallot[]>();
   readonly recovered: string[] = [];
   /** Devices the roster leaves out, as a lying server would. */
   readonly hidden = new Set<string>();
@@ -310,6 +313,12 @@ class PersonServer implements Server {
       epoch: m.epoch,
     });
     return Promise.resolve({ id: m.id });
+  }
+
+  castBallot(pollId: string, b: Parameters<Server['castBallot']>[1]) {
+    return later(() => {
+      castBallot(this.w, this.me, pollId, b);
+    });
   }
 }
 

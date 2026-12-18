@@ -94,5 +94,7 @@ export const chat = {
   ],
   realtime: { keys: chatEventKeys },
   composerActions: [() => import('./polls').then((m) => m.pollAction)],
+  // An encrypted channel's poll is sealed by the sealing slot's post.
+  sealedComposerActions: [() => import('./polls').then((m) => m.pollAction)],
   mocks: import.meta.env.MODE === 'production' ? undefined : () => import('./mocks'),
 } satisfies FeatureManifest;

@@ -9,6 +9,7 @@
 // message back and no later device the past.
 import type { ClientState } from 'ts-mls';
 
+import { Ballots } from './ballots';
 import { fromBase64, toBase64, uuidV7 } from './bytes';
 import { Stuck, Membership, type Synced } from './groups';
 import { certify, holdsStrangers } from './trust';
@@ -24,7 +25,7 @@ import {
   decodePayload,
   encodePayload,
 } from './payload';
-import { Conflict, type Server, type Skipped } from './server';
+import { Conflict, type SealedPollModes, type Server, type Skipped } from './server';
 import { type Store, getJson, putJson } from './store';
 import type { Change, PeopleBackup } from './groups';
 import type { PinBackup, ChannelTrust } from './trust';
@@ -68,6 +69,14 @@ interface Saved {
 }
 
 type Stored = { payload: Payload; sender: Sender };
+
+/** What a sent message names in clear beside its ciphertext: its thread,
+ * its files and, for a poll, the poll's modes. */
+export interface Extra {
+  threadRootId?: string;
+  attachmentIds?: string[];
+  sealedPoll?: SealedPollModes;
+}
 
 /** The device could not join a channel's group (not added yet, no group). */
 export class NotReady extends Error {
@@ -113,6 +122,8 @@ function inOrder(o: Stored & { misplaced?: true | undefined }, last: Map<string,
 export class Client {
   private readonly groups: Membership;
   private readonly opening: Opening;
+  /** A sealed poll's ballots, cast and opened in the channel's group. */
+  readonly ballots: Ballots;
 
   private constructor(
     private readonly server: Server,
@@ -122,6 +133,14 @@ export class Client {
   ) {
     this.groups = new Membership(server, store, device, backup);
     this.opening = new Opening(store, this.groups);
+    this.ballots = new Ballots({
+      server,
+      store,
+      groups: this.groups,
+      opening: this.opening,
+      me: () => this.me(),
+      synced: (channelId) => this.synced(channelId),
+    });
   }
 
   /** The device this store holds; undefined before it was enrolled. */
@@ -234,11 +253,7 @@ export class Client {
 
   /** Encrypts and posts a message under an id this device chose, sealed
    * with its channel and thread; it returns the id. */
-  async send(
-    channelId: string,
-    content: Content,
-    extra: { threadRootId?: string; attachmentIds?: string[] } = {},
-  ) {
+  async send(channelId: string, content: Content, extra: Extra = {}) {
     const id = uuidV7();
     const seq = ((await getJson<number>(this.store, `seq:${channelId}`)) ?? 0) + 1;
     await putJson(this.store, `seq:${channelId}`, seq);

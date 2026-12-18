@@ -7,7 +7,15 @@
 // while it opens a file to download.
 import * as account from './account';
 import { fromBase64, toBase64 } from './bytes';
-import { type Backup, type ChannelState, Client, type Kept, type Opened } from './client';
+import type { OpenedBallot } from './ballots';
+import {
+  type Backup,
+  type ChannelState,
+  Client,
+  type Extra,
+  type Kept,
+  type Opened,
+} from './client';
 import type { Content } from './payload';
 import { BackupFull, Conflict, type Server } from './server';
 import { type Store, getJson, putJson } from './store';
@@ -267,12 +275,22 @@ export class Engine {
   }
 
   /** Encrypts and posts; it returns the message's id. */
-  async send(
-    channelId: string,
-    content: Content,
-    extra: { threadRootId?: string; attachmentIds?: string[] },
-  ) {
+  async send(channelId: string, content: Content, extra: Extra) {
     return (await this.device()).send(channelId, content, extra);
+  }
+
+  /** Seals and casts this person's ballot on a sealed poll: the values of
+   * the options chosen, replacing the earlier one where asked. */
+  async castBallot(channelId: string, pollId: string, choice: string[], replace: boolean) {
+    await (await this.device()).ballots.cast(channelId, pollId, choice, replace);
+  }
+
+  /** Opens a sealed poll's listed ballots (ciphertext in base64), in
+   * their order; none without a device. */
+  async openBallots(channelId: string, ciphertexts: string[]): Promise<OpenedBallot[]> {
+    await this.ready;
+    if (!this.client) return ciphertexts.map(() => ({ state: 'unopened' }));
+    return this.client.ballots.open(channelId, ciphertexts);
   }
 
   /** Opens a channel's messages (ciphertext in base64), oldest first. */
