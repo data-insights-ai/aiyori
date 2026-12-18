@@ -4870,6 +4870,7 @@
       "new": "Nuevo flujo de trabajo"
     },
     "actsFor": "actúa en nombre de {{name}}",
+    "commandShadowed": "/{{command}} es ahora otro comando, por ejemplo el de una integración; este flujo de trabajo ya no se inicia con él",
     "commandTakenIn_one": "/{{command}} inicia el flujo de trabajo propio del canal en {{count}} canal",
     "commandTakenIn_other": "/{{command}} inicia el flujo de trabajo propio del canal en {{count}} canales",
     "someone": "un antiguo miembro",

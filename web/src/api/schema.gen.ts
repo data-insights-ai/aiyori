@@ -6145,7 +6145,7 @@ export interface paths {
         put?: never;
         /**
          * Register a slash command that calls an outside URL.
-         * @description Its signing secret is shown only in this response. Running the command sends a signed POST (slashCommand) to the URL and posts its answer in the channel as the command's integration account, or shows it only to the caller. A name another command has is 409: a built-in's, another integration's, or another module's, such as an assistant's or an enabled workflow's command.
+         * @description Its signing secret is shown only in this response. Running the command sends a signed POST (slashCommand) to the URL and posts its answer in the channel as the command's integration account, or shows it only to the caller. A name another command has is 409: a built-in's, another integration's, or another module's, such as an assistant's or an enabled workspace workflow's command. A channel's workflow keeps no name: one with this command no longer starts from it, and says so (commandShadowed).
          */
         post: operations["createSlashCommand"];
         delete?: never;
@@ -15021,6 +15021,8 @@ export interface components {
             pausedChannels?: number;
             /** @description A workspace workflow in the admins' overview (scope workspace) whose trigger is a command: in how many channels with its label that the admin reads a channel's own enabled workflow has that command, which the slash command runs there instead. Absent while it is taken in none of them. */
             commandTakenIn?: number;
+            /** @description True when another slash command has taken this workflow's command since it was saved, such as an integration's command an admin registered later. The `/` menu then runs that command instead, and the workflow starts only through its button, startWorkflowRun or the MCP tool. Absent otherwise. */
+            commandShadowed?: boolean;
             /** @description A workspace workflow's pauses in one channel alone: in the admins' overview (scope workspace) those in the channels the admin reads, in a channel's list the one in that channel. resumeWorkflow ends one. Absent while there is none. */
             pauses?: components["schemas"]["WorkflowPause"][];
             /** Format: date-time */

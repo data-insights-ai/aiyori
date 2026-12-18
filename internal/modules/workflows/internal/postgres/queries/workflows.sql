@@ -229,11 +229,14 @@ FROM workflows.workflows w
 LEFT JOIN workflows.channel_resumes cr ON cr.workflow_id = w.id AND cr.channel_id = sqlc.arg(channel_id)::uuid
 WHERE w.id = sqlc.arg(workflow_id)::uuid;
 
--- name: EnabledCommands :many
--- The commands of the enabled workflows, which another source's command
--- may not take.
+-- name: WorkspaceCommandNames :many
+-- The commands of the enabled workspace workflows, which an admin's
+-- integration command may not take. A channel's workflow reserves none:
+-- its owner may not hold a name against the workspace, nor may a refusal
+-- tell an admin of a workflow in a channel they do not read.
 SELECT DISTINCT (v.definition -> 'trigger' ->> 'command')::text AS command
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
-WHERE w.enabled AND v.definition -> 'trigger' ->> 'kind' = 'command' AND v.definition -> 'trigger' ->> 'command' IS NOT NULL
+WHERE w.enabled AND w.scope = 'workspace'
+  AND v.definition -> 'trigger' ->> 'kind' = 'command' AND v.definition -> 'trigger' ->> 'command' IS NOT NULL
 ORDER BY 1;

@@ -4,6 +4,7 @@ import { userEvent } from '@testing-library/user-event';
 
 import { channelDetailsPage, chatPages, general, renderChat } from '../../chat/testing';
 import { mockLabelOn } from '../../chat/mocks/labels';
+import { addCommand } from '../../integrations/mocks/integrationState';
 import { mockWorkspaceWorkflow, setWorkflowsManageable, state } from '../mocks/workflowState';
 
 // #general's Workflows tab on the mocks, signed in as Ada: a standup on a
@@ -249,4 +250,28 @@ test('an admin resumes a workspace workflow in this channel alone, where it paus
   expect(await within(dialog).findByRole('button', { name: 'Turn off' })).toBeInTheDocument();
   // The other channel stays paused.
   expect(report.pauses).toEqual([expect.objectContaining({ channelId: elsewhere })]);
+});
+
+test('a workflow whose command an integration took since says so to its owners', async () => {
+  addCommand({
+    name: 'help',
+    description: 'Open a ticket',
+    url: 'https://cmd.example.org/help',
+    visibility: 'public',
+  });
+  const tab = await openTab();
+  const row = (await within(tab).findByRole('heading', { name: /Ask for help/ })).parentElement
+    ?.parentElement;
+  await waitFor(() => {
+    expect(row).toHaveTextContent(
+      "/help is now another command, such as an integration's; this workflow no longer starts from it",
+    );
+  });
+  await userEvent.click(within(tab).getByRole('button', { name: /Ask for help/ }));
+  const dialog = await screen.findByRole('dialog', { name: /Ask for help/ });
+  expect(
+    within(dialog).getByText(
+      "/help is now another command, such as an integration's; this workflow no longer starts from it",
+    ),
+  ).toBeInTheDocument();
 });

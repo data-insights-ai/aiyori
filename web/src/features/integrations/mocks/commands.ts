@@ -7,6 +7,7 @@ import { streamCommandAnswer } from '../../assistant/mocks/commandAnswers';
 import { mockGifsOn } from '../../gifs/mocks/gifs';
 import { mockMeetOn } from '../../meetings/mocks/calls';
 import { mockRunWorkflowCommand, mockWorkflowCommandsIn } from '../../workflows/mocks/runs';
+import { bindMockOtherCommands } from '../../workflows/mocks/workflowState';
 import { http } from '../../../mocks/http';
 import { bearerAfter } from './bearer';
 import { addCommand, integrations, logDelivery, secret } from './integrationState';
@@ -109,6 +110,10 @@ function personalIn(channelId: string): Command[] {
     ? personal
     : [];
 }
+
+// A channel's workflow whose command an integration registered later
+// says so, as the server marks it.
+bindMockOtherCommands(() => integrations.commands.map((c) => c.name));
 
 function commandsIn(channelId: string): Command[] {
   const all = [

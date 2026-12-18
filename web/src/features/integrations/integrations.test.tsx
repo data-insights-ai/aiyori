@@ -454,5 +454,8 @@ test("a channel's command workflow is in the menu by its name, and typing it sta
       data: { 'trigger.text': 'the build is red' },
     });
   });
-  expect(fieldText(text)).toBe('');
+  // The mock stores the run before it answers; the field clears on the answer.
+  await waitFor(() => {
+    expect(fieldText(text)).toBe('');
+  });
 });

@@ -147,7 +147,7 @@ func (s *Store) Commanded(ctx context.Context, command string) ([]workflows.Work
 	return out, err
 }
 
-// EnabledCommands implements workflows.Store.
-func (s *Store) EnabledCommands(ctx context.Context) ([]string, error) {
-	return s.q(ctx).EnabledCommands(ctx)
+// WorkspaceCommandNames implements workflows.Store.
+func (s *Store) WorkspaceCommandNames(ctx context.Context) ([]string, error) {
+	return s.q(ctx).WorkspaceCommandNames(ctx)
 }

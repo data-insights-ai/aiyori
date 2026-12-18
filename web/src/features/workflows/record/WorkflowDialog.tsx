@@ -22,6 +22,7 @@ import {
   RunState,
   WorkflowState,
   stateOf,
+  useCommandShadowed,
   useCommandTaken,
   useLabelOf,
   useOwner,
@@ -66,7 +67,9 @@ export function WorkflowDialog({
   const owner = useOwner();
   const reason = useReason();
   const label = useLabelOf()(workflow);
-  const taken = useCommandTaken()(workflow);
+  const takenIn = useCommandTaken();
+  const shadowed = useCommandShadowed();
+  const taken = takenIn(workflow) ?? shadowed(workflow);
   return (
     <SideDialog
       size="lg"

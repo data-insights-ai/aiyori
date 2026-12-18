@@ -201,21 +201,16 @@ func TestAKeyNeedsTheWorkflowsScopesForTheirCommands(t *testing.T) {
 	}
 }
 
-// The names the workflows have are the commands of the enabled ones, of
-// either scope, so another source does not take one: an integration
-// registered later would run instead.
-func TestTheWorkflowsNamesAreTheEnabledOnesCommands(t *testing.T) {
+// The names the workflows hold against other sources are the commands of
+// the enabled workspace workflows, which admins manage: a channel's
+// workflow reserves no name for the workspace, and an admin's integration
+// registered under its command runs there instead (CommandShadowed).
+func TestTheWorkflowsNamesAreTheWorkspaceWorkflowsCommands(t *testing.T) {
 	w := newWorld(t)
 	w.create(standupCommand)
 	w.workspace(triageCommand)
-	off := w.create(`{"trigger":{"kind":"command","command":"off"},"steps":[{"id":"say","kind":"post","text":"Off"}]}`)
-	_, err := w.defs.Update(w.as(w.owner), off.ID, workflows.Change{Version: 1, Enabled: new(false)})
-	if err != nil {
-		t.Fatal(err)
-	}
 	got, err := w.runs.Commands().Names(context.Background())
-	slices.Sort(got)
-	if err != nil || !slices.Equal(got, []string{"standup", "triage"}) {
+	if err != nil || !slices.Equal(got, []string{"triage"}) {
 		t.Errorf("names: %v %v", got, err)
 	}
 }

@@ -289,8 +289,9 @@ func commanded(t *testing.T, s workflows.Store, newWorkflow maker) {
 	if err != nil || len(ids) != 2 || !slices.Contains(ids, own.ID) || !slices.Contains(ids, space.ID) {
 		t.Errorf("commanded: %v %v", ids, err)
 	}
-	names, err := s.EnabledCommands(t.Context())
-	if err != nil || !slices.Contains(names, name) || !slices.Contains(names, "other") || len(slices.Compact(slices.Sorted(slices.Values(names)))) != len(names) {
-		t.Errorf("enabled commands, each once: %v %v", names, err)
+	// The workspace workflow's command, once; the channels' "other" not.
+	names, err := s.WorkspaceCommandNames(t.Context())
+	if err != nil || !slices.Equal(names, []string{name}) {
+		t.Errorf("workspace commands: %v %v", names, err)
 	}
 }

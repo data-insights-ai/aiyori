@@ -301,6 +301,7 @@ func toWorkflow(w workflows.Workflow) (api.Workflow, error) {
 		Name:    w.Name, Enabled: w.Enabled, Version: w.Version, Definition: def, Manageable: w.Manageable,
 		PausedReason: optionalText(w.PausedReason), Autonomy: api.Autonomy(cmp.Or(w.Autonomy, identity.AutonomyAct)), CreatedAt: w.CreatedAt, UpdatedAt: w.UpdatedAt,
 		PausedChannels: optionalCount(w.PausedChannels), CommandTakenIn: optionalCount(w.CommandTakenIn), Pauses: toPauses(w.Pauses),
+		CommandShadowed: optionalTrue(w.CommandShadowed),
 	}, err
 }
 
@@ -318,6 +319,14 @@ func toPauses(in []workflows.ChannelPause) *[]api.WorkflowPause {
 }
 
 // optionalCount is n, absent when zero.
+// optionalTrue is b when it is true, absent otherwise.
+func optionalTrue(b bool) *bool {
+	if !b {
+		return nil
+	}
+	return &b
+}
+
 func optionalCount(n int) *int {
 	if n == 0 {
 		return nil

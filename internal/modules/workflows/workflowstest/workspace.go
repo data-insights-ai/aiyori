@@ -148,13 +148,13 @@ func (s *Store) Commanded(_ context.Context, command string) ([]workflows.Workfl
 	return out, nil
 }
 
-// EnabledCommands implements workflows.Store.
-func (s *Store) EnabledCommands(context.Context) ([]string, error) {
+// WorkspaceCommandNames implements workflows.Store.
+func (s *Store) WorkspaceCommandNames(context.Context) ([]string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var out []string
 	for _, w := range s.workflows {
-		if name := w.Command(); w.Enabled && name != "" && !slices.Contains(out, name) {
+		if name := w.Command(); w.Enabled && w.Workspace() && name != "" && !slices.Contains(out, name) {
 			out = append(out, name)
 		}
 	}

@@ -95,6 +95,10 @@ type Workflow struct {
 	// workflow's in, which runs there instead (Workspaces.TakenIn); set
 	// for the admins' overview.
 	CommandTakenIn int
+	// CommandShadowed: another source took its command after it was
+	// saved (an integration an admin registered then), which the menu
+	// runs instead; set by the service for a channel's list and a read.
+	CommandShadowed bool
 	// Pauses are a workspace workflow's pauses in one channel alone: in
 	// the admins' overview those in the channels the admin reads, in a
 	// channel's list (Store.Labeled) the one there.

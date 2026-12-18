@@ -268,7 +268,9 @@ paths:
         answer in the channel as the command's integration account, or shows
         it only to the caller. A name another command has is 409: a
         built-in's, another integration's, or another module's, such as an
-        assistant's or an enabled workflow's command.
+        assistant's or an enabled workspace workflow's command. A channel's
+        workflow keeps no name: one with this command no longer starts
+        from it, and says so (commandShadowed).
       tags: [integrations]
       x-permission: admin
       requestBody:

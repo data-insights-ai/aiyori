@@ -4870,6 +4870,7 @@
       "new": "Neuer Workflow"
     },
     "actsFor": "handelt für {{name}}",
+    "commandShadowed": "/{{command}} ist jetzt ein anderer Befehl, etwa der einer Integration; dieser Workflow startet nicht mehr damit",
     "commandTakenIn_one": "/{{command}} startet in {{count}} Kanal den eigenen Workflow des Kanals",
     "commandTakenIn_other": "/{{command}} startet in {{count}} Kanälen den eigenen Workflow des Kanals",
     "someone": "ein ehemaliges Mitglied",

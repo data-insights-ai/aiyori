@@ -4870,6 +4870,7 @@
       "new": "New workflow"
     },
     "actsFor": "acts for {{name}}",
+    "commandShadowed": "/{{command}} is now another command, such as an integration's; this workflow no longer starts from it",
     "commandTakenIn_one": "/{{command}} starts the channel's own workflow in {{count}} channel",
     "commandTakenIn_other": "/{{command}} starts the channel's own workflow in {{count}} channels",
     "someone": "a former member",

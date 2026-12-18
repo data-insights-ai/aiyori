@@ -343,7 +343,13 @@ versions, checks them against the catalog of kinds, and runs them.
   (`commandTaken`, `Store.Commanded`); enabling it checks again. A
   channel's own workflow comes before a workspace workflow its label
   brings, and a label can come on later, so that clash is shown, not
-  refused: the overview's `CommandTakenIn` (`Workspaces.TakenIn`).
+  refused: the overview's `CommandTakenIn` (`Workspaces.TakenIn`), of
+  the channels the admin reads. The workflows' `Names`, which an
+  integration's command may not take, are the enabled workspace
+  workflows' commands alone: a channel's owner holds no name against the
+  admins, and a refusal tells no admin of a private channel's workflow.
+  A channel's workflow whose command an integration took later says so
+  (`CommandShadowed`, in a channel's list and a read).
 - A `message` trigger reads the message as the owner and fires only on
   an active person's message, a `member` trigger only for an active
   person, so a workflow's own posts, assistants and integrations start

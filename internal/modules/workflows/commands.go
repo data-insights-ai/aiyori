@@ -99,3 +99,23 @@ func (s *Service) takenIn(ctx context.Context, ws []Workflow, seen map[uuid.UUID
 	}
 	return nil
 }
+
+// shadowed sets CommandShadowed on each workflow whose command another
+// source has now: an admin may register an integration under a channel's
+// workflow's command, which reserves none (runs.Commands.Names), and the
+// menu then runs the integration's there.
+func (s *Service) shadowed(ctx context.Context, ws []Workflow) error {
+	if s.p.OtherCommands == nil || !slices.ContainsFunc(ws, func(w Workflow) bool { return w.Command() != "" }) {
+		return nil
+	}
+	others, err := s.p.OtherCommands(ctx)
+	if err != nil {
+		return err
+	}
+	for i := range ws {
+		if name := ws[i].Command(); name != "" && slices.Contains(others, name) {
+			ws[i].CommandShadowed = true
+		}
+	}
+	return nil
+}

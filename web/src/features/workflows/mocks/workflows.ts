@@ -6,7 +6,7 @@ import { http } from '../../../mocks/http';
 import { nameTaken, problem, versionStale } from '../../../mocks/problem';
 import { mockAllowance } from './policy';
 import { mockKinds, mockProblems } from './validation';
-import { changed, current, ownedByCaller, state, viewed } from './workflowState';
+import { changed, current, ownedByCaller, state, viewed, viewedHere } from './workflowState';
 
 type Workflow = components['schemas']['Workflow'];
 type WorkflowRequest = components['schemas']['WorkflowRequest'];
@@ -152,7 +152,7 @@ export const workflowsHandlers = [
       items: [
         ...current()
           .workflows.filter((w) => w.channelId === channelId)
-          .map(viewed),
+          .map(viewedHere),
         ...brought(channelId),
       ],
     });
@@ -184,7 +184,7 @@ export const workflowsHandlers = [
   http.get('/workflows/{workflowId}', ({ params, response }) => {
     const w = current().workflows.find((x) => x.id === params.workflowId);
     return w
-      ? response(200).json(viewed(w))
+      ? response(200).json(viewedHere(w))
       : response('default').json(problem(404), { status: 404 });
   }),
   http.patch('/workflows/{workflowId}', async ({ params, request, response }) => {

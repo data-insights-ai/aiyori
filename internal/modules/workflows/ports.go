@@ -57,9 +57,9 @@ type Store interface {
 	// Commanded returns the enabled workflows whose current trigger is the
 	// command, of every scope, oldest first.
 	Commanded(ctx context.Context, command string) ([]Workflow, error)
-	// EnabledCommands are the commands of the enabled workflows whose
-	// current trigger has one, each once.
-	EnabledCommands(ctx context.Context) ([]string, error)
+	// WorkspaceCommandNames are the commands of the enabled workspace
+	// workflows whose current trigger has one, each once.
+	WorkspaceCommandNames(ctx context.Context) ([]string, error)
 	// LabelsChanged writes module.SlashCommandsChanged when a workspace
 	// workflow's trigger is a command: a label on or off a channel brings
 	// or takes its command there.

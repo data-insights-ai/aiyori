@@ -60,11 +60,15 @@ func (c Commands) Commands(ctx context.Context, at module.SlashContext) ([]modul
 }
 
 // Names implements module.SlashCommands: the commands of the enabled
-// workflows, in any channel, which an integration registered later may
-// not take. A workflow's own command gives way to every other source's
-// at save (the problem commandTaken).
+// workspace workflows, which admins manage and an integration registered
+// later may not take. A channel's workflow reserves no name: its owner
+// may not hold one against the workspace's admins, nor may their refusal
+// tell of a channel they do not read. An integration registered under its
+// command runs there instead, which the workflow then says
+// (CommandShadowed). A workflow's own command gives way to every other
+// source's at save and enabling (the problem commandTaken).
 func (c Commands) Names(ctx context.Context) ([]string, error) {
-	return c.s.p.Store.EnabledCommands(ctx)
+	return c.s.p.Store.WorkspaceCommandNames(ctx)
 }
 
 // Run implements module.SlashCommands: the channel's first enabled

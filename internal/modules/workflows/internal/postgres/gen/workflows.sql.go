@@ -328,36 +328,6 @@ func (q *Queries) DeleteWorkflow(ctx context.Context, id uuid.UUID) (*uuid.UUID,
 	return account_id, err
 }
 
-const enabledCommands = `-- name: EnabledCommands :many
-SELECT DISTINCT (v.definition -> 'trigger' ->> 'command')::text AS command
-FROM workflows.workflows w
-JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
-WHERE w.enabled AND v.definition -> 'trigger' ->> 'kind' = 'command' AND v.definition -> 'trigger' ->> 'command' IS NOT NULL
-ORDER BY 1
-`
-
-// The commands of the enabled workflows, which another source's command
-// may not take.
-func (q *Queries) EnabledCommands(ctx context.Context) ([]string, error) {
-	rows, err := q.db.Query(ctx, enabledCommands)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []string{}
-	for rows.Next() {
-		var command string
-		if err := rows.Scan(&command); err != nil {
-			return nil, err
-		}
-		items = append(items, command)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const insertChannelLimits = `-- name: InsertChannelLimits :execrows
 INSERT INTO workflows.channel_limits (channel_id, version, workflows_per_channel, runs_per_hour, runs_at_once,
     failures_before_pause, run_depth, steps_per_definition, branches_per_parallel, min_interval_minutes, data_per_run,
@@ -1224,6 +1194,39 @@ func (q *Queries) WorkflowForUpdate(ctx context.Context, id uuid.UUID) (Workflow
 		&i.Autonomy,
 	)
 	return i, err
+}
+
+const workspaceCommandNames = `-- name: WorkspaceCommandNames :many
+SELECT DISTINCT (v.definition -> 'trigger' ->> 'command')::text AS command
+FROM workflows.workflows w
+JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
+WHERE w.enabled AND w.scope = 'workspace'
+  AND v.definition -> 'trigger' ->> 'kind' = 'command' AND v.definition -> 'trigger' ->> 'command' IS NOT NULL
+ORDER BY 1
+`
+
+// The commands of the enabled workspace workflows, which an admin's
+// integration command may not take. A channel's workflow reserves none:
+// its owner may not hold a name against the workspace, nor may a refusal
+// tell an admin of a workflow in a channel they do not read.
+func (q *Queries) WorkspaceCommandNames(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, workspaceCommandNames)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var command string
+		if err := rows.Scan(&command); err != nil {
+			return nil, err
+		}
+		items = append(items, command)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const workspaceCommands = `-- name: WorkspaceCommands :one

@@ -104,6 +104,9 @@ How it runs:
 - **Its command gives way to the channel's own.** Two workspace
   workflows that are on never share a command; saving refuses it, as it
   refuses a built-in command's, an integration's and an assistant's.
+  Registering an integration's command refuses a workspace workflow's
+  command too, but not a channel's workflow's: that workflow then no
+  longer starts from its command, and its channel's owners see why.
   A channel's own workflow may have the same command, also once the
   label comes on later, and in that channel typing the command starts
   the channel's own workflow. The overview then says **/\<command\>

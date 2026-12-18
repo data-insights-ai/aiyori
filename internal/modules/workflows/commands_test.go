@@ -250,3 +250,35 @@ func TestEnablingAWorkflowWhoseCommandAnotherSourceTookIsRefused(t *testing.T) {
 		t.Errorf("enabling: %v", err)
 	}
 }
+
+// A channel's workflow whose command another source took later (an
+// integration registered then, which the menu runs first) says so in the
+// channel's list and when read; another workflow does not.
+func TestAChannelsWorkflowSaysWhenAnotherCommandTookItsName(t *testing.T) {
+	w := newWorld(t)
+	r := w.request(command("deploy"))
+	r.Name = "Deploy"
+	deploy, err := w.s.Create(w.as(w.owner), r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r = w.request(command("standup"))
+	r.Name = "Standup"
+	if _, err := w.s.Create(w.as(w.owner), r); err != nil {
+		t.Fatal(err)
+	}
+	*w.others = append(*w.others, "deploy")
+	list, err := w.s.List(w.as(w.owner), w.channel)
+	if err != nil || len(list) != 2 {
+		t.Fatalf("list: %+v %v", list, err)
+	}
+	for _, got := range list {
+		if got.CommandShadowed != (got.ID == deploy.ID) {
+			t.Errorf("%s: shadowed %v", got.Name, got.CommandShadowed)
+		}
+	}
+	got, err := w.s.Get(w.as(w.owner), deploy.ID)
+	if err != nil || !got.CommandShadowed {
+		t.Errorf("read: %v %v", got.CommandShadowed, err)
+	}
+}

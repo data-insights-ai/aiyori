@@ -79,6 +79,17 @@ export function useCommandTaken() {
   };
 }
 
+/** For its managers, that another command took a workflow's command
+ * since it was saved, which the menu runs instead; undefined otherwise. */
+export function useCommandShadowed() {
+  const { t } = useTranslation();
+  return (w: Workflow) => {
+    const command = w.definition.trigger.command;
+    if (!w.commandShadowed || !w.manageable || typeof command !== 'string') return undefined;
+    return t('workflows.commandShadowed', { command });
+  };
+}
+
 /** Whom a workflow acts for, by name: a workspace workflow for its own
  * account, no person. */
 export function useOwner() {

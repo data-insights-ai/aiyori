@@ -868,6 +868,14 @@ components:
             that the admin reads a channel's own enabled workflow has that
             command, which the slash command runs there instead. Absent
             while it is taken in none of them.
+        commandShadowed:
+          type: boolean
+          description: >-
+            True when another slash command has taken this workflow's
+            command since it was saved, such as an integration's command an
+            admin registered later. The `/` menu then runs that command
+            instead, and the workflow starts only through its button,
+            startWorkflowRun or the MCP tool. Absent otherwise.
         pauses:
           type: array
           description: >-

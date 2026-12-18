@@ -78,7 +78,7 @@ func (s *Service) List(ctx context.Context, channelID uuid.UUID) ([]Workflow, er
 			out = append(out, w)
 		}
 	}
-	return out, nil
+	return out, s.shadowed(ctx, out)
 }
 
 // Get returns a workflow of a channel the caller reads, or a workspace
@@ -89,7 +89,9 @@ func (s *Service) Get(ctx context.Context, id uuid.UUID) (Workflow, error) {
 		return Workflow{}, err
 	}
 	w.Manageable = manage == nil
-	return w, nil
+	one := []Workflow{w}
+	err = s.shadowed(ctx, one)
+	return one[0], err
 }
 
 // Versions returns up to limit versions of a workflow the caller reads
