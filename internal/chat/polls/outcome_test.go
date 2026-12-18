@@ -42,6 +42,14 @@ func TestAnAnonymousPollsQuestionIsNotEditedOnceVoted(t *testing.T) {
 	if !errors.Is(err, chat.ErrConflict) {
 		t.Errorf("an edit after a vote: %v, want conflict", err)
 	}
+	// Its only voter erased, the vote still counts and the question stays.
+	if err := h.Store.ErasePersonal(t.Context(), h.cydID, nil); err != nil {
+		t.Fatal(err)
+	}
+	_, err = h.Messages.Edit(h.bob, m.ID, &text)
+	if !errors.Is(err, chat.ErrConflict) {
+		t.Errorf("an edit after its only voter was erased: %v, want conflict", err)
+	}
 }
 
 // An anonymous poll's outcome is its tally as closing sealed it: from

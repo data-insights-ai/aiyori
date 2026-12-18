@@ -102,7 +102,8 @@ func (s *Store) AnonymousTallies(_ context.Context, ids []uuid.UUID, caller uuid
 // AnonymousPollHasVotes implements chat.Store.
 func (s *Store) AnonymousPollHasVotes(_ context.Context, messageID uuid.UUID) (bool, error) {
 	defer s.lock()()
-	return len(s.data.anonymous[messageID].voters) > 0, nil
+	a := s.data.anonymous[messageID]
+	return len(a.voters) > 0 || a.erased > 0 || a.closedVoters > 0, nil
 }
 
 // AddVoter implements polls.BallotBox.

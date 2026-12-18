@@ -369,6 +369,31 @@ func TestAnErasureLocksThePollsItsPersonVotedOn(t *testing.T) {
 	}
 }
 
+// An anonymous poll whose every voter was erased still has votes, open
+// or closed: its question stays, as the work role reads too.
+func TestAnAnonymousPollKeepsItsVotesPastItsVotersErasure(t *testing.T) {
+	w := newPollWorld(t)
+	open, closed := w.anonymousPoll(t, chat.VotesFinal), w.anonymousPoll(t, chat.VotesChangeable)
+	for _, m := range []chat.MessageView{open, closed} {
+		if err := w.voteAs(w.bob, m, false, "1"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := w.buttons.UpdateInteraction(w.as(w.ada), closed.ID, chat.InteractionChange{Close: true}); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.erase(t.Context(), w.store, w.bob, nil); err != nil {
+		t.Fatal(err)
+	}
+	work := postgres.NewStore(testdb.Pool(t, w.db, "aiyori_work"), outbox.NewWriter(outbox.Table(w.pool), nil))
+	for _, m := range []chat.MessageView{open, closed} {
+		voted, err := work.AnonymousPollHasVotes(t.Context(), m.ID)
+		if err != nil || !voted {
+			t.Errorf("%s: has votes %v, %v; want true", m.ID, voted, err)
+		}
+	}
+}
+
 // Closing every open anonymous poll, as a rollback does, seals each and
 // leaves an open-ballot poll open.
 func TestClosingEveryAnonymousPollAgainstPostgreSQL(t *testing.T) {

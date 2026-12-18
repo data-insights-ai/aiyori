@@ -75,7 +75,10 @@ SELECT p.message_id, p.voters,
 FROM chat.anonymous_polls p
 WHERE p.voters IS NOT NULL;
 -- The polls someone voted on, not who: a question with votes is not
--- edited (polls.Unvoted).
+-- edited (polls.Unvoted). A vote counts whose voter an erasure removed,
+-- open (erased) or closed (voters).
 CREATE VIEW chat.voted_anonymous_polls WITH (security_barrier) AS
-SELECT DISTINCT message_id FROM chat.poll_voters;
+SELECT message_id FROM chat.poll_voters
+UNION
+SELECT message_id FROM chat.anonymous_polls WHERE erased > 0 OR voters > 0;
 GRANT SELECT ON chat.sealed_poll_tallies, chat.voted_anonymous_polls TO aiyori_app, aiyori_work;
