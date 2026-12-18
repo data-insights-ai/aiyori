@@ -61,12 +61,27 @@ func (s *Store) PersonalData(ctx context.Context, userID uuid.UUID) (records.Per
 	for _, r := range posting {
 		out.Posting = append(out.Posting, records.PosterMark{ChannelID: r.ChannelID, Since: r.AddedAt})
 	}
-	answers, err := s.q(ctx).AnswersByUser(ctx, userID)
-	if err != nil {
-		return out, err
-	}
-	out.Answers, err = schema.InteractionAnswers(answers)
+	out.Answers, out.Voted, err = s.votesOf(ctx, userID)
 	return out, err
+}
+
+// votesOf lists the person's answers to buttons and forms, and the
+// anonymous polls they voted on, which keep no answer.
+func (s *Store) votesOf(ctx context.Context, userID uuid.UUID) ([]chat.InteractionAnswer, []records.PollVote, error) {
+	rows, err := s.q(ctx).AnswersByUser(ctx, userID)
+	if err != nil {
+		return nil, nil, err
+	}
+	answers, err := schema.InteractionAnswers(rows)
+	if err != nil {
+		return nil, nil, err
+	}
+	voted, err := s.q(ctx).PollsVotedBy(ctx, userID)
+	var polls []records.PollVote
+	for _, r := range voted {
+		polls = append(polls, records.PollVote{MessageID: r.MessageID, ChannelID: r.ChannelID})
+	}
+	return answers, polls, err
 }
 
 // wayIn is the linked groups the person's memberships came through and

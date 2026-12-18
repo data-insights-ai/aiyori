@@ -25,6 +25,7 @@ schema switches: USAGE
 sequence jobs.river_job_id_seq: USAGE
 table audit_handover.outbox_entries: INSERT
 table chat.acknowledgements: SELECT
+table chat.anonymous_polls: SELECT
 table chat.attachments: DELETE, SELECT
 table chat.channel_changes: INSERT
 table chat.channel_heads: INSERT, SELECT
@@ -38,6 +39,7 @@ table chat.members: SELECT
 table chat.mentions: INSERT
 table chat.message_versions: INSERT, SELECT
 table chat.messages: INSERT, SELECT
+table chat.poll_voters: SELECT
 table chat.polls: SELECT
 table chat.reactions: INSERT, SELECT
 table chat.saved_messages: SELECT

@@ -83,6 +83,14 @@ func (s *Store) ErasePersonal(ctx context.Context, userID uuid.UUID, h chat.Held
 	if err := q.DeleteAnswersBy(ctx, gen.DeleteAnswersByParams{UserID: userID, Kinds: a.kinds, Ids: a.ids, Froms: a.froms, Tos: a.tos}); err != nil {
 		return err
 	}
+	// Their choices on open anonymous polls still count, under no key;
+	// that they voted stays only where a hold keeps it.
+	if err := q.FoldChoicesOf(ctx, userID); err != nil {
+		return err
+	}
+	if err := q.DeleteVotesBy(ctx, gen.DeleteVotesByParams{UserID: userID, Kinds: a.kinds, Ids: a.ids, Froms: a.froms, Tos: a.tos}); err != nil {
+		return err
+	}
 	for _, del := range []func(context.Context, uuid.UUID) error{
 		q.DeleteStatusOf, q.DeleteSavedOf, q.DeleteThreadFollowsOf,
 		q.DeleteHandRemovalsOf, q.DeleteMemberGroupsOf, q.DeleteUserChangesOf,

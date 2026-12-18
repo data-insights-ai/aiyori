@@ -78,7 +78,35 @@ func (s *Store) KeepDeleted(ctx context.Context, messageID, by uuid.UUID, at tim
 			return err
 		}
 	}
-	return nil
+	// No hold keeps an anonymous choice (ADR 0038): the poll's rows stay
+	// with the hold, sealed as at its closing.
+	_, err := s.SealPoll(ctx, messageID)
+	return err
+}
+
+// SealPoll implements polls.Ballots; the caller runs it in InTx. A
+// message that is no anonymous poll has no rows it changes.
+func (s *Store) SealPoll(ctx context.Context, messageID uuid.UUID) ([]uuid.UUID, error) {
+	q := s.q(ctx)
+	if err := q.FoldPollChoices(ctx, messageID); err != nil {
+		return nil, err
+	}
+	if _, err := q.ForgetPollSecret(ctx, messageID); err != nil {
+		return nil, err
+	}
+	if err := q.RewritePollCounters(ctx, messageID); err != nil {
+		return nil, err
+	}
+	voters, err := q.TakePollVoters(ctx, messageID)
+	if err != nil {
+		return nil, err
+	}
+	slices.SortFunc(voters, uuid.UUID.Compare)
+	if err := q.InsertPollVoters(ctx, gen.InsertPollVotersParams{MessageID: messageID, Voters: voters}); err != nil {
+		return nil, err
+	}
+	n := safecast.IntToInt32(len(voters))
+	return voters, q.ClosePollVoters(ctx, gen.ClosePollVotersParams{MessageID: messageID, Voters: n})
 }
 
 // ExpiredRoots implements chat.Store: it locks the roots it chose, then
@@ -207,6 +235,23 @@ func (s *Store) AnswersOfMessages(ctx context.Context, ids []uuid.UUID) (map[uui
 		return nil, err
 	}
 	return answersByMessage(rows)
+}
+
+// HeldAnonymousPolls implements chat.Store.
+func (s *Store) HeldAnonymousPolls(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]*records.AnonymousPoll, error) {
+	rows, err := s.q(ctx).HeldAnonymousPolls(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID]*records.AnonymousPoll, len(rows))
+	for _, r := range rows {
+		counts, err := schema.ClosedCounts(r.Voters, r.Counts)
+		if err != nil {
+			return nil, err
+		}
+		out[r.MessageID] = &records.AnonymousPoll{Voters: r.VoterIds, Counts: counts}
+	}
+	return out, nil
 }
 
 // answersByMessage groups answer rows by message.

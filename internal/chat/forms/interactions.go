@@ -17,7 +17,6 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/wake"
 	"github.com/data-insights-ai/aiyori/internal/chat/wakes"
 	"github.com/data-insights-ai/aiyori/internal/identity"
-	"github.com/data-insights-ai/aiyori/internal/paging"
 )
 
 // Messages with buttons and forms: the sender posts a UI (Post with
@@ -53,54 +52,88 @@ func (s *Service) Answer(ctx context.Context, messageID uuid.UUID, in chat.Answe
 	if err := s.k.Postable(ctx, a, chat.ActAnswer); err != nil {
 		return chat.MessageView{}, err
 	}
+	anonymous := false
 	err = chat.InTxAs(ctx, s.k, func(ctx context.Context, tx Store, events *chat.Events) error {
-		return s.answerIn(ctx, tx, events, messageID, a.Caller.UserID, in)
+		var err error
+		anonymous, err = s.answerIn(ctx, tx, events, messageID, a.Caller.UserID, in)
+		return err
 	})
 	if err != nil {
 		return chat.MessageView{}, err
 	}
-	s.k.Record(ctx, a.Caller, audit.InteractionAnswered, "messages/"+messageID.String(), map[string]string{"channelId": m.ChannelID.String()})
+	if !anonymous {
+		// An anonymous vote is audited at closing, without its time
+		// (polls.Audit).
+		s.k.Record(ctx, a.Caller, audit.InteractionAnswered, "messages/"+messageID.String(), map[string]string{"channelId": m.ChannelID.String()})
+	}
 	return s.k.View(ctx, messageID)
 }
 
+// Anonymous reports whether the message is an anonymous poll, whose
+// answer nothing may keep beside its voter (an idempotency key's answer);
+// true when it cannot tell. It checks no caller and tells nothing else.
+func (s *Service) Anonymous(ctx context.Context, messageID uuid.UUID) bool {
+	found, err := s.store.PollsOf(ctx, []uuid.UUID{messageID})
+	return err != nil || found[messageID].Anonymous()
+}
+
 // answerIn stores userID's answer in tx, after locking the message, its
-// form and its poll in that order (the poll round's too).
-func (s *Service) answerIn(ctx context.Context, tx Store, events *chat.Events, messageID, userID uuid.UUID, in chat.Answering) error {
+// form and its poll in that order (the poll round's too), and reports
+// whether it was a vote on an anonymous poll.
+func (s *Service) answerIn(ctx context.Context, tx Store, events *chat.Events, messageID, userID uuid.UUID, in chat.Answering) (bool, error) {
 	locked, err := tx.MessageForUpdate(ctx, messageID)
 	if err != nil {
-		return err
+		return false, err
 	}
 	i, err := tx.InteractionForUpdate(ctx, messageID)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if err := answerable(locked, i, userID); err != nil {
-		return err
+		return false, err
 	}
 	now := s.k.Now()
 	poll, isPoll, err := pollOf(ctx, tx, messageID)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if isPoll && poll.Due(now) {
-		return fmt.Errorf("%w: the poll closed", chat.ErrConflict)
+		return false, fmt.Errorf("%w: the poll closed", chat.ErrConflict)
 	}
 	if err := i.UI.CheckAnswer(in.Action, in.Values); err != nil {
-		return err
+		return false, err
 	}
 	ans := chat.InteractionAnswer{MessageID: messageID, UserID: userID, Action: in.Action, Values: in.Values, AnsweredAt: now}
 	if in.Replace && (!isPoll || !poll.Changeable()) {
-		return fmt.Errorf("%w: replace: only a vote on a poll whose votes are changeable", chat.ErrConflict)
+		return false, fmt.Errorf("%w: replace: only a vote on a poll whose votes are changeable", chat.ErrConflict)
 	}
-	if in.Replace {
-		err = s.replaceVote(ctx, tx, events, locked, ans)
-	} else {
-		err = s.storeAnswer(ctx, tx, events, locked, i, ans)
+	var anonymous *chat.Poll
+	if isPoll && poll.Anonymous() {
+		anonymous = &poll
 	}
-	if err != nil || !isPoll {
-		return err
+	if err := s.keep(ctx, tx, events, locked, i, anonymous, ans, in.Replace); err != nil || !isPoll {
+		return false, err
 	}
-	return polls.Voted(ctx, tx, locked, poll, userID)
+	return anonymous != nil, polls.Voted(ctx, tx, locked, poll, userID)
+}
+
+// keep stores ans to the form i of m: as a vote on an anonymous poll
+// that keeps no answer, in place of the person's vote, or as an answer.
+func (s *Service) keep(ctx context.Context, tx Store, events *chat.Events, m chat.Message, i chat.Interaction,
+	anonymous *chat.Poll, ans chat.InteractionAnswer, replace bool,
+) error {
+	switch {
+	case anonymous != nil:
+		kind, err := s.k.AuthorKind(ctx, ans.UserID)
+		if err != nil {
+			return err
+		}
+		return polls.Vote(ctx, tx, m, *anonymous, ans.UserID, kind, ans.Values[chat.PollField].Selected, replace)
+	case replace:
+		return s.replaceVote(ctx, tx, events, m, ans)
+	default:
+		return s.storeAnswer(ctx, tx, events, m, i, ans)
+	}
 }
 
 // replaceVote stores ans in place of the person's vote; under a legal
@@ -199,26 +232,32 @@ func (s *Service) UpdateInteraction(ctx context.Context, messageID uuid.UUID, ch
 			return chat.MessageView{}, err
 		}
 	}
+	var voters []uuid.UUID
 	err = chat.InTxAs(ctx, s.k, func(ctx context.Context, tx Store, events *chat.Events) error {
-		return s.changeIn(ctx, tx, events, m, a.Caller.UserID, change)
+		var err error
+		voters, err = s.changeIn(ctx, tx, events, m, a.Caller.UserID, change)
+		return err
 	})
 	if err != nil {
 		return chat.MessageView{}, err
 	}
 	s.k.Record(ctx, a.Caller, audit.InteractionUpdated, "messages/"+messageID.String(), map[string]string{"channelId": m.ChannelID.String()})
+	polls.Audit(ctx, s.k, m, voters)
 	return s.k.View(ctx, messageID)
 }
 
 // changeIn applies change to the form of m in tx; closing a poll tells
-// poll.closed once (polls.Closed). A poll's form is derived from the poll
-// and keeps its UI.
-func (s *Service) changeIn(ctx context.Context, tx Store, events *chat.Events, m chat.Message, by uuid.UUID, change chat.InteractionChange) error {
+// poll.closed once (polls.Closed) and returns an anonymous poll's voters.
+// A poll's form is derived from the poll and keeps its UI.
+func (s *Service) changeIn(ctx context.Context, tx Store, events *chat.Events, m chat.Message, by uuid.UUID,
+	change chat.InteractionChange,
+) ([]uuid.UUID, error) {
 	i, err := tx.InteractionForUpdate(ctx, m.ID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if _, isPoll, err := pollOf(ctx, tx, m.ID); err != nil || isPoll && change.UI != nil {
-		return cmp.Or(err, fmt.Errorf("%w: ui: a poll's form is derived from the poll", chat.ErrInvalidInput))
+		return nil, cmp.Or(err, fmt.Errorf("%w: ui: a poll's form is derived from the poll", chat.ErrInvalidInput))
 	}
 	now := s.k.Now()
 	if change.UI != nil {
@@ -230,7 +269,7 @@ func (s *Service) changeIn(ctx context.Context, tx Store, events *chat.Events, m
 	i.UpdatedAt = now
 	events.Add(chat.InteractionEvent(chat.InteractionUpdated, m, by))
 	if err := tx.UpdateInteraction(ctx, i); err != nil || !change.Close {
-		return err
+		return nil, err
 	}
 	return polls.Closed(ctx, tx, events, m, i, now)
 }
@@ -252,26 +291,6 @@ func (s *Service) ownersPoll(ctx context.Context, messageID uuid.UUID) (chat.Mes
 		return chat.Message{}, chat.Access{}, chat.ErrForbidden
 	}
 	return m, a, nil
-}
-
-// openBallots lets every reader of a poll with open ballots list its
-// votes: who chose what is what the poll shows them (ADR 0038). Anything
-// else is ErrForbidden, as the values are the sender's to read.
-func (s *Service) openBallots(ctx context.Context, messageID uuid.UUID) error {
-	m, _, err := s.k.Message(ctx, messageID)
-	if err != nil {
-		return err
-	}
-	found, err := s.store.PollsOf(ctx, []uuid.UUID{messageID})
-	switch {
-	case err != nil:
-		return err
-	case m.Deleted():
-		return chat.ErrNotFound
-	case found[messageID].Ballot != chat.BallotOpen:
-		return chat.ErrForbidden
-	}
-	return nil
 }
 
 // pollOf reads and locks the poll of a message in tx; false for a message
@@ -296,34 +315,6 @@ func (s *Service) mayReplaceUI(ctx context.Context, m chat.Message) error {
 		return err
 	}
 	return s.k.InWindow("changed", rules.EditWindowMinutes, m)
-}
-
-// InteractionAnswers lists the answers to the caller's own message with
-// their values, by account, after the cursor account id. Only its sender
-// reads them: values are personal data.
-func (s *Service) InteractionAnswers(ctx context.Context, messageID, after uuid.UUID, limit int) (chat.Page[chat.InteractionAnswer], error) {
-	_, _, err := s.sent(ctx, messageID)
-	if errors.Is(err, chat.ErrForbidden) {
-		err = s.openBallots(ctx, messageID)
-	}
-	if err != nil {
-		return chat.Page[chat.InteractionAnswer]{}, err
-	}
-	limit = paging.Limit(limit)
-	answers, err := s.store.InteractionAnswers(ctx, messageID, after, limit+1)
-	if err != nil {
-		return chat.Page[chat.InteractionAnswer]{}, err
-	}
-	return chat.PageOf(answers, limit, func(a chat.InteractionAnswer) uuid.UUID { return a.UserID }), nil
-}
-
-// InteractionAnswerOf is one person's answer to the caller's own message:
-// what an assistant woken by it, or an integration sending it, reads.
-func (s *Service) InteractionAnswerOf(ctx context.Context, messageID, userID uuid.UUID) (chat.InteractionAnswer, error) {
-	if _, _, err := s.sent(ctx, messageID); err != nil {
-		return chat.InteractionAnswer{}, err
-	}
-	return s.store.InteractionAnswerOf(ctx, messageID, userID)
 }
 
 // sent loads the caller's own message that is not deleted while they

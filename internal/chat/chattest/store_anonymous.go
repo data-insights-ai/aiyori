@@ -1,0 +1,202 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package chattest
+
+import (
+	"context"
+	"crypto/sha256"
+	"errors"
+	"maps"
+	"slices"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/records"
+)
+
+// anonymousPoll is what the postgres store keeps of an anonymous poll in
+// chat.anonymous_polls and the tables beside it.
+type anonymousPoll struct {
+	secret   string
+	closed   bool // sealed: closedVoters is what readers see
+	voters   map[uuid.UUID]bool
+	counters map[string]int
+	choices  map[[sha256.Size]byte][]string
+	// closedVoters is how many voted at closing.
+	closedVoters int
+}
+
+func (a anonymousPoll) clone() anonymousPoll {
+	a.voters, a.counters, a.choices = maps.Clone(a.voters), maps.Clone(a.counters), maps.Clone(a.choices)
+	return a
+}
+
+// tally is what readers see of a: nothing while open; at closing the
+// voters and, from chat.CountsFrom on, the counts.
+func (a anonymousPoll) tally() (voters int, counts map[string]int) {
+	if !a.closed {
+		return 0, nil
+	}
+	if a.closedVoters >= chat.CountsFrom {
+		counts = maps.Clone(a.counters)
+	}
+	return a.closedVoters, counts
+}
+
+func cloneAnonymous(m map[uuid.UUID]anonymousPoll) map[uuid.UUID]anonymousPoll {
+	out := make(map[uuid.UUID]anonymousPoll, len(m))
+	for id, a := range m {
+		out[id] = a.clone()
+	}
+	return out
+}
+
+// key is userID's key in a: nothing without the secret.
+func (a anonymousPoll) key(userID uuid.UUID) ([sha256.Size]byte, bool) {
+	return sha256.Sum256(append([]byte(a.secret), userID[:]...)), a.secret != ""
+}
+
+// fold adds a's filed choices among keys (all for nil) to its counters
+// and deletes them.
+func (a anonymousPoll) fold(keep func([sha256.Size]byte) bool) {
+	for k, selected := range a.choices {
+		if keep != nil && keep(k) {
+			continue
+		}
+		for _, v := range selected {
+			a.counters[v]++
+		}
+		delete(a.choices, k)
+	}
+}
+
+// changeAnonymous changes the anonymous poll of messageID under the lock.
+func (s *Store) changeAnonymous(messageID uuid.UUID, change func(*anonymousPoll) error) error {
+	defer s.lock()()
+	a, ok := s.data.anonymous[messageID]
+	if !ok {
+		return chat.ErrNotFound
+	}
+	if err := change(&a); err != nil {
+		return err
+	}
+	s.data.anonymous[messageID] = a
+	return nil
+}
+
+// AnonymousTallies implements chat.Store.
+func (s *Store) AnonymousTallies(_ context.Context, ids []uuid.UUID, caller uuid.UUID) (map[uuid.UUID]chat.Tally, error) {
+	defer s.lock()()
+	out := map[uuid.UUID]chat.Tally{}
+	for _, id := range ids {
+		if a, ok := s.data.anonymous[id]; ok {
+			voters, counts := a.tally()
+			out[id] = chat.Tally{Voters: voters, Counts: counts, CountsShown: counts != nil, Voted: a.voters[caller]}
+		}
+	}
+	return out, nil
+}
+
+// AddVoter implements polls.Ballots.
+func (s *Store) AddVoter(_ context.Context, messageID, userID uuid.UUID) (bool, error) {
+	added := false
+	err := s.changeAnonymous(messageID, func(a *anonymousPoll) error {
+		added = !a.voters[userID]
+		a.voters[userID] = true
+		return nil
+	})
+	return added, err
+}
+
+// CountChoice implements polls.Ballots.
+func (s *Store) CountChoice(_ context.Context, messageID uuid.UUID, selected []string) error {
+	return s.changeAnonymous(messageID, func(a *anonymousPoll) error {
+		for _, v := range slices.Compact(slices.Sorted(slices.Values(selected))) {
+			a.counters[v]++
+		}
+		return nil
+	})
+}
+
+// FileChoice implements polls.Ballots.
+func (s *Store) FileChoice(_ context.Context, messageID, userID uuid.UUID, selected []string) error {
+	return s.changeAnonymous(messageID, func(a *anonymousPoll) error {
+		k, ok := a.key(userID)
+		if !ok {
+			return chat.ErrConflict
+		}
+		a.choices[k] = slices.Clone(selected)
+		return nil
+	})
+}
+
+// SealPoll implements polls.Ballots.
+func (s *Store) SealPoll(_ context.Context, messageID uuid.UUID) ([]uuid.UUID, error) {
+	var voters []uuid.UUID
+	err := s.changeAnonymous(messageID, func(a *anonymousPoll) error {
+		voters = a.seal()
+		return nil
+	})
+	if errors.Is(err, chat.ErrNotFound) {
+		return nil, nil
+	}
+	return voters, err
+}
+
+// seal is SealPoll on a: the filed choices counted, the secret gone, how
+// many voted kept.
+func (a *anonymousPoll) seal() []uuid.UUID {
+	a.fold(nil)
+	a.secret = ""
+	a.closed, a.closedVoters = true, len(a.voters)
+	return slices.SortedFunc(maps.Keys(a.voters), uuid.UUID.Compare)
+}
+
+// ChoicesOf lists what the anonymous poll of messageID keeps: its voters,
+// its counters and the keys of its filed choices, for a test that no
+// row links voter and choice.
+func (s *Store) ChoicesOf(messageID uuid.UUID) (voters []uuid.UUID, counters map[string]int, filed int, secret bool) {
+	defer s.lock()()
+	a := s.data.anonymous[messageID]
+	return slices.SortedFunc(maps.Keys(a.voters), uuid.UUID.Compare), maps.Clone(a.counters), len(a.choices), a.secret != ""
+}
+
+// eraseVotes folds userID's filed choices into their polls' counters and
+// forgets that they voted, but where held keeps it; the caller holds the
+// lock.
+func (s *Store) eraseVotes(userID uuid.UUID, held chat.Held) {
+	for id, a := range s.data.anonymous {
+		if k, ok := a.key(userID); ok {
+			a.fold(func(other [sha256.Size]byte) bool { return other != k })
+		}
+		if !s.covers(s.data.messages[id], held) {
+			delete(a.voters, userID)
+		}
+	}
+}
+
+// votedBy lists the anonymous polls of messages not deleted that userID
+// voted on; the caller holds the lock.
+func (s *Store) votedBy(userID uuid.UUID) []records.PollVote {
+	var out []records.PollVote
+	for id, a := range s.data.anonymous {
+		if m := s.data.messages[id]; a.voters[userID] && !m.Deleted() {
+			out = append(out, records.PollVote{MessageID: id, ChannelID: m.ChannelID})
+		}
+	}
+	slices.SortFunc(out, func(a, b records.PollVote) int { return a.MessageID.Compare(b.MessageID) })
+	return out
+}
+
+// HeldAnonymousPolls implements chat.Store.
+func (s *Store) HeldAnonymousPolls(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]*records.AnonymousPoll, error) {
+	defer s.lock()()
+	out := map[uuid.UUID]*records.AnonymousPoll{}
+	for _, id := range ids {
+		if a, ok := s.data.anonymous[id]; ok {
+			_, counts := a.tally()
+			out[id] = &records.AnonymousPoll{Counts: counts, Voters: slices.SortedFunc(maps.Keys(a.voters), uuid.UUID.Compare)}
+		}
+	}
+	return out, nil
+}

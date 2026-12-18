@@ -549,7 +549,21 @@ Annex A 5.28, 5.33, 5.34, 8.10. Details:
   secret and no text outlives its deletion; an edit or deletion of a
   posted message replaces its answer with a 410 without text, and
   erasing the person deletes every answer kept for them, those still
-  being answered too (`internal/app/idempotency`).
+  being answered too (`internal/app/idempotency`). A vote on an
+  anonymous poll keeps nothing, neither answer nor the body's
+  fingerprint: it would hold the choice beside the voter.
+- An anonymous poll ([ADR 0038](../adr/0038-channel-document-and-polls.md))
+  keeps that a person voted, without a time, and the choice apart: a
+  final one only as a per-option counter, a changeable one under
+  sha256(poll secret, person) until closing adds it to the counters and
+  deletes it and the secret, also under a legal hold, which keeps only
+  the counts and who voted. Closing writes the voters and counters anew,
+  so no row's last writer ties a voter to a counter. Until then someone
+  with the database or a backup could link them, which the poll says
+  (`linkable`). Its vote reaches no sender, assistant or webhook; the
+  audit names each voter once at closing (`poll.voted`), never the
+  choice or when; a person's export lists the polls they voted on;
+  erasure leaves their choice counted under no key.
 - A legal hold keeps what it covers despite retention and deletion;
   exports are signed (Ed25519) ([ADR 0023](../adr/0023-legal-hold-and-ediscovery.md)).
   A file the malware scanner blocked is evidence too: the export keeps

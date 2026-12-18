@@ -1,3 +1,4 @@
+columns chat.anonymous_polls: UPDATE (secret, voters)
 columns chat.attachments: UPDATE (deleted_at, kept_until, message_id, scan, scan_attempts, scan_due_at, size, state, threat, thumb_height, thumb_width)
 columns chat.channel_groups: UPDATE (is_default, linked_as, linked_by)
 columns chat.channel_heads: UPDATE (large, large_since, last_broadcast_seq, last_meta_seq, last_msg_seq, prev_msg_seq, seq, xid)
@@ -8,6 +9,8 @@ columns chat.labels: UPDATE (name)
 columns chat.members: UPDATE (hidden_at, last_read_id, read_at, read_seq, role)
 columns chat.message_versions: UPDATE (markdown)
 columns chat.messages: UPDATE (answer_closed_at, answer_held_for, answer_place, answer_problem, answer_state, answer_steps, answer_stopped_by, answer_waiting_for, cards, deleted_at, edited_at, no_previews, origin_author_id, origin_author_name, origin_changed_at, quote_of, seq)
+columns chat.poll_choices: UPDATE (selected)
+columns chat.poll_counters: UPDATE (votes)
 columns chat.polls: UPDATE (closed_at, reminded_at)
 columns chat.sidebars: UPDATE (sections, updated_at)
 columns chat.statuses: UPDATE (emoji, expires_at, text, updated_at)
@@ -168,6 +171,7 @@ table audit.audit_log_uncut: SELECT
 table audit.work_wrote_until: SELECT
 table audit_handover.outbox_entries: DELETE, INSERT, SELECT, UPDATE
 table chat.acknowledgements: DELETE, INSERT, SELECT
+table chat.anonymous_polls: INSERT, SELECT
 table chat.attachments: DELETE, INSERT, SELECT
 table chat.broadcasts: DELETE, INSERT, SELECT
 table chat.channel_changes: DELETE, INSERT, SELECT
@@ -195,6 +199,9 @@ table chat.message_search: SELECT
 table chat.message_versions: DELETE, INSERT, SELECT
 table chat.messages: DELETE, INSERT, SELECT
 table chat.pins: DELETE, INSERT, SELECT
+table chat.poll_choices: DELETE, INSERT, SELECT
+table chat.poll_counters: INSERT, SELECT
+table chat.poll_voters: DELETE, INSERT, SELECT
 table chat.polls: INSERT, SELECT
 table chat.reactions: DELETE, INSERT, SELECT
 table chat.saved_messages: DELETE, INSERT, SELECT

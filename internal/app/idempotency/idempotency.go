@@ -131,7 +131,7 @@ func readOf(spec *openapi3.T, id string) (string, string) {
 // field: a kept answer records it (Kept.Set).
 func About(field string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		next.ServeHTTP(w, r.WithContext(withAbout(r.Context(), field)))
+		next.ServeHTTP(w, r.WithContext(api.WithUnkept(withAbout(r.Context(), field))))
 	})
 }
 

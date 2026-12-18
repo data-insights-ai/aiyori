@@ -17,6 +17,12 @@ type ChatAcknowledgement struct {
 	CreatedAt time.Time
 }
 
+type ChatAnonymousPoll struct {
+	MessageID uuid.UUID
+	Secret    []byte
+	Voters    pgtype.Int4
+}
+
 type ChatAttachment struct {
 	ID           uuid.UUID
 	ChannelID    uuid.UUID
@@ -300,6 +306,23 @@ type ChatPoll struct {
 	RecordsDecision bool
 	RemindedAt      *time.Time
 	ClosedAt        *time.Time
+}
+
+type ChatPollChoice struct {
+	MessageID uuid.UUID
+	VoterKey  []byte
+	Selected  []string
+}
+
+type ChatPollCounter struct {
+	MessageID uuid.UUID
+	Value     string
+	Votes     int32
+}
+
+type ChatPollVoter struct {
+	MessageID uuid.UUID
+	UserID    uuid.UUID
 }
 
 type ChatReaction struct {

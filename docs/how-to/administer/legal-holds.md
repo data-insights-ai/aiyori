@@ -62,7 +62,11 @@ The export is a zip file with:
   is there with `withdrawnAt`, and an answer that left the chat with its
   deleted message or its erased author is marked `kept`; a vote on a
   poll that the voter replaced while the hold kept the poll is there
-  with `replacedAt`, beside the vote that replaced it;
+  with `replacedAt`, beside the vote that replaced it; an anonymous
+  poll has no answers, only `anonymousPoll`: the counts its closing
+  showed (none while open or where fewer than three voted) and who
+  voted, without times, never who chose what (a hold keeps no
+  anonymous choice, and closing or deleting the poll removes them);
 - the files as they were uploaded, each with its malware check (`state`,
   `scan` and `threat`) in its message;
 - under `quarantine/`, the files the malware scanner blocked, kept as

@@ -54,6 +54,7 @@ func (s *Store) DeleteThreads(_ context.Context, roots []uuid.UUID, at time.Time
 	s.data.acks = slices.DeleteFunc(s.data.acks, func(a chat.Acknowledgement) bool { return gone[a.MessageID] })
 	s.data.answers = slices.DeleteFunc(s.data.answers, func(a chat.InteractionAnswer) bool { return gone[a.MessageID] })
 	maps.DeleteFunc(s.data.interactions, func(id uuid.UUID, _ chat.Interaction) bool { return gone[id] })
+	maps.DeleteFunc(s.data.anonymous, func(id uuid.UUID, _ anonymousPoll) bool { return gone[id] })
 	for key := range s.data.mentions {
 		if gone[key[0]] {
 			delete(s.data.mentions, key)
@@ -127,6 +128,7 @@ func (s *Store) MakeOwner(_ context.Context, channelID, userID uuid.UUID, at tim
 func (s *Store) ErasePersonal(_ context.Context, userID uuid.UUID, held chat.Held) error {
 	defer s.lock()()
 	eraseMarks(s, &s.data.answers, &s.data.kept.answers, userID, held, func(a chat.InteractionAnswer) (uuid.UUID, uuid.UUID) { return a.UserID, a.MessageID })
+	s.eraseVotes(userID, held)
 	delete(s.data.statuses, userID)
 	for key := range s.data.saved {
 		if key[0] == userID {

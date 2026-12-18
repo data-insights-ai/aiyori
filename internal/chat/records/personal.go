@@ -33,9 +33,18 @@ type PersonalData struct {
 	Files        []chat.Attachment
 	// Answers are their answers to buttons and forms, with the values.
 	Answers []chat.InteractionAnswer
+	// Voted are the anonymous polls they voted on: neither what nor when,
+	// which nothing keeps beside them (ADR 0038).
+	Voted []PollVote
 	// Posting are the announcement channels whose poster list names them,
 	// and since when.
 	Posting []PosterMark
+}
+
+// PollVote is an anonymous poll a person voted on.
+type PollVote struct {
+	MessageID uuid.UUID
+	ChannelID uuid.UUID
 }
 
 // HandRemoval is a channel a person was taken out of by hand, and when.

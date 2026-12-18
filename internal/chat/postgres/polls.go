@@ -4,6 +4,8 @@ package postgres
 
 import (
 	"context"
+	"crypto/rand"
+	"fmt"
 	"time"
 	"uuid"
 
@@ -14,12 +16,64 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/postgres/schema"
 )
 
-// InsertPoll implements chat.Store.
+// InsertPoll implements chat.Store; the caller runs it in InTx.
 func (s *Store) InsertPoll(ctx context.Context, p chat.Poll) error {
-	return schema.Err(s.q(ctx).InsertPoll(ctx, gen.InsertPollParams{
+	err := s.q(ctx).InsertPoll(ctx, gen.InsertPollParams{
 		MessageID: p.MessageID, Multiple: p.Multiple, Votes: string(p.Votes), Ballot: string(p.Ballot),
 		ClosesAt: p.ClosesAt, RemindAt: p.RemindAt, RecordsDecision: p.RecordsDecision,
-	}))
+	})
+	if err != nil || !p.Anonymous() {
+		return schema.Err(err)
+	}
+	var secret []byte
+	if p.Changeable() {
+		// Only a changeable poll files choices under a key; a final one
+		// keeps none.
+		secret = make([]byte, secretSize)
+		rand.Read(secret)
+	}
+	return s.q(ctx).InsertAnonymousPoll(ctx, gen.InsertAnonymousPollParams{MessageID: p.MessageID, Secret: secret})
+}
+
+// secretSize is the bytes of an anonymous poll's secret: a key derived
+// from it and a person is as hard to guess as a SHA-256 hash.
+const secretSize = 32
+
+// AnonymousTallies implements chat.Store.
+func (s *Store) AnonymousTallies(ctx context.Context, ids []uuid.UUID, caller uuid.UUID) (map[uuid.UUID]chat.Tally, error) {
+	rows, err := s.q(ctx).AnonymousTallies(ctx, gen.AnonymousTalliesParams{Caller: caller, Ids: ids})
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID]chat.Tally, len(rows))
+	for _, r := range rows {
+		counts, err := schema.ClosedCounts(r.Voters, r.Counts)
+		if err != nil {
+			return nil, err
+		}
+		out[r.MessageID] = chat.Tally{Voters: int(r.Voters.Int32), Voted: r.Voted, CountsShown: counts != nil, Counts: counts}
+	}
+	return out, nil
+}
+
+// AddVoter implements polls.Ballots.
+func (s *Store) AddVoter(ctx context.Context, messageID, userID uuid.UUID) (bool, error) {
+	n, err := s.q(ctx).AddPollVoter(ctx, gen.AddPollVoterParams{MessageID: messageID, UserID: userID})
+	return n == 1, err
+}
+
+// CountChoice implements polls.Ballots.
+func (s *Store) CountChoice(ctx context.Context, messageID uuid.UUID, selected []string) error {
+	return s.q(ctx).CountPollChoice(ctx, gen.CountPollChoiceParams{MessageID: messageID, Selected: selected})
+}
+
+// FileChoice implements polls.Ballots.
+func (s *Store) FileChoice(ctx context.Context, messageID, userID uuid.UUID, selected []string) error {
+	n, err := s.q(ctx).FilePollChoice(ctx, gen.FilePollChoiceParams{UserID: userID, Selected: selected, MessageID: messageID})
+	if err == nil && n == 0 {
+		return fmt.Errorf("%w: the poll closed", chat.ErrConflict)
+	}
+	return err
 }
 
 // PollsOf implements chat.Store.

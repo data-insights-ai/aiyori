@@ -1,0 +1,344 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package polls_test
+
+import (
+	"context"
+	"errors"
+	"maps"
+	"slices"
+	"testing"
+	"time"
+	"uuid"
+
+	"github.com/bds421/rho-kit/infra/v2/storage/membackend"
+
+	"github.com/data-insights-ai/aiyori/internal/audit"
+	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/channels"
+	"github.com/data-insights-ai/aiyori/internal/chat/chattest"
+	"github.com/data-insights-ai/aiyori/internal/chat/chattest/assistants"
+	"github.com/data-insights-ai/aiyori/internal/chat/forms"
+	"github.com/data-insights-ai/aiyori/internal/chat/messages"
+	"github.com/data-insights-ai/aiyori/internal/chat/records"
+	"github.com/data-insights-ai/aiyori/internal/chat/rich"
+	"github.com/data-insights-ai/aiyori/internal/identity"
+)
+
+// voters adds n members to h's channel.
+func (h *harness) voters(n int) ([]context.Context, []uuid.UUID) {
+	h.T.Helper()
+	var ctxs []context.Context
+	var ids []uuid.UUID
+	for range n {
+		ctx, id := h.Member()
+		if _, err := h.Channels.Join(ctx, h.channel); err != nil {
+			h.T.Fatal(err)
+		}
+		ctxs, ids = append(ctxs, ctx), append(ids, id)
+	}
+	return ctxs, ids
+}
+
+// view is the poll of m as ctx sees it.
+func (h *harness) view(ctx context.Context, m chat.MessageView) *chat.InteractionView {
+	h.T.Helper()
+	v, err := h.Service.Message(ctx, m.ID)
+	if err != nil || v.Interaction == nil || v.Interaction.Poll == nil {
+		h.T.Fatalf("read the poll: %+v, %v", v.Interaction, err)
+	}
+	return v.Interaction
+}
+
+func votesOf(p *chat.PollView) []int {
+	var out []int
+	for _, o := range p.Options {
+		out = append(out, o.Votes)
+	}
+	return out
+}
+
+func anonymous(votes chat.PollVotes) chat.NewPoll {
+	return chat.NewPoll{Options: []string{"Red", "Green", "Blue"}, Ballot: chat.BallotAnonymous, Votes: votes}
+}
+
+func TestAnAnonymousVoteReachesNoSenderAndIsNotAuditedWhenCast(t *testing.T) {
+	h := newHarness(t)
+	m := h.poll(h.ada, "Which color?", anonymous(chat.VotesChangeable))
+	if p := m.Interaction.Poll; p.Ballot != chat.BallotAnonymous || !p.Linkable {
+		t.Fatalf("posted %+v, want anonymous and linkable until closing", p)
+	}
+	h.Store.Events()
+	before := len(h.Audit.Entries())
+	got, err := h.vote(h.bob, m, false, "2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := got.Interaction.Poll; !p.Voted || p.Mine != nil || !p.CanChange || got.Interaction.CanAnswer || got.Interaction.Answers.Mine != nil {
+		t.Errorf("bob's view %+v, %+v: want voted, changeable, and no choice shown", p, got.Interaction.Answers)
+	}
+	if _, err := h.vote(h.bob, m, false, "1"); !errors.Is(err, chat.ErrConflict) {
+		t.Errorf("a second vote: %v, want 409", err)
+	}
+	events := h.Store.Events()
+	if len(events) != 0 {
+		t.Errorf("events %v, want none: no interaction.answered, and the counts do not show yet", chattest.Topics(events))
+	}
+	if n := len(h.Audit.Entries()); n != before {
+		t.Errorf("audited %v when cast, want nothing until closing", h.Audit.Actions())
+	}
+	// Not even the sender lists who chose what.
+	if _, err := h.forms.InteractionAnswers(h.ada, m.ID, uuid.UUID{}, 0); !errors.Is(err, chat.ErrForbidden) {
+		t.Errorf("the sender lists the votes: %v, want 403", err)
+	}
+	if _, err := h.forms.InteractionAnswerOf(h.ada, m.ID, h.bobID); !errors.Is(err, chat.ErrForbidden) {
+		t.Errorf("the sender reads bob's vote: %v, want 403", err)
+	}
+	if !h.forms.Anonymous(h.ada, m.ID) {
+		t.Error("the poll does not say it is anonymous")
+	}
+}
+
+// An anonymous poll shows no count and no voters while it is open, and
+// a vote emits no event: any count that changed would tell how the
+// latest voters chose. Closing shows them.
+func TestAnAnonymousPollShowsItsCountsOnlyAtClosing(t *testing.T) {
+	h := newHarness(t)
+	people, _ := h.voters(2)
+	m := h.poll(h.ada, "Which color?", anonymous(chat.VotesChangeable))
+	h.Store.Events()
+	votes := []struct {
+		ctx     context.Context
+		replace bool
+		choice  string
+	}{{h.bob, false, "1"}, {h.cyd, false, "2"}, {people[0], false, "2"}, {h.bob, true, "3"}, {people[1], false, "1"}, {h.cyd, true, "1"}}
+	for _, v := range votes {
+		if _, err := h.vote(v.ctx, m, v.replace, v.choice); err != nil {
+			t.Fatal(err)
+		}
+		if events := h.Store.Events(); len(events) != 0 {
+			t.Errorf("a vote for %s emitted %v, want nothing", v.choice, chattest.Topics(events))
+		}
+		if p := h.view(h.ada, m).Poll; p.CountsShown || p.Voters != 0 || !slices.Equal(votesOf(p), []int{0, 0, 0}) {
+			t.Errorf("after a vote for %s: counts %v of %d voters (shown %v), want nothing shown", v.choice, votesOf(p), p.Voters, p.CountsShown)
+		}
+	}
+	got, err := h.forms.UpdateInteraction(h.ada, m.ID, chat.InteractionChange{Close: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := got.Interaction.Poll; !p.CountsShown || !slices.Equal(votesOf(p), []int{2, 1, 1}) || p.Voters != 4 || p.Linkable {
+		t.Errorf("closed: counts %v of %d voters, linkable %v; want 2 1 1 of 4, not linkable", votesOf(p), p.Voters, p.Linkable)
+	}
+}
+
+func TestAnAnonymousPollOfFewerThanThreeNeverShowsItsCounts(t *testing.T) {
+	for _, n := range []int{1, 2} {
+		h := newHarness(t)
+		m := h.poll(h.ada, "Which color?", anonymous(chat.VotesFinal))
+		for _, ctx := range []context.Context{h.bob, h.cyd}[:n] {
+			if _, err := h.vote(ctx, m, false, "1"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		got, err := h.forms.UpdateInteraction(h.ada, m.ID, chat.InteractionChange{Close: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if p := got.Interaction.Poll; p.CountsShown || !slices.Equal(votesOf(p), []int{0, 0, 0}) || p.Voters != n {
+			t.Errorf("closed with %d voters: %+v, want how many voted and no counts", n, p)
+		}
+	}
+}
+
+// Only people vote on an anonymous poll: a count of the few other
+// accounts that voted would show their choice. A service account's or
+// an assistant's vote is refused, and the counts are people's.
+func TestOnlyPeopleVoteOnAnAnonymousPoll(t *testing.T) {
+	ada, bob, cyd, dan, service, assistant := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	accounts := assistants.AssistantAccounts{
+		Accounts:   chattest.Accounts{ada: true, bob: true, cyd: true, dan: true, service: true, assistant: true},
+		Services:   map[uuid.UUID]bool{service: true},
+		Assistants: map[uuid.UUID]bool{assistant: true},
+	}
+	store := chattest.NewStore()
+	svc := chat.NewService(store, accounts, membackend.New())
+	answers := forms.New(svc, store)
+	as := func(id uuid.UUID) context.Context {
+		return identity.WithPrincipal(t.Context(), identity.Principal{UserID: id, Role: identity.RoleMember})
+	}
+	c, err := channels.New(svc, store).CreateChannel(as(ada), channels.NewChannel{Name: "plans", Kind: chat.KindPrivate})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []uuid.UUID{bob, cyd, dan, service, assistant} {
+		if _, err := channels.New(svc, store).AddMember(as(ada), c.ID, id); err != nil {
+			t.Fatalf("add %v: %v", id, err)
+		}
+	}
+	p := anonymous(chat.VotesFinal)
+	m, err := messages.New(svc, store).Post(as(ada), c.ID, chat.NewMessage{Markdown: "Which color?", Poll: &p})
+	if err != nil {
+		t.Fatal(err)
+	}
+	vote := func(id uuid.UUID, value string) error {
+		_, err := answers.Answer(as(id), m.ID, chat.Answering{
+			Action: chat.PollAction, Values: map[string]rich.FieldValue{chat.PollField: {Selected: []string{value}}},
+		})
+		return err
+	}
+	for _, id := range []uuid.UUID{service, assistant} {
+		if err := vote(id, "2"); !errors.Is(err, chat.ErrForbidden) {
+			t.Errorf("a vote of a non-person account: %v, want 403", err)
+		}
+	}
+	for _, id := range []uuid.UUID{bob, cyd, dan} {
+		if err := vote(id, "1"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	closed, err := answers.UpdateInteraction(as(ada), m.ID, chat.InteractionChange{Close: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := closed.Interaction.Poll; got.Voters != 3 || !slices.Equal(votesOf(got), []int{3, 0, 0}) {
+		t.Errorf("closed: counts %v of %d voters, want the three people's", votesOf(got), got.Voters)
+	}
+}
+
+func TestClosingLeavesNoRowThatLinksAVoterToAChoice(t *testing.T) {
+	for _, votes := range []chat.PollVotes{chat.VotesChangeable, chat.VotesFinal} {
+		t.Run(string(votes), func(t *testing.T) { closeAndCheck(t, votes) })
+	}
+}
+
+// closeAndCheck closes an anonymous poll of three voters under a hold,
+// which keeps who voted, never what, and checks what is left of it.
+func closeAndCheck(t *testing.T, votes chat.PollVotes) {
+	h := newHarness(t)
+	hold := chat.Hold{ID: uuid.NewV7(), Channels: []uuid.UUID{h.channel}}
+	h.Holds.Now = chat.Held{hold}
+	people, ids := h.voters(1)
+	m := h.poll(h.ada, "Which color?", anonymous(votes))
+	for ctx, choice := range map[context.Context]string{h.bob: "1", h.cyd: "2", people[0]: "2"} {
+		if _, err := h.vote(ctx, m, false, choice); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := h.forms.UpdateInteraction(h.ada, m.ID, chat.InteractionChange{Close: true}); err != nil {
+		t.Fatal(err)
+	}
+	want := slices.SortedFunc(slices.Values([]uuid.UUID{h.bobID, h.cydID, ids[0]}), uuid.UUID.Compare)
+	voters, counters, filed, secret := h.Store.ChoicesOf(m.ID)
+	if !slices.Equal(voters, want) || !maps.Equal(counters, map[string]int{"1": 1, "2": 2}) || filed != 0 || secret {
+		t.Errorf("kept voters %v, counters %v, %d filed choices, a secret %v; want the voters, the counts, nothing else",
+			voters, counters, filed, secret)
+	}
+	if audited := h.votersAudited(); !slices.Equal(audited, want) {
+		t.Errorf("audited voters %v, want %v", audited, want)
+	}
+	if slices.Contains(h.Audit.Actions(), audit.InteractionAnswered) {
+		t.Errorf("audited %v, want no answer", h.Audit.Actions())
+	}
+	held := h.held(hold, m)
+	shown := map[string]int{"1": 1, "2": 2}
+	if held.Anonymous == nil || !slices.Equal(held.Anonymous.Voters, want) || !maps.Equal(held.Anonymous.Counts, shown) || len(held.Answers) != 0 {
+		t.Errorf("the hold keeps %+v and answers %+v", held.Anonymous, held.Answers)
+	}
+}
+
+// votersAudited are the actors of poll.voted, by account; each entry
+// names the channel and nothing else.
+func (h *harness) votersAudited() []uuid.UUID {
+	var out []uuid.UUID
+	for _, e := range h.Audit.Entries() {
+		if e.Action != audit.PollVoted {
+			continue
+		}
+		out = append(out, e.Actor)
+		if len(e.Details) != 1 || e.Details["channelId"] != h.channel.String() {
+			h.T.Errorf("audit details %v, want the channel only", e.Details)
+		}
+	}
+	slices.SortFunc(out, uuid.UUID.Compare)
+	return out
+}
+
+// held is m as the hold's export has it.
+func (h *harness) held(hold chat.Hold, m chat.MessageView) records.HeldMessage {
+	h.T.Helper()
+	for hm, err := range records.New(h.Service, h.Store).HeldMessages(h.T.Context(), hold, h.channel) {
+		if err != nil {
+			h.T.Fatal(err)
+		}
+		if hm.ID == m.ID {
+			return hm
+		}
+	}
+	h.T.Fatal("the hold has no poll")
+	return records.HeldMessage{}
+}
+
+func TestTheRoundSealsAnAnonymousPollAtItsTime(t *testing.T) {
+	h := newHarness(t)
+	closes := h.Now.Add(time.Hour)
+	p := anonymous(chat.VotesChangeable)
+	p.ClosesAt = &closes
+	m := h.poll(h.ada, "Which color?", p)
+	if _, err := h.vote(h.bob, m, false, "3"); err != nil {
+		t.Fatal(err)
+	}
+	h.Now = closes
+	if n, err := h.polls.Round(h.ada); err != nil || n != 1 {
+		t.Fatalf("the round: %d, %v", n, err)
+	}
+	if _, counters, filed, secret := h.Store.ChoicesOf(m.ID); filed != 0 || secret || counters["3"] != 1 {
+		t.Errorf("after the round: counters %v, %d filed, secret %v", counters, filed, secret)
+	}
+	if e := h.Audit.Last(t); e.Action != audit.PollVoted || e.Actor != h.bobID {
+		t.Errorf("audited %+v, want bob voted", e)
+	}
+}
+
+func TestDeletingAHeldAnonymousPollSealsIt(t *testing.T) {
+	h := newHarness(t)
+	h.Holds.Now = chat.Held{{ID: uuid.NewV7(), Channels: []uuid.UUID{h.channel}}}
+	m := h.poll(h.ada, "Which color?", anonymous(chat.VotesChangeable))
+	if _, err := h.vote(h.bob, m, false, "1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.Messages.Delete(h.ada, m.ID); err != nil {
+		t.Fatal(err)
+	}
+	voters, counters, filed, secret := h.Store.ChoicesOf(m.ID)
+	if filed != 0 || secret || counters["1"] != 1 || !slices.Equal(voters, []uuid.UUID{h.bobID}) {
+		t.Errorf("the held deleted poll keeps voters %v, counters %v, %d filed, secret %v", voters, counters, filed, secret)
+	}
+}
+
+func TestErasureLeavesTheChoiceCountedUnderNoKey(t *testing.T) {
+	for name, held := range map[string]bool{"held": true, "not held": false} {
+		t.Run(name, func(t *testing.T) {
+			h := newHarness(t)
+			m := h.poll(h.ada, "Which color?", anonymous(chat.VotesChangeable))
+			if _, err := h.vote(h.bob, m, false, "2"); err != nil {
+				t.Fatal(err)
+			}
+			var hold chat.Held
+			if held {
+				hold = chat.Held{{ID: uuid.NewV7(), Channels: []uuid.UUID{h.channel}}}
+			}
+			d, err := records.New(h.Service, h.Store).PersonalDataOf(t.Context(), h.bobID)
+			if err != nil || len(d.Voted) != 1 || d.Voted[0].MessageID != m.ID || len(d.Answers) != 0 {
+				t.Fatalf("bob's export: voted %+v, answers %+v, %v", d.Voted, d.Answers, err)
+			}
+			if err := h.Store.ErasePersonal(t.Context(), h.bobID, hold); err != nil {
+				t.Fatal(err)
+			}
+			voters, counters, filed, _ := h.Store.ChoicesOf(m.ID)
+			if filed != 0 || counters["2"] != 1 || slices.Contains(voters, h.bobID) != held {
+				t.Errorf("after the erasure: voters %v, counters %v, %d filed; want the choice counted, bob kept only for a hold", voters, counters, filed)
+			}
+		})
+	}
+}

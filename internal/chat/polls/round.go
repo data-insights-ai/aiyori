@@ -41,33 +41,39 @@ func ReminderID(messageID uuid.UUID) uuid.UUID {
 }
 
 // Closed writes chat.PollClosed for the poll of m in the transaction that
-// closes its form i, once, and settles its reminder for those who did not
-// vote: a poll closed again, or a message that is no poll, adds nothing.
-func Closed(ctx context.Context, tx Closing, events *chat.Events, m chat.Message, i chat.Interaction, at time.Time) error {
+// closes its form i, once, seals an anonymous one (Seal) and settles its
+// reminder for those who did not vote: a poll closed again, or a message
+// that is no poll, adds nothing. It returns an anonymous poll's voters,
+// whom the caller audits after the commit (Audit).
+func Closed(ctx context.Context, tx Closing, events *chat.Events, m chat.Message, i chat.Interaction, at time.Time) ([]uuid.UUID, error) {
 	p, err := tx.PollForUpdate(ctx, m.ID)
 	if errors.Is(err, chat.ErrNotFound) {
-		return nil
+		return nil, nil
 	}
 	if err != nil || p.ClosedAt != nil {
-		return err
+		return nil, err
 	}
 	if err := tx.MarkPollClosed(ctx, m.ID, at); err != nil {
-		return err
+		return nil, err
+	}
+	voters, err := Seal(ctx, tx, p)
+	if err != nil {
+		return nil, err
 	}
 	events.Add(chat.MessageEvent(chat.PollClosed, m))
 	if p.RemindedAt == nil {
-		return nil
+		return voters, nil
 	}
 	people, err := reminded(ctx, tx, m, i)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	for _, id := range people {
 		if err := settled(ctx, tx, m, id); err != nil {
-			return err
+			return nil, err
 		}
 	}
-	return nil
+	return voters, nil
 }
 
 // Voted settles the reminder of the poll p of m for the voter, once it
@@ -180,8 +186,13 @@ func (s *Service) settleAll(ctx context.Context, find func(now time.Time) ([]uui
 // settle closes or reminds one poll, after locking it as an answer does:
 // its message, its form, then the poll.
 func (s *Service) settle(ctx context.Context, id uuid.UUID, now time.Time) error {
-	return chat.InTxAs(ctx, s.k, func(ctx context.Context, tx Store, events *chat.Events) error {
-		m, err := tx.MessageForUpdate(ctx, id)
+	var (
+		m      chat.Message
+		voters []uuid.UUID
+	)
+	err := chat.InTxAs(ctx, s.k, func(ctx context.Context, tx Store, events *chat.Events) error {
+		var err error
+		m, err = tx.MessageForUpdate(ctx, id)
 		if err != nil {
 			return err
 		}
@@ -195,10 +206,12 @@ func (s *Service) settle(ctx context.Context, id uuid.UUID, now time.Time) error
 		}
 		switch {
 		case m.Deleted():
-			// Nothing is told of a deleted message; the poll stays shut.
+			// Nothing is told of a deleted message; the poll stays shut. A
+			// hold that keeps it had it sealed (KeepDeleted).
 			return tx.MarkPollClosed(ctx, id, now)
 		case p.Due(now) || i.Closed():
-			return closeDue(ctx, tx, events, m, i, now)
+			voters, err = closeDue(ctx, tx, events, m, i, now)
+			return err
 		case p.RemindAt != nil && !now.Before(*p.RemindAt) && p.RemindedAt == nil:
 			if err := tx.MarkPollReminded(ctx, id, now); err != nil {
 				return err
@@ -207,15 +220,19 @@ func (s *Service) settle(ctx context.Context, id uuid.UUID, now time.Time) error
 		}
 		return nil
 	})
+	if err == nil {
+		Audit(ctx, s.k, m, voters)
+	}
+	return err
 }
 
 // closeDue closes the form of m, unless a release that knows no polls
-// closed it, and tells poll.closed.
-func closeDue(ctx context.Context, tx Store, events *chat.Events, m chat.Message, i chat.Interaction, now time.Time) error {
+// closed it, and tells poll.closed; it returns an anonymous poll's voters.
+func closeDue(ctx context.Context, tx Store, events *chat.Events, m chat.Message, i chat.Interaction, now time.Time) ([]uuid.UUID, error) {
 	if !i.Closed() {
 		i.ClosedAt, i.UpdatedAt = &now, now
 		if err := tx.UpdateInteraction(ctx, i); err != nil {
-			return err
+			return nil, err
 		}
 		events.Add(chat.InteractionEvent(chat.InteractionUpdated, m, uuid.UUID{}))
 	}

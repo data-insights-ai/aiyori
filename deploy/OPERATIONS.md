@@ -503,6 +503,16 @@ runs, which after a failed release are that release's. A failed
 deploy/compose/deploy.sh rollback "$BACKUP_DIR"
 ```
 
+Before rolling back from 0.5 to 0.4, close every open anonymous poll
+(ADR 0038): 0.4 knows no polls and shows one as a form, which stores
+each vote as an answer with its voter, which the poll's readers and its
+sender then see. Its sender or a channel owner closes it
+(`updateInteraction` with `closed`); the open ones are listed by
+
+```sh
+$COMPOSE exec postgres psql -U postgres -d aiyori -c "SELECT message_id FROM chat.polls WHERE ballot = 'anonymous' AND closed_at IS NULL"
+```
+
 A backup taken before signed bundles holds only `images.env.previous`.
 A plain `git checkout` refuses over the `deploy/` a bundle changed, so
 write that release's `deploy/` from its tag, which leaves the untracked

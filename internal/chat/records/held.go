@@ -43,6 +43,9 @@ type HoldStore interface {
 	HeldPartsOf(ctx context.Context, ids []uuid.UUID) (HeldParts, error)
 	// AnswersOfMessages lists the answers to those of ids, oldest first.
 	AnswersOfMessages(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID][]chat.InteractionAnswer, error)
+	// HeldAnonymousPolls returns what a hold keeps of the anonymous polls
+	// among ids.
+	HeldAnonymousPolls(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]*AnonymousPoll, error)
 	// ChannelsNamed lists up to limit public and private channels whose
 	// name starts with text, ignoring case, by name.
 	ChannelsNamed(ctx context.Context, text string, limit int) ([]chat.Channel, error)
@@ -107,8 +110,18 @@ type HeldMessage struct {
 	Acknowledgements []chat.Acknowledgement
 	// Answers are the answers to its buttons and form, those the hold kept
 	// apart among them.
-	Answers   []chat.InteractionAnswer
+	Answers []chat.InteractionAnswer
+	// Anonymous is set for an anonymous poll, which keeps no answer.
+	Anonymous *AnonymousPoll
 	Encrypted bool
+}
+
+// AnonymousPoll is what a hold keeps of an anonymous poll (ADR 0038): the
+// counts its readers see (nil until they show) and who voted, by
+// account, without times; never who chose what.
+type AnonymousPoll struct {
+	Counts map[string]int
+	Voters []uuid.UUID
 }
 
 // heldPage is how many messages HeldMessages reads at once.
@@ -140,6 +153,24 @@ func (s *Service) HeldMessages(ctx context.Context, hold chat.Hold, channelID uu
 	}
 }
 
+// idsOf are the ids of messages, after noting in encrypted whether each
+// one's channel is end-to-end encrypted.
+func (s *Service) idsOf(ctx context.Context, messages []chat.Message, encrypted map[uuid.UUID]bool) ([]uuid.UUID, error) {
+	ids := make([]uuid.UUID, len(messages))
+	for i, m := range messages {
+		ids[i] = m.ID
+		if _, ok := encrypted[m.ChannelID]; ok {
+			continue
+		}
+		c, err := s.store.ChannelByID(ctx, m.ChannelID)
+		if err != nil {
+			return nil, err
+		}
+		encrypted[m.ChannelID] = c.Encrypted
+	}
+	return ids, nil
+}
+
 // heldPage reads one page of HeldMessages with what hangs on each
 // message; encrypted caches the channels' encryption.
 func (s *Service) heldPage(ctx context.Context, hold chat.Hold, channelID, after uuid.UUID, encrypted map[uuid.UUID]bool) ([]HeldMessage, error) {
@@ -147,16 +178,9 @@ func (s *Service) heldPage(ctx context.Context, hold chat.Hold, channelID, after
 	if err != nil || len(messages) == 0 {
 		return nil, err
 	}
-	ids := make([]uuid.UUID, len(messages))
-	for i, m := range messages {
-		ids[i] = m.ID
-		if _, ok := encrypted[m.ChannelID]; !ok {
-			c, err := s.store.ChannelByID(ctx, m.ChannelID)
-			if err != nil {
-				return nil, err
-			}
-			encrypted[m.ChannelID] = c.Encrypted
-		}
+	ids, err := s.idsOf(ctx, messages, encrypted)
+	if err != nil {
+		return nil, err
 	}
 	versions, err := s.store.VersionsOfMessages(ctx, ids)
 	if err != nil {
@@ -186,10 +210,14 @@ func (s *Service) heldPage(ctx context.Context, hold chat.Hold, channelID, after
 	if err != nil {
 		return nil, err
 	}
+	anonymous, err := s.store.HeldAnonymousPolls(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
 	markKept(kept.Answers)
 	out := make([]HeldMessage, len(messages))
 	for i, m := range messages {
-		out[i] = HeldMessage{Message: m, Versions: versions[m.ID], Attachments: files[m.ID], Encrypted: encrypted[m.ChannelID],
+		out[i] = HeldMessage{Message: m, Versions: versions[m.ID], Attachments: files[m.ID], Encrypted: encrypted[m.ChannelID], Anonymous: anonymous[m.ID],
 			Reactions:        withKept(reactions[m.ID], kept.Reactions[m.ID], func(r chat.Reaction) time.Time { return r.CreatedAt }),
 			Acknowledgements: withKept(acks[m.ID], kept.Acknowledgements[m.ID], func(a chat.Acknowledgement) time.Time { return a.At }),
 			Answers:          withKept(answers[m.ID], kept.Answers[m.ID], func(a chat.InteractionAnswer) time.Time { return a.AnsweredAt })}

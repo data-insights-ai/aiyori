@@ -49,11 +49,13 @@ ORDER BY p.message_id
 LIMIT sqlc.arg(row_limit);
 
 -- name: PollAbstainers :many
--- The members of the poll's conversation who have not voted.
+-- The members of the poll's conversation who have not voted: no answer,
+-- and on an anonymous poll no row in its voters.
 SELECT mb.user_id FROM chat.members mb
 JOIN chat.messages m ON m.channel_id = mb.channel_id
 WHERE m.id = sqlc.arg(message_id)::uuid
   AND NOT EXISTS (SELECT FROM chat.interaction_answers a WHERE a.message_id = m.id AND a.user_id = mb.user_id)
+  AND NOT EXISTS (SELECT FROM chat.poll_voters v WHERE v.message_id = m.id AND v.user_id = mb.user_id)
 ORDER BY mb.user_id;
 
 -- name: WithholdReplacedAnswer :exec

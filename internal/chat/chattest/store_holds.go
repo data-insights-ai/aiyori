@@ -78,6 +78,11 @@ func (s *Store) KeepDeleted(_ context.Context, messageID, by uuid.UUID, at time.
 	keepApart(&s.data.reactions, &s.data.kept.reactions, func(r chat.Reaction) bool { return r.MessageID == messageID })
 	keepApart(&s.data.acks, &s.data.kept.acks, func(a chat.Acknowledgement) bool { return a.MessageID == messageID })
 	keepApart(&s.data.answers, &s.data.kept.answers, func(a chat.InteractionAnswer) bool { return a.MessageID == messageID })
+	// No hold keeps an anonymous choice: the poll is sealed.
+	if a, ok := s.data.anonymous[messageID]; ok {
+		a.seal()
+		s.data.anonymous[messageID] = a
+	}
 	return nil
 }
 

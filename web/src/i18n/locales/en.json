@@ -2175,6 +2175,9 @@
         "answered": "Form answered",
         "updated": "Form changed"
       },
+      "poll": {
+        "voted": "Voted in an anonymous poll"
+      },
       "scim": {
         "connection_created": "Provisioning connected",
         "token_rotated": "Provisioning token replaced",

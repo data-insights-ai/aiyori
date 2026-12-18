@@ -344,11 +344,15 @@ edits) at 0.9 s to apply and 223 KB encoded, the same size as yjs.
 - **Voting** is `answerInteraction`; the stored form is derived from
   the poll, so a client that knows forms but not polls still works.
   `Message.interaction.poll` adds the options with their counts, the
-  number of voters and the caller's own choice. Results are live
-  (clients refetch on the event). An anonymous poll shows counts from
-  three ballots on, then changes them only when at least two new
-  ballots came in since the last change, and at closing, so no change
-  of a count points to one voter.
+  number of voters and the caller's own choice; on an anonymous poll
+  only that the caller voted, so nothing that reads as them (a key, a
+  tool reading as its owner, a kept answer) carries a choice. An open
+  poll's results are live (clients refetch on the event). An anonymous
+  poll shows no count and not how many voted while it is open: any
+  shown count that changed would tell, by the difference, how the
+  latest voters chose, and a voter who changes their vote could time
+  that. Closing shows how many voted and, where at least three did,
+  the votes of each option; with fewer, never.
 - **A changed vote** is `answerInteraction` with `replace: true`,
   accepted only on a poll whose votes are `changeable`; without it a
   second answer is 409, as for every form. It replaces the earlier
@@ -360,19 +364,21 @@ edits) at 0.9 s to apply and 223 KB encoded, the same size as yjs.
   `interaction.answered` to the conversation, the answer to the sender
   (an assistant's thread, a webhook), audited.
 - **An anonymous poll's vote** goes to no sender, assistant or webhook
-  and emits no `interaction.answered`, only `poll.counted` with the
-  message's id, when the counts change. The poll stores that a person
+  and emits no event. The poll stores that a person
   voted, without a time, and the choice apart from it, since times
   would link the two. The audit writes one entry per voter at closing,
   that the person voted, never the choice or when. A `final` choice is
   stored only as an increment of a per-option counter, so no row holds
-  it. A `changeable` choice is filed under a key derived from the
+  it. Only people vote on an anonymous poll: a service account's or an
+  assistant's vote is refused (403). Counts kept apart for such
+  accounts would show the choice of the few that voted, so every count
+  is people's by construction and the outcome needs no flag per ballot. A `changeable` choice is filed under a key derived from the
   person and a secret of the poll until the poll closes; closing adds
   the choices to the counters and deletes them, their keys and the
   secret. That deletion is a removal for good: it takes `chat.holds`
   shared like every other and deletes regardless, because no hold
   keeps an anonymous choice. A hold keeps an anonymous poll's counts
-  and who voted, without times. Until closing someone with the
+  as closing shows them and who voted, without times. Until closing someone with the
   database, or a backup of it, could link voter and choice, and the
   poll says so. The sender, admins, the API, a person's export and a
   hold's export never see who chose what.
@@ -467,7 +473,8 @@ members' devices, with the server storing and bounding ciphertext.
 - **What it does not hide.** The server sees the address and time of
   the request that brings a ballot; devices wait a random time before
   sending. In a group of three, two members who compare notes know the
-  third's vote: counts show from three ballots on, as above.
+  third's vote: counts show only at closing and from three ballots on,
+  as above.
 - **Evaluated and not used.** A tally by threshold decryption with a
   zero-knowledge proof per ballot (Helios, ElectionGuard) would also
   hide single ballots from the members' devices. Unlinkable ballots
