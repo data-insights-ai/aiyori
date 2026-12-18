@@ -205,17 +205,8 @@ func (s *Service) Retry(ctx context.Context, runID uuid.UUID) (Detail, error) {
 	case len(r.Data) == 0:
 		return Detail{}, workflows.ErrDataExpired
 	}
-	w, err := s.workflowOf(ctx, r)
+	w, err := s.retryable(ctx, r)
 	if err != nil {
-		return Detail{}, err
-	}
-	if !w.Acts() || w.Version != r.Version {
-		return Detail{}, fmt.Errorf("%w: the workflow is disabled or at another version", workflows.ErrConflict)
-	}
-	if err := s.pausedHere(ctx, w); err != nil {
-		return Detail{}, err
-	}
-	if err := s.labeledHere(ctx, w); err != nil {
 		return Detail{}, err
 	}
 	next := r
@@ -230,6 +221,23 @@ func (s *Service) Retry(ctx context.Context, runID uuid.UUID) (Detail, error) {
 	}
 	s.recordBy(ctx, audit.WorkflowRunRetried, next)
 	return s.detail(ctx, next, true)
+}
+
+// retryable is r's workflow as r would go on in it: enabled, at r's
+// version, not paused in r's channel, and, for a workspace workflow,
+// still brought there by its label.
+func (s *Service) retryable(ctx context.Context, r workflows.Run) (workflows.Workflow, error) {
+	w, err := s.workflowOf(ctx, r)
+	if err != nil {
+		return workflows.Workflow{}, err
+	}
+	if !w.Acts() || w.Version != r.Version {
+		return workflows.Workflow{}, fmt.Errorf("%w: the workflow is disabled or at another version", workflows.ErrConflict)
+	}
+	if err := s.pausedHere(ctx, w); err != nil {
+		return workflows.Workflow{}, err
+	}
+	return w, s.labeledHere(ctx, w)
 }
 
 // recordBy audits a person's act on a run.
