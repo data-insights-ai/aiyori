@@ -104,6 +104,15 @@ const agentNotice = async (page: Page) => {
   await expect(page.getByRole('status').filter({ hasText: /Research agent/ })).toBeVisible();
 };
 
+/** The composer's new poll, with every field shown and a problem marked
+ * on its field. */
+async function newPoll(page: Page) {
+  await page.getByRole('button', { name: de('Add'), exact: true }).click();
+  await page.getByRole('button', { name: de('Poll…') }).click();
+  await page.getByRole('checkbox', { name: de('Close at a set time') }).check();
+  await page.getByRole('button', { name: de('Post poll') }).click();
+}
+
 /** Every route, every tab and every dialog, in German. */
 export const screens: Screen[] = [
   { name: 'sign-in', path: () => '/sign-in', signedOut: true },
@@ -259,6 +268,29 @@ export const screens: Screen[] = [
       await page.getByRole('button', { name: de('Add'), exact: true }).click();
       await page.getByRole('button', { name: de('Send later…') }).click();
       await page.getByRole('menuitem', { name: de('Choose a time…') }).click();
+    },
+  },
+  { name: 'polls', path: (ids) => `/channels/${ids.polls}`, ready: feedReady },
+  {
+    name: 'dialog-poll',
+    path: (ids) => `/channels/${ids.polls}`,
+    ready: feedReady,
+    open: newPoll,
+    // The phone lays out its own composer, whose "+" opens anew.
+    shown: async (page) => {
+      if (!(await page.getByRole('dialog', { name: de('New poll') }).isVisible()))
+        await newPoll(page);
+    },
+  },
+  {
+    name: 'dialog-close-poll',
+    path: (ids) => `/channels/${ids.polls}`,
+    ready: feedReady,
+    open: async (page) => {
+      await feed(page)
+        .getByRole('button', { name: de('Close poll') })
+        .first()
+        .click();
     },
   },
   {

@@ -1,0 +1,70 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+/* A poll inside its frame (.msg-form, chat.css): the design system draws
+   every control; this lays out the options with their results, which
+   stack at phone width. */
+
+.poll-option {
+  display: flex;
+  flex-direction: column;
+  gap: var(--di-gap-4);
+  min-width: 0;
+}
+
+/* The bar starts under the option's text, not under its radio. */
+.poll-bar,
+.poll-voters {
+  padding-inline-start: var(--di-space-24);
+}
+
+.poll-voters,
+.poll-when,
+.poll-status {
+  margin: 0;
+  color: var(--di-text-muted);
+  font-size: var(--di-font-size-200);
+  overflow-wrap: anywhere;
+}
+
+.poll-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--di-gap-8);
+}
+
+.poll-actions:empty {
+  display: none;
+}
+
+/* The dialog's options: a field each, its move and remove buttons on the
+   label's line (the field's slot beside the label). */
+.poll-dialog-options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--di-gap-12);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.poll-dialog-option-tools {
+  display: flex;
+  gap: var(--di-gap-4);
+}
+
+.poll-dialog-time {
+  display: flex;
+  flex-direction: column;
+  gap: var(--di-gap-8);
+}
+
+.poll-dialog-when {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--di-gap-12);
+  padding-inline-start: var(--di-space-24);
+}
+
+.poll-dialog-when > * {
+  flex: 1 1 10rem;
+  min-width: 0;
+}

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import type { ComposerAction } from '../../slots';
 import { useChannel } from '../../chat';
-import { PickerTool } from '..';
+import { PickerTool } from '../../../ui/composerTools';
 import { MailPicker } from './MailPicker';
 import { useHasMyMail } from './myMailQueries';
 

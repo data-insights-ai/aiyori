@@ -173,12 +173,51 @@ GIFs work only if an admin turned GIF search on.
 
 ## Start a poll
 
-Type `/poll`, the question and the options, each after a `|`, such as
-`/poll Where do we have lunch? | Pizza | Sushi`, and send it. Aiyori
-posts the poll, in the thread if you write in one. Each person chooses
-one option and may change their vote until the poll is closed; everyone
-sees who chose what. A poll needs 2 options or more, at most as many as
-the workspace allows (20 unless an admin set fewer).
+1. In the composer, choose **+**, then **Poll…**.
+2. Write the question and the options. **Add option** adds one; the
+   arrows beside an option move it up or down, and **×** removes it.
+3. Choose whether each person picks **One option** or **Several
+   options**, whether votes are **Changeable** until the poll closes or
+   **Final** once cast, and whether the ballot is **Open** or
+   **Anonymous**.
+4. If you like, choose **Close at a set time** and **Remind who has not
+   voted**, each with a day and a time. The reminder comes once, before
+   the poll closes.
+5. Choose **Post poll**. Aiyori posts it, in the thread if you write in
+   one.
+
+A poll needs 2 options or more, at most as many as the workspace allows
+(20 unless an admin set fewer), each once. A field with a problem says
+so under it. **Poll…** is there when the workspace lets you create
+polls; an admin may leave that to admins. In an end-to-end encrypted
+channel it is not offered yet.
+
+Faster: type `/poll`, the question and the options, each after a `|`,
+such as `/poll Where do we have lunch? | Pizza | Sushi`, and send it.
+That poll takes one option per person, changeable votes and an open
+ballot.
+
+**Voting.** Choose your option and **Vote**. On a changeable poll,
+choose another option and **Change vote** until it closes; a final vote
+stays. A poll whose ballot is open shows each option's result, such as
+"3 of 7 votes, 43 %", beside its bar, and who chose it, and updates as
+votes come in.
+
+**Anonymous polls.** Nobody sees who chose what: not the sender, the
+admins, the API or an export. While the poll is open nobody sees a count
+or how many voted; you see only that you voted. When it closes, everyone
+sees how many voted and, if three people or more did, the result of each
+option; with fewer, the counts stay hidden. Until it closes, the poll
+says that someone with the database and the server's key could link
+voters and their choices; closing deletes that link. Only people vote,
+no assistant or service account.
+
+**Closing.** The poll's sender and the channel's owners choose **Close
+poll**; a poll with a set time closes by itself then. Nobody votes
+afterwards. If **Record the outcome as a decision** stayed on, the
+option with the most votes goes into the channel's record as a decision.
+A tie adds nothing, nor does an anonymous poll with fewer than three
+voters.
 
 An assistant asked in a conversation can post a poll there too.
 

@@ -93,5 +93,6 @@ export const chat = {
     savedRoute,
   ],
   realtime: { keys: chatEventKeys },
+  composerActions: [() => import('./polls').then((m) => m.pollAction)],
   mocks: import.meta.env.MODE === 'production' ? undefined : () => import('./mocks'),
 } satisfies FeatureManifest;

@@ -1,0 +1,294 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+import { Button, ConfirmDialog, Notice, NoticeBody, NoticeTitle } from '@data-insights-ai/ui';
+import { type RefObject, useEffect, useId, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import { ErrorText } from '../../../ui/ErrorText';
+import { useMe } from '../../identity';
+import { useListTime } from '../../people/preferences';
+import { type Message, useChannel } from '..';
+import { type Interaction, useAnswerInteraction } from '../forms';
+import { PollChoices } from './PollChoices';
+import { type Poll, useClosePoll, useVotes } from './pollQueries';
+import { useResultChanges } from './results';
+import '../chat.css';
+import './polls.css';
+
+type Frame = { message: Message; interaction: Interaction; poll: Poll };
+
+/**
+ * A poll (ADR 0038, "Polls"): its options to vote on, a changeable vote
+ * to change, the results as far as its ballot shows them, and closing for
+ * its sender and the channel's owners. Results refetch on the poll's
+ * events (interaction.answered, poll.closed); the status line says
+ * politely what changed.
+ */
+export function PollMessage({ author, ...frame }: Frame & { author: string }) {
+  const { message, interaction, poll } = frame;
+  const { t } = useTranslation();
+  const name = useId();
+  // A vote takes away the button that had the focus (Vote on a final
+  // poll) or disables it (Change vote, until another choice): the poll as
+  // a whole takes the focus then, not the page. Closing does too
+  // (useFocusOnClosing).
+  const whole = useRef<HTMLDivElement>(null);
+  const vote = useVote(frame, () => {
+    whole.current?.focus();
+  });
+  const closedHere = useRef(false);
+  useFocusOnClosing(whole, interaction.closedAt !== undefined, closedHere);
+  const openBallot = poll.ballot === 'open';
+  const votes = useVotes(message, openBallot && poll.voters > 0);
+  const changes = useResultChanges(poll);
+  const question =
+    interaction.ui.components.find((c) => c.name === 'choice')?.label ?? message.markdown;
+  return (
+    <div
+      ref={whole}
+      className="msg-form poll"
+      role="group"
+      aria-label={t('chat.poll.label', { name: author })}
+      tabIndex={-1}
+    >
+      {poll.linkable === true && (
+        <Notice variant="line">
+          <NoticeTitle>{t('chat.poll.anonymous')}</NoticeTitle>
+          <NoticeBody>{t('chat.poll.linkable')}</NoticeBody>
+        </Notice>
+      )}
+      <form
+        id={name}
+        onSubmit={(e) => {
+          e.preventDefault();
+          vote.submit();
+        }}
+      >
+        <PollChoices
+          poll={poll}
+          question={question}
+          name={name}
+          chosen={vote.chosen}
+          onChoose={vote.choose}
+          disabled={!vote.may || vote.pending}
+          hint={poll.votes === 'final' && vote.may ? t('chat.poll.finalHint') : ''}
+          votes={openBallot ? votes.data : undefined}
+        />
+      </form>
+      {/* Outside the form: closing asks in a dialog, whose own form would
+          submit the vote. Vote names the form it submits. */}
+      <PollActions frame={frame} formId={name} vote={vote} closedHere={closedHere} />
+      <PollWhen interaction={interaction} poll={poll} />
+      <p className="poll-status" role="status">
+        {[...statusLines(t, frame, vote), changes].filter(Boolean).join(' ')}
+      </p>
+      <ErrorText
+        error={vote.error}
+        conflict={t('chat.poll.conflict')}
+        forbidden={t('chat.poll.forbidden')}
+      />
+    </div>
+  );
+}
+
+type Vote = ReturnType<typeof useVote>;
+
+/** The caller's vote: what they chose, whether they may vote now and
+ * whether their choice differs from the vote they cast. A first vote or a
+ * changed one, by the poll's form's button. */
+function useVote({ message, interaction, poll }: Frame, onVoted: () => void) {
+  const answer = useAnswerInteraction(message);
+  const [picked, setPicked] = useState<string[] | undefined>(undefined);
+  const chosen = picked ?? poll.myChoice ?? [];
+  const mine = poll.myChoice ?? [];
+  const unchanged =
+    chosen.length === 0 || (chosen.length === mine.length && chosen.every((v) => mine.includes(v)));
+  const action = interaction.ui.components.find((c) => c.component === 'Button')?.action ?? 'vote';
+  return {
+    chosen,
+    choose: setPicked,
+    unchanged,
+    may: interaction.closedAt === undefined && (interaction.canAnswer || poll.canChange),
+    pending: answer.isPending,
+    error: answer.error,
+    submit: () => {
+      if (unchanged) return;
+      answer.mutate(
+        { action, values: { choice: { selected: chosen } }, replace: poll.voted },
+        {
+          onSuccess: () => {
+            setPicked(undefined);
+            onVoted();
+          },
+        },
+      );
+    },
+  };
+}
+
+/** Vote or Change vote while the caller may, and Close poll for its
+ * sender and the channel's owners while it is open and the channel is
+ * not archived (the server refuses a change there). */
+function PollActions({
+  frame,
+  formId,
+  vote,
+  closedHere,
+}: {
+  frame: Frame;
+  formId: string;
+  vote: Vote;
+  closedHere: RefObject<boolean>;
+}) {
+  const { t } = useTranslation();
+  const me = useMe().data;
+  const channel = useChannel(frame.message.channelId).data;
+  const closer =
+    frame.interaction.closedAt === undefined &&
+    channel !== undefined &&
+    !channel.archived &&
+    (frame.message.authorId === me?.id || channel.role === 'owner');
+  return (
+    <div className="poll-actions">
+      {vote.may && (
+        <Button
+          type="submit"
+          form={formId}
+          size="sm"
+          disabled={vote.unchanged}
+          loading={vote.pending}
+        >
+          {frame.poll.voted ? t('chat.poll.change') : t('chat.poll.vote')}
+        </Button>
+      )}
+      {closer && <ClosePoll message={frame.message} poll={frame.poll} closedHere={closedHere} />}
+    </div>
+  );
+}
+
+type T = ReturnType<typeof useTranslation>['t'];
+
+/** Where the poll stands for the caller: their vote, how many voted as
+ * far as the ballot shows it, and whether it is closed. */
+function statusLines(t: T, { interaction, poll }: Frame, vote: Vote): string[] {
+  const closed = interaction.closedAt !== undefined;
+  const lines: string[] = [];
+  if (vote.pending) lines.push(t('chat.poll.sending'));
+  if (poll.voted) {
+    const mine = poll.options.filter((o) => poll.myChoice?.includes(o.value));
+    lines.push(
+      mine.length > 0
+        ? t('chat.poll.mine', { choices: mine.map((o) => o.label).join(', ') })
+        : t('chat.poll.voted'),
+    );
+    if (poll.votes === 'final') lines.push(t('chat.poll.final'));
+  }
+  if (poll.ballot === 'open' || closed) lines.push(t('chat.poll.voters', { count: poll.voters }));
+  else lines.push(t('chat.poll.hiddenUntilClosed'));
+  if (closed && !poll.countsShown && poll.voters > 0) lines.push(t('chat.poll.fewVoters'));
+  if (closed) lines.push(t('chat.poll.closed'));
+  else if (!vote.may && !poll.voted) lines.push(t('chat.poll.readOnly'));
+  return lines;
+}
+
+/** When the poll closes by itself, or closed. */
+function PollWhen({ interaction, poll }: { interaction: Interaction; poll: Poll }) {
+  const { t } = useTranslation();
+  const listTime = useListTime();
+  const at = interaction.closedAt ?? poll.closesAt;
+  if (at === undefined) return null;
+  return (
+    <p className="poll-when">
+      {t(interaction.closedAt === undefined ? 'chat.poll.closes' : 'chat.poll.closedAt')}{' '}
+      <time dateTime={at}>{listTime(at)}</time>
+    </p>
+  );
+}
+
+/** Close poll, which asks first: nobody votes afterwards. closedHere
+ * marks that this browser closed it, so the poll may take the focus. */
+function ClosePoll({
+  message,
+  poll,
+  closedHere,
+}: {
+  message: Message;
+  poll: Poll;
+  closedHere: RefObject<boolean>;
+}) {
+  const { t } = useTranslation();
+  const close = useClosePoll(message);
+  const [asking, setAsking] = useState(false);
+  const consequences = [
+    ...(poll.recordsDecision ? [t('chat.poll.closeRecords')] : []),
+    ...(poll.ballot === 'anonymous' ? [t('chat.poll.closeAnonymous')] : []),
+  ];
+  return (
+    <>
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        onClick={() => {
+          setAsking(true);
+        }}
+      >
+        {t('chat.poll.close')}
+      </Button>
+      <ConfirmDialog
+        open={asking}
+        tone="neutral"
+        title={t('chat.poll.closeTitle')}
+        body={t('chat.poll.closeBody')}
+        consequences={consequences}
+        confirmLabel={t('chat.poll.close')}
+        cancelLabel={t('ui.cancel')}
+        busy={close.isPending}
+        {...(close.error ? { error: t('chat.poll.closeFailed') } : {})}
+        onConfirm={() => {
+          close.mutate(undefined, {
+            onSuccess: () => {
+              closedHere.current = true;
+              setAsking(false);
+            },
+          });
+        }}
+        onClose={() => {
+          setAsking(false);
+        }}
+      />
+    </>
+  );
+}
+
+/**
+ * Hands the focus to the poll when it closes and the focus fell to the
+ * page: Close poll goes once the poll is closed, and the closing's
+ * dialog, modal while it is open (the page behind inert), gives the focus
+ * back to that button as it closes. So the poll takes it a frame after the
+ * dialog went. From the page only when this browser closed it: closed by
+ * someone else or by its time, a mouse user's focus is often on the page
+ * while they read elsewhere, and neither the focus nor the view may jump.
+ * Focus inside the poll, whose controls went, moves without scrolling.
+ */
+function useFocusOnClosing(
+  whole: RefObject<HTMLDivElement | null>,
+  closed: boolean,
+  closedHere: RefObject<boolean>,
+) {
+  const wasOpen = useRef(!closed);
+  useEffect(() => {
+    const closing = closed && wasOpen.current;
+    wasOpen.current = !closed;
+    if (!closing) return;
+    const frame = requestAnimationFrame(() => {
+      const at = document.activeElement;
+      const fell = at === null || at === document.body;
+      if (fell && closedHere.current) whole.current?.focus();
+      else if (at !== null && whole.current?.contains(at))
+        whole.current.focus({ preventScroll: true });
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+    };
+  }, [closed, whole, closedHere]);
+}

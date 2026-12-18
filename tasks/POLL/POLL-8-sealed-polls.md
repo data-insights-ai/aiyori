@@ -2,7 +2,7 @@
 id: POLL-8
 title: Sealed polls with open ballots in encrypted channels - the devices' part
 status: open
-depends: [POLL-3, POLL-4]
+depends: []
 ---
 
 ADR 0038, "Polls, sealed", and ADR 0006, "Polls and documents". The
@@ -20,17 +20,18 @@ not part of this ticket.
 
 Done when:
 
-- The dialog (POLL-4) in an encrypted channel seals the question,
-  options and `multiple` in the poll's message and posts it with
-  `sealedPoll`; the anonymous mode is shown as coming, not as missing
-  for good.
+- The composer's "Poll…" (`pollAction`, today only among chat's plain
+  composer actions) and its dialog (`PollDialog`) in an encrypted
+  channel seal the question, options and `multiple` in the poll's
+  message and post it with `sealedPoll`; the anonymous mode is shown as
+  coming, not as missing for good.
 - A vote is sealed on the device as a ballot naming the poll's id and
   the choice (`castSealedBallot`, `replace` where changeable).
 - Members' devices open the ballots (`listSealedBallots`, refetched on
   `interaction.answered`) and drop a ballot whose MLS sender credential
   is not its row's `userId`, whose poll id inside is not this message,
   that repeats a ciphertext, or that is no valid choice; then tally and
-  show the results as POLL-3 does.
+  show the results as a plain channel's poll does (`PollMessage`).
 - A member who joined after some ballots were cast sees how many
   ballots this device cannot open, counted apart, never guessed.
 - Browsers turn `canVote` off at `closesAt` by their own clock (the

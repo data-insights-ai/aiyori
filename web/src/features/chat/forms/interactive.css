@@ -1,17 +1,6 @@
 /* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
-/* The frame of a message's buttons and form (A2UI): the design system
-   draws every control; this lays them out inside a message. */
-
-.msg-form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--di-gap-8);
-  max-width: 40rem;
-  margin: var(--di-space-8) 0 0;
-  padding: var(--di-space-12);
-  border: 1px solid var(--di-border);
-  border-radius: var(--di-radius-surface);
-}
+/* A message's buttons and form (A2UI) inside their frame (.msg-form,
+   chat.css): the design system draws every control; this lays them out. */
 
 .msg-form-column {
   display: flex;
