@@ -15,6 +15,7 @@ import (
 	"testing"
 	"uuid"
 
+	pgxbackend "github.com/bds421/rho-kit/infra/sqldb/pgx/v2"
 	"github.com/bds421/rho-kit/infra/v2/storage/membackend"
 
 	"github.com/data-insights-ai/aiyori/internal/app/testdb"
@@ -251,21 +252,28 @@ func TestTheWorkRoleReadsAnAnonymousPollOnlySealed(t *testing.T) {
 			t.Errorf("the work role read chat.%s: %v", table, err)
 		}
 	}
-	var sealed []uuid.UUID
-	rows, err := workPool.Pool().Query(t.Context(), `SELECT message_id FROM chat.sealed_poll_tallies`)
+	sealed := idsIn(t, workPool, `SELECT message_id FROM chat.sealed_poll_tallies`)
+	if !slices.Equal(sealed, []uuid.UUID{closed.ID}) {
+		t.Errorf("the work role's view of sealed tallies holds %v, want only the closed poll", sealed)
+	}
+}
+
+// idsIn are the ids query reads on pool.
+func idsIn(t *testing.T, pool *pgxbackend.Pool, query string) []uuid.UUID {
+	t.Helper()
+	rows, err := pool.Pool().Query(t.Context(), query)
 	if err != nil {
 		t.Fatal(err)
 	}
+	var out []uuid.UUID
 	for rows.Next() {
 		var id uuid.UUID
 		if err := rows.Scan(&id); err != nil {
 			t.Fatal(err)
 		}
-		sealed = append(sealed, id)
+		out = append(out, id)
 	}
-	if !slices.Equal(sealed, []uuid.UUID{closed.ID}) {
-		t.Errorf("the work role's view of sealed tallies holds %v, want only the closed poll", sealed)
-	}
+	return out
 }
 
 // What the database keeps of an open changeable vote links no voter
