@@ -53,7 +53,7 @@ func (a *rig) answererWith(chats runs.Conversations, confirmations runs.Confirma
 		},
 		Tools: answering.ToolPorts{
 			Hooks: hooks.NewService(hooks.Ports{Store: a.rules}), Skills: a.skills, SkillProposals: a.proposals, Connectors: a.conns, ModuleTools: a.modules,
-			Reminders: a.reminders, Later: a.later, LongJobs: a.longJobs, Memory: a.memory, Browser: a.browser,
+			Reminders: a.reminders, Later: a.later, LongJobs: a.longJobs, Memory: a.memory, Polls: a.polls, Browser: a.browser,
 			Workspace: a.files, Command: a.command, Fetcher: a.fetcher, Searcher: a.searcher, Search: a.search, Questions: a.questions, Handbook: a.handbook,
 			On: a.on,
 		},

@@ -127,7 +127,7 @@ func TestTheScopesComeFromTheContract(t *testing.T) {
 		"assistant:write billing:read billing:write skill:read skill:write assistant-confirmation:write connector:read connector:write " +
 		"dictation:read dictation:write encryption:read encryption:write calendar:read calendar:write drive:read drive:write " +
 		"documents:read documents:write my-mail:read my-mail:write holds:read holds:write agent:read agent:write meetings:write " +
-		"memory:read memory:write scanning:read schedule:read schedule:write workflow:read workflow:write " +
+		"memory:read memory:write scanning:read schedule:read schedule:write template:read template:write workflow:read workflow:write " +
 		"identity:admin-read identity:admin-write " +
 		"workspace:admin-read workspace:admin-write chat:admin-write audit:admin-read integrations:admin-read " +
 		"integrations:admin-write compliance:admin-write assistant:admin-read assistant:admin-write billing:admin-read " +

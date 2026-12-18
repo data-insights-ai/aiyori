@@ -56,7 +56,8 @@ Every core and module has a `README.md` with its parts. Cores: `audit`,
 `google` (a person's calendars, Drive, documents, mail), `holds`,
 `imports`, `integrations`, `invocations` (the log and grants of agent calls, ADR 0040), `mcp` (MCP endpoint, `llms.txt`), `meetings`,
 `memory`, `previews`, `reminders`, `scanning` (malware scanning of uploads over ICAP), `scheduledmessages`, `scim`
-(ADR 0020), `shares`, `workflows` (ADR 0037).
+(ADR 0020), `shares`, `templates` (assistant templates, ADR 0039),
+`workflows` (ADR 0037).
 
 ## Web, deployment, documentation
 

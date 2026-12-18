@@ -12,6 +12,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/polls"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
 
@@ -134,27 +135,21 @@ func pollOf(m chat.MessageView) *chat.PollView {
 
 // polled puts a closed poll's outcome into the step's results: its
 // options and their counts as text, who voted, and the option with the
-// most votes, or a tie when several share them. With no vote there is
-// neither.
+// most votes or a tie, by chat's one rule (polls.Decide): with no vote,
+// or a secret ballot of too few voters, there is neither.
 func polled(values map[string]string, key string, v chat.PollView) {
 	labels := make([]string, len(v.Options))
 	counts := make([]string, len(v.Options))
-	most, winners := 0, []string{}
 	for i, o := range v.Options {
 		labels[i] = o.Label
 		counts[i] = o.Label + " " + strconv.Itoa(o.Votes)
-		switch {
-		case o.Votes > most:
-			most, winners = o.Votes, []string{o.Label}
-		case o.Votes == most && most > 0:
-			winners = append(winners, o.Label)
-		}
 	}
+	r := polls.Decide(v.Ballot, v.Options, v.Voters)
 	values[key+"options"] = strings.Join(labels, ", ")
 	values[key+"counts"] = strings.Join(counts, ", ")
 	values[key+"voters"] = strconv.Itoa(v.Voters)
-	values[key+"tie"] = strconv.FormatBool(len(winners) > 1)
-	if len(winners) == 1 {
-		values[key+"winner"] = winners[0]
+	values[key+"tie"] = strconv.FormatBool(r.Tie)
+	if r.Won {
+		values[key+"winner"] = r.Winner.Label
 	}
 }

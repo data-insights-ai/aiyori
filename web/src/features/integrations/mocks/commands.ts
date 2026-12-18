@@ -2,6 +2,7 @@
 import type { components } from '../../../api/schema.gen';
 import { mockCommandAssistant } from '../../assistant/mocks/assistants';
 import { addMessage, me, state as chat } from '../../chat/mocks/chatState';
+import { addPoll } from '../../chat/mocks/formState';
 import { streamCommandAnswer } from '../../assistant/mocks/commandAnswers';
 import { mockGifsOn } from '../../gifs/mocks/gifs';
 import { mockMeetOn } from '../../meetings/mocks/calls';
@@ -46,6 +47,12 @@ const builtins: Command[] = [
     name: 'meet',
     description: 'Starts a video call and posts its link',
     argumentHint: '[title]',
+    source: 'builtin',
+  },
+  {
+    name: 'poll',
+    description: 'Start a poll.',
+    argumentHint: 'Question | Option | Option',
     source: 'builtin',
   },
   {
@@ -145,12 +152,26 @@ function runBuiltin(channelId: string, name: string, args: string, thread?: stri
   // through createMeetingCall; run here they are refused.
   if (name === 'remind' || name === 'gif' || name === 'meet') return undefined;
   if (name === 'shrug') return post(channelId, me(), `${args} ${shrug}`.trim(), thread);
+  if (name === 'poll') return postPoll(channelId, args, thread);
   if (args === '') return undefined;
   if (name === 'me') return post(channelId, me(), `_${args}_`, thread);
   const channel = chat.channels.find((c) => c.id === channelId);
   if (channel) channel.topic = args;
   mockRealtime.emit(`channel:${channelId}`, { type: 'channel.updated', channelId });
   return { visibility: 'public' as const };
+}
+
+/** /poll's question and options, parted by "|", with the defaults; fewer
+ * than two options, more than the workspace's 20 or one twice are
+ * refused. */
+function postPoll(channelId: string, args: string, thread?: string) {
+  const [question = '', ...rest] = args.split('|').map((p) => p.trim());
+  const options = rest.filter((o) => o !== '');
+  if (question === '' || options.length < 2 || options.length > 20) return undefined;
+  if (new Set(options).size !== options.length) return undefined;
+  const result = post(channelId, me(), question, thread);
+  addPoll(result.messageId, question, { options });
+  return result;
 }
 
 /** today, Nh or Nd, at most 30 days. */

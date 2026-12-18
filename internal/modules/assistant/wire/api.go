@@ -139,12 +139,9 @@ func buildAPI(core module.Core, s settings, st APIStores) (module.Provides, erro
 		SlashCommands: p.commands,
 		Endpoint:      runFiles(core, st, s.workspace, files, p.rules),
 		Ports:         module.Ports{Answers: answers, WorkspaceSearch: p.assistants, AuditRuns: auditRuns{st.Grants}},
-		// The workflows module shows what its runs' assistant steps cost.
-		RunCosts: st.Runs,
-		// The invocations module's list of every agent shows the
-		// assistants the caller sees here; the connectors module manages
-		// its connectors in the scopes skills are.
-		Agents: visible{p.assistants}, Skills: skills.ForConnectors{Service: skillsService},
+		// Workflows shows its assistant steps' cost; templates checks parts by Offers;
+		// invocations lists the caller's assistants; connectors manage in skills' scopes.
+		RunCosts: st.Runs, Offers: p.assistants, Agents: visible{p.assistants}, Skills: skills.ForConnectors{Service: skillsService},
 	}, nil
 }
 
@@ -257,6 +254,7 @@ func assistantService(core module.Core, st APIStores, cfg aiConfig, bills *billi
 	return assistant.NewService(store, core.Accounts(), cfg.provider, bills, assistant.WithAudit(core.Audit),
 		assistant.WithMenus(menus(core)), assistant.WithCommandAnswers(answers),
 		assistant.WithTranslator(cmds), assistant.WithReviser(cmds), assistant.WithAnswerStopper(core.ChatParts.Answers),
+		assistant.WithSkillFormat(skillFormat),
 		assistant.WithWorkspaceSearch(workspaceSearch(core.Redis, cfg, bills, chatsOf(core), queue))), cmds
 }
 

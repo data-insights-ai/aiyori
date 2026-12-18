@@ -1040,6 +1040,101 @@
     }
   },
   {
+    "name": "create_poll",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "ballot": {
+          "description": "open (default): every reader sees who chose what",
+          "enum": [
+            "open"
+          ],
+          "type": "string"
+        },
+        "choice": {
+          "description": "single (default): a vote chooses one option; multiple: several",
+          "enum": [
+            "single",
+            "multiple"
+          ],
+          "type": "string"
+        },
+        "closesAt": {
+          "description": "When the poll closes by itself, RFC 3339 with offset, in the future",
+          "format": "date-time",
+          "type": "string"
+        },
+        "idempotency_key": {
+          "description": "A key of yours (such as a UUID) that makes a retry of this call safe: the same key and input within 24 hours do it once and answer as the first time",
+          "maxLength": 200,
+          "pattern": "^[!-~]+$",
+          "type": "string"
+        },
+        "options": {
+          "description": "The choices in order, each once; at most the workspace's maximum",
+          "items": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 20,
+          "minItems": 2,
+          "type": "array"
+        },
+        "question": {
+          "description": "The question, the poll message's text",
+          "maxLength": 40000,
+          "minLength": 1,
+          "type": "string"
+        },
+        "remindAt": {
+          "description": "When those who have not voted are reminded once, RFC 3339 with offset, before closesAt",
+          "format": "date-time",
+          "type": "string"
+        },
+        "thread": {
+          "description": "Post the poll in the thread of this message",
+          "type": "string"
+        },
+        "to": {
+          "description": "#channel or @person (a direct message) or an id; may be left out with thread",
+          "type": "string"
+        },
+        "votes": {
+          "description": "changeable (default): a voter changes their vote until the poll closes; final: the first vote stays",
+          "enum": [
+            "changeable",
+            "final"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "question",
+        "options"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "conversation": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "thread_root": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
     "name": "delete_message",
     "inputSchema": {
       "additionalProperties": false,
@@ -2749,7 +2844,7 @@
                 "type": "string"
               },
               "kind": {
-                "description": "enum=decision,enum=question,enum=actionItem",
+                "description": "One of decision, question or actionItem",
                 "minLength": 1,
                 "type": "string"
               },

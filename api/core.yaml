@@ -3016,7 +3016,9 @@ paths:
         The earlier text stays in the message's history
         (listMessageVersions). Mentions are taken from the new text. A
         quote (quoteMessage) keeps the words it quotes: the new text starts
-        with them as quoted, else 422.
+        with them as quoted, else 422. A poll's question takes no new text
+        once someone voted (409): the votes and the decision recorded from
+        them answer it as it was asked.
       tags: [chat]
       x-guests: true
       x-permission: author
@@ -3123,7 +3125,11 @@ paths:
         person answers once, and unless the message takes one answer per
         person (perPerson) the first answer closes it; a closed message or a
         second answer is 409. On a poll whose votes are changeable, replace
-        replaces the caller's vote; a poll takes no vote after closesAt. The answer goes to the sender: it wakes an
+        replaces the caller's vote; a poll takes no vote after closesAt, and
+        only people vote: an account that is no person (an assistant, an
+        integration's, a workflow's or a person's service account, a
+        connected tool) gets 403, while a person's own API key, directly or
+        through MCP, votes as them. The answer goes to the sender: it wakes an
         assistant in its thread, or is delivered signed to a webhook's
         action URL. Audited as interaction.answered; readers hear
         interaction.answered.

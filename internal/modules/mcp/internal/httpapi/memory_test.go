@@ -6,6 +6,7 @@ import (
 	"encoding/json/v2"
 	"io"
 	"net/http"
+	"strings"
 	"testing"
 )
 
@@ -43,5 +44,30 @@ func TestProposeEntriesProposesInTheNamedChannel(t *testing.T) {
 	}
 	if ids, _ := got["ids"].([]any); len(ids) != 1 || got["conversation"] != "#general" {
 		t.Errorf("answer %v", got)
+	}
+}
+
+// An entry's kind is one of its values, which the schema's description
+// names (an enum there would refuse what the last release's schema took,
+// ADR 0033); another is refused and named before anything is proposed.
+func TestProposeEntriesRefusesAnUnknownKind(t *testing.T) {
+	entries, _ := inputSchemaOf(t, "propose_entries")["properties"].(map[string]any)["entries"].(map[string]any)
+	kind, _ := entries["items"].(map[string]any)["properties"].(map[string]any)["kind"].(map[string]any)
+	if got, _ := kind["description"].(string); got != "One of decision, question or actionItem" {
+		t.Errorf("kind %v", kind)
+	}
+	proposed := 0
+	api := func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/entries") {
+			proposed++
+		}
+		http.NotFound(w, r)
+	}
+	res := rpc(t, catalog(t), api, nil, "tools/call", map[string]any{"name": "propose_entries", "arguments": map[string]any{
+		"conversation": "0199a5a4-0000-7000-8000-000000000001",
+		"entries":      []any{map[string]any{"kind": "todo", "text": "Ship it", "message": "0199a5a4-0000-7000-8000-000000000010"}},
+	}})
+	if got := answer(res); proposed != 0 || !strings.Contains(got["error"].(string), "kind") {
+		t.Errorf("%v, proposed %d times", got, proposed)
 	}
 }

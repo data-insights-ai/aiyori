@@ -106,6 +106,8 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 		Types:    httpapi.Types,
 		Type:     httpapi.Type,
 		Personal: httpapi.Personal(s, r),
+		// The templates module checks its workflow parts with the catalog.
+		Offers: s,
 		Jobs: []module.Jobs{{
 			Queue: jobs.QueueName, MaxWorkers: 4, Use: queue.Use,
 			Register: func(reg *periodic.Registry) { jobs.AddWorker(reg, r) },

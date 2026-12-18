@@ -13,6 +13,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat/messages"
+	"github.com/data-insights-ai/aiyori/internal/chat/polls"
 
 	"github.com/bds421/rho-kit/infra/v2/storage/membackend"
 
@@ -35,6 +36,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/sandbox"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/tools"
+	searchtools "github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/tools/searching"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/invocationstest"
 )
@@ -59,6 +61,7 @@ type rig struct {
 	reminders   tools.Reminders     // nil offers no tool that acts later
 	later       tools.Later         // nil offers no tool that acts later
 	memory      tools.Memory        // nil gives runs no record, notes or proposals
+	polls       tools.Polls         // nil offers no create_poll
 	longJobs    runs.LongJobQueue   // nil follows no long job
 	summaries   *assistanttest.Summaries
 	limits      runs.Limits
@@ -72,8 +75,8 @@ type rig struct {
 	sandbox     sandbox.SandboxLimits
 	browser     runs.Browser           // zero offers no browser
 	search      runs.Searcher          // nil offers no search_workspace
-	questions   tools.Questions        // nil searches by words alone
-	handbook    tools.Handbook         // nil offers no search_handbook
+	questions   searchtools.Questions  // nil searches by words alone
+	handbook    searchtools.Handbook   // nil offers no search_handbook
 	modules     tools.ModuleTools      // the other modules' tools; nil offers none
 	previews    answering.HeldAnswers  // the held answers' texts; nil keeps none
 	files       tools.Workspace        // the workspaces; nil offers none of their tools
@@ -113,7 +116,7 @@ func newAnswers(t *testing.T) *rig {
 	a.chats = chatParts{
 		core, search.New(core, a.chatStore), reactions.New(core, a.chatStore), uploads, chatanswers.New(core, a.chatStore, uploads),
 		observing.New(core, a.chatStore), forms.New(core, a.chatStore), wake.New(core, a.chatStore), channels.New(core, a.chatStore),
-		history.New(core, a.chatStore), messages.New(core, a.chatStore),
+		history.New(core, a.chatStore), messages.New(core, a.chatStore), polls.New(core, a.chatStore),
 	}
 	h.chats = core
 	a.billing = h.bills
@@ -466,6 +469,7 @@ type (
 	channelsPart  = channels.Service
 	historyPart   = history.Service
 	messagesPart  = messages.Service
+	pollsPart     = polls.Service
 )
 
 // chatParts is chat with the parts the assistant uses, as its wire hands
@@ -482,4 +486,5 @@ type chatParts struct {
 	*channelsPart
 	*historyPart
 	*messagesPart
+	*pollsPart
 }

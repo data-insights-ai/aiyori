@@ -104,9 +104,17 @@ func EntryEvent(e Entry) Event {
 
 // TellDecided writes EntryDecided in tx for a workflow's proposal before
 // that a person confirmed or rejected, or whose message was deleted, and
-// keeps a rejection (Rejection), so the run cannot propose it again. Any
-// other entry waits for nobody.
+// keeps a rejection (Rejection), so the run cannot propose it again. A
+// poll's decision removed or rejected, in effect or not, keeps a
+// rejection of no run, so poll.closed heard again does not bring it back;
+// nothing waits on it. Any other entry waits for nobody.
 func TellDecided(ctx context.Context, tx Store, events *Emitter, before Entry, rejected bool, at time.Time) error {
+	if before.By.Kind == ByPoll {
+		if !rejected {
+			return nil
+		}
+		return tx.InsertRejection(ctx, Rejection{EntryID: before.ID, ChannelID: before.ChannelID, At: at})
+	}
 	if before.By.Kind != ByWorkflow || before.State != StateProposed || before.Acting {
 		return nil
 	}

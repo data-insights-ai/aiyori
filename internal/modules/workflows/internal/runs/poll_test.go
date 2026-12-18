@@ -71,7 +71,8 @@ func (c *fakeChat) preparePoll(ctx context.Context, p *chat.NewPoll) error {
 
 // view is the poll as a reader of its message sees it, with its counts.
 func (p *fakePoll) view(id uuid.UUID) *chat.InteractionView {
-	v := &chat.PollView{MessageID: id, Multiple: p.in.Multiple, ClosesAt: p.in.ClosesAt, ClosedAt: p.closed, Voters: p.voters}
+	// The step posts with the default ballot, open, as chat sets it.
+	v := &chat.PollView{MessageID: id, Multiple: p.in.Multiple, Ballot: chat.BallotOpen, ClosesAt: p.in.ClosesAt, ClosedAt: p.closed, Voters: p.voters}
 	for i, o := range p.in.Options {
 		value := strconv.Itoa(i + 1)
 		v.Options = append(v.Options, chat.PollOption{Value: value, Label: o, Votes: p.votes[value]})

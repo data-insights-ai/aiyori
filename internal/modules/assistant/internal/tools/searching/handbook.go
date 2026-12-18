@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-package tools
+package searching
 
 import (
 	"context"
@@ -11,6 +11,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/handbook"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/tools"
 )
 
 // Handbook searches Aiyori's handbook as the caller in ctx
@@ -19,17 +20,14 @@ type Handbook interface {
 	Search(ctx context.Context, q handbook.Query) (handbook.Result, error)
 }
 
-// HandbookTool answers questions about Aiyori itself.
-const HandbookTool = "search_handbook"
-
 // handbookSpec is the tool's name, description and input, those of the
 // MCP task tool of the same name (the mcp module).
 var handbookSpec = runs.ToolSpec{
-	Name: HandbookTool,
+	Name: tools.HandbookTool,
 	Description: "Find the sections of Aiyori's handbook that answer a question about Aiyori itself: what it can do and how to do " +
 		"something in it. The handbook is in English: search with English words, and answer in the language of the person's question. " +
 		"Each result has the section's link: link every section you use with it.",
-	Schema: ObjectSchema(map[string]any{
+	Schema: tools.ObjectSchema(map[string]any{
 		"query": map[string]any{"type": "string", "minLength": 1, "maxLength": handbook.MaxQuery, "description": "The question, in English words"},
 		"limit": map[string]any{"type": "integer", "minimum": 1, "maximum": handbook.MaxLimit, "description": "How many sections; 3 when left out"},
 	}, "query"),
@@ -55,29 +53,33 @@ type handbookSection struct {
 // searches it in English and answers in the language of the person's
 // question. It reads no conversation, so every run may have it; a key
 // without assistant:read does not (Needs).
-func HandbookFor(h Handbook, asker identity.Principal) Tool {
-	return Tool{
+func HandbookFor(h Handbook, asker identity.Principal) tools.Tool {
+	return tools.Tool{
 		Spec:  handbookSpec,
 		Needs: identity.ScopeAssistantRead,
-		Prepare: func(_ context.Context, c *runs.ToolCall) (ToolArgs, error) {
+		Prepare: func(_ context.Context, c *runs.ToolCall) (tools.ToolArgs, error) {
 			raw, err := json.Marshal(c.Input)
 			if err != nil {
-				return ToolArgs{}, ErrToolInput
+				return tools.ToolArgs{}, tools.ErrToolInput
 			}
 			var in handbookInput
 			if json.Unmarshal(raw, &in) != nil {
-				return ToolArgs{}, ErrToolInput
+				return tools.ToolArgs{}, tools.ErrToolInput
 			}
-			return ToolArgs{handbook: in, Targets: []string{"handbook"}}, nil
+			return tools.ToolArgs{Input: in, Targets: []string{"handbook"}}, nil
 		},
-		Run: func(ctx context.Context, p ToolArgs) (ToolOutput, error) {
+		Run: func(ctx context.Context, p tools.ToolArgs) (tools.ToolOutput, error) {
+			in, ok := p.Input.(handbookInput)
+			if !ok {
+				return tools.ToolOutput{}, tools.ErrToolInput
+			}
 			ctx = identity.WithPrincipal(ctx, asker.ForOperation(identity.ScopeAssistantRead))
-			r, err := h.Search(ctx, handbook.Query{Q: p.handbook.Query, Limit: p.handbook.Limit})
+			r, err := h.Search(ctx, handbook.Query{Q: in.Query, Limit: in.Limit})
 			if errors.Is(err, assistant.ErrInvalidInput) {
-				return ToolOutput{}, ErrToolInput
+				return tools.ToolOutput{}, tools.ErrToolInput
 			}
 			if err != nil {
-				return ToolOutput{}, err
+				return tools.ToolOutput{}, err
 			}
 			found := make([]handbookSection, len(r.Sections))
 			texts := make([]string, len(r.Sections))
@@ -85,7 +87,7 @@ func HandbookFor(h Handbook, asker identity.Principal) Tool {
 				found[i] = handbookSection{Page: s.Page, Section: s.Heading, Link: s.Link}
 				texts[i] = s.Text
 			}
-			return ToolOutput{Texts: texts, Encode: func(texts []string) (string, error) {
+			return tools.ToolOutput{Texts: texts, Encode: func(texts []string) (string, error) {
 				for i := range found {
 					found[i].Text = texts[i]
 				}
@@ -96,10 +98,10 @@ func HandbookFor(h Handbook, asker identity.Principal) Tool {
 	}
 }
 
-// WithHandbook offers a run search_handbook as asker; none without a
-// handbook.
-func (a *Kit) WithHandbook(asker identity.Principal, tools map[string]Tool) {
-	if a.Handbook != nil {
-		tools[HandbookTool] = HandbookFor(a.Handbook, asker)
+// WithHandbook offers a run search_handbook as asker through h; none
+// without one.
+func WithHandbook(h Handbook, asker identity.Principal, set map[string]tools.Tool) {
+	if h != nil {
+		set[tools.HandbookTool] = HandbookFor(h, asker)
 	}
 }

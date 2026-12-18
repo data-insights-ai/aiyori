@@ -1,0 +1,95 @@
+# The daily standup (ADR 0039, "Release plan"): on the chosen weekdays
+# the workflow posts the questions in the channel, waits until the time of
+# the summary, and the assistant sums up the answers and blockers of the
+# questions' thread.
+id: daily-standup
+version: 1
+texts:
+  en:
+    title: Daily standup
+    summary: Posts the standup questions in a channel on the chosen days, then sums up the answers and blockers at the time you choose.
+    parameters:
+      channel: Channel of the standup
+      days: Days of the standup
+      questionsAt: Time of the questions
+      summaryAt: Time of the summary
+      timeZone: Time zone
+      questions: Questions
+  de:
+    title: Tägliches Standup
+    summary: Stellt die Standup-Fragen an den gewählten Tagen in einem Kanal und fasst zur gewählten Zeit die Antworten und Hindernisse zusammen.
+    parameters:
+      channel: Kanal des Standups
+      days: Tage des Standups
+      questionsAt: Uhrzeit der Fragen
+      summaryAt: Uhrzeit der Zusammenfassung
+      timeZone: Zeitzone
+      questions: Fragen
+  es:
+    title: Reunión diaria
+    summary: Publica las preguntas de la reunión diaria en un canal los días elegidos y resume las respuestas y los obstáculos a la hora que usted elija.
+    parameters:
+      channel: Canal de la reunión
+      days: Días de la reunión
+      questionsAt: Hora de las preguntas
+      summaryAt: Hora del resumen
+      timeZone: Zona horaria
+      questions: Preguntas
+parameters:
+  - name: channel
+    type: channel
+    example: Team channel
+  - name: days
+    type: weekdays
+    example: [mon, tue, wed, thu, fri]
+  - name: questionsAt
+    type: timeOfDay
+    example: "09:00"
+  - name: summaryAt
+    type: timeOfDay
+    example: "11:00"
+  - name: timeZone
+    type: timeZone
+    example: Europe/Vienna
+  - name: questions
+    type: text
+    maxLength: 2000
+    example: |-
+      Good morning! Please answer in this thread:
+      1. What did you finish yesterday?
+      2. What are you working on today?
+      3. Is anything blocking you?
+parts:
+  - kind: assistant
+    displayName: Standup
+    instructions: >-
+      You run the team's daily standup. When asked for a summary, read the
+      answers in the thread of the standup questions and write a short
+      summary: what the team finished, what it works on today, and every
+      blocker with the person who named it. Do not invent answers; name who
+      has not answered.
+  - kind: membership
+    channelId: "{{params.channel}}"
+  - kind: workflow
+    scope: channel
+    channelId: "{{params.channel}}"
+    name: Daily standup
+    definition:
+      trigger:
+        kind: schedule
+        times: ["{{params.questionsAt}}"]
+        weekdays: "{{params.days}}"
+        timeZone: "{{params.timeZone}}"
+      steps:
+        - id: questions
+          kind: post
+          text: "{{params.questions}}"
+        - id: until_summary
+          kind: wait
+          until: "{{params.summaryAt}}"
+          timeZone: "{{params.timeZone}}"
+        - id: summary
+          kind: assistant
+          assistantId:
+            example: Standup
+          instruction: Sum up the answers and blockers in this thread.

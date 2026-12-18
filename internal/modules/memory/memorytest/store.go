@@ -8,6 +8,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 	"time"
@@ -91,7 +92,8 @@ func (s *Store) Notify(_ context.Context, m notify.Message) error {
 func (s *Store) InsertEntry(_ context.Context, e memory.Entry) error {
 	defer s.lock()()
 	if _, ok := s.data().entries[e.ID]; ok {
-		return errDuplicate
+		// As the postgres store answers a fixed id stored meanwhile.
+		return fmt.Errorf("%w: %w", memory.ErrConflict, errDuplicate)
 	}
 	s.data().entries[e.ID] = e
 	return nil

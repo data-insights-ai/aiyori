@@ -25,8 +25,17 @@ type Service struct {
 	reviser    Reviser
 	workspace  WorkspaceSearcher
 	stopper    AnswerStopper
+	skills     SkillFormat
 	now        func() time.Time
 }
+
+// SkillFormat refuses files that are no skill in the Agent Skills format,
+// as an assistant.ErrInvalidInput naming the reason. internal/skills
+// implements it; the root cannot import it, as skills builds on the root.
+type SkillFormat func(files map[string][]byte) error
+
+// WithSkillFormat sets the format CheckSkill holds files to.
+func WithSkillFormat(f SkillFormat) Option { return func(s *Service) { s.skills = f } }
 
 // Option changes a Service.
 type Option func(*Service)

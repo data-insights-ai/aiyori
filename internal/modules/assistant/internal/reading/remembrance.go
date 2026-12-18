@@ -83,8 +83,8 @@ func (rd *Reader) remembered(ctx context.Context, j chat.AnswerJob, people runs.
 }
 
 // recordItem is an entry in effect as the model reads it: Confirmed says
-// whether a person confirmed it, and By names the automation (an
-// assistant, a workflow) whose entry is in effect unconfirmed, so the
+// whether a person confirmed it, and By names what wrote an entry in
+// effect unconfirmed (an assistant, a workflow, a closed poll), so the
 // model never takes automation's entry for the people's word (ADR 0038,
 // "Autonomy").
 type recordItem struct {
@@ -102,7 +102,7 @@ func Record(entries []memory.Entry, people runs.Roster) []recordItem {
 	out := make([]recordItem, len(entries))
 	for i, e := range entries {
 		out[i] = recordItem{Kind: string(e.Kind), Text: e.Text, Confirmed: e.State == memory.StateConfirmed}
-		if !out[i].Confirmed && (e.By.Kind == memory.ByAssistant || e.By.Kind == memory.ByWorkflow) {
+		if !out[i].Confirmed && e.By.Kind != "" && e.By.Kind != memory.ByPerson {
 			out[i].By = string(e.By.Kind)
 		}
 		if e.OwnerID != (uuid.UUID{}) {
