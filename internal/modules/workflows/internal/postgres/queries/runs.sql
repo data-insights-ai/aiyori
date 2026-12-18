@@ -16,8 +16,9 @@ ORDER BY w.created_at, w.id;
 -- name: LockWorkflowRuns :exec
 -- Serializes what changes a workflow's runs, on every replica, until the
 -- transaction ends: starting, moving, ending and retrying a run, firing
--- its schedule, changing its owner, deleting it and erasing a person
--- (several in the order of their ids). Each takes it before any row
+-- its schedule, changing its owner, deleting it, erasing a person
+-- (several in the order of their ids), and pausing or resuming a
+-- workspace workflow in its channels. Each takes it before any row
 -- lock, so the order is the same everywhere.
 SELECT pg_advisory_xact_lock(hashtextextended('workflow-runs:' || sqlc.arg(workflow_id)::uuid::text, 0));
 

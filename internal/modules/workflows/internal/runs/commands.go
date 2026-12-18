@@ -59,9 +59,13 @@ func (c Commands) Commands(ctx context.Context, at module.SlashContext) ([]modul
 	return out, nil
 }
 
-// Names implements module.SlashCommands: none, as a workflow's command
-// gives way to every other source's (the problem commandTaken).
-func (Commands) Names(context.Context) ([]string, error) { return nil, nil }
+// Names implements module.SlashCommands: the commands of the enabled
+// workflows, in any channel, which an integration registered later may
+// not take. A workflow's own command gives way to every other source's
+// at save (the problem commandTaken).
+func (c Commands) Names(ctx context.Context) ([]string, error) {
+	return c.s.p.Store.EnabledCommands(ctx)
+}
 
 // Run implements module.SlashCommands: the channel's first enabled
 // workflow with the command starts a run by the caller, the text after

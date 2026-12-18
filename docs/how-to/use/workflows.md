@@ -118,7 +118,9 @@ workflow refuses a command that another command already has: a
 built-in command such as `/poll`, an integration's or an assistant's
 such as `/ask`, or another workflow of this channel that is on. A
 workflow that is off keeps its command, and turning it on again
-refuses it while another workflow has that command.
+refuses it while another command has it by then. An admin cannot
+register an integration's command under a command a workflow that is on
+has.
 
 You can also start it from the workflow:
 

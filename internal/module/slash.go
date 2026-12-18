@@ -105,8 +105,10 @@ type SlashContext struct {
 // after its own built-in and registered ones (Core.SlashCommands).
 // Commands lists only what the caller may run in the channel; Run
 // answers ok false for a name the source does not have. Names are every
-// name the source may list, whoever asks where: a workflow's command,
-// which the menu lists after them, may not take one.
+// name the source may list, whoever asks where: another source's command
+// may not take one, as the menu would run only the first source's (a
+// workflow's command is refused at save, an integration's at
+// registration).
 type SlashCommands interface {
 	Commands(ctx context.Context, at SlashContext) ([]SlashCommand, error)
 	Run(ctx context.Context, at SlashContext, run SlashRun) (SlashResult, bool, error)

@@ -4,6 +4,7 @@ package runs
 
 import (
 	"context"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
@@ -29,8 +30,8 @@ type Definitions interface {
 	// AccessRuns is AccessIn for the runs a workflow has in a channel,
 	// whether or not its label is still on it.
 	AccessRuns(ctx context.Context, id, channelID uuid.UUID) (workflows.Workflow, identity.Principal, bool, error)
-	// Pause disables a workflow without a caller.
-	Pause(ctx context.Context, w workflows.Workflow, reason string) error
+	// Pause disables a workflow without a caller, for a cause from at.
+	Pause(ctx context.Context, w workflows.Workflow, reason string, at time.Time) error
 	// Effective is the workspace's policy as it applies, checking no caller.
 	Effective(ctx context.Context) (workflows.Policy, error)
 	// ForChannel is the policy as it applies in a channel, its limits

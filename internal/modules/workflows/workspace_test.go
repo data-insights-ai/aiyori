@@ -245,7 +245,7 @@ func TestTheOverviewListsWorkspaceWorkflowsApartWithTheirPauses(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, c := range []uuid.UUID{w.channel, w.other} {
-		if err := w.s.Pause(context.Background(), one.InChannel(c), workflows.ErrorAssistantLimit); err != nil {
+		if err := w.s.Pause(context.Background(), one.InChannel(c), workflows.ErrorAssistantLimit, time.Now()); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -381,7 +381,7 @@ func TestAWorkspaceWorkflowPausesInOneChannel(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := w.s.Pause(context.Background(), created.InChannel(w.channel), workflows.ErrorAssistantLimit); err != nil {
+	if err := w.s.Pause(context.Background(), created.InChannel(w.channel), workflows.ErrorAssistantLimit, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	here, _ := w.s.List(w.as(w.member), w.channel)
@@ -402,7 +402,7 @@ func TestAWorkspaceWorkflowPausesInOneChannel(t *testing.T) {
 	if here, _ := w.s.List(w.as(w.member), w.channel); len(here) != 1 || !here[0].Enabled {
 		t.Errorf("resumed: %+v", here)
 	}
-	if err := w.s.Pause(context.Background(), created.InChannel(w.other), workflows.ErrorAccountLost); err != nil {
+	if err := w.s.Pause(context.Background(), created.InChannel(w.other), workflows.ErrorAccountLost, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	got, err = w.s.Get(w.as(w.admin), created.ID)
@@ -439,7 +439,7 @@ func TestAnAdminResumesAWorkspaceWorkflowInOneChannel(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, c := range []uuid.UUID{w.channel, w.other} {
-		if err := w.s.Pause(context.Background(), wf.InChannel(c), workflows.ErrorAssistantLimit); err != nil {
+		if err := w.s.Pause(context.Background(), wf.InChannel(c), workflows.ErrorAssistantLimit, time.Now()); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -457,7 +457,8 @@ func TestAnAdminResumesAWorkspaceWorkflowInOneChannel(t *testing.T) {
 	if len(events) != 1 || events[0].ChannelID != w.channel || events[0].WorkflowID != wf.ID {
 		t.Errorf("events: %+v", events)
 	}
-	if e := w.audit.last(); e.Action != audit.WorkflowEnabled || e.Actor != w.admin || e.Details["channelId"] != w.channel.String() {
+	e := w.audit.last()
+	if e.Action != audit.WorkflowEnabled || e.Actor != w.admin || e.Details["channelId"] != w.channel.String() {
 		t.Errorf("audit: %+v", e)
 	}
 	_, err = w.s.ResumeIn(w.as(w.admin), wf.ID, w.channel)
@@ -475,7 +476,7 @@ func TestResumingInOneChannelIsTheAdminsAndAWorkspaceWorkflows(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := w.s.Pause(context.Background(), wf.InChannel(w.channel), workflows.PauseFailures); err != nil {
+	if err := w.s.Pause(context.Background(), wf.InChannel(w.channel), workflows.PauseFailures, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	_, err = w.s.ResumeIn(w.as(w.owner), wf.ID, w.channel)

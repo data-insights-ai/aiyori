@@ -42,6 +42,11 @@ func (s *Store) PauseIn(_ context.Context, workflowID, channelID uuid.UUID, reas
 	if _, ok := s.pauses[key]; ok || s.index(workflowID) < 0 {
 		return false, nil
 	}
+	for _, since := range []time.Time{s.enabledAt[workflowID], s.resumedAt[key]} {
+		if !since.IsZero() && !since.Before(at) {
+			return false, nil // resumed at or after the pause's cause
+		}
+	}
 	if s.pauses == nil {
 		s.pauses = map[[2]uuid.UUID]workflows.ChannelPause{}
 	}
@@ -51,13 +56,15 @@ func (s *Store) PauseIn(_ context.Context, workflowID, channelID uuid.UUID, reas
 }
 
 // Resume implements workflows.Store.
-func (s *Store) Resume(_ context.Context, workflowID uuid.UUID, at time.Time) error {
+func (s *Store) Resume(_ context.Context, workflowID uuid.UUID, at time.Time, ev workflows.Event) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for key := range s.pauses {
 		if key[0] == workflowID {
 			delete(s.pauses, key)
-			s.events = append(s.events, workflows.Event{ChannelID: key[1], WorkflowID: workflowID})
+			there := ev
+			there.ChannelID = key[1]
+			s.events = append(s.events, there)
 		}
 	}
 	if s.enabledAt == nil {
@@ -136,6 +143,19 @@ func (s *Store) Commanded(_ context.Context, command string) ([]workflows.Workfl
 	for _, w := range s.workflows {
 		if w.Enabled && w.Command() == command {
 			out = append(out, clone(w))
+		}
+	}
+	return out, nil
+}
+
+// EnabledCommands implements workflows.Store.
+func (s *Store) EnabledCommands(context.Context) ([]string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []string
+	for _, w := range s.workflows {
+		if name := w.Command(); w.Enabled && name != "" && !slices.Contains(out, name) {
+			out = append(out, name)
 		}
 	}
 	return out, nil

@@ -328,6 +328,36 @@ func (q *Queries) DeleteWorkflow(ctx context.Context, id uuid.UUID) (*uuid.UUID,
 	return account_id, err
 }
 
+const enabledCommands = `-- name: EnabledCommands :many
+SELECT DISTINCT (v.definition -> 'trigger' ->> 'command')::text AS command
+FROM workflows.workflows w
+JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
+WHERE w.enabled AND v.definition -> 'trigger' ->> 'kind' = 'command' AND v.definition -> 'trigger' ->> 'command' IS NOT NULL
+ORDER BY 1
+`
+
+// The commands of the enabled workflows, which another source's command
+// may not take.
+func (q *Queries) EnabledCommands(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, enabledCommands)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var command string
+		if err := rows.Scan(&command); err != nil {
+			return nil, err
+		}
+		items = append(items, command)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const insertChannelLimits = `-- name: InsertChannelLimits :execrows
 INSERT INTO workflows.channel_limits (channel_id, version, workflows_per_channel, runs_per_hour, runs_at_once,
     failures_before_pause, run_depth, steps_per_definition, branches_per_parallel, min_interval_minutes, data_per_run,
@@ -842,6 +872,29 @@ func (q *Queries) ResumeInChannel(ctx context.Context, arg ResumeInChannelParams
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const resumedSince = `-- name: ResumedSince :one
+SELECT coalesce(greatest(w.enabled_at, cr.resumed_at) >= $1::timestamptz, false)::boolean AS resumed
+FROM workflows.workflows w
+LEFT JOIN workflows.channel_resumes cr ON cr.workflow_id = w.id AND cr.channel_id = $2::uuid
+WHERE w.id = $3::uuid
+`
+
+type ResumedSinceParams struct {
+	At         time.Time
+	ChannelID  uuid.UUID
+	WorkflowID uuid.UUID
+}
+
+// Whether a workspace workflow was resumed in a channel, or enabled, at
+// or after a pause's cause: such a pause comes too late. Read under the
+// workflow's lock (LockWorkflowRuns), which a resume holds too.
+func (q *Queries) ResumedSince(ctx context.Context, arg ResumedSinceParams) (bool, error) {
+	row := q.db.QueryRow(ctx, resumedSince, arg.At, arg.ChannelID, arg.WorkflowID)
+	var resumed bool
+	err := row.Scan(&resumed)
+	return resumed, err
 }
 
 const unnameChannelLimits = `-- name: UnnameChannelLimits :exec

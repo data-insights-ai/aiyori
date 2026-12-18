@@ -57,10 +57,12 @@ func TestTheMenuListsTheChannelsCommandWorkflows(t *testing.T) {
 	if err != nil || !slices.Equal(names(list), []string{"standup", "triage"}) {
 		t.Fatalf("menu: %+v %v", list, err)
 	}
-	if got := list[0]; got.Source != module.SlashWorkflow || got.Description != standup.Name || got.ArgumentHint != "[text]" {
+	got := list[0]
+	if got.Source != module.SlashWorkflow || got.Description != standup.Name || got.ArgumentHint != "[text]" {
 		t.Errorf("standup: %+v", got)
 	}
-	if got := list[1]; got.Description != triage.Name || got.ArgumentHint != "" {
+	got = list[1]
+	if got.Description != triage.Name || got.ArgumentHint != "" {
 		t.Errorf("triage: %+v", got)
 	}
 	// The second channel has the label too, and no workflow of its own.
@@ -108,10 +110,11 @@ func TestAWorkspaceCommandRunsInItsChannelUnlessPausedThere(t *testing.T) {
 		t.Fatalf("run: %v %v", ok, err)
 	}
 	w.work()
-	if d := w.run(result.WorkflowRunID); d.ChannelID != w.second || d.StartedBy != w.owner {
+	d := w.run(result.WorkflowRunID)
+	if d.ChannelID != w.second || d.StartedBy != w.owner {
 		t.Errorf("run: %+v", d.Run)
 	}
-	if err := w.defs.Pause(context.Background(), triage.InChannel(w.channel), workflows.PauseFailures); err != nil {
+	if err := w.defs.Pause(context.Background(), triage.InChannel(w.channel), workflows.PauseFailures, w.now); err != nil {
 		t.Fatal(err)
 	}
 	list, err := w.runs.Commands().Commands(w.as(w.member), w.at(w.member, w.channel))
@@ -195,5 +198,24 @@ func TestAKeyNeedsTheWorkflowsScopesForTheirCommands(t *testing.T) {
 		case !c.listed && (ok || err != nil):
 			t.Errorf("%v: not ours %v %v", c.scopes, ok, err)
 		}
+	}
+}
+
+// The names the workflows have are the commands of the enabled ones, of
+// either scope, so another source does not take one: an integration
+// registered later would run instead.
+func TestTheWorkflowsNamesAreTheEnabledOnesCommands(t *testing.T) {
+	w := newWorld(t)
+	w.create(standupCommand)
+	w.workspace(triageCommand)
+	off := w.create(`{"trigger":{"kind":"command","command":"off"},"steps":[{"id":"say","kind":"post","text":"Off"}]}`)
+	_, err := w.defs.Update(w.as(w.owner), off.ID, workflows.Change{Version: 1, Enabled: new(false)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := w.runs.Commands().Names(context.Background())
+	slices.Sort(got)
+	if err != nil || !slices.Equal(got, []string{"standup", "triage"}) {
+		t.Errorf("names: %v %v", got, err)
 	}
 }

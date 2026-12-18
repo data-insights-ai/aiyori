@@ -42,8 +42,8 @@ func (s *Service) otherCommand(ctx context.Context, def []byte) ([]Problem, erro
 	return []Problem{problem(commandPath, definition.CodeCommandTaken, definition.Params{"command": name})}, nil
 }
 
-// clash refuses w's command while another enabled workflow of its place
-// has it: another of its channel, or for a workspace workflow another
+// clash refuses w's command while another source has it (otherCommand)
+// or another enabled workflow of its place does: another of its channel, or for a workspace workflow another
 // workspace workflow, whose labels may meet on a channel. A disabled w
 // clashes with none until it is enabled, which checks it again; its own
 // earlier version does not count.
@@ -51,6 +51,14 @@ func (s *Service) clash(ctx context.Context, w Workflow) error {
 	name := w.Command()
 	if name == "" || !w.Enabled {
 		return nil
+	}
+	// Another source may have taken it while w was disabled.
+	taken, err := s.otherCommand(ctx, w.Definition)
+	if err != nil {
+		return err
+	}
+	if len(taken) > 0 {
+		return &Invalid{Problems: taken}
 	}
 	others, err := s.p.Store.Commanded(ctx, name)
 	if err != nil {

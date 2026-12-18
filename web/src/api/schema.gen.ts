@@ -6030,7 +6030,7 @@ export interface paths {
         put?: never;
         /**
          * Run a slash command in a channel.
-         * @description A built-in or an integration's command answers in the response (a message, or `markdown` only the caller sees); an assistant's command names its answer, read with getCommandAnswer, for which an API key also needs `assistant:read`. A workflow's command starts a run as startWorkflowRun does, by the caller, with the text after the name as its input, and names it (`workflowRunId`); what the run posts comes as its steps act. An API key lists a workflow's command only with `workflow:read` and runs it only with `workflow:write` too (403 otherwise).
+         * @description A built-in or an integration's command answers in the response (a message, or `markdown` only the caller sees); an assistant's command names its answer, read with getCommandAnswer, for which an API key also needs `assistant:read`. A workflow's command starts a run as startWorkflowRun does, by the caller, with the text after the name as its input, and names it (`workflowRunId`); what the run posts comes as its steps act. An API key lists and finds a workflow's command only with `workflow:read`, so without it the name is no command here (400), and runs it only with `workflow:write` too (403 with `workflow:read` alone).
          */
         post: operations["runCommand"];
         delete?: never;
@@ -6145,7 +6145,7 @@ export interface paths {
         put?: never;
         /**
          * Register a slash command that calls an outside URL.
-         * @description Its signing secret is shown only in this response. Running the command sends a signed POST (slashCommand) to the URL and posts its answer in the channel as the command's integration account, or shows it only to the caller.
+         * @description Its signing secret is shown only in this response. Running the command sends a signed POST (slashCommand) to the URL and posts its answer in the channel as the command's integration account, or shows it only to the caller. A name another command has is 409: a built-in's, another integration's, or another module's, such as an assistant's or an enabled workflow's command.
          */
         post: operations["createSlashCommand"];
         delete?: never;

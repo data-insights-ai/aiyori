@@ -12,6 +12,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
@@ -41,7 +42,20 @@ func (s *Store) Labeled(ctx context.Context, labelIDs []uuid.UUID, channelID uui
 func (s *Store) PauseIn(ctx context.Context, workflowID, channelID uuid.UUID, reason string, at time.Time, ev workflows.Event) (bool, error) {
 	paused := false
 	err := s.pool.InTx(ctx, func(ctx context.Context) error {
-		n, err := s.q(ctx).PauseInChannel(ctx, gen.PauseInChannelParams{
+		q := s.q(ctx)
+		// Under the workflow's lock, which a resume holds too: a resume
+		// that committed while the cause was counted is seen, and wins.
+		if err := q.LockWorkflowRuns(ctx, workflowID); err != nil {
+			return err
+		}
+		late, err := q.ResumedSince(ctx, gen.ResumedSinceParams{WorkflowID: workflowID, ChannelID: channelID, At: at})
+		if errors.Is(err, pgx.ErrNoRows) || late {
+			return nil // the workflow went meanwhile, or was resumed since
+		}
+		if err != nil {
+			return err
+		}
+		n, err := q.PauseInChannel(ctx, gen.PauseInChannelParams{
 			WorkflowID: workflowID, ChannelID: channelID, Reason: reason, PausedAt: at,
 		})
 		if paused = n == 1; err != nil || !paused {
@@ -56,9 +70,12 @@ func (s *Store) PauseIn(ctx context.Context, workflowID, channelID uuid.UUID, re
 }
 
 // Resume implements workflows.Store.
-func (s *Store) Resume(ctx context.Context, workflowID uuid.UUID, at time.Time) error {
+func (s *Store) Resume(ctx context.Context, workflowID uuid.UUID, at time.Time, ev workflows.Event) error {
 	return s.pool.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
+		if err := q.LockWorkflowRuns(ctx, workflowID); err != nil { // as PauseIn
+			return err
+		}
 		channels, err := q.ResumeChannels(ctx, workflowID)
 		if err != nil {
 			return err
@@ -68,7 +85,9 @@ func (s *Store) Resume(ctx context.Context, workflowID uuid.UUID, at time.Time) 
 		}
 		evs := make([]workflows.Event, len(channels))
 		for i, id := range channels {
-			evs[i] = workflows.Event{ChannelID: id, WorkflowID: workflowID}
+			evs[i] = ev
+			// One commands.changed tells every menu.
+			evs[i].ChannelID, evs[i].Commands = id, ev.Commands && i == 0
 		}
 		return s.inTx(ctx, func(*gen.Queries) error { return nil }, evs...)
 	})
@@ -84,6 +103,9 @@ func (s *Store) ResumeIn(ctx context.Context, workflowID, channelID uuid.UUID, a
 	resumed := false
 	err := s.pool.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
+		if err := q.LockWorkflowRuns(ctx, workflowID); err != nil { // as PauseIn
+			return err
+		}
 		n, err := q.ResumeInChannel(ctx, gen.ResumeInChannelParams{WorkflowID: workflowID, ChannelID: channelID})
 		if resumed = n == 1; err != nil || !resumed {
 			return err
@@ -123,4 +145,9 @@ func (s *Store) Commanded(ctx context.Context, command string) ([]workflows.Work
 		out[i] = toWorkflow(gen.WorkflowRow(r))
 	}
 	return out, err
+}
+
+// EnabledCommands implements workflows.Store.
+func (s *Store) EnabledCommands(ctx context.Context) ([]string, error) {
+	return s.q(ctx).EnabledCommands(ctx)
 }

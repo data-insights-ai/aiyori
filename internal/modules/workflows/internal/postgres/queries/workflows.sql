@@ -219,3 +219,21 @@ FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 WHERE w.enabled AND v.definition -> 'trigger' ->> 'kind' = 'command' AND v.definition -> 'trigger' ->> 'command' = sqlc.arg(command)::text
 ORDER BY w.created_at, w.id;
+
+-- name: ResumedSince :one
+-- Whether a workspace workflow was resumed in a channel, or enabled, at
+-- or after a pause's cause: such a pause comes too late. Read under the
+-- workflow's lock (LockWorkflowRuns), which a resume holds too.
+SELECT coalesce(greatest(w.enabled_at, cr.resumed_at) >= sqlc.arg(at)::timestamptz, false)::boolean AS resumed
+FROM workflows.workflows w
+LEFT JOIN workflows.channel_resumes cr ON cr.workflow_id = w.id AND cr.channel_id = sqlc.arg(channel_id)::uuid
+WHERE w.id = sqlc.arg(workflow_id)::uuid;
+
+-- name: EnabledCommands :many
+-- The commands of the enabled workflows, which another source's command
+-- may not take.
+SELECT DISTINCT (v.definition -> 'trigger' ->> 'command')::text AS command
+FROM workflows.workflows w
+JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
+WHERE w.enabled AND v.definition -> 'trigger' ->> 'kind' = 'command' AND v.definition -> 'trigger' ->> 'command' IS NOT NULL
+ORDER BY 1;

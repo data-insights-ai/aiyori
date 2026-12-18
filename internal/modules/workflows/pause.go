@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
@@ -20,13 +21,14 @@ import (
 // A workspace workflow, which comes as it ran in one channel
 // (Workflow.InChannel), pauses in that channel only for what is the
 // channel's (pausesInChannel): its other channels go on. It has no owner
-// to tell; the channel's list shows the pause.
-func (s *Service) Pause(ctx context.Context, w Workflow, reason string) error {
+// to tell; the channel's list shows the pause. at is when the cause
+// happened, before it was counted: an admin's resume there since wins.
+func (s *Service) Pause(ctx context.Context, w Workflow, reason string, at time.Time) error {
 	if !w.Enabled {
 		return nil
 	}
 	if pausesInChannel(w, reason) {
-		return s.pauseIn(ctx, w, reason)
+		return s.pauseIn(ctx, w, reason, at)
 	}
 	channelID := w.ChannelID
 	if w.Workspace() {
@@ -58,9 +60,10 @@ func pausesInChannel(w Workflow, reason string) bool {
 	return w.Workspace() && w.ChannelID != (uuid.UUID{}) && reason != ErrorAccountLost && reason != ErrorNotAllowed
 }
 
-// pauseIn pauses a workspace workflow in the channel w ran in.
-func (s *Service) pauseIn(ctx context.Context, w Workflow, reason string) error {
-	paused, err := s.p.Store.PauseIn(ctx, w.ID, w.ChannelID, reason, s.p.Now(), eventOf(w))
+// pauseIn pauses a workspace workflow in the channel w ran in, unless it
+// was resumed there at or after at.
+func (s *Service) pauseIn(ctx context.Context, w Workflow, reason string, at time.Time) error {
+	paused, err := s.p.Store.PauseIn(ctx, w.ID, w.ChannelID, reason, at, eventOf(w))
 	if err != nil || !paused {
 		return err
 	}

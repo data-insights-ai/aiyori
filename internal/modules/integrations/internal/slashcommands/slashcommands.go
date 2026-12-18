@@ -40,6 +40,9 @@ func (s *Service) CreateCommand(ctx context.Context, in integrations.NewCommand)
 	case !errors.Is(err, integrations.ErrNotFound):
 		return integrations.Issued{}, err
 	}
+	if err := s.otherSource(ctx, i.Name); err != nil {
+		return integrations.Issued{}, err
+	}
 	if err := s.CheckTarget(ctx, "url", i.URL, true); err != nil {
 		return integrations.Issued{}, err
 	}
@@ -61,6 +64,22 @@ func (s *Service) CreateCommand(ctx context.Context, in integrations.NewCommand)
 	}
 	s.RecordChange(ctx, audit.CommandCreated, i, integrations.BearerOf(i))
 	return issued, nil
+}
+
+// otherSource refuses a name another module's source has (its Names),
+// such as an enabled workflow's command: the menu lists the registered
+// commands first, so that one would never run again.
+func (s *Service) otherSource(ctx context.Context, name string) error {
+	for _, src := range s.sources()[2:] { // after the built-in and the registered
+		names, err := src.Names(ctx)
+		if err != nil {
+			return err
+		}
+		if slices.Contains(names, name) {
+			return fmt.Errorf("%w: name: another command has it", integrations.ErrConflict)
+		}
+	}
+	return nil
 }
 
 func newCommand(in integrations.NewCommand) (integrations.Integration, error) {

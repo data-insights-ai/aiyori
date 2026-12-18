@@ -3,9 +3,11 @@
 package workflows_test
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
@@ -67,7 +69,8 @@ func TestAChangeOfACommandWorkflowTellsTheMenus(t *testing.T) {
 	if err := w.s.Delete(w.as(w.owner), plain.ID); err != nil {
 		t.Fatal(err)
 	}
-	if got := commands(); !slices.Equal(got, []bool{false, true, true, true, false}) {
+	got := commands()
+	if !slices.Equal(got, []bool{false, true, true, true, false}) {
 		t.Errorf("events tell the menus: %v", got)
 	}
 }
@@ -204,3 +207,46 @@ func TestTheOverviewSaysWhereAWorkspaceCommandIsTaken(t *testing.T) {
 }
 
 const report2 = `{"trigger":{"kind":"schedule","everyMinutes":60},"steps":[{"id":"tell","kind":"post","text":"Report"}]}`
+
+// Turning a workspace workflow with a command on again resumes it in the
+// channels it paused in, and their events tell the menus: the command is
+// back there only once the pause is gone.
+func TestResumingAWorkspaceCommandEverywhereTellsTheMenus(t *testing.T) {
+	w := newWorld(t)
+	report, err := w.s.Create(w.as(w.admin), w.workspace(command("report")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = w.s.Pause(context.Background(), report.InChannel(w.channel), workflows.PauseFailures, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := len(w.store.Events())
+	_, err = w.s.Update(w.as(w.admin), report.ID, workflows.Change{Version: 1, Enabled: new(true)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	events := w.store.Events()[before:]
+	resumed := slices.IndexFunc(events, func(e workflows.Event) bool { return e.ChannelID == w.channel })
+	if resumed < 0 || !events[resumed].Commands {
+		t.Errorf("the resume's event: %+v", events)
+	}
+}
+
+// A disabled workflow keeps its command, which another source may take
+// meanwhile (an integration registered then): turning it on again is
+// refused, in either scope.
+func TestEnablingAWorkflowWhoseCommandAnotherSourceTookIsRefused(t *testing.T) {
+	w := newWorld(t)
+	r := w.workspace(command("deploy"))
+	r.Enabled = new(false)
+	space, err := w.s.Create(w.as(w.admin), r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	*w.others = append(*w.others, "deploy")
+	_, err = w.s.Update(w.as(w.admin), space.ID, workflows.Change{Version: 1, Enabled: new(true)})
+	if !refused(err, "commandTaken") {
+		t.Errorf("enabling: %v", err)
+	}
+}

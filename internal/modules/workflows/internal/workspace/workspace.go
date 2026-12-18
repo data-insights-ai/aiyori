@@ -32,7 +32,7 @@ type Store interface {
 	Insert(ctx context.Context, w workflows.Workflow, limit int, ev workflows.Event) error
 	Update(ctx context.Context, w, read workflows.Workflow, newVersion bool, by uuid.UUID, ev workflows.Event) error
 	// Resume ends the workflow's pause in every channel.
-	Resume(ctx context.Context, workflowID uuid.UUID, at time.Time) error
+	Resume(ctx context.Context, workflowID uuid.UUID, at time.Time, ev workflows.Event) error
 	RetireAccount(ctx context.Context, accountID, workflowID uuid.UUID) error
 	// Commanded returns the enabled workflows with the command.
 	Commanded(ctx context.Context, command string) ([]workflows.Workflow, error)
@@ -173,7 +173,9 @@ func (w *Part) Save(ctx context.Context, next, read workflows.Workflow, newVersi
 	if !resume {
 		return nil
 	}
-	return w.p.Store.Resume(ctx, read.ID, next.UpdatedAt)
+	// Each channel it resumed in hears of it, and the menus with its
+	// command, which comes back there only now.
+	return w.p.Store.Resume(ctx, read.ID, next.UpdatedAt, workflows.Event{WorkflowID: read.ID, Commands: workflows.HasCommand(next)})
 }
 
 // EventOf implements workflows.Workspaces: the change reaches every

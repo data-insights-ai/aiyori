@@ -36,6 +36,8 @@ type world struct {
 	account uuid.UUID
 	// labeled is the labels on each channel, which a test changes.
 	labeled map[uuid.UUID][]uuid.UUID
+	// others are the other sources' command names, which a test changes.
+	others *[]string
 }
 
 func newWorld(t *testing.T) world {
@@ -61,12 +63,13 @@ func newWorld(t *testing.T) world {
 	}
 	w.chat, w.accounts = c, accounts
 	w.labeled = map[uuid.UUID][]uuid.UUID{w.channel: {w.customer}, w.other: {w.customer}, w.sealed: {w.customer}}
+	w.others = &[]string{"ask", "gif"}
 	l := labelSet{chats: c, names: map[uuid.UUID]string{w.customer: "customer", w.unused: "unused"}, on: w.labeled}
 	spaces := workspace.New(workspace.Ports{Store: w.store, Labels: l, Accounts: accounts})
 	w.s = workflows.NewService(workflows.Ports{
 		Store: w.store, Chat: c, Workspaces: spaces, Accounts: accounts, Audit: w.audit, Cursors: cursors(t),
 		// An assistant's /ask and /gif come before the workflows' commands.
-		OtherCommands: func(context.Context) ([]string, error) { return []string{"ask", "gif"}, nil },
+		OtherCommands: func(context.Context) ([]string, error) { return *w.others, nil },
 	})
 	return w
 }

@@ -35,10 +35,16 @@ type Store interface {
 	Labeled(ctx context.Context, labelIDs []uuid.UUID, channelID uuid.UUID) ([]Workflow, error)
 	// PauseIn pauses a workspace workflow in one channel for reason, and
 	// writes ev with it; false when it was paused there already.
+	// at is when its cause happened (a failed run's end): a pause comes
+	// too late, false, when the workflow was resumed there (ResumeIn) or
+	// enabled (Resume) at or after it, checked under the workflow's lock
+	// that those hold too.
 	PauseIn(ctx context.Context, workflowID, channelID uuid.UUID, reason string, at time.Time, ev Event) (bool, error)
-	// Resume ends a workspace workflow's pauses in its channels, each
-	// channel told, and counts its failed runs in a row from at.
-	Resume(ctx context.Context, workflowID uuid.UUID, at time.Time) error
+	// Resume ends a workspace workflow's pauses in its channels and counts
+	// its failed runs in a row from at, writing ev with each channel it
+	// resumed as ev's ChannelID: so a command's menu refetches once the
+	// pause is gone.
+	Resume(ctx context.Context, workflowID uuid.UUID, at time.Time, ev Event) error
 	// ResumeIn ends a workspace workflow's pause in one channel, counts its
 	// failed runs in a row there from at, and writes ev with it; false
 	// when it was not paused there, and nothing is written.
@@ -51,6 +57,9 @@ type Store interface {
 	// Commanded returns the enabled workflows whose current trigger is the
 	// command, of every scope, oldest first.
 	Commanded(ctx context.Context, command string) ([]Workflow, error)
+	// EnabledCommands are the commands of the enabled workflows whose
+	// current trigger has one, each once.
+	EnabledCommands(ctx context.Context) ([]string, error)
 	// LabelsChanged writes module.SlashCommandsChanged when a workspace
 	// workflow's trigger is a command: a label on or off a channel brings
 	// or takes its command there.
