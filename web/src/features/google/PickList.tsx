@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { Button, DialogFooter } from '@data-insights-ai/ui';
-import { type ReactNode, useState } from 'react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-
-import { ToolButton, useToolDone } from '../../ui/composerTools';
 
 import './drive/drive.css';
 
@@ -52,45 +50,6 @@ export function PickList<T extends { id: string }>({
           {t('google.drive.cancel')}
         </Button>
       </DialogFooter>
-    </>
-  );
-}
-
-/** A tool in the composer's "+" that opens a picker (Drive files, mails).
- * What the picker hands on goes into the text, and the "+" closes, so the
- * composer shows on a phone; it rendered inside the "+", where its sheet
- * is (useToolDone). */
-export function PickerTool({
-  label,
-  icon,
-  picker,
-}: {
-  label: string;
-  icon: ReactNode;
-  /** The open picker: closed without a pick, or done after one. */
-  picker: (p: { onClose: () => void; onDone: () => void }) => ReactNode;
-}) {
-  const [open, setOpen] = useState(false);
-  const done = useToolDone();
-  return (
-    <>
-      <ToolButton
-        label={label}
-        icon={icon}
-        onClick={() => {
-          setOpen(true);
-        }}
-      />
-      {open &&
-        picker({
-          onClose: () => {
-            setOpen(false);
-          },
-          onDone: () => {
-            setOpen(false);
-            done();
-          },
-        })}
     </>
   );
 }

@@ -7,7 +7,7 @@ import { useChannel } from '../../chat';
 import { useHasDrive } from './driveQueries';
 import { driveLinkMarkdown } from './driveLinks';
 import { DrivePicker } from './DrivePicker';
-import { PickerTool } from '../PickList';
+import { PickerTool } from '../../../ui/composerTools';
 
 /** Google Drive in the composer, for a person who
  * connected Drive (Settings → Connectors): a tool in its

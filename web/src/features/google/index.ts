@@ -12,4 +12,4 @@ export {
   useHasCalendar,
 } from './googleQueries';
 // For its parts (drive/, mymail/): the picker.
-export { PickList, PickerTool } from './PickList';
+export { PickList } from './PickList';
