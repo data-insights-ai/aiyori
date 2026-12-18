@@ -40,6 +40,10 @@ func (c Commands) Commands(ctx context.Context, at module.SlashContext) ([]modul
 	return []module.SlashCommand{command}, nil
 }
 
+// Names implements module.SlashCommands: /meet, also while no call
+// provider is set up, as an admin may set one up.
+func (Commands) Names(context.Context) ([]string, error) { return []string{command.Name}, nil }
+
 // Run implements module.SlashCommands: it creates the call as
 // createMeetingCall does. Not connected yet, it answers its author alone
 // with the link that connects and then creates the call.

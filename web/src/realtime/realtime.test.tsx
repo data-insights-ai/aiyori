@@ -215,9 +215,12 @@ test('each event makes exactly its queries stale', () => {
   expect(keysFor({ type: 'delivery.updated', channelId: c, webhookId: 'w1' })).toEqual([
     ['integrations', 'deliveries', 'w1'],
   ]);
+  // A command that came or went may take a channel's workflow's command.
   expect(keysFor({ type: 'commands.changed' })).toEqual([
     ['integrations', 'commands'],
     ['integrations', 'slash-commands'],
+    ['workflows', 'channel'],
+    ['workflows', 'workflow'],
   ]);
   // GIF search on or off changes the composer's menu too.
   expect(keysFor({ type: 'gifs.changed' })).toEqual([

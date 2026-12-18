@@ -41,6 +41,10 @@ func (c Commands) Run(_ context.Context, at module.SlashContext, run module.Slas
 	return module.SlashResult{}, true, fmt.Errorf("%w: name: /gif searches through searchGifs (GET /api/v1/gifs); post a result's markdown", ErrInvalidInput)
 }
 
+// Names implements module.SlashCommands: /gif, also while GIF search is
+// off, as an admin may turn it on.
+func (Commands) Names(context.Context) ([]string, error) { return []string{command.Name}, nil }
+
 func allowed(at module.SlashContext) bool { return !at.Channel.Archived() && !at.Channel.Encrypted }
 
 var _ module.SlashCommands = Commands{}

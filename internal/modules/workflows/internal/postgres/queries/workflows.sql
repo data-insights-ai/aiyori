@@ -41,7 +41,8 @@ ORDER BY w.created_at, w.id;
 -- The workspace workflows of the labels, each as it stands in one
 -- channel: paused_reason is its pause there, if any, else its own.
 SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
-    coalesce(p.reason, w.paused_reason, '')::text AS paused_reason, w.label_id, (p.reason IS NOT NULL)::boolean AS paused_here
+    coalesce(p.reason, w.paused_reason, '')::text AS paused_reason, w.label_id, (p.reason IS NOT NULL)::boolean AS paused_here,
+    coalesce(p.paused_at, w.updated_at)::timestamptz AS paused_at -- read only when paused_here
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 LEFT JOIN workflows.channel_pauses p ON p.workflow_id = w.id AND p.channel_id = sqlc.arg(channel_id)::uuid
@@ -68,10 +69,29 @@ DELETE FROM workflows.channel_pauses WHERE workflow_id = $1 RETURNING channel_id
 -- name: PausedIn :one
 SELECT EXISTS (SELECT 1 FROM workflows.channel_pauses WHERE workflow_id = $1 AND channel_id = $2);
 
--- name: PausedChannels :many
-SELECT workflow_id, count(*)::int AS channels FROM workflows.channel_pauses
+-- name: ResumeInChannel :execrows
+-- Ends a workspace workflow's pause in one channel.
+DELETE FROM workflows.channel_pauses WHERE workflow_id = $1 AND channel_id = $2;
+
+-- name: MarkResumedIn :exec
+-- A workspace workflow resumed in one channel counts its failed runs in a
+-- row there from now on.
+INSERT INTO workflows.channel_resumes (workflow_id, channel_id, resumed_at) VALUES ($1, $2, $3)
+ON CONFLICT (workflow_id, channel_id) DO UPDATE SET resumed_at = excluded.resumed_at;
+
+-- name: ChannelPauses :many
+SELECT workflow_id, channel_id, reason, paused_at FROM workflows.channel_pauses
 WHERE workflow_id = ANY(sqlc.arg(workflow_ids)::uuid[])
-GROUP BY workflow_id;
+ORDER BY workflow_id, paused_at, channel_id;
+
+-- name: WorkspaceCommands :one
+-- Whether a workspace workflow's current trigger is a command, which a
+-- label brings to a channel's slash commands.
+SELECT EXISTS (
+    SELECT 1 FROM workflows.workflows w
+    JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
+    WHERE w.scope = 'workspace' AND v.definition -> 'trigger' ->> 'kind' = 'command'
+);
 
 -- name: MarkEnabled :exec
 -- A resumed workflow counts its failed runs in a row from now on.
@@ -189,3 +209,34 @@ SELECT channel_id, retention_days::integer AS retention_days FROM workflows.chan
 -- name: UnnameChannelLimits :exec
 -- An erased person is no longer named as who set a channel's limits.
 UPDATE workflows.channel_limits SET updated_by = NULL WHERE updated_by = $1;
+
+-- name: CommandedWorkflows :many
+-- The enabled workflows whose current trigger is the command, of every
+-- scope.
+SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
+    w.paused_reason, w.label_id
+FROM workflows.workflows w
+JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
+WHERE w.enabled AND v.definition -> 'trigger' ->> 'kind' = 'command' AND v.definition -> 'trigger' ->> 'command' = sqlc.arg(command)::text
+ORDER BY w.created_at, w.id;
+
+-- name: ResumedSince :one
+-- Whether a workspace workflow was resumed in a channel, or enabled, at
+-- or after a pause's cause: such a pause comes too late. Read under the
+-- workflow's lock (LockWorkflowRuns), which a resume holds too.
+SELECT coalesce(greatest(w.enabled_at, cr.resumed_at) >= sqlc.arg(at)::timestamptz, false)::boolean AS resumed
+FROM workflows.workflows w
+LEFT JOIN workflows.channel_resumes cr ON cr.workflow_id = w.id AND cr.channel_id = sqlc.arg(channel_id)::uuid
+WHERE w.id = sqlc.arg(workflow_id)::uuid;
+
+-- name: WorkspaceCommandNames :many
+-- The commands of the enabled workspace workflows, which an admin's
+-- integration command may not take. A channel's workflow reserves none:
+-- its owner may not hold a name against the workspace, nor may a refusal
+-- tell an admin of a workflow in a channel they do not read.
+SELECT DISTINCT (v.definition -> 'trigger' ->> 'command')::text AS command
+FROM workflows.workflows w
+JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
+WHERE w.enabled AND w.scope = 'workspace'
+  AND v.definition -> 'trigger' ->> 'kind' = 'command' AND v.definition -> 'trigger' ->> 'command' IS NOT NULL
+ORDER BY 1;

@@ -27,6 +27,11 @@ func (s *Service) Validate(ctx context.Context, r Request) (Validation, error) {
 	}
 	v.Problems = append(v.Problems, more...)
 	v.Problems = append(v.Problems, under("/definition", checked.Problems)...)
+	more, err = s.otherCommand(ctx, r.Definition)
+	if err != nil {
+		return Validation{}, err
+	}
+	v.Problems = append(v.Problems, more...)
 	more, err = s.checkNamed(ctx, checked)
 	if err != nil {
 		return Validation{}, err

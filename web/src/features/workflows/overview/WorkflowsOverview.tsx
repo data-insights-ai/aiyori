@@ -6,13 +6,11 @@ import { ErrorText } from '../../../ui/ErrorText';
 import { useKeptState } from '../../../ui/keptState';
 import { Collection } from '../../../ui/lists/collection';
 import { AutoLoad } from '../../../ui/lists/LoadMore';
-import { useChannel, useTitle } from '../../chat';
 import { useLabels } from '../../chat/labels';
-import { useMe } from '../../identity';
 import { WorkflowEditor } from '../editor';
 import { WorkflowPolicy } from '../policy';
 import { type Workflow, useAllWorkflows, useWorkspaceWorkflows } from '../queries';
-import { WorkflowRecord, WorkflowRow, useOpenedWorkflow } from '../record';
+import { WorkflowRecord, WorkflowRow, useChannelName, useOpenedWorkflow } from '../record';
 
 /**
  * /admin/workflows: every workspace workflow by its label, with the
@@ -100,14 +98,6 @@ function useByLabel(workflows: Workflow[] | undefined) {
   return workflows?.toSorted(
     (a, b) => name(a).localeCompare(name(b)) || a.name.localeCompare(b.name),
   );
-}
-
-/** A channel's name as the sidebar shows it, once it is read. */
-function useChannelName(channelId: string) {
-  const channel = useChannel(channelId).data;
-  const title = useTitle();
-  const me = useMe().data?.id ?? '';
-  return channel ? title(channel, me) : undefined;
 }
 
 function ChannelName({ channelId }: { channelId: string }) {
