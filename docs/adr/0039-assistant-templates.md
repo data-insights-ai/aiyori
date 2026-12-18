@@ -271,7 +271,8 @@ German and Spanish, at phone width, WCAG 2.2 AA.
 
 | Release | Templates | Needs |
 |---|---|---|
-| 0.5.0 | Daily standup, Support triage and Onboarding buddy without documents; the `channel` part; written templates, save as template, export and import | 0.5.0 of ADR 0037 |
+| 0.5.0 | Daily standup: preview, apply and undo of shipped templates, their gallery | 0.5.0 of ADR 0037 |
+| 0.5.x | Support triage and Onboarding buddy without documents; the `channel` part; update and remove; written templates, save as template, export and import; the policy | 0.5.0 of ADR 0037 |
 | 0.6.0 | the `document` part; Support triage and Onboarding buddy with the channel's document; Incident companion, Weekly digest | 0.6.0 of ADR 0037: `repeat`, a person's workflows; ADR 0038's documents |
 
 | Template | Workflow | Other parts |
