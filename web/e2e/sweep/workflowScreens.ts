@@ -66,6 +66,33 @@ export const workflowScreens: Screen[] = [
     },
   },
   {
+    // The seeded workspace workflow paused in #general alone, opened
+    // there: an admin resumes it in this channel.
+    name: 'dialog-workflow-paused-here',
+    path: generalWorkflows,
+    open: async (page) => {
+      const general = new URL(page.url()).pathname.split('/')[2] ?? '';
+      await labelGeneral(page, general);
+      await page.getByRole('button', { name: 'Customer check-in' }).click();
+      await expect(page.getByRole('button', { name: de('Resume in this channel') })).toBeVisible();
+    },
+  },
+  {
+    // The admins' overview of that workflow: the channels it paused in,
+    // each with Resume.
+    name: 'dialog-workflow-paused-channels',
+    path: () => '/admin/workflows',
+    open: async (page) => {
+      await page
+        .getByRole('region', { name: de('Workspace workflows') })
+        .getByRole('button', { name: 'Customer check-in' })
+        .click();
+      await expect(
+        page.getByRole('region', { name: de('Paused in these channels') }),
+      ).toBeVisible();
+    },
+  },
+  {
     // A workflow with its runs, then a run with its steps.
     name: 'dialog-workflow',
     path: generalWorkflows,

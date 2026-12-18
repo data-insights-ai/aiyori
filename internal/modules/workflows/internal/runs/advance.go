@@ -194,6 +194,9 @@ func settled(err error) error {
 // the policy's failed runs in a row (ADR 0037, "Limits"). acted is the
 // audit entry of what the step did before it failed.
 func (s *Service) end(ctx context.Context, w workflows.Workflow, r workflows.Run, record *workflows.StepRun, code string, acted ...audit.Entry) error {
+	// The failures are counted outside any lock: an admin who resumes the
+	// workflow in the channel from now on wins over the pause.
+	at := s.p.Now()
 	if err := s.fail(ctx, w, r, record, code, acted...); err != nil {
 		return err
 	}
@@ -205,17 +208,18 @@ func (s *Service) end(ctx context.Context, w workflows.Workflow, r workflows.Run
 	if err != nil || n < pol.Limits.FailuresBeforePause {
 		return err
 	}
-	return s.p.Definitions.Pause(ctx, w, workflows.PauseFailures)
+	return s.p.Definitions.Pause(ctx, w, workflows.PauseFailures, at)
 }
 
 // lost fails the run and pauses the workflow: its owner may no longer do
 // what the step needs (ADR 0037, "Identity": a step whose place the owner
 // no longer reaches fails that run and pauses the workflow).
 func (s *Service) lost(ctx context.Context, w workflows.Workflow, r workflows.Run, record *workflows.StepRun, code string) error {
+	at := s.p.Now() // as end's
 	if err := s.fail(ctx, w, r, record, code); err != nil {
 		return err
 	}
-	return s.p.Definitions.Pause(ctx, w, code)
+	return s.p.Definitions.Pause(ctx, w, code, at)
 }
 
 // fail ends the run as failed with code and tells the workflow's owner,

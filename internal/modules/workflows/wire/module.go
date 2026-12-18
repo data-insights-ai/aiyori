@@ -10,6 +10,7 @@ package wire
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/bds421/rho-kit/crypto/v2/envelope"
@@ -83,7 +84,7 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 	spaces, places := labels(core, store)
 	s := workflows.NewService(workflows.Ports{
 		Store: store, Chat: core.Chat, Workspaces: spaces, Accounts: core.Accounts(), Audit: core.Audit, Ceilings: ceilings,
-		Cursors: envelope.NewBox(core.Secrets, cursorPurpose),
+		Cursors: envelope.NewBox(core.Secrets, cursorPurpose), OtherCommands: otherCommands(core),
 	})
 	r := runs.NewService(runs.Ports{
 		Store: store, Definitions: s, Labels: places,
@@ -114,12 +115,15 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 			Queue: jobs.QueueName, MaxWorkers: 4, Use: queue.Use,
 			Register: func(reg *periodic.Registry) { jobs.AddWorker(reg, r) },
 		}},
-		Hears: hears(r),
+		Hears: hears(s, r),
+		// A workflow whose trigger is a command is the channel's slash
+		// command; the integrations module lists and runs it.
+		SlashCommands: r.Commands(),
 	}, nil
 }
 
 // hears are the events that start runs and wake the steps that wait.
-func hears(r *runs.Service) map[module.CoreEvent]module.Hear {
+func hears(s *workflows.Service, r *runs.Service) map[module.CoreEvent]module.Hear {
 	return map[module.CoreEvent]module.Hear{
 		module.CoreEvent(chat.MessagePosted): onIDs(func(ctx context.Context, e module.EventIDs) error {
 			return r.MessagePosted(ctx, e.ChannelID, e.MessageID)
@@ -150,9 +154,9 @@ func hears(r *runs.Service) map[module.CoreEvent]module.Hear {
 		}),
 		// A label that came off a channel, or the channel archived, takes
 		// a workspace workflow's account out of it once its runs there
-		// ended.
+		// ended; a label on or off brings or takes its command there.
 		module.CoreEvent(chat.ChannelLabelsChanged): onIDs(func(ctx context.Context, e module.EventIDs) error {
-			return r.PlaceChanged(ctx, e.ChannelID)
+			return errors.Join(r.PlaceChanged(ctx, e.ChannelID), s.LabelsChanged(ctx))
 		}),
 		module.CoreEvent(chat.ChannelUpdated): onIDs(func(ctx context.Context, e module.EventIDs) error {
 			return r.PlaceChanged(ctx, e.ChannelID)
@@ -202,6 +206,30 @@ func labels(core module.Core, store workflows.Store) (workflows.Workspaces, runs
 		return nil, nil
 	}
 	return workspace.New(workspace.Ports{Store: store, Labels: l, Accounts: core.Accounts()}), l
+}
+
+// otherCommands are the names of the other modules' slash commands, the
+// integrations' registered ones among them, which the menu lists before
+// a workflow's; the built-in ones the service knows itself. The sources
+// are bound late (Core.SlashCommands), so they are asked at each save.
+func otherCommands(core module.Core) func(ctx context.Context) ([]string, error) {
+	return func(ctx context.Context) ([]string, error) {
+		if core.SlashCommands == nil {
+			return nil, nil
+		}
+		var out []string
+		for _, src := range core.SlashCommands() {
+			if _, own := src.(runs.Commands); own {
+				continue
+			}
+			names, err := src.Names(ctx)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, names...)
+		}
+		return out, nil
+	}
 }
 
 // held is chat's reading of the legal holds, when chat's records are

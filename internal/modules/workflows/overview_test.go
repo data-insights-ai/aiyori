@@ -7,6 +7,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/bds421/rho-kit/crypto/v2/envelope"
@@ -26,7 +27,7 @@ func TestAPausedWorkflowSaysWhyUntilItIsResumed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	err = w.s.Pause(t.Context(), created, workflows.ErrorPlaceLost)
+	err = w.s.Pause(t.Context(), created, workflows.ErrorPlaceLost, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}

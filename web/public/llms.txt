@@ -625,6 +625,7 @@ Workflows: one trigger and a list of steps that act for their owner, within the 
 - `listWorkflowRuns` (GET /api/v1/workflows/{workflowId}/runs, workflow:read): List a workflow's runs, the newest first.
 - `listWorkflowVersions` (GET /api/v1/workflows/{workflowId}/versions, workflow:read): List a workflow's versions, the newest first.
 - `listWorkflows` (GET /api/v1/workflows, workflow:read): List the workflows of a channel the caller reads, or every workflow of the workspace for admins, oldest first.
+- `resumeWorkflow` (POST /api/v1/workflows/{workflowId}/resume, workflow:write): Resume a workspace workflow in one channel it paused in alone.
 - `retryWorkflowRun` (POST /api/v1/workflow-runs/{workflowRunId}/retry, workflow:write): Go on with a failed workflow run from the step that failed.
 - `setChannelWorkflowLimits` (PUT /api/v1/channels/{channelId}/workflow-limits, workflow:write): Replace a channel's own workflow limits and run-data retention.
 - `setWorkflowPolicy` (PUT /api/v1/workflow-policy, workflow:admin-write): Replace the workspace's policy for workflows.

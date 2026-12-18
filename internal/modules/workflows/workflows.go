@@ -90,6 +90,28 @@ type Workflow struct {
 	// PausedChannels is how many channels a workspace workflow paused in
 	// alone (PauseIn); set by the service for the admins' overview.
 	PausedChannels int
+	// CommandTakenIn is how many channels with its label, of those the
+	// admin reads, a workspace workflow's command is a channel's own
+	// workflow's in, which runs there instead (Workspaces.TakenIn); set
+	// for the admins' overview.
+	CommandTakenIn int
+	// CommandShadowed: another source took its command after it was
+	// saved (an integration an admin registered then), which the menu
+	// runs instead; set by the service for a channel's list and a read.
+	CommandShadowed bool
+	// Pauses are a workspace workflow's pauses in one channel alone: in
+	// the admins' overview those in the channels the admin reads, in a
+	// channel's list (Store.Labeled) the one there.
+	Pauses []ChannelPause
+}
+
+// ChannelPause is a workspace workflow paused in one channel alone, for
+// that channel's reason, until an admin resumes it there (ResumeIn) or
+// enables the workflow.
+type ChannelPause struct {
+	ChannelID uuid.UUID
+	Reason    string
+	PausedAt  time.Time
 }
 
 // Stored is w as a store reads it: an enabled workflow is paused for no
@@ -114,6 +136,10 @@ func (w Workflow) InChannel(channelID uuid.UUID) Workflow {
 	}
 	return w
 }
+
+// Command is the slash command w's trigger registers, without the slash;
+// "" when its trigger is no command or names none.
+func (w Workflow) Command() string { return definition.CommandOf(w.Definition) }
 
 // Acts reports whether w starts runs: enabled, and with an owner unless
 // it is a workspace workflow, which has none.

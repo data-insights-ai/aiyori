@@ -13,7 +13,10 @@ paths:
       description: >-
         Built-in commands come first, then those of integrations, then the
         personal ones of the caller's assistant (`catchup`, `summarize`,
-        `ask`), answered privately and paid by the personal side. Only what
+        `ask`), answered privately and paid by the personal side, and the
+        commands of the channel's enabled workflows whose trigger is a
+        command (its own, then the workspace workflows its labels bring),
+        each described by the workflow's name. Only what
         the caller may run here is listed; a name comes from the first
         source that has it.
       tags: [integrations]
@@ -34,7 +37,13 @@ paths:
         A built-in or an integration's command answers in the response (a
         message, or `markdown` only the caller sees); an
         assistant's command names its answer, read with getCommandAnswer, for
-        which an API key also needs `assistant:read`.
+        which an API key also needs `assistant:read`. A workflow's command
+        starts a run as startWorkflowRun does, by the caller, with the text
+        after the name as its input, and names it (`workflowRunId`); what
+        the run posts comes as its steps act. An API key lists and finds a
+        workflow's command only with `workflow:read`, so without it the
+        name is no command here (400), and runs it only with
+        `workflow:write` too (403 with `workflow:read` alone).
       tags: [integrations]
       x-permission: channel member
       requestBody:
@@ -257,7 +266,11 @@ paths:
         Its signing secret is shown only in this response. Running the
         command sends a signed POST (slashCommand) to the URL and posts its
         answer in the channel as the command's integration account, or shows
-        it only to the caller.
+        it only to the caller. A name another command has is 409: a
+        built-in's, another integration's, or another module's, such as an
+        assistant's or an enabled workspace workflow's command. A channel's
+        workflow keeps no name: one with this command no longer starts
+        from it, and says so (commandShadowed).
       tags: [integrations]
       x-permission: admin
       requestBody:
@@ -897,6 +910,13 @@ components:
             (`getCommandAnswer`); absent when it gave none (`problem`).
         problem:
           $ref: "#/components/schemas/CommandProblem"
+        workflowRunId:
+          type: string
+          format: uuid
+          description: >-
+            The run a workflow's command started (getWorkflowRun), running,
+            queued behind the workflow's runs at once, or skipped past its
+            runs per hour; visibility is public, as what it posts is.
     CommandRun:
       type: object
       additionalProperties: false
@@ -915,7 +935,10 @@ components:
           description: Run it in this thread; a public answer goes there.
     CommandSource:
       type: string
-      enum: [builtin, integration, assistant]
+      enum: [builtin, integration, assistant, workflow]
+      description: >-
+        Where a command comes from; a later release may add sources, and a
+        client shows a command of one it does not know by its description.
     CommandVisibility:
       type: string
       enum: [public, private]

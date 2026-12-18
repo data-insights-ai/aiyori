@@ -27,9 +27,10 @@ export function useSlashMenu(channelId: string, withheld: (name: string) => bool
   // for a while (`/gif` while Send sends an email).
   const commands = () => (query.data ?? []).filter((c) => !withheld(c.name));
   // Built-in and assistant commands are Aiyori's, so their texts are
-  // translated by name; an integration's are its admin's.
+  // translated by name; an integration's are its admin's, a workflow's
+  // its name.
   const describe = (c: Command) =>
-    c.source === 'integration'
+    c.source === 'integration' || c.source === 'workflow'
       ? c.description
       : t(`integrations.${c.source}.${c.name}`, { defaultValue: c.description });
 

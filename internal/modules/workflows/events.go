@@ -39,6 +39,10 @@ type Event struct {
 	Labeled []uuid.UUID
 	// Notices go out with the change, in its transaction (notices.go).
 	Notices []notify.Request
+	// Commands: the change may change the composers' slash commands (a
+	// workflow with a command), so module.SlashCommandsChanged goes out
+	// with it, to everyone, without ids.
+	Commands bool
 }
 
 // Each is the event once per channel whose list shows the change: the
@@ -68,15 +72,35 @@ func (e Event) Payload() ([]byte, error) {
 	return json.Marshal(out, json.Deterministic(true))
 }
 
-func eventOf(w Workflow) Event { return Event{ChannelID: w.ChannelID, WorkflowID: w.ID} }
+// eventOf is the event of a change from each of ws to its last, to the
+// last one's channel; with a command among them, the menus' too.
+func eventOf(ws ...Workflow) Event {
+	w := ws[len(ws)-1]
+	return Event{ChannelID: w.ChannelID, WorkflowID: w.ID, Commands: HasCommand(ws...)}
+}
 
-// eventOf is the event of w's change: to its channel, or to each channel
-// a workspace workflow's label is on (Workspaces.EventOf).
-func (s *Service) eventOf(ctx context.Context, w Workflow) (Event, error) {
-	if !w.Workspace() || s.p.Workspaces == nil {
-		return eventOf(w), nil
+// HasCommand reports whether one of ws registers a slash command, whose
+// change the composers' menus hear.
+func HasCommand(ws ...Workflow) bool {
+	for _, w := range ws {
+		if w.Command() != "" {
+			return true
+		}
 	}
-	return s.p.Workspaces.EventOf(ctx, w)
+	return false
+}
+
+// eventOf is the event of a change from each of ws to its last: to its
+// channel, or to each channel a workspace workflow's label is on
+// (Workspaces.EventOf).
+func (s *Service) eventOf(ctx context.Context, ws ...Workflow) (Event, error) {
+	w := ws[len(ws)-1]
+	if !w.Workspace() || s.p.Workspaces == nil {
+		return eventOf(ws...), nil
+	}
+	ev, err := s.p.Workspaces.EventOf(ctx, w)
+	ev.Commands = HasCommand(ws...)
+	return ev, err
 }
 
 // EventRunChanged is the realtime event that a workflow run started,
@@ -111,3 +135,8 @@ func (e RunEvent) Payload() ([]byte, error) {
 func RunEventOf(r Run) RunEvent {
 	return RunEvent{ChannelID: r.ChannelID, WorkflowID: r.WorkflowID, RunID: r.ID}
 }
+
+// LabelsChanged is chat's news that a channel's labels changed: a label
+// on or off it brings or takes a workspace workflow's command there, so
+// the menus hear of it when one has a command (Store.LabelsChanged).
+func (s *Service) LabelsChanged(ctx context.Context) error { return s.p.Store.LabelsChanged(ctx) }
