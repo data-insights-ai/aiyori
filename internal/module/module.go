@@ -222,6 +222,11 @@ type Core struct {
 	// module manages its connectors and into which it imports; bound late
 	// as SlashCommands, nil while that module is not built.
 	Skills func() Skills
+	// Builtins are the built-in connectors the modules provide
+	// (Provides.Builtins), for the connectors module's catalog and tools;
+	// bound late as SlashCommands, whatever the providing module's switch
+	// says.
+	Builtins func() []Builtin
 	// MCPTools are every module's MCP tools (Module.MCPTools), for the
 	// mcp module's endpoint.
 	MCPTools []MCPTool
@@ -306,6 +311,9 @@ type Provides struct {
 	// Skills are the skills (assistant module), which Core.Skills hands
 	// the connectors module.
 	Skills Skills
+	// Builtins are its built-in connectors (google module), which
+	// Core.Builtins hands the connectors module.
+	Builtins []Builtin
 	// Offers is the service the modules that need this one call, of a type
 	// of its root package; their wire asserts that type and fails without it.
 	Offers any

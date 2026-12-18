@@ -102,6 +102,17 @@ func skillsOf(built []module.Built) module.Skills {
 	return nil
 }
 
+// builtinsOf is Core.Builtins: the built-in connectors of every module
+// that provides some, whether it is on or not, as the connectors module
+// was handed them while the modules were built.
+func builtinsOf(built []module.Built) []module.Builtin {
+	var out []module.Builtin
+	for _, b := range built {
+		out = append(out, b.Builtins...)
+	}
+	return out
+}
+
 // workSkillsOf is Core.Skills in the work role, as skillsOf in the api.
 func workSkillsOf(works []module.BuiltWork) module.Skills {
 	for _, w := range works {

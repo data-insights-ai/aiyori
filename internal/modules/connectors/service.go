@@ -54,13 +54,12 @@ type Service struct {
 	// tokens keeps the built-in connectors' connections fresh, with their
 	// app's secret.
 	tokens keeper
-	// builtins are the built-in connectors the modules provide (Provide).
-	builtins map[string]Builtin
+	// provided are the built-in connectors the modules provide
+	// (Ports.Builtins).
+	provided func() []Builtin
 	// log names why a sign-in failed, which the person sees only as
 	// ProblemSignIn.
 	log *slog.Logger
-	// background runs a task once the api runs (Ports.Background).
-	background func(name string, task func(context.Context) error)
 }
 
 // Ports are the ports a Service works on; Now is time.Now when nil.
@@ -100,10 +99,10 @@ type Ports struct {
 	// Demo is demo mode (DEMO_MODE): no server joins the catalog, so no
 	// visitor's data reaches another server.
 	Demo bool
-	// Background runs a task once the api runs (module.Core.Background):
-	// the writes of the built-in connectors' catalog entries (Provide).
-	// Nil writes none.
-	Background func(name string, task func(context.Context) error)
+	// Builtins are the built-in connectors the modules provide
+	// (module.Core.Builtins), read at each call; nil for none. The api
+	// writes their catalog entries once it runs (PutEntries).
+	Builtins func() []Builtin
 	// Logger is slog.Default() when nil.
 	Logger *slog.Logger
 }
@@ -125,7 +124,7 @@ func NewService(p Ports) *Service {
 		scopes: p.Scopes, admins: p.Admins, audit: p.Audit,
 		queue: p.Queue, public: p.PublicURL, now: p.Now, revokeTimeout: p.RevokeTimeout, demo: p.Demo,
 		tokens:   keeper{store: p.Store, sealer: builtinTokenBox(p.BuiltinTokens), tokens: signIns, now: p.Now, renewAfter: renewBuiltinEvery},
-		builtins: map[string]Builtin{}, background: p.Background, log: cmp.Or(p.Logger, slog.Default()),
+		provided: p.Builtins, log: cmp.Or(p.Logger, slog.Default()),
 	}
 }
 

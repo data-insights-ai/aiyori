@@ -4,7 +4,11 @@ package module
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"uuid"
+
+	"github.com/bds421/rho-kit/auth/oauth2/v2"
+	xoauth2 "golang.org/x/oauth2"
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
 )
@@ -71,9 +75,9 @@ type SkillImports interface {
 	Bounds() (files int, size int64)
 	// Frontmatter is the frontmatter of a SKILL.md.
 	Frontmatter(content []byte) (map[string]any, error)
-	// Import stores one; the connectors module's ErrConflict when its
-	// name is taken in the scope, ErrInvalidInput when it is no valid
-	// skill.
+	// Import stores one, and refuses one whose name is taken in the
+	// scope or that is no valid skill, each with the refusal its caller
+	// asked for (the provider maps its own errors to it).
 	Import(ctx context.Context, in ImportedSkill) error
 }
 
@@ -99,4 +103,78 @@ type SkillFile struct {
 type Skills interface {
 	SkillScopes
 	SkillImports
+}
+
+// Builtin is a provider compiled into Aiyori that a module offers the
+// connectors module (Provides.Builtins, Core.Builtins): the google
+// module's Google. Its catalog entry is its Entry, which the connectors
+// module writes once the api runs; a person connects one or more
+// accounts to it with the installation's OAuth app or one of their own,
+// and its tools act with those connections in the api, where the app's
+// secret and the provider's code are.
+type Builtin interface {
+	// Entry is its catalog entry, which the code that provides it is the
+	// one source of.
+	Entry() BuiltinEntry
+	// App is the OAuth app of client at the provider, returning to
+	// redirect, asking for accesses besides what the account granted
+	// before and for the address of the account, preselecting account
+	// when it is not empty.
+	App(ctx context.Context, redirect string, accesses []string, account string, client BuiltinClient) (BuiltinApp, error)
+	// Granted are the accesses a grant's scopes (the token answer's
+	// scope) hold.
+	Granted(scopes string) []string
+	// Account is the account a token answer of clientID is for, as the
+	// provider confirmed it (Google's ID token).
+	Account(t *xoauth2.Token, clientID string) (BuiltinAccount, error)
+	// Tools are its tools' specs, each with the access it needs.
+	Tools() []BuiltinTool
+	// Groups word its tools' groups for an assistant's model.
+	Groups() []ToolGroup
+	// Call calls one for the person who asked; the input's account (an
+	// address of theirs) picks the connection, their first one that
+	// holds the access when it is empty. The result names the account it
+	// read.
+	Call(ctx context.Context, at AssistantToolContext, name string, input jsontext.Value) (ToolResult, error)
+}
+
+// BuiltinEntry is a built-in connector's catalog entry. ID stays the
+// same for good: the connections and apps reference it. Accesses are
+// what a person may grant at consent.
+type BuiltinEntry struct {
+	ID                       uuid.UUID
+	Name, Title, Description string
+	Accesses                 []string
+}
+
+// BuiltinApp is a built-in connector's OAuth app: its authorization
+// server with the client, its secret, the redirect and the scopes to ask
+// for, and where its tokens are revoked (RFC 7009).
+type BuiltinApp struct {
+	Provider   oauth2.Provider
+	Revocation string
+}
+
+// BuiltinAccount is an account at a built-in connector's provider: the
+// address a person knows it by, and the provider's stable id of it
+// (OpenID Connect's subject), which stays when the address changes.
+type BuiltinAccount struct {
+	Address string
+	Subject string
+}
+
+// BuiltinClient is the OAuth client a built-in connector's app signs in
+// with: the installation's, or a person's own when Own is set.
+type BuiltinClient struct {
+	ID     string
+	Secret string
+	Own    bool
+}
+
+// BuiltinTool is a built-in connector's tool: its one spec, which
+// assistants and Aiyori's MCP server share, and the access a connection
+// must hold for it.
+type BuiltinTool struct {
+	AssistantTool
+	Access string
 }

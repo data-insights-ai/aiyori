@@ -49,7 +49,7 @@ of the same thing is a finding.
    taken with `module.Need`; what a module that needs this one gives it
    is a `Provides` slot (and `Work` slot for the work role) that
    `internal/app/moduleslots.go` binds late on `Core` (`RunCosts`,
-   `Agents`, `Webhooks`, `Skills`), never a setter. Add its line to
+   `Agents`, `Webhooks`, `Skills`, `Builtins`), never a setter. Add its line to
    `internal/app/features`, its stage to `erasureOrder`, and a
    `wire/wiretest` with its `featurestest` line when its build needs the
    schema.

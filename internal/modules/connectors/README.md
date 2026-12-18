@@ -23,8 +23,10 @@ once. It owns the schema `connectors`.
 - The assistant module provides its scopes and skills through the core
   (`Provides.Skills` and `Work.Skills`, read as `module.Core.Skills`
   through `Late`) and calls the runtime for its runs.
-- The google module provides the built-in Google connector
-  (`Service.Provide`); its catalog entry is that module's code.
+- The google module provides the built-in Google connector through the
+  core (`Provides.Builtins`, read at each call as `module.Core.Builtins`);
+  its catalog entry is that module's code, which this module writes once
+  the api runs (`PutEntries`, the background task `connector-entries`).
 - Every request goes through the egress `Connectors` client.
 - `connector.removed` and `connector.installation_app_changed` go to the
   modules only (`identity.ServerTopic`), written in the change's

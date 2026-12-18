@@ -134,6 +134,22 @@ func TestSkillsComeFromTheModuleThatProvidesThem(t *testing.T) {
 	}
 }
 
+// someBuiltin is a module's built-in connector.
+type someBuiltin struct{ module.Builtin }
+
+// The built-in connectors are every module's that provides some.
+func TestBuiltinsComeFromEveryModuleThatProvidesThem(t *testing.T) {
+	t.Parallel()
+	google := someBuiltin{}
+	got := builtinsOf([]module.Built{{Name: "connectors"}, {Name: "google", Builtins: []module.Builtin{google}}})
+	if len(got) != 1 || got[0] != google {
+		t.Errorf("built-ins: %v", got)
+	}
+	if builtinsOf(nil) != nil {
+		t.Error("built-ins without a module")
+	}
+}
+
 // An agent's webhook comes from the module that provides webhooks, built
 // whatever its switch says; without it no account has one.
 func TestWebhooksComeFromTheModuleThatProvidesThem(t *testing.T) {

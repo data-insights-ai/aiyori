@@ -78,9 +78,9 @@ func On(newStore func(core module.Core) connectors.Store, newStates func(core mo
 // buildAPI builds the service: it keeps pending sign-ins in Redis,
 // exchanges their codes through the egress guard (ADR 0013), seals the
 // tokens and queues imports, which the work role runs. The assistant
-// module's scopes come through the core (module.Core.Skills), the google module
-// provides Google to it (Service.Provide), whose catalog entry it writes
-// once the api runs, and the meetings module takes
+// module's scopes come through the core (module.Core.Skills), so does the
+// google module's Google (module.Core.Builtins), whose catalog entry it
+// writes once the api runs (PutEntries), and the meetings module takes
 // its people's Google accounts and whether Google is set up from it.
 func (s stores) buildAPI(core module.Core) (module.Provides, error) {
 	queue := &jobs.Queue{}
@@ -89,9 +89,16 @@ func (s stores) buildAPI(core module.Core) (module.Provides, error) {
 		Store: s.store(core), Sealer: envelope.NewBox(core.AIKeys, sealPurpose), BuiltinTokens: builtinTokens(core), Secrets: secretsBox(core),
 		Remote: mcp.New(core.Egress.Connectors()), States: s.states(core),
 		TokenClient: oauth2.WithConnectorHTTPClient(core.Egress.Connectors()), Admins: core.Identity, Audit: core.Audit, Queue: queue,
-		PublicURL: core.PublicURL, Demo: core.Identity != nil && core.Identity.Demo(), Logger: core.Logger, Background: core.Background,
-		Scopes: connectors.Late(core.Skills),
+		PublicURL: core.PublicURL, Demo: core.Identity != nil && core.Identity.Demo(), Logger: core.Logger,
+		Scopes: connectors.Late(core.Skills), Builtins: core.Builtins,
 	})
+	if core.Background != nil {
+		//always-on: it writes the built-in connectors' catalog entries once at start, no outside work
+		core.Background("connector-entries", func(ctx context.Context) error {
+			service.PutEntries(ctx)
+			return nil
+		})
+	}
 	return module.Provides{
 		API:      api.ConnectorsPart{ConnectorsOperations: httpapi.NewHandlers(service)},
 		Status:   httpapi.Status,
@@ -104,7 +111,7 @@ func (s stores) buildAPI(core module.Core) (module.Provides, error) {
 		// A disabled person's connections go at once, revoked.
 		Hears: map[module.CoreEvent]module.Hear{module.CoreEvent(identity.AccountDisabled): service.AccountDisabled},
 		// The built-in connectors' tools, which the modules that provide
-		// them (Service.Provide) answer in the api.
+		// them (module.Core.Builtins) answer in the api.
 		AssistantTools: service.BuiltinTools(),
 		Offers:         service,
 	}, nil

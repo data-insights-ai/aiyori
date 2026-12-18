@@ -102,10 +102,12 @@ func build(core module.Core) (module.Provides, error) {
 	documentParts := documents.NewService(service, conns)
 	myMailParts := mymail.NewService(service, conns, ex)
 	// Google's tools reach a run through the connectors module, which
-	// offers those an account the asker connected holds.
-	kept.Provide(builtin{asked: service, google: client, tools: []toolCaller{
+	// offers those an account the asker connected holds and writes
+	// Google's catalog entry; it reads them through the core
+	// (Provides.Builtins, module.Core.Builtins), since it is built first.
+	connector := builtin{asked: service, google: client, tools: []toolCaller{
 		calendar.NewTools(calendarParts), drive.NewTools(driveParts), documents.NewTools(documentParts), mymail.NewTools(myMailParts),
-	}})
+	}}
 	if core.Background != nil {
 		core.Background("google-grants", func(ctx context.Context) error {
 			return module.Every(ctx, renewEvery, func(ctx context.Context) {
@@ -122,6 +124,7 @@ func build(core module.Core) (module.Provides, error) {
 		Status:   httpapi.Status,
 		Detail:   httpapi.Detail,
 		Personal: module.Personal{None: keepsNothing},
+		Builtins: []module.Builtin{connector},
 		// The modules that use a person's Google grant beyond this one's
 		// accesses add their scopes to every sign-in (google.Service.AskAlso).
 		Offers: service,

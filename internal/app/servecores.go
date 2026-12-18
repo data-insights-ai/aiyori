@@ -111,6 +111,7 @@ func (cfg serveConfig) withCores(core module.Core, m *modules) module.Core {
 	core.Agents = hostedAgents{built: &m.features, on: func(name string) bool { return core.On(name) }}
 	core.Webhooks = webhooks{built: &m.features}
 	core.Skills = func() module.Skills { return skillsOf(m.features) }
+	core.Builtins = func() []module.Builtin { return builtinsOf(m.features) }
 	core.Identity, core.IdentityParts = m.identities, m.identityParts
 	core.Chat, core.ChatParts = m.chats, m.chatParts
 	core.Audit, core.Notify, core.NotifyParts = m.audits, m.notifications, m.notifyParts

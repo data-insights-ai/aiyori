@@ -14,73 +14,36 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/bds421/rho-kit/auth/oauth2/v2"
-	xoauth2 "golang.org/x/oauth2"
-
 	"github.com/data-insights-ai/aiyori/internal/module"
 )
 
-// Builtin is a provider compiled into Aiyori (KindBuiltin) that a module
-// offers (Service.Provide): the google module's Google. Its catalog
-// entry is its Entry, which the api writes at its start; a person connects one or more accounts to it with
+// The built-in connectors (KindBuiltin) the modules provide through the
+// core (module.Provides.Builtins, module.Core.Builtins): the google
+// module's Google. A person connects one or more accounts to one with
 // the installation's OAuth app (InstallationApp) or one of their own
-// (OwnApp), and its tools act with those connections in the api, where
-// the app's secret and the provider's code are.
-type Builtin interface {
-	// Entry is its catalog entry, which the code that provides it is the
-	// one source of (Service.Provide).
-	Entry() BuiltinEntry
-	// App is the OAuth app of client at the provider, returning to
-	// redirect, asking for accesses besides what the account granted
-	// before and for the address of the account, preselecting account
-	// when it is not empty.
-	App(ctx context.Context, redirect string, accesses []string, account string, client BuiltinClient) (BuiltinApp, error)
-	// Granted are the accesses a grant's scopes (the token answer's
-	// scope) hold.
-	Granted(scopes string) []string
-	// Account is the account a token answer of clientID is for, as the
-	// provider confirmed it (Google's ID token).
-	Account(t *xoauth2.Token, clientID string) (BuiltinAccount, error)
-	// Tools are its tools' specs, each with the access it needs.
-	Tools() []BuiltinTool
-	// Groups word its tools' groups for an assistant's model.
-	Groups() []module.ToolGroup
-	// Call calls one for the person who asked; the input's account (an
-	// address of theirs, BuiltinAccountInput) picks the connection, their
-	// first one that holds the access when it is empty. The result names
-	// the account it read.
-	Call(ctx context.Context, at module.AssistantToolContext, name string, input jsontext.Value) (module.ToolResult, error)
-}
-
-// BuiltinApp is a built-in connector's OAuth app: its authorization
-// server with the client, its secret, the redirect and the scopes to ask
-// for, and where its tokens are revoked (RFC 7009).
-type BuiltinApp struct {
-	Provider   oauth2.Provider
-	Revocation string
-}
-
-// BuiltinAccount is an account at a built-in connector's provider: the
-// address a person knows it by, and the provider's stable id of it
-// (OpenID Connect's subject), which stays when the address changes.
-type BuiltinAccount struct {
-	Address string
-	Subject string
-}
+// (OwnApp); the input BuiltinAccountInput picks the account a tool reads.
+type (
+	// Builtin is a provider compiled into Aiyori (module.Builtin).
+	Builtin = module.Builtin
+	// BuiltinEntry is a built-in connector's catalog entry.
+	BuiltinEntry = module.BuiltinEntry
+	// BuiltinApp is a built-in connector's OAuth app.
+	BuiltinApp = module.BuiltinApp
+	// BuiltinAccount is an account at a built-in connector's provider.
+	BuiltinAccount = module.BuiltinAccount
+	// BuiltinClient is the OAuth client a built-in connector's app signs
+	// in with: the installation's (InstallationApp), or a person's own
+	// (OwnApp) when Own is set.
+	BuiltinClient = module.BuiltinClient
+	// BuiltinTool is a built-in connector's tool with the access it needs.
+	BuiltinTool = module.BuiltinTool
+)
 
 // AccountAddress is an account's address as a connection stores it and
 // every input naming one is matched against: trimmed and lower case, as
 // providers treat addresses (Google's ID token, a person typing it, a
 // Gmail link's authuser).
 func AccountAddress(s string) string { return strings.ToLower(strings.TrimSpace(s)) }
-
-// BuiltinTool is a built-in connector's tool: its one spec, which
-// assistants and Aiyori's MCP server share, and the access a connection
-// must hold for it.
-type BuiltinTool struct {
-	module.AssistantTool
-	Access string
-}
 
 // BuiltinAccountInput is the input every built-in tool takes to pick the
 // account it reads.
@@ -103,8 +66,9 @@ type builtinTools struct{ s *Service }
 func (t builtinTools) Tools(ctx context.Context, at module.AssistantToolContext) (module.ToolOffer, error) {
 	var out module.ToolOffer
 	var errs []error
-	for _, name := range slices.Sorted(maps.Keys(t.s.builtins)) {
-		b := t.s.builtins[name]
+	builtins := t.s.builtins()
+	for _, name := range slices.Sorted(maps.Keys(builtins)) {
+		b := builtins[name]
 		offer, err := t.offer(ctx, b, at.PersonID)
 		out.Groups = append(out.Groups, groupsAt(b.Groups(), connectorOf(offer))...)
 		if err != nil {
@@ -222,7 +186,7 @@ func withAccounts(t module.AssistantTool, accounts []string) module.AssistantToo
 // before each call, so a connector turned off or a connection removed
 // since is not used.
 func (t builtinTools) Call(ctx context.Context, at module.AssistantToolContext, name string, input jsontext.Value) (module.ToolResult, error) {
-	for _, b := range t.s.builtins {
+	for _, b := range t.s.builtins() {
 		if slices.ContainsFunc(b.Tools(), func(tool BuiltinTool) bool { return tool.Name == name }) {
 			return b.Call(ctx, at, name, input)
 		}
@@ -337,7 +301,7 @@ func (s *Service) granted(ctx context.Context, c Connection) []string {
 // Recipients implements module.AssistantRecipients: the built-in
 // connector whose tool it is names whom its call reaches, when it can.
 func (t builtinTools) Recipients(ctx context.Context, at module.AssistantToolContext, name string, input jsontext.Value) ([]string, error) {
-	for _, b := range t.s.builtins {
+	for _, b := range t.s.builtins() {
 		r, ok := b.(module.AssistantRecipients)
 		if ok && slices.ContainsFunc(b.Tools(), func(tool BuiltinTool) bool { return tool.Name == name }) {
 			return r.Recipients(ctx, at, name, input)
