@@ -2177,6 +2177,9 @@
         "answered": "Formular beantwortet",
         "updated": "Formular geändert"
       },
+      "poll": {
+        "voted": "In einer anonymen Umfrage abgestimmt"
+      },
       "scim": {
         "connection_created": "Bereitstellung verbunden",
         "token_rotated": "Bereitstellungstoken ersetzt",

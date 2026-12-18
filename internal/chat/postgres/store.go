@@ -12,12 +12,14 @@ import (
 	"io/fs"
 	"time"
 
+	"github.com/bds421/rho-kit/crypto/v2/envelope"
 	pgxbackend "github.com/bds421/rho-kit/infra/sqldb/pgx/v2"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/changes"
 	"github.com/data-insights-ai/aiyori/internal/chat/postgres/gen"
 	pgrecords "github.com/data-insights-ai/aiyori/internal/chat/postgres/records"
+	"github.com/data-insights-ai/aiyori/internal/chat/postgres/schema"
 	pgsearch "github.com/data-insights-ai/aiyori/internal/chat/postgres/search"
 	"github.com/data-insights-ai/aiyori/internal/notify"
 	"github.com/data-insights-ai/aiyori/internal/outbox"
@@ -45,6 +47,7 @@ type Store struct {
 	events        *outbox.Writer
 	answers       AnswerQueue
 	searchTimeout time.Duration
+	voterKeys     schema.VoterKeys
 }
 
 // The sub-packages' stores under names of their own, so Store embeds
@@ -62,6 +65,13 @@ const DefaultSearchTimeout = 5 * time.Second
 // (statement_timeout); a longer one fails instead of holding a connection.
 func WithSearchTimeout(d time.Duration) Option { return func(s *Store) { s.searchTimeout = d } }
 
+// WithSecrets seals the anonymous polls' secrets under kek (SECRETS_KEK,
+// module.Core.Secrets): only the api, which has it, takes a changeable
+// anonymous vote or erases one.
+func WithSecrets(kek envelope.KEK) Option {
+	return func(s *Store) { s.voterKeys = schema.NewVoterKeys(kek) }
+}
+
 // Option changes a Store.
 type Option func(*Store)
 
@@ -71,7 +81,7 @@ func NewStore(pool *pgxbackend.Pool, events *outbox.Writer, opts ...Option) *Sto
 	for _, opt := range opts {
 		opt(s)
 	}
-	s.searchStore, s.recordsStore = pgsearch.New(pool, s.searchTimeout), pgrecords.New(pool)
+	s.searchStore, s.recordsStore = pgsearch.New(pool, s.searchTimeout), pgrecords.New(pool, s.voterKeys)
 	return s
 }
 

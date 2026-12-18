@@ -512,6 +512,22 @@ runs, which after a failed release are that release's. A failed
 deploy/compose/deploy.sh rollback "$BACKUP_DIR"
 ```
 
+A release before 0.5 knows no anonymous poll (ADR 0038): it shows one
+as a form, which stores each vote as an answer with its voter. So when
+the `deploy/` going back names no `close-anonymous-polls`, the rollback
+first stops the api and the work role, so nobody makes or votes on a
+poll meanwhile, then runs `aiyori close-anonymous-polls` with the failed
+release's image, for at most 10 minutes, before the images switch: it
+closes every open anonymous poll as its time had come, sealed and its
+voters audited, and prints how many. The release before starts the api
+and the work role again. A database the rollback restores holds none of
+the failed release's. It reads `SECRETS_KEK` as the api does, since
+closing derives each poll's voters from the keys of their votes. A
+closing that fails is reported, its container
+(`aiyori-close-anonymous-polls-<pid>`) removed, and never stops the
+rollback; the release before then shows the open polls as forms, which
+their sender or a channel owner closes.
+
 A backup taken before signed bundles holds only `images.env.previous`.
 A plain `git checkout` refuses over the `deploy/` a bundle changed, so
 write that release's `deploy/` from its tag, which leaves the untracked
@@ -2328,9 +2344,16 @@ A failed deploy goes back by itself ("Install and upgrade"). To go back
 from a release that deployed, set the images that ran before, from the
 `images.checked` kept from that release's install or from the overlay's
 committed `kustomization.yaml`, with `kustomize edit set image` as in
-"Install and upgrade", and run `deploy.sh` with that version. A rollback
-does not verify again: those images were verified when they were
-installed. Its `migrate` starts on the newer schema. When the newer
+"Install and upgrade", and run the newer release's `deploy.sh` with
+that version. A rollback does not verify again: those images were
+verified when they were installed. Going back to a release before 0.5,
+it first scales the api and the work role to zero, then runs the
+recorded Job `close-anonymous-polls` of the release it replaces, for at
+most 10 minutes, which closes every open anonymous poll (ADR 0038), as
+the way back of a failed deploy does when the release before knows
+none; the release going back scales them up again. A closing that
+fails is reported and never stops either. Its `migrate`
+starts on the newer schema. When the newer
 release had stopped the one before (its `STOP`), the older one does not
 run on that schema: first put back the database the newer release's
 deploy backed up. On an instance, with the backup key's identity file

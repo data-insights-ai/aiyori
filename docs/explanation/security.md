@@ -549,7 +549,52 @@ Annex A 5.28, 5.33, 5.34, 8.10. Details:
   secret and no text outlives its deletion; an edit or deletion of a
   posted message replaces its answer with a 410 without text, and
   erasing the person deletes every answer kept for them, those still
-  being answered too (`internal/app/idempotency`).
+  being answered too (`internal/app/idempotency`). A vote on an
+  anonymous poll takes no key at all, so nothing records who asked,
+  not even while it is answered, and neither answer nor the body's
+  fingerprint is kept: it would hold the choice beside the voter.
+- An anonymous poll ([ADR 0038](../adr/0038-channel-document-and-polls.md))
+  names no voter while it is open: each vote is a row under
+  HMAC-SHA256(poll secret, person), the secret random and sealed under
+  `SECRETS_KEK` (`rekey` re-wraps it); a changeable vote's row holds the
+  choice, a final one's is a marker beside a per-option counter's
+  increment. Whether a person voted (their view, a reminder, their
+  export, an erasure) the api finds by deriving their key. Closing
+  derives the voters from the conversation's members and those whose
+  membership went while an anonymous poll there was open (noted by a
+  trigger in `chat.poll_leavers`, without a poll), writes them sorted and
+  without times, adds the choices to the counters, writes the counters
+  anew and deletes the keys and the secret, also under a legal hold,
+  which keeps only the counts and who voted. So the database alone, a
+  dump, a WAL file or a base backup without `SECRETS_KEK` holds no user
+  id for an open poll, and no join, by `xmin` neither, ties one to a
+  choice. A final vote's marker and its counter increment share a
+  transaction, which the WAL and dead row versions keep until vacuum
+  reuses their space; naming that marker's voter still takes
+  `SECRETS_KEK`. The order and timing of transactions are not hidden:
+  someone who reads the database's activity or WAL as votes come in can
+  tell a vote's transaction from others around it, though not whose it
+  is without `SECRETS_KEK`. The work role has no `SECRETS_KEK` and reads no ballot
+  table: through two views only a closed poll's tally and whether a
+  poll has votes. Until closing someone with the database and
+  `SECRETS_KEK`, or the api's memory, could link voter and choice,
+  which the poll says (`linkable`). Its vote reaches no sender,
+  assistant or webhook and settles no reminder until closing (when
+  notify marked it read would date the vote); the audit names each
+  voter once at closing (`poll.voted`), also when a hold keeps a
+  deleted open poll, never the choice or when; a person's export lists
+  the polls they voted on; erasure locks every open anonymous poll with
+  votes first and leaves their choice counted under no key and their
+  vote in how many voted. `chat.poll_leavers` is personal data: it
+  names people who left a conversation while an anonymous poll in it
+  was open, never a poll or a vote. Its rows go once no anonymous poll
+  in that conversation is open (closed, deleted, released by retention
+  or a hold: a trigger on `chat.anonymous_polls`), with the
+  conversation, and with the person's erasure or a demo visitor's
+  forgetting, except where a hold covers an open anonymous poll in that
+  conversation, whose closing names them. A rollback to a release before anonymous
+  polls stops the api and the work role, then closes every open one
+  (`aiyori close-anonymous-polls`).
 - A legal hold keeps what it covers despite retention and deletion;
   exports are signed (Ed25519) ([ADR 0023](../adr/0023-legal-hold-and-ediscovery.md)).
   A file the malware scanner blocked is evidence too: the export keeps

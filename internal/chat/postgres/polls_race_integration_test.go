@@ -29,7 +29,9 @@ import (
 // release: a second caller then has to wait on the database's lock.
 type stall struct {
 	*postgres.Store
-	atPoll  bool
+	atPoll bool
+	// atSeal stops at sealing an anonymous poll instead, its rows locked.
+	atSeal  bool
 	first   atomic.Bool
 	reached chan struct{}
 	release func()
@@ -40,7 +42,13 @@ type stall struct {
 // or at a replaced vote.
 func (w *pollWorld) stalled(t *testing.T, atPoll bool) (*stall, *polls.Service, *forms.Service) {
 	t.Helper()
-	s := &stall{Store: w.store, atPoll: atPoll, reached: make(chan struct{}), freed: make(chan struct{})}
+	return w.stalledAt(t, &stall{Store: w.store, atPoll: atPoll})
+}
+
+// stalledAt is stalled on s.
+func (w *pollWorld) stalledAt(t *testing.T, s *stall) (*stall, *polls.Service, *forms.Service) {
+	t.Helper()
+	s.reached, s.freed = make(chan struct{}), make(chan struct{})
 	s.release = sync.OnceFunc(func() { close(s.freed) })
 	t.Cleanup(s.release)
 	core := chat.NewService(s, chattest.Accounts{w.ada: true, w.bob: true, w.cyd: true}, membackend.New(),
@@ -74,10 +82,28 @@ func (s *stall) PollForUpdate(ctx context.Context, messageID uuid.UUID) (chat.Po
 	return p, err
 }
 
+// ErasePersonal implements chat.Store; atSeal stops after it too.
+func (s *stall) ErasePersonal(ctx context.Context, userID uuid.UUID, h chat.Held) error {
+	err := s.Store.ErasePersonal(ctx, userID, h)
+	if s.atSeal && err == nil {
+		s.hold(ctx)
+	}
+	return err
+}
+
+// SealPoll implements polls.BallotBox.
+func (s *stall) SealPoll(ctx context.Context, messageID uuid.UUID) ([]uuid.UUID, error) {
+	voters, err := s.Store.SealPoll(ctx, messageID)
+	if s.atSeal && err == nil {
+		s.hold(ctx)
+	}
+	return voters, err
+}
+
 // ReplaceInteractionAnswer implements forms.Store.
 func (s *stall) ReplaceInteractionAnswer(ctx context.Context, a chat.InteractionAnswer, keep bool) error {
 	err := s.Store.ReplaceInteractionAnswer(ctx, a, keep)
-	if !s.atPoll && err == nil {
+	if !s.atPoll && !s.atSeal && err == nil {
 		s.hold(ctx)
 	}
 	return err

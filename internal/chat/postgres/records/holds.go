@@ -5,11 +5,13 @@ package records
 import (
 	"cmp"
 	"context"
+	"errors"
 	"slices"
 	"time"
 	"uuid"
 
 	"github.com/bds421/rho-kit/core/v2/safecast"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/postgres/gen"
@@ -78,7 +80,46 @@ func (s *Store) KeepDeleted(ctx context.Context, messageID, by uuid.UUID, at tim
 			return err
 		}
 	}
-	return nil
+	// No hold keeps an anonymous choice (ADR 0038): the poll's rows stay
+	// with the hold, sealed as at its closing.
+	_, err := s.SealPoll(ctx, messageID)
+	return err
+}
+
+// SealPoll implements polls.BallotBox; the caller runs it in InTx, in the
+// api, which derives who voted (VoterIDs). A message that is no anonymous
+// poll has no rows it changes; a closed poll returns its voters again.
+func (s *Store) SealPoll(ctx context.Context, messageID uuid.UUID) ([]uuid.UUID, error) {
+	q := s.q(ctx)
+	// Locked first: an erasure holding it changes the keys closing reads.
+	p, err := q.LockPollSecret(ctx, messageID)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return nil, nil
+	case err != nil:
+		return nil, err
+	case p.Closed:
+		return q.PollVoterIDs(ctx, messageID)
+	}
+	voters, votes, err := s.VoterIDs(ctx, messageID, p.Secret)
+	if err != nil {
+		return nil, err
+	}
+	if err := q.FoldPollChoices(ctx, messageID); err != nil {
+		return nil, err
+	}
+	if err := q.ForgetPollSecret(ctx, messageID); err != nil {
+		return nil, err
+	}
+	if err := q.RewritePollCounters(ctx, messageID); err != nil {
+		return nil, err
+	}
+	if err := q.InsertPollVoters(ctx, gen.InsertPollVotersParams{MessageID: messageID, Voters: voters}); err != nil {
+		return nil, err
+	}
+	// Its leavers go with the last open anonymous poll of the conversation
+	// (the trigger on chat.anonymous_polls).
+	return voters, q.ClosePollVoters(ctx, gen.ClosePollVotersParams{MessageID: messageID, Voters: safecast.IntToInt32(votes)})
 }
 
 // ExpiredRoots implements chat.Store: it locks the roots it chose, then
@@ -207,6 +248,30 @@ func (s *Store) AnswersOfMessages(ctx context.Context, ids []uuid.UUID) (map[uui
 		return nil, err
 	}
 	return answersByMessage(rows)
+}
+
+// HeldAnonymousPolls implements chat.Store.
+func (s *Store) HeldAnonymousPolls(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]*records.AnonymousPoll, error) {
+	rows, err := s.q(ctx).HeldAnonymousPolls(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID]*records.AnonymousPoll, len(rows))
+	for _, r := range rows {
+		counts, err := schema.ClosedCounts(r.Voters, r.Counts)
+		if err != nil {
+			return nil, err
+		}
+		voters := r.VoterIds
+		if !r.Voters.Valid {
+			// Open: no row names its voters; the api derives them.
+			if voters, _, err = s.VoterIDs(ctx, r.MessageID, r.Secret); err != nil {
+				return nil, err
+			}
+		}
+		out[r.MessageID] = &records.AnonymousPoll{Voters: voters, Counts: counts}
+	}
+	return out, nil
 }
 
 // answersByMessage groups answer rows by message.

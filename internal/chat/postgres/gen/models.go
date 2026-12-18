@@ -17,6 +17,13 @@ type ChatAcknowledgement struct {
 	CreatedAt time.Time
 }
 
+type ChatAnonymousPoll struct {
+	MessageID uuid.UUID
+	Secret    []byte
+	Voters    pgtype.Int4
+	Erased    int32
+}
+
 type ChatAttachment struct {
 	ID           uuid.UUID
 	ChannelID    uuid.UUID
@@ -302,6 +309,28 @@ type ChatPoll struct {
 	ClosedAt        *time.Time
 }
 
+type ChatPollChoice struct {
+	MessageID uuid.UUID
+	VoterKey  []byte
+	Selected  []string
+}
+
+type ChatPollCounter struct {
+	MessageID uuid.UUID
+	Value     string
+	Votes     int32
+}
+
+type ChatPollLeaver struct {
+	ChannelID uuid.UUID
+	UserID    uuid.UUID
+}
+
+type ChatPollVoter struct {
+	MessageID uuid.UUID
+	UserID    uuid.UUID
+}
+
 type ChatReaction struct {
 	MessageID uuid.UUID
 	Emoji     string
@@ -314,6 +343,12 @@ type ChatSavedMessage struct {
 	UserID    uuid.UUID
 	MessageID uuid.UUID
 	SavedAt   time.Time
+}
+
+type ChatSealedPollTally struct {
+	MessageID uuid.UUID
+	Voters    pgtype.Int4
+	Counts    []byte
 }
 
 type ChatSidebar struct {
@@ -361,4 +396,8 @@ type ChatUserChange struct {
 	MessageID    *uuid.UUID
 	ThreadRootID *uuid.UUID
 	CreatedAt    time.Time
+}
+
+type ChatVotedAnonymousPoll struct {
+	MessageID uuid.UUID
 }

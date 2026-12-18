@@ -37,6 +37,7 @@ func (s *Store) PersonalData(_ context.Context, userID uuid.UUID) (records.Perso
 		}
 	}
 	out.Acknowledged, out.Answers = s.marksOf(userID)
+	out.Voted = s.votedBy(userID)
 	for _, f := range s.data.files {
 		if f.UploaderID == userID && f.DeletedAt == nil {
 			out.Files = append(out.Files, f)

@@ -61,7 +61,17 @@ type Message struct {
 	Acknowledged []Acknowledgement `json:"acknowledgements,omitempty"`
 	Reactions    []Reaction        `json:"reactions,omitempty"`
 	Answers      []Answer          `json:"answers,omitempty"`
-	Attachments  []Attachment      `json:"attachments,omitempty"`
+	// AnonymousPoll is set on an anonymous poll, which has no answers.
+	AnonymousPoll *AnonymousPoll `json:"anonymousPoll,omitempty"`
+	Attachments   []Attachment   `json:"attachments,omitempty"`
+}
+
+// AnonymousPoll is what a hold keeps of an anonymous poll (ADR 0038): the
+// counts its readers see, by option value (absent until three voted),
+// and who voted, without times; never who chose what.
+type AnonymousPoll struct {
+	Counts map[string]int `json:"counts,omitempty"`
+	Voters []uuid.UUID    `json:"voters"`
 }
 
 // Version is one version of a message's text, the first as written.
@@ -209,6 +219,9 @@ func (p part) people() []uuid.UUID {
 		for _, a := range m.Answers {
 			ids = append(ids, a.UserID)
 		}
+		if m.Anonymous != nil {
+			ids = append(ids, m.Anonymous.Voters...)
+		}
 		if m.Deletion != nil {
 			ids = append(ids, m.Deletion.By)
 		}
@@ -285,6 +298,9 @@ func messageOf(m records.HeldMessage) Message {
 		out.Answers = append(out.Answers, Answer{
 			UserID: a.UserID, Action: a.Action, Values: a.Values, AnsweredAt: a.AnsweredAt, ReplacedAt: a.ReplacedAt, Kept: a.Kept,
 		})
+	}
+	if p := m.Anonymous; p != nil {
+		out.AnonymousPoll = &AnonymousPoll{Counts: p.Counts, Voters: p.Voters}
 	}
 	for _, a := range m.Attachments {
 		out.Attachments = append(out.Attachments, Attachment{

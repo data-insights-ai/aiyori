@@ -15,7 +15,7 @@ import (
 // The modes a poll takes; Prepare refuses others.
 var (
 	Votes   = []chat.PollVotes{chat.VotesChangeable, chat.VotesFinal}
-	Ballots = []chat.PollBallot{chat.BallotOpen}
+	Ballots = []chat.PollBallot{chat.BallotOpen, chat.BallotAnonymous}
 )
 
 // The values of create_poll's choice: whether a vote chooses one option
@@ -60,7 +60,9 @@ func ToolProperties() map[string]any {
 			"description": "changeable (default): a voter changes their vote until the poll closes; final: the first vote stays",
 		},
 		"ballot": map[string]any{
-			"type": "string", "enum": names(Ballots), "description": "open (default): every reader sees who chose what",
+			"type": "string", "enum": names(Ballots),
+			"description": "open (default): every reader sees who chose what; anonymous: nobody does, and closing shows how many voted " +
+				"and, from three voters, the counts",
 		},
 		"closesAt": map[string]any{"type": "string", "format": "date-time", "description": "When the poll closes by itself, RFC 3339 with offset, in the future"},
 		"remindAt": map[string]any{

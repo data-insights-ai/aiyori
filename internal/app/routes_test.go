@@ -73,6 +73,8 @@ type testApp struct {
 	// routed is the handler with the rate limits given, and the internal
 	// port's routes.
 	routed func(*testing.T, limits.API) (http.Handler, []internalRoute)
+	// kept is the store of the answers kept for retries.
+	kept *idempotency.Kept
 }
 
 // testLimits are the production deadlines with a shorter idle time.
@@ -164,7 +166,7 @@ func newTestAppWith(t *testing.T, accounts *identitytest.Store, version string, 
 	}
 	return testApp{
 		handler: publicOf(routed(t, limits.API{})), routed: routed, identities: service, parts: parts,
-		chats: chats, chatParts: chatParts, chatStore: chatStore, audits: audits, features: built, switches: board,
+		chats: chats, chatParts: chatParts, chatStore: chatStore, audits: audits, features: built, switches: board, kept: m.kept,
 	}
 }
 
