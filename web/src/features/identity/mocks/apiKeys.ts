@@ -70,6 +70,7 @@ const mockScopes = [
   ['chat', 'conversations', 'Channels, direct conversations, their members and messages.'],
   ['notifications', 'conversations', 'Notifications, their preferences and the inbox.'],
   ['assistant', 'integrations', 'AI assistants and their private answers.'],
+  ['template', 'integrations', 'Assistant templates and the check of a definition.'],
   ['holds', 'administration', 'Legal holds and their exports.'],
 ]
   .flatMap(([area = '', group = '', description = '']) =>

@@ -596,6 +596,14 @@ Provisioning of accounts and groups by an identity provider over SCIM 2.0, and i
 - `deleteScimConnection` (DELETE /api/v1/scim/connections/{providerId}, scim:admin-write): Remove a provider's provisioning connection.
 - `listScimConnections` (GET /api/v1/scim/connections, scim:admin-read): List every sign-on provider's provisioning connection with its state.
 
+## API: template
+
+Assistant templates: a definition that names, for one use, an assistant and the parts around it (its membership in channels, a channel's workflow, a skill). A template owns no engine; what it creates is an ordinary assistant, membership, workflow or skill.
+
+- `getAssistantTemplate` (GET /api/v1/assistant-templates/{templateId}, template:read): Get a template with its definition.
+- `listAssistantTemplates` (GET /api/v1/assistant-templates, template:read): List the templates, by id, with their texts in each language.
+- `validateAssistantTemplate` (POST /api/v1/assistant-template-validations, template:write): Check a template's definition without storing it.
+
 ## API: workflow
 
 Workflows: one trigger and a list of steps that act for their owner, within the owner's rights, in the places the owner reaches. The trigger and step kinds are data (listWorkflowKinds), not fields of the contract.

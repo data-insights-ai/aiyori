@@ -265,7 +265,8 @@
           "schedule": "Mensajes programados",
           "scim": "Aprovisionamiento (SCIM)",
           "meetings": "Videollamadas",
-          "dictation": "Dictado"
+          "dictation": "Dictado",
+          "template": "Plantillas de asistentes"
         },
         "levels": {
           "none": "Sin acceso",
@@ -1378,7 +1379,8 @@
         "google": "Google Workspace",
         "shares": "Canales compartidos",
         "agents": "Agentes (A2A, AG-UI)",
-        "mcp": "Servidor MCP"
+        "mcp": "Servidor MCP",
+        "templates": "Plantillas de asistentes"
       }
     },
     "autonomy": {

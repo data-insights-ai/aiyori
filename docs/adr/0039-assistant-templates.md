@@ -65,8 +65,11 @@ they are resolved at different times:
    written and reaches `createWorkflow` unchanged, where the engine
    resolves it in each workflow run.
 2. In a text field the value is put in as text. A value that contains
-   two opening braces is refused, so a parameter cannot become a
-   reference to a run's data.
+   two opening braces is refused, and so is a field whose references
+   differ once the values are in from the run's references its text
+   has: a value's single brace, beside the text's or another value's,
+   cannot become a reference to a run's data. A part's place takes
+   nothing but a `channel` or `channels` parameter.
 3. A field that holds a place, a person or a time takes a parameter
    only as its whole value, of the matching type (`channel`, `person`,
    `timeOfDay`, `weekdays`, `timeZone`), and receives the typed value.
