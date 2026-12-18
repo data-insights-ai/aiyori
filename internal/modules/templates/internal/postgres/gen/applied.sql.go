@@ -69,6 +69,18 @@ func (q *Queries) AppliedOwnedBy(ctx context.Context, ownerID *uuid.UUID) ([]Tem
 	return items, nil
 }
 
+const deleteApplied = `-- name: DeleteApplied :execrows
+DELETE FROM templates.applied WHERE id = $1
+`
+
+func (q *Queries) DeleteApplied(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteApplied, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteAppliedOwnedBy = `-- name: DeleteAppliedOwnedBy :exec
 DELETE FROM templates.applied WHERE owner_id = $1
 `

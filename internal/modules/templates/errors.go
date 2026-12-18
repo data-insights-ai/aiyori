@@ -33,12 +33,15 @@ func (e *Invalid) Error() string {
 func (e *Invalid) Is(target error) bool { return target == ErrInvalidInput }
 
 // PartError is a part's operation refusing or failing while a template is
-// applied. Its text names the part and whether the parts created before
-// it were undone, never the operation's own text, which may hold values;
-// its status and problem type are the operation's (Unwrap).
+// applied or removed. Its text names the part and what became of the
+// others, never the operation's own text, which may hold values; its
+// status and problem type are the operation's (Unwrap).
 type PartError struct {
 	Index int
 	Kind  string
+	// Removing is a failure while the applied template was removed: the
+	// parts removed before it stay removed, and the applied template stays.
+	Removing bool
 	// Created says the parts before it had been created: they were undone
 	// in reverse, but for UndoFailed, the indexes whose undoing failed.
 	Created    bool
@@ -48,6 +51,9 @@ type PartError struct {
 
 func (e *PartError) Error() string {
 	switch {
+	case e.Removing:
+		return fmt.Sprintf("templates: removing the %s part (parts/%d) failed; "+
+			"the parts removed before it stay removed, and removing again goes on from it", e.Kind, e.Index)
 	case !e.Created:
 		return fmt.Sprintf("templates: the %s part (parts/%d) is refused; nothing was created", e.Kind, e.Index)
 	case len(e.UndoFailed) > 0:

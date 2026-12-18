@@ -11,8 +11,9 @@ type Applied = components['schemas']['AppliedAssistantTemplate'];
 type Part = components['schemas']['AssistantTemplatePart'];
 type PreviewPart = components['schemas']['AssistantTemplatePreviewPart'];
 type Problem = components['schemas']['AssistantTemplateProblem'];
+type Outcome = components['schemas']['AppliedAssistantTemplateRemovedPart']['outcome'];
 
-// Previewing and applying the shipped templates. The mock puts the values
+// Previewing, applying and removing the shipped templates. The mock puts the values
 // into the parts and creates nothing elsewhere: the assistant and the
 // workflow get ids of their own. The signed-in person may create every
 // part but a workflow in a channel whose id ends in "0000ff", which the
@@ -138,6 +139,14 @@ function appliedPart(p: PreviewPart, body: Application): Applied['parts'][number
   };
 }
 
+// removed is what removing does to a part: what applying created goes,
+// a created assistant is disabled unless kept, the rest stays.
+function removed(p: Applied['parts'][number], keepAssistant: boolean): Outcome {
+  if (!p.created) return 'kept';
+  if (p.kind !== 'assistant') return 'removed';
+  return keepAssistant ? 'kept' : 'disabled';
+}
+
 export const appliedHandlers = [
   http.post('/assistant-template-previews', async ({ request, response }) => {
     const body = await request.json();
@@ -178,5 +187,24 @@ export const appliedHandlers = [
   http.get('/applied-assistant-templates/{appliedId}', ({ params, response }) => {
     const a = state.applied.find((x) => x.id === params.appliedId);
     return a ? response(200).json(a) : response('default').json(problem(404), { status: 404 });
+  }),
+  http.delete('/applied-assistant-templates/{appliedId}', ({ params, request, response }) => {
+    const a = state.applied.find((x) => x.id === params.appliedId);
+    if (!a) return response('default').json(problem(404), { status: 404 });
+    const keep = new URL(request.url).searchParams.get('keepAssistant') === 'true';
+    state.applied = state.applied.filter((x) => x !== a);
+    mockRealtime.emit(`user:${me()}`, {
+      type: 'applied-assistant-template.changed',
+      appliedId: a.id,
+    });
+    return response(200).json({
+      appliedId: a.id,
+      parts: a.parts.map((p) => ({
+        part: p.part,
+        kind: p.kind,
+        id: p.id,
+        outcome: removed(p, keep),
+      })),
+    });
   }),
 ];

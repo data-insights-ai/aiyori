@@ -1987,7 +1987,8 @@
         "released_unscanned": "Datei ohne Malware-Prüfung freigegeben"
       },
       "assistant_template": {
-        "applied": "Assistenten-Vorlage angewendet"
+        "applied": "Assistenten-Vorlage angewendet",
+        "removed": "Angewendete Assistenten-Vorlage entfernt"
       },
       "assistant": {
         "created": "Assistent erstellt",

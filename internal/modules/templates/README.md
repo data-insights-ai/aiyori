@@ -4,15 +4,15 @@ Assistant templates (docs/adr/0039-assistant-templates.md): a template
 names, for one use, an assistant and the parts around it, and owns no
 engine. What applying creates is an ordinary assistant, membership,
 workflow or skill. This release serves the shipped templates, checks a
-definition, previews and applies one and keeps what was applied in its
-schema `templates` (`templates.applied`); updating and removing an
+definition, previews, applies and removes one and keeps what was
+applied in its schema `templates` (`templates.applied`); updating an
 applied template, written templates and the policy follow.
 
 | Path | Holds |
 |---|---|
 | `*.go` | the root: `Service` (`List`, `Get`, `Validate`, `Definition`), its `Ports` (`Workflows`, `Skills`, `Shipped`), the types, the errors (`PartError`) and the event `applied-assistant-template.changed` |
 | `internal/definition/` | a definition: its check (`definition.go`, `parameters.go`, `parts.go`), the references and rendering (`references.go`, `render.go`: `Render`, `Examples`, `WithAssistant`), the workflow catalog's field types (`catalog.go`) and the owners' checks of the rendered parts (`owners.go`: `CheckParts`, with its ports) |
-| `internal/applying/` | the preview and applying (`preview.go`, `apply.go`) with their ports to the parts' owners, and the applied templates (`applied.go`) |
+| `internal/applying/` | the preview, applying and removing (`preview.go`, `apply.go`, `remove.go`) with their ports to the parts' owners, and the applied templates (`applied.go`) |
 | `internal/shipped/` | reads the shipped definitions from YAML and checks their form, their file name and their texts in every language |
 | `internal/postgres/` | the store of applied templates and its migrations |
 | `internal/httpapi/` | the operations of `api/modules/templates.yaml` (tag `template`) and the personal data (`appliedTemplates`) |
@@ -44,6 +44,14 @@ applied template, written templates and the policy follow.
   part's operation's status.
 - A retried apply with the same Idempotency-Key answers the applied
   template (`x-idempotent: get getAppliedAssistantTemplate`).
+- Removing (`remove.go`) runs each part's operation as the caller, the
+  last created first, with the same scopes: it deletes the skills and
+  workflows applying created, takes back the membership where the
+  caller is who added it, and disables a created assistant unless
+  `keepAssistant`. A part deleted by hand is gone; when one fails, the
+  ones before it stay removed and so does the applied template, and
+  removing again goes on from there.
+
 ## A definition
 
 ```yaml

@@ -38,6 +38,19 @@ func (s *Store) Insert(_ context.Context, a applying.Applied, ev templates.Appli
 	return nil
 }
 
+// Delete implements applying.Store.
+func (s *Store) Delete(_ context.Context, id uuid.UUID, ev templates.AppliedEvent) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	i := slices.IndexFunc(s.applied, func(a applying.Applied) bool { return a.ID == id })
+	if i < 0 {
+		return templates.ErrNotFound
+	}
+	s.applied = slices.Delete(s.applied, i, i+1)
+	s.events = append(s.events, ev)
+	return nil
+}
+
 // Applied implements applying.Store.
 func (s *Store) Applied(_ context.Context, id uuid.UUID) (applying.Applied, error) {
 	s.mu.Lock()

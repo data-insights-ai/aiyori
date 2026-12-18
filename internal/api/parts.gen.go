@@ -705,6 +705,7 @@ type TemplatesOperations interface {
 	ListAppliedAssistantTemplates(ctx context.Context, request ListAppliedAssistantTemplatesRequestObject) (ListAppliedAssistantTemplatesResponseObject, error)
 	ApplyAssistantTemplate(ctx context.Context, request ApplyAssistantTemplateRequestObject) (ApplyAssistantTemplateResponseObject, error)
 	GetAppliedAssistantTemplate(ctx context.Context, request GetAppliedAssistantTemplateRequestObject) (GetAppliedAssistantTemplateResponseObject, error)
+	RemoveAppliedAssistantTemplate(ctx context.Context, request RemoveAppliedAssistantTemplateRequestObject) (RemoveAppliedAssistantTemplateResponseObject, error)
 }
 
 // TemplatesPart answers the operations of api/modules/templates.yaml.
