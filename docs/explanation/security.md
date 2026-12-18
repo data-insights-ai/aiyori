@@ -590,8 +590,8 @@ Annex A 5.28, 5.33, 5.34, 8.10. Details:
   was open, never a poll or a vote. Its rows go once no anonymous poll
   in that conversation is open (closed, deleted, released by retention
   or a hold: a trigger on `chat.anonymous_polls`), with the
-  conversation, with a demo visitor's forgetting, and with the person's
-  erasure, except where a hold covers an open anonymous poll in that
+  conversation, and with the person's erasure or a demo visitor's
+  forgetting, except where a hold covers an open anonymous poll in that
   conversation, whose closing names them. A rollback to a release before anonymous
   polls stops the api and the work role, then closes every open one
   (`aiyori close-anonymous-polls`).

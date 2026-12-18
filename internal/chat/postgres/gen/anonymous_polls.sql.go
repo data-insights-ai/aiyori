@@ -105,7 +105,8 @@ type EraseLeaverOfParams struct {
 	Tos    []time.Time
 }
 
-// An erasure: that the person left a conversation goes, but where a hold
+// An erasure or a demo visitor forgotten: that the person left a
+// conversation goes, but where a hold
 // covers an open anonymous poll there, whose closing names them.
 func (q *Queries) EraseLeaverOf(ctx context.Context, arg EraseLeaverOfParams) error {
 	_, err := q.db.Exec(ctx, eraseLeaverOf,
@@ -179,16 +180,6 @@ ON CONFLICT (message_id, value) DO UPDATE SET votes = chat.poll_counters.votes +
 // Closing: the filed choices join the counters and go, markers with them.
 func (q *Queries) FoldPollChoices(ctx context.Context, messageID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, foldPollChoices, messageID)
-	return err
-}
-
-const forgetLeaverOf = `-- name: ForgetLeaverOf :exec
-DELETE FROM chat.poll_leavers WHERE user_id = $1
-`
-
-// A demo visitor forgotten: nothing notes that they left.
-func (q *Queries) ForgetLeaverOf(ctx context.Context, userID uuid.UUID) error {
-	_, err := q.db.Exec(ctx, forgetLeaverOf, userID)
 	return err
 }
 

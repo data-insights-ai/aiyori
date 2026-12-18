@@ -82,8 +82,8 @@ GRANT SELECT, INSERT, UPDATE (selected), DELETE ON chat.poll_choices TO aiyori_a
 -- names no poll and no vote. A conversation's rows go once no anonymous
 -- poll in it is open (closed, deleted or released: the trigger on
 -- chat.anonymous_polls), with the conversation, and a person's with
--- their erasure, but where a hold covers an open poll there, and with a
--- demo visitor's forgetting.
+-- their erasure or a demo visitor's forgetting, but where a hold covers
+-- an open poll there.
 CREATE TABLE chat.poll_leavers (
     channel_id uuid NOT NULL REFERENCES chat.channels (id) ON DELETE CASCADE,
     user_id    uuid NOT NULL,

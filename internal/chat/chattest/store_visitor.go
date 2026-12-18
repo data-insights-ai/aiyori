@@ -75,7 +75,7 @@ func (s *Store) ChannelsCreatedBy(_ context.Context, userID uuid.UUID) ([]uuid.U
 }
 
 // ForgetMember implements chat.Store.
-func (s *Store) ForgetMember(_ context.Context, userID uuid.UUID) ([]uuid.UUID, error) {
+func (s *Store) ForgetMember(_ context.Context, userID uuid.UUID, _ chat.Held) ([]uuid.UUID, error) {
 	defer s.lock()()
 	var left []uuid.UUID
 	for key, m := range s.data.members {

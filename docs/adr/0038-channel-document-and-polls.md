@@ -389,9 +389,9 @@ edits) at 0.9 s to apply and 223 KB encoded, the same size as yjs.
   memberships notes those in `chat.poll_leavers`, by conversation and
   person, naming no poll or vote. A trigger on `chat.anonymous_polls`
   deletes a conversation's notes once no anonymous poll there is open
-  (closed, deleted, released); they go with the conversation, with a
-  demo visitor's forgetting, and with the person's erasure, except where
-  a hold covers an open anonymous poll there. A vote needs membership,
+  (closed, deleted, released); they go with the conversation, and with
+  the person's erasure or a demo visitor's forgetting, except where a
+  hold covers an open anonymous poll there. A vote needs membership,
   so nobody else voted, and a hold that keeps a vote keeps who cast it.
   Closing writes the
   voters sorted and without times, adds the choices to the counters,

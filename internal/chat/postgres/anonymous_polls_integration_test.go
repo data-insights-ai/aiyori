@@ -278,7 +278,7 @@ func TestPollLeaversGo(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			return w.forget(t.Context(), w.bob)
+			return w.forget(t.Context(), w.bob, nil)
 		}, 0},
 		"the poll deleted": {func(w *pollWorld, m chat.MessageView) error {
 			w.holds.Now = nil
@@ -302,14 +302,40 @@ func TestPollLeaversGo(t *testing.T) {
 	}
 }
 
-// forget forgets id's memberships, as a demo visitor's are.
-func (w *pollWorld) forget(ctx context.Context, id uuid.UUID) error {
+// forget forgets id's memberships, as a demo visitor's are, but what
+// held keeps.
+func (w *pollWorld) forget(ctx context.Context, id uuid.UUID, held chat.Held) error {
 	return w.store.InTx(ctx, func(ctx context.Context, tx chat.Store) error {
 		_, err := tx.(interface {
-			ForgetMember(context.Context, uuid.UUID) ([]uuid.UUID, error)
-		}).ForgetMember(ctx, id)
+			ForgetMember(context.Context, uuid.UUID, chat.Held) ([]uuid.UUID, error)
+		}).ForgetMember(ctx, id, held)
 		return err
 	})
+}
+
+// A demo visitor forgotten while a hold covers an open anonymous poll
+// they voted on is still named at closing: the hold keeps that they left.
+func TestAVisitorForgottenUnderAHoldIsNamedAtClosing(t *testing.T) {
+	w := newPollWorld(t)
+	m := w.anonymousPoll(t, chat.VotesFinal)
+	for _, id := range []uuid.UUID{w.ada, w.bob} {
+		err := w.voteAs(id, m, false, "2")
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	err := w.forget(t.Context(), w.bob, chat.Held{w.hold})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = w.buttons.UpdateInteraction(w.as(w.ada), m.ID, chat.InteractionChange{Close: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := w.rowsOf(t, m)
+	if !slices.Equal(got.voters, sorted(w.ada, w.bob)) {
+		t.Errorf("after closing: %+v, want ada and bob, the visitor the hold keeps", got)
+	}
 }
 
 func namedOnlyAtClosing(t *testing.T, votes chat.PollVotes) {
