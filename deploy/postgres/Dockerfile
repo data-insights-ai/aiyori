@@ -2,14 +2,13 @@
 # with pgvector, which keeps the vectors of the workspace search
 # (docs/explanation/assistants.md, "Asking the workspace"), and age, which
 # the Kubernetes Job backup encrypts its dump with (deploy/OPERATIONS.md,
-# Backup and restore). Built on the same Alpine image, so the data
-# directory keeps its owner (70) and its C library's collation. pgvector
+# Backup and restore). Built on the official image of the same
+# PostgreSQL on Alpine 3.25, so the data directory keeps its owner (70);
+# the database collates with musl's libc provider, which sorts by byte
+# in every Alpine release, so a newer Alpine reorders no index. pgvector
 # is compiled from its release tarball, pinned by checksum, without
 # CPU-specific code (OPTFLAGS) and without the LLVM bitcode the JIT would
-# need; the build tools go with their layer. The Alpine packages with a
-# fixed known vulnerability are upgraded to at least the fixed release, so
-# the build fails rather than ship one the release scan would stop; drop a
-# floor once the base image carries it.
+# need; the build tools go with their layer.
 
 # age, cross-compiled on the build's own platform (no emulation) with the
 # Go of the release, so the scan sees a current Go; the module and its
@@ -27,14 +26,11 @@ RUN go mod init build/age \
     && go get filippo.io/age/cmd/age@${AGE} golang.org/x/crypto@${XCRYPTO} \
     && CGO_ENABLED=0 GOOS=linux GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /age filippo.io/age/cmd/age
 
-FROM postgres:18.7-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+FROM postgres:18.7-alpine3.25@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
 ARG PGVECTOR=0.8.7
 ADD --checksum=sha256:cac0b10c360f05b2d521200105ba3697e773d4cd3731f5a915a7e37ebe0bea85 \
     https://github.com/pgvector/pgvector/archive/refs/tags/v${PGVECTOR}.tar.gz /tmp/pgvector.tar.gz
-RUN apk add --no-cache --upgrade "libcrypto3>=3.5.9-r1" "libssl3>=3.5.9-r1" "libxml2>=2.13.9-r4" \
-    "busybox>=1.37.0-r32" "busybox-binsh>=1.37.0-r32" "ssl_client>=1.37.0-r32" \
-    "krb5-libs>=1.22.4-r0" \
-    && apk add --no-cache --virtual .build build-base \
+RUN apk add --no-cache --virtual .build build-base \
     && mkdir /tmp/pgvector && tar -xzf /tmp/pgvector.tar.gz -C /tmp/pgvector --strip-components=1 \
     && make -C /tmp/pgvector OPTFLAGS="" with_llvm=no \
     && make -C /tmp/pgvector OPTFLAGS="" with_llvm=no install \
