@@ -4,7 +4,10 @@ import { userEvent } from '@testing-library/user-event';
 
 import { api } from '../../../api/client';
 import type { components } from '../../../api/schema.gen';
+import { http } from '../../../mocks/http';
 import { mockRealtime } from '../../../mocks/realtime';
+import { server } from '../../../mocks/server';
+import { signal } from '../../../test/requests';
 import { mockAccounts } from '../../identity/mocks/identity';
 import { state } from '../mocks/chatState';
 import { answerForm } from '../mocks/formState';
@@ -233,10 +236,35 @@ test('after closing, whose button goes, the focus stays in the poll', async () =
   });
 });
 
-test('a poll closed elsewhere leaves the focus where it was', async () => {
-  const id = await postPoll(engineering);
-  const { poll } = await openPoll(engineering);
-  // A mouse reader's focus is on the page while they read elsewhere.
+/** Holds back the answer to closing a poll until `answer` settles; the
+ * mock carries the closing out meanwhile, and its event shows the closed
+ * poll first. Settles once the mock carried it out. */
+function holdCloseAnswer(answer: Promise<void>): Promise<void> {
+  const carried = signal();
+  server.use(
+    http.patch('/messages/{messageId}/interaction', async ({ request }) => {
+      if (request.headers.has('x-held')) return undefined;
+      const headers = new Headers(request.headers);
+      headers.set('x-held', '1');
+      const done = await fetch(request.url, {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify(await request.json()),
+      });
+      carried.done();
+      await answer;
+      return done;
+    }),
+  );
+  return carried.when;
+}
+
+/** With the focus on the page, as a mouse reader's while they read
+ * elsewhere, the poll closes elsewhere and leaves the focus there. */
+async function closedElsewhereKeepsThePage(
+  poll: Awaited<ReturnType<typeof openPoll>>['poll'],
+  id: string,
+) {
   (document.activeElement as HTMLElement | null)?.blur();
   await closeElsewhere(engineering, id);
   await waitFor(() => {
@@ -244,6 +272,54 @@ test('a poll closed elsewhere leaves the focus where it was', async () => {
   });
   await new Promise(requestAnimationFrame);
   expect(document.body).toHaveFocus();
+}
+
+/** Closes the poll through its dialog. */
+async function closeHere(poll: Awaited<ReturnType<typeof openPoll>>['poll']) {
+  await userEvent.click(poll.getByRole('button', { name: 'Close poll' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Close this poll?' });
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Close poll' }));
+}
+
+test('a poll whose closing shows before its request answers keeps the focus', async () => {
+  await postPoll(engineering);
+  const { poll } = await openPoll(engineering);
+  const answer = signal();
+  const carried = holdCloseAnswer(answer.when);
+  await closeHere(poll);
+  await carried;
+  // The event has closed the poll, its button and the dialog with it.
+  await waitFor(() => {
+    expect(poll.getByRole('status')).toHaveTextContent('The poll is closed.');
+  });
+  await waitFor(() => {
+    expect(pollGroup()).toHaveFocus();
+  });
+  answer.done();
+});
+
+test('a closing the server refuses does not take the focus when the poll closes later', async () => {
+  const id = await postPoll(engineering);
+  const { poll } = await openPoll(engineering);
+  server.use(
+    http.patch('/messages/{messageId}/interaction', () =>
+      Response.json({ title: 'Conflict', status: 409 }, { status: 409 }),
+    ),
+  );
+  await closeHere(poll);
+  const dialog = await screen.findByRole('dialog', { name: 'Close this poll?' });
+  expect(
+    await within(dialog).findByText('The poll could not be closed. Please try again.'),
+  ).toBeInTheDocument();
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+  server.resetHandlers();
+  await closedElsewhereKeepsThePage(poll, id);
+});
+
+test('a poll closed elsewhere leaves the focus where it was', async () => {
+  const id = await postPoll(engineering);
+  const { poll } = await openPoll(engineering);
+  await closedElsewhereKeepsThePage(poll, id);
 });
 
 test('an archived channel offers no closing: the server refuses it', async () => {

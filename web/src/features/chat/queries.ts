@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import {
+  hashKey,
   type QueryClient,
   type QueryKey,
   useInfiniteQuery,
@@ -166,23 +167,53 @@ export function withNewest(old: MessagePages, fresh: MessagePage): MessagePages 
 /** A new message in a channel: one request for its newest page, instead
  * of refetching every page loaded (an infinite query refetches them all).
  * While the pages are fetching (an older page, a jump), that fetch would
- * write back the pages it started from and drop the merge; then, and when
- * the request fails, every page loads again instead. */
+ * write back the pages it started from and drop the merge; when the pages
+ * were fetched while the request ran (a reply refetched them all), the
+ * fresh page may be the older one and would take back what they gained,
+ * such as a reply count; then, and when the request fails, every page
+ * loads again instead. A patch of one message (a streamed answer) is no
+ * such fetch. */
 export async function refetchNewestMessages(queryClient: QueryClient, channelId: string) {
   const key = chatKeys.messages(channelId);
   // Pages short of the newest reach it by paging on; nothing to merge.
   if (!queryClient.getQueryData<MessagePages>(key) || windowed(queryClient, channelId)) return;
   const idle = () => queryClient.isFetching({ queryKey: key, exact: true }) === 0;
   if (idle()) {
+    const fetched = watchFetches(queryClient, key);
     const fresh = await messagePage(channelId, undefined).catch(() => undefined);
+    const refetched = fetched();
     const old = queryClient.getQueryData<MessagePages>(key);
-    const merged = fresh && old && idle() ? withNewest(old, fresh) : undefined;
+    // A jump meanwhile (openPagesAt) left the newest: the pages go there again.
+    const still = !windowed(queryClient, channelId);
+    const merged =
+      fresh && old && idle() && !refetched && still ? withNewest(old, fresh) : undefined;
     if (merged) {
       queryClient.setQueryData(key, merged);
       return;
     }
   }
   await queryClient.invalidateQueries({ queryKey: key, exact: true });
+}
+
+/** Watches the query of key for a fetch that lands, not a write of its
+ * data (setQueryData); the returned function stops watching and says
+ * whether one did. */
+function watchFetches(queryClient: QueryClient, key: QueryKey): () => boolean {
+  const hash = hashKey(key);
+  let fetched = false;
+  const stop = queryClient.getQueryCache().subscribe((event) => {
+    if (
+      event.type === 'updated' &&
+      event.action.type === 'success' &&
+      event.action.manual !== true &&
+      event.query.queryHash === hash
+    )
+      fetched = true;
+  });
+  return () => {
+    stop();
+    return fetched;
+  };
 }
 
 /** The channel of a `chatKeys.newest` key, else undefined. */
@@ -331,46 +362,6 @@ export function useDeleteMessage(channelId: string) {
       if (error) fail(error, response);
     },
     onSuccess: (_, m) => changed(channelId, m.threadRootId ?? m.id),
-  });
-}
-
-/** Creates, joins or opens a conversation; the lists refetch. */
-function useConversationMutation<T>(run: (input: T) => Promise<Channel>) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: run,
-    onSuccess: (channel) =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: chatKeys.channel(channel.id) }),
-        queryClient.invalidateQueries({ queryKey: chatKeys.mine }),
-        queryClient.invalidateQueries({ queryKey: chatKeys.directory }),
-      ]),
-  });
-}
-
-export function useCreateChannel() {
-  return useConversationMutation(async (body: components['schemas']['ChannelRequest']) => {
-    const { data, error, response } = await api.POST('/channels', { body });
-    if (error) fail(error, response);
-    return data;
-  });
-}
-
-export function useJoinChannel() {
-  return useConversationMutation(async (channelId: string) => {
-    const { data, error, response } = await api.POST('/channels/{channelId}/join', {
-      params: { path: { channelId } },
-    });
-    if (error) fail(error, response);
-    return data;
-  });
-}
-
-export function useOpenDirect() {
-  return useConversationMutation(async (userIds: string[]) => {
-    const { data, error, response } = await api.POST('/direct-channels', { body: { userIds } });
-    if (error) fail(error, response);
-    return data;
   });
 }
 

@@ -13,16 +13,8 @@ import { Composer } from '../composer';
 import { ChannelFeed } from './ChannelFeed';
 import { GuestsNotice } from './GuestsNotice';
 import { ThreadResizer, ThreadWidthMenu, useThreadWidth } from './ThreadResizer';
-import {
-  ChannelNotices,
-  useTitle,
-  type Channel,
-  type Message,
-  useChannel,
-  useJoinChannel,
-  useMessages,
-} from '..';
-import { ReaderNote, voiceIn } from '../channels';
+import { ChannelNotices, useTitle, type Channel, type Message, useChannel, useMessages } from '..';
+import { ReaderNote, useJoinChannel, voiceIn } from '../channels';
 import { readMark, ThreadPanel, useMarkRead } from '../threads';
 import { typingEvent } from '../presence';
 import { useNewMessagesLine } from '../messages';

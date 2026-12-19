@@ -27,3 +27,13 @@ export function recordRequests(methods: readonly string[]): {
 export function recordGets(): { asked: string[]; stop: () => void } {
   return recordRequests(['GET']);
 }
+
+/** A promise and the call that settles it: a request a test holds back
+ * until it lets it go, or a moment the test waits for. */
+export function signal(): { when: Promise<void>; done: () => void } {
+  let done = () => {};
+  const when = new Promise<void>((resolve) => {
+    done = resolve;
+  });
+  return { when, done };
+}

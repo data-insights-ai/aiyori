@@ -19,7 +19,7 @@ type Chosen = { userId: string; values: { choice?: { selected?: string[] } } };
 
 /** A request a poll makes, as a mutation's result offers it. */
 interface Request<V> {
-  mutate: (variables: V, options?: { onSuccess?: () => void }) => void;
+  mutate: (variables: V, options?: { onSuccess?: () => void; onError?: () => void }) => void;
   isPending: boolean;
   error: Error | null;
 }
@@ -100,6 +100,9 @@ export function PollView({ author, ...frame }: Frame & { author: string }) {
     whole.current?.focus();
   });
   const closedHere = useRef(false);
+  const markClosedHere = (here: boolean) => {
+    closedHere.current = here;
+  };
   useFocusOnClosing(whole, wiring.closedAt !== undefined, closedHere);
   const changes = useResultChanges(poll);
   return (
@@ -136,7 +139,7 @@ export function PollView({ author, ...frame }: Frame & { author: string }) {
       </form>
       {/* Outside the form: closing asks in a dialog, whose own form would
           submit the vote. Vote names the form it submits. */}
-      <PollActions frame={frame} formId={name} vote={vote} closedHere={closedHere} />
+      <PollActions frame={frame} formId={name} vote={vote} markClosedHere={markClosedHere} />
       <PollWhen closedAt={wiring.closedAt} poll={poll} />
       <p className="poll-status" role="status">
         {[...statusLines(t, frame, vote), changes].filter(Boolean).join(' ')}
@@ -191,12 +194,12 @@ function PollActions({
   frame,
   formId,
   vote,
-  closedHere,
+  markClosedHere,
 }: {
   frame: Frame;
   formId: string;
   vote: Vote;
-  closedHere: RefObject<boolean>;
+  markClosedHere: (here: boolean) => void;
 }) {
   const { t } = useTranslation();
   const me = useMe().data;
@@ -219,7 +222,9 @@ function PollActions({
           {frame.poll.voted ? t('chat.poll.change') : t('chat.poll.vote')}
         </Button>
       )}
-      {closer && <ClosePoll close={frame.wiring.close} poll={frame.poll} closedHere={closedHere} />}
+      {closer && (
+        <ClosePoll close={frame.wiring.close} poll={frame.poll} markClosedHere={markClosedHere} />
+      )}
     </div>
   );
 }
@@ -264,16 +269,16 @@ function PollWhen({ closedAt, poll }: { closedAt: string | undefined; poll: Poll
   );
 }
 
-/** Close poll, which asks first: nobody votes afterwards. closedHere
- * marks that this browser closed it, so the poll may take the focus. */
+/** Close poll, which asks first: nobody votes afterwards. markClosedHere
+ * marks that this browser closes it, so the poll may take the focus. */
 function ClosePoll({
   close,
   poll,
-  closedHere,
+  markClosedHere,
 }: {
   close: PollWiring['close'];
   poll: Poll;
-  closedHere: RefObject<boolean>;
+  markClosedHere: (here: boolean) => void;
 }) {
   const { t } = useTranslation();
   const [asking, setAsking] = useState(false);
@@ -304,10 +309,16 @@ function ClosePoll({
         busy={close.isPending}
         {...(close.error ? { error: t('chat.poll.closeFailed') } : {})}
         onConfirm={() => {
+          // Set before the request: the closed poll may render (from the
+          // cache or a realtime event) before onSuccess, taking this
+          // button and the dialog with it, and the focus to the page.
+          markClosedHere(true);
           close.mutate(undefined, {
             onSuccess: () => {
-              closedHere.current = true;
               setAsking(false);
+            },
+            onError: () => {
+              markClosedHere(false);
             },
           });
         }}

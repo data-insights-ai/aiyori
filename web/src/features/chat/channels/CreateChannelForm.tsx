@@ -10,7 +10,7 @@ import { ProblemError } from '../../../api/problem';
 import { useMe } from '../../identity';
 import { ErrorText } from '../../../ui/ErrorText';
 import { useWorkspaceSettings } from '../../workspace';
-import { useCreateChannel } from '..';
+import { useCreateChannel } from './conversationMutations';
 
 export function CreateChannelForm() {
   const { t } = useTranslation();

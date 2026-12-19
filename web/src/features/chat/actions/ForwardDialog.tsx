@@ -5,11 +5,11 @@ import { useTranslation } from 'react-i18next';
 
 import { useMe } from '../../identity';
 import { ErrorText } from '../../../ui/ErrorText';
-import { ChannelPicker } from '../channels';
+import { ChannelPicker, useOpenDirect } from '../channels';
 import './messageActions.css';
 import { Markdown } from '../markdown';
 import { useQuoteMessage } from './messageActionQueries';
-import { type Message, ServerText, useOpenDirect } from '..';
+import { type Message, ServerText } from '..';
 import { PeoplePicker } from '../../people/picker';
 
 /**

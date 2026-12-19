@@ -21,14 +21,11 @@ export {
   streamedOf,
   useChannel,
   useChannelChanged,
-  useCreateChannel,
   useDeleteMessage,
   useEditMessage,
-  useJoinChannel,
   useMembers,
   useMessages,
   useMyChannels,
-  useOpenDirect,
   usePostMessage,
 } from './queries';
 export { followPositions, positionsKey, positionsOf, threadPositionsKey } from './positions';

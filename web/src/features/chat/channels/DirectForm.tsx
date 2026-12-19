@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 
 import { SideDialog } from '../../../ui/page/dialogs';
 import { ErrorText } from '../../../ui/ErrorText';
-import { useOpenDirect } from '..';
+import { useOpenDirect } from './conversationMutations';
 import { PeoplePicker } from '../../people/picker';
 
 /** Opens the direct conversation with up to seven other people, found by
