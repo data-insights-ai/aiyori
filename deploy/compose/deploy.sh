@@ -161,10 +161,13 @@ check_images() {
 	printf '%s' "$out"
 }
 
-# valid_tag <tag>: exactly vX.Y.Z, so the tag never reads as an option or
-# a path.
+# valid_tag <tag>: exactly vX.Y.Z or a release candidate vX.Y.Z-rc.N (N
+# from 1), so the tag never reads as an option or a path. A candidate is
+# verified, deployed and rolled back as a release (deploy/OPERATIONS.md,
+# Release candidates). Matched as one string, not line by line, so a
+# value of several lines cannot pass on one good line.
 valid_tag() {
-	printf '%s\n' "${1:-}" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'
+	[[ ${1:-} =~ ^$release_pattern$ ]]
 }
 
 # github <path> prints GitHub's API answer for repos/$repository/<path>.
@@ -424,7 +427,7 @@ release() {
 running_release() {
 	local image version=""
 	if [ -f "$state/release" ]; then
-		grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' "$state/release" || true
+		grep -E "^$release_pattern\$" "$state/release" || true
 		return
 	fi
 	image=$(compose_setting AIYORI_IMAGE)
@@ -549,7 +552,7 @@ backup_root_named() {
 release_backups() {
 	local dir
 	for dir in "$(backup_root_named)"/*-before-v*; do
-		[[ ${dir##*/} =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}-before-v[0-9]+\.[0-9]+\.[0-9]+$ ]] && [ -d "$dir" ] || continue
+		[[ ${dir##*/} =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}-before-$release_pattern$ ]] && [ -d "$dir" ] || continue
 		printf '%s\n' "$dir"
 	done
 }

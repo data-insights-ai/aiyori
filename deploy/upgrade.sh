@@ -3,6 +3,11 @@
 # cluster.sh: what deploy/upgrade.env and deploy/kubernetes/upgrade.env
 # ask of an upgrade (ADR 0034). POSIX sh.
 
+# release_pattern is a release's tag as an extended regular expression,
+# without anchors: vX.Y.Z, or a release candidate vX.Y.Z-rc.N with N from
+# 1 (deploy/OPERATIONS.md, Release candidates). No other pre-release.
+release_pattern='v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[1-9][0-9]*)?'
+
 # upgrade_settings prints FROM and STOP of the upgrade.env on stdin, each
 # a version or "-" when unset. The file is data of a release: parsed,
 # never sourced; a line that is no comment, FROM= or STOP= with a version
@@ -24,16 +29,24 @@ upgrade_settings() {
 	echo "$upgrade_from $upgrade_stop"
 }
 
-# older <vA.B.C> <vX.Y.Z> succeeds when the first release is older.
+# older <vA.B.C> <vX.Y.Z> succeeds when the first release is older, by
+# semver: a release candidate vX.Y.Z-rc.N comes before its release and
+# after the release before it (v0.4.7 < v0.5.0-rc.1 < v0.5.0-rc.2 <
+# v0.5.0), so a host on a candidate is older than a STOP of its release.
 older() {
-	older_a=${1#v}. older_b=${2#v}.
+	older_a=${1#v} older_b=${2#v} older_ca="" older_cb=""
+	case $older_a in *-rc.*) older_ca=${older_a#*-rc.} older_a=${older_a%%-rc.*} ;; esac
+	case $older_b in *-rc.*) older_cb=${older_b#*-rc.} older_b=${older_b%%-rc.*} ;; esac
+	older_a=$older_a. older_b=$older_b.
 	for _ in 1 2 3; do
 		older_x=${older_a%%.*} older_y=${older_b%%.*}
 		[ "$older_x" -lt "$older_y" ] && return 0
 		[ "$older_x" -gt "$older_y" ] && return 1
 		older_a=${older_a#*.} older_b=${older_b#*.}
 	done
-	return 1
+	[ -n "$older_ca" ] || return 1
+	[ -n "$older_cb" ] || return 0
+	[ "$older_ca" -lt "$older_cb" ]
 }
 
 # upgrade_plan <running release or empty> <FROM> <STOP> prints "stop" when
@@ -76,7 +89,9 @@ cluster_setting() {
 
 # is_version <value> succeeds when the value is one vX.Y.Z and nothing
 # else: grep matches line by line, so a value of several lines (a record
-# someone wrote) would pass it on one good line alone.
+# someone wrote) would pass it on one good line alone. A release
+# candidate is no vX.Y.Z: upgrade.env names only releases, which a
+# Compose host parses with the deploy.sh of the release it runs.
 is_version() {
 	case $1 in "" | *[!v0-9.]*) return 1 ;; esac
 	printf '%s\n' "$1" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'

@@ -3,6 +3,7 @@
 package compose_test
 
 import (
+	"cmp"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -11,15 +12,15 @@ import (
 	"testing"
 )
 
-// upgrade is a release v1.0.0 whose bundle holds a deploy/ named NEW with
-// upgradeEnv as its upgrade.env, deployed on a host named OLD that runs
-// running (none when empty). It returns the host's root, the backup and
-// what the release printed, and fails the test when the release's
-// success is not wantOK. smokeFails makes the new release's smoke test
-// fail once.
+// upgrade is a release tag (v1.0.0 when empty) whose bundle holds a
+// deploy/ named NEW with upgradeEnv as its upgrade.env, deployed on a host
+// named OLD that runs running (none when empty). It returns the host's
+// root, the backup and what the release printed, and fails the test when
+// the release's success is not wantOK. smokeFails makes the new release's
+// smoke test fail once.
 type upgrade struct {
-	running, upgradeEnv string
-	smokeFails, wantOK  bool
+	tag, running, upgradeEnv string
+	smokeFails, wantOK       bool
 	// imageVersion is the version label of the running api's image;
 	// backupFails makes the backup fail.
 	imageVersion string
@@ -37,7 +38,7 @@ type upgrade struct {
 	// settings are more of the host's environment.
 	settings []string
 	// backups is BACKUP_ROOT in .env; set, the backup goes where release
-	// puts it by default, BACKUP_ROOT/<date>-before-v1.0.0, not to BACKUP_DIR.
+	// puts it by default, BACKUP_ROOT/<date>-before-<tag>, not to BACKUP_DIR.
 	backups string
 	// images, set, are the images Docker holds (imageStore).
 	images string
@@ -60,10 +61,11 @@ func (u upgrade) run(t *testing.T) (root, backup, out string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	files := releaseFiles("v1.0.0", imagesEnv("new"), certificate("v1.0.0", sha["a"]))
-	files["deploy-v1.0.0.tar.gz"] = string(data)
+	tag := u.release()
+	files := releaseFiles(tag, imagesEnv("new"), certificate(tag, sha["a"]))
+	files["deploy-"+tag+".tar.gz"] = string(data)
 	backup = filepath.Join(root, "backup")
-	bin := releaseShims(t, origin, map[string]map[string]string{"v1.0.0": files})
+	bin := releaseShims(t, origin, map[string]map[string]string{tag: files})
 	if u.images != "" {
 		imageStore(t, bin, u.images, "")
 	}
@@ -71,17 +73,20 @@ func (u upgrade) run(t *testing.T) (root, backup, out string) {
 	if u.backups == "" {
 		env = append(env, "BACKUP_DIR="+backup)
 	}
-	cmd := exec.CommandContext(t.Context(), filepath.Join(host, "deploy.sh"), "release", "v1.0.0")
+	cmd := exec.CommandContext(t.Context(), filepath.Join(host, "deploy.sh"), "release", tag)
 	cmd.Env = append(env, u.env(t)...)
 	b, err := cmd.CombinedOutput()
 	if (err == nil) != u.wantOK {
 		t.Fatalf("release: %v, want success %v:\n%s", err, u.wantOK, b)
 	}
 	if u.backups != "" {
-		backup = takenBackup(u.backups)
+		backup = takenBackup(u.backups, tag)
 	}
 	return root, backup, string(b)
 }
+
+// release is the tag the upgrade deploys.
+func (u upgrade) release() string { return cmp.Or(u.tag, "v1.0.0") }
 
 // before is the host as the release before left it: its .env, its
 // record of the release and the audit head, and a schedule.sh that knows
@@ -122,8 +127,8 @@ func leaveOut(t *testing.T, script, line string) {
 
 // takenBackup is the one backup a release took into backups, by the
 // date deploy.sh gave it; empty unless there is exactly one.
-func takenBackup(backups string) string {
-	found, err := filepath.Glob(filepath.Join(backups, "*-before-v1.0.0"))
+func takenBackup(backups, tag string) string {
+	found, err := filepath.Glob(filepath.Join(backups, "*-before-"+tag))
 	if err != nil || len(found) != 1 {
 		return ""
 	}
