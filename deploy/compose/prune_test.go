@@ -19,7 +19,7 @@ import (
 // what it points at, and a file.
 func releaseBackups(t *testing.T, dir string) (older, others []string) {
 	t.Helper()
-	for _, name := range []string{"2026-01-01-before-v0.9.0", "2026-02-01-before-v0.9.2"} {
+	for _, name := range []string{"2026-01-01-before-v0.9.0", "2026-02-01-before-v0.9.2", "2026-02-15-before-v0.9.3-rc.1"} {
 		writeFile(t, filepath.Join(dir, name, "SHA256SUMS"), "")
 		older = append(older, filepath.Join(dir, name))
 	}
