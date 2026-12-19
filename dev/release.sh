@@ -79,7 +79,9 @@ on_branch() {
 	fi
 	if [ "$branch" != main ]; then
 		local latest patch
-		latest=$(git tag -l 'v*.*.*' --sort=-v:refname | grep -vxF "$version" | head -n 1)
+		# A release candidate (vX.Y.Z-rc.N) of the next minor is no release
+		# a hotfix follows.
+		latest=$(git tag -l 'v*.*.*' --sort=-v:refname | grep -Ex 'v[0-9]+\.[0-9]+\.[0-9]+' | grep -vxF "$version" | head -n 1)
 		patch=${latest##*.}
 		[ "$version" = "${latest%.*}.$((patch + 1))" ] || { echo "release: a hotfix is the next patch of the latest release $latest, not $version" >&2; exit 1; }
 		git merge-base --is-ancestor "$latest" HEAD || { echo "release: hotfix/$version does not start from $latest" >&2; exit 1; }
