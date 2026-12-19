@@ -25,6 +25,45 @@ first release they are the whole section.
   agent that is no member does; past it the reply closes as
   `rateLimited`.
 
+## [0.4.9] - 2026-12-19
+
+A hotfix of v0.4.8, which was tagged but never released: the release
+scan stopped its images on busybox. v0.4.9 holds v0.4.8 (release
+candidates on Compose hosts) and moves the images to Alpine 3.25. A host
+on v0.4.7 deploys it directly; the deploy needs no step of its own and
+no reindex.
+
+### Fixed
+
+- **images:** the postgres and web images run on Alpine 3.25. The
+  postgres image is the official PostgreSQL 18.7 image on Alpine 3.25;
+  the data directory keeps its owner, and the database sorts text as
+  before. The web image is Alpine 3.25 with Caddy built by us, without
+  curl and libcap. No Alpine release carries a fixed busybox yet:
+  CVE-2026-124747, CVE-2026-38753 and CVE-2026-38755 are accepted in
+  both images until 2027-01-16 (#104)
+  ([6e75493](https://github.com/data-insights-ai/aiyori/commit/6e75493bd5c91eb4464a8556d625e9f09513b1b9))
+
+## [0.4.8] - 2026-12-19
+
+A hotfix of v0.4.7 for the deploy scripts only; Aiyori itself is
+unchanged. A Compose host deploys with the `deploy.sh` of the release it
+runs, so a host on v0.4.8 can then take release candidates such as
+v0.5.0-rc.1, which v0.4.7's script refuses. The deploy needs no step of
+its own.
+
+### Added
+
+- **deploy:** a Compose host deploys release candidates `vX.Y.Z-rc.N`
+  (`deploy.sh release vX.Y.Z-rc.N`): they are verified like a release,
+  order before their release (v0.4.8 < v0.5.0-rc.1 < v0.5.0-rc.2 <
+  v0.5.0), are backed up and pruned like one, and the release replaces
+  its candidate; rollback is as before. A tag is checked as a whole, so
+  a value with a second line no longer passes (#103)
+  ([ce68c93](https://github.com/data-insights-ai/aiyori/commit/ce68c93c5d10c59e463d5d67323be76e12bf280c))
+- **release:** a hotfix of 0.4.x still finds its release once a release
+  candidate of a later version is tagged (#103)
+
 ## [0.4.7] - 2026-12-16
 
 A hotfix of v0.4.6, which was tagged but never released: the release
