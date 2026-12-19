@@ -5,6 +5,10 @@ package checks_test
 import (
 	"io/fs"
 	"maps"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -36,6 +40,7 @@ type workflowJob struct {
 }
 
 type workflowStep struct {
+	Name string            `yaml:"name"`
 	Uses string            `yaml:"uses"`
 	With map[string]string `yaml:"with"`
 	Run  string            `yaml:"run"`
@@ -83,9 +88,6 @@ func runs(job workflowJob) string {
 // Deploy a release). The release's text is its section of CHANGELOG.md.
 func TestReleaseBuildsSignsAndDescribesTheImages(t *testing.T) {
 	w := loadRelease(t)
-	if len(w.On.Push.Tags) != 1 || !strings.HasPrefix(w.On.Push.Tags[0], "v") {
-		t.Errorf("triggers on tags %v, want one version pattern", w.On.Push.Tags)
-	}
 	if len(w.Permissions) != 1 || w.Permissions["contents"] != "read" {
 		t.Errorf("default permissions %v, want contents: read only", w.Permissions)
 	}
@@ -124,6 +126,114 @@ func TestReleaseBuildsSignsAndDescribesTheImages(t *testing.T) {
 	if strings.Index(commands, "imagetools create") < strings.Index(commands, "cosign attest") {
 		t.Error("publish tags the images before it signs them")
 	}
+}
+
+// The release workflow runs for a release vX.Y.Z and a release candidate
+// vX.Y.Z-rc.N and for no other tag, as GitHub matches its tag filters;
+// verify refuses an RC number the filters cannot (rc.0, rc.01) before
+// anything is built. A candidate's notes come from its tag, and its
+// GitHub release is a pre-release that is never "latest".
+func TestReleaseRunsForAReleaseOrACandidate(t *testing.T) {
+	w := loadRelease(t)
+	matches := func(tag string) bool {
+		return slices.ContainsFunc(w.On.Push.Tags, func(p string) bool { return githubFilter(p).MatchString(tag) })
+	}
+	for _, tag := range []string{"v0.4.7", "v0.5.0", "v10.20.30", "v0.5.0-rc.1", "v0.5.0-rc.12"} {
+		if !matches(tag) {
+			t.Errorf("%s does not run the release", tag)
+		}
+	}
+	for _, tag := range []string{"0.5.0", "v0.5", "v0.5.0-beta.1", "v0.5.0-rc", "v0.5.0-rc.1.2", "v0.5.0+rc.1", "v0.5.0-RC.1", "latest", "v0.5.0x"} {
+		if matches(tag) {
+			t.Errorf("%s runs the release", tag)
+		}
+	}
+	verify := runs(w.Jobs["verify"])
+	if !strings.Contains(verify, `=~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[1-9][0-9]*)?$ ]]`) {
+		t.Error("verify does not refuse a tag that is no vX.Y.Z or vX.Y.Z-rc.N")
+	}
+	if !strings.Contains(verify, `git/tags/$tag" --jq .message`) {
+		t.Error("verify does not take a candidate's notes from its tag")
+	}
+	if !strings.Contains(runs(w.Jobs["publish"]), `kind=(--prerelease --latest=false)`) {
+		t.Error("publish does not make a candidate a pre-release that is never latest")
+	}
+}
+
+// A candidate's notes are its tag's message without the version line and
+// without the trailing signature block alone: a PEM-like line in the
+// notes stays. The step runs here with a gh that answers as GitHub's API
+// after --jq.
+func TestReleaseNotesOfACandidateKeepAllButTheSignature(t *testing.T) {
+	var script string
+	for _, step := range loadRelease(t).Jobs["verify"].Steps {
+		if step.Name == "Release notes" {
+			script = step.Run
+		}
+	}
+	if script == "" {
+		t.Fatal("verify has no step Release notes")
+	}
+	notes := "By hand.\n\n### Added\n\n- a key in the form\n-----BEGIN PUBLIC KEY-----\n- the end\n"
+	for name, signature := range map[string]string{
+		"unsigned": "",
+		"PGP":      "-----BEGIN PGP SIGNATURE-----\n\nabc\n-----END PGP SIGNATURE-----\n",
+		"SSH":      "-----BEGIN SSH SIGNATURE-----\nabc\n-----END SSH SIGNATURE-----\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir, bin := t.TempDir(), t.TempDir()
+			message := filepath.Join(bin, "message")
+			if err := os.WriteFile(message, []byte("v1.0.0-rc.1\n\n"+notes+signature), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			gh := "#!/bin/sh\ncase \"$2\" in */git/ref/tags/*) echo abc123 ;; */git/tags/abc123) cat " + message + " ;; *) exit 1 ;; esac\n"
+			if err := os.WriteFile(filepath.Join(bin, "gh"), []byte(gh), 0o700); err != nil { // #nosec G306 -- a test's stand-in, run by the test
+				t.Fatal(err)
+			}
+			cmd := exec.CommandContext(t.Context(), "bash", "-e", "-c", script)
+			cmd.Dir = dir
+			cmd.Env = append(os.Environ(), "VERSION=v1.0.0-rc.1", "GITHUB_REPOSITORY=o/aiyori",
+				"PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+			out, err := cmd.CombinedOutput()
+			if err != nil {
+				t.Fatalf("%v\n%s", err, out)
+			}
+			got, err := os.ReadFile(filepath.Join(dir, "build", "release-notes.md"))
+			if err != nil || !strings.HasPrefix(string(got), notes+"\n---\n") {
+				t.Errorf("notes (%v):\n%s", err, got)
+			}
+		})
+	}
+}
+
+// githubFilter is a tag filter of a workflow as GitHub matches it
+// against the whole tag: * any characters but /, ** any characters, + and
+// ? one or more and at most one of the character before, [...] a class,
+// everything else (the dot too) itself.
+func githubFilter(pattern string) *regexp.Regexp {
+	var re strings.Builder
+	re.WriteString("^")
+	for i := 0; i < len(pattern); i++ {
+		switch c := pattern[i]; c {
+		case '*':
+			if strings.HasPrefix(pattern[i:], "**") {
+				re.WriteString(".*")
+				i++
+			} else {
+				re.WriteString("[^/]*")
+			}
+		case '+', '?':
+			re.WriteByte(c)
+		case '[':
+			end := strings.IndexByte(pattern[i:], ']')
+			re.WriteString(pattern[i : i+end+1])
+			i += end
+		default:
+			re.WriteString(regexp.QuoteMeta(string(c)))
+		}
+	}
+	re.WriteString("$")
+	return regexp.MustCompile(re.String())
 }
 
 // checkImageWorkflow: each image is pushed by digest alone for both

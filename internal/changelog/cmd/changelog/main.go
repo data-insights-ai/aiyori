@@ -7,10 +7,13 @@
 //	changelog check                   every commit since the last release (make lint-commits)
 //	changelog message FILE            one message, as the commit-msg hook gets it (make hooks)
 //	changelog base                        the last release tag, an empty line before the first; fails in a shallow clone
-//	changelog api BASE CHANGES [vX.Y.Z]   a breaking API change is marked and fits the version (make api-breaking)
+//	changelog api BASE CHANGES [VERSION]  a breaking API change is marked and fits the version (make api-breaking)
 //	changelog surface FILE [BASE]         the public surface beyond REST, at BASE or now, as OpenAPI for oasdiff (make api-changes)
-//	changelog write vX.Y.Z [CHANGES]      the release's section into CHANGELOG.md (make changelog)
+//	changelog write VERSION [CHANGES]     the release's section into CHANGELOG.md, a candidate's notes to stdout (make changelog)
 //	changelog notes vX.Y.Z                the release's section, for the GitHub release
+//
+// VERSION is a release vX.Y.Z or a release candidate vX.Y.Z-rc.N, which
+// is checked as its release and has no section of CHANGELOG.md.
 //
 // CHANGES is `oasdiff changelog --format json` from the last release's
 // api/openapi.yaml to this one and from its surface beyond REST to this
@@ -79,7 +82,7 @@ func run(ctx context.Context, dir string, args []string, out io.Writer, now time
 	case "surface":
 		return surface(ctx, root, repo, arg(args, 1), arg(args, 2))
 	case "write":
-		return write(ctx, root, repo, arg(args, 1), arg(args, 2), now)
+		return write(ctx, root, repo, out, arg(args, 1), arg(args, 2), now)
 	case "notes":
 		text, err := root.ReadFile(file)
 		if err != nil {
@@ -177,7 +180,7 @@ func check(ctx context.Context, root *os.Root, repo changelog.Repository) error 
 	return nil
 }
 
-func write(ctx context.Context, root *os.Root, repo changelog.Repository, version, changesPath string, now time.Time) error {
+func write(ctx context.Context, root *os.Root, repo changelog.Repository, out io.Writer, version, changesPath string, now time.Time) error {
 	text, err := root.ReadFile(file)
 	if err != nil {
 		return err
@@ -204,6 +207,17 @@ func write(ctx context.Context, root *os.Root, repo changelog.Repository, versio
 		Version: version, Date: now.UTC().Format(time.DateOnly), Notes: notes, First: base == "", Commits: commits, API: api,
 	})
 	if err != nil {
+		return err
+	}
+	// A release candidate's notes go to its tag and its GitHub release
+	// (dev/release.sh), not into CHANGELOG.md: the release writes its
+	// section from the same commits, and Unreleased stays for it.
+	if changelog.Candidate(version) {
+		body, err := changelog.Notes(section, version)
+		if err != nil {
+			return err
+		}
+		_, err = io.WriteString(out, body)
 		return err
 	}
 	updated, err := changelog.Insert(string(text), section)

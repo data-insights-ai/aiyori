@@ -114,10 +114,16 @@ func breakingRelease(base, version string) (bool, error) {
 	return to[0] > from[0], nil
 }
 
+// semver is the release's major, minor and patch; a candidate's are those
+// of its release, so an RC of a patch may not break and one of a new
+// minor may.
 func semver(tag string) ([3]int, error) {
 	m := releaseTag.FindStringSubmatch(tag)
 	if m == nil {
-		return [3]int{}, fmt.Errorf("version %q is not vX.Y.Z", tag)
+		m = candidateTag.FindStringSubmatch(tag)
+	}
+	if m == nil {
+		return [3]int{}, fmt.Errorf("version %q is not vX.Y.Z or vX.Y.Z-rc.N", tag)
 	}
 	var v [3]int
 	for i := range v {

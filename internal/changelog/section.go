@@ -52,8 +52,8 @@ type Release struct {
 // notes, then, after the first release, the commits by group, each group
 // by scope, and the API changes.
 func Section(r Release) (string, error) {
-	if !releaseTag.MatchString(r.Version) {
-		return "", fmt.Errorf("version %q is not vX.Y.Z", r.Version)
+	if !releaseTag.MatchString(r.Version) && !Candidate(r.Version) {
+		return "", fmt.Errorf("version %q is not vX.Y.Z or vX.Y.Z-rc.N", r.Version)
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "## [%s] - %s\n", strings.TrimPrefix(r.Version, "v"), r.Date)

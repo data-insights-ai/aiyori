@@ -10,7 +10,8 @@ can point it at a commit with a changed `release.yml`.
 ## Decision
 
 A release is a commit on `main` built by the release workflow from a
-`v*` tag. Before reading anything downloaded,
+`v*` tag; a release candidate `vX.Y.Z-rc.N` is one too, trusted by the
+same checks with its own tag in the pins. Before reading anything downloaded,
 `deploy/compose/deploy.sh verify` checks:
 
 1. The tag's commit, per GitHub's API, is `main`'s head or an ancestor.
