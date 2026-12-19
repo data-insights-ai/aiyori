@@ -11,6 +11,25 @@ first release they are the whole section.
 
 ## [Unreleased]
 
+## [0.4.9] - 2026-12-19
+
+A hotfix of v0.4.8, which was tagged but never released: the release
+scan stopped its images on busybox. v0.4.9 holds v0.4.8 (release
+candidates on Compose hosts) and moves the images to Alpine 3.25. A host
+on v0.4.7 deploys it directly; the deploy needs no step of its own and
+no reindex.
+
+### Fixed
+
+- **images:** the postgres and web images run on Alpine 3.25. The
+  postgres image is the official PostgreSQL 18.7 image on Alpine 3.25;
+  the data directory keeps its owner, and the database sorts text as
+  before. The web image is Alpine 3.25 with Caddy built by us, without
+  curl and libcap. No Alpine release carries a fixed busybox yet:
+  CVE-2026-124747, CVE-2026-38753 and CVE-2026-38755 are accepted in
+  both images until 2027-01-16 (#104)
+  ([6e75493](https://github.com/data-insights-ai/aiyori/commit/6e75493bd5c91eb4464a8556d625e9f09513b1b9))
+
 ## [0.4.8] - 2026-12-19
 
 A hotfix of v0.4.7 for the deploy scripts only; Aiyori itself is
