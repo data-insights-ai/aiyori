@@ -24,6 +24,15 @@ first release they are the whole section.
   (`AGENT_INVOCATIONS_PER_ASKER_PER_HOUR`), as every invocation of an
   agent that is no member does; past it the reply closes as
   `rateLimited`.
+- Entries and edits by assistants, workflows and closed polls count at
+  once in every channel whose owners chose no autonomy, unless they come
+  from foreign input (links or mentions no person sent): existing
+  workspaces start with the default **act**. Under 0.4 such automation
+  only proposed. **Administration → Workspace → Autonomy** sets the
+  default back to **propose**, or holds every channel to propose. Through
+  the API, an entry in effect has `inEffect: true` even while its
+  `state` is `proposed`; a client that took `state: confirmed` to mean
+  "counts" reads `inEffect` instead.
 
 ## [0.4.9] - 2026-12-19
 
