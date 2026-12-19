@@ -5,11 +5,10 @@
 # /config belong to the unprivileged user it runs as, so named volumes
 # start out writable for it. It is Alpine 3.25 with what Caddy serves
 # with: the CA certificates (ACME, upstreams) and mailcap (the file
-# server's media types), and Caddy's XDG directories; the official
-# Caddy image stays on an older Alpine.
+# server's media types), and Caddy's XDG directories.
 #
-# Caddy itself is built with xcaddy at the official image's version, cross-
-# compiled on the build's platform, so a dependency with a fixed
+# Caddy itself is built with xcaddy at the version of the builder image (CADDY),
+# cross-compiled on the build's platform, so a dependency with a fixed
 # vulnerability is raised to at least the fixed release; drop a floor
 # once a Caddy release carries it. Caddy 2.11.9 ships
 # github.com/klauspost/compress v1.20.1 (COMPRESS: GHSA-fpmh-frq8-7rj8)
