@@ -79,6 +79,13 @@ func TestCheckVersion(t *testing.T) {
 		{nil, marked, "v0.1.34", "v0.2.0", false},
 		{breaking, plain, "", "v0.1.0", false},
 		{breaking, plain, "v0.1.34", "0.2", true},
+		// A candidate is checked as its release, against the last release.
+		{breaking, plain, "v0.4.7", "v0.4.8-rc.1", true},
+		{nil, marked, "v0.4.7", "v0.4.8-rc.2", true},
+		{breaking, plain, "v0.4.7", "v0.5.0-rc.1", false},
+		{breaking, plain, "v1.2.3", "v2.0.0-rc.1", false},
+		{breaking, plain, "v0.4.7", "v0.5.0-rc.0", true},
+		{breaking, plain, "v0.4.7", "v0.5.0-beta.1", true},
 	} {
 		err := CheckVersion(tc.changes, tc.commits, tc.base, tc.version)
 		if (err != nil) != tc.fails {
