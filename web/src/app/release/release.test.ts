@@ -43,6 +43,19 @@ test('a server older than the page is told apart from a newer one', () => {
   expect(serverOlder('mock', 'v0.2.0')).toBe(false);
 });
 
+test('a release candidate comes before its release and after the release before', () => {
+  expect(serverOlder('v0.5.0-rc.2', 'v0.5.0')).toBe(true);
+  expect(serverOlder('v0.5.0-rc.1', 'v0.5.0-rc.2')).toBe(true);
+  expect(serverOlder('v0.5.0-rc.2', 'v0.5.0-rc.10')).toBe(true);
+  expect(serverOlder('v0.4.7', 'v0.5.0-rc.1')).toBe(true);
+  expect(serverOlder('v0.5.0', 'v0.5.0-rc.2')).toBe(false);
+  expect(serverOlder('v0.5.0-rc.1', 'v0.5.0-rc.1')).toBe(false);
+  // A candidate of a new minor needs the reload a release of it needs;
+  // the release over its candidate does not.
+  expect(incompatible('v0.5.0-rc.1', 'v0.4.7')).toBe(true);
+  expect(incompatible('v0.5.0', 'v0.5.0-rc.2')).toBe(false);
+});
+
 test('a required reload is remembered for its server and build only', () => {
   forgetReload();
   expect(reloadTried('v0.2.0', 'v0.1.9')).toBe(false);

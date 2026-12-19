@@ -19,11 +19,14 @@ export function outdated(server: string, loaded: string): boolean {
   return loaded !== 'dev' && server !== loaded;
 }
 
-/** A release's major, minor and patch, or nothing for a version that is
- * no release (dev, mock). */
-function parts(version: string): [number, number, number] | undefined {
-  const match = /^v?(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/.exec(version);
-  return match ? [Number(match[1]), Number(match[2]), Number(match[3])] : undefined;
+/** A release's major, minor, patch and candidate number, or nothing for a
+ * version that is no release (dev, mock). A release candidate vX.Y.Z-rc.N
+ * comes before its release, which counts as an endless candidate. */
+function parts(version: string): [number, number, number, number] | undefined {
+  const match = /^v?(\d+)\.(\d+)\.(\d+)(?:-rc\.(\d+))?(?:[-+].*)?$/.exec(version);
+  if (!match) return undefined;
+  const candidate = match[4] === undefined ? Infinity : Number(match[4]);
+  return [Number(match[1]), Number(match[2]), Number(match[3]), candidate];
 }
 
 /** Whether the server runs a release this page's code cannot work with,
@@ -40,16 +43,17 @@ export function incompatible(server: string, loaded: string): boolean {
 
 /** Whether the server runs an older release than this page: the web was
  * deployed before the API, or the server was rolled back. A reload then
- * finds no build that fits until the server catches up. */
+ * finds no build that fits until the server catches up. By semver, so a
+ * server on v0.5.0-rc.2 is older than a page of v0.5.0. */
 export function serverOlder(server: string, loaded: string): boolean {
   const s = parts(server);
   const l = parts(loaded);
   if (!s || !l) return false;
-  const [sMajor, sMinor, sPatch] = s;
-  const [lMajor, lMinor, lPatch] = l;
-  if (sMajor !== lMajor) return sMajor < lMajor;
-  if (sMinor !== lMinor) return sMinor < lMinor;
-  return sPatch < lPatch;
+  for (const [i, part] of s.entries()) {
+    const other = l[i] ?? part;
+    if (part !== other) return part < other;
+  }
+  return false;
 }
 
 /** The server's release. A returning connection asks again, although the
