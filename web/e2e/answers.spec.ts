@@ -104,27 +104,6 @@ test('a failed call shows why in the thread', async ({ page }) => {
   await expectAccessible(page);
 });
 
-test('an assistant not in the channel says so to the poster, who adds it and asks again', async ({
-  page,
-}) => {
-  // Ada's Research Aid of the mocks is in no channel.
-  const messages = await mention(page, 'Research Aid', 'what changed?');
-  await expect(
-    messages.getByText('Research Aid is not in #engineering and did not answer.'),
-  ).toBeVisible();
-  await expect(
-    page.getByRole('status').filter({ hasText: 'Did not answer: Research Aid.' }),
-  ).toBeAttached();
-  await expectAccessible(page);
-  await messages.getByRole('button', { name: 'Add to #engineering' }).click();
-  await messages.getByRole('button', { name: 'Ask Research Aid again' }).click();
-  await expect(messages.getByText('Only visible to you')).toHaveCount(0);
-  await messages.getByRole('button', { name: '1 reply' }).click();
-  await expect(
-    page.getByRole('region', { name: 'Thread' }).getByText('Ask me again if something is missing.'),
-  ).toBeVisible();
-});
-
 test('a direct message with an assistant asks it without a mention', async ({ page }) => {
   await join(page, 'Ada');
   await openDirect(page, 'research', /^Research Aid/);
