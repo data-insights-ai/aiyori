@@ -90,8 +90,9 @@ cluster_setting() {
 # is_version <value> succeeds when the value is one vX.Y.Z and nothing
 # else: grep matches line by line, so a value of several lines (a record
 # someone wrote) would pass it on one good line alone. A release
-# candidate is no vX.Y.Z: upgrade.env names only releases, which a
-# Compose host parses with the deploy.sh of the release it runs.
+# candidate is no vX.Y.Z: Kubernetes takes only releases, and upgrade.env
+# names only releases, which a Compose host parses with the deploy.sh of
+# the release it runs.
 is_version() {
 	case $1 in "" | *[!v0-9.]*) return 1 ;; esac
 	printf '%s\n' "$1" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'
