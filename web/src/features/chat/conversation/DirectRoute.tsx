@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 
 import { usePageTitle } from '../../../app/pageTitle';
 import { ErrorText } from '../../../ui/ErrorText';
-import { useOpenDirect } from '..';
+import { useOpenDirect } from '../channels';
 
 const route = getRouteApi('/signed-in/direct/$userId');
 

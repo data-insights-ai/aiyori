@@ -14,7 +14,8 @@ import {
   useChannelDirectory,
 } from './channelDirectory';
 import { ItemList } from '../../../ui/lists/listStates';
-import { type Channel, useJoinChannel } from '..';
+import { type Channel } from '..';
+import { useJoinChannel } from './conversationMutations';
 import '../chat.css';
 import './channels.css';
 

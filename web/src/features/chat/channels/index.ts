@@ -15,3 +15,4 @@ export { CreateChannelDialog, useMayCreateChannel } from './CreateChannelForm';
 export { useChannelDirectory } from './channelDirectory';
 export { ReaderNote, useVoice, voiceIn } from './details';
 export { unreadWords } from './unreadWords';
+export { useCreateChannel, useJoinChannel, useOpenDirect } from './conversationMutations';
